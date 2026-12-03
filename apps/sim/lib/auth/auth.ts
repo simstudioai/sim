@@ -80,7 +80,7 @@ import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
 import { refuseSsoCallbackEmailOutsideProviderDomain } from '@/lib/auth/sso/callback-email-domain'
 import { isSsoCallbackPath, resolveSsoCallbackProviderId } from '@/lib/auth/sso/callback-provider'
 import { configuredSsoPlugin } from '@/lib/auth/sso/plugin'
-import { twoFactorGuardPlugin } from '@/lib/auth/two-factor/guard'
+import { pendingSecondFactor, twoFactorGuardPlugin } from '@/lib/auth/two-factor/guard'
 import {
   getTwoFactorState,
   isTwoFactorRequiredForOrganization,
@@ -1317,9 +1317,15 @@ export const auth = betterAuth({
           returned: ctx.context.returned,
           request: ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined),
         })
+        /**
+         * A sign-in that still owes a second factor has not happened yet: the guard plugin, which
+         * runs after this hook, replaces its session with a challenge. The login is recorded when
+         * the code is proven (see `recordTwoFactorAudit`).
+         */
+        const awaitingSecondFactor = (await pendingSecondFactor(ctx)) !== null
         return recordAuthenticationAudit({
           path: ctx.path,
-          userId: ctx.context.newSession?.user?.id,
+          userId: awaitingSecondFactor ? undefined : ctx.context.newSession?.user?.id,
           email: ctx.body?.email,
           logoutUserId: auditContext.authenticationAuditLogoutUserId,
           providerId: admittedSsoProviderId ?? ctx.params?.providerId ?? ctx.params?.id,

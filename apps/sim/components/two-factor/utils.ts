@@ -73,18 +73,62 @@ const ERROR_MESSAGES: Record<string, string> = {
   TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 'Too many incorrect codes. Sign in again.',
   ACCOUNT_TEMPORARILY_LOCKED: 'Too many incorrect codes. Try again in a few minutes.',
   TWO_FACTOR_SETUP_INCOMPLETE: 'Finish setting up your authenticator app to continue.',
+  TWO_FACTOR_ALREADY_VERIFIED: 'Two-factor authentication is already set up.',
   TWO_FACTOR_ALREADY_ENABLED: 'Two-factor authentication is already set up. Enter a code.',
   TWO_FACTOR_REQUIRED: 'Your organization requires two-factor authentication.',
   INVALID_PASSWORD: 'Incorrect password.',
   SESSION_NOT_FRESH: 'For your security, sign out and sign back in, then try again.',
 }
 
-/** A short, plain message for a failed two-factor request. */
+/** A two-factor request Better Auth answered with an error, or with nothing at all. */
+export class TwoFactorRequestError extends Error {
+  readonly code: string | null
+  /** The server's own explanation, when it gave one. */
+  readonly serverMessage: string | null
+
+  constructor(error: { code?: string; message?: string } = {}) {
+    super(error.message || 'Two-factor request failed')
+    this.name = 'TwoFactorRequestError'
+    this.code = error.code ?? null
+    this.serverMessage = error.message || null
+  }
+}
+
+/**
+ * A short, plain message for a failed two-factor request. Only the server's own wording is ever
+ * shown; a browser error such as `Failed to fetch` never reaches the person.
+ */
 export function describeTwoFactorError(error: unknown, fallback: string): string {
   const code = readTwoFactorErrorCode(error)
   if (code && ERROR_MESSAGES[code]) return ERROR_MESSAGES[code]
-  if (isRecordLike(error) && typeof error.message === 'string' && error.message) {
-    return error.message
-  }
+  if (error instanceof TwoFactorRequestError) return error.serverMessage ?? fallback
+  if (error instanceof TypeError) return 'Couldn’t reach Sim. Check your connection and try again.'
   return fallback
 }
+
+/** Characters in a backup code on either side of its dash. */
+const BACKUP_CODE_HALF_LENGTH = 5
+
+/** Longest backup code, dash included. */
+export const BACKUP_CODE_MAX_LENGTH = BACKUP_CODE_HALF_LENGTH * 2 + 1
+
+/**
+ * Tidies a typed backup code: spaces dropped, and the dash restored when someone typed the ten
+ * characters without it. Case is kept, since codes are compared exactly.
+ */
+export function normalizeBackupCode(value: string): string {
+  const compact = value.replace(/\s/g, '')
+  if (/^[A-Za-z0-9]{10}$/.test(compact)) {
+    return `${compact.slice(0, BACKUP_CODE_HALF_LENGTH)}-${compact.slice(BACKUP_CODE_HALF_LENGTH)}`
+  }
+  return compact
+}
+
+/** Strips every space from a code typed for a step-up check, which may be either kind. */
+export function normalizeStepUpCode(value: string): string {
+  return value.replace(/\s/g, '')
+}
+
+/** Shown under a freshly minted set of backup codes. */
+export const BACKUP_CODES_HINT =
+  'Each code works once. Save them somewhere safe in case you lose your authenticator app.'

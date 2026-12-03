@@ -6,7 +6,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { normalizeEmail } from '@sim/utils/string'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor'
+import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor/utils'
 import { requestJson } from '@/lib/api/client/request'
 import { forgetPasswordContract } from '@/lib/api/contracts'
 import { client } from '@/lib/auth/client'
@@ -173,6 +173,8 @@ export default function LoginPage({
       return
     }
 
+    /** Set when the page is leaving, so the button stays busy until the next document loads. */
+    let navigatingAway = false
     try {
       const safeCallbackUrl = callbackUrl
       let errorHandled = false
@@ -269,7 +271,8 @@ export default function LoginPage({
 
       const twoFactorChallenge = readTwoFactorChallenge(result.data)
       if (twoFactorChallenge) {
-        router.push(buildTwoFactorPagePath(safeCallbackUrl, twoFactorChallenge))
+        navigatingAway = true
+        window.location.href = buildTwoFactorPagePath(safeCallbackUrl, twoFactorChallenge)
         return
       }
 
@@ -283,7 +286,7 @@ export default function LoginPage({
 
       logger.error('Uncaught login error:', err)
     } finally {
-      setIsLoading(false)
+      if (!navigatingAway) setIsLoading(false)
     }
   }
 

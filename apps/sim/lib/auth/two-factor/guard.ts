@@ -1,6 +1,6 @@
 import { createHMAC } from '@better-auth/utils/hmac'
 import { db } from '@sim/db'
-import { twoFactor } from '@sim/db/schema'
+import { twoFactor, verification } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { BetterAuthPlugin } from 'better-auth'
 import {
@@ -13,7 +13,7 @@ import {
 } from 'better-auth/api'
 import { deleteSessionCookie } from 'better-auth/cookies'
 import { generateRandomString } from 'better-auth/crypto'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, like, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   TWO_FACTOR_ISSUER,
@@ -22,7 +22,9 @@ import {
   TWO_FACTOR_REQUIRED_MESSAGE,
   TWO_FACTOR_SETUP_INCOMPLETE_ERROR_CODE,
 } from '@/lib/auth/constants'
+import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { isSsoCallbackPath } from '@/lib/auth/sso/callback-provider'
+import { recordTwoFactorAudit } from '@/lib/auth/two-factor/audit'
 import {
   isValidBackupCode,
   isValidTotpCode,
@@ -142,7 +144,7 @@ interface StoredEnrollmentRow extends StoredTwoFactor {
  * Builds the two-factor page URL a redirecting sign-in continues at. Only the path and query of
  * the original destination are kept, so the page can never be pointed at another origin.
  */
-export function buildTwoFactorPageUrl(
+function buildTwoFactorPageUrl(
   baseURL: string,
   destination: string | null,
   kind: ChallengeKind
@@ -252,6 +254,21 @@ function readCode(body: unknown): string {
   return typeof body.code === 'string' ? body.code.trim() : ''
 }
 
+function requestOf(ctx: AuthMiddlewareContext) {
+  return ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined)
+}
+
+/**
+ * Removes every device this user marked "don't ask again", so a device trusted before the second
+ * factor changed hands cannot keep skipping the challenge. The plugin itself only forgets the
+ * device the request came from.
+ */
+async function forgetTrustedDevices(userId: string): Promise<void> {
+  await db
+    .delete(verification)
+    .where(and(eq(verification.value, userId), like(verification.identifier, 'trust-device-%')))
+}
+
 /**
  * Requires a current authenticator or backup code before a signed-in user changes their second
  * factor, so a stolen session cannot remove or replace it. Failures count toward the same lockout
@@ -259,7 +276,8 @@ function readCode(body: unknown): string {
  */
 async function assertStepUpCode(
   ctx: AuthMiddlewareContext,
-  enrollment: StoredEnrollmentRow
+  enrollment: StoredEnrollmentRow,
+  userId: string
 ): Promise<void> {
   const [row] = await db
     .select({ lockedUntil: twoFactor.lockedUntil })
@@ -305,6 +323,7 @@ async function assertStepUpCode(
       .update(twoFactor)
       .set({ lockedUntil: new Date(Date.now() + STEP_UP_LOCKOUT_MS) })
       .where(eq(twoFactor.id, enrollment.id))
+    await recordTwoFactorAudit({ event: 'locked', userId, request: requestOf(ctx) })
   }
   throw new APIError('UNAUTHORIZED', {
     code: 'INVALID_CODE',
@@ -318,6 +337,47 @@ const STEP_UP_PATHS = new Set([
   '/two-factor/generate-backup-codes',
 ])
 
+const SECOND_FACTOR_AUDIT_PATHS = new Set([
+  '/two-factor/verify-totp',
+  '/two-factor/verify-backup-code',
+  '/two-factor/enable',
+  '/two-factor/disable',
+  '/two-factor/generate-backup-codes',
+])
+
+/**
+ * How long a session without a password stays able to turn on two-factor. Someone who signs in
+ * only through Google, GitHub or SSO has no password to confirm, so a recent sign-in stands in for
+ * it: a stolen, older session cannot enroll the thief's authenticator and lock the owner out.
+ */
+const PASSWORDLESS_ENROLLMENT_MAX_SESSION_AGE_MS = 15 * 60 * 1000
+
+/**
+ * Whether the first-factor sign-in this request just completed still owes a second factor — and
+ * which kind. Shared by the guard, which challenges it, and the sign-in audit, which must not
+ * record a login that has not finished. Call it from an after hook; it reads the session the
+ * endpoint created.
+ */
+export async function pendingSecondFactor(
+  ctx: AuthMiddlewareContext
+): Promise<ChallengeKind | null> {
+  if (!ctx.path || !isFirstFactorPath(ctx.path)) return null
+  const created = ctx.context.newSession
+  if (!created) return null
+  /**
+   * Email verification re-sets the cookie of a session the person already holds; that session
+   * passed its own challenge, and is not a new sign-in.
+   */
+  const requestToken = await ctx.getSignedCookie(
+    ctx.context.authCookies.sessionToken.name,
+    ctx.context.secret
+  )
+  if (requestToken === created.session.token) return null
+  const state = await getTwoFactorState(created.user.id)
+  if (state.enabled) return (await isTrustedDevice(ctx, created.user.id)) ? null : 'verify'
+  return needsTwoFactorSetup(state) ? 'setup' : null
+}
+
 /**
  * Sim's half of two-factor authentication, registered after Better Auth's plugin. The plugin owns
  * enrollment, codes and the password sign-in challenge; this adds what Sim's sign-in surface
@@ -328,7 +388,9 @@ const STEP_UP_PATHS = new Set([
  * - members of an organization that requires two-factor are challenged to enroll before they get
  *   a session, through `/two-factor/setup` and the plugin's own verify endpoint;
  * - turning two-factor off, replacing it, or regenerating backup codes needs a current code, and
- *   turning it off is refused while the organization requires it.
+ *   turning it off is refused while the organization requires it; a replaced authenticator must
+ *   be proven before it counts, and trusted devices are forgotten when the factor changes;
+ * - every enrollment, removal, regeneration, lockout and second-factor sign-in is audited.
  */
 export function twoFactorGuardPlugin() {
   return {
@@ -336,8 +398,9 @@ export function twoFactorGuardPlugin() {
     endpoints: {
       /**
        * Recovery for someone who lost both their authenticator and their backup codes: a platform
-       * administrator removes the enrollment, and the person's sessions with it, so they sign in
-       * with their first factor alone — or enroll again, where their organization requires it.
+       * administrator removes the enrollment, the person's sessions, OAuth grants and trusted
+       * devices with it, so they sign in with their first factor alone — or enroll again, where
+       * their organization requires it.
        */
       resetUserTwoFactor: createAuthEndpoint(
         '/admin/reset-two-factor',
@@ -347,8 +410,11 @@ export function twoFactorGuardPlugin() {
           use: [sessionMiddleware],
         },
         async (ctx) => {
-          const actor = ctx.context.session.user as { id: string; role?: string | null }
-          if (actor.role !== 'admin') {
+          /** Read the role fresh: the cached session cookie could still carry a revoked role. */
+          const actor = (await ctx.context.internalAdapter.findUserById(
+            ctx.context.session.user.id
+          )) as { id: string; role?: string | null } | null
+          if (actor?.role !== 'admin') {
             throw new APIError('FORBIDDEN', {
               message: 'Only platform administrators can reset two-factor authentication',
             })
@@ -362,9 +428,17 @@ export function twoFactorGuardPlugin() {
           })
           await ctx.context.internalAdapter.updateUser(target.id, { twoFactorEnabled: false })
           await ctx.context.internalAdapter.deleteUserSessions(target.id)
+          await revokeUserOAuthGrants(target.id)
+          await forgetTrustedDevices(target.id)
           logger.warn('Platform administrator reset two-factor authentication', {
             actorUserId: actor.id,
             userId: target.id,
+          })
+          await recordTwoFactorAudit({
+            event: 'reset',
+            userId: target.id,
+            actorUserId: actor.id,
+            request: requestOf(ctx),
           })
           return ctx.json({ success: true })
         }
@@ -419,15 +493,32 @@ export function twoFactorGuardPlugin() {
     hooks: {
       before: [
         {
-          /**
-           * Completes a required enrollment. The plugin refuses to sign anyone in against an
-           * unverified secret, so the first code is checked here; once it proves the secret, the
-           * enrollment is marked verified and the plugin's endpoint signs the person in with the
-           * same code, applying its own attempt limits and session handling.
-           */
           matcher: (context) => context.path === '/two-factor/verify-totp',
           handler: createAuthMiddleware(async (ctx) => {
-            if (await getSessionFromCtx(ctx)) return
+            const session = await getSessionFromCtx(ctx)
+            if (session) {
+              /**
+               * With a session the plugin checks a code without any attempt limit or lockout —
+               * it exists to finish an enrollment. Once the factor is proven, the same endpoint
+               * would let a stolen session guess codes to feed the step-up checks, so it only
+               * answers while an enrollment is still being proven.
+               */
+              const enrollment = await findEnrollment(ctx, session.user.id)
+              if (enrollment && enrollment.verified !== false) {
+                throw new APIError('BAD_REQUEST', {
+                  code: 'TWO_FACTOR_ALREADY_VERIFIED',
+                  message: 'Two-factor authentication is already set up.',
+                })
+              }
+              return
+            }
+
+            /**
+             * Completes a required enrollment. The plugin refuses to sign anyone in against an
+             * unverified secret, so the first code is checked here; once it proves the secret,
+             * the enrollment is marked verified and the plugin's endpoint signs the person in
+             * with the same code, applying its own attempt limits and session handling.
+             */
             const pending = await readPendingChallenge(ctx)
             if (!pending) return
             const state = await getTwoFactorState(pending.userId)
@@ -440,26 +531,48 @@ export function twoFactorGuardPlugin() {
             ) {
               throw new APIError('UNAUTHORIZED', { code: 'INVALID_CODE', message: 'Invalid code' })
             }
-            await ctx.context.adapter.update({
-              model: TWO_FACTOR_MODEL,
-              where: [{ field: 'id', value: enrollment.id }],
-              update: { verified: true },
-            })
+            /**
+             * Conditional, so a second tab that replaced the enrollment in between cannot leave
+             * the user enabled against a secret nobody proved.
+             */
+            const proven = await db
+              .update(twoFactor)
+              .set({ verified: true })
+              .where(and(eq(twoFactor.id, enrollment.id), eq(twoFactor.verified, false)))
+              .returning({ id: twoFactor.id })
+            if (proven.length === 0) {
+              throw new APIError('UNAUTHORIZED', {
+                code: 'INVALID_TWO_FACTOR_COOKIE',
+                message: 'Your setup changed in another window. Sign in again.',
+              })
+            }
             await ctx.context.internalAdapter.updateUser(pending.userId, {
               twoFactorEnabled: true,
             })
             logger.info('Completed required two-factor enrollment', { userId: pending.userId })
+            await recordTwoFactorAudit({
+              event: 'enabled',
+              userId: pending.userId,
+              metadata: { requiredByOrganization: true },
+              request: requestOf(ctx),
+            })
           }),
         },
         {
           /**
            * The plugin's backup-code endpoint does not look at whether the enrollment was ever
            * verified, so during a required enrollment a backup code shown on the setup screen
-           * would sign the person in without their authenticator ever being proven.
+           * would sign the person in without their authenticator ever being proven. With a
+           * session it checks codes without limits, which nothing in Sim needs.
            */
           matcher: (context) => context.path === '/two-factor/verify-backup-code',
           handler: createAuthMiddleware(async (ctx) => {
-            if (await getSessionFromCtx(ctx)) return
+            if (await getSessionFromCtx(ctx)) {
+              throw new APIError('BAD_REQUEST', {
+                code: 'TWO_FACTOR_ALREADY_VERIFIED',
+                message: 'Backup codes are only used to sign in.',
+              })
+            }
             const pending = await readPendingChallenge(ctx)
             if (!pending) return
             if ((await getTwoFactorState(pending.userId)).enabled) return
@@ -474,17 +587,33 @@ export function twoFactorGuardPlugin() {
           handler: createAuthMiddleware(async (ctx) => {
             const session = await getSessionFromCtx(ctx)
             if (!session) return
-            const state = await getTwoFactorState(session.user.id)
+            const userId = session.user.id
+            const state = await getTwoFactorState(userId)
             if (ctx.path === '/two-factor/disable' && state.required) {
               throw new APIError('FORBIDDEN', {
                 code: TWO_FACTOR_REQUIRED_ERROR_CODE,
                 message: 'Your organization requires two-factor authentication.',
               })
             }
-            if (!state.enabled) return
-            const enrollment = await findEnrollment(ctx, session.user.id)
+            if (!state.enabled) {
+              if (ctx.path !== '/two-factor/enable') return
+              const accounts = await ctx.context.internalAdapter.findAccounts(userId)
+              const hasPassword = accounts.some((entry) => entry.providerId === 'credential')
+              const age = Date.now() - new Date(session.session.createdAt).getTime()
+              if (!hasPassword && age > PASSWORDLESS_ENROLLMENT_MAX_SESSION_AGE_MS) {
+                throw new APIError('FORBIDDEN', {
+                  code: 'SESSION_NOT_FRESH',
+                  message: 'For your security, sign out and sign back in, then try again.',
+                })
+              }
+              return
+            }
+            const enrollment = await findEnrollment(ctx, userId)
             if (!enrollment) return
-            await assertStepUpCode(ctx, enrollment)
+            await assertStepUpCode(ctx, enrollment, userId)
+            if (ctx.path !== '/two-factor/generate-backup-codes') {
+              await forgetTrustedDevices(userId)
+            }
           }),
         },
       ],
@@ -498,25 +627,91 @@ export function twoFactorGuardPlugin() {
              * Sim's own after hook runs first and may already have refused this sign-in — an SSO
              * admission without a seat deletes the session and redirects with an error. Only a
              * session that survived is challenged; challenging a refused one would replace the
-             * refusal with a code prompt that then signs the person in anyway.
+             * refusal with a code prompt that then signs the person in anyway. Only redirecting
+             * answers can carry such a refusal, so JSON sign-ins skip the read.
              */
-            if (!(await ctx.context.internalAdapter.findSession(created.session.token))) return
-            /**
-             * Email verification re-sets the cookie of a session the person already holds; that
-             * session passed its own challenge, and is not a new sign-in.
-             */
-            const requestToken = await ctx.getSignedCookie(
-              ctx.context.authCookies.sessionToken.name,
-              ctx.context.secret
-            )
-            if (requestToken === created.session.token) return
-            const state = await getTwoFactorState(created.user.id)
-            if (state.enabled) {
-              if (PLUGIN_CHALLENGED_PATHS.has(ctx.path)) return
-              if (await isTrustedDevice(ctx, created.user.id)) return
-              return challenge(ctx, created, 'verify')
+            if (
+              isAPIError(ctx.context.returned) &&
+              !(await ctx.context.internalAdapter.findSession(created.session.token))
+            ) {
+              return
             }
-            if (needsTwoFactorSetup(state)) return challenge(ctx, created, 'setup')
+            const kind = await pendingSecondFactor(ctx)
+            if (!kind) return
+            /**
+             * The plugin already challenged password sign-ins it had to; one that still holds a
+             * session here passed its trusted-device check, which rotated the device record.
+             */
+            if (kind === 'verify' && PLUGIN_CHALLENGED_PATHS.has(ctx.path)) return
+            return challenge(ctx, created, kind)
+          }),
+        },
+        {
+          matcher: (context) =>
+            Boolean(context.path && SECOND_FACTOR_AUDIT_PATHS.has(context.path)),
+          handler: createAuthMiddleware(async (ctx) => {
+            const returned = ctx.context.returned
+            const failed = isAPIError(returned) || returned instanceof Error
+            const request = requestOf(ctx)
+            const isVerify =
+              ctx.path === '/two-factor/verify-totp' ||
+              ctx.path === '/two-factor/verify-backup-code'
+            const challengeCookie = ctx.context.createAuthCookie(PENDING_CHALLENGE_COOKIE)
+            const challengeId = isVerify
+              ? await ctx.getSignedCookie(challengeCookie.name, ctx.context.secret)
+              : null
+
+            if (isVerify && challengeId) {
+              const secondFactor =
+                ctx.path === '/two-factor/verify-totp' ? 'authenticator' : 'backup_code'
+              if (!failed && ctx.context.newSession) {
+                await recordTwoFactorAudit({
+                  event: 'sign_in_succeeded',
+                  userId: ctx.context.newSession.user.id,
+                  metadata: { secondFactor },
+                  request,
+                })
+                return
+              }
+              if (failed && isAPIError(returned) && returned.statusCode < 500) {
+                const record = await ctx.context.internalAdapter.findVerificationValue(challengeId)
+                if (record) {
+                  await recordTwoFactorAudit({
+                    event: 'sign_in_failed',
+                    userId: record.value,
+                    metadata: { secondFactor, statusCode: returned.statusCode },
+                    request,
+                  })
+                }
+              }
+              return
+            }
+            if (failed) return
+
+            const session = ctx.context.newSession ?? (await getSessionFromCtx(ctx))
+            if (!session) return
+            const userId = session.user.id
+            if (ctx.path === '/two-factor/enable') {
+              /**
+               * The plugin stores a replacement secret as already verified. Marking it unproven
+               * means it signs nobody in until its first code is confirmed, the same rule a first
+               * enrollment follows; until then the new backup codes still work.
+               */
+              await db
+                .update(twoFactor)
+                .set({ verified: false })
+                .where(eq(twoFactor.userId, userId))
+              return
+            }
+            if (ctx.path === '/two-factor/verify-totp') {
+              await recordTwoFactorAudit({ event: 'enabled', userId, request })
+              return
+            }
+            await recordTwoFactorAudit({
+              event: ctx.path === '/two-factor/disable' ? 'disabled' : 'backup_codes_regenerated',
+              userId,
+              request,
+            })
           }),
         },
       ],

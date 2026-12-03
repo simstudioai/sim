@@ -53,6 +53,11 @@ function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage:
     return 'Set up two-factor authentication on your own account in General settings before requiring it.'
   }
   const missing = policy.membersWithoutTwoFactor
+  if (missing === null) {
+    return policy.requireTwoFactor
+      ? 'Members must use two-factor authentication.'
+      : 'Two-factor authentication is optional for members.'
+  }
   if (missing === 0) return 'Every member has set up two-factor authentication.'
   return policy.requireTwoFactor
     ? `${membersPhrase(missing)} will be asked to set it up when they next sign in.`
@@ -142,12 +147,19 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
         onOpenChange={(open) => !open && setShowEnableConfirm(false)}
         title='Require two-factor authentication'
         text={
-          missing > 0
+          missing === null
             ? [
-                { text: `${membersPhrase(missing)} without two-factor authentication`, bold: true },
-                ' will be signed out and asked to set it up when they next sign in.',
+                'Members without two-factor authentication will be signed out and asked to set it up when they next sign in.',
               ]
-            : ['Every member has two-factor authentication set up, so nobody is signed out.']
+            : missing > 0
+              ? [
+                  {
+                    text: `${membersPhrase(missing)} without two-factor authentication`,
+                    bold: true,
+                  },
+                  ' will be signed out and asked to set it up when they next sign in.',
+                ]
+              : ['Every member has two-factor authentication set up, so nobody is signed out.']
         }
         confirm={{
           label: 'Require',

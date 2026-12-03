@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { TwoFactorEnrollment } from '@/components/two-factor'
+import { type TwoFactorEnrollment, TwoFactorRequestError } from '@/components/two-factor'
 import { requestJson } from '@/lib/api/client/request'
 import {
   getOrganizationTwoFactorPolicyContract,
@@ -21,17 +21,6 @@ const twoFactorKeys = {
     [...twoFactorKeys.passwordAccounts(), userId ?? ''] as const,
 }
 
-/** A refused Better Auth two-factor request, keeping its error code for the caller to explain. */
-class TwoFactorRequestError extends Error {
-  readonly code: string | null
-
-  constructor(error: { code?: string; message?: string; statusText?: string }) {
-    super(error.message || error.statusText || 'Two-factor request failed')
-    this.name = 'TwoFactorRequestError'
-    this.code = error.code ?? null
-  }
-}
-
 interface BetterAuthResult<T> {
   data: T | null
   error: { code?: string; message?: string; statusText?: string } | null
@@ -39,7 +28,7 @@ interface BetterAuthResult<T> {
 
 function unwrap<T>(result: BetterAuthResult<T>): T {
   if (result.error) throw new TwoFactorRequestError(result.error)
-  if (result.data === null) throw new TwoFactorRequestError({ message: 'Empty response' })
+  if (result.data === null) throw new TwoFactorRequestError()
   return result.data
 }
 
@@ -107,6 +96,23 @@ export function useDisableTwoFactor() {
       await refreshSessionQuery(queryClient)
       await queryClient.invalidateQueries({ queryKey: twoFactorKeys.policies() })
     },
+  })
+}
+
+/**
+ * Moves two-factor to a new authenticator app. The old secret stops working at once; the new one
+ * signs nobody in until its first code is confirmed, so only the new backup codes work in between.
+ */
+export function useReplaceAuthenticatorApp() {
+  return useMutation({
+    mutationFn: async ({ password, code }: StepUpVariables): Promise<TwoFactorEnrollment> =>
+      unwrap(
+        // boundary-raw-fetch: Better Auth's typed body omits the step-up code Sim's guard requires
+        await client.$fetch<TwoFactorEnrollment>('/two-factor/enable', {
+          method: 'POST',
+          body: password ? { password, code } : { code },
+        })
+      ),
   })
 }
 

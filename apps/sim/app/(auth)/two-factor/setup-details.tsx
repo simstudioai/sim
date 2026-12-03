@@ -1,8 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { AuthReadonlyInput } from '@sim/auth-ui'
-import { readTotpSecret, type TwoFactorEnrollment, TwoFactorQrCode } from '@/components/two-factor'
+import {
+  BACKUP_CODES_HINT,
+  readTotpSecret,
+  type TwoFactorEnrollment,
+} from '@/components/two-factor'
+import { TwoFactorQrCode } from '@/components/two-factor/qr-code'
 import { AuthTextLink } from '@/app/(auth)/components'
 
 interface SetupDetailsProps {
@@ -12,7 +17,14 @@ interface SetupDetailsProps {
 /** The QR code, setup key and backup codes for a required enrollment, in the Auth look. */
 export function SetupDetails({ enrollment }: SetupDetailsProps) {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const labelId = useId()
   const secret = readTotpSecret(enrollment.totpURI)
+
+  useEffect(() => {
+    if (copyStatus !== 'copied') return
+    const timer = setTimeout(() => setCopyStatus('idle'), 2000)
+    return () => clearTimeout(timer)
+  }, [copyStatus])
 
   const copyBackupCodes = async () => {
     try {
@@ -32,24 +44,32 @@ export function SetupDetails({ enrollment }: SetupDetailsProps) {
         />
       </div>
 
-      {secret && <AuthReadonlyInput value={secret} label='Setup key' />}
+      {secret && <AuthReadonlyInput value={secret} label='Setup key' copyLabel='Copy setup key' />}
 
       <div className='au:space-y-2'>
         <div className='au:flex au:items-center au:justify-between au:gap-2'>
-          <span className='au:text-[var(--auth-primary)] au:text-body'>Backup codes</span>
+          <span id={labelId} className='au:text-[var(--auth-primary)] au:text-control'>
+            Backup codes
+          </span>
           <AuthTextLink onClick={() => void copyBackupCodes()} className='au:text-caption'>
-            {copyStatus === 'copied' ? 'Copied' : 'Copy all'}
+            Copy all
           </AuthTextLink>
         </div>
-        <ul className='au:grid au:grid-cols-2 au:gap-x-4 au:gap-y-1 au:rounded-lg au:border au:border-[var(--auth-border)] au:px-3 au:py-2 au:font-mono au:text-[var(--auth-primary)] au:text-caption'>
+        <ul
+          aria-labelledby={labelId}
+          className='au:grid au:grid-cols-2 au:gap-x-4 au:gap-y-1 au:rounded-lg au:border au:border-[var(--auth-border)] au:px-3 au:py-2 au:font-mono au:text-[var(--auth-primary)] au:text-caption'
+        >
           {enrollment.backupCodes.map((backupCode) => (
             <li key={backupCode}>{backupCode}</li>
           ))}
         </ul>
+        <p className='au:text-[var(--auth-secondary)] au:text-caption'>{BACKUP_CODES_HINT}</p>
         <p role='status' className='au:text-[var(--auth-secondary)] au:text-caption'>
-          {copyStatus === 'failed'
-            ? 'Could not copy. Select the codes and copy them manually.'
-            : 'Save these somewhere safe. Each one signs you in once if you lose your authenticator app.'}
+          {copyStatus === 'copied'
+            ? 'Copied'
+            : copyStatus === 'failed'
+              ? 'Could not copy. Select the codes and copy them manually.'
+              : null}
         </p>
       </div>
     </div>

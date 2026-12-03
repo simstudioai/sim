@@ -1,12 +1,22 @@
 'use client'
 
-import { type FormEvent, useState } from 'react'
-import { AuthButton, AuthLinkButton, AuthStack } from '@sim/auth-ui'
+import { type FormEvent, useRef, useState } from 'react'
+import {
+  AuthButton,
+  AuthLinkButton,
+  AuthOTP,
+  AuthOTPGroup,
+  AuthOTPSlot,
+  AuthStack,
+  cn,
+} from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
 import { useSearchParams } from 'next/navigation'
 import {
+  BACKUP_CODE_MAX_LENGTH,
   describeTwoFactorError,
   isExpiredTwoFactorChallenge,
+  normalizeBackupCode,
   normalizeTotpCode,
   readTwoFactorErrorCode,
   TOTP_CODE_LENGTH,
@@ -36,17 +46,23 @@ const logger = createLogger('TwoFactorForm')
  * - `setup-intro`: the organization requires two-factor and the person has not started setup
  * - `setup-scan`: a new secret is on screen, waiting for its first code
  * - `code`: an enrolled person enters an authenticator or backup code
- * - `expired`: the pending sign-in is gone; only signing in again helps
+ * - `expired`: the pending sign-in is gone or used up; only signing in again helps
  */
 type Step =
   | { kind: 'setup-intro' }
   | { kind: 'setup-scan'; enrollment: TwoFactorEnrollment }
   | { kind: 'code' }
-  | { kind: 'expired' }
+  | { kind: 'expired'; message: string }
 
 type CodeMethod = 'totp' | 'backup'
 
 const CODE_INPUT_ID = 'two-factor-code'
+const NO_CHALLENGE_MESSAGE = 'Your sign-in expired. Sign in again.'
+
+interface TwoFactorFormProps {
+  /** Whether the browser holds a pending sign-in; without one no code can succeed. */
+  hasPendingChallenge: boolean
+}
 
 /**
  * Finishes a sign-in that needs a second factor. The first factor already passed; a signed
@@ -54,7 +70,7 @@ const CODE_INPUT_ID = 'two-factor-code'
  * session. Members whose organization requires two-factor set up their authenticator app here
  * first.
  */
-export function TwoFactorForm() {
+export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
   const searchParams = useSearchParams()
   const callbackUrlParam = searchParams.get('callbackUrl')
   const isValidCallbackUrl = callbackUrlParam ? validateCallbackUrl(callbackUrlParam) : false
@@ -65,17 +81,24 @@ export function TwoFactorForm() {
     isInviteFlow: destination.startsWith('/invite/'),
   })
 
-  const [step, setStep] = useState<Step>(() =>
-    searchParams.get('setup') === '1' ? { kind: 'setup-intro' } : { kind: 'code' }
-  )
+  const [step, setStep] = useState<Step>(() => {
+    if (!hasPendingChallenge) return { kind: 'expired', message: NO_CHALLENGE_MESSAGE }
+    return searchParams.get('setup') === '1' ? { kind: 'setup-intro' } : { kind: 'code' }
+  })
   const [method, setMethod] = useState<CodeMethod>('totp')
   const [code, setCode] = useState('')
   const [trustDevice, setTrustDevice] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  /** Auto-submit on the sixth digit and Enter can both fire; only the first request counts. */
+  const inFlightRef = useRef(false)
+  const redirectingRef = useRef(false)
 
   const startSetup = useStartRequiredTwoFactorSetup()
   const verify = useVerifyTwoFactorChallenge()
+
+  const expire = (failure: unknown) =>
+    setStep({ kind: 'expired', message: describeTwoFactorError(failure, NO_CHALLENGE_MESSAGE) })
 
   const handleStartSetup = () => {
     setError(null)
@@ -86,7 +109,7 @@ export function TwoFactorForm() {
       },
       onError: (setupError) => {
         if (isExpiredTwoFactorChallenge(setupError)) {
-          setStep({ kind: 'expired' })
+          expire(setupError)
           return
         }
         if (readTwoFactorErrorCode(setupError) === 'TWO_FACTOR_ALREADY_ENABLED') {
@@ -101,44 +124,60 @@ export function TwoFactorForm() {
   }
 
   const activeMethod: CodeMethod = step.kind === 'setup-scan' ? 'totp' : method
-  const submittedCode = activeMethod === 'totp' ? normalizeTotpCode(code) : code.trim()
-  const canSubmit =
+  const busy = verify.isPending || verify.isSuccess
+  const submittedCode =
+    activeMethod === 'totp' ? normalizeTotpCode(code) : normalizeBackupCode(code)
+  const isComplete =
     activeMethod === 'totp' ? submittedCode.length === TOTP_CODE_LENGTH : submittedCode.length > 0
-  const redirecting = verify.isSuccess
 
-  const handleVerify = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!canSubmit || verify.isPending || redirecting) return
+  const submit = (rawCode: string) => {
+    const submitted =
+      activeMethod === 'totp' ? normalizeTotpCode(rawCode) : normalizeBackupCode(rawCode)
+    const complete =
+      activeMethod === 'totp' ? submitted.length === TOTP_CODE_LENGTH : submitted.length > 0
+    if (!complete || inFlightRef.current || redirectingRef.current) return
+    inFlightRef.current = true
     setError(null)
     setNotice(null)
     if (callbackUrlParam && !isValidCallbackUrl) {
       logger.warn('Invalid callback URL detected and blocked:', { url: callbackUrlParam })
     }
     verify.mutate(
-      { code: submittedCode, method: activeMethod, trustDevice },
+      { code: submitted, method: activeMethod, trustDevice },
       {
         onSuccess: () => {
+          redirectingRef.current = true
           /** A document navigation, like login's, so the workspace shell initializes its own theme store. */
           window.location.href = destination
         },
         onError: (verifyError) => {
+          if (redirectingRef.current) return
           if (isExpiredTwoFactorChallenge(verifyError)) {
-            setStep({ kind: 'expired' })
+            expire(verifyError)
             return
           }
           setError(describeTwoFactorError(verifyError, 'Could not verify the code. Try again.'))
           setCode('')
+          requestAnimationFrame(() => document.getElementById(CODE_INPUT_ID)?.focus())
+        },
+        onSettled: () => {
+          inFlightRef.current = false
         },
       }
     )
   }
 
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    submit(code)
+  }
+
   if (step.kind === 'expired') {
     return (
       <AuthStack>
-        <AuthHeader title='Your sign-in expired' description='Sign in again to continue.' />
+        <AuthHeader title='Sign in again' description={step.message} />
         <AuthLinkButton href={signInHref} variant='primary' fullWidth>
-          Sign in again
+          Sign in
         </AuthLinkButton>
       </AuthStack>
     )
@@ -161,13 +200,15 @@ export function TwoFactorForm() {
         >
           Set up authenticator app
         </AuthButton>
+        <p className='au:text-[var(--auth-secondary)] au:text-caption'>
+          If you already added Sim to your authenticator app, remove that entry first.
+        </p>
         <AuthNavPrompt href={signInHref} linkLabel='Back to sign in' />
       </AuthStack>
     )
   }
 
   const isSetup = step.kind === 'setup-scan'
-  const codeLabel = activeMethod === 'totp' ? 'Authentication code' : 'Backup code'
 
   return (
     <AuthStack>
@@ -184,68 +225,98 @@ export function TwoFactorForm() {
 
       {isSetup && <SetupDetails enrollment={step.enrollment} />}
 
-      <form onSubmit={handleVerify} className='au:space-y-[var(--auth-group-gap)]'>
-        <AuthField htmlFor={CODE_INPUT_ID} label={codeLabel}>
-          <AuthInput
-            key={activeMethod}
-            id={CODE_INPUT_ID}
-            name='code'
-            autoFocus={!isSetup}
-            autoComplete='one-time-code'
-            autoCapitalize='none'
-            autoCorrect='off'
-            spellCheck={false}
-            inputMode={activeMethod === 'totp' ? 'numeric' : 'text'}
-            maxLength={activeMethod === 'totp' ? TOTP_CODE_LENGTH : undefined}
-            value={code}
-            disabled={verify.isPending || redirecting}
-            error={Boolean(error)}
-            onChange={(event) => {
-              setCode(
-                activeMethod === 'totp' ? normalizeTotpCode(event.target.value) : event.target.value
-              )
-              setError(null)
-            }}
-          />
+      <form onSubmit={handleSubmit} className='au:space-y-[var(--auth-group-gap)]'>
+        <AuthField
+          htmlFor={CODE_INPUT_ID}
+          label={activeMethod === 'totp' ? 'Authentication code' : 'Backup code'}
+          errors={error ? [error] : undefined}
+          action={
+            isSetup ? undefined : (
+              <AuthTextLink
+                disabled={busy}
+                className='au:text-caption'
+                onClick={() => {
+                  setMethod(method === 'totp' ? 'backup' : 'totp')
+                  setCode('')
+                  setError(null)
+                }}
+              >
+                {method === 'totp' ? 'Use a backup code instead' : 'Use authenticator app instead'}
+              </AuthTextLink>
+            )
+          }
+        >
+          {activeMethod === 'totp' ? (
+            <AuthOTP
+              id={CODE_INPUT_ID}
+              name='code'
+              maxLength={TOTP_CODE_LENGTH}
+              value={code}
+              autoFocus={!isSetup}
+              readOnly={busy}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? `${CODE_INPUT_ID}-errors` : undefined}
+              pasteTransformer={normalizeTotpCode}
+              onChange={(value) => {
+                setCode(normalizeTotpCode(value))
+                setError(null)
+              }}
+              onComplete={submit}
+            >
+              <AuthOTPGroup>
+                {Array.from({ length: TOTP_CODE_LENGTH }, (_, index) => (
+                  <AuthOTPSlot key={index} index={index} />
+                ))}
+              </AuthOTPGroup>
+            </AuthOTP>
+          ) : (
+            <AuthInput
+              id={CODE_INPUT_ID}
+              name='code'
+              autoFocus
+              autoComplete='off'
+              autoCapitalize='none'
+              autoCorrect='off'
+              spellCheck={false}
+              maxLength={BACKUP_CODE_MAX_LENGTH}
+              placeholder='xxxxx-xxxxx'
+              value={code}
+              readOnly={busy}
+              error={Boolean(error)}
+              onChange={(event) => {
+                setCode(event.target.value)
+                setError(null)
+              }}
+            />
+          )}
         </AuthField>
 
-        <label className='au:flex au:items-center au:gap-2 au:text-[var(--auth-secondary)] au:text-caption'>
+        <label
+          className={cn(
+            'au:flex au:items-center au:gap-2 au:text-[var(--auth-secondary)] au:text-caption',
+            busy && 'au:opacity-[var(--auth-disabled)]'
+          )}
+        >
           <input
             type='checkbox'
             className='au:size-4 au:shrink-0 au:accent-[var(--auth-accent)]'
             checked={trustDevice}
-            disabled={verify.isPending || redirecting}
+            disabled={busy}
             onChange={(event) => setTrustDevice(event.target.checked)}
           />
           Don’t ask again on this device for 30 days
         </label>
 
         {notice && <AuthFormMessage type='info'>{notice}</AuthFormMessage>}
-        {error && <AuthFormMessage type='error'>{error}</AuthFormMessage>}
 
         <AuthSubmitButton
-          loading={verify.isPending || redirecting}
-          loadingLabel={redirecting ? 'Signing in…' : 'Verifying…'}
-          disabled={!canSubmit}
+          loading={busy}
+          loadingLabel={verify.isSuccess ? 'Signing in…' : 'Verifying…'}
+          disabled={!isComplete}
         >
           {isSetup ? 'Verify and continue' : 'Verify'}
         </AuthSubmitButton>
       </form>
-
-      {!isSetup && (
-        <div className='au:flex au:justify-center'>
-          <AuthTextLink
-            disabled={verify.isPending || redirecting}
-            onClick={() => {
-              setMethod(method === 'totp' ? 'backup' : 'totp')
-              setCode('')
-              setError(null)
-            }}
-          >
-            {method === 'totp' ? 'Use a backup code instead' : 'Use your authenticator app instead'}
-          </AuthTextLink>
-        </div>
-      )}
 
       <AuthNavPrompt href={signInHref} linkLabel='Back to sign in' />
     </AuthStack>

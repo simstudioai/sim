@@ -69,6 +69,7 @@ const USER_TABLE_HEADER = (
 type PendingUserAction =
   | { type: 'ban'; userId: string }
   | { type: 'role'; userId: string; nextRole: 'admin' | 'user' }
+  | { type: 'reset-two-factor'; userId: string }
 
 const MOTHERSHIP_ENV_OPTIONS: { value: MothershipEnvironment; label: string }[] = [
   { value: 'default', label: 'Default' },
@@ -228,6 +229,20 @@ export function Admin() {
     )
   }
 
+  const handleConfirmResetTwoFactor = () => {
+    if (pendingAction?.type !== 'reset-two-factor') return
+    const email = pendingUser?.email ?? 'this user'
+    resetTwoFactor.mutate(
+      { userId: pendingAction.userId, email },
+      {
+        onSuccess: () => {
+          closePendingAction()
+          toast.success(`Two-factor reset for ${email}. They were signed out.`)
+        },
+      }
+    )
+  }
+
   const pendingUserIds = new Set<string>()
   for (const mutation of [
     setUserRole,
@@ -287,18 +302,10 @@ export function Admin() {
                 },
                 {
                   label: 'Reset two-factor',
-                  onSelect: () =>
-                    resetTwoFactor.mutate(
-                      { userId: u.id, email: u.email },
-                      {
-                        onSuccess: () =>
-                          toast.success(`Two-factor reset for ${u.email}. They were signed out.`),
-                        onError: (error) =>
-                          toast.error(
-                            getErrorMessage(error, `Could not reset two-factor for ${u.email}`)
-                          ),
-                      }
-                    ),
+                  onSelect: () => {
+                    resetTwoFactor.reset()
+                    setPendingAction({ type: 'reset-two-factor', userId: u.id })
+                  },
                   disabled: pendingUserIds.has(u.id),
                 },
                 {
@@ -591,6 +598,37 @@ export function Admin() {
         }}
       >
         <ChipModalError>{setUserRole.error?.message}</ChipModalError>
+      </ChipConfirmModal>
+
+      <ChipConfirmModal
+        open={pendingAction?.type === 'reset-two-factor'}
+        onOpenChange={(open) => {
+          if (!open) closePendingAction()
+        }}
+        srTitle='Reset two-factor'
+        title='Reset two-factor'
+        text={[
+          'Resetting ',
+          { text: pendingUser?.email ?? 'this user', bold: true },
+          ' ',
+          {
+            text: 'removes their two-factor authentication and signs them out everywhere.',
+            error: true,
+          },
+          ' If their organization requires it, they set it up again on their next sign-in.',
+        ]}
+        confirm={{
+          label: 'Reset',
+          onClick: handleConfirmResetTwoFactor,
+          pending: resetTwoFactor.isPending,
+          pendingLabel: 'Resetting...',
+        }}
+      >
+        <ChipModalError>
+          {resetTwoFactor.error
+            ? getErrorMessage(resetTwoFactor.error, 'Could not reset two-factor')
+            : null}
+        </ChipModalError>
       </ChipConfirmModal>
 
       <AddUserModal

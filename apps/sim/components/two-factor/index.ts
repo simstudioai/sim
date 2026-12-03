@@ -1,12 +1,14 @@
-export { TwoFactorQrCode } from './qr-code'
 export {
-  buildTwoFactorPagePath,
+  BACKUP_CODE_MAX_LENGTH,
+  BACKUP_CODES_HINT,
   describeTwoFactorError,
   isExpiredTwoFactorChallenge,
+  normalizeBackupCode,
+  normalizeStepUpCode,
   normalizeTotpCode,
   readTotpSecret,
-  readTwoFactorChallenge,
   readTwoFactorErrorCode,
   TOTP_CODE_LENGTH,
   type TwoFactorEnrollment,
+  TwoFactorRequestError,
 } from './utils'

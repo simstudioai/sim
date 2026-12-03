@@ -17,7 +17,7 @@ import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { generateId } from '@sim/utils/id'
 import { createEmailVerificationToken } from 'better-auth/api'
 import { hashPassword } from 'better-auth/crypto'
-import { count, eq, inArray, or } from 'drizzle-orm'
+import { and, count, eq, inArray, like, or } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
@@ -33,6 +33,7 @@ describe('two-factor authentication in PostgreSQL', () => {
   let auth: typeof import('@/lib/auth/auth').auth
   let prepareSessionForCreation: typeof import('@/lib/auth/session-hooks').prepareSessionForCreation
   let invalidateTwoFactorPolicyCache: typeof import('@/lib/auth/two-factor/policy').invalidateTwoFactorPolicyCache
+  let readOrganizationTwoFactorPolicy: typeof import('@/lib/organizations/application/two-factor-policy').readOrganizationTwoFactorPolicy
   let setOrganizationTwoFactorPolicy: typeof import('@/lib/organizations/application/two-factor-policy').setOrganizationTwoFactorPolicy
   let passwordHash: string
   let userIds: string[]
@@ -43,7 +44,7 @@ describe('two-factor authentication in PostgreSQL', () => {
     ;({ auth } = await import('@/lib/auth/auth'))
     ;({ prepareSessionForCreation } = await import('@/lib/auth/session-hooks'))
     ;({ invalidateTwoFactorPolicyCache } = await import('@/lib/auth/two-factor/policy'))
-    ;({ setOrganizationTwoFactorPolicy } = await import(
+    ;({ readOrganizationTwoFactorPolicy, setOrganizationTwoFactorPolicy } = await import(
       '@/lib/organizations/application/two-factor-policy'
     ))
     passwordHash = await hashPassword(password)
@@ -148,6 +149,31 @@ describe('two-factor authentication in PostgreSQL', () => {
     return [...cookies].map(([name, value]) => `${name}=${value}`).join('; ')
   }
 
+  /** Whether any response cookie still carries a usable session token or cached session. */
+  function leaksSession(response: Response) {
+    return response.headers.getSetCookie().some((value) => {
+      const [pair = ''] = value.split(';')
+      const [name = '', cookieValue = ''] = pair.split('=')
+      return /session_(token|data)$/.test(name) && cookieValue.length > 0
+    })
+  }
+
+  async function trustedDeviceCount(userId: string) {
+    const [row] = await db
+      .select({ total: count() })
+      .from(verification)
+      .where(and(eq(verification.value, userId), like(verification.identifier, 'trust-device-%')))
+    return row?.total ?? 0
+  }
+
+  async function auditActions(userId: string) {
+    const rows = await db
+      .select({ action: auditLog.action, metadata: auditLog.metadata })
+      .from(auditLog)
+      .where(eq(auditLog.resourceId, userId))
+    return rows
+  }
+
   async function sessionCount(userId: string) {
     const [row] = await db
       .select({ total: count() })
@@ -190,6 +216,7 @@ describe('two-factor authentication in PostgreSQL', () => {
     await db.delete(session).where(eq(session.userId, fixture.id))
 
     const { response, cookie } = await signInWithPassword(fixture.email)
+    expect(leaksSession(response)).toBe(false)
     expect(await response.json()).toMatchObject({ twoFactorRedirect: true })
     expect(await sessionCount(fixture.id)).toBe(0)
 
@@ -217,6 +244,7 @@ describe('two-factor authentication in PostgreSQL', () => {
     )
 
     expect(response.status).toBe(200)
+    expect(leaksSession(response)).toBe(false)
     expect(await response.json()).toMatchObject({ twoFactorRedirect: true })
     expect(await sessionCount(fixture.id)).toBe(0)
     expect(cookieHeader(response)).toContain('two_factor')
@@ -240,6 +268,7 @@ describe('two-factor authentication in PostgreSQL', () => {
     )
 
     expect(response.status).toBe(302)
+    expect(leaksSession(response)).toBe(false)
     const location = new URL(response.headers.get('location') ?? '', 'http://localhost:3000')
     expect(location.pathname).toBe('/two-factor')
     expect(location.searchParams.get('callbackUrl')).toBe('/workspace?tab=1')
@@ -370,6 +399,155 @@ describe('two-factor authentication in PostgreSQL', () => {
       .from(user)
       .where(eq(user.id, fixture.id))
     expect(row?.enabled).toBe(false)
+  })
+
+  it('lets a signed-in session test codes only while an enrollment is being proven', async () => {
+    const fixture = await createUser()
+    const { totpURI, backupCodes, cookie } = await enroll(fixture.email)
+
+    const totp = await auth.handler(
+      request('/two-factor/verify-totp', { code: await currentCode(totpURI) }, cookie)
+    )
+    expect(totp.status).toBe(400)
+    const backup = await auth.handler(
+      request('/two-factor/verify-backup-code', { code: backupCodes[0] }, cookie)
+    )
+    expect(backup.status).toBe(400)
+  })
+
+  it('needs a recent sign-in before a passwordless account turns two-factor on', async () => {
+    const fixture = await createUser()
+    await db.delete(account).where(eq(account.userId, fixture.id))
+    const otp = await auth.api.createVerificationOTP({
+      body: { email: fixture.email, type: 'sign-in' },
+    })
+    const signIn = await auth.handler(request('/sign-in/email-otp', { email: fixture.email, otp }))
+    expect(signIn.status).toBe(200)
+    /** Without the cached-session cookie, so the session's age is read from the database. */
+    const cookie = cookieHeader(signIn)
+      .split('; ')
+      .filter((entry) => !entry.includes('session_data'))
+      .join('; ')
+
+    await db
+      .update(session)
+      .set({ createdAt: new Date(Date.now() - 60 * 60 * 1000) })
+      .where(eq(session.userId, fixture.id))
+    const stale = await auth.handler(request('/two-factor/enable', {}, cookie))
+    expect(stale.status).toBe(403)
+    expect(await stale.json()).toMatchObject({ code: 'SESSION_NOT_FRESH' })
+
+    await db.update(session).set({ createdAt: new Date() }).where(eq(session.userId, fixture.id))
+    const fresh = await auth.handler(request('/two-factor/enable', {}, cookie))
+    expect(fresh.status).toBe(200)
+  })
+
+  it('makes a replacement authenticator prove a code before it signs anyone in', async () => {
+    const fixture = await createUser()
+    const { totpURI, cookie } = await enroll(fixture.email)
+
+    const replaced = await auth.handler(
+      request('/two-factor/enable', { password, code: await currentCode(totpURI) }, cookie)
+    )
+    expect(replaced.status).toBe(200)
+    const next = (await replaced.json()) as { totpURI: string }
+    const [pending] = await db
+      .select({ verified: twoFactor.verified })
+      .from(twoFactor)
+      .where(eq(twoFactor.userId, fixture.id))
+    expect(pending?.verified).toBe(false)
+
+    const confirmed = await auth.handler(
+      request('/two-factor/verify-totp', { code: await currentCode(next.totpURI) }, cookie)
+    )
+    expect(confirmed.status).toBe(200)
+    const [proven] = await db
+      .select({ verified: twoFactor.verified })
+      .from(twoFactor)
+      .where(eq(twoFactor.userId, fixture.id))
+    expect(proven?.verified).toBe(true)
+  })
+
+  it('forgets every trusted device when two-factor is turned off', async () => {
+    const fixture = await createUser()
+    const { totpURI } = await enroll(fixture.email)
+    await db.delete(session).where(eq(session.userId, fixture.id))
+
+    /** Two devices, so the plugin's own cleanup of the requesting device cannot pass this alone. */
+    async function trustThisDevice() {
+      const { cookie: pending } = await signInWithPassword(fixture.email)
+      const trusted = await auth.handler(
+        request(
+          '/two-factor/verify-totp',
+          { code: await currentCode(totpURI), trustDevice: true },
+          pending
+        )
+      )
+      expect(trusted.status).toBe(200)
+      return cookieHeader(trusted, pending)
+    }
+    await trustThisDevice()
+    const signedIn = await trustThisDevice()
+    expect(await trustedDeviceCount(fixture.id)).toBe(2)
+
+    const disabled = await auth.handler(
+      request('/two-factor/disable', { password, code: await currentCode(totpURI) }, signedIn)
+    )
+    expect(disabled.status).toBe(200)
+    expect(await trustedDeviceCount(fixture.id)).toBe(0)
+  })
+
+  it('audits a challenged sign-in only once the second factor is proven', async () => {
+    const fixture = await createUser()
+    const { totpURI } = await enroll(fixture.email)
+    await db.delete(session).where(eq(session.userId, fixture.id))
+    await db.delete(auditLog).where(eq(auditLog.resourceId, fixture.id))
+
+    const { cookie } = await signInWithPassword(fixture.email)
+    await auth.handler(request('/two-factor/verify-totp', { code: '000000' }, cookie))
+    await expect
+      .poll(async () => (await auditActions(fixture.id)).map((row) => row.action))
+      .toContain('auth.login_failed')
+    expect((await auditActions(fixture.id)).map((row) => row.action)).not.toContain(
+      'auth.login_succeeded'
+    )
+
+    await auth.handler(
+      request('/two-factor/verify-totp', { code: await currentCode(totpURI) }, cookie)
+    )
+    await expect
+      .poll(
+        async () =>
+          (await auditActions(fixture.id)).filter((row) => row.action === 'auth.login_succeeded')
+            .length
+      )
+      .toBe(1)
+    const success = (await auditActions(fixture.id)).find(
+      (row) => row.action === 'auth.login_succeeded'
+    )
+    expect(success?.metadata).toMatchObject({ authenticationMethod: 'two_factor' })
+  })
+
+  it('shows how many members lack two-factor to owners and admins only', async () => {
+    const owner = await createUser()
+    const teammate = await createUser()
+    const organizationId = await createOrganization([
+      { userId: owner.id, role: 'owner' },
+      { userId: teammate.id, role: 'member' },
+    ])
+    await signInWithPassword(teammate.email)
+    const [teammateSession] = await db
+      .select({ id: session.id })
+      .from(session)
+      .where(eq(session.userId, teammate.id))
+      .limit(1)
+    if (!teammateSession) throw new Error('teammate session missing')
+
+    const asMember = await readOrganizationTwoFactorPolicy.execute({
+      principal: { kind: 'session', userId: teammate.id, sessionId: teammateSession.id },
+      input: { organizationId },
+    })
+    expect(asMember.membersWithoutTwoFactor).toBeNull()
   })
 
   it('lets only a platform administrator reset someone else’s two-factor', async () => {

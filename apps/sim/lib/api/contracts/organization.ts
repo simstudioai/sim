@@ -187,15 +187,18 @@ export const organizationSsoPolicyResponseSchema = z.object({
   data: organizationSsoPolicyDataSchema,
 })
 
-export const updateOrganizationTwoFactorPolicyBodySchema = z.object({
+const updateOrganizationTwoFactorPolicyBodySchema = z.object({
   requireTwoFactor: z.boolean(),
 })
 
 const organizationTwoFactorPolicyDataSchema = z.object({
   /** Whether members must use two-factor authentication. */
   requireTwoFactor: z.boolean(),
-  /** Members who have not set up two-factor and would be asked to on their next sign-in. */
-  membersWithoutTwoFactor: z.number().int().nonnegative(),
+  /**
+   * Members who have not set up two-factor and would be asked to on their next sign-in. Shown to
+   * owners and admins only; null for everyone else.
+   */
+  membersWithoutTwoFactor: z.number().int().nonnegative().nullable(),
   /** Whether the caller has two-factor set up, which turning the requirement on needs. */
   viewerHasTwoFactor: z.boolean(),
 })
