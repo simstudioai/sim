@@ -1,6 +1,6 @@
 import { createHMAC } from '@better-auth/utils/hmac'
 import { db } from '@sim/db'
-import { member, twoFactor, verification } from '@sim/db/schema'
+import { twoFactor, verification } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { BetterAuthPlugin } from 'better-auth'
 import {
@@ -34,10 +34,7 @@ import {
 import { notifyTwoFactorChange } from '@/lib/auth/two-factor/notify'
 import { getTwoFactorState, needsTwoFactorSetup } from '@/lib/auth/two-factor/policy'
 import type { DbOrTx } from '@/lib/db/types'
-import {
-  invalidateAfterSessionRevocation,
-  revokeUserSessionsTx,
-} from '@/lib/organizations/members/revocation'
+import { revokeAllUserSessions } from '@/lib/organizations/members/revocation'
 
 const logger = createLogger('TwoFactorGuard')
 
@@ -336,29 +333,6 @@ async function assertStepUpCode(
   })
 }
 
-/**
- * Ends every session a user holds, including what their browser still has cached. A member's
- * sessions go through the same revocation as removal and suspension, which also moves their
- * organization's cookie-cache version so a cached cookie re-reads the database on its next request
- * instead of authenticating for up to five more minutes. Someone in no organization has no version
- * to move; their sessions are deleted and only the cookie cache's own lifetime bounds the rest.
- */
-async function signOutEverywhere(ctx: AuthMiddlewareContext, userId: string): Promise<void> {
-  const [membership] = await db
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .where(eq(member.userId, userId))
-    .limit(1)
-  if (!membership) {
-    await ctx.context.internalAdapter.deleteUserSessions(userId)
-    return
-  }
-  await db.transaction((tx) =>
-    revokeUserSessionsTx(tx, { userId, organizationId: membership.organizationId })
-  )
-  invalidateAfterSessionRevocation({ userId, organizationId: membership.organizationId })
-}
-
 const STEP_UP_PATHS = new Set([
   '/two-factor/enable',
   '/two-factor/disable',
@@ -455,7 +429,7 @@ export function twoFactorGuardPlugin() {
             where: [{ field: 'userId', value: target.id }],
           })
           await ctx.context.internalAdapter.updateUser(target.id, { twoFactorEnabled: false })
-          await signOutEverywhere(ctx, target.id)
+          await revokeAllUserSessions(target.id)
           await revokeUserOAuthGrants(target.id)
           await forgetTrustedDevices(target.id)
           logger.warn('Platform administrator reset two-factor authentication', {

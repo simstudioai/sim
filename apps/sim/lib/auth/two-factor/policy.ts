@@ -18,37 +18,30 @@ const requirementCache = new LRUCache<string, boolean>({
 })
 
 /**
- * Whether an organization requires its members to use two-factor authentication, read from the
- * database. On Sim Cloud the stored setting enforces only while the organization is on Enterprise,
- * the plan that shows the setting: an organization that downgrades stops enforcing rather than
- * being held to a setting its administrators can no longer see or turn off. Self-hosted
- * deployments always enforce it.
+ * Whether a stored requirement enforces. On Sim Cloud it does only while the organization is on
+ * Enterprise, the plan that shows the setting: an organization that downgrades stops enforcing
+ * rather than being held to a setting its administrators can no longer see or turn off.
+ * Self-hosted deployments always enforce it. The plan is read only when the setting is on.
  *
  * A failed entitlement read throws rather than answering "not required": a permissive answer
  * would let a sign-in skip enrollment.
  */
-async function readTwoFactorRequirement(
-  organizationId: string | null | undefined,
+async function enforcesRequirement(
+  organizationId: string,
+  requireTwoFactor: boolean,
   executor: DbOrTx
 ): Promise<boolean> {
-  if (!organizationId) return false
-
-  const [row] = await executor
-    .select({ requireTwoFactor: organization.requireTwoFactor })
-    .from(organization)
-    .where(eq(organization.id, organizationId))
-    .limit(1)
-
   return (
-    row?.requireTwoFactor === true &&
+    requireTwoFactor &&
     (await isOrganizationFeatureEntitled(organizationId, true, executor, { onError: 'throw' }))
   )
 }
 
 /**
- * {@link readTwoFactorRequirement} through a per-process cache, for the check that runs on every
- * session read. A requirement turned on reaches it within the TTL on other instances; sign-in and
- * second-factor changes read fresh through {@link getTwoFactorState} instead.
+ * Whether an organization requires its members to use two-factor authentication, through a
+ * per-process cache, for the check that runs on every session read. A requirement turned on
+ * reaches it within the TTL on other instances; sign-in and second-factor changes read fresh
+ * through {@link getTwoFactorState} instead.
  */
 export async function isTwoFactorRequiredForOrganization(
   organizationId: string | null | undefined,
@@ -60,7 +53,16 @@ export async function isTwoFactorRequiredForOrganization(
   const cached = isPrimaryPoolClient(executor) ? requirementCache.get(organizationId) : undefined
   if (cached !== undefined) return cached
 
-  const required = await readTwoFactorRequirement(organizationId, executor)
+  const [row] = await executor
+    .select({ requireTwoFactor: organization.requireTwoFactor })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .limit(1)
+  const required = await enforcesRequirement(
+    organizationId,
+    row?.requireTwoFactor === true,
+    executor
+  )
   if (isPrimaryPoolClient(executor)) requirementCache.set(organizationId, required)
   return required
 }
@@ -92,15 +94,22 @@ export async function getTwoFactorState(
   executor: DbOrTx = db
 ): Promise<TwoFactorState> {
   const [row] = await executor
-    .select({ enabled: user.twoFactorEnabled, organizationId: member.organizationId })
+    .select({
+      enabled: user.twoFactorEnabled,
+      organizationId: member.organizationId,
+      requireTwoFactor: organization.requireTwoFactor,
+    })
     .from(user)
     .leftJoin(member, eq(member.userId, user.id))
+    .leftJoin(organization, eq(organization.id, member.organizationId))
     .where(eq(user.id, userId))
     .limit(1)
 
   return {
     enabled: row?.enabled === true,
-    required: await readTwoFactorRequirement(row?.organizationId, executor),
+    required: row?.organizationId
+      ? await enforcesRequirement(row.organizationId, row.requireTwoFactor === true, executor)
+      : false,
   }
 }
 

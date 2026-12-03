@@ -2045,9 +2045,9 @@ type ResolvedSession = Awaited<ReturnType<typeof auth.api.getSession>>
  * up. Sign-in already refuses such a session, so this catches the ones that predate the
  * requirement or the membership: someone who joined, or whose organization turned the requirement
  * on, while signed in. Revoking rather than only hiding it means the session also stops working on
- * Better Auth's own endpoints, and the member's OAuth grants go with it, since an MCP client
- * authorized from that session would otherwise outlive it; the app's stale-session recovery then
- * sends them to sign in, where they are asked to enroll. Every server read of the current session
+ * Better Auth's own endpoints, and the member's OAuth grants go with it so an MCP client
+ * authorized from the session does not outlive it; the app's stale-session recovery then sends
+ * them to sign in, where they are asked to enroll. Every server read of the current session
  * goes through this — `getSession` and the desktop pages that read the session directly to bypass
  * the cookie cache.
  *

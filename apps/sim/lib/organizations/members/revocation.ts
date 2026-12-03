@@ -1,4 +1,5 @@
-import { apiKey, organization, session as sessionTable } from '@sim/db/schema'
+import { db } from '@sim/db'
+import { apiKey, member, organization, session as sessionTable } from '@sim/db/schema'
 import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import {
   invalidateMembershipCache,
@@ -57,6 +58,38 @@ export async function revokeUserSessionsTx(
     .where(eq(organization.id, params.organizationId))
 
   return { revoked: deleted.length }
+}
+
+/**
+ * Ends every session a user holds, whether or not they belong to an organization. A member goes
+ * through {@link revokeUserSessionsTx}, so their cached session cookies re-read the database on
+ * the next request; someone in no organization has no cookie-cache version to move, and only the
+ * cache's own lifetime bounds a cookie they already hold. Impersonation sessions are spared either
+ * way. Membership is read inside the transaction, so a concurrent join or leave cannot leave the
+ * wrong organization's version unbumped.
+ */
+export async function revokeAllUserSessions(userId: string): Promise<RevokeSessionsResult> {
+  const { organizationId, revoked } = await db.transaction(async (tx) => {
+    const [membership] = await tx
+      .select({ organizationId: member.organizationId })
+      .from(member)
+      .where(eq(member.userId, userId))
+      .limit(1)
+    if (membership) {
+      const result = await revokeUserSessionsTx(tx, {
+        userId,
+        organizationId: membership.organizationId,
+      })
+      return { organizationId: membership.organizationId, revoked: result.revoked }
+    }
+    const deleted = await tx
+      .delete(sessionTable)
+      .where(and(eq(sessionTable.userId, userId), isNull(sessionTable.impersonatedBy)))
+      .returning({ id: sessionTable.id })
+    return { organizationId: null, revoked: deleted.length }
+  })
+  if (organizationId) invalidateAfterSessionRevocation({ userId, organizationId })
+  return { revoked }
 }
 
 /**
