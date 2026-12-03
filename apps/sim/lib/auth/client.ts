@@ -23,6 +23,11 @@ const twoFactorGuardClient = () =>
   ({
     id: 'sim-two-factor-guard',
     $InferServerPlugin: {} as ReturnType<typeof twoFactorGuardPlugin>,
+    /** A call without a body is sent as GET unless its method is declared here. */
+    pathMethods: {
+      '/two-factor/setup': 'POST',
+      '/admin/reset-two-factor': 'POST',
+    },
   }) satisfies BetterAuthClientPlugin
 
 function getAuthBaseUrl(): string {

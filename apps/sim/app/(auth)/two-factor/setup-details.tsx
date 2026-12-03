@@ -55,14 +55,17 @@ export function SetupDetails({ enrollment }: SetupDetailsProps) {
             Copy all
           </AuthTextLink>
         </div>
-        <ul
-          aria-labelledby={labelId}
-          className='au:grid au:grid-cols-2 au:gap-x-4 au:gap-y-1 au:rounded-lg au:border au:border-[var(--auth-border)] au:px-3 au:py-2 au:font-mono au:text-[var(--auth-primary)] au:text-caption'
-        >
-          {enrollment.backupCodes.map((backupCode) => (
-            <li key={backupCode}>{backupCode}</li>
-          ))}
-        </ul>
+        {/* The frame is a div: the Auth root resets list padding outside the utilities layer. */}
+        <div className='au:rounded-lg au:border au:border-[var(--auth-border)] au:px-3 au:py-2'>
+          <ul
+            aria-labelledby={labelId}
+            className='au:grid au:grid-cols-2 au:gap-x-4 au:gap-y-1 au:font-mono au:text-[var(--auth-primary)] au:text-caption'
+          >
+            {enrollment.backupCodes.map((backupCode) => (
+              <li key={backupCode}>{backupCode}</li>
+            ))}
+          </ul>
+        </div>
         <p className='au:text-[var(--auth-secondary)] au:text-caption'>{BACKUP_CODES_HINT}</p>
         <p role='status' className='au:text-[var(--auth-secondary)] au:text-caption'>
           {copyStatus === 'copied'

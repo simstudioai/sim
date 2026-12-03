@@ -273,8 +273,9 @@ function ConfirmNewSecret({
   return (
     <>
       <ChipModalBody>
-        {notice && <p className='px-2 text-[var(--text-error)] text-sm'>{notice}</p>}
         <EnrollmentDetails enrollment={enrollment} />
+        {/* Beside the code field, which takes focus and scrolls the body, so it stays in view. */}
+        {notice && <p className='px-2 text-[var(--text-error)] text-sm'>{notice}</p>}
         <div ref={codeFieldRef} className='contents'>
           <ChipModalField
             type='input'

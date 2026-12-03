@@ -57,7 +57,12 @@ type Step =
 type CodeMethod = 'totp' | 'backup'
 
 const CODE_INPUT_ID = 'two-factor-code'
-const NO_CHALLENGE_MESSAGE = 'Your sign-in expired. Sign in again.'
+/** The expired screen's title already says to sign in again, so its reasons stop short of that. */
+const EXPIRED_REASONS: Record<string, string> = {
+  INVALID_TWO_FACTOR_COOKIE: 'Your sign-in expired or was already completed.',
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 'Too many incorrect codes were entered.',
+}
+const NO_CHALLENGE_MESSAGE = EXPIRED_REASONS.INVALID_TWO_FACTOR_COOKIE
 
 interface TwoFactorFormProps {
   /** Whether the browser holds a pending sign-in; without one no code can succeed. */
@@ -98,7 +103,10 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
   const verify = useVerifyTwoFactorChallenge()
 
   const expire = (failure: unknown) =>
-    setStep({ kind: 'expired', message: describeTwoFactorError(failure, NO_CHALLENGE_MESSAGE) })
+    setStep({
+      kind: 'expired',
+      message: EXPIRED_REASONS[readTwoFactorErrorCode(failure) ?? ''] ?? NO_CHALLENGE_MESSAGE,
+    })
 
   const handleStartSetup = () => {
     setError(null)
@@ -216,9 +224,9 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
         title={isSetup ? 'Scan the QR code' : 'Two-factor authentication'}
         description={
           isSetup
-            ? 'Scan this code with your authenticator app, then enter the 6-digit code it shows.'
+            ? 'Scan this code with your authenticator app, then enter the 6‑digit code it shows.'
             : activeMethod === 'totp'
-              ? 'Enter the 6-digit code from your authenticator app.'
+              ? 'Enter the 6‑digit code from your authenticator app.'
               : 'Enter one of the backup codes you saved when you set up two-factor authentication.'
         }
       />
