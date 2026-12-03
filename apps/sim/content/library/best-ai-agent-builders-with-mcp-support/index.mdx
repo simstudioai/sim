@@ -50,7 +50,9 @@ faq:
 
 ## TL;DR
 
-Sim publishes this guide and is one of the five platforms compared. MCP (the Model Context Protocol) is a standard way for AI apps to discover and call tools. Every platform here supports it in some form, and they differ in direction and setup. Sim supports MCP in three ways:
+All five platforms here (Sim, n8n, Zapier, Make, and Gumloop) support MCP, and they differ in direction and setup; Sim does it three ways. Sim publishes this guide and is one of the five platforms compared. MCP (the Model Context Protocol) is a standard way for AI apps to discover and call tools.
+
+Sim's three ways to use MCP:
 
 - **MCP client inside agents.** Register a remote server that connects over HTTP (Streamable HTTP) under **Settings → MCP tools** with OAuth or header authentication, then attach its tools to an [Agent block](https://docs.sim.ai/agents/mcp) or run them with an MCP block. **Only selected** limits an agent to exact operation names.
 - **Workflows deployed as MCP tools.** Deploy a workflow and add it to a [workflow MCP server](https://docs.sim.ai/workflows/deployment/mcp) from **Deploy → MCP**. The tool's parameters come from the workflow's Start inputs, and clients such as Claude Code, Cursor, Codex, Claude Desktop, and VS Code connect with an API key.

@@ -28,7 +28,7 @@ faq:
 
 [Relay.app shut down](https://www.relay.app/) in September 2026, which is why this list exists. It announced the shutdown on July 16, 2026, ended free accounts on August 15, and ended paid access after September 14. All accounts, workflows, and run history have since been permanently deleted.
 
-- **Sim** fits Relay users who want the closest AI-native workflow model, with an Apache 2.0 licensed core you can self-host.
+- **Sim** fits Relay users who want an AI-native workflow model, with an Apache 2.0 licensed core you can self-host.
 - **n8n** wins for complex multi-step integrations with deep branching and a large node ecosystem.
 - **Zapier** wins for non-technical teams that want zero self-hosting and the widest app catalog.
 - **Make** wins for teams that debug and build visually on a scenario canvas.
@@ -44,15 +44,15 @@ The service is now gone. [Relay's site](https://www.relay.app/) says it shut dow
 
 ## What is the closest alternative to Relay.app?
 
-Sim is the closest match to Relay.app on both architecture and workflow model. Both were built AI-native from the start rather than adding LLM steps onto an older automation engine, so the way you chain triggers, AI actions, and data feels familiar coming from Relay.
+Sim and Gumloop were both built AI-native rather than adding LLM steps onto an older automation engine, so chaining triggers, AI actions, and data will feel familiar coming from Relay.
 
-That closeness matters for migration effort, not just feature checkboxes. When the underlying model resembles what you already know, you spend your time rebuilding logic instead of relearning how a tool thinks. Sim also has a free plan and a self-hostable Apache 2.0 core, which removes the licensing and cost surprises that push some Relay users to shop around.
+A familiar model matters for migration effort, not just feature checkboxes. When the underlying model resembles what you already know, you spend your time rebuilding logic instead of relearning how a tool thinks. Sim also has a free plan and a self-hostable Apache 2.0 core, which removes the licensing and cost surprises that push some Relay users to shop around.
 
-Closest is not the same as best for every job. If your workflows lean on hundreds of pre-built integrations, a marketing team needs zero setup, or you live inside a visual debugging canvas all day, another tool will serve you better than the nearest architectural cousin. The sections below match each real use case to the tool that wins it, so you can pick on what your workflows actually do rather than on which product looks most like Relay on paper.
+A familiar model is not the right fit for every job. If your workflows lean on hundreds of pre-built integrations, a marketing team needs zero setup, or you live inside a visual debugging canvas all day, another tool will serve you better. The sections below match each real use case to the tool that wins it, so you can pick on what your workflows actually do rather than on which product looks most like Relay on paper.
 
-## Closest Relay.app alternative: Sim
+## Sim: AI-native workflows with a self-hostable core
 
-Sim fits Relay users who want the closest working replacement, because it was built AI-native from the start rather than bolted onto an older automation engine. If you liked how Relay treated AI steps as first-class parts of a workflow instead of add-ons, that same model carries over directly, which is what makes the migration fast.
+Sim fits Relay users who want an AI-native replacement, because it was built AI-native from the start rather than bolted onto an older automation engine. If you liked how Relay treated AI steps as first-class parts of a workflow instead of add-ons, that same model carries over directly, which is what makes the migration fast.
 
 Sim's core runs under the Apache 2.0 license, so you can self-host it, fork it, or run it fully air-gapped with no vendor lock-in. Features in `apps/sim/ee`, such as SSO, SCIM, access control, and audit logs, use a [separate Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), which is free for development, testing, and internal non-production use, requires an Enterprise subscription for production use, and does not permit modification or redistribution. That matters if the reason you're leaving Relay is that a hosted-only tool can disappear on 30 days notice. When you own the deployment, no shutdown announcement forces your hand again. You can run Sim on your own infrastructure and keep every workflow under your control.
 

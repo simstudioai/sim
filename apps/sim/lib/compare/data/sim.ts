@@ -375,7 +375,7 @@ export const simProfile: CompetitorProfile = {
     aiCapabilities: {
       multiLlmSupport: {
         value: `${MODEL_PROVIDER_COUNT} provider integrations (OpenAI, Anthropic, Google/Gemini, Azure OpenAI, Azure Anthropic, Vertex, Bedrock, xAI, Mistral, DeepSeek, Groq, Cerebras, Fireworks, Together, Ollama, OpenRouter, and more), with OpenRouter, LiteLLM, vLLM, and Ollama resolving models dynamically at runtime rather than from a fixed list, so effective model reach extends well beyond the ${MODEL_PROVIDER_COUNT} named providers`,
-        detail: `apps/sim/providers/models.ts defines ${MODEL_PROVIDER_COUNT} provider entries (count computed from PROVIDER_DEFINITIONS at build time).`,
+        detail: `apps/sim/providers/models.ts defines ${MODEL_PROVIDER_COUNT} provider entries.`,
         shortValue: `${MODEL_PROVIDER_COUNT} providers plus dynamic-resolution aggregators (OpenRouter, LiteLLM, etc.)`,
         confidence: 'verified',
         sources: [
