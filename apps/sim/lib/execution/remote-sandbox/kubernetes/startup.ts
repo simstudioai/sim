@@ -92,6 +92,14 @@ type PodProgress =
   | { state: 'pending'; detail?: string; pullError?: string }
   | { state: 'failed'; error: Error }
 
+function isSandboxContainerRunning(pod: V1Pod): boolean {
+  return Boolean(
+    pod.status?.containerStatuses?.some(
+      (status) => status.name === SANDBOX_CONTAINER_NAME && status.state?.running
+    )
+  )
+}
+
 /**
  * Where a starting pod stands. `failed` when it can no longer become ready: it finished, is being
  * deleted, or a container is stuck on a problem no retry fixes. A transient pull failure stays
@@ -137,11 +145,9 @@ function podProgress(pod: V1Pod, kind: SandboxKind): PodProgress {
       pullError = `${waiting.reason} for ${variable}: ${message}`
     }
   }
-  const sandboxRunning = pod.status?.containerStatuses?.some(
-    (status) => status.name === SANDBOX_CONTAINER_NAME && status.state?.running
-  )
   const baseUrl = agentBaseUrl(pod)
-  if (phase === 'Running' && sandboxRunning && baseUrl) return { state: 'ready', baseUrl }
+  if (phase === 'Running' && isSandboxContainerRunning(pod) && baseUrl)
+    return { state: 'ready', baseUrl }
   const unscheduled = pod.status?.conditions?.find(
     (condition) => condition.type === 'PodScheduled' && condition.status === 'False'
   )
@@ -282,8 +288,8 @@ export async function waitUntilReady(
     if (update.status?.conditions?.some((c) => c.type === 'Initialized' && c.status === 'True')) {
       mark('initializedMs')
     }
+    if (isSandboxContainerRunning(update)) mark('runningMs')
     const progress = podProgress(update, kind)
-    if (progress.state === 'ready') mark('runningMs')
     if (progress.state === 'pending') {
       detail = progress.detail
       pullError = progress.pullError ?? pullError
