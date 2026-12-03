@@ -249,6 +249,7 @@ type SearchProviderSignal =
   | 'slack.file_preview'
 
 const FAILURE_REASONS = [
+  'outbound_admission',
   'provider_validation',
   'provider_access_denied',
   'provider_rate_limited',

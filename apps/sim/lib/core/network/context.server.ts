@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { resolveOutboundRoute } from '@/lib/core/network/config.server'
+import { env } from '@/lib/core/config/env'
+import { isOutboundRoutingEnabled, resolveOutboundRoute } from '@/lib/core/network/config.server'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 
 interface OutboundScope {
@@ -13,6 +14,7 @@ const storage = new AsyncLocalStorage<OutboundScope>()
  * Null means a verified personal workspace or platform operation. Never pass a requested organization.
  */
 export function runWithOutboundOrganization<T>(organizationId: string | null, run: () => T): T {
+  if (!isOutboundRoutingEnabled() && env.OUTBOUND_REQUEST_LIMITS === undefined) return run()
   if (organizationId !== null && (typeof organizationId !== 'string' || !organizationId)) {
     throw new OutboundRoutingError('MISSING_SCOPE')
   }

@@ -1,4 +1,6 @@
+import { getCACertificates, setDefaultCACertificates } from 'node:tls'
 import { readTestRedisUrl } from '@sim/db/testing/test-infrastructure'
+import { networkConfigMock, networkConfigMockFns } from '@sim/testing/mocks/network-config.mock'
 import { generateId } from '@sim/utils/id'
 import Redis from 'ioredis'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -8,6 +10,7 @@ const fixture = vi.hoisted(() => ({
   policy: undefined as string | undefined,
 }))
 vi.mock('@/lib/core/config/redis', () => ({ getRedisClient: () => fixture.client }))
+vi.mock('@/lib/core/network/config.server', () => networkConfigMock)
 vi.mock('@/lib/core/config/env', () => ({
   env: {
     get OUTBOUND_REQUEST_LIMITS() {
@@ -18,6 +21,11 @@ vi.mock('@/lib/core/config/env', () => ({
 
 import { waitForOutboundAdmission } from '@/lib/core/network/admission.server'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
+import { startGatewayTlsFixture } from '@/lib/core/network/gateway-tls.test-helpers'
+import {
+  createPinnedFetchWithDispatcher,
+  secureFetchWithPinnedIP,
+} from '@/lib/core/security/input-validation.server'
 
 describe('organization outbound admission with real Redis', () => {
   const origin = 'https://gitlab.fixture.test'
@@ -40,7 +48,7 @@ describe('organization outbound admission with real Redis', () => {
     const other = generateId()
     fixture.policy = JSON.stringify([
       { organizationId: org, origin, requestsPerMinute: 600 },
-      { organizationId: other, origin, requestsPerMinute: 600 },
+      { organizationId: other, origin, requestsPerMinute: 1 },
     ])
     const started = Date.now()
     const arrivals = await Promise.all(
@@ -56,7 +64,7 @@ describe('organization outbound admission with real Redis', () => {
     )
     expect(Math.max(...arrivals) - started).toBeGreaterThanOrEqual(690)
     await runWithOutboundOrganization(other, () =>
-      waitForOutboundAdmission(origin, AbortSignal.timeout(80))
+      waitForOutboundAdmission(origin, AbortSignal.timeout(2000))
     )
   })
 
@@ -85,5 +93,44 @@ describe('organization outbound admission with real Redis', () => {
     await runWithOutboundOrganization(null, () => waitForOutboundAdmission(origin))
     fixture.policy = '[{"requestsPerMinute":0}]'
     await expect(waitForOutboundAdmission(origin)).rejects.toThrow()
+  })
+
+  it('charges both guarded transports before transmitting over real TLS', async () => {
+    const tls = await startGatewayTlsFixture(['fixture-token'])
+    const trust = getCACertificates('default')
+    const org = generateId()
+    const target = 'https://origin.invalid'
+    const pooled = createPinnedFetchWithDispatcher('1.1.1.1', { profile: 'selfHostedService' })
+    setDefaultCACertificates([...trust, tls.cert])
+    networkConfigMockFns.mockResolveOutboundRoute.mockResolvedValue({
+      kind: 'gateway',
+      gateway: {
+        id: org,
+        organizationId: org,
+        url: `https://127.0.0.1:${tls.proxyPort}`,
+        servername: 'gateway.invalid',
+        token: 'fixture-token',
+        ca: tls.cert,
+      },
+    })
+    fixture.policy = JSON.stringify([{ organizationId: org, origin: target, requestsPerMinute: 1 }])
+    try {
+      await runWithOutboundOrganization(org, async () => {
+        const response = await secureFetchWithPinnedIP(target, '1.1.1.1', {
+          profile: 'selfHostedService',
+          signal: AbortSignal.timeout(5000),
+        })
+        expect(await response.text()).toBe('tls reached')
+        await expect(
+          pooled.fetch(target, { signal: AbortSignal.timeout(100) })
+        ).rejects.toMatchObject({ name: 'TimeoutError' })
+      })
+      expect(tls.origin.requests).toBe(1)
+    } finally {
+      await pooled.dispatcher.destroy()
+      await tls.close()
+      setDefaultCACertificates(trust)
+      networkConfigMockFns.mockResolveOutboundRoute.mockResolvedValue({ kind: 'direct' })
+    }
   })
 })

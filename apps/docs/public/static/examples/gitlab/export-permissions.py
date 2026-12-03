@@ -5,6 +5,7 @@ import argparse
 import csv
 from datetime import date, datetime, timezone
 from email.utils import parsedate_to_datetime
+from http.client import HTTPException
 import io
 import json
 import os
@@ -74,7 +75,7 @@ class GitLab:
                 message = f"GitLab GET {path} failed (HTTP {status}); no export published."
                 if status not in (429, 500, 502, 503, 504) or attempt == 3:
                     raise ExportError(message) from None
-            except (URLError, TimeoutError, OSError) as error:
+            except (URLError, TimeoutError, OSError, HTTPException) as error:
                 message = "GitLab connection failed. Check the host, HTTPS trust, and network access."
                 if attempt == 3 or isinstance(getattr(error, "reason", error), ssl.SSLCertVerificationError):
                     raise ExportError(message) from None

@@ -1047,9 +1047,9 @@ function createValidatedFetch(
 ): { fetch: typeof fetch; dispatcher: OutboundFetchDispatcher } {
   const dispatcher = createOutboundTransport({ ...options, direct })
   const rawFetch = async (url: string, init: UndiciRequestInit): Promise<Response> => {
-    await waitForOutboundAdmission(url, init.signal ?? undefined)
     const selected = await dispatcher.selectDispatcher(url, init.signal ?? undefined)
     if (!selected) throw new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+    await waitForOutboundAdmission(url, init.signal ?? undefined)
     return undiciRequestAsResponse(url, init, selected, options.maxResponseSize)
   }
   return {
@@ -1198,8 +1198,14 @@ export async function secureFetchWithPinnedIP(
     resolvedIP,
     proxyUrl: options.proxyUrl,
   })
-  await waitForOutboundAdmission(url, options.signal)
-  const outboundDispatcher = await transport.selectDispatcher(url, options.signal)
+  let outboundDispatcher: Dispatcher | null
+  try {
+    outboundDispatcher = await transport.selectDispatcher(url, options.signal)
+    await waitForOutboundAdmission(url, options.signal)
+  } catch (error) {
+    await transport.destroy()
+    throw error
+  }
 
   return new Promise((resolve, reject) => {
     const parsed = new URL(url)

@@ -20,8 +20,14 @@ const policiesSchema = z
         .max(2048)
         .url()
         .refine((value) => {
-          const url = new URL(value)
-          return url.protocol === 'https:' && url.origin === value && !url.username && !url.password
+          try {
+            const url = new URL(value)
+            return (
+              url.protocol === 'https:' && url.origin === value && !url.username && !url.password
+            )
+          } catch {
+            return false
+          }
         }),
       requestsPerMinute: z.number().int().min(1).max(60_000),
     })
@@ -42,9 +48,15 @@ return 0
 /** A shared operating budget is exhausted; callers must not retry outside this admission gate. */
 export class OutboundAdmissionError extends Error {
   readonly retryable = false
-  readonly status = 429
-  constructor(readonly retryAfterMs: number) {
-    super('The connection is busy. Try again shortly.')
+  constructor(
+    readonly retryAfterMs: number,
+    readonly status: 429 | 503 = 429
+  ) {
+    super(
+      status === 429
+        ? 'The connection is busy. Try again shortly.'
+        : 'Connection request admission is temporarily unavailable.'
+    )
     this.name = 'OutboundAdmissionError'
   }
 }
@@ -86,7 +98,10 @@ export async function waitForOutboundAdmission(url: string, signal?: AbortSignal
       },
       Math.min(deadlineAt, Date.now() + 5000),
       signal
-    )
+    ).catch(() => {
+      signal?.throwIfAborted()
+      throw new OutboundAdmissionError(1000, 503)
+    })
     signal?.throwIfAborted()
     if (Date.now() >= deadlineAt || wait < 0 || wait >= deadlineAt - Date.now())
       throw new OutboundAdmissionError(Math.max(1000, wait))

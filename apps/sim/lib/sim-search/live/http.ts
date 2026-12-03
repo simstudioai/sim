@@ -129,9 +129,11 @@ export function createNativeClient(input: {
         }).catch((error: unknown) => {
           if (error instanceof OutboundAdmissionError)
             throw new NativeSearchError(
-              'rate_limited',
+              error.status === 429 ? 'rate_limited' : 'unavailable',
               error.message,
-              Math.ceil(error.retryAfterMs / 1000)
+              Math.ceil(error.retryAfterMs / 1000),
+              undefined,
+              'outbound_admission'
             )
           throw error
         })

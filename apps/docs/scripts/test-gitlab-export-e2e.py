@@ -3,6 +3,7 @@
 
 import csv
 from datetime import datetime, timezone
+from email.utils import formatdate
 import json
 import os
 from pathlib import Path
@@ -43,10 +44,18 @@ class GitLabFixture(BaseHTTPRequestHandler):
         if scenario == "denied":
             self.reply(403, {"message": TOKEN})
             return
-        if scenario in ("retry-429", "retry-503", "retry-exhausted") and endpoint.endswith("/members/all"):
+        if scenario in ("retry-429", "retry-503", "retry-date", "retry-exhausted", "retry-truncated") and endpoint.endswith("/members/all"):
             attempts = sum(1 for case, called, _, _ in self.calls if case == scenario and called == endpoint)
             if attempts == 1 or scenario == "retry-exhausted":
-                self.reply(503 if scenario == "retry-503" else 429, {"message": TOKEN}, {"Retry-After": "1"})
+                if scenario == "retry-truncated":
+                    self.send_response(200)
+                    self.send_header("Content-Length", "1000")
+                    self.end_headers()
+                    self.wfile.write(b"[")
+                    self.close_connection = True
+                    return
+                retry_after = formatdate(time.time() + 4, usegmt=True) if scenario == "retry-date" else "2"
+                self.reply(503 if scenario == "retry-503" else 429, {"message": TOKEN}, {"Retry-After": retry_after})
                 return
         if scenario.startswith("group"):
             if endpoint in ("groups/engineering", "groups/7"):
@@ -186,7 +195,7 @@ def run():
                 for scenario, expected_error in [
                     ("success", None), ("numeric-project", None), ("missing-pagination", None),
                     ("issues-only", None), ("paced", None),
-                    ("retry-429", None), ("retry-503", None), ("retry-exhausted", "429"),
+                    ("retry-429", None), ("retry-503", None), ("retry-date", None), ("retry-truncated", None), ("retry-exhausted", "429"),
                     ("unconfirmed-email", None), ("missing-confirmation", None),
                     ("invalid-confirmation", None),
                     ("truncated-membership", "total"), ("changing-total", "changed"),
@@ -254,10 +263,10 @@ process.stdout.write(JSON.stringify({
                             report["pacing"] = {"requests": len(arrivals), "requestsPerMinute": 120,
                                                 "observedSeconds": arrivals[-1] - arrivals[0],
                                                 "minimumSeconds": minimum_span}
-                        if scenario in ("retry-429", "retry-503"):
+                        if scenario in ("retry-429", "retry-503", "retry-date"):
                             arrivals = [arrived for case, endpoint, _, arrived in GitLabFixture.calls
                                         if case == scenario and endpoint.endswith("/members/all")]
-                            assert arrivals[1] - arrivals[0] >= 1, "Ignored provider Retry-After"
+                            assert arrivals[1] - arrivals[0] >= 2, "Ignored provider Retry-After"
                     report["checks"].append({"name": scenario, "passed": True})
                 for scenario in ("group", "group-subgroups", "group-empty-project", "group-outside", "group-failure", "group-member-failure", "group-duplicate-email", "group-changed"):
                     output = root / scenario
