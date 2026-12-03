@@ -34,6 +34,7 @@ import { AuthHeader } from '@/app/(auth)/components'
 import { OAuthConnectLink } from '@/app/credential-groups/enroll/[token]/oauth-reconnect-link'
 import { CredentialGroupOAuthToast } from '@/app/credential-groups/enroll/[token]/oauth-toast'
 import {
+  CredentialGroupLinkActions,
   CredentialGroupPageShell as PageShell,
   UnavailableInvitation,
   WrongAccount,
@@ -83,9 +84,6 @@ function EnrollmentLinkProblem({
   fallbackMessage,
   slackReturnUrl,
 }: EnrollmentLinkProblemProps) {
-  const recovery = slackReturnUrl
-    ? { recoveryHref: slackReturnUrl, recoveryLabel: 'Return to Slack' }
-    : {}
   switch (outcome.kind) {
     case 'wrong_account':
       return (
@@ -93,6 +91,7 @@ function EnrollmentLinkProblem({
           token={token}
           description={`You’re signed in as ${signedInEmail}. This link is for ${outcome.maskedEmail}.`}
           callbackUrl={callbackUrl}
+          slackHref={slackReturnUrl}
         />
       )
     case 'revoked':
@@ -101,7 +100,7 @@ function EnrollmentLinkProblem({
           token={token}
           title='Connection no longer needed'
           message={null}
-          {...recovery}
+          slackHref={slackReturnUrl}
         />
       )
     case 'paused':
@@ -110,7 +109,7 @@ function EnrollmentLinkProblem({
           token={token}
           title='Connections paused'
           message={`${outcome.organizationName || 'Your organization'} isn’t collecting account connections right now.`}
-          {...recovery}
+          slackHref={slackReturnUrl}
         />
       )
     case 'reopen':
@@ -119,8 +118,7 @@ function EnrollmentLinkProblem({
           <SourceCompletion kind='enrollment' id={token} error='unavailable' />
           <div className='au:my-auto au:py-16 au:text-center'>
             <AuthHeader title='Link expired' />
-            <div className='au:mt-6 au:flex au:justify-center au:gap-2'>
-              {slackReturnUrl && <ChipLink href={slackReturnUrl}>Return to Slack</ChipLink>}
+            <CredentialGroupLinkActions slackHref={slackReturnUrl} className='au:mt-6'>
               <ChipLink
                 href={buildCredentialGroupConnectPath({
                   ...outcome.connect,
@@ -130,7 +128,7 @@ function EnrollmentLinkProblem({
               >
                 Start again
               </ChipLink>
-            </div>
+            </CredentialGroupLinkActions>
           </div>
         </PageShell>
       )
@@ -140,13 +138,15 @@ function EnrollmentLinkProblem({
           token={token}
           title={outcome.reason === 'expired' ? 'Link expired' : 'Link no longer active'}
           message={needsNewLinkCopy(outcome)}
-          {...recovery}
+          slackHref={slackReturnUrl}
         />
       )
     case 'unavailable':
-      return <UnavailableInvitation token={token} message={fallbackMessage} {...recovery} />
+      return (
+        <UnavailableInvitation token={token} message={fallbackMessage} slackHref={slackReturnUrl} />
+      )
     case 'unknown':
-      return <UnavailableInvitation token={token} {...recovery} />
+      return <UnavailableInvitation token={token} slackHref={slackReturnUrl} />
   }
 }
 
@@ -154,12 +154,14 @@ interface UnavailableSearchConnectionProps {
   token: string
   returnHref: string
   returnLabel: string
+  slackHref?: string
 }
 
 function UnavailableSearchConnection({
   token,
   returnHref,
   returnLabel,
+  slackHref,
 }: UnavailableSearchConnectionProps) {
   return (
     <PageShell>
@@ -168,9 +170,13 @@ function UnavailableSearchConnection({
         title='Connection unavailable'
         description='Ask an admin to check this source’s connected account settings, then start a new connection.'
       />
-      <div className='au:mt-[var(--auth-group-gap)] au:flex au:justify-end'>
-        <ChipLink href={returnHref}>{returnLabel}</ChipLink>
-      </div>
+      <CredentialGroupLinkActions
+        slackHref={slackHref}
+        align='end'
+        className='au:mt-[var(--auth-group-gap)]'
+      >
+        {!slackHref && <ChipLink href={returnHref}>{returnLabel}</ChipLink>}
+      </CredentialGroupLinkActions>
     </PageShell>
   )
 }
@@ -303,6 +309,7 @@ export default async function CredentialGroupEnrollmentPage({
         token={token}
         returnHref={returnHref}
         returnLabel={returnLabel}
+        slackHref={slackReturnUrl}
       />
     )
 
@@ -326,12 +333,18 @@ export default async function CredentialGroupEnrollmentPage({
         token={token}
         returnHref={returnHref}
         returnLabel={returnLabel}
+        slackHref={slackReturnUrl}
       />
     )
   const visibleOptions = focusedOption ? [focusedOption] : activeOptions
+  const focusedAccounts =
+    focusedOption?.connections.filter((connection) => connection.status !== 'revoked') ?? []
+  // A connect link opened by someone already connected reads as done, not as a fresh ask.
   const focusedConnected =
-    focusedOption?.connections.some((connection) => connection.status === 'connected') &&
-    (returnToSearch || connectedOptionId === focusedOption.id)
+    focusedOption !== undefined &&
+    focusedAccounts.length > 0 &&
+    focusedAccounts.every((connection) => connection.status === 'connected') &&
+    (returnToSearch || focusedReturnTo === 'connect' || connectedOptionId === focusedOption.id)
   const connectedOption = connectedOptionId
     ? activeOptions.find((option) => option.id === connectedOptionId)
     : undefined
@@ -451,21 +464,29 @@ export default async function CredentialGroupEnrollmentPage({
           </div>
         </SettingsSection>
         {focused ? (
-          <div className='au:mt-[var(--auth-group-gap)] au:flex au:justify-end'>
-            <ChipLink href={returnHref} variant={focusedConnected ? 'primary' : undefined}>
-              {returnLabel}
-            </ChipLink>
-          </div>
+          <CredentialGroupLinkActions
+            slackHref={slackReturnUrl}
+            slackPrimary={focusedConnected}
+            align='end'
+            className='au:mt-[var(--auth-group-gap)]'
+          >
+            {!slackReturnUrl && (
+              <ChipLink href={returnHref} variant={focusedConnected ? 'primary' : undefined}>
+                {returnLabel}
+              </ChipLink>
+            )}
+          </CredentialGroupLinkActions>
         ) : (
           <form
             action={`/api/credential-groups/enroll/${token}/complete${slackReturnUrl ? `?${new URLSearchParams({ return: slackReturnUrl })}` : ''}`}
             method='post'
-            className='au:mt-[var(--auth-group-gap)] au:flex au:justify-end au:gap-2'
+            className='au:mt-[var(--auth-group-gap)]'
           >
-            {slackReturnUrl && <ChipLink href={slackReturnUrl}>Return to Slack</ChipLink>}
-            <Chip type='submit' variant='primary' disabled={enrollment.status === 'completed'}>
-              {enrollment.status === 'completed' ? 'Submitted' : 'Submit'}
-            </Chip>
+            <CredentialGroupLinkActions slackHref={slackReturnUrl} align='end'>
+              <Chip type='submit' variant='primary' disabled={enrollment.status === 'completed'}>
+                {enrollment.status === 'completed' ? 'Submitted' : 'Submit'}
+              </Chip>
+            </CredentialGroupLinkActions>
           </form>
         )}
       </div>

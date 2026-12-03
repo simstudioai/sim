@@ -62,7 +62,10 @@ function copyConnectLink(publicId: string, provider: CredentialGroupProvider) {
   void writeTextToClipboard(
     buildCredentialGroupConnectUrl({ publicId, provider: getCredentialGroupProviderId(provider) })
   ).then(
-    () => toast.success('Link copied'),
+    () =>
+      toast.success('Link copied', {
+        description: 'Works for organization members and people you’ve asked to connect.',
+      }),
     () => toast.error('Could not copy the link')
   )
 }

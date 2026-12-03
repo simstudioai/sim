@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AuthLinkButton as ChipLink } from '@sim/auth-ui'
+import { AuthButton as Chip, AuthLinkButton as ChipLink, cn } from '@sim/auth-ui'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { AuthHeader, AuthShell as LogoShell, SupportFooter } from '@/app/(auth)/components'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
@@ -18,6 +18,50 @@ export function CredentialGroupPageShell({ children }: CredentialGroupPageShellP
   )
 }
 
+interface CredentialGroupLinkActionsProps {
+  /** Where "Return to Slack" goes; omitted when the person did not come from Slack. */
+  slackHref?: string
+  /** Makes "Return to Slack" the primary action, for a page with nothing left to do. */
+  slackPrimary?: boolean
+  align?: 'center' | 'end'
+  className?: string
+  children?: ReactNode
+}
+
+/**
+ * The action row of a connect page. "Return to Slack" opens the Slack app, which does nothing
+ * for someone using Slack in a browser, so it always comes with "You can close this tab."
+ */
+export function CredentialGroupLinkActions({
+  slackHref,
+  slackPrimary = false,
+  align = 'center',
+  className,
+  children,
+}: CredentialGroupLinkActionsProps) {
+  return (
+    <div
+      className={cn(
+        'au:flex au:flex-col au:gap-3',
+        align === 'center' ? 'au:items-center' : 'au:items-end',
+        className
+      )}
+    >
+      <div className='au:flex au:gap-2'>
+        {slackHref && (
+          <ChipLink href={slackHref} variant={slackPrimary ? 'primary' : undefined}>
+            Return to Slack
+          </ChipLink>
+        )}
+        {children}
+      </div>
+      {slackHref && (
+        <p className='au:text-[var(--auth-secondary)] au:text-caption'>You can close this tab.</p>
+      )}
+    </div>
+  )
+}
+
 interface UnavailableInvitationProps {
   /** The enrollment token, when the page was opened from one, so a desktop handoff can finish. */
   token?: string
@@ -27,6 +71,8 @@ interface UnavailableInvitationProps {
   message?: string | null
   recoveryHref?: string
   recoveryLabel?: string
+  /** Offered instead of the recovery link when the person came from Slack. */
+  slackHref?: string
 }
 
 /** A terminal state with a title, one line of copy, and one way out. */
@@ -37,6 +83,7 @@ export function UnavailableInvitation({
   message,
   recoveryHref = APP_ENTRY_PATH,
   recoveryLabel = 'Open Sim',
+  slackHref,
 }: UnavailableInvitationProps) {
   return (
     <CredentialGroupPageShell>
@@ -53,9 +100,38 @@ export function UnavailableInvitation({
                   : 'Sign in with the account this invitation was sent to. If the link has expired, ask an organization admin for a new invitation.'))
           }
         />
-        <div className='au:mt-6 au:flex au:justify-center'>
-          <ChipLink href={recoveryHref}>{recoveryLabel}</ChipLink>
-        </div>
+        <CredentialGroupLinkActions slackHref={slackHref} slackPrimary className='au:mt-6'>
+          {!slackHref && <ChipLink href={recoveryHref}>{recoveryLabel}</ChipLink>}
+        </CredentialGroupLinkActions>
+      </div>
+    </CredentialGroupPageShell>
+  )
+}
+
+interface SwitchAccountStateProps {
+  token?: string
+  title: string
+  description: string
+  /** Where to come back to after signing in as someone else. */
+  callbackUrl: string
+  slackHref?: string
+}
+
+function SwitchAccountState({
+  token,
+  title,
+  description,
+  callbackUrl,
+  slackHref,
+}: SwitchAccountStateProps) {
+  return (
+    <CredentialGroupPageShell>
+      {token && <SourceCompletion kind='enrollment' id={token} error='unavailable' />}
+      <div className='au:my-auto au:py-16 au:text-center'>
+        <AuthHeader title={title} description={description} />
+        <CredentialGroupLinkActions slackHref={slackHref} className='au:mt-6'>
+          <SwitchAccount returnTo={callbackUrl} />
+        </CredentialGroupLinkActions>
       </div>
     </CredentialGroupPageShell>
   )
@@ -66,19 +142,160 @@ interface WrongAccountProps {
   description: string
   /** Where to come back to after signing in as someone else. */
   callbackUrl: string
+  slackHref?: string
 }
 
 /** The signed-in person is not the one this link is for; offers to switch accounts. */
-export function WrongAccount({ token, description, callbackUrl }: WrongAccountProps) {
+export function WrongAccount(props: WrongAccountProps) {
+  return <SwitchAccountState title='Wrong account' {...props} />
+}
+
+interface DifferentEmailProps {
+  viewerEmail: string
+  callbackUrl: string
+  slackHref?: string
+}
+
+/**
+ * The link was made for someone else's email. The intended address is never shown: anyone
+ * holding the link could otherwise read it.
+ */
+export function DifferentEmail({ viewerEmail, callbackUrl, slackHref }: DifferentEmailProps) {
+  return (
+    <SwitchAccountState
+      title='Different email'
+      description={`This link was sent to a different email address. You’re signed in as ${viewerEmail}.`}
+      callbackUrl={callbackUrl}
+      slackHref={slackHref}
+    />
+  )
+}
+
+interface NotInvitedProps {
+  integration: string
+  organizationName: string
+  viewerEmail: string
+  callbackUrl: string
+  slackHref?: string
+}
+
+/** The signed-in person was never asked to connect; they may be signed in as someone else. */
+export function NotInvited({
+  integration,
+  organizationName,
+  viewerEmail,
+  callbackUrl,
+  slackHref,
+}: NotInvitedProps) {
+  return (
+    <SwitchAccountState
+      title='No connection requested'
+      description={`You’re signed in as ${viewerEmail}. You haven’t been asked to connect ${integration}. Ask an admin of ${organizationName} for a request.`}
+      callbackUrl={callbackUrl}
+      slackHref={slackHref}
+    />
+  )
+}
+
+interface RequestExpiredProps {
+  organizationName: string
+  slackHref?: string
+}
+
+/** A request nobody accepted in time; only an admin or the workflow asking again renews it. */
+export function RequestExpired({ organizationName, slackHref }: RequestExpiredProps) {
+  return (
+    <UnavailableInvitation
+      title='Request expired'
+      message={`This request expired. Ask an admin of ${organizationName} for a new one.`}
+      slackHref={slackHref}
+    />
+  )
+}
+
+interface VerifyEmailProps {
+  verifyHref: string
+}
+
+export function VerifyEmail({ verifyHref }: VerifyEmailProps) {
+  return (
+    <UnavailableInvitation
+      title='Verify your email'
+      message='Verify your Sim email address before connecting your account.'
+      recoveryHref={verifyHref}
+      recoveryLabel='Verify email'
+    />
+  )
+}
+
+interface ConnectConfirmProps {
+  integration: string
+  organizationName: string
+  /** The same-origin POST that starts the connection; the page itself never writes. */
+  action: string
+  slackHref?: string
+}
+
+/**
+ * One button that starts the connection. A POST rather than a link, so unfurlers and
+ * prefetchers, which only follow GETs, never enroll anyone or mint a link.
+ */
+export function ConnectConfirm({
+  integration,
+  organizationName,
+  action,
+  slackHref,
+}: ConnectConfirmProps) {
   return (
     <CredentialGroupPageShell>
-      {token && <SourceCompletion kind='enrollment' id={token} error='unavailable' />}
-      <div className='au:my-auto au:py-16 au:text-center'>
-        <AuthHeader title='Wrong account' description={description} />
-        <div className='au:mt-6 au:flex au:justify-center'>
-          <SwitchAccount returnTo={callbackUrl} />
-        </div>
+      <AuthHeader
+        title={`Connect your ${integration} account`}
+        description={`For ${organizationName}`}
+      />
+      <form action={action} method='post' className='au:mt-[var(--auth-group-gap)]'>
+        <CredentialGroupLinkActions slackHref={slackHref}>
+          <Chip type='submit' variant='primary'>
+            Connect {integration}
+          </Chip>
+        </CredentialGroupLinkActions>
+      </form>
+    </CredentialGroupPageShell>
+  )
+}
+
+interface ChooseConnectOptionProps {
+  integration: string
+  organizationName: string
+  options: Array<{ id: string; label: string; href: string }>
+  slackHref?: string
+}
+
+/** The organization collects more than one account for the integration; the person picks one. */
+export function ChooseConnectOption({
+  integration,
+  organizationName,
+  options,
+  slackHref,
+}: ChooseConnectOptionProps) {
+  return (
+    <CredentialGroupPageShell>
+      <AuthHeader
+        title={`Connect your ${integration} account`}
+        description={`${organizationName} collects more than one ${integration} account. Choose which to connect.`}
+      />
+      <div className='au:mt-[var(--auth-group-gap)] au:flex au:flex-col au:gap-2'>
+        {options.map((option) => (
+          <ChipLink key={option.id} href={option.href}>
+            {option.label}
+          </ChipLink>
+        ))}
       </div>
+      {slackHref && (
+        <CredentialGroupLinkActions
+          slackHref={slackHref}
+          className='au:mt-[var(--auth-group-gap)]'
+        />
+      )}
     </CredentialGroupPageShell>
   )
 }

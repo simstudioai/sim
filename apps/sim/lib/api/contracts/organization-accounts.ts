@@ -226,6 +226,8 @@ export const getOrganizationConnectionRequestPolicyContract = defineRouteContrac
       /** `0` while no policy was ever saved, which means requests are off. */
       revision: z.number().int().nonnegative(),
       policy: storedConnectionRequestPolicySchema.nullable(),
+      /** False when a turned-on policy allows nothing that still exists, so no request can pass. */
+      inEffect: z.boolean(),
       workspaces: z
         .array(z.object({ id: workspaceIdSchema, name: z.string().max(256) }))
         .max(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT),

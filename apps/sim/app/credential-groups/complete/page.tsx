@@ -6,6 +6,7 @@ import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { AuthHeader, AuthShell } from '@/app/(auth)/components'
 import { CredentialGroupCompletionHandoff } from '@/app/credential-groups/complete/completion-handoff'
 import { resolveCredentialGroupCompletionView } from '@/app/credential-groups/complete/completion-view'
+import { CredentialGroupLinkActions } from '@/app/credential-groups/link-states'
 
 interface CredentialGroupCompletePageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -45,11 +46,6 @@ export default async function CredentialGroupCompletePage({
         {integrationsHref ? (error ? 'Try again' : 'Return to Integrations') : 'Open Sim'}
       </ChipLink>
     ) : null
-  const slackLink = slackReturnHref ? (
-    <ChipLink href={slackReturnHref} variant={error ? undefined : 'primary'}>
-      Return to Slack
-    </ChipLink>
-  ) : null
   return (
     <AuthShell>
       {completionId && (
@@ -70,11 +66,14 @@ export default async function CredentialGroupCompletePage({
               : 'Your accounts are ready to use. You can close this tab.')
         }
       />
-      {(appLink || slackLink) && (
-        <div className='au:mt-6 au:flex au:justify-center au:gap-2'>
+      {(appLink || slackReturnHref) && (
+        <CredentialGroupLinkActions
+          slackHref={slackReturnHref}
+          slackPrimary={!error}
+          className='au:mt-6'
+        >
           {appLink}
-          {slackLink}
-        </div>
+        </CredentialGroupLinkActions>
       )}
     </AuthShell>
   )

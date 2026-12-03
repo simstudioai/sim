@@ -1,4 +1,3 @@
-import { AuthButton as Chip, AuthLinkButton as ChipLink } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -14,10 +13,12 @@ import {
   isCredentialGroupConnectUserRateLimited,
 } from '@/lib/credential-groups/rate-limit'
 import { resolveCredentialGroupConnectReturnUrl } from '@/lib/credential-groups/return-url'
-import { AuthHeader } from '@/app/(auth)/components'
 import {
-  CredentialGroupPageShell,
+  ChooseConnectOption,
+  ConnectConfirm,
+  NotInvited,
   UnavailableInvitation,
+  VerifyEmail,
   WrongAccount,
 } from '@/app/credential-groups/link-states'
 
@@ -66,9 +67,6 @@ export default async function CredentialGroupConnectPage({
   const optionId = getSearchParam(query, 'optionId')
   const returnValue = getSearchParam(query, 'return')
   const slackReturnHref = resolveCredentialGroupConnectReturnUrl(returnValue)
-  const recovery = slackReturnHref
-    ? { recoveryHref: slackReturnHref, recoveryLabel: 'Return to Slack' }
-    : {}
 
   const limited = await enforcePublicCredentialGroupIpRateLimit(
     { headers: await headers() },
@@ -76,7 +74,11 @@ export default async function CredentialGroupConnectPage({
   )
   if (limited) return <UnavailableInvitation rateLimited />
   const unavailable = (
-    <UnavailableInvitation title='Link unavailable' message={UNAVAILABLE_MESSAGE} {...recovery} />
+    <UnavailableInvitation
+      title='Link unavailable'
+      message={UNAVAILABLE_MESSAGE}
+      slackHref={slackReturnHref}
+    />
   )
   if (!publicId || publicId.length > 128 || !provider || provider.length > 128) return unavailable
 
@@ -85,14 +87,7 @@ export default async function CredentialGroupConnectPage({
   const session = await getSession()
   if (!session?.user) redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
   if (!session.user.emailVerified)
-    return (
-      <UnavailableInvitation
-        title='Verify your email'
-        message='Verify your Sim email address before connecting your account.'
-        recoveryHref={`/verify?redirectAfter=${encodeURIComponent(callbackUrl)}`}
-        recoveryLabel='Verify email'
-      />
-    )
+    return <VerifyEmail verifyHref={`/verify?redirectAfter=${encodeURIComponent(callbackUrl)}`} />
   if (await isCredentialGroupConnectUserRateLimited(session.user.id))
     return <UnavailableInvitation rateLimited />
 
@@ -117,67 +112,56 @@ export default async function CredentialGroupConnectPage({
         <WrongAccount
           description={`You’re signed in as ${session.user.email}. ${target.organizationName} asked ${target.maskedEmail} to connect.`}
           callbackUrl={callbackUrl}
+          slackHref={slackReturnHref}
         />
       )
     case 'confirm_self_enrollment': {
-      const integration = getCredentialGroupProviderService(target.provider).name
       const confirmQuery = new URLSearchParams({ provider, optionId: target.optionId })
       if (returnValue) confirmQuery.set('return', returnValue)
       return (
-        <CredentialGroupPageShell>
-          <AuthHeader title={`Connect your ${integration} account`} />
-          <form
-            action={`/api/credential-groups/connect/${encodeURIComponent(publicId)}?${confirmQuery}`}
-            method='post'
-            className='au:mt-[var(--auth-group-gap)] au:flex au:justify-center'
-          >
-            <Chip type='submit' variant='primary'>
-              Connect {integration}
-            </Chip>
-          </form>
-        </CredentialGroupPageShell>
-      )
-    }
-    case 'not_invited': {
-      const integration = getCredentialGroupProviderService(target.provider).name
-      return (
-        <UnavailableInvitation
-          title='No connection requested'
-          message={`You haven’t been asked to connect ${integration}. Ask an admin of ${target.organizationName} for a request.`}
-          {...recovery}
+        <ConnectConfirm
+          integration={getCredentialGroupProviderService(target.provider).name}
+          organizationName={target.organizationName}
+          action={`/api/credential-groups/connect/${encodeURIComponent(publicId)}?${confirmQuery}`}
+          slackHref={slackReturnHref}
         />
       )
     }
+    case 'not_invited':
+      return (
+        <NotInvited
+          integration={getCredentialGroupProviderService(target.provider).name}
+          organizationName={target.organizationName}
+          viewerEmail={session.user.email}
+          callbackUrl={callbackUrl}
+          slackHref={slackReturnHref}
+        />
+      )
     case 'revoked':
       return (
-        <UnavailableInvitation title='Connection no longer needed' message={null} {...recovery} />
+        <UnavailableInvitation
+          title='Connection no longer needed'
+          message={null}
+          slackHref={slackReturnHref}
+        />
       )
-    case 'choose_option': {
-      const integration = getCredentialGroupProviderService(target.provider).name
+    case 'choose_option':
       return (
-        <CredentialGroupPageShell>
-          <AuthHeader
-            title={`Connect your ${integration} account`}
-            description={`${target.organizationName} collects more than one ${integration} account. Choose which to connect.`}
-          />
-          <div className='au:mt-[var(--auth-group-gap)] au:flex au:flex-col au:gap-2'>
-            {target.options.map((option) => (
-              <ChipLink
-                key={option.id}
-                href={buildCredentialGroupConnectPath({
-                  publicId,
-                  provider,
-                  optionId: option.id,
-                  returnValue,
-                })}
-              >
-                {option.label}
-              </ChipLink>
-            ))}
-          </div>
-        </CredentialGroupPageShell>
+        <ChooseConnectOption
+          integration={getCredentialGroupProviderService(target.provider).name}
+          organizationName={target.organizationName}
+          options={target.options.map((option) => ({
+            ...option,
+            href: buildCredentialGroupConnectPath({
+              publicId,
+              provider,
+              optionId: option.id,
+              returnValue,
+            }),
+          }))}
+          slackHref={slackReturnHref}
+        />
       )
-    }
     case 'unavailable':
       return unavailable
   }

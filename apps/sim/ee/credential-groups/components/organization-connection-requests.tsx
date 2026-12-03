@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import {
+  Badge,
   Chip,
   ChipDropdown,
   ChipModal,
@@ -10,10 +11,13 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  Label,
+  Skeleton,
   Switch,
   toast,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
+import { isApiClientError } from '@/lib/api/client/errors'
 import type { OrganizationConnectionRequestPolicyState } from '@/lib/api/contracts/organization-accounts'
 import {
   CONNECTION_REQUEST_DAILY_LIMIT_DEFAULT,
@@ -21,6 +25,7 @@ import {
   connectionRequestPolicySchema,
   FREE_MAIL_DOMAINS,
   normalizeConnectionRequestList,
+  storedConnectionRequestPolicySchema,
 } from '@/lib/credential-groups/connection-request-policy'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
@@ -32,15 +37,20 @@ import {
 
 type Policy = NonNullable<OrganizationConnectionRequestPolicyState['policy']>
 const ALL_WORKSPACES = 'all'
+const ALL_WORKSPACES_LABEL = 'All allowed workspaces'
 const SECTION_LABEL = 'Workflow connection requests'
 const TOGGLE_LABEL = 'Allow workflow requests'
+
+/** Whether the policy could be turned on as it stands, or still needs the admin to fill it in. */
+const canEnable = (policy: Policy) =>
+  connectionRequestPolicySchema.safeParse({ ...policy, enabled: true }).success
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
 function summarize(policy: Policy): string {
   return [
     policy.workspaces.mode === 'all'
-      ? 'All workspaces'
+      ? ALL_WORKSPACES_LABEL
       : plural(policy.workspaces.workspaceIds.length, 'workspace'),
     policy.emailDomains.join(', '),
     plural(policy.providers.length, 'integration'),
@@ -60,6 +70,7 @@ export function OrganizationConnectionRequests({
   const state = useOrganizationConnectionRequestPolicy(organizationId)
   const update = useUpdateOrganizationConnectionRequestPolicy()
   const [editing, setEditing] = useState(false)
+  const toggleId = useId()
 
   if (state.error)
     return (
@@ -73,8 +84,18 @@ export function OrganizationConnectionRequests({
         />
       </SettingsSection>
     )
-  if (!state.data) return null
-  const { policy, revision } = state.data
+  if (!state.data)
+    return (
+      <SettingsSection label={SECTION_LABEL}>
+        <Skeleton className='h-[52px] w-full rounded-lg' />
+      </SettingsSection>
+    )
+  const { policy, revision, inEffect } = state.data
+
+  const openEditor = () => {
+    update.reset()
+    setEditing(true)
+  }
 
   const save = async (next: Policy) => {
     try {
@@ -82,7 +103,13 @@ export function OrganizationConnectionRequests({
       setEditing(false)
       toast.success('Connection requests updated')
     } catch (error) {
-      /** The open modal shows the error itself; only the header switch needs a toast. */
+      if (editing && isApiClientError(error) && error.status === 409) {
+        setEditing(false)
+        update.reset()
+        toast.error('Someone else changed these settings. Reopen to review.')
+        return
+      }
+      // The open modal shows other errors itself; only the header switch needs a toast.
       if (!editing) toast.error(getErrorMessage(error, 'Could not update connection requests'))
     }
   }
@@ -90,31 +117,31 @@ export function OrganizationConnectionRequests({
   return (
     <SettingsSection label={SECTION_LABEL}>
       <SettingsResourceRow
-        title={TOGGLE_LABEL}
+        title={<Label htmlFor={toggleId}>{TOGGLE_LABEL}</Label>}
         description={policy ? summarize(policy) : undefined}
+        badge={
+          policy?.enabled && !inEffect ? (
+            <Badge variant='amber' size='sm' dot>
+              Not in effect
+            </Badge>
+          ) : undefined
+        }
         trailing={
           <div className='flex items-center gap-2'>
             {policy && (
-              <Chip
-                disabled={update.isPending}
-                onClick={() => {
-                  update.reset()
-                  setEditing(true)
-                }}
-              >
+              <Chip disabled={update.isPending} onClick={openEditor}>
                 Edit
               </Chip>
             )}
             <Switch
-              aria-label={TOGGLE_LABEL}
+              id={toggleId}
               checked={policy?.enabled ?? false}
               disabled={update.isPending}
               onCheckedChange={(checked) => {
-                if (policy) void save({ ...policy, enabled: checked })
-                else if (checked) {
-                  update.reset()
-                  setEditing(true)
-                }
+                if (!checked) {
+                  if (policy) void save({ ...policy, enabled: false })
+                } else if (policy && canEnable(policy)) void save({ ...policy, enabled: true })
+                else openEditor()
               }}
             />
           </div>
@@ -159,9 +186,11 @@ function ConnectionRequestPolicyModal({
   )
   const [sendEmail, setSendEmail] = useState(initial?.sendEmail ?? true)
 
-  const emailDomains = normalizeConnectionRequestList(
-    domains.split(',').map((domain) => domain.trim().replace(/^@/, ''))
-  )
+  const enteredDomains = domains.split(',').map((domain) => domain.trim().replace(/^@/, ''))
+  const emailDomains = normalizeConnectionRequestList(enteredDomains)
+  const domainsError =
+    storedConnectionRequestPolicySchema.shape.emailDomains.safeParse(enteredDomains).error
+      ?.issues[0]?.message
   const freeMailDomains = emailDomains.filter((domain) => FREE_MAIL_DOMAINS.has(domain))
   const limit = Number(dailyLimit)
   const limitValid =
@@ -174,8 +203,8 @@ function ConnectionRequestPolicyModal({
     dailyLimit: limit,
     sendEmail,
   }
-  /** Held to the rules of an enabled policy either way, so a saved draft can be turned on. */
-  const valid = connectionRequestPolicySchema.safeParse({ ...draft, enabled: true }).success
+  // Held to the rules of an enabled policy either way, so a saved draft can be turned on.
+  const valid = canEnable(draft)
 
   return (
     <ChipModal
@@ -194,7 +223,7 @@ function ConnectionRequestPolicyModal({
             <ChipDropdown
               multiple
               options={[
-                { value: ALL_WORKSPACES, label: 'All workspaces' },
+                { value: ALL_WORKSPACES, label: ALL_WORKSPACES_LABEL },
                 ...state.workspaces.map((workspace) => ({
                   value: workspace.id,
                   label: workspace.name,
@@ -234,11 +263,18 @@ function ConnectionRequestPolicyModal({
           hint={
             freeMailDomains.length
               ? `Anyone with a ${freeMailDomains.join(', ')} address could be asked`
-              : "Exact domains only; subdomains aren't included"
+              : "Comma-separated. Exact domains only; subdomains aren't included"
           }
+          error={domainsError}
           disabled={disabled}
         />
-        <ChipModalField type='custom' title='Integrations' required submitOnEnter={false}>
+        <ChipModalField
+          type='custom'
+          title='Integrations'
+          required
+          submitOnEnter={false}
+          error={state.providers.length ? undefined : 'Add an integration first'}
+        >
           {(aria) => (
             <ChipDropdown
               multiple
@@ -268,7 +304,7 @@ function ConnectionRequestPolicyModal({
           value={dailyLimit}
           onChange={setDailyLimit}
           inputMode='numeric'
-          hint='Across all workspaces, including reminders'
+          hint='Counts every workflow request for a new person each day'
           error={
             dailyLimit && !limitValid
               ? `Enter a number from 1 to ${CONNECTION_REQUEST_DAILY_LIMIT_MAX}`

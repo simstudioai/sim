@@ -137,6 +137,10 @@ export const credentialGroupEnrollmentMcpConnectionSchema = z.object({
 })
 
 export const credentialGroupEnrollmentDetailSchema = credentialGroupEnrollmentSchema.extend({
+  /** A workflow asked this person to connect, rather than an admin. */
+  requestedByWorkflow: z.boolean(),
+  /** Sim emailed this person a request at least once. */
+  emailed: z.boolean(),
   connections: z
     .array(credentialGroupEnrollmentConnectionSchema)
     .max((CREDENTIAL_GROUP_PROVIDER_IDS.length + 1) * 3),
