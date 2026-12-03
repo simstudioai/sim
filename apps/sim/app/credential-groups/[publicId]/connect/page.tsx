@@ -13,6 +13,7 @@ import {
   enforcePublicCredentialGroupIpRateLimit,
   isCredentialGroupConnectUserRateLimited,
 } from '@/lib/credential-groups/rate-limit'
+import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-url'
 import { AuthHeader } from '@/app/(auth)/components'
 import {
   CredentialGroupPageShell,
@@ -49,6 +50,15 @@ const UNAVAILABLE_MESSAGE =
   'This link isn’t available. Ask whoever sent it to check it’s still set up.'
 
 /**
+ * Where a dead end sends the person back to: `return=slack` is the Slack app, and any other value
+ * must pass the Slack allowlist. Rendered only as a link the person clicks.
+ */
+function resolveSlackReturnHref(returnValue: string | undefined): string | undefined {
+  if (!returnValue) return undefined
+  return parseCredentialGroupReturnUrl(returnValue === 'slack' ? 'slack://open' : returnValue)?.href
+}
+
+/**
  * The secret-free link a workflow shows when someone has not connected an account yet. Signs the
  * person in, resolves their own enrollment, and hands off to the enrollment page with a
  * short-lived link focused on the one account asked for. Link unfurlers and prefetchers are never
@@ -64,6 +74,10 @@ export default async function CredentialGroupConnectPage({
   const provider = getSearchParam(query, 'provider')
   const optionId = getSearchParam(query, 'optionId')
   const returnValue = getSearchParam(query, 'return')
+  const slackReturnHref = resolveSlackReturnHref(returnValue)
+  const recovery = slackReturnHref
+    ? { recoveryHref: slackReturnHref, recoveryLabel: 'Return to Slack' }
+    : {}
 
   const limited = await enforcePublicCredentialGroupIpRateLimit(
     { headers: await headers() },
@@ -71,7 +85,9 @@ export default async function CredentialGroupConnectPage({
   )
   if (limited) return <UnavailableInvitation rateLimited />
   if (!publicId || publicId.length > 128 || !provider || provider.length > 128)
-    return <UnavailableInvitation title='Link unavailable' message={UNAVAILABLE_MESSAGE} />
+    return (
+      <UnavailableInvitation title='Link unavailable' message={UNAVAILABLE_MESSAGE} {...recovery} />
+    )
 
   const callbackUrl = buildCredentialGroupConnectPath({ publicId, provider, optionId, returnValue })
 
@@ -115,11 +131,11 @@ export default async function CredentialGroupConnectPage({
       if (returnValue) confirmQuery.set('return', returnValue)
       return (
         <CredentialGroupPageShell>
-          <AuthHeader title={`Connect ${integration} to ${target.organizationName}`} />
+          <AuthHeader title={`Connect your ${integration} account`} />
           <form
             action={`/api/credential-groups/connect/${encodeURIComponent(publicId)}?${confirmQuery}`}
             method='post'
-            className='au:mt-[var(--auth-group-gap)] au:flex au:justify-end'
+            className='au:mt-[var(--auth-group-gap)] au:flex au:justify-center'
           >
             <Chip type='submit' variant='primary'>
               Connect {integration}
@@ -133,12 +149,15 @@ export default async function CredentialGroupConnectPage({
       return (
         <UnavailableInvitation
           title='No connection requested'
-          message={`You haven’t been asked to connect ${integration} for ${target.organizationName}. Ask an admin of ${target.organizationName} to send you a request.`}
+          message={`You haven’t been asked to connect ${integration}. Ask an admin of ${target.organizationName} for a request.`}
+          {...recovery}
         />
       )
     }
     case 'revoked':
-      return <UnavailableInvitation title='Connection no longer needed' message={null} />
+      return (
+        <UnavailableInvitation title='Connection no longer needed' message={null} {...recovery} />
+      )
     case 'choose_option': {
       const integration = getCredentialGroupProviderService(target.provider).name
       return (
@@ -166,6 +185,12 @@ export default async function CredentialGroupConnectPage({
       )
     }
     case 'unavailable':
-      return <UnavailableInvitation title='Link unavailable' message={UNAVAILABLE_MESSAGE} />
+      return (
+        <UnavailableInvitation
+          title='Link unavailable'
+          message={UNAVAILABLE_MESSAGE}
+          {...recovery}
+        />
+      )
   }
 }

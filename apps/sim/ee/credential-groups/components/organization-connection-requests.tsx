@@ -31,8 +31,8 @@ import {
 
 type Policy = NonNullable<OrganizationConnectionRequestPolicyState['policy']>
 const ALL_WORKSPACES = 'all'
-const SECTION_LABEL = 'Connection requests from workflows'
-const TOGGLE_LABEL = 'Let workflows request connections'
+const SECTION_LABEL = 'Workflow connection requests'
+const TOGGLE_LABEL = 'Allow workflow requests'
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
@@ -184,7 +184,7 @@ function ConnectionRequestPolicyModal({
             <ChipDropdown
               multiple
               options={[
-                { value: ALL_WORKSPACES, label: 'All allowed workspaces' },
+                { value: ALL_WORKSPACES, label: 'All workspaces' },
                 ...state.workspaces.map((workspace) => ({
                   value: workspace.id,
                   label: workspace.name,
@@ -222,13 +222,9 @@ function ConnectionRequestPolicyModal({
           onChange={setDomains}
           placeholder='example.com'
           hint={
-            freeMailDomains.length ? (
-              <span className='text-[var(--warning)]'>
-                Anyone with a {freeMailDomains.join(', ')} address could be asked
-              </span>
-            ) : (
-              "Exact domains only; subdomains aren't included"
-            )
+            freeMailDomains.length
+              ? `Anyone with a ${freeMailDomains.join(', ')} address could be asked`
+              : "Exact domains only; subdomains aren't included"
           }
           disabled={disabled}
         />

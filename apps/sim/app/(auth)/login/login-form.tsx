@@ -442,7 +442,7 @@ export default function LoginPage({
     <>
       <div className='au:space-y-[var(--auth-group-gap)]'>
         {connectFlow ? (
-          <AuthHeader title='Sign in to connect your accounts' />
+          <AuthHeader title='Sign in to connect your account' />
         ) : (
           <AuthHeader title='Sign in' description='Welcome back to Sim.' />
         )}

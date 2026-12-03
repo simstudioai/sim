@@ -54,6 +54,8 @@ interface EnrollmentLinkProblemProps {
   signedInEmail: string
   callbackUrl: string
   fallbackMessage?: string
+  /** An allowlisted Slack destination, offered as the way out of a dead end. */
+  slackReturnUrl?: string
 }
 
 function needsNewLinkCopy(
@@ -72,7 +74,11 @@ function EnrollmentLinkProblem({
   signedInEmail,
   callbackUrl,
   fallbackMessage,
+  slackReturnUrl,
 }: EnrollmentLinkProblemProps) {
+  const recovery = slackReturnUrl
+    ? { recoveryHref: slackReturnUrl, recoveryLabel: 'Return to Slack' }
+    : {}
   const organizationName =
     'organizationName' in outcome && outcome.organizationName
       ? outcome.organizationName
@@ -88,7 +94,12 @@ function EnrollmentLinkProblem({
       )
     case 'revoked':
       return (
-        <UnavailableInvitation token={token} title='Connection no longer needed' message={null} />
+        <UnavailableInvitation
+          token={token}
+          title='Connection no longer needed'
+          message={null}
+          {...recovery}
+        />
       )
     case 'paused':
       return (
@@ -96,6 +107,7 @@ function EnrollmentLinkProblem({
           token={token}
           title='Connections paused'
           message={`${organizationName} isn’t collecting account connections right now.`}
+          {...recovery}
         />
       )
     case 'needs_new_link':
@@ -104,12 +116,13 @@ function EnrollmentLinkProblem({
           token={token}
           title={outcome.reason === 'expired' ? 'Link expired' : 'Link no longer active'}
           message={needsNewLinkCopy(outcome)}
+          {...recovery}
         />
       )
     case 'unavailable':
-      return <UnavailableInvitation token={token} message={fallbackMessage} />
+      return <UnavailableInvitation token={token} message={fallbackMessage} {...recovery} />
     case 'unknown':
-      return <UnavailableInvitation token={token} />
+      return <UnavailableInvitation token={token} {...recovery} />
   }
 }
 
@@ -207,6 +220,7 @@ export default async function CredentialGroupEnrollmentPage({
       signedInEmail={signedInUser.email}
       callbackUrl={callbackUrl}
       fallbackMessage={fallbackMessage}
+      slackReturnUrl={slackReturnUrl}
     />
   )
   const principal = await authenticateCredentialGroupEnrollment(token)

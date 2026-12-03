@@ -7,18 +7,25 @@ import { AuthHeader, AuthShell } from '@/app/(auth)/components'
 import { CredentialGroupCompletionHandoff } from '@/app/credential-groups/complete/completion-handoff'
 import { resolveCredentialGroupCompletionView } from '@/app/credential-groups/complete/completion-view'
 
-export const metadata: Metadata = {
-  title: 'Accounts connected',
-  robots: { index: false, follow: false },
+interface CredentialGroupCompletePageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}
+
+export async function generateMetadata({
+  searchParams,
+}: CredentialGroupCompletePageProps): Promise<Metadata> {
+  const { oauth } = await searchParams
+  return {
+    title: oauth === undefined ? 'Accounts connected' : 'Account not connected',
+    robots: { index: false, follow: false },
+  }
 }
 
 export const dynamic = 'force-dynamic'
 
 export default async function CredentialGroupCompletePage({
   searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>
-}) {
+}: CredentialGroupCompletePageProps) {
   const session = await getSession()
   const { failure, completionId, integrationsHref, slackReturnHref } =
     await resolveCredentialGroupCompletionView({
@@ -26,15 +33,21 @@ export default async function CredentialGroupCompletePage({
       userId: session?.user.id,
     })
   const error = failure ? CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES[failure] : undefined
-  /** Rendered only as links the person clicks: no automatic hop to an external scheme. */
+  /**
+   * Rendered only as links the person clicks: no automatic hop to an external scheme. After a
+   * failure, Integrations is where the connection started, so it is the way to try again.
+   */
   const appLink =
     error || integrationsHref ? (
-      <ChipLink href={integrationsHref ?? APP_ENTRY_PATH}>
-        {integrationsHref ? 'Return to Integrations' : 'Open Sim'}
+      <ChipLink
+        href={integrationsHref ?? APP_ENTRY_PATH}
+        variant={error && integrationsHref ? 'primary' : undefined}
+      >
+        {integrationsHref ? (error ? 'Try again' : 'Return to Integrations') : 'Open Sim'}
       </ChipLink>
     ) : null
   const slackLink = slackReturnHref ? (
-    <ChipLink href={slackReturnHref} variant='primary'>
+    <ChipLink href={slackReturnHref} variant={error ? undefined : 'primary'}>
       Return to Slack
     </ChipLink>
   ) : null
@@ -51,9 +64,11 @@ export default async function CredentialGroupCompletePage({
         title={error ? 'Account not connected' : 'Accounts connected'}
         description={
           error ??
-          (integrationsHref
-            ? 'Returning to Integrations.'
-            : 'Your accounts are ready to use. You can close this tab.')
+          (slackReturnHref
+            ? 'Return to Slack to continue.'
+            : integrationsHref
+              ? 'Returning to Integrations.'
+              : 'Your accounts are ready to use. You can close this tab.')
         }
       />
       {(appLink || slackLink) && (

@@ -24,16 +24,16 @@ export const CredentialBlock: BlockConfig = {
   description:
     'Select credentials, find organization accounts and MCP connections, or ask people to connect',
   longDescription:
-    'Select workspace OAuth credentials or find and list organization accounts in an allowlisted workspace. List Organization Accounts discovers connected accounts by provider without requiring an email. An optional exact enrollment email narrows the list. Only active accounts for integrations allowed in the executing workspace are returned; disconnected accounts are excluded. Results are paginated using hasMore and nextCursor. Get Connection Status reports whether a person has connected an integration and returns a link they can open to connect it. Request Connection asks them to connect, when an organization admin allows workflow connection requests. Manage invitations in organization settings.',
+    'Select workspace OAuth credentials or find and list organization accounts in an allowlisted workspace. List Organization Accounts discovers connected accounts by integration without requiring an email. An optional exact enrollment email narrows the list. Only active accounts for integrations allowed in the executing workspace are returned; disconnected accounts are excluded. Results are paginated using hasMore and nextCursor. Get Connection Status reports whether a person has connected an integration and returns a link they can open to connect it. Request Connection asks them to connect, when an organization admin allows workflow connection requests. Manage invitations in organization settings.',
   bestPractices: `
   - Use "Select Credential" to define an OAuth credential once and reference <CredentialBlock.credentialId> in multiple downstream blocks instead of repeating credential IDs.
   - Use "List Credentials" with a ForEach loop to iterate over all OAuth accounts (e.g. all Gmail accounts).
-  - Use the Provider filter to narrow results to specific services (e.g. Gmail, Slack).
-  - Use "List Organization Accounts" with Providers selected and Email blank to discover all accessible accounts for those integrations.
+  - Use the Integrations filter to narrow results to specific services (e.g. Gmail, Slack).
+  - Use "List Organization Accounts" with Integrations selected and Email blank to discover all accessible accounts for those integrations.
   - Organization lists return one page at a time. While hasMore is true, pass nextCursor as Cursor with the same filters to get every matching account.
-  - "Find Organization Account" requires an exact enrollment email and provider, and returns that person's first connected account for the provider, or fails if there is none. Use "List Organization Accounts" to reach their other accounts.
-  - Use "Get Connection Status" before acting for a person: when connected is false, show them connectUrl (for example as a Slack button). The status is only connected, not_connected, or needs_reconnect.
-  - Use "Request Connection" to also notify the person, when organization settings allow workflow connection requests for that email domain and integration. It returns the same result whatever the person's state.
+  - "Find Organization Account" requires an exact enrollment email and integration, and returns that person's first connected account for the integration, or fails if there is none. Use "List Organization Accounts" to reach their other accounts.
+  - Use "Get Connection Status" before acting for a person. When connected is false, call "Request Connection" first (or make sure an admin invited the person), then show connectUrl, for example as a Slack button. The status is only connected, not_connected, or needs_reconnect.
+  - "Request Connection" works when organization settings allow workflow connection requests for that email domain and integration. It returns the same result whatever the person's state.
   - Outputs contain account identities and credential references, never secret values.
   - To switch credentials across environments, replace the single Credential block rather than updating every downstream block.
   `,
@@ -93,7 +93,7 @@ export const CredentialBlock: BlockConfig = {
     },
     {
       id: 'providerFilter',
-      title: 'Provider',
+      title: 'Integrations',
       type: 'dropdown',
       selectorKey: 'workspace.credentialProviders',
       multiSelect: true,
@@ -121,7 +121,7 @@ export const CredentialBlock: BlockConfig = {
     },
     {
       id: 'organizationProvider',
-      title: 'Provider',
+      title: 'Integration',
       type: 'dropdown',
       selectorKey: 'workspace.credentialGroupProviders',
       condition: {
@@ -132,9 +132,9 @@ export const CredentialBlock: BlockConfig = {
     },
     {
       id: 'organizationProviders',
-      title: 'Providers',
+      title: 'Integrations',
       type: 'dropdown',
-      placeholder: 'All allowed providers',
+      placeholder: 'All allowed integrations',
       emptyIsValid: true,
       multiSelect: true,
       selectorKey: 'workspace.credentialGroupProviders',
@@ -152,7 +152,7 @@ export const CredentialBlock: BlockConfig = {
       id: 'email',
       title: 'Email',
       type: 'short-input',
-      placeholder: 'Optional for lists; exact enrollment email',
+      placeholder: 'person@example.com',
       condition: { field: 'operation', value: ORGANIZATION_OPERATIONS },
       required: {
         field: 'operation',
@@ -232,13 +232,13 @@ export const CredentialBlock: BlockConfig = {
     },
     connected: {
       type: 'boolean',
-      description: 'Whether the person has a usable account for the provider',
+      description: 'Whether the person has a usable account for the integration',
       condition: { field: 'operation', value: 'get_connection_status' },
     },
     connectUrl: {
       type: 'string',
       description:
-        'Link the person opens to sign in and connect this provider. Safe to share; it carries no secret.',
+        'Link the person opens to sign in and connect this integration. Safe to share; it carries no secret.',
       condition: { field: 'operation', value: CONNECTION_OPERATIONS },
     },
     requested: {
