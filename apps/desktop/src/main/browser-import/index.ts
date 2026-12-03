@@ -1,4 +1,5 @@
 import type {
+  BrowserBringBackResult,
   BrowserChromeImportResult,
   BrowserContinueSignInResult,
   BrowserCredentialConflictPolicy,
@@ -7,7 +8,6 @@ import type {
   BrowserPasswordImportResult,
   BrowserPendingSignIn,
 } from '@sim/desktop-bridge'
-import { sleep } from '@sim/utils/helpers'
 import {
   captureAccountDataGeneration,
   runAccountDataMutation,
@@ -22,8 +22,9 @@ import { readBrowserPasswords } from '@/main/browser-import/chromium-passwords'
 import { listAllBrowserProfiles } from '@/main/browser-import/chromium-profiles'
 import { readBrowserSites } from '@/main/browser-import/chromium-site-names'
 import {
-  cookieFailure,
+  bringBackFailure,
   type ImportServiceDeps,
+  importSignInCookies,
   listImportableProfiles,
   importChromeCookies as runCookieImport,
   importChromeData as runDataImport,
@@ -33,12 +34,6 @@ import { type SiteScope, siteScopeFor } from '@/main/browser-import/site-scope'
 import type { BrowserProfile } from '@/main/browser-import/types'
 import { rememberSites } from '@/main/browser-sites'
 import { isSafeExternalUrl } from '@/main/navigation'
-
-/**
- * Chromium writes new cookies to disk in batches, so a sign-in finished
- * moments ago can still be missing from the database the importer reads.
- */
-const SIGN_IN_LOOK_AGAIN_DELAY_MS = 5_000
 
 /**
  * Composition root for the Chrome importer: binds the real Keychain, profile,
@@ -90,11 +85,16 @@ export function importChromeData(
 
 /** A page the user took to another browser to finish signing in. */
 interface SignInHandoff {
-  /** Resolved once, so bringing the sign-in back reads exactly this profile. */
-  profile: BrowserProfile
+  /**
+   * Resolved once, so bringing the sign-in back reads exactly these: the chosen
+   * profile, or every profile of a browser that opens the page in whichever is
+   * in front, the chosen one first.
+   */
+  profiles: BrowserProfile[]
   tabId: string
   url: string
   scope: SiteScope
+  broughtBack: boolean
 }
 
 /**
@@ -109,13 +109,14 @@ interface HandoffSlot {
 /** At most one per chat: continuing another page replaces the previous slot. */
 const slotsByScope = new Map<string, HandoffSlot>()
 
-function pendingSignIn({ profile, scope }: SignInHandoff): BrowserPendingSignIn {
-  return { site: scope.domain, browserLabel: profile.source.label }
+function pendingSignIn({ profiles, scope, broughtBack }: SignInHandoff): BrowserPendingSignIn {
+  return { site: scope.domain, browserLabel: profiles[0].source.label, broughtBack }
 }
 
-function isCurrentSlot(slot: HandoffSlot): boolean {
-  for (const current of slotsByScope.values()) if (current === slot) return true
-  return false
+/** The chat `slot` belongs to now, which a migration may have changed; undefined once retired. */
+function scopeOfSlot(slot: HandoffSlot): string | undefined {
+  for (const [scopeId, current] of slotsByScope) if (current === slot) return scopeId
+  return undefined
 }
 
 /**
@@ -139,13 +140,23 @@ export async function continueSignIn(
   const profiles = await listAllBrowserProfiles().catch(() => [])
   const profile = profiles.find(({ id }) => id === request.profileId)
   if (!profile?.cookiesPath) return retire(slot, { error: 'chrome-not-found' })
+  const { source } = profile
+  const profilesToRead = source.opensChosenProfile
+    ? [profile]
+    : [profile, ...profiles.filter((other) => other !== profile && other.source.id === source.id)]
   try {
-    await openInBrowserProfile(profile.source.bundleId, profile.directory, request.url)
+    await openInBrowserProfile(source, profile.directory, request.url)
   } catch {
     return retire(slot, { error: 'launch-failed' })
   }
-  if (!isCurrentSlot(slot)) return {}
-  slot.handoff = { profile, tabId: request.tabId, url: request.url, scope }
+  if (scopeOfSlot(slot) === undefined) return {}
+  slot.handoff = {
+    profiles: profilesToRead,
+    tabId: request.tabId,
+    url: request.url,
+    scope,
+    broughtBack: false,
+  }
   return { pending: pendingSignIn(slot.handoff) }
 }
 
@@ -182,30 +193,32 @@ export function clearSignIns(): void {
 }
 
 /**
- * Imports the chat's handed-off site from the profile it was continued in,
- * looking once more after a short wait when the first read finds nothing. The
- * handoff stays pending until something comes back, so the user can finish
- * signing in and try again. `current` is false when a cancel, a newer
- * continue, or teardown retired the handoff while it was being imported.
+ * Imports the chat's handed-off site from the profile that changed it last,
+ * waiting for the browser to save a sign-in only when there is nothing for the
+ * site yet.
+ *
+ * The handoff stays pending afterwards, so a sign-in the browser saved after
+ * an early bring-back can be brought back again; the user ends it by
+ * cancelling or continuing another page. `scopeId` is the chat the handoff
+ * belongs to once the import is done, which a migration may have changed, and
+ * is absent when a cancel, a newer continue, or teardown retired it.
  */
 export async function bringSignInBack(scopeId: string): Promise<{
-  result: BrowserImportResult
+  result: BrowserBringBackResult
   handoff?: { tabId: string; url: string }
-  current?: boolean
+  scopeId?: string
 }> {
   const slot = slotsByScope.get(scopeId)
   const handoff = slot?.handoff
-  if (!slot || !handoff) return { result: cookieFailure('unknown') }
-  const result = await runCookieImport(
-    handoff.profile.id,
-    { ...deps(), listProfiles: async () => [handoff.profile] },
+  if (!slot || !handoff) return { result: bringBackFailure('unknown') }
+  const currentScope = () => (slot.handoff === handoff ? scopeOfSlot(slot) : undefined)
+  const result = await importSignInCookies(
+    handoff.profiles,
     handoff.scope,
-    async () => {
-      await sleep(SIGN_IN_LOOK_AGAIN_DELAY_MS)
-      return isCurrentSlot(slot) && slot.handoff === handoff
-    }
+    () => currentScope() !== undefined,
+    deps()
   )
-  const current = slotsByScope.get(scopeId) === slot && slot.handoff === handoff
-  if (current && result.cookiesImported > 0) slotsByScope.delete(scopeId)
-  return { result, handoff, current }
+  const ownerScopeId = currentScope()
+  if (ownerScopeId && result.cookiesImported > 0) handoff.broughtBack = true
+  return { result, handoff, scopeId: ownerScopeId }
 }
