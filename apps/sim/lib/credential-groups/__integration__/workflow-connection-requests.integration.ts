@@ -11,7 +11,8 @@
  * error differing by target; a `+` alias slipping in; reminders beyond the per-enrollment cap or
  * after 30 days; a revocation racing a reminder still emailing; an admin unable to turn requests
  * off after their choices went stale; saving either the request policy or Access changing the
- * other.
+ * other; a request's placeholder invitation being adopted as a link by a later admin invite; the
+ * emailed link not opening the requested enrollment on the connect page.
  */
 import type { WorkflowExecutionDelegatedPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
@@ -21,6 +22,7 @@ import {
   credentialGroupConnectionRequest,
   credentialGroupConnectionRequestPolicy,
   credentialGroupEnrollment,
+  credentialGroupEnrollmentLink,
   member,
   organization,
   outboxEvent,
@@ -31,11 +33,13 @@ import {
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { sha256Hex } from '@sim/security/hash'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { CREDENTIAL_GROUP_DELEGATION_AUDIENCE } from '@/lib/credential-groups/application/authorization'
+import { resolveCredentialGroupConnectTarget } from '@/lib/credential-groups/application/connect-target'
 import {
   getOrganizationAccountConnectionStatus,
   requestOrganizationAccountConnection,
@@ -46,9 +50,14 @@ import {
   updateOrganizationConnectionRequestPolicy,
 } from '@/lib/credential-groups/application/organization-connection-requests'
 import { buildOrganizationAccountAccessPolicy } from '@/lib/credential-groups/application/workspace-access-policy'
+import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
 import type { ConnectionRequestPolicy } from '@/lib/credential-groups/connection-request-policy'
-import type { CredentialGroupOAuthContext } from '@/lib/credential-groups/enrollments'
+import {
+  authenticatePublicCredentialGroupEnrollment,
+  type CredentialGroupOAuthContext,
+  inviteCredentialGroupEnrollment,
+} from '@/lib/credential-groups/enrollments'
 import { completeCredentialGroupOAuth } from '@/lib/credential-groups/oauth'
 import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
 import type { CredentialGroupProvider } from '@/lib/credential-groups/providers'
@@ -63,6 +72,11 @@ vi.mock('@/lib/credential-groups/scoped-availability', () => ({
 /** Delivery is outside this suite: the enqueued outbox event is what a request controls. */
 vi.mock('@/lib/messaging/email/mailer', () => ({
   sendEmail: async () => ({ success: true, message: 'sent' }),
+}))
+
+vi.mock('@/components/emails/credential-groups/render', () => ({
+  renderCredentialGroupInvitationEmail: async (input: { invitationLink: string }) =>
+    input.invitationLink,
 }))
 
 vi.mock('@/lib/credential-groups/provider-registry', async (importOriginal) => {
@@ -365,7 +379,7 @@ async function waitForLockedQuery() {
       sql`SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%credential_group_enrollment%'`
     )
     if (waiting.length) return
-    await new Promise((resolve) => setTimeout(resolve, 25))
+    await sleep(25)
   }
   throw new Error('The request never waited on the revocation')
 }
@@ -696,6 +710,77 @@ describe('connection request emails', () => {
     await revocation
     expect(await reminder).toMatchObject({ requested: true })
     expect(await emailEvents(enrollment.id)).toHaveLength(1)
+  })
+})
+
+describe('a requested enrollment on the connect page', () => {
+  beforeEach(async () => {
+    await setRequestPolicy(orgA, { ...OPEN_POLICY, sendEmail: true })
+  })
+
+  it('opens the enrollment the emailed connect link names for the person at that address', async () => {
+    const email = address('emailed-connect')
+    await request(orgA, email)
+    const [enrollment] = await enrollmentsFor(orgA, email)
+    if (!enrollment) throw new Error('Request created no enrollment')
+    const [event] = await db
+      .select({ payload: outboxEvent.payload })
+      .from(outboxEvent)
+      .where(
+        and(
+          eq(outboxEvent.eventType, CONNECTION_REQUEST_EMAIL_EVENT),
+          sql`${outboxEvent.payload} ->> 'enrollmentId' = ${enrollment.id}`
+        )
+      )
+    expect(event?.payload).toMatchObject({
+      connectUrl: buildCredentialGroupConnectUrl({ publicId: orgA.publicId, provider: DRIVE_ID }),
+    })
+
+    const userId = generateId()
+    people.set(email, userId)
+    await db.insert(user).values({
+      id: userId,
+      name: email,
+      email,
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    const target = await resolveCredentialGroupConnectTarget.execute({
+      principal: createSessionPrincipal({ userId }),
+      input: { publicId: orgA.publicId, provider: DRIVE_ID },
+    })
+
+    expect(target).toMatchObject({ kind: 'ready', optionId: DRIVE.id })
+    if (target.kind !== 'ready') return
+    await expect(
+      authenticatePublicCredentialGroupEnrollment(target.invitationToken)
+    ).resolves.toMatchObject({ enrollmentId: enrollment.id, userId })
+  })
+
+  it('leaves an admin invite to a requested person with only the link it emailed', async () => {
+    const email = address('requested-then-invited')
+    await request(orgA, email)
+    const [requested] = await enrollmentsFor(orgA, email)
+    if (!requested) throw new Error('Request created no enrollment')
+
+    await inviteCredentialGroupEnrollment(
+      { kind: 'organization', organizationId: orgA.organizationId },
+      orgA.groupId,
+      orgA.adminId,
+      'Admin',
+      email
+    )
+
+    const [invited] = await enrollmentsFor(orgA, email)
+    const links = await db
+      .select({
+        tokenHash: credentialGroupEnrollmentLink.tokenHash,
+        purpose: credentialGroupEnrollmentLink.purpose,
+      })
+      .from(credentialGroupEnrollmentLink)
+      .where(eq(credentialGroupEnrollmentLink.enrollmentId, requested.id))
+    expect(links).toEqual([{ tokenHash: invited?.invitationTokenHash, purpose: 'email' }])
   })
 })
 

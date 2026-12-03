@@ -602,7 +602,24 @@ export const startCredentialGroupMcpOAuthContract = defineRouteContract({
   method: 'GET',
   path: '/api/credential-groups/enroll/[token]/mcp/[mcpServerId]',
   params: startCredentialGroupMcpOAuthParamsSchema,
+  query: startCredentialGroupOAuthQuerySchema,
   response: { mode: 'empty' },
+})
+
+/**
+ * The connect page's confirmation, the only request that enrolls an organization member who has
+ * no enrollment yet. A form POST, so a cross-site navigation (sent with Lax cookies) cannot make it.
+ */
+export const confirmCredentialGroupConnectContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/credential-groups/connect/[publicId]',
+  params: z.object({ publicId: z.string().min(1).max(128) }),
+  query: z.object({
+    provider: z.string().min(1).max(128),
+    optionId: z.string().min(1).max(128).optional(),
+    return: credentialGroupReturnQuerySchema,
+  }),
+  response: { mode: 'redirect' },
 })
 
 export const completeCredentialGroupEnrollmentContract = defineRouteContract({

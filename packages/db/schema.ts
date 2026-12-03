@@ -7499,6 +7499,10 @@ export const credentialGroupEnrollmentLink = pgTable(
     enrollmentIdx: index('credential_group_enrollment_link_enrollment_id_idx').on(
       table.enrollmentId
     ),
+    /** Retention deletes expired session links oldest first. */
+    sessionExpiresAtIdx: index('credential_group_enrollment_link_session_expires_at_idx')
+      .on(table.expiresAt)
+      .where(sql`${table.purpose} in ('self', 'connect')`),
     tokenHashLength: check(
       'credential_group_enrollment_link_token_hash_length_check',
       sql`length(${table.tokenHash}) = 64`
@@ -7533,7 +7537,8 @@ export const credentialGroupConnectionRequestPolicy = pgTable(
 
 /**
  * One row per accepted workflow connection request, whatever the person's state, so the daily cap
- * counts every request and reminder alike. Rows are never read after the cap's 24-hour window.
+ * counts every request and reminder alike. Rows are never read after the cap's 24-hour window and
+ * are pruned two days after they were written.
  */
 export const credentialGroupConnectionRequest = pgTable(
   'credential_group_connection_request',
@@ -7555,6 +7560,8 @@ export const credentialGroupConnectionRequest = pgTable(
     groupEmailCreatedAtIdx: index(
       'credential_group_connection_request_group_email_created_at_idx'
     ).on(table.credentialGroupId, table.email, table.createdAt),
+    /** Retention deletes rows past the cap's window oldest first, across every group. */
+    createdAtIdx: index('credential_group_connection_request_created_at_idx').on(table.createdAt),
     normalizedEmail: check(
       'credential_group_connection_request_normalized_email_check',
       sql`${table.email} = lower(btrim(${table.email})) AND length(${table.email}) BETWEEN 3 AND 320`

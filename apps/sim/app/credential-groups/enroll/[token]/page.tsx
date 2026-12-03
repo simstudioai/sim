@@ -231,7 +231,7 @@ export default async function CredentialGroupEnrollmentPage({
       if (error instanceof CredentialGroupEnrollmentError)
         return { enrollment: null, enrollmentError: error.message }
       if (asOrchestrationError(error)?.code === 'not_found') return null
-      if (focused && error instanceof CredentialGroupProviderConfigurationError)
+      if (requestedReturnTo && error instanceof CredentialGroupProviderConfigurationError)
         return { enrollment: null }
       throw error
     })

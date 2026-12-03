@@ -3,14 +3,17 @@
  * focused link it mints is held to its one account option. Failure modes: an invited person
  * (minted link scoped to the option, one hour, enrollment fields untouched), an enrollment bound
  * to someone else, an unverified session, a revoked enrollment, a stranger, an organization member
- * with no enrollment, a disabled group or unknown provider (indistinguishable from an unknown
- * public ID), a provider with two options, a workflow-requested enrollment with no live link, a
- * focused link used for another option or an MCP server, and the saved connection completing the
- * enrollment exactly once. Only email delivery, the provider code exchange, and the workflow
- * trigger fan-out are faked.
+ * with no enrollment (enrolled only on the confirmation, never on the page load), a member the
+ * Integrations permission group or an unfinished setup keeps from self-enrolling, a revocation
+ * landing while a member self-enrolls, a disabled group or unknown provider (indistinguishable
+ * from an unknown public ID), a provider with two options, a workflow-requested enrollment with no
+ * live link, a focused link used for another option, an MCP server or Submit, and the saved
+ * connection completing the enrollment exactly once. Only email delivery, the provider code
+ * exchange, the workflow trigger fan-out, and the Enterprise entitlement that turns permission
+ * groups on are faked.
  */
 import type { CredentialGroupEnrollmentPrincipal } from '@sim/auth/principal'
-import { db } from '@sim/db'
+import { db, runOutsideTransactionContext } from '@sim/db'
 import {
   credential,
   credentialGroup,
@@ -18,16 +21,21 @@ import {
   credentialGroupEnrollmentLink,
   member,
   organization,
+  permissionGroup,
+  resourcePolicy,
   user,
 } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resolveCredentialGroupConnectTarget } from '@/lib/credential-groups/application/connect-target'
 import {
+  completePublicCredentialGroupEnrollment,
   completePublicCredentialGroupOAuth,
   startPublicCredentialGroupMcpOAuth,
   startPublicCredentialGroupOAuth,
@@ -35,6 +43,7 @@ import {
 import {
   authenticatePublicCredentialGroupEnrollment,
   inviteCredentialGroupEnrollment,
+  lockCredentialGroupInvitationTarget,
   revokeCredentialGroupEnrollment,
 } from '@/lib/credential-groups/enrollments'
 import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
@@ -48,6 +57,13 @@ const triggerEvents: Array<{ event: string; enrollmentId: string }> = []
 
 vi.mock('@/lib/credential-groups/scoped-availability', () => ({
   isScopedCredentialGroupsAvailable: async () => true,
+}))
+
+/** Permission groups govern only Enterprise organizations under Access Control. */
+vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControlEnabled: true }))
+vi.mock('@/lib/billing/core/subscription', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/billing/core/subscription')>()),
+  isOrganizationGovernanceActive: async () => true,
 }))
 
 vi.mock('@/components/emails/credential-groups/render', () => ({
@@ -155,9 +171,28 @@ async function createPerson(emailVerified = true): Promise<{ userId: string; ema
   return { userId, email }
 }
 
+async function addMember(fixture: Fixture, userId: string) {
+  await db
+    .insert(member)
+    .values({ id: generateId(), organizationId: fixture.organizationId, userId, role: 'member' })
+}
+
+async function enrollmentsIn(groupId: string) {
+  return db
+    .select()
+    .from(credentialGroupEnrollment)
+    .where(eq(credentialGroupEnrollment.credentialGroupId, groupId))
+}
+
 function resolveTarget(
   userId: string,
-  input: { publicId: string; provider?: string; optionId?: string; returnUrl?: string }
+  input: {
+    publicId: string
+    provider?: string
+    optionId?: string
+    returnUrl?: string
+    confirmSelfEnrollment?: boolean
+  }
 ) {
   return resolveCredentialGroupConnectTarget.execute({
     principal: createSessionPrincipal({ userId }),
@@ -225,6 +260,18 @@ async function enrollmentOf(groupId: string, email: string) {
   return row
 }
 
+/** Resolves once a query waits on an advisory lock, so a test can commit the holder mid-request. */
+async function waitForAdvisoryLockWaiter() {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const waiting = await db.execute(
+      sql`SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND wait_event = 'advisory'`
+    )
+    if (waiting.length) return
+    await sleep(25)
+  }
+  throw new Error('The self-enrollment never waited on the invitation lock')
+}
+
 afterAll(async () => {
   await db.delete(credential).where(inArray(credential.organizationId, organizationIds))
   await db.delete(organization).where(inArray(organization.id, organizationIds))
@@ -288,6 +335,7 @@ describe('resolveCredentialGroupConnectTarget', () => {
     await expect(resolveTarget(person.userId, { publicId: fixture.publicId })).resolves.toEqual({
       kind: 'wrong_account',
       organizationName: 'Acme',
+      maskedEmail: `${person.email[0]}***@connect.test`,
     })
   })
 
@@ -349,21 +397,101 @@ describe('resolveCredentialGroupConnectTarget', () => {
     expect(enrollments).toHaveLength(0)
   })
 
-  it('enrolls an organization member with no enrollment and mints their link', async () => {
+  it('asks a member with no enrollment to confirm, enrolling them only on the confirmation', async () => {
     const fixture = await createOrganization()
     const teammate = await createPerson()
-    await db.insert(member).values({
-      id: generateId(),
-      organizationId: fixture.organizationId,
-      userId: teammate.userId,
-      role: 'member',
-    })
+    await addMember(fixture, teammate.userId)
 
-    const target = await resolveTarget(teammate.userId, { publicId: fixture.publicId })
+    await expect(resolveTarget(teammate.userId, { publicId: fixture.publicId })).resolves.toEqual({
+      kind: 'confirm_self_enrollment',
+      organizationName: 'Acme',
+      provider: 'google-drive',
+      optionId: DRIVE.id,
+    })
+    expect(await enrollmentsIn(fixture.groupId)).toHaveLength(0)
+
+    const target = await resolveTarget(teammate.userId, {
+      publicId: fixture.publicId,
+      confirmSelfEnrollment: true,
+    })
 
     expect(target).toMatchObject({ kind: 'ready', optionId: DRIVE.id })
     const enrollment = await enrollmentOf(fixture.groupId, teammate.email)
     expect(enrollment.userId).toBe(teammate.userId)
+  })
+
+  it('refuses self-enrollment to a member the Integrations permission group restricts', async () => {
+    const fixture = await createOrganization()
+    const teammate = await createPerson()
+    await addMember(fixture, teammate.userId)
+    await db.insert(permissionGroup).values({
+      id: generateId(),
+      organizationId: fixture.organizationId,
+      name: 'No integrations',
+      createdBy: fixture.adminId,
+      config: { hideIntegrationsTab: true },
+      isDefault: true,
+    })
+
+    for (const confirmSelfEnrollment of [false, true])
+      await expect(
+        resolveTarget(teammate.userId, { publicId: fixture.publicId, confirmSelfEnrollment })
+      ).resolves.toEqual({
+        kind: 'not_invited',
+        organizationName: 'Acme',
+        provider: 'google-drive',
+      })
+    expect(await enrollmentsIn(fixture.groupId)).toHaveLength(0)
+  })
+
+  it('refuses self-enrollment while the organization has not finished setting up', async () => {
+    const fixture = await createOrganization()
+    const teammate = await createPerson()
+    await addMember(fixture, teammate.userId)
+    await db
+      .delete(resourcePolicy)
+      .where(
+        and(
+          eq(resourcePolicy.resourceType, 'credential_group'),
+          eq(resourcePolicy.resourceId, fixture.groupId)
+        )
+      )
+
+    await expect(
+      resolveTarget(teammate.userId, { publicId: fixture.publicId, confirmSelfEnrollment: true })
+    ).resolves.toEqual({ kind: 'not_invited', organizationName: 'Acme', provider: 'google-drive' })
+    expect(await enrollmentsIn(fixture.groupId)).toHaveLength(0)
+  })
+
+  it('tells a member revoked while they self-enroll that the connection is no longer needed', async () => {
+    const fixture = await createOrganization()
+    const teammate = await createPerson()
+    await addMember(fixture, teammate.userId)
+
+    const { pending } = await db.transaction(async (tx) => {
+      await lockCredentialGroupInvitationTarget(tx, fixture.groupId, teammate.email)
+      await tx.insert(credentialGroupEnrollment).values({
+        id: generateId(),
+        credentialGroupId: fixture.groupId,
+        email: teammate.email,
+        status: 'revoked',
+        revokedAt: new Date(),
+        invitationTokenHash: sha256Hex(generateId()),
+        invitationExpiresAt: new Date(Date.now() + HOUR_MS),
+        invitedAt: new Date(),
+      })
+      const pending = runOutsideTransactionContext(() =>
+        resolveTarget(teammate.userId, { publicId: fixture.publicId, confirmSelfEnrollment: true })
+      )
+      await runOutsideTransactionContext(waitForAdvisoryLockWaiter)
+      return { pending }
+    })
+
+    await expect(pending).resolves.toEqual({
+      kind: 'revoked',
+      organizationName: 'Acme',
+      provider: 'google-drive',
+    })
   })
 
   it('answers a disabled group, an unoffered provider and an unknown ID identically', async () => {
@@ -451,7 +579,7 @@ describe('resolveCredentialGroupConnectTarget', () => {
 })
 
 describe('a focused connect link', () => {
-  it('refuses to start OAuth for another option or an MCP server', async () => {
+  it('refuses to start or complete OAuth for another option, or start an MCP server', async () => {
     const fixture = await createOrganization([
       driveOption('drive-work', 'Work Drive'),
       driveOption('drive-shared', 'Shared Drive'),
@@ -491,6 +619,25 @@ describe('a focused connect link', () => {
         },
       })
     ).rejects.toBeInstanceOf(CredentialGroupLinkFocusError)
+  })
+
+  it('refuses Submit, which a focused link never shows, leaving the enrollment open', async () => {
+    const fixture = await createOrganization()
+    const person = await createPerson()
+    await inviteCredentialGroupEnrollment(
+      fixture.scope,
+      fixture.groupId,
+      fixture.adminId,
+      'Admin',
+      person.email
+    )
+    const token = await readyToken(person.userId, { publicId: fixture.publicId })
+    const principal = await principalFor(token, person.userId)
+
+    await expect(
+      completePublicCredentialGroupEnrollment.execute({ principal, input: {} })
+    ).rejects.toBeInstanceOf(CredentialGroupLinkFocusError)
+    expect((await enrollmentOf(fixture.groupId, person.email)).status).toBe('invited')
   })
 
   it('completes the enrollment when its connection is saved, firing form_submitted once', async () => {

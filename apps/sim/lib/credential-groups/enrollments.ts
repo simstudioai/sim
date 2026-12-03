@@ -283,6 +283,23 @@ function hashInvitationToken(token: string): string {
   return sha256Hex(token)
 }
 
+const UNISSUED_INVITATION_PREFIX = 'unissued:'
+
+/**
+ * A value for the legacy `invitation_token_hash` column of an enrollment created without an
+ * emailed link (by self-enrollment or a workflow's connection request). It contains a character
+ * no hex digest does, so no token ever hashes to it: the legacy branch of
+ * {@link liveEnrollmentLinkCondition} never matches it and link adoption skips it. It is unique
+ * and 64 characters long, as the column requires.
+ */
+export function createUnissuedInvitationTokenHash(): string {
+  return `${UNISSUED_INVITATION_PREFIX}${sha256Hex(generateId()).slice(UNISSUED_INVITATION_PREFIX.length)}`
+}
+
+function isUnissuedInvitationTokenHash(value: string): boolean {
+  return value.startsWith(UNISSUED_INVITATION_PREFIX)
+}
+
 /**
  * Matches the enrollment row that `tokenHash` is a live link into: an unrevoked, unexpired link.
  * Only an emailed link outlives its expiry, and only once the enrollment is bound to a user (from
@@ -571,6 +588,7 @@ async function getInvitationContext(
  * enrollment's adopted link is revoked with it.
  */
 async function adoptLegacyInvitationLink(tx: DbTransaction, current: EnrollmentRow, now: Date) {
+  if (isUnissuedInvitationTokenHash(current.invitationTokenHash)) return
   await tx
     .insert(credentialGroupEnrollmentLink)
     .values({
@@ -674,10 +692,17 @@ async function issueInvitation(
             credentialGroupId: context.groupId,
             email,
             ...invitationValues,
-            /** No email was sent, so the admin-facing invitation window is the default one. */
+            /**
+             * No email was sent: the admin-facing invitation window is the default one, and the
+             * legacy column names no link, so pruning the session link cannot leave its token
+             * resolving through the column.
+             */
             ...(options.purpose === 'email'
               ? {}
-              : { invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS) }),
+              : {
+                  invitationTokenHash: createUnissuedInvitationTokenHash(),
+                  invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS),
+                }),
             createdAt: now,
           })
           .returning()

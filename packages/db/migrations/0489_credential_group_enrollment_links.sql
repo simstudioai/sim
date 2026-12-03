@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS "credential_group_enrollment_link" (
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "credential_group_enrollment_link_token_hash_unique" ON "credential_group_enrollment_link" USING btree ("token_hash");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "credential_group_enrollment_link_enrollment_id_idx" ON "credential_group_enrollment_link" USING btree ("enrollment_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "credential_group_enrollment_link_session_expires_at_idx" ON "credential_group_enrollment_link" USING btree ("expires_at") WHERE "credential_group_enrollment_link"."purpose" in ('self', 'connect');--> statement-breakpoint
 -- Backfill: each existing enrollment's current invitation becomes its first link. One row per
 -- enrollment (a small table), and ON CONFLICT on the unique token hash makes a replay a no-op.
 -- Rows the released app writes after this runs carry no link and resolve through the legacy

@@ -8,8 +8,6 @@ import {
   mcpServers,
   organization,
 } from '@sim/db/schema'
-import { sha256Hex } from '@sim/security/hash'
-import { generateId } from '@sim/utils/id'
 import { and, asc, eq, gt, inArray, isNotNull } from 'drizzle-orm'
 import { defineOperation } from '@/lib/core/application'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
@@ -17,6 +15,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { createCredentialGroupOAuthStartUrl } from '@/lib/credential-groups/enrollment-links'
 import {
+  createUnissuedInvitationTokenHash,
   lockCredentialGroupEnrollmentLifecycle,
   revokeCredentialGroupEnrollmentLinks,
 } from '@/lib/credential-groups/enrollments'
@@ -227,7 +226,7 @@ export const disconnectPersonalOrganizationAccount = defineAuthorizedCredentialU
       await revokeCredentialGroupEnrollmentLinks(tx, current.enrollmentId, now)
       await tx
         .update(credentialGroupEnrollment)
-        .set({ invitationTokenHash: sha256Hex(generateId()), updatedAt: now })
+        .set({ invitationTokenHash: createUnissuedInvitationTokenHash(), updatedAt: now })
         .where(eq(credentialGroupEnrollment.id, current.enrollmentId))
     })
     return {

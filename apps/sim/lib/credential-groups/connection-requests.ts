@@ -6,7 +6,6 @@ import {
   credentialGroupConnectionRequestPolicy,
   credentialGroupEnrollment,
 } from '@sim/db/schema'
-import { sha256Hex } from '@sim/security/hash'
 import { generateId } from '@sim/utils/id'
 import { and, count, eq, gt, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
@@ -24,7 +23,10 @@ import {
   LIVE_ENROLLMENT_STATUSES,
   listCredentialGroupCredentialReferences,
 } from '@/lib/credential-groups/credentials'
-import { lockCredentialGroupInvitationTarget } from '@/lib/credential-groups/enrollments'
+import {
+  createUnissuedInvitationTokenHash,
+  lockCredentialGroupInvitationTarget,
+} from '@/lib/credential-groups/enrollments'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -210,8 +212,8 @@ interface RecordedConnectionRequest {
  * revocation committed meanwhile sends nothing.
  *
  * Emails are enqueued on the outbox in the same transaction, so nothing here waits on rendering
- * or delivery. Log rows are only read inside the cap's one-day window; nothing prunes older ones
- * yet.
+ * or delivery. Log rows are only read inside the cap's one-day window and are pruned after two
+ * days by {@link pruneCredentialGroupConnectHistory}.
  */
 export async function recordCredentialGroupConnectionRequest(input: {
   credentialGroupId: string
@@ -333,7 +335,7 @@ export async function recordCredentialGroupConnectionRequest(input: {
       email: input.email,
       status: 'invited',
       /** No invitation link is issued: the person signs in on the connect page instead. */
-      invitationTokenHash: sha256Hex(generateId()),
+      invitationTokenHash: createUnissuedInvitationTokenHash(),
       invitationExpiresAt: new Date(now.getTime() + REQUESTED_ENROLLMENT_TTL_MS),
       invitedAt: now,
       sentAt: input.sendEmail ? now : null,

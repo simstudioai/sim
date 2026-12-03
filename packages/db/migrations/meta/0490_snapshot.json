@@ -1,5 +1,5 @@
 {
-  "id": "c5ec6216-7edd-48db-b20e-c98af878b359",
+  "id": "8f3072de-7078-4d5b-8379-60c0b92dc8d3",
   "prevId": "c545d68d-eef3-405a-89ea-36781560bffd",
   "version": "7",
   "dialect": "postgresql",
@@ -5561,6 +5561,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "credential_group_connection_request_created_at_idx": {
+          "name": "credential_group_connection_request_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -6022,6 +6037,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "credential_group_enrollment_link_session_expires_at_idx": {
+          "name": "credential_group_enrollment_link_session_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"credential_group_enrollment_link\".\"purpose\" in ('self', 'connect')",
           "concurrently": false,
           "method": "btree",
           "with": {}

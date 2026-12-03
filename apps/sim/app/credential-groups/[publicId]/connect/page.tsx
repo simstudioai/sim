@@ -1,9 +1,13 @@
-import { AuthLinkButton as ChipLink } from '@sim/auth-ui'
+import { AuthButton as Chip, AuthLinkButton as ChipLink } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { resolveCredentialGroupConnectTarget } from '@/lib/credential-groups/application/connect-target'
+import {
+  buildCredentialGroupConnectHandoffPath,
+  buildCredentialGroupConnectPath,
+} from '@/lib/credential-groups/connect-url'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import {
   enforcePublicCredentialGroupIpRateLimit,
@@ -42,13 +46,14 @@ function getSearchParam(
 }
 
 const UNAVAILABLE_MESSAGE =
-  'This link isn’t available. Ask the person or app that sent it for a new one.'
+  'This link isn’t available. Ask whoever sent it to check it’s still set up.'
 
 /**
  * The secret-free link a workflow shows when someone has not connected an account yet. Signs the
  * person in, resolves their own enrollment, and hands off to the enrollment page with a
  * short-lived link focused on the one account asked for. Link unfurlers and prefetchers are never
- * signed in, so they stop at the login redirect and mint nothing.
+ * signed in, so they stop at the login redirect and mint nothing. An organization member with no
+ * enrollment confirms with a button whose POST enrolls them; this GET never creates one.
  */
 export default async function CredentialGroupConnectPage({
   params,
@@ -68,10 +73,7 @@ export default async function CredentialGroupConnectPage({
   if (!publicId || publicId.length > 128 || !provider || provider.length > 128)
     return <UnavailableInvitation title='Link unavailable' message={UNAVAILABLE_MESSAGE} />
 
-  const callbackQuery = new URLSearchParams({ provider })
-  if (optionId) callbackQuery.set('optionId', optionId)
-  if (returnValue) callbackQuery.set('return', returnValue)
-  const callbackUrl = `/credential-groups/${encodeURIComponent(publicId)}/connect?${callbackQuery}`
+  const callbackUrl = buildCredentialGroupConnectPath({ publicId, provider, optionId, returnValue })
 
   const session = await getSession()
   if (!session?.user) redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
@@ -98,20 +100,34 @@ export default async function CredentialGroupConnectPage({
   })
 
   switch (target.kind) {
-    case 'ready': {
-      const next = new URLSearchParams({ optionId: target.optionId, returnTo: 'connect' })
-      if (target.returnUrl) next.set('return', target.returnUrl)
-      return redirect(
-        `/credential-groups/enroll/${encodeURIComponent(target.invitationToken)}?${next}`
-      )
-    }
+    case 'ready':
+      return redirect(buildCredentialGroupConnectHandoffPath(target))
     case 'wrong_account':
       return (
         <WrongAccount
-          description={`You’re signed in as ${session.user.email}, which is not the account ${target.organizationName} asked to connect.`}
+          description={`You’re signed in as ${session.user.email}. ${target.organizationName} asked ${target.maskedEmail} to connect.`}
           callbackUrl={callbackUrl}
         />
       )
+    case 'confirm_self_enrollment': {
+      const integration = getCredentialGroupProviderService(target.provider).name
+      const confirmQuery = new URLSearchParams({ provider, optionId: target.optionId })
+      if (returnValue) confirmQuery.set('return', returnValue)
+      return (
+        <CredentialGroupPageShell>
+          <AuthHeader title={`Connect ${integration} to ${target.organizationName}`} />
+          <form
+            action={`/api/credential-groups/connect/${encodeURIComponent(publicId)}?${confirmQuery}`}
+            method='post'
+            className='au:mt-[var(--auth-group-gap)] au:flex au:justify-end'
+          >
+            <Chip type='submit' variant='primary'>
+              Connect {integration}
+            </Chip>
+          </form>
+        </CredentialGroupPageShell>
+      )
+    }
     case 'not_invited': {
       const integration = getCredentialGroupProviderService(target.provider).name
       return (
@@ -132,18 +148,19 @@ export default async function CredentialGroupConnectPage({
             description={`${target.organizationName} collects more than one ${integration} account. Choose which to connect.`}
           />
           <div className='au:mt-[var(--auth-group-gap)] au:flex au:flex-col au:gap-2'>
-            {target.options.map((option) => {
-              const choice = new URLSearchParams(callbackQuery)
-              choice.set('optionId', option.id)
-              return (
-                <ChipLink
-                  key={option.id}
-                  href={`/credential-groups/${encodeURIComponent(publicId)}/connect?${choice}`}
-                >
-                  {option.label}
-                </ChipLink>
-              )
-            })}
+            {target.options.map((option) => (
+              <ChipLink
+                key={option.id}
+                href={buildCredentialGroupConnectPath({
+                  publicId,
+                  provider,
+                  optionId: option.id,
+                  returnValue,
+                })}
+              >
+                {option.label}
+              </ChipLink>
+            ))}
           </div>
         </CredentialGroupPageShell>
       )

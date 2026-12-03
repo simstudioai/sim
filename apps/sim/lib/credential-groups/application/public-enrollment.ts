@@ -202,7 +202,9 @@ export const completePublicCredentialGroupEnrollment =
       principal: CredentialGroupEnrollmentPrincipal
       input: CompletePublicCredentialGroupEnrollmentInput
     }) => resolvePublicEnrollmentContext(principal),
-    async execute({ context, principal, input }) {
+    /** A focused link completes itself when its connection is saved; it has no Submit. */
+    async execute({ context, principal, input, linkOptionId }) {
+      if (linkOptionId) throw new CredentialGroupLinkFocusError()
       const completed = await completeEnrollment(context, context.enrollment.credentialGroupName)
       const completionReturnId = completed
         ? await createCredentialGroupCompletionReturn({

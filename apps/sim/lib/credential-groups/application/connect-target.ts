@@ -1,13 +1,25 @@
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { defineOperation } from '@/lib/core/application'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
+import {
+  authorizeOrganizationOperation,
+  OrganizationMembershipNotFoundError,
+} from '@/lib/core/application/organization-authorization'
+import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import { maskEnrollmentEmail } from '@/lib/credential-groups/application/enrollment-link-outcome'
+import { organizationAccountOperations } from '@/lib/credential-groups/application/organization-accounts'
 import {
   authenticatePublicCredentialGroupEnrollment,
   bindCredentialGroupEnrollmentUser,
+  CredentialGroupEnrollmentError,
   issueCredentialGroupConnectLink,
   loadCredentialGroupConnectSubject,
 } from '@/lib/credential-groups/enrollments'
+import {
+  OrganizationAccountsSetupRequiredError,
+  requireOrganizationAccountsSetup,
+} from '@/lib/credential-groups/organization-setup'
 import {
   type CredentialGroupProvider,
   findCredentialGroupProviderFromProviderId,
@@ -16,7 +28,6 @@ import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-ur
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { createViewerCredentialGroupEnrollment } from '@/lib/credential-groups/self-enrollment'
 import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
-import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
 
 const credentialGroupConnectOperations = {
   /**
@@ -51,6 +62,11 @@ export interface ResolveCredentialGroupConnectTargetInput {
   optionId?: string
   /** Raw `return` query value: the keyword `slack` or an allowlisted Slack URL. */
   returnUrl?: string
+  /**
+   * Set only by the confirmation POST. Without it an organization member with no enrollment is
+   * asked to confirm instead of enrolled, so a cross-site navigation enrolls nobody.
+   */
+  confirmSelfEnrollment?: boolean
 }
 
 /**
@@ -63,7 +79,13 @@ export type CredentialGroupConnectTarget =
   | { kind: 'ready'; invitationToken: string; optionId: string; returnUrl?: string }
   | { kind: 'unavailable' }
   | { kind: 'not_invited'; organizationName: string; provider: CredentialGroupProvider }
-  | { kind: 'wrong_account'; organizationName: string }
+  | { kind: 'wrong_account'; organizationName: string; maskedEmail: string }
+  | {
+      kind: 'confirm_self_enrollment'
+      organizationName: string
+      provider: CredentialGroupProvider
+      optionId: string
+    }
   | { kind: 'revoked'; organizationName: string; provider: CredentialGroupProvider }
   | {
       kind: 'choose_option'
@@ -75,13 +97,62 @@ export type CredentialGroupConnectTarget =
 const UNAVAILABLE = { kind: 'unavailable' } as const
 
 /**
+ * Whether the member may enroll themselves, under the same checks as the member self-enroll path
+ * (`organization_accounts.connect`): membership, the Integrations permission-group capability,
+ * and an organization whose Connected accounts setup is complete.
+ */
+async function canSelfEnroll(
+  principal: SessionPrincipal,
+  organizationId: string,
+  credentialGroupId: string
+): Promise<boolean> {
+  try {
+    await authorizeOrganizationOperation(principal, organizationAccountOperations.connect, {
+      organizationId,
+    })
+    await requireOrganizationAccountsSetup(organizationId, credentialGroupId)
+    return true
+  } catch (error) {
+    if (
+      error instanceof ForbiddenOperationError ||
+      error instanceof OrganizationMembershipNotFoundError ||
+      error instanceof OrganizationAccountsSetupRequiredError
+    )
+      return false
+    throw error
+  }
+}
+
+/**
+ * Enrolls the member, mapping a revocation that landed after the enrollment was read to
+ * `revoked` and any other refusal to `unavailable`.
+ */
+async function selfEnroll(input: {
+  organizationId: string
+  credentialGroupId: string
+  userId: string
+}): Promise<{ enrollmentId: string } | 'revoked' | 'unavailable'> {
+  try {
+    const enrolled = await createViewerCredentialGroupEnrollment(input)
+    return { enrollmentId: enrolled.enrollment.id }
+  } catch (error) {
+    if (error instanceof CredentialGroupEnrollmentError) return 'unavailable'
+    const code = asOrchestrationError(error)?.code
+    if (code === 'forbidden') return 'revoked'
+    if (code) return 'unavailable'
+    throw error
+  }
+}
+
+/**
  * Resolves a secret-free connect URL to the signed-in person's own enrollment and, only then,
  * mints a one-hour link focused on the single matching account option. The session is the
  * authority, not an earlier invitation: an unbound enrollment whose emailed link (or legacy
  * invitation column) expired, or that a workflow requested with no link at all, is still
- * connectable by the person at its email, because the fresh link carries its own expiry. An organization member
- * with no enrollment is enrolled through the member self-enroll path; anyone else must already
- * hold an enrollment bound to them or invited at their verified email.
+ * connectable by the person at its email, because the fresh link carries its own expiry. An
+ * organization member with no enrollment who passes the member self-enroll checks is asked to
+ * confirm, and enrolled only by the confirmation POST; anyone else must already hold an
+ * enrollment bound to them or invited at their verified email.
  */
 export const resolveCredentialGroupConnectTarget = defineAuthorizedCredentialUserUseCase({
   operation: credentialGroupConnectOperations.resolve,
@@ -115,15 +186,16 @@ export const resolveCredentialGroupConnectTarget = defineAuthorizedCredentialUse
     const { organizationName } = group
 
     if (enrollment?.userId && enrollment.userId !== principal.userId)
-      return { kind: 'wrong_account', organizationName }
+      return {
+        kind: 'wrong_account',
+        organizationName,
+        maskedEmail: maskEnrollmentEmail(enrollment.email),
+      }
     if (enrollment && (enrollment.status === 'revoked' || enrollment.revokedAt))
       return { kind: 'revoked', organizationName, provider }
     if (
       !enrollment &&
-      !(
-        group.organizationId &&
-        (await getOrganizationSettingsAccess(group.organizationId, principal.userId)).isMember
-      )
+      !(group.organizationId && (await canSelfEnroll(principal, group.organizationId, group.id)))
     )
       return { kind: 'not_invited', organizationName, provider }
     if (options.length > 1)
@@ -135,17 +207,24 @@ export const resolveCredentialGroupConnectTarget = defineAuthorizedCredentialUse
       }
 
     let enrollmentId = enrollment?.id
-    if (!enrollmentId) {
-      const enrolled = await createViewerCredentialGroupEnrollment({
-        ...(group.organizationId ? { organizationId: group.organizationId } : {}),
+    let bound = Boolean(enrollment?.userId)
+    if (!enrollmentId && group.organizationId) {
+      if (!input.confirmSelfEnrollment)
+        return { kind: 'confirm_self_enrollment', organizationName, provider, optionId: option.id }
+      const enrolled = await selfEnroll({
+        organizationId: group.organizationId,
         credentialGroupId: group.id,
         userId: principal.userId,
       })
-      enrollmentId = enrolled.enrollment.id
+      if (enrolled === 'revoked') return { kind: 'revoked', organizationName, provider }
+      if (enrolled === 'unavailable') return UNAVAILABLE
+      enrollmentId = enrolled.enrollmentId
+      bound = true
     }
+    if (!enrollmentId) return UNAVAILABLE
     const invitationToken = await issueCredentialGroupConnectLink(enrollmentId, option.id)
     if (!invitationToken) return { kind: 'revoked', organizationName, provider }
-    if (!enrollment?.userId) {
+    if (!bound) {
       const identity = await authenticatePublicCredentialGroupEnrollment(invitationToken)
       if (!identity) return UNAVAILABLE
       await bindCredentialGroupEnrollmentUser(identity, principal.userId)

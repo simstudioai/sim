@@ -31,18 +31,22 @@ export const GET = withRouteHandler(
     const parsed = await parseRequest(startCredentialGroupMcpOAuthContract, request, context)
     if (!parsed.success) return limited ?? parsed.response
     const { token, mcpServerId } = parsed.data.params
-    if (limited) return createCredentialGroupEnrollmentRedirect(token, { oauth: 'rate_limited' })
+    const { returnTo, return: returnUrl } = parsed.data.query
+    /** Passed back as given, like the OAuth start route: the enrollment page keeps only allowed ones. */
+    const focus: Record<string, string> = {
+      ...(returnTo ? { returnTo } : {}),
+      ...(returnUrl ? { return: returnUrl } : {}),
+    }
+    const backToEnrollment = (oauth: string) =>
+      createCredentialGroupEnrollmentRedirect(token, { ...focus, oauth })
+    if (limited) return backToEnrollment('rate_limited')
 
     const principal = await authenticateCredentialGroupEnrollment(token)
-    if (!principal) {
-      return createCredentialGroupEnrollmentRedirect(token, { oauth: 'unavailable' })
-    }
+    if (!principal) return backToEnrollment('unavailable')
     const enrollmentLimited = await enforceCredentialGroupEnrollmentOAuthRateLimit(
       principal.enrollmentId
     )
-    if (enrollmentLimited) {
-      return createCredentialGroupEnrollmentRedirect(token, { oauth: 'rate_limited' })
-    }
+    if (enrollmentLimited) return backToEnrollment('rate_limited')
 
     try {
       const { authorizationUrl } = await timedStep(
@@ -60,12 +64,11 @@ export const GET = withRouteHandler(
       response.headers.set('Referrer-Policy', 'no-referrer')
       return response
     } catch (error) {
-      if (error instanceof CredentialGroupLinkFocusError)
-        return createCredentialGroupEnrollmentRedirect(token, { oauth: 'other_option' })
+      if (error instanceof CredentialGroupLinkFocusError) return backToEnrollment('other_option')
       logger.error('Failed to start managed MCP OAuth authorization', {
         error: getErrorMessage(error),
       })
-      return createCredentialGroupEnrollmentRedirect(token, { oauth: 'unavailable' })
+      return backToEnrollment('unavailable')
     }
   }
 )

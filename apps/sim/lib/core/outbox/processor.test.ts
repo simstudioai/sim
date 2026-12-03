@@ -5,9 +5,13 @@ const mocks = vi.hoisted(() => ({
   recover: vi.fn(),
   reap: vi.fn(),
   prune: vi.fn(),
+  pruneCredentialGroups: vi.fn(),
 }))
 vi.mock('@/lib/core/outbox/service', () => outboxServiceMock)
 vi.mock('@/lib/core/outbox/retention', () => ({ pruneCompletedOutboxEvents: mocks.prune }))
+vi.mock('@/lib/credential-groups/retention', () => ({
+  pruneCredentialGroupConnectHistory: mocks.pruneCredentialGroups,
+}))
 vi.mock('@/lib/knowledge/documents/processing-recovery', () => ({
   recoverKnowledgeDocumentProcessing: mocks.recover,
 }))
@@ -40,6 +44,7 @@ describe('outbox processor recovery', () => {
     mocks.recover.mockResolvedValue(2)
     mocks.reap.mockResolvedValue(3)
     mocks.prune.mockResolvedValue(4)
+    mocks.pruneCredentialGroups.mockResolvedValue({ connectionRequests: 0, sessionLinks: 0 })
   })
   afterEach(() => vi.useRealTimers())
 
@@ -50,6 +55,7 @@ describe('outbox processor recovery', () => {
       recoveredDocuments: 0,
       reapedBackgroundWork: 3,
       prunedEvents: 4,
+      prunedCredentialGroupRows: 0,
     })
   })
 
@@ -60,6 +66,7 @@ describe('outbox processor recovery', () => {
       recoveredDocuments: 2,
       reapedBackgroundWork: 0,
       prunedEvents: 4,
+      prunedCredentialGroupRows: 0,
     })
   })
 
@@ -70,6 +77,7 @@ describe('outbox processor recovery', () => {
       recoveredDocuments: 2,
       reapedBackgroundWork: 3,
       prunedEvents: 0,
+      prunedCredentialGroupRows: 0,
     })
   })
 
@@ -83,6 +91,7 @@ describe('outbox processor recovery', () => {
       recoveredDocuments: 0,
       reapedBackgroundWork: 3,
       prunedEvents: 4,
+      prunedCredentialGroupRows: 0,
     })
     expect(mocks.recover).not.toHaveBeenCalled()
   })

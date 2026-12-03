@@ -21,7 +21,8 @@ export class MockCredentialGroupEnrollmentError extends Error {
  * `mockRevokeCredentialGroupEnrollmentLinks`, which resolve `undefined`,
  * `mockGetCredentialGroupEnrollmentLinkOptionId`, which resolves `null` (an unfocused link), and
  * `mockLiveEnrollmentLinkCondition`, which returns a `{ type: 'liveEnrollmentLink', tokenHash }`
- * condition node a test can find in a WHERE tree.
+ * condition node a test can find in a WHERE tree, and `mockCreateUnissuedInvitationTokenHash`,
+ * which returns a fixed unissued placeholder.
  *
  * @example
  * ```ts
@@ -64,6 +65,7 @@ export const credentialGroupsEnrollmentsMockFns = {
   mockIssueCredentialGroupConnectLink: vi.fn(),
   mockLoadCredentialGroupConnectSubject: vi.fn(),
   mockFindCredentialGroupEnrollmentLinkRecord: vi.fn(),
+  mockCreateUnissuedInvitationTokenHash: vi.fn((): string => `unissued:${'0'.repeat(55)}`),
 }
 
 const fns = credentialGroupsEnrollmentsMockFns
@@ -103,4 +105,5 @@ export const credentialGroupsEnrollmentsMock = {
   issueCredentialGroupConnectLink: fns.mockIssueCredentialGroupConnectLink,
   loadCredentialGroupConnectSubject: fns.mockLoadCredentialGroupConnectSubject,
   findCredentialGroupEnrollmentLinkRecord: fns.mockFindCredentialGroupEnrollmentLinkRecord,
+  createUnissuedInvitationTokenHash: fns.mockCreateUnissuedInvitationTokenHash,
 }
