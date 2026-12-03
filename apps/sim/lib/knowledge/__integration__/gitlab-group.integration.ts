@@ -18,7 +18,11 @@ import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-const transport = vi.hoisted(() => ({ origin: '', paths: [] as string[] }))
+const transport = vi.hoisted(() => ({
+  origin: '',
+  paths: [] as string[],
+  admissionFailure: undefined as Error | undefined,
+}))
 vi.mock('@/lib/core/security/input-validation.server', async (original) => {
   const module = await original<typeof import('@/lib/core/security/input-validation.server')>()
   return {
@@ -27,12 +31,14 @@ vi.mock('@/lib/core/security/input-validation.server', async (original) => {
       const target = new URL(url)
       if (target.hostname !== 'gitlab.fixture.test')
         throw new Error('Unexpected fixture destination')
+      if (transport.admissionFailure) throw transport.admissionFailure
       transport.paths.push(target.pathname)
       return fetch(`${transport.origin}${target.pathname}${target.search}`, options)
     },
   }
 })
 
+import { OutboundAdmissionError } from '@/lib/core/network/admission.server'
 import { seedKnowledgeAclFixture } from '@/lib/knowledge/__integration__/seed-source-access-fixture'
 import { updateKnowledgeConnectorAccess } from '@/lib/knowledge/application/connector-access'
 import { createKnowledgeConnector } from '@/lib/knowledge/application/connectors'
@@ -589,6 +595,32 @@ describe('GitLab group Search permission boundary', () => {
       'This GitLab source is not available to your account.'
     )
     checks.push('Sources granting the reader nothing are left out of their searches')
+  })
+
+  it('keeps permission updates retryable and preserves grants when outbound admission is unavailable', async () => {
+    const snapshot = await loadConnectorPermissionSnapshot(sourceId)
+    for (const status of [429, 503] as const) {
+      transport.admissionFailure = new OutboundAdmissionError(1000, status)
+      try {
+        await expect(replace(2)).rejects.toMatchObject({ code: 'unavailable' })
+        await expect(
+          updateKnowledgeConnectorAccess.execute({
+            principal: { kind: 'session', userId: ids.aliceId, sessionId: 'fixture-session' },
+            input: {
+              knowledgeBaseId: ids.knowledgeBaseId,
+              connectorId: sourceId,
+              assertedOrganizationId: ids.organizationId,
+              accessMode: 'admin',
+            },
+          })
+        ).rejects.toMatchObject({ code: 'unavailable' })
+      } finally {
+        transport.admissionFailure = undefined
+      }
+      expect(await loadConnectorPermissionSnapshot(sourceId)).toEqual(snapshot)
+      expect((await search(ids.bobId, '11')).results.length).toBeGreaterThan(0)
+    }
+    checks.push('Admission failures remain retryable without replacing source permissions')
   })
 
   it('preserves all grants on discovery failure and admits only one concurrent revision', async () => {

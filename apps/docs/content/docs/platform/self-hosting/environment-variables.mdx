@@ -373,9 +373,7 @@ This is an app/source-checkout example, not a replacement for the [Compose setup
 
 `OUTBOUND_REQUEST_LIMITS` optionally paces guarded HTTP requests by canonical organization and HTTPS origin. Entries share a Redis budget across application processes, sources and credentials. Configure the same policy on every app and worker process; Redis is required and an unavailable admission store prevents requests to the configured destination.
 
-```bash
-OUTBOUND_REQUEST_LIMITS='[{"organizationId":"org_example","origin":"https://gitlab.example.com","requestsPerMinute":480}]'
-```
+For example: `OUTBOUND_REQUEST_LIMITS='[{"organizationId":"org_example","origin":"https://gitlab.example.com","requestsPerMinute":480}]'`.
 
 The origin must have no path, trailing slash, query or credentials. Up to 100 unique organization/origin pairs are supported, with integer ceilings from 1 to 60,000 requests/minute. Requests are paced without a startup burst; waits remain bounded by the operation's cancellation and a one-minute admission timeout. Existing installations are unchanged when this variable is unset.
 

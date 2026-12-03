@@ -1,5 +1,6 @@
 import { getCACertificates, setDefaultCACertificates } from 'node:tls'
 import { readTestRedisUrl } from '@sim/db/testing/test-infrastructure'
+import { envMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { networkConfigMock, networkConfigMockFns } from '@sim/testing/mocks/network-config.mock'
 import { generateId } from '@sim/utils/id'
 import Redis from 'ioredis'
@@ -7,17 +8,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 const fixture = vi.hoisted(() => ({
   client: undefined as Redis | undefined,
-  policy: undefined as string | undefined,
 }))
 vi.mock('@/lib/core/config/redis', () => ({ getRedisClient: () => fixture.client }))
 vi.mock('@/lib/core/network/config.server', () => networkConfigMock)
-vi.mock('@/lib/core/config/env', () => ({
-  env: {
-    get OUTBOUND_REQUEST_LIMITS() {
-      return fixture.policy
-    },
-  },
-}))
+vi.mock('@/lib/core/config/env', () => envMock)
 
 import { waitForOutboundAdmission } from '@/lib/core/network/admission.server'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
@@ -36,7 +30,7 @@ describe('organization outbound admission with real Redis', () => {
     fixture.client = client
   })
   afterEach(() => {
-    fixture.policy = undefined
+    setEnv({ OUTBOUND_REQUEST_LIMITS: undefined })
     fixture.client = client
   })
   afterAll(async () => {
@@ -46,10 +40,12 @@ describe('organization outbound admission with real Redis', () => {
   it('shares a paced budget across concurrent callers and paths, without sharing other organizations', async () => {
     const org = generateId()
     const other = generateId()
-    fixture.policy = JSON.stringify([
-      { organizationId: org, origin, requestsPerMinute: 600 },
-      { organizationId: other, origin, requestsPerMinute: 1 },
-    ])
+    setEnv({
+      OUTBOUND_REQUEST_LIMITS: JSON.stringify([
+        { organizationId: org, origin, requestsPerMinute: 600 },
+        { organizationId: other, origin, requestsPerMinute: 1 },
+      ]),
+    })
     const started = Date.now()
     const arrivals = await Promise.all(
       Array.from({ length: 8 }, (_, i) =>
@@ -70,7 +66,11 @@ describe('organization outbound admission with real Redis', () => {
 
   it('cancels queued requests and fails closed when admission storage is unavailable', async () => {
     const org = generateId()
-    fixture.policy = JSON.stringify([{ organizationId: org, origin, requestsPerMinute: 1 }])
+    setEnv({
+      OUTBOUND_REQUEST_LIMITS: JSON.stringify([
+        { organizationId: org, origin, requestsPerMinute: 1 },
+      ]),
+    })
     await runWithOutboundOrganization(org, () => waitForOutboundAdmission(origin))
     await expect(
       runWithOutboundOrganization(org, () =>
@@ -85,13 +85,15 @@ describe('organization outbound admission with real Redis', () => {
 
   it('requires canonical organization scope only for configured destinations and rejects malformed policies', async () => {
     await waitForOutboundAdmission(origin)
-    fixture.policy = JSON.stringify([
-      { organizationId: generateId(), origin, requestsPerMinute: 60 },
-    ])
+    setEnv({
+      OUTBOUND_REQUEST_LIMITS: JSON.stringify([
+        { organizationId: generateId(), origin, requestsPerMinute: 60 },
+      ]),
+    })
     await expect(waitForOutboundAdmission(origin)).rejects.toThrow()
     await waitForOutboundAdmission('https://unconfigured.fixture.test')
     await runWithOutboundOrganization(null, () => waitForOutboundAdmission(origin))
-    fixture.policy = '[{"requestsPerMinute":0}]'
+    setEnv({ OUTBOUND_REQUEST_LIMITS: '[{"requestsPerMinute":0}]' })
     await expect(waitForOutboundAdmission(origin)).rejects.toThrow()
   })
 
@@ -113,7 +115,11 @@ describe('organization outbound admission with real Redis', () => {
         ca: tls.cert,
       },
     })
-    fixture.policy = JSON.stringify([{ organizationId: org, origin: target, requestsPerMinute: 1 }])
+    setEnv({
+      OUTBOUND_REQUEST_LIMITS: JSON.stringify([
+        { organizationId: org, origin: target, requestsPerMinute: 1 },
+      ]),
+    })
     try {
       await runWithOutboundOrganization(org, async () => {
         const response = await secureFetchWithPinnedIP(target, '1.1.1.1', {
