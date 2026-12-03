@@ -41,9 +41,9 @@ export function primerSurface(): PrimerSurface {
 
 /**
  * The primer without its builder snippets stays within this many bytes: about one screen, room for
- * the rules agents otherwise spend a lookup on (renames, failures, test runs).
+ * the rules agents otherwise spend a lookup on (new workflows, renames, failures, test runs).
  */
-export const PRIMER_MAX_BYTES = 4096
+export const PRIMER_MAX_BYTES = 4352
 
 /** At most this many snippets, and this many bytes of them; the rest are named for `params`. */
 const MAX_SNIPPETS = 12
@@ -105,7 +105,7 @@ const WORKFLOW_EDIT_LOOP: Record<PrimerSurface, string> = {
 function workflowPrimer(surface: PrimerSurface): string {
   return `# Sim workflow source: primer
 
-\`${SOURCE_ENTRY_FILE}\` is a Sim workflow as TypeScript; the server compiles it; nothing in it runs. Commands here (table ones too) act on the workflow \`${SOURCE_BASE_FILE}\` names and its workspace (a starter's \`${SOURCE_STARTER_FILE}\` names the workspace; its loop runs \`create\`, not \`apply\`).
+\`${SOURCE_ENTRY_FILE}\` is a Sim workflow as TypeScript; the server compiles it; nothing in it runs. Commands here (table ones too) act on the workflow \`${SOURCE_BASE_FILE}\` names and its workspace. A new workflow: \`sim workflows source create --dir <dir> --workspace <workspaceId>\` writes a starter \`${SOURCE_ENTRY_FILE}\` (\`${SOURCE_STARTER_FILE}\` records its workspace); until \`${SOURCE_BASE_FILE}\` exists, its loop ends in \`sim workflows source create --dir . --yes\` in place of \`apply\`.
 
 ${WORKFLOW_EDIT_LOOP[surface]}
 
