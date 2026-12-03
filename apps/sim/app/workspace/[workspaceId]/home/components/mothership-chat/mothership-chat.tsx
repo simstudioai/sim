@@ -56,6 +56,10 @@ import {
 import type { SearchIntegrationConnectionProps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
 import { watchLabel } from '@/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity'
 import {
+  JumpToLatest,
+  MothershipChatSkeleton,
+} from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
+import {
   prepareCopyableMarkdown,
   toCopyableMarkdown,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/copyable-markdown'
@@ -87,7 +91,6 @@ import type {
 import { useOptionalWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 import type { ChatContext } from '@/stores/panel'
-import { MothershipChatSkeleton } from './components/mothership-chat-skeleton'
 import { shouldShowAssistantMessageActions } from './message-actions-visibility'
 
 interface MothershipChatProps {
@@ -817,10 +820,12 @@ export function MothershipChat({
     scrollElementRef,
     virtualizer,
   })
-  const { ref: autoScrollRef, release: releaseAutoScroll } = useAutoScroll(
-    isStreamActive || lastRowAnimating,
-    find.isOpen
-  )
+  const {
+    ref: autoScrollRef,
+    release: releaseAutoScroll,
+    follow: followAutoScroll,
+    isAtLatest,
+  } = useAutoScroll(isStreamActive || lastRowAnimating, find.isOpen)
   const setScrollElement = useCallback(
     (el: HTMLDivElement | null) => {
       scrollElementRef.current = el
@@ -917,6 +922,15 @@ export function MothershipChat({
     },
     [messageIndexById, releaseAutoScroll, virtualizer]
   )
+
+  /** A keyboard jump moves focus to the default composer, or the chat when a surface brings its own. */
+  const jumpToLatest = (fromKeyboard: boolean) => {
+    virtualizer.scrollToIndex(lastIndex, { align: 'end' })
+    followAutoScroll()
+    if (!fromKeyboard) return
+    if (userInputRef.current) userInputRef.current.focus()
+    else containerRef.current?.focus()
+  }
 
   /** Quotes attach to the default composer; a surface that brings its own composer opts out. */
   const { pendingQuote, clearPendingQuote, replyChipRef } = useQuoteSelection({
@@ -1160,6 +1174,15 @@ export function MothershipChat({
             </div>
           )}
         </div>
+
+        <JumpToLatest
+          chatId={chatId}
+          scrollElementRef={scrollElementRef}
+          contentRef={sizerRef}
+          enabled={hasMessages && !initialScrollBlocked}
+          isAtLatest={isAtLatest}
+          onJump={jumpToLatest}
+        />
 
         <ComposerScrollArea
           className={cn(styles.footer, animateInput && 'animate-slide-in-bottom')}

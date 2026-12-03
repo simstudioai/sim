@@ -95,6 +95,8 @@ export interface UserInputHandle {
   /** Attaches an excerpt of an earlier chat message for the next message to reply to,
    * then focuses the input. Attaching the same excerpt again is a no-op. */
   attachQuote: (quote: ChatQuoteContext) => void
+  /** Focuses the input with the caret after any draft already typed. */
+  focus: () => void
 }
 
 function isChatQuote(context: ChatContext): context is ChatQuoteContext {
@@ -432,6 +434,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         editorRef.current.focusAtEnd()
       },
       attachQuote: (quote: ChatQuoteContext) => editorRef.current.attachQuote(quote),
+      focus: () => editorRef.current.focusAtEnd(),
     }),
     []
   )
