@@ -320,8 +320,10 @@ async function searchEmails(accessToken: string, config: GmailWebhookConfig, log
         query,
         error: errorData,
       })
-      throw new Error(
-        `Gmail API error: ${searchResponse.status} ${searchResponse.statusText} - ${JSON.stringify(errorData)}`
+      throw new PollFetchError(
+        `Gmail API error: ${searchResponse.status} ${searchResponse.statusText} - ${JSON.stringify(errorData)}`,
+        searchResponse.status,
+        readPollRetryAfterMs(searchResponse.headers.get('retry-after'), '')
       )
     }
 
