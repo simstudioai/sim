@@ -39,6 +39,7 @@ const statusColumns = {
   lastError: sync.lastError,
   phase: sync.phase,
   usersRead: sync.usersRead,
+  unmatchedManagers: sync.unmatchedManagers,
   retryCount: sync.retryCount,
   nextSyncAt: sync.nextSyncAt,
   leaseExpiresAt: sync.leaseExpiresAt,
@@ -116,6 +117,7 @@ export async function getDirectorySync(organizationId: string): Promise<PeopleSy
     lastError: row.lastError,
     nextSyncAt: row.paused ? null : nextSyncAt.toISOString(),
     peopleCount: summary.peopleCount,
+    unmatchedManagers: row.unmatchedManagers,
     issueCounts: {
       resolved: summary.resolved,
       kept: summary.kept,
@@ -162,7 +164,7 @@ export async function readDirectorySyncIssues(organizationId: string) {
         }
       >(sql`
         SELECT i.category, i.kind, i.external_id AS "externalId", i.email, i.login, i.name, i.title,
-          to_jsonb(i.fields) AS fields, i.resolution, i.kept_previous AS "keptPrevious",
+          to_jsonb(i.fields) AS fields, i.resolution, i.reference, i.kept_previous AS "keptPrevious",
           ${ISSUE_SINCE} AS since,
           CASE WHEN i.category = 'resolved' THEN (
             SELECT e.name FROM ${entry} e WHERE e.organization_id = ${organizationId} AND e.email = i.email

@@ -2392,6 +2392,8 @@ export const peopleDirectorySync = pgTable(
     phase: text('phase').$type<'users' | 'relationships' | 'publish'>(),
     cursor: text('cursor'),
     usersRead: integer('users_read').notNull().default(0),
+    /** Distinct manager references the last publish matched to nobody, such as departed managers. */
+    unmatchedManagers: integer('unmatched_managers').notNull().default(0),
     retryCount: integer('retry_count').notNull().default(0),
     nextSyncAt: timestamp('next_sync_at').notNull().defaultNow(),
     lastAttemptAt: timestamp('last_attempt_at'),
@@ -2463,6 +2465,8 @@ export const peopleDirectoryStage = pgTable(
     email: text('email'),
     /** The source's sign-in name, which decides which account keeps an email two accounts share. */
     login: text('login'),
+    /** The source's employee or worker ID, which a manager reference may name instead of an account ID. */
+    employeeNumber: text('employee_number'),
     /**
      * `invalid_email` cannot be published as read; `field_cleared` is published without the
      * fields in `issueFields`; publication marks accounts that share an email `duplicate_email`.
@@ -2512,7 +2516,13 @@ export const peopleDirectoryIssue = pgTable(
       .references(() => peopleDirectorySync.organizationId, { onDelete: 'cascade' }),
     externalId: text('external_id').notNull(),
     kind: text('kind')
-      .$type<'duplicate_email' | 'invalid_email' | 'field_cleared' | 'manager_cleared'>()
+      .$type<
+        | 'duplicate_email'
+        | 'invalid_email'
+        | 'field_cleared'
+        | 'manager_cleared'
+        | 'manager_ambiguous'
+      >()
       .notNull(),
     /** The address as the source gave it, which for `invalid_email` may be missing or malformed. */
     email: text('email'),
@@ -2523,6 +2533,8 @@ export const peopleDirectoryIssue = pgTable(
     fields: text('fields').array().$type<Array<'title' | 'department' | 'location' | 'manager'>>(),
     /** How a shared email was settled; null for every other kind. */
     resolution: text('resolution').$type<'auto' | 'needs_review'>(),
+    /** The manager reference several accounts match, for `manager_ambiguous`; null for every other kind. */
+    reference: text('reference'),
     /** The chart still shows this account's last published details. */
     keptPrevious: boolean('kept_previous').notNull().default(false),
     since: timestamp('since').notNull().defaultNow(),

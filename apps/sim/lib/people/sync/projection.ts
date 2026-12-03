@@ -4,16 +4,27 @@ import {
   peopleDirectoryStage as stage,
   peopleDirectorySync as sync,
 } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
 import { and, eq, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { findReportingLoopMembers } from '@/lib/people/hierarchy'
 import type { StageRun } from '@/lib/people/sync/stage'
 
+const logger = createLogger('PeopleDirectoryPublish')
+
 /** An issue as each publish step returns it, before whether the chart kept the account is known. */
 type IssueDetails = Pick<
   typeof issue.$inferInsert,
-  'externalId' | 'kind' | 'email' | 'login' | 'name' | 'title' | 'fields' | 'resolution'
+  | 'externalId'
+  | 'kind'
+  | 'email'
+  | 'login'
+  | 'name'
+  | 'title'
+  | 'fields'
+  | 'resolution'
+  | 'reference'
 >
 
 type IssueRow = IssueDetails & { keptPrevious: boolean }
@@ -22,7 +33,8 @@ type IssueRow = IssueDetails & { keptPrevious: boolean }
  * Publishes one finished generation atomically. Existing external identities retain their public
  * People IDs. An account the source returned unusable is skipped, or keeps its last published
  * version when it is already in the chart; a shared email is settled by the account whose login is
- * that email, or held for review; reporting loops lose their links. The organization's issue list
+ * that email, or held for review; a manager reference is matched to one account by ID, employee
+ * number, email or login, tried in that order; reporting loops lose their links. The organization's issue list
  * is replaced with what this publish skipped, kept or changed.
  */
 export async function publishStagedSnapshot(
@@ -149,19 +161,80 @@ export async function publishStagedSnapshot(
     sql`DELETE FROM ${stage} WHERE ${inRun()} AND issue IN ('invalid_email', 'duplicate_email')`
   )
 
-  // Reports of a skipped or departed manager move to the top of the chart.
-  await tx.execute(sql`
+  // A manager reference names one account: by its exact ID, else its employee number, email or
+  // login in any case, tried in that order. Every source stages references trimmed. A reference
+  // several accounts share at the first step that matches is left unlinked with a warning; one that
+  // names nobody, such as a departed manager, is left unlinked and counted.
+  const [managers] = await tx.execute<{
+    ambiguous: IssueDetails[]
+    references: number
+    byId: number
+    byEmployeeNumber: number
+    byEmail: number
+    byLogin: number
+    unmatched: number
+  }>(sql`
     WITH refs AS (
-      SELECT external_id AS id, NULL::tid AS child FROM ${stage} WHERE ${inRun()}
+      SELECT s.ctid AS child, s.manager_external_id AS reference,
+        other.external_id IS NOT NULL AS direct, lower(s.manager_external_id) AS folded
+      FROM ${stage} s LEFT JOIN ${stage} other
+        ON ${inRun('other')} AND other.external_id = s.manager_external_id
+      WHERE ${inRun('s')} AND s.manager_external_id IS NOT NULL
+    ), unlinked AS (
+      SELECT * FROM refs WHERE NOT direct
+    ), matched AS (
+      SELECT u.child, 1 AS step, other.external_id AS id FROM unlinked u
+        JOIN ${stage} other ON ${inRun('other')} AND lower(other.employee_number) = u.folded
       UNION ALL
-      SELECT manager_external_id, ctid FROM ${stage} WHERE ${inRun()} AND manager_external_id IS NOT NULL
-    ), classified AS (
-      SELECT child, bool_or(child IS NULL) OVER (PARTITION BY id) AS present FROM refs
+      SELECT u.child, 2, other.external_id FROM unlinked u
+        JOIN ${stage} other ON ${inRun('other')} AND lower(other.email) = u.folded
+      UNION ALL
+      SELECT u.child, 3, other.external_id FROM unlinked u
+        JOIN ${stage} other ON ${inRun('other')} AND lower(other.login) = u.folded
+    ), decided AS (
+      SELECT DISTINCT ON (child) child, step, count(DISTINCT id) AS matches, min(id) AS id
+      FROM matched GROUP BY child, step ORDER BY child, step
+    ), resolved AS (
+      SELECT r.child, r.reference, r.direct, d.step, coalesce(d.matches, 0) AS matches,
+        CASE WHEN d.matches = 1 THEN d.id END AS manager
+      FROM refs r LEFT JOIN decided d USING (child)
+    ), updated AS (
+      UPDATE ${stage} s SET manager_external_id = r.manager FROM resolved r
+      WHERE ${inRun('s')} AND s.ctid = r.child AND NOT r.direct
+      RETURNING s.external_id, s.email, s.login, s.name, s.title, r.reference, r.matches
     )
-    UPDATE ${stage} s SET manager_external_id = NULL FROM classified c
-    WHERE c.child IS NOT NULL AND NOT c.present AND s.ctid = c.child
+    SELECT
+      coalesce((
+        SELECT jsonb_agg(jsonb_build_object('externalId', external_id, 'kind', 'manager_ambiguous',
+          'email', email, 'login', login, 'name', name, 'title', title, 'fields', NULL,
+          'resolution', NULL, 'reference', reference) ORDER BY external_id)
+        FROM updated WHERE matches > 1
+      ), '[]'::jsonb) AS ambiguous,
+      count(*)::int AS "references",
+      count(*) FILTER (WHERE direct)::int AS "byId",
+      count(*) FILTER (WHERE step = 1 AND matches = 1)::int AS "byEmployeeNumber",
+      count(*) FILTER (WHERE step = 2 AND matches = 1)::int AS "byEmail",
+      count(*) FILTER (WHERE step = 3 AND matches = 1)::int AS "byLogin",
+      count(DISTINCT reference) FILTER (WHERE NOT direct AND matches = 0)::int AS unmatched
+    FROM resolved
   `)
+  const { ambiguous, ...managerCounts } = managers
+  record(ambiguous)
+  await tx
+    .update(sync)
+    .set({ unmatchedManagers: managerCounts.unmatched })
+    .where(eq(sync.organizationId, run.organizationId))
+  logger.info('Matched directory manager references', {
+    organizationId: run.organizationId,
+    ...managerCounts,
+    ambiguous: ambiguous.length,
+  })
 
+  // Someone named as their own manager heads their chart, as Okta models its CEO, so no warning.
+  await tx.execute(sql`
+    UPDATE ${stage} SET manager_external_id = NULL
+    WHERE ${inRun()} AND manager_external_id = external_id
+  `)
   const links = await tx.execute<{ id: string; manager: string }>(sql`
     SELECT external_id AS id, manager_external_id AS manager FROM ${stage}
     WHERE ${inRun()} AND manager_external_id IS NOT NULL
@@ -242,19 +315,19 @@ export async function publishStagedSnapshot(
     WITH incoming AS (
       SELECT * FROM jsonb_to_recordset(${JSON.stringify(issues)}::text::jsonb) AS i(
         "externalId" text, kind text, email text, login text, name text, title text, fields text[],
-        resolution text, "keptPrevious" boolean)
+        resolution text, reference text, "keptPrevious" boolean)
     ), resolved AS (
       DELETE FROM ${issue} t WHERE t.organization_id = ${run.organizationId}
         AND NOT EXISTS (SELECT 1 FROM incoming i WHERE i."externalId" = t.external_id AND i.kind = t.kind)
     )
-    INSERT INTO ${issue} AS t (organization_id,external_id,kind,email,login,name,title,fields,resolution,kept_previous)
-    SELECT ${run.organizationId}, "externalId", kind, email, login, name, title, fields, resolution, "keptPrevious"
+    INSERT INTO ${issue} AS t (organization_id,external_id,kind,email,login,name,title,fields,resolution,reference,kept_previous)
+    SELECT ${run.organizationId}, "externalId", kind, email, login, name, title, fields, resolution, reference, "keptPrevious"
     FROM incoming
     ON CONFLICT (organization_id,external_id,kind) DO UPDATE SET email=excluded.email, login=excluded.login,
       name=excluded.name, title=excluded.title, fields=excluded.fields, resolution=excluded.resolution,
-      kept_previous=excluded.kept_previous
-    WHERE (t.email, t.login, t.name, t.title, t.fields, t.resolution, t.kept_previous)
+      reference=excluded.reference, kept_previous=excluded.kept_previous
+    WHERE (t.email, t.login, t.name, t.title, t.fields, t.resolution, t.reference, t.kept_previous)
       IS DISTINCT FROM (excluded.email, excluded.login, excluded.name, excluded.title, excluded.fields,
-        excluded.resolution, excluded.kept_previous)
+        excluded.resolution, excluded.reference, excluded.kept_previous)
   `)
 }

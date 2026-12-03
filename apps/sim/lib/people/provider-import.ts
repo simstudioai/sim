@@ -5,6 +5,7 @@ import { PEOPLE_IMPORT_MAX_ROWS, type PeopleImportBody } from '@/lib/api/contrac
 import type { DirectoryIssueField } from '@/lib/api/contracts/people-sync'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { validateOktaDomain } from '@/lib/core/security/input-validation'
+import { managerFinder } from '@/lib/people/manager-reference'
 import {
   checkedDirectoryNextLink,
   MAX_NEXT_LINK_LENGTH,
@@ -49,6 +50,7 @@ const oktaPage = z
         state: z.unknown(),
         countryCode: z.unknown(),
         managerId: z.unknown(),
+        employeeNumber: optionalText.catch(null),
         timezone: optionalText.catch(null),
         // Okta has no standard start date; these are the custom attribute names HR feeds use.
         startDate: optionalText.catch(null),
@@ -106,6 +108,18 @@ type DirectoryAccess =
   | { source: 'okta'; domain: string; token: string }
   | { source: 'entra'; token: string }
 
+/**
+ * Okta statuses of people who still work here: signed in, awaiting activation, or briefly locked out
+ * of sign-in. Staged, suspended and deprovisioned accounts stay out of the chart.
+ */
+const OKTA_CURRENT_STATUSES = [
+  'ACTIVE',
+  'PROVISIONED',
+  'RECOVERY',
+  'PASSWORD_EXPIRED',
+  'LOCKED_OUT',
+]
+
 function usersEndpoint(input: DirectoryAccess, appOnly: boolean): URL {
   if (input.source === 'entra') {
     const url = new URL('https://graph.microsoft.com/v1.0/users')
@@ -119,7 +133,10 @@ function usersEndpoint(input: DirectoryAccess, appOnly: boolean): URL {
     return url
   }
   const url = new URL(`https://${oktaDirectoryHost(input.domain)}/api/v1/users`)
-  url.searchParams.set('filter', 'status eq "ACTIVE"')
+  url.searchParams.set(
+    'filter',
+    OKTA_CURRENT_STATUSES.map((status) => `status eq "${status}"`).join(' or ')
+  )
   url.searchParams.set('limit', String(PAGE_SIZE))
   return url
 }
@@ -184,6 +201,7 @@ function parseDirectoryPage(
           name: person.displayName || mail || person.userPrincipalName || person.id,
           email: accountEmail(person.mail, person.userPrincipalName),
           login: person.userPrincipalName || null,
+          employeeNumber: null,
           title: read(person.jobTitle, displayText, 'title') || null,
           department: read(person.department, displayText, 'department') || null,
           location: read(person.officeLocation, displayText, 'location') || null,
@@ -201,7 +219,7 @@ function parseDirectoryPage(
   if (!page.success)
     throw new OrchestrationError('validation', 'Okta returned an incomplete directory page.')
   const profiles: DirectoryPerson[] = page.data
-    .filter((person) => person.status === 'ACTIVE')
+    .filter((person) => OKTA_CURRENT_STATUSES.includes(person.status))
     .map(({ id, profile }) => {
       const { cleared, read } = fieldReader()
       const place = [profile.city, profile.state, profile.countryCode].map((part) =>
@@ -217,6 +235,7 @@ function parseDirectoryPage(
           id,
         email: accountEmail(profile.email, profile.login),
         login: profile.login || null,
+        employeeNumber: profile.employeeNumber || null,
         title: read(profile.title, displayText, 'title') || null,
         department: read(profile.department, displayText, 'department') || null,
         location: cleared.includes('location')
@@ -294,14 +313,16 @@ export async function readProviderProfiles(input: ProviderInput & { organization
     (left, right) =>
       compareStrings(left.email, right.email) || compareStrings(left.externalId, right.externalId)
   )
+  const findManager = managerFinder(ordered)
   const rows = ordered.map((person) => {
     const row: Record<string, string> = { email: person.email }
     if (person.title) row.title = person.title
     if (person.department) row.department = person.department
     if (person.location) row.location = person.location
-    if (person.managerExternalId)
-      row.managerEmail =
-        profiles.get(person.managerExternalId)?.email || '(unavailable in this directory)'
+    if (person.managerExternalId) {
+      const manager = findManager(person.managerExternalId)
+      if (manager !== person) row.managerEmail = manager?.email || '(unavailable in this directory)'
+    }
     return row
   })
   return {

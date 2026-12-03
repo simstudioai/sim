@@ -28,8 +28,8 @@ An organization admin can open **People → Directory sync** and connect one aut
 
 | Source | How to connect |
 | --- | --- |
-| **SCIM provisioning** | Enable your organization's [SCIM provisioning connection](/platform/enterprise/scim), then select **SCIM provisioning** in People. Map core `title`, enterprise `department`, and enterprise `manager.value`. The manager value is the manager's SCIM resource ID in the same connection. |
-| **Okta** | Enter your Okta organization domain and an [API token](https://developer.okta.com/docs/guides/create-an-api-token/main/) that can read all intended users. Sim reads active users and resolves managers using the Okta user ID in `profile.managerId`. |
+| **SCIM provisioning** | Enable your organization's [SCIM provisioning connection](/platform/enterprise/scim), then select **SCIM provisioning** in People. Map core `title`, enterprise `department`, `employeeNumber`, and `manager.value`. The manager value can name the manager by any key in [Finding managers](#finding-managers). |
+| **Okta** | Enter your Okta organization domain and an [API token](https://developer.okta.com/docs/guides/create-an-api-token/main/) that can read all intended users. Sim reads people who still work there: active, awaiting activation, or locked out of sign-in. It finds each manager from `profile.managerId`, as described in [Finding managers](#finding-managers). |
 | **Microsoft Entra ID** | [Register an application](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) in your Microsoft commercial-cloud tenant, grant the Microsoft Graph **application** permission `User.Read.All`, and obtain admin consent. Enter the tenant ID, application (client) ID, and client secret **value**. Sim obtains an access token when a sync needs to read Microsoft Graph and uses direct reports to build the chart. |
 
 Select **Connect and sync** to start the first refresh. Sim stores the Okta token or Entra client secret encrypted. Use **Update credentials** and **Save and sync** to rotate them for the same directory.
@@ -39,6 +39,17 @@ Select **Connect and sync** to start the first refresh. Sim stores the Okta toke
 Okta and Entra can include colleagues who have never signed in to Sim. Directory-only people have profiles and reporting lines, including links to managers who also have no account. Appearing in People grants no login, membership, workspace access, or seat. If someone later joins this organization with the same email address, People shows a single profile. Suspended Sim members are hidden. SCIM uses the people already provisioned through the connected Sim provisioning service. Its account provisioning and deprovisioning rules still apply.
 
 The directory controls the name, title, department, and reporting line of the people it supplies. Okta and Entra also supply location. SCIM uses an address marked as a work address when one is available. Correct these fields in the source. Removing a manager upstream clears the source reporting line. An active person whose manager is absent from the directory appears without that manager. When an entry leaves the source, its directory-only profile disappears. An active Sim member can still appear with their manually recorded profile.
+
+### Finding managers [#finding-managers]
+
+An Okta or SCIM manager value can name the manager in any of four ways, in a sync or a one-time import. Sim tries them in this order and uses the first that matches:
+
+1. The manager's account ID in the source: the Okta user ID or SCIM resource ID.
+2. Their employee number: Okta `employeeNumber` or SCIM enterprise `employeeNumber`. HR systems such as Workday often fill `managerId` this way.
+3. Their email.
+4. Their username.
+
+Entra always names a manager by object ID. Spaces, tabs, and line breaks around a manager value are ignored. Employee numbers, emails, and usernames match regardless of letter case; account IDs must match exactly. If the first matching key belongs to more than one person, such as two people with one employee number, Sim links no manager and shows a warning. The sync status counts manager values that match nobody as managers not found, so a manager field in a format Sim can't read shows up there.
 
 ### Review sync warnings [#review-sync-warnings]
 
@@ -53,11 +64,11 @@ A shared email is claimed when one of the accounts sharing it uses it as its use
 | **Resolved automatically** | Several accounts share a claimed email. | Publishes the claiming account and leaves the others out. | Nothing. To include the others, give each its own email. |
 | **Frozen since last sync** | An account in the chart has a missing or invalid email, or an unclaimed shared email. | Keeps its last published details, including its manager, until fixed. | Give it a valid, unique email of up to 320 characters, or claim the shared email with its username. |
 | **Skipped** | A new account has a missing, invalid, or unclaimed shared email, or another account took its previous email. | Leaves it out. | Nothing, if it doesn't belong in the chart. Otherwise give it a valid, unique email. |
-| **Changed** | A title, department, location, or manager isn't text, or managers form a loop, including someone managing themselves. | Publishes the account. The field keeps its last value, or stays empty for someone new. Everyone in a loop loses their manager. | Correct the field or break the loop. |
+| **Changed** | A title, department, location, or manager isn't text, a manager value matches more than one person, or managers form a loop. | Publishes the account. The field keeps its last value, or stays empty for someone new. An account whose manager matches several people, and everyone in a loop, has no manager. | Correct the field, make the manager value unique, or break the loop. |
 
 The username is the Okta `login`, the Entra user principal name, or the SCIM `userName`. Emails and usernames match regardless of letter case and surrounding spaces. An empty Okta `email` or Entra `mail` falls back to the username. Names, titles, departments, and locations over 2,048 characters are shortened without a warning.
 
-A manager who isn't in the chart is dropped without a warning, and their reports appear at the top until the manager is published.
+A manager value that matches nobody in the chart, such as a departed manager, is dropped without a warning, and their reports appear at the top until the manager is published. Someone named as their own manager, as directories often record a CEO, appears at the top without a warning.
 
 ### Check a sync or recover from a failure
 
@@ -81,9 +92,9 @@ Open **People → Import** and choose a source. Sim matches people to existing a
 
 | Source | What you need |
 | --- | --- |
-| **Okta** | Your Okta organization domain, such as `example.okta.com`, and an API token with permission to read users. Sim reads active users and resolves managers from `profile.managerId`. |
+| **Okta** | Your Okta organization domain, such as `example.okta.com`, and an API token with permission to read users. Sim reads the same people as Directory sync and finds managers from `profile.managerId`, as described in [Finding managers](#finding-managers). |
 | **Microsoft Entra ID** | A Microsoft Graph access token for a work or school account in the Microsoft commercial cloud, with delegated `User.Read.All` permission. Sim reads enabled users and their managers. |
-| **SCIM provisioning** | An active [provisioning connection](/platform/enterprise/scim) with accounts already provisioned to Sim. Map core `title`, enterprise `department`, and enterprise `manager.value`. The manager value must be the manager’s SCIM User resource ID in the same connection. |
+| **SCIM provisioning** | An active [provisioning connection](/platform/enterprise/scim) with accounts already provisioned to Sim. Map core `title`, enterprise `department`, `employeeNumber`, and `manager.value`. The manager value can name the manager by any key in [Finding managers](#finding-managers). |
 | **Spreadsheet** | A CSV, TSV, or Excel file with an email column and at least one profile field. Use **Template** for the supported column names. |
 
 Select **Preview import**, or choose a spreadsheet to preview it. Review the counts and warnings before selecting **Import**. Skipped rows make no changes. If a provider supplies the same email for two accounts, Sim skips both. Sim also skips a row that assigns someone as their own manager. If another manager cannot be matched or a proposed reporting line would create a loop, Sim keeps the current manager and can still update other fields.
