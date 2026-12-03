@@ -2,10 +2,12 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { processOutboxEventById } from '@/lib/core/outbox/service'
+import { runDetached } from '@/lib/core/utils/background'
 import {
   credentialGroupDelegationPolicy,
-  requireCredentialGroupCurrentWorkflow,
   requireCredentialGroupWorkflowActor,
+  requireCurrentWorkflow,
 } from '@/lib/credential-groups/application/authorization'
 import { credentialGroupOperations } from '@/lib/credential-groups/application/operations'
 import {
@@ -16,16 +18,15 @@ import {
 import {
   type OrganizationAccountAccessPolicy,
   organizationAccountPolicyAllowsWorkspace,
-  readWorkflowConnectionRequestPolicy,
 } from '@/lib/credential-groups/application/workspace-access-policy'
 import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import {
   ConnectionRequestDailyLimitError,
   loadConnectionRequestGroup,
+  loadConnectionRequestPolicy,
   loadOrganizationAccountConnectionStatus,
   type OrganizationAccountConnectionStatus,
   recordCredentialGroupConnectionRequest,
-  sendConnectionRequestEmail,
 } from '@/lib/credential-groups/connection-requests'
 import {
   getCredentialGroupProviderId,
@@ -43,7 +44,6 @@ export interface OrganizationAccountConnectionStatusResult {
   status: OrganizationAccountConnectionStatus
   connected: boolean
   credentialId: string | null
-  provider: string
   connectUrl: string
 }
 
@@ -58,6 +58,30 @@ function requireEmail(value: string): string {
   if (!isValidEmailSyntax(email))
     throw new OrchestrationError('validation', 'Email must be a valid address')
   return email
+}
+
+/**
+ * A request is bound to the address an enrollment would be. A `+` alias would let one mailbox
+ * collect several enrollments and daily-limit slots, so it is refused before anything is read.
+ */
+function requireRequestableEmail(value: string): string {
+  const email = requireEmail(value)
+  if (email.slice(0, email.lastIndexOf('@')).includes('+'))
+    throw new OrchestrationError(
+      'validation',
+      "Use the person's primary email address, without a + alias"
+    )
+  return email
+}
+
+/** Sends the enqueued email now, off the request path; the outbox worker retries it otherwise. */
+function deliverSoon(eventId: string) {
+  runDetached('credential-group-connection-request-email', async () => {
+    const { credentialGroupConnectionRequestOutboxHandlers } = await import(
+      '@/lib/credential-groups/connection-request-email'
+    )
+    await processOutboxEventById(eventId, credentialGroupConnectionRequestOutboxHandlers)
+  })
 }
 
 /**
@@ -135,7 +159,6 @@ export const getOrganizationAccountConnectionStatus = defineAuthorizedWorkspaceU
       status,
       connected: status === 'connected',
       credentialId,
-      provider: input.providerId,
       connectUrl: buildCredentialGroupConnectUrl({
         publicId: group.publicId,
         provider: input.providerId,
@@ -167,10 +190,10 @@ export const requestOrganizationAccountConnection = defineAuthorizedWorkspaceUse
     context.workspaceAccessPolicy = await requireOrganizationAccountsWorkspaceAccess(context)
   },
   execute: async ({ principal, input, context }): Promise<RecordedRequest> => {
-    const { workflowId } = requireCredentialGroupCurrentWorkflow(principal)
-    const email = requireEmail(input.email)
+    const { workflowId } = requireCurrentWorkflow(principal)
+    const email = requireRequestableEmail(input.email)
     const accessPolicy = requireWorkspacePolicy(context)
-    const requests = readWorkflowConnectionRequestPolicy(accessPolicy)
+    const { policy: requests } = await loadConnectionRequestPolicy(context.credentialGroupId)
     if (!requests?.enabled)
       throw new OrchestrationError(
         'forbidden',
@@ -207,7 +230,10 @@ export const requestOrganizationAccountConnection = defineAuthorizedWorkspaceUse
       recorded = await recordCredentialGroupConnectionRequest({
         credentialGroupId: context.credentialGroupId,
         email,
+        workspaceId: context.workspaceId,
         workflowId,
+        providerName: label,
+        connectUrl,
         dailyLimit: requests.dailyLimit,
         sendEmail: requests.sendEmail,
       })
@@ -216,15 +242,7 @@ export const requestOrganizationAccountConnection = defineAuthorizedWorkspaceUse
         throw new OrchestrationError('conflict', error.message)
       throw error
     }
-    if (recorded.notify)
-      await sendConnectionRequestEmail({
-        enrollmentId: recorded.enrollmentId,
-        email,
-        organizationName: group.organizationName,
-        credentialGroupName: group.groupName,
-        providerName: label,
-        connectUrl,
-      })
+    if (recorded.emailEventId) deliverSoon(recorded.emailEventId)
     return {
       requested: true,
       connectUrl,

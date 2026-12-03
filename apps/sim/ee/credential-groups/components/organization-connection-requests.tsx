@@ -18,6 +18,8 @@ import type { OrganizationConnectionRequestPolicyState } from '@/lib/api/contrac
 import {
   CONNECTION_REQUEST_DAILY_LIMIT_DEFAULT,
   CONNECTION_REQUEST_DAILY_LIMIT_MAX,
+  FREE_MAIL_DOMAINS,
+  normalizeConnectionRequestList,
 } from '@/lib/credential-groups/connection-request-policy'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
@@ -29,7 +31,22 @@ import {
 
 type Policy = NonNullable<OrganizationConnectionRequestPolicyState['policy']>
 const ALL_WORKSPACES = 'all'
+const SECTION_LABEL = 'Connection requests from workflows'
 const TOGGLE_LABEL = 'Let workflows request connections'
+
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
+
+function summarize(policy: Policy): string {
+  return [
+    policy.workspaces.mode === 'all'
+      ? 'All workspaces'
+      : plural(policy.workspaces.workspaceIds.length, 'workspace'),
+    policy.emailDomains.join(', '),
+    plural(policy.providers.length, 'integration'),
+    `${policy.dailyLimit} a day`,
+    policy.sendEmail ? 'Email on' : 'Email off',
+  ].join(' · ')
+}
 
 interface OrganizationConnectionRequestsProps {
   organizationId: string
@@ -45,10 +62,10 @@ export function OrganizationConnectionRequests({
 
   if (state.error)
     return (
-      <SettingsSection label='Workflow requests'>
+      <SettingsSection label={SECTION_LABEL}>
         <SettingsQueryErrorState
           error={state.error}
-          fallback='Could not load workflow requests'
+          fallback='Could not load connection requests'
           isRetrying={state.isFetching}
           onRetry={() => void state.refetch()}
           variant='inline'
@@ -62,21 +79,17 @@ export function OrganizationConnectionRequests({
     try {
       await update.mutateAsync({ organizationId, revision, policy: next })
       setEditing(false)
-      toast.success('Workflow requests updated')
+      toast.success('Connection requests updated')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not update workflow requests'))
+      toast.error(getErrorMessage(error, 'Could not update connection requests'))
     }
   }
 
   return (
-    <SettingsSection label='Workflow requests'>
+    <SettingsSection label={SECTION_LABEL}>
       <SettingsResourceRow
         title={TOGGLE_LABEL}
-        description={
-          policy
-            ? `${policy.emailDomains.join(', ')} · ${policy.providers.length} integration${policy.providers.length === 1 ? '' : 's'} · ${policy.dailyLimit} a day`
-            : undefined
-        }
+        description={policy ? summarize(policy) : undefined}
         trailing={
           <div className='flex items-center gap-2'>
             {policy && (
@@ -144,10 +157,10 @@ function ConnectionRequestPolicyModal({
   )
   const [sendEmail, setSendEmail] = useState(initial?.sendEmail ?? true)
 
-  const emailDomains = domains
-    .split(',')
-    .map((domain) => domain.trim().toLowerCase().replace(/^@/, ''))
-    .filter(Boolean)
+  const emailDomains = normalizeConnectionRequestList(
+    domains.split(',').map((domain) => domain.trim().replace(/^@/, ''))
+  )
+  const freeMailDomains = emailDomains.filter((domain) => FREE_MAIL_DOMAINS.has(domain))
   const limit = Number(dailyLimit)
   const limitValid =
     Number.isInteger(limit) && limit >= 1 && limit <= CONNECTION_REQUEST_DAILY_LIMIT_MAX
@@ -158,12 +171,12 @@ function ConnectionRequestPolicyModal({
     <ChipModal
       open
       size='sm'
-      srTitle='Workflow requests'
+      srTitle={SECTION_LABEL}
       dismissDisabled={disabled}
       onOpenChange={(open) => !open && !disabled && onClose()}
     >
       <ChipModalHeader onClose={onClose} closeDisabled={disabled}>
-        Workflow requests
+        {SECTION_LABEL}
       </ChipModalHeader>
       <ChipModalBody>
         <ChipModalField type='custom' title='Workspaces' required submitOnEnter={false}>
@@ -208,7 +221,15 @@ function ConnectionRequestPolicyModal({
           value={domains}
           onChange={setDomains}
           placeholder='example.com'
-          hint='Comma-separated. Only these addresses can be asked.'
+          hint={
+            freeMailDomains.length ? (
+              <span className='text-[var(--warning)]'>
+                Anyone with a {freeMailDomains.join(', ')} address could be asked
+              </span>
+            ) : (
+              "Exact domains only; subdomains aren't included"
+            )
+          }
           disabled={disabled}
         />
         <ChipModalField type='custom' title='Integrations' required submitOnEnter={false}>
@@ -241,6 +262,7 @@ function ConnectionRequestPolicyModal({
           value={dailyLimit}
           onChange={setDailyLimit}
           inputMode='numeric'
+          hint='Across all workspaces, including reminders'
           error={
             dailyLimit && !limitValid
               ? `Enter a number from 1 to ${CONNECTION_REQUEST_DAILY_LIMIT_MAX}`

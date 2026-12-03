@@ -136,6 +136,15 @@ export function getOtpSubject(resourceLabel: string): string {
  * Names the workspace so an external recipient can identify the request, and the
  * inviter when there is one — a workflow-issued invitation has no person to name.
  */
+/** Names the requesting workflow and organization; never text a workflow passed at run time. */
+export function getCredentialGroupConnectionRequestSubject(input: {
+  workflowName: string
+  organizationName: string
+  providerName: string
+}): string {
+  return `${input.workflowName} in ${input.organizationName} asked you to connect ${input.providerName}`
+}
+
 export function getCredentialGroupInvitationSubject(
   inviterName: string | undefined,
   workspaceName: string

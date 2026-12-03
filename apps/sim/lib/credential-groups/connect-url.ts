@@ -1,13 +1,8 @@
 import { getBaseUrl } from '@/lib/core/utils/urls'
 
-/** Destinations the connect page may offer a button back to once the account is connected. */
-export type CredentialGroupConnectReturnKey = 'slack'
-
 /**
- * The stable link that asks a person to connect one integration in an organization's
- * Credential Group. It carries no secret: the page verifies the signed-in person against
- * their own enrollment before minting anything, so the link is safe to show a workflow
- * or to copy from the People tab.
+ * The stable, secret-free link a person opens to connect one integration for a Credential Group.
+ * Safe to show anywhere: the page it opens verifies who is signed in before minting anything.
  */
 export function buildCredentialGroupConnectUrl({
   publicId,
@@ -15,17 +10,10 @@ export function buildCredentialGroupConnectUrl({
   returnKey,
 }: {
   publicId: string
-  /** Credential provider ID of the group option to connect (for example `google-email`). */
   provider: string
-  returnKey?: CredentialGroupConnectReturnKey
+  returnKey?: 'slack'
 }): string {
-  if (!publicId.trim()) throw new Error('Credential group public ID is required')
-  if (!provider.trim()) throw new Error('Credential provider is required')
-  const url = new URL(
-    `/credential-groups/${encodeURIComponent(publicId)}/connect`,
-    `${getBaseUrl()}/`
-  )
-  url.searchParams.set('provider', provider)
-  if (returnKey) url.searchParams.set('return', returnKey)
-  return url.toString()
+  const query = new URLSearchParams({ provider })
+  if (returnKey) query.set('return', returnKey)
+  return `${getBaseUrl()}/credential-groups/${encodeURIComponent(publicId)}/connect?${query}`
 }

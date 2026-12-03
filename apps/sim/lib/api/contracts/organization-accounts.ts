@@ -17,10 +17,9 @@ import {
 import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
-  CONNECTION_REQUEST_DAILY_LIMIT_MAX,
-  CONNECTION_REQUEST_EMAIL_DOMAIN_LIMIT,
   CONNECTION_REQUEST_PROVIDER_LIMIT,
   connectionRequestPolicySchema,
+  storedConnectionRequestPolicySchema,
 } from '@/lib/credential-groups/connection-request-policy'
 import { ORGANIZATION_CREDENTIAL_TYPES } from '@/lib/credential-groups/credential-types'
 import {
@@ -223,8 +222,9 @@ export const getOrganizationConnectionRequestPolicyContract = defineRouteContrac
   response: {
     mode: 'json',
     schema: z.object({
-      revision: z.number().int().positive(),
-      policy: connectionRequestPolicySchema.nullable(),
+      /** `0` while no policy was ever saved, which means requests are off. */
+      revision: z.number().int().nonnegative(),
+      policy: storedConnectionRequestPolicySchema.nullable(),
       workspaces: z
         .array(z.object({ id: workspaceIdSchema, name: z.string().max(256) }))
         .max(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT),
@@ -235,42 +235,22 @@ export const getOrganizationConnectionRequestPolicyContract = defineRouteContrac
   },
 })
 
-/** Lists may arrive unsorted or mixed-case; the use case normalizes them before validating. */
-const updateOrganizationConnectionRequestPolicyBodySchema = z
-  .object({
-    revision: z.number().int().positive(),
-    policy: z
-      .object({
-        enabled: z.boolean(),
-        workspaces: z.discriminatedUnion('mode', [
-          z.object({ mode: z.literal('all') }).strict(),
-          z
-            .object({
-              mode: z.literal('selected'),
-              workspaceIds: z.array(workspaceIdSchema).max(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT),
-            })
-            .strict(),
-        ]),
-        emailDomains: z.array(z.string().max(253)).max(CONNECTION_REQUEST_EMAIL_DOMAIN_LIMIT),
-        providers: z.array(z.string().max(64)).max(CONNECTION_REQUEST_PROVIDER_LIMIT),
-        dailyLimit: z.number().int().min(1).max(CONNECTION_REQUEST_DAILY_LIMIT_MAX),
-        sendEmail: z.boolean(),
-      })
-      .strict()
-      .nullable(),
-  })
-  .strict()
-
 export const updateOrganizationConnectionRequestPolicyContract = defineRouteContract({
   method: 'PUT',
   path: '/api/organizations/[id]/connected-accounts/workflow-requests',
   params: organizationAccountsParamsSchema,
-  body: updateOrganizationConnectionRequestPolicyBodySchema,
+  body: z
+    .object({
+      /** `0` when no policy was saved yet. */
+      revision: z.number().int().nonnegative(),
+      policy: connectionRequestPolicySchema,
+    })
+    .strict(),
   response: {
     mode: 'json',
     schema: z.object({
       revision: z.number().int().positive(),
-      policy: connectionRequestPolicySchema.nullable(),
+      policy: storedConnectionRequestPolicySchema,
     }),
   },
 })

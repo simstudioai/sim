@@ -235,11 +235,6 @@ export const CredentialBlock: BlockConfig = {
       description: 'Whether the person has a usable account for the provider',
       condition: { field: 'operation', value: 'get_connection_status' },
     },
-    provider: {
-      type: 'string',
-      description: 'Provider ID the status refers to',
-      condition: { field: 'operation', value: 'get_connection_status' },
-    },
     connectUrl: {
       type: 'string',
       description:

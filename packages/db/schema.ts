@@ -7423,6 +7423,8 @@ export const credentialGroupEnrollment = pgTable(
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     /** Set when a workflow's connection request created the row; admin invitations leave it null. */
     requestedByWorkflowId: text('requested_by_workflow_id'),
+    /** Reminder emails sent for a workflow-requested enrollment after its first invitation. */
+    connectionRequestReminders: integer('connection_request_reminders').notNull().default(0),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -7454,6 +7456,62 @@ export const credentialGroupEnrollment = pgTable(
     invitationTokenHashLength: check(
       'credential_group_enrollment_invitation_token_hash_length_check',
       sql`length(${table.invitationTokenHash}) = 64`
+    ),
+  })
+)
+
+/**
+ * The organization admin's policy for workflow connection requests, one row per Credential Group.
+ * Kept apart from the group's Access resource policy so neither document format depends on the
+ * other. No row means requests are off; `revision` guards concurrent admin edits.
+ */
+export const credentialGroupConnectionRequestPolicy = pgTable(
+  'credential_group_connection_request_policy',
+  {
+    credentialGroupId: text('credential_group_id')
+      .primaryKey()
+      .references(() => credentialGroup.id, { onDelete: 'cascade' }),
+    policy: jsonb('policy').$type<unknown>().notNull(),
+    revision: integer('revision').notNull().default(1),
+    updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    revisionPositive: check(
+      'credential_group_connection_request_policy_revision_check',
+      sql`${table.revision} >= 1`
+    ),
+  })
+)
+
+/**
+ * One row per accepted workflow connection request, whatever the person's state, so the daily cap
+ * counts every request and reminder alike. Rows are never read after the cap's 24-hour window.
+ */
+export const credentialGroupConnectionRequest = pgTable(
+  'credential_group_connection_request',
+  {
+    id: text('id').primaryKey(),
+    credentialGroupId: text('credential_group_id')
+      .notNull()
+      .references(() => credentialGroup.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    workspaceId: text('workspace_id').notNull(),
+    workflowId: text('workflow_id').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    groupCreatedAtIdx: index('credential_group_connection_request_group_created_at_idx').on(
+      table.credentialGroupId,
+      table.createdAt
+    ),
+    groupEmailCreatedAtIdx: index(
+      'credential_group_connection_request_group_email_created_at_idx'
+    ).on(table.credentialGroupId, table.email, table.createdAt),
+    normalizedEmail: check(
+      'credential_group_connection_request_normalized_email_check',
+      sql`${table.email} = lower(btrim(${table.email})) AND length(${table.email}) BETWEEN 3 AND 320`
     ),
   })
 )

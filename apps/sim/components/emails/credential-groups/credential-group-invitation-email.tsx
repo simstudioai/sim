@@ -14,7 +14,7 @@ interface CredentialGroupInvitationEmailProps {
    * Set when a workflow asked for one integration. The link is then the stable connect
    * page, which signs the person in instead of expiring, so the footer says so.
    */
-  requestedProviderName?: string
+  workflowRequest?: { workflowName: string; providerName: string }
 }
 
 export function CredentialGroupInvitationEmail({
@@ -24,43 +24,49 @@ export function CredentialGroupInvitationEmail({
   credentialGroupName,
   invitationLink,
   searchProviderName,
-  requestedProviderName,
+  workflowRequest,
 }: CredentialGroupInvitationEmailProps) {
-  const providerName = searchProviderName ?? requestedProviderName
+  const providerName = searchProviderName ?? workflowRequest?.providerName
   return (
     <EmailLayout
       preview={
-        inviterName
-          ? `${inviterName} invited you to connect accounts for ${workspaceName}`
-          : `You have been invited to connect accounts for ${workspaceName}`
+        workflowRequest
+          ? `${workflowRequest.workflowName} in ${workspaceName} asked you to connect ${workflowRequest.providerName}`
+          : inviterName
+            ? `${inviterName} invited you to connect accounts for ${workspaceName}`
+            : `You have been invited to connect accounts for ${workspaceName}`
       }
       showUnsubscribe={false}
     >
       <Text style={baseStyles.paragraph}>Hello,</Text>
       <Text style={baseStyles.paragraph}>
-        {inviterName ? (
+        {workflowRequest ? (
           <>
-            <strong>{inviterName}</strong> invited <strong>{recipientEmail}</strong>
+            <strong>{workflowRequest.workflowName}</strong> in <strong>{workspaceName}</strong>{' '}
+            asked you to connect {workflowRequest.providerName}.
           </>
         ) : (
           <>
-            <strong>{recipientEmail}</strong> has been invited
-          </>
-        )}{' '}
-        {searchProviderName ? (
-          <>
-            to connect your {searchProviderName} account for Search in{' '}
-            <strong>{workspaceName}</strong>.
-          </>
-        ) : requestedProviderName ? (
-          <>
-            to connect your {requestedProviderName} account for <strong>{workspaceName}</strong> on
-            Sim.
-          </>
-        ) : (
-          <>
-            to connect accounts for <strong>{credentialGroupName}</strong> in the{' '}
-            <strong>{workspaceName}</strong> workspace on Sim.
+            {inviterName ? (
+              <>
+                <strong>{inviterName}</strong> invited <strong>{recipientEmail}</strong>
+              </>
+            ) : (
+              <>
+                <strong>{recipientEmail}</strong> has been invited
+              </>
+            )}{' '}
+            {searchProviderName ? (
+              <>
+                to connect your {searchProviderName} account for Search in{' '}
+                <strong>{workspaceName}</strong>.
+              </>
+            ) : (
+              <>
+                to connect accounts for <strong>{credentialGroupName}</strong> in the{' '}
+                <strong>{workspaceName}</strong> workspace on Sim.
+              </>
+            )}
           </>
         )}
       </Text>
@@ -79,7 +85,7 @@ export function CredentialGroupInvitationEmail({
       <div style={baseStyles.divider} />
 
       <Text style={{ ...baseStyles.footerText, textAlign: 'left' }}>
-        {requestedProviderName
+        {workflowRequest
           ? `Sign in to Sim as ${recipientEmail} to continue. `
           : 'This private link expires in 7 days. '}
         Sim will send you to each provider to sign in and will never ask for your provider password.

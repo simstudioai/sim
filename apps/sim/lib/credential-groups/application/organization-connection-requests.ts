@@ -8,24 +8,23 @@ import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/appli
 import {
   listOrganizationAccountWorkspaceIds,
   organizationAccountAccessPolicyCodec,
-  readWorkflowConnectionRequestPolicy,
-  withWorkflowConnectionRequestPolicy,
 } from '@/lib/credential-groups/application/workspace-access-policy'
 import {
   type ConnectionRequestPolicy,
+  type ConnectionRequestPolicyInput,
   connectionRequestPolicySchema,
-  normalizeConnectionRequestList,
 } from '@/lib/credential-groups/connection-request-policy'
+import {
+  ConnectionRequestPolicyConflictError,
+  loadConnectionRequestPolicy,
+  writeConnectionRequestPolicy,
+} from '@/lib/credential-groups/connection-requests'
 import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
 import {
   getCredentialGroupProviderId,
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
-import {
-  ResourcePolicyRevisionConflictError,
-  requireResourcePolicy,
-  writeResourcePolicy,
-} from '@/lib/resource-policies/repository'
+import { requireResourcePolicy } from '@/lib/resource-policies/repository'
 
 export const organizationConnectionRequestOperations = {
   read: defineOrganizationOperation({
@@ -55,13 +54,16 @@ async function loadConnectionRequestState(organizationId: string) {
   })
   if (!group)
     throw new OrchestrationError('not_found', 'Organization connected accounts are not configured')
-  const policy = await requireResourcePolicy({
-    organizationId,
-    resourceType: 'credential_group',
-    resourceId: group.credentialGroupId,
-    codec: organizationAccountAccessPolicyCodec,
-  })
-  const accessWorkspaceIds = listOrganizationAccountWorkspaceIds(policy.document)
+  const [access, stored] = await Promise.all([
+    requireResourcePolicy({
+      organizationId,
+      resourceType: 'credential_group',
+      resourceId: group.credentialGroupId,
+      codec: organizationAccountAccessPolicyCodec,
+    }),
+    loadConnectionRequestPolicy(group.credentialGroupId),
+  ])
+  const accessWorkspaceIds = listOrganizationAccountWorkspaceIds(access.document)
   const workspaces = accessWorkspaceIds.length
     ? await db
         .select({ id: workspace.id, name: workspace.name })
@@ -80,107 +82,114 @@ async function loadConnectionRequestState(organizationId: string) {
       ? [{ id: getCredentialGroupProviderId(option.provider), label: option.label }]
       : []
   )
-  return { group, policy, workspaces, providers }
+  return { group, stored, workspaces, providers }
+}
+
+/**
+ * Drops workspaces no longer on the Access tab and integrations no longer active. Requests from
+ * those are refused anyway; pruning keeps the admin from seeing or re-saving stale choices.
+ */
+function pruneConnectionRequestPolicy(
+  policy: ConnectionRequestPolicy,
+  workspaceIds: ReadonlySet<string>,
+  providerIds: ReadonlySet<string>
+): ConnectionRequestPolicy {
+  return {
+    ...policy,
+    workspaces:
+      policy.workspaces.mode === 'all'
+        ? policy.workspaces
+        : {
+            mode: 'selected',
+            workspaceIds: policy.workspaces.workspaceIds.filter((id) => workspaceIds.has(id)),
+          },
+    providers: policy.providers.filter((id) => providerIds.has(id)),
+  }
 }
 
 export const getOrganizationConnectionRequestPolicy = defineOrganizationAccountsUseCase({
   operation: organizationConnectionRequestOperations.read,
   async execute({ context }) {
-    const { policy, workspaces, providers } = await loadConnectionRequestState(
+    const { stored, workspaces, providers } = await loadConnectionRequestState(
       context.organizationId
     )
     return {
-      revision: policy.revision,
-      policy: readWorkflowConnectionRequestPolicy(policy.document),
+      revision: stored.revision,
+      policy:
+        stored.policy &&
+        pruneConnectionRequestPolicy(
+          stored.policy,
+          new Set(workspaces.map((entry) => entry.id)),
+          new Set(providers.map((provider) => provider.id))
+        ),
       workspaces,
       providers,
     }
   },
 })
 
+/**
+ * Saves the admin's policy. Turning requests on requires every chosen workspace to be on the
+ * Access tab and every integration to be active; turning them off never fails on choices that
+ * went stale, which are pruned instead.
+ */
 export const updateOrganizationConnectionRequestPolicy = defineOrganizationAccountsUseCase({
   operation: organizationConnectionRequestOperations.update,
   async execute({
     input,
     context,
   }: {
-    input: { organizationId: string; revision: number; policy: ConnectionRequestPolicy | null }
+    input: { organizationId: string; revision: number; policy: ConnectionRequestPolicyInput }
     context: OrganizationMembershipContext
   }) {
-    const parsed = input.policy
-      ? connectionRequestPolicySchema.safeParse({
-          ...input.policy,
-          emailDomains: normalizeConnectionRequestList(input.policy.emailDomains),
-          providers: normalizeConnectionRequestList(input.policy.providers),
-          workspaces:
-            input.policy.workspaces.mode === 'all'
-              ? input.policy.workspaces
-              : {
-                  mode: 'selected',
-                  workspaceIds: [...new Set(input.policy.workspaces.workspaceIds)].sort(),
-                },
-        })
-      : null
-    if (parsed && !parsed.success)
+    const parsed = connectionRequestPolicySchema.safeParse(input.policy)
+    if (!parsed.success)
       throw new OrchestrationError(
         'validation',
         parsed.error.issues[0]?.message ?? 'Connection request settings are invalid'
       )
-    const next = parsed?.data ?? null
-    const { group, policy, workspaces, providers } = await loadConnectionRequestState(
+    const { group, workspaces, providers } = await loadConnectionRequestState(
       context.organizationId
     )
-    if (policy.revision !== input.revision)
-      throw new OrchestrationError(
-        'conflict',
-        'Connection request settings changed. Reload before saving again.'
-      )
-    if (next) {
-      const allowedProviders = new Set(providers.map((provider) => provider.id))
-      if (next.providers.some((provider) => !allowedProviders.has(provider)))
+    const workspaceIds = new Set(workspaces.map((entry) => entry.id))
+    const providerIds = new Set(providers.map((provider) => provider.id))
+    const next = parsed.data
+    if (next.enabled) {
+      if (next.providers.some((provider) => !providerIds.has(provider)))
         throw new OrchestrationError(
           'validation',
           'Every integration must be an active integration in this organization'
         )
-      const allowedWorkspaces = new Set(workspaces.map((entry) => entry.id))
       if (
         next.workspaces.mode === 'selected' &&
-        next.workspaces.workspaceIds.some((workspaceId) => !allowedWorkspaces.has(workspaceId))
+        next.workspaces.workspaceIds.some((workspaceId) => !workspaceIds.has(workspaceId))
       )
         throw new OrchestrationError(
           'validation',
           'Every workspace must already be allowed on the Access tab'
         )
     }
+    const policy = next.enabled
+      ? next
+      : pruneConnectionRequestPolicy(next, workspaceIds, providerIds)
     try {
-      const written = await writeResourcePolicy({
-        organizationId: context.organizationId,
-        resourceType: 'credential_group',
-        resourceId: group.credentialGroupId,
-        codec: organizationAccountAccessPolicyCodec,
+      const revision = await writeConnectionRequestPolicy({
+        credentialGroupId: group.credentialGroupId,
         expectedRevision: input.revision,
-        document: withWorkflowConnectionRequestPolicy(policy.document, next),
+        policy,
         actorUserId: context.userId,
       })
-      return {
-        credentialGroupId: group.credentialGroupId,
-        name: group.name,
-        revision: written.revision,
-        policy: readWorkflowConnectionRequestPolicy(written.document),
-      }
+      return { credentialGroupId: group.credentialGroupId, name: group.name, revision, policy }
     } catch (error) {
-      if (error instanceof ResourcePolicyRevisionConflictError)
-        throw new OrchestrationError(
-          'conflict',
-          'Connection request settings changed. Reload before saving again.'
-        )
+      if (error instanceof ConnectionRequestPolicyConflictError)
+        throw new OrchestrationError('conflict', error.message)
       throw error
     }
   },
   projectAudit: (result) => ({
     resourceId: result.credentialGroupId,
     resourceName: result.name,
-    description: result.policy?.enabled
+    description: result.policy.enabled
       ? 'Allowed workflows to request account connections'
       : 'Turned off workflow connection requests',
   }),

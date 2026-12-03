@@ -372,7 +372,9 @@ export function useUpdateOrganizationConnectionRequestPolicy() {
         body,
       }),
     onSettled: (_data, _error, { organizationId }) =>
-      queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.access(organizationId) }),
+      queryClient.invalidateQueries({
+        queryKey: organizationAccountsKeys.connectionRequests(organizationId),
+      }),
   })
 }
 export function useOrganizationAccountPeople(

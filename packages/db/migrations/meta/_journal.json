@@ -3424,6 +3424,13 @@
       "when": 1796325583945,
       "tag": "0489_credential_group_workflow_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 490,
+      "version": "7",
+      "when": 1796326788518,
+      "tag": "0490_credential_group_connection_requests",
+      "breakpoints": true
     }
   ]
 }
