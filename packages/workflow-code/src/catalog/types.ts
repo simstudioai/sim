@@ -52,7 +52,8 @@ export type CatalogCondition = SubBlockConditionClause | OpaqueMarker
  * - `resource`: a workspace resource by key (`resourceKind` says which). Selector-kind, so a pair
  *   member of this kind is the basic member.
  * - `picked`: an opaque provider id from a remote selector (`picked('C0123')`); basic.
- * - `upload`: a workspace file (`file('path')`); basic.
+ * - `upload`: a file-upload value: a workspace file by folder path and name (`file('docs/a.pdf')`),
+ *   or a file uploaded in place, kept as its stored object; basic.
  * - `none`: display-only or server-managed (text, schedule-info, webhook-config, modal); never
  *   written in source.
  */
@@ -266,6 +267,13 @@ export interface CatalogBlock {
   triggers?: { enabled: boolean; available: string[] }
   /** Only one instance per workflow (`duplicate_single_instance_block` gate). */
   singleInstance?: boolean
+  /**
+   * A built-in block type the agent tool picker offers beside integrations, in any version: a
+   * hidden legacy version is marked too, as a hidden `tools`-category version keeps its category,
+   * so a tool stored from it prints through its builder. Its namespaced operations have an
+   * agent-tool form (`hasToolForm` in `sdk.ts`).
+   */
+  agentTool?: true
   /** Declared order (the printer's param order), duplicates kept. */
   subBlocks: CatalogSubBlock[]
   /**

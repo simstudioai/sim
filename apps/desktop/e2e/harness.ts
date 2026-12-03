@@ -26,6 +26,7 @@ import {
 } from '@playwright/test'
 import type { BrowserToolName } from '@sim/browser-protocol'
 import type { SimDesktopApi } from '@sim/desktop-bridge'
+import { getErrorMessage } from '@sim/utils/errors'
 import { type BuildOptions, build } from 'esbuild'
 import postcss from 'postcss'
 import loadPostcssConfig from 'postcss-load-config'
@@ -37,6 +38,7 @@ export const SIM_DIR = fileURLToPath(new URL('../../sim/', import.meta.url))
 
 /** Above the 5s an account teardown may legitimately hold `before-quit`. */
 const QUIT_DEADLINE_MS = 15_000
+const QUIT_PROMPT_TITLE = 'Quit Sim?'
 const OUTPUT_TAIL_BYTES = 64 * 1024
 
 export type DesktopBridge = typeof globalThis & { simDesktop: SimDesktopApi }
@@ -219,6 +221,15 @@ async function launchDesktop(options: LaunchOptions & { userData: string }): Pro
   return desktop
 }
 
+/** Answers the quit prompt with Quit Anyway when `window` is that prompt. */
+async function quitAnyway(window: Page): Promise<void> {
+  await window.waitForLoadState('domcontentloaded')
+  if (!window.url().endsWith('/dialog.html')) return
+  await window.getByRole('dialog').waitFor()
+  if ((await window.title()) !== QUIT_PROMPT_TITLE) return
+  await window.getByRole('button', { name: 'Quit Anyway', exact: true }).click()
+}
+
 /**
  * Quits an app through Playwright (the same `app.quit()` path as Cmd+Q). If it has not exited by
  * the deadline, hands what it was doing to `report`, kills it, and throws.
@@ -230,6 +241,9 @@ async function quitDesktop(
   const { child } = desktop
   if (hasExited(child)) return
   const exited = once(child, 'exit')
+  // A test that leaves work running (a terminal command, a download) gets the quit prompt, which
+  // a user quitting deliberately answers with Quit Anyway.
+  desktop.app.on('window', (window) => void quitAnyway(window).catch(() => {}))
   // The exit event is the outcome; close() itself rejects once the process is gone.
   void desktop.app.close().catch(() => {})
   let timer: NodeJS.Timeout | undefined
@@ -352,6 +366,50 @@ export async function serve(handler: FixtureHandler): Promise<FixtureServer> {
         server.closeAllConnections()
       }),
   }
+}
+
+/**
+ * The app's own dialog window (Sim's bundled shell dialog) showing `name`, found among the open
+ * windows rather than awaited, since a prompt shown at launch can open before a test listens.
+ */
+export async function shellDialog(app: ElectronApplication, name: string): Promise<Page> {
+  let found: Page | undefined
+  await expect
+    .poll(
+      async () => {
+        for (const page of app.windows()) {
+          if (!page.url().endsWith('/dialog.html')) continue
+          const dialog = page.getByRole('dialog', { name, exact: true })
+          if (await dialog.isVisible().catch(() => false)) {
+            found = page
+            return true
+          }
+        }
+        return false
+      },
+      { timeout: 30_000 }
+    )
+    .toBe(true)
+  if (!found) throw new Error(`No ${name} dialog`)
+  return found
+}
+
+/**
+ * Runs an action that closes `page` (answering a dialog, quitting the app) and waits for it to
+ * close, tolerating only the error from the page closing under the action.
+ */
+export async function closingPage(
+  page: Page,
+  action: (page: Page) => Promise<void>
+): Promise<void> {
+  const closed = page.waitForEvent('close')
+  await action(page).catch(ignorePageClosed)
+  await closed
+}
+
+/** Rethrows any error but the one from a page closing under an action, e.g. as the app exits. */
+export function ignorePageClosed(error: unknown): void {
+  if (!/closed/i.test(getErrorMessage(error))) throw error
 }
 
 /** Brings the app's first window to the front and waits until the OS reports it focused. */

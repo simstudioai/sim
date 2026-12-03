@@ -70,6 +70,7 @@ export function entryCodec<E>(spec: EntryKind<E>): KindCodec<Record<string, E>> 
   const file = KIND_DIRS[spec.kind]
   return {
     group: (paths) => groupRootFile(spec.kind, paths),
+    declarationPath: () => file,
     parse(key, text) {
       const resource = resourceOf(spec.kind, key)
       const source = text[file] ?? ''

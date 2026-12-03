@@ -262,7 +262,10 @@ const GEO_PROFILE_MODEL_IDS = new Set([
   'mistral.pixtral-large-2502-v1:0',
 ])
 
-/** Current Claude profiles use AU rather than the older APAC geography. */
+/**
+ * Current Claude profiles use AU rather than the older APAC geography, and US-GOV in AWS GovCloud
+ * (US), the only profile that routes inside that partition.
+ */
 const CLAUDE_GEO_PROFILE_MODEL_IDS = new Set([
   'anthropic.claude-opus-5-5',
   'anthropic.claude-sonnet-5-5',
@@ -319,7 +322,8 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
   }
 
   if (CLAUDE_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
-    if ((region.startsWith('us-') && !region.startsWith('us-gov-')) || region.startsWith('ca-')) {
+    if (region.startsWith('us-gov-')) return `us-gov.${baseModelId}`
+    if (region.startsWith('us-') || region.startsWith('ca-')) {
       return `us.${baseModelId}`
     }
     if (region.startsWith('eu-')) return `eu.${baseModelId}`

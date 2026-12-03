@@ -43,7 +43,7 @@ import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/fe
 import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settings/settings-header';
 import { SettingsSectionProvider } from '@/components/settings/settings-panel';
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
-const flags = { dashboards: false, 'workflow-tests': false, 'workflow-code': false, changelog: false, 'mothership-model-selector': false, 'mothership-plan-mode': false };
+const flags = { dashboards: false, 'workflow-tests': false, changelog: false, 'mothership-model-selector': false, 'mothership-plan-mode': false };
 createRoot(document.getElementById('settings')).render(
   <AppRouterContext.Provider value={router}>
     <PathParamsContext.Provider value={{ workspaceId: 'fixture' }}>
@@ -362,9 +362,7 @@ test('folder consent is asked once per folder, shared across chats, and bound to
     symlinkSync(join(outside, 'private.txt'), join(source, 'linked.txt'))
     calls.escape = { toolName: 'read_local_file', args: { path: join(source, 'linked.txt') } }
     const escaped = await requestPermission({ operation: 'read', toolCallId: 'escape' })
-    await expect(escaped.prompt.getByRole('dialog')).toContainText(
-      JSON.stringify(realpathSync(outside))
-    )
+    await expect(escaped.prompt.getByRole('dialog')).toContainText(realpathSync(outside))
     await answerShellDialog(escaped.prompt, "Don't allow")
     expect(await escaped.result).toMatchObject({ ok: false })
     rmSync(join(source, 'linked.txt'))

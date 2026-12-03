@@ -109,6 +109,7 @@ export const SERVICE_ACCOUNT_PROVIDER_BY_OAUTH_SERVICE_ID = {
   notion: 'notion-service-account',
   okta: 'okta-service-account',
   'oracle-fusion': 'oracle-fusion-service-account',
+  'oracle-p6': 'oracle-p6-service-account',
   otter: 'otter-service-account',
   pagerduty: 'pagerduty-service-account',
   persona: 'persona-service-account',

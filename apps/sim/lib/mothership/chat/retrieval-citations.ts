@@ -1,5 +1,6 @@
 import { isRecordLike } from '@sim/utils/object'
 import {
+  citationResults,
   isCitationTool,
   isWebResearchTool,
   toCitationResult,
@@ -21,7 +22,7 @@ export function compactRetrievalCitations(toolName: string, raw: unknown): unkno
   }
   if (!isRecordLike(output) || output.success === false) return undefined
   const data = isRecordLike(output.data) ? output.data : output
-  const results = Array.isArray(data.results) ? data.results : [data]
+  const results = citationResults(toolName, data)
   // A live document reference permits 4,000 characters, plus the document: citation prefix.
   const citations = results.slice(0, 50).flatMap((raw) => {
     const item = isRecordLike(raw) ? toCitationResult(toolName, raw) : raw
@@ -53,7 +54,10 @@ export function compactRetrievalCitations(toolName: string, raw: unknown): unkno
     return [citation]
   })
   if (citations.length === 0 && isWebResearchTool(toolName)) return undefined
-  const partial = isRecordLike(data.retrieval) && data.retrieval.status === 'partial'
+  // Search reports retrieval.status; activity and expert listings report coverage.
+  const partial =
+    (isRecordLike(data.retrieval) && data.retrieval.status === 'partial') ||
+    data.coverage === 'partial'
   return {
     success: true,
     data: { results: citations, ...(partial ? { retrieval: { status: 'partial' } } : {}) },

@@ -24,6 +24,7 @@ import {
   configureDirectorySync,
   disconnectDirectorySync,
   getDirectorySync,
+  readDirectorySyncIssues,
   requestDirectorySync,
 } from '@/lib/people/sync/service'
 import { openDirectoryReader } from '@/lib/people/sync/snapshot'
@@ -303,7 +304,7 @@ it('preserves provider retry windows for token exchange and Okta user polls, inc
   await expect(reader.users(null)).rejects.toBeInstanceOf(DirectoryRetryError)
 })
 
-it('keeps Okta identity through an email change and removes accounts when the complete active directory empties', async () => {
+it('keeps Okta identity through an email change and a missing email, and removes accounts when the complete active directory empties', async () => {
   const okta = { source: 'okta', domain: 'fixture.okta.com', token: 'test-api-token' } as const
   const externalId = '00u-test-only'
   const profile = (email: string, firstName: string) =>
@@ -329,8 +330,14 @@ it('keeps Okta identity through an email change and removes accounts when the co
     email: 'new@example.test',
   })
   fetchPage.mockResolvedValueOnce(profile('', 'Missing email'))
-  expect((await requestDirectorySync(organizationId)).state).toBe('failed')
-  expect(await getPerson(db, organizationId, first.id)).toMatchObject({ name: 'Maria Chen' })
+  expect(await requestDirectorySync(organizationId)).toMatchObject({
+    state: 'scheduled',
+    issueCounts: { kept: 1 },
+  })
+  expect(await getPerson(db, organizationId, first.id)).toMatchObject({
+    name: 'Maria Chen',
+    email: 'new@example.test',
+  })
   fetchPage.mockResolvedValueOnce(jsonResponse([]))
   expect((await requestDirectorySync(organizationId)).state).toBe('scheduled')
   expect(await publishedDirectory()).toEqual([])
@@ -396,13 +403,21 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
         displayName: person.label === 'manager' ? 'Director' : 'Legacy synthesized name',
         ...(person.label === 'manager' ? { displayNameSource: 'provider' as const } : {}),
         ...(person.label === 'manager'
-          ? { extra: { addresses: [{ type: 'home', formatted: 'Private address' }] } }
+          ? {
+              enterprise: { department: 'd'.repeat(2100) },
+              extra: {
+                title: 't'.repeat(2100),
+                addresses: [{ type: 'home', formatted: 'Private address' }],
+                timezone: 'Mars/Olympus_Mons',
+              },
+            }
           : {}),
         ...(person.label === 'worker'
           ? {
               enterprise: { manager: { value: manager.id }, department: 'Platform' },
               extra: {
                 Title: 'Engineer',
+                timezone: ' europe/berlin ',
                 addresses: [{ type: 'work', locality: 'Berlin', country: 'Germany' }],
               },
             }
@@ -418,12 +433,18 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
   const report = entries.find((person) => person.externalId === worker.id)
   if (!report || !lead) throw new Error('Missing active directory entries')
   expect(lead.location).toBeNull()
+  // Display text over 2,048 characters is shortened rather than reported.
+  expect(lead.title).toBe('t'.repeat(2048))
+  expect(lead.department).toBe('d'.repeat(2048))
+  // A time zone Postgres does not know is dropped as it is staged; a known one is kept in its own spelling.
+  expect(lead.timezone).toBeNull()
   expect(report).toMatchObject({
     managerExternalId: manager.id,
     name: 'SCIM formatted report',
     title: 'Engineer',
     department: 'Platform',
     location: 'Berlin, Germany',
+    timezone: 'Europe/Berlin',
   })
   expect(await getPerson(db, organizationId, report.id)).toMatchObject({
     userId: null,
@@ -436,13 +457,39 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
     .update(user)
     .set({ suspendedAt: null, email: worker.email.toUpperCase() })
     .where(eq(user.id, suspended.userId))
-  const ambiguous = await requestDirectorySync(organizationId)
-  expect(ambiguous).toMatchObject({ state: 'failed', lastSuccessAt: result.lastSuccessAt })
-  expect(ambiguous.lastError).toMatch(/unique/i)
+  // The reactivated account now shares the report's email; the report's SCIM userName is that email.
+  const shared = await requestDirectorySync(organizationId)
+  expect(shared).toMatchObject({ state: 'scheduled', lastError: null })
   expect(await getPerson(db, organizationId, report.id)).toMatchObject({
     name: 'SCIM formatted report',
     manager: { memberId: lead.id },
   })
+  expect((await readDirectorySyncIssues(organizationId)).issues).toEqual([
+    expect.objectContaining({
+      kind: 'duplicate_email',
+      externalId: suspended.id,
+      resolution: 'auto',
+      chosenName: 'SCIM formatted report',
+    }),
+  ])
+
+  // A title SCIM stores as something other than text keeps the last published title, with a warning.
+  await db
+    .update(scimUser)
+    .set({ attributes: sql`jsonb_set(${scimUser.attributes}, '{extra,Title}', '42')` })
+    .where(eq(scimUser.id, worker.id))
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ lastError: null })
+  expect((await publishedDirectory()).find((entry) => entry.id === report.id)?.title).toBe(
+    'Engineer'
+  )
+  expect((await readDirectorySyncIssues(organizationId)).issues).toContainEqual(
+    expect.objectContaining({
+      kind: 'field_cleared',
+      externalId: worker.id,
+      fields: ['title'],
+      keptPrevious: true,
+    })
+  )
 
   const locked = createDeferred<void>()
   const release = createDeferred<void>()
@@ -467,9 +514,13 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
     await publisher
   }
   const due = await getDirectorySync(organizationId)
-  expect(due).toMatchObject({ state: 'failed', lastError: ambiguous.lastError })
+  expect(due).toMatchObject({ state: 'queued', lastError: null })
   expect(new Date(due?.nextSyncAt ?? '').getTime()).toBeLessThanOrEqual(Date.now())
   expect(await runDirectorySync(organizationId, 'cron')).toBe(true)
   expect(await getDirectorySync(organizationId)).toMatchObject({ state: 'scheduled' })
-  expect((await publishedDirectory()).some((entry) => entry.id === report.id)).toBe(false)
+  const remaining = await publishedDirectory()
+  expect(remaining.some((entry) => entry.id === report.id)).toBe(false)
+  expect(remaining.find((entry) => entry.externalId === suspended.id)?.email).toBe(
+    worker.email.toLowerCase()
+  )
 })

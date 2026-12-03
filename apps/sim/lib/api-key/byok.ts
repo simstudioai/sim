@@ -12,7 +12,7 @@ import {
   mayUseHostedKey,
 } from '@/lib/billing/core/hosted-key-access'
 import type { UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
-import { getRotatingApiKey } from '@/lib/core/config/api-keys'
+import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
 import { env } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { redactDatabaseQueryError } from '@/lib/core/errors/database-query-error'
@@ -76,11 +76,8 @@ function nextRotationIndex(poolKey: string, poolSize: number): number {
  * pool can never fall through to an organization pool.
  */
 async function decryptBYOKPool(
-  keys: readonly EncryptedBYOKKey[],
-  rotationPoolKey: string,
-  providerId: BYOKProviderId,
-  scope: BYOKKeyScope,
-  scopeName: BYOKKeyScopeName
+  { keys, rotationPoolKey, scope, scopeName }: BYOKKeyPool,
+  providerId: BYOKProviderId
 ): Promise<BYOKKeyResult> {
   const startIndex = nextRotationIndex(rotationPoolKey, keys.length)
   for (let offset = 0; offset < keys.length; offset++) {
@@ -122,13 +119,43 @@ export async function getBYOKKey(
   options: { signal?: AbortSignal } = {}
 ): Promise<BYOKKeyResult | null> {
   if (!workspaceId) return null
+  return withBYOKLookup(workspaceId, providerId, options.signal, async (signal) => {
+    const pool = await findBYOKKeyPool(workspaceId, providerId, signal)
+    return pool ? decryptBYOKPool(pool, providerId) : null
+  })
+}
 
+/**
+ * Whether the workspace holds an eligible BYOK key for the provider, by the same rules as
+ * {@link getBYOKKey}, without decrypting a key or advancing its pool's rotation.
+ */
+async function hasBYOKKey(
+  workspaceId: string | undefined | null,
+  providerId: BYOKProviderId,
+  options: { signal?: AbortSignal } = {}
+): Promise<boolean> {
+  if (!workspaceId) return false
+  return withBYOKLookup(
+    workspaceId,
+    providerId,
+    options.signal,
+    async (signal) => (await findBYOKKeyPool(workspaceId, providerId, signal)) !== null
+  )
+}
+
+/** Runs one BYOK lookup under the shared deadline, retrying transient database reads. */
+function withBYOKLookup<T>(
+  workspaceId: string,
+  providerId: BYOKProviderId,
+  parentSignal: AbortSignal | undefined,
+  lookup: (signal: AbortSignal) => Promise<T>
+): Promise<T> {
   return withinDeadline(
     async (signal) => {
       for (let attempt = 1; ; attempt++) {
         signal.throwIfAborted()
         try {
-          const result = await resolveBYOKKey(workspaceId, providerId, signal)
+          const result = await lookup(signal)
           signal.throwIfAborted()
           return result
         } catch (error) {
@@ -150,15 +177,23 @@ export async function getBYOKKey(
       }
     },
     Date.now() + BYOK_LOOKUP_TIMEOUT_MS,
-    options.signal
+    parentSignal
   )
 }
 
-async function resolveBYOKKey(
+interface BYOKKeyPool {
+  keys: EncryptedBYOKKey[]
+  rotationPoolKey: string
+  scope: BYOKKeyScope
+  scopeName: BYOKKeyScopeName
+}
+
+/** Selects the one key pool a workspace's BYOK lookup may use, or null when none is eligible. */
+async function findBYOKKeyPool(
   workspaceId: string,
   providerId: BYOKProviderId,
   signal: AbortSignal
-): Promise<BYOKKeyResult | null> {
+): Promise<BYOKKeyPool | null> {
   const workspaceKeys = await db
     .select({ id: workspaceBYOKKeys.id, encryptedApiKey: workspaceBYOKKeys.encryptedApiKey })
     .from(workspaceBYOKKeys)
@@ -172,13 +207,12 @@ async function resolveBYOKKey(
 
   signal.throwIfAborted()
   if (workspaceKeys.length) {
-    return decryptBYOKPool(
-      workspaceKeys,
-      `${workspaceId}:${providerId}`,
-      providerId,
-      { workspaceId },
-      'workspace'
-    )
+    return {
+      keys: workspaceKeys,
+      rotationPoolKey: `${workspaceId}:${providerId}`,
+      scope: { workspaceId },
+      scopeName: 'workspace',
+    }
   }
 
   const organizationKeys = await db
@@ -223,13 +257,29 @@ async function resolveBYOKKey(
     return null
   }
 
-  return decryptBYOKPool(
-    organizationKeys,
-    `organization:${organizationId}:${providerId}`,
-    providerId,
-    { workspaceId, organizationId },
-    'organization'
-  )
+  return {
+    keys: organizationKeys,
+    rotationPoolKey: `organization:${organizationId}:${providerId}`,
+    scope: { workspaceId, organizationId },
+    scopeName: 'organization',
+  }
+}
+
+/**
+ * Providers Sim never serves on a platform key, hosted or self-hosted: a request runs on the
+ * workspace's BYOK key, else the caller's own key, else fails. Values are display names.
+ */
+const BYOK_ONLY_PROVIDERS = {
+  nebius: 'Nebius',
+  thinkingmachines: 'Thinking Machines',
+  minimax: 'MiniMax',
+  alibaba: 'Alibaba Cloud',
+  'ollama-cloud': 'Ollama Cloud',
+  kie: 'Kie',
+} as const satisfies Partial<Record<BYOKProviderId, string>>
+
+function isBYOKOnlyProvider(provider: string): provider is keyof typeof BYOK_ONLY_PROVIDERS {
+  return Object.hasOwn(BYOK_ONLY_PROVIDERS, provider)
 }
 
 /**
@@ -258,6 +308,37 @@ async function resolveHostedModelKey(
     if (userProvidedKey) return { apiKey: userProvidedKey, isBYOK: true }
     throw new Error(`No API key available for ${keyPool} ${model}`)
   }
+}
+
+/** The platform key pool that serves a provider's hosted models (Google's is `gemini`). */
+function hostedKeyPool(provider: string): string {
+  return provider === 'google' ? 'gemini' : provider
+}
+
+/**
+ * Whether {@link getApiKeyWithBYOK} would find a key for a catalogued hosted model on hosted Sim,
+ * with no caller key: Sim's key when the platform holds one for the provider and the payer may
+ * use it, else the workspace's BYOK key for the provider. Answers without resolving the key, so
+ * nothing is decrypted and no pool's rotation advances. Any other model, or a self-hosted
+ * deployment, answers false.
+ */
+export async function hasHostedModelKey(
+  provider: string,
+  model: string,
+  workspaceId: string,
+  options: { billingAttribution?: UsageUpgradePayer; signal?: AbortSignal } = {}
+): Promise<boolean> {
+  if (!isHosted) return false
+  if (!getHostedModels().some((hosted) => hosted.toLowerCase() === model.toLowerCase())) {
+    return false
+  }
+  if (
+    hasRotatingApiKey(hostedKeyPool(provider)) &&
+    (await mayUseHostedKey(workspaceId, options.billingAttribution))
+  ) {
+    return true
+  }
+  return hasBYOKKey(workspaceId, provider as BYOKProviderId, { signal: options.signal })
 }
 
 /**
@@ -298,12 +379,12 @@ export async function getApiKeyWithBYOK(
     }
 
     /**
-     * On hosted Sim the platform Fireworks key backs the static catalog (the
-     * sim-auto pool) and nothing else, exactly as the platform Anthropic and
-     * OpenAI keys back only their catalogued models. A dynamic `fireworks/*`
-     * id a workspace configured itself carries no catalog pricing, so
-     * `shouldBillModelUsage` would return false for it — serving it on Sim's
-     * key would be unmetered inference.
+     * On hosted Sim the platform Fireworks key backs the static hosted catalog
+     * (a superset of the sim-auto pool) and nothing else, exactly as the
+     * platform Anthropic and OpenAI keys back only their catalogued models. A
+     * dynamic `fireworks/*` id a workspace configured itself carries no catalog
+     * pricing, so `shouldBillModelUsage` would return false for it — serving it
+     * on Sim's key would be unmetered inference.
      */
     if (isHosted) {
       const isModelHosted = getHostedModels().some((m) => m.toLowerCase() === model.toLowerCase())
@@ -332,6 +413,12 @@ export async function getApiKeyWithBYOK(
     throw new Error(`API key is required for Fireworks ${model}`)
   }
 
+  /**
+   * Together AI and Baseten are BYOK-only on hosted Sim: none of their models is
+   * hosted-billable, so `shouldBillModelUsage` is false for every one of them and
+   * serving `TOGETHER_API_KEY` / `BASETEN_API_KEY` there would be unmetered
+   * inference on Sim's account. Self-hosted, the env key is the operator's own.
+   */
   if (provider === 'together') {
     if (workspaceId) {
       const byokResult = await getBYOKKey(workspaceId, 'together', { signal })
@@ -347,7 +434,7 @@ export async function getApiKeyWithBYOK(
     if (userProvidedKey) {
       return { apiKey: userProvidedKey, isBYOK: false }
     }
-    if (env.TOGETHER_API_KEY) {
+    if (!isHosted && env.TOGETHER_API_KEY) {
       return { apiKey: env.TOGETHER_API_KEY, isBYOK: false }
     }
     throw new Error(`API key is required for Together AI ${model}`)
@@ -364,63 +451,20 @@ export async function getApiKeyWithBYOK(
     if (userProvidedKey) {
       return { apiKey: userProvidedKey, isBYOK: false }
     }
-    if (env.BASETEN_API_KEY) {
+    if (!isHosted && env.BASETEN_API_KEY) {
       return { apiKey: env.BASETEN_API_KEY, isBYOK: false }
     }
     throw new Error(`API key is required for Baseten ${model}`)
   }
 
-  if (provider === 'nebius') {
-    const byokResult = await getBYOKKey(workspaceId, 'nebius', { signal })
-    if (byokResult) return byokResult
-    if (userProvidedKey) return { apiKey: userProvidedKey, isBYOK: false }
-    throw new Error(`API key is required for Nebius ${model}`)
-  }
-
-  if (provider === 'thinkingmachines') {
-    const byokResult = await getBYOKKey(workspaceId, 'thinkingmachines', { signal })
+  if (isBYOKOnlyProvider(provider)) {
+    const byokResult = await getBYOKKey(workspaceId, provider, { signal })
     if (byokResult) {
-      logger.info('Using BYOK key for Thinking Machines', {
-        model,
-        workspaceId,
-        scope: byokResult.scope,
-      })
+      logger.info('Using BYOK key', { provider, model, workspaceId, scope: byokResult.scope })
       return byokResult
     }
     if (userProvidedKey) return { apiKey: userProvidedKey, isBYOK: false }
-    throw new Error(`API key is required for Thinking Machines ${model}`)
-  }
-
-  if (provider === 'ollama-cloud') {
-    if (workspaceId) {
-      const byokResult = await getBYOKKey(workspaceId, 'ollama-cloud', { signal })
-      if (byokResult) {
-        logger.info('Using BYOK key for Ollama Cloud', {
-          model,
-          workspaceId,
-          scope: byokResult.scope,
-        })
-        return byokResult
-      }
-    }
-    if (userProvidedKey) {
-      return { apiKey: userProvidedKey, isBYOK: false }
-    }
-    throw new Error(`API key is required for Ollama Cloud ${model}`)
-  }
-
-  if (provider === 'kie') {
-    if (workspaceId) {
-      const byokResult = await getBYOKKey(workspaceId, 'kie', { signal })
-      if (byokResult) {
-        logger.info('Using BYOK key for Kie', { model, workspaceId, scope: byokResult.scope })
-        return byokResult
-      }
-    }
-    if (userProvidedKey) {
-      return { apiKey: userProvidedKey, isBYOK: false }
-    }
-    throw new Error(`API key is required for Kie ${model}`)
+    throw new Error(`API key is required for ${BYOK_ONLY_PROVIDERS[provider]} ${model}`)
   }
 
   if (provider === 'bedrock') {
@@ -473,7 +517,7 @@ export async function getApiKeyWithBYOK(
 
       if (isModelHosted) {
         return resolveHostedModelKey(
-          isGeminiModel ? 'gemini' : provider,
+          hostedKeyPool(provider),
           model,
           workspaceId,
           userProvidedKey,

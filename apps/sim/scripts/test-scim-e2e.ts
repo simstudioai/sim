@@ -480,7 +480,7 @@ async function run() {
   )
 
   await check(
-    'SCIM changes refresh the chart through the cron, retain the last good tree on failure, and recover',
+    'SCIM changes refresh the chart through the cron, clear a reporting loop with a warning, and recover',
     async () => {
       const syncPath = `/api/organizations/${primary.orgId}/people/sync`
       const cronPath = '/api/cron/people-directory-sync'
@@ -527,13 +527,11 @@ async function run() {
         { op: 'replace', path: `${enterprise}:manager.value`, value: aliceId },
       ])
       await tick()
-      const failed = record((await connection()).body.sync)
-      assert.equal(failed.state, 'failed')
-      assert.equal(failed.lastSuccessAt, success)
-      assert.equal(failed.retryAt, failed.nextSyncAt)
-      assert.equal(failed.retryBlocked, false)
-      assert.match(string(failed.lastError), /reporting loop/i)
-      assert(failed.lastFailedAt)
+      const looped = record((await connection()).body.sync)
+      assert.equal(looped.state, 'scheduled')
+      assert.notEqual(looped.lastSuccessAt, success)
+      assert.equal(looped.lastError, null)
+      assert.equal(record(looped.issueCounts).changed, 2)
       assert.equal((await chart()).manager, null)
       await patch(token, `/Users/${bobId}`, [{ op: 'remove', path: `${enterprise}:manager` }])
       const screenshotDir = process.env.PEOPLE_E2E_SCREENSHOT_DIR
@@ -560,12 +558,11 @@ async function run() {
           const modal = page.getByRole('dialog', { name: 'Directory sync', exact: true })
           await modal.getByRole('button', { name: 'Retry connection' }).waitFor()
           await page.unroute(statusUrl)
-          await expect(modal.getByText('Sync failed', { exact: true })).toBeVisible({
+          await expect(modal.getByText('Other warnings in the CSV export')).toBeVisible({
             timeout: 60_000,
           })
-          await expect(modal.getByText(/reporting loop/)).toBeVisible()
-          await page.screenshot({ path: join(screenshotDir, 'sync-failure.png') })
-          await modal.getByRole('button', { name: 'Retry sync' }).click()
+          await page.screenshot({ path: join(screenshotDir, 'sync-warnings.png') })
+          await modal.getByRole('button', { name: 'Sync now', exact: true }).click()
           await expect(modal.getByText('Connected', { exact: true })).toBeVisible()
           await expect(modal.getByText('Last successful sync')).toBeVisible()
           await page.setViewportSize({ width: 390, height: 844 })
@@ -604,7 +601,7 @@ async function run() {
         )
         assert.equal(recovered.state, 'scheduled')
         assert.equal(recovered.lastError, null)
-        assert.equal(recovered.lastFailedAt, failed.lastFailedAt)
+        assert.equal(record(recovered.issueCounts).changed, 0)
       }
       assert.equal(record((await chart()).manager).email, bobEmail)
       await connection({ method: 'DELETE' })
@@ -736,18 +733,6 @@ async function run() {
         assert.equal(page.body.page, 2501)
         assert(Array.isArray(page.body.reports) && page.body.reports.length === 3)
         assert.equal(record(page.body.reports[2]).email, `person10003@${fixture.domain}`)
-
-        await sql`update scim_user set attributes=jsonb_set(attributes, '{enterprise,department}', to_jsonb(repeat('x',2049)))
-          where connection_id=${source.id} and user_id=${`${prefix}${size}`}`
-        const rejected = record(
-          (await request(`${directoryPath}/sync/run`, { method: 'POST', fixture })).body.sync
-        )
-        assert.equal(rejected.state, 'failed')
-        assert.match(string(rejected.lastError), /department exceeds 2048 characters/i)
-        const retained = record(
-          (await request(`${directoryPath}/${managerId}`, { fixture })).body.person
-        )
-        assert.equal(retained.department, `Team ${String(size % 71).padStart(2, '0')}`)
       } finally {
         await sql`delete from people_directory_sync where organization_id = ${fixture.orgId}`
         await sql`delete from "user" where id like ${`${prefix}%`}`

@@ -43,7 +43,9 @@ import {
   xAIIcon,
   ZaiIcon,
 } from '@/components/icons'
+import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
+import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import type {
   OrganizationUsageBreakdown,
@@ -72,6 +74,7 @@ import { USAGE_TAB_EMPTY_COPY } from '@/ee/organization-usage/constants'
  * the two drift, so the coverage is checked rather than remembered.
  */
 const PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ className?: string }>>> = {
+  alibaba: QwenIcon,
   anthropic: AnthropicIcon,
   baseten: BasetenIcon,
   bedrock: BedrockIcon,
@@ -84,6 +87,7 @@ const PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ className?: string
   kimi: KimiIcon,
   litellm: LitellmIcon,
   meta: MetaIcon,
+  minimax: MiniMaxIcon,
   mistral: MistralIcon,
   nebius: NebiusIcon,
   nvidia: NvidiaIcon,

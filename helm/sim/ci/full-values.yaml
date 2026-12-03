@@ -55,11 +55,13 @@ copilot:
     auth:
       password: "ci-dummy-password"
   server:
+    image:
+      tag: "main-REPLACE"
     env:
       AGENT_API_DB_ENCRYPTION_KEY: "cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici"
       INTERNAL_API_SECRET: "cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici"
       LICENSE_KEY: "ci-dummy-license"
-      SIM_BASE_URL: "https://ci.example.com"
-      SIM_AGENT_API_KEY: "ci-dummy-agent-key"
+      COPILOT_INBOUND_API_KEY: "ci-dummy-inbound-key"
+      SIM_ENDPOINT: "https://ci.example.com"
       REDIS_URL: "redis://ci-redis:6379"
-      OPENAI_API_KEY_1: "ci-dummy-openai-key"
+      OPENAI_API_KEY: "ci-dummy-openai-key"

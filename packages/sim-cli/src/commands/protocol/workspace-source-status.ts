@@ -72,10 +72,12 @@ import {
 import { withSourceExitCode } from './source-tree'
 import { type Diagnostic, shellWord, summaryFileOption } from './source-ui'
 import {
+  assertRequestFits,
   assertWorkspaceDir,
   ONLY_KINDS_HELP,
   parseKinds,
   readWorkspaceDir,
+  requestFits,
   type WorkspaceSubmission,
   withUnchangedWorkflowsPruned,
 } from './workspace-source-dir'
@@ -106,7 +108,8 @@ interface LocalWorkspace {
  */
 async function readLocalWorkspace(
   dir: string,
-  only: readonly WorkspaceKind[] | undefined
+  only: readonly WorkspaceKind[] | undefined,
+  command: 'status' | 'diff'
 ): Promise<LocalWorkspace> {
   await assertWrittenReadable(dir)
   const written = await readWritten(dir)
@@ -114,7 +117,7 @@ async function readLocalWorkspace(
   const readFrom = typeof base.workspaceId === 'string' ? base.workspaceId : null
   const submission = await readWorkspaceDir(dir, only, readFrom ?? '', written, { whole: true })
   if (submission.kinds.length === 0 || typeof base.workflowId === 'string') {
-    await assertWorkspaceDir(dir)
+    await assertWorkspaceDir(dir, command)
   }
   const current: Record<string, string> = {}
   for (const [path, text] of Object.entries(submission.files)) current[path] = digest(text)
@@ -295,16 +298,18 @@ function planLine(plan: WorkspacePlanSummary): string {
 
 /**
  * Whether one dry run can compare every workflow folder whole: within the workflows and bytes
- * one apply evaluates. Past either, the status sends unchanged folders by their base, as an apply
- * does, and says their server edits went unchecked.
+ * one apply evaluates, and with every other folder in a body the server reads whole. Past any,
+ * the status sends unchanged folders by their base, as an apply does, and says their server
+ * edits went unchecked.
  */
-function fitsWhole(files: Readonly<Record<string, string>>): boolean {
-  const paths = Object.keys(files).filter((path) => kindOfPath(path) === 'workflow')
+function fitsWhole(body: PlanWorkspaceSourceBody): boolean {
+  const paths = Object.keys(body.files).filter((path) => kindOfPath(path) === 'workflow')
   const folders = KIND_LAYOUTS.workflow.group(paths).groups.size
-  const bytes = paths.reduce((sum, path) => sum + utf8ByteLength(files[path]), 0)
+  const bytes = paths.reduce((sum, path) => sum + utf8ByteLength(body.files[path]), 0)
   return (
     folders <= WORKSPACE_SOURCE_LIMITS.maxWorkflows &&
-    bytes <= WORKSPACE_SOURCE_LIMITS.maxWorkflowBytes
+    bytes <= WORKSPACE_SOURCE_LIMITS.maxWorkflowBytes &&
+    requestFits(body)
   )
 }
 
@@ -336,7 +341,6 @@ interface StatusOptions {
   dir: string
   only?: string
   offline?: boolean
-  json?: boolean
   summaryFile?: string
 }
 
@@ -353,20 +357,19 @@ export function attachWorkspaceSourceStatus(source: Command): void {
     .option('--dir <dir>', 'Workspace source directory written by `workspaces source get`', '.')
     .option('--only <kinds>', `Report only these kinds (${ONLY_KINDS_HELP})`)
     .option('--offline', 'Report local changes only, without asking the server')
-    .option('--json', 'Print the machine-readable status (same as --output json)')
     .allowExcessArguments(false)
     .description('Show what changed locally and on the server since the directory was read')
     .addHelpText('after', statusHelp('workspaces source status'))
     .action(async (options: StatusOptions, invoked: Command) => {
       const nextPrefix = `${simInvocation(invoked)} workspaces source`
       const only = parseKinds(options.only)
-      const output = options.json ? 'json' : profileFrom(invoked).output
+      const output = profileFrom(invoked).output
       // A status or diff only reads, but holds the directory's lock so it never reports a
       // directory an apply or get is halfway through rewriting (exit 10 while one runs).
       await withSourceDirLock(
         options.dir,
         async () => {
-          const local = await readLocalWorkspace(options.dir, only)
+          const local = await readLocalWorkspace(options.dir, only, 'status')
           const locals = localResourceChanges(local.changed)
           let server: ServerCheck = options.offline ? 'offline' : 'checked'
           let note: string | undefined = options.offline ? 'Skipped with --offline.' : undefined
@@ -387,17 +390,18 @@ export function attachWorkspaceSourceStatus(source: Command): void {
             if (local.readFrom === null && profile.sources.workspaceId === 'flag') {
               workspaceScope = ` --workspace ${target}`
             }
-            let submission = local.submission
-            if (!fitsWhole(submission.files)) {
-              submission = withUnchangedWorkflowsPruned(submission, local.written, target)
-              note = `More workflow folders than one dry run compares: an unchanged folder's server edits are not checked (\`${PREFIX} get\` shows them).`
-            }
-            const body: PlanWorkspaceSourceBody = {
+            const planBody = (submission: WorkspaceSubmission): PlanWorkspaceSourceBody => ({
               files: submission.files,
               kinds: submission.kinds,
               blobs: submission.blobs,
               ...(submission.base ? { base: submission.base } : {}),
               options: { allowDelete: true, ...(only ? { only } : {}) },
+            })
+            let body = planBody(local.submission)
+            if (!fitsWhole(body)) {
+              body = planBody(withUnchangedWorkflowsPruned(local.submission, local.written, target))
+              assertRequestFits(body)
+              note = `More workflow folders or request bytes than one dry run compares: an unchanged folder's server edits are not checked (\`${PREFIX} get\` shows them).`
             }
             try {
               const response = await connection.client.request<PlanWorkspaceSourceResponse>(
@@ -506,7 +510,6 @@ function isSidecar(path: string): boolean {
 interface DiffOptions {
   dir: string
   server?: boolean
-  json?: boolean
 }
 
 /**
@@ -601,18 +604,17 @@ export function attachWorkspaceSourceDiff(source: Command): void {
     .argument('[paths...]', 'Files, folders or kind:key resources to compare (default: every file)')
     .option('--dir <dir>', 'Workspace source directory written by `workspaces source get`', '.')
     .option('--server', "Compare with the server's current source instead of the base")
-    .option('--json', 'Print the machine-readable diff (same as --output json)')
     .allowExcessArguments(false)
     .addHelpText('after', `${DIFF_HELP}\n${SOURCE_DIR_BUSY_HELP}`)
     .description('Show the content of the changes in a workspace source directory')
     .action(async (filters: string[], options: DiffOptions, invoked: Command) => {
-      const output = options.json ? 'json' : profileFrom(invoked).output
+      const output = profileFrom(invoked).output
       // A status or diff only reads, but holds the directory's lock so it never reports a
       // directory an apply or get is halfway through rewriting (exit 10 while one runs).
       await withSourceDirLock(
         options.dir,
         async () => {
-          const local = await readLocalWorkspace(options.dir, undefined)
+          const local = await readLocalWorkspace(options.dir, undefined, 'diff')
           const filter = pathFilter(filters, options.dir, resourceOf)
           const selects = filter.selects
           const read = async (kinds: readonly WorkspaceKind[]) => {

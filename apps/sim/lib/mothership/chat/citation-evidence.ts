@@ -1,4 +1,4 @@
-import { toRecordOrNull } from '@sim/utils/object'
+import { toArray, toRecordOrNull } from '@sim/utils/object'
 
 export interface RetrievalCitationBlock {
   toolCall?: { name: string; status: string; result?: { success: boolean; output?: unknown } }
@@ -16,7 +16,13 @@ type RetrievalCitationSource = {
 
 const WEB_TOOLS = new Set(['web_search', 'web_fetch'])
 /** Tools whose successful results supply sources: connected-source retrieval and public web research. */
-const CITATION_TOOLS = new Set(['search_workspace', 'read_document', ...WEB_TOOLS])
+const CITATION_TOOLS = new Set([
+  'search_workspace',
+  'read_document',
+  'list_my_activity',
+  'search_experts',
+  ...WEB_TOOLS,
+])
 
 /** Whether a successful result of this tool may supply source destinations. */
 export function isCitationTool(toolName: string): boolean {
@@ -37,6 +43,25 @@ export function toCitationResult(
   toolName: string,
   result: Record<string, unknown>
 ): Record<string, unknown> {
+  if (toolName === 'list_my_activity' && typeof result.documentName !== 'string')
+    return {
+      citationId: result.citationId,
+      citationUrl: result.citationUrl,
+      documentId: result.documentId,
+      documentName: result.title,
+      connectorType: result.source,
+      sourceDate: result.timestamp,
+      content: result.snippet,
+    }
+  if (toolName === 'search_experts' && typeof result.documentName !== 'string')
+    return {
+      citationId: result.citationId,
+      citationUrl: result.citationUrl,
+      documentId: result.documentId,
+      documentName: result.title,
+      connectorType: result.source,
+      sourceDate: result.date,
+    }
   if (!isWebResearchTool(toolName) || typeof result.citationUrl === 'string') return result
   return {
     citationId: result.citationId,
@@ -58,6 +83,20 @@ export function parseCitationRecord(value: unknown): Record<string, unknown> | n
   return toRecordOrNull(value)
 }
 
+/**
+ * The entries of one tool result that may each be a source. Activity lists its entries under
+ * `items`, and expert search its evidence under each expert and outside contributor; a saved
+ * result, once compacted, keeps them under `results` like every other tool.
+ */
+export function citationResults(toolName: string, data: Record<string, unknown>): unknown[] {
+  if (toolName === 'list_my_activity' && Array.isArray(data.items)) return data.items
+  if (toolName === 'search_experts' && Array.isArray(data.experts))
+    return [...data.experts, ...toArray(data.otherContributors)].flatMap((person) =>
+      toArray(toRecordOrNull(person)?.evidence)
+    )
+  return Array.isArray(data.results) ? data.results : [data]
+}
+
 /** Only successful retrieval and web research results may supply source destinations. */
 export function collectRetrievalCitationEvidence(blocks: readonly RetrievalCitationBlock[]) {
   const evidence = new Map<string, RetrievalCitationSource>()
@@ -68,7 +107,7 @@ export function collectRetrievalCitationEvidence(blocks: readonly RetrievalCitat
     const output = parseCitationRecord(call.result.output)
     if (!output || output.success === false) continue
     const data = parseCitationRecord(output.data) ?? output
-    const results = Array.isArray(data.results) ? data.results : [data]
+    const results = citationResults(call.name, data)
     for (const raw of results) {
       const record = parseCitationRecord(raw)
       const result = record && toCitationResult(call.name, record)

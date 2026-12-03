@@ -7,6 +7,7 @@ import {
 } from '@sim/workflow-sdk/codegen'
 import type { Command } from 'commander'
 import { printLine } from '#sim-cli/output/io'
+import { typedCommandLine } from '#sim-cli/runtime/run-next'
 import { isMachineFormat, type ResolvedProfile } from '../../config/index'
 import { actingProfileFrom } from '../../context'
 import { CliUsageError, SourceDirError } from './local-errors'
@@ -72,8 +73,19 @@ export function attachWorkflowSourceParams(source: Command): void {
       switch (found.kind) {
         case 'builder':
           if (machine) {
-            const builder = options.full ? found.reference : compactBuilder(found.reference)
-            printProtocolResult(profile.output, { builder })
+            printProtocolResult(
+              profile.output,
+              options.full
+                ? { builder: found.reference }
+                : {
+                    builder: compactBuilder(found.reference),
+                    next: {
+                      command: `${typedCommandLine(command, [found.reference.key])} --full`,
+                      reason:
+                        "Every param's type, enum, default and doc: the brief names the optional ones only.",
+                    },
+                  }
+            )
           } else {
             printLine(
               (options.full ? renderBuilderReference : renderCompactBuilder)(found.reference)

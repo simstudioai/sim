@@ -9,8 +9,8 @@ type SourceOutcomeData = ContractJsonResponse<typeof v2ApplyWorkflowSourceContra
 
 /**
  * The v2 wire shape of a source write's outcome: exactly the fields the source routes' response
- * schema exposes, so in-process fields (the workflow name, references, source meta flags) never
- * reach the wire. Its findings are bounded here, once (`boundAnswerFindings`).
+ * schema exposes, so in-process fields (the workflow name, the SDK major) never reach the wire.
+ * Its findings are bounded here, once (`boundAnswerFindings`).
  */
 export function presentSourceOutcome(outcome: SourceOutcome): SourceOutcomeData {
   return {
@@ -18,6 +18,7 @@ export function presentSourceOutcome(outcome: SourceOutcome): SourceOutcomeData 
     workspaceId: outcome.workspaceId,
     ...presentDry(outcome.dryRun),
     applied: outcome.applied,
+    wroteSourceMeta: outcome.wroteSourceMeta,
     diff: outcome.diff,
     diagnostics: boundAnswerFindings(outcome.diagnostics),
     files: outcome.files,

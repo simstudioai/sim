@@ -11,12 +11,14 @@ import {
 } from './config/index'
 import { SimClient } from './http/client'
 
-/** Global flags, shared by every subcommand. */
+/** Global flags, shared by every subcommand, and the `--json` every source command takes. */
 export interface GlobalOptions {
   profile?: string
   endpoint?: string
   workspace?: string
   output?: OutputFormat
+  /** `--json`: the same as `--output json`, over any other `--output`. */
+  json?: boolean
 }
 
 /**
@@ -34,7 +36,7 @@ export function profileFrom(command: Command, extra: ProfileOverrides = {}): Res
     profile: globals.profile,
     endpoint: globals.endpoint,
     workspaceId: globals.workspace,
-    output: globals.output,
+    output: globals.json ? 'json' : globals.output,
     ...extra,
   })
 }
@@ -42,18 +44,20 @@ export function profileFrom(command: Command, extra: ProfileOverrides = {}): Res
 /** The workspace the source directory the terminal runs in names, by the program running there. */
 const workingDirectoryWorkspaces = new WeakMap<Command, NamedWorkspace>()
 
-/**
- * Records the workspace the source directory `program` runs in names, which the terminal reads
- * before each action: {@link actingProfileFrom} then gives it to every command `program` runs.
- */
-export function setWorkingDirectoryWorkspace(program: Command, named: NamedWorkspace): void {
-  workingDirectoryWorkspaces.set(program, named)
-}
-
 function rootOf(command: Command): Command {
   let root = command
   while (root.parent) root = root.parent
   return root
+}
+
+/**
+ * Records the workspace the source directory `command`'s program runs in names (`null`: none): the
+ * terminal reads the working directory's before each action, and a `--dir` read its directory's.
+ * {@link actingProfileFrom} then gives it to every command the program runs.
+ */
+export function setWorkingDirectoryWorkspace(command: Command, named: NamedWorkspace | null): void {
+  if (named) workingDirectoryWorkspaces.set(rootOf(command), named)
+  else workingDirectoryWorkspaces.delete(rootOf(command))
 }
 
 /**

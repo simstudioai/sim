@@ -1,14 +1,30 @@
 import {
   peopleDirectoryEntry as entry,
+  peopleDirectoryIssue as issue,
   peopleDirectoryStage as stage,
   peopleDirectorySync as sync,
 } from '@sim/db/schema'
 import { and, eq, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
+import { findReportingLoopMembers } from '@/lib/people/hierarchy'
 import type { StageRun } from '@/lib/people/sync/stage'
 
-/** Publishes one finished generation atomically. Existing external identities retain their public People IDs. */
+/** An issue as each publish step returns it, before whether the chart kept the account is known. */
+type IssueDetails = Pick<
+  typeof issue.$inferInsert,
+  'externalId' | 'kind' | 'email' | 'login' | 'name' | 'title' | 'fields' | 'resolution'
+>
+
+type IssueRow = IssueDetails & { keptPrevious: boolean }
+
+/**
+ * Publishes one finished generation atomically. Existing external identities retain their public
+ * People IDs. An account the source returned unusable is skipped, or keeps its last published
+ * version when it is already in the chart; a shared email is settled by the account whose login is
+ * that email, or held for review; reporting loops lose their links. The organization's issue list
+ * is replaced with what this publish skipped, kept or changed.
+ */
 export async function publishStagedSnapshot(
   tx: DbTransaction,
   run: StageRun,
@@ -46,25 +62,128 @@ export async function publishStagedSnapshot(
     if (unfinished)
       throw new OrchestrationError('conflict', 'Some directory relationships are still pending.')
   }
+  /** This run's stage rows, optionally through a table alias. */
+  const inRun = (alias?: 's' | 'fresh' | 'other') => {
+    const column = (name: string) => sql.raw(alias ? `${alias}.${name}` : name)
+    return sql`${column('organization_id')} = ${run.organizationId} AND ${column('run_id')} = ${run.runId}`
+  }
+  const issues: IssueRow[] = []
+  const record = (rows: readonly IssueDetails[], kept?: ReadonlySet<string>) => {
+    for (const row of rows)
+      issues.push({ ...row, keptPrevious: kept?.has(row.externalId) ?? false })
+  }
+
+  // Shared emails: the one account whose login is the email keeps it and the others drop out;
+  // with no such account, or several, every account in the group waits for review.
+  const shared = await tx.execute<IssueDetails>(sql`
+    WITH readable AS (
+      SELECT external_id, email, coalesce(lower(login) = email, false) AS login_matches FROM ${stage}
+      WHERE ${inRun()} AND email IS NOT NULL AND issue IS DISTINCT FROM 'invalid_email'
+    ), groups AS (
+      SELECT email, count(*) FILTER (WHERE login_matches) = 1 AS settled FROM readable
+      GROUP BY email HAVING count(*) > 1
+    ), members AS (
+      SELECT r.external_id, g.settled, g.settled AND r.login_matches AS chosen
+      FROM readable r JOIN groups g USING (email)
+    ), dropped AS (
+      DELETE FROM ${stage} s USING members m
+      WHERE ${inRun('s')} AND s.external_id = m.external_id AND m.settled AND NOT m.chosen
+      RETURNING s.external_id, s.email, s.login, s.name, s.title
+    ), held AS (
+      UPDATE ${stage} s SET issue = 'duplicate_email', issue_fields = NULL FROM members m
+      WHERE ${inRun('s')} AND s.external_id = m.external_id AND NOT m.settled
+      RETURNING s.external_id, s.email, s.login, s.name, s.title
+    )
+    SELECT external_id AS "externalId", 'duplicate_email' AS kind, email, login, name, title,
+      NULL::text[] AS fields, 'auto' AS resolution FROM dropped
+    UNION ALL
+    SELECT external_id, 'duplicate_email', email, login, name, title, NULL::text[], 'needs_review' FROM held
+  `)
+
+  // An unpublishable account already in the chart keeps its last published version, unless a
+  // freshly read account now has its email, so chart emails stay unique. Entries an earlier release
+  // published with one email keep only the longest-standing of them.
+  const unreadable = await tx.execute<IssueDetails>(sql`
+    SELECT external_id AS "externalId", 'invalid_email' AS kind, email, login, name, title,
+      NULL::text[] AS fields, NULL AS resolution
+    FROM ${stage} WHERE ${inRun()} AND issue = 'invalid_email'
+  `)
+  const kept = await tx.execute<{ externalId: string }>(sql`
+    UPDATE ${stage} s SET email = e.email, name = e.name, title = e.title, department = e.department,
+      location = e.location, start_date = e.start_date, timezone = e.timezone,
+      manager_external_id = e.manager_external_id, issue = NULL, issue_fields = NULL
+    FROM ${entry} e
+    WHERE ${inRun('s')} AND s.issue IN ('invalid_email', 'duplicate_email')
+      AND e.organization_id = s.organization_id AND e.external_id = s.external_id
+      AND NOT EXISTS (
+        SELECT 1 FROM ${stage} fresh
+        WHERE ${inRun('fresh')} AND fresh.email = e.email
+          AND (fresh.issue IS NULL OR fresh.issue = 'field_cleared')
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM ${stage} other JOIN ${entry} oe
+          ON oe.organization_id = other.organization_id AND oe.external_id = other.external_id
+        WHERE ${inRun('other')} AND other.issue IN ('invalid_email', 'duplicate_email')
+          AND oe.email = e.email AND (oe.created_at, oe.id) < (e.created_at, e.id)
+      )
+    RETURNING s.external_id AS "externalId"
+  `)
+  const keptIds = new Set(kept.map((row) => row.externalId))
+  record(shared, keptIds)
+  record(unreadable, keptIds)
+  // A field the source gave unreadably keeps its value from the chart for an account already in it.
+  const restored = await tx.execute<{ externalId: string }>(sql`
+    UPDATE ${stage} s SET
+      title = CASE WHEN 'title' = ANY(s.issue_fields) THEN e.title ELSE s.title END,
+      department = CASE WHEN 'department' = ANY(s.issue_fields) THEN e.department ELSE s.department END,
+      location = CASE WHEN 'location' = ANY(s.issue_fields) THEN e.location ELSE s.location END,
+      manager_external_id = CASE WHEN 'manager' = ANY(s.issue_fields)
+        THEN e.manager_external_id ELSE s.manager_external_id END
+    FROM ${entry} e
+    WHERE ${inRun('s')} AND s.issue = 'field_cleared'
+      AND e.organization_id = s.organization_id AND e.external_id = s.external_id
+    RETURNING s.external_id AS "externalId"
+  `)
+  const restoredIds = new Set(restored.map((row) => row.externalId))
+  await tx.execute(
+    sql`DELETE FROM ${stage} WHERE ${inRun()} AND issue IN ('invalid_email', 'duplicate_email')`
+  )
+
+  // Reports of a skipped or departed manager move to the top of the chart.
   await tx.execute(sql`
     WITH refs AS (
-      SELECT external_id AS id, NULL::tid AS child FROM ${stage} WHERE organization_id = ${run.organizationId} AND run_id = ${run.runId}
+      SELECT external_id AS id, NULL::tid AS child FROM ${stage} WHERE ${inRun()}
       UNION ALL
-      SELECT manager_external_id, ctid FROM ${stage} WHERE organization_id = ${run.organizationId} AND run_id = ${run.runId}
-        AND manager_external_id IS NOT NULL
+      SELECT manager_external_id, ctid FROM ${stage} WHERE ${inRun()} AND manager_external_id IS NOT NULL
     ), classified AS (
       SELECT child, bool_or(child IS NULL) OVER (PARTITION BY id) AS present FROM refs
     )
     UPDATE ${stage} s SET manager_external_id = NULL FROM classified c
     WHERE c.child IS NOT NULL AND NOT c.present AND s.ctid = c.child
   `)
+
+  const links = await tx.execute<{ id: string; manager: string }>(sql`
+    SELECT external_id AS id, manager_external_id AS manager FROM ${stage}
+    WHERE ${inRun()} AND manager_external_id IS NOT NULL
+  `)
+  const looped = findReportingLoopMembers(new Map(links.map((link) => [link.id, link.manager])))
+  if (looped.size)
+    record(
+      await tx.execute<IssueDetails>(sql`
+        UPDATE ${stage} s SET manager_external_id = NULL
+        FROM jsonb_array_elements_text(${JSON.stringify([...looped])}::text::jsonb) AS l(id)
+        WHERE ${inRun('s')} AND s.external_id = l.id
+        RETURNING s.external_id AS "externalId", 'manager_cleared' AS kind, s.email, s.login, s.name,
+          s.title, NULL::text[] AS fields, NULL AS resolution
+      `)
+    )
   // A person with an ancestor at least N steps away in an N-person directory must be in or below a cycle.
   const [graph] = await tx.execute<{ hasCycle: boolean }>(sql`
     WITH RECURSIVE size AS (
-      SELECT count(*) AS n FROM ${stage} WHERE organization_id = ${run.organizationId} AND run_id = ${run.runId}
+      SELECT count(*) AS n FROM ${stage} WHERE ${inRun()}
     ), jumps(distance, id, ancestor) AS (
       SELECT 1::bigint, external_id, manager_external_id FROM ${stage}
-      WHERE organization_id = ${run.organizationId} AND run_id = ${run.runId} AND manager_external_id IS NOT NULL
+      WHERE ${inRun()} AND manager_external_id IS NOT NULL
       UNION ALL
       SELECT distance * 2, child, next FROM (
         SELECT j.distance, ref.child, max(ref.parent) OVER (PARTITION BY ref.id) AS next
@@ -78,31 +197,64 @@ export async function publishStagedSnapshot(
   `)
   if (graph.hasCycle)
     throw new OrchestrationError(
-      'validation',
-      'The directory contains a reporting loop. Correct the managers in your source and sync again.'
+      'internal',
+      'A reporting loop remained after its links were cleared.'
     )
 
+  record(
+    await tx.execute<IssueDetails>(sql`
+      SELECT external_id AS "externalId", 'field_cleared' AS kind, email, login, name, title,
+        to_jsonb(issue_fields) AS fields, NULL AS resolution
+      FROM ${stage} WHERE ${inRun()} AND issue = 'field_cleared'
+    `),
+    restoredIds
+  )
+
   await tx.execute(sql`
-    INSERT INTO ${entry} AS live (id,organization_id,source,external_id,email,name,title,department,location,manager_external_id)
+    INSERT INTO ${entry} AS live (id,organization_id,source,external_id,email,name,title,department,location,start_date,timezone,manager_external_id)
     SELECT s.proposed_id, s.organization_id, ${source}, s.external_id, s.email, s.name, s.title, s.department, s.location,
-      s.manager_external_id
+      s.start_date, s.timezone, s.manager_external_id
     FROM ${stage} s
-    WHERE s.organization_id = ${run.organizationId} AND s.run_id = ${run.runId}
+    WHERE ${inRun('s')}
     ON CONFLICT (organization_id,external_id) DO UPDATE SET email=excluded.email, name=excluded.name, title=excluded.title,
-      department=excluded.department, location=excluded.location, manager_external_id=excluded.manager_external_id
-    WHERE (live.email,live.name,live.title,live.department,live.location,live.manager_external_id)
-      IS DISTINCT FROM (excluded.email,excluded.name,excluded.title,excluded.department,excluded.location,excluded.manager_external_id)
+      department=excluded.department, location=excluded.location, start_date=excluded.start_date,
+      timezone=excluded.timezone, manager_external_id=excluded.manager_external_id
+    WHERE (live.email,live.name,live.title,live.department,live.location,live.start_date,live.timezone,live.manager_external_id)
+      IS DISTINCT FROM (excluded.email,excluded.name,excluded.title,excluded.department,excluded.location,excluded.start_date,
+        excluded.timezone,excluded.manager_external_id)
   `)
   // Physical row IDs live only within this statement and keep deletion independent of directory-wide join estimates.
   await tx.execute(sql`
     WITH entries AS (
       SELECT external_id, ctid AS target FROM ${entry} WHERE organization_id = ${run.organizationId}
       UNION ALL
-      SELECT external_id, NULL::tid FROM ${stage} WHERE organization_id = ${run.organizationId} AND run_id = ${run.runId}
+      SELECT external_id, NULL::tid FROM ${stage} WHERE ${inRun()}
     ), classified AS (
       SELECT target, bool_or(target IS NULL) OVER (PARTITION BY external_id) AS present FROM entries
     )
     DELETE FROM ${entry} live USING classified c
     WHERE c.target IS NOT NULL AND NOT c.present AND live.ctid = c.target
+  `)
+
+  // An issue the previous publish also recorded keeps its first-seen time, and one whose details
+  // are unchanged is not rewritten, so an hourly sync of a steady directory writes no issue rows.
+  await tx.execute(sql`
+    WITH incoming AS (
+      SELECT * FROM jsonb_to_recordset(${JSON.stringify(issues)}::text::jsonb) AS i(
+        "externalId" text, kind text, email text, login text, name text, title text, fields text[],
+        resolution text, "keptPrevious" boolean)
+    ), resolved AS (
+      DELETE FROM ${issue} t WHERE t.organization_id = ${run.organizationId}
+        AND NOT EXISTS (SELECT 1 FROM incoming i WHERE i."externalId" = t.external_id AND i.kind = t.kind)
+    )
+    INSERT INTO ${issue} AS t (organization_id,external_id,kind,email,login,name,title,fields,resolution,kept_previous)
+    SELECT ${run.organizationId}, "externalId", kind, email, login, name, title, fields, resolution, "keptPrevious"
+    FROM incoming
+    ON CONFLICT (organization_id,external_id,kind) DO UPDATE SET email=excluded.email, login=excluded.login,
+      name=excluded.name, title=excluded.title, fields=excluded.fields, resolution=excluded.resolution,
+      kept_previous=excluded.kept_previous
+    WHERE (t.email, t.login, t.name, t.title, t.fields, t.resolution, t.kept_previous)
+      IS DISTINCT FROM (excluded.email, excluded.login, excluded.name, excluded.title, excluded.fields,
+        excluded.resolution, excluded.kept_previous)
   `)
 }

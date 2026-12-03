@@ -1,5 +1,7 @@
+import { normalizeEmail } from '@sim/utils/string'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type {
+  ActivityAction,
   LiveSearchProvider,
   NativeSearchQuery,
 } from '@/lib/api/contracts/mothership-assistant-tools'
@@ -63,6 +65,60 @@ export interface NativeDocument {
   eventStartAt?: string
   modifiedAt?: string
   author?: string
+  /**
+   * The people the source names on the item and what each did, for expertise ranking. Server-only:
+   * never projected into a search or read result.
+   */
+  contributors?: readonly LiveContributor[] | undefined
+}
+
+/** What a person did on an item, as its source records it. */
+export type LiveContributionRole =
+  | 'author'
+  | 'assignee'
+  | 'reporter'
+  | 'editor'
+  | 'owner'
+  | 'reviewer'
+  | 'organizer'
+  /** Shared a file someone made elsewhere, such as an upload or attachment, rather than writing it. */
+  | 'sharer'
+
+/** One person a source names on an item, by whatever identity the source gives. */
+export interface LiveContributor {
+  role: LiveContributionRole
+  name?: string | undefined
+  email?: string | undefined
+  /** The source's own ID for the person, such as a Slack user ID or an Atlassian account ID. */
+  providerUserId?: string | undefined
+  /** The person is the member searching: their own connected account names them. */
+  self?: true | undefined
+}
+
+/**
+ * The contributor a provider's person object names, or nothing when it names no one. Fields are
+ * whatever the provider called them; blanks are dropped.
+ */
+export function liveContributor(
+  role: LiveContributionRole,
+  person: {
+    name?: string | undefined
+    email?: string | undefined
+    providerUserId?: string | undefined
+  }
+): LiveContributor[] {
+  const name = person.name?.trim()
+  const email = person.email?.includes('@') ? normalizeEmail(person.email) : undefined
+  const providerUserId = person.providerUserId?.trim()
+  if (!name && !email && !providerUserId) return []
+  return [
+    {
+      role,
+      ...(name ? { name } : {}),
+      ...(email ? { email } : {}),
+      ...(providerUserId ? { providerUserId } : {}),
+    },
+  ]
 }
 
 export interface NativePage {
@@ -76,6 +132,11 @@ export interface NativePage {
   /** Coverage is degraded: a collection failed, a cap applied, or evidence was dropped. */
   partial?: boolean
   message?: string
+  /**
+   * The provider user the member's own connection signs in as, given only to a search that asks
+   * for contributors, so a contribution under that user is known to be the member's.
+   */
+  selfUserId?: string | undefined
 }
 
 /** Per-request options shared by every native client method. */
@@ -127,4 +188,58 @@ export interface NativeSearchInput {
    * providers that run the any-term fallback, so its budget stops the request itself.
    */
   signal?: AbortSignal
+  /** Asks for who worked on each item, which some providers fetch only on request. */
+  contributors?: boolean | undefined
+}
+
+/**
+ * One account's activity request. `end` is inclusive so a continuation can resume at the instant
+ * an earlier page stopped; the caller drops entries it already returned at that instant.
+ */
+export interface NativeActivityInput {
+  start: string
+  end: string
+  /**
+   * The requested window's exclusive end, fixed across pages. An item counted once per window,
+   * such as a page at the member's latest edit, is chosen within it so a later page whose `end`
+   * is earlier never picks an older moment of the same item.
+   */
+  windowEnd: string
+  /**
+   * Keys (`activityEntryKey`) of the entries at exactly `end` that an earlier page returned;
+   * the merge drops them, so a provider may pass over them before doing work for them.
+   */
+  seen?: readonly string[]
+  /** Raw provider items one stream reads per call. */
+  limit: number
+  scopes: readonly string[]
+  policy?: LiveSearchPolicy
+  signal?: AbortSignal
+}
+
+/** One thing the connected person did, at the time of the provider order the stream reads in. */
+export interface NativeActivityEvent {
+  document: NativeDocument
+  /** The instant this entry sorts by: never earlier than its stream's `scannedTo` when more remain. */
+  at: string
+  action: ActivityAction
+  collaborators: string[]
+}
+
+/**
+ * One provider listing read newest first. Every unread item of the stream sorts at or before
+ * `scannedTo`, so the events at or after it are complete for this stream.
+ */
+export interface NativeActivityStream {
+  events: NativeActivityEvent[]
+  /** Older items remain in the window; requires `scannedTo`. */
+  more: boolean
+  /** The sort instant of the oldest item read, including items that produced no event. */
+  scannedTo?: string
+}
+
+export interface NativeActivityPage {
+  streams: NativeActivityStream[]
+  partial?: boolean
+  message?: string
 }

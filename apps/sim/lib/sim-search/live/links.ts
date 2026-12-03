@@ -1,6 +1,6 @@
 import { parseGitHubRepository } from '@/lib/oauth/github-repository'
 import { atlassianSiteId } from '@/lib/sim-search/live/atlassian'
-import { NativeSearchError, object, string } from '@/lib/sim-search/live/http'
+import { isCommitSha, NativeSearchError, object, string } from '@/lib/sim-search/live/http'
 import { linearIssueReference } from '@/lib/sim-search/live/linear'
 import { notionResource } from '@/lib/sim-search/live/notion-mcp'
 import type { NativeClient, NativeDocument } from '@/lib/sim-search/live/types'
@@ -200,7 +200,7 @@ function githubCommit(
   sha: string | undefined,
   link: (reference: LinkedReference) => DocumentLink
 ): DocumentLink | undefined {
-  return sha && /^[\da-f]{7,40}$/i.test(sha) ? link({ id: sha, kind: 'commits' }) : undefined
+  return sha && isCommitSha(sha) ? link({ id: sha, kind: 'commits' }) : undefined
 }
 
 /** GitLab separates a project's path from its pages with `/-/`, on gitlab.com and self-hosted. */
@@ -221,6 +221,8 @@ function gitlabLink(url: URL): DocumentLink | undefined {
     return iid && NUMERIC_ID.test(iid)
       ? link({ id: iid, kind: section === 'merge_requests' ? 'merge_requests' : 'issues' })
       : undefined
+  if (section === 'commit')
+    return iid && isCommitSha(iid) ? link({ id: iid, kind: 'commits' }) : undefined
   if (section === 'blob')
     return { provider: 'gitlab', host: url.host, repository: project, blob: rest }
   if (section === 'wikis' && rest.length) return link({ id: rest.join('/'), kind: 'wiki' })

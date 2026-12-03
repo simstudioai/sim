@@ -12,8 +12,6 @@ const browserImportKeys = {
   pendingSignIn: (scopeId: string) => [...browserImportKeys.pendingSignIns(), scopeId] as const,
 }
 
-/** Browsers are rarely installed or removed mid-session. */
-const BROWSER_IMPORT_PROFILES_STALE_TIME = 5 * 60 * 1000
 /** The shell owns a pending sign-in, and every change to it goes through the hooks below. */
 const PENDING_SIGN_IN_STALE_TIME = Number.POSITIVE_INFINITY
 
@@ -29,7 +27,12 @@ export function supportsContinueSignIn(): boolean {
   )
 }
 
-/** Browser profiles the shell can import from; empty when there are none. */
+/**
+ * Browser profiles the shell can import from; empty when there are none.
+ * Re-read whenever a surface mounts or the import dialog opens: the list is
+ * ordered by the default browser, which the user can change at any time, and
+ * reading it is cheap. Window focus alone does not re-read it.
+ */
 export function useBrowserImportProfiles(enabled: boolean) {
   return useQuery({
     queryKey: browserImportKeys.profiles(),
@@ -40,7 +43,8 @@ export function useBrowserImportProfiles(enabled: boolean) {
       return listProfiles()
     },
     enabled,
-    staleTime: BROWSER_IMPORT_PROFILES_STALE_TIME,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
   })
 }
 

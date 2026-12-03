@@ -148,7 +148,7 @@ describe('createMainWindow', () => {
     } as never)
   })
 
-  function createTestWindow(isCommittedRelaunchPending: () => boolean = () => false) {
+  function createTestWindow(isExitCommitted: () => boolean = () => false) {
     const config = {
       filePath: '/tmp/settings.json',
       getOrigin: vi.fn(() => APP),
@@ -168,7 +168,7 @@ describe('createMainWindow', () => {
       preloadPath: '/tmp/preload.cjs',
       isPackaged: false,
       onClosed: vi.fn(),
-      isCommittedRelaunchPending,
+      isExitCommitted,
     })
     const contentHandlers = new Map(
       vi.mocked(win.webContents.on).mock.calls as unknown as Array<
@@ -243,5 +243,134 @@ describe('guardVisibilityListenersAfterDestroy', () => {
 
     expect(() => win.emit('show')).not.toThrow()
     expect(() => win.emit('hide')).not.toThrow()
+  })
+})
+
+describe('createMainWindow window state', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.mocked(screen.getDisplayMatching).mockReturnValue({
+      workArea: { x: 0, y: 0, width: 1440, height: 900 },
+    } as never)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function openWindow({
+    saved,
+    background,
+  }: {
+    saved?: Record<string, unknown>
+    background?: 'hidden' | 'minimized'
+  } = {}) {
+    const stored = new Map<string, unknown>([['windowBounds', saved]])
+    const config = {
+      get: vi.fn((key: string) => stored.get(key)),
+      set: vi.fn((key: string, value: unknown) => stored.set(key, value)),
+    } as unknown as ConfigStore
+    const win = createMainWindow({
+      config,
+      events: { filePath: '/tmp/events.jsonl', record: vi.fn() },
+      appOrigin: () => APP,
+      partition: 'persist:sim',
+      preloadPath: '/tmp/preload.cjs',
+      isPackaged: false,
+      onClosed: vi.fn(),
+      isExitCommitted: () => false,
+      restorePosition: true,
+      background,
+    })
+    const state = { maximized: false, fullScreen: false }
+    Object.assign(win, {
+      maximize: vi.fn(() => {
+        state.maximized = true
+      }),
+      minimize: vi.fn(),
+      setFullScreen: vi.fn((fullScreen: boolean) => {
+        state.fullScreen = fullScreen
+      }),
+      isMaximized: vi.fn(() => state.maximized),
+      isFullScreen: vi.fn(() => state.fullScreen),
+    })
+    const emit = (event: string) => {
+      for (const [name, listener] of [
+        ...vi.mocked(win.on).mock.calls,
+        ...vi.mocked(win.once).mock.calls,
+      ] as unknown as Array<[string, () => void]>) {
+        if (name === event) listener()
+      }
+    }
+    return { win, state, stored, emit }
+  }
+
+  const NORMAL = { x: 10, y: 20, width: 1200, height: 800 }
+
+  it('remembers a maximized window with its own size to restore to', () => {
+    const { win, state, stored, emit } = openWindow({ saved: { ...NORMAL, width: 900 } })
+    vi.mocked(win.getNormalBounds).mockReturnValue(NORMAL)
+
+    state.maximized = true
+    emit('maximize')
+    vi.runAllTimers()
+
+    expect(stored.get('windowBounds')).toEqual({ ...NORMAL, maximized: true })
+  })
+
+  it('remembers a full-screen window', () => {
+    const { win, state, stored, emit } = openWindow({ saved: NORMAL })
+    vi.mocked(win.getNormalBounds).mockReturnValue(NORMAL)
+
+    state.fullScreen = true
+    emit('enter-full-screen')
+    vi.runAllTimers()
+
+    expect(stored.get('windowBounds')).toEqual({ ...NORMAL, fullScreen: true })
+  })
+
+  it('forgets maximized once the window is restored', () => {
+    const { stored, emit } = openWindow({ saved: { ...NORMAL, maximized: true } })
+
+    emit('unmaximize')
+    vi.runAllTimers()
+
+    expect(stored.get('windowBounds')).toEqual({ x: 0, y: 0, width: 1360, height: 860 })
+  })
+
+  it('reopens maximized and full screen as it was left', () => {
+    const { win, emit } = openWindow({ saved: { ...NORMAL, maximized: true, fullScreen: true } })
+
+    emit('ready-to-show')
+
+    expect(win.maximize).toHaveBeenCalled()
+    expect(win.setFullScreen).toHaveBeenCalledWith(true)
+    expect(win.show).toHaveBeenCalled()
+  })
+
+  it('opens in the background without showing or taking focus', () => {
+    const hidden = openWindow({ saved: { ...NORMAL, maximized: true }, background: 'hidden' })
+    hidden.emit('ready-to-show')
+    expect(hidden.win.show).not.toHaveBeenCalled()
+    expect(hidden.win.maximize).not.toHaveBeenCalled()
+
+    const minimized = openWindow({ background: 'minimized' })
+    minimized.emit('ready-to-show')
+    expect(minimized.win.show).not.toHaveBeenCalled()
+    expect(minimized.win.minimize).toHaveBeenCalled()
+  })
+
+  it('takes its saved state when a background window is first shown', () => {
+    const hidden = openWindow({ saved: { ...NORMAL, maximized: true }, background: 'hidden' })
+    hidden.emit('ready-to-show')
+    hidden.emit('show')
+    expect(hidden.win.maximize).toHaveBeenCalled()
+
+    const minimized = openWindow({
+      saved: { ...NORMAL, fullScreen: true },
+      background: 'minimized',
+    })
+    minimized.emit('ready-to-show')
+    minimized.emit('restore')
+    expect(minimized.win.setFullScreen).toHaveBeenCalledWith(true)
   })
 })

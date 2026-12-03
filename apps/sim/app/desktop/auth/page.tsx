@@ -2,7 +2,10 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
+import { isSsoEnabled } from '@/lib/core/config/env-flags'
+import { getOAuthProviderStatus } from '@/app/(auth)/components/oauth-provider-checker'
 import { AuthorizeHandoff } from '@/app/desktop/auth/authorize-handoff'
+import { ProviderSignIn } from '@/app/desktop/auth/provider-sign-in'
 import {
   buildDesktopAuthPath,
   isValidHandoffState,
@@ -56,7 +59,27 @@ export default async function DesktopAuthPage({ searchParams }: DesktopAuthPageP
   const hdrs = await headers()
   const session = await auth.api.getSession({ headers: hdrs, query: { disableCookieCache: true } })
   if (!session?.user) {
-    redirect(`/login?callbackUrl=${encodeURIComponent(buildDesktopAuthPath(state, port))}`)
+    const callbackUrl = buildDesktopAuthPath(state, port)
+    // The app passes along the sign-in method the user already picked there,
+    // so the browser does not ask again. Anything unknown or unavailable falls
+    // back to the full login page.
+    const provider = params.provider
+    if (provider === 'sso' && isSsoEnabled) {
+      redirect(`/sso?callbackUrl=${encodeURIComponent(callbackUrl)}`)
+    }
+    if (provider === 'google' || provider === 'github' || provider === 'microsoft') {
+      const { googleAvailable, githubAvailable, microsoftAvailable } =
+        await getOAuthProviderStatus()
+      const available = {
+        google: googleAvailable,
+        github: githubAvailable,
+        microsoft: microsoftAvailable,
+      }
+      if (available[provider]) {
+        return <ProviderSignIn provider={provider} callbackURL={callbackUrl} />
+      }
+    }
+    redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
   }
 
   return <AuthorizeHandoff state={state} port={port} email={session.user.email} />

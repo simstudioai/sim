@@ -1,14 +1,17 @@
-import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
+import type { Principal } from '@sim/auth/principal'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { readChangelogAvailability } from '@/lib/changelog/application/availability'
 import { isChangelogEnabled } from '@/lib/changelog/feature-flag'
 import { readDashboardAvailability } from '@/lib/dashboards/application/availability'
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
 import { ENTITLEMENTS, type Entitlement } from '@/lib/mothership/generated/protocol'
 import { canLookUpPeople } from '@/lib/people/directory-lookup'
+import { isMyActivityEnabled } from '@/lib/sim-search/live/activity'
 import { readWorkflowTestAvailability } from '@/lib/workflow-tests/application/availability'
 import { isWorkflowTestsEnabled } from '@/lib/workflow-tests/feature-flag'
-import { readWorkflowCodeAvailability } from '@/lib/workflows/application/code-availability'
-import { isWorkflowCodeEnabled } from '@/lib/workflows/code/feature-flag'
+
+const logger = createLogger('MothershipEntitlements')
 
 /** The owner of one chat turn: exactly one of a workspace or an organization. */
 export interface EntitlementOwner {
@@ -72,28 +75,33 @@ const EVALUATORS: Record<Entitlement, EntitlementEvaluator> = {
       readChangelogAvailability.execute({ principal, input: { workspaceId } }),
     organization: ({ organizationId }) => isChangelogEnabled(organizationId),
   },
-  /** The `workflows source` and `workspaces source` commands; their use cases re-check it. */
+  /**
+   * The `workflows source` and `workspaces source` commands, generally available. Vestigial: the
+   * Mothership worker stopped gating them and the workflow-source skill on it in Mothership #1043.
+   * Delete this evaluator only after prod Mothership runs #1043, via the `contracts:sync` that
+   * drops the name.
+   */
   [ENTITLEMENTS.workflowCode]: {
-    workspace: ({ principal, workspaceId }) =>
-      readWorkflowCodeAvailability.execute({ principal, input: { workspaceId } }),
-    organization: ({ principal, organizationId }) =>
-      isWorkflowCodeEnabled({
-        orgId: organizationId,
-        userId: principal ? resolvePrincipalSubjectUserId(principal) : undefined,
-      }),
+    workspace: () => Promise.resolve(true),
+    organization: () => Promise.resolve(true),
   },
   /** The organization Assistant's `search_people`; the People use cases re-check it. */
   [ENTITLEMENTS.people]: {
     assistant: ({ principal, organizationId }) =>
       principal ? canLookUpPeople(principal, organizationId) : Promise.resolve(false),
   },
+  /** `list_my_activity` in organization chats; its use case re-checks the flag. */
+  [ENTITLEMENTS.myActivity]: {
+    assistant: ({ organizationId }) => isMyActivityEnabled(organizationId),
+    organization: ({ organizationId }) => isMyActivityEnabled(organizationId),
+  },
 }
 
-function evaluate(evaluator: EntitlementEvaluator, owner: EntitlementOwner): Promise<boolean> {
+async function evaluate(
+  evaluator: EntitlementEvaluator,
+  owner: EntitlementOwner
+): Promise<boolean> {
   const { principal, workspaceId, organizationId, assistant } = owner
-  if (workspaceId && organizationId) {
-    throw new Error('Entitlement owner must be a workspace or an organization, not both')
-  }
   if (assistant) {
     return organizationId && evaluator.assistant
       ? evaluator.assistant({ principal, organizationId })
@@ -108,9 +116,25 @@ function evaluate(evaluator: EntitlementEvaluator, owner: EntitlementOwner): Pro
   return Promise.resolve(false)
 }
 
-/** The entitlements Sim grants a turn's owner, evaluated fresh for every turn. */
+/**
+ * The entitlements Sim grants a turn's owner, evaluated fresh for every turn. An evaluator that
+ * throws withholds only its own entitlement, so one failing rollout check never strips the others.
+ */
 export async function computeEntitlements(owner: EntitlementOwner): Promise<Entitlement[]> {
+  if (owner.workspaceId && owner.organizationId) {
+    throw new Error('Entitlement owner must be a workspace or an organization, not both')
+  }
   const names = Object.values(ENTITLEMENTS)
-  const granted = await Promise.all(names.map((name) => evaluate(EVALUATORS[name], owner)))
-  return names.filter((_, index) => granted[index])
+  const results = await Promise.allSettled(names.map((name) => evaluate(EVALUATORS[name], owner)))
+  return names.filter((name, index) => {
+    const result = results[index]
+    if (result.status === 'rejected') {
+      logger.warn('Entitlement evaluation failed; withholding it', {
+        entitlement: name,
+        error: getErrorMessage(result.reason),
+      })
+      return false
+    }
+    return result.value
+  })
 }

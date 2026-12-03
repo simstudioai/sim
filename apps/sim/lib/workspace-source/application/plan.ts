@@ -34,7 +34,7 @@ import {
   refHeldFinding,
   refUnavailableFinding,
 } from '@/lib/workspace-source/application/findings'
-import { checkDeletesInUse } from '@/lib/workspace-source/application/in-use'
+import { checkDeletesInUse, checkRenamesInUse } from '@/lib/workspace-source/application/in-use'
 import { warnDeployedDraftChanges } from '@/lib/workspace-source/application/kinds/deployment/adapter'
 import { refuseDeletingEveryWorkflow } from '@/lib/workspace-source/application/kinds/workflow/adapter'
 import { adapterOf } from '@/lib/workspace-source/application/registry'
@@ -151,28 +151,6 @@ async function resolveStaged(
 
 /** Changes a plan authorizes at once. */
 const AUTHORIZE_CONCURRENCY = 6
-
-/**
- * Names each reference made by id (`refs[].id`) by the key of the change that plans that resource
- * (its stored id, or the stand-in id of a create), so a delete of it and a write waiting for it
- * match the reference; one no change plans names nothing this apply touches and is dropped.
- */
-function resolveRefsById(changes: PlannedChange[]): void {
-  const byId = new Map<string, string>()
-  for (const change of changes) {
-    for (const id of [change.storedId, change.pending?.id]) {
-      if (id) byId.set(`${change.kind}:${id}`, change.key)
-    }
-  }
-  for (const change of changes) {
-    if (!change.refs?.some((ref) => ref.id !== undefined)) continue
-    change.refs = change.refs.flatMap((ref) => {
-      if (ref.id === undefined) return [ref]
-      const key = byId.get(`${ref.kind}:${ref.id}`)
-      return key === undefined ? [] : [{ kind: ref.kind, key }]
-    })
-  }
-}
 
 /** The kinds the submission manages: its folders and files, narrowed by `only`. */
 function managedKinds(submission: WorkspaceSourceSubmission): Set<WorkspaceKind> {
@@ -370,13 +348,13 @@ export async function buildWorkspacePlan(
     }
   }
 
-  resolveRefsById(changes)
   // Holds first: a held workflow keeps its stored references and creates nothing, which the
   // delete checks then read.
   holdUnavailable(changes)
   await refuseDeletingEveryWorkflow(changes, workspaceId)
   await warnDeployedDraftChanges(changes, ctx)
   await checkDeletesInUse(changes, unchanged, workspaceId)
+  await checkRenamesInUse(changes, unchanged, workspaceId)
   for (const kind of APPLY_ORDER) {
     try {
       await adapterOf(kind).checkRefs?.(changes, planCtx)
@@ -484,7 +462,7 @@ function holdUnavailable(changes: PlannedChange[]): void {
     for (const ref of change.refs ?? []) {
       const reference = unavailable.get(resourceAddress(ref.kind, ref.key))
       if (!reference) continue
-      change.diagnostics.push(refUnavailableFinding(change, reference))
+      change.diagnostics.push(refUnavailableFinding(change, reference, ref.span))
       change.held = true
       const placeholder = ref.kind === 'credential' ? placeholders.get(ref.key) : undefined
       if (placeholder !== undefined) {

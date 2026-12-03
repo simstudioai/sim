@@ -1,0 +1,1 @@
+ALTER TYPE "public"."data_drain_destination" ADD VALUE IF NOT EXISTS 'splunk' BEFORE 'bigquery';

@@ -2,6 +2,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { compareStrings, normalizeEmail } from '@sim/utils/string'
 import { z } from 'zod'
 import { PEOPLE_IMPORT_MAX_ROWS, type PeopleImportBody } from '@/lib/api/contracts/people'
+import type { DirectoryIssueField } from '@/lib/api/contracts/people-sync'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { validateOktaDomain } from '@/lib/core/security/input-validation'
 import {
@@ -10,7 +11,12 @@ import {
   readDirectoryResponse,
 } from '@/lib/people/sync/provider-request'
 import type { DirectoryPerson } from '@/lib/people/sync/types'
-import { DIRECTORY_TEXT_MAX_LENGTH } from '@/lib/people/validation'
+import {
+  DIRECTORY_TEXT_MAX_LENGTH,
+  directoryTimeZone,
+  parseStartDate,
+  truncateDirectoryText,
+} from '@/lib/people/validation'
 
 type ProviderInput = Extract<PeopleImportBody, { source: 'okta' | 'entra' }>
 
@@ -18,25 +24,35 @@ const PAGE_SIZE = 200
 const MAX_PAGES = 100
 const MAX_IMPORT_PROFILE_BYTES = 32 * 1024 * 1024
 const IMPORT_TIMEOUT_MS = 60_000
+/** Identifying text (emails, usernames, IDs, dates, zones): too long means unusable, never shortened. */
 const optionalText = z.string().trim().max(DIRECTORY_TEXT_MAX_LENGTH).nullish()
+/** Display text (names, titles, departments, places): a long value is shortened, not dropped. */
+const displayText = z.string().transform(truncateDirectoryText).nullish()
 const id = z.string().min(1).max(512)
+const managerRef = z.object({ id }).nullish()
 const oktaPage = z
   .array(
     z.object({
       id,
       status: z.string(),
+      // A clearable field is read per account after the page parses, so one unusable value
+      // clears that field instead of failing the whole page.
       profile: z.object({
-        displayName: optionalText.catch(null),
-        firstName: optionalText.catch(null),
-        lastName: optionalText.catch(null),
-        email: optionalText,
-        login: optionalText,
-        title: optionalText,
-        department: optionalText,
-        city: optionalText,
-        state: optionalText,
-        countryCode: optionalText,
-        managerId: optionalText,
+        displayName: displayText.catch(null),
+        firstName: displayText.catch(null),
+        lastName: displayText.catch(null),
+        email: z.unknown(),
+        login: optionalText.catch(null),
+        title: z.unknown(),
+        department: z.unknown(),
+        city: z.unknown(),
+        state: z.unknown(),
+        countryCode: z.unknown(),
+        managerId: z.unknown(),
+        timezone: optionalText.catch(null),
+        // Okta has no standard start date; these are the custom attribute names HR feeds use.
+        startDate: optionalText.catch(null),
+        hireDate: optionalText.catch(null),
       }),
     })
   )
@@ -47,18 +63,44 @@ const entraPage = z.object({
       z.object({
         id,
         accountEnabled: z.boolean(),
-        displayName: optionalText.catch(null),
-        mail: optionalText,
-        userPrincipalName: optionalText,
-        jobTitle: optionalText,
-        department: optionalText,
-        officeLocation: optionalText,
-        manager: z.object({ id }).nullish(),
+        displayName: displayText.catch(null),
+        mail: z.unknown(),
+        userPrincipalName: optionalText.catch(null),
+        jobTitle: z.unknown(),
+        department: z.unknown(),
+        officeLocation: z.unknown(),
+        employeeHireDate: optionalText.catch(null),
+        manager: z.unknown(),
       })
     )
     .max(PAGE_SIZE),
   '@odata.nextLink': z.string().min(1).max(MAX_NEXT_LINK_LENGTH).optional(),
 })
+
+/**
+ * The address an account is keyed by: its email, or its login when it has none. An unreadable
+ * email is not replaced by the login; it stays empty, so publication treats it as invalid.
+ */
+function accountEmail(email: unknown, login: string | null | undefined) {
+  const parsed = optionalText.safeParse(email)
+  return parsed.success ? normalizeEmail(parsed.data || login || '') : ''
+}
+
+/** Reads one account's clearable fields, recording each field the source returned unusable once. */
+function fieldReader() {
+  const cleared: DirectoryIssueField[] = []
+  const read = <S extends z.ZodType>(
+    value: unknown,
+    schema: S,
+    field: DirectoryIssueField
+  ): NonNullable<z.output<S>> | null => {
+    const parsed = schema.safeParse(value)
+    if (parsed.success) return parsed.data ?? null
+    if (!cleared.includes(field)) cleared.push(field)
+    return null
+  }
+  return { cleared, read }
+}
 
 type DirectoryAccess =
   | { source: 'okta'; domain: string; token: string }
@@ -69,7 +111,7 @@ function usersEndpoint(input: DirectoryAccess, appOnly: boolean): URL {
     const url = new URL('https://graph.microsoft.com/v1.0/users')
     url.searchParams.set(
       '$select',
-      'id,displayName,mail,userPrincipalName,accountEnabled,jobTitle,department,officeLocation'
+      'id,displayName,mail,userPrincipalName,accountEnabled,jobTitle,department,officeLocation,employeeHireDate'
     )
     if (appOnly) url.searchParams.set('$filter', 'accountEnabled eq true')
     else url.searchParams.set('$expand', 'manager($select=id)')
@@ -115,7 +157,16 @@ function oktaNextLink(header: string | null): string | undefined {
   return next
 }
 
-function parseDirectoryPage(source: ProviderInput['source'], data: unknown, link: string | null) {
+/**
+ * One page of active accounts. App-only Entra reads take reporting lines from each manager's
+ * direct reports instead, so they leave each account's own manager unread.
+ */
+function parseDirectoryPage(
+  source: ProviderInput['source'],
+  data: unknown,
+  link: string | null,
+  appOnly: boolean
+) {
   if (source === 'entra') {
     const page = entraPage.safeParse(data)
     if (!page.success)
@@ -125,15 +176,25 @@ function parseDirectoryPage(source: ProviderInput['source'], data: unknown, link
       )
     const profiles: DirectoryPerson[] = page.data.value
       .filter((person) => person.accountEnabled)
-      .map((person) => ({
-        externalId: person.id,
-        name: person.displayName || person.mail || person.userPrincipalName || person.id,
-        email: normalizeEmail(person.mail || person.userPrincipalName || ''),
-        title: person.jobTitle || null,
-        department: person.department || null,
-        location: person.officeLocation || null,
-        managerExternalId: person.manager?.id ?? null,
-      }))
+      .map((person) => {
+        const { cleared, read } = fieldReader()
+        const mail = optionalText.safeParse(person.mail).data
+        return {
+          externalId: person.id,
+          name: person.displayName || mail || person.userPrincipalName || person.id,
+          email: accountEmail(person.mail, person.userPrincipalName),
+          login: person.userPrincipalName || null,
+          title: read(person.jobTitle, displayText, 'title') || null,
+          department: read(person.department, displayText, 'department') || null,
+          location: read(person.officeLocation, displayText, 'location') || null,
+          startDate: parseStartDate(person.employeeHireDate),
+          timezone: null,
+          managerExternalId: appOnly
+            ? null
+            : (read(person.manager, managerRef, 'manager')?.id ?? null),
+          clearedFields: cleared,
+        }
+      })
     return { profiles, next: page.data['@odata.nextLink'] }
   }
   const page = oktaPage.safeParse(data)
@@ -141,21 +202,34 @@ function parseDirectoryPage(source: ProviderInput['source'], data: unknown, link
     throw new OrchestrationError('validation', 'Okta returned an incomplete directory page.')
   const profiles: DirectoryPerson[] = page.data
     .filter((person) => person.status === 'ACTIVE')
-    .map(({ id, profile }) => ({
-      externalId: id,
-      name:
-        profile.displayName ||
-        [profile.firstName, profile.lastName].filter(Boolean).join(' ') ||
-        profile.email ||
-        profile.login ||
-        id,
-      email: normalizeEmail(profile.email || profile.login || ''),
-      title: profile.title || null,
-      department: profile.department || null,
-      location:
-        [profile.city, profile.state, profile.countryCode].filter(Boolean).join(', ') || null,
-      managerExternalId: profile.managerId || null,
-    }))
+    .map(({ id, profile }) => {
+      const { cleared, read } = fieldReader()
+      const place = [profile.city, profile.state, profile.countryCode].map((part) =>
+        read(part, displayText, 'location')
+      )
+      return {
+        externalId: id,
+        name:
+          profile.displayName ||
+          truncateDirectoryText([profile.firstName, profile.lastName].filter(Boolean).join(' ')) ||
+          optionalText.safeParse(profile.email).data ||
+          profile.login ||
+          id,
+        email: accountEmail(profile.email, profile.login),
+        login: profile.login || null,
+        title: read(profile.title, displayText, 'title') || null,
+        department: read(profile.department, displayText, 'department') || null,
+        location: cleared.includes('location')
+          ? null
+          : truncateDirectoryText(place.filter(Boolean).join(', ')) || null,
+        startDate: parseStartDate(profile.startDate) ?? parseStartDate(profile.hireDate),
+        timezone: directoryTimeZone(profile.timezone),
+        managerExternalId: appOnly
+          ? null
+          : read(profile.managerId, optionalText, 'manager') || null,
+        clearedFields: cleared,
+      }
+    })
   return { profiles, next: oktaNextLink(link) }
 }
 
@@ -171,11 +245,10 @@ export function externalDirectoryUsers(input: DirectoryAccess, appOnly = false) 
         signal,
         headers: { Authorization: authorization, Accept: 'application/json' },
       })
-      const page = parseDirectoryPage(input.source, data, link)
+      const page = parseDirectoryPage(input.source, data, link, appOnly)
       const next = page.next ? checkedDirectoryNextLink(page.next, endpoint).href : null
       if (next === url.href)
         throw new OrchestrationError('validation', 'The directory repeated its pagination link.')
-      if (appOnly) for (const person of page.profiles) person.managerExternalId = null
       return { people: page.profiles, next }
     },
   }

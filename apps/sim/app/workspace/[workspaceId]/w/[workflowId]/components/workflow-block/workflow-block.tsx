@@ -56,6 +56,7 @@ import { resolveSelectedTriggerId } from '@/lib/workflows/blocks/canvas-trigger-
 import { resolveCanvasCodePreview } from '@/lib/workflows/blocks/code-preview'
 import { calculateWorkflowBlockDimensions } from '@/lib/workflows/blocks/deterministic-dimensions'
 import { getConditionRows, getRouterRows } from '@/lib/workflows/dynamic-handle-topology'
+import { describeScheduleDisable } from '@/lib/workflows/schedules/disable-reasons'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 import {
   getDisplayValue,
@@ -1307,6 +1308,11 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       onFixSunset={onFixSunset}
       shouldShowScheduleBadge={shouldShowScheduleBadge}
       scheduleIsDisabled={Boolean(scheduleInfo?.isDisabled)}
+      scheduleDisabledReason={
+        scheduleInfo?.disabledReason
+          ? describeScheduleDisable(scheduleInfo.disabledReason)
+          : undefined
+      }
       onReactivateSchedule={() => {
         if (scheduleInfo?.id) {
           reactivateSchedule(scheduleInfo.id)

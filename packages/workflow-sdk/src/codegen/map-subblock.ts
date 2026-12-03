@@ -146,7 +146,8 @@ export function mapSubBlock(subBlock: CatalogSubBlock): MappedType | null {
     case 'workflow-selector':
       return { type: 'WorkflowRef', doc }
     case 'file-upload': {
-      const uploaded = subBlock.multiple ? 'UploadedFile | UploadedFile[]' : 'UploadedFile'
+      const one = 'FileRef | UploadedFile'
+      const uploaded = subBlock.multiple ? `${one} | Array<${one}>` : one
       return { type: `${uploaded} | RefTo<SimFile | SimFile[]>`, doc }
     }
     case 'tool-input':

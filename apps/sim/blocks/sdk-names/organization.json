@@ -1,0 +1,11 @@
+{
+  "namespace": "organization",
+  "methods": {
+    "list_my_activity": "listMyActivity",
+    "list_my_chat_history": "listMyChatHistory",
+    "read_document": "readDocument",
+    "search": "search",
+    "search_experts": "searchExperts",
+    "search_people": "searchPeople"
+  }
+}

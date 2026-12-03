@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -53,7 +54,7 @@ import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useVoiceInput } from '@/hooks/use-voice-input'
 import { useChatPlanModalStore } from '@/stores/modals/chat-plan/store'
 import { type DraftPayload, useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
-import type { ChatContext } from '@/stores/panel'
+import type { ChatContext, ChatQuoteContext } from '@/stores/panel'
 
 export type { FileAttachmentForApi } from '@/app/workspace/[workspaceId]/home/types'
 
@@ -91,6 +92,13 @@ export interface UserInputHandle {
    * names chip with brand icons. Focuses the input and places the caret at the
    * end. Does NOT submit. Safe to call with the same text twice in a row. */
   populatePrompt: (text: string) => void
+  /** Attaches an excerpt of an earlier chat message for the next message to reply to,
+   * then focuses the input. Attaching the same excerpt again is a no-op. */
+  attachQuote: (quote: ChatQuoteContext) => void
+}
+
+function isChatQuote(context: ChatContext): context is ChatQuoteContext {
+  return context.kind === 'chat_quote'
 }
 
 /**
@@ -423,6 +431,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         editorRef.current.setValue(mentionifyIntegrations(text))
         editorRef.current.focusAtEnd()
       },
+      attachQuote: (quote: ChatQuoteContext) => editorRef.current.attachQuote(quote),
     }),
     []
   )
@@ -437,6 +446,11 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
 
   const handleRemoveFile = useCallback((id: string) => {
     filesRef.current.removeFile(id)
+  }, [])
+
+  const quotes = useMemo(() => editor.contexts.filter(isChatQuote), [editor.contexts])
+  const handleRemoveQuote = useCallback((quote: ChatQuoteContext) => {
+    editorRef.current.removeContext(quote)
   }, [])
 
   const handleContainerDragOver = useCallback((e: React.DragEvent) => {
@@ -601,10 +615,15 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
 
   /**
    * ArrowUp-on-empty policy: recall the queued tail message for editing. Only
-   * claims the key when there are no attachments and a queue handler exists.
+   * claims the key when there are no attachments or quotes and a queue handler exists.
    */
   const handleArrowUpOnEmpty = useCallback((): boolean => {
-    if (hasAdditionalAttachments || filesRef.current.attachedFiles.length > 0) return false
+    if (
+      hasAdditionalAttachments ||
+      filesRef.current.attachedFiles.length > 0 ||
+      editorRef.current.contexts.some(isChatQuote)
+    )
+      return false
     const onEditQueuedTail = onEditQueuedTailRef.current
     if (!onEditQueuedTail) return false
     return onEditQueuedTail()
@@ -649,6 +668,8 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         additionalAttachments={attachments}
         onFileClick={handleFileClick}
         onRemoveFile={handleRemoveFile}
+        quotes={quotes}
+        onRemoveQuote={handleRemoveQuote}
       />
 
       <PromptEditor

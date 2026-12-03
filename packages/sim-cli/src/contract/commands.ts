@@ -174,6 +174,12 @@ const KNOWLEDGE_BASE_PATH_ARGUMENT = { knowledgeBaseId: 'knowledgeBaseId' } as c
  * workspace it already sends.
  */
 const TRANSFER_TOKEN_OMITTED = { 'upload-token': { omit: true } } as const
+/**
+ * A `workflowId` request field, spelled `--workflow` like every other flag naming a workflow.
+ * Commands that derived `--workflow-id` from the field name shipped that spelling, so it still
+ * works, with the rename warning.
+ */
+const WORKFLOW_FLAG = { name: 'workflow', renamedFrom: ['workflow-id'] } as const
 const WORKFLOW_RUN_SCOPE = {
   workflowId: {
     name: 'workflow',
@@ -550,6 +556,9 @@ export const CLI_CONTRACT: CliContract = {
       { header: 'remaining columns', path: 'columns', format: 'count' },
     ],
   },
+  updateWorkflowGroup: {
+    flags: { workflowId: WORKFLOW_FLAG },
+  },
   // Fields whose type misdescribes their meaning
   // `z.string()` that the route splits on commas. No generator can infer this.
   listLogs: {
@@ -631,6 +640,9 @@ export const CLI_CONTRACT: CliContract = {
     command: 'meta status',
     describe: 'Show API availability and the calling credential’s type and expiry',
   },
+  listChatDeployments: {
+    flags: { workflowId: WORKFLOW_FLAG },
+  },
   getWorkflowChatDeployment: {
     command: 'workflows chat status',
     describe: 'Show a workflow’s chat deployment',
@@ -668,6 +680,7 @@ export const CLI_CONTRACT: CliContract = {
   },
   deployWorkflowMcpTool: {
     flags: {
+      workflowId: WORKFLOW_FLAG,
       parameterDescriptions: { json: true, describe: MCP_PARAMETER_DESCRIPTIONS_HELP },
     },
   },
@@ -734,7 +747,14 @@ export const CLI_CONTRACT: CliContract = {
     command: 'workflows source catalog',
     describe: 'Show the block catalog workflow source is checked against',
     profileWorkspacePath: true,
-    flags: { 'if-none-match': { omit: true } },
+    flags: {
+      'if-none-match': { omit: true },
+      workflowId: {
+        ...WORKFLOW_FLAG,
+        describe:
+          'Workflow id, or its exact name: adds every block type already placed in it, the ones the caller could not add marked `addable: false`',
+      },
+    },
   },
   /** `workflows source create --dir <dir>` reads and writes a source directory by hand. */
   createWorkflowFromSource: { hidden: true },
@@ -751,7 +771,7 @@ export const CLI_CONTRACT: CliContract = {
     command: 'workflows source resources',
     profileWorkspacePath: true,
     describe:
-      'List the tables, knowledge bases, credentials, workflows, skills, custom tools, MCP servers and env names source can name',
+      'List the tables, knowledge bases, credentials, workflows, skills, custom tools, MCP servers, files and env names source can name',
   },
   replaceWorkflowState: {
     command: 'workflows state replace',

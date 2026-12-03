@@ -2,6 +2,7 @@ import {
   DATABASE_CONNECTION_DESCRIPTORS,
   type DatabaseConnectionProviderId,
 } from '@/lib/credentials/database-connections/descriptors'
+import { ORGANIZATION_SEARCH_TOOL_IDS } from '@/lib/internal/organization-search/catalog'
 import type {
   InternalToolOperationHandler,
   InternalToolOperationResult,
@@ -566,6 +567,16 @@ const ORACLE_FUSION_FINANCIALS_TOOL_IDS = [
   'oracle_fusion_financials_update_expense_line',
   'oracle_fusion_financials_update_expense_report',
   'oracle_fusion_financials_update_receivables_invoice',
+] as const
+
+const ORACLE_P6_TOOL_IDS = [
+  'oracle_p6_create_objects',
+  'oracle_p6_delete_object',
+  'oracle_p6_list_activities',
+  'oracle_p6_list_projects',
+  'oracle_p6_query_objects',
+  'oracle_p6_schedule_project',
+  'oracle_p6_update_objects',
 ] as const
 
 const ORACLEDB_TOOL_IDS = [
@@ -1470,7 +1481,11 @@ const DISCORD_TOOL_IDS = ['discord_send_message'] as const
 
 const LINQ_TOOL_IDS = ['linq_create_attachment'] as const
 
-const ASHBY_TOOL_IDS = ['ashby_upload_candidate_file', 'ashby_upload_resume'] as const
+const ASHBY_TOOL_IDS = [
+  'ashby_get_file',
+  'ashby_upload_candidate_file',
+  'ashby_upload_resume',
+] as const
 
 const MICROSOFT_DATAVERSE_TOOL_IDS = ['microsoft_dataverse_upload_file'] as const
 
@@ -1672,6 +1687,9 @@ registerSavedDatabaseFamily(
 registerFamily(handlerLoaders, ORACLE_FUSION_FINANCIALS_TOOL_IDS, async () => {
   return (await import('@/lib/internal/oracle-fusion-financials/execute-tool'))
     .executeOracleFusionFinancialsTool
+})
+registerFamily(handlerLoaders, ORACLE_P6_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/oracle-p6/execute-tool')).executeOracleP6Tool
 })
 registerFamily(handlerLoaders, ORACLEDB_TOOL_IDS, async () => {
   return (await import('@/lib/internal/oracledb/execute-tool')).executeOracledbTool
@@ -1965,6 +1983,10 @@ registerFamily(handlerLoaders, SERVICENOW_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, PIPEDRIVE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/pipedrive/execute-tool')).executePipedriveTool
+})
+registerFamily(handlerLoaders, ORGANIZATION_SEARCH_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/organization-search/execute-tool'))
+    .executeOrganizationSearchTool
 })
 registerFamily(handlerLoaders, MEMORY_TOOL_IDS, async () => {
   return (await import('@/lib/internal/memory/execute-tool')).executeMemoryTool

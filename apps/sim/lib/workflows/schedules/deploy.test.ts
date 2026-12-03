@@ -155,7 +155,9 @@ describe('Schedule Deploy Utilities', () => {
         const result = validateScheduleBlock(block)
 
         expect(result.isValid).toBe(false)
-        expect(result.error).toBe('Minutes interval is required for minute-based schedules')
+        expect(result.error).toBe(
+          'Minutes interval must be between 1 and 1440 for minute-based schedules'
+        )
       })
     })
 
@@ -193,7 +195,9 @@ describe('Schedule Deploy Utilities', () => {
         const result = validateScheduleBlock(block)
 
         expect(result.isValid).toBe(false)
-        expect(result.error).toBe('Day and time are required for monthly schedules')
+        expect(result.error).toBe(
+          'Day must be between 1 and 31 and time must be HH:MM for monthly schedules'
+        )
       })
     })
 

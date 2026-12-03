@@ -3,10 +3,10 @@ slug: how-much-does-it-cost-to-build-and-run-an-ai-agent
 title: 'How Much Does It Cost to Build and Run an AI Agent?'
 description: 'Estimate the true cost to build and run an AI agent, from implementation labor and model usage to infrastructure, observability, and ongoing operations.'
 date: 2026-10-17
-updated: 2026-10-24
+updated: 2026-12-02
 authors:
   - andrew
-readingTime: 11
+readingTime: 15
 tags: [AI Agents, AI Costs, Agent Operations, Sim]
 ogImage: /library/how-much-does-it-cost-to-build-and-run-an-ai-agent/cover.jpg
 draft: false
@@ -26,7 +26,7 @@ faq:
   - q: "Is BYOK cheaper for AI agents?"
     a: "BYOK can be cheaper for AI agents when it avoids hosted-key markup or uses negotiated provider rates, but teams must also account for credential administration, separate billing, rate limits, and support."
   - q: "Does Sim support BYOK on every cloud plan?"
-    a: "Sim supports workspace BYOK keys on every Sim Cloud plan as of October 2026, while organization-level keys require Pro for Teams, Max for Teams, or Enterprise."
+    a: "Sim supports workspace BYOK keys on every Sim Cloud plan as of December 2026, while organization-level keys require Pro for Teams, Max for Teams, or Enterprise."
   - q: "How does Sim charge for hosted model usage?"
     a: "Sim records hosted model usage at the applicable Sim rate and converts it to credits, while BYOK avoids Sim's model usage charge for the provider calls it covers."
   - q: "Can Sim use local models when self-hosted?"
@@ -36,7 +36,7 @@ faq:
   - q: "Is n8n open source?"
     a: "n8n is source-available under the Sustainable Use License rather than an OSI-approved open-source license."
   - q: "How does n8n pricing affect AI agent cost?"
-    a: "n8n Cloud prices plans by monthly workflow executions as of October 2026, while model providers and other connected services can create additional usage costs."
+    a: "n8n Cloud prices plans by monthly workflow executions as of December 2026, while model providers and other connected services can create additional usage costs."
   - q: "How do you track cost per model call in an AI agent?"
     a: "An AI agent tracks cost per model call by recording the provider, model, input tokens, output tokens, cached usage, applicable rates, run ID, step ID, and retry number."
   - q: "How do you allocate AI agent costs to different teams?"
@@ -50,12 +50,12 @@ faq:
   - q: "How often should AI agent costs be reviewed?"
     a: "An AI agent’s costs should be monitored continuously and reviewed after traffic changes, model changes, workflow releases, integration changes, or unexpected increases in retries and failures."
   - q: "What is the best metric for controlling AI agent spending?"
-    a: "An AI agent’s best overall spending metric is cost per successful business outcome because it connects model and platform expenses to useful completed work."
+    a: "An AI agent’s most useful spending metric is cost per successful business outcome because it connects model and platform expenses to useful completed work."
 ---
 
 ## TL;DR
 
-An AI agent can cost anywhere from a small prototype budget to a substantial production investment, but the defensible estimate is always the sum of build labor, platform fees, model usage, external tools, infrastructure, observability, and ongoing operations.
+AI agents cost the sum of build labor, platform fees, model usage, integrations, hosting, monitoring, security, and ongoing maintenance, so the total depends on the design and production requirements of each deployment.
 
 The most useful unit is not cost per token or monthly subscription price alone. It is **cost per successful outcome**: the total monthly cost divided by the number of runs that complete the intended business task correctly.
 
@@ -71,14 +71,29 @@ The cost components are:
 
 | Cost component | What it includes | Best estimating unit |
 |---|---|---|
-| Build labor | Workflow design, prompts, integrations, testing, security, and deployment | Hours × blended hourly rate |
+| Build labor | Discovery, workflow design, prompts, integrations, testing, security, and deployment | Hours × blended hourly rate |
 | Agent platform | Cloud subscription, self-hosting software, or enterprise features | Monthly or annual fee |
 | Model usage | Input tokens, output tokens, cached tokens, images, audio, or other model units | Cost per agent step |
 | External tools | Search, enrichment, databases, messaging, scraping, and other APIs | Cost per request or record |
-| Infrastructure | Compute, storage, queues, databases, networking, and secrets | Monthly cost plus usage |
+| Data infrastructure | Vector databases that find related content by meaning, document processing, search indexes, and data pipelines where needed | Monthly cost plus usage |
+| Hosting | Compute, storage, queues, databases, networking, and secrets | Monthly cost plus usage |
 | Observability and evaluation | Traces, logs, datasets, scoring, alerts, and retention | Monthly cost or cost per event |
-| Operations | Incident response, prompt updates, model migrations, and integration maintenance | Hours per month |
+| Human review | Approval queues, exception handling, and quality checks | Reviews × minutes × loaded labor rate |
+| Security and governance | Access controls, audits, risk reviews, retention, and compliance evidence | Initial hours plus recurring fees and labor |
+| Operations | Maintenance, vendor management, incident response, model migrations, and integration updates | Hours per month |
 | Failed work | Retries, timeouts, duplicate calls, and abandoned runs | Failure rate × cost per attempt |
+
+### One-time build costs
+
+One-time AI agent build costs cover the work required to move from a defined business task to a tested deployment.
+
+Estimate discovery and workflow design, implementation labor, data preparation, integration work, evaluation design, security review, governance approval, and launch planning separately. Multiplying each workstream's hours by its loaded labor rate makes internal effort visible instead of treating employee time as free.
+
+### Recurring operating costs
+
+Recurring AI agent costs cover the platform, model, tool, data, hosting, observability, human-review, security, maintenance, incident-response, and vendor-management resources consumed after deployment.
+
+Model the fixed monthly charges separately from variable units such as runs, tokens, API requests, vector searches, stored data, evaluation events, and review minutes. Add monthly maintenance hours and a realistic incident allowance because API changes, model migrations, failed runs, and production support can exceed the subscription price.
 
 A prototype built by someone who already understands the data and APIs can be inexpensive. A production agent becomes more costly when it needs identity controls, private networking, human approvals, auditability, high availability, or reliable integrations with several business systems.
 
@@ -123,7 +138,7 @@ For a practical construction sequence, see [How to Create an AI Agent: A Beginne
 
 A model’s token price affects AI agent cost at every model-powered step, and the total grows with context length, output length, retries, branches, and repeated calls.
 
-As of October 2026, model providers publish separate rates by model and usage type, so estimates should use the current first-party pages for [OpenAI API pricing](https://openai.com/api/pricing/), [Anthropic Claude pricing](https://docs.anthropic.com/en/about-claude/pricing), and [Google Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing).
+As of December 2026, model providers publish separate rates by model and usage type, so estimates should use the current first-party pages for [OpenAI API pricing](https://openai.com/api/pricing/), [Anthropic Claude pricing](https://docs.anthropic.com/en/about-claude/pricing), and [Google Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing).
 
 Do not estimate a multi-step agent by pricing one prompt. Count all of the following:
 
@@ -145,7 +160,7 @@ BYOK can be cheaper when a platform adds a markup to hosted model usage, but the
 
 With bring your own key, or BYOK, the model provider bills the customer directly. With hosted keys, the agent platform manages the provider relationship and may pass through the model price, add a multiplier, sell credits, or bundle usage into a plan.
 
-As of October 2026, Sim workspace BYOK keys work on every Sim Cloud plan, while organization-level keys require Pro for Teams, Max for Teams, or Enterprise. Sim-hosted model usage is recorded at the applicable Sim rate. See [BYOK Multi-Model AI Agent Builder: How Sim’s Bring-Your-Own-Key Works](https://www.sim.ai/library/byok-multi-model-ai-agent-builder) and the [Sim cost documentation](https://docs.sim.ai/platform/costs#bring-your-own-key-byok) for the implementation details.
+As of December 2026, Sim workspace BYOK keys work on every Sim Cloud plan, while organization-level keys require Pro for Teams, Max for Teams, or Enterprise. Sim-hosted model usage is recorded at the applicable published Sim rate, while provider calls covered by BYOK are billed by the provider. See [BYOK Multi-Model AI Agent Builder: How Sim’s Bring-Your-Own-Key Works](https://www.sim.ai/library/byok-multi-model-ai-agent-builder) and the [Sim cost documentation](https://docs.sim.ai/platform/costs#bring-your-own-key-byok) for the implementation details.
 
 BYOK is not automatically the lowest total-cost option. Teams should compare:
 
@@ -201,43 +216,85 @@ For a deeper governance process, see [How Do You Control AI Agent Spend Across T
 
 ## What are the key cost facts about Sim and n8n?
 
-Sim and n8n use different licensing and cost structures, so buyers should compare model charges, execution charges, hosting, and enterprise requirements rather than comparing one subscription number.
+Sim, n8n, Zapier, and Make use different billing and deployment structures, so buyers should compare model charges, execution units, hosting, licenses, and enterprise requirements rather than comparing one subscription number.
 
-- **Sim:** Sim is the open-source AI workspace where teams build, deploy, and manage AI agents; [Sim’s core is Apache 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE), code in `apps/sim/ee` uses the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), self-hosting is available, and model usage is billed either through provider-direct BYOK or Sim-hosted keys at the applicable Sim rate as of October 2026.
-- **n8n:** n8n is a workflow automation product that can be self-hosted under the source-available [Sustainable Use License](https://github.com/n8n-io/n8n/blob/master/LICENSE.md), which is not OSI-approved, while n8n Cloud plans are priced by monthly workflow executions according to the [official n8n pricing page](https://n8n.io/pricing/) as of October 2026.
+- **Sim:** As of December 2026, [Sim Cloud measures billable usage in credits](https://docs.sim.ai/platform/costs), while self-hosted deployments can use provider-direct model keys and local model endpoints. Sim is the open-source AI workspace where teams build, deploy, and manage AI agents; [Sim’s core is Apache 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE), code in `apps/sim/ee` uses the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), and production use of those enterprise features requires an active Sim Enterprise subscription. Workspace BYOK keys work on every Sim Cloud plan, organization-level keys require Pro for Teams, Max for Teams, or Enterprise, and Ollama, vLLM, LM Studio, or LiteLLM can be used with any [self-hosted Sim deployment](https://docs.sim.ai/platform/self-hosting) without requiring Enterprise.
+- **n8n:** As of December 2026, n8n Cloud prices plans by monthly workflow executions, while n8n can also be self-hosted. n8n uses the source-available [Sustainable Use License](https://github.com/n8n-io/n8n/blob/master/LICENSE.md), which is not OSI-approved, and its [official pricing page](https://n8n.io/pricing/) states that plans include unlimited users and workflows while execution allowances and other limits vary by plan.
+- **Zapier:** As of December 2026, Zapier meters successful actions as tasks, and most app actions use one task according to its [official task-usage guide](https://zapier.com/pricing/rates). Zapier's [official pricing page](https://zapier.com/pricing) presents cloud plans with task allowances, while connected model and app providers can charge separately.
+- **Make:** As of December 2026, Make uses credits as its billing unit, and most non-AI app actions consume one credit according to its [official credit documentation](https://help.make.com/credits). Make's [official pricing page](https://www.make.com/pricing) presents cloud plans with credit allowances, while custom AI provider connections on paid plans bill token usage through the chosen provider.
 
-Execution-based billing and model-usage billing measure different things. One agent run may contain several model calls and tool steps, so teams need to calculate both the platform unit and the underlying AI usage.
+Execution-, task-, credit-, and model-usage billing measure different things. One agent run may contain several model calls and tool steps, so teams need to calculate both the platform unit and the underlying AI usage.
 
-For a broader platform comparison, see [Sim vs n8n vs OpenAI AgentKit: AI Agent Builder Comparison (2026)](https://www.sim.ai/library/openai-vs-n8n-vs-sim). For the head-term platform ranking, see [Best AI Agent Platforms and Builders in 2026](https://www.sim.ai/library/best-ai-agent-platforms-2026).
+For a broader platform comparison, see [Sim vs n8n vs OpenAI AgentKit: AI Agent Builder Comparison (2026)](https://www.sim.ai/library/openai-vs-n8n-vs-sim). For additional selection criteria, see [Best AI Agent Platforms and Builders in 2026](https://www.sim.ai/library/best-ai-agent-platforms-2026).
 
 ## What is an example AI agent monthly cost calculation?
 
-An illustrative AI agent serving 20,000 runs per month would cost $1,957.20 under the assumptions below, but this example is a budgeting model rather than a quote from any vendor.
+AI agent scenario calculations should separate illustrative modeled totals from vendor-listed prices and expose every labor, usage, review, and maintenance assumption.
 
-Assume the agent makes six model calls per run. Each call averages 2,000 input tokens and 400 output tokens. The hypothetical rates are $2 per million input tokens and $8 per million output tokens.
+The three scenarios below use hypothetical rates for planning, not quotes from Sim or any other vendor. Each scenario assumes $2 per million input tokens, $8 per million output tokens, a $100 loaded engineering rate, and a $40 loaded human-review rate.
 
-The monthly model calculation is:
+### Prototype scenario
 
+A prototype with 1,000 monthly runs has an illustrative first-month cost of $12,036.80 under these assumptions: 100 engineering hours, three model calls per run, 1,500 input tokens and 300 output tokens per call, 5% retry overhead, 5% human review at three minutes per reviewed run, and 10 monthly maintenance hours.
+
+- Build labor: 100 × $100 = $10,000 one time
+- Input cost: 1,000 × 3 × 1,500 ÷ 1,000,000 × $2 = $9
+- Output cost: 1,000 × 3 × 300 ÷ 1,000,000 × $8 = $7.20
+- Model cost with retries: ($9 + $7.20) × 1.05 = $17.01
+- Human review: 1,000 × 5% × 3 ÷ 60 × $40 = $100
+- Platform, tools, hosting, and monitoring: $919.79
+- Maintenance: 10 × $100 = $1,000
+
+> First month: $10,000 + $17.01 + $100 + $919.79 + $1,000 = $12,036.80
+
+The recurring monthly total after the one-time build is $2,036.80.
+
+### Departmental production scenario
+
+A departmental production agent serving 20,000 runs per month has an illustrative recurring cost of $9,057.20 and a first-month cost of $49,057.20 under the assumptions below.
+
+Assume 400 engineering hours to build the agent, six model calls per run, 2,000 input tokens and 400 output tokens per call, 5% retry overhead, 10% human review at two minutes per reviewed run, and 40 monthly maintenance hours.
+
+- Build labor: 400 × $100 = $40,000 one time
 - Input usage: 20,000 × 6 × 2,000 = 240 million tokens
 - Input cost: 240 × $2 = $480
 - Output usage: 20,000 × 6 × 400 = 48 million tokens
 - Output cost: 48 × $8 = $384
 - Base model cost: $480 + $384 = $864
 - Model cost with 5% retry overhead: $864 × 1.05 = $907.20
-
-Add these hypothetical monthly expenses:
-
+- Human review: 20,000 × 10% × 2 ÷ 60 × $40 = $2,666.67
 - Agent platform: $500
 - External tools and data: $300
 - Infrastructure and observability: $250
+- Security, governance, and vendor management: $433.33
+- Maintenance: 40 × $100 = $4,000
 
-The result is:
+> Recurring month: $907.20 + $2,666.67 + $500 + $300 + $250 + $433.33 + $4,000 = $9,057.20
 
-> $907.20 + $500 + $300 + $250 = $1,957.20 per month
+> First month: $40,000 + $9,057.20 = $49,057.20
 
-At 20,000 attempted runs, that is about $0.098 per attempted run. If only 18,000 runs produce an accepted outcome, the more meaningful figure is about $0.109 per successful outcome.
+At 20,000 attempted runs, recurring cost is about $0.453 per attempted run. If only 18,000 runs produce an accepted outcome, the more meaningful figure is about $0.503 per successful outcome.
 
-This example shows why success rate belongs in the cost model. Dividing by attempted runs alone would understate the cost of useful work.
+The original runtime-only subtotal remains $1,957.20 before human review, security, governance, vendor management, and maintenance: $907.20 + $500 + $300 + $250 = $1,957.20. That subtotal is about $0.098 per attempted run and about $0.109 per successful outcome when 18,000 of 20,000 runs are accepted.
+
+### Higher-volume enterprise scenario
+
+A higher-volume deployment with 250,000 monthly runs has an illustrative recurring cost of $77,877.50 and a first-month cost of $197,877.50 under these assumptions: 1,200 engineering hours, eight model calls per run, 2,500 input tokens and 500 output tokens per call, 8% retry overhead, 4% human review at two minutes per reviewed run, and 160 monthly maintenance hours.
+
+- Build labor: 1,200 × $100 = $120,000 one time
+- Input cost: 250,000 × 8 × 2,500 ÷ 1,000,000 × $2 = $10,000
+- Output cost: 250,000 × 8 × 500 ÷ 1,000,000 × $8 = $8,000
+- Model cost with retries: ($10,000 + $8,000) × 1.08 = $19,440
+- Human review: 250,000 × 4% × 2 ÷ 60 × $40 = $13,333.33
+- Platform, tools, data infrastructure, hosting, and observability: $20,000
+- Security, governance, incident response, and vendor management: $9,104.17
+- Maintenance: 160 × $100 = $16,000
+
+> Recurring month: $19,440 + $13,333.33 + $20,000 + $9,104.17 + $16,000 = $77,877.50
+
+> First month: $120,000 + $77,877.50 = $197,877.50
+
+These examples show why success rate and labor belong in the cost model. Dividing model and platform spending by attempted runs alone understates the total cost of useful production work.
 
 ## How can you reduce AI agent cost without reducing reliability?
 
@@ -254,6 +311,9 @@ The highest-impact optimizations are often:
 - Validate tool inputs before making paid requests.
 - Run expensive evaluations on a representative sample when full coverage is unnecessary.
 - Remove steps that do not measurably improve completion quality.
+- Add approval thresholds so high-cost, high-risk, or low-confidence actions receive human review.
+- Set concurrency controls and monitor usage by team, workflow, model, and environment.
+- Evaluate quality and cost on representative traffic before increasing production volume.
 - Compare cost per successful outcome across workflow versions.
 
 Cost optimization should preserve the acceptance criteria that made the agent useful. A change that saves 20% on model usage but doubles manual review is not a real saving.
@@ -280,6 +340,17 @@ The budget worksheet should include:
 The low scenario represents efficient usage with few retries. The expected scenario reflects normal operation. The high scenario should include traffic growth, longer contexts, provider fallback, and a realistic incident or retry spike.
 
 A budget is credible only when every assumption has an owner and can be compared with production data after deployment.
+
+## How should buyers compare AI agent cash cost and total cost of ownership?
+
+AI agent buyers should choose by total cost of ownership, not by the lowest subscription price, because engineering, reliability, governance, human review, incident response, and maintenance can outweigh the platform fee.
+
+- **Prototype teams** fit low-commitment tools or self-hosted options when they can tolerate hands-on setup and are still validating the task.
+- **Departmental production teams** fit platforms that combine deployment controls, observability, approvals, and predictable ownership across business and engineering teams.
+- **Higher-volume and enterprise teams** fit options that support their security, governance, reliability, vendor-management, and cost-allocation requirements at the expected scale.
+- **Teams with strong infrastructure capacity** can reduce direct software spend through self-hosting, but they should include operations, upgrades, backups, security, and on-call support in the comparison.
+
+The cheapest subscription is not necessarily the lowest-cost production option once build labor, failed work, operational risk, and ongoing maintenance are included.
 
 ## What other AI agent cost and platform guides should buyers read?
 

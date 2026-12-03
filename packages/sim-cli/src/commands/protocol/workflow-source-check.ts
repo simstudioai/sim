@@ -30,6 +30,7 @@ import {
   type TypesOptions,
   typeCheck,
   typesFlag,
+  withStaleEnvTypes,
   withStaleTableHints,
 } from './source-types'
 import { verboseFlag } from './source-ui'
@@ -75,7 +76,7 @@ export function attachWorkflowSourceCheck(source: Command): void {
         command: Command
       ) => {
         const profile = actingProfileFrom(command)
-        await assertSourceDirKind(options.dir, 'workflow')
+        await assertSourceDirKind(options.dir, 'workflow', 'check')
         await requireEntry(options.dir)
         const workspace = await workspaceFolderOf(options.dir)
         const workspaceId = directoryWorkspace(
@@ -128,7 +129,10 @@ export function attachWorkflowSourceCheck(source: Command): void {
               const checked = await typeCheck(options.dir, { enabled, compiled: findings })
               types = {
                 ...checked,
-                findings: await withStaleTableHints(checked.findings, options.dir),
+                findings: withStaleEnvTypes(
+                  await withStaleTableHints(checked.findings, options.dir),
+                  options.dir
+                ),
               }
             }
             reportCheck(

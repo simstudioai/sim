@@ -784,6 +784,7 @@ export type ApplyWorkflowSourceResponse = {
     dry: boolean
     dryRun: boolean
     applied: boolean
+    wroteSourceMeta: boolean
     diff: {
       noop: boolean
       meta?: Array<'name' | 'description'>
@@ -876,6 +877,8 @@ export type ApplyWorkflowSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -926,9 +929,9 @@ export type ApplyWorkflowSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -1324,6 +1327,7 @@ export type ApplyWorkspaceSourceResponse = {
         | 'W_TABLE_COLUMN_RENAMED_IN_USE'
         | 'E_WORKFLOW_FILES_MISSING'
         | 'E_WORKFLOW_FOLDER_COPIED'
+        | 'E_WORKFLOW_RENAMED_IN_USE'
         | 'W_UNDECLARED'
         | 'W_BASE_OTHER_WORKSPACE'
         | 'W_PROMOTE_TARGET_DELETED'
@@ -1385,6 +1389,8 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -1435,9 +1441,9 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -1622,6 +1628,7 @@ export type ApplyWorkspaceSourceResponse = {
         | 'W_TABLE_COLUMN_RENAMED_IN_USE'
         | 'E_WORKFLOW_FILES_MISSING'
         | 'E_WORKFLOW_FOLDER_COPIED'
+        | 'E_WORKFLOW_RENAMED_IN_USE'
         | 'W_UNDECLARED'
         | 'W_BASE_OTHER_WORKSPACE'
         | 'W_PROMOTE_TARGET_DELETED'
@@ -1683,6 +1690,8 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -1733,9 +1742,9 @@ export type ApplyWorkspaceSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -5246,7 +5255,6 @@ export type CreateWorkflowFromSourceParams = {
 
 export type CreateWorkflowFromSourceQuery = {
   dry?: boolean
-  allowDelete?: boolean
   dryRun?: boolean
 }
 
@@ -5271,6 +5279,7 @@ export type CreateWorkflowFromSourceResponse = {
     dry: boolean
     dryRun: boolean
     applied: boolean
+    wroteSourceMeta: boolean
     diff: {
       noop: boolean
       meta?: Array<'name' | 'description'>
@@ -5363,6 +5372,8 @@ export type CreateWorkflowFromSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -5413,9 +5424,9 @@ export type CreateWorkflowFromSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -9146,6 +9157,7 @@ export type GetSourceCatalogResponse = {
           available: Array<string>
         }
         singleInstance?: boolean
+        agentTool?: true
         subBlocks: Array<
           | {
               id: string
@@ -9808,6 +9820,7 @@ export type GetSourceResourcesResponse = {
       name: string
       tools?: Array<string>
     }>
+    files: Array<string>
     env: Array<string>
     truncated: boolean
   }
@@ -10594,6 +10607,8 @@ export type GetWorkflowSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -10644,9 +10659,9 @@ export type GetWorkflowSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -11232,6 +11247,7 @@ export type GetWorkspaceSourceResponse = {
         | 'W_TABLE_COLUMN_RENAMED_IN_USE'
         | 'E_WORKFLOW_FILES_MISSING'
         | 'E_WORKFLOW_FOLDER_COPIED'
+        | 'E_WORKFLOW_RENAMED_IN_USE'
         | 'W_UNDECLARED'
         | 'W_BASE_OTHER_WORKSPACE'
         | 'W_PROMOTE_TARGET_DELETED'
@@ -11293,6 +11309,8 @@ export type GetWorkspaceSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -11343,9 +11361,9 @@ export type GetWorkspaceSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -14142,6 +14160,14 @@ type ListWorkflowTriggersResponseRef0 = {
   provider: string | null
   enabled: boolean
   status: 'active' | 'disabled' | 'completed'
+  disabledReason:
+    | 'consecutive_failures'
+    | 'authentication_error'
+    | 'authorization_error'
+    | 'workflow_not_found'
+    | 'invalid_schedule'
+    | 'paid_plan_required'
+    | null
   failedCount: number
   lastFailedAt: string | null
   nextRunAt: string | null
@@ -14357,6 +14383,14 @@ type ListWorkspaceSchedulesResponseRef0 = {
   blockId: string
   enabled: boolean
   status: 'active' | 'disabled' | 'completed'
+  disabledReason:
+    | 'consecutive_failures'
+    | 'authentication_error'
+    | 'authorization_error'
+    | 'workflow_not_found'
+    | 'invalid_schedule'
+    | 'paid_plan_required'
+    | null
   failedCount: number
   lastFailedAt: string | null
   nextRunAt: string | null
@@ -14538,6 +14572,7 @@ export type PlanWorkflowSourceResponse = {
     dry: boolean
     dryRun: boolean
     applied: boolean
+    wroteSourceMeta: boolean
     diff: {
       noop: boolean
       meta?: Array<'name' | 'description'>
@@ -14630,6 +14665,8 @@ export type PlanWorkflowSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -14680,9 +14717,9 @@ export type PlanWorkflowSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -15032,6 +15069,7 @@ export type PlanWorkspaceSourceResponse = {
         | 'W_TABLE_COLUMN_RENAMED_IN_USE'
         | 'E_WORKFLOW_FILES_MISSING'
         | 'E_WORKFLOW_FOLDER_COPIED'
+        | 'E_WORKFLOW_RENAMED_IN_USE'
         | 'W_UNDECLARED'
         | 'W_BASE_OTHER_WORKSPACE'
         | 'W_PROMOTE_TARGET_DELETED'
@@ -15093,6 +15131,8 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -15143,9 +15183,9 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -15330,6 +15370,7 @@ export type PlanWorkspaceSourceResponse = {
         | 'W_TABLE_COLUMN_RENAMED_IN_USE'
         | 'E_WORKFLOW_FILES_MISSING'
         | 'E_WORKFLOW_FOLDER_COPIED'
+        | 'E_WORKFLOW_RENAMED_IN_USE'
         | 'W_UNDECLARED'
         | 'W_BASE_OTHER_WORKSPACE'
         | 'W_PROMOTE_TARGET_DELETED'
@@ -15391,6 +15432,8 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_EDGE_CYCLE'
         | 'W_EDGE_CYCLE'
         | 'W_BRANCH_UNWIRED'
+        | 'W_BODY_UNWIRED'
+        | 'W_GUARDRAILS_UNHANDLED'
         | 'E_UNKNOWN_BUILDER'
         | 'E_UNKNOWN_PARAM'
         | 'E_FIXED_PARAM'
@@ -15441,9 +15484,9 @@ export type PlanWorkspaceSourceResponse = {
         | 'E_SOURCE_META_DUPLICATE_IDENT'
         | 'E_SOURCE_META_ANCHOR'
         | 'E_CANON_LEGACY_NAME_COLLISION'
-        | 'E_CANON_EDGE_SCOPE'
         | 'W_CANON_RESERVED_NAME'
         | 'W_CANON_DANGLING_EDGE'
+        | 'W_CANON_EDGE_DROPPED'
         | 'W_CANON_DANGLING_PARENT'
         | 'W_CANON_RAW_HANDLE'
         | 'W_CANON_UNKNOWN_BLOCK_TYPE'
@@ -20323,6 +20366,14 @@ type UpdateWorkflowTriggerResponseRef0 = {
   provider: string | null
   enabled: boolean
   status: 'active' | 'disabled' | 'completed'
+  disabledReason:
+    | 'consecutive_failures'
+    | 'authentication_error'
+    | 'authorization_error'
+    | 'workflow_not_found'
+    | 'invalid_schedule'
+    | 'paid_plan_required'
+    | null
   failedCount: number
   lastFailedAt: string | null
   nextRunAt: string | null
@@ -20863,12 +20914,12 @@ export const V2_OPERATIONS = {
       dry: {
         kind: 'boolean',
         describe:
-          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed apply would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.',
+          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed write would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.',
       },
       allowDelete: {
         kind: 'boolean',
         describe:
-          'Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them. Ignored when creating a workflow.',
+          'Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them.',
       },
     },
     body: {
@@ -20932,7 +20983,7 @@ export const V2_OPERATIONS = {
       blobs: {
         kind: 'array',
         describe:
-          'Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them to `POST /api/v2/workspaces/{workspaceId}/source/blobs` (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.',
+          'Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them with Stage Workspace Source Blobs (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.',
       },
       base: {
         kind: 'object',
@@ -22545,12 +22596,7 @@ export const V2_OPERATIONS = {
       dry: {
         kind: 'boolean',
         describe:
-          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed apply would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.',
-      },
-      allowDelete: {
-        kind: 'boolean',
-        describe:
-          'Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them. Ignored when creating a workflow.',
+          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed write would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.',
       },
     },
     body: {
@@ -27917,7 +27963,7 @@ export const V2_OPERATIONS = {
       blobs: {
         kind: 'array',
         describe:
-          'Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them to `POST /api/v2/workspaces/{workspaceId}/source/blobs` (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.',
+          'Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them with Stage Workspace Source Blobs (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.',
       },
       base: {
         kind: 'object',

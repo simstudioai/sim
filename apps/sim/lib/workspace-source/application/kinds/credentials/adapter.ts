@@ -134,7 +134,7 @@ function unavailable(
       key,
       ambiguous ? 'W_CREDENTIAL_AMBIGUOUS' : 'W_CREDENTIAL_MISSING',
       `${where('credential', key)} binds to nothing: ${reason}`,
-      { hint, file: KIND_DIRS.credential }
+      { hint }
     )
   )
   return {

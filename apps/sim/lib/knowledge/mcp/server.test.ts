@@ -1,5 +1,8 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  createPersonalApiKeyPrincipal,
+  createWorkspaceApiKeyPrincipal,
+} from '@sim/testing/factories/principal.factory'
 import { apiServerRoutesMock } from '@sim/testing/mocks/api-server-routes.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
@@ -23,6 +26,10 @@ const hoisted = vi.hoisted(() => ({
   recordActivity: vi.fn(),
   listPeople: vi.fn(),
   getPerson: vi.fn(),
+  searchExperts: vi.fn(),
+}))
+vi.mock('@/lib/knowledge/application/experts', () => ({
+  searchExperts: { execute: hoisted.searchExperts },
 }))
 vi.mock('@/lib/people/application/use-cases', () => ({
   listPeople: { operation: { id: 'organization.people.list' }, execute: hoisted.listPeople },
@@ -500,9 +507,48 @@ describe('organization Search MCP tools', () => {
 })
 
 describe('organization chat', () => {
-  it('exposes only the three organization Search tools', () => {
+  it('exposes the organization Search tools and the chat history of the caller', () => {
     create()
-    expect([...mocks.tools.keys()]).toEqual(['search', 'read_document', 'chat'])
+    expect([...mocks.tools.keys()]).toEqual([
+      'search',
+      'read_document',
+      'chat',
+      'list_my_chat_history',
+      'search_experts',
+    ])
+  })
+  it('offers no chat history to a workspace API key, which acts for no person', () => {
+    createKnowledgeMcpServer({
+      organizationId: 'org-1',
+      request,
+      auth: { ...auth, principal: createWorkspaceApiKeyPrincipal(), keyType: 'workspace' },
+    })
+    expect(mocks.tools.has('list_my_chat_history')).toBe(false)
+    expect(mocks.tools.has('search_experts')).toBe(false)
+    expect(mocks.configs.get('search')?.description).not.toContain('Other tools')
+  })
+  it.each([
+    [{}, 'Other tools: who knows a topic: search_experts.'],
+    [
+      { searchPeople: true, listMyActivity: true },
+      'Other tools: your own activity: list_my_activity; who knows a topic: search_experts; colleagues by name/role: search_people.',
+    ],
+  ])('points search at only the other tools this caller has (%o)', (offered, routing) => {
+    createKnowledgeMcpServer({ organizationId: 'org-1', request, auth, ...offered })
+    expect(mocks.configs.get('search')?.description).toContain(routing)
+    for (const tool of ['list_my_activity', 'search_experts', 'search_people'])
+      if (routing.includes(tool)) expect(mocks.tools.has(tool)).toBe(true)
+  })
+  it('charges an expert search once per account it searches', async () => {
+    create()
+    mocks.searchExperts.mockImplementation(
+      async ({ input }: { input: { admitReads: (accounts: number) => Promise<void> } }) => {
+        await input.admitReads(3)
+        return { experts: [], sources: [], coverage: 'complete' }
+      }
+    )
+    expect((await call('search_experts', { query: 'billing' })).isError).toBeUndefined()
+    expect(mocks.rateLimit.mock.calls.map((args) => args[3])).toEqual([undefined, 2])
   })
   it('does not run when rate limited', async () => {
     create()
@@ -563,6 +609,9 @@ describe('people lookup', () => {
     department: null,
     location: null,
     startDate: null,
+    timezone: null,
+    slackUserId: null,
+    slackTeamId: null,
     manager: null,
     managerMemberId: null,
     directorySource: null,

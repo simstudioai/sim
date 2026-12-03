@@ -9,6 +9,7 @@ import {
   createAdminGitLabSession,
   listAdminGitLabAccounts,
 } from '@/lib/sim-search/live/gitlab-admin'
+import { NativeSearchError } from '@/lib/sim-search/live/http'
 import {
   gitLabCsvGroupToken,
   setGitLabCsvContext,
@@ -23,22 +24,27 @@ const mocks = vi.hoisted(() => ({
   search: vi.fn(),
   read: vi.fn(),
   grant: vi.fn(),
+  grants: vi.fn(),
   metadata: vi.fn(),
 }))
 vi.mock('@/lib/knowledge/access/scope', () => knowledgeAccessScopeMock)
-vi.mock('@/connectors/gitlab/permission-config/repository', () => ({
+vi.mock('@/connectors/gitlab/permission-config/repository', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/connectors/gitlab/permission-config/repository')>()),
   seedGitLabPermissionContext: mocks.seed,
 }))
 vi.mock('@/lib/knowledge/connectors/permission-store', () => ({
   hasConnectorPermissionGrant: mocks.grant,
+  readConnectorPermissionGrants: mocks.grants,
   readConnectorPermissionMetadata: mocks.metadata,
 }))
-vi.mock('@/connectors/gitlab/permissions', () => ({
+vi.mock('@/connectors/gitlab/permissions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/connectors/gitlab/permissions')>()),
   openGitLabDirectory: mocks.directory,
   getGitLabDocumentAcls: mocks.acl,
   validateGitLabCsvToken: mocks.csv,
 }))
-vi.mock('@/lib/sim-search/live/gitlab', () => ({
+vi.mock('@/lib/sim-search/live/gitlab', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/sim-search/live/gitlab')>()),
   searchGitLab: mocks.search,
   readGitLab: mocks.read,
 }))
@@ -55,7 +61,7 @@ const grant = groupToken({
   groupId: 'repository',
 })!
 const client = { json: vi.fn(), text: vi.fn(), bytes: vi.fn() }
-const session = (config = source.config) =>
+const session = (config: Record<string, unknown> = source.config) =>
   createAdminGitLabSession({
     owner: { organizationId: 'org' },
     userId: 'reader',
@@ -171,6 +177,122 @@ describe('administrator-managed live GitLab authorization', () => {
     )
     expect(mocks.acl).toHaveBeenCalledTimes(2)
   })
+  it('serves a commit only from the history of the ref a source is limited to, under the repository ACL', async () => {
+    const sha = '4109c2d872d5fdb1ed057400d103766aaea97f98'
+    const commit = { id: sha, container: '42', kind: 'commits' }
+    const current = await session({ ...source.config, ref: 'v1.2.0' })
+    client.json.mockResolvedValue({ id: 'aaaaaaa1aaaaaaa1aaaaaaa1aaaaaaa1aaaaaaa1' })
+    expect(await current.verify(commit)).toBe(false)
+    client.json.mockRejectedValue(new NativeSearchError('unavailable', 'Unrelated', undefined, 400))
+    expect(await current.verify(commit)).toBe(false)
+    expect(mocks.acl).not.toHaveBeenCalled()
+    client.json.mockResolvedValue({ id: sha })
+    expect(await current.verify(commit)).toBe(true)
+    await current.search({
+      query: 'fix',
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query: 'fix', kind: 'commits' },
+    })
+    expect(mocks.search).toHaveBeenCalledWith(client, expect.any(Object), { ref: 'v1.2.0' })
+    expect(mocks.acl).toHaveBeenCalledWith(
+      'admin-token',
+      expect.any(Object),
+      [expect.objectContaining({ externalId: `commit:${sha}` })],
+      expect.any(Object)
+    )
+  })
+  it('trusts a ref-scoped search for a commit’s ref and checks any other commit once', async () => {
+    const sha = '4109c2d872d5fdb1ed057400d103766aaea97f98'
+    const current = await session({ ...source.config, ref: 'main' })
+    client.json.mockResolvedValue({ id: sha })
+    expect(
+      await current.verify({ id: sha, container: '42', kind: 'commits' }, { ref: 'main' })
+    ).toBe(true)
+    expect(client.json).toHaveBeenCalledTimes(1)
+    expect(await current.verify({ id: sha.slice(0, 8), container: '42', kind: 'commits' })).toBe(
+      true
+    )
+    expect(await current.verify({ id: sha, container: '42', kind: 'commits' })).toBe(true)
+    expect(
+      client.json.mock.calls.filter(([path]) => String(path).endsWith('/merge_base'))
+    ).toHaveLength(1)
+  })
+  it('reads with no repository content from a source that does not serve code', async () => {
+    const actual = await vi.importActual<typeof import('@/lib/sim-search/live/gitlab')>(
+      '@/lib/sim-search/live/gitlab'
+    )
+    mocks.read.mockImplementation(actual.readGitLab)
+    const current = await session({ ...source.config, contentTypes: 'merge_requests' })
+    const mergeRequest = {
+      project_id: 42,
+      iid: 9,
+      title: 'Add cache',
+      description: 'Adds the cache layer',
+      target_branch: 'main',
+      author: { id: 8 },
+      assignees: [],
+    }
+    client.json.mockImplementation(async (path: string) => {
+      if (path.endsWith('/merge_requests/9')) return mergeRequest
+      if (path.endsWith('/merge_requests/9/discussions')) return []
+      if (path.endsWith('/merge_requests/9/diffs'))
+        return [{ new_path: 'src/secret.ts', old_path: 'src/secret.ts', diff: '+const key = 1' }]
+      return project
+    })
+    const document = await current.read({ id: '9', container: '42', kind: 'merge_requests' })
+    expect(document.content).toContain('Adds the cache layer')
+    expect(document.content).not.toContain('const key')
+    expect(document.content).toContain('Changes are not shown')
+  })
+  it('leaves commits out of a source that limits code to a path, whose commits span other files', async () => {
+    const current = await session({ ...source.config, pathPrefix: 'docs' })
+    expect(await current.verify({ id: '4109c2d8', container: '42', kind: 'commits' })).toBe(false)
+    await current.search({
+      query: 'fix',
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query: 'fix', kind: 'commits' },
+    })
+    expect(mocks.search).not.toHaveBeenCalled()
+  })
+  it('searches commits only when asked, as a search without a source does', async () => {
+    mocks.search.mockImplementation(async (_client, input) => ({
+      documents: [
+        { id: '1', container: '42', kind: input.native.kind, title: '', url: '', content: '' },
+      ],
+    }))
+    const page = await (await session()).search({ query: 'fix', limit: 10, scopes: [] })
+    expect(page.documents.map((document) => document.kind).sort()).toEqual([
+      'code',
+      'issues',
+      'merge_requests',
+      'wiki',
+    ])
+  })
+  it('filters by the viewer’s own verified email for involving me, never the source’s account', async () => {
+    const current = await session()
+    const paths: string[] = []
+    client.json.mockImplementation(
+      async (path: string, options?: { query?: { search?: string } }) => {
+        paths.push(path)
+        if (path === '/api/v4/users')
+          return options?.query?.search === 'reader@example.com'
+            ? [{ id: 5, email: 'reader@example.com', state: 'active', confirmed_at: '2026-01-01' }]
+            : []
+        if (path === '/api/v4/users/5/emails') return []
+        return project
+      }
+    )
+    await current.search({ query: 'fix', limit: 10, scopes: [], involving: 'me' })
+    expect(paths).not.toContain('/api/v4/user')
+    expect(
+      mocks.search.mock.calls.map(([, input, scope]) => [input.native.kind, scope.person])
+    ).toEqual([
+      ['issues', { id: 5, emails: ['reader@example.com'] }],
+      ['merge_requests', { id: 5, emails: ['reader@example.com'] }],
+    ])
+  })
   it('propagates the caller deadline into the canonical permission directory', async () => {
     await session()
     expect(mocks.directory).toHaveBeenCalledWith(
@@ -240,6 +362,76 @@ describe('non-admin token and CSV permissions', () => {
     mocks.access.mockResolvedValue({ kind: 'user', userId: 'reader', tokens: [own] })
     mocks.grant.mockResolvedValue(false)
     await expect(session()).rejects.toThrow('not available')
+  })
+})
+
+describe('administrator-managed GitLab group search with CSV permissions', () => {
+  const groupConfig = {
+    host: 'gitlab.example.com:8443',
+    scope: 'group',
+    group: 'team',
+    contentTypes: 'all',
+  }
+  const summary = { filename: 'grants.csv', uploadedAt: '2026-11-01T00:00:00.000Z', rowCount: 1 }
+  const groupScope = (scope: unknown) => (scope as { groupId?: number } | undefined)?.groupId
+  beforeEach(() => {
+    mocks.metadata.mockResolvedValue([
+      {
+        revision: 3,
+        metadata: {
+          mode: 'csv',
+          userMapping: summary,
+          projectPermissions: summary,
+          host: 'gitlab.example.com:8443',
+          group: { id: 7, path: 'team', includeSubgroups: false },
+          projects: [{ id: 42, path: 'team/repo' }],
+        },
+      },
+    ])
+    mocks.grants.mockResolvedValue(new Set(['project:42']))
+    mocks.grant.mockResolvedValue(true)
+    mocks.csv.mockResolvedValue({
+      host: 'gitlab.example.com:8443',
+      projectId: 42,
+      projectPath: 'team/repo',
+    })
+    client.json.mockImplementation(async (path: string) =>
+      path === '/api/v4/groups/7' ? { id: 7, full_path: 'team' } : project
+    )
+  })
+  it('searches the commits of a source limited to a branch project by project, never across the group', async () => {
+    await (await session({ ...groupConfig, ref: 'main' })).search({
+      query: 'fix',
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query: 'fix', kind: 'commits' },
+    })
+    expect(mocks.search).toHaveBeenCalled()
+    expect(mocks.search.mock.calls.map(([, , scope]) => groupScope(scope))).not.toContain(7)
+  })
+  it('continues a group page from a cursor issued before collection cursors, at its page', async () => {
+    const legacy = {
+      revision: 3,
+      pageSize: 10,
+      kinds: ['issues'],
+      nextKind: 0,
+      capped: false,
+      positions: [{ mode: 'group', projectIndex: 0, page: 3 }],
+    }
+    await (await session(groupConfig)).search({
+      query: 'fix',
+      limit: 10,
+      scopes: [],
+      native: {
+        provider: 'gitlab',
+        query: 'fix',
+        kind: 'issues',
+        cursor: `g1.${Buffer.from(JSON.stringify(legacy)).toString('base64url')}`,
+      },
+    })
+    expect(
+      mocks.search.mock.calls.map(([, input, scope]) => [input.native.cursor, groupScope(scope)])
+    ).toEqual([['3', 7]])
   })
 })
 

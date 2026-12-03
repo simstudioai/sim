@@ -132,6 +132,11 @@ interface ChangeFields {
   needsBlobs?: string[]
   storedId?: string
   /**
+   * The key the stored resource is bound under before this apply moves it to `key` (a renamed
+   * workflow folder, and the deployment of that workflow): the apply drops that key's base entry.
+   */
+  renamedFrom?: string
+  /**
    * How a later kind's dry run (a workflow naming this resource by key) sees the change before it
    * is written: set by the kind on a create (a placeholder id), an adopt (the stored id), or a
    * change whose written state a dry run checks against (a reshaped table's columns).
@@ -151,13 +156,8 @@ interface ChangeFields {
     key: string
     /** The part of the resource the reference names: an MCP server's tool. */
     member?: string
-    /** Where the declaration's entry file writes the reference, when the pipeline located it. */
+    /** Where the declaration writes the reference, relative to its folder, when located. */
     span?: SourceSpan
-    /**
-     * The resource's id, for a kind keyed otherwise than a workflow names it (a workspace file,
-     * keyed by its path): the plan finds that kind's change by id and names it by its key.
-     */
-    id?: string
   }>
   /** The base entry a no-op records, when the directory's base lacked or misnamed it. */
   base?: BaseResource

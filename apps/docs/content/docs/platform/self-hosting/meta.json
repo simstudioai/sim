@@ -15,6 +15,7 @@
     "email",
     "redis",
     "sandboxes",
+    "chat",
     "background-jobs",
     "networking",
     "security",

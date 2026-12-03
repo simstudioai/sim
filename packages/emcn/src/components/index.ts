@@ -81,6 +81,7 @@ export {
   Combobox,
   type ComboboxOption,
   type ComboboxOptionGroup,
+  OptionDetail,
 } from './combobox/combobox'
 export { ComposerActionButton } from './composer-action-button/composer-action-button'
 export { DetailsPanel } from './details-panel/details-panel'

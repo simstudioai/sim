@@ -7,7 +7,14 @@ import { Callout } from '@/components/ui/callout'
 
 Deploy Sim on a Kubernetes cluster you operate. The chart bundles PostgreSQL with pgvector and Redis, runs migrations before the app starts, and enables scheduled jobs by default.
 
-The examples pin published chart `1.11.8`, whose published app version is `v0.9.17`. This is a pinned example, not a claim about the newest release. Inspect the [chart values](https://github.com/simstudioai/sim/blob/v0.9.17/helm/sim/values.yaml) or run `helm show values oci://ghcr.io/simstudioai/charts/sim --version 1.11.8` for its configuration.
+Always install a pinned chart version: without `--version`, Helm resolves the newest chart at install time, so the same command deploys different releases on different days. Each chart's `appVersion` is the Sim release its images default to. To see the newest chart and the release it installs, or every published version:
+
+```bash
+helm show chart oci://ghcr.io/simstudioai/charts/sim | grep -E '^(version|appVersion):'
+crane ls ghcr.io/simstudioai/charts/sim   # every published version; or `helm search repo sim/sim --versions` after adding the Helm repository
+```
+
+Inspect a version's configuration with `helm show values oci://ghcr.io/simstudioai/charts/sim --version <version>`.
 
 ## Prerequisites
 
@@ -37,7 +44,8 @@ In existing-Secret mode, non-empty `app.env` and `realtime.env` values are inlin
 The following installation uses inline values to demonstrate a local release. For an existing release, recover and retain its current values rather than generating replacements. For a secret-store installation, store the same required values there and use the [secret-store examples](#secret-stores).
 
 ```bash
-CHART_VERSION=1.11.8
+# The newest published chart, resolved once; record it and reuse it for every later command
+CHART_VERSION=$(helm show chart oci://ghcr.io/simstudioai/charts/sim | awk '/^version:/ {print $2}')
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 ENCRYPTION_KEY=$(openssl rand -hex 32)
 INTERNAL_API_SECRET=$(openssl rand -hex 32)
@@ -246,7 +254,7 @@ Each file also has six placeholder public-address values. In inline mode, reuse 
 
 ```bash
 helm upgrade --install sim oci://ghcr.io/simstudioai/charts/sim \
-  --version 1.11.8 \
+  --version "$CHART_VERSION" \
   --values values-aws.yaml \
   --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
   --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
@@ -287,11 +295,11 @@ Scheduled jobs cover workflows, polling triggers, connector syncs, token cleanup
 Published charts have Sigstore keyless signatures and build-provenance attestations in the source registry. Use cosign 3.0 or later for the bundle format; 3.1+ auto-detects old and new formats:
 
 ```bash
-cosign verify ghcr.io/simstudioai/charts/sim:1.11.8 \
+cosign verify "ghcr.io/simstudioai/charts/sim:$CHART_VERSION" \
   --certificate-identity-regexp '^https://github.com/simstudioai/sim/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
-gh attestation verify oci://ghcr.io/simstudioai/charts/sim:1.11.8 --repo simstudioai/sim
+gh attestation verify "oci://ghcr.io/simstudioai/charts/sim:$CHART_VERSION" --repo simstudioai/sim
 ```
 
 There is no GPG `.prov` file; `helm install --verify` does not verify these signatures. When mirroring charts, copy the associated signature and attestation artifacts as well as the chart. A chart-only copy does not preserve verification material.
@@ -332,7 +340,7 @@ Upgrade with the full configuration and an explicitly chosen chart version:
 
 ```bash
 helm upgrade sim oci://ghcr.io/simstudioai/charts/sim \
-  --version 1.11.8 --namespace simstudio --values values.yaml
+  --version "$CHART_VERSION" --namespace simstudio --values values.yaml
 ```
 
 Retain the original secrets. See [Upgrades](/platform/self-hosting/upgrades) before changing the target version.

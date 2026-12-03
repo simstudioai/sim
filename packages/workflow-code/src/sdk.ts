@@ -55,6 +55,19 @@ export const TEMPLATE_TAGS = [
 
 export type TemplateTag = (typeof TEMPLATE_TAGS)[number]
 
+/**
+ * The {@link TEMPLATE_TAGS} whose text is code or markup, kept as written: compile reads the raw
+ * text between the backticks and unescapes only `` \` `` and `\${`, so `` js`/\s+/` `` stores
+ * `/\s+/`. A `t` template is text and reads like a JS string (`\n` is a newline).
+ */
+export const VERBATIM_TEMPLATE_TAGS: ReadonlySet<string> = new Set<TemplateTag>([
+  'js',
+  'py',
+  'sh',
+  'json',
+  'md',
+])
+
 /** Whether a name is one of the {@link TEMPLATE_TAGS}. */
 export function isTemplateTag(name: string): name is TemplateTag {
   return TEMPLATE_TAGS.some((tag) => tag === name)
@@ -248,13 +261,18 @@ export const SDK_RESERVED_IDENTIFIERS: ReadonlySet<string> = new Set<string>([
 
 /**
  * Whether the SDK declares a builder's agent-tool form, `namespace.tool.method(params, options)`:
- * a namespaced builder of a tools-category block outside trigger mode. SDK codegen emits exactly
- * these, and the printer writes any other tool as `raw(tool)`.
+ * a namespaced builder outside trigger mode of a tools-category block or a built-in one marked
+ * `agentTool`, hidden legacy versions included. SDK codegen emits exactly these, and the printer
+ * writes any other tool as `raw(tool)`.
  */
 export function hasToolForm(
   path: string,
   builder: Pick<CatalogBuilder, 'triggerMode'>,
-  block: Pick<CatalogBlock, 'category'>
+  block: Pick<CatalogBlock, 'category' | 'agentTool'>
 ): boolean {
-  return block.category === 'tools' && builder.triggerMode !== true && path.includes('.')
+  return (
+    (block.category === 'tools' || block.agentTool === true) &&
+    builder.triggerMode !== true &&
+    path.includes('.')
+  )
 }

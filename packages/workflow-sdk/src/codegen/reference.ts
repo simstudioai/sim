@@ -27,7 +27,7 @@ import { isLegacyBuilder } from './layout'
 import { builderEntry, TOOL_NAMESPACE } from './names'
 
 /** A builder as `sim workflows source params` reports it. */
-export interface BuilderReference {
+interface BuilderReference {
   /** The dotted builder path (`slack.sendMessage`). */
   key: string
   blockType: string
@@ -71,7 +71,7 @@ interface BuilderSummary {
 }
 
 /** What a builder lookup found. */
-export type BuilderLookup =
+type BuilderLookup =
   | { kind: 'builder'; reference: BuilderReference }
   | { kind: 'namespace'; namespace: string; builders: BuilderSummary[] }
   | { kind: 'core'; name: string; declaration: string }
@@ -167,7 +167,9 @@ export function describeBuilder(catalog: BlockCatalog, key: string): BuilderRefe
  * Looks `query` up as a builder (`table.upsertRow`, `slack.tool.sendMessage`), a namespace
  * (`gmail`, `trigger`: its builders listed), a construct `core.d.ts` declares (`loop`, `t`), or a
  * block type whose builder is named otherwise (`function` is `fn`; `table_v2` lists the `table.*`
- * builders); otherwise reports the closest builder or namespace as a hint.
+ * builders); otherwise reports the closest builder or namespace as a hint. A path under a namespace
+ * that holds builders (`trigger.x`) is only ever a builder: `core.d.ts` declaring that namespace
+ * says nothing about the path.
  */
 export function lookupBuilder(catalog: BlockCatalog, query: string): BuilderLookup {
   const key = withoutToolSegment(query.trim())
@@ -179,7 +181,8 @@ export function lookupBuilder(catalog: BlockCatalog, query: string): BuilderLook
     .map((path) => ({ key: path, summary: summaryOf(catalog, path) }))
   if (builders.length > 0) return { kind: 'namespace', namespace: key, builders }
   const root = key.split('.')[0] ?? key
-  if ((SDK_CORE_EXPORTS as readonly string[]).includes(root)) {
+  const underBuilderNamespace = key !== root && paths.some((path) => path.startsWith(`${root}.`))
+  if (!underBuilderNamespace && (SDK_CORE_EXPORTS as readonly string[]).includes(root)) {
     return { kind: 'core', name: key, declaration: coreDeclaration(root) }
   }
   const ofBlockType = paths.filter((path) => catalogBuilder(catalog, path)?.type === key)

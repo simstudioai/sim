@@ -318,6 +318,43 @@ describe('assertOoxmlArchiveWithinLimits', () => {
     ).toThrow(/exceeds the maximum allowed/)
   })
 
+  describe('parsed markup budget', () => {
+    const budget = (maxParsedMarkupBytes: number): OoxmlSizeLimits => ({
+      ...HIGH_LIMITS,
+      maxParsedMarkupBytes,
+    })
+    const NODE = 3072
+    const ATTRIBUTE = 512
+
+    it('charges every node and attribute across deflated and stored entries, up to the budget', async () => {
+      const zip = new JSZip()
+      // Four `<` and one `=` deflated, six `<` stored.
+      zip.file('word/document.xml', '<w:p w:a="1"><w:r>a</w:r></w:p>', { compression: 'DEFLATE' })
+      zip.file('word/styles.xml', '<s><t/><u/><v/><w/></s>', { compression: 'STORE' })
+      const buffer = await zip.generateAsync({ type: 'nodebuffer' })
+      const estimate = 10 * NODE + ATTRIBUTE
+
+      expect(() => assertOoxmlArchiveWithinLimits(buffer, budget(estimate))).not.toThrow()
+      expect(() => assertOoxmlArchiveWithinLimits(buffer, budget(estimate - 1))).toThrow(
+        ZipBombError
+      )
+    })
+
+    it('charges a part whose markup hides behind a binary signature', async () => {
+      const zip = new JSZip()
+      zip.file(
+        'word/document.xml',
+        Buffer.concat([
+          Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          Buffer.from('<a/>'.repeat(20)),
+        ])
+      )
+      const buffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+
+      expect(() => assertOoxmlArchiveWithinLimits(buffer, budget(10 * NODE))).toThrow(ZipBombError)
+    })
+  })
+
   it('no-ops for buffers that are not ZIP archives', () => {
     const plaintext = Buffer.from('this is just plain text, not a zip archive at all')
     expect(() => assertOoxmlArchiveWithinLimits(plaintext)).not.toThrow()

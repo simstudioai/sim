@@ -33,7 +33,7 @@ import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { posthogServerMock, posthogServerMockFns } from '@sim/testing/mocks/posthog-server.mock'
 import { realtimeNotifyMock, realtimeNotifyMockFns } from '@sim/testing/mocks/realtime-notify.mock'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -57,6 +57,7 @@ import {
   createWorkflowFromSource,
   planWorkflowSource,
 } from '@/lib/workflows/application/apply-workflow-source'
+import { deployWorkflow } from '@/lib/workflows/application/deployments'
 import { readWorkflowSource } from '@/lib/workflows/application/read-workflow-source'
 import { WorkflowSourceRejectedError } from '@/lib/workflows/application/source-error'
 import {
@@ -267,9 +268,6 @@ async function expectRejected(promise: Promise<unknown>, code: string) {
 }
 
 beforeAll(async () => {
-  featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-    async (flag: string) => flag === 'workflow-code'
-  )
   const now = new Date()
   await db.insert(user).values({
     id: ownerId,
@@ -355,6 +353,70 @@ export default workflow('Each item', {}, () => {
   expect(result.diff.blocks.modified).toEqual([])
   expect(result.diff.noop).toBe(true)
 })
+
+check(
+  'a create naming tables by id answers with the fingerprint its next read and a pinned deploy see',
+  async () => {
+    const tableNamed = async (keyed: boolean) => {
+      const name = `tool_rows_${generateId().slice(0, 8)}`
+      const created = await createTableUseCase.execute({
+        principal,
+        input: { workspaceId, name, schema: { columns: [{ name: 'email', type: 'string' }] } },
+      })
+      if (keyed) {
+        await claimResourceKey({
+          workspaceId,
+          kind: 'table',
+          key: name,
+          resourceId: created.table.id,
+          origin: 'adopted',
+          createdBy: ownerId,
+        })
+      }
+      return created.table.id
+    }
+    const keyed = await tableNamed(true)
+    const unkeyed = await tableNamed(false)
+    const tableTool = (tableId: string) =>
+      `raw({ type: 'table_v2', toolId: 'table_query_rows', operation: 'query_rows', modes: {}, params: { tableId: '${tableId}' } })`
+    const created = await withPermissionGroupScope(() =>
+      createWorkflowFromSource.execute({
+        principal,
+        input: {
+          workspaceId,
+          name: `Source create ${generateId()}`,
+          files: {
+            'workflow.ts': `// @sim-sdk 1
+import { agent, raw, trigger, workflow } from '@sim/workflow-sdk'
+
+export default workflow('Table tools ${generateId().slice(0, 8)}', {}, () => {
+  const start = trigger.start('Start', { inputFormat: { q: 'string' } })
+  const lookup = agent('Lookup', {
+    model: 'claude-sonnet-4-5',
+    messages: [{ role: 'user', content: start.q }],
+    tools: [${tableTool(keyed)}, ${tableTool(unkeyed)}],
+  })
+  start.to(lookup)
+})
+`,
+          },
+        },
+      })
+    )
+    expect(created.applied).toBe(true)
+
+    const deployed = await deployWorkflow.execute({
+      principal,
+      input: {
+        workflowId: created.workflowId,
+        requestId: generateId(),
+        expectedDraftFingerprint: created.base.fingerprint,
+      },
+    })
+    expect(deployed.success).toBe(true)
+    expect((await getSource(created.workflowId)).base.fingerprint).toBe(created.base.fingerprint)
+  }
+)
 
 check('create keeps the function file name the source wrote', async () => {
   const created = await withPermissionGroupScope(() =>
@@ -2610,23 +2672,6 @@ export default workflow('Fresh', {}, () => {
     }
   )
 
-  check('the workflow-code flag turned off between get and apply refuses the apply', async () => {
-    const seeded = await seedWorkflow()
-    const source = await getSource(seeded.workflowId)
-    const before = await snapshot(seeded.workflowId)
-    featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(async () => false)
-    try {
-      await expect(
-        apply(source, edit(source.files, SCORE_CODE, 'return 91'))
-      ).rejects.toMatchObject({ code: 'forbidden' })
-    } finally {
-      featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-        async (flag: string) => flag === 'workflow-code'
-      )
-    }
-    expect(await snapshot(seeded.workflowId)).toEqual(before)
-  })
-
   check('a get of a workflow over the block limit answers 413 before printing', async () => {
     const blocks = Array.from({ length: SOURCE_LIMITS.maxBlocks + 1 }, (_, i) =>
       seedBlock(i === 0 ? 'start_trigger' : 'function', i === 0 ? 'Start' : `Step ${i}`)
@@ -3450,5 +3495,143 @@ describe('workflow variables in source', () => {
     const allowed = await apply(source, files, { allowDelete: true })
     expect(allowed.applied).toBe(true)
     expect(allowed.diff.variables.removed).toEqual(['threshold'])
+  })
+})
+
+describe('stored edges every save drops', () => {
+  /**
+   * Seeds the fixture workflow plus a stored edge from Score into the Start trigger, which every
+   * save drops (`validateEdges`), with Start locked so a gate that judged the edge's absence as a
+   * removal would refuse.
+   */
+  async function seedEdgeIntoLockedTrigger() {
+    const seeded = await seedWorkflow()
+    const droppedId = generateId()
+    await db.insert(workflowEdges).values({
+      id: droppedId,
+      workflowId: seeded.workflowId,
+      sourceBlockId: seeded.scoreId,
+      targetBlockId: seeded.startId,
+      sourceHandle: 'source',
+      targetHandle: 'target',
+    })
+    await db
+      .update(workflowBlocks)
+      .set({ updatedAt: new Date(), locked: true })
+      .where(eq(workflowBlocks.id, seeded.startId))
+    return { ...seeded, droppedId }
+  }
+
+  async function storedEdgeIds(workflowId: string): Promise<string[]> {
+    const rows = await db
+      .select({ id: workflowEdges.id })
+      .from(workflowEdges)
+      .where(eq(workflowEdges.workflowId, workflowId))
+    return rows.map((row) => row.id).sort(compareStrings)
+  }
+
+  check(
+    'get leaves an edge into a trigger out with a warning, and applying it unchanged is a no-op',
+    async () => {
+      const seeded = await seedEdgeIntoLockedTrigger()
+      const source = await getSource(seeded.workflowId)
+      expect(source.diagnostics.map((d) => d.code)).toContain('W_CANON_EDGE_DROPPED')
+      const before = await snapshot(seeded.workflowId)
+
+      const result = await apply(source, source.files)
+
+      expect(result.applied).toBe(false)
+      expect(result.diff.noop).toBe(true)
+      expect(await snapshot(seeded.workflowId)).toEqual(before)
+      expect(await storedEdgeIds(seeded.workflowId)).toContain(seeded.droppedId)
+    }
+  )
+
+  check(
+    'moving a block out of a loop does not bring back its dropped edge into a locked block',
+    async () => {
+      const workflowId = generateId()
+      const ids = {
+        start: generateId(),
+        loop: generateId(),
+        child: generateId(),
+        target: generateId(),
+        dropped: generateId(),
+      }
+      const now = new Date()
+      await db.insert(workflow).values({
+        id: workflowId,
+        userId: ownerId,
+        workspaceId,
+        name: `Source apply ${workflowId}`,
+        lastSynced: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+      const block = (id: string, type: string, name: string, extra: Partial<BlockState> = {}) =>
+        ({
+          id,
+          type,
+          name,
+          position: { x: 0, y: 0 },
+          subBlocks: {},
+          outputs: {},
+          enabled: true,
+          ...extra,
+        }) as BlockState
+      const saved = await saveWorkflowToNormalizedTables(workflowId, {
+        blocks: {
+          [ids.start]: block(ids.start, 'start_trigger', 'Start'),
+          [ids.loop]: block(ids.loop, 'loop', 'Repeat', { data: { loopType: 'for', count: 2 } }),
+          [ids.child]: block(ids.child, 'function', 'Child', {
+            subBlocks: { code: { id: 'code', type: 'code', value: 'return 1' } },
+            data: { parentId: ids.loop, extent: 'parent' },
+          }),
+          [ids.target]: block(ids.target, 'function', 'Target', {
+            subBlocks: { code: { id: 'code', type: 'code', value: 'return 2' } },
+            locked: true,
+          }),
+        },
+        edges: [
+          { id: generateId(), source: ids.start, target: ids.loop },
+          {
+            id: generateId(),
+            source: ids.loop,
+            target: ids.child,
+            sourceHandle: 'loop-start-source',
+          },
+          { id: ids.dropped, source: ids.child, target: ids.target },
+        ],
+        loops: {},
+        parallels: {},
+      })
+      if (!saved.success) throw new Error(`Seeding the workflow failed: ${saved.error}`)
+      const source = await getSource(workflowId)
+      expect(source.diagnostics.map((d) => d.code)).toContain('W_CANON_EDGE_DROPPED')
+      const entry = source.files['workflow.ts']
+      const child = entry.match(/^ +const (\w+) = fn\('Child'.*\n/m)
+      if (!child) throw new Error(`The source declares no Child block:\n${entry}`)
+      const moved = entry
+        .replace(child[0], '')
+        .replace(new RegExp(`^ +\\w+\\.to\\(${child[1]}\\)\\n`, 'm'), '')
+        .replace(/^}\)\s*$/m, `${child[0].trim()}\n})\n`)
+
+      const result = await apply(source, { ...source.files, 'workflow.ts': moved })
+
+      expect(result.applied).toBe(true)
+      expect(await storedEdgeIds(workflowId)).not.toContain(ids.dropped)
+    }
+  )
+
+  check('an apply that writes removes such an edge and counts it as removed', async () => {
+    const seeded = await seedEdgeIntoLockedTrigger()
+    const source = await getSource(seeded.workflowId)
+
+    const result = await apply(source, edit(source.files, SCORE_CODE, 'return 7'))
+
+    expect(result.applied).toBe(true)
+    expect(result.diff.edges).toEqual({ added: 0, removed: 1 })
+    expect(result.diagnostics.map((d) => d.code)).toContain('W_CANON_EDGE_DROPPED')
+    expect(await storedEdgeIds(seeded.workflowId)).toEqual([seeded.edgeId])
   })
 })

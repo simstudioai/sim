@@ -4,11 +4,11 @@ import { db } from '@sim/db'
 import { permissions, user, workflow, workflowBlocks, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { readSourceCatalog } from '@/lib/workflows/application/read-source-catalog'
 
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
@@ -105,12 +105,6 @@ beforeAll(async () => {
       positionX: '0',
       positionY: '0',
     }))
-  )
-})
-
-beforeEach(() => {
-  featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-    async (flag: string) => flag === 'workflow-code'
   )
 })
 

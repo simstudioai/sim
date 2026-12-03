@@ -459,6 +459,7 @@ export type BrowserImportError =
   | 'unsupported-platform'
   | 'chrome-not-found'
   | 'keychain-unavailable'
+  | 'keychain-item-missing'
   | 'profile-unreadable'
   | 'unsupported-schema'
   | 'nothing-imported'

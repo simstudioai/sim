@@ -8,6 +8,7 @@ import {
   Table as TableIcon,
   Task,
   TerminalWindow,
+  TextQuote,
   Workflow,
   Workspaces,
 } from '@sim/emcn/icons'
@@ -67,6 +68,10 @@ export const CHAT_CONTEXT_KIND_REGISTRY: Record<ChatContextKind, ChatContextKind
   terminal_tab: {
     label: 'Terminal',
     renderIcon: ({ className }) => <TerminalWindow className={className} />,
+  },
+  chat_quote: {
+    label: 'Quote',
+    renderIcon: ({ className }) => <TextQuote className={className} />,
   },
   workflow: { label: 'Workflow', renderIcon: renderWorkflowIcon },
   current_workflow: { label: 'Current workflow', renderIcon: renderWorkflowIcon },

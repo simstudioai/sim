@@ -5,8 +5,9 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 import { v2DataResponse } from '@/lib/api/contracts/v2/shared'
 
 /**
- * Most resources of one kind the manifest lists, oldest first. Past it the manifest says
- * `truncated`; source can still name a later resource by its key.
+ * Most resources of one kind the manifest lists, oldest first; environment variable names are not
+ * capped. Past it the manifest says `truncated`; source can still name a later resource by its key,
+ * or a later file by its path.
  */
 export const MAX_MANIFEST_RESOURCES_PER_KIND = 1000
 
@@ -108,18 +109,25 @@ const sourceResourcesSchema = z
           .describe('An MCP server the workspace consumes: `mcp(key)`.')
       )
       .describe('MCP servers, oldest first.'),
+    files: z
+      .array(z.string())
+      .describe(
+        "Workspace files by folder path and name (`docs/report.pdf`), each named in source as `file('docs/report.pdf')`, oldest upload first."
+      ),
     env: z
       .array(z.string())
       .describe(
-        'Environment variable names a run can read as `env.NAME`: the workspace secrets and, for a user, their personal ones. Never values.'
+        'Environment variable names a run can read as `env.NAME`: the workspace secrets and, for a user, their personal ones. Never values, and empty for a workspace API key.'
       ),
     truncated: z
       .boolean()
       .describe(
-        `True when a kind had more than ${MAX_MANIFEST_RESOURCES_PER_KIND} resources; only the oldest ${MAX_MANIFEST_RESOURCES_PER_KIND} of that kind are listed.`
+        `True when a kind had more than ${MAX_MANIFEST_RESOURCES_PER_KIND} resources; only the oldest ${MAX_MANIFEST_RESOURCES_PER_KIND} of that kind are listed. Environment variable names are never capped.`
       ),
   })
-  .describe('The workspace resources workflow source can name, by key.')
+  .describe(
+    'The workspace resources workflow source can name: most by key, files by path, environment variables by name.'
+  )
 
 export type SourceResources = z.output<typeof sourceResourcesSchema>
 

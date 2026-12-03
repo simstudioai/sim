@@ -5,7 +5,11 @@ import { isDesktopScopeId } from '@sim/desktop-bridge'
 import type { BrowserWindow } from 'electron'
 import { showShellDialog } from '@/main/dialogs'
 import type { LocalFileAuthorization } from '@/main/local-files'
-import type { LocalFileAccess, LocalFilesystemService } from '@/main/local-filesystem'
+import {
+  displayPath,
+  type LocalFileAccess,
+  type LocalFilesystemService,
+} from '@/main/local-filesystem'
 import { openNativeFile } from '@/main/native-directory'
 
 const MAX_PENDING_REQUESTS = 32
@@ -79,7 +83,9 @@ export class LocalFilePermissions {
     const info = await stat(path)
     if (!info.isFile() && !info.isDirectory())
       throw new Error('The path is not a regular file or directory.')
-    const folder = info.isDirectory() ? path : dirname(path)
+    // A remembered folder now on a different device is allowed again as a whole, keeping its grant.
+    const folder =
+      this.filesystem.unconfirmedRootFor(path) ?? (info.isDirectory() ? path : dirname(path))
     const key = JSON.stringify([context.generation, context.origin, folder])
     let pending = this.pending.get(key)
     if (pending?.controller.signal.aborted) pending = undefined
@@ -182,17 +188,13 @@ export class LocalFilePermissions {
     if (this.fullFileAccess() || (await this.filesystem.nativeAccess(folder))) return
     const root = await lstat(folder, { bigint: true })
     if (!root.isDirectory()) throw new Error('The folder is no longer available.')
-    const displayedPath = JSON.stringify(folder).replace(
-      /\p{Bidi_Control}/gu,
-      (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`
-    )
     signal.throwIfAborted()
     const parent = await context.parent()
     await this.currentContext(contexts, signal)
     const options = {
       signal,
       title: 'Allow access to this folder?',
-      message: displayedPath,
+      message: displayPath(folder),
       detail: `Sim can read and import files from this folder and its subfolders across chats on ${context.origin}.\n\nManage access in File → Folder Access.`,
       buttons: [
         'Allow folder',

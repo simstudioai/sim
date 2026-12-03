@@ -23,10 +23,12 @@ vi.mock('@/lib/api-key/byok-entitlement', () => ({
 
 vi.mock('@/lib/core/config/api-keys', () => ({
   getRotatingApiKey: mockGetRotatingApiKey,
+  hasRotatingApiKey: mockHasRotatingApiKey,
 }))
 
-const { mockGetRotatingApiKey } = vi.hoisted(() => ({
+const { mockGetRotatingApiKey, mockHasRotatingApiKey } = vi.hoisted(() => ({
   mockGetRotatingApiKey: vi.fn(),
+  mockHasRotatingApiKey: vi.fn((_pool: string) => true),
 }))
 
 const { mockMayUseHostedKey } = vi.hoisted(() => ({
@@ -46,7 +48,7 @@ vi.mock('@/stores/providers/store', () => ({
   useProvidersStore: { getState: vi.fn() },
 }))
 
-import { getApiKeyWithBYOK, getBYOKKey } from '@/lib/api-key/byok'
+import { getApiKeyWithBYOK, getBYOKKey, hasHostedModelKey } from '@/lib/api-key/byok'
 import { useProvidersStore } from '@/stores/providers/store'
 
 const mockDecryptSecret = encryptionMockFns.mockDecryptSecret
@@ -228,6 +230,85 @@ describe('getBYOKKey', () => {
       isBYOK: true,
       scope: 'organization',
     })
+  })
+})
+
+describe('hasHostedModelKey', () => {
+  const HOSTED_MODEL = 'fireworks/glm-5.3'
+
+  beforeEach(() => {
+    resetDbChainMock()
+    mockDecryptSecret.mockImplementation(async (encrypted: string) => ({
+      decrypted: encrypted.replace('encrypted-', 'decrypted-'),
+    }))
+    mockIsOrganizationBYOKEntitled.mockResolvedValue(true)
+    mockGetHostedModels.mockReturnValue([HOSTED_MODEL])
+    mockMayUseHostedKey.mockResolvedValue(true)
+    mockHasRotatingApiKey.mockReturnValue(true)
+  })
+  afterEach(() => setEnvFlags({ isHosted: true }))
+
+  it("answers from the payer's hosted-key access without a BYOK lookup", async () => {
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, uniqueWorkspaceId())).resolves.toBe(
+      true
+    )
+    expect(dbChainMockFns.orderBy).not.toHaveBeenCalled()
+  })
+
+  it("finds a refused payer's BYOK key without decrypting it or advancing its rotation", async () => {
+    mockMayUseHostedKey.mockResolvedValue(false)
+    const workspaceId = uniqueWorkspaceId()
+    dbChainMockFns.orderBy.mockResolvedValue([storedKey('key-1'), storedKey('key-2')])
+
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, workspaceId)).resolves.toBe(true)
+
+    expect(mockDecryptSecret).not.toHaveBeenCalled()
+    await expect(getBYOKKey(workspaceId, 'fireworks')).resolves.toMatchObject({
+      apiKey: 'decrypted-key-1',
+    })
+  })
+
+  it("follows the organization pool's entitlement like getBYOKKey", async () => {
+    mockMayUseHostedKey.mockResolvedValue(false)
+    const organizationId = uniqueOrganizationId()
+    dbChainMockFns.orderBy
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([storedOrganizationKey(organizationId, 'org-key')])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([storedOrganizationKey(organizationId, 'org-key')])
+    mockIsOrganizationBYOKEntitled.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, uniqueWorkspaceId())).resolves.toBe(
+      true
+    )
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, uniqueWorkspaceId())).resolves.toBe(
+      false
+    )
+  })
+
+  it("falls through to BYOK when the platform holds no key for the provider's pool", async () => {
+    mockHasRotatingApiKey.mockImplementation((pool: string) => pool !== 'fireworks')
+    const workspaceId = uniqueWorkspaceId()
+    dbChainMockFns.orderBy.mockResolvedValueOnce([]).mockResolvedValueOnce([])
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, workspaceId)).resolves.toBe(false)
+    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey('key-1')])
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, workspaceId)).resolves.toBe(true)
+  })
+
+  it('checks Google models against the gemini key pool, as the provider call does', async () => {
+    mockGetHostedModels.mockReturnValue(['gemini-3.8-flash'])
+    await hasHostedModelKey('google', 'gemini-3.8-flash', uniqueWorkspaceId())
+    expect(mockHasRotatingApiKey).toHaveBeenCalledWith('gemini')
+  })
+
+  it('refuses a model outside the hosted catalog and self-hosted Sim', async () => {
+    const workspaceId = uniqueWorkspaceId()
+    await expect(hasHostedModelKey('fireworks', 'fireworks/custom', workspaceId)).resolves.toBe(
+      false
+    )
+    setEnvFlags({ isHosted: false })
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, workspaceId)).resolves.toBe(false)
+    expect(mockMayUseHostedKey).not.toHaveBeenCalled()
   })
 })
 
@@ -424,13 +505,13 @@ describe('getApiKeyWithBYOK for a payer without paid access', () => {
 })
 
 describe('getApiKeyWithBYOK for Fireworks', () => {
-  const HOSTED_POOL_MODEL = 'fireworks/glm-5.2'
+  const HOSTED_POOL_MODEL = 'fireworks/glm-5.3'
 
   beforeEach(() => {
     resetDbChainMock()
     setEnvFlags({ isHosted: true })
     setEnv({ FIREWORKS_API_KEY: 'platform-fireworks-key' })
-    mockGetHostedModels.mockReturnValue([HOSTED_POOL_MODEL, 'fireworks/kimi-k3'])
+    mockGetHostedModels.mockReturnValue([HOSTED_POOL_MODEL, 'fireworks/kimi-k3.1-pro'])
     mockGetRotatingApiKey.mockReturnValue('rotated-fireworks-key')
     ;(useProvidersStore.getState as ReturnType<typeof vi.fn>).mockReturnValue({
       providers: {
@@ -474,41 +555,78 @@ describe('getApiKeyWithBYOK for Fireworks', () => {
   })
 })
 
-describe('getApiKeyWithBYOK for Nebius', () => {
+describe.each([
+  { provider: 'together', envVar: 'TOGETHER_API_KEY', model: 'together/moonshotai/Kimi-K3' },
+  { provider: 'baseten', envVar: 'BASETEN_API_KEY', model: 'baseten/moonshotai/Kimi-K3' },
+])('getApiKeyWithBYOK for $provider', ({ provider, envVar, model }) => {
   beforeEach(() => {
     resetDbChainMock()
+    setEnvFlags({ isHosted: true })
+    setEnv({ [envVar]: 'platform-env-key' })
+  })
+
+  afterEach(() => {
+    setEnvFlags({ isHosted: true })
+    setEnv({ [envVar]: undefined })
+  })
+
+  it("never serves Sim's env key on hosted, where no model of the provider is billed", async () => {
+    await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).rejects.toThrow(
+      'API key is required'
+    )
+  })
+
+  it("falls back to the operator's env key when self-hosted", async () => {
+    setEnvFlags({ isHosted: false })
+
+    await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).resolves.toEqual({
+      apiKey: 'platform-env-key',
+      isBYOK: false,
+    })
+  })
+})
+
+describe.each([
+  { provider: 'nebius', model: 'nebius/Qwen/Qwen3-30B-A3B-Instruct-2507', name: 'Nebius' },
+  { provider: 'thinkingmachines', model: 'thinkingmachines/inkling', name: 'Thinking Machines' },
+  { provider: 'minimax', model: 'minimax/minimax-m3', name: 'MiniMax' },
+  { provider: 'alibaba', model: 'qwen4-max', name: 'Alibaba Cloud' },
+  { provider: 'ollama-cloud', model: 'ollama-cloud/glm-5.3', name: 'Ollama Cloud' },
+  { provider: 'kie', model: 'kie/custom', name: 'Kie' },
+])('getApiKeyWithBYOK for BYOK-only $provider', ({ provider, model, name }) => {
+  beforeEach(() => {
+    resetDbChainMock()
+    setEnvFlags({ isHosted: true })
     mockDecryptSecret.mockImplementation(async (encrypted: string) => ({
       decrypted: encrypted.replace('encrypted-', 'decrypted-'),
     }))
   })
 
   it('uses the configured workspace key instead of a caller key', async () => {
-    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey('nebius-workspace')])
+    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey(`${provider}-workspace`)])
     await expect(
-      getApiKeyWithBYOK(
-        'nebius',
-        'nebius/Qwen/Qwen3-30B-A3B-Instruct-2507',
-        uniqueWorkspaceId(),
-        'caller-key'
-      )
+      getApiKeyWithBYOK(provider, model, uniqueWorkspaceId(), 'caller-key')
     ).resolves.toEqual({
-      apiKey: 'decrypted-nebius-workspace',
+      apiKey: `decrypted-${provider}-workspace`,
       isBYOK: true,
       scope: 'workspace',
     })
   })
 
-  it('fails closed when a configured Nebius key cannot be decrypted', async () => {
-    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey('nebius-corrupt')])
+  it('fails closed when a configured key cannot be decrypted', async () => {
+    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey(`${provider}-corrupt`)])
     mockDecryptSecret.mockRejectedValueOnce(new Error('cannot decrypt'))
     await expect(
-      getApiKeyWithBYOK(
-        'nebius',
-        'nebius/Qwen/Qwen3-30B-A3B-Instruct-2507',
-        uniqueWorkspaceId(),
-        'caller-key'
-      )
+      getApiKeyWithBYOK(provider, model, uniqueWorkspaceId(), 'caller-key')
     ).rejects.toThrow('Configured BYOK credentials are unavailable')
+  })
+
+  it('never falls back to a platform key when neither key is present', async () => {
+    dbChainMockFns.orderBy.mockResolvedValue([])
+    await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).rejects.toThrow(
+      `API key is required for ${name} ${model}`
+    )
+    expect(mockGetRotatingApiKey).not.toHaveBeenCalled()
   })
 })
 

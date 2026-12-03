@@ -102,6 +102,7 @@ import type {
   UserFile,
 } from '@/executor/types'
 import { collectBlockData } from '@/executor/utils/block-data'
+import { noticeDeprecatedModel } from '@/executor/utils/deprecated-model-notice'
 import { stringifyJSON } from '@/executor/utils/json'
 import {
   BLOCK_MODEL_CREDENTIAL_FIELDS,
@@ -219,6 +220,11 @@ function stripAutoPreamble(messages: Message[] | undefined): Message[] | undefin
 interface ExecuteAcrossModelsConfig {
   primary: { model: string; traceName?: string }
   fallbacks: FallbackModelCandidate[]
+  /**
+   * The fallbacks sim-auto added itself (`AutoRoutingResult.backups`). They stand
+   * in for the routed model, so they keep its identity preamble.
+   */
+  autoBackups?: string[]
   retry: BlockRetryAttempt | undefined
   retryPrimaryOnStreamStart: boolean
   /**
@@ -621,9 +627,19 @@ export class AgentBlockHandler implements BlockHandler {
       if (configuredFallbacks.some((candidate) => isEvaluationModel(candidate.model))) {
         throw new NonRetryableExecutionError('Evaluation models cannot serve as chat fallbacks')
       }
+      // Auto's backup runs after the builder's rows, on another provider, so one outage
+      // does not fail every Auto block; a model the builder already listed keeps its row.
+      const configuredModels = new Set(configuredFallbacks.map((c) => c.model.toLowerCase()))
+      const autoBackups = (autoRouting?.backups ?? []).filter(
+        (backup) => !configuredModels.has(backup.toLowerCase())
+      )
+      const fallbacks = [
+        ...configuredFallbacks,
+        ...autoBackups.map((backup) => ({ model: backup })),
+      ]
       const retry = nodeMetadata?.retry
       const fallbacksHeld = areFallbacksHeld(retry)
-      if (configuredFallbacks.length > 0 && fallbacksHeld) {
+      if (fallbacks.length > 0 && fallbacksHeld) {
         logger.info('Fallback models held for the final try', {
           blockId: block.id,
           attempt: retry?.attempt,
@@ -636,9 +652,10 @@ export class AgentBlockHandler implements BlockHandler {
         resultRegistry: servedRegistry,
       } = await this.executeAcrossModels(ctx, block, {
         primary: { model, ...(autoRouting ? { traceName: SIM_AUTO_MODEL_ID } : {}) },
-        fallbacks: configuredFallbacks,
+        fallbacks,
+        autoBackups,
         retry,
-        retryPrimaryOnStreamStart: fallbacksHeld && configuredFallbacks.length > 0,
+        retryPrimaryOnStreamStart: fallbacksHeld && fallbacks.length > 0,
         configuredModel: autoRouting ? SIM_AUTO_MODEL_ID : model,
         primaryProviderId: providerId,
         messages: messagesWithInputFiles,
@@ -663,10 +680,11 @@ export class AgentBlockHandler implements BlockHandler {
 
       /**
        * A fallback the builder named explicitly is not a pool model, so it keeps
-       * its own name; only the routed pool model hides behind the auto label.
+       * its own name; only the routed pool model and Auto's own backup hide behind
+       * the auto label.
        */
-      if (autoRouting && servedModel === model) {
-        this.applyAutoModelLabel(result, model)
+      if (autoRouting && (servedModel === model || autoBackups.includes(servedModel))) {
+        this.applyAutoModelLabel(result, servedModel)
       }
 
       if (this.isStreamingExecution(result)) {
@@ -2657,6 +2675,11 @@ export class AgentBlockHandler implements BlockHandler {
           ctx.resolvedSecretTraceRegistry = config.settledInputRegistry
         }
         const messages = hydratedByProvider.get(providerId)
+        // A builder-named fallback is told who it is; Auto's own backup is still Auto.
+        const usesFallbackPrompt =
+          !isPrimary &&
+          config.fallbackSystemPrompt !== undefined &&
+          !config.autoBackups?.includes(candidate.model)
 
         let inputs: AgentInputs = config.modelInputs
         if (!isPrimary) {
@@ -2680,9 +2703,7 @@ export class AgentBlockHandler implements BlockHandler {
               blockId: block.id,
               logger,
             }),
-            ...(config.fallbackSystemPrompt !== undefined
-              ? { systemPrompt: config.fallbackSystemPrompt }
-              : {}),
+            ...(usesFallbackPrompt ? { systemPrompt: config.fallbackSystemPrompt } : {}),
             ...tuning,
           }
           if (adjustments.length > 0) {
@@ -2701,10 +2722,7 @@ export class AgentBlockHandler implements BlockHandler {
           ctx,
           providerId,
           model: candidate.model,
-          messages:
-            !isPrimary && config.fallbackSystemPrompt !== undefined
-              ? stripAutoPreamble(messages)
-              : messages,
+          messages: usesFallbackPrompt ? stripAutoPreamble(messages) : messages,
           inputs,
           formattedTools: config.formattedTools,
           responseFormat: config.responseFormat,
@@ -2929,6 +2947,7 @@ export class AgentBlockHandler implements BlockHandler {
   ): Promise<BlockOutput | StreamingExecution> {
     const providerId = providerRequest.provider
     const model = providerRequest.model
+    noticeDeprecatedModel(ctx, model)
 
     try {
       const credentials: BlockModelCredentials = (await savedCredentials) ?? {}

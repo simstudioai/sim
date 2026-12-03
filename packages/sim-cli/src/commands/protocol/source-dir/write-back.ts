@@ -3,6 +3,7 @@
  * files, lock and base in one staged update, and the records that say the CLI wrote them.
  */
 
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { toRecord } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import { codeFileReferences } from '@sim/workflow-code/code-files/references'
@@ -15,7 +16,14 @@ import {
 import { fingerprintOf } from '@sim/workspace-code'
 import { printError } from '#sim-cli/output/io'
 import { type WorkspaceFolder, workspaceFolderOf } from './dir-kind'
-import { readSourceJson, readSourceText, type SourceDirChange, updateSourceDir } from './files'
+import {
+  FILE_CONCURRENCY,
+  normalizeSourceText,
+  readSourceJson,
+  readSourceText,
+  type SourceDirChange,
+  updateSourceDir,
+} from './files'
 import { lockCodeFiles, orphanedCodeFiles, sourceRelativePath, writableFiles } from './layout'
 import {
   digest,
@@ -70,10 +78,27 @@ async function recordFolderWrite(
 }
 
 /**
- * Writes a server answer into the source directory in one staged update: its files, lock and base,
- * plus `extra`, pruning the function files the previous lock named and the new one no longer does.
- * Returns how many files it wrote. A get refuses an unsafe path first
- * ({@link assertPrintedSourcePaths}); after a stored write one is skipped ({@link writableFiles}).
+ * Of `files` (path → text), those whose text on disk, as the CLI reads it, is not already that
+ * text: rewriting one that is would change nothing but its modification time, which editors, file
+ * watchers and incremental type-checks read as an edit. A file edited by hand is rewritten.
+ */
+async function changedFiles(
+  dir: string,
+  files: Record<string, string>
+): Promise<Array<readonly [string, string]>> {
+  const entries = Object.entries(files)
+  const current = await mapWithConcurrency(entries, FILE_CONCURRENCY, ([path]) =>
+    readSourceText(dir, path)
+  )
+  return entries.filter(([, text], index) => current[index] !== normalizeSourceText(text))
+}
+
+/**
+ * Writes a server answer into the source directory in one staged update: its files whose text
+ * changed ({@link changedFiles}), lock and base, plus `extra`, pruning the function files the
+ * previous lock named and the new one no longer does. Returns how many files it wrote. A get
+ * refuses an unsafe path first ({@link assertPrintedSourcePaths}); after a stored write one is
+ * skipped ({@link writableFiles}).
  */
 export async function writeBack(
   dir: string,
@@ -83,12 +108,16 @@ export async function writeBack(
 ): Promise<number> {
   const files = writableFiles(answer.files)
   const folder = await workspaceFolderOf(dir)
-  const printed: Array<readonly [string, string]> = [
-    ...Object.entries(files),
+  const records: Array<readonly [string, string]> = [
     [SOURCE_LOCK_FILE, `${JSON.stringify(answer.lock, null, 2)}\n`],
     [SOURCE_BASE_FILE, `${JSON.stringify(answer.base, null, 2)}\n`],
   ]
-  const write = [...printed, ...(folder ? [] : writtenFiles(writtenRecord(files))), ...extra.write]
+  const write = [
+    ...(await changedFiles(dir, files)),
+    ...records,
+    ...(folder ? [] : writtenFiles(writtenRecord(files))),
+    ...extra.write,
+  ]
   const orphaned = orphanedCodeFiles(
     previousLock,
     answer.lock,
@@ -100,7 +129,14 @@ export async function writeBack(
     write,
     remove: [...orphaned, ...(extra.remove ?? [])],
   })
-  if (folder) await recordFolderWrite(folder, Object.fromEntries(printed), orphaned, answer.base)
+  if (folder) {
+    await recordFolderWrite(
+      folder,
+      Object.fromEntries([...Object.entries(files), ...records]),
+      orphaned,
+      answer.base
+    )
+  }
   if (unnamed.length > 0) {
     printError(
       `warning: ${unnamed.join(', ')} ${unnamed.length === 1 ? 'is' : 'are'} no longer named by ${SOURCE_ENTRY_FILE} (the printed source names no code file there, such as code now printed as stored()), so ${unnamed.length === 1 ? 'it was' : 'they were'} left on disk as written: delete ${unnamed.length === 1 ? 'it' : 'them'}, or name ${unnamed.length === 1 ? 'it' : 'them'} again with codeFile(). Never commit one that holds a credential.`

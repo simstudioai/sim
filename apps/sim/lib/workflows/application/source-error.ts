@@ -46,11 +46,6 @@ export class WorkflowSourceRejectedError extends OrchestrationError {
 }
 
 /**
- * The stored draft no longer matches the fingerprint the source was read at: someone
- * edited the workflow, toggled a block lock, or a migration changed it. Re-read the source,
- * rebase the edit onto it and apply again.
- */
-/**
  * Why a source apply refuses a draft changed since its base, as both its 409 and dry run say,
  * naming the workflow so a workspace apply's line for it says which one.
  */
@@ -58,6 +53,11 @@ export function workflowSourceStaleMessage(workflowName: string): string {
   return `Workflow ${JSON.stringify(workflowName)} changed since this source was read. Get the source again, reapply your edit and retry.`
 }
 
+/**
+ * The stored draft no longer matches the fingerprint the source was read at: someone
+ * edited the workflow, toggled a block lock, or a migration changed it. Re-read the source,
+ * rebase the edit onto it and apply again.
+ */
 export class WorkflowSourceStaleError extends OrchestrationError {
   constructor(
     readonly currentFingerprint: string,

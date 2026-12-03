@@ -49,7 +49,7 @@ describe('applyScheduleFailureUpdate', () => {
 
     const result = await applyScheduleFailureUpdate(BASE)
 
-    expect(result).toEqual({ updated: true, disabled: false })
+    expect(result).toEqual({ updated: true, disabled: null })
   })
 
   it('reports neither updated nor disabled when the claim guard matches no row', async () => {
@@ -57,7 +57,18 @@ describe('applyScheduleFailureUpdate', () => {
 
     const result = await applyScheduleFailureUpdate(BASE)
 
-    expect(result).toEqual({ updated: false, disabled: false })
+    expect(result).toEqual({ updated: false, disabled: null })
+  })
+
+  it("returns the disabling write's own failure count and timestamp for the notification", async () => {
+    const disabledAt = new Date('2025-01-01T00:00:00.000Z')
+    dbChainMockFns.returning.mockResolvedValueOnce([
+      { id: 'schedule-1', status: 'disabled', failedCount: 100, updatedAt: disabledAt },
+    ])
+
+    const result = await applyScheduleFailureUpdate(BASE)
+
+    expect(result).toEqual({ updated: true, disabled: { failedCount: 100, disabledAt } })
   })
 
   it('defers the email so an in-transaction caller can send it after commit', async () => {

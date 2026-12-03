@@ -172,7 +172,7 @@ describe('RouterBlockHandler', () => {
     mockGetProviderFromModel.mockReturnValue('openai')
     mockGenerateRouterPrompt.mockReturnValue('Generated System Prompt')
     mockResolveAutoModel.mockResolvedValue({
-      model: 'fireworks/glm-5.2',
+      model: 'fireworks/glm-5.3',
       tier: '2',
       decidedBy: 'llm',
       billableRoutingCost: 0.002,
@@ -600,7 +600,7 @@ describe('RouterBlockHandler V2', () => {
     mockGetProviderFromModel.mockReturnValue('openai')
     mockGenerateRouterV2Prompt.mockReturnValue('Generated V2 System Prompt')
     mockResolveAutoModel.mockResolvedValue({
-      model: 'fireworks/glm-5.2',
+      model: 'fireworks/glm-5.3',
       tier: '2',
       decidedBy: 'llm',
       billableRoutingCost: 0.002,

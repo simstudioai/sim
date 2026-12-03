@@ -233,7 +233,7 @@ describe('sim workspaces source check', () => {
 
     expect(error).toMatchObject({
       message: expect.stringContaining(
-        'is a workflow source directory (workflow wf_first), so a `sim workspaces source` command'
+        'is a workflow source directory (workflow wf_first), which `sim workspaces source check` does not read. Run `sim workflows source check --dir'
       ),
     })
   })
@@ -302,6 +302,46 @@ describe('sim workspaces source check', () => {
     expect(
       found.every(({ code, file }) => code === 'E_TABLE_ROWS' && file === 'tables/plans.rows.jsonl')
     ).toBe(true)
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('fails on a table declaration the dry run refuses, at its line, rather than skipping the table and its rows', async () => {
+    writeFile(
+      'tables/plans.ts',
+      [
+        '// @sim-sdk 1',
+        "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
+        'export default defineTable({',
+        "  name: 'plans',",
+        '  columns: {',
+        '    code: column.string({ required: true, unique: true }),',
+        "    tier: column.select({ options: ['free', 'free'] }),",
+        "    price: column.currency({ currencyCode: 'NOTACODE' }),",
+        '  },',
+        "  rows: { mode: 'managed', key: 'code' },",
+        '})',
+        '',
+      ].join('\n')
+    )
+    writeFile('tables/plans.rows.jsonl', '{"code":"a","nope":1}\n')
+
+    await check()
+
+    const found = (stdoutJson().diagnostics as Array<Record<string, unknown>>).map(
+      ({ file, line, message }) => ({ file, line, message })
+    )
+    expect(found).toEqual([
+      expect.objectContaining({
+        file: 'tables/plans.ts',
+        line: 7,
+        message: expect.stringContaining('Option "free" is listed twice'),
+      }),
+      expect.objectContaining({
+        file: 'tables/plans.ts',
+        line: 8,
+        message: expect.stringContaining('"NOTACODE" is not a supported currency code'),
+      }),
+    ])
     expect(process.exitCode).toBe(1)
   })
 

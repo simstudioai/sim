@@ -128,7 +128,7 @@ describe('EvaluatorBlockHandler', () => {
     })
     mockGetProviderFromModel.mockReturnValue('openai')
     mockResolveAutoModel.mockResolvedValue({
-      model: 'fireworks/glm-5.2',
+      model: 'fireworks/glm-5.3',
       tier: '2',
       decidedBy: 'llm',
       billableRoutingCost: 0.002,

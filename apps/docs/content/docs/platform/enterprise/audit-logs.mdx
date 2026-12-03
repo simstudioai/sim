@@ -24,7 +24,7 @@ Historical visibility depends on current workspace ownership and stored organiza
 
 ## Export and integrate
 
-Download CSV from the viewer, paginate the API, or use an audit-log drain for continuous delivery. CSV includes resource, workspace, and actor IDs; IP address; user agent; surface; and per-action metadata. The JSON API omits IP addresses and user agents.
+Download CSV from the viewer, paginate the API, or use an audit-log drain for continuous delivery. To send events to Microsoft Sentinel, Datadog, or Splunk, see [Send logs to a SIEM](/platform/enterprise/siem). CSV includes resource, workspace, and actor IDs; IP address; user agent; surface; and per-action metadata. The JSON API omits IP addresses and user agents.
 
 CSV is capped at **10,000 rows or 64 MiB**. An oversized record can also stop it early. `X-Export-Truncated: 1` indicates a partial download; narrow the filters and export again. CSV export is itself an audited operation.
 
@@ -103,6 +103,9 @@ Events use identifiers such as `resource.action`. These categories are represent
 | Organization | `organization.updated`, `org_member.added`, `org_member.role_changed`, `organization.sso_provider.updated` |
 | Links | `sim_link.created`, `sim_link.updated`, `sim_link.deleted` |
 | Exports and drains | `audit_logs.exported`, `data_drain.created`, `data_drain.updated`, `data_drain.ran`, `data_drain.tested` |
+| Integration tools | `tool.executed` |
+
+A built-in integration tool run directly through the v2 API or Sim's MCP server, for example from Claude Code or Cursor, records `tool.executed` unless the tool is read-only, for example when it sends a message or creates an issue. A failed call is recorded too, whether the provider rejected it or Sim refused it, for example because an admin denied the tool. Error text is not stored, because it can repeat the tool's input. The entry names the person, the tool (`resourceId`, such as `slack_message`), whether it succeeded or failed (`metadata.status`), and the credential used (`metadata.credentialId`), and its surface is `mcp` for calls made through the MCP server. Tool inputs, outputs, and error messages are not copied into the entry. Read-only tools are not recorded per call; the credential they use records `credential.accessed`.
 
 Authentication failures and password-reset requests use an anonymous actor and record the target account separately. Impersonation and administrative session revocations identify the operator and target organization. Table-row mutations record summaries and counts without copying row contents. A workflow or workspace written from source by the CLI (`workflow.created`, `workflow.updated` or `workspace.updated`) records `metadata.client` as `cli` and, when the source directory is in a git repository and `git` can read them, `metadata.gitSha` (the commit checked out) and `metadata.repo` (the `origin` remote URL, with any credentials removed). Either may be absent, for example `repo` in a repository with no `origin`.
 
@@ -136,5 +139,6 @@ This endpoint returns events across the deployment, including IP addresses and u
 ## Related docs
 
 - [Data drains](/platform/enterprise/data-drains)
+- [Send logs to a SIEM](/platform/enterprise/siem)
 - [Permission groups](/platform/enterprise/access-control)
 - [Audit-log CLI](/cli/audit-logs)

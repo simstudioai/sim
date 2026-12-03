@@ -6,7 +6,11 @@ description: Validate JSON, match a pattern, assess grounding, or detect PII.
 import { Callout } from '@/components/ui/callout'
 import { BlockPreview, WorkflowPreview, GUARDRAILS_JSON_WORKFLOW, GUARDRAILS_HALLUCINATION_WORKFLOW, GUARDRAILS_PII_WORKFLOW } from '@/components/workflow-preview'
 
-The **Guardrails block** checks content and returns a result. Each block runs one validation type; chain blocks for multiple checks. Validation alone does not choose the next path—connect a Condition to act on it.
+The **Guardrails block** checks content. Each block runs one validation type; chain blocks for multiple checks. A passing check continues along the normal output. A failed check leaves through the block's **error port**, so connect the error port to handle it.
+
+<Callout type="warn">
+Do not branch on `<guardrails.passed>` with a Condition. A failed check never reaches the Condition, and with nothing on the error port the run completes without output. In workflow code, wire the failure with `onError`: `check.onError(reject)`.
+</Callout>
 
 <BlockPreview type="guardrails" />
 
@@ -14,7 +18,7 @@ The **Guardrails block** checks content and returns a result. Each block runs on
 
 <WorkflowPreview workflow={GUARDRAILS_JSON_WORKFLOW} />
 
-Select **Valid JSON**, check `<agent.content>`, and branch on `<guardrails.passed>` before parsing it in Function. This checks JSON syntax, not a schema's required fields or types.
+Select **Valid JSON** and check `<agent.content>`. Valid JSON continues to the Function that parses it; invalid JSON takes the error port to **Reject**, which reads the parse error as `<guardrails.error>`. This checks JSON syntax, not a schema's required fields or types.
 
 ## Configuration
 
@@ -22,7 +26,7 @@ Set **Content to Validate** to text or an earlier output, then select **Validati
 
 ### Valid JSON
 
-Passes when the content parses as JSON. Invalid content returns `passed: false` and a parse error. Use a Function after this check if you also need schema validation.
+Passes when the content parses as JSON. Invalid content fails the check with a parse error in `error`. Use a Function after this check if you also need schema validation.
 
 ### Regex match
 
@@ -32,7 +36,7 @@ Enter **Regex Pattern**, for example an email pattern:
 ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$
 ```
 
-Patterns use RE2's linear-time engine. Lookahead, lookbehind, and backreferences are unsupported and fail validation. To require that content does not contain a pattern, match the pattern and invert `passed` in a Condition.
+Patterns use RE2's linear-time engine. Lookahead, lookbehind, and backreferences are unsupported and fail validation. To require that content does not contain a pattern, use a Condition or Function instead: a Regex Match that fails always takes the error port.
 
 ### Hallucination check
 
@@ -71,8 +75,8 @@ The picker groups these regional identifiers. Availability depends on the select
 
 | Action | Result when PII is found |
 | --- | --- |
-| **Block Request** (default) | `passed: false`, detected entities, and an error summary |
-| **Mask PII** | Replaced text in `maskedText`; `passed: true` when masking succeeds |
+| **Block Request** (default) | Fails the check through the error port, with the detected entities and an error summary |
+| **Mask PII** | Passes, with replaced text in `maskedText` |
 
 With no PII found, Mask returns the original text. Read `detectedEntities` to distinguish no detection from successful masking.
 
@@ -84,10 +88,10 @@ Use `<guardrails.maskedText>` downstream in Mask mode. The original content is s
 
 | Reference | Value |
 | --- | --- |
-| `<guardrails.passed>` | Validation outcome; for Mask, whether masking succeeded |
+| `<guardrails.passed>` | `true` after a passing check; a failed check takes the error port instead |
 | `<guardrails.validationType>` | Check that ran |
 | `<guardrails.input>` | Original checked content |
-| `<guardrails.error>` | Failure message, when present |
+| `<guardrails.error>` | Why the check failed, for the block on the error port |
 | `<guardrails.score>` / `<guardrails.reasoning>` | Grounding score and explanation for Hallucination Check |
 | `<guardrails.detectedEntities>` | PII entities with type, location, detected text, and confidence |
 | `<guardrails.maskedText>` | Masked text in Mask mode |
@@ -96,16 +100,17 @@ Use `<guardrails.maskedText>` downstream in Mask mode. The original content is s
 
 <WorkflowPreview workflow={GUARDRAILS_HALLUCINATION_WORKFLOW} />
 
-Use `passed` for the configured threshold, or `score` for an explicit downstream comparison. Hallucination checks run synchronously; choose the model and chunk count according to the latency your workflow allows.
+A score below **Confidence** fails the check through the error port, where `<guardrails.score>` and `<guardrails.error>` say why. A grounded answer continues along the normal output. Hallucination checks run synchronously; choose the model and chunk count according to the latency your workflow allows.
 
 ## Block PII in input
 
 <WorkflowPreview workflow={GUARDRAILS_PII_WORKFLOW} />
 
-Branch on `passed` to process clean input or reject detected PII. Selecting only the types relevant to your task keeps the check focused.
+Clean input continues along the normal output; detected PII takes the error port to **Reject**. Selecting only the types relevant to your task keeps the check focused.
 
 ## Related docs
 
+- [Connections and error paths](/workflows/connections)
 - [Condition](/workflows/blocks/condition)
 - [Function](/workflows/blocks/function)
 - [Credentials and execution-log protection](/platform/credentials)

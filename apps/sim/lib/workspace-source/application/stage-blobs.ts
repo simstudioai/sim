@@ -44,8 +44,8 @@ export interface AdmitSourceBlobStageInput {
 }
 
 /**
- * Admits a staging request before its body is read: the caller may write the workspace, the flag
- * is on, and the scope has room for at least one more blob.
+ * Admits a staging request before its body is read: the caller may write the workspace and the
+ * scope has room for at least one more blob.
  */
 export const admitSourceBlobStage = defineAuthorizedWorkspaceUseCase({
   operation: workspaceSourceOperations.stageBlobs,

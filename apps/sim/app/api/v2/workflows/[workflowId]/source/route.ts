@@ -20,9 +20,8 @@ export const revalidate = 0
 
 /**
  * GET /api/v2/workflows/[workflowId]/source — the draft as TypeScript source with its identity
- * lock and freshness fingerprint. Unaudited, like `GET .../state`, which it projects. Answers 403
- * while the `workflow-code` flag is off, and 429 with `Retry-After` while this server already
- * runs as many source gets as it allows.
+ * lock and freshness fingerprint. Unaudited, like `GET .../state`, which it projects. Answers 429
+ * with `Retry-After` while this server already runs as many source gets as it allows.
  *
  * `headSafe: false` because the first read that references a resource with no key allocates one
  * (`workspace_resource_key`), so a `HEAD` probe must not run it.
@@ -46,7 +45,7 @@ export const GET = defineV2JsonRoute({
  * POST /api/v2/workflows/[workflowId]/source — writes TypeScript source to the draft in one
  * all-or-nothing write. Error diagnostics (and a `base` read from another workflow) answer 400, a
  * stale fingerprint 409, a locked workflow 423; a dry run answers 200 with its diagnostics in the
- * body. Answers 403 while the `workflow-code` flag is off. Analytics are recorded by the use case.
+ * body. Analytics are recorded by the use case.
  * Applies and dry runs each compile and diff a body of up to `SOURCE_REQUEST_MAX_BYTES`, so neither
  * draws on the generic budget: a real apply spends the source-write budget and takes an apply slot,
  * and a dry run, which writes nothing, the source-plan budget and a plan slot, as the plan route

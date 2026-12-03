@@ -15,7 +15,7 @@ import {
 } from '@sim/desktop-bridge'
 import type { BrowserWindow } from 'electron'
 import { app, Notification } from 'electron'
-import type { ConfigStore } from '@/main/config'
+import type { ConfigStore, DesktopSettings } from '@/main/config'
 import { isSafeInternalPath } from '@/main/config'
 
 export type DesktopAppearanceSettingKey = 'browserTheme' | 'terminalTheme'
@@ -56,6 +56,8 @@ export interface DesktopSettingsService {
 
 interface DesktopSettingsServiceDeps {
   config: ConfigStore
+  /** Whether a settings file existed at launch, i.e. this is not a first run. */
+  existingInstall: boolean
   onFullFileAccessChanged?: (preferences: DesktopPreferences) => void
   getMainWindow: () => BrowserWindow | null
   openMainWindowAt: (route?: string) => void
@@ -83,21 +85,52 @@ interface DesktopSettingsServiceDeps {
   getDefaultBrowserDownloadDirectory: () => string
   /** Shows the OS folder picker, initially focused on the current location. */
   chooseBrowserDownloadDirectory: (defaultPath: string) => Promise<string | null>
+  /** Injectable for platform-specific login item tests. */
+  platform?: NodeJS.Platform
 }
 
 /**
- * ⌥Space is the macOS convention for an assistant launcher. On Windows and Linux every preset is
- * already a common chord (the window menu, browser DevTools, editor hints), so the shortcut starts
- * off there rather than silently taking one system-wide; the menu and tray still open quick chat.
+ * Whether the OS owns the login item Sim reads back: only a packaged macOS app, whose item the
+ * user can also turn off in System Settings without Sim. Elsewhere the stored preference stands.
  */
-const DEFAULT_QUICK_CHAT_SHORTCUT: QuickChatShortcut | null =
-  process.platform === 'darwin' ? 'Alt+Space' : null
+function osOwnsLoginItem(platform: NodeJS.Platform): boolean {
+  return app.isPackaged && platform === 'darwin'
+}
 
-/** The stored quick chat shortcut: null when turned off, the platform default when never chosen. */
+/** Whether the OS opened this launch at login, rather than the user opening Sim. */
+export function wasOpenedAtLogin(platform: NodeJS.Platform = process.platform): boolean {
+  return osOwnsLoginItem(platform) && app.getLoginItemSettings().wasOpenedAtLogin === true
+}
+
+/**
+ * The stored quick chat shortcut, or null when off or never chosen. Every preset is already a
+ * common chord somewhere (⌥Space for launchers and the non-breaking space), so Sim claims none
+ * system-wide until the user picks one; the menu and tray still open quick chat.
+ */
 function readQuickChatShortcut(config: ConfigStore): QuickChatShortcut | null {
   const stored = config.get('quickChatShortcut')
-  if (stored === null) return null
-  return isQuickChatShortcut(stored) ? stored : DEFAULT_QUICK_CHAT_SHORTCUT
+  return isQuickChatShortcut(stored) ? stored : null
+}
+
+/**
+ * Stores a preference and writes it to disk now. A write that fails puts the
+ * previous value back and throws, so the settings page reports the failure
+ * instead of showing a change that is gone on the next launch.
+ *
+ * A settings file rejected at launch is the exception: the user was told then
+ * that changes last only for this session, so the change applies in memory
+ * rather than leaving every switch refusing to move.
+ */
+function persistSetting<K extends keyof DesktopSettings>(
+  config: ConfigStore,
+  key: K,
+  value: DesktopSettings[K]
+): void {
+  const previous = config.get(key)
+  config.set(key, value)
+  if (config.flush() || config.getLoadProblem()) return
+  config.set(key, previous)
+  throw new Error('Could not save desktop settings')
 }
 
 function readPreferences(
@@ -157,10 +190,27 @@ function showsRoute(window: BrowserWindow, route: string | undefined): boolean {
 export function createDesktopSettingsService(
   deps: DesktopSettingsServiceDeps
 ): DesktopSettingsService {
-  const read = (): DesktopPreferences => ({
-    ...readPreferences(deps.config, deps.getDefaultBrowserDownloadDirectory()),
-    quickChatShortcutAvailable: deps.isQuickChatShortcutAvailable(),
-  })
+  const platform = deps.platform ?? process.platform
+  // macOS once defaulted to ⌥Space without storing it. An install from then keeps the chord it
+  // already had rather than losing it on update. A first run records "off" explicitly, so its
+  // next launch, which finds a settings file, is not mistaken for one of those installs.
+  if (deps.config.get('quickChatShortcut') === undefined) {
+    deps.config.set(
+      'quickChatShortcut',
+      deps.existingInstall && platform === 'darwin' ? 'Alt+Space' : null
+    )
+  }
+
+  const read = (): DesktopPreferences => {
+    const preferences = readPreferences(deps.config, deps.getDefaultBrowserDownloadDirectory())
+    return {
+      ...preferences,
+      launchAtLogin: osOwnsLoginItem(platform)
+        ? app.getLoginItemSettings().openAtLogin
+        : preferences.launchAtLogin,
+      quickChatShortcutAvailable: deps.isQuickChatShortcutAvailable(),
+    }
+  }
 
   const applyLaunchAtLogin = (enabled: boolean) => {
     // Registering an unpackaged Electron binary at login is surprising and
@@ -174,13 +224,12 @@ export function createDesktopSettingsService(
   return {
     getPreferences: read,
     setPreference(key, value) {
-      deps.config.set(key, value)
+      persistSetting(deps.config, key, value)
       // Not debounced. Every branch below takes effect immediately, and
       // `launchAtLogin` writes state the OS keeps after we exit — so a kill
       // inside the debounce window would leave the login item registered
       // while the switch that registered it reads off, and toggling it back
       // on would be a no-op the store considers unchanged.
-      deps.config.flush()
       switch (key) {
         case 'launchAtLogin':
           applyLaunchAtLogin(value)
@@ -203,8 +252,7 @@ export function createDesktopSettingsService(
       return read()
     },
     setBrowserSearchSuggestionsEnabled(enabled) {
-      deps.config.set('browserSearchSuggestionsEnabled', enabled)
-      deps.config.flush()
+      persistSetting(deps.config, 'browserSearchSuggestionsEnabled', enabled)
       return read()
     },
     setFullFileAccess(enabled) {
@@ -221,21 +269,18 @@ export function createDesktopSettingsService(
       return preferences
     },
     setPreventSleepWhileRunning(enabled) {
-      deps.config.set('preventSleepWhileRunning', enabled)
-      deps.config.flush()
+      persistSetting(deps.config, 'preventSleepWhileRunning', enabled)
       deps.setPreventSleepWhileRunning(enabled)
       return read()
     },
     setQuickChatShortcut(shortcut) {
-      deps.config.set('quickChatShortcut', shortcut)
-      deps.config.flush()
+      persistSetting(deps.config, 'quickChatShortcut', shortcut)
       deps.setQuickChatShortcut(shortcut)
       return read()
     },
     setAppearancePreference(key, value) {
       const previousBrowserTheme = key === 'browserTheme' ? read().browserTheme : undefined
-      deps.config.set(key, value)
-      deps.config.flush()
+      persistSetting(deps.config, key, value)
       if (key === 'browserTheme') {
         deps.setBrowserTheme(value)
         if (value !== previousBrowserTheme) {
@@ -245,28 +290,24 @@ export function createDesktopSettingsService(
       return read()
     },
     setBrowserDefaultZoom(zoom) {
-      deps.config.set('browserDefaultZoom', zoom)
-      deps.config.flush()
+      persistSetting(deps.config, 'browserDefaultZoom', zoom)
       deps.setBrowserDefaultZoom(zoom)
       return read()
     },
     setTerminalDefaultZoom(zoom) {
-      deps.config.set('terminalDefaultZoom', zoom)
-      deps.config.flush()
+      persistSetting(deps.config, 'terminalDefaultZoom', zoom)
       deps.setTerminalDefaultZoom(zoom)
       return read()
     },
     selectTerminalProfile(profile) {
-      deps.config.set('terminalTheme', cloneTerminalSelectedProfile(profile))
-      deps.config.flush()
+      persistSetting(deps.config, 'terminalTheme', cloneTerminalSelectedProfile(profile))
       return read()
     },
     async chooseBrowserDownloadDirectory() {
       const current = read().browserDownloadDirectory
       const selected = await deps.chooseBrowserDownloadDirectory(current)
       if (!selected || !isAbsolute(selected)) return null
-      deps.config.set('browserDownloadDirectory', selected)
-      deps.config.flush()
+      persistSetting(deps.config, 'browserDownloadDirectory', selected)
       return read()
     },
     notify(payload) {
@@ -300,7 +341,7 @@ export function createDesktopSettingsService(
     },
     applySystemPreferences() {
       const preferences = read()
-      applyLaunchAtLogin(preferences.launchAtLogin)
+      if (!osOwnsLoginItem(platform)) applyLaunchAtLogin(preferences.launchAtLogin)
       deps.setAutoDownloadUpdates(preferences.autoDownloadUpdates)
       deps.setBrowserTheme(preferences.browserTheme)
       deps.setBrowserDefaultZoom(preferences.browserDefaultZoom)

@@ -12,7 +12,13 @@ permissionGroupsResolveMockFns.mockGetUserPermissionConfig.mockImplementation(
 )
 
 const { permissionConfig, denied } = vi.hoisted(() => ({
-  permissionConfig: { current: null as { deniedTools?: string[] } | null },
+  permissionConfig: {
+    current: null as {
+      deniedTools?: string[]
+      deniedModels?: string[]
+      defaultAgentModel?: string
+    } | null,
+  },
   denied: {
     current: {
       needsProjection: new Map<string, ReadonlySet<string>>(),
@@ -178,6 +184,39 @@ describe('curateBlockDetail', () => {
     }
     expect(field.options!.at(-1)).toEqual({ id: 'private-local-model' })
     expect(v2BlockDetailSchema.parse(detail)).toEqual(original)
+  })
+
+  describe("a new block's model default", () => {
+    const agentWithAutoDefault = () => ({
+      ...blockDetail(),
+      id: 'agent',
+      inputSchema: [
+        {
+          id: 'model',
+          type: 'combobox',
+          defaultValue: 'sim-auto',
+          options: [{ id: 'sim-auto' }, { id: 'claude-sonnet-5-5' }, { id: 'gpt-6.2-sol' }],
+        },
+      ],
+    })
+    const defaultFor = async () => {
+      const result = await curateBlockDetail(ok(JSON.stringify(agentWithAutoDefault())), viewer)
+      return JSON.parse(result.stdout).inputSchema[0].defaultValue
+    }
+
+    it('stays on Auto for a viewer without a group policy', async () => {
+      expect(await defaultFor()).toBe('sim-auto')
+    })
+
+    it("follows the viewer's group Agent default, as block creation does", async () => {
+      permissionConfig.current = { defaultAgentModel: 'gpt-6.2-sol' }
+      expect(await defaultFor()).toBe('gpt-6.2-sol')
+    })
+
+    it('drops to the declared default for a group that denies Auto', async () => {
+      permissionConfig.current = { deniedModels: ['sim-auto'] }
+      expect(await defaultFor()).toBe('claude-sonnet-5-5')
+    })
   })
 
   it('applies denied operation projection before adding model hints', async () => {

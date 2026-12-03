@@ -235,3 +235,14 @@ export function literalSecretFinding(
     hint: 'Store the credential as a workspace or personal env variable and interpolate env.NAME into the value in a t template, so the key never sits in the workflow.',
   }
 }
+
+/**
+ * The message and hint of `W_LITERAL_SECRET` for workflow variable `name` holding a detected
+ * credential: get prints its value as `stored()`, which compile resolves from the stored variable.
+ */
+export function variableSecretFinding(name: string): { message: string; hint: string } {
+  return {
+    message: `Variable ${name} holds what looks like a literal credential; get prints its value as stored() so it never lands in a file.`,
+    hint: 'Store the credential as a workspace or personal env variable and read env.NAME in the blocks that use it, so the key never sits in the workflow.',
+  }
+}

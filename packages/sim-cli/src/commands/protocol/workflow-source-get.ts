@@ -30,7 +30,7 @@ const DIR_FLAG = 'dir'
 const FORCE_FLAG = 'force'
 
 /** The workflow `.sim/base.json` says the directory holds, or `null` when it names none. */
-async function heldWorkflowId(dir: string): Promise<string | null> {
+export async function heldWorkflowId(dir: string): Promise<string | null> {
   const held = toRecord(await readSourceJson(dir, SOURCE_BASE_FILE)).workflowId
   return typeof held === 'string' ? held : null
 }
@@ -75,7 +75,7 @@ const SEARCH_MAX_LENGTH = 200
  * name is exactly `workflow`. No match or several are refused, naming the candidates with their
  * ids (a workflow's name is unique only within its folder).
  */
-async function resolveWorkflow(
+export async function resolveWorkflow(
   client: OperationClient<'listWorkflows'>,
   workflow: string,
   /** The workspace to look in when not the command's own: a directory's recorded one. */
@@ -167,7 +167,7 @@ export function attachWorkflowSourceGet(source: Command): void {
     }
     await withSourceCommandLock(dir, async () => {
       const force = flags[FORCE_FLAG] === true
-      await assertSourceDirKind(dir, 'workflow')
+      await assertSourceDirKind(dir, 'workflow', 'get')
       const { client, profile } = connectGet()
       // A name is looked up in the workspace the directory was read from, as its other commands
       // act on it; --force gets into it from the command's own workspace instead.

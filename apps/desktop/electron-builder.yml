@@ -22,8 +22,8 @@ extraResources:
 
 asar: true
 
-# Native modules cannot be dlopen'd from inside an asar. The Help-search addon
-# is already universal; `scripts/ensure-pty-prebuilds.ts` guarantees both pty
+# Native modules cannot be dlopen'd from inside an asar. The native addons are
+# already universal; `scripts/ensure-pty-prebuilds.ts` guarantees both pty
 # prebuilds are present before packaging.
 asarUnpack:
   - "**/node_modules/@lydell/node-pty-*/prebuilds/**"
@@ -75,6 +75,11 @@ mac:
     NSContactsUsageDescription: Mothership adds contacts and contact groups you confirm.
     NSMicrophoneUsageDescription: Sim uses your microphone for voice input in Chat and for meetings you join in the built-in browser.
     NSCameraUsageDescription: Sim uses your camera for meetings you join in the built-in browser, such as Google Meet.
+    # Without these, macOS asks about these folders with no reason shown when a
+    # chat reads a file or folder the user shared from them.
+    NSDocumentsFolderUsageDescription: Sim reads files from your Documents folder that you share with it in chat.
+    NSDesktopFolderUsageDescription: Sim reads files from your Desktop folder that you share with it in chat.
+    NSDownloadsFolderUsageDescription: Sim reads files from your Downloads folder that you share with it in chat.
     # macOS 15 blocks connections to private addresses (self-hosted servers on a
     # LAN or VPN) until the user allows Sim; this string explains that prompt.
     NSLocalNetworkUsageDescription: Sim connects to your self-hosted Sim server and to local addresses you open in the built-in browser.

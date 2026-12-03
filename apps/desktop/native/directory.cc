@@ -156,11 +156,24 @@ struct ApprovedOpen {
   bool directory = false;
   int descriptor = -1;
   std::string error;
+  /** `EPERM` or `EACCES` when the OS refused access, so callers can explain privacy settings. */
+  const char* code = nullptr;
 };
+
+static const char* AccessDeniedCode(int error) {
+  if (error == EPERM) return "EPERM";
+  if (error == EACCES) return "EACCES";
+  return nullptr;
+}
 
 static void OpenApprovedPath(napi_env, void* data) {
   auto* request = static_cast<ApprovedOpen*>(data);
   int descriptor = open(request->root.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (descriptor < 0 && AccessDeniedCode(errno)) {
+    request->code = AccessDeniedCode(errno);
+    request->error = "The operating system denied access to the approved folder.";
+    return;
+  }
   struct stat metadata;
   if (descriptor < 0 || fstat(descriptor, &metadata) != 0 ||
       static_cast<uint64_t>(metadata.st_dev) != request->dev ||
@@ -182,8 +195,10 @@ static void OpenApprovedPath(napi_env, void* data) {
     const int next = openat(descriptor, component.c_str(),
       O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK |
       ((!last || request->directory) ? O_DIRECTORY : 0));
+    const int openError = errno;
     close(descriptor);
     if (next < 0) {
+      request->code = AccessDeniedCode(openError);
       request->error = "Could not open the path within the approved folder.";
       return;
     }
@@ -205,8 +220,9 @@ static void CompleteOpen(napi_env env, napi_status status, void* data) {
   if (status != napi_ok || !request->error.empty()) {
     if (request->descriptor >= 0) close(request->descriptor);
     napi_value error;
-    napi_create_error(env, nullptr, String(env, request->error.empty()
-      ? "File open cancelled." : request->error.c_str()), &error);
+    napi_create_error(env, request->code ? String(env, request->code) : nullptr,
+                      String(env, request->error.empty() ? "File open cancelled." : request->error.c_str()),
+                      &error);
     napi_reject_deferred(env, request->deferred, error);
   } else {
     napi_value descriptor;

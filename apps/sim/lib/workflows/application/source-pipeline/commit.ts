@@ -87,7 +87,7 @@ export async function commitSource(
       target.kind === 'new' ? 'Created workflow from source' : 'Applied workflow source',
       logContext
     )
-    return shapeOutcome(frame, printWritten(planned, committed.state), {
+    return shapeOutcome(frame, await printWritten(planned, committed.state, { allocate: true }), {
       applied: true,
       wroteSourceMeta: true,
       diff: plan.diff,

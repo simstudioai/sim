@@ -4,6 +4,7 @@ import {
   type CanonicalBlock,
   type ChildResultNode,
   type ChildResults,
+  type CompileInput,
   type CompileResult,
   calledWorkflowKeys,
   compiledResultNode,
@@ -34,8 +35,6 @@ interface PrintedAnswer {
 export function blockDigest(block: CanonicalBlock): string {
   return digest(stableStringify(block))
 }
-
-type CompileInput = Parameters<typeof compileWorkflow>[0]
 
 /**
  * `compiled`, the compile of `input`, as `childResults` type it: the same compile when none types

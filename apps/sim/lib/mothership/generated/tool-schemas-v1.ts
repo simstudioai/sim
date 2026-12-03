@@ -5142,7 +5142,7 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
         },
         limit: {
           description:
-            'Maximum number of chunks, from 1 to 8 (default 3); the server may return fewer to fit its text budget. Follow next for more context.',
+            'Maximum number of chunks, from 1 to 8 (default 3), for indexed documents; live connected-source documents are one chunk and ignore it. The server may return fewer to fit its text budget. Follow next for more context.',
           type: 'integer',
           minimum: 1,
           maximum: 8,
@@ -7861,13 +7861,221 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
           minLength: 1,
           maxLength: 255,
         },
+        name: {
+          description: 'Only people whose name contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        email: {
+          description: 'Only the person with this exact email address.',
+          type: 'string',
+          minLength: 3,
+          maxLength: 320,
+        },
+        title: {
+          description: 'Only people whose title contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        department: {
+          description: 'Only people whose department contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        location: {
+          description: 'Only people whose location contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        managerPersonId: {
+          description: 'Only the direct reports of this personId.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 255,
+        },
         cursor: {
-          description: 'nextCursor from the previous page of the same query.',
+          description: 'nextCursor from the previous page of the same query and filters.',
           type: 'string',
           minLength: 1,
           maxLength: 1024,
         },
       },
+      additionalProperties: false,
+    },
+    resultSchema: undefined,
+  },
+  list_my_chat_history: {
+    parameters: {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: {
+        startDate: {
+          description:
+            'Inclusive start of the window, an ISO datetime with your timezone offset. Defaults to 7 days before endDate; the window spans at most 92 days.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        endDate: {
+          description:
+            'Exclusive end of the window, an ISO datetime with your timezone offset. Defaults to now; a later time reads up to now. For whole days, use local midnight after the final day.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        sortBy: {
+          description: 'newest (the default) or oldest first.',
+          type: 'string',
+          enum: ['newest', 'oldest'],
+        },
+        topK: {
+          description: 'Questions per page, 50 by default.',
+          type: 'integer',
+          minimum: 1,
+          maximum: 100,
+        },
+        cursor: {
+          description: 'nextCursor from the previous page of the same window and order.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 1024,
+        },
+        includeAnswers: {
+          description:
+            "Adds the start of Sim's answer to each question. Answers reflect the sources as they were when asked.",
+          type: 'boolean',
+        },
+      },
+      additionalProperties: false,
+    },
+    resultSchema: undefined,
+  },
+  list_my_activity: {
+    parameters: {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: {
+        startDate: {
+          description:
+            'Inclusive start of the window, an ISO datetime with the user’s timezone offset. Defaults to 7 days before endDate; the window spans at most 92 days.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        endDate: {
+          description:
+            'Exclusive end of the window, an ISO datetime with the user’s timezone offset. Defaults to now; a later time reads up to now. For whole days, use local midnight after the final day.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        source: {
+          description:
+            'One source to read, such as slack, gmail, google_calendar, jira, confluence, github, linear or google_drive. Omit for every connected source.',
+          type: 'string',
+          enum: [
+            'google_drive',
+            'gmail',
+            'google_meet',
+            'zoom',
+            'google_calendar',
+            'slack',
+            'jira',
+            'confluence',
+            'github',
+            'jama',
+            'flow',
+            'gitlab',
+            'linear',
+            'lucid',
+            'hex',
+            'hubspot',
+            'fireflies',
+            'granola',
+            'notion',
+            'coda',
+          ],
+        },
+        topK: {
+          description: 'Maximum entries on this page: 50 by default.',
+          type: 'integer',
+          minimum: 1,
+          maximum: 50,
+        },
+        cursor: {
+          description:
+            'nextCursor from the previous page, with the same startDate, endDate and source; topK may change. Pages continue newest first without gaps.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 40000,
+        },
+      },
+      additionalProperties: false,
+    },
+    resultSchema: undefined,
+  },
+  search_experts: {
+    parameters: {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 500,
+          description: 'The topic, system, customer or project to find people for.',
+        },
+        source: {
+          description:
+            'Only this source, such as jira, confluence, google_drive, slack, gitlab or github.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 100,
+        },
+        startDate: {
+          description:
+            'Inclusive start of the activity window, an ISO datetime with offset. At most 92 days before endDate (now by default); without startDate or endDate, all time, with recent work weighted higher.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        endDate: {
+          description: 'Exclusive end of the activity window, an ISO datetime with offset.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        department: {
+          description: 'Only experts whose directory department contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        location: {
+          description: 'Only experts whose directory location contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        topK: {
+          default: 10,
+          description: 'Maximum experts to return.',
+          type: 'integer',
+          minimum: 1,
+          maximum: 25,
+        },
+      },
+      required: ['query'],
       additionalProperties: false,
     },
     resultSchema: undefined,

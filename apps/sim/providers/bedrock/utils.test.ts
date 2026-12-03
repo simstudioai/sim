@@ -64,6 +64,8 @@ describe('getBedrockInferenceProfileId', () => {
     ['anthropic.claude-haiku-5-5', 'ap-southeast-2', 'au.anthropic.claude-haiku-5-5'],
     ['anthropic.claude-fable-5-1', 'us-west-2', 'us.anthropic.claude-fable-5-1'],
     ['anthropic.claude-fable-5-2', 'us-east-1', 'us.anthropic.claude-fable-5-2'],
+    ['anthropic.claude-opus-5-5', 'us-gov-west-1', 'us-gov.anthropic.claude-opus-5-5'],
+    ['anthropic.claude-sonnet-5-5', 'us-gov-east-1', 'us-gov.anthropic.claude-sonnet-5-5'],
   ])('routes %s from %s through %s', (model, region, profile) => {
     expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(profile)
   })

@@ -366,7 +366,7 @@ describe('a resource the resolved workspace does not hold', () => {
       )
     ).rejects.toMatchObject({
       message:
-        'Table not found (searched workspace ws_local, the workspace of profile "default"; pass -w <workspaceId> or set SIM_WORKSPACE to search another)',
+        'Table not found (searched workspace ws_local, the workspace of profile "default"; pass -w <id> or set SIM_WORKSPACE to search another)',
       status: 404,
       code: 'NOT_FOUND',
     })
@@ -384,7 +384,7 @@ describe('a resource the resolved workspace does not hold', () => {
       ])
     ).rejects.toMatchObject({
       message:
-        'Table not found (searched workspace ws_local, from SIM_WORKSPACE; pass -w <workspaceId> to search another)',
+        'Table not found (searched workspace ws_local, from SIM_WORKSPACE; pass -w <id> to search another)',
     })
   })
 

@@ -2768,6 +2768,7 @@
                           "provider": null,
                           "enabled": false,
                           "status": "disabled",
+                          "disabledReason": "consecutive_failures",
                           "failedCount": 100,
                           "lastFailedAt": "2026-08-09T18:04:11.000Z",
                           "nextRunAt": null,
@@ -2898,6 +2899,7 @@
                         "provider": null,
                         "enabled": true,
                         "status": "active",
+                        "disabledReason": null,
                         "failedCount": 0,
                         "lastFailedAt": "2026-08-09T18:04:11.000Z",
                         "nextRunAt": "2026-08-10T09:00:00.000Z",
@@ -3056,6 +3058,7 @@
                           "blockId": "blk_01J8ZK3QW4M6X2R9T7B5C0V4",
                           "enabled": true,
                           "status": "active",
+                          "disabledReason": null,
                           "failedCount": 0,
                           "lastFailedAt": null,
                           "nextRunAt": "2026-08-10T09:00:00.000Z",
@@ -5940,7 +5943,7 @@
       "get": {
         "operationId": "getWorkflowSource",
         "summary": "Get workflow source",
-        "description": "Read the saved draft as TypeScript source written against the workflow SDK, with its identity lock and its `base`. The lock binds each block key in the source to its stored id; `base` records the workflow, workspace, freshness fingerprint and block catalog the source was read at. The fingerprint ignores canvas positions, so moving blocks does not change it. Workspace resources such as tables and knowledge bases appear by their resource key: allocated from the resource's name the first time source names it, then never changed, so renaming the resource keeps its key. An id that matches no resource in the workspace prints as an unresolved reference. Function-block code goes to `functions/*` files unless `functionCode` is `inline`. A workflow too large to apply back as source (more than 2000 blocks or 2000 variables, over 4000000 bytes of files in all, or nested deeper than 200 levels) returns `413` naming the measured size. This read records no audit event. `HEAD` checks access as `GET` does and answers with no body, without reading the draft, so it never reports a too-large workflow. Returns `403` while workflows as code is not enabled.\n\nOAuth scope: `api:read`.",
+        "description": "Read the saved draft as TypeScript source written against the workflow SDK, with its identity lock and its `base`. The lock binds each block key in the source to its stored id; `base` records the workflow, workspace, freshness fingerprint and block catalog the source was read at. The fingerprint ignores canvas positions, so moving blocks does not change it. Workspace resources such as tables and knowledge bases appear by their resource key: allocated from the resource's name the first time source names it, then never changed, so renaming the resource keeps its key. An id that matches no resource in the workspace prints as an unresolved reference. Function-block code goes to `functions/*` files unless `functionCode` is `inline`. A workflow too large to apply back as source (more than 2000 blocks or 2000 variables, over 4000000 bytes of files in all, or nested deeper than 200 levels) returns `413` naming the measured size. This read records no audit event. `HEAD` checks access as `GET` does and answers with no body, without reading the draft, so it never reports a too-large workflow.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "workflows.source.read",
         "x-oauth-scope": "api:read",
         "tags": ["Workflows"],
@@ -6065,7 +6068,7 @@
       "post": {
         "operationId": "applyWorkflowSource",
         "summary": "Apply workflow source",
-        "description": "Write TypeScript workflow source to the saved draft in one all-or-nothing write. Send the files, lock and `base` from Get Workflow Source with your edits. Requires workspace write access. The live deployment is unchanged.\n\nThe server compiles the files and checks them against the same rules as canvas and operation edits. Any error returns `400` with `details.code` `SOURCE_REJECTED` and `details.diagnostics` (each with a file, line and column), and nothing is saved; a source over a size limit (`E_LIMIT_EXCEEDED`) gets the same body with `413`. A `409` means the draft changed since the source was read (`details.currentFingerprint`): get the source again, reapply the edit and retry. A rename onto a name another workflow in the folder took meanwhile returns `409` with `details.code` `SOURCE_NAME_TAKEN`. A `base.workflowId` that names another workflow is refused with `400` (`E_APPLY_WORKFLOW_MISMATCH`). Locked blocks cannot be changed from source. Unchanged blocks keep their ids and stored values, renamed blocks keep their ids, and existing blocks keep their canvas positions. Source that matches the draft returns `applied: false` without saving. The response re-prints the saved source with its new lock and `base`. `dry=true` runs every check without saving and answers `200` with the findings in `diagnostics`, a stale `base` included (`E_APPLY_STALE`). A request refused before the source is evaluated is refused on a dry run too: `400` for an invalid body, `413` for a body over the size limit, and `423` for a locked workflow or folder. Returns `403` while workflows as code is not enabled. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Write TypeScript workflow source to the saved draft in one all-or-nothing write. Send the files, lock and `base` from Get Workflow Source with your edits. Requires workspace write access. The live deployment is unchanged.\n\nThe server compiles the files and checks them against the same rules as canvas and operation edits. Any error returns `400` with `details.code` `SOURCE_REJECTED` and `details.diagnostics` (each with a file, line and column), and nothing is saved; a source over a size limit (`E_LIMIT_EXCEEDED`) gets the same body with `413`. A `409` means the draft changed since the source was read (`details.currentFingerprint`): get the source again, reapply the edit and retry. A rename onto a name another workflow in the folder took meanwhile returns `409` with `details.code` `SOURCE_NAME_TAKEN`. A `base.workflowId` that names another workflow is refused with `400` (`E_APPLY_WORKFLOW_MISMATCH`). Locked blocks cannot be changed from source. Unchanged blocks keep their ids and stored values, renamed blocks keep their ids, and existing blocks keep their canvas positions. Source that matches the draft returns `applied: false` and `wroteSourceMeta: false` without saving; source that changes only block names, order or comments returns `applied: false` with `wroteSourceMeta: true`, as those are saved. The response re-prints the saved source with its new lock and `base`. `dry=true` runs every check without saving and answers `200` with the findings in `diagnostics`, a stale `base` included (`E_APPLY_STALE`). A request refused before the source is evaluated is refused on a dry run too: `400` for an invalid body, `413` for a body over the size limit, and `423` for a locked workflow or folder. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "workflows.source.apply",
         "x-oauth-scope": "api:write",
         "tags": ["Workflows"],
@@ -6094,9 +6097,9 @@
             "name": "dry",
             "in": "query",
             "required": false,
-            "description": "Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed apply would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.",
+            "description": "Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed write would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.",
             "schema": {
-              "description": "Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed apply would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.",
+              "description": "Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed write would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.",
               "type": "boolean"
             }
           },
@@ -6104,9 +6107,9 @@
             "name": "allowDelete",
             "in": "query",
             "required": false,
-            "description": "Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them. Ignored when creating a workflow.",
+            "description": "Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them.",
             "schema": {
-              "description": "Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them. Ignored when creating a workflow.",
+              "description": "Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them.",
               "type": "boolean"
             }
           },
@@ -6192,6 +6195,7 @@
                         "dry": false,
                         "dryRun": false,
                         "applied": false,
+                        "wroteSourceMeta": false,
                         "diff": {
                           "noop": true,
                           "blocks": {
@@ -6285,7 +6289,7 @@
       "post": {
         "operationId": "planWorkflowSource",
         "summary": "Plan workflow source",
-        "description": "Report what Apply Workflow Source would do with this source, without writing: whether the draft changed since `base` (`E_APPLY_STALE`), the diff, and every finding, exactly as `dry=true` reports them, with `200`. A read: it needs only workspace read access, draws on the source-plan budget rather than the source-write budget (a server already running as many plans as it allows answers `429`), and records no audit or analytics event, so `sim workflows source status` never spends what an apply needs. `allowDelete=true` plans block and variable deletes instead of reporting `E_APPLY_BLOCK_DELETE` or `E_APPLY_VARIABLE_DELETE`. Returns `403` while workflows as code is not enabled. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Report what Apply Workflow Source would do with this source, without writing: whether the draft changed since `base` (`E_APPLY_STALE`), the diff, and every finding, exactly as `dry=true` reports them, with `200`. A read: it needs only workspace read access, draws on the source-plan budget rather than the source-write budget (a server already running as many plans as it allows answers `429`), and records no audit or analytics event, so `sim workflows source status` never spends what an apply needs. `allowDelete=true` plans block and variable deletes instead of reporting `E_APPLY_BLOCK_DELETE` or `E_APPLY_VARIABLE_DELETE`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "workflows.source.plan",
         "x-oauth-scope": "api:read",
         "tags": ["Workflows"],
@@ -6390,6 +6394,7 @@
                         "dry": true,
                         "dryRun": true,
                         "applied": false,
+                        "wroteSourceMeta": false,
                         "diff": {
                           "noop": true,
                           "blocks": {
@@ -6477,7 +6482,7 @@
       "post": {
         "operationId": "createWorkflowFromSource",
         "summary": "Create workflow from source",
-        "description": "Create a workflow from TypeScript workflow source in one all-or-nothing write. Requires workspace write access. The source is compiled and checked against the same rules as Apply Workflow Source; every block is new. Any error returns `400` with `details.code` `SOURCE_REJECTED` and `details.diagnostics` (each with a file, line and column), and nothing is created; a source over a size limit (`E_LIMIT_EXCEEDED`) gets the same body with `413`. The name defaults to the one in the source's `workflow('…')` call; a name already used in the folder returns `409` with `details.code` `SOURCE_NAME_TAKEN`. The response carries the new `workflowId` and the source re-printed from what was saved, with its lock and `base`, ready for the next apply. The workflow is not deployed. `dry=true` runs every check without creating anything and answers `200` with the findings in `diagnostics`. A request refused before the source is evaluated is refused on a dry run too: `400` for an invalid body, `404` for a missing folder, `413` for a body over the size limit, and `423` for a locked folder. A taken name is checked after the source compiles and answers `409` (`SOURCE_NAME_TAKEN`) on a dry run as on a create. Returns `403` while workflows as code is not enabled. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Create a workflow from TypeScript workflow source in one all-or-nothing write. Requires workspace write access. The source is compiled and checked against the same rules as Apply Workflow Source; every block is new. Any error returns `400` with `details.code` `SOURCE_REJECTED` and `details.diagnostics` (each with a file, line and column), and nothing is created; a source over a size limit (`E_LIMIT_EXCEEDED`) gets the same body with `413`. The name defaults to the one in the source's `workflow('…')` call; a name already used in the folder returns `409` with `details.code` `SOURCE_NAME_TAKEN`. A create answers `201` with the new `workflowId` and the source re-printed from what was saved, with its lock and `base`, ready for the next apply. The workflow is not deployed. `dry=true` runs every check without creating anything and answers `200` with the findings in `diagnostics`. A request refused before the source is evaluated is refused on a dry run too: `400` for an invalid body, `404` for a missing folder, `413` for a body over the size limit, and `423` for a locked folder. A taken name is checked after the source compiles and answers `409` (`SOURCE_NAME_TAKEN`) on a dry run as on a create. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "workflows.source.create",
         "x-oauth-scope": "api:write",
         "tags": ["Workflows"],
@@ -6506,19 +6511,9 @@
             "name": "dry",
             "in": "query",
             "required": false,
-            "description": "Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed apply would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.",
+            "description": "Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed write would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.",
             "schema": {
-              "description": "Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed apply would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.",
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "allowDelete",
-            "in": "query",
-            "required": false,
-            "description": "Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them. Ignored when creating a workflow.",
-            "schema": {
-              "description": "Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them. Ignored when creating a workflow.",
+              "description": "Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed write would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.",
               "type": "boolean"
             }
           },
@@ -6559,7 +6554,95 @@
         },
         "responses": {
           "200": {
-            "description": "The created (or evaluated) workflow.",
+            "description": "The evaluated workflow of a dry run; nothing was created.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateWorkflowFromSourceDryRunResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "workflowId": "3b1f7c92-8d4e-4a6b-9c0d-5e2f8a714b36",
+                        "workspaceId": "a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64",
+                        "dry": true,
+                        "dryRun": true,
+                        "applied": false,
+                        "wroteSourceMeta": false,
+                        "diff": {
+                          "noop": false,
+                          "blocks": {
+                            "added": [
+                              {
+                                "id": "a3f1c0b2-7a44-4c1d-9d3a-2b8e5f0a1c77",
+                                "key": "start",
+                                "type": "start_trigger"
+                              }
+                            ],
+                            "removed": [],
+                            "renamed": [],
+                            "modified": []
+                          },
+                          "edges": {
+                            "added": 0,
+                            "removed": 0
+                          },
+                          "variables": {
+                            "added": [],
+                            "removed": [],
+                            "renamed": [],
+                            "modified": []
+                          }
+                        },
+                        "diagnostics": [],
+                        "files": {
+                          "workflow.ts": "// @sim-sdk 1\nimport { trigger, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Support triage', () => {\n  const start = trigger.start('Start')\n})\n"
+                        },
+                        "lock": {
+                          "version": 1,
+                          "blocks": {
+                            "start": {
+                              "id": "a3f1c0b2-7a44-4c1d-9d3a-2b8e5f0a1c77",
+                              "parent": null,
+                              "ident": "start",
+                              "order": 0
+                            }
+                          },
+                          "variables": {}
+                        },
+                        "base": {
+                          "version": 1,
+                          "workflowId": "3b1f7c92-8d4e-4a6b-9c0d-5e2f8a714b36",
+                          "workspaceId": "a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64",
+                          "fingerprint": "sf1:9c1d4e7f0a3b6c9d2e5f8a1b4c7d0e3f6a9b2c5d8e1f4a7b0c3d6e9f2a5b8c1d",
+                          "catalogHash": "3f0c1a9e5b7d2c4f6a8e0b1d3c5f7a9e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a"
+                        },
+                        "mintedIds": {},
+                        "notes": [],
+                        "deployedVersion": null,
+                        "needsRedeployment": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The created workflow.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -6586,6 +6669,7 @@
                         "dry": false,
                         "dryRun": false,
                         "applied": true,
+                        "wroteSourceMeta": true,
                         "diff": {
                           "noop": false,
                           "blocks": {
@@ -6687,7 +6771,7 @@
       "get": {
         "operationId": "getSourceResources",
         "summary": "Get source resources",
-        "description": "List the workspace resources workflow source can name, each with the key source uses for it: tables with their columns, knowledge bases, saved credentials with their provider, workflows with their start-block inputs, workspace skills and custom tools, MCP servers with the tool names they list, and the names (never values) of the environment variables a run can read. A resource keeps its key when renamed; one that no source has named yet is given its key by this call. Each kind lists its oldest 1000 resources, and `truncated` says when there were more. Returns `403` while workflows as code is not enabled.\n\nOAuth scope: `api:read`.",
+        "description": "List the workspace resources workflow source can name: tables, knowledge bases, saved credentials, workflows, skills, custom tools and MCP servers by key, workspace files by path, and environment variable names. A resource keeps its key when renamed; one no source has named yet is given its key by this call. A section the caller's permission group withholds is listed empty, and `truncated` says when a kind had more than 1000.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "workflows.source.resources.read",
         "x-oauth-scope": "api:read",
         "tags": ["Workflows"],
@@ -6806,6 +6890,7 @@
                             "tools": ["create_issue", "list_issues"]
                           }
                         ],
+                        "files": ["contracts/acme.pdf"],
                         "env": ["CRM_KEY"],
                         "truncated": false
                       }
@@ -8799,7 +8884,7 @@
       "get": {
         "operationId": "getWorkspaceSource",
         "summary": "Get workspace source",
-        "description": "Read the workspace as a source directory: `secrets.ts` (secret names, never values) and `credentials.ts` (credential keys, never tokens), one declaration file per MCP server (`mcp/<key>.ts`), per deployment (`deployments/<workflow key>.ts`), per table (`tables/<key>.ts`), per custom tool (`tools/<key>.ts`, its code in `tools/<key>.js`) and per skill (`skills/<key>.md`), one folder per knowledge base (`knowledge/<key>/`, its settings beside its documents in `docs/`) and per workflow (`workflows/<key>/`, exactly as Get Workflow Source prints it, with its lock and base), every workspace file under `files/`, the binary files (workspace files and knowledge documents) listed by hash with an `href` to download each, and `base`, which binds each resource key to its id and records each resource's fingerprint. Each resource appears by its resource key: allocated from its name the first time source names it, then never changed. `kinds` narrows the read; the directory then manages only those kinds. A resource left out (too large to read as source, not readable by the caller, or past the directory's declaration or binary-file budget) is listed in `skipped` with why, and a kind holding more than 500 resources is left out with `E_LIMIT_EXCEEDED`. A table's rows are part of source only when its declaration opts in with `rows` (`tables/<key>.rows.jsonl`, at most 10000 rows each); environment values and credentials never are. This read records no audit event. Returns `403` while workflows as code is not enabled.\n\nOAuth scope: `api:read`.",
+        "description": "Read the workspace as a source directory: `secrets.ts` (secret names, never values) and `credentials.ts` (credential keys, never tokens), one declaration file per MCP server (`mcp/<key>.ts`), per deployment (`deployments/<workflow key>.ts`), per table (`tables/<key>.ts`), per custom tool (`tools/<key>.ts`, its code in `tools/<key>.js`) and per skill (`skills/<key>.md`), one folder per knowledge base (`knowledge/<key>/`, its settings beside its documents in `docs/`) and per workflow (`workflows/<key>/`, exactly as Get Workflow Source prints it, with its lock and base), every workspace file under `files/`, the binary files (workspace files and knowledge documents) listed by hash with an `href` to download each, and `base`, which binds each resource key to its id and records each resource's fingerprint. Each resource appears by its resource key: allocated from its name the first time source names it, then never changed. `kinds` narrows the read; the directory then manages only those kinds. A resource left out (too large to read as source, not readable by the caller, or past the directory's declaration or binary-file budget) is listed in `skipped` with why, and a kind holding more than 500 resources is left out with `E_LIMIT_EXCEEDED`. A table's rows are part of source only when its declaration opts in with `rows` (`tables/<key>.rows.jsonl`, at most 10000 rows each); environment values and credentials never are. This read records no audit event.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "workspaces.source.read",
         "x-oauth-scope": "api:read",
         "tags": ["Workflows"],
@@ -8926,7 +9011,7 @@
       "post": {
         "operationId": "applyWorkspaceSource",
         "summary": "Apply workspace source",
-        "description": "Apply a workspace source directory: create and update what it declares, in dependency order (custom tools, skills, tables, knowledge bases and files before the workflows that use them). Send the files of every managed kind, `kinds` (the kind folders the directory holds), the binary-file manifest (path, SHA-256 and size), and the `base` from Get Workspace Source. Binary bytes are staged first and the apply names them by hash: `sim workspaces source apply` stages them itself, and other clients find the ones the server lacks (Find Missing Workspace Source Blobs) and upload them to `POST /api/v2/workspaces/{workspaceId}/source/blobs`, a binary upload MCP clients cannot send. A directory without binary files needs no staging; a write whose bytes are not staged refuses the whole apply with `E_BLOB_MISSING` before anything is written, and a dry run lists those paths in `needBlobs`. Requires workspace write access.\n\nThe whole plan is checked and authorized before anything is written: any error returns `400` with `details.code` `SOURCE_REJECTED` and `details.diagnostics` (each with a file, line and column), and nothing is written. A resource changed on the server since the directory was read returns `409` (`SOURCE_STALE`); another apply still writing the workspace `409` (`SOURCE_BUSY`: nothing was written, apply again once it finished; a dry run never waits on one); a schema-locked table `423`; a directory over a size limit `413` (at most 500 resources per kind, 100 workflows and 1000 changes per apply). A resource, table column or option the directory no longer declares is deleted only with `options.allowDelete`; without it, deleting one the base records is refused, and a server resource the base never recorded is kept with a warning. Each change is written by the operation that owns it and audited by it; workflow, skill, secret and deployment changes follow use cases a workspace API key cannot call, so a workspace API key gets `E_APPLY_FORBIDDEN` for those kinds (narrow the apply with `options.only`). Writes commit one by one: a write that fails mid-apply answers `200` with `failed` and the changes written before it, and applying the same directory again continues. The response carries the files re-printed from what was saved and the next `base`. `dry=true` plans, checks and authorizes without writing and answers `200` with the findings in `diagnostics`. Returns `403` while workflows as code is not enabled.\n\nOAuth scope: `api:write`.",
+        "description": "Apply a workspace source directory: create and update what it declares, in dependency order (custom tools, skills, tables, knowledge bases and files before the workflows that use them). Send the files of every managed kind, `kinds` (the kind folders the directory holds), the binary-file manifest (path, SHA-256 and size), and the `base` from Get Workspace Source. Binary bytes are staged first and the apply names them by hash: `sim workspaces source apply` stages them itself, and other clients find the ones the server lacks (Find Missing Workspace Source Blobs) and upload them with Stage Workspace Source Blobs, a binary upload MCP clients cannot send. A directory without binary files needs no staging; a write whose bytes are not staged refuses the whole apply with `E_BLOB_MISSING` before anything is written, and a dry run lists those paths in `needBlobs`. Requires workspace write access.\n\nThe whole plan is checked and authorized before anything is written: any error returns `400` with `details.code` `SOURCE_REJECTED` and `details.diagnostics` (each with a file, line and column), and nothing is written. A resource changed on the server since the directory was read returns `409` (`SOURCE_STALE`); another apply still writing the workspace `409` (`SOURCE_BUSY`: nothing was written, apply again once it finished; a dry run never waits on one); a schema-locked table `423`; a directory over a size limit `413` (at most 500 resources per kind, 100 workflows and 1000 changes per apply). A caller already sending as many apply body bytes as one request may carry gets `429` with `Retry-After`; a body not fully received by its read deadline gets `408` (`BAD_REQUEST`) and should be retried. A resource, table column or option the directory no longer declares is deleted only with `options.allowDelete`; without it, deleting one the base records is refused, and a server resource the base never recorded is kept with a warning. Each change is written by the operation that owns it and audited by it; workflow, skill, secret and deployment changes follow use cases a workspace API key cannot call, so a workspace API key gets `E_APPLY_FORBIDDEN` for those kinds (narrow the apply with `options.only`). Writes commit one by one: a write that fails mid-apply answers `200` with `failed` and the changes written before it, and applying the same directory again continues. The response carries the files re-printed from what was saved and the next `base`. `dry=true` plans, checks and authorizes without writing and answers `200` with the findings in `diagnostics`.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "workspaces.source.apply",
         "x-oauth-scope": "api:write",
         "tags": ["Workflows"],
@@ -9126,7 +9211,7 @@
       "post": {
         "operationId": "planWorkspaceSource",
         "summary": "Plan workspace source",
-        "description": "Report what Apply Workspace Source would do with this directory, without writing: every planned change and finding, exactly as `dry=true` reports them (a resource changed on the server since the directory was read included). A read: it needs only workspace read access, draws on the source-plan budget, one unit per workflow folder it evaluates as an apply does, takes no apply lease or apply slot and records no audit event, so `sim workspaces source status` never spends the source-write budget or holds up an apply. A server already running as many plans as it allows answers `429`. Each change is still checked by the operation that owns it, so a change the caller may not write is reported as refused. The body is an apply body without `provenance`. Returns `403` while workflows as code is not enabled.\n\nOAuth scope: `api:read`.",
+        "description": "Report what Apply Workspace Source would do with this directory, without writing: every planned change and finding, exactly as `dry=true` reports them (a resource changed on the server since the directory was read included). A read: it needs only workspace read access, draws on the source-plan budget, one unit per workflow folder it evaluates as an apply does, takes no apply lease or apply slot and records no audit event, so `sim workspaces source status` never spends the source-write budget or holds up an apply. A server already running as many plans as it allows answers `429`, as does a caller already sending as many plan body bytes as one request may carry (both with `Retry-After`); a body not fully received by its read deadline gets `408` (`BAD_REQUEST`) and should be retried. Each change is still checked by the operation that owns it, so a change the caller may not write is reported as refused. The body is an apply body without `provenance`.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "workspaces.source.plan",
         "x-oauth-scope": "api:read",
         "tags": ["Workflows"],
@@ -9298,7 +9383,7 @@
       "post": {
         "operationId": "findMissingWorkspaceSourceBlobs",
         "summary": "Find missing workspace source blobs",
-        "description": "List which binary files of a workspace source directory the caller has not staged in this workspace, by SHA-256, so a client stages only those; an interrupted upload resumes without resending what is already staged. Asking renews nothing: staged bytes expire a day after they were last staged, and one that expires within the hour is listed as missing, so the client stages it again before applying. Staging is per caller (a person, or one workspace API key). Requires workspace write access. Returns `403` while workflows as code is not enabled.\n\nOAuth scope: `api:write`.",
+        "description": "List which binary files of a workspace source directory the caller has not staged in this workspace, by SHA-256, so a client stages only those; an interrupted upload resumes without resending what is already staged. Asking renews nothing: staged bytes expire a day after they were last staged, and one that expires within the hour is listed as missing, so the client stages it again before applying. Staging is per caller (a person, or one workspace API key). Requires workspace write access.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "workspaces.source.blobs.missing",
         "x-oauth-scope": "api:write",
         "tags": ["Workflows"],
@@ -9395,17 +9480,11 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
-          },
-          "423": {
-            "$ref": "#/components/responses/Locked"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -9423,7 +9502,7 @@
       "post": {
         "operationId": "stageWorkspaceSourceBlobs",
         "summary": "Stage workspace source blobs",
-        "description": "Stage the bytes of binary files (workspace files, knowledge documents) for a workspace source apply, as multipart form data: one file part per blob, its field name the SHA-256 of its bytes. At most 1000 files and 8000000 bytes per request, 10000000 bytes per file; a larger file goes in a request of its own. A body over 10001024 bytes answers `413` (`PAYLOAD_TOO_LARGE`) before it is read. A part whose bytes hash to another SHA-256 refuses the whole request (`400`), nothing staged. Staged files are scoped to the workspace and the caller, capped at 20000 files and 4000000000 bytes (`413` with `details.code` `SOURCE_STAGING_FULL` past either), count against the workspace payer's storage quota while held (`413` with `SOURCE_STAGING_FULL` past it) until an apply writes them into the workspace, and expire a day after they were last staged; asking for them or applying with them never renews them, and an apply does not remove them. Staging the same bytes again renews them, and once an apply wrote them makes them count against the quota again, so it can answer `SOURCE_STAGING_FULL` too. Requires workspace write access. Returns `403` while workflows as code is not enabled.\n\nOAuth scope: `api:write`.",
+        "description": "Stage the bytes of binary files (workspace files, knowledge documents) for a workspace source apply, as multipart form data: one file part per blob, its field name the SHA-256 of its bytes. At most 1000 files and 8000000 bytes per request, 10000000 bytes per file; a larger file goes in a request of its own. A body over 10001024 bytes answers `413` (`PAYLOAD_TOO_LARGE`) before it is read. A part whose bytes hash to another SHA-256 refuses the whole request (`400`), nothing staged. Staged files are scoped to the workspace and the caller, capped at 20000 files and 4000000000 bytes (`413` with `details.code` `SOURCE_STAGING_FULL` past either), count against the workspace payer's storage quota while held (`413` with `SOURCE_STAGING_FULL` past it) until an apply writes them into the workspace, and expire a day after they were last staged; asking for them or applying with them never renews them, and an apply does not remove them. Staging the same bytes again renews them, and once an apply wrote them makes them count against the quota again, so it can answer `SOURCE_STAGING_FULL` too. Requires workspace write access.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "workspaces.source.blobs.stage",
         "x-oauth-scope": "api:write",
         "tags": ["Workflows"],
@@ -9510,14 +9589,8 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
-          },
-          "423": {
-            "$ref": "#/components/responses/Locked"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -9932,8 +10005,7 @@
           "INTEGRATION_NOT_ALLOWED",
           "INSUFFICIENT_SCOPE",
           "READ_ONLY_API_KEY",
-          "SCIM_MANAGED_MEMBERSHIP",
-          "FEATURE_NOT_ENABLED"
+          "SCIM_MANAGED_MEMBERSHIP"
         ],
         "title": "Forbidden detail code",
         "description": "Stable cause code for an actionable `403` response."
@@ -15228,7 +15300,26 @@
           "status": {
             "type": "string",
             "enum": ["active", "disabled", "completed"],
-            "description": "`disabled` after a manual disable or an automatic one following repeated failures. `completed` applies only to schedules that have no runs left."
+            "description": "`disabled` after a manual disable or an automatic one, such as after repeated failures; `disabledReason` says why Sim disabled a schedule. `completed` applies only to schedules that have no runs left."
+          },
+          "disabledReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "consecutive_failures",
+                  "authentication_error",
+                  "authorization_error",
+                  "workflow_not_found",
+                  "invalid_schedule",
+                  "paid_plan_required"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why Sim turned a schedule off on its own: consecutive_failures, authentication_error, authorization_error, workflow_not_found, invalid_schedule, paid_plan_required. Null while the trigger is active or completed, when a person disabled it, and for non-schedules."
           },
           "failedCount": {
             "type": "integer",
@@ -15313,6 +15404,7 @@
           "provider",
           "enabled",
           "status",
+          "disabledReason",
           "failedCount",
           "lastFailedAt",
           "nextRunAt",
@@ -15360,6 +15452,7 @@
                 "provider": null,
                 "enabled": false,
                 "status": "disabled",
+                "disabledReason": "consecutive_failures",
                 "failedCount": 100,
                 "lastFailedAt": "2026-08-09T18:04:11.000Z",
                 "nextRunAt": null,
@@ -15393,6 +15486,7 @@
               "provider": null,
               "enabled": true,
               "status": "active",
+              "disabledReason": null,
               "failedCount": 0,
               "lastFailedAt": "2026-08-09T18:04:11.000Z",
               "nextRunAt": "2026-08-10T09:00:00.000Z",
@@ -15436,7 +15530,26 @@
           "status": {
             "type": "string",
             "enum": ["active", "disabled", "completed"],
-            "description": "`disabled` after a manual disable or an automatic one following repeated failures. `completed` applies only to schedules that have no runs left."
+            "description": "`disabled` after a manual disable or an automatic one, such as after repeated failures; `disabledReason` says why Sim disabled a schedule. `completed` applies only to schedules that have no runs left."
+          },
+          "disabledReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "consecutive_failures",
+                  "authentication_error",
+                  "authorization_error",
+                  "workflow_not_found",
+                  "invalid_schedule",
+                  "paid_plan_required"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why Sim turned a schedule off on its own: consecutive_failures, authentication_error, authorization_error, workflow_not_found, invalid_schedule, paid_plan_required. Null while the trigger is active or completed, when a person disabled it, and for non-schedules."
           },
           "failedCount": {
             "type": "integer",
@@ -15508,6 +15621,7 @@
           "blockId",
           "enabled",
           "status",
+          "disabledReason",
           "failedCount",
           "lastFailedAt",
           "nextRunAt",
@@ -15556,6 +15670,7 @@
                 "blockId": "blk_01J8ZK3QW4M6X2R9T7B5C0V4",
                 "enabled": true,
                 "status": "active",
+                "disabledReason": null,
                 "failedCount": 0,
                 "lastFailedAt": null,
                 "nextRunAt": "2026-08-10T09:00:00.000Z",
@@ -17923,7 +18038,7 @@
                             "description": "Enter the draft run through a runnable trigger."
                           },
                           "blockId": {
-                            "description": "Runnable trigger block to enter through. Omit only when the saved workflow has exactly one runnable trigger.",
+                            "description": "Runnable trigger block to enter through: its id, display name or reference key (the name lowercased, whitespace and dots removed). Omit only when the saved workflow has exactly one runnable trigger.",
                             "type": "string",
                             "minLength": 1
                           },
@@ -19795,6 +19910,8 @@
                         "E_EDGE_CYCLE",
                         "W_EDGE_CYCLE",
                         "W_BRANCH_UNWIRED",
+                        "W_BODY_UNWIRED",
+                        "W_GUARDRAILS_UNHANDLED",
                         "E_UNKNOWN_BUILDER",
                         "E_UNKNOWN_PARAM",
                         "E_FIXED_PARAM",
@@ -19845,9 +19962,9 @@
                         "E_SOURCE_META_DUPLICATE_IDENT",
                         "E_SOURCE_META_ANCHOR",
                         "E_CANON_LEGACY_NAME_COLLISION",
-                        "E_CANON_EDGE_SCOPE",
                         "W_CANON_RESERVED_NAME",
                         "W_CANON_DANGLING_EDGE",
+                        "W_CANON_EDGE_DROPPED",
                         "W_CANON_DANGLING_PARENT",
                         "W_CANON_RAW_HANDLE",
                         "W_CANON_UNKNOWN_BLOCK_TYPE",
@@ -20019,6 +20136,10 @@
               "applied": {
                 "type": "boolean",
                 "description": "True when the draft was written or the workflow renamed or redescribed; false on a dry run and on a no-op."
+              },
+              "wroteSourceMeta": {
+                "type": "boolean",
+                "description": "True when the source’s block names, order and comments were saved. With `applied: false`, the source changed only those, so it was saved although the graph did not change; false on a dry run and on a true no-op."
               },
               "diff": {
                 "type": "object",
@@ -20278,6 +20399,8 @@
                         "E_EDGE_CYCLE",
                         "W_EDGE_CYCLE",
                         "W_BRANCH_UNWIRED",
+                        "W_BODY_UNWIRED",
+                        "W_GUARDRAILS_UNHANDLED",
                         "E_UNKNOWN_BUILDER",
                         "E_UNKNOWN_PARAM",
                         "E_FIXED_PARAM",
@@ -20328,9 +20451,9 @@
                         "E_SOURCE_META_DUPLICATE_IDENT",
                         "E_SOURCE_META_ANCHOR",
                         "E_CANON_LEGACY_NAME_COLLISION",
-                        "E_CANON_EDGE_SCOPE",
                         "W_CANON_RESERVED_NAME",
                         "W_CANON_DANGLING_EDGE",
+                        "W_CANON_EDGE_DROPPED",
                         "W_CANON_DANGLING_PARENT",
                         "W_CANON_RAW_HANDLE",
                         "W_CANON_UNKNOWN_BLOCK_TYPE",
@@ -20687,6 +20810,7 @@
               "dry",
               "dryRun",
               "applied",
+              "wroteSourceMeta",
               "diff",
               "diagnostics",
               "files",
@@ -20713,6 +20837,7 @@
               "dry": false,
               "dryRun": false,
               "applied": false,
+              "wroteSourceMeta": false,
               "diff": {
                 "noop": true,
                 "blocks": {
@@ -21010,6 +21135,10 @@
                 "type": "boolean",
                 "description": "True when the draft was written or the workflow renamed or redescribed; false on a dry run and on a no-op."
               },
+              "wroteSourceMeta": {
+                "type": "boolean",
+                "description": "True when the source’s block names, order and comments were saved. With `applied: false`, the source changed only those, so it was saved although the graph did not change; false on a dry run and on a true no-op."
+              },
               "diff": {
                 "type": "object",
                 "properties": {
@@ -21268,6 +21397,8 @@
                         "E_EDGE_CYCLE",
                         "W_EDGE_CYCLE",
                         "W_BRANCH_UNWIRED",
+                        "W_BODY_UNWIRED",
+                        "W_GUARDRAILS_UNHANDLED",
                         "E_UNKNOWN_BUILDER",
                         "E_UNKNOWN_PARAM",
                         "E_FIXED_PARAM",
@@ -21318,9 +21449,9 @@
                         "E_SOURCE_META_DUPLICATE_IDENT",
                         "E_SOURCE_META_ANCHOR",
                         "E_CANON_LEGACY_NAME_COLLISION",
-                        "E_CANON_EDGE_SCOPE",
                         "W_CANON_RESERVED_NAME",
                         "W_CANON_DANGLING_EDGE",
+                        "W_CANON_EDGE_DROPPED",
                         "W_CANON_DANGLING_PARENT",
                         "W_CANON_RAW_HANDLE",
                         "W_CANON_UNKNOWN_BLOCK_TYPE",
@@ -21677,6 +21808,7 @@
               "dry",
               "dryRun",
               "applied",
+              "wroteSourceMeta",
               "diff",
               "diagnostics",
               "files",
@@ -21703,6 +21835,7 @@
               "dry": true,
               "dryRun": true,
               "applied": false,
+              "wroteSourceMeta": false,
               "diff": {
                 "noop": true,
                 "blocks": {
@@ -21949,7 +22082,7 @@
         "title": "Plan workflow source body",
         "description": "Edited source files with the lock and base they were read with."
       },
-      "CreateWorkflowFromSourceResponse": {
+      "CreateWorkflowFromSourceDryRunResponse": {
         "type": "object",
         "properties": {
           "data": {
@@ -21975,6 +22108,10 @@
               "applied": {
                 "type": "boolean",
                 "description": "True when the draft was written or the workflow renamed or redescribed; false on a dry run and on a no-op."
+              },
+              "wroteSourceMeta": {
+                "type": "boolean",
+                "description": "True when the source’s block names, order and comments were saved. With `applied: false`, the source changed only those, so it was saved although the graph did not change; false on a dry run and on a true no-op."
               },
               "diff": {
                 "type": "object",
@@ -22234,6 +22371,8 @@
                         "E_EDGE_CYCLE",
                         "W_EDGE_CYCLE",
                         "W_BRANCH_UNWIRED",
+                        "W_BODY_UNWIRED",
+                        "W_GUARDRAILS_UNHANDLED",
                         "E_UNKNOWN_BUILDER",
                         "E_UNKNOWN_PARAM",
                         "E_FIXED_PARAM",
@@ -22284,9 +22423,9 @@
                         "E_SOURCE_META_DUPLICATE_IDENT",
                         "E_SOURCE_META_ANCHOR",
                         "E_CANON_LEGACY_NAME_COLLISION",
-                        "E_CANON_EDGE_SCOPE",
                         "W_CANON_RESERVED_NAME",
                         "W_CANON_DANGLING_EDGE",
+                        "W_CANON_EDGE_DROPPED",
                         "W_CANON_DANGLING_PARENT",
                         "W_CANON_RAW_HANDLE",
                         "W_CANON_UNKNOWN_BLOCK_TYPE",
@@ -22643,6 +22782,791 @@
               "dry",
               "dryRun",
               "applied",
+              "wroteSourceMeta",
+              "diff",
+              "diagnostics",
+              "files",
+              "lock",
+              "base",
+              "mintedIds",
+              "notes",
+              "deployedVersion",
+              "needsRedeployment"
+            ],
+            "additionalProperties": false,
+            "description": "Response data."
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Create workflow from source dry run response",
+        "description": "What a create would store, and every finding; nothing was created.",
+        "examples": [
+          {
+            "data": {
+              "workflowId": "3b1f7c92-8d4e-4a6b-9c0d-5e2f8a714b36",
+              "workspaceId": "a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64",
+              "dry": true,
+              "dryRun": true,
+              "applied": false,
+              "wroteSourceMeta": false,
+              "diff": {
+                "noop": false,
+                "blocks": {
+                  "added": [
+                    {
+                      "id": "a3f1c0b2-7a44-4c1d-9d3a-2b8e5f0a1c77",
+                      "key": "start",
+                      "type": "start_trigger"
+                    }
+                  ],
+                  "removed": [],
+                  "renamed": [],
+                  "modified": []
+                },
+                "edges": {
+                  "added": 0,
+                  "removed": 0
+                },
+                "variables": {
+                  "added": [],
+                  "removed": [],
+                  "renamed": [],
+                  "modified": []
+                }
+              },
+              "diagnostics": [],
+              "files": {
+                "workflow.ts": "// @sim-sdk 1\nimport { trigger, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Support triage', () => {\n  const start = trigger.start('Start')\n})\n"
+              },
+              "lock": {
+                "version": 1,
+                "blocks": {
+                  "start": {
+                    "id": "a3f1c0b2-7a44-4c1d-9d3a-2b8e5f0a1c77",
+                    "parent": null,
+                    "ident": "start",
+                    "order": 0
+                  }
+                },
+                "variables": {}
+              },
+              "base": {
+                "version": 1,
+                "workflowId": "3b1f7c92-8d4e-4a6b-9c0d-5e2f8a714b36",
+                "workspaceId": "a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64",
+                "fingerprint": "sf1:9c1d4e7f0a3b6c9d2e5f8a1b4c7d0e3f6a9b2c5d8e1f4a7b0c3d6e9f2a5b8c1d",
+                "catalogHash": "3f0c1a9e5b7d2c4f6a8e0b1d3c5f7a9e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a"
+              },
+              "mintedIds": {},
+              "notes": [],
+              "deployedVersion": null,
+              "needsRedeployment": false
+            }
+          }
+        ]
+      },
+      "CreateWorkflowFromSourceResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "workflowId": {
+                "type": "string",
+                "description": "Workflow id."
+              },
+              "workspaceId": {
+                "type": "string",
+                "description": "Workspace id."
+              },
+              "dry": {
+                "type": "boolean",
+                "description": "True when nothing was written because `dry` was set."
+              },
+              "dryRun": {
+                "type": "boolean",
+                "deprecated": true,
+                "description": "Deprecated name of `dry`, always sent with the same value. Read `dry`."
+              },
+              "applied": {
+                "type": "boolean",
+                "description": "True when the draft was written or the workflow renamed or redescribed; false on a dry run and on a no-op."
+              },
+              "wroteSourceMeta": {
+                "type": "boolean",
+                "description": "True when the source’s block names, order and comments were saved. With `applied: false`, the source changed only those, so it was saved although the graph did not change; false on a dry run and on a true no-op."
+              },
+              "diff": {
+                "type": "object",
+                "properties": {
+                  "noop": {
+                    "type": "boolean",
+                    "description": "True when the source matches the saved draft."
+                  },
+                  "meta": {
+                    "description": "The workflow name and description fields the source changes.",
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["name", "description"]
+                    }
+                  },
+                  "blocks": {
+                    "type": "object",
+                    "properties": {
+                      "added": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "Stored block id."
+                            },
+                            "key": {
+                              "type": "string",
+                              "description": "Block key in the source."
+                            },
+                            "type": {
+                              "type": "string",
+                              "description": "Block type."
+                            }
+                          },
+                          "required": ["id", "key", "type"],
+                          "additionalProperties": false,
+                          "description": "An added or removed block by id, source key and type."
+                        },
+                        "description": "New blocks."
+                      },
+                      "removed": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "Stored block id."
+                            },
+                            "key": {
+                              "type": "string",
+                              "description": "Block key in the source."
+                            },
+                            "type": {
+                              "type": "string",
+                              "description": "Block type."
+                            }
+                          },
+                          "required": ["id", "key", "type"],
+                          "additionalProperties": false,
+                          "description": "An added or removed block by id, source key and type."
+                        },
+                        "description": "Deleted blocks."
+                      },
+                      "renamed": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "Stored block id; unchanged by the rename."
+                            },
+                            "from": {
+                              "type": "string",
+                              "description": "Previous key."
+                            },
+                            "to": {
+                              "type": "string",
+                              "description": "New key."
+                            }
+                          },
+                          "required": ["id", "from", "to"],
+                          "additionalProperties": false,
+                          "description": "A renamed block."
+                        },
+                        "description": "Renamed blocks; each keeps its id."
+                      },
+                      "modified": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "Stored block id."
+                            },
+                            "key": {
+                              "type": "string",
+                              "description": "Block key in the source."
+                            },
+                            "fields": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Changed fields, modes (`modes.<param>`) and attributes."
+                            },
+                            "reparented": {
+                              "description": "Moved into or out of a container.",
+                              "type": "boolean"
+                            }
+                          },
+                          "required": ["id", "key", "fields"],
+                          "additionalProperties": false,
+                          "description": "A changed block."
+                        },
+                        "description": "Changed blocks."
+                      }
+                    },
+                    "required": ["added", "removed", "renamed", "modified"],
+                    "additionalProperties": false,
+                    "description": "Block changes."
+                  },
+                  "edges": {
+                    "type": "object",
+                    "properties": {
+                      "added": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Connections added."
+                      },
+                      "removed": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Connections removed."
+                      }
+                    },
+                    "required": ["added", "removed"],
+                    "additionalProperties": false,
+                    "description": "Connection changes."
+                  },
+                  "variables": {
+                    "type": "object",
+                    "properties": {
+                      "added": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Variable keys added."
+                      },
+                      "removed": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Variable keys removed."
+                      },
+                      "renamed": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "description": "Former key."
+                            },
+                            "to": {
+                              "type": "string",
+                              "description": "New key."
+                            }
+                          },
+                          "required": ["from", "to"],
+                          "additionalProperties": false,
+                          "description": "A renamed variable."
+                        },
+                        "description": "Variables renamed; each keeps its id, so none is deleted."
+                      },
+                      "modified": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Variable keys changed."
+                      }
+                    },
+                    "required": ["added", "removed", "renamed", "modified"],
+                    "additionalProperties": false,
+                    "description": "Variable changes."
+                  }
+                },
+                "required": ["noop", "blocks", "edges", "variables"],
+                "additionalProperties": false,
+                "description": "What the apply changed, or would change on a dry run."
+              },
+              "diagnostics": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "E_SYNTAX",
+                        "E_SDK_HEADER",
+                        "E_SDK_MAJOR",
+                        "E_UNSUPPORTED_SYNTAX",
+                        "E_WORKFLOW_EXPORT",
+                        "E_LIMIT_EXCEEDED",
+                        "E_INVALID_CHARACTER",
+                        "E_NUMBER_NOT_FINITE",
+                        "W_NUMBER_PRECISION",
+                        "E_TOO_MANY_ERRORS",
+                        "I_FINDINGS_TRUNCATED",
+                        "E_DUPLICATE_NAME",
+                        "E_RESERVED_NAME",
+                        "E_KEY_OVERRIDE",
+                        "E_EMPTY_NAME",
+                        "E_LOOKALIKE_NAME",
+                        "W_LOOKALIKE_NAME",
+                        "W_SUSPICIOUS_CHARACTER",
+                        "E_NAME_NOT_LITERAL",
+                        "E_UNKNOWN_IDENTIFIER",
+                        "E_OUT_OF_SCOPE",
+                        "E_UNKNOWN_VARIABLE",
+                        "E_DUPLICATE_VARIABLE",
+                        "E_VARIABLE_NAME_MISMATCH",
+                        "E_INVALID_ENV_NAME",
+                        "W_ENV_UNKNOWN",
+                        "W_CHILD_INPUT_UNKNOWN",
+                        "W_CHILD_NO_START",
+                        "W_CHILD_RESULT_PATH",
+                        "E_UNKNOWN_SUBFLOW_PROPERTY",
+                        "W_FORWARD_REF",
+                        "W_REF_NOT_NORMALIZED",
+                        "E_REF_UNREPRESENTABLE",
+                        "W_REF_OUT_OF_SCOPE",
+                        "E_EDGE_SCOPE",
+                        "E_EDGE_NOTE",
+                        "E_TARGET_TRIGGER",
+                        "E_NO_DEFAULT_OUTPUT",
+                        "E_DUPLICATE_EDGE",
+                        "E_ERROR_PORT_UNSUPPORTED",
+                        "W_ERROR_PORT_STORED",
+                        "E_UNKNOWN_BRANCH",
+                        "E_DUPLICATE_BRANCH_KEY",
+                        "E_BRANCH_KEY_COLLIDES",
+                        "E_BRANCH_ELSE_LAST",
+                        "W_RAW_HANDLE",
+                        "W_SUBFLOW_HANDLE_SCOPE",
+                        "E_EDGE_CYCLE",
+                        "W_EDGE_CYCLE",
+                        "W_BRANCH_UNWIRED",
+                        "W_BODY_UNWIRED",
+                        "W_GUARDRAILS_UNHANDLED",
+                        "E_UNKNOWN_BUILDER",
+                        "E_UNKNOWN_PARAM",
+                        "E_FIXED_PARAM",
+                        "W_FIELD_NOT_APPLICABLE",
+                        "W_REQUIRED_MISSING",
+                        "W_UNKNOWN_OPTION",
+                        "E_UNKNOWN_OPERATION",
+                        "W_UNKNOWN_MODEL",
+                        "W_LEGACY_BLOCK_TYPE",
+                        "W_UNKNOWN_BLOCK_TYPE",
+                        "W_TYPE_NOT_ADDABLE",
+                        "I_SCHEDULE_UTC",
+                        "E_STORED_VALUE_MISSING",
+                        "W_VALUE_KIND",
+                        "W_OUT_OF_RANGE",
+                        "W_TABLE_FILTER_SHAPE",
+                        "W_LITERAL_SECRET",
+                        "W_SUBFLOW_COUNT",
+                        "W_UNKNOWN_OUTPUT_PATH",
+                        "W_OUTPUT_PATH_UNDECLARED",
+                        "W_JSON_REF_UNTYPED",
+                        "W_LOOP_CONDITION_SYNTAX",
+                        "E_CODE_FILE_MISSING",
+                        "E_CODE_FILE_PATH",
+                        "W_CODE_FILE_INLINED",
+                        "W_CODE_FILE_REF_SYNTAX",
+                        "W_CODE_FILE_REF_QUOTED",
+                        "W_UNRESOLVED_REF",
+                        "W_FORWARD_REF_LITERALIZED",
+                        "W_COMMENT_MOVED",
+                        "W_COMMENT_DROPPED",
+                        "E_LOCK_JSON",
+                        "E_LOCK_VERSION",
+                        "E_LOCK_SHAPE",
+                        "E_LOCK_UNKNOWN_FIELD",
+                        "E_LOCK_KEY",
+                        "E_LOCK_IDENT",
+                        "E_LOCK_DUPLICATE_IDENT",
+                        "E_LOCK_DUPLICATE_ID",
+                        "E_LOCK_PARENT",
+                        "E_LOCK_BRANCH",
+                        "E_LOCK_CODE_FILE_PATH",
+                        "E_SOURCE_META_JSON",
+                        "E_SOURCE_META_VERSION",
+                        "E_SOURCE_META_SHAPE",
+                        "E_SOURCE_META_UNKNOWN_FIELD",
+                        "E_SOURCE_META_IDENT",
+                        "E_SOURCE_META_DUPLICATE_IDENT",
+                        "E_SOURCE_META_ANCHOR",
+                        "E_CANON_LEGACY_NAME_COLLISION",
+                        "W_CANON_RESERVED_NAME",
+                        "W_CANON_DANGLING_EDGE",
+                        "W_CANON_EDGE_DROPPED",
+                        "W_CANON_DANGLING_PARENT",
+                        "W_CANON_RAW_HANDLE",
+                        "W_CANON_UNKNOWN_BLOCK_TYPE",
+                        "W_CANON_UNRESOLVED_ID",
+                        "W_CANON_TITLE_OVERRIDE",
+                        "W_CANON_SUBFLOW_REPAIRED",
+                        "W_CANON_SUBBLOCK_TYPE_DRIFT",
+                        "W_CANON_UNDECODABLE_JSON",
+                        "E_MAT_DUPLICATE_LOCK_ID",
+                        "E_MAT_UNKNOWN_RESOURCE",
+                        "E_MAT_UNKNOWN_VARIABLE",
+                        "W_MAT_DELETED_SINCE_PULL",
+                        "W_MAT_INFERRED_RENAME",
+                        "W_MAT_RETYPE_RECREATED",
+                        "W_MAT_LOCK_ID_CLAIMED",
+                        "I_MAT_NEEDS_LAYOUT",
+                        "E_APPLY_STALE",
+                        "E_APPLY_WORKFLOW_MISMATCH",
+                        "E_APPLY_LOCKED_BLOCK",
+                        "E_APPLY_TYPE_NOT_ADDABLE",
+                        "E_APPLY_INVALID_STATE",
+                        "E_APPLY_BLOCK_NOT_FOUND",
+                        "E_APPLY_INVALID_BLOCK_TYPE",
+                        "E_APPLY_BLOCK_NOT_ALLOWED",
+                        "E_APPLY_MODEL_NOT_ALLOWED",
+                        "E_APPLY_TOOL_NOT_ALLOWED",
+                        "E_APPLY_INVALID_EDGE_SOURCE",
+                        "E_APPLY_INVALID_EDGE_SCOPE",
+                        "E_APPLY_INVALID_SOURCE_HANDLE",
+                        "E_APPLY_INVALID_TARGET_HANDLE",
+                        "E_APPLY_INVALID_SUBBLOCK_FIELD",
+                        "E_APPLY_MISSING_REQUIRED_PARAMS",
+                        "E_APPLY_RETRY_NOT_SUPPORTED",
+                        "E_APPLY_DUPLICATE_TRIGGER",
+                        "E_APPLY_DUPLICATE_SINGLE_INSTANCE_BLOCK",
+                        "E_APPLY_DISABLED_ANCESTOR",
+                        "E_APPLY_CREDENTIAL_UNREACHABLE",
+                        "W_APPLY_CREDENTIAL_KEPT",
+                        "E_APPLY_SANDBOX_PLAN_REQUIRED",
+                        "W_APPLY_HOSTED_KEY_DROPPED",
+                        "W_APPLY_VALUE_NORMALIZED",
+                        "W_APPLY_TYPE_CHANGED",
+                        "W_APPLY_TRIGGER_REMOVED",
+                        "W_APPLY_CATALOG_MOVED",
+                        "W_APPLY_PROBABLE_RENAME",
+                        "E_APPLY_LINT",
+                        "E_APPLY_UNRESOLVED_REF",
+                        "E_APPLY_REF_OUT_OF_SCOPE",
+                        "E_APPLY_CODE_FILE_REF_SYNTAX",
+                        "E_APPLY_LOOP_CONDITION_SYNTAX",
+                        "W_APPLY_LINT",
+                        "W_TABLE_UNKNOWN_COLUMN",
+                        "E_APPLY_INVALID_SCHEDULE",
+                        "E_APPLY_BLOCK_DELETE",
+                        "E_APPLY_VARIABLE_DELETE",
+                        "E_NAME_TAKEN",
+                        "E_WORKFLOW_META_INVALID",
+                        "E_TYPE",
+                        "W_TYPES_UNCHECKED"
+                      ],
+                      "description": "Diagnostic code, e.g. `E_UNKNOWN_PARAM` or `E_APPLY_LOCKED_BLOCK`."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": ["error", "warning", "info"],
+                      "description": "Diagnostic severity."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What was found."
+                    },
+                    "hint": {
+                      "description": "How to address it.",
+                      "type": "string"
+                    },
+                    "blockKey": {
+                      "description": "Block the finding is about.",
+                      "type": "string"
+                    },
+                    "param": {
+                      "description": "Field the finding is about.",
+                      "type": "string"
+                    },
+                    "file": {
+                      "description": "Submitted file the finding is in.",
+                      "type": "string"
+                    },
+                    "line": {
+                      "description": "1-based line in `file`.",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "column": {
+                      "description": "1-based column in `file`.",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "endLine": {
+                      "description": "1-based line the finding ends on.",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "endColumn": {
+                      "description": "1-based column the finding ends at.",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "frame": {
+                      "description": "The source lines around the finding, with a caret row.",
+                      "type": "string"
+                    },
+                    "blockId": {
+                      "description": "Stored id of the block the finding is about.",
+                      "type": "string"
+                    },
+                    "path": {
+                      "description": "JSON Pointer into the lock, for a lock finding.",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "severity", "message"],
+                  "additionalProperties": false,
+                  "description": "A finding from applying workflow source, pinned to the submitted files."
+                },
+                "description": "Warnings, and on a dry run every error a commit would refuse."
+              },
+              "files": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "The source re-printed from what was saved, including any normalized values."
+              },
+              "lock": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "number",
+                    "const": 1,
+                    "description": "Lock format version."
+                  },
+                  "blocks": {
+                    "description": "Block key → identity.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Block id."
+                        },
+                        "parent": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Key of the enclosing loop or parallel, or null."
+                        },
+                        "branches": {
+                          "description": "Condition or router branch key → stored branch id.",
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        "items": {
+                          "description": "Per field, its id-bearing items (input format fields) in stored order.",
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "description": "Item name."
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "description": "Item id."
+                                }
+                              },
+                              "required": ["name", "id"],
+                              "additionalProperties": false,
+                              "description": "One id-bearing list item."
+                            }
+                          }
+                        },
+                        "ident": {
+                          "type": "string",
+                          "description": "The `const` name the block is printed as."
+                        },
+                        "order": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Declaration-order tie-break."
+                        },
+                        "layout": {
+                          "type": "object",
+                          "properties": {
+                            "x": {
+                              "type": "number",
+                              "description": "Canvas x position."
+                            },
+                            "y": {
+                              "type": "number",
+                              "description": "Canvas y position."
+                            },
+                            "w": {
+                              "description": "Container width.",
+                              "type": "number"
+                            },
+                            "h": {
+                              "description": "Container height.",
+                              "type": "number"
+                            },
+                            "height": {
+                              "description": "Stored block height.",
+                              "type": "number"
+                            },
+                            "horizontalHandles": {
+                              "description": "Handles on the left and right.",
+                              "type": "boolean"
+                            }
+                          },
+                          "required": ["x", "y"],
+                          "additionalProperties": {
+                            "description": "An `x-` extension field, kept verbatim."
+                          },
+                          "description": "Stored canvas geometry; applied only to new blocks."
+                        },
+                        "codeFile": {
+                          "description": "Path of the block’s function-code file.",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "parent", "ident", "order"],
+                      "additionalProperties": {
+                        "description": "An `x-` extension field, kept verbatim."
+                      },
+                      "description": "One block’s identity."
+                    }
+                  },
+                  "variables": {
+                    "description": "Variable key → variable id.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["version", "blocks", "variables"],
+                "additionalProperties": {
+                  "description": "An `x-` extension field, kept verbatim."
+                },
+                "description": "Identity sidecar (`.sim/lock.json`): binds the keys in the source to stored ids."
+              },
+              "base": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "number",
+                    "const": 1,
+                    "description": "Base format version."
+                  },
+                  "workflowId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Workflow the source was read from; an apply to another workflow is refused."
+                  },
+                  "workspaceId": {
+                    "type": "string",
+                    "description": "Workspace the workflow belongs to."
+                  },
+                  "fingerprint": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "Freshness token of the draft the source was read at: a hash of the canonical workflow and its ids. It ignores canvas positions, so moving blocks does not change it."
+                  },
+                  "catalogHash": {
+                    "type": "string",
+                    "description": "Hash of the block catalog the source was printed against."
+                  }
+                },
+                "required": ["version", "workflowId", "workspaceId", "fingerprint", "catalogHash"],
+                "additionalProperties": {
+                  "description": "An `x-` extension field, kept verbatim."
+                },
+                "description": "Where the saved (or, on a dry run, would-be) draft was read: the next apply’s `base`."
+              },
+              "mintedIds": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Block key → id for new blocks whose id was minted rather than taken from the lock."
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Non-fatal notes about the write."
+              },
+              "deployedVersion": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The live deployment version `needsRedeployment` compares the draft against, or null when the workflow is not deployed."
+              },
+              "needsRedeployment": {
+                "type": "boolean",
+                "description": "Whether the draft now differs from the live deployment; apply never deploys. False when nothing is deployed, so read it beside `deployedVersion`."
+              }
+            },
+            "required": [
+              "workflowId",
+              "workspaceId",
+              "dry",
+              "dryRun",
+              "applied",
+              "wroteSourceMeta",
               "diff",
               "diagnostics",
               "files",
@@ -22660,7 +23584,7 @@
         "required": ["data"],
         "additionalProperties": false,
         "title": "Create workflow from source response",
-        "description": "The outcome, with the source re-printed from the saved workflow.",
+        "description": "The created workflow, with the source re-printed from what was saved.",
         "examples": [
           {
             "data": {
@@ -22669,6 +23593,7 @@
               "dry": false,
               "dryRun": false,
               "applied": true,
+              "wroteSourceMeta": true,
               "diff": {
                 "noop": false,
                 "blocks": {
@@ -23044,16 +23969,23 @@
                 },
                 "description": "MCP servers, oldest first."
               },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Workspace files by folder path and name (`docs/report.pdf`), each named in source as `file('docs/report.pdf')`, oldest upload first."
+              },
               "env": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 },
-                "description": "Environment variable names a run can read as `env.NAME`: the workspace secrets and, for a user, their personal ones. Never values."
+                "description": "Environment variable names a run can read as `env.NAME`: the workspace secrets and, for a user, their personal ones. Never values, and empty for a workspace API key."
               },
               "truncated": {
                 "type": "boolean",
-                "description": "True when a kind had more than 1000 resources; only the oldest 1000 of that kind are listed."
+                "description": "True when a kind had more than 1000 resources; only the oldest 1000 of that kind are listed. Environment variable names are never capped."
               }
             },
             "required": [
@@ -23065,6 +23997,7 @@
               "skills",
               "customTools",
               "mcpServers",
+              "files",
               "env",
               "truncated"
             ],
@@ -23148,6 +24081,7 @@
                   "tools": ["create_issue", "list_issues"]
                 }
               ],
+              "files": ["contracts/acme.pdf"],
               "env": ["CRM_KEY"],
               "truncated": false
             }
@@ -27241,6 +28175,7 @@
                         "W_TABLE_COLUMN_RENAMED_IN_USE",
                         "E_WORKFLOW_FILES_MISSING",
                         "E_WORKFLOW_FOLDER_COPIED",
+                        "E_WORKFLOW_RENAMED_IN_USE",
                         "W_UNDECLARED",
                         "W_BASE_OTHER_WORKSPACE",
                         "W_PROMOTE_TARGET_DELETED",
@@ -27302,6 +28237,8 @@
                         "E_EDGE_CYCLE",
                         "W_EDGE_CYCLE",
                         "W_BRANCH_UNWIRED",
+                        "W_BODY_UNWIRED",
+                        "W_GUARDRAILS_UNHANDLED",
                         "E_UNKNOWN_BUILDER",
                         "E_UNKNOWN_PARAM",
                         "E_FIXED_PARAM",
@@ -27352,9 +28289,9 @@
                         "E_SOURCE_META_DUPLICATE_IDENT",
                         "E_SOURCE_META_ANCHOR",
                         "E_CANON_LEGACY_NAME_COLLISION",
-                        "E_CANON_EDGE_SCOPE",
                         "W_CANON_RESERVED_NAME",
                         "W_CANON_DANGLING_EDGE",
+                        "W_CANON_EDGE_DROPPED",
                         "W_CANON_DANGLING_PARENT",
                         "W_CANON_RAW_HANDLE",
                         "W_CANON_UNKNOWN_BLOCK_TYPE",
@@ -27833,6 +28770,7 @@
                       "W_TABLE_COLUMN_RENAMED_IN_USE",
                       "E_WORKFLOW_FILES_MISSING",
                       "E_WORKFLOW_FOLDER_COPIED",
+                      "E_WORKFLOW_RENAMED_IN_USE",
                       "W_UNDECLARED",
                       "W_BASE_OTHER_WORKSPACE",
                       "W_PROMOTE_TARGET_DELETED",
@@ -27894,6 +28832,8 @@
                       "E_EDGE_CYCLE",
                       "W_EDGE_CYCLE",
                       "W_BRANCH_UNWIRED",
+                      "W_BODY_UNWIRED",
+                      "W_GUARDRAILS_UNHANDLED",
                       "E_UNKNOWN_BUILDER",
                       "E_UNKNOWN_PARAM",
                       "E_FIXED_PARAM",
@@ -27944,9 +28884,9 @@
                       "E_SOURCE_META_DUPLICATE_IDENT",
                       "E_SOURCE_META_ANCHOR",
                       "E_CANON_LEGACY_NAME_COLLISION",
-                      "E_CANON_EDGE_SCOPE",
                       "W_CANON_RESERVED_NAME",
                       "W_CANON_DANGLING_EDGE",
+                      "W_CANON_EDGE_DROPPED",
                       "W_CANON_DANGLING_PARENT",
                       "W_CANON_RAW_HANDLE",
                       "W_CANON_UNKNOWN_BLOCK_TYPE",
@@ -28250,6 +29190,7 @@
                         "W_TABLE_COLUMN_RENAMED_IN_USE",
                         "E_WORKFLOW_FILES_MISSING",
                         "E_WORKFLOW_FOLDER_COPIED",
+                        "E_WORKFLOW_RENAMED_IN_USE",
                         "W_UNDECLARED",
                         "W_BASE_OTHER_WORKSPACE",
                         "W_PROMOTE_TARGET_DELETED",
@@ -28311,6 +29252,8 @@
                         "E_EDGE_CYCLE",
                         "W_EDGE_CYCLE",
                         "W_BRANCH_UNWIRED",
+                        "W_BODY_UNWIRED",
+                        "W_GUARDRAILS_UNHANDLED",
                         "E_UNKNOWN_BUILDER",
                         "E_UNKNOWN_PARAM",
                         "E_FIXED_PARAM",
@@ -28361,9 +29304,9 @@
                         "E_SOURCE_META_DUPLICATE_IDENT",
                         "E_SOURCE_META_ANCHOR",
                         "E_CANON_LEGACY_NAME_COLLISION",
-                        "E_CANON_EDGE_SCOPE",
                         "W_CANON_RESERVED_NAME",
                         "W_CANON_DANGLING_EDGE",
+                        "W_CANON_EDGE_DROPPED",
                         "W_CANON_DANGLING_PARENT",
                         "W_CANON_RAW_HANDLE",
                         "W_CANON_UNKNOWN_BLOCK_TYPE",
@@ -28576,7 +29519,7 @@
             "description": "Directory path → text for every managed kind: declarations (`tables/leads.ts`) and workflow folders (`workflows/ingest/workflow.ts`, `functions/*`, `.sim/lock.json`, `.sim/base.json`). A workflow folder sent with only its `.sim/base.json` is unchanged."
           },
           "blobs": {
-            "description": "Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them to `POST /api/v2/workspaces/{workspaceId}/source/blobs` (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.",
+            "description": "Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them with Stage Workspace Source Blobs (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.",
             "maxItems": 20000,
             "type": "array",
             "items": {
@@ -29124,6 +30067,7 @@
                       "W_TABLE_COLUMN_RENAMED_IN_USE",
                       "E_WORKFLOW_FILES_MISSING",
                       "E_WORKFLOW_FOLDER_COPIED",
+                      "E_WORKFLOW_RENAMED_IN_USE",
                       "W_UNDECLARED",
                       "W_BASE_OTHER_WORKSPACE",
                       "W_PROMOTE_TARGET_DELETED",
@@ -29185,6 +30129,8 @@
                       "E_EDGE_CYCLE",
                       "W_EDGE_CYCLE",
                       "W_BRANCH_UNWIRED",
+                      "W_BODY_UNWIRED",
+                      "W_GUARDRAILS_UNHANDLED",
                       "E_UNKNOWN_BUILDER",
                       "E_UNKNOWN_PARAM",
                       "E_FIXED_PARAM",
@@ -29235,9 +30181,9 @@
                       "E_SOURCE_META_DUPLICATE_IDENT",
                       "E_SOURCE_META_ANCHOR",
                       "E_CANON_LEGACY_NAME_COLLISION",
-                      "E_CANON_EDGE_SCOPE",
                       "W_CANON_RESERVED_NAME",
                       "W_CANON_DANGLING_EDGE",
+                      "W_CANON_EDGE_DROPPED",
                       "W_CANON_DANGLING_PARENT",
                       "W_CANON_RAW_HANDLE",
                       "W_CANON_UNKNOWN_BLOCK_TYPE",
@@ -29541,6 +30487,7 @@
                         "W_TABLE_COLUMN_RENAMED_IN_USE",
                         "E_WORKFLOW_FILES_MISSING",
                         "E_WORKFLOW_FOLDER_COPIED",
+                        "E_WORKFLOW_RENAMED_IN_USE",
                         "W_UNDECLARED",
                         "W_BASE_OTHER_WORKSPACE",
                         "W_PROMOTE_TARGET_DELETED",
@@ -29602,6 +30549,8 @@
                         "E_EDGE_CYCLE",
                         "W_EDGE_CYCLE",
                         "W_BRANCH_UNWIRED",
+                        "W_BODY_UNWIRED",
+                        "W_GUARDRAILS_UNHANDLED",
                         "E_UNKNOWN_BUILDER",
                         "E_UNKNOWN_PARAM",
                         "E_FIXED_PARAM",
@@ -29652,9 +30601,9 @@
                         "E_SOURCE_META_DUPLICATE_IDENT",
                         "E_SOURCE_META_ANCHOR",
                         "E_CANON_LEGACY_NAME_COLLISION",
-                        "E_CANON_EDGE_SCOPE",
                         "W_CANON_RESERVED_NAME",
                         "W_CANON_DANGLING_EDGE",
+                        "W_CANON_EDGE_DROPPED",
                         "W_CANON_DANGLING_PARENT",
                         "W_CANON_RAW_HANDLE",
                         "W_CANON_UNKNOWN_BLOCK_TYPE",
@@ -29867,7 +30816,7 @@
             "description": "Directory path → text for every managed kind: declarations (`tables/leads.ts`) and workflow folders (`workflows/ingest/workflow.ts`, `functions/*`, `.sim/lock.json`, `.sim/base.json`). A workflow folder sent with only its `.sim/base.json` is unchanged."
           },
           "blobs": {
-            "description": "Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them to `POST /api/v2/workspaces/{workspaceId}/source/blobs` (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.",
+            "description": "Binary files by path, with the SHA-256 and size of their bytes. Their bytes must be staged first: `sim workspaces source apply` stages them, or upload them with Stage Workspace Source Blobs (not available over MCP). An apply with any missing is refused with `E_BLOB_MISSING` and writes nothing.",
             "maxItems": 20000,
             "type": "array",
             "items": {

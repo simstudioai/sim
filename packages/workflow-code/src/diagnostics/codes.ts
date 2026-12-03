@@ -174,7 +174,8 @@ const COMPILE_EDGE_CODES = [
   'W_SUBFLOW_HANDLE_SCOPE',
   /**
    * Wiring that closes a cycle among enabled blocks (a self-loop included). The executor makes each
-   * block wait for every incoming edge, so no block on a cycle ever runs; repeat work with loop().
+   * block wait for every incoming edge, so no block on a cycle ever runs; repeat work with
+   * loop.forEach()/loop.for() or parallel().
    */
   'E_EDGE_CYCLE',
   /**
@@ -187,6 +188,17 @@ const COMPILE_EDGE_CODES = [
    * stored workflow already leaves unwired is not reported.
    */
   'W_BRANCH_UNWIRED',
+  /**
+   * A loop or parallel with blocks inside but no edge from its start (`p.to(...)`): the executor
+   * runs only the body blocks its start reaches, so a run that reaches the container fails.
+   */
+  'W_BODY_UNWIRED',
+  /**
+   * A guardrails block no error edge leaves: a failed check leaves only through the error port, so
+   * the run ends there with no output. A block the stored workflow already holds without one is
+   * not reported.
+   */
+  'W_GUARDRAILS_UNHANDLED',
 ] as const
 
 /** Checks against the block catalog. */
@@ -398,12 +410,15 @@ export type SourceMetaDiagnosticCode = (typeof SOURCE_META_DIAGNOSTIC_CODES)[num
 const CANONICALIZE_DIAGNOSTIC_CODES = [
   /** Two stored names normalize to one key; the loser is keyed `key~n`. */
   'E_CANON_LEGACY_NAME_COLLISION',
-  /** A stored edge crosses subflow scopes (`getWorkflowEdgeScopeDropReason`). */
-  'E_CANON_EDGE_SCOPE',
   /** A stored block name normalizes to a reserved prefix (`loop`, `parallel`, `variable`). */
   'W_CANON_RESERVED_NAME',
   /** An edge whose source or target block does not exist; dropped. */
   'W_CANON_DANGLING_EDGE',
+  /**
+   * An edge every save drops (`validateEdges`): to or from a note, into a trigger, or across a
+   * loop or parallel boundary. Left out of the model; the next write removes it.
+   */
+  'W_CANON_EDGE_DROPPED',
   /**
    * A block whose `data.parentId` names no stored block. It is placed at the root and the raw
    * `parentId` is kept under `extra`, so nothing is lost.

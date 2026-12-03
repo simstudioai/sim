@@ -149,6 +149,7 @@ export const ENTITLEMENTS = {
   changelog: "changelog",
   workflowCode: "workflow-code",
   people: "people",
+  myActivity: "my-activity",
 } as const;
 export type Entitlement = (typeof ENTITLEMENTS)[keyof typeof ENTITLEMENTS];
 export const Entitlements = z.array(z.string().min(1).max(64)).max(32);

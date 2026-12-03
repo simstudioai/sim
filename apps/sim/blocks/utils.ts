@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import { toError } from '@sim/utils/errors'
 import { SimAutoIcon } from '@/components/icons'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -28,6 +29,7 @@ import {
   orderModelIdsByReleaseDate,
   SIM_AUTO_MODEL_ID,
 } from '@/providers/models'
+import { getOpenModelPresentation } from '@/providers/open-models'
 import { isPiSupportedModel } from '@/providers/pi-providers'
 import { ToolCallParamsError } from '@/providers/tool-params-error'
 import type { ProviderId } from '@/providers/types'
@@ -273,6 +275,45 @@ export const MODEL_OPTION_SOURCES: ReadonlyMap<unknown, { auto: boolean }> = new
   [getModelOptionsWithAuto, { auto: true }],
 ])
 
+/**
+ * A model picker option. `label` stays the exact model id, which is what the block catalog
+ * publishes; an open model that several providers serve adds a readable `displayLabel`, a
+ * `detail` naming the host, and `searchTerms` for the lab and host, which only pickers read.
+ * The option order is the published order too, so pickers cluster an open model's hosts
+ * themselves (`clusterOpenModelHosts`).
+ */
+interface ModelOption {
+  label: string
+  id: string
+  icon?: ComponentType<{ className?: string }>
+  displayLabel?: string
+  detail?: string
+  searchTerms?: readonly string[]
+}
+
+/** Whether a sub-block is a model field whose options offer Auto (Agent, Router, Evaluator). */
+export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>): boolean {
+  return (
+    subBlock.id === 'model' &&
+    (subBlock.options === getAgentModelOptions || subBlock.options === getModelOptionsWithAuto)
+  )
+}
+
+/**
+ * The models a new block's model field starts on, most preferred first: Auto on hosted Sim
+ * where the field offers it, then the field's declared default. A caller takes the first one
+ * the workspace's permission group allows, so a group that denies Auto still gets a model.
+ * Self-hosted deployments have no Auto, so they keep the declared default.
+ */
+export function getModelFieldDefaults(
+  subBlock: Pick<SubBlockConfig, 'id' | 'options' | 'defaultValue'>
+): string[] {
+  const declared = typeof subBlock.defaultValue === 'string' ? [subBlock.defaultValue] : []
+  return getDeploymentShape().hosted && offersAutoModel(subBlock)
+    ? [SIM_AUTO_MODEL_ID, ...declared]
+    : declared
+}
+
 function buildModelOptions({
   includeEvaluation,
   includeAuto,
@@ -304,7 +345,7 @@ function buildModelOptions({
     ])
   )
 
-  const options = allModels
+  const options: ModelOption[] = allModels
     .filter(
       (model) =>
         getModelSunsetStatus(model) !== 'deprecated' &&
@@ -312,14 +353,23 @@ function buildModelOptions({
     )
     .map((model) => {
       const icon = getProviderIcon(model)
-      return { label: model, id: model, ...(icon && { icon }) }
+      const openModel = getOpenModelPresentation(model)
+      return {
+        label: model,
+        id: model,
+        ...(icon && { icon }),
+        ...(openModel && {
+          displayLabel: openModel.name,
+          detail: openModel.host,
+          searchTerms: openModel.searchTerms,
+        }),
+      }
     })
 
-  // Hosted-only automatic model. Deliberately LAST in the list (limited
-  // visibility for the initial release): available to anyone who scrolls or
-  // searches for it, but never the first thing the dropdown offers.
+  // Hosted-only automatic model, and the default for new blocks there, so it
+  // leads the list.
   if (includeAuto && getDeploymentShape().hosted) {
-    options.push({ label: 'Auto', id: SIM_AUTO_MODEL_ID, icon: SimAutoIcon })
+    options.unshift({ label: 'Auto', id: SIM_AUTO_MODEL_ID, icon: SimAutoIcon })
   }
 
   return options

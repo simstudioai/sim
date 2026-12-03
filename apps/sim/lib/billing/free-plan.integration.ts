@@ -30,6 +30,7 @@ import { generateAudioServerTool } from '@/lib/mothership/tools/server/media/gen
 import { generateVideoServerTool } from '@/lib/mothership/tools/server/media/generate-video'
 import { applyScheduleRunFailureUpdate } from '@/background/schedule-execution'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+import { MAX_CONSECUTIVE_FAILURES } from '@/triggers/constants'
 
 const {
   stripeStub,
@@ -159,7 +160,7 @@ function trialWillEnd(stripeSubscriptionId: string, status = 'trialing'): TrialE
   return subscription
 }
 
-async function addClaimedSchedule() {
+async function addClaimedSchedule(failedCount = 0) {
   const id = generateId()
   const claimedAt = new Date()
   await db.insert(workflowSchedule).values({
@@ -167,7 +168,7 @@ async function addClaimedSchedule() {
     triggerType: 'schedule',
     cronExpression: '*/5 * * * *',
     status: 'active',
-    failedCount: 0,
+    failedCount,
     lastQueuedAt: claimedAt,
     nextRunAt: claimedAt,
   })
@@ -177,7 +178,11 @@ async function addClaimedSchedule() {
 
 async function readSchedule(id: string) {
   const [row] = await db
-    .select({ status: workflowSchedule.status, failedCount: workflowSchedule.failedCount })
+    .select({
+      status: workflowSchedule.status,
+      failedCount: workflowSchedule.failedCount,
+      disabledReason: workflowSchedule.disabledReason,
+    })
     .from(workflowSchedule)
     .where(eq(workflowSchedule.id, id))
   return row
@@ -312,7 +317,10 @@ describe('applyScheduleRunFailureUpdate', () => {
     })
 
     expect(result.disabled).toBe(true)
-    expect((await readSchedule(schedule.id))?.status).toBe('disabled')
+    expect(await readSchedule(schedule.id)).toMatchObject({
+      status: 'disabled',
+      disabledReason: 'paid_plan_required',
+    })
     expect(mockNotifyScheduleAutoDisabled).toHaveBeenCalledWith(
       expect.objectContaining({ scheduleId: schedule.id, reason: 'paid_plan_required' })
     )
@@ -332,8 +340,36 @@ describe('applyScheduleRunFailureUpdate', () => {
     })
 
     expect(result.disabled).toBe(false)
-    expect(await readSchedule(schedule.id)).toEqual({ status: 'active', failedCount: 1 })
+    expect(await readSchedule(schedule.id)).toEqual({
+      status: 'active',
+      failedCount: 1,
+      disabledReason: null,
+    })
     expect(mockNotifyScheduleAutoDisabled).not.toHaveBeenCalled()
+  })
+
+  it('records the consecutive-failure reason on the failure that reaches the limit', async () => {
+    const schedule = await addClaimedSchedule(MAX_CONSECUTIVE_FAILURES - 1)
+
+    const result = await applyScheduleRunFailureUpdate({
+      scheduleId: schedule.id,
+      now: new Date(),
+      nextRunAt: new Date(Date.now() + 300_000),
+      expectedLastQueuedAt: schedule.claimedAt,
+      requestId: generateId(),
+      context: 'test',
+      failureMessage: 'Request timed out',
+    })
+
+    expect(result.disabled).toBe(true)
+    expect(await readSchedule(schedule.id)).toEqual({
+      status: 'disabled',
+      failedCount: MAX_CONSECUTIVE_FAILURES,
+      disabledReason: 'consecutive_failures',
+    })
+    expect(mockNotifyScheduleAutoDisabled).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ scheduleId: schedule.id, reason: 'consecutive_failures' })
+    )
   })
 })
 
@@ -448,6 +484,69 @@ describe('endProTrial', () => {
 
     await expect(endProTrial.execute({ principal: asSession(userId), input: {} })).rejects.toThrow(
       'Your card could not be charged'
+    )
+  })
+
+  it.each([
+    {
+      label: "a subscription past Stripe's daily invoice limit",
+      refusal: new Stripe.errors.StripeInvalidRequestError({
+        type: 'invalid_request_error',
+        code: 'rate_limit',
+        message: 'You have exceeded the daily invoice limit for this subscription.',
+      }),
+    },
+    {
+      label: 'a Stripe rate limit',
+      refusal: new Stripe.errors.StripeRateLimitError({
+        type: 'rate_limit_error',
+        message: 'Too many requests hit the API too quickly.',
+      }),
+    },
+  ])('reports $label as a payer error and keeps the trial', async ({ refusal }) => {
+    const userId = await createUser()
+    await addSubscription(userId, 'trialing')
+    stripeStub.subscriptions.update.mockRejectedValueOnce(refusal)
+
+    await expect(
+      endProTrial.execute({ principal: asSession(userId), input: {} })
+    ).rejects.toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('trial keeps running'),
+    })
+  })
+
+  it('asks for a different card when the charge is too large for this one', async () => {
+    const userId = await createUser()
+    await addSubscription(userId, 'trialing')
+    stripeStub.subscriptions.update.mockRejectedValueOnce(
+      new Stripe.errors.StripeInvalidRequestError({
+        type: 'invalid_request_error',
+        code: 'amount_too_large',
+        message: 'Amount must be no more than the currency maximum.',
+      })
+    )
+
+    await expect(
+      endProTrial.execute({ principal: asSession(userId), input: {} })
+    ).rejects.toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('different card'),
+    })
+  })
+
+  it('still fails on a Stripe request fault that is not a refusal', async () => {
+    const userId = await createUser()
+    await addSubscription(userId, 'trialing')
+    const fault = new Stripe.errors.StripeInvalidRequestError({
+      type: 'invalid_request_error',
+      code: 'resource_missing',
+      message: 'No such subscription.',
+    })
+    stripeStub.subscriptions.update.mockRejectedValueOnce(fault)
+
+    await expect(endProTrial.execute({ principal: asSession(userId), input: {} })).rejects.toBe(
+      fault
     )
   })
 

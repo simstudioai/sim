@@ -19,7 +19,7 @@ import { type RunPause, runPauseOf } from '@/lib/workflows/executor/run-pause'
 import { createStreamingResponse } from '@/lib/workflows/streaming/streaming'
 import { executeResumeJob, type ResumeExecutionPayload } from '@/background/resume-execution'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
-import type { ExecutionResult } from '@/executor/types'
+import type { ExecutionResult, ExecutionResumer } from '@/executor/types'
 import {
   classifyExecutionError,
   hasExecutionResult,
@@ -54,6 +54,8 @@ export interface ExecuteResumeWorkflowOptions {
   contextId: string
   workspaceId: string
   userId: string
+  /** The caller resuming the run, recorded so operations acting as the run's person can refuse another. */
+  resumedBy: ExecutionResumer
   resumeInput: unknown
   isApiCaller: boolean
   /** `legacy` polls async resumes by job id; `v2` derives the job id from the resume entry so a retried dispatch is deduplicated. */
@@ -168,6 +170,7 @@ export async function executeResumeWorkflow({
   contextId,
   workspaceId,
   userId,
+  resumedBy,
   resumeInput,
   isApiCaller,
   pollingSurface,
@@ -258,6 +261,7 @@ export async function executeResumeWorkflow({
       contextId,
       resumeInput,
       userId,
+      resumedBy,
       allowedPauseKinds: ['human'],
     })
     admittedResumeExecutionId = enqueueResult.resumeExecutionId

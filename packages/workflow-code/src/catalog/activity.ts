@@ -254,8 +254,18 @@ function serializes(subBlock: CatalogSubBlock, inputs: ActivityInputs): boolean 
   }
 
   if (subBlock.mode === 'advanced' && !advancedMode) return isNonEmptyValue(values[subBlock.id])
-  if (subBlock.mode === 'basic' && advancedMode) return false
+  if (basicOnlyHidden(subBlock, advancedMode)) return false
   return conditionHolds(subBlock, values)
+}
+
+/**
+ * Whether the block's `advancedMode` keeps a standalone field (one outside any `canonicalParamId`
+ * group) from ever running: the serializer never sends a basic-only field from a block in advanced
+ * mode, whatever it holds. Compile and print ask here before treating such a field as applicable
+ * or required, so neither asks for a value the run would drop.
+ */
+export function basicOnlyHidden(subBlock: CatalogSubBlock, advancedMode: boolean): boolean {
+  return advancedMode && subBlock.mode === 'basic' && subBlock.canonicalParamId === undefined
 }
 
 /**

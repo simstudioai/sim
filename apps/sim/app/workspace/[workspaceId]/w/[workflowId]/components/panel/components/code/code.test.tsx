@@ -12,6 +12,7 @@ vi.mock('@/components/code-editor/code-editor', () => ({
 
 import { WorkflowScopeProvider } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { Code } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/code/code'
+import { fetchWorkflowSourceText } from '@/hooks/queries/workflow-source'
 import { useOperationQueueStore } from '@/stores/operation-queue/store'
 import { useVariablesStore } from '@/stores/variables/store'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
@@ -100,11 +101,11 @@ describe('Code tab', () => {
     mount()
   })
 
-  function mount(workflowName?: string) {
+  function mount(workflowName?: string, client = new QueryClient()) {
     root = createRoot(container)
     act(() => {
       root.render(
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={client}>
           <WorkflowScopeProvider workspaceId={WORKSPACE_ID} workflowId={WORKFLOW_ID}>
             <Code isActive workflowName={workflowName} />
           </WorkflowScopeProvider>
@@ -222,6 +223,16 @@ describe('Code tab', () => {
     await vi.waitFor(() => expect(sourceReads).toHaveLength(2))
     act(() => useOperationQueueStore.getState().confirmOperation('op-name'))
     await settle()
+    await vi.waitFor(() => expect(sourceReads).toHaveLength(3))
+  })
+
+  it('revalidates a source cached before the tab opened, as a download leaves it', async () => {
+    await vi.waitFor(() => expect(sourceReads).toHaveLength(1))
+    act(() => root.unmount())
+    const client = new QueryClient()
+    await fetchWorkflowSourceText(client, WORKFLOW_ID)
+    expect(sourceReads).toHaveLength(2)
+    mount(undefined, client)
     await vi.waitFor(() => expect(sourceReads).toHaveLength(3))
   })
 

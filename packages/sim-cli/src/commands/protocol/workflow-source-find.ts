@@ -29,17 +29,22 @@ import { lookupCatalog } from './workflow-source-params'
 /** The most blocks one find prints, so a broad match stays readable. */
 const MAX_FOUND = 20
 
-const FIND_HELP = `
-Prints each block the name matches, read from the directory alone (no request is made): its
-declaration in workflow.ts with line numbers, its function file, the wiring statements of its
-incoming and outgoing edges, and every block that reads its outputs (a param, a branch, or a
-function file's $ref), each as file:line. <block> is a block name (Security Score), its key
-(securityscore) or its identifier (securityScore); with no exact match, every block whose name
-contains it is printed (at most ${MAX_FOUND}). Run it from a workflow source directory, or pass --dir.
-When the source does not compile, readers are left out (JSON output carries compiles: false).
+/** A function file this short is printed with its block; a longer one is only named. */
+const MAX_CODE_LINES = 30
 
-Exit codes: 0 printed; 1 no block matches (the closest name is suggested), or the
-directory is not a workflow source directory.`
+const FIND_HELP = `
+Prints each block the names match, read from the directory alone (no request is made): its
+declaration in workflow.ts with line numbers, its function file (its text too, up to
+${MAX_CODE_LINES} lines), the wiring statements of its incoming and outgoing edges, and every block
+that reads its outputs (a param, a branch, or a function file's $ref), each as file:line. Each
+<block> is a block name (Security Score), its key (securityscore) or its identifier
+(securityScore); with no exact match, every block whose name contains it is printed (at most
+${MAX_FOUND} in all). Name every block a change touches in one call (find 'Refunds Score'
+'Security Fetch Policy'). Run it from a workflow source directory, or pass --dir. When the source
+does not compile, readers are left out (JSON output carries compiles: false).
+
+Exit codes: 0 printed; 1 a name matches no block (the blocks the other names match are printed
+first, and the closest name is suggested), or the directory is not a workflow source directory.`
 
 interface Located {
   file: string
@@ -63,7 +68,11 @@ interface FoundBlock extends Located {
   ident: string
   type: string | null
   endLine: number
+  /** The declaration's lines as written, so a machine reader needs no second read of the file. */
+  declaration: string
   codeFile: string | null
+  /** The function file's text when it has at most {@link MAX_CODE_LINES} lines. */
+  codeText: string | null
   incoming: FoundEdge[]
   outgoing: FoundEdge[]
   readers: Reader[]
@@ -185,18 +194,25 @@ function readersByKey(index: SourceIndex): Map<BlockKey, Reader[]> {
   return readers
 }
 
+interface BlockMatch {
+  query: string
+  keys: BlockKey[]
+  exact: boolean
+}
+
 /**
  * The blocks `query` names: an exact key, identifier or name first, else every block whose name
  * contains the query.
  */
-function matchBlocks(index: SourceIndex, query: string): BlockKey[] {
+function matchBlocks(index: SourceIndex, query: string): BlockMatch {
   const normalized = normalizeWorkflowBlockName(query)
   const exact = index.keys().filter((key) => key === normalized || index.identOf(key) === query)
-  if (exact.length > 0) return exact
+  if (exact.length > 0) return { query, keys: exact, exact: true }
   const needle = query.toLowerCase()
-  return index
+  const keys = index
     .keys()
     .filter((key) => key.includes(normalized) || index.nameOf(key).toLowerCase().includes(needle))
+  return { query, keys, exact: false }
 }
 
 /**
@@ -233,6 +249,14 @@ function statementText(index: SourceIndex, span: SourceSpan): string {
     }, '')
 }
 
+/** A function file's text when it is short enough to print beside its block, else `null`. */
+function shortCodeText(index: SourceIndex, codeFile: string | null): string | null {
+  const lines = codeFile ? index.linesOf(codeFile) : null
+  if (!lines) return null
+  const count = lines.lines.length - (lines.lines.at(-1) === '' ? 1 : 0)
+  return count > MAX_CODE_LINES ? null : lines.text
+}
+
 function describeBlock(
   index: SourceIndex,
   readers: ReadonlyMap<BlockKey, Reader[]>,
@@ -251,6 +275,7 @@ function describeBlock(
       statement: written ? statementText(index, written) : '',
     }
   }
+  const codeFile = index.codeFileOf(key)
   const ends = (side: 'from' | 'to', other: 'from' | 'to') =>
     edges.flatMap((ref, at) => (ref[side] === key ? [edge(at, ref[other])] : [])).sort(byLine)
   return {
@@ -261,22 +286,32 @@ function describeBlock(
     file: span?.file ?? SOURCE_ENTRY_FILE,
     line: span?.line ?? 0,
     endLine: span?.endLine ?? 0,
-    codeFile: index.codeFileOf(key),
+    declaration: span
+      ? (index
+          .linesOf(span.file)
+          ?.lines.slice(span.line - 1, span.endLine)
+          .join('\n') ?? '')
+      : '',
+    codeFile,
+    codeText: shortCodeText(index, codeFile),
     incoming: ends('to', 'from'),
     outgoing: ends('from', 'to'),
     readers: [...(readers.get(key) ?? [])].sort(byLine),
   }
 }
 
-function printFound(index: SourceIndex, found: FoundBlock): void {
+/** `lines` numbered from `first`, the numbers padded to one width. */
+function printNumbered(lines: readonly string[], first: number, indent: string): void {
+  const width = String(first + lines.length - 1).length
+  lines.forEach((text, at) => printLine(`${indent}${String(first + at).padStart(width)}  ${text}`))
+}
+
+function printFound(found: FoundBlock, compiles: boolean): void {
   const kind = found.type ? `${found.type}, ` : ''
   printLine(`${found.name} (${kind}key ${found.key}, ${found.ident})`)
-  const lines = index.linesOf(found.file)?.lines ?? []
-  const width = String(found.endLine).length
-  for (let line = Math.max(found.line, 1); line <= found.endLine; line += 1) {
-    printLine(`${String(line).padStart(width)}  ${lines[line - 1] ?? ''}`)
-  }
+  if (found.declaration !== '') printNumbered(found.declaration.split('\n'), found.line, '')
   if (found.codeFile) printLine(`code: ${found.codeFile}`)
+  if (found.codeText !== null) printNumbered(found.codeText.replace(/\n$/, '').split('\n'), 1, '  ')
   const section = (label: string, rows: string[]) => {
     printLine(rows.length === 0 ? `${label}: none` : `${label}:`)
     for (const row of rows) printLine(`  ${row}`)
@@ -284,6 +319,10 @@ function printFound(index: SourceIndex, found: FoundBlock): void {
   const edgeRow = (edge: FoundEdge) => `${edge.file}:${edge.line}  ${edge.statement}`
   section('in', found.incoming.map(edgeRow))
   section('out', found.outgoing.map(edgeRow))
+  if (!compiles) {
+    printLine('read by: unknown (the source does not compile)')
+    return
+  }
   section(
     'read by',
     found.readers.map(
@@ -293,29 +332,39 @@ function printFound(index: SourceIndex, found: FoundBlock): void {
 }
 
 /**
- * `sim workflows source find <block> [--dir <dir>]`: one block's code, function file, edges and
- * readers with their lines, from the directory alone, so locating a block in a long workflow is
- * one command instead of rounds of search.
+ * `sim workflows source find <block...> [--dir <dir>]`: each named block's code, function file,
+ * edges and readers with their lines, from the directory alone, so locating the blocks a change
+ * touches in a long workflow is one command instead of rounds of search. A name that matches no
+ * block is refused after the blocks the other names match are printed.
  */
 export function attachWorkflowSourceFind(source: Command): void {
   source
     .command('find')
-    .argument('<block>', 'Block name, key or identifier; a part of a name matches every block')
+    .argument(
+      '<block...>',
+      'Block names, keys or identifiers; a part of a name matches every block'
+    )
     .option('--dir <dir>', 'Workflow source directory to read', '.')
-    .allowExcessArguments(false)
-    .description("Print a block's declaration, edges and readers with line numbers (offline)")
+    .description("Print blocks' declarations, edges and readers with line numbers (offline)")
     .addHelpText('after', FIND_HELP)
-    .action(async (query: string, options: { dir: string }, command: Command) => {
+    .action(async (queries: string[], options: { dir: string }, command: Command) => {
       const profile = actingProfileFrom(command)
-      await assertSourceDirKind(options.dir, 'workflow')
+      await assertSourceDirKind(options.dir, 'workflow', 'find')
       const catalog = await lookupCatalog(options.dir, profile)
       const { compiled, files } = await compileWorkflowDir(options.dir, catalog)
-      if (normalizeWorkflowBlockName(query) === '') {
+      if (queries.some((query) => normalizeWorkflowBlockName(query) === '')) {
         throw new CliUsageError('Name a block.', { code: 'BLOCK_UNKNOWN' })
       }
       const index = new SourceIndex(compiled, files)
-      const keys = matchBlocks(index, query)
-      if (keys.length === 0) throw unknownBlock(index, query)
+      const matched = queries.map((query) => matchBlocks(index, query))
+      // Exactly named blocks go first, so a broad part of a name cannot push them past the cap.
+      const ranked = [
+        ...matched.filter((match) => match.exact),
+        ...matched.filter((match) => !match.exact),
+      ]
+      const keys = [...new Set(ranked.flatMap((match) => match.keys))]
+      const unknown = matched.find((match) => match.keys.length === 0)
+      if (keys.length === 0 && unknown) throw unknownBlock(index, unknown.query)
       const readers = readersByKey(index)
       const found = keys
         .slice(0, MAX_FOUND)
@@ -328,15 +377,16 @@ export function attachWorkflowSourceFind(source: Command): void {
           compiles: compiled.workflow !== null,
           ...(more > 0 ? { more } : {}),
         })
-        return
+      } else {
+        if (compiled.workflow === null) {
+          printLine('The source has compile errors, so readers are left out: run `source check`.')
+        }
+        found.forEach((block, position) => {
+          if (position > 0) printLine('')
+          printFound(block, compiled.workflow !== null)
+        })
+        if (more > 0) printLine(`\n${more} more blocks match; name one exactly to print it.`)
       }
-      if (compiled.workflow === null) {
-        printLine('The source has compile errors, so readers are left out: run `source check`.')
-      }
-      found.forEach((block, position) => {
-        if (position > 0) printLine('')
-        printFound(index, block)
-      })
-      if (more > 0) printLine(`\n${more} more blocks match; name one exactly to print it.`)
+      if (unknown) throw unknownBlock(index, unknown.query)
     })
 }

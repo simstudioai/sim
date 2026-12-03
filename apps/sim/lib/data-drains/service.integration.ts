@@ -451,6 +451,54 @@ describe('data drain durable delivery', () => {
     expect(received).toHaveLength(0)
   })
 
+  it.each([
+    { cadence: 'every_15_minutes', ageMs: 8 * 60_000, due: false },
+    { cadence: 'every_15_minutes', ageMs: 8 * 60_000 + 1000, due: true },
+    { cadence: 'hourly', ageMs: 55 * 60_000, due: false },
+    { cadence: 'hourly', ageMs: 55 * 60_000 + 1000, due: true },
+    { cadence: 'daily', ageMs: (23 * 60 + 55) * 60_000, due: false },
+    { cadence: 'daily', ageMs: (23 * 60 + 55) * 60_000 + 1000, due: true },
+  ] as const)(
+    'dispatches a $cadence drain last claimed $ageMs ms ago only when due ($due)',
+    async ({ cadence, ageMs, due }) => {
+      const now = new Date()
+      await db
+        .update(dataDrains)
+        .set({ scheduleCadence: cadence, lastRunAt: new Date(now.getTime() - ageMs) })
+        .where(eq(dataDrains.id, drainId))
+      const { dispatched } = await dispatchDueDrains(now)
+      expect(dispatched).toBe(due ? 1 : 0)
+      if (due) {
+        await vi.waitFor(async () => {
+          const [run] = await db
+            .select()
+            .from(dataDrainRuns)
+            .where(eq(dataDrainRuns.drainId, drainId))
+          expect(run.status).toBe('success')
+        })
+      }
+    }
+  )
+
+  it('claims a 15-minute drain on the next tick when its run started minutes late', async () => {
+    const claimedAt = new Date(Date.now() - 5 * 60_000)
+    await db
+      .update(dataDrains)
+      .set({ scheduleCadence: 'every_15_minutes' })
+      .where(eq(dataDrains.id, drainId))
+    expect((await dispatchDueDrains(claimedAt)).dispatched).toBe(1)
+    await vi.waitFor(async () => {
+      const [run] = await db.select().from(dataDrainRuns).where(eq(dataDrainRuns.drainId, drainId))
+      expect(run.status).toBe('success')
+    })
+    const nextTick = new Date(claimedAt.getTime() + 15 * 60_000)
+    expect((await dispatchDueDrains(nextTick)).dispatched).toBe(1)
+    await vi.waitFor(async () => {
+      const runs = await db.select().from(dataDrainRuns).where(eq(dataDrainRuns.drainId, drainId))
+      expect(runs.map((run) => run.status)).toEqual(['success', 'success'])
+    })
+  })
+
   it('claims a due drain once when dispatchers race', async () => {
     await seedRows(1)
     const now = new Date()

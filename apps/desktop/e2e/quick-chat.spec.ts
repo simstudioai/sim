@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
 import type { DesktopPreferences, QuickChatShortcut } from '@sim/desktop-bridge'
 import { type DesktopBridge, expect, type FixtureServer, serve, test } from './harness'
@@ -11,7 +13,6 @@ import { type DesktopBridge, expect, type FixtureServer, serve, test } from './h
 
 const WORKSPACE_ROUTE = '/workspace/ws1/home'
 const QUICK_ROUTE = '/extension/ws1'
-const DEFAULT_SHORTCUT: QuickChatShortcut = 'Alt+Space'
 
 const PAGES: Record<string, string> = {
   [WORKSPACE_ROUTE]: '<!doctype html><html><body><h1 id="app">workspace</h1></body></html>',
@@ -91,6 +92,28 @@ const setShortcut = (page: Page, shortcut: string | null) =>
 
 const isRegistered = (app: ElectronApplication, shortcut: string) =>
   app.evaluate(({ globalShortcut }, value) => globalShortcut.isRegistered(value), shortcut)
+
+/**
+ * Whether Sim's application menu is in place. The stored shortcut is bound in the same step, so
+ * once it is, a shortcut that is not registered was never going to be.
+ */
+const startupBound = (app: ElectronApplication) =>
+  app.evaluate(({ Menu }) => {
+    const has = (items: Electron.MenuItem[]): boolean =>
+      items.some(
+        (item) => item.label === 'Quick Chat' || (item.submenu ? has(item.submenu.items) : false)
+      )
+    return has(Menu.getApplicationMenu()?.items ?? [])
+  })
+
+/** The shortcut the profile's settings file stores, `undefined` while it stores none. */
+const storedShortcut = (userData: string): unknown => {
+  try {
+    return JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8')).quickChatShortcut
+  } catch {
+    return undefined
+  }
+}
 
 test.describe('quick chat window', () => {
   let fixture: FixtureServer
@@ -201,7 +224,7 @@ test.describe('quick chat window', () => {
   })
 
   test('the shortcut setting and a failed first load', async ({ desktop }) => {
-    test.skip(process.platform !== 'darwin', 'Only macOS binds a shortcut by default')
+    test.skip(process.platform !== 'darwin', 'Global shortcuts are only exercised on macOS')
     const { app } = await desktop.launch({
       origin: fixture.origin,
       settings: settings({ quickChatShortcut: 'CommandOrControl+Q' }),
@@ -209,16 +232,24 @@ test.describe('quick chat window', () => {
     const main = await app.firstWindow()
     await expect(main.locator('#app')).toHaveText('workspace')
 
-    await test.step('a stored shortcut outside the presets falls back to the default', async () => {
+    await test.step('a stored shortcut outside the presets claims no chord', async () => {
       const preferences: DesktopPreferences = await main.evaluate(() =>
         (globalThis as DesktopBridge).simDesktop.settings.getPreferences()
       )
       expect(preferences).toMatchObject({
-        quickChatShortcut: DEFAULT_SHORTCUT,
+        quickChatShortcut: null,
         quickChatShortcutAvailable: true,
       })
-      expect(await isRegistered(app, DEFAULT_SHORTCUT)).toBe(true)
+      expect(await isRegistered(app, 'Alt+Space')).toBe(false)
       expect(await isRegistered(app, 'CommandOrControl+Q')).toBe(false)
+    })
+
+    await test.step('picking a shortcut binds it', async () => {
+      expect(await setShortcut(main, 'Alt+Space')).toMatchObject({
+        quickChatShortcut: 'Alt+Space',
+        quickChatShortcutAvailable: true,
+      })
+      expect(await isRegistered(app, 'Alt+Space')).toBe(true)
     })
 
     await test.step('choosing another shortcut releases the old one and binds the new', async () => {
@@ -228,7 +259,7 @@ test.describe('quick chat window', () => {
         quickChatShortcutAvailable: true,
       })
       expect(await isRegistered(app, next)).toBe(true)
-      expect(await isRegistered(app, DEFAULT_SHORTCUT)).toBe(false)
+      expect(await isRegistered(app, 'Alt+Space')).toBe(false)
     })
 
     await test.step('turning it off releases the shortcut and refuses values off the list', async () => {
@@ -282,6 +313,40 @@ test.describe('quick chat window', () => {
         .toMatchObject({ focused: true })
       await clickMenu(app, 'Quick Chat')
       await expect(quick.locator('#quick')).toHaveText('quick-chat')
+    })
+  })
+
+  test('an install from before the setting keeps ⌥Space; a new install claims no shortcut', async ({
+    desktop,
+  }) => {
+    test.skip(process.platform !== 'darwin', 'Only macOS ever bound ⌥Space by default')
+
+    await test.step('a settings file without the setting keeps the ⌥Space it always had', async () => {
+      const existing = await desktop.launch({ origin: fixture.origin, settings: settings() })
+      // Main-process evaluates race startup until the first window exists.
+      await existing.app.firstWindow()
+      await expect.poll(() => isRegistered(existing.app, 'Alt+Space')).toBe(true)
+      await expect.poll(() => storedShortcut(existing.userData)).toBe('Alt+Space')
+      await desktop.close(existing)
+    })
+
+    const fresh =
+      await test.step('a first run binds nothing and records that it is off', async () => {
+        const launched = await desktop.launch({ origin: fixture.origin })
+        await launched.app.firstWindow()
+        await expect.poll(() => startupBound(launched.app)).toBe(true)
+        expect(await isRegistered(launched.app, 'Alt+Space')).toBe(false)
+        await expect.poll(() => storedShortcut(launched.userData)).toBeNull()
+        await desktop.close(launched)
+        return launched
+      })
+
+    await test.step('relaunching that profile still binds nothing', async () => {
+      const relaunched = await desktop.launch({ origin: fixture.origin, userData: fresh.userData })
+      await relaunched.app.firstWindow()
+      await expect.poll(() => startupBound(relaunched.app)).toBe(true)
+      expect(await isRegistered(relaunched.app, 'Alt+Space')).toBe(false)
+      expect(storedShortcut(relaunched.userData)).toBeNull()
     })
   })
 

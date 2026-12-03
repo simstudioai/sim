@@ -3,7 +3,7 @@
  * workspace directory, and which workspace a command on it acts on.
  */
 
-import { basename, dirname, resolve } from 'node:path'
+import { basename, dirname, resolve, sep } from 'node:path'
 import { toRecord } from '@sim/utils/object'
 import { SOURCE_BASE_FILE, SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
 import { KIND_DIRS } from '@sim/workspace-code'
@@ -77,18 +77,36 @@ async function sourceDirKind(
   return null
 }
 
+/** The subcommands both `sim workflows source` and `sim workspaces source` have. */
+const SHARED_SOURCE_COMMANDS: ReadonlySet<string> = new Set([
+  'get',
+  'apply',
+  'check',
+  'status',
+  'diff',
+])
+
 /**
- * Refuses a `kind` command on a directory of the other kind, whatever `--force` says: a workflow
- * get into a workspace directory (or the reverse) would replace its base, so staleness could no
- * longer be detected and its unapplied edits would sit in a directory neither command reads.
+ * Refuses `sim <kind>s source <command>` on a directory of the other kind, whatever `--force`
+ * says: a get would replace its base, so staleness could no longer be detected and its unapplied
+ * edits would sit in a directory neither command reads, and any other command reads a directory
+ * of its own kind only. The refusal names the commands that do act on the directory.
  */
-export async function assertSourceDirKind(dir: string, kind: SourceDirKind): Promise<void> {
+export async function assertSourceDirKind(
+  dir: string,
+  kind: SourceDirKind,
+  command: string
+): Promise<void> {
   const held = await sourceDirKind(dir)
   if (held === null || held.kind === kind) return
+  const run = `sim ${kind}s source ${command}`
+  const reason =
+    command === 'get' ? `so \`${run}\` would replace its base` : `which \`${run}\` does not read`
+  const anotherDirectory = command === 'get' ? `, or get the ${kind} into another directory` : ''
   const message =
     held.kind === 'workspace'
-      ? `${dir} is a workspace source directory${held.readFrom ? ` (workspace ${held.readFrom})` : ''}, so a \`sim workflows source\` command would replace its base. Edit a workflow of it in ${dir}/${KIND_DIRS.workflow}/<key> with \`sim workspaces source\` (check, status, apply) --dir ${dir}, or get the workflow into another directory.`
-      : `${dir} is a workflow source directory${held.readFrom ? ` (workflow ${held.readFrom})` : ''}, so a \`sim workspaces source\` command would replace its base. Use \`sim workflows source\` (get, check, status, apply) --dir ${dir}, or get the workspace into another directory.`
+      ? `${dir} is a workspace source directory${held.readFrom ? ` (workspace ${held.readFrom})` : ''}, ${reason}. Run it on one of its workflow folders (--dir ${dir}/${KIND_DIRS.workflow}/<key>)${SHARED_SOURCE_COMMANDS.has(command) ? `, or run \`sim workspaces source ${command} --dir ${dir}\`` : ''}${anotherDirectory}.`
+      : `${dir} is a workflow source directory${held.readFrom ? ` (workflow ${held.readFrom})` : ''}, ${reason}. Run \`sim workflows source ${command}${command === 'get' ? ' <workflow>' : ''} --dir ${dir}\`${anotherDirectory}.`
   throw new SourceDirError(message, { code: 'SOURCE_DIR_KIND_MISMATCH' })
 }
 
@@ -112,14 +130,14 @@ export interface NamedWorkspace {
  * workspace directory it is a workflow folder of, else the one its starter's types were written
  * for (`null` when none). The one definition of the workspace a directory names, for a source
  * command's `--dir` ({@link recordedWorkspace}) and the directory any command runs in
- * ({@link enclosingWorkspace}).
+ * ({@link enclosingWorkspace}). Given `within`, nothing outside it is read.
  */
-async function namedWorkspace(dir: string): Promise<NamedWorkspace | null> {
+async function namedWorkspace(dir: string, within?: string): Promise<NamedWorkspace | null> {
   const base = toRecord(await readSourceJson(dir, SOURCE_BASE_FILE))
   if (typeof base.workspaceId === 'string') {
     return { workspaceId: base.workspaceId, dir, starter: false }
   }
-  const folder = await workspaceFolderOf(dir)
+  const folder = await workspaceFolderOf(dir, within)
   if (folder) return { workspaceId: folder.workspaceId, dir: folder.root, starter: false }
   const starter = await readStarterWorkspace(dir)
   return starter === null ? null : { workspaceId: starter, dir, starter: true }
@@ -142,16 +160,29 @@ export async function recordedWorkspace(
 /**
  * The workspace the nearest directory at or above `cwd` names ({@link namedWorkspace}), which a
  * command run in `cwd` acts on unless `--workspace` or `SIM_WORKSPACE` names one; `null` when none
- * up to the root names one.
+ * up to the root names one. Given `top`, nothing outside it is read, and a `cwd` outside it is
+ * read alone: an embedded run's every read is a round trip to its caller's machine, where nothing
+ * above the caller's working directory is theirs.
  */
-export async function enclosingWorkspace(cwd: string): Promise<NamedWorkspace | null> {
-  for (let dir = resolve(cwd); ; dir = dirname(dir)) {
+export async function enclosingWorkspace(
+  cwd: string,
+  top?: string
+): Promise<NamedWorkspace | null> {
+  const start = resolve(cwd)
+  const bound = top === undefined ? undefined : resolve(top)
+  const ceiling = bound === undefined || isWithin(start, bound) ? bound : start
+  for (let dir = start; ; dir = dirname(dir)) {
     // One whose records cannot be read (a symbolic link, no permission) names none: a directory
     // above the one a command runs in, such as a linked `~/.sim`, must not stop the command.
-    const named = await namedWorkspace(dir).catch(() => null)
+    const named = await namedWorkspace(dir, ceiling).catch(() => null)
     if (named) return named
-    if (dirname(dir) === dir) return null
+    if (dir === ceiling || dirname(dir) === dir) return null
   }
+}
+
+/** Whether `path` is `dir` or inside it (both absolute). */
+function isWithin(path: string, dir: string): boolean {
+  return path === dir || path.startsWith(dir.endsWith(sep) ? dir : `${dir}${sep}`)
 }
 
 /**
@@ -166,11 +197,18 @@ export interface WorkspaceFolder {
   key: string
 }
 
-/** The workspace directory `dir` is a workflow folder of, or `null`. */
-export async function workspaceFolderOf(dir: string): Promise<WorkspaceFolder | null> {
+/**
+ * The workspace directory `dir` is a workflow folder of, or `null`. Given `within`, a workspace
+ * directory outside it is never read and names none.
+ */
+export async function workspaceFolderOf(
+  dir: string,
+  within?: string
+): Promise<WorkspaceFolder | null> {
   const folder = resolve(dir)
   if (basename(dirname(folder)) !== KIND_DIRS.workflow) return null
   const root = dirname(dirname(folder))
+  if (within !== undefined && !isWithin(root, resolve(within))) return null
   const base = toRecord(await readSourceJson(root, SOURCE_BASE_FILE))
   if (typeof base.workspaceId !== 'string' || base.workflowId !== undefined) return null
   return { root, workspaceId: base.workspaceId, key: basename(folder) }

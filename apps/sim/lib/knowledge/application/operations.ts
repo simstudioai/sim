@@ -1,3 +1,4 @@
+import type { OrganizationDelegatedPrincipal } from '@sim/auth/principal'
 import {
   type ApplicationOperation,
   assertOperationCapability,
@@ -15,14 +16,22 @@ export type ScopedKnowledgeOperation<O extends WorkspaceOperation = WorkspaceOpe
   readonly organizationOperation: OrganizationOperation
 }
 
+/**
+ * Services that may reach an operation's organization form, besides the organization Assistant:
+ * Slack Search answers with search alone, and a workflow run searches and reads as its person.
+ */
+type OrganizationDelegatedServices = readonly OrganizationDelegatedPrincipal['serviceId'][]
+
 interface KnowledgeOperationOptions {
   organizationDelegation?: 'allow' | 'deny'
   organizationDelegationAudience?: 'sim:knowledge' | 'sim:settings'
+  organizationDelegatedServices?: OrganizationDelegatedServices
 }
 
 type AllowedKnowledgeDelegation = {
   organizationDelegation: 'allow'
   organizationDelegationAudience?: 'sim:knowledge' | 'sim:settings'
+  organizationDelegatedServices?: OrganizationDelegatedServices
 }
 type DeniedKnowledgeDelegation = { organizationDelegation?: 'deny' }
 type ExplicitKnowledgeDelegation<O extends WorkspaceOperation> = ScopedKnowledgeOperation<O> & {
@@ -64,8 +73,7 @@ function defineKnowledgeOperation<const O extends WorkspaceOperation>(
             'organization_delegated',
           ],
           delegationAudience: options?.organizationDelegationAudience ?? 'sim:knowledge',
-          delegatedServices:
-            operation.id === 'knowledge.search' ? ['copilot', 'slack-search'] : ['copilot'],
+          delegatedServices: options?.organizationDelegatedServices ?? ['copilot'],
           /** Chat reaches the organization form through the same use case, under one declaration. */
           contentDelivery: operation.contentDelivery ?? 'none',
         } as const)
@@ -406,7 +414,28 @@ export const knowledgeOperations = {
       capability: 'knowledge.use',
       contentDelivery: 'sourced',
       ...ALL_PRINCIPAL_WITH_EXECUTOR_POLICY,
-    })
+    }),
+    {
+      organizationDelegation: 'allow',
+      organizationDelegatedServices: ['copilot', 'slack-search', 'executor'],
+    }
+  ),
+  /**
+   * The caller's own activity across their connected sources. It always reads the person the
+   * principal represents, so a principal without one (a workspace API key, an actorless run) is
+   * refused rather than read as anyone else.
+   */
+  listActivity: defineKnowledgeOperation(
+    defineWorkspaceOperation({
+      id: 'knowledge.activity.list',
+      oauthScope: 'search:read',
+      minimumRole: 'read',
+      workspaceApiKey: 'deny',
+      capability: 'knowledge.use',
+      contentDelivery: 'sourced',
+      ...HUMAN_AND_COPILOT_PRINCIPAL_POLICY,
+    }),
+    { organizationDelegation: 'allow', organizationDelegatedServices: ['copilot', 'executor'] }
   ),
   listFolders: defineKnowledgeOperation(
     defineWorkspaceOperation({
@@ -474,7 +503,8 @@ export const knowledgeOperations = {
       capability: 'knowledge.use',
       contentDelivery: 'sourced',
       ...ALL_PRINCIPAL_WITH_EXECUTOR_POLICY,
-    })
+    }),
+    { organizationDelegation: 'allow', organizationDelegatedServices: ['copilot', 'executor'] }
   ),
   /**
    * The single-request upload path: the caller hands over file bytes, so the

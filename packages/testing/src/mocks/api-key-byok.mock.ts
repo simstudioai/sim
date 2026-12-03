@@ -3,7 +3,8 @@ import { vi } from 'vitest'
 /**
  * Controllable mock functions for `@/lib/api-key/byok`.
  *
- * Defaults: `mockGetBYOKKey` resolves `null` (no workspace or organization key configured).
+ * Defaults: `mockGetBYOKKey` resolves `null` (no workspace or organization key configured),
+ * `mockHasHostedModelKey` resolves `true` (the run can get a key for the model), and
  * `mockGetApiKeyWithBYOK` is a bare `vi.fn()`.
  *
  * @example
@@ -21,6 +22,14 @@ export const apiKeyByokMockFns = {
       _options?: { signal?: AbortSignal }
     ): Promise<unknown> => null
   ),
+  mockHasHostedModelKey: vi.fn(
+    async (
+      _provider: string,
+      _model: string,
+      _workspaceId: string,
+      _options?: { billingAttribution?: unknown; signal?: AbortSignal }
+    ): Promise<boolean> => true
+  ),
   mockGetApiKeyWithBYOK: vi.fn(),
 }
 
@@ -34,5 +43,6 @@ export const apiKeyByokMockFns = {
  */
 export const apiKeyByokMock = {
   getBYOKKey: apiKeyByokMockFns.mockGetBYOKKey,
+  hasHostedModelKey: apiKeyByokMockFns.mockHasHostedModelKey,
   getApiKeyWithBYOK: apiKeyByokMockFns.mockGetApiKeyWithBYOK,
 }

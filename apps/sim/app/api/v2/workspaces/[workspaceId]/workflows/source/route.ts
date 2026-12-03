@@ -15,11 +15,11 @@ export const revalidate = 0
 
 /**
  * POST /api/v2/workspaces/[workspaceId]/workflows/source — creates a workflow from TypeScript
- * source through the same pipeline and checks as an apply, in one all-or-nothing write. Error
- * diagnostics answer 400 and nothing is created; a dry run answers 200 with its diagnostics and
- * creates nothing. Answers 403 while the `workflow-code` flag is off. Charged and admitted as an
- * apply is (`v2RateLimits.sourceApply`): a real create shares the source-write budget and the
- * apply slots, and a dry run the source-plan budget and the plan slots.
+ * source through the same pipeline and checks as an apply, in one all-or-nothing write: a create
+ * answers 201. Error diagnostics answer 400 and nothing is created; a dry run answers 200 with its
+ * diagnostics and creates nothing. Charged and admitted as an apply is
+ * (`v2RateLimits.sourceApply`): a real create shares the source-write budget and the apply slots,
+ * and a dry run the source-plan budget and the plan slots.
  */
 export const POST = defineV2JsonRoute({
   contract: v2CreateWorkflowFromSourceContract,
@@ -39,4 +39,5 @@ export const POST = defineV2JsonRoute({
   }),
   useCase: withSourceSlot(createWorkflowFromSource, applyOrDryRunLane),
   present: (result) => ({ data: presentSourceOutcome(result) }),
+  statusForResult: ({ dryRun, applied }) => (!dryRun && applied ? 201 : 200),
 })

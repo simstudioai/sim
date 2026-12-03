@@ -21,6 +21,7 @@ import {
   type SearchChatCitation,
   stripInteractiveCards,
 } from '@/lib/knowledge/application/chat-citations'
+import { SEARCH_MCP_CHAT_SURFACE } from '@/lib/knowledge/application/chat-history'
 import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
@@ -128,6 +129,8 @@ async function createConversation(userId: string, organizationId: string, query:
       model: MOTHERSHIP_CHAT_DEFAULT_MODEL,
       title: truncate(query.replace(/\s+/g, ' '), 80),
       lastSeenAt: new Date(),
+      /** Names where the conversation started, so chat history can tell it from the Assistant's. */
+      config: { surface: SEARCH_MCP_CHAT_SURFACE },
     })
     .returning({ id: copilotChats.id })
   if (!chat) throw new OrchestrationError('internal', 'Unable to create a Search conversation')

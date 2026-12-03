@@ -77,7 +77,10 @@ const BASE_CODES = [
 const SECRET_CODES = [
   /** A declared name outside the secret name format. */
   'E_SECRET_NAME',
-  /** A workflow uses a declared secret the workspace holds no value for: it is held back. */
+  /**
+   * A workflow reads a declared secret the workspace holds no value for: it is held back. The
+   * finding points at the first line that reads it, and replaces `W_ENV_UNKNOWN` for that name.
+   */
   'E_SECRET_MISSING',
   /** A declared secret the workspace holds no value for. */
   'W_SECRET_MISSING',
@@ -107,7 +110,7 @@ const TABLE_CODES = [
   'E_TABLE_OPTIONS',
   /** A type change the stored cells cannot convert to. */
   'E_TABLE_TYPE_CONVERSION',
-  /** A table folder that does not exist in the workspace. */
+  /** A table folder that does not exist in the workspace. The hint creates each missing folder, parent first. */
   'E_TABLE_FOLDER',
   /**
    * The declaration's `rows` or its `tables/<key>.rows.jsonl`: a bad mode or key column, a line
@@ -191,7 +194,10 @@ const KNOWLEDGE_CODES = [
   'E_KB_DOC_EMPTY',
   /** Chunking settings outside what a knowledge base accepts. */
   'E_KB_CHUNKING',
-  /** A knowledge base folder that does not exist in the workspace. */
+  /**
+   * A knowledge base folder that does not exist in the workspace. The hint creates each missing
+   * folder, parent first.
+   */
   'E_KB_FOLDER',
   /** A stored document whose bytes this request had no budget left to download and compare. */
   'W_KB_DOC_UNCHECKED',
@@ -258,7 +264,10 @@ const PLAN_CODES = [
   'E_APPLY_FAILED',
   /** The apply would make more changes or touch more workflows than one request may. */
   'E_PLAN_TOO_LARGE',
-  /** A declared resource references one this apply deletes. */
+  /**
+   * A declared resource references one this apply deletes. For an edited workflow, the finding
+   * points at the line that uses it.
+   */
   'E_PLAN_REF_DELETED',
   /** A declared resource references one this apply holds back, so it is held back too. */
   'E_PLAN_REF_HELD',
@@ -273,6 +282,11 @@ const PLAN_CODES = [
   'E_WORKFLOW_FILES_MISSING',
   /** A workflow folder holding the base of another declared folder's workflow: a copy. */
   'E_WORKFLOW_FOLDER_COPIED',
+  /**
+   * A workflow folder this apply renames is still named by its old key in a deployment file or
+   * another declared workflow, which would then name no workflow.
+   */
+  'E_WORKFLOW_RENAMED_IN_USE',
   /**
    * A resource the server holds that the directory does not declare (kept without
    * `--allow-delete`).
@@ -298,7 +312,10 @@ const PLAN_CODES = [
   'W_SERVER_MOVED',
   /** A key bound to a deleted resource was bound to the one this apply wrote. */
   'I_KEY_REBOUND',
-  /** A declaration under a new key for a resource the base read under another: keys never move. */
+  /**
+   * A declaration under a new key for a resource the base read under another: keys never move,
+   * except a renamed workflow folder's.
+   */
   'E_KEY_RENAMED',
 ] as const
 
@@ -341,13 +358,14 @@ const SHARED_CODE_SET: ReadonlySet<string> = new Set(SHARED_CODES)
 
 /**
  * Whether a finding comes from evaluating a workflow folder's files (compile, lint): a workflow
- * pipeline code, or one {@link SHARED_CODES} holds pinned to a file. The server reports these only
- * for a folder sent whole; a workspace code (a plan check such as `E_PLAN_REF_DELETED`, a held
- * reference, a stale resource) can be about any folder, sent whole or by its base.
+ * pipeline code, or one {@link SHARED_CODES} holds pinned to a line of a file. The server reports
+ * these only for a folder sent whole; a workspace code (a plan check such as `E_PLAN_REF_DELETED`,
+ * a held reference, a stale resource) can be about any folder, sent whole or by its base. A
+ * workspace finding of a shared code points at the resource's file but never at a line in it.
  */
-export function isFolderEvaluationFinding(finding: { code: string; file?: string }): boolean {
+export function isFolderEvaluationFinding(finding: { code: string; line?: number }): boolean {
   if (OWN_CODE_SET.has(finding.code)) return false
-  return !SHARED_CODE_SET.has(finding.code) || finding.file !== undefined
+  return !SHARED_CODE_SET.has(finding.code) || finding.line !== undefined
 }
 
 /**

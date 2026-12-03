@@ -61,6 +61,23 @@ Use `helm/sim/examples/values-aws.yaml` as a starting point. It configures EBS G
 
 **Timeouts.** ALB's default idle timeout will cut long-running executions and websockets. See [Networking](/platform/self-hosting/networking) before you go live.
 
+#### AWS GovCloud (US)
+
+Sim runs in `us-gov-west-1` and `us-gov-east-1` with the same chart. The differences from a commercial Region:
+
+| Area | What changes |
+|---|---|
+| ARNs | Use the `aws-us-gov` partition in IAM policies, the IRSA role annotation, and `alb.ingress.kubernetes.io/certificate-arn`, for example `arn:aws-us-gov:s3:::myorg-sim-workspace-files/*` |
+| Region | Set `AWS_REGION`, `AWS_SES_REGION` (email), and `AWS_BEDROCK_REGION` (Agent blocks on Bedrock) to your GovCloud Region |
+| FIPS endpoints | Set `AWS_USE_FIPS_ENDPOINT=true` on the app. Every AWS SDK client in Sim then uses the Region's FIPS endpoint, including S3, SES, Bedrock, and the AWS integration blocks; a call to a service with no FIPS endpoint in its Region fails. A custom `S3_ENDPOINT` replaces the FIPS endpoint, so leave it unset |
+| Images | The chart pulls from GHCR and Docker Hub. To keep pulls inside GovCloud, mirror the images to ECR under the same repository paths and point the chart at it with `global.imageRegistry` and `global.useRegistryForAllImages: true` |
+| Telemetry | The chart leaves Sim's anonymous telemetry off. Keep `NEXT_TELEMETRY_DISABLED=1` if you override `app.env` |
+| Background jobs | Use the chart's CronJobs. Trigger.dev cloud and AWS Marketplace metering are not available in GovCloud; leave `TRIGGER_DEV_ENABLED` and `AWS_MARKETPLACE_PRODUCTS` unset |
+
+**Agent blocks on Bedrock.** With IRSA, give the role `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` (which also cover the Converse API) on the `us-gov` inference profiles and the models they route to. An Agent block that leaves **AWS Region** empty calls Bedrock in `AWS_BEDROCK_REGION`. Claude models resolve to their `us-gov.` inference profiles, the only profiles GovCloud serves. Enable access to each Claude model first in the commercial account linked to your GovCloud account (in `us-east-1` or `us-west-2`), then on the **Model access** page of the Bedrock console in the GovCloud account's `us-gov-west-1` Region.
+
+**Chat.** Run the mothership in the cluster with the chart's `copilot` values and route its models to Bedrock in the same Region. Its runtime license still needs outbound HTTPS to `www.license.copilot.sim.ai`; model inference stays in GovCloud. The mothership installation guide ships with its release bundle.
+
   </Tab>
   <Tab value="Azure (AKS)">
 
@@ -150,7 +167,7 @@ resource "helm_release" "sim" {
   # release with new migrations.
   repository = "oci://ghcr.io/simstudioai/charts"
   chart      = "sim"
-  version    = "1.11.8"
+  version    = "<chart-version>"  # see the note below the example
 
   # Or the classic repository, if your tooling does not speak OCI:
   #   repository = "https://charts.sim.ai"
@@ -177,7 +194,7 @@ resource "helm_release" "sim" {
   The example values files leave every secret empty, and the chart refuses to install while a required secret is empty or still holds a placeholder such as `your-...` or `CHANGE-ME-...`. Examples from chart versions before `1.11.20` shipped literal placeholders that passed this check, so if you installed from one of them, rotate any secret you did not override.
 </Callout>
 
-Pin `version` above. Empty image tags use the selected chart's `appVersion`, so a pinned chart also selects that default app version. Explicit image tags or digests override it; pin them separately when you need that control, and keep app, realtime, and migrations aligned. Chart `1.11.8` was published with app version `v0.9.17`; local checkout metadata can differ. See [Upgrades](/platform/self-hosting/upgrades).
+Pin `version` above. Empty image tags use the selected chart's `appVersion`, so a pinned chart also selects that default app version. Explicit image tags or digests override it; pin them separately when you need that control, and keep app, realtime, and migrations aligned. To choose the version, `helm show chart oci://ghcr.io/simstudioai/charts/sim | grep -E '^(version|appVersion):'` prints the newest published chart and the app version it defaults to, and `crane ls ghcr.io/simstudioai/charts/sim` lists every published version. See [Upgrades](/platform/self-hosting/upgrades).
 
 ## Related docs
 

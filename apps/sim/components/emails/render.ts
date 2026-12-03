@@ -29,6 +29,7 @@ import {
   WorkspaceInvitationEmail,
 } from '@/components/emails/invitations'
 import {
+  DeprecatedModelEmail,
   PermissionAccessRequestEmail,
   ScheduleDisabledEmail,
   type SubprocessorChange,
@@ -174,6 +175,15 @@ export async function renderScheduleDisabledEmail(params: {
   manageLink?: string
 }): Promise<string> {
   return await render(ScheduleDisabledEmail(params))
+}
+
+export async function renderDeprecatedModelEmail(params: {
+  recipientName?: string
+  workflowName: string
+  model: string
+  workflowLink?: string
+}): Promise<string> {
+  return await render(DeprecatedModelEmail(params))
 }
 
 export async function renderSubprocessorChangeEmail(params: {

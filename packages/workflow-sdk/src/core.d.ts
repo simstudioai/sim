@@ -118,11 +118,15 @@ type Interpolation = InterpolatedRef | EnvRef | VarRef | string | number | boole
 
 /** Text with interpolated references: `` t`New ${cls.category} ticket` ``. */
 export declare function t(strings: TemplateStringsArray, ...values: Interpolation[]): Template
-/** JavaScript code (condition expressions, inline function code). */
+/**
+ * JavaScript code (condition expressions, inline function code), kept exactly as written: like
+ * `String.raw`, `` js`/\s+/` `` is `/\s+/`. Only `` \` `` and `\${` are escapes, for a backtick
+ * and a literal `${`. So are `py`, `sh`, `json` and `md`; `t` text reads like a JS string.
+ */
 export declare const js: typeof t
-/** Python code. */
+/** Python code, kept exactly as written (see {@link js}). */
 export declare const py: typeof t
-/** Shell code. */
+/** Shell code, kept exactly as written (see {@link js}). */
 export declare const sh: typeof t
 /**
  * JSON text kept verbatim, for bodies an object literal cannot reproduce byte for byte. In a JSON
@@ -144,8 +148,9 @@ export declare function todo(): never
 
 /**
  * Keeps the value the stored workflow holds for this param, without showing it: the printer writes
- * it for a secret pasted into a password field. Valid only on a param of a block the stored
- * workflow already has (same name and type) and holds a value for; anything else is
+ * it for a secret pasted into a password field or a value that looks like a credential. Valid only
+ * on a param of a block the stored workflow already has (same name and type) and holds a value
+ * for, or as the `value` of a variable the stored workflow declares; anything else is
  * `E_STORED_VALUE_MISSING`.
  */
 export declare function stored(): never
@@ -185,6 +190,8 @@ export interface WorkspaceSkills {}
 export interface WorkspaceCustomTools {}
 // biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
 export interface WorkspaceMcpServers {}
+// biome-ignore lint/suspicious/noEmptyInterface: an empty interface is the merge target generated declarations augment
+export interface WorkspaceFiles {}
 
 type KeyOf<M> = keyof M extends never ? string : Extract<keyof M, string>
 
@@ -195,6 +202,8 @@ export type WorkflowKey = KeyOf<WorkspaceWorkflows>
 export type SkillKey = KeyOf<WorkspaceSkills>
 export type CustomToolKey = KeyOf<WorkspaceCustomTools>
 export type McpServerKey = KeyOf<WorkspaceMcpServers>
+/** A workspace file's folder path and name (`docs/report.pdf`), as `files/` in a workspace directory holds it. */
+export type FileKey = KeyOf<WorkspaceFiles>
 /**
  * The tool names of MCP server `K`, as `workspace.d.ts` records them from the server's last
  * listing; any name for a server it could not list or does not know.
@@ -305,20 +314,25 @@ export declare function skill<K extends SkillKey>(key: K): SkillRef<K>
 export type FolderRef = ResourceRef<'file-folder'>
 export declare function folder(key: string): FolderRef
 
-/** A workspace file: `file('contracts/acme.pdf')`. File block operations live on `file.*`. */
-export type FileRef = ResourceRef<'file'>
-export declare function file(path: string): FileRef
+/**
+ * A workspace file by its folder path and name: `file('contracts/acme.pdf')`, written as a
+ * file-upload field's value (or one item of a multi-file field's list); the same source names the
+ * file at that path in whichever workspace it is applied to. File block operations live on
+ * `file.*`.
+ */
+export type FileRef<Key extends string = string> = ResourceRef<'file', Key>
+export declare function file<K extends FileKey>(path: K): FileRef<K>
 
 /**
- * A file a file-upload field holds, as the editor stores it: one uploaded in place, or a workspace
- * file chosen by `key` (written `file('path')` when the workspace resolves it).
+ * A file a file-upload field holds, as the editor stores it, for a file that is not a workspace
+ * file (one uploaded in place); a workspace file is written `file('<folder>/<name>')`.
  */
 export interface UploadedFile {
   name: string
   path: string
   size?: number
   type?: string
-  key?: string | FileRef
+  key?: string
   id?: string
   folderPath?: string
 }
@@ -586,7 +600,12 @@ export interface SubflowScope<Item> extends Node {
  * container only `results` resolves: check reports `W_REF_OUT_OF_SCOPE` on `outer.index` there.
  */
 export interface SubflowOutput {
-  results: Json[]
+  /**
+   * One entry per iteration (a parallel: per branch), each the list of outputs of the body blocks
+   * that ran in it, in the order they finished. With one block in the body its output is
+   * `results[i][0]`; in code, `results.flat()` lists every output.
+   */
+  results: Json[][]
   index: number
   currentItem: Json
   items: Json[]
@@ -601,8 +620,8 @@ type Collection = AnyRef | Template | Json[] | string
  * A loop container: `forEach` over a list, `for` a count, `while` or `doWhile` a condition. The
  * body callback declares the blocks each iteration runs and wires the first from the scope
  * (`p.to(first)`), which reads the iteration as `p.currentItem` and `p.index` (a code file:
- * `$ref.loop.currentItem`). After it, `each.results` lists every iteration's output, and
- * `each.to(next)` wires what runs once all finish.
+ * `$ref.loop.currentItem`). After it, `each.results[i]` lists iteration `i`'s body-block outputs
+ * (one block: `each.results[i][0]`), and `each.to(next)` wires what runs once all finish.
  * @example const each = loop.forEach('Each Order', { collection: orders.rows }, (p) => { const line = fn('Line', { code: js`return ${p.currentItem.data.id}` }); p.to(line) })
  */
 export declare const loop: {

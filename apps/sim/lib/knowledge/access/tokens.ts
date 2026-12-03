@@ -159,6 +159,11 @@ export function userToken(email: string | null | undefined): string | null {
   return isAccessToken(token) ? token : null
 }
 
+/** The email a {@link userToken} names, or null for any other token. */
+export function userTokenEmail(token: string): string | null {
+  return token.startsWith('u:') && isAccessToken(token) ? token.slice('u:'.length) : null
+}
+
 export interface GroupIdentity {
   providerId: string
   /** The provider's tenant, or {@link NO_TENANT_SEGMENT} where it reports none. */

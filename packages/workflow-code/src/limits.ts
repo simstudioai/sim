@@ -110,6 +110,16 @@ export function sourceLimitExcesses(
       max: SOURCE_LIMITS.maxVariables,
     })
   }
+  excesses.push(...sourceFileExcesses(files))
+  return excesses
+}
+
+/**
+ * The file-count and total-size limits `files` exceeds, which need no compile to measure: what a
+ * client can refuse before it sends a source.
+ */
+export function sourceFileExcesses(files: Readonly<Record<string, string>>): SourceLimitExcess[] {
+  const excesses: SourceLimitExcess[] = []
   const paths = Object.keys(files)
   if (paths.length > SOURCE_LIMITS.maxFiles) {
     excesses.push({ limit: 'maxFiles', actual: paths.length, max: SOURCE_LIMITS.maxFiles })

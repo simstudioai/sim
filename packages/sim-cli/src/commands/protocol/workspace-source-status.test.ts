@@ -481,6 +481,35 @@ describe('workspaces source status', () => {
     expect(mockRequest.mock.calls[0][1].query).toBeUndefined()
   })
 
+  it('sends an unchanged workflow folder by its base when the whole directory is over the body cap', async () => {
+    // Each control character is six bytes once JSON-escaped: the workflow alone fits one apply's
+    // workflow budget and the rows alone fit the body, but not both.
+    const workflow = `${INGEST}// ${'\u0001'.repeat(7_000_000)}\n`
+    const files: Record<string, string> = {
+      ...GOT,
+      'workflows/ingest/workflow.ts': workflow,
+      'tables/leads.rows.jsonl': '\u0001'.repeat(3_000_000),
+    }
+    for (const [path, text] of Object.entries(files)) write(path, text)
+    write(
+      '.sim/written.json',
+      JSON.stringify({
+        version: 1,
+        files: Object.fromEntries(
+          Object.entries(files).map(([path, text]) => [path, digest(text)])
+        ),
+      })
+    )
+    mockRequest.mockResolvedValue(dry())
+
+    await run('status')
+
+    const sent = sentFiles()[0]
+    expect(sent['workflows/ingest/workflow.ts']).toBeUndefined()
+    expect(sent['workflows/ingest/.sim/base.json']).toBe(INGEST_BASE)
+    expect(sent['tables/leads.rows.jsonl']).toBe(files['tables/leads.rows.jsonl'])
+  })
+
   it('past one dry run, sends an unchanged workflow folder by its base and an edited one whole', async () => {
     const files: Record<string, string> = { ...GOT }
     for (let index = 0; index < 100; index++) {
@@ -521,9 +550,13 @@ describe('workspaces source status', () => {
     expect(sent['workflows/w7/workflow.ts']).toBe(`${INGEST}// edited\n`)
     expect(sent['workflows/w8/workflow.ts']).toBeUndefined()
     expect(sent['workflows/w8/.sim/base.json']).toBe(INGEST_BASE)
-    expect(printed().note).toContain('More workflow folders than one dry run compares')
+    expect(printed().note).toContain(
+      'More workflow folders or request bytes than one dry run compares'
+    )
     const markdown = readFileSync(summary, 'utf8')
-    expect(markdown).toContain('The server check was incomplete: More workflow folders')
+    expect(markdown).toContain(
+      'The server check was incomplete: More workflow folders or request bytes'
+    )
     expect(markdown).toContain('- table leads: changed on the server')
   })
 
@@ -611,6 +644,31 @@ describe('workspaces source status', () => {
     expect(report.diagnostics ?? []).toEqual([])
   })
 
+  it('leaves out a key-taken finding the compile pins to a line of a workflow an apply sends by its base', async () => {
+    mockRequest.mockResolvedValue(
+      dry(
+        [{ kind: 'workflow', key: 'ingest', action: 'noop' }],
+        [
+          {
+            code: 'E_NAME_TAKEN',
+            severity: 'error',
+            message: 'Two blocks are named "Agent".',
+            file: 'workflows/ingest/workflow.ts',
+            line: 1,
+            kind: 'workflow',
+            key: 'ingest',
+          },
+        ]
+      )
+    )
+
+    await run('status')
+
+    const report = printed()
+    expect(report.plan).toMatchObject({ errors: 0 })
+    expect(report.diagnostics ?? []).toEqual([])
+  })
+
   it('keeps a plan refusal about a workflow an apply sends by its base: status counts the error the apply refuses with', async () => {
     mockRequest.mockResolvedValue(
       dry(
@@ -635,6 +693,30 @@ describe('workspaces source status', () => {
     const report = printed()
     expect(report.plan).toMatchObject({ delete: 1, errors: 1 })
     expect(report.diagnostics).toEqual([expect.objectContaining({ code: 'E_PLAN_REF_DELETED' })])
+  })
+
+  it('keeps a key-taken refusal pinned to the folder of a workflow an apply sends by its base', async () => {
+    mockRequest.mockResolvedValue(
+      dry(
+        [{ kind: 'workflow', key: 'ingest', action: 'noop' }],
+        [
+          {
+            code: 'E_NAME_TAKEN',
+            severity: 'error',
+            message: 'The workflow key "ingest" belongs to "Other".',
+            file: 'workflows/ingest/workflow.ts',
+            kind: 'workflow',
+            key: 'ingest',
+          },
+        ]
+      )
+    )
+
+    await run('status')
+
+    const report = printed()
+    expect(report.plan).toMatchObject({ errors: 1 })
+    expect(report.diagnostics).toEqual([expect.objectContaining({ code: 'E_NAME_TAKEN' })])
   })
 
   it('keeps lint findings on a workflow edited here, which an apply sends whole', async () => {

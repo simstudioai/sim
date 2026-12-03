@@ -67,6 +67,7 @@ import type { BlockConfig } from '@/blocks/types'
 import {
   getAgentModelOptions,
   getApiKeyCondition,
+  getModelFieldDefaults,
   getModelOptions,
   getModelOptionsWithAuto,
   getProviderCredentialSubBlocks,
@@ -362,13 +363,64 @@ describe('model options', () => {
     setEnvFlags({ isHosted: true })
 
     expect(ids(getModelOptions())).toEqual(['gpt-4o'])
-    expect(ids(getModelOptionsWithAuto())).toEqual(['gpt-4o', 'sim-auto'])
-    expect(ids(getAgentModelOptions())).toEqual(['gpt-4o', 'sim-auto'])
+    expect(ids(getModelOptionsWithAuto())).toEqual(['sim-auto', 'gpt-4o'])
+    expect(ids(getAgentModelOptions())).toEqual(['sim-auto', 'gpt-4o'])
   })
 
   it('never offers Auto on self-hosted Sim', () => {
     expect(ids(getModelOptionsWithAuto())).toEqual(['gpt-4o'])
     expect(ids(getAgentModelOptions())).toEqual(['gpt-4o'])
+  })
+
+  it('keeps the published order and ids, adding picker-only text to open-model hosts', () => {
+    mockProviders.value = {
+      ...mockProviders.value,
+      base: { models: ['nebius/moonshotai/kimi-k3', 'gpt-4o', 'kimi-k3'], isLoading: false },
+      fireworks: { models: ['fireworks/kimi-k3'], isLoading: false },
+    }
+
+    const options = getModelOptions()
+
+    expect(ids(options)).toEqual([
+      'nebius/moonshotai/kimi-k3',
+      'gpt-4o',
+      'kimi-k3',
+      'fireworks/kimi-k3',
+    ])
+    expect(options.every((option) => option.label === option.id)).toBe(true)
+    expect(options.map(({ displayLabel, detail }) => [displayLabel, detail])).toEqual([
+      ['Kimi K3', 'via Nebius'],
+      [undefined, undefined],
+      ['Kimi K3', 'Moonshot'],
+      ['Kimi K3', 'via Fireworks'],
+    ])
+  })
+})
+
+describe('getModelFieldDefaults', () => {
+  const agentModel = {
+    id: 'model',
+    options: getAgentModelOptions,
+    defaultValue: DEFAULT_BLOCK_MODEL,
+  }
+  afterEach(() => setEnvFlags({ isHosted: false }))
+
+  it('starts a field that offers Auto on Auto on hosted Sim, then its declared default', () => {
+    setEnvFlags({ isHosted: true })
+    expect(getModelFieldDefaults(agentModel)).toEqual(['sim-auto', DEFAULT_BLOCK_MODEL])
+    expect(getModelFieldDefaults({ ...agentModel, options: getModelOptionsWithAuto })).toEqual([
+      'sim-auto',
+      DEFAULT_BLOCK_MODEL,
+    ])
+  })
+
+  it('keeps the declared default on self-hosted Sim and where the field offers no Auto', () => {
+    setEnvFlags({ isHosted: false })
+    expect(getModelFieldDefaults(agentModel)).toEqual([DEFAULT_BLOCK_MODEL])
+    setEnvFlags({ isHosted: true })
+    expect(getModelFieldDefaults({ ...agentModel, options: getModelOptions })).toEqual([
+      DEFAULT_BLOCK_MODEL,
+    ])
   })
 })
 

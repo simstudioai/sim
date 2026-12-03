@@ -305,6 +305,29 @@ describe('sim workflows run --follow', () => {
     )
   })
 
+  it('names --trigger, the flag that chooses a trigger, where the server refuses the choice', async () => {
+    requestRaw.mockRejectedValue(
+      new SimApiError(
+        'This workflow has multiple runnable triggers. Choose one with run.entry.blockId, by its id or name: b-start (Start), b-nightly (Nightly).',
+        400
+      )
+    )
+
+    await expect(run(WORKFLOW_ID, '--draft')).rejects.toThrow(
+      'This workflow has multiple runnable triggers. Choose one with --trigger, by its id or name: b-start (Start), b-nightly (Nightly).'
+    )
+  })
+
+  it('keeps run.entry.blockId in a refusal of the --from-block entry, which --trigger does not set', async () => {
+    const refusal =
+      'run.entry.blockId "Score" is not a block in the current saved workflow. Pass a block\'s id, name or key: "Start" (b-start).'
+    requestRaw.mockRejectedValue(new SimApiError(refusal, 400))
+
+    await expect(
+      run(WORKFLOW_ID, '--from-block', 'Score', '--source-run', 'run-1')
+    ).rejects.toThrow(refusal)
+  })
+
   it('lets --trigger and --sample imply --draft', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
 

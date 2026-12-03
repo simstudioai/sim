@@ -59,7 +59,7 @@ export class ParallelOrchestrator {
 
     if (parallelConfig.nodes.length === 0) {
       const errorMessage =
-        'Parallel has no executable blocks inside. Add or enable at least one block in the parallel.'
+        'Parallel has no block wired from its start. Add or enable a block in the parallel and connect the parallel start to it.'
       logger.error(errorMessage, { parallelId })
       await this.addParallelErrorLog(ctx, parallelId, errorMessage, {})
       this.setErrorScope(ctx, parallelId, errorMessage)

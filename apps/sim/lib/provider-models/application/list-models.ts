@@ -16,6 +16,8 @@ import { scopedOutboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { providerModelOperations } from '@/lib/provider-models/application/operations'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
+import { toFireworksCatalogModelId } from '@/providers/fireworks/utils'
+import { getStaticProviderModels } from '@/providers/models'
 import { filterBlacklistedModels } from '@/providers/utils'
 
 const logger = createLogger('ProviderModelsList')
@@ -42,25 +44,29 @@ interface ModelCatalogSource {
 const MODEL_CATALOGS = {
   baseten: {
     url: 'https://inference.baseten.co/v1/models',
-    platformKey: () => env.BASETEN_API_KEY,
+    /** BYOK-only on hosted Sim (see `getApiKeyWithBYOK`), so its key never lists the catalog there. */
+    platformKey: () => (isHosted ? undefined : env.BASETEN_API_KEY),
     parse: (body) =>
       basetenUpstreamResponseSchema.parse(body).data.map((model) => `baseten/${model.id}`),
   },
   fireworks: {
     url: 'https://api.fireworks.ai/inference/v1/models',
     /**
-     * On hosted Sim the platform key is the sim-auto pool's inference key, not a workspace
-     * credential: enumerating the whole Fireworks catalog from it would offer every serverless
+     * On hosted Sim the platform key serves only the static hosted Fireworks catalog, not a
+     * workspace credential: enumerating the whole Fireworks catalog from it would offer every serverless
      * model as selectable when no key can actually run it (`getApiKeyWithBYOK` serves the platform
      * key to catalog models only).
      */
     platformKey: () => (isHosted ? undefined : env.FIREWORKS_API_KEY),
     parse: (body) =>
-      fireworksUpstreamResponseSchema.parse(body).data.map((model) => `fireworks/${model.id}`),
+      fireworksUpstreamResponseSchema
+        .parse(body)
+        .data.map((model) => toFireworksCatalogModelId(model.id)),
   },
   together: {
     url: 'https://api.together.ai/v1/models',
-    platformKey: () => env.TOGETHER_API_KEY,
+    /** BYOK-only on hosted Sim (see `getApiKeyWithBYOK`), so its key never lists the catalog there. */
+    platformKey: () => (isHosted ? undefined : env.TOGETHER_API_KEY),
     parse: (body) =>
       togetherUpstreamResponseSchema
         .parse(body)
@@ -149,6 +155,19 @@ function isOutsideWorkspace(error: unknown): boolean {
 }
 
 /**
+ * The provider's static catalog entries, then the discovered ids they do not already cover. The
+ * static entries are listed whether or not a key can read the upstream catalog, the same way a
+ * static provider's models always list.
+ */
+function withStaticCatalog(provider: ModelCatalogProvider, discovered: string[]): string[] {
+  const staticIds = filterBlacklistedModels(
+    getStaticProviderModels(provider).map((model) => model.id)
+  )
+  const listed = new Set(staticIds.map((id) => id.toLowerCase()))
+  return [...staticIds, ...discovered.filter((id) => !listed.has(id.toLowerCase()))]
+}
+
+/**
  * The models a provider offers to the caller. A signed-in workspace member reads them with the
  * workspace's key through its egress route; anyone else gets Sim's own catalog, read directly.
  */
@@ -158,18 +177,20 @@ export async function listProviderModels(
 ): Promise<string[]> {
   if (principal && workspaceId) {
     try {
-      return await listWorkspaceProviderModels.execute({
+      const discovered = await listWorkspaceProviderModels.execute({
         principal,
         input: { provider, workspaceId },
       })
+      return withStaticCatalog(provider, discovered)
     } catch (error) {
       if (!isOutsideWorkspace(error)) throw error
     }
   }
-  return fetchModelCatalog(
+  const discovered = await fetchModelCatalog(
     provider,
     MODEL_CATALOGS[provider].platformKey(),
     // egress-direct: no authorized workspace, so a platform request made with Sim's own key
     fetch
   )
+  return withStaticCatalog(provider, discovered)
 }

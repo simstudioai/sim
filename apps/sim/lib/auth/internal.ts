@@ -12,6 +12,7 @@ import { type JWTPayload, jwtVerify, SignJWT } from 'jose'
 import { type NextRequest, NextResponse } from 'next/server'
 import { env } from '@/lib/core/config/env'
 import { getClientIp } from '@/lib/core/utils/request'
+import type { ExecutionResumer } from '@/executor/types'
 
 const logger = createLogger('CronAuth')
 
@@ -29,6 +30,8 @@ export interface GenerateInternalDelegationTokenInput {
   principal?: WorkflowExecutionPrincipal
   currentWorkflow?: WorkflowExecutionAuthority
   mcpBlockId?: string
+  /** Who resumed the run from a pause; signed so a resume cannot be dropped across the hop. */
+  resumedBy?: ExecutionResumer
 }
 
 export interface VerifiedInternalDelegation {
@@ -39,6 +42,7 @@ export interface VerifiedInternalDelegation {
   principal?: WorkflowExecutionPrincipal
   currentWorkflow?: WorkflowExecutionAuthority
   mcpBlockId?: string
+  resumedBy?: ExecutionResumer
   delegationId: string
   issuedAt: Date
   expiresAt: Date
@@ -132,6 +136,20 @@ function parseWorkflowExecutionAuthority(value: unknown): WorkflowExecutionAutho
   throw new InvalidInternalDelegationTokenError()
 }
 
+function parseExecutionResumer(value: unknown): ExecutionResumer {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new InvalidInternalDelegationTokenError()
+  }
+  const resumer = value as Record<string, unknown>
+  if (Object.keys(resumer).some((key) => key !== 'subjectUserId')) {
+    throw new InvalidInternalDelegationTokenError()
+  }
+  if (resumer.subjectUserId === null) return { subjectUserId: null }
+  const subjectUserId = readVerifiedDelegationClaim(resumer.subjectUserId)
+  if (!subjectUserId) throw new InvalidInternalDelegationTokenError()
+  return { subjectUserId }
+}
+
 /** Generates an executor token bound to its workflow origin and authenticated caller. */
 export async function generateInternalDelegationToken(
   input: GenerateInternalDelegationTokenInput
@@ -169,6 +187,7 @@ export async function generateInternalDelegationToken(
   if (currentWorkflow && !executionId) {
     throw new Error('Internal delegation currentWorkflow requires executionId')
   }
+  const resumedBy = input.resumedBy ? parseExecutionResumer(input.resumedBy) : undefined
 
   let token = new SignJWT({
     type: 'internal_delegation',
@@ -180,6 +199,7 @@ export async function generateInternalDelegationToken(
     ...(input.principal ? { principal: serializePrincipal(input.principal) } : {}),
     ...(currentWorkflow ? { currentWorkflow } : {}),
     ...(executionId ? { executionId } : {}),
+    ...(resumedBy ? { resumedBy } : {}),
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setJti(generateId())
@@ -233,6 +253,8 @@ export async function verifyInternalDelegationToken(
   if (payload.currentWorkflow !== undefined) {
     currentWorkflow = parseWorkflowExecutionAuthority(payload.currentWorkflow)
   }
+  const resumedBy =
+    payload.resumedBy === undefined ? undefined : parseExecutionResumer(payload.resumedBy)
 
   if (
     payload.type !== 'internal_delegation' ||
@@ -269,6 +291,7 @@ export async function verifyInternalDelegationToken(
     ...(principal ? { principal } : {}),
     ...(currentWorkflow ? { currentWorkflow } : {}),
     ...(executionId ? { executionId } : {}),
+    ...(resumedBy ? { resumedBy } : {}),
     delegationId,
     issuedAt: new Date(payload.iat * 1000),
     expiresAt: new Date(payload.exp * 1000),

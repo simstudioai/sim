@@ -116,6 +116,12 @@ export interface ParseRequestOptions {
    * truncates its body and {@link maxBodyBytes} applies unclamped.
    */
   bypassesProxy?: boolean
+  /**
+   * Stops reading the body once aborted, as a route's read deadline does; a body it stops is
+   * answered by {@link bodyReadTimeoutResponse} (by default a 408).
+   */
+  bodyReadSignal?: AbortSignal
+  bodyReadTimeoutResponse?: () => NextResponse<unknown>
   /** Treat an absent or whitespace-only body as `undefined` before contract validation. */
   optionalJsonBody?: boolean
   /**
@@ -136,6 +142,11 @@ export function serializeZodIssues(error: z.ZodError): z.core.$ZodIssue[] {
 
 export function isZodError(error: unknown): error is z.ZodError {
   return error instanceof ZodError
+}
+
+/** The default 408 for a request body {@link ParseRequestOptions.bodyReadSignal} stopped reading. */
+function bodyReadTimeoutResponse(): NextResponse<{ error: string }> {
+  return NextResponse.json({ error: 'Request body was not received in time' }, { status: 408 })
 }
 
 /** The default 400 for a request body that is not valid JSON. */
@@ -178,7 +189,11 @@ const REQUEST_BODY_LABEL = 'Request body'
  * uses {@link TextDecoder} so a leading UTF-8 BOM is stripped, matching the spec
  * "UTF-8 decode" behavior of `request.json()`.
  */
-async function readJsonBodyWithLimit(request: Request, maxBytes: number): Promise<unknown> {
+async function readJsonBodyWithLimit(
+  request: Request,
+  maxBytes: number,
+  signal?: AbortSignal
+): Promise<unknown> {
   assertContentLengthWithinLimit(request.headers, maxBytes, REQUEST_BODY_LABEL)
 
   const stream = request.body
@@ -189,6 +204,7 @@ async function readJsonBodyWithLimit(request: Request, maxBytes: number): Promis
   const buffer = await readStreamToBufferWithLimit(stream, {
     maxBytes,
     label: REQUEST_BODY_LABEL,
+    signal,
   })
   return JSON.parse(new TextDecoder().decode(buffer))
 }
@@ -197,20 +213,24 @@ export async function parseJsonBody(
   request: Request,
   invalidJson: ParseRequestOptions['invalidJson'] = 'response',
   maxBytes: number = DEFAULT_MAX_JSON_BODY_BYTES,
-  bypassesProxy = false
+  bypassesProxy = false,
+  signal?: AbortSignal
 ): Promise<
   | { success: true; data: unknown }
   | {
       success: false
-      reason: 'too_large' | 'invalid_json'
+      reason: 'too_large' | 'invalid_json' | 'timeout'
       response: NextResponse<{ error: string }>
     }
 > {
   const limit = clampToProxyLimit(maxBytes, bypassesProxy)
   try {
-    return { success: true, data: await readJsonBodyWithLimit(request, limit) }
+    return { success: true, data: await readJsonBodyWithLimit(request, limit, signal) }
   } catch (error) {
     if (invalidJson === 'throw') throw error
+    if (signal?.aborted) {
+      return { success: false, reason: 'timeout', response: bodyReadTimeoutResponse() }
+    }
     if (isPayloadSizeLimitError(error)) {
       return {
         success: false,
@@ -239,12 +259,13 @@ export async function parseJsonBody(
 export async function parseOptionalJsonBody(
   request: Request,
   maxBytes: number = DEFAULT_MAX_JSON_BODY_BYTES,
-  bypassesProxy = false
+  bypassesProxy = false,
+  signal?: AbortSignal
 ): Promise<
   | { success: true; data: unknown }
   | {
       success: false
-      reason: 'too_large' | 'invalid_json'
+      reason: 'too_large' | 'invalid_json' | 'timeout'
       response: NextResponse<{ error: string }>
     }
 > {
@@ -255,7 +276,11 @@ export async function parseOptionalJsonBody(
     const stream = request.body
     const text = stream
       ? new TextDecoder().decode(
-          await readStreamToBufferWithLimit(stream, { maxBytes: limit, label: REQUEST_BODY_LABEL })
+          await readStreamToBufferWithLimit(stream, {
+            maxBytes: limit,
+            label: REQUEST_BODY_LABEL,
+            signal,
+          })
         )
       : await request.text()
 
@@ -264,6 +289,9 @@ export async function parseOptionalJsonBody(
     }
     return { success: true, data: JSON.parse(text) }
   } catch (error) {
+    if (signal?.aborted) {
+      return { success: false, reason: 'timeout', response: bodyReadTimeoutResponse() }
+    }
     if (isPayloadSizeLimitError(error)) {
       return {
         success: false,
@@ -330,14 +358,23 @@ export async function parseRequest<C extends AnyApiRouteContract, TContext>(
   let body: unknown
   if (shouldReadJsonBody(contract)) {
     const parsedBody = options?.optionalJsonBody
-      ? await parseOptionalJsonBody(request, options.maxBodyBytes, options.bypassesProxy)
+      ? await parseOptionalJsonBody(
+          request,
+          options.maxBodyBytes,
+          options.bypassesProxy,
+          options.bodyReadSignal
+        )
       : await parseJsonBody(
           request,
           options?.invalidJson,
           options?.maxBodyBytes,
-          options?.bypassesProxy
+          options?.bypassesProxy,
+          options?.bodyReadSignal
         )
     if (!parsedBody.success) {
+      if (options?.bodyReadTimeoutResponse && parsedBody.reason === 'timeout') {
+        return { success: false, response: options.bodyReadTimeoutResponse() }
+      }
       if (
         options?.invalidJsonResponse &&
         'reason' in parsedBody &&

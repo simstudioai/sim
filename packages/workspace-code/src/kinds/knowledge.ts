@@ -420,6 +420,7 @@ const DOCUMENT_PATH = new RegExp(`^${KIND_DIRS['knowledge-base']}/[^/]+/${DOCS_F
 export const knowledgeCodec: KindCodec<KnowledgeBaseDecl> = {
   isBlob: (path) => DOCUMENT_PATH.test(path),
   group: groupKnowledge,
+  declarationPath: knowledgeDeclarationPath,
   baseBlobName: (key, path) => path.slice(knowledgeDocPath(key, '').length),
   baseBlobPath: knowledgeDocPath,
   parse: parseKnowledgeBase,

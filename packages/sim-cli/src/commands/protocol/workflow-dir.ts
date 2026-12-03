@@ -107,15 +107,16 @@ export function codeFilePaths(entry: string | null, lock: unknown): string[] {
 const GET_HINT = 'Write the directory with `sim workflows source get` first.'
 
 /**
- * The base an apply sends, refused when it is not the named workflow's: a directory written for
- * one workflow and applied to another would replace that workflow's draft with a stranger's
- * source. Without a `workflowId` the apply targets the workflow the base names.
+ * The base `sim workflows source <command>` sends, refused when it is not the named workflow's: a
+ * directory written for one workflow and applied to another would replace that workflow's draft
+ * with a stranger's source. Without a `workflowId` the apply targets the workflow the base names.
  */
 export async function readBase(
   directory: string,
-  workflowId: string | undefined
+  workflowId: string | undefined,
+  command: string
 ): Promise<SourceBase> {
-  await assertSourceDirKind(directory, 'workflow')
+  await assertSourceDirKind(directory, 'workflow', command)
   const parsed = parseSourceBase(await readJson(directory, SOURCE_BASE_FILE, GET_HINT))
   if ('problem' in parsed) {
     throw new SourceDirError(
@@ -125,7 +126,7 @@ export async function readBase(
   const { base } = parsed
   if (workflowId !== undefined && base.workflowId !== workflowId) {
     throw new SourceDirError(
-      `${directory} holds the source of workflow ${base.workflowId}, not ${workflowId}. Apply it to ${base.workflowId}, or write this workflow's source with \`sim workflows source get ${workflowId} --dir <dir>\`.`,
+      `${directory} holds the source of workflow ${base.workflowId}, not ${workflowId}. Apply it to ${base.workflowId}, or write this workflow's source with \`sim workflows source get ${shellWord(workflowId)} --dir <dir>\`.`,
       { code: 'SOURCE_WORKFLOW_MISMATCH' }
     )
   }
@@ -152,7 +153,7 @@ export async function readLock(directory: string): Promise<WorkflowLockV1> {
   const parsed = parseWorkflowLock(await readJson(directory, SOURCE_LOCK_FILE, GET_HINT))
   if (parsed.lock) return parsed.lock
   throw new SourceDirError(
-    `${SOURCE_LOCK_FILE} in ${directory} is not a valid lock: ${parsed.diagnostics.map(lockProblem).join('; ')}. ${lockRecoveryHint()}`
+    `${SOURCE_LOCK_FILE} in ${directory} is not a valid lock: ${parsed.diagnostics.map(lockProblem).join('; ')} ${lockRecoveryHint()}`
   )
 }
 
@@ -299,7 +300,7 @@ Editing the \`workflow('…')\` name or description renames or redescribes the w
 
 ## Finding a builder and its types
 
-- \`sim workflows source find <block>\`: one block of this workflow by name, key or identifier, from the directory alone: its declaration with line numbers, its function file, its incoming and outgoing wiring and every block that reads its outputs, each as file:line. A part of a name prints every block it matches (\`find 'Fetch Policy'\`). Use it instead of searching a long \`${SOURCE_ENTRY_FILE}\`.
+- \`sim workflows source find <block...>\`: each named block of this workflow by name, key or identifier, from the directory alone: its declaration with line numbers, its function file, its incoming and outgoing wiring and every block that reads its outputs, each as file:line. A part of a name prints every block it matches; name every block a change touches in one call (\`find 'Fetch Policy' 'Refunds Score'\`). Use it instead of searching a long \`${SOURCE_ENTRY_FILE}\`.
 - \`sim workflows source params <builder>\`: one builder's params (required first, enums, defaults) and outputs; a namespace (\`gmail\`) lists its builders; a miss names the closest. Builders are named for the service, not the block type: \`gmail_v2\` is \`gmail.*\`, \`workflow_input\` is \`runWorkflow\`, the HTTP request block is \`api\`, and \`legacy.*\` builders are old versions not to write.
 - \`${SDK_DIR}/core.d.ts\`: the SDK (\`workflow\`, \`t\`, \`env\`, \`credential\`, \`table\`, \`loop\`, \`parallel\`, \`BlockMeta\`).
 - \`${SDK_DIR}/blocks/<block type>.d.ts\`: the builders of a block the source uses, with their params and outputs (check adds the file of a block an edit starts using). Do not read them, or \`${SDK_DIR}/models.d.ts\`, whole: \`params\` prints the part you need, and \`grep\` finds a model id.

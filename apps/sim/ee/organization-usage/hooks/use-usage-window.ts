@@ -2,6 +2,7 @@
 
 import { getBrowserTimezone, isCalendarDate } from '@sim/utils/timezone'
 import { useQueryStates } from 'nuqs'
+import { ADOPTION_MAX_PAGE } from '@/lib/api/contracts/organization-adoption'
 import {
   MAX_CUSTOM_RANGE_DAYS,
   type UsageWindowPreset,
@@ -55,6 +56,9 @@ export function useUsageWindow() {
     activityDimension: state.activityDimension,
     activitySort: state.activitySort,
     activityPage: Math.min(ACTIVITY_MAX_PAGE, Math.max(0, state.activityPage)),
+    adoptionSort: state.adoptionSort,
+    adoptionPage: Math.min(ADOPTION_MAX_PAGE, Math.max(0, state.adoptionPage)),
+    adoptionDimension: state.adoptionDimension,
     expanded: state.expanded,
     preset,
     startDate: state.startDate,

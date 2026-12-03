@@ -32,7 +32,7 @@ Answer in two sentences, cite the doc you used, and never guess a price.
 
 ### Model
 
-The model that runs the step. Defaults to `claude-sonnet-5-5`. Type or pick any model from OpenAI, Anthropic, Google, xAI, Groq, Cerebras, DeepSeek, Azure, AWS Bedrock, Google Vertex, or OpenRouter, or a local or self-hosted model through Ollama, vLLM, or LiteLLM.
+The model that runs the step. On Sim Cloud, a new Agent block starts on **Auto**, which picks a model for each run from how demanding the task is and what it attaches, and falls back to another provider if that model's request fails. A workspace admin can set a different starting model for a permission group. Self-hosted Sim starts on `claude-sonnet-5-5`. Type or pick any model from OpenAI, Anthropic, Google, xAI, Groq, Cerebras, DeepSeek, Azure, AWS Bedrock, Google Vertex, or OpenRouter, or a local or self-hosted model through Ollama, vLLM, or LiteLLM.
 
 For a custom cloud deployment, enter its provider prefix and model ID: `azure/my-deployment`, `azure-anthropic/my-deployment`, `bedrock/my-inference-profile`, or `vertex/my-gemini-model`. The prefix selects the provider and shows its credential fields even when the ID is absent from the catalog. Bedrock accepts full inference profile ARNs after `bedrock/`; Vertex uses the Gemini API and accepts Google model resource names. The deployment must support the selected provider's API. Custom IDs have no catalog pricing or token limits.
 
@@ -51,6 +51,18 @@ Bring your own Nebius Token Factory API key. On Sim Cloud, a workspace admin can
 Select a model beginning with `thinkingmachines/` to run Inkling, Inkling-Small, or Inkling 2 Small through Tinker serverless inference. To sample a checkpoint you trained on Tinker, enter `thinkingmachines/` followed by its `tinker://` path. Custom checkpoints have no catalog pricing.
 
 Bring your own Thinking Machines Tinker API key. On Sim Cloud, a workspace admin can add it under **Workspace settings → BYOK → Thinking Machines**. On self-hosted Sim, provide the key in the Agent block's **API Key** field, using a [secret reference](/platform/credentials). Tinker's serverless inference is in beta: file attachments are not sent, tools run with automatic tool choice only, and structured outputs are requested through the prompt.
+
+#### MiniMax
+
+Select `minimax/minimax-m3.1-flash` or `minimax/minimax-m3` to run MiniMax's M-series models through MiniMax's OpenAI-compatible API. Both models accept image attachments and think before answering. MiniMax returns the thinking separately, so it never appears in the block's answer. On MiniMax M3.1 Flash, **Reasoning Effort** sets the thinking depth from `low` to `max`, MiniMax's default. Thinking tokens count toward **Max Tokens**, so a small limit can use up the budget before the model writes an answer, leaving it empty.
+
+Bring your own MiniMax API key from the international platform (platform.minimax.io). On Sim Cloud, a workspace admin can add it under **Workspace settings → BYOK → MiniMax**. On self-hosted Sim, provide the key in the Agent block's **API Key** field, using a [secret reference](/platform/credentials). MiniMax ignores temperature, tools run with automatic tool choice only, and structured outputs are requested through the prompt.
+
+#### Alibaba Cloud (Qwen)
+
+Select `qwen4-max`, `qwen3.7-plus`, `qwen3.8-flash`, or the open-weight `qwen3.8-27b` to run Qwen through Alibaba Cloud Model Studio. Thinking is on by default: set **Reasoning Effort** to `none` (or **Thinking Level** to `none` on `qwen3.7-plus`) to turn it off. Model Studio runs `qwen3.8-27b` with thinking only when the response streams, so Sim turns its thinking off for every call that doesn't stream: requests without streaming, and every model call of a request that uses tools.
+
+Bring your own Model Studio API key from the Singapore (International) region; keys from other regions don't work with this endpoint. On Sim Cloud, a workspace admin can add it under **Workspace settings → BYOK → Alibaba Cloud**. On self-hosted Sim, provide the key in the Agent block's **API Key** field, using a [secret reference](/platform/credentials). Forcing a tool turns thinking off for that request, because Qwen can't force a tool while thinking. Structured outputs are requested through the prompt. Images are sent to multimodal models.
 
 #### Jev evaluation models
 
@@ -188,8 +200,10 @@ Live tool-call chips stream for **OpenAI, Anthropic, Azure Anthropic, Google, Ve
 
 | Provider | Streamed thinking | Models |
 |----------|-------------------|--------|
+| MiniMax | Full thinking deltas | `minimax/minimax-m3.1-flash` |
+| Alibaba Cloud | Full thinking deltas | `qwen4-max`, `qwen3.7-plus`, `qwen3.8-flash`, `qwen3.8-27b` |
 | OpenAI | Summaries only — Requires OpenAI organization verification; falls back to no summaries. | `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-5.5-pro`, `gpt-5.5`, `gpt-5.4-pro`, `gpt-5.4`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.3-codex`, `gpt-5.2-pro`, `gpt-5.2`, `gpt-5.1`, `gpt-5-pro`, `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `o3` |
-| Anthropic | Summaries only — These generations omit full thinking; Sim requests summarized thinking on streaming runs. | `claude-fable-5-2`, `claude-fable-5-1`, `claude-fable-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-opus-5-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-opus-4-5`, `claude-sonnet-4-5`, `claude-haiku-5-5`, `claude-haiku-4-5` |
+| Anthropic | Summaries only — These generations omit full thinking; Sim requests summarized thinking on streaming runs. | `claude-fable-5-2`, `claude-fable-5-1`, `claude-fable-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-opus-5-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-opus-4-5`, `claude-haiku-5-5`, `claude-haiku-4-5` |
 | Azure OpenAI | Summaries only — Requires OpenAI organization verification; falls back to no summaries. | `azure/gpt-6.1-sol`, `azure/gpt-6.1-terra`, `azure/gpt-6-sol`, `azure/gpt-6-luna`, `azure/gpt-6-astra`, `azure/gpt-5.6-sol`, `azure/gpt-5.6-terra`, `azure/gpt-5.6-luna`, `azure/gpt-5.5`, `azure/gpt-5.4-pro`, `azure/gpt-5.4`, `azure/gpt-5.4-mini`, `azure/gpt-5.4-nano`, `azure/gpt-5.2`, `azure/gpt-5.1`, `azure/gpt-5.1-codex`, `azure/gpt-5`, `azure/gpt-5-mini`, `azure/gpt-5-nano` |
 | Azure Anthropic | Summaries only — These generations omit full thinking; Sim requests summarized thinking on streaming runs. | `azure-anthropic/claude-fable-5-2`, `azure-anthropic/claude-fable-5-1`, `azure-anthropic/claude-fable-5`, `azure-anthropic/claude-opus-5-5`, `azure-anthropic/claude-sonnet-5-5`, `azure-anthropic/claude-haiku-5-5`, `azure-anthropic/claude-opus-5`, `azure-anthropic/claude-opus-4-8`, `azure-anthropic/claude-opus-4-7`, `azure-anthropic/claude-opus-4-6`, `azure-anthropic/claude-opus-4-5`, `azure-anthropic/claude-sonnet-5`, `azure-anthropic/claude-sonnet-4-6`, `azure-anthropic/claude-sonnet-4-5`, `azure-anthropic/claude-haiku-4-5` |
 | Google | Summaries only | `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-3.1-pro-preview`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview`, `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.5-flash-lite` |
@@ -200,7 +214,7 @@ Live tool-call chips stream for **OpenAI, Anthropic, Azure Anthropic, Google, Ve
 | Cerebras | Full thinking deltas | `cerebras/qwen-3.8-27b` |
 | Groq | Full thinking deltas | `groq/openai/gpt-oss-120b`, `groq/openai/gpt-oss-20b`, `groq/openai/gpt-oss-safeguard-20b`, `groq/qwen/qwen3.8-27b` |
 | Meta | Not streamed | `muse-spark-1.3`, `muse-spark-1.1` |
-| Kimi | Full thinking deltas | `kimi-k3`, `kimi-k2.6` |
+| Kimi | Full thinking deltas | `kimi-k3.1-pro`, `kimi-k3`, `kimi-k2.6` |
 | Kie | Summaries only | `kie/claude-sonnet-5-5`, `kie/claude-opus-5-5`, `kie/claude-opus-5`, `kie/claude-fable-5`, `kie/claude-sonnet-5`, `kie/claude-opus-4-8`, `kie/claude-opus-4-7`, `kie/claude-opus-4-6`, `kie/claude-sonnet-4-6`, `kie/claude-opus-4-5`, `kie/claude-sonnet-4-5`, `kie/claude-haiku-4-5`, `kie/gpt-6-1-sol`, `kie/gpt-6-astra`, `kie/gpt-6-sol`, `kie/gpt-6-luna`, `kie/gpt-5-6-sol`, `kie/gpt-5-6-terra`, `kie/gpt-5-6-luna`, `kie/gpt-5-5`, `kie/grok-4-6`, `kie/grok-4-5`, `kie/grok-4-3`, `kie/kimi-k3` |
 | Z.ai | Full thinking deltas | `glm-5.3`, `glm-5.3-flashx`, `glm-5.3-flash`, `glm-5.2`, `glm-5.1`, `glm-5`, `glm-5-turbo`, `glm-4.7`, `glm-4.6`, `glm-4.5`, `glm-4.5-air` |
 

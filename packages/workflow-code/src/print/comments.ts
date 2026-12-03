@@ -9,7 +9,7 @@ import type { PrintDiagnosticCode } from '../diagnostics/codes'
 import { diagnostic } from '../diagnostics/factory'
 import { type Diagnostic, splitLines } from '../diagnostics/frame'
 import type { AnchorKey, BlockKey, CodeComment, PortKey } from '../model'
-import { breakParent, type Doc, hardline, join, lineSuffix, literalText } from './doc'
+import { breakParent, type Doc, hardline, join, lineSuffix, multilineText } from './doc'
 
 export const anchors = {
   header: encodeAnchor({ kind: 'header' }),
@@ -38,7 +38,7 @@ function printComment(comment: CodeComment): Doc {
   const lines = comment.text.split('\n')
   const indentable =
     lines.length > 1 && lines.slice(1).every((text) => text.trimStart().startsWith('*'))
-  if (!indentable) return ['/*', literalText(comment.text), '*/']
+  if (!indentable) return ['/*', multilineText(comment.text), '*/']
   const body = lines.map((text, index) => {
     if (index === 0) return text.trimEnd()
     return ` ${index < lines.length - 1 ? text.trim() : text.trimStart()}`

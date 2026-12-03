@@ -340,12 +340,12 @@ Compile also refuses or flags source the runtime would silently mishandle:
 
 - wiring that closes a cycle among enabled blocks, a self-loop included, is `E_EDGE_CYCLE`: the
   executor makes a block wait on every incoming edge, so no block on a cycle runs (a disabled block
-  is not in the run graph and breaks one); repetition is `loop()`/`parallel()`. A cycle made only
-  of edges the stored workflow holds is `W_EDGE_CYCLE`, so stored state keeps round-tripping
-  (`storedUnread`, the CLI's offline check, which has the lock but not the stored workflow, takes
-  every edge between two blocks its lock binds, by key or by ident for a block renamed in source,
-  as one it may hold, or with `storedUnreadEdges`, the edges the get printed by lock key, only
-  those; the same goes for `W_ERROR_PORT_STORED`);
+  is not in the run graph and breaks one); repetition is `loop.forEach()`/`loop.for()` or
+  `parallel()`. A cycle made only of edges the stored workflow holds is `W_EDGE_CYCLE`, so stored
+  state keeps round-tripping (`storedUnread`, the CLI's offline check, which has the lock but not
+  the stored workflow, takes every edge between two blocks its lock binds, by key or by ident for a
+  block renamed in source, as one it may hold, or with `storedUnreadEdges`, the edges the get
+  printed by lock key, only those; the same goes for `W_ERROR_PORT_STORED`);
 - a reference into an agent whose `responseFormat` declares its fields, or into a Start, API or
   Input trigger (whose `inputFormat` declares its inputs), names a declared field or a static
   output (`W_UNKNOWN_OUTPUT_PATH` otherwise; a warning, since a caller may pass an undeclared
@@ -426,7 +426,7 @@ as written (`table_v2`'s filter builder).
 
 ## Secrets
 
-A secret is never printed. `secrets.ts` holds the one predicate print and compile share
+A detected secret is never printed. `secrets.ts` holds the one predicate print and compile share
 (`holdsSecret`): literal text in a `password` subBlock, or in any other field a high-confidence
 credential (`holdsDetectedSecret`): a known token format (`sk-…`, `ghp_…`, `xoxb-…`, `AKIA…`, a
 JWT, a private key, `Bearer <token>`), a credential header row (`Authorization`, `X-Api-Key`), a
@@ -437,7 +437,9 @@ credential-named property, code assignment or URL query parameter (`api_key`, `c
 
 Such a param (block params, agent tool params and MCP tool arguments alike) prints as `stored()`,
 meaning "keep the stored value", with `W_LITERAL_SECRET`; compile warns the same way where source
-writes one literally. A custom tool snapshot's code has no `stored()` form, so a credential there
+writes one literally. A workflow variable value holding a detected credential does the same, its
+`stored()` resolved by variable key. A value creation mints (`mintsFreshValue`, a webhook token)
+prints as `stored()` without the warning: Sim wrote it, not the source. A custom tool snapshot's code has no `stored()` form, so a credential there
 only warns. Compile resolves `stored()` to the value `CompileInput.stored` (the stored workflow,
 canonicalized under the submitted lock) holds for the same block key, type and param, a pair's
 members and mode included, so a get followed by an unchanged apply keeps the value. A new block,
@@ -478,8 +480,7 @@ one pipeline (`source-pipeline/`): `planSource` loads the target and evaluates, 
 previews the plan (`previewSource`) and a write commits it (`commitSource`). A workspace apply
 plans and commits each workflow through the same steps (`workflowSourceUpdate`,
 `workflowSourceCreate`), the commit refusing a plan made for another workflow or principal. Create uses an empty graph as the stored draft, so every block is new and no
-fingerprint is checked. Both are gated on the `workflow-code` flag (see Rollout) and change only the draft;
-deploy is separate.
+fingerprint is checked. Both change only the draft; deploy is separate.
 
 ```
  request ─► base.workflowId matches? ─► fingerprint fresh? (409) ─► evaluate ─► commit
@@ -607,31 +608,6 @@ Beside it:
   step.
 - **SDK examples** (`sdk-examples.test.ts`): the five `@sim/workflow-sdk` examples compile against
   the real catalog with no diagnostics.
-
-## Rollout
-
-Every surface (the v2 source routes and their MCP operations, the CLI `workflows source` and
-`workspaces source` commands, the Code tab, and the Mothership source commands) gates on one
-runtime flag, `workflow-code` (`apps/sim/lib/workflows/code/feature-flag.ts`). Each use case checks
-it against the workspace it runs in: that workspace's organization, the workspace itself, or the
-acting user. A refused call answers `403`, and a chat without the flag is not granted the
-`workflow-code` entitlement, so the worker hides the source commands from it.
-
-Turning it on:
-
-- **Hosted (AppConfig).** Edit the `workflow-code` entry of the `feature-flags` profile and deploy
-  it like any other flag change. `orgIds`, `workspaceIds` and `userIds` allowlist one tenant at a
-  time; `enabled: true` turns it on for everyone. No code change or redeploy of the app.
-- **Self-hosted, or AppConfig off.** Set `WORKFLOW_CODE=true` in the app's environment: it turns
-  the feature on for the whole deployment, with no per-organization scoping.
-
-Stages, each held until the previous one is quiet (no unexpected `403`s, refusals or apply
-failures in `workflow_source_applied`, `workflow_source_dry_run` and `workspace_source_applied`):
-
-1. **Internal.** Our own organization by `orgIds`; dogfood the CLI, MCP and chat paths.
-2. **Design partners.** Add each partner's organization to `orgIds` as it opts in.
-3. **GA.** `enabled: true`. Once it has held, delete the flag, its `WORKFLOW_CODE` fallback, the
-   entitlement and every call site.
 
 ## Known limitations
 

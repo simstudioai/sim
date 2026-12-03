@@ -1,3 +1,5 @@
+import { mapWithConcurrency } from '@sim/utils/concurrency'
+import { collaboratorNames, oldestInstant } from '@/lib/sim-search/live/activity-page'
 import { dateSortDirection, nativeDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import {
   array,
@@ -8,17 +10,24 @@ import {
   textContent,
 } from '@/lib/sim-search/live/http'
 import { interleaveByRank } from '@/lib/sim-search/live/pages'
+import type { LiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
 import { providerText } from '@/lib/sim-search/live/text'
 import {
   confluenceTextClause,
   holdsHalfTheTerms,
   jiraTextClause,
 } from '@/lib/sim-search/live/text-match'
-import type {
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeSearchInput,
+import {
+  type LiveContributionRole,
+  liveContributor,
+  type NativeActivityEvent,
+  type NativeActivityInput,
+  type NativeActivityPage,
+  type NativeActivityStream,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 
 /** Place trusted scope before ORDER BY while respecting quoted JQL/CQL values. */
@@ -65,7 +74,22 @@ function issue(row: Record<string, unknown>, cloudId: string, site: string): Nat
       .join('\n'),
     modifiedAt: string(fields.updated),
     author: string(object(fields.creator).displayName),
+    contributors: [
+      ...atlassianPerson('author', fields.creator),
+      ...atlassianPerson('reporter', fields.reporter),
+      ...atlassianPerson('assignee', fields.assignee),
+    ],
   }
+}
+
+/** An Atlassian user object; its email is present only where the user's profile allows it. */
+function atlassianPerson(role: LiveContributionRole, value: unknown) {
+  const person = object(value)
+  return liveContributor(role, {
+    name: string(person.displayName),
+    email: string(person.emailAddress),
+    providerUserId: string(person.accountId),
+  })
 }
 /**
  * Maps a CQL search hit to a readable document, or `undefined` for kinds the v2 page and blog
@@ -109,6 +133,10 @@ function page(
       string(content.title),
     modifiedAt: string(version.when) || string(row.lastModified),
     author: string(object(version.by).displayName),
+    contributors: [
+      ...atlassianPerson('author', object(content.history).createdBy),
+      ...atlassianPerson('editor', version.by),
+    ],
   }
 }
 /** The sites a grant can reach, requested once per client and shared with its verifier. */
@@ -209,6 +237,24 @@ async function atlassianPersonClause(
   return `(assignee = ${user} OR reporter = ${user})`
 }
 
+/** The sites a grant can reach that the source settings allow. */
+async function policySites(client: NativeClient, policy: LiveSearchPolicy | undefined) {
+  return (await sites(client)).filter(
+    (site) =>
+      !policy?.sites.length || policy.sites.includes(new URL(string(site.url)).host.toLowerCase())
+  )
+}
+
+/** The JQL or CQL clause keeping a query to the projects or spaces the source settings select. */
+function policyClause(
+  provider: 'jira' | 'confluence',
+  policy: LiveSearchPolicy | undefined
+): string | undefined {
+  return policy?.mode === 'selected'
+    ? `(${policy.included.map((id) => `${provider === 'jira' ? 'project' : 'space'} = ${JSON.stringify(id)}`).join(' OR ')})`
+    : undefined
+}
+
 export async function searchAtlassian(
   client: NativeClient,
   provider: 'jira' | 'confluence',
@@ -220,11 +266,7 @@ export async function searchAtlassian(
       ? confluenceTextClause(text, input.textMatch)
       : ''
   if (confluenceClause === undefined) return { documents: [] }
-  const allSites = (await sites(client)).filter(
-    (site) =>
-      !input.policy?.sites.length ||
-      input.policy.sites.includes(new URL(string(site.url)).host.toLowerCase())
-  )
+  const allSites = await policySites(client, input.policy)
   const selected = input.native?.project
     ? allSites.filter((site) => string(site.id) === input.native?.project)
     : allSites.slice(0, 4)
@@ -234,24 +276,12 @@ export async function searchAtlassian(
       'No accessible Atlassian site matches this account or site ID.'
     )
   const single = selected.length === 1
-  const policyScope =
-    input.policy?.mode === 'selected'
-      ? `(${input.policy.included.map((id) => `${provider === 'jira' ? 'project' : 'space'} = ${JSON.stringify(id)}`).join(' OR ')})`
-      : undefined
+  const policyScope = policyClause(provider, input.policy)
   const dates = nativeDateBounds(input)
   const field = provider === 'jira' ? 'updated' : 'lastmodified'
   const person = await atlassianPersonClause(client, provider, input.involving, selected)
   const scope =
-    [
-      policyScope,
-      person,
-      dates.start
-        ? `${field} >= "${new Date(Date.parse(dates.start) - 86400000).toISOString().slice(0, 10)}"`
-        : '',
-      dates.end
-        ? `${field} <= "${new Date(Date.parse(dates.end) + 86400000).toISOString().slice(0, 10)}"`
-        : '',
-    ]
+    [policyScope, person, ...atlassianDateClauses(field, dates.start, dates.end)]
       .filter(Boolean)
       .join(' AND ') || undefined
   const direction = dateSortDirection(input.filters)
@@ -273,7 +303,14 @@ export async function searchAtlassian(
                 order
               ),
               maxResults: input.limit,
-              fields: ['summary', 'description', 'updated', 'creator', 'status'],
+              fields: [
+                'summary',
+                'description',
+                'updated',
+                'creator',
+                ...(input.contributors ? ['reporter', 'assignee'] : []),
+                'status',
+              ],
               ...(input.native?.cursor && single ? { nextPageToken: input.native.cursor } : {}),
             },
             signal: input.signal,
@@ -303,7 +340,7 @@ export async function searchAtlassian(
                 order
               ),
               limit: String(input.limit),
-              expand: 'content.version,content.space',
+              expand: `content.version,content.space${input.contributors ? ',content.history' : ''}`,
               ...(cursor ? { cursor } : {}),
             },
             signal: input.signal,
@@ -361,6 +398,593 @@ export async function searchAtlassian(
       (pages.some((result) => result.ranking === 'unavailable')
         ? ' Relevance ranking was unavailable, so this page keeps the order of the all-terms search.'
         : ''),
+  }
+}
+
+/** Sites one activity call reads, as for search. */
+const MAX_ACTIVITY_SITES = 4
+
+/**
+ * Search's JQL and CQL date bounds: dates compare in the member's profile time zone at day
+ * precision, so each bound is widened by a day; returned instants are checked exactly.
+ */
+function atlassianDateClauses(field: string, start?: string, end?: string): string[] {
+  const day = (instant: string, offsetDays: number) =>
+    new Date(Date.parse(instant) + offsetDays * 86_400_000).toISOString().slice(0, 10)
+  return [
+    start ? `${field} >= "${day(start, -1)}"` : '',
+    end ? `${field} <= "${day(end, 1)}"` : '',
+  ].filter(Boolean)
+}
+
+/** A JQL or CQL query of every clause given, newest first by `field`. */
+function activityQuery(clauses: (string | undefined)[], field: string): string {
+  return `${clauses.filter(Boolean).join(' AND ')} ORDER BY ${field} DESC`
+}
+
+function displayNames(people: unknown[], except?: string): string[] {
+  return collaboratorNames(
+    people
+      .map(object)
+      .filter((person) => string(person.accountId) && string(person.accountId) !== except)
+      .map((person) => string(person.displayName))
+  )
+}
+
+/** The base URL of a site's pages, without a trailing slash. */
+function siteOrigin(site: Record<string, unknown>): string {
+  return string(site.url).replace(/\/$/, '')
+}
+
+const MINUTE_MS = 60_000
+
+/**
+ * A JQL date as minutes before now, which Jira resolves without the member's time zone. Each
+ * bound widens by a minute for clock drift; every returned instant is checked exactly.
+ */
+function jiraMinutesAgo(instant: string, widen: 1 | -1): string {
+  const minutes = Math.floor((Date.now() - Date.parse(instant)) / MINUTE_MS) + widen
+  return `"-${Math.max(0, minutes)}m"`
+}
+
+/**
+ * Confluence reads a CQL date in the member's configured time zone, which its API does not
+ * return. A wall-clock bound shifted by the widest offsets (UTC-12 to UTC+14) plus a minute holds
+ * the instant in any zone; every returned instant is checked exactly.
+ */
+function confluenceWallClock(instant: string, offsetHours: number): string {
+  const shifted = new Date(
+    Date.parse(instant) + offsetHours * 3_600_000 + Math.sign(offsetHours) * MINUTE_MS
+  )
+  return `"${shifted.toISOString().slice(0, 16).replace('T', ' ').replaceAll('-', '/')}"`
+}
+
+/** Results per provider request of a listing read whole, the same on every page of a listing. */
+const LISTING_PAGE_SIZE = 50
+/** Provider pages one bounded listing reads; more is reported as partial coverage. */
+const MAX_LISTING_PAGES = 2
+/** Provider requests one bounded listing makes, including pages newer than its bound. */
+const MAX_LISTING_REQUESTS = 6
+
+/**
+ * Reads a whole listing, up to {@link MAX_LISTING_PAGES} provider pages. Listings whose order
+ * is not the person's own action time are read whole and ordered here, so paging by the action
+ * never skips an item a later edit moved.
+ */
+async function readListing(
+  readPage: (cursor?: string) => Promise<{ rows: Record<string, unknown>[]; next?: string }>,
+  /**
+   * Whether a page reached the bound. Pages wholly newer than it (a date filter widened for time
+   * zones) are read past without counting, up to {@link MAX_LISTING_REQUESTS} requests.
+   */
+  reachesBound: (rows: Record<string, unknown>[]) => boolean = () => true
+) {
+  const rows: Record<string, unknown>[] = []
+  let next: string | undefined
+  let pages = 0
+  for (let requests = 0; requests < MAX_LISTING_REQUESTS && pages < MAX_LISTING_PAGES; requests++) {
+    const result = await readPage(next)
+    rows.push(...result.rows)
+    if (reachesBound(result.rows)) pages++
+    next = result.next
+    if (!next) break
+  }
+  return { rows, capped: Boolean(next) }
+}
+
+/** Newest first, with the events at or before the bound. */
+function newestWithin(events: NativeActivityEvent[], input: NativeActivityInput) {
+  const start = Date.parse(input.start)
+  const end = Date.parse(input.end)
+  return events
+    .filter((event) => Date.parse(event.at) >= start && Date.parse(event.at) <= end)
+    .sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
+}
+
+/** One activity listing and, when it could not be read whole, why its coverage is short. */
+interface ActivityListing {
+  stream: NativeActivityStream
+  note?: string
+}
+
+const JIRA_FIELDS = [
+  'summary',
+  'description',
+  'status',
+  'created',
+  'updated',
+  'creator',
+  'assignee',
+]
+
+async function jiraSearch(
+  client: NativeClient,
+  cloudId: string,
+  input: NativeActivityInput,
+  jql: string,
+  extra: Record<string, unknown> = {},
+  cursor?: string
+) {
+  return object(
+    await client.json(`/ex/jira/${segment(cloudId)}/rest/api/3/search/jql`, {
+      body: {
+        jql,
+        maxResults: input.limit,
+        fields: JIRA_FIELDS,
+        ...extra,
+        ...(cursor ? { nextPageToken: cursor } : {}),
+      },
+      signal: input.signal,
+    })
+  )
+}
+
+/** Provider pages the created listing reads past issues created after the bound. */
+const MAX_CREATED_PAGES = 4
+
+/**
+ * Issues the member created, newest first by creation, read up to the bound. JQL dates are whole
+ * minutes, so the query reaches a minute past the bound; pages of issues created in that minute
+ * are read past rather than counted, so a bulk create there cannot stall the listing.
+ */
+async function jiraCreatedStream(
+  client: NativeClient,
+  site: Record<string, unknown>,
+  input: NativeActivityInput
+): Promise<ActivityListing> {
+  const cloudId = string(site.id)
+  const jql = activityQuery(
+    [
+      policyClause('jira', input.policy),
+      'creator = currentUser()',
+      `created >= ${jiraMinutesAgo(input.start, 1)}`,
+      `created <= ${jiraMinutesAgo(input.end, -1)}`,
+    ],
+    'created'
+  )
+  const end = Date.parse(input.end)
+  const createdAt = (row: Record<string, unknown>) => string(object(row.fields).created)
+  const rows: Record<string, unknown>[] = []
+  let next: string | undefined
+  for (let page = 0; page < MAX_CREATED_PAGES; page++) {
+    const data = await jiraSearch(client, cloudId, input, jql, {}, next)
+    rows.push(...array(data.issues))
+    next = string(data.nextPageToken) || undefined
+    if (!next || rows.some((row) => Date.parse(createdAt(row)) <= end)) break
+  }
+  return {
+    stream: {
+      events: rows.flatMap((row): NativeActivityEvent[] => {
+        const fields = object(row.fields)
+        const at = Date.parse(createdAt(row))
+        if (!Number.isFinite(at)) return []
+        return [
+          {
+            document: issue(row, cloudId, siteOrigin(site)),
+            at: new Date(at).toISOString(),
+            action: 'created',
+            collaborators: displayNames(
+              [fields.assignee],
+              string(object(fields.creator).accountId)
+            ),
+          },
+        ]
+      }),
+      more: Boolean(next),
+      scannedTo: oldestInstant(rows.map(createdAt)),
+    },
+  }
+}
+
+/**
+ * Issues assigned to the member in the window, at the moment of that assignment from each
+ * issue's history. Jira orders them by last update, which a later edit moves, so the listing is
+ * read whole and ordered by the assignment here.
+ */
+async function jiraAssignedStream(
+  client: NativeClient,
+  site: Record<string, unknown>,
+  input: NativeActivityInput
+): Promise<ActivityListing> {
+  const cloudId = string(site.id)
+  const me = string(
+    object(
+      await client.json(`/ex/jira/${segment(cloudId)}/rest/api/3/myself`, {
+        memo: true,
+        signal: input.signal,
+      })
+    ).accountId
+  )
+  if (!me)
+    return {
+      stream: { events: [], more: false },
+      note: 'Jira did not return your account, so issues assigned to you were not read.',
+    }
+  const jql = activityQuery(
+    [
+      policyClause('jira', input.policy),
+      /** CHANGED takes no functions such as currentUser(), so the assignee is named by account. */
+      `assignee CHANGED TO ${JSON.stringify(me)} DURING (${jiraMinutesAgo(input.start, 1)}, ${jiraMinutesAgo(input.windowEnd, -1)})`,
+    ],
+    'updated'
+  )
+  const { rows, capped } = await readListing(async (cursor) => {
+    /** A fixed page size, so a continuation that asks for fewer entries reads the same issues. */
+    const data = await jiraSearch(
+      client,
+      cloudId,
+      input,
+      jql,
+      { expand: 'changelog', maxResults: LISTING_PAGE_SIZE },
+      cursor
+    )
+    return { rows: array(data.issues), next: string(data.nextPageToken) || undefined }
+  })
+  const start = Date.parse(input.start)
+  /** The latest assignment in the whole window, so every page picks the same moment. */
+  const windowEnd = Date.parse(input.windowEnd)
+  let unmatched = false
+  const events = rows.flatMap((row): NativeActivityEvent[] => {
+    const assignedAt = array(object(row.changelog).histories)
+      .filter((history) =>
+        array(history.items).some(
+          (item) => string(item.field) === 'assignee' && string(item.to) === me
+        )
+      )
+      .map((history) => Date.parse(string(history.created)))
+      .filter((time) => Number.isFinite(time) && time >= start && time < windowEnd)
+      .sort((left, right) => right - left)[0]
+    if (assignedAt === undefined) {
+      unmatched = true
+      return []
+    }
+    const fields = object(row.fields)
+    return [
+      {
+        document: issue(row, cloudId, siteOrigin(site)),
+        at: new Date(assignedAt).toISOString(),
+        action: 'assigned',
+        collaborators: displayNames([fields.creator], me),
+      },
+    ]
+  })
+  return {
+    stream: { events: newestWithin(events, input), more: false },
+    ...(capped || unmatched
+      ? {
+          note: capped
+            ? 'More Jira issues were assigned in this window than one call reads. Narrow the dates.'
+            : 'Some assigned Jira issues have a history too long to show when they were assigned, and were left out.',
+        }
+      : {}),
+  }
+}
+
+async function confluenceSearch(
+  client: NativeClient,
+  site: Record<string, unknown>,
+  input: NativeActivityInput,
+  cql: string,
+  expand: string,
+  reachesBound?: (rows: Record<string, unknown>[]) => boolean
+) {
+  return readListing(async (cursor) => {
+    const data = object(
+      await client.json(`/ex/confluence/${segment(string(site.id))}/wiki/rest/api/search`, {
+        query: { cql, limit: CONFLUENCE_PAGE_SIZE, expand, ...(cursor ? { cursor } : {}) },
+        signal: input.signal,
+      })
+    )
+    const next = string(object(data._links).next)
+    return {
+      rows: array(data.results),
+      next: next
+        ? (new URL(next, 'https://api.atlassian.com').searchParams.get('cursor') ?? undefined)
+        : undefined,
+    }
+  }, reachesBound)
+}
+
+/** Version histories one activity call reads to find the member's own edit of a page. */
+const MAX_VERSION_CHECKS = 10
+/** Version histories read at once. */
+const VERSION_CHECK_CONCURRENCY = 5
+/** Results per Confluence search request. */
+const CONFLUENCE_PAGE_SIZE = String(LISTING_PAGE_SIZE)
+
+/**
+ * The member's latest version of a page within the window, from its version history, or
+ * undefined when they made none there.
+ */
+async function ownVersion(
+  client: NativeClient,
+  site: Record<string, unknown>,
+  page: NativeDocument,
+  accountId: string,
+  input: NativeActivityInput
+): Promise<{ own?: { at: number; number: number }; incomplete: boolean }> {
+  const collection = page.kind === 'blogpost' ? 'blogposts' : 'pages'
+  const data = object(
+    await client.json(
+      `/ex/confluence/${segment(string(site.id))}/wiki/api/v2/${collection}/${segment(page.id)}/versions`,
+      { query: { sort: '-modified-date', limit: CONFLUENCE_PAGE_SIZE }, signal: input.signal }
+    )
+  )
+  const start = Date.parse(input.start)
+  const windowEnd = Date.parse(input.windowEnd)
+  const versions = array(data.results).map((version) => ({
+    at: Date.parse(string(version.createdAt)),
+    number: Number(version.number),
+    mine: string(version.authorId) === accountId,
+  }))
+  const own = versions
+    .filter(({ at, mine }) => mine && Number.isFinite(at) && at >= start && at < windowEnd)
+    .sort((left, right) => right.at - left.at)[0]
+  /** Older history the window still reaches is unread, so a missing edit proves nothing. */
+  const oldestRead = Math.min(...versions.map(({ at }) => at).filter(Number.isFinite))
+  const incomplete = !own && Boolean(string(object(data._links).next)) && !(oldestRead < start)
+  return { ...(own ? { own } : {}), incomplete }
+}
+
+/**
+ * Pages and blog posts the member created or edited in the window, at their own latest edit.
+ * Confluence orders contributed pages by anyone's last edit, so the listing is read whole: a page
+ * whose last edit is the member's needs nothing more, and up to {@link MAX_VERSION_CHECKS} others
+ * have their history read. A page the member did not edit in the window is left out.
+ */
+async function confluencePageStream(
+  client: NativeClient,
+  site: Record<string, unknown>,
+  input: NativeActivityInput,
+  accountId: string
+): Promise<ActivityListing> {
+  if (!accountId)
+    return {
+      stream: { events: [], more: false },
+      note: 'Confluence did not return your account, so pages you created or edited were not read.',
+    }
+  const cloudId = string(site.id)
+  const { rows, capped } = await confluenceSearch(
+    client,
+    site,
+    input,
+    activityQuery(
+      [
+        'type IN (page, blogpost)',
+        policyClause('confluence', input.policy),
+        'contributor = currentUser()',
+        `lastmodified >= ${confluenceWallClock(input.start, -12)}`,
+      ],
+      'lastmodified'
+    ),
+    'content.version,content.space,content.history'
+  )
+  const start = Date.parse(input.start)
+  /** Each page is placed at its latest edit in the whole window, so every page picks the same moment. */
+  const windowEnd = Date.parse(input.windowEnd)
+  /** Pages whose last edit is the member's own, in the window, need no history read. */
+  const candidates = rows.flatMap((row) => {
+    const document = page(row, cloudId, siteOrigin(site))
+    if (!document) return []
+    const content = object(row.content)
+    const version = object(content.version)
+    const last = Date.parse(string(version.when))
+    const mine = string(object(version.by).accountId) === accountId
+    const own =
+      mine && last >= start && last < windowEnd
+        ? { at: last, number: Number(version.number) }
+        : undefined
+    if (!own && mine && !(last >= windowEnd)) return []
+    return [{ document, content, version, own }]
+  })
+  const toCheck = candidates.filter(({ own }) => !own)
+  const checked = new Set(toCheck.slice(0, MAX_VERSION_CHECKS))
+  const unchecked = toCheck.length > checked.size
+  const owned = await mapWithConcurrency(
+    candidates,
+    VERSION_CHECK_CONCURRENCY,
+    async (candidate) =>
+      candidate.own
+        ? { own: candidate.own, incomplete: false }
+        : checked.has(candidate)
+          ? await ownVersion(client, site, candidate.document, accountId, input)
+          : { incomplete: false }
+  )
+  const historyCut = owned.some(({ incomplete }) => incomplete)
+  const events = candidates.flatMap(
+    ({ document, content, version }, index): NativeActivityEvent[] => {
+      const own = owned[index]?.own
+      if (!own) return []
+      return [
+        {
+          document,
+          at: new Date(own.at).toISOString(),
+          action: own.number === 1 ? 'created' : 'edited',
+          collaborators: displayNames(
+            [object(content.history).createdBy, version.by],
+            accountId || undefined
+          ),
+        },
+      ]
+    }
+  )
+  return {
+    stream: { events: newestWithin(events, input), more: false },
+    ...(capped || unchecked || historyCut
+      ? {
+          note: 'Confluence holds more pages or page history you contributed to than one call checks. Narrow the dates.',
+        }
+      : {}),
+  }
+}
+
+function commentCreated(row: Record<string, unknown>): string {
+  return string(object(object(row.content).history).createdDate)
+}
+
+/**
+ * Comments the member wrote, newest first. A comment is not readable on its own, so its entry
+ * reads the page or blog post it belongs to and links to the comment itself.
+ */
+async function confluenceCommentStream(
+  client: NativeClient,
+  site: Record<string, unknown>,
+  input: NativeActivityInput
+): Promise<ActivityListing> {
+  const cloudId = string(site.id)
+  const { rows, capped } = await confluenceSearch(
+    client,
+    site,
+    input,
+    activityQuery(
+      [
+        'type = comment',
+        policyClause('confluence', input.policy),
+        'creator = currentUser()',
+        `created >= ${confluenceWallClock(input.start, -12)}`,
+        `created <= ${confluenceWallClock(input.end, 14)}`,
+      ],
+      'created'
+    ),
+    'content.container,content.history,content.space',
+    (page) => page.some((row) => Date.parse(commentCreated(row)) <= Date.parse(input.end))
+  )
+  const events = rows.flatMap((row): NativeActivityEvent[] => {
+    const content = object(row.content)
+    const container = object(content.container)
+    const kind = string(container.type)
+    const at = Date.parse(commentCreated(row))
+    if ((kind !== 'page' && kind !== 'blogpost') || !string(container.id)) return []
+    if (!Number.isFinite(at)) return []
+    const spaceKey = string(object(content.space).key)
+    return [
+      {
+        document: {
+          id: string(container.id),
+          /** Each comment is its own entry, though several read the same page. */
+          dedupeKey: `comment:${string(content.id)}`,
+          kind,
+          ...(spaceKey ? { accessMetadata: { spaceKey } } : {}),
+          container: cloudId,
+          title: string(container.title) || string(row.title),
+          url: `${siteOrigin(site)}/wiki${string(object(content._links).webui) || string(row.url)}`,
+          content: providerText(string(row.excerpt).replace(/@@@(?:end)?hl@@@/g, ''), 'html'),
+          modifiedAt: new Date(at).toISOString(),
+        },
+        at: new Date(at).toISOString(),
+        action: 'commented',
+        collaborators: [],
+      },
+    ]
+  })
+  /** The search runs newest comment first, so a capped read continues from its oldest comment. */
+  return {
+    stream: {
+      events: newestWithin(events, input),
+      more: capped,
+      ...(capped
+        ? {
+            scannedTo: oldestInstant(rows.map(commentCreated)),
+          }
+        : {}),
+    },
+  }
+}
+
+/** HTTP statuses with which Jira refuses a query it cannot run, as opposed to a passing outage. */
+const REFUSED_QUERY_STATUSES = new Set([400, 404, 422])
+
+/**
+ * Listings that fail on their own: one the provider refuses leaves the others and notes what is
+ * missing, unless every listing failed, when the first failure is the account's.
+ */
+async function independentListings(
+  listings: readonly (readonly [label: string, listing: Promise<ActivityListing>])[]
+): Promise<ActivityListing[]> {
+  const settled = await Promise.allSettled(listings.map(([, listing]) => listing))
+  const failure = settled.find((result) => result.status === 'rejected')
+  if (failure && settled.every((result) => result.status === 'rejected')) throw failure.reason
+  return settled.map((result, index) => {
+    if (result.status === 'fulfilled') return result.value
+    /**
+     * Only a refused query stands alone: a timeout or rate limit fails the account, so the
+     * account-level retry reads both listings again rather than paging past the missing one.
+     */
+    if (
+      !(result.reason instanceof NativeSearchError) ||
+      !REFUSED_QUERY_STATUSES.has(result.reason.httpStatus ?? 0)
+    )
+      throw result.reason
+    return {
+      stream: { events: [], more: false },
+      note: `Jira could not list the ${listings[index]?.[0]}: ${result.reason.message}`,
+    }
+  })
+}
+
+/**
+ * The member's Jira or Confluence activity on each site the grant reaches (up to four), one
+ * newest-first listing per kind and site.
+ */
+export async function atlassianActivity(
+  client: NativeClient,
+  provider: 'jira' | 'confluence',
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const allSites = await policySites(client, input.policy)
+  if (!allSites.length)
+    throw new NativeSearchError('reconnect', 'No accessible Atlassian site matches this account.')
+  const selected = allSites.slice(0, MAX_ACTIVITY_SITES)
+  const listings = (
+    await Promise.all(
+      selected.map(async (site) => {
+        if (provider === 'jira')
+          return independentListings([
+            ['issues you created', jiraCreatedStream(client, site, input)],
+            ['issues assigned to you', jiraAssignedStream(client, site, input)],
+          ])
+        const current = object(
+          await client.json(
+            `/ex/confluence/${segment(string(site.id))}/wiki/rest/api/user/current`,
+            { memo: true, signal: input.signal }
+          )
+        )
+        return Promise.all([
+          confluencePageStream(client, site, input, string(current.accountId)),
+          confluenceCommentStream(client, site, input),
+        ])
+      })
+    )
+  ).flat()
+  const notes = [
+    ...new Set(listings.flatMap((listing) => (listing.note ? [listing.note] : []))),
+    ...(allSites.length > selected.length
+      ? [`Activity covers the first ${MAX_ACTIVITY_SITES} accessible Atlassian sites.`]
+      : []),
+  ]
+  return {
+    streams: listings.map((listing) => listing.stream),
+    ...(notes.length ? { partial: true, message: notes.join(' ') } : {}),
   }
 }
 

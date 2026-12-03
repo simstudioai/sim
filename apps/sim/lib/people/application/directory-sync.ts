@@ -5,11 +5,15 @@ import {
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
+import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
 import { requirePeopleEnabled } from '@/lib/people/feature-flag'
+import { adminConsoleUrl, describeIssue, ISSUE_CATEGORY_LABELS } from '@/lib/people/sync/issue-text'
 import {
   configureDirectorySync,
   disconnectDirectorySync,
   getDirectorySync,
+  previewDirectorySyncIssues,
+  readDirectorySyncIssues,
   requestDirectorySync,
 } from '@/lib/people/sync/service'
 
@@ -33,6 +37,81 @@ export const getPeopleSync = defineAuthorizedOrganizationUseCase({
   async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
     return { sync: await getDirectorySync(input.organizationId) }
   },
+})
+
+/** A few kept and skipped accounts, for administrators to see what the counts mean. */
+export const previewPeopleSyncIssues = defineAuthorizedOrganizationUseCase({
+  // permission-group-exempt: administrators manage directory sources independently of member-directory visibility.
+  operation: defineOrganizationOperation({
+    id: 'organization.people.sync.issues.list',
+    capability: 'none',
+    ...admin,
+  }),
+  authorizeResource: authorizePeople,
+  async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
+    return previewDirectorySyncIssues(input.organizationId)
+  },
+})
+
+const ISSUE_CSV_HEADER = toCsvRow([
+  'Category',
+  'Name',
+  'Username',
+  'Email',
+  'Title',
+  'Problem',
+  'What Sim did',
+  'Since',
+  'Source ID',
+  'Admin console',
+])
+
+/** Every sync warning as CSV, so administrators can work through them at the source. */
+export const exportPeopleSyncIssues = defineAuthorizedOrganizationUseCase({
+  // permission-group-exempt: administrators manage directory sources independently of member-directory visibility.
+  operation: defineOrganizationOperation({
+    id: 'organization.people.sync.issues.export',
+    capability: 'none',
+    ...admin,
+  }),
+  authorizeResource: authorizePeople,
+  async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
+    const { source, issues, truncated } = await readDirectorySyncIssues(input.organizationId)
+    const lines = [ISSUE_CSV_HEADER]
+    for (const issue of issues) {
+      const { problem, outcome } = source
+        ? describeIssue(issue, issue.category, source.source)
+        : { problem: '', outcome: '' }
+      lines.push(
+        toCsvRow(
+          [
+            ISSUE_CATEGORY_LABELS[issue.category],
+            issue.name,
+            issue.login,
+            issue.email,
+            issue.title,
+            problem,
+            outcome,
+            issue.since,
+            issue.externalId,
+            source ? adminConsoleUrl(source.source, source.sourceTarget, issue.externalId) : null,
+          ].map((value) => formatCsvValue(value))
+        )
+      )
+    }
+    return { csv: `${lines.join('\n')}\n`, rowCount: issues.length, truncated }
+  },
+  projectAudit: ({ input, result }) => ({
+    action: AuditAction.ORG_PEOPLE_SYNC_ISSUES_EXPORTED,
+    resourceType: AuditResourceType.ORGANIZATION,
+    resourceId: input.organizationId,
+    description: 'Exported people directory sync warnings',
+    metadata: {
+      format: 'csv',
+      rowCount: result.rowCount,
+      truncated: result.truncated,
+    },
+  }),
 })
 
 export const configurePeopleSync = defineAuthorizedOrganizationUseCase({

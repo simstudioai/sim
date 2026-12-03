@@ -66,6 +66,8 @@ export function isChatContext(value: unknown): value is ChatContext {
       return typeof value.tabId === 'string'
     case 'terminal_tab':
       return typeof value.terminalId === 'string'
+    case 'chat_quote':
+      return typeof value.text === 'string' && typeof value.sourceMessageId === 'string'
     default:
       return false
   }

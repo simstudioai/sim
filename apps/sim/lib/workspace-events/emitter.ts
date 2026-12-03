@@ -2,14 +2,17 @@ import { createLogger } from '@sim/logger'
 import { getActiveWorkflowContext } from '@sim/platform-authz/workflow'
 import { generateShortId } from '@sim/utils/id'
 import type { WorkflowExecutionLog } from '@/lib/logs/types'
+import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 import {
   EVENTLESS_EXECUTION_TRIGGERS,
+  isSimExecutionEventType,
   isSimRuleEventType,
   SIM_RULE_COOLDOWN_HOURS,
 } from '@/lib/workspace-events/constants'
 import {
   buildDeployEventPayload,
   buildExecutionEventPayload,
+  buildScheduleDisabledEventPayload,
   buildUndeployEventPayload,
 } from '@/lib/workspace-events/payload'
 import { evaluateRule } from '@/lib/workspace-events/rules'
@@ -108,11 +111,7 @@ export async function emitExecutionCompletedEvent(log: WorkflowExecutionLog): Pr
     for (const subscription of subscriptions) {
       const config = parseSubscriptionConfig(subscription.webhook.providerConfig)
       if (!config) continue
-      if (config.eventType === 'workflow_deployed') continue
-      // no_activity is owned by the inactivity poller and can never fire from
-      // a completed execution; skip before the rule branch costs a cooldown
-      // read on this hot path.
-      if (config.eventType === 'no_activity') continue
+      if (!isSimExecutionEventType(config.eventType)) continue
 
       if (subscription.webhook.workflowId === log.workflowId) continue
       if (!matchesWorkflowScope(config, log.workflowId)) continue
@@ -145,7 +144,7 @@ export async function emitExecutionCompletedEvent(log: WorkflowExecutionLog): Pr
       }
 
       const payload = buildExecutionEventPayload({
-        event: config.eventType as Parameters<typeof buildExecutionEventPayload>[0]['event'],
+        event: config.eventType,
         workflowName: workflowContext.workflow.name,
         context,
       })
@@ -167,7 +166,7 @@ export async function emitExecutionCompletedEvent(log: WorkflowExecutionLog): Pr
  * itself. Fire-and-forget: failures never affect the lifecycle operation.
  */
 async function emitWorkflowLifecycleEvent(params: {
-  eventType: 'workflow_deployed' | 'workflow_undeployed'
+  eventType: 'workflow_deployed' | 'workflow_undeployed' | 'schedule_disabled'
   workflowId: string
   workspaceId: string
   payload: SimEventPayload
@@ -237,5 +236,29 @@ export async function emitWorkflowUndeployedEvent(params: {
       workflowId: params.workflowId,
       workflowName: params.workflowName,
     }),
+  })
+}
+
+/**
+ * Emits a schedule_disabled event to subscribed side-effect workflows.
+ *
+ * Fired once per transition when Sim turns a workflow's schedule off on its
+ * own; a person disabling a schedule raises nothing. Fire-and-forget: failures
+ * never affect the schedule tick.
+ */
+export async function emitScheduleDisabledEvent(params: {
+  workflowId: string
+  workflowName: string
+  workspaceId: string
+  scheduleId: string
+  disabledReason: ScheduleDisableReason
+  failedCount: number
+  disabledAt: Date
+}): Promise<void> {
+  await emitWorkflowLifecycleEvent({
+    eventType: 'schedule_disabled',
+    workflowId: params.workflowId,
+    workspaceId: params.workspaceId,
+    payload: buildScheduleDisabledEventPayload(params),
   })
 }

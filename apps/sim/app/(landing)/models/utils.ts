@@ -26,6 +26,7 @@ const PROVIDER_PREFIXES: Record<string, string[]> = {
  * ("Anthropic (Claude) API Pricing & Models"). Providers left out use their own name for both.
  */
 const PROVIDER_MODEL_FAMILIES: Record<string, { family: string; apiName?: string }> = {
+  alibaba: { family: 'Qwen' },
   anthropic: { family: 'Claude' },
   'azure-anthropic': { family: 'Claude' },
   google: { family: 'Gemini', apiName: 'Google Gemini' },
@@ -57,6 +58,7 @@ const TOKEN_REPLACEMENTS: Record<string, string> = {
   qwen: 'Qwen',
   glm: 'GLM',
   kimi: 'Kimi',
+  minimax: 'MiniMax',
   nova: 'Nova',
   llama: 'Llama',
   meta: 'Meta',

@@ -44,6 +44,33 @@ describe('findInvalidSchedules', () => {
   })
 
   it.each([
+    ['an interval over 1440', { scheduleType: 'minutes', minutesInterval: '5000' }],
+    ['a time without HH:MM', { scheduleType: 'daily', dailyTime: '9am' }],
+    [
+      'a day of the month over 31',
+      { scheduleType: 'monthly', monthlyDay: '40', monthlyTime: '09:00' },
+    ],
+  ])(
+    'names the bad value in %s instead of calling it missing or pointing to cron',
+    (_label, values) => {
+      const [refusal] = refusals(schedule('nightly', values))
+      expect(refusal?.message).not.toMatch(/required/)
+      expect(refusal?.hint ?? '').not.toMatch(/cron/i)
+    }
+  )
+
+  it('keeps the cron and timezone hint for a timezone deploy cannot schedule in', () => {
+    const [refusal] = refusals(
+      schedule('nightly', {
+        scheduleType: 'daily',
+        dailyTime: '09:00',
+        timezone: 'Mars/Olympus_Mons',
+      })
+    )
+    expect(refusal?.hint).toMatch(/timezone/)
+  })
+
+  it.each([
     [
       'a valid cron in a timezone',
       { scheduleType: 'custom', cronExpression: '0 9 * * 1-5', timezone: 'America/New_York' },

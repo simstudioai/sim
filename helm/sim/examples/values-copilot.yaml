@@ -1,13 +1,21 @@
 # values-copilot.yaml
 #
-# When to use: enable the Sim Copilot service (the backend for Chat — the Sim agent)
-# alongside the main app. Provisions a dedicated Copilot Deployment, its own
-# Postgres StatefulSet, and a migration Job for the Copilot schema.
+# When to use: run the Sim Copilot service (Mothership, the backend for Chat — the Sim
+# agent) in your cluster alongside the main app. Provisions a dedicated Copilot
+# Deployment, its own Postgres StatefulSet, and a migration Job for the Copilot schema,
+# and points the app at it (SIM_AGENT_API_URL, MOTHERSHIP_SIM_TRANSPORT=direct, and
+# COPILOT_API_KEY read from the copilot Secret).
 #
-# Prerequisites: same as the base install. Merge this file with your main
-# values file (e.g. values-production.yaml) using multiple --values flags.
+# Prerequisites: same as the base install, plus from Sim: a runtime license (lic-...),
+# the image tag from the Mothership release notes, and a registry token for the private
+# docker.io/simstudioai/copilot repository. Create the pull Secret first:
 #
-# Install:
+#   kubectl create namespace sim --dry-run=client -o yaml | kubectl apply -f -
+#   kubectl create secret docker-registry sim-copilot-registry --namespace sim \
+#     --docker-server=docker.io --docker-username=simstudioai \
+#     --docker-password="$COPILOT_REGISTRY_TOKEN"
+#
+# Install (merge with your main values file using multiple --values flags):
 #   helm install sim ./helm/sim \
 #     --namespace sim --create-namespace \
 #     --values ./helm/sim/examples/values-production.yaml \
@@ -17,19 +25,24 @@
 #     --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
 #     --set app.env.CRON_SECRET="$CRON_SECRET" \
 #     --set postgresql.auth.password="$POSTGRES_PASSWORD" \
+#     --set copilot.server.image.tag="$COPILOT_IMAGE_TAG" \
 #     --set copilot.postgresql.auth.password="$COPILOT_POSTGRES_PASSWORD" \
-#     --set copilot.server.env.AGENT_API_DB_ENCRYPTION_KEY="$AGENT_API_DB_ENCRYPTION_KEY" \
 #     --set copilot.server.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
 #     --set copilot.server.env.LICENSE_KEY="$COPILOT_LICENSE_KEY" \
-#     --set copilot.server.env.SIM_BASE_URL="https://sim.example.com" \
-#     --set copilot.server.env.SIM_AGENT_API_KEY="$SIM_AGENT_API_KEY" \
+#     --set copilot.server.env.COPILOT_INBOUND_API_KEY="$COPILOT_INBOUND_API_KEY" \
+#     --set copilot.server.env.SIM_ENDPOINT="https://sim.example.com" \
 #     --set copilot.server.env.REDIS_URL="redis://default:password@redis:6379" \
-#     --set copilot.server.env.OPENAI_API_KEY_1="$OPENAI_API_KEY"
+#     --set copilot.server.env.OPENAI_API_KEY="$OPENAI_API_KEY" \
+#     --set copilot.server.env.ANTHROPIC_API_KEY_1="$ANTHROPIC_API_KEY"
 #
-# All copilot.server.env.* keys above are required when copilot.enabled=true,
-# plus at least one model provider key (OPENAI_API_KEY_1 or ANTHROPIC_API_KEY_1).
-# LICENSE_KEY is issued by the Sim team. SIM_AGENT_API_KEY must equal the
-# COPILOT_API_KEY value on the main app side. SIM_BASE_URL is the public app URL.
+# Generate COPILOT_INBOUND_API_KEY with `openssl rand -hex 32`; it must differ from
+# INTERNAL_API_SECRET, which is the same value on the app and copilot. SIM_ENDPOINT is
+# the Sim origin as the copilot pod reaches it, without a trailing slash. Provider keys
+# depend on the models you route: the defaults use OpenAI and Anthropic, and Claude on
+# Bedrock (COPILOT_ANTHROPIC_PROVIDER=bedrock in envDefaults) signs with the pod's AWS
+# identity instead of a key. The copilot pod also needs outbound HTTPS to
+# www.license.copilot.sim.ai for its license. Model and host settings are documented in
+# the Mothership release's ENTERPRISE.md.
 
 # Enable the copilot service
 copilot:
@@ -37,12 +50,19 @@ copilot:
   
   # Server configuration
   server:
+    # The registry token reaches the copilot pods only (added to global.imagePullSecrets).
+    imagePullSecrets:
+      - name: sim-copilot-registry
     image:
+      registry: docker.io
       repository: simstudioai/copilot
-      tag: ""  # defaults to Chart.AppVersion; override to pin a specific release
+      tag: ""  # REQUIRED: the main-<commit> tag from the Mothership release notes (or set digest)
       pullPolicy: IfNotPresent
     
     replicaCount: 2
+
+    # Keep about 30s above the worker's COPILOT_SHUTDOWN_HANDOFF_MS (75000 by default)
+    terminationGracePeriodSeconds: 120
     
     # Node scheduling (OPTIONAL)
     # By default, copilot runs on the same nodes as the main Sim platform
@@ -60,26 +80,28 @@ copilot:
     
     # Required secrets (set via values or provide your own secret)
     env:
-      AGENT_API_DB_ENCRYPTION_KEY: ""          # openssl rand -hex 32
       INTERNAL_API_SECRET: ""                  # reuse Sim INTERNAL_API_SECRET
-      LICENSE_KEY: ""                          # Provided by Sim team
-      OPENAI_API_KEY_1: ""                     # At least one provider key required
-      ANTHROPIC_API_KEY_1: ""                  # Optional secondary provider
-      SIM_BASE_URL: "https://sim.example.com"  # Base URL for Sim deployment
-      SIM_AGENT_API_KEY: ""                    # Must match SIM-side COPILOT_API_KEY
+      LICENSE_KEY: ""                          # Runtime license (lic-...) from Sim
+      COPILOT_INBOUND_API_KEY: ""              # openssl rand -hex 32; the app reads it as COPILOT_API_KEY
+      SIM_ENDPOINT: "https://sim.example.com"  # Sim origin as reached from the copilot pod
       REDIS_URL: "redis://default:password@redis:6379"
+      OPENAI_API_KEY: ""                       # For models on OpenAI (default chat model)
+      ANTHROPIC_API_KEY_1: ""                  # For models on Anthropic (default title/Search models)
       # Optional configuration
-      CORS_ALLOWED_ORIGINS: "https://sim.example.com"
       OTEL_EXPORTER_OTLP_ENDPOINT: ""
 
-    # Non-secret operational tunables — inlined as plain container env, never go through
-    # the Secret/ExternalSecret, so they don't need externalSecrets.remoteRefs.copilot entries
+    # Non-secret settings — inlined as plain container env, never go through
+    # the Secret/ExternalSecret, so they don't need externalSecrets.remoteRefs.copilot entries.
+    # Model routing belongs here, e.g. all Claude on Bedrock in AWS GovCloud:
+    #   AWS_REGION: "us-gov-west-1"
+    #   AWS_USE_FIPS_ENDPOINT: "true"
+    #   COPILOT_ANTHROPIC_PROVIDER: "bedrock"
+    #   COPILOT_MODEL: "claude-opus-5-5"
+    #   COPILOT_SUBAGENT_MODEL: "claude-opus-5-5"
     envDefaults:
       PORT: "8080"
-      SERVICE_NAME: "copilot"
-      ENVIRONMENT: "production"
-      LOG_LEVEL: "info"
-    
+      NODE_ENV: "production"
+
     # Create a Secret from the values above. Set create=false to reference an existing secret instead.
     secret:
       create: true

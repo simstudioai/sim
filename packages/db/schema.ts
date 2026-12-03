@@ -1357,6 +1357,12 @@ export const workflowSchedule = pgTable(
     infraRetryCount: integer('infra_retry_count').notNull().default(0),
     /** 'active', 'disabled', or 'completed' */
     status: text('status').notNull().default('active'),
+    /**
+     * Why Sim turned the schedule off (a `ScheduleDisableReason`). Null when a
+     * person disabled it; read it through `readScheduleDisableReason`, which
+     * ignores it unless `status` is 'disabled'.
+     */
+    disabledReason: text('disabled_reason'),
     lastFailedAt: timestamp('last_failed_at'),
     /** 'workflow' or 'job' */
     sourceType: text('source_type').notNull().default('workflow'),
@@ -2425,6 +2431,10 @@ export const peopleDirectoryEntry = pgTable(
     title: text('title'),
     department: text('department'),
     location: text('location'),
+    /** The source's hire or start date, when it records one. */
+    startDate: date('start_date'),
+    /** IANA time zone the source records for the person. */
+    timezone: text('timezone'),
     managerExternalId: text('manager_external_id'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
@@ -2435,7 +2445,11 @@ export const peopleDirectoryEntry = pgTable(
   ]
 )
 
-/** A private working generation. Only a complete generation may replace the public People entries. */
+/**
+ * A private working generation. Only a complete generation may replace the public People entries.
+ * An account the source returned unusable keeps a row with its `issue`, so publication can skip it
+ * or keep its last published version instead of failing the whole run.
+ */
 export const peopleDirectoryStage = pgTable(
   'people_directory_stage',
   {
@@ -2445,18 +2459,32 @@ export const peopleDirectoryStage = pgTable(
     runId: text('run_id').notNull(),
     externalId: text('external_id').notNull(),
     proposedId: text('proposed_id').notNull(),
-    email: text('email').notNull(),
+    /** Normalized; null only when the source gave no usable address (`issue` is then set). */
+    email: text('email'),
+    /** The source's sign-in name, which decides which account keeps an email two accounts share. */
+    login: text('login'),
+    /**
+     * `invalid_email` cannot be published as read; `field_cleared` is published without the
+     * fields in `issueFields`; publication marks accounts that share an email `duplicate_email`.
+     */
+    issue: text('issue').$type<'invalid_email' | 'field_cleared' | 'duplicate_email'>(),
+    /** The fields a `field_cleared` row lost. */
+    issueFields: text('issue_fields')
+      .array()
+      .$type<Array<'title' | 'department' | 'location' | 'manager'>>(),
     name: text('name').notNull(),
     title: text('title'),
     department: text('department'),
     location: text('location'),
+    startDate: date('start_date'),
+    timezone: text('timezone'),
     managerExternalId: text('manager_external_id'),
     reportsCursor: text('reports_cursor'),
     reportsComplete: boolean('reports_complete').notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.organizationId, table.runId, table.externalId] }),
-    uniqueIndex('people_directory_stage_email_idx').on(
+    index('people_directory_stage_run_email_idx').on(
       table.organizationId,
       table.runId,
       table.email
@@ -2464,7 +2492,82 @@ export const peopleDirectoryStage = pgTable(
     index('people_directory_stage_pending_idx')
       .on(table.organizationId, table.runId, table.externalId)
       .where(sql`NOT ${table.reportsComplete}`),
+    check(
+      'people_directory_stage_email_check',
+      sql`${table.email} IS NOT NULL OR ${table.issue} IS NOT NULL`
+    ),
   ]
+)
+
+/**
+ * Accounts the last published directory generation could not take as the source gave them, and
+ * what publication did instead. Each publish replaces the organization's rows; `since` is the
+ * first publish that saw the account with this kind of issue and carries forward while it stays.
+ */
+export const peopleDirectoryIssue = pgTable(
+  'people_directory_issue',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => peopleDirectorySync.organizationId, { onDelete: 'cascade' }),
+    externalId: text('external_id').notNull(),
+    kind: text('kind')
+      .$type<'duplicate_email' | 'invalid_email' | 'field_cleared' | 'manager_cleared'>()
+      .notNull(),
+    /** The address as the source gave it, which for `invalid_email` may be missing or malformed. */
+    email: text('email'),
+    login: text('login'),
+    name: text('name').notNull(),
+    title: text('title'),
+    /** The fields a `field_cleared` account lost. */
+    fields: text('fields').array().$type<Array<'title' | 'department' | 'location' | 'manager'>>(),
+    /** How a shared email was settled; null for every other kind. */
+    resolution: text('resolution').$type<'auto' | 'needs_review'>(),
+    /** The chart still shows this account's last published details. */
+    keptPrevious: boolean('kept_previous').notNull().default(false),
+    since: timestamp('since').notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.organizationId, table.externalId, table.kind] })]
+)
+
+/**
+ * Each person's Slack account in each of the organization's Slack Search workspaces, by folded
+ * email, read from Slack's member list with that workspace's bot. A refresh brings an
+ * organization's rows to the current lists, so a member who left Slack disappears with them.
+ */
+export const peopleSlackIdentity = pgTable(
+  'people_slack_identity',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    /** The Slack workspace, one per Slack Search bot; a person may be in several. */
+    slackTeamId: text('slack_team_id').notNull(),
+    email: text('email').notNull(),
+    slackUserId: text('slack_user_id').notNull(),
+    /** The IANA time zone the person set in Slack. */
+    timezone: text('timezone'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.organizationId, table.slackTeamId, table.email] }),
+    index('people_slack_identity_email_idx').on(table.organizationId, table.email),
+  ]
+)
+
+/** When an organization's Slack identities were last refreshed, and why the last attempt failed. */
+export const peopleSlackSync = pgTable(
+  'people_slack_sync',
+  {
+    organizationId: text('organization_id')
+      .primaryKey()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    nextRefreshAt: timestamp('next_refresh_at').notNull().defaultNow(),
+    /** The sweep holding this organization; only its holder may write the result. */
+    leaseToken: text('lease_token'),
+    refreshedAt: timestamp('refreshed_at'),
+    lastError: text('last_error'),
+  },
+  (table) => [index('people_slack_sync_due_idx').on(table.nextRefreshAt)]
 )
 
 /** Stores hashes of processed user-list and direct-report cursors to detect replays. */
@@ -3780,6 +3883,20 @@ export const workspaceFileSearchRevision = pgTable(
      * made before this column existed, which fall back to the stale-dispatch window.
      */
     handoffExpiresAt: timestamp('handoff_expires_at'),
+    /**
+     * When the run now inside a build began it; the run clears it however it leaves, unless it is
+     * killed (out of memory, past its maximum duration). The next run to begin a build finds it set
+     * and counts its predecessor as killed.
+     */
+    buildStartedAt: timestamp('build_started_at'),
+    /** Runs of this revision killed inside a build; reset when its inputs change. */
+    abandonedBuilds: integer('abandoned_builds').notNull().default(0),
+    /**
+     * The compiled artifact the latest build bound, NULL for a build of stored bytes. A revision
+     * stopped by killed builds stays stopped for this artifact; a different one means its inputs
+     * changed, which earns a fresh count.
+     */
+    lastBuildArtifactKey: text('last_build_artifact_key'),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => ({
@@ -5376,6 +5493,17 @@ export const copilotMessages = pgTable(
     chatStreamIdx: index('copilot_messages_chat_stream_idx')
       .on(table.chatId, table.streamId)
       .where(sql`${table.streamId} IS NOT NULL`),
+    /**
+     * A chat's questions in transcript order, deleted ones included: where the next question
+     * starts, which bounds an answer to the one before it.
+     */
+    chatUserSeqIdx: index('copilot_messages_chat_user_seq_idx')
+      .on(table.chatId, table.seq)
+      .where(sql`${table.role} = 'user'`),
+    /** A chat's questions over a time range, as a person's own chat history reads them. */
+    chatUserCreatedAtIdx: index('copilot_messages_chat_user_created_at_idx')
+      .on(table.chatId, table.createdAt, table.id)
+      .where(sql`${table.role} = 'user' AND ${table.deletedAt} IS NULL`),
     userCreatedAtIdx: index('copilot_messages_user_created_at_idx')
       .on(table.createdAt, table.chatId, table.messageId)
       .where(sql`${table.role} = 'user' AND ${table.deletedAt} IS NULL`),
@@ -6550,7 +6678,15 @@ export const organizationSearchMcpInvocation = pgTable(
     oauthClientId: text('oauth_client_id'),
     clientName: text('client_name'),
     toolName: text('tool_name')
-      .$type<'search' | 'read_document' | 'chat' | 'search_people'>()
+      .$type<
+        | 'search'
+        | 'read_document'
+        | 'chat'
+        | 'search_people'
+        | 'search_experts'
+        | 'list_my_activity'
+        | 'list_my_chat_history'
+      >()
       .notNull(),
     outcome: text('outcome').$type<'success' | 'error' | 'cancelled' | 'rate_limited'>().notNull(),
     durationMs: integer('duration_ms').notNull(),
@@ -6572,9 +6708,11 @@ export const organizationSearchMcpInvocation = pgTable(
       table.createdAt
     ),
     userIdIdx: index('organization_search_mcp_invocation_user_idx').on(table.userId),
+    /** Serves the retention sweep, which deletes across organizations by age. */
+    createdAtIdx: index('organization_search_mcp_invocation_created_idx').on(table.createdAt),
     toolNameCheck: check(
       'organization_search_mcp_invocation_tool_check',
-      sql`${table.toolName} IN ('search', 'read_document', 'chat', 'search_people')`
+      sql`${table.toolName} IN ('search', 'read_document', 'chat', 'search_people', 'search_experts', 'list_my_activity', 'list_my_chat_history')`
     ),
     outcomeCheck: check(
       'organization_search_mcp_invocation_outcome_check',
@@ -6594,6 +6732,44 @@ export const organizationSearchMcpInvocation = pgTable(
         OR (${table.authKind} IN ('personal_api_key', 'workspace_api_key') AND ${table.oauthClientId} IS NULL AND ${table.clientName} IS NULL)`
     ),
   })
+)
+
+/**
+ * How many times a member used each Sim surface on one UTC day, counted as the action happens.
+ * Content-free: adoption reads who was active where, never what they asked. Only a member of the
+ * organization at the time is counted; their rows stay after they leave, as history, and go with
+ * the user or the organization.
+ */
+export const organizationMemberActivityDaily = pgTable(
+  'organization_member_activity_daily',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    surface: text('surface')
+      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows'>()
+      .notNull(),
+    eventCount: integer('event_count').notNull(),
+    firstAt: timestamp('first_at', { withTimezone: true }).notNull(),
+    lastAt: timestamp('last_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'organization_member_activity_daily_pk',
+      columns: [table.organizationId, table.day, table.surface, table.userId],
+    }),
+    index('organization_member_activity_daily_day_idx').on(table.day),
+    index('organization_member_activity_daily_user_idx').on(table.userId),
+    check(
+      'organization_member_activity_daily_surface_check',
+      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
+    ),
+    check('organization_member_activity_daily_count_check', sql`${table.eventCount} > 0`),
+  ]
 )
 
 export const usageLog = pgTable(
@@ -8788,6 +8964,7 @@ export const dataDrainDestinationEnum = pgEnum('data_drain_destination', [
   'azure_blob',
   'sentinel',
   'datadog',
+  'splunk',
   'bigquery',
   'snowflake',
   'webhook',
@@ -8795,7 +8972,11 @@ export const dataDrainDestinationEnum = pgEnum('data_drain_destination', [
 
 export type DataDrainDestination = (typeof dataDrainDestinationEnum.enumValues)[number]
 
-export const dataDrainCadenceEnum = pgEnum('data_drain_cadence', ['hourly', 'daily'])
+export const dataDrainCadenceEnum = pgEnum('data_drain_cadence', [
+  'every_15_minutes',
+  'hourly',
+  'daily',
+])
 
 export type DataDrainCadence = (typeof dataDrainCadenceEnum.enumValues)[number]
 

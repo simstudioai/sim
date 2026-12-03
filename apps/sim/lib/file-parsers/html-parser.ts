@@ -136,15 +136,23 @@ function stripNonContent($: cheerio.CheerioAPI): void {
  * both formats produce the same shape.
  */
 export function htmlToStructuredText(html: string): string {
-  const $ = cheerio.load(html)
-  stripNonContent($)
-  return extractStructuredText($)
+  return loadedHtmlToStructuredText(cheerio.load(html))
 }
 
-function extractStructuredText($: cheerio.CheerioAPI): string {
+/**
+ * {@link htmlToStructuredText} for a document the caller already loaded, read from the first
+ * element `rootSelector` matches (the body by default), so a caller that inspects the page itself
+ * does not parse it twice.
+ */
+export function loadedHtmlToStructuredText($: cheerio.CheerioAPI, rootSelector = 'body'): string {
+  stripNonContent($)
+  return extractStructuredText($, rootSelector)
+}
+
+function extractStructuredText($: cheerio.CheerioAPI, rootSelector: string): string {
   const contentParts: string[] = []
 
-  const rootElement = $('body').length > 0 ? $('body') : $.root()
+  const rootElement = $(rootSelector).length > 0 ? $(rootSelector).first() : $.root()
 
   processElement($, rootElement, contentParts, 0)
 
@@ -462,9 +470,7 @@ export class HtmlParser implements FileParser {
       const title = $('title').text().trim()
       const metaDescription = $('meta[name="description"]').attr('content') || ''
 
-      stripNonContent($)
-
-      const content = extractStructuredText($)
+      const content = loadedHtmlToStructuredText($)
 
       const sanitizedContent = sanitizeTextForUTF8(content)
 

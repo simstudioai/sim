@@ -32,15 +32,15 @@ import {
   filterAcyclicEdges,
   filterUniqueWorkflowEdges,
   getWorkflowBlockNameConflict,
-  getWorkflowEdgeScopeDropReason,
+  getWorkflowEdgeDropKind,
   isKnownWorkflowTriggerBlock,
-  isWorkflowAnnotationOnlyBlockType,
   isWorkflowBlockAncestorLocked,
   isWorkflowBlockProtected,
   MAX_WORKFLOW_BLOCKS,
   normalizeWorkflowEdgeSourceHandle,
   normalizeWorkflowEdgeTargetHandle,
   preserveProtectedWorkflowBlocks,
+  type WorkflowEdgeDropKind,
 } from '@sim/workflow-types/workflow'
 import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { PgInsertValue } from 'drizzle-orm/pg-core'
@@ -120,6 +120,14 @@ const EDGE_UPSERT_SET = {
   sourceHandle: sql`excluded.source_handle`,
   targetHandle: sql`excluded.target_handle`,
 } as const
+
+/** The stable `droppedCounts` key of each shared edge-drop rule, so counts aggregate across edges. */
+const EDGE_DROP_REASONS: Record<WorkflowEdgeDropKind, string> = {
+  missing_block: 'missing block',
+  annotation_only: 'annotation-only block',
+  trigger_target: 'trigger block target',
+  scope: 'scope boundary',
+}
 
 interface FilterEdgesForPersistResult<T> {
   safeEdges: T[]
@@ -201,36 +209,16 @@ async function filterEdgesForPersist<T extends EdgeAddCandidate>(
     droppedCounts[reason] = (droppedCounts[reason] ?? 0) + 1
   }
 
-  // Mirrors the client's validateEdges rule order: missing block, protected
-  // target, annotation-only block, trigger-block target, scope boundary.
-  // `scopeDropReason`'s detail (which names the specific block ids/scopes)
-  // is dropped in favor of a stable 'scope boundary' key so droppedCounts
-  // aggregates across edges instead of gaining one free-text key per edge.
+  // The rule every save applies (getWorkflowEdgeDropKind), with realtime's protected-target check
+  // after its missing-block rule.
   const structurallyValidEdges = candidates.filter((edge) => {
-    const sourceBlock = blocksById[edge.source]
-    const targetBlock = blocksById[edge.target]
-
-    if (!sourceBlock || !targetBlock) {
-      countDrop('missing block')
-      return false
-    }
-    if (isWorkflowBlockProtected(edge.target, blocksById)) {
+    const drop = getWorkflowEdgeDropKind(edge, blocksById, isKnownWorkflowTriggerBlock)
+    if (drop !== 'missing_block' && isWorkflowBlockProtected(edge.target, blocksById)) {
       countDrop('protected target block')
       return false
     }
-    if (
-      isWorkflowAnnotationOnlyBlockType(sourceBlock.type) ||
-      isWorkflowAnnotationOnlyBlockType(targetBlock.type)
-    ) {
-      countDrop('annotation-only block')
-      return false
-    }
-    if (isKnownWorkflowTriggerBlock(targetBlock)) {
-      countDrop('trigger block target')
-      return false
-    }
-    if (getWorkflowEdgeScopeDropReason(edge, blocksById)) {
-      countDrop('scope boundary')
+    if (drop) {
+      countDrop(EDGE_DROP_REASONS[drop])
       return false
     }
     return true

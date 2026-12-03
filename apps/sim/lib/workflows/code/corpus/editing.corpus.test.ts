@@ -30,9 +30,14 @@ import {
   executableView,
   setOwn,
 } from '@sim/workflow-code'
+import { SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
 import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
 import { registryCatalog as catalog } from '@/lib/workflows/code/catalog/registry-catalog.test-helpers'
-import { DEFAULT_CORPUS_SEED } from '@/lib/workflows/code/corpus'
+import {
+  DEFAULT_CORPUS_SEED,
+  generateReapplyCorpus,
+  generateRegistryCorpus,
+} from '@/lib/workflows/code/corpus'
 import {
   applyCanvasOp,
   CANVAS_OP_KINDS,
@@ -965,5 +970,135 @@ describe('renaming a block in source keeps the stored block it continues', () =>
     const got = getSource(state, catalog)
     expect(Object.keys(got.lockless.workflow.blocks)).toContain(key)
     expect(codeEditFailure(state, got, renameEdit(got, key, 'Renamed In Source'))).toBeNull()
+  })
+})
+
+describe('a webhook token creation minted', () => {
+  it('is cleared by an explicit null in source instead of coming back from the stored block', () => {
+    const [webhookCase] = generateReapplyCorpus()
+    if (!webhookCase) throw new Error('the registry has no generic_webhook block')
+    const state = structuredClone(webhookCase.state)
+    const [webhook] = Object.values(state.blocks)
+    const token = webhook?.subBlocks.token
+    if (!webhook || !token) throw new Error('the webhook fixture has no token subBlock')
+    token.value = 'minted-token-value'
+    const got = getSource(state, catalog)
+    const entry = got.files[SOURCE_ENTRY_FILE] ?? ''
+    expect(entry).toContain('token: stored()')
+    const applied = applySource(
+      state,
+      got,
+      { ...got.files, [SOURCE_ENTRY_FILE]: entry.replace('token: stored()', 'token: null') },
+      catalog
+    )
+    expect(applied.materialized?.state.blocks[webhook.id]?.subBlocks.token?.value).toBeNull()
+  })
+
+  it('re-applies an explicit null over a cleared token as a no-op', () => {
+    const [webhookCase] = generateReapplyCorpus()
+    if (!webhookCase) throw new Error('the registry has no generic_webhook block')
+    const state = structuredClone(webhookCase.state)
+    const [webhook] = Object.values(state.blocks)
+    const token = webhook?.subBlocks.token
+    if (!webhook || !token) throw new Error('the webhook fixture has no token subBlock')
+    token.value = null
+    const got = getSource(state, catalog)
+    const entry = got.files[SOURCE_ENTRY_FILE] ?? ''
+    expect(entry).toContain('{ requireAuth: true }')
+    const withNull = entry.replace('{ requireAuth: true }', '{ requireAuth: true, token: null }')
+    const applied = applySource(
+      state,
+      got,
+      { ...got.files, [SOURCE_ENTRY_FILE]: withNull },
+      catalog
+    )
+    expect(applied.noop).toBe(true)
+  })
+
+  it('keeps an explicit null on a new webhook, and re-applying it is a no-op', () => {
+    const [webhookCase] = generateReapplyCorpus()
+    if (!webhookCase) throw new Error('the registry has no generic_webhook block')
+    const state = structuredClone(webhookCase.state)
+    const got = getSource(state, catalog)
+    const entry = got.files[SOURCE_ENTRY_FILE] ?? ''
+    const added =
+      "  const hookTwo = trigger.webhook('Hook Two', { token: null }, { triggerMode: true })\n})"
+    expect(entry.trimEnd().endsWith('})')).toBe(true)
+    const withNew = `${entry.trimEnd().slice(0, -2)}${added}\n`
+    const created = applySource(state, got, { ...got.files, [SOURCE_ENTRY_FILE]: withNew }, catalog)
+    const next = created.materialized?.state
+    if (!next) throw new Error('adding the webhook did not apply')
+    const hookTwo = Object.values(next.blocks).find((block) => block.name === 'Hook Two')
+    expect(hookTwo?.subBlocks.token?.value ?? null).toBeNull()
+
+    const again = getSource(next, catalog)
+    const againEntry = again.files[SOURCE_ENTRY_FILE] ?? ''
+    const reapplied = againEntry.replace(
+      "trigger.webhook('Hook Two', {",
+      "trigger.webhook('Hook Two', { token: null,"
+    )
+    expect(reapplied).toContain("trigger.webhook('Hook Two', { token: null,")
+    const second = applySource(
+      next,
+      again,
+      { ...again.files, [SOURCE_ENTRY_FILE]: reapplied },
+      catalog
+    )
+    expect(second.noop).toBe(true)
+  })
+})
+
+describe('a condition branch value written as raw(...)', () => {
+  const storedShape = (detail: string) => {
+    const found = generateRegistryCorpus().find((c) => c.id === `stored-shapes:condition:${detail}`)
+    if (!found) throw new Error(`the registry corpus has no ${detail} condition case`)
+    const state = structuredClone(found.state)
+    const decide = Object.values(state.blocks).find((block) => block.type === 'condition')
+    if (!decide) throw new Error(`the ${detail} case has no condition block`)
+    return { state, decide }
+  }
+
+  it('is stored as the JSON text the condition editor parses when it lifts into rows', () => {
+    const { state, decide } = storedShape('empty-string-branches')
+    const got = getSource(state, catalog)
+    const entry = got.files[SOURCE_ENTRY_FILE] ?? ''
+    expect(entry).toContain("conditions: raw('')")
+    const rows = [
+      { id: `${decide.id}-if`, title: 'if', value: '<start.input> > 5' },
+      { id: `${decide.id}-else`, title: 'else', value: '' },
+    ]
+    const applied = applySource(
+      state,
+      got,
+      {
+        ...got.files,
+        [SOURCE_ENTRY_FILE]: entry.replace(
+          "conditions: raw('')",
+          `conditions: raw(${JSON.stringify(rows)})`
+        ),
+      },
+      catalog
+    )
+    const stored = applied.materialized?.state.blocks[decide.id]?.subBlocks.conditions?.value
+    expect(typeof stored).toBe('string')
+    expect(JSON.parse(String(stored))).toEqual(rows)
+  })
+
+  it('stays native when it does not lift into rows, so it reads back as the same raw value', () => {
+    const { state, decide } = storedShape('native-legacy-rows')
+    const got = getSource(state, catalog)
+    const entry = got.files[SOURCE_ENTRY_FILE] ?? ''
+    expect(entry).toContain("label: 'is big'")
+    const applied = applySource(
+      state,
+      got,
+      { ...got.files, [SOURCE_ENTRY_FILE]: entry.replace("label: 'is big'", "label: 'is huge'") },
+      catalog
+    )
+    const stored = applied.materialized?.state.blocks[decide.id]?.subBlocks.conditions?.value
+    expect(stored).toEqual([
+      expect.objectContaining({ label: 'is huge', expression: '<start.input> > 5' }),
+      expect.objectContaining({ label: 'else', expression: 'true' }),
+    ])
   })
 })

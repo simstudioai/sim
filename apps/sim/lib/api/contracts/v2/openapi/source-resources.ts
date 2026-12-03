@@ -40,6 +40,7 @@ const SOURCE_RESOURCES_EXAMPLE = {
   mcpServers: [
     { key: 'github', id: 'mcp-1a2b3c4d', name: 'GitHub', tools: ['create_issue', 'list_issues'] },
   ],
+  files: ['contracts/acme.pdf'],
   env: ['CRM_KEY'],
   truncated: false,
 }
@@ -51,7 +52,7 @@ export const sourceResourcesOpenApiRoutes = [
       applicationOperation: workflowOperations.readSourceResources,
       operationId: 'getSourceResources',
       summary: 'Get source resources',
-      description: `List the workspace resources workflow source can name, each with the key source uses for it: tables with their columns, knowledge bases, saved credentials with their provider, workflows with their start-block inputs, workspace skills and custom tools, MCP servers with the tool names they list, and the names (never values) of the environment variables a run can read. A resource keeps its key when renamed; one that no source has named yet is given its key by this call. Each kind lists its oldest ${MAX_MANIFEST_RESOURCES_PER_KIND} resources, and \`truncated\` says when there were more. Returns \`403\` while workflows as code is not enabled.`,
+      description: `List the workspace resources workflow source can name: tables, knowledge bases, saved credentials, workflows, skills, custom tools and MCP servers by key, workspace files by path, and environment variable names. A resource keeps its key when renamed; one no source has named yet is given its key by this call. A section the caller's permission group withholds is listed empty, and \`truncated\` says when a kind had more than ${MAX_MANIFEST_RESOURCES_PER_KIND}.`,
       tags: ['Workflows'],
       errors: RESOURCE_ERRORS,
       success: {

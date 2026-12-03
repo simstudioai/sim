@@ -47,6 +47,7 @@ const created = {
   workspaceId: WORKSPACE_ID,
   dryRun: false,
   applied: true,
+  wroteSourceMeta: true,
   diff: {
     noop: false,
     blocks: {
@@ -100,13 +101,13 @@ describe('POST /api/v2/workspaces/{workspaceId}/workflows/source', () => {
     mocks.create.mockResolvedValue(created)
   })
 
-  it('creates in the workspace named by the path and returns the new id, files and lock', async () => {
+  it('creates in the workspace named by the path and answers 201 with the new id, files and lock', async () => {
     const response = await POST(
       createRequest({ files, name: 'Triage', folderPath: 'Ops' }),
       context
     )
 
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(201)
     expect(mocks.create.mock.calls[0][0].input).toEqual({
       workspaceId: WORKSPACE_ID,
       files,
@@ -178,12 +179,19 @@ describe('POST /api/v2/workspaces/{workspaceId}/workflows/source', () => {
     expect(refused.status).toBe(429)
     expect(refused.headers.get('Retry-After')).toBe('5')
     expect((await refused.json()).error.code).toBe('RATE_LIMITED')
-    expect((await POST(createRequest({ files }), context)).status).toBe(200)
+    expect((await POST(createRequest({ files }), context)).status).toBe(201)
 
     for (const done of finish) done()
     expect((await Promise.all(running)).map((response) => response.status)).toEqual([
       200, 200, 200, 200,
     ])
+  })
+
+  it('refuses allowDelete, which a create has no blocks to apply to, and creates nothing', async () => {
+    const response = await POST(createRequest({ files }, '?allowDelete=true'), context)
+
+    expect(response.status).toBe(400)
+    expect(mocks.create).not.toHaveBeenCalled()
   })
 
   it('passes dry through', async () => {

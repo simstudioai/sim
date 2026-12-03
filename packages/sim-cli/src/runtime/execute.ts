@@ -14,10 +14,11 @@ import { assertCursorAdvances, pageProgress, SimApiError, type V2Page } from '..
 import { safeOneLine } from '../output/render'
 import { connect } from './called-operations'
 import { camel } from './derive'
-import { DEFAULT_PAGE_SIZE, defaultListLimit } from './options'
+import { DEFAULT_PAGE_SIZE, defaultListLimit, OTHER_SPELLING_SOURCE } from './options'
 import { renameWarningOptions, warnRenamedFlag } from './renamed'
 import {
   type BuiltRequest,
+  bothSpellingsRefusal,
   buildRequest,
   cursorSlot,
   flagNameFor,
@@ -396,7 +397,7 @@ function assertSelectorIsUsable(operation: V2OperationName, flags: Record<string
 
 /**
  * Moves a value supplied under a flag's former name or hidden alias onto its
- * documented one.
+ * documented one, and warns about a former name.
  *
  * Done here rather than in `buildRequest` because this is where the parsed
  * flags are assembled and still keyed by what the caller typed; by the time the
@@ -414,17 +415,19 @@ function foldOtherSpellings(
 ): void {
   for (const [field, flag] of Object.entries(commandSpec.flags ?? {})) {
     const current = flagNameFor(operation, field)
+    // A value flag's other spelling was copied onto it as it was parsed (`copyOntoCurrentSpelling`),
+    // and an action may since have rewritten the copy (a workflow name resolved to its id).
+    const copied = host.getOptionValueSource(camel(current)) === OTHER_SPELLING_SOURCE
+    let taken = flags[camel(current)] !== undefined && !copied
     for (const { name, renamed } of otherSpellings(flag)) {
       const supplied = flags[camel(name)]
       if (supplied === undefined) continue
-      if (flags[camel(current)] !== undefined) {
-        throw new SimApiError(
-          `--${name} is ${renamed ? 'the former name' : 'another spelling'} of --${current}; pass one, not both`,
-          0
-        )
+      if (taken) {
+        throw new SimApiError(bothSpellingsRefusal(name, renamed, current), 0)
       }
       if (renamed) warnRenamedFlag(host, name, current)
-      flags[camel(current)] = supplied
+      if (!copied) flags[camel(current)] = supplied
+      taken = true
     }
   }
 }
@@ -439,11 +442,11 @@ function withSearchedWorkspace(error: unknown, profile: ResolvedProfile): unknow
   if (!(error instanceof SimApiError) || error.status !== 404 || !profile.workspaceId) return error
   const source = profile.sources.workspaceId
   const from = profile.workspaceDirectory
-    ? `, the workspace of the source directory ${safeOneLine(profile.workspaceDirectory)}; pass -w <workspaceId> or set SIM_WORKSPACE to search another`
+    ? `, the workspace of the source directory ${safeOneLine(profile.workspaceDirectory)}; pass -w <id> or set SIM_WORKSPACE to search another`
     : source === 'env'
-      ? ', from SIM_WORKSPACE; pass -w <workspaceId> to search another'
+      ? ', from SIM_WORKSPACE; pass -w <id> to search another'
       : source === 'config'
-        ? `, the workspace of profile "${safeOneLine(profile.name)}"; pass -w <workspaceId> or set SIM_WORKSPACE to search another`
+        ? `, the workspace of profile "${safeOneLine(profile.name)}"; pass -w <id> or set SIM_WORKSPACE to search another`
         : ''
   const searched = `searched workspace ${safeOneLine(profile.workspaceId)}${from}`
   return new SimApiError(

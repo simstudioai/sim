@@ -122,20 +122,14 @@ export function buildMenuTemplate(deps: MenuDeps): MenuItemConstructorOptions[] 
 
   const viewSubmenu: MenuItemConstructorOptions[] = [
     /**
-     * The command palette is the web app's own `Mod+K` command; claiming the
-     * accelerator here means the menu, not the renderer, resolves it — so the
-     * click must drive the same palette the page would have opened.
+     * `Mod+K` and `Mod+B` are the web app's own commands, and the rich-text
+     * editor binds them to link and bold. A menu accelerator would reach the
+     * menu before the page, so these items carry none: the page's command
+     * system decides, with its editable-field rules, and a click drives the
+     * same action.
      */
-    {
-      label: 'Search',
-      accelerator: 'CmdOrCtrl+K',
-      click: deps.openSearch,
-    },
-    {
-      label: 'Toggle Sidebar',
-      accelerator: 'CmdOrCtrl+B',
-      click: deps.toggleSidebar,
-    },
+    { label: 'Search', click: deps.openSearch },
+    { label: 'Toggle Sidebar', click: deps.toggleSidebar },
     { type: 'separator' },
     /**
      * The shell has no browser chrome, so an in-window integration connect
@@ -244,7 +238,10 @@ export function buildMenuTemplate(deps: MenuDeps): MenuItemConstructorOptions[] 
          * item's accelerator (`acceleratorWorksWhenHidden` defaults to true).
          * The numbered tab items sit flat here rather than under a "Select
          * Tab" submenu because children of a hidden submenu do not reliably
-         * register their accelerators.
+         * register their accelerators. `Mod+L` is absent on purpose: a focused
+         * Browser tab claims it in its own input handler, and from Sim chrome
+         * the web app's Go to Logs command gives the visible Browser first
+         * refusal, so a menu accelerator would only swallow it.
          */
         {
           label: 'New Tab',
@@ -263,12 +260,6 @@ export function buildMenuTemplate(deps: MenuDeps): MenuItemConstructorOptions[] 
             const win = focusedMainOrFallback(focusedWindow)
             if (win) deps.handleFocusedResourceShortcut(win, 'reopen-closed-tab')
           },
-        },
-        {
-          label: 'Focus Address Bar',
-          accelerator: 'CmdOrCtrl+L',
-          visible: false,
-          click: resourceShortcut('focus-omnibox'),
         },
         {
           label: 'Next Tab',

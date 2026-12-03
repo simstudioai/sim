@@ -14,8 +14,10 @@ workflow.
 
 **Defaults.** An omitted param is the editor default canvas creation writes, so a block written
 with no params is stored as a canvas-created one. `null` as a whole param means stored-absent (no
-default fills it). The printer omits a value equal to the default and writes `null` for an active
-field that has a default but no stored value.
+default fills it). A value Sim mints when the block is created (`mintsFreshValue`: a webhook
+token) is kept when source leaves it out; `null` clears it, and on a new block creates it without
+one. The printer omits a value equal to the default and writes `null` for an active field that has
+a default but no stored value.
 
 ## File
 
@@ -39,7 +41,8 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
 - Variables: `variables: { <key>: { name?, type, value } }`. The property key is the variable key;
   `name` is written only when it differs, and must normalize to the key
   (`E_VARIABLE_NAME_MISMATCH`). `type` is `string | number | boolean | object | array | plain`;
-  `value` is plain JSON. Both are required. The stored key is the property key normalized
+  `value` is plain JSON, or `stored()` for a value holding a detected credential (see `stored()`).
+  Both are required. The stored key is the property key normalized
   (lowercased, spaces and dots removed), and `vars.<key as written>` resolves through it.
 - The body holds block declarations and wiring statements. No other statements, no helpers, no
   loops, no conditionals, no imports of your own.
@@ -84,9 +87,10 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
 - A pinned param (`operation`, or a builder's `fixed` entry) is `E_FIXED_PARAM`; the compiler adds
   pinned values.
 - A param not visible under the block's values is `W_FIELD_NOT_APPLICABLE`, naming the value that
-  hides it: it never runs, so apply keeps the stored value (preserved state) and the written-back
-  source drops the line. A required field left
-  empty (or `todo()`) is `W_REQUIRED_MISSING`. A value whose JSON type differs from the field's is
+  hides it, as is a basic-only field (`mode: 'basic'`, no canonical pair) on a block with
+  `advancedMode`, which the serializer never sends: it never runs, so apply keeps the stored value
+  (preserved state) and the written-back source drops the line. A required field left empty (or
+  `todo()`) is `W_REQUIRED_MISSING`. A value whose JSON type differs from the field's is
   `W_VALUE_KIND`; it is never coerced.
 
 ### Pair mode
@@ -135,7 +139,10 @@ round-trip such a block but never introduce one; renaming the block retires the 
 
 - Literals, objects, arrays, `-number`. Nested `null` is kept. A plain object with a `$sim` key is
   data and compiles to `{ $sim: 'literal', value }`.
-- Strings: `'…'`, untagged templates without `${}`, and tagged templates (cooked text):
+- Strings: `'…'`, untagged templates without `${}`, and tagged templates. A `t` template reads
+  like a JS string (cooked: `\n` is a newline); the code and markup tags read their text as
+  written (raw), unescaping only `` \` `` and `\${`, so `` js`/\s+/` `` stores `/\s+/`. The printer
+  writes what raw text cannot hold (CR, invisible characters) as `${'…'}`:
 
   | Tag | For |
   |---|---|
@@ -154,7 +161,7 @@ round-trip such a block but never introduce one; renaming the block retires the 
 | `credential('key')` | A saved credential (`credential`) |
 | `table('key')` | A workspace table (`table`); the table block's operations live on `table.*` |
 | `knowledgeBase('key')` | A knowledge base (`knowledge-base`) |
-| `file('path')` | A workspace file (`file`); the file block's operations live on `file.*` |
+| `file('folder/name.pdf')` | A workspace file by folder path and name (`file`), as a file-upload field's value or list item; the file block's operations live on `file.*` |
 | `folder('key')` | A workspace folder (`file-folder`) |
 | `childWorkflow('key')` | A workflow, for `runWorkflow` and similar (`workflow`); `.asTool()` in a `tools` list |
 | `customTool('key', { usageControl?, usageControlExpression? })` | A custom tool; in a `tools` list, the picker's reference |
@@ -168,16 +175,21 @@ round-trip such a block but never introduce one; renaming the block retires the 
 | `env.X` | `{{X}}` |
 | `block(…)`, `edge(…)` | A generic block; a raw edge (see "Wiring") |
 
-Keys are the workspace's persisted resource keys; `.sim/sdk/workspace.d.ts` lists them. A key with
+Keys are the workspace's persisted resource keys, except `file()`, which takes the file's folder
+path and name; `.sim/sdk/workspace.d.ts` lists them. A key with
 no live resource is `E_MAT_UNKNOWN_RESOURCE` on apply.
 
 ### `stored()`
 
-The printer writes `stored()` for literal text in a `password` field (a secret is never printed;
-`{{ENV}}` and references print as themselves), in params and tool params alike. It compiles to the
+The printer writes `stored()` for literal text in a `password` field and for a value holding a
+detected credential (`secrets.ts`; `{{ENV}}` and references print as themselves), in params, tool
+params and workflow variable values alike. A secret the detector does not recognize outside a
+password field prints as written. It compiles to the
 value `CompileInput.stored` (the stored workflow the file continues) holds for the same block key,
 type and param, a pair's members and mode included. A new block, another type or an empty field is
-`E_STORED_VALUE_MISSING`; inside a value it is `E_UNSUPPORTED_SYNTAX`.
+`E_STORED_VALUE_MISSING`; inside a value it is `E_UNSUPPORTED_SYNTAX`. A variable's
+`value: stored()` compiles to the stored workflow's variable of the same key, and is
+`E_STORED_VALUE_MISSING` when there is none.
 
 A tool's `stored()` takes the value of the stored tool it continues, matched by identity: the one
 stored tool of the same type and operation whose params agree with every param the source writes.
@@ -244,8 +256,10 @@ changes how an unedited field stores it.
   pass through. The printer writes a list the record cannot carry (an integer-like or repeated name,
   an unknown key) as `raw([…])`.
 - Tools (`valueKind: 'tools'`): an array of
-  - `ns.tool.method(params, options?)` (`slack.tool.sendMessage(…)`): an integration operation (a
-    `tools`-category block's namespaced builder, outside trigger mode). Any other builder as a tool
+  - `ns.tool.method(params, options?)` (`slack.tool.sendMessage(…)`, `table.tool.queryRows(…)`):
+    an agent-tool operation (the namespaced builder, outside trigger mode, of a `tools`-category
+    block or a built-in one the catalog marks `agentTool` (Table, Knowledge, File), hidden legacy
+    versions included). Any other builder as a tool
     (`api.tool(…)`, `trigger.gmail.tool.poller(…)`) is `E_UNKNOWN_BUILDER`. Params are checked like
     a block's: one the tool type does not have is `E_UNKNOWN_PARAM`, one of another operation
     `W_FIELD_NOT_APPLICABLE`, a literal secret `W_LITERAL_SECRET`;
@@ -354,7 +368,9 @@ stored handle and compiles with `W_SUBFLOW_HANDLE_SCOPE`.
 Refused: `.to()` on a condition or router (`E_NO_DEFAULT_OUTPUT`), an unknown branch
 (`E_UNKNOWN_BRANCH`), an edge into a trigger (`E_TARGET_TRIGGER`), `onError` on a block with no
 error port (`E_ERROR_PORT_UNSUPPORTED`), an edge to or from a note (`E_EDGE_NOTE`), an edge across
-subflow scopes (`E_EDGE_SCOPE`) and a repeated edge (`E_DUPLICATE_EDGE`).
+subflow scopes (`E_EDGE_SCOPE`) and a repeated edge (`E_DUPLICATE_EDGE`). A stored edge into a
+trigger, to or from a note, or across subflow scopes never prints: every save drops it, so
+`source get` leaves it out with `W_CANON_EDGE_DROPPED` and the next write removes it.
 
 ## Comments
 
@@ -430,13 +446,15 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `E_BRANCH_ELSE_LAST` | Two or more condition rows that do not end with `else`. |
 | `W_RAW_HANDLE` | `edge()` with a handle kept verbatim. |
 | `W_SUBFLOW_HANDLE_SCOPE` | `edge()` from a loop or parallel's start handle to a block outside it (the executor runs it as the container's exit), or from another of its handles into its own child. The canvas never draws one; stored ones print this way so they round-trip. |
-| `E_EDGE_CYCLE` | Wiring that closes a cycle among enabled blocks, a self-loop included: no block on it ever runs. Framed at the edge back to a block declared earlier, the one to remove; repeat work with `loop()`/`parallel()`. |
+| `E_EDGE_CYCLE` | Wiring that closes a cycle among enabled blocks, a self-loop included: no block on it ever runs. Framed at the edge back to a block declared earlier, the one to remove; repeat work with `loop.forEach()`/`loop.for()` or `parallel()`. |
 | `W_EDGE_CYCLE` | A cycle the stored workflow already holds, kept so it round-trips; none of it runs. An offline check reports it for a cycle among blocks the lock binds, which an apply keeps only if the stored workflow holds every edge of it. |
-| `W_BRANCH_UNWIRED` | A condition or router branch no edge leaves, so a run that takes it ends there; the hint names the wiring. Not reported for a branch the stored workflow already leaves unwired. |
-| `E_UNKNOWN_BUILDER` | A builder path the catalog does not have, a bare builder-shaped call (`apii('Name', …)`) nothing binds, or a namespace the SDK lacks or the file did not import; `hint` names the builder a common other name stands for (`http.request` → `api`), then prefers a synonymous verb (`postMessage` → `sendMessage`), then the closest path, then the namespace's builders. |
+| `W_BRANCH_UNWIRED` | A condition or router branch no edge leaves, so a run that takes it ends there and completes: right for an `else` that should do nothing, so it is never more than a warning; the hint names the wiring. Not reported for a branch the stored workflow already leaves unwired. |
+| `W_BODY_UNWIRED` | A loop or parallel with blocks inside but no edge from its start, so a run that reaches it fails; the hint names `p.to(<block>)`. |
+| `W_GUARDRAILS_UNHANDLED` | A guardrails block no error edge leaves: a failed check leaves only through the error port, so the run ends there with no output (a condition on `.passed` never runs); the hint names `check.onError(<block>)`. Not reported for a block the stored workflow already holds without one. |
+| `E_UNKNOWN_BUILDER` | A builder path the catalog does not have, a bare builder-shaped call (`apii('Name', …)`) nothing binds, or a namespace the SDK lacks or the file did not import; `hint` names the builders under a path written short (`trigger.slack` → `trigger.slack.oauth`), then the builder a common other name stands for (`http.request` → `api`), then prefers a synonymous verb (`postMessage` → `sendMessage`), then the closest path, then the namespace's builders. |
 | `E_UNKNOWN_PARAM` | A param the block does not have; the hint has a did-you-mean, or for block meta written there (`retry`, `disabled`, `locked`, `errorPort`) the third argument that takes it. |
 | `E_FIXED_PARAM` | A param the builder already pins. |
-| `W_FIELD_NOT_APPLICABLE` | A param not visible under the block's values; apply keeps the stored value and the written-back source drops it. |
+| `W_FIELD_NOT_APPLICABLE` | A param not visible under the block's values, or a basic-only field on a block with `advancedMode`; apply keeps the stored value and the written-back source drops it. |
 | `W_REQUIRED_MISSING` | A required field left empty, including `todo()`; not repeated for a field an `E_UNKNOWN_PARAM` did-you-mean names, or one written with a value that failed to compile. |
 | `W_UNKNOWN_OPTION` | A dropdown value none of its options names; `hint` lists them. |
 | `E_UNKNOWN_OPERATION` | An `operation` the block does not offer; `hint` lists them. A retired one the stored block holds is `W_UNKNOWN_OPTION`. |
@@ -447,7 +465,7 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `W_VALUE_KIND` | A value whose JSON type differs from the field's. |
 | `W_OUT_OF_RANGE` | A literal slider value outside the catalog `min`/`max`, off its `step`, or fractional where it takes whole numbers; kept as written, and the executor forwards it unclamped. |
 | `W_TABLE_FILTER_SHAPE` | A literal table filter the runtime refuses: the legacy `$` operator grammar, or predicate and builder rows mixed. |
-| `W_LITERAL_SECRET` | A password field (an API key, a token) holding literal text instead of an env reference, or any field holding a detected credential (a token format, an `Authorization` header, a credential-named property or query parameter); get prints it as `stored()`. For a literal token in a credential field, the hint says `credential('<key>')`. |
+| `W_LITERAL_SECRET` | A password field (an API key, a token) holding literal text instead of an env reference, or any field or workflow variable holding a detected credential (a token format, an `Authorization` header, a credential-named property or query parameter); get prints it as `stored()`. A value Sim minted at creation (a webhook token) is not reported. For a literal token in a credential field, the hint says `credential('<key>')`. |
 | `W_SUBFLOW_COUNT` | A loop or parallel count, or a parallel batch size, the runtime replaces or clamps. |
 | `W_UNKNOWN_OUTPUT_PATH` | A ref path the block's outputs do not have; the hint has a did-you-mean or lists the outputs. |
 | `W_OUTPUT_PATH_UNDECLARED` | A path the block does not declare that the run still accepts: an undeclared `inputFormat` input, or `x.error` with no error edge. Never refused. |
@@ -489,9 +507,9 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | Code | Meaning |
 |---|---|
 | `E_CANON_LEGACY_NAME_COLLISION` | Two stored names normalize alike; the loser is keyed `key~n`. |
-| `E_CANON_EDGE_SCOPE` | A stored edge crosses subflow scopes. |
 | `W_CANON_RESERVED_NAME` | A stored name normalizes to a reserved key. |
 | `W_CANON_DANGLING_EDGE` | A stored edge to a missing block; dropped. |
+| `W_CANON_EDGE_DROPPED` | A stored edge every save drops (to or from a note, into a trigger, or across a loop or parallel boundary); left out of the source, and the next write removes it. |
 | `W_CANON_DANGLING_PARENT` | A parent that does not exist; the block is placed at the root and the raw parent kept. |
 | `W_CANON_RAW_HANDLE` | An unknown edge handle, kept as a raw port. |
 | `W_CANON_UNKNOWN_BLOCK_TYPE` | A type the catalog does not have; params kept. |

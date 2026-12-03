@@ -115,7 +115,7 @@ export class LoopOrchestrator {
 
     if (loopConfig.nodes.length === 0) {
       const errorMessage =
-        'Loop has no executable blocks inside. Add or enable at least one block in the loop.'
+        'Loop has no block wired from its start. Add or enable a block in the loop and connect the loop start to it.'
       const loopType = loopConfig.loopType || 'for'
       logger.error(errorMessage, { loopId })
       await this.addLoopErrorLog(ctx, loopId, loopType, errorMessage, {})

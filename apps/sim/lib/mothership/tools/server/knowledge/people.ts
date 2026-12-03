@@ -23,11 +23,11 @@ export const searchPeopleServerTool: BaseServerTool = {
         message: 'The People directory is available only in organization conversations.',
       }
     try {
-      const { query, personId, cursor } = searchPeopleInputSchema.parse(raw)
+      const { personId, ...filters } = searchPeopleInputSchema.parse(raw)
       const data = await executeCopilotPeopleRead(context, (scope) =>
         personId
           ? readDirectoryPerson({ ...scope, personId })
-          : findDirectoryPeople({ ...scope, query, cursor })
+          : findDirectoryPeople({ ...scope, ...filters })
       )
       return { success: true, data }
     } catch (error) {

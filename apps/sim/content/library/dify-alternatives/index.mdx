@@ -5,7 +5,7 @@ description: 'Five Dify alternatives compared for 2026 (Sim, n8n, LangChain and 
 seoTitle: '5 Best Dify Alternatives in 2026 (Open Source)'
 seoDescription: 'Sim, n8n, LangChain and LangGraph, RAGFlow, and Langflow compared as Dify alternatives on license, self-hosting, workflow depth, MCP support, and pricing.'
 date: 2026-08-27
-updated: 2026-10-24
+updated: 2026-12-01
 authors:
   - andrew
 readingTime: 32
@@ -44,7 +44,7 @@ faq:
   - q: "Is Haystack a good alternative to Dify?"
     a: "Haystack is a good Dify alternative for engineering teams building custom retrieval, search, and document-processing pipelines. Haystack provides code-level flexibility but requires teams to assemble more of the surrounding application and operational stack."
   - q: "Which Dify alternative is best for RAG?"
-    a: "Haystack is the strongest code-first Dify alternative for retrieval pipelines, while RAGFlow and Langflow are strong specialist options and Sim fits cases where RAG must trigger broader operational workflows. Dify itself remains a strong RAG-focused product."
+    a: "Haystack is the strongest code-first Dify alternative for retrieval pipelines, while RAGFlow and Langflow are strong specialist options and Sim, which has built-in knowledge bases with synced connectors and tag filters, fits cases where document answers must trigger broader operational workflows. Dify itself remains a strong RAG-focused product."
   - q: "Which Dify alternative is best for workflow orchestration?"
     a: "Sim fits teams that want visual multistep workflow orchestration, while LangGraph is the strongest code-first option. n8n is particularly strong when orchestration depends on a large set of SaaS integrations."
   - q: "Which Dify alternative supports local models?"
@@ -99,7 +99,7 @@ faq:
 
 ## TL;DR
 
-This guide is published by Sim, the open-source AI workspace for building, deploying, and managing AI agents, and Sim is one of the products compared. **Sim fits teams that need broader workflow automation, tool-using agents, a permissive Apache 2.0 core license with [separately licensed enterprise code](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), and MCP support in both directions.** Choose n8n for integration-heavy technical automation, LangChain and LangGraph for code-first agent control, RAGFlow for document-heavy retrieval, and Langflow for Python-based visual LLM pipelines.
+This guide is published by Sim, the open-source AI workspace for building, deploying, and managing AI agents, and Sim is one of the products compared. **Sim fits teams that need broader workflow automation, tool-using agents, a permissive Apache 2.0 core license with [separately licensed enterprise code](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), MCP support in both directions, and [built-in knowledge bases](https://docs.sim.ai/knowledgebase) so agents can answer from your own documents.** Choose n8n for integration-heavy technical automation, LangChain and LangGraph for code-first agent control, RAGFlow for document-heavy retrieval, and Langflow for Python-based visual LLM pipelines.
 
 Dify remains a strong choice when prompt iteration, knowledge retrieval, and packaged LLM applications define most of the workload. Look beyond Dify when you need wider business-system automation or a standard permissive license without Dify's added multi-tenant and branding conditions.
 
@@ -109,7 +109,7 @@ This page compares the wider field. If you have already narrowed the choice to S
 
 **Sim fits teams that need broad visual automation plus AI agents, with specialist choices depending on whether a team prioritizes integrations, code, or retrieval.**
 
-- **Fits broad visual automation plus AI agents:** [Sim](https://www.sim.ai)
+- **Fits broad visual automation plus AI agents, including document chatbots that must act on what they find:** [Sim](https://www.sim.ai), with built-in knowledge bases
 - **Best for broad technical automation:** [n8n](https://n8n.io)
 - **Best for code-level agent control:** [LangChain and LangGraph](https://github.com/langchain-ai/langgraph)
 - **Best for document-heavy RAG:** [RAGFlow](https://ragflow.io)
@@ -118,9 +118,23 @@ This page compares the wider field. If you have already narrowed the choice to S
 
 ## What are the best Dify alternatives in 2026?
 
-**The five Dify alternatives compared here are Sim, n8n, LangChain and LangGraph, RAGFlow, and Langflow.** Sim fits teams that want the workflow builder, agent deployment, workflow execution, self hosting, and an Apache 2.0 core in one workspace, while the specialist options cover integration automation, code control, document retrieval, and Python visual composition. The full comparison table appears in the Dify alternatives compared section.
+**The five Dify alternatives compared here are Sim, n8n, LangChain and LangGraph, RAGFlow, and Langflow.** Sim fits teams that want the workflow builder, agent deployment, workflow execution, self hosting, and an Apache 2.0 core in one workspace, while the specialist options cover integration automation, code control, document retrieval, and Python visual composition. The comparison table below puts every option, Sim included, on the same columns.
 
 Dify remains a credible choice for teams that prefer its LLM application model and knowledge workflows. The right alternative depends on whether the primary requirement is visual agent orchestration, business automation, retrieval depth, Python extensibility, or direct control in code.
+
+## Dify alternatives compared
+
+**The table compares each alternative on license, hosting, primary strength, workflow model, and pricing as of October 2026.** Row order is not a score.
+
+| Alternative | Exact license | Hosting | Primary strength | Workflow model | Pricing (as of October 2026) |
+| ----------- | ------------- | ------- | ---------------- | -------------- | --------------------------- |
+| [Sim](https://www.sim.ai) | [Apache License 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE) for the core; [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE) for `apps/sim/ee` | [Sim cloud; documented Docker and Kubernetes self-hosting](https://docs.sim.ai/platform/self-hosting) | Visual AI agents and business automation, with [built-in knowledge bases](https://docs.sim.ai/knowledgebase) for document search | [Deterministic steps and agent decisions in one graph; MCP client and server](https://docs.sim.ai/introduction) | [Free $0 with 1,000 one-time credits; Pro $25/user/month; Max $100/user/month; Enterprise custom](https://www.sim.ai/pricing) |
+| [n8n](https://n8n.io) | [Sustainable Use License Version 1.0; source-available fair-code, not OSI-approved](https://github.com/n8n-io/n8n/blob/master/LICENSE.md) | [n8n cloud and self-hosting under license terms](https://docs.n8n.io/hosting/) | Broad API, database, and business-tool automation | Visual node workflows with code and AI-agent steps | [Starter €20/month, Pro €50/month, Business €667/month billed annually; Enterprise custom](https://n8n.io/pricing/) |
+| [LangChain and LangGraph](https://github.com/langchain-ai/langgraph) | [MIT License for the core frameworks](https://github.com/langchain-ai/langgraph/blob/main/LICENSE) | Self-managed applications; [commercial LangSmith deployment options](https://www.langchain.com/pricing) | Code-level control of agent state and execution | [Python or TypeScript graphs with explicit state, nodes, edges, and interrupts](https://langchain-ai.github.io/langgraph/concepts/low_level/) | [Core frameworks free under MIT; LangSmith Developer $0, Plus $39/seat/month](https://www.langchain.com/pricing) |
+| [RAGFlow](https://ragflow.io) | [Apache License 2.0](https://github.com/infiniflow/ragflow/blob/main/LICENSE) | [Vendor cloud; Docker Compose self-hosting; Enterprise options](https://ragflow.io/) | Document parsing, retrieval, reranking, and grounded citations | RAG engine with agent and workflow capabilities | [Free, Small team, Medium team, and Enterprise options; beta billing currently applies to DeepDoc PDF parsing](https://ragflow.io/pricing/details) |
+| [Langflow](https://www.langflow.org) | [MIT License](https://github.com/langflow-ai/langflow/blob/main/LICENSE) | [Self-hosting](https://docs.langflow.org/deployment-caddyfile); vendor-associated managed options | Visual Python LLM and RAG pipelines | Component graph with editable Python code | [Open-source self-hosting has no software license fee](https://github.com/langflow-ai/langflow) |
+| [Flowise](https://github.com/FlowiseAI/Flowise) (reference) | [Apache 2.0 community code with separately licensed enterprise files](https://github.com/FlowiseAI/Flowise/blob/main/LICENSE.md) | Existing self-hosted deployments | Legacy visual LLM chains and RAG | Component graph | [Project wind-down and August 31, 2026 end of life](https://github.com/FlowiseAI/Flowise/discussions/6727) |
+| [Haystack](https://github.com/deepset-ai/haystack) (reference) | [Apache License 2.0](https://github.com/deepset-ai/haystack/blob/main/LICENSE) | Self-managed applications | Code-first retrieval and document pipelines | [Directed multigraph pipelines](https://docs.haystack.deepset.ai/docs/pipelines) | Open-source framework; infrastructure and external services are separate |
 
 ## How we compared the Dify alternatives
 
@@ -129,7 +143,7 @@ Dify remains a credible choice for teams that prefer its LLM application model a
 - **Author:** Andrew Caslow
 - **Affiliation:** Sim
 - **Review basis:** Official vendor documentation, pricing pages, license files, product documentation, and vendor-maintained repositories
-- **Facts checked:** October 2026
+- **Facts checked:** October 2026; Sim facts rechecked December 2026
 
 Prices, plan limits, product status, and license terms can change. All changing claims below were checked against primary vendor sources on the fact-check date.
 
@@ -167,7 +181,7 @@ Licensing can also decide the choice. Dify uses [modified Apache terms with addi
 
 **Sim, Dify, n8n, LangGraph, RAGFlow, Langflow, Flowise, and Haystack differ materially in license, deployment, and billing model.**
 
-- **Sim:** Sim's core is [Apache 2.0 open source](https://github.com/simstudioai/sim/blob/main/LICENSE), with [`apps/sim/ee` under the separate Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE); Sim supports documented [self-hosting](https://docs.sim.ai/platform/self-hosting), connects to [270+ integrations](https://docs.sim.ai/introduction), works as an [MCP client](https://docs.sim.ai/agents/mcp) and [server](https://docs.sim.ai/workflows/deployment/mcp), and deploys workflows as [APIs, chat pages, or MCP tools](https://docs.sim.ai/workflows/deployment).
+- **Sim:** Sim's core is [Apache 2.0 open source](https://github.com/simstudioai/sim/blob/main/LICENSE), with [`apps/sim/ee` under the separate Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE); Sim supports documented [self-hosting](https://docs.sim.ai/platform/self-hosting), connects to [280+ integrations](https://docs.sim.ai/introduction), works as an [MCP client](https://docs.sim.ai/agents/mcp) and [server](https://docs.sim.ai/workflows/deployment/mcp), and deploys workflows as [APIs, chat pages, or MCP tools](https://docs.sim.ai/workflows/deployment).
 - **n8n:** n8n is [source-available under Sustainable Use License Version 1.0](https://github.com/n8n-io/n8n/blob/master/LICENSE.md) and is strongest for integration-heavy technical automation [billed by completed workflow executions](https://n8n.io/pricing/) on its cloud plans.
 - **LangChain and LangGraph:** LangChain and LangGraph are [MIT-licensed code frameworks](https://github.com/langchain-ai/langgraph/blob/main/LICENSE) for developers who want explicit control over agent state, branching, retries, persistence, and human review.
 - **RAGFlow:** RAGFlow is an actively maintained [Apache 2.0 RAG engine and agent platform](https://github.com/infiniflow/ragflow/blob/main/LICENSE) with [Docker-based self-hosting](https://ragflow.io/docs/) and [public cloud tiers](https://ragflow.io/).
@@ -186,9 +200,11 @@ Licensing can also decide the choice. Dify uses [modified Apache terms with addi
 
 ### What it is
 
-[Sim](https://www.sim.ai) combines deterministic workflow steps and model-driven agents in the same visual graph. Teams can connect [270+ integrations](https://docs.sim.ai/introduction) and keep predictable operations separate from decisions that require model judgment.
+[Sim](https://www.sim.ai) combines deterministic workflow steps and model-driven agents in the same visual graph. Teams can connect [280+ integrations](https://docs.sim.ai/introduction) and keep predictable operations separate from decisions that require model judgment.
 
 Sim's core is [Apache 2.0 open source](https://github.com/simstudioai/sim/blob/main/LICENSE) and has documented [Docker and Kubernetes self-hosting](https://docs.sim.ai/platform/self-hosting), while [`apps/sim/ee` is separately licensed](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE). Features in `apps/sim/ee`, such as SSO, SCIM, access control, and audit logs, use a [separate Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), which is free for development, testing, and internal non-production use, requires an Enterprise subscription for production use, and does not permit modification or redistribution. It supports MCP in both directions: agents can [use tools from external MCP servers](https://docs.sim.ai/agents/mcp), and completed workflows can be [deployed as MCP tools](https://docs.sim.ai/workflows/deployment/mcp). A workflow can also be deployed as a [REST API or hosted chat page](https://docs.sim.ai/workflows/deployment).
+
+Sim also has [built-in knowledge bases](https://docs.sim.ai/knowledgebase), so an agent can answer from your own documents (retrieval-augmented generation, or RAG). Sim extracts text from PDF, Word, Markdown, HTML, spreadsheet, and PowerPoint files up to 100 MiB each, splits it into chunks, and embeds them. [Connectors](https://docs.sim.ai/knowledgebase/connectors) keep sources such as Notion, Confluence, and GitHub in sync. The [Knowledge block](https://docs.sim.ai/knowledgebase/using-in-workflows) searches by meaning alone or by meaning plus keywords, and can narrow results with [tag filters](https://docs.sim.ai/knowledgebase/tags).
 
 This makes Sim a broader automation alternative rather than a clone of Dify. Dify remains more specialized around prompts, retrieval, and packaged LLM applications; Sim is designed for workflows that must coordinate AI decisions with business systems and repeatable operational logic.
 
@@ -198,7 +214,7 @@ This makes Sim a broader automation alternative rather than a clone of Dify. Dif
 
 - [Apache 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE) provides standard permissive rights for use, modification, redistribution, and self-hosting of the core.
 - One graph can combine fixed workflow logic with tool-using AI agents.
-- Sim [publishes support for 270+ integrations](https://docs.sim.ai/introduction) across business and developer services.
+- Sim [publishes support for 280+ integrations](https://docs.sim.ai/introduction) across business and developer services.
 - [MCP client](https://docs.sim.ai/agents/mcp) and [server support](https://docs.sim.ai/workflows/deployment/mcp) covers both consuming external tools and publishing workflows as tools.
 - [API, chat, and MCP deployment](https://docs.sim.ai/workflows/deployment) let one workflow serve multiple product surfaces.
 - [Ollama and vLLM](https://docs.sim.ai/platform/costs) can be used as local or BYOK model options; Sim's cost documentation lists those local model paths as free from Sim model charges.
@@ -413,7 +429,7 @@ The most common reasons to evaluate alternatives are:
 
 **Dify, RAGFlow, Langflow, Haystack, LangGraph, and Sim can all participate in RAG systems, but they organize retrieval around different product goals.** Dify is a natural fit when document ingestion, knowledge bases, retrieval, and an assistant interface are the center of the application. RAGFlow emphasizes document parsing, chunking, hybrid retrieval, reranking, and citations. Langflow gives Python-oriented teams a visual component graph, while Haystack exposes retrieval as explicit code-first [pipeline components](https://docs.haystack.deepset.ai/docs/components).
 
-LangGraph lets developers model retrieval inside stateful application code. Sim fits cases where retrieval is one step in a larger operational process, such as retrieving policy context, collecting structured data, requesting human input, updating a business system, and notifying a team. The correct test is not whether a product has a retriever, but whether it can reproduce the current application's ingestion, metadata filtering, ranking, citation, latency, and failure behavior.
+LangGraph lets developers model retrieval inside stateful application code. Sim includes [knowledge bases](https://docs.sim.ai/knowledgebase) with file upload, synced [connectors](https://docs.sim.ai/knowledgebase/connectors), search by meaning alone or by meaning plus keywords, and [tag filters](https://docs.sim.ai/knowledgebase/tags), so a document chatbot does not need a separate database for document search. **Sim is the better pick when the chatbot must also act on what it finds:** retrieve policy context, collect structured data, request human input, update a business system, and notify a team in one deployed workflow. RAGFlow remains stronger for complex layouts and table-heavy PDFs, and Dify for a packaged RAG chat app. The correct test is not whether a product has a retriever, but whether it can reproduce the current application's ingestion, metadata filtering, ranking, citation, latency, and failure behavior.
 
 Flowise historically offered a visual environment for LLM chains and RAG, and its [deployment documentation](https://docs.flowiseai.com/configuration/deployment) remains useful to teams maintaining an existing installation. It is not a recommended foundation for a new migration because its maintainers announced the project's wind-down and end of life.
 
@@ -467,25 +483,11 @@ Governance is an operating system rather than a checklist. Buyers should test id
 
 Self-hosting changes the bill rather than eliminating it. Include infrastructure, databases, vector storage, model inference, observability, backups, upgrades, incident response, and engineering ownership. A representative cost test should use the same workflow volume, model tokens, retry rate, storage footprint, retention period, concurrency, and human-review pattern on every candidate.
 
-## Dify alternatives compared
-
-**The table compares each alternative on license, hosting, primary strength, workflow model, and pricing as of October 2026.** Row order is not a score.
-
-| Alternative | Exact license | Hosting | Primary strength | Workflow model | Pricing (as of October 2026) |
-| ----------- | ------------- | ------- | ---------------- | -------------- | --------------------------- |
-| [Sim](https://www.sim.ai) | [Apache License 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE) for the core; [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE) for `apps/sim/ee` | [Sim cloud; documented Docker and Kubernetes self-hosting](https://docs.sim.ai/platform/self-hosting) | Visual business automation plus AI agents | [Deterministic steps and agent decisions in one graph; MCP client and server](https://docs.sim.ai/introduction) | [Free $0 with 1,000 one-time credits; Pro $25/user/month; Max $100/user/month; Enterprise custom](https://www.sim.ai/pricing) |
-| [n8n](https://n8n.io) | [Sustainable Use License Version 1.0; source-available fair-code, not OSI-approved](https://github.com/n8n-io/n8n/blob/master/LICENSE.md) | [n8n cloud and self-hosting under license terms](https://docs.n8n.io/hosting/) | Broad API, database, and business-tool automation | Visual node workflows with code and AI-agent steps | [Starter €20/month, Pro €50/month, Business €667/month billed annually; Enterprise custom](https://n8n.io/pricing/) |
-| [LangChain and LangGraph](https://github.com/langchain-ai/langgraph) | [MIT License for the core frameworks](https://github.com/langchain-ai/langgraph/blob/main/LICENSE) | Self-managed applications; [commercial LangSmith deployment options](https://www.langchain.com/pricing) | Code-level control of agent state and execution | [Python or TypeScript graphs with explicit state, nodes, edges, and interrupts](https://langchain-ai.github.io/langgraph/concepts/low_level/) | [Core frameworks free under MIT; LangSmith Developer $0, Plus $39/seat/month](https://www.langchain.com/pricing) |
-| [RAGFlow](https://ragflow.io) | [Apache License 2.0](https://github.com/infiniflow/ragflow/blob/main/LICENSE) | [Vendor cloud; Docker Compose self-hosting; Enterprise options](https://ragflow.io/) | Document parsing, retrieval, reranking, and grounded citations | RAG engine with agent and workflow capabilities | [Free, Small team, Medium team, and Enterprise options; beta billing currently applies to DeepDoc PDF parsing](https://ragflow.io/pricing/details) |
-| [Langflow](https://www.langflow.org) | [MIT License](https://github.com/langflow-ai/langflow/blob/main/LICENSE) | [Self-hosting](https://docs.langflow.org/deployment-caddyfile); vendor-associated managed options | Visual Python LLM and RAG pipelines | Component graph with editable Python code | [Open-source self-hosting has no software license fee](https://github.com/langflow-ai/langflow) |
-| [Flowise](https://github.com/FlowiseAI/Flowise) (reference) | [Apache 2.0 community code with separately licensed enterprise files](https://github.com/FlowiseAI/Flowise/blob/main/LICENSE.md) | Existing self-hosted deployments | Legacy visual LLM chains and RAG | Component graph | [Project wind-down and August 31, 2026 end of life](https://github.com/FlowiseAI/Flowise/discussions/6727) |
-| [Haystack](https://github.com/deepset-ai/haystack) (reference) | [Apache License 2.0](https://github.com/deepset-ai/haystack/blob/main/LICENSE) | Self-managed applications | Code-first retrieval and document pipelines | [Directed multigraph pipelines](https://docs.haystack.deepset.ai/docs/pipelines) | Open-source framework; infrastructure and external services are separate |
-
 ## Which Dify alternative fits your team?
 
 **A Dify buyer should choose the product whose strongest capability matches the reason for leaving Dify.** A platform that wins on licensing may not win on retrieval depth, and a framework that wins on agent control may require substantially more engineering.
 
-- **Choose Sim for broader automation plus agents.** Sim fits workflows that must coordinate business tools, structured data, deterministic steps, and AI judgment. Its [Apache 2.0 core license](https://github.com/simstudioai/sim/blob/main/LICENSE), [separately licensed enterprise code](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), [270+ integrations](https://docs.sim.ai/introduction), [MCP client-and-server support](https://docs.sim.ai/agents/mcp), and [API, chat, and MCP deployment options](https://docs.sim.ai/workflows/deployment) cover that combination in one workspace.
+- **Choose Sim for broader automation plus agents.** Sim fits workflows that must coordinate business tools, structured data, deterministic steps, and AI judgment. Its [Apache 2.0 core license](https://github.com/simstudioai/sim/blob/main/LICENSE), [separately licensed enterprise code](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), [280+ integrations](https://docs.sim.ai/introduction), [MCP client-and-server support](https://docs.sim.ai/agents/mcp), and [API, chat, and MCP deployment options](https://docs.sim.ai/workflows/deployment) cover that combination in one workspace.
 - **Choose n8n for integration-heavy technical automation.** n8n is the stronger fit when engineering teams prioritize APIs, databases, business applications, and high-volume operational workflows over packaged RAG tooling. Confirm that [Sustainable Use License Version 1.0](https://github.com/n8n-io/n8n/blob/master/LICENSE.md) permits the intended commercial model.
 - **Choose LangChain and LangGraph for full code-level control.** LangGraph is the best fit when developers need to define state, branching, retries, persistence, and human review directly in Python or TypeScript and are prepared to assemble the surrounding application stack.
 - **Choose RAGFlow for document-heavy retrieval.** RAGFlow is the strongest specialist when parsing, chunking, hybrid recall, reranking, citations, and grounded document answers matter more than broad business automation.

@@ -13,6 +13,7 @@ import type { File, Node, NumericLiteral } from '@babel/types'
 import { containsNulCharacter, sanitizeForJsonb } from '@sim/utils/string'
 import { childNodes } from '../babel'
 import type { BlockKey } from '../model'
+import { SDK_MODULE, VERBATIM_TEMPLATE_TAGS } from '../sdk'
 import type { Reporter } from './report'
 
 /** The index of the first character `sanitizeForJsonb` would replace, or `-1`. */
@@ -52,6 +53,24 @@ export function checkStorableText(
     }
   )
   return false
+}
+
+/**
+ * The local names the file imports a {@link VERBATIM_TEMPLATE_TAGS} tag under, read from its SDK
+ * imports as compile binds them, so `import { t as js }` stays a cooked `t`.
+ */
+function verbatimTagNames(ast: File): ReadonlySet<string> {
+  const names = new Set<string>()
+  for (const statement of ast.program.body) {
+    if (statement.type !== 'ImportDeclaration' || statement.source.value !== SDK_MODULE) continue
+    for (const specifier of statement.specifiers) {
+      if (specifier.type !== 'ImportSpecifier') continue
+      const { imported } = specifier
+      const name = imported.type === 'Identifier' ? imported.name : imported.value
+      if (VERBATIM_TEMPLATE_TAGS.has(name)) names.add(specifier.local.name)
+    }
+  }
+  return names
 }
 
 /** The value a literal node reads as: a string literal's, a template quasi's cooked text. */
@@ -122,10 +141,20 @@ export function checkStorableLiterals(
   ast: File,
   reporter: Reporter
 ): void {
+  const verbatimTags = verbatimTagNames(ast)
   const stack: Node[] = [ast.program]
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
     if (node.type === 'NumericLiteral') {
       checkNumber(file, node, reporter)
+      continue
+    }
+    if (
+      node.type === 'TaggedTemplateExpression' &&
+      node.tag.type === 'Identifier' &&
+      verbatimTags.has(node.tag.name)
+    ) {
+      // Its text is the raw source, which holds no escape to read: only interpolations remain.
+      stack.push(...node.quasi.expressions)
       continue
     }
     const value = literalValue(node)

@@ -42,7 +42,8 @@ export function saveBlob(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 0)
 }
 
-function fileNameFromDisposition(response: Response, fallback: string): string {
+/** The download name a response's `Content-Disposition` gives, or `fallback` without one. */
+export function fileNameFromDisposition(response: Response, fallback: string): string {
   const disposition = response.headers.get('Content-Disposition') ?? ''
   const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
   if (encoded) {

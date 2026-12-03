@@ -112,7 +112,7 @@ export function attachWorkspaceSourceCheck(source: Command): void {
       ) => {
         const profile = actingProfileFrom(command)
         const base = toRecord(await readSourceJson(options.dir, WORKSPACE_BASE_FILE))
-        await assertWorkspaceDir(options.dir)
+        await assertWorkspaceDir(options.dir, 'check')
         const workspaceId = directoryWorkspace(
           options.dir,
           typeof base.workspaceId === 'string' ? base.workspaceId : null,
@@ -155,7 +155,7 @@ export function attachWorkspaceSourceCheck(source: Command): void {
             file,
             line,
             column,
-          } of declarations.rowFindings) {
+          } of declarations.tableFindings) {
             findings.push({
               code,
               severity,

@@ -1,5 +1,6 @@
 import { slackFileDownloadUrl } from '@/lib/internal/slack/file-download'
 import { recordSearchProviderSignal } from '@/lib/knowledge/search/diagnostics'
+import { collaboratorNames, oldestInstant } from '@/lib/sim-search/live/activity-page'
 import { dateSortDirection, nativeDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import {
   documentExtension,
@@ -21,11 +22,15 @@ import {
   slackPlainText,
 } from '@/lib/sim-search/live/slack-format'
 import { providerText } from '@/lib/sim-search/live/text'
-import type {
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeSearchInput,
+import {
+  liveContributor,
+  type NativeActivityEvent,
+  type NativeActivityInput,
+  type NativeActivityPage,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { normalizeMimeType } from '@/lib/uploads/utils/mime'
@@ -247,12 +252,168 @@ async function slackPersonModifier(
   return `from:<@${id}>`
 }
 
+/**
+ * Messages the connected member posted, newest first: one Real-time Search page of `from:me`,
+ * sorted by timestamp. A message inside a thread it did not start is a reply. File hits come from
+ * a separately ordered collection, so they are left out; a shared file also posts a message.
+ */
+export async function slackActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  if (!input.scopes.includes('search:read.public'))
+    throw new NativeSearchError(
+      'reconnect',
+      'Reconnect your Slack account to grant permission to search.'
+    )
+  const request: NativeSearchInput = {
+    query: '',
+    filters: {
+      startDate: input.start,
+      /** Inclusive end: Real-time Search's exclusive whole-second bound covers only its second. */
+      endDate: new Date(Date.parse(input.end) + 1).toISOString(),
+      sortBy: 'newest',
+    },
+    policy: input.policy,
+    limit: SLACK_PAGE_SIZE,
+    /** File hits come from a separately ordered collection, so none are requested. */
+    scopes: input.scopes.filter((scope) => scope !== 'search:read.files'),
+    signal: input.signal,
+  }
+  /**
+   * Follows Real-time Search's cursor for up to {@link MAX_SLACK_SEARCH_PAGES} pages, within the
+   * member's rate of about ten searches a minute. A later page that fails keeps the earlier ones;
+   * the listing resumes below them on the next call.
+   */
+  const documents: NativeDocument[] = []
+  let cursor: string | undefined
+  let message: string | undefined
+  for (let page = 0; page < MAX_SLACK_SEARCH_PAGES; page++) {
+    try {
+      const read = await searchSlackPage(
+        client,
+        request,
+        cursor,
+        Math.min(input.limit - documents.length, SLACK_PAGE_SIZE),
+        'from:me',
+        false
+      )
+      documents.push(...read.documents)
+      cursor = read.nextCursor
+    } catch (error) {
+      if (!page || input.signal?.aborted) throw error
+      message =
+        error instanceof NativeSearchError && error.status === 'rate_limited'
+          ? 'Slack rate-limited further reads; the next page continues where this one stopped.'
+          : 'Slack could not return more messages; the next page continues where this one stopped.'
+      break
+    }
+    if (!cursor || documents.length >= input.limit) break
+  }
+  const messages = documents.filter((document) => document.kind !== 'file')
+  const counterparts = await slackCounterparts(client, messages)
+  return {
+    streams: [
+      {
+        events: messages.flatMap((document): NativeActivityEvent[] => {
+          if (!document.modifiedAt) return []
+          const people = document.container ? counterparts.get(document.container) : undefined
+          const title = people?.length
+            ? `${document.container?.startsWith('D') ? 'DM' : 'Group DM'} · ${people.join(', ')}`
+            : undefined
+          return [
+            {
+              document: title ? { ...document, title, containerName: title } : document,
+              at: document.modifiedAt,
+              action: document.threadId && document.threadId !== document.id ? 'replied' : 'sent',
+              collaborators: people ?? [],
+            },
+          ]
+        }),
+        more: Boolean(cursor),
+        scannedTo: oldestInstant(messages.map((document) => document.modifiedAt)),
+      },
+    ],
+    ...(message ? { partial: true, message } : {}),
+  }
+}
+
+/** Direct and group conversations whose members one activity page names. */
+const MAX_COUNTERPART_CONVERSATIONS = 10
+/** People one activity page names across those conversations. */
+const MAX_COUNTERPART_PEOPLE = 20
+
+/**
+ * The other people in each direct or group conversation the member wrote in, by name, so a DM
+ * reads as who it was with. A lookup Slack refuses, such as one the grant lacks the scope for,
+ * leaves that conversation unnamed rather than failing the listing.
+ */
+async function slackCounterparts(
+  client: NativeClient,
+  messages: readonly NativeDocument[]
+): Promise<Map<string, string[]>> {
+  const conversations = [
+    ...new Set(
+      messages
+        .filter(
+          ({ container, title }) =>
+            container && (container.startsWith('D') || title.startsWith('Group DM'))
+        )
+        .map(({ container }) => container as string)
+    ),
+  ].slice(0, MAX_COUNTERPART_CONVERSATIONS)
+  const result = new Map<string, string[]>()
+  if (!conversations.length) return result
+  const ignoreRefusal = (error: unknown) => {
+    if (error instanceof NativeSearchError) return undefined
+    throw error
+  }
+  const me = string(
+    object(await client.json('/api/auth.test', { memo: true }).catch(ignoreRefusal)).user_id
+  )
+  /** Without the member's own ID they would be named among the people they wrote to. */
+  if (!me) return result
+  const members = new Map<string, string[]>()
+  await Promise.all(
+    conversations.map(async (channel) => {
+      const data = object(
+        await client
+          .json('/api/conversations.members', { query: { channel, limit: '20' } })
+          .catch(ignoreRefusal)
+      )
+      if (data.ok !== true) return
+      const ids = (Array.isArray(data.members) ? data.members : [])
+        .map(string)
+        .filter((id) => id && id !== me)
+      if (ids.length) members.set(channel, ids)
+    })
+  )
+  const people = [...new Set([...members.values()].flat())].slice(0, MAX_COUNTERPART_PEOPLE)
+  const names = new Map<string, string>()
+  await Promise.all(
+    people.map(async (user) => {
+      const name = await slackUserName(client, user)
+      if (name) names.set(user, name)
+    })
+  )
+  for (const [channel, ids] of members) {
+    const named = ids.flatMap((id) => {
+      const name = names.get(id)
+      return name ? [name] : []
+    })
+    if (named.length) result.set(channel, collaboratorNames(named))
+  }
+  return result
+}
+
 async function searchSlackPage(
   client: NativeClient,
   input: NativeSearchInput,
   cursor: string | undefined,
   limit: number,
-  person: string | undefined
+  person: string | undefined,
+  /** Surrounding messages in each result's text; activity wants only the member's own words. */
+  context = true
 ): Promise<NativePage> {
   const channels = [
     ['public_channel', 'search:read.public'],
@@ -292,7 +453,7 @@ async function searchSlackPage(
           ...(input.scopes.includes('search:read.files') ? ['files'] : []),
           ...(listChannels ? ['channels'] : []),
         ],
-        include_context_messages: true,
+        include_context_messages: context,
         limit: Math.min(limit, SLACK_PAGE_SIZE),
         ...(dates.start ? { after: Math.floor(Date.parse(dates.start) / 1000) - 1 } : {}),
         ...(dates.end ? { before: Math.ceil(Date.parse(dates.end) / 1000) } : {}),
@@ -361,6 +522,10 @@ async function searchSlackPage(
         .filter(Boolean)
         .join('\n'),
       author: string(message.author_name),
+      contributors: liveContributor('author', {
+        name: string(message.author_name),
+        providerUserId: string(message.author_user_id),
+      }),
       ...(Number.isFinite(timestamp) && timestamp > 0
         ? { modifiedAt: new Date(timestamp).toISOString() }
         : {}),
@@ -375,6 +540,11 @@ async function searchSlackPage(
       url: string(file.permalink),
       content: slackFileHitContent(file, users),
       author: string(file.author_name),
+      // A canvas is written in Slack; any other file was posted there.
+      contributors: liveContributor(
+        string(file.file_type).startsWith('application/vnd.slack-docs') ? 'author' : 'sharer',
+        { name: string(file.author_name), providerUserId: string(file.author_user_id) }
+      ),
       ...(Number.isFinite(updated) && updated > 0
         ? { modifiedAt: new Date(updated).toISOString() }
         : {}),
@@ -598,6 +768,29 @@ export async function readSlack(
 }
 
 /**
+ * A Slack member's display name, or undefined when Slack refuses the lookup. Each member is read
+ * once per client.
+ */
+async function slackUserName(client: NativeClient, user: string): Promise<string | undefined> {
+  const data = object(
+    await client
+      .json('/api/users.info', { query: { user }, memo: true })
+      .catch((error: unknown) => {
+        if (error instanceof NativeSearchError) return undefined
+        throw error
+      })
+  )
+  if (data.ok !== true) return undefined
+  const profile = object(object(data.user).profile)
+  return (
+    string(profile.display_name) ||
+    string(profile.real_name) ||
+    string(object(data.user).real_name) ||
+    undefined
+  )
+}
+
+/**
  * Names the authors of read messages. conversations.replies identifies them only by user ID,
  * so names come from an embedded profile when present, else users.info (users:read). A name
  * that cannot be looked up keeps the generic label rather than failing the read.
@@ -617,18 +810,7 @@ async function slackAuthorNames(
   ].filter((user) => !names.has(user))
   await Promise.all(
     unresolved.slice(0, MAX_AUTHOR_LOOKUPS).map(async (user) => {
-      const data = object(
-        await client.json('/api/users.info', { query: { user } }).catch((error: unknown) => {
-          if (error instanceof NativeSearchError) return undefined
-          throw error
-        })
-      )
-      const profile = object(object(data.user).profile)
-      const name =
-        data.ok === true &&
-        (string(profile.display_name) ||
-          string(profile.real_name) ||
-          string(object(data.user).real_name))
+      const name = await slackUserName(client, user)
       if (name) names.set(user, name)
     })
   )

@@ -5,6 +5,7 @@ import { LRUCache } from 'lru-cache'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { booleanQueryFlagSchema } from '@/lib/api/contracts/primitives'
+import { isOffAppHost } from '@/lib/api/mcp/host-routing'
 import { recordRateLimitSnapshot } from '@/lib/api/server/rate-limit-context'
 import {
   type CopilotRouteUseCase,
@@ -20,6 +21,7 @@ import {
   requireJsonRouteDefinition,
 } from '@/lib/api/server/routes/definition'
 import type {
+  BodyReservation,
   JsonApiRouteContract,
   JsonNextRouteHandler,
   JsonRouteContext,
@@ -328,6 +330,11 @@ function declaresNonJsonBody(request: Request): boolean {
   return subtype !== 'json' && !subtype.endsWith('+json')
 }
 
+/** A body a route's read deadline stopped, as `408` in the v2 envelope. */
+function v2BodyReadTimeoutResponse(): NextResponse {
+  return v2Error('BAD_REQUEST', 'The request body was not received in time.', { status: 408 })
+}
+
 /**
  * The v2 answer to a body that could not be read as JSON: `415` when the caller
  * declared a non-JSON media type, `400` otherwise.
@@ -603,13 +610,23 @@ interface V2JsonRouteOptions<C extends JsonApiRouteContract, O extends Applicati
   headSafe?: boolean
   parseOptions?: Omit<
     ParseRequestOptions,
-    'validationErrorResponse' | 'validationErrorResponseBySlice'
+    | 'validationErrorResponse'
+    | 'validationErrorResponseBySlice'
+    | 'bodyReadSignal'
+    | 'bodyReadTimeoutResponse'
   >
   beforeParse?(args: {
     request: NextRequest
     principal: Principal
     params: Record<string, string | string[] | undefined>
   }): void | Promise<void>
+  /**
+   * Runs once the caller is admitted, before the body is read: a hold that must cover reading the
+   * body, such as room reserved for a large one, released once the request is answered, however
+   * it ends. A body not read by the reservation's deadline is answered 408. What it throws is
+   * rendered by `errorPolicy`.
+   */
+  reserveBody?(args: { request: NextRequest; principal: Principal }): BodyReservation
   onSuccess?(args: {
     principal: Principal
     input: NoInfer<I>
@@ -676,6 +693,10 @@ export function defineV2JsonRoute<
           `Route received ${request.method} for ${options.contract.method} contract ${options.contract.path}`
         )
       }
+      // The dedicated MCP host serves nothing but the MCP server. The proxy answers its other paths
+      // 404, but its matcher leaves out the routes that read their own large bodies, so they answer
+      // it here, before admitting the caller or reserving room for a body.
+      if (isOffAppHost(request)) return v2Error('NOT_FOUND', 'Not found')
 
       const admission = await admitRateLimitedV2Request(
         request,
@@ -702,94 +723,114 @@ export function defineV2JsonRoute<
         }
       }
 
-      const parsed = await parseRequest(options.contract, request, context ?? {}, {
-        ...V2_PARSE_DEFAULTS,
-        invalidJsonResponse: () => v2InvalidBodyResponse(request),
-        ...options.parseOptions,
-        validationErrorResponseBySlice: v2ValidationError,
-      })
-      if (!parsed.success) return parsed.response
-
-      const credentialFacts: V2CredentialFacts = {
-        keyType: auth.keyType,
-        keyExpiresAt: auth.keyExpiresAt,
+      let reservation: BodyReservation | undefined
+      try {
+        reservation = options.reserveBody?.({ request, principal: auth.principal })
+      } catch (error) {
+        const response = options.errorPolicy.render(error)
+        if (response) return response
+        throw error
       }
 
-      if (request.method === 'HEAD' && options.headSafe === false) {
-        let input: I
+      const readDeadline = reservation ? new AbortController() : undefined
+      const readTimer = reservation
+        ? setTimeout(() => readDeadline?.abort(), reservation.readDeadlineMs)
+        : undefined
+      try {
+        const parsed = await parseRequest(options.contract, request, context ?? {}, {
+          ...V2_PARSE_DEFAULTS,
+          invalidJsonResponse: () => v2InvalidBodyResponse(request),
+          bodyReadTimeoutResponse: v2BodyReadTimeoutResponse,
+          ...options.parseOptions,
+          bodyReadSignal: readDeadline?.signal,
+          validationErrorResponseBySlice: v2ValidationError,
+        })
+        if (!parsed.success) return parsed.response
+
+        const credentialFacts: V2CredentialFacts = {
+          keyType: auth.keyType,
+          keyExpiresAt: auth.keyExpiresAt,
+        }
+
+        if (request.method === 'HEAD' && options.headSafe === false) {
+          let input: I
+          try {
+            input = options.mapInput(parsed.data, credentialFacts)
+          } catch (error) {
+            const response = options.errorPolicy.render(error)
+            if (response) return response
+            throw error
+          }
+          return v2HeadAuthorizationResponse({
+            useCase: options.useCase,
+            principal: auth.principal,
+            input,
+            request,
+            errorPolicy: options.errorPolicy,
+          })
+        }
+
         try {
-          input = options.mapInput(parsed.data, credentialFacts)
+          const input = options.mapInput(parsed.data, credentialFacts)
+          // A Mothership request is admitted without a rate limit, so it is charged nothing more.
+          if (options.rateLimitCost && 'rateLimitSubjectIds' in auth) {
+            const cost = Math.min(
+              options.rateLimitCost(input),
+              options.rateLimit.maxCost ?? Number.POSITIVE_INFINITY
+            )
+            const limited =
+              cost > 1
+                ? await options.rateLimit.enforce(request, auth, options.operation, cost - 1)
+                : null
+            if (limited) return limited
+          }
+          const result = await options.useCase.execute({
+            principal: auth.principal,
+            input,
+            request,
+          })
+          const entityTag = options.entityTag ? `"${options.entityTag(result)}"` : undefined
+          if (entityTag && entityTagMatches(request, entityTag)) {
+            await options.onSuccess?.({ principal: auth.principal, input, result })
+            return notModifiedResponse(entityTag)
+          }
+          const responseSchema = options.contract.response
+          if (responseSchema.mode !== 'json') {
+            throw new Error('V2 JSON route response mode changed after initialization')
+          }
+          const cacheKey = entityTag ? `${entityTag} ${JSON.stringify(parsed.data)}` : undefined
+          const cached = cacheKey ? validatedByTag?.get(cacheKey) : undefined
+          const validatedBody: unknown =
+            cached ?? responseSchema.schema.parse(await options.present(result, parsed.data))
+          if (
+            cacheKey &&
+            cached === undefined &&
+            validatedBody !== undefined &&
+            validatedBody !== null
+          ) {
+            validatedByTag?.set(cacheKey, validatedBody)
+          }
+          const responseStatus = options.statusForResult?.(result) ?? successStatus
+          if (!successStatuses.includes(responseStatus)) {
+            throw new Error(
+              `V2 JSON route produced undeclared success status ${responseStatus}; expected ${successStatuses.join(', ')}`
+            )
+          }
+          await options.onSuccess?.({ principal: auth.principal, input, result })
+          return NextResponse.json(validatedBody, {
+            status: responseStatus,
+            headers: entityTag
+              ? { 'Cache-Control': REVALIDATE_CACHE_CONTROL, ETag: entityTag }
+              : { 'Cache-Control': 'private, no-store' },
+          })
         } catch (error) {
           const response = options.errorPolicy.render(error)
           if (response) return response
           throw error
         }
-        return v2HeadAuthorizationResponse({
-          useCase: options.useCase,
-          principal: auth.principal,
-          input,
-          request,
-          errorPolicy: options.errorPolicy,
-        })
-      }
-
-      try {
-        const input = options.mapInput(parsed.data, credentialFacts)
-        // A Mothership request is admitted without a rate limit, so it is charged nothing more.
-        if (options.rateLimitCost && 'rateLimitSubjectIds' in auth) {
-          const cost = Math.min(
-            options.rateLimitCost(input),
-            options.rateLimit.maxCost ?? Number.POSITIVE_INFINITY
-          )
-          const limited =
-            cost > 1
-              ? await options.rateLimit.enforce(request, auth, options.operation, cost - 1)
-              : null
-          if (limited) return limited
-        }
-        const result = await options.useCase.execute({
-          principal: auth.principal,
-          input,
-          request,
-        })
-        const entityTag = options.entityTag ? `"${options.entityTag(result)}"` : undefined
-        if (entityTag && entityTagMatches(request, entityTag)) {
-          await options.onSuccess?.({ principal: auth.principal, input, result })
-          return notModifiedResponse(entityTag)
-        }
-        const responseSchema = options.contract.response
-        if (responseSchema.mode !== 'json') {
-          throw new Error('V2 JSON route response mode changed after initialization')
-        }
-        const cacheKey = entityTag ? `${entityTag} ${JSON.stringify(parsed.data)}` : undefined
-        const cached = cacheKey ? validatedByTag?.get(cacheKey) : undefined
-        const validatedBody: unknown =
-          cached ?? responseSchema.schema.parse(await options.present(result, parsed.data))
-        if (
-          cacheKey &&
-          cached === undefined &&
-          validatedBody !== undefined &&
-          validatedBody !== null
-        ) {
-          validatedByTag?.set(cacheKey, validatedBody)
-        }
-        const responseStatus = options.statusForResult?.(result) ?? successStatus
-        if (!successStatuses.includes(responseStatus)) {
-          throw new Error(
-            `V2 JSON route produced undeclared success status ${responseStatus}; expected ${successStatuses.join(', ')}`
-          )
-        }
-        await options.onSuccess?.({ principal: auth.principal, input, result })
-        return NextResponse.json(validatedBody, {
-          status: responseStatus,
-          headers: entityTag
-            ? { 'Cache-Control': REVALIDATE_CACHE_CONTROL, ETag: entityTag }
-            : { 'Cache-Control': 'private, no-store' },
-        })
-      } catch (error) {
-        const response = options.errorPolicy.render(error)
-        if (response) return response
-        throw error
+      } finally {
+        clearTimeout(readTimer)
+        reservation?.release()
       }
     },
     {

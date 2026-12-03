@@ -61,8 +61,8 @@ function sharedRules(extra: { renames?: string; patterns?: string; debug?: strin
 - **References**: \`${SOURCE_ENTRY_FILE}\` reads \`x.content\`, text as \`\` t\`…\` \`\`, env as \`env.NAME\`. A function file (\`codeFile('./functions/x.js')\`) reads \`$ref.<key>.<path>\` (key: display name lowercased, no spaces or dots), \`$ref.loop.currentItem\` / \`.index\` in a body (\`parallel\` too), \`$env.NAME\`; \`.py\`/\`.sh\` files \`<key.path>\`, \`{{NAME}}\`. A block that never ran reads \`null\` (\`''\` in text).
 ${PATTERNS_HEADING} (\`.sim/examples/\`, indexed atop \`cookbook.ts\`; any builder: \`${PARAMS_COMMAND} <builder>\`):
   - Condition: keys test in order, first true wins, \`else: true\` last; wire \`route.high.to(alert)\`.
-  - Loop: \`const each = loop.forEach('Each Order', { collection: recent.rows }, (p) => {\`; inside, \`p.currentItem.data.orderId\` and \`p.index\`; after, \`each.results\`.
-  - Failure: \`shape.onError(invalid)\`; \`invalid\` reads \`shape.error\` (an \`api\` block's too); only a Function also has \`.errorMessage\` (message only).
+  - Loop: \`const each = loop.forEach('Each Order', { collection: recent.rows }, (p) => {\`; inside \`p.currentItem.data.orderId\`, \`p.index\`; after \`each.results[i][0]\`.
+  - Failure: \`lookup.onError(failed)\`; \`failed\` reads its message as \`lookup.error\` (any block; a Function's adds the line: \`.errorMessage\` doesn't).
   - Retry: an \`api\` block resends with \`retries: 3\`, \`retryDelayMs: 500\`; any block's Retry on fail: 3rd argument, \`{ retry: { enabled: true, maxTries: 3, waitBetweenTriesMs: 2000 } }\`.
   - Child: \`const enrich = runWorkflow('Enrich Lead', {\` with \`workflowId: childWorkflow('enrich-lead')\`, \`inputMapping: { email: start.email }\`; read \`enrich.result.data.<field>\`.
   - Tables: \`table.queryRows\` outputs \`rows\` (\`recent.rows[0].data.status\`), not \`row\`; \`table.upsertRow\` takes \`conflictColumn: 'orderId'\`.
@@ -98,7 +98,7 @@ const APPLY_REWRITES = `\`check\` also type-checks (no \`tsc\`). Apply re-checks
  * test runs through `sim_cli`, whose `--dir` reads the same workbench.
  */
 const WORKFLOW_EDIT_LOOP: Record<PrimerSurface, string> = {
-  cli: `${EDIT_LOOP_LEAD}; fix what it reports: \`${WORKFLOW_LOOP}${CLI_LOOP_RUN.workflow}\` applies, dry-runs that input, and deploys only if it completed (no \`--deploy\`: stays a draft). ${APPLY_REWRITES}`,
+  cli: `${EDIT_LOOP_LEAD}; fix what it reports: \`${WORKFLOW_LOOP}${CLI_LOOP_RUN.workflow}\` applies, dry-runs that input, and deploys only if it completed (no \`--deploy\`: stays a draft); several triggers: one \`--run '<const>={…}'\` each. Secrets: \`sim secrets set NAME --scope workspace\`, read \`env.NAME\`. ${APPLY_REWRITES}`,
   chat: `${EDIT_LOOP_LEAD} in run_code's shell; fix what it reports: \`${WORKFLOW_LOOP}\`. ${APPLY_REWRITES} Test the draft with sim_cli, as the shell refuses runs: \`workflows run <workflowId> --dry --input '{…}' --dir <dir>\` (from /home/user), then \`workflows deploy <workflowId> --expected-draft-fingerprint <fingerprint>\` (from \`.sim/base.json\`).`,
 }
 
@@ -127,7 +127,7 @@ const WORKSPACE_PRIMER = `# Sim workspace source: primer
 
 A Sim workspace as files; nothing here runs. Commands here (table ones too) act on the workspace \`${SOURCE_BASE_FILE}\` names. Every \`.ts\` file starts with \`// @sim-sdk ${SDK_MAJOR}\`.
 
-**Edit loop**: write every file, then run one chained command; fix what it reports: \`${WORKSPACE_LOOP}\` dry-runs \`workflows/<key>/\`'s draft (one \`--run\` per workflow you changed; drop it when you changed none) and deploys only if all complete. \`check\` also type-checks (no \`tsc\`). Apply re-checks (\`apply --dry\` only plans) and rewrites files: reread before editing.
+**Edit loop**: write every file, then run one chained command; fix what it reports: \`${WORKSPACE_LOOP}\` dry-runs \`workflows/<key>/\`'s draft (one \`--run\` per workflow you changed; drop it when you changed none; several triggers: \`--run '<key>.<const>={…}'\` each) and deploys only if all complete and every draft it deploys was tested. \`check\` also type-checks (no \`tsc\`). Apply re-checks (\`apply --dry\` only plans) and rewrites files: reread before editing.
 
 - **Deletes**: removing anything (file, column, block) needs \`apply --allow-delete\` and is permanent.
 - **Exit ${SOURCE_HELD_EXIT_CODE}**: partly written: what needs an unset secret or unbound credential waits; set it, reapply.
@@ -210,14 +210,36 @@ function builderSnippets(catalog: BlockCatalog, sources: Iterable<string>): stri
   return `## Builders this source uses\n\n${snippets.join('\n')}\n${rest}`
 }
 
-/** The `surface` primer with the snippets of the builders `sources` call. */
+/**
+ * A workflow source at least this many lines long gets {@link longSourceNote}: past a few hundred
+ * lines, an agent spends turns searching it for the blocks a change names.
+ */
+const LONG_SOURCE_LINES = 300
+
+/**
+ * The note on reading a long workflow source by block: one `find` naming every block a change
+ * touches prints their lines, function files, wiring and readers, where rounds of grep and sed
+ * would. Empty for a workspace (its primer names `find`) or a short source.
+ */
+function longSourceNote(kind: PrimerKind, sources: readonly string[]): string {
+  if (kind !== 'workflow') return ''
+  const lines = Math.max(0, ...sources.map((text) => text.split('\n').length))
+  if (lines < LONG_SOURCE_LINES) return ''
+  return `## A long source
+
+\`${SOURCE_ENTRY_FILE}\` has ${lines} lines: read only the blocks a change touches. Name them all in one call (a part of a name matches every block with it): \`sim workflows source find '<Block>' '<Block>' --dir .\` prints each block's lines, function file, wiring and readers, each as file:line.
+`
+}
+
+/** The `surface` primer, a long source's note, then the snippets of the builders `sources` call. */
 export function primerFor(
   kind: PrimerKind,
   surface: PrimerSurface,
   catalog: BlockCatalog,
   sources: Iterable<string>
 ): string {
-  const primer = sourcePrimer(kind, surface)
-  const snippets = builderSnippets(catalog, sources)
-  return snippets ? `${primer}\n${snippets}` : primer
+  const texts = [...sources]
+  return [sourcePrimer(kind, surface), longSourceNote(kind, texts), builderSnippets(catalog, texts)]
+    .filter((part) => part !== '')
+    .join('\n')
 }

@@ -4,6 +4,7 @@ import type {
   CanonicalWorkflow,
   CanonicalWorkflowMeta,
   ChildResultFields,
+  EnvReference,
   LockIdentity,
   ResourceKeyResolver,
   ResourceKind,
@@ -77,7 +78,7 @@ export interface SourceEvaluationInput {
  */
 export interface SourceReference extends ResourceKeyRef {
   member?: string
-  /** Where the entry file writes the reference, for an MCP tool: the agent's `tools`. */
+  /** Where the source writes the reference: the block param that holds it, else the block. */
   span?: SourceSpan
 }
 
@@ -88,6 +89,11 @@ export interface PendingResource {
   id: string
   /** `id` stands in for a resource the apply has yet to create, not one it stores already. */
   placeholder?: boolean
+  /**
+   * The apply moves the stored resource `id` to `key` (a renamed workflow folder), so source
+   * names and prints it by `key`, not the key it is stored under.
+   */
+  moved?: boolean
   /** The name the apply writes it under, which a workflow's stored reference repeats (a skill). */
   name?: string
   /**
@@ -133,8 +139,8 @@ export interface SourcePlan {
   resources: ResourceKeyResolver
   /** Every resource the submitted source names by key, as the compiler read it. */
   references: SourceReference[]
-  /** Every env name the submitted source reads, as the compiler read it. */
-  envReferences: string[]
+  /** Every env name the submitted source reads, and where, as the compiler read it. */
+  envReferences: EnvReference[]
   /** The child result fields the compile typed with, which every print of the plan types with. */
   childResults?: ReadonlyMap<string, ChildResultFields>
 }

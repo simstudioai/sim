@@ -26,7 +26,7 @@ import {
 } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
 import {
@@ -391,9 +391,6 @@ async function setUp(dir: Directory = POLICIES) {
 beforeAll(async () => {
   storageRoot = mkdtempSync(join(tmpdir(), 'knowledge-source-'))
   setUploadDirServer(storageRoot)
-  featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-    async (flag: string) => flag === 'workflow-code'
-  )
   const now = new Date()
   await db.insert(user).values(
     [ownerId, memberId].map((id) => ({
@@ -1341,6 +1338,10 @@ describe('knowledge bases as workspace source', () => {
       const missing = await refusal(apply(workspaceId, inFolder, { carry: 'none' }))
 
       expect(codes(missing.diagnostics)).toEqual(['E_KB_FOLDER'])
+      expect(missing.diagnostics[0]).toMatchObject({
+        file: POLICIES_FILE,
+        hint: expect.stringContaining('`sim knowledge folders create "support"`'),
+      })
       expect(await knowledgeBases(workspaceId)).toEqual([])
 
       await createKnowledgeFolder.execute({

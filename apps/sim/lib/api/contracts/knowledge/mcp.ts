@@ -5,8 +5,12 @@ import {
 } from '@/lib/api/contracts/knowledge/search'
 import { mcpJsonRpcMessageSchema } from '@/lib/api/contracts/mcp'
 import {
+  listMyActivityInputFieldsSchema,
+  listMyChatHistoryInputFieldsSchema,
   readDocumentInputSchema,
+  refineActivityWindow,
   refineSearchWorkspaceInput,
+  searchExpertsInputFieldsSchema,
   searchWorkspaceInputFieldsSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
@@ -63,6 +67,33 @@ export const liveSearchMcpSchema = searchWorkspaceInputFieldsSchema
   })
   .strict()
   .superRefine(refineSearchWorkspaceInput)
+
+/** list_my_activity as the Search MCP presents it: a date without an offset reads as UTC. */
+export const listMyActivityMcpSchema = listMyActivityInputFieldsSchema
+  .extend({
+    startDate: mcpDateFilter(listMyActivityInputFieldsSchema.shape.startDate),
+    endDate: mcpDateFilter(listMyActivityInputFieldsSchema.shape.endDate),
+  })
+  .strict()
+  .superRefine(refineActivityWindow)
+
+/** list_my_chat_history as the Search MCP presents it: a date without an offset reads as UTC. */
+export const listMyChatHistoryMcpSchema = listMyChatHistoryInputFieldsSchema
+  .extend({
+    startDate: mcpDateFilter(listMyChatHistoryInputFieldsSchema.shape.startDate),
+    endDate: mcpDateFilter(listMyChatHistoryInputFieldsSchema.shape.endDate),
+  })
+  .strict()
+  .superRefine(refineActivityWindow)
+
+/** search_experts as the Search MCP presents it: a date without an offset reads as UTC. */
+export const searchExpertsMcpSchema = searchExpertsInputFieldsSchema
+  .extend({
+    startDate: mcpDateFilter(searchExpertsInputFieldsSchema.shape.startDate),
+    endDate: mcpDateFilter(searchExpertsInputFieldsSchema.shape.endDate),
+  })
+  .strict()
+  .superRefine(refineActivityWindow)
 
 /**
  * Previews a search returns when the caller sets no topK. A query across every source shares one

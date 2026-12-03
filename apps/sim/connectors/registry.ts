@@ -61,6 +61,7 @@ import { trelloConnectorMeta } from '@/connectors/trello/meta'
 import { typeformConnectorMeta } from '@/connectors/typeform/meta'
 import type { ConnectorMeta, ConnectorMetaRegistry } from '@/connectors/types'
 import { webflowConnectorMeta } from '@/connectors/webflow/meta'
+import { websiteConnectorMeta } from '@/connectors/website/meta'
 import { wordpressConnectorMeta } from '@/connectors/wordpress/meta'
 import { workdayConnectorMeta } from '@/connectors/workday/meta'
 import { xConnectorMeta } from '@/connectors/x/meta'
@@ -139,6 +140,7 @@ export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = {
   trello: trelloConnectorMeta,
   typeform: typeformConnectorMeta,
   webflow: webflowConnectorMeta,
+  website: websiteConnectorMeta,
   wordpress: wordpressConnectorMeta,
   workday: workdayConnectorMeta,
   x: xConnectorMeta,

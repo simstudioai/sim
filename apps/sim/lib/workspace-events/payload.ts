@@ -1,10 +1,10 @@
 import { truncate } from '@sim/utils/string'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
+import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 import {
   SIM_FINAL_OUTPUT_MAX_BYTES,
   type SimEventType,
-  type SimPlainEventType,
-  type SimRuleEventType,
+  type SimExecutionEventType,
 } from '@/lib/workspace-events/constants'
 import type {
   ExecutionEventContext,
@@ -47,6 +47,7 @@ function basePayload(params: {
     finalOutput: null,
     triggeringRun: null,
     version: null,
+    schedule: null,
   }
 }
 
@@ -67,7 +68,7 @@ function summarizeRun(context: ExecutionEventContext): SimRunSummary {
  * the condition that fired, so it nests under `triggeringRun`.
  */
 export function buildExecutionEventPayload(params: {
-  event: Exclude<SimPlainEventType, 'workflow_deployed' | 'workflow_undeployed'> | SimRuleEventType
+  event: SimExecutionEventType
   workflowName: string
   context: ExecutionEventContext
 }): SimEventPayload {
@@ -109,6 +110,30 @@ export function buildUndeployEventPayload(params: {
     workflowId: params.workflowId,
     workflowName: params.workflowName,
   })
+}
+
+/** Payload for schedule_disabled events: Sim turned a workflow's schedule off. */
+export function buildScheduleDisabledEventPayload(params: {
+  workflowId: string
+  workflowName: string
+  scheduleId: string
+  disabledReason: ScheduleDisableReason
+  failedCount: number
+  disabledAt: Date
+}): SimEventPayload {
+  return {
+    ...basePayload({
+      event: 'schedule_disabled',
+      workflowId: params.workflowId,
+      workflowName: params.workflowName,
+    }),
+    schedule: {
+      id: params.scheduleId,
+      disabledReason: params.disabledReason,
+      failedCount: params.failedCount,
+      disabledAt: params.disabledAt.toISOString(),
+    },
+  }
 }
 
 /** Payload for no_activity events (no source run exists). */

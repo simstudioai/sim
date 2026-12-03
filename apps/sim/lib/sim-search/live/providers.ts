@@ -1,10 +1,19 @@
 import { MAX_NATIVE_QUERIES_PER_ACCOUNT } from '@/lib/api/contracts/mothership-assistant-tools'
-import { previewConfluence, readAtlassian, searchAtlassian } from '@/lib/sim-search/live/atlassian'
+import {
+  atlassianActivity,
+  previewConfluence,
+  readAtlassian,
+  searchAtlassian,
+} from '@/lib/sim-search/live/atlassian'
 import { readCoda, searchCoda } from '@/lib/sim-search/live/coda'
 import { readFlow, searchFlow } from '@/lib/sim-search/live/flow'
-import { readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
+import { githubActivity, readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
 import { readGitLab, searchGitLab } from '@/lib/sim-search/live/gitlab'
+import { gitLabMemberActivity } from '@/lib/sim-search/live/gitlab-activity'
 import {
+  calendarActivity,
+  driveActivity,
+  gmailActivity,
   previewDrive,
   readCalendar,
   readDrive,
@@ -16,13 +25,15 @@ import {
 import { readGoogleMeet, searchGoogleMeet } from '@/lib/sim-search/live/google-meet'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
 import { readJama, searchJama } from '@/lib/sim-search/live/jama'
-import { readLinear, searchLinear } from '@/lib/sim-search/live/linear'
+import { linearActivity, readLinear, searchLinear } from '@/lib/sim-search/live/linear'
 import {
   LIVE_SEARCH_PROVIDER_IDS,
   type LiveSearchProviderId,
 } from '@/lib/sim-search/live/provider-catalog'
-import { readSlack, searchSlack } from '@/lib/sim-search/live/slack'
+import { readSlack, searchSlack, slackActivity } from '@/lib/sim-search/live/slack'
 import type {
+  NativeActivityInput,
+  NativeActivityPage,
   NativeClient,
   NativeDocument,
   NativePage,
@@ -62,6 +73,8 @@ interface NativeProvider {
    */
   previewText?(client: NativeClient, document: NativeDocument): Promise<string | undefined>
   search(client: NativeClient, input: NativeSearchInput, origin?: string): Promise<NativePage>
+  /** The connected person's own activity, newest first; providers without it report unsupported. */
+  activity?(client: NativeClient, input: NativeActivityInput): Promise<NativeActivityPage>
   read(
     client: NativeClient,
     reference: Pick<NativeDocument, 'id' | 'container' | 'kind' | 'revision' | 'threadId'>,
@@ -113,6 +126,7 @@ export const LIVE_SEARCH_PROVIDERS = {
     },
     previewText: previewDrive,
     search: searchDrive,
+    activity: driveActivity,
     read: (client, reference, options) => readDrive(client, reference.id, options.signal),
   },
   gmail: {
@@ -127,6 +141,7 @@ export const LIVE_SEARCH_PROVIDERS = {
         'listing alternatives with spaces, which requires all of them, or lowercase or; join alternatives with uppercase OR. Search matches individual messages, and a result shows only the opening of its message, not a passage around the match: read it before concluding what the rest of the message says. Reading a match includes up to eight independently authorized messages from its conversation, with per-message dates and URLs. Context can fall outside the search dates or keywords; use the message timestamps and incomplete notices, and never claim the entire thread was searched.',
     },
     search: searchGmail,
+    activity: gmailActivity,
     read: (client, reference, options) => readGmail(client, reference.id, options),
   },
   google_meet: {
@@ -166,6 +181,7 @@ export const LIVE_SEARCH_PROVIDERS = {
         'OR, quotes or field operators, which q does not support; run alternatives as separate native queries.',
     },
     search: searchCalendar,
+    activity: calendarActivity,
     read: (client, reference, options) =>
       readCalendar(
         client,
@@ -188,6 +204,7 @@ export const LIVE_SEARCH_PROVIDERS = {
         'joining alternatives with OR or spaces in one query, which keyword retrieval treats as all required; send them as separate native queries.',
     },
     search: searchSlack,
+    activity: slackActivity,
     read: (client, reference, options) =>
       readSlack(
         client,
@@ -211,6 +228,7 @@ export const LIVE_SEARCH_PROVIDERS = {
     },
     requiresEveryTerm: true,
     search: (client, input) => searchAtlassian(client, 'jira', input),
+    activity: (client, input) => atlassianActivity(client, 'jira', input),
     read: (client, reference) => readAtlassian(client, 'jira', reference.id, reference.container),
   },
   confluence: {
@@ -228,6 +246,7 @@ export const LIVE_SEARCH_PROVIDERS = {
     requiresEveryTerm: true,
     previewText: previewConfluence,
     search: (client, input) => searchAtlassian(client, 'confluence', input),
+    activity: (client, input) => atlassianActivity(client, 'confluence', input),
     read: (client, reference) =>
       readAtlassian(client, 'confluence', reference.id, reference.container, reference.kind),
   },
@@ -244,6 +263,7 @@ export const LIVE_SEARCH_PROVIDERS = {
         'more than 5 AND/OR/NOT operators, which GitHub rejects, and alternatives separated by spaces, which must all match. Join alternatives with OR for issues, commits and repositories, but code search has no AND/OR/NOT, so search code alternatives with kind code in separate calls; code covers default branches only and has no dates, so date filters exclude it. in:comments searches ordinary issue/PR comments; inline review text is not guaranteed discoverable. Read a PR to retrieve conversation comments, submitted review decisions and inline review threads.',
     },
     search: searchGitHub,
+    activity: githubActivity,
     read: (client, reference) =>
       readGitHub(client, reference.id, reference.container, reference.kind),
   },
@@ -274,15 +294,19 @@ export const LIVE_SEARCH_PROVIDERS = {
     read: (client, reference, options) => readFlow(client, reference, options.origin),
   },
   gitlab: {
+    involving:
+      'issues and merge requests they authored or are assigned to and merge requests they review, plus, with kind commits, commits they authored within a project; code and wiki are skipped',
     guide: {
       syntax:
-        'Plain search terms with kind issues, merge_requests, code or wiki, on administrator-configured projects only. Under basic or advanced search, code and wiki accept filename:, path: and extension: filters (-filename: or -extension: excludes files); where exact code search handles code, use file:<regex> and lang: instead. Advanced search also accepts "exact phrase", | for OR and -word to exclude.',
-      scope: 'accountId targets one configured source and project narrows it to one project.',
+        'Plain search terms with kind issues, merge_requests, code, wiki or commits, on administrator-configured projects only; no kind searches every type the source serves except commits (issues, merge requests, code, and wiki where configured). Under basic or advanced search, code and wiki accept filename:, path: and extension: filters (-filename: or -extension: excludes files); where exact code search handles code, use file:<regex> and lang: instead. Advanced search also accepts "exact phrase", | for OR and -word to exclude.',
+      scope:
+        'accountId targets one configured source and project narrows it to one project. kind commits searches commit messages; dates filter commits by commit date, newest first, within a project.',
       example: 'connection timeout',
       avoid:
-        'expecting date filters or sorting on code or wiki results, and relying on advanced-search operators (quotes, |, -) on instances that may only have basic search.',
+        'expecting date filters or sorting on code or wiki results, oldest-first commits, and relying on advanced-search operators (quotes, |, -) on instances that may only have basic search. Commit search across a group needs advanced search; set project to search the commits of one project. Read a merge request for its discussion and diff, and a commit for its diff.',
     },
     search: (client, input) => searchGitLab(client, input),
+    activity: gitLabMemberActivity,
     read: (client, reference) =>
       readGitLab(client, reference.id, reference.container, reference.kind, reference.revision),
   },
@@ -298,6 +322,7 @@ export const LIVE_SEARCH_PROVIDERS = {
         'GitHub/JQL qualifiers, boolean syntax or inventing project IDs; Linear does not document those operators.',
     },
     search: searchLinear,
+    activity: linearActivity,
     read: (client, reference) => readLinear(client, reference.id),
   },
   hubspot: {
@@ -376,6 +401,23 @@ export function searchNativeProvider(
       `${provider} requires a connected member MCP account`
     )
   return adapter.search(client, input, origin)
+}
+
+/** True when the provider reports the connected person's own activity. */
+export function supportsActivity(provider: LiveSearchProviderId): boolean {
+  return 'activity' in LIVE_SEARCH_PROVIDERS[provider]
+}
+
+/** Lists the connected person's own activity from a native provider that supports it. */
+export function activityNativeProvider(
+  provider: LiveSearchProviderId,
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const adapter: NativeProvider | ManagedMcpProvider = LIVE_SEARCH_PROVIDERS[provider]
+  if (!('activity' in adapter) || !adapter.activity)
+    throw new NativeSearchError('unavailable', `${provider} does not report activity`)
+  return adapter.activity(client, input)
 }
 
 /**

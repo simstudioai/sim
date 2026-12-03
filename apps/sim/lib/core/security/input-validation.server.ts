@@ -398,6 +398,11 @@ export interface SecureFetchOptions {
   /** Rejects a redirect target before DNS resolution or a follow-up request is attempted. */
   assertRedirectTarget?: (url: string) => void
   /**
+   * Awaited before each redirect hop is resolved and requested, after `assertRedirectTarget`
+   * allowed it: a caller pacing its requests (a crawl's Crawl-delay) holds the hop until its turn.
+   */
+  beforeRedirect?: (url: string) => Promise<void>
+  /**
    * Pre-validated, IP-pinned `http://` proxy URL (see {@link validateAndPinProxyUrl}).
    * When set, the connection routes through this proxy and target-IP pinning is
    * bypassed (the proxy resolves the target).
@@ -1271,10 +1276,15 @@ export async function secureFetchWithPinnedIP(
           settledReject(error)
           return
         }
-        validateUrlWithDNS(redirectUrl, 'redirectUrl', options.profile, {
-          logDetails: options.logUrlValidationDetails,
-          signal: options.signal,
-        })
+        // Called inside the chain, so a hook that throws synchronously rejects the request.
+        Promise.resolve()
+          .then(() => options.beforeRedirect?.(redirectUrl))
+          .then(() =>
+            validateUrlWithDNS(redirectUrl, 'redirectUrl', options.profile, {
+              logDetails: options.logUrlValidationDetails,
+              signal: options.signal,
+            })
+          )
           .then((validation) => {
             if (!validation.isValid) {
               settledReject(

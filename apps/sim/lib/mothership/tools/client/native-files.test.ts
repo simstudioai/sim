@@ -30,6 +30,7 @@ import {
   executeNativeFileTool,
   importNativeFiles,
 } from '@/lib/mothership/tools/client/native-files'
+import { useInFlightUploadsStore } from '@/stores/in-flight-uploads/store'
 
 const mocks = { ...hoisted, json: apiClientRequestMockFns.mockRequestJson }
 
@@ -86,6 +87,24 @@ it('materializes a directory into its explicit workspace using file sessions and
     revision: 'file',
     offset: 0,
   })
+})
+
+it('holds the page open while an import is still sending, and releases it however it ends', async () => {
+  const uploading = () => useInFlightUploadsStore.getState().count
+  let finishUpload: (value: { id: string; name: string }) => void = () => {}
+  mocks.upload.mockReturnValueOnce(new Promise((resolve) => (finishUpload = resolve)))
+
+  const imported = importNativeFiles('tool', manifest)
+  await vi.waitFor(() => expect(mocks.upload).toHaveBeenCalled())
+  expect(uploading()).toBe(1)
+
+  finishUpload({ id: 'saved-file', name: 'report.txt' })
+  await imported
+  expect(uploading()).toBe(0)
+
+  mocks.upload.mockRejectedValueOnce(new Error('storage limit'))
+  expect(await importNativeFiles('tool', manifest)).toMatchObject({ success: false })
+  expect(uploading()).toBe(0)
 })
 
 it('reports partial imports without repeating successful uploads', async () => {

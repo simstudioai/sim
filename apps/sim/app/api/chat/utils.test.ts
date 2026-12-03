@@ -67,13 +67,7 @@ mockCheckRateLimitDirect.mockResolvedValue({ allowed: true })
 
 describe('Chat API Utils', () => {
   beforeEach(() => {
-    vi.stubGlobal('process', {
-      ...process,
-      env: {
-        ...process.env,
-        NODE_ENV: 'development',
-      },
-    })
+    vi.stubEnv('NODE_ENV', 'development')
   })
 
   describe('Auth token utils', () => {

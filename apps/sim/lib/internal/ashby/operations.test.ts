@@ -12,6 +12,7 @@ import {
 } from '@sim/testing/mocks/input-validation.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { executeAshbyTool } from '@/lib/internal/ashby/execute-tool'
 
 vi.mock('@/app/api/files/authorization', () => filesAuthorizationMock)
 vi.mock('@/lib/uploads/utils/file.server', () => fileUtilsServerMock)
@@ -21,7 +22,7 @@ const { mockAssertToolFileAccess } = filesAuthorizationMockFns
 const { mockDownloadServableFileFromStorage } = fileUtilsServerMockFns
 const { mockSecureFetchWithPinnedIP, mockValidateUrlWithDNS } = inputValidationMockFns
 
-import { executeAshbyUpload } from '@/lib/internal/ashby/operations'
+import { executeAshbyDownload, executeAshbyUpload } from '@/lib/internal/ashby/operations'
 
 const FILE = {
   id: 'file-1',
@@ -31,6 +32,65 @@ const FILE = {
   type: 'application/pdf',
   url: '/api/files/serve?key=resume.pdf',
 }
+
+describe('Ashby file download', () => {
+  const signedUrl = 'https://files.example.com/resume.pdf?signature=private-download-token'
+  const input = { apiKey: 'test-key', fileHandle: 'file-handle', fileName: 'resume.pdf' }
+
+  it('downloads with the default filename when the optional override is blank', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(Response.json({ success: true, results: { url: signedUrl } }))
+    )
+    mockValidateUrlWithDNS.mockResolvedValueOnce({ isValid: true, resolvedIP: '203.0.113.10' })
+    mockSecureFetchWithPinnedIP.mockResolvedValueOnce(
+      new Response('Candidate worked on embedded Linux', {
+        headers: { 'content-type': 'application/pdf' },
+      })
+    )
+
+    const result = await executeAshbyTool({
+      toolId: 'ashby_get_file',
+      input: { ...input, fileName: ' ' },
+      context: { workflowId: 'workflow-1', userId: 'sim-user' },
+      headers: new Headers(),
+      requestId: 'request-1',
+    })
+    if (result instanceof Response) throw new Error('Expected a private file output')
+    expect(result.files[0]?.name).toBe('resume.pdf')
+    expect(result.files[0]?.buffer.toString()).toContain('embedded Linux')
+    expect(JSON.stringify(result.present([FILE]))).not.toContain('private-download-token')
+    expect(mockSecureFetchWithPinnedIP.mock.calls[0]?.[2].headers).toBeUndefined()
+  })
+
+  it('rejects an unsafe download URL without a second request or leaking the provider URL', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        Response.json({
+          success: true,
+          results: { url: 'http://127.0.0.1/?signature=private-download-token' },
+        })
+      )
+    )
+    const result = await executeAshbyDownload(input)
+    if (!(result instanceof Response)) throw new Error('Expected the unsafe URL to be rejected')
+    expect(result.status).toBe(502)
+    expect(await result.text()).not.toContain('private-download-token')
+    expect(mockSecureFetchWithPinnedIP).not.toHaveBeenCalled()
+  })
+
+  it('preserves Ashby throttling without treating it as a file transfer failure', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(new Response('Rate limited', { status: 429 }))
+    )
+    const result = await executeAshbyDownload(input)
+    if (!(result instanceof Response)) throw new Error('Expected a throttled response')
+    expect(result.status).toBe(429)
+    expect(await result.text()).toContain('rate-limited')
+  })
+})
 
 describe('executeAshbyUpload', () => {
   beforeEach(() => {

@@ -1,4 +1,5 @@
 import {
+  EXECUTOR_DELEGATION_TTL_MS,
   resolvePrincipalSubject,
   type WorkflowExecutionAuthority,
   type WorkflowExecutionPrincipal,
@@ -24,8 +25,6 @@ export interface ReadWorkflowDefinitionAsExecutorInput {
   workflowId: string
   state: ReadWorkflowDefinitionInput['state']
 }
-
-const EXECUTOR_DELEGATION_TTL_MS = 5 * 60 * 1000
 
 function resolveExecutorSubject(origin: ExecutorWorkflowDefinitionOrigin): string | undefined {
   const principalSubject = origin.principal ? resolvePrincipalSubject(origin.principal) : null

@@ -63,7 +63,7 @@ The base also records the block catalog you read against. When a compile fails a
 
 ## Workspaces: one rule per resource
 
-A workspace directory adds tables, knowledge bases, files, custom tools, skills, MCP servers, secret names, credential keys and deployments. Each resource has a key, its file or folder name, which Sim stores and never changes: a rename in Sim keeps the key, and a workflow names the resource by it, as in `table('orders')`.
+A workspace directory adds tables, knowledge bases, files, custom tools, skills, MCP servers, secret names, credential keys and deployments. Each resource but a file has a key, its file or folder name, which Sim stores and never changes: a rename in Sim keeps the key, and a workflow names the resource by it, as in `table('orders')`. A deployment's key is its workflow's, so renaming a workflow folder moves both. A file has no stored key: a workflow names it by its path under `files/`, as in `file('docs/report.pdf')`, so after a rename or move in Sim, source names it by its new path.
 
 `.sim/base.json` at the root records each resource's ID and fingerprint as the last `get` or apply saw it. An apply decides each declared resource by comparing three fingerprints: your file (local), the base, and what Sim holds now (server):
 

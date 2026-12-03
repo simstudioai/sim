@@ -529,7 +529,14 @@ describe('authorized live retrieval', () => {
     })
     const result = await searchLiveKnowledge.execute({ principal, input })
     expect(result.results).toEqual([])
-    expect(result.live?.accounts[0]).toMatchObject({ status: 'reconnect', message: 'Revoked' })
+    expect(result.live?.accounts[0]).toMatchObject({
+      status: 'reconnect',
+      message: 'Revoked',
+      connect: {
+        providerId: 'google-drive',
+        url: expect.stringContaining('/workspace/workspace/integrations'),
+      },
+    })
   })
   it('reports undated exclusions only for documents the member may read', async () => {
     mocks.search.mockResolvedValue({
@@ -565,6 +572,125 @@ describe('authorized live retrieval', () => {
     )
     expect(statusOf('mail')?.nextCursor).toBeUndefined()
     expect(statusOf('account')).toMatchObject({ nextCursor: 'next' })
+  })
+  it('keeps every cursor and adds no ranked-below note when the caller ranks each account', async () => {
+    const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
+    mocks.accounts.mockResolvedValue([account, gmail])
+    mocks.search.mockImplementation(async (provider: string) => ({
+      documents: (provider === 'gmail' ? [1, 2] : [1]).map((rank) => ({
+        ...document,
+        id: `${provider}-${rank}`,
+        url: `https://docs.google.com/${provider}-${rank}`,
+      })),
+      nextCursor: 'next',
+    }))
+    const result = await searchLiveKnowledge.execute({
+      principal,
+      input: { ...input, topK: 2, rankedByAccount: true },
+    })
+    for (const status of result.live?.accounts ?? []) {
+      expect(status).toMatchObject({ status: 'ok', nextCursor: 'next' })
+      expect(status.message).toBeUndefined()
+    }
+  })
+  it.each([
+    ['the member’s own connection', 'oauth', [true, false]],
+    ['a service account', 'service_account', [false, false]],
+  ] as const)(
+    'marks the contributor %s signs in as, and no one else',
+    async (_label, type, marked) => {
+      const github = { ...account, provider: 'github', providerId: 'github-repo', type }
+      mocks.accounts.mockResolvedValue([github])
+      mocks.resolveAccount.mockResolvedValue({ account: github, accessToken: 'secret' })
+      mocks.json.mockResolvedValue({ login: 'Octo' })
+      mocks.search.mockResolvedValue({
+        documents: [
+          {
+            ...document,
+            contributors: [
+              { role: 'author', providerUserId: 'octo' },
+              { role: 'author', providerUserId: 'someone' },
+            ],
+          },
+        ],
+      })
+      const found: { self?: true }[] = []
+      await searchLiveKnowledge.execute({
+        principal,
+        input: {
+          ...input,
+          onContributions: (items) => found.push(...items.flatMap((item) => item.contributors)),
+        },
+      })
+      expect(found.map((contributor) => contributor.self === true)).toEqual(marked)
+    }
+  )
+  it('keeps an account’s results, unlinked, when looking up its own user fails', async () => {
+    const github = { ...account, provider: 'github', providerId: 'github-repo' }
+    mocks.accounts.mockResolvedValue([github])
+    mocks.resolveAccount.mockResolvedValue({ account: github, accessToken: 'secret' })
+    mocks.json.mockRejectedValue(new TypeError('fetch failed'))
+    mocks.search.mockResolvedValue({
+      documents: [{ ...document, contributors: [{ role: 'author', providerUserId: 'octo' }] }],
+    })
+    const found: { self?: true }[] = []
+    const result = await searchLiveKnowledge.execute({
+      principal,
+      input: {
+        ...input,
+        onContributions: (items) => found.push(...items.flatMap((item) => item.contributors)),
+      },
+    })
+    expect(result.results).toHaveLength(1)
+    expect(found).toEqual([{ role: 'author', providerUserId: 'octo' }])
+  })
+  it('admits one provider search per searched account before searching any', async () => {
+    const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
+    mocks.accounts.mockResolvedValue([account, gmail])
+    const admitted: number[] = []
+    await expect(
+      searchLiveKnowledge.execute({
+        principal,
+        input: {
+          ...input,
+          admitReads: async (accounts: number) => {
+            admitted.push(accounts)
+            throw new Error('over budget')
+          },
+        },
+      })
+    ).rejects.toThrow('over budget')
+    expect(admitted).toEqual([2])
+    expect(mocks.search).not.toHaveBeenCalled()
+  })
+  it('says a refused continuation cursor is invalid or expired, not that the query syntax is wrong', async () => {
+    const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
+    mocks.accounts.mockResolvedValue([gmail])
+    const refusal = new NativeSearchError(
+      'unavailable',
+      'The provider rejected this query (400). Check its native query syntax and supported search scope.',
+      undefined,
+      400
+    )
+    mocks.search.mockRejectedValue(refusal)
+    const continued = await searchLiveKnowledge.execute({
+      principal,
+      input: {
+        ...input,
+        nativeQueries: [
+          { provider: 'gmail', accountId: 'mail', query: 'launch', cursor: 'garbage' },
+        ],
+      },
+    })
+    expect(continued.live?.accounts[0]?.message).toContain('cursor; it is invalid or has expired')
+    const fresh = await searchLiveKnowledge.execute({
+      principal,
+      input: {
+        ...input,
+        nativeQueries: [{ provider: 'gmail', accountId: 'mail', query: 'launch' }],
+      },
+    })
+    expect(fresh.live?.accounts[0]?.message).toContain('native query syntax')
   })
   it('ranks results across accounts by the query terms they hold, not by account order', async () => {
     const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }

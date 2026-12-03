@@ -1,3 +1,4 @@
+import { oldestInstant } from '@/lib/sim-search/live/activity-page'
 import {
   dateSortDirection,
   hasDateBounds,
@@ -5,13 +6,26 @@ import {
   nativeText,
 } from '@/lib/sim-search/live/dates'
 import { readDiscussionSection } from '@/lib/sim-search/live/discussion'
-import { array, NativeSearchError, object, segment, string } from '@/lib/sim-search/live/http'
+import {
+  array,
+  isCommitSha,
+  NativeSearchError,
+  object,
+  segment,
+  string,
+} from '@/lib/sim-search/live/http'
 import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
-import type {
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeSearchInput,
+import {
+  type LiveContributionRole,
+  liveContributor,
+  type NativeActivityEvent,
+  type NativeActivityInput,
+  type NativeActivityPage,
+  type NativeActivityStream,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 
 /** A commit as a document: its message is the content and its author date the timeline. */
@@ -31,7 +45,20 @@ function commitDocument(
     content: message,
     ...(Number.isFinite(authored) ? { modifiedAt: new Date(authored).toISOString() } : {}),
     author: string(object(row.author).login) || string(object(commit.author).name),
+    /**
+     * GitHub links a commit to an account by its git author email, which whoever committed wrote,
+     * so the author is named, never identified as an account (as GitLab commits are).
+     */
+    contributors: liveContributor('author', {
+      name: string(object(row.author).login) || string(object(commit.author).name),
+    }),
   }
+}
+
+/** A GitHub account, named by its login: GitHub shares no verified email in search results. */
+function githubPerson(role: LiveContributionRole, value: unknown) {
+  const login = string(object(value).login)
+  return liveContributor(role, { name: login, providerUserId: login })
 }
 
 function githubDocument(row: Record<string, unknown>, kind: string): NativeDocument {
@@ -71,6 +98,10 @@ function githubDocument(row: Record<string, unknown>, kind: string): NativeDocum
       string(row.path),
     modifiedAt: string(row.updated_at),
     author: string(object(row.user).login) || string(object(row.owner).login),
+    contributors: [
+      ...githubPerson('author', row.user),
+      ...array(row.assignees).flatMap((person) => githubPerson('assignee', person)),
+    ],
   }
 }
 
@@ -136,6 +167,65 @@ async function githubPersonLogin(client: NativeClient, involving: string): Promi
 }
 
 const GITHUB_LOGIN = /^[A-Za-z\d](?:[A-Za-z\d-]{0,38})$/
+
+/**
+ * GitHub's issue search refuses a query that names neither issues nor pull requests, so a query
+ * without an `is:`/`type:` qualifier runs once for each.
+ */
+function issueTypeQueries(query: string): string[] {
+  return /(?:^|\s)(?:is|type):(?:issue|pr|pull-request)(?:\s|$)/i.test(query)
+    ? [query]
+    : ['issue', 'pull-request'].map((type) => `${query} is:${type}`)
+}
+
+/** The most owners in one activity scope, so the qualifiers stay well inside GitHub's query limit. */
+const GITHUB_ACTIVITY_SCOPE_BYTES = 2000
+
+/**
+ * The accounts that own the member's repositories as `user:`/`org:` qualifiers: the member,
+ * their organizations, and the owners of repositories they collaborate on. GitHub refuses some
+ * connections' unscoped searches, and owners cover the member's work without a repository cap.
+ * `partial` is set when a listing reached its page size or the scope reached its byte bound.
+ */
+async function githubOwnerScope(
+  client: NativeClient,
+  login: string
+): Promise<{ scope: string; partial: boolean }> {
+  const [organizations, collaborations] = await Promise.all([
+    client.json('/user/orgs', { query: { per_page: '100' }, memo: true }).then(array),
+    client
+      .json('/user/repos', {
+        query: { affiliation: 'collaborator', per_page: '100', sort: 'pushed' },
+        memo: true,
+      })
+      .then(array),
+  ])
+  const owners = new Map<string, 'user' | 'org'>([[login.toLowerCase(), 'user']])
+  const add = (name: string, kind: 'user' | 'org') => {
+    if (GITHUB_LOGIN.test(name) && !owners.has(name.toLowerCase()))
+      owners.set(name.toLowerCase(), kind)
+  }
+  for (const row of organizations) add(string(row.login), 'org')
+  for (const row of collaborations) {
+    const owner = object(row.owner)
+    add(string(owner.login), string(owner.type) === 'Organization' ? 'org' : 'user')
+  }
+  const qualifiers: string[] = []
+  let bytes = 0
+  for (const [name, kind] of owners) {
+    const qualifier = `${kind}:${name}`
+    if (bytes + qualifier.length + 1 > GITHUB_ACTIVITY_SCOPE_BYTES) break
+    qualifiers.push(qualifier)
+    bytes += qualifier.length + 1
+  }
+  return {
+    scope: qualifiers.join(' '),
+    partial:
+      qualifiers.length < owners.size ||
+      organizations.length === 100 ||
+      collaborations.length === 100,
+  }
+}
 
 /** Whether a query already names a qualifier; GitHub ORs a repeated one rather than ANDing it. */
 const hasGitHubQualifier = (query: string, name: string) =>
@@ -326,15 +416,13 @@ export async function searchGitHub(
         : 'Searched GitHub issues, pull requests, and code.'
     )
   }
-  if (
-    input.native.kind === 'issues' &&
-    !/(?:^|\s)(?:is|type):(?:issue|pr|pull-request)(?:\s|$)/i.test(query)
-  )
+  const typed = input.native.kind === 'issues' ? issueTypeQueries(query) : [query]
+  if (typed.length > 1)
     return collectNativePages(
-      ['issue', 'pull-request'].map((kind) =>
+      typed.map((typedQuery) =>
         searchGitHub(client, {
           ...input,
-          native: { ...input.native!, query: `${query} is:${kind}` },
+          native: { ...input.native!, query: typedQuery },
         })
       ),
       'Searched issues and pull requests separately.'
@@ -422,6 +510,137 @@ export async function searchGitHub(
   }
 }
 
+/** GitHub search dates: whole seconds, inclusive at both ends. */
+function githubRange(field: string, start: string, end: string): string {
+  const second = (instant: number) => new Date(instant).toISOString().replace(/\.\d{3}Z$/, 'Z')
+  /** GitHub dates are whole seconds, so the seconds inside [start, end] are exactly the range. */
+  return `${field}:${second(Math.ceil(Date.parse(start) / 1000) * 1000)}..${second(Math.floor(Date.parse(end) / 1000) * 1000)}`
+}
+
+/**
+ * One GitHub activity listing, newest first by `field` up to the bound: the search names the
+ * moment each item sorts by, which is the moment its action is reported at.
+ */
+async function githubActivityStream(
+  client: NativeClient,
+  input: NativeActivityInput,
+  kind: 'issues' | 'commits',
+  query: string,
+  field: 'created' | 'updated' | 'author-date',
+  action: NativeActivityEvent['action'],
+  /** Rows another listing reports; they still count toward how far this one scanned. */
+  reportedElsewhere?: (row: Record<string, unknown>) => boolean
+): Promise<NativeActivityStream & { incomplete: boolean }> {
+  const data = object(
+    await client.json(`/search/${kind}`, {
+      query: {
+        q: `${query} ${githubRange(field, input.start, input.end)}`,
+        sort: field,
+        order: 'desc',
+        /** GitHub's largest page, so many items at one second never fill it on every read. */
+        per_page: '100',
+      },
+      signal: input.signal,
+    })
+  )
+  const rows = array(data.items)
+  const sortedAt = (row: Record<string, unknown>) =>
+    kind === 'commits'
+      ? string(object(object(row.commit).author).date)
+      : string(field === 'created' ? row.created_at : row.updated_at)
+  return {
+    events: rows.flatMap((row): NativeActivityEvent[] => {
+      const at = Date.parse(sortedAt(row))
+      if (!Number.isFinite(at) || reportedElsewhere?.(row)) return []
+      return [
+        {
+          document: githubDocument(row, kind),
+          at: new Date(at).toISOString(),
+          action,
+          collaborators: [],
+        },
+      ]
+    }),
+    more: Number(data.total_count) > rows.length,
+    scannedTo: oldestInstant(rows.map(sortedAt)),
+    /** GitHub timed out part of the search, so items may be missing. */
+    incomplete: data.incomplete_results === true,
+  }
+}
+
+/**
+ * The member's GitHub activity: issues and pull requests they opened (at their creation),
+ * commits they authored (at their author date), and the issues and pull requests they are
+ * involved in, as author, assignee, commenter or reviewer (at their last update, which may be
+ * someone else's).
+ */
+export async function githubActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const login = await githubPersonLogin(client, 'me')
+  const { scope, partial: scopeCapped } = await githubOwnerScope(client, login)
+  const start = Date.parse(input.start)
+  const windowEnd = Date.parse(input.windowEnd)
+  /**
+   * `involves:` includes the author, so an item the member opened in the window is left to the
+   * created listing, which reports it with the stronger action, and appears once.
+   */
+  const openedInWindow = (row: Record<string, unknown>) => {
+    const created = Date.parse(string(row.created_at))
+    return (
+      string(object(row.user).login).toLowerCase() === login.toLowerCase() &&
+      created >= start &&
+      created < windowEnd
+    )
+  }
+  /** Issues and pull requests are separate streams, as GitHub's issue search requires. */
+  const issueStreams = (
+    person: string,
+    field: 'created' | 'updated',
+    action: 'created' | 'involved'
+  ) =>
+    issueTypeQueries(`${person}:${login} ${scope}`).map((query) =>
+      githubActivityStream(
+        client,
+        input,
+        'issues',
+        query,
+        field,
+        action,
+        action === 'involved' ? openedInWindow : undefined
+      )
+    )
+  const streams = await Promise.all([
+    ...issueStreams('author', 'created', 'created'),
+    githubActivityStream(
+      client,
+      input,
+      'commits',
+      `author:${login} ${scope}`,
+      'author-date',
+      'committed'
+    ),
+    ...issueStreams('involves', 'updated', 'involved'),
+  ])
+  return {
+    streams: streams.map(({ incomplete: _, ...stream }) => stream),
+    ...(streams.some(({ incomplete }) => incomplete) || scopeCapped
+      ? {
+          partial: true,
+          message: joinMessages([
+            streams.some(({ incomplete }) => incomplete)
+              ? 'GitHub could not complete part of this search in time.'
+              : undefined,
+            scopeCapped
+              ? 'Only some of the organizations and repository owners you work with were searched.'
+              : undefined,
+          ]),
+        }
+      : {}),
+  }
+}
+
 export async function readGitHub(
   client: NativeClient,
   id: string,
@@ -460,7 +679,7 @@ export async function readGitHub(
     return githubDocument(row, 'repositories')
   }
   if (kind === 'commits') {
-    if (!/^[0-9a-f]{7,40}$/i.test(id))
+    if (!isCommitSha(id))
       throw new NativeSearchError('unavailable', 'Invalid GitHub commit reference.')
     /** Each changed file carries its patch, so the page bounds the response size. */
     const row = object(

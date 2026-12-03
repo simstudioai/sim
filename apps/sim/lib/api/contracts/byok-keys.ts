@@ -18,6 +18,8 @@ export const byokProviderIdSchema = z.enum([
   'ollama-cloud',
   'kie',
   'thinkingmachines',
+  'minimax',
+  'alibaba',
   'falai',
   'firecrawl',
   'exa',

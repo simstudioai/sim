@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { release } from 'node:os'
 import { join } from 'node:path'
 import type { ComputerUsePermission } from '@sim/desktop-bridge'
@@ -32,6 +33,7 @@ import {
 import { newChatRoute, quickChatRoute, settingsRoute } from '@/main/app-routes'
 import {
   activateBrowserScope as activateAgentBrowserScope,
+  type ClearBrowserProfileOptions,
   cancelTool as cancelAgentBrowserTool,
   clearBrowserProfile as clearAgentBrowserProfile,
   closeBrowserSession as closeAgentBrowserSession,
@@ -75,14 +77,18 @@ import { createApprovalNotifier } from '@/main/desktop-executor/approval-notifie
 import { createDesktopToolRunner } from '@/main/desktop-executor/runner'
 import { createDesktopExecutorService } from '@/main/desktop-executor/service'
 import { createSleepBlocker } from '@/main/desktop-executor/sleep-blocker'
-import { createDesktopSettingsService } from '@/main/desktop-settings'
+import { createDesktopSettingsService, wasOpenedAtLogin } from '@/main/desktop-settings'
 import { attachDownloadHandling, countProgressingAppDownloads } from '@/main/downloads'
 import { createAuthFlow, createConnectFlow, createHandoffManager } from '@/main/handoff'
 import {
   installDocumentationHelpSearch,
   uninstallDocumentationHelpSearch,
 } from '@/main/help-search'
-import { countWindowsWithUnsavedChanges, describeInFlightWork } from '@/main/in-flight-work'
+import {
+  countWindowsWithUnsavedChanges,
+  createQuitGuard,
+  describeInFlightWork,
+} from '@/main/in-flight-work'
 import { registerIpcHandlers } from '@/main/ipc'
 import { attachLoadHealth, type LoadHealthHandle } from '@/main/load-health'
 import { LocalFilePermissions } from '@/main/local-file-permissions'
@@ -111,6 +117,7 @@ import {
   readSessionUserId,
   resolveStartRoute,
 } from '@/main/session-lifecycle'
+import { offerSettingsRepair } from '@/main/settings-repair'
 import { setShellTheme } from '@/main/shell-theme'
 import { attachTelemetryPolicy } from '@/main/telemetry-policy'
 import { TerminalRegistry } from '@/main/terminal/registry'
@@ -118,6 +125,7 @@ import { createRunLedger } from '@/main/terminal/run-ledger'
 import { installTray, type TrayHandle } from '@/main/tray'
 import { checkForUpdatesInteractive, initUpdater, type UpdaterHandle } from '@/main/updater'
 import { installBrowserUserAgent } from '@/main/user-agent'
+import { showShellDialogOver } from '@/main/visible-dialog'
 import {
   createMainWindow,
   guardVisibilityListenersAfterDestroy,
@@ -161,7 +169,9 @@ function main(): void {
   app.enableSandbox()
 
   const userDataPath = app.getPath('userData')
-  const config = createConfigStore(join(userDataPath, 'settings.json'))
+  const settingsPath = join(userDataPath, 'settings.json')
+  const existingInstall = existsSync(settingsPath)
+  const config = createConfigStore(settingsPath)
   setShellTheme(config.get('themeBackground'))
   initializeAccountDataRecovery(join(userDataPath, 'account-data-teardown-required.json'))
   const recoveryOrigin = getAccountDataTeardownOrigin()
@@ -196,15 +206,15 @@ function main(): void {
       join(userDataPath, 'local-filesystem-grants.json')
     ),
   })
-  const computerNative = new NativeComputerUseClient(
-    join(
-      app.isPackaged ? process.resourcesPath : join(__dirname, 'native'),
-      'Sim Computer Use.app',
-      'Contents',
-      'MacOS',
-      'SimComputerUse'
-    ),
-    () => computerUse.invalidateSnapshots()
+  const computerHelperPath = join(
+    app.isPackaged ? process.resourcesPath : join(__dirname, 'native'),
+    'Sim Computer Use.app',
+    'Contents',
+    'MacOS',
+    'SimComputerUse'
+  )
+  const computerNative = new NativeComputerUseClient(computerHelperPath, () =>
+    computerUse.invalidateSnapshots()
   )
   let computerStopShortcutRegistered = false
   const computerStopShortcut = 'CommandOrControl+Shift+Escape'
@@ -212,6 +222,7 @@ function main(): void {
     config,
     supported: process.platform === 'darwin' && Number.parseInt(release(), 10) >= 23,
     native: computerNative,
+    createStatusProbe: () => new NativeComputerUseClient(computerHelperPath, () => {}),
     openPermissionSettings: (permission) =>
       shell.openExternal(
         `x-apple.systempreferences:com.apple.preference.security?${PRIVACY_PANES[permission]}`
@@ -273,11 +284,15 @@ function main(): void {
       desktopSettings.setFullFileAccess(true)
     }
   )
-  const clearLocalFileAccess = async () => {
+  const clearLocalFileAccess = async (
+    options: ClearBrowserProfileOptions = { settingsPersistence: 'required' }
+  ) => {
     config.set('fullFileAccess', false)
     const saved = config.flush()
     await localFilesystem.forgetAll()
-    if (!saved) throw new Error('Full file access could not be disabled')
+    if (!saved && options.settingsPersistence === 'required') {
+      throw new Error('Full file access could not be disabled')
+    }
   }
   const scopeEvents = new ScopedEventRouter()
   const terminal = new TerminalRegistry(
@@ -303,6 +318,8 @@ function main(): void {
   let appSession: Session | null = null
   let sessionLifecycle: ReturnType<typeof createSessionLifecycleCoordinator> | null = null
   let resumingQuitAfterTeardown = false
+  let quitPromptOpen = false
+  let reopeningWindowAfterQuitCancel = false
   let committedRelaunchPending = false
   let tray: TrayHandle | null = null
   let updater: UpdaterHandle | null = null
@@ -394,7 +411,7 @@ function main(): void {
     isPackaged: app.isPackaged,
     allowHttpLocalhost,
     isPopupContents,
-    onLoginHandoff: () => void authFlow.beginLoginHandoff().catch(reportHandoffFailure),
+    onLoginHandoff: (intent) => void authFlow.beginLoginHandoff(intent).catch(reportHandoffFailure),
     onConnectIntercept: (contents) => void handleConnectIntercept(contents, allowHttpLocalhost()),
   })
 
@@ -466,7 +483,7 @@ function main(): void {
           { label: 'task resource state', clear: clearDesktopChatSessions },
           // The quick chat page belongs to the signed-out account and holds its chat.
           { label: 'quick chat', clear: () => quickChat.close() },
-          { label: 'local filesystem grants', clear: clearLocalFileAccess },
+          { label: 'local filesystem grants', clear: () => clearLocalFileAccess() },
           { label: 'computer use', clear: () => computerUse.reset() },
         ]
         const outcomes = await Promise.allSettled(
@@ -503,12 +520,12 @@ function main(): void {
     return ses
   }
 
-  async function ensureMainWindow(): Promise<BrowserWindow> {
+  async function ensureMainWindow(background?: 'hidden' | 'minimized'): Promise<BrowserWindow> {
     const existing = getMainWindow()
     if (existing) return existing
     if (ensureWindowCreation) return ensureWindowCreation
 
-    const pending = createAndLoadAppWindow({ restorePosition: true })
+    const pending = createAndLoadAppWindow({ restorePosition: true, background })
     ensureWindowCreation = pending
     try {
       return await pending
@@ -544,7 +561,7 @@ function main(): void {
         if (activate) void opened.then(showMainWindow)
       },
       allowHttpLocalhost: allowHttpLocalhost(),
-      isCommittedRelaunchPending: () => committedRelaunchPending,
+      isExitCommitted,
     }
   }
 
@@ -555,9 +572,11 @@ function main(): void {
   async function createAndLoadAppWindow({
     route: requestedRouteOverride,
     restorePosition = false,
+    background,
   }: {
     route?: string
     restorePosition?: boolean
+    background?: 'hidden' | 'minimized'
   } = {}): Promise<BrowserWindow> {
     const origin = appOrigin()
     const ses = ensureAppSession()
@@ -574,7 +593,8 @@ function main(): void {
       preloadPath,
       isPackaged: app.isPackaged,
       restorePosition,
-      isCommittedRelaunchPending: () => committedRelaunchPending,
+      background,
+      isExitCommitted,
       onFullScreenChange: (isFullScreen) => {
         if (!win.isDestroyed()) {
           win.webContents.send('desktop:window-state:changed', { isFullScreen })
@@ -719,6 +739,7 @@ function main(): void {
 
   const desktopSettings = createDesktopSettingsService({
     config,
+    existingInstall,
     onFullFileAccessChanged: (preferences) => {
       broadcast('desktop:settings:full-file-access-changed', preferences)
     },
@@ -871,8 +892,14 @@ function main(): void {
       // that would have cleared fine still holding the outgoing deployment's
       // access. Each failure is named so the picker can say what survived.
       const stores = [
-        { label: 'local file access', clear: clearLocalFileAccess },
-        { label: 'computer use', clear: () => computerUse.reset() },
+        {
+          label: 'local file access',
+          clear: () => clearLocalFileAccess({ settingsPersistence: 'server-repair' }),
+        },
+        {
+          label: 'computer use',
+          clear: () => computerUse.reset({ settingsPersistence: 'server-repair' }),
+        },
         {
           label: 'built-in browser sessions',
           clear: () => clearAgentBrowserProfile({ settingsPersistence: 'server-repair' }),
@@ -907,12 +934,70 @@ function main(): void {
     void sessionLifecycle?.signOut()
   }
 
+  /** Names the work a quit or restart would interrupt; empty when there is none. */
+  async function describeWorkInProgress(): Promise<string[]> {
+    // Native activity is read after the window probes so work started meanwhile still counts.
+    const quickChatPage = quickChat.webContents()
+    const windows = await countWindowsWithUnsavedChanges([
+      ...getWindows().map((win) => win.webContents),
+      ...(quickChatPage ? [quickChatPage] : []),
+    ])
+    const terminalWork = await terminal.runningWork()
+    const computerUseActivity = computerUse.getActivity()
+    return describeInFlightWork({
+      terminalCommands: terminalWork.commands,
+      uncheckedTerminalCount: terminalWork.uncheckedCount,
+      computerUseApp: computerUseActivity ? (computerUseActivity.appName ?? '') : null,
+      browserToolRunning: isBrowserToolRunning(),
+      agentWorkRunning,
+      downloadCount: countProgressingBrowserDownloads() + countProgressingAppDownloads(),
+      ...windows,
+    })
+  }
+
+  const quitGuard = createQuitGuard({
+    describeWork: describeWorkInProgress,
+    confirm: async (work) => {
+      const options = {
+        type: 'warning' as const,
+        title: 'Quit Sim?',
+        message: work.join(' '),
+        detail: 'Quitting now stops this work.',
+        buttons: ['Quit Anyway', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+      }
+      quitPromptOpen = true
+      try {
+        const { response } = await showShellDialogOver(getMainWindow(), options)
+        return response === 0
+      } finally {
+        quitPromptOpen = false
+      }
+    },
+    quit: () => app.quit(),
+    onCancel: () => {
+      // Closing the last window quit Sim on Windows and Linux; staying means keeping a window.
+      if (process.platform === 'darwin' || getWindows().length > 0) return
+      reopeningWindowAfterQuitCancel = true
+      void ensureMainWindow().finally(() => {
+        reopeningWindowAfterQuitCancel = false
+      })
+    },
+  })
+
+  /** A committed restart, or a quit confirmed over work in progress, needs no unload prompt. */
+  function isExitCommitted(): boolean {
+    return committedRelaunchPending || quitGuard.isInterruptionConfirmed()
+  }
+
   app.on('second-instance', () => {
     void (startupReady ?? app.whenReady()).then(() => createAndLoadAppWindow())
   })
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
+    // The quit prompt closing, or a cancelled quit's window still opening, is not a new quit.
+    if (process.platform !== 'darwin' && !quitPromptOpen && !reopeningWindowAfterQuitCancel) {
       app.quit()
     }
   })
@@ -922,10 +1007,12 @@ function main(): void {
       event.preventDefault()
       void sessionLifecycle.awaitTeardown().then((clean) => {
         if (!clean && !committedRelaunchPending) {
+          quitGuard.reset()
           logger.error('Quit cancelled because account teardown did not finish safely')
           return
         }
         if (!committedRelaunchPending && !prepareAccountDataTeardownForQuit()) {
+          quitGuard.reset()
           logger.error('Quit cancelled because account-data recovery could not be persisted')
           return
         }
@@ -939,11 +1026,20 @@ function main(): void {
       })
       return
     }
+    // Waiting on teardown is one quit only: if something cancels it, the next quit waits again.
+    resumingQuitAfterTeardown = false
+    // A committed relaunch has already asked about, or deliberately skipped, the work it
+    // interrupts. Every other quit, including one resuming after teardown, is checked here.
+    if (quitGuard.holdQuit({ bypass: committedRelaunchPending })) {
+      event.preventDefault()
+      return
+    }
     // A committed relaunch is requested only after its prerequisite teardown has
     // succeeded. The ordinary quit guard must not strand that committed process;
     // any retained marker is startup retry metadata.
     if (!committedRelaunchPending && !prepareAccountDataTeardownForQuit()) {
       event.preventDefault()
+      quitGuard.reset()
       logger.error('Quit cancelled because account-data recovery could not be persisted')
       return
     }
@@ -968,7 +1064,10 @@ function main(): void {
   app.on('activate', () => {
     if (!app.isReady()) return
     void (startupReady ?? app.whenReady()).then(() => {
-      if (!getMainWindow()) return ensureMainWindow()
+      const win = getMainWindow()
+      if (!win) return ensureMainWindow()
+      // A window opened hidden at login has nothing on screen for the Dock click to raise.
+      if (!win.isVisible() && !win.isMinimized()) showMainWindow(win)
     })
   })
 
@@ -993,7 +1092,7 @@ function main(): void {
       }
       const stores = [
         { label: 'built-in browser sessions', clear: () => clearAgentBrowserProfile() },
-        { label: 'local filesystem grants', clear: clearLocalFileAccess },
+        { label: 'local filesystem grants', clear: () => clearLocalFileAccess() },
         { label: 'computer use', clear: () => computerUse.reset() },
         {
           label: 'browser site history',
@@ -1197,7 +1296,25 @@ function main(): void {
       })
       desktopExecutor.start()
     }
-    await ensureMainWindow()
+    // Opened by the OS at login: start in the background rather than in front of whatever the
+    // user opened first, hidden in the menu bar when the tray is on.
+    await ensureMainWindow(
+      wasOpenedAtLogin()
+        ? (config.get('trayEnabled') ?? true)
+          ? 'hidden'
+          : 'minimized'
+        : undefined
+    )
+    offerSettingsRepair({
+      config,
+      getWindow: getMainWindow,
+      setOrigin: (origin) => serverWindow.setOrigin(origin),
+      defaultOrigin: DEFAULT_ORIGIN,
+    }).catch((error) => {
+      logger.error('Could not offer to repair desktop settings', {
+        error: getErrorMessage(error),
+      })
+    })
     installApplicationMenu({
       config,
       getMainWindow,
@@ -1230,29 +1347,18 @@ function main(): void {
       installStatePath: join(userDataPath, 'update-install.json'),
       appOrigin,
       autoDownload: () => config.get('autoDownloadUpdates') ?? true,
+      moveToApplicationsOffer: {
+        wasMade: () => config.get('moveToApplicationsOffered') === true,
+        record: () => {
+          config.set('moveToApplicationsOffered', true)
+          config.flush()
+        },
+      },
       setRelaunchPending: (pending) => {
         committedRelaunchPending = pending
         rememberWindowsForRelaunch(pending)
       },
-      describeInFlightWork: async () => {
-        // Native activity is read after the window probes so work started meanwhile still counts.
-        const quickChatPage = quickChat.webContents()
-        const windows = await countWindowsWithUnsavedChanges([
-          ...getWindows().map((win) => win.webContents),
-          ...(quickChatPage ? [quickChatPage] : []),
-        ])
-        const terminalWork = await terminal.runningWork()
-        const computerUseActivity = computerUse.getActivity()
-        return describeInFlightWork({
-          terminalCommands: terminalWork.commands,
-          uncheckedTerminalCount: terminalWork.uncheckedCount,
-          computerUseApp: computerUseActivity ? (computerUseActivity.appName ?? '') : null,
-          browserToolRunning: isBrowserToolRunning(),
-          agentWorkRunning,
-          downloadCount: countProgressingBrowserDownloads() + countProgressingAppDownloads(),
-          ...windows,
-        })
-      },
+      describeInFlightWork: describeWorkInProgress,
       beforeInstall: async () => {
         if (!prepareAccountDataTeardownForQuit()) {
           throw new Error(

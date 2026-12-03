@@ -17,13 +17,29 @@ import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 /** One character beyond a valid SCIM resource ID keeps oversized PATCH values unresolved. */
 const UNRESOLVED_MANAGER_LENGTH = 257
 
+/** A string core attribute SCIM keeps in `extra`, matched by name ignoring case, trimmed and cut to `max`. */
+function extraAttribute(name: string, max: number) {
+  return sql<string | null>`(select nullif(rtrim(left(trim(entry.value #>> '{}'),${max})),'')
+      from jsonb_each(${scimUser.attributes}->'extra') entry
+      where lower(entry.key)=${name} and jsonb_typeof(entry.value)='string' order by entry.key limit 1)`
+}
+
+/** Whether `extra` holds the attribute only as a value that isn't text, which a read leaves empty. */
+function extraAttributeUnreadable(name: string) {
+  return sql<boolean>`(exists(select 1 from jsonb_each(${scimUser.attributes}->'extra') entry
+      where lower(entry.key)=${name} and jsonb_typeof(entry.value) not in ('string','null'))
+    and not exists(select 1 from jsonb_each(${scimUser.attributes}->'extra') entry
+      where lower(entry.key)=${name} and jsonb_typeof(entry.value)='string'))`
+}
+
 function projectedPeople(
   tx: DbTransaction,
   organizationId: string,
   connectionId: string,
   memberOnly: boolean
 ) {
-  const max = PROFILE_TEXT_MAX_LENGTH + 1
+  // A member import flags text over its limit; a directory read shortens display text to its own.
+  const max = memberOnly ? PROFILE_TEXT_MAX_LENGTH + 1 : DIRECTORY_TEXT_MAX_LENGTH
   return tx
     .select({
       id: scimUser.id,
@@ -38,15 +54,16 @@ function projectedPeople(
       from jsonb_array_elements(case when jsonb_typeof(${scimUser.attributes} #> '{extra,addresses}')='array'
         then ${scimUser.attributes} #> '{extra,addresses}' else '[]'::jsonb end) with ordinality as a(address,idx)
       where lower(address->>'type')='work' order by case when address->>'primary'='true' then 0 else 1 end, idx limit 1)`,
-      title: sql<string | null>`(select left(trim(entry.value #>> '{}'),${max})
-      from jsonb_each(${scimUser.attributes}->'extra') entry
-      where lower(entry.key)='title' and jsonb_typeof(entry.value)='string' order by entry.key limit 1)`,
+      title: extraAttribute('title', max),
+      timezone: memberOnly ? sql<null>`null` : extraAttribute('timezone', 64),
       department: sql<
         string | null
-      >`left(trim(${scimUser.attributes} #>> '{enterprise,department}'),${memberOnly ? max : DIRECTORY_TEXT_MAX_LENGTH + 1})`,
+      >`rtrim(left(trim(${scimUser.attributes} #>> '{enterprise,department}'),${max}))`,
       manager: sql<
         string | null
       >`left(${scimUser.attributes} #>> '{enterprise,manager,value}',${UNRESOLVED_MANAGER_LENGTH})`,
+      login: sql<string>`left(${scimUser.userName},${DIRECTORY_TEXT_MAX_LENGTH})`,
+      titleUnreadable: memberOnly ? sql<boolean>`false` : extraAttributeUnreadable('title'),
     })
     .from(scimUser)
     .innerJoin(user, eq(user.id, scimUser.userId))
@@ -105,7 +122,13 @@ export async function readProvisionedProfiles(
   }
 }
 
-/** Holds provisioning status through publication; null means an administrator paused the source. */
+/**
+ * Holds provisioning status through publication; null means an administrator paused the source.
+ * SCIM records a time zone as free text, so it is staged only when Postgres knows it, in the
+ * catalog's own spelling whatever its case; person reads then take stored zones as they are. An
+ * account without a valid email is staged with its issue for publication to settle, as a provider
+ * read stages it, and a title sent as something other than text is staged as a cleared field.
+ */
 export async function stageScimDirectory(
   tx: DbTransaction,
   organizationId: string,
@@ -134,31 +157,35 @@ export async function stageScimDirectory(
       'Directory provisioning is unavailable for this organization.'
     )
   const source = projectedPeople(tx, organizationId, expectedConnectionId, false)
-  const [result] = await tx.execute<{
-    complete: boolean
-    oversized: boolean
-    total: string
-  }>(sql`
-    WITH source(external_id,email,name,location,title,department,manager_external_id) AS (${source}),
+  const [result] = await tx.execute<{ complete: boolean; total: string }>(sql`
+    WITH source(external_id,email,name,location,title,timezone,department,manager_external_id,login,title_unreadable) AS (${source}),
+    zones AS (SELECT lower(name) AS zone_key, min(name) AS zone_name FROM pg_timezone_names GROUP BY 1),
+    checked AS (
+      SELECT source.*,
+        coalesce(char_length(email) <= 320 AND email ~ ${z.regexes.email.source}, false) AS usable
+      FROM source
+    ),
     staged AS (
-      INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,name,title,department,location,manager_external_id,reports_complete)
-      SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,email,
-             coalesce(nullif(btrim(name),''),email),nullif(title,''),nullif(department,''),nullif(location,''),nullif(manager_external_id,''),true
-      FROM source WHERE char_length(external_id) BETWEEN 1 AND 512 AND char_length(email) <= 320 AND email ~ ${z.regexes.email.source}
+      INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,login,issue,issue_fields,
+        name,title,department,location,timezone,manager_external_id,reports_complete)
+      SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,
+             CASE WHEN usable THEN email ELSE nullif(left(email,320),'') END,
+             nullif(btrim(login),''),
+             CASE WHEN NOT usable THEN 'invalid_email' WHEN title_unreadable THEN 'field_cleared' END,
+             CASE WHEN usable AND title_unreadable THEN ARRAY['title'] END,
+             coalesce(nullif(btrim(name),''),nullif(email,''),external_id),nullif(title,''),
+             nullif(department,''),nullif(location,''),
+             zones.zone_name,nullif(manager_external_id,''),true
+      FROM checked LEFT JOIN zones ON zones.zone_key = lower(btrim(checked.timezone))
+      WHERE char_length(external_id) BETWEEN 1 AND 512
       ON CONFLICT DO NOTHING RETURNING 1
     ), counts AS (SELECT (SELECT count(*) FROM source) AS expected,(SELECT count(*) FROM staged) AS actual)
-    SELECT expected=actual AS complete, actual::text AS total,
-      EXISTS (SELECT 1 FROM source WHERE char_length(department) > ${DIRECTORY_TEXT_MAX_LENGTH}) AS oversized FROM counts
+    SELECT expected=actual AS complete, actual::text AS total FROM counts
   `)
-  if (result?.oversized)
-    throw new OrchestrationError(
-      'validation',
-      `A SCIM department exceeds ${DIRECTORY_TEXT_MAX_LENGTH} characters. Shorten it in the directory and sync again.`
-    )
   if (!result?.complete)
     throw new OrchestrationError(
       'validation',
-      'Each directory user needs a unique ID and valid, unique email. Correct the source and sync again.'
+      'The directory returned an invalid user ID. Correct the source and sync again.'
     )
   return Number(result.total)
 }

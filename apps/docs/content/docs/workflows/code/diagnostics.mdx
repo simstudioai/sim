@@ -63,13 +63,15 @@ Reading and writing `workflow.ts`.
 | `E_BRANCH_ELSE_LAST` | Two or more condition rows that do not end with `else`. |
 | `W_RAW_HANDLE` | `edge()` with a handle kept verbatim. |
 | `W_SUBFLOW_HANDLE_SCOPE` | `edge()` from a loop or parallel's start handle to a block outside it (the executor runs it as the container's exit), or from another of its handles into its own child. The canvas never draws one; stored ones print this way so they round-trip. |
-| `E_EDGE_CYCLE` | Wiring that closes a cycle among enabled blocks, a self-loop included: no block on it ever runs. Framed at the edge back to a block declared earlier, the one to remove; repeat work with `loop()`/`parallel()`. |
+| `E_EDGE_CYCLE` | Wiring that closes a cycle among enabled blocks, a self-loop included: no block on it ever runs. Framed at the edge back to a block declared earlier, the one to remove; repeat work with `loop.forEach()`/`loop.for()` or `parallel()`. |
 | `W_EDGE_CYCLE` | A cycle the stored workflow already holds, kept so it round-trips; none of it runs. An offline check reports it for a cycle among blocks the lock binds, which an apply keeps only if the stored workflow holds every edge of it. |
-| `W_BRANCH_UNWIRED` | A condition or router branch no edge leaves, so a run that takes it ends there; the hint names the wiring. Not reported for a branch the stored workflow already leaves unwired. |
-| `E_UNKNOWN_BUILDER` | A builder path the catalog does not have, a bare builder-shaped call (`apii('Name', …)`) nothing binds, or a namespace the SDK lacks or the file did not import; `hint` names the builder a common other name stands for (`http.request` → `api`), then prefers a synonymous verb (`postMessage` → `sendMessage`), then the closest path, then the namespace's builders. |
+| `W_BRANCH_UNWIRED` | A condition or router branch no edge leaves, so a run that takes it ends there and completes: right for an `else` that should do nothing, so it is never more than a warning; the hint names the wiring. Not reported for a branch the stored workflow already leaves unwired. |
+| `W_BODY_UNWIRED` | A loop or parallel with blocks inside but no edge from its start, so a run that reaches it fails; the hint names `p.to(<block>)`. |
+| `W_GUARDRAILS_UNHANDLED` | A guardrails block no error edge leaves: a failed check leaves only through the error port, so the run ends there with no output (a condition on `.passed` never runs); the hint names `check.onError(<block>)`. Not reported for a block the stored workflow already holds without one. |
+| `E_UNKNOWN_BUILDER` | A builder path the catalog does not have, a bare builder-shaped call (`apii('Name', …)`) nothing binds, or a namespace the SDK lacks or the file did not import; `hint` names the builders under a path written short (`trigger.slack` → `trigger.slack.oauth`), then the builder a common other name stands for (`http.request` → `api`), then prefers a synonymous verb (`postMessage` → `sendMessage`), then the closest path, then the namespace's builders. |
 | `E_UNKNOWN_PARAM` | A param the block does not have; the hint has a did-you-mean, or for block meta written there (`retry`, `disabled`, `locked`, `errorPort`) the third argument that takes it. |
 | `E_FIXED_PARAM` | A param the builder already pins. |
-| `W_FIELD_NOT_APPLICABLE` | A param not visible under the block's values; apply keeps the stored value and the written-back source drops it. |
+| `W_FIELD_NOT_APPLICABLE` | A param not visible under the block's values, or a basic-only field on a block with `advancedMode`; apply keeps the stored value and the written-back source drops it. |
 | `W_REQUIRED_MISSING` | A required field left empty, including `todo()`; not repeated for a field an `E_UNKNOWN_PARAM` did-you-mean names, or one written with a value that failed to compile. |
 | `W_UNKNOWN_OPTION` | A dropdown value none of its options names; `hint` lists them. |
 | `E_UNKNOWN_OPERATION` | An `operation` the block does not offer; `hint` lists them. A retired one the stored block holds is `W_UNKNOWN_OPTION`. |
@@ -80,7 +82,7 @@ Reading and writing `workflow.ts`.
 | `W_VALUE_KIND` | A value whose JSON type differs from the field's. |
 | `W_OUT_OF_RANGE` | A literal slider value outside the catalog `min`/`max`, off its `step`, or fractional where it takes whole numbers; kept as written, and the executor forwards it unclamped. |
 | `W_TABLE_FILTER_SHAPE` | A literal table filter the runtime refuses: the legacy `$` operator grammar, or predicate and builder rows mixed. |
-| `W_LITERAL_SECRET` | A password field (an API key, a token) holding literal text instead of an env reference, or any field holding a detected credential (a token format, an `Authorization` header, a credential-named property or query parameter); get prints it as `stored()`. For a literal token in a credential field, the hint says `credential('<key>')`. |
+| `W_LITERAL_SECRET` | A password field (an API key, a token) holding literal text instead of an env reference, or any field or workflow variable holding a detected credential (a token format, an `Authorization` header, a credential-named property or query parameter); get prints it as `stored()`. A value Sim minted at creation (a webhook token) is not reported. For a literal token in a credential field, the hint says `credential('<key>')`. |
 | `W_SUBFLOW_COUNT` | A loop or parallel count, or a parallel batch size, the runtime replaces or clamps. |
 | `W_UNKNOWN_OUTPUT_PATH` | A ref path the block's outputs do not have; the hint has a did-you-mean or lists the outputs. |
 | `W_OUTPUT_PATH_UNDECLARED` | A path the block does not declare that the run still accepts: an undeclared `inputFormat` input, or `x.error` with no error edge. Never refused. |
@@ -125,9 +127,9 @@ Reading the stored workflow in a get.
 | Code | Meaning |
 | --- | --- |
 | `E_CANON_LEGACY_NAME_COLLISION` | Two stored names normalize alike; the loser is keyed `key~n`. |
-| `E_CANON_EDGE_SCOPE` | A stored edge crosses subflow scopes. |
 | `W_CANON_RESERVED_NAME` | A stored name normalizes to a reserved key. |
 | `W_CANON_DANGLING_EDGE` | A stored edge to a missing block; dropped. |
+| `W_CANON_EDGE_DROPPED` | A stored edge every save drops (to or from a note, into a trigger, or across a loop or parallel boundary); left out of the source, and the next write removes it. |
 | `W_CANON_DANGLING_PARENT` | A parent that does not exist; the block is placed at the root and the raw parent kept. |
 | `W_CANON_RAW_HANDLE` | An unknown edge handle, kept as a raw port. |
 | `W_CANON_UNKNOWN_BLOCK_TYPE` | A type the catalog does not have; params kept. |
@@ -237,7 +239,7 @@ Workspace source reports every workflow code above for the files of `workflows/<
 | Code | Meaning |
 | --- | --- |
 | `E_SECRET_NAME` | A declared name outside the secret name format. |
-| `E_SECRET_MISSING` | A workflow uses a declared secret the workspace holds no value for: it is held back. |
+| `E_SECRET_MISSING` | A workflow reads a declared secret the workspace holds no value for: it is held back. The finding points at the first line that reads it, and replaces `W_ENV_UNKNOWN` for that name. |
 | `W_SECRET_MISSING` | A declared secret the workspace holds no value for. |
 
 #### Credentials (`credentials.ts`)
@@ -258,7 +260,7 @@ Workspace source reports every workflow code above for the files of `workflows/<
 | `E_TABLE_TOO_MANY_COLUMNS` | More columns than a table may hold: a size limit, classed like `E_LIMIT_EXCEEDED`. |
 | `E_TABLE_OPTIONS` | A select column without options, an option declared twice, or options on another type. |
 | `E_TABLE_TYPE_CONVERSION` | A type change the stored cells cannot convert to. |
-| `E_TABLE_FOLDER` | A table folder that does not exist in the workspace. |
+| `E_TABLE_FOLDER` | A table folder that does not exist in the workspace. The hint creates each missing folder, parent first. |
 | `E_TABLE_ROWS` | The declaration's `rows` or its `tables/<key>.rows.jsonl`: a bad mode or key column, a line that is not a row of declared columns, a managed row without its key or repeating one. |
 | `I_TABLE_SEED_SKIPPED` | Seed rows declared for a table that already holds rows: only a new or empty table is seeded. |
 | `I_TABLE_ROWS_UNKEYED` | Managed rows whose key cell is empty (a row the table's "add row" made and nobody keyed): no file line can name them, so a get leaves them out and an apply keeps them as they are. |
@@ -309,7 +311,7 @@ Workspace source reports every workflow code above for the files of `workflows/<
 | `E_KB_DOC_NAME` | A document file name or type the knowledge base cannot hold. |
 | `E_KB_DOC_EMPTY` | An empty document, which a knowledge base cannot index. |
 | `E_KB_CHUNKING` | Chunking settings outside what a knowledge base accepts. |
-| `E_KB_FOLDER` | A knowledge base folder that does not exist in the workspace. |
+| `E_KB_FOLDER` | A knowledge base folder that does not exist in the workspace. The hint creates each missing folder, parent first. |
 | `W_KB_DOC_UNCHECKED` | A stored document whose bytes this request had no budget left to download and compare. |
 | `W_KB_DOC_FAILED` | Documents whose indexing failed: search does not find them until they are indexed again. |
 | `I_KB_REEMBED` | How many documents the apply indexes (embeds) after it writes them. |
@@ -344,12 +346,13 @@ Workspace source reports every workflow code above for the files of `workflows/<
 | `E_APPLY_REFUSED` | A change a child operation refused, with its message. |
 | `E_APPLY_FAILED` | A write failed for a reason that is not the source's (logged on the server). |
 | `E_PLAN_TOO_LARGE` | The apply would make more changes or touch more workflows than one request may. |
-| `E_PLAN_REF_DELETED` | A declared resource references one this apply deletes. |
+| `E_PLAN_REF_DELETED` | A declared resource references one this apply deletes. For an edited workflow, the finding points at the line that uses it. |
 | `E_PLAN_REF_HELD` | A declared resource references one this apply holds back, so it is held back too. |
 | `W_RESOURCE_IN_USE` | A resource this apply deletes is still used by stored workflows. |
 | `W_TABLE_COLUMN_RENAMED_IN_USE` | A table column this apply renames is still written, filtered or sorted by its old name in a stored workflow's Table block, which the run then drops. |
 | `E_WORKFLOW_FILES_MISSING` | A workflow folder sent without its files whose base names no workflow of this workspace. |
 | `E_WORKFLOW_FOLDER_COPIED` | A workflow folder holding the base of another declared folder's workflow: a copy. |
+| `E_WORKFLOW_RENAMED_IN_USE` | A workflow folder this apply renames is still named by its old key in a deployment file or another declared workflow, which would then name no workflow. |
 | `W_UNDECLARED` | A resource the server holds that the directory does not declare (kept without `--allow-delete`). |
 | `W_BASE_OTHER_WORKSPACE` | The directory's base was read from another workspace: every resource is created anew. |
 | `W_PROMOTE_TARGET_DELETED` | A promotion (`apply --to`) keeps deleted a resource the directory declares that the target deleted since the last promotion: the target no longer holds it. |
@@ -358,7 +361,7 @@ Workspace source reports every workflow code above for the files of `workflows/<
 | `W_SERVER_DELETED` | The server deleted a resource the directory leaves as it was; it is not created again. |
 | `W_SERVER_MOVED` | The server moved a resource the directory leaves as it was; it is not created again. |
 | `I_KEY_REBOUND` | A key bound to a deleted resource was bound to the one this apply wrote. |
-| `E_KEY_RENAMED` | A declaration under a new key for a resource the base read under another: keys never move. |
+| `E_KEY_RENAMED` | A declaration under a new key for a resource the base read under another: keys never move, except a renamed workflow folder's. |
 
 #### Shared with workflow source
 

@@ -1,5 +1,5 @@
-import { lstat, stat } from 'node:fs/promises'
-import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { lstat, realpath, stat } from 'node:fs/promises'
+import { basename, join, relative, resolve, sep } from 'node:path'
 import type {
   DesktopLocalFileEntry,
   DesktopLocalFileManifest,
@@ -11,12 +11,32 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import { PDFDocument } from 'pdf-lib'
-import type { LocalFileAccess } from '@/main/local-filesystem'
+import {
+  accessDeniedMessage,
+  detectTextEncoding,
+  isWithinRoot,
+  type LocalFileAccess,
+  TEXT_ENCODING_SAMPLE_BYTES,
+} from '@/main/local-filesystem'
 import { readNativeDirectory } from '@/main/native-directory'
 
 const CHUNK_BYTES = 8 * 1024 * 1024
 const MAX_ENTRIES = 1000
 const MAX_READ_BYTES = 64_000
+/** Operating-system metadata files that are never the user's content. */
+const IMPORT_SKIPPED_FILES: ReadonlySet<string> = new Set([
+  '.DS_Store',
+  'Thumbs.db',
+  'desktop.ini',
+  'Icon\r',
+])
+/** Version-control and dependency folders, large and regenerable, skipped inside an imported folder. */
+const IMPORT_SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set(['.git', 'node_modules'])
+const FINDER_ALIAS_MAGIC = Buffer.from('book\0\0\0\0mark', 'latin1')
+const WINDOWS_1252_NOTE =
+  'This file is not valid UTF-8, so it was decoded as Windows-1252 (Western European). Some characters may be wrong if it uses another encoding.'
+
+type OpenedFile = Awaited<ReturnType<LocalFileAccess['open']>>
 
 export interface LocalFileAuthorization {
   toolName: string
@@ -35,9 +55,109 @@ function boundedInteger(value: unknown, fallback: number, max: number): number {
 }
 
 function assertImportPath(root: string, candidate: string): void {
-  const rel = relative(root, candidate)
-  if (isAbsolute(rel) || rel === '..' || rel.startsWith(`..${sep}`))
-    throw new Error('The file is outside this import source.')
+  if (!isWithinRoot(root, candidate)) throw new Error('The file is outside this import source.')
+}
+
+function isSkippedImportName(name: string): boolean {
+  return (
+    IMPORT_SKIPPED_FILES.has(name) || IMPORT_SKIPPED_DIRECTORIES.has(name) || name.startsWith('._')
+  )
+}
+
+/**
+ * Whether a UTF-8 read's offset lands inside a multi-byte character, which a nextOffset this tool
+ * returned never does. Such a read is a caller error, not a stray invalid byte.
+ */
+async function startsInsideUtf8Character(
+  file: OpenedFile,
+  offset: number,
+  bytes: Buffer
+): Promise<boolean> {
+  if (offset === 0 || (bytes[0] & 0xc0) !== 0x80) return false
+  let continuation = 1
+  while (continuation < Math.min(3, bytes.length) && (bytes[continuation] & 0xc0) === 0x80)
+    continuation++
+  const before = Buffer.alloc(Math.min(3, offset))
+  const { bytesRead } = await file.read(before, 0, before.length, offset - before.length)
+  for (let length = 1; length <= bytesRead; length++) {
+    try {
+      // Complete unless the page ends first, so a malformed sequence is not taken for a split one.
+      new TextDecoder('utf-8', { fatal: true }).decode(
+        Buffer.concat([before.subarray(before.length - length), bytes.subarray(0, continuation)]),
+        { stream: continuation === bytes.length }
+      )
+      return true
+    } catch {}
+  }
+  return false
+}
+
+/** How many trailing bytes start a UTF-8 character that the buffer ends before completing. */
+function incompleteUtf8Tail(bytes: Buffer): number {
+  for (let index = bytes.length - 1; index >= Math.max(0, bytes.length - 3); index--) {
+    const byte = bytes[index]
+    if ((byte & 0xc0) === 0x80) continue
+    if (byte < 0xc2 || byte > 0xf4) return 0
+    const length = byte >= 0xf0 ? 4 : byte >= 0xe0 ? 3 : 2
+    return bytes.length - index < length ? bytes.length - index : 0
+  }
+  return 0
+}
+
+/**
+ * Text the read tool returns, in the encoding the file's start decides so every page decodes
+ * alike, and ending so `nextOffset` always lands on a character boundary.
+ */
+async function decodeTextRead(
+  file: OpenedFile,
+  encoding: ReturnType<typeof detectTextEncoding>,
+  bytes: Buffer,
+  offset: number,
+  more: boolean
+): Promise<{ text: string; byteLength: number; note?: string } | null> {
+  if (encoding === 'utf-16le' || encoding === 'utf-16be') {
+    if (offset % 2 !== 0) throw new Error('This file is UTF-16 text; read from an even offset.')
+    let text: string
+    try {
+      text = new TextDecoder(encoding, { fatal: true, ignoreBOM: true }).decode(bytes, {
+        stream: more,
+      })
+    } catch {
+      throw new Error(
+        'The bytes at this offset are not valid UTF-16 text. Continue from a nextOffset this tool returned.'
+      )
+    }
+    return { text, byteLength: text.length * 2 }
+  }
+  if (bytes.includes(0)) return null
+  if (encoding === 'windows-1252') {
+    const text = new TextDecoder('windows-1252').decode(bytes)
+    return { text, byteLength: bytes.length, note: WINDOWS_1252_NOTE }
+  }
+  if (await startsInsideUtf8Character(file, offset, bytes))
+    throw new Error(
+      'This offset falls inside a UTF-8 character. Continue from a nextOffset this tool returned.'
+    )
+  // End before a character the page cut short; keeping the BOM keeps byte offsets exact.
+  const page = more ? bytes.subarray(0, bytes.length - incompleteUtf8Tail(bytes)) : bytes
+  const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(page)
+  return { text, byteLength: page.length }
+}
+
+async function isFinderAlias(path: string, access: LocalFileAccess): Promise<boolean> {
+  const file = await access.open(path)
+  try {
+    const header = Buffer.alloc(FINDER_ALIAS_MAGIC.length)
+    const { bytesRead } = await file.read(header, 0, header.length, 0)
+    return bytesRead === header.length && header.equals(FINDER_ALIAS_MAGIC)
+  } finally {
+    await file.close()
+  }
+}
+
+/** A local file failure as shown to the model and user, without raw errno text or host paths for OS refusals. */
+export function localFileErrorMessage(error: unknown): string {
+  return accessDeniedMessage(error) ?? getErrorMessage(error)
 }
 
 async function readApprovedDirectory(path: string, access: LocalFileAccess) {
@@ -132,36 +252,36 @@ async function inspect(
     const offset = boundedInteger(args.offset, 0, Number.MAX_SAFE_INTEGER)
     const limit = boundedInteger(args.limit, MAX_READ_BYTES, MAX_READ_BYTES)
     if (!limit) throw new Error('Read limit must be positive.')
+    const sample = Buffer.alloc(Math.min(info.size, TEXT_ENCODING_SAMPLE_BYTES))
+    const sampled = await file.read(sample, 0, sample.length, 0)
     const buffer = Buffer.alloc(Math.min(limit, Math.max(0, info.size - offset)))
     const { bytesRead } = await file.read(buffer, 0, buffer.length, offset)
     const bytes = buffer.subarray(0, bytesRead)
-    if (bytes.includes(0))
+    const decoded = await decodeTextRead(
+      file,
+      detectTextEncoding(sample.subarray(0, sampled.bytesRead), info.size > sampled.bytesRead),
+      bytes,
+      offset,
+      offset + bytesRead < info.size
+    )
+    if (!decoded)
       return {
         kind: 'read',
         path,
         representation: 'binary',
         note: 'Binary content cannot be decoded as text. Import this file into Workspace Files for document extraction.',
       }
-    /** Retain partial characters for the next page; preserving BOM keeps byte offsets exact. */
-    let text: string
-    try {
-      text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes, {
-        stream: offset + bytesRead < info.size,
-      })
-    } catch {
-      throw new Error('Text reads require valid UTF-8 and an offset at a character boundary.')
-    }
-    const textBytes = Buffer.byteLength(text)
-    if (bytesRead > 0 && textBytes === 0)
-      throw new Error('The read limit must fit at least one complete UTF-8 character.')
+    if (bytesRead > 0 && decoded.byteLength === 0)
+      throw new Error('The read limit must fit at least one complete character.')
     return {
       kind: 'read',
       path,
       representation: 'text',
-      text,
+      text: decoded.text,
       offset,
-      nextOffset: offset + textBytes,
-      truncated: offset + textBytes < info.size,
+      nextOffset: offset + decoded.byteLength,
+      truncated: offset + decoded.byteLength < info.size,
+      ...(decoded.note ? { note: decoded.note } : {}),
     }
   } finally {
     await file.close()
@@ -176,11 +296,14 @@ async function manifest(
   if (typeof args.targetWorkspaceId !== 'string') throw new Error('A target workspace is required.')
   const root = await access.resolve(path)
   const entries: DesktopLocalFileEntry[] = []
+  let skipped = 0
   async function walk(current: string, ancestors: ReadonlySet<string>): Promise<void> {
-    if (entries.length >= MAX_ENTRIES)
-      throw new Error(
-        'The directory exceeds 1,000 entries. Import smaller subdirectories separately.'
-      )
+    if (current !== path) {
+      if (isSkippedImportName(basename(current)) || !isWithinRoot(root, await realpath(current))) {
+        skipped++
+        return
+      }
+    }
     const canonical = await access.resolve(current)
     assertImportPath(root, canonical)
     const info = await stat(canonical)
@@ -190,6 +313,14 @@ async function manifest(
     if (info.isFile() && info.size > MAX_DESKTOP_IMPORT_FILE_BYTES)
       throw new Error(
         'Desktop imports support files up to 64 MB. Use the file uploader for larger files.'
+      )
+    if (current !== path && info.isFile() && (await isFinderAlias(canonical, access))) {
+      skipped++
+      return
+    }
+    if (entries.length >= MAX_ENTRIES)
+      throw new Error(
+        'The directory exceeds 1,000 entries. Import smaller subdirectories separately.'
       )
     entries.push({
       relativePath: relative(path, current).split(sep).join('/'),
@@ -214,6 +345,7 @@ async function manifest(
     targetWorkspaceId: args.targetWorkspaceId,
     ...(typeof args.folderId === 'string' ? { folderId: args.folderId } : {}),
     entries,
+    ...(skipped > 0 ? { skipped } : {}),
   }
 }
 
@@ -275,6 +407,6 @@ export async function executeLocalFileRequest(
       await file.close()
     }
   } catch (error) {
-    return { ok: false, error: getErrorMessage(error) }
+    return { ok: false, error: localFileErrorMessage(error) }
   }
 }

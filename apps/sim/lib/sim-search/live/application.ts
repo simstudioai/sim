@@ -1,8 +1,7 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import { requirePrincipalSubjectUserId, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { safeCompare } from '@sim/security/compare'
 import { hmacSha256Hex } from '@sim/security/hmac'
-import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { canonicalJson } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import { z } from 'zod'
@@ -14,6 +13,8 @@ import type {
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import {
   type LiveSearchAccountStatus,
+  type LiveSearchProvider,
+  type LiveSourceStatus,
   type NativeSearchQuery,
   nativeSearchQueriesSchema,
   workspaceSearchFiltersSchema,
@@ -54,6 +55,7 @@ import { RRF_K } from '@/lib/knowledge/search/recency'
 import { matchPassage } from '@/lib/knowledge/search/snippet'
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { recordSearchPageActivity } from '@/lib/organizations/member-activity/record'
 import { connectorDisplayName } from '@/lib/sim-search/connectors'
 import {
   type LiveAccountSession,
@@ -65,6 +67,13 @@ import {
   resolveListedLiveAccount,
   resolveLiveAccount,
 } from '@/lib/sim-search/live/accounts'
+import {
+  candidateFor,
+  compareAccounts,
+  type LiveCandidate,
+  safeContent,
+  verifyCandidates,
+} from '@/lib/sim-search/live/candidates'
 import {
   dateSortDirection,
   hasDateBounds,
@@ -82,7 +91,10 @@ import {
 import { isManagedSearchMcpProvider } from '@/lib/sim-search/live/managed-mcp-config'
 import { joinMessages } from '@/lib/sim-search/live/pages'
 import { loadLiveSearchPolicies } from '@/lib/sim-search/live/policy-store'
-import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/sim-search/live/provider-catalog'
+import {
+  LIVE_SEARCH_PROVIDER_CATALOG,
+  LIVE_SEARCH_PROVIDER_IDS,
+} from '@/lib/sim-search/live/provider-catalog'
 import { filtersByPerson, liveSearchGuidance } from '@/lib/sim-search/live/providers'
 import { LiveReadError } from '@/lib/sim-search/live/read-error'
 import { encodedWindowEnd, READ_WINDOW_CHARACTERS } from '@/lib/sim-search/live/read-window'
@@ -94,8 +106,7 @@ import {
   readLiveReference,
 } from '@/lib/sim-search/live/reference'
 import { queryRelevance } from '@/lib/sim-search/live/text-match'
-import type { LiveAccount, NativeDocument } from '@/lib/sim-search/live/types'
-import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
+import type { LiveAccount, LiveContributor, NativeDocument } from '@/lib/sim-search/live/types'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const boundContinuationSchema = z
@@ -167,16 +178,33 @@ interface LiveSearchOptions {
   involving?: string
   signal?: AbortSignal
   resultSecretRegistry?: ResolvedSecretTraceRegistry
+  /**
+   * Server-only: receives each account's verified, filter-matching items with the people they
+   * name, before the cross-account merge cuts them to `topK`. Expert ranking reads these.
+   */
+  onContributions?: ((items: LiveContributionItem[]) => void) | undefined
+  /**
+   * Server-only: the caller ranks each account's own results, so the merge's note that more
+   * matches ranked below the returned ones would be wrong advice and is left out.
+   */
+  rankedByAccount?: true | undefined
+  /**
+   * Admits the provider searches a call is about to make, one per account, before it makes them;
+   * a surface with a per-call budget rejects by throwing.
+   */
+  admitReads?: ((accounts: number) => Promise<void>) | undefined
+}
+
+/** One verified item of a live search, with the people its source names on it. */
+export interface LiveContributionItem {
+  provider: string
+  /** 1-based position within its account's results. */
+  rank: number
+  result: WorkspaceKnowledgeSearchResult
+  contributors: LiveContributor[]
 }
 export type LiveSearchInput = ResourceOwner & LiveSearchOptions
 
-function safeContent(content: string, registry?: ResolvedSecretTraceRegistry): string {
-  if (!registry) return content
-  const projected = projectResolvedSecretModelContent(content, registry)
-  if (!projected.safe || typeof projected.value !== 'string')
-    throw new Error('Search content projection is unavailable')
-  return projected.value
-}
 export function matchesLiveFilters(
   document: NativeDocument,
   documentId: string,
@@ -204,35 +232,6 @@ export function matchesLiveFilters(
   }
   return true
 }
-/** A provider result with the ID that locates it within its account. */
-interface LiveCandidate {
-  document: NativeDocument
-  documentId: string
-}
-
-function candidateFor(
-  document: NativeDocument,
-  account: LiveAccount,
-  owner: string
-): LiveCandidate {
-  return {
-    document,
-    documentId: encodeLiveReference(
-      {
-        account: account.id,
-        provider: account.provider,
-        id: document.id,
-        ...(document.container ? { container: document.container } : {}),
-        ...(document.kind ? { kind: document.kind } : {}),
-        ...(document.revision ? { revision: document.revision } : {}),
-        ...(document.connectionBinding ? { connectionBinding: document.connectionBinding } : {}),
-        ...(document.threadId ? { threadId: document.threadId } : {}),
-      },
-      owner
-    ),
-  }
-}
-
 function resultFor(
   { document, documentId }: LiveCandidate,
   account: LiveAccount,
@@ -283,8 +282,6 @@ const SEARCH_DEADLINE_MS = 20_000
 const ACCOUNT_DEADLINE_MS = 12_000
 /** An account reaching its turn with less than this left before its deadline is not searched. */
 const ACCOUNT_START_FLOOR_MS = 1500
-/** Candidates verified at once; each verification is one or more provider requests. */
-const VERIFY_CONCURRENCY = 5
 const MAX_ACCOUNTS = 20
 
 /** Account status when a merge cut results that its cursor would skip. */
@@ -322,35 +319,6 @@ function readWindowEnd(content: string, start: number, scaledWindow: boolean | u
   return scaledWindow
     ? encodedWindowEnd(content, start, SCALED_READ_DOCUMENT_CHARACTERS, standardEnd)
     : standardEnd
-}
-
-/**
- * Verifies candidates in rank order. A revoked grant fails the whole account; any other
- * verification failure only omits that candidate, and is reported as incomplete coverage.
- */
-async function verifyCandidates(
-  session: LiveAccountSession,
-  candidates: LiveCandidate[],
-  onVerified?: (candidate: LiveCandidate, permitted: boolean) => void
-) {
-  const outcomes = await mapWithConcurrency(candidates, VERIFY_CONCURRENCY, async (candidate) => {
-    const outcome = await session.verify(candidate.document).then(
-      (permitted) => (permitted ? ('permitted' as const) : ('denied' as const)),
-      (error: unknown) => {
-        if (error instanceof NativeSearchError && error.status === 'reconnect') throw error
-        return error instanceof NativeSearchError && error.status === 'rate_limited'
-          ? ('rate_limited' as const)
-          : ('unverified' as const)
-      }
-    )
-    onVerified?.(candidate, outcome === 'permitted')
-    return outcome
-  })
-  return {
-    permitted: candidates.filter((_, index) => outcomes[index] === 'permitted'),
-    unverified: outcomes.some((outcome) => outcome === 'unverified' || outcome === 'rate_limited'),
-    rateLimited: outcomes.includes('rate_limited'),
-  }
 }
 
 /** Top results per account read for a passage when their provider returns only an excerpt. */
@@ -414,6 +382,13 @@ function streamPreviewReads(
   }
 }
 
+/** Whether a contributor is the provider user the member's own connection signs in as; logins ignore case. */
+function isConnectedUser(providerUserId: string | undefined, selfUserId: string | undefined) {
+  return Boolean(
+    providerUserId && selfUserId && providerUserId.toLowerCase() === selfUserId.toLowerCase()
+  )
+}
+
 /** Keeps the first of candidates a provider marked as the same item, such as a shared meeting. */
 function firstOfEachDocument(candidates: LiveCandidate[]): LiveCandidate[] {
   const seen = new Set<string>()
@@ -438,6 +413,13 @@ function lacksFilterDate(
   )
 }
 
+/** HTTP statuses with which providers refuse a page cursor they did not issue or no longer honor. */
+const CURSOR_REFUSAL_STATUSES = new Set([400, 404, 410, 422])
+
+/** What a refused continuation tells the caller to do. */
+const LIVE_CURSOR_REFUSED_MESSAGE =
+  'The provider rejected this cursor; it is invalid or has expired. Run the query again without the cursor to start from the first page.'
+
 /** One native query paired with its index in the request, or neither for a plain-query search. */
 interface NativeTarget {
   native?: NativeSearchQuery
@@ -448,14 +430,63 @@ function targetsAccount(query: NativeSearchQuery, account: LiveAccount): boolean
   return query.provider === account.provider && (!query.accountId || query.accountId === account.id)
 }
 
-/** Stable account order so equal-rank results from different accounts always merge the same way. */
-function compareAccounts(left: LiveAccount, right: LiveAccount): number {
-  return (
-    LIVE_SEARCH_PROVIDER_IDS.indexOf(left.provider) -
-      LIVE_SEARCH_PROVIDER_IDS.indexOf(right.provider) ||
-    compareStrings(left.displayName, right.displayName) ||
-    compareStrings(left.id, right.id)
+/** The page where the caller connects their own accounts in this scope. */
+function liveIntegrationsUrl(owner: ResourceOwner): string {
+  const path = owner.organizationId
+    ? organizationRoutes(owner.organizationId).integrations
+    : `/workspace/${owner.workspaceId}/integrations`
+  return new URL(path, getBaseUrl()).href
+}
+
+/**
+ * Approved sources the caller has no account for, as `not_connected` statuses with where to
+ * connect each, limited to `source` when set and to the providers `include` accepts.
+ */
+export function notConnectedSources(
+  {
+    approvals,
+    connected,
+    organizationId,
+    source,
+  }: {
+    approvals: ReadonlyMap<string, boolean>
+    connected: readonly { provider: string }[]
+    organizationId: string
+    source?: string | undefined
+  },
+  include: (provider: LiveSearchProvider) => boolean = () => true
+): LiveSourceStatus[] {
+  return LIVE_SEARCH_PROVIDER_IDS.filter(
+    (provider) =>
+      (!source || provider === source) &&
+      include(provider) &&
+      approvals.get(provider) === true &&
+      !connected.some((account) => account.provider === provider)
+  ).map(
+    (provider): LiveSourceStatus => ({
+      source: provider,
+      status: 'not_connected',
+      message: `Connect your ${provider} account to include it.`,
+      connect: connectHint(provider, { organizationId }),
+    })
   )
+}
+
+/** `partial` when any source was cut short, needs reconnecting, or failed. */
+export function liveCoverage(statuses: readonly Pick<LiveSourceStatus, 'status'>[]) {
+  return statuses.some(
+    ({ status }) => status === 'partial' || status === 'reconnect' || status === 'failed'
+  )
+    ? ('partial' as const)
+    : ('complete' as const)
+}
+
+/** The connection a source's status asks the caller to make: its provider and where to connect it. */
+export function connectHint(provider: LiveSearchProvider, owner: ResourceOwner) {
+  return {
+    providerId: LIVE_SEARCH_PROVIDER_CATALOG[provider].credentialProviderIds[0] ?? provider,
+    url: liveIntegrationsUrl(owner),
+  }
 }
 
 /**
@@ -467,10 +498,7 @@ function nothingSearchedGuidance(
   source: string | undefined,
   hasOtherAccounts: boolean
 ): string {
-  const path = owner.organizationId
-    ? organizationRoutes(owner.organizationId).integrations
-    : `/workspace/${owner.workspaceId}/integrations`
-  const connect = new URL(path, getBaseUrl()).href
+  const connect = liveIntegrationsUrl(owner)
   return source && hasOtherAccounts
     ? `Nothing was searched: you have no connected ${source} account here. Connect one at ${connect}, or search without the source filter.`
     : `Nothing was searched: you have no connected sources here. Connect your accounts at ${connect}, then search again.`
@@ -559,6 +587,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     )
     const nothingSearched = !queries && reachable.length === 0
     const selected = eligible.slice(0, MAX_ACCOUNTS)
+    await input.admitReads?.(selected.length)
     const openingAccount = createConcurrencyLimit(ACCOUNT_OPEN_CONCURRENCY)
     annotateSearchDiagnostics({
       operation: 'search_workspace',
@@ -638,6 +667,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           involving: input.involving,
           limit: input.topK,
           scopes: resolved.account.scopes,
+          ...(input.onContributions ? { contributors: true } : {}),
         })
       )
       const candidates = page.documents
@@ -658,9 +688,12 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           matchesLiveFilters(document, documentId, account.provider, queryFilters) ||
           lacksFilterDate(document, account.provider, queryFilters)
       )
-      /** A native query's operators would anchor the passage, so only plain queries preview. */
+      /**
+       * A native query's operators would anchor the passage, so only plain queries preview; an
+       * expert search reads no passage, so it skips the previews' document reads.
+       */
       const previews =
-        !native && input.query.trim()
+        !native && !input.onContributions && input.query.trim()
           ? streamPreviewReads(session, eligible, matchingOf, input.query)
           : undefined
       let verification: Awaited<ReturnType<typeof verifyCandidates>>
@@ -701,6 +734,35 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         moreUnsorted ||
         moreUnreachable ||
         emptyContinuable
+      const scored = previewed.map((candidate, index) => ({
+        candidate,
+        result: resultFor(
+          candidate,
+          account,
+          index + 1,
+          native?.query || input.query,
+          input.resultSecretRegistry
+        ),
+      }))
+      input.onContributions?.(
+        scored.map(({ candidate, result }, index) => ({
+          provider: account.provider,
+          rank: index + 1,
+          result,
+          contributors: (candidate.document.contributors ?? []).map((contributor) => ({
+            ...contributor,
+            ...(isConnectedUser(contributor.providerUserId, page.selfUserId)
+              ? { self: true as const }
+              : {}),
+            ...(contributor.name
+              ? { name: safeContent(contributor.name, input.resultSecretRegistry) }
+              : {}),
+            ...(contributor.email
+              ? { email: safeContent(contributor.email, input.resultSecretRegistry) }
+              : {}),
+          })),
+        }))
+      )
       const searched: SearchedQuery = {
         status: {
           ...status,
@@ -744,14 +806,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
                 })
               : page.nextCursor,
         },
-        results: previewed.map((candidate, index) => {
-          const result = resultFor(
-            candidate,
-            account,
-            index + 1,
-            native?.query || input.query,
-            input.resultSecretRegistry
-          )
+        results: scored.map(({ candidate, result }) => {
           /** A provider's dedupe key names one item across its collections, within its account. */
           const { dedupeKey } = candidate.document
           return {
@@ -816,11 +871,16 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           { queryIndex: target.queryIndex, status: failure.status, resultCount: 0 },
           error
         )
+        /** A provider that refuses a continued query is refusing its cursor, not its syntax. */
+        const cursorRefused =
+          Boolean(target.native?.cursor) &&
+          failure.httpStatus !== undefined &&
+          CURSOR_REFUSAL_STATUSES.has(failure.httpStatus)
         return {
           status: {
             ...statusFor(target),
             status: failure.status,
-            message: failure.message,
+            message: cursorRefused ? LIVE_CURSOR_REFUSED_MESSAGE : failure.message,
             retryAfterSeconds: failure.retryAfterSeconds,
           },
           results: [],
@@ -950,7 +1010,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
      * from this merge, including a fused result it shares with another query. Those queries drop
      * the cursor and point to a targeted search instead.
      */
-    const truncated = new Set(ranked.slice(input.topK).flatMap(({ queries }) => queries))
+    const truncated = new Set(
+      input.rankedByAccount ? [] : ranked.slice(input.topK).flatMap(({ queries }) => queries)
+    )
     const accounts: LiveSearchAccountStatus[] = searched.map(({ status }, index) => {
       if (!truncated.has(index)) return status
       const { nextCursor: _, ...rest } = status
@@ -997,6 +1059,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           message: 'No connection with this provider is configured and approved in this scope.',
         })
     }
+    for (const [index, account] of accounts.entries())
+      if (account.status === 'reconnect')
+        accounts[index] = { ...account, connect: connectHint(account.provider, input) }
     const retrievalStatus =
       nothingSearched || accounts.some((account) => account.status !== 'ok')
         ? 'partial'
@@ -1028,6 +1093,14 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         guidance,
       },
     }
+  },
+  afterSuccess({ principal, input }) {
+    void recordSearchPageActivity({
+      surface: input.surface,
+      userId: resolvePrincipalSubjectUserId(principal),
+      scope: resourceScopeFromOwner(input),
+      search: [input.query, input.filters, input.nativeQueries, input.involving],
+    })
   },
 })
 export const searchLiveKnowledge = instrumentSearchUseCase(

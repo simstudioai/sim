@@ -68,8 +68,6 @@ interface SdkTypesOptions {
   blockTypes?: ReadonlySet<string>
 }
 
-export type GenerateSdkTypesFn = (catalog: BlockCatalog, options?: SdkTypesOptions) => SdkTypeFile[]
-
 /** Names `core.d.ts` exports that generated files may reference; imported only when used. */
 const CORE_TYPE_NAMES = [
   'AnyRef',
@@ -238,7 +236,7 @@ export interface ParamFacts {
   common: ParamFact[]
   gate: {
     key: string
-    /** The gate's value when it is omitted, if any. */
+    /** The value an omitted gate is documented as (see `defaultGateValue`), if any. */
     default?: Scalar
     variants: Array<{ values: Scalar[]; params: ParamFact[] }>
   } | null
@@ -269,12 +267,22 @@ export function operationLabel(block: CatalogBlock, operation: string): string |
   return dropdown.options.find((option) => option.id === operation)?.label
 }
 
+/**
+ * The value the params type documents an omitted gate as: its declared default, else its first
+ * option. Creation stores the declared default; a gate with none is stored `null`, so the first
+ * option holds only because its tool reads a missing value as that option (`github`'s
+ * `commentType`, `textract`'s `processingMode`, `mistral_parse`'s `inputMethod`): an optional gate
+ * with no default must keep that true. A gate the builder requires has none
+ * (`requiredForBuilder`): the compiler reports it missing.
+ */
 function defaultGateValue(
   candidates: readonly CatalogSubBlock[],
-  field: string
+  field: string,
+  pinned: VisibilityContext['pinned']
 ): Scalar | undefined {
-  const subBlock = candidates.find((candidate) => candidate.id === field)
-  if (!subBlock) return undefined
+  const declarations = candidates.filter((candidate) => candidate.id === field)
+  const [subBlock] = declarations
+  if (!subBlock || requiredForBuilder(declarations, pinned)) return undefined
   const { defaultValue } = subBlock
   if (
     typeof defaultValue === 'string' ||
@@ -332,7 +340,7 @@ function paramFacts(
     .filter((param) => !gated.has(param.name))
     .map((param) => fact(param, requiredForBuilder(param.members, pinned)))
   if (!gate) return { common, gate: null }
-  const fallback = defaultGateValue(candidates, gate.field)
+  const fallback = defaultGateValue(candidates, gate.field, pinned)
   return {
     common,
     gate: {
@@ -367,7 +375,7 @@ function renderParamsType(
   const commonType = commonLines.length > 0 ? `{\n${commonLines.join('\n')}\n}` : '{}'
   if (!gate) return commonType
   const gateParam = params.find((param) => param.name === gate.field)
-  const fallback = defaultGateValue(candidates, gate.field)
+  const fallback = defaultGateValue(candidates, gate.field, pinned)
   const nullable =
     gateParam?.members.some((member) => subBlockEditorDefault(member) !== undefined) === true
   const variants = gate.variants.map((variant) => {
@@ -798,7 +806,10 @@ function generateSdkIndex(
  * Generates the declaration files and `INDEX.md` for a catalog, sorted by path: every block, or
  * only `options.blockTypes` (a directory's own copy, whose `index.d.ts` imports just those).
  */
-export const generateSdkTypes: GenerateSdkTypesFn = (catalog, options = {}) => {
+export function generateSdkTypes(
+  catalog: BlockCatalog,
+  options: SdkTypesOptions = {}
+): SdkTypeFile[] {
   const byType = new Map<string, BuilderEntry[]>()
   for (const entry of builderEntries(catalog)) {
     if (options.blockTypes && !options.blockTypes.has(entry.builder.type)) continue

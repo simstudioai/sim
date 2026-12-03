@@ -58,6 +58,7 @@ import {
   type AutomaticResumeWaitingMetadata,
   normalizeAutomaticResumeWaitingReason,
   resolveAutomaticResumeAdmissionFailure,
+  resumerOf,
 } from '@/lib/workflows/executor/resume-policy'
 import { pausedRunIdOf } from '@/lib/workflows/executor/run-pause'
 import {
@@ -75,6 +76,7 @@ import type {
 import type {
   BlockLog,
   ExecutionResult,
+  ExecutionResumer,
   PauseKind,
   PausePoint,
   SerializedSnapshot,
@@ -293,6 +295,22 @@ function isResumablePausedStatus(status: string): boolean {
 function updatePausePointResumeStateSql(
   contextId: string,
   resumeStatus: PausePoint['resumeStatus'],
+  automaticResumeWaitingReason?: string,
+  /** Recorded on the point when a caller resumes it, so a queued or background attempt reads it back. */
+  resumedBy?: ExecutionResumer
+): SQL {
+  const state = pausePointResumeStateSql(contextId, resumeStatus, automaticResumeWaitingReason)
+  if (resumedBy)
+    return sql`jsonb_set(${state}, ARRAY[${contextId}, 'resumedBy'], ${JSON.stringify(resumedBy)}::jsonb, true)`
+  // A point back to paused or failed is resumed afresh, so it keeps no earlier resumer.
+  return resumeStatus === 'paused' || resumeStatus === 'failed'
+    ? sql`${state} #- ARRAY[${contextId}, 'resumedBy']`
+    : state
+}
+
+function pausePointResumeStateSql(
+  contextId: string,
+  resumeStatus: PausePoint['resumeStatus'],
   automaticResumeWaitingReason?: string
 ): SQL {
   if (automaticResumeWaitingReason) {
@@ -470,6 +488,8 @@ interface EnqueueResumeArgs {
   contextId: string
   resumeInput: unknown
   userId: string
+  /** The caller resuming the run; omitted by an automatic resume, which continues the run as is. */
+  resumedBy?: ExecutionResumer
   /** Restrict which `pauseKind`s are eligible to resume. Defaults to allowing any. */
   allowedPauseKinds?: PauseKind[]
 }
@@ -799,7 +819,15 @@ export class PauseResumeManager {
   }
 
   static async enqueueOrStartResume(args: EnqueueResumeArgs): Promise<EnqueueResumeResult> {
-    const { executionId, workflowId, contextId, resumeInput, userId, allowedPauseKinds } = args
+    const {
+      executionId,
+      workflowId,
+      contextId,
+      resumeInput,
+      userId,
+      allowedPauseKinds,
+      resumedBy,
+    } = args
 
     return await execDb.transaction(async (tx) => {
       const paused = await tx
@@ -901,7 +929,7 @@ export class PauseResumeManager {
         await tx
           .update(pausedExecutions)
           .set({
-            pausePoints: updatePausePointResumeStateSql(contextId, 'queued'),
+            pausePoints: updatePausePointResumeStateSql(contextId, 'queued', undefined, resumedBy),
             metadata: clearAutomaticResumeWaitingMetadataSql(contextId),
           })
           .where(eq(pausedExecutions.id, pausedExecution.id))
@@ -943,12 +971,13 @@ export class PauseResumeManager {
       await tx
         .update(pausedExecutions)
         .set({
-          pausePoints: updatePausePointResumeStateSql(contextId, 'resuming'),
+          pausePoints: updatePausePointResumeStateSql(contextId, 'resuming', undefined, resumedBy),
           metadata: clearAutomaticResumeWaitingMetadataSql(contextId),
         })
         .where(eq(pausedExecutions.id, pausedExecution.id))
 
       pausePoint.resumeStatus = 'resuming'
+      if (resumedBy) pausePoint.resumedBy = resumedBy
       pausePoint.automaticResumeWaitingReason = undefined
 
       return {
@@ -1585,6 +1614,13 @@ export class PauseResumeManager {
       resumeTerminalNoop: stateCopy?.resumeTerminalNoop === true,
       resumeHasPendingPauses: Object.entries(pausePoints).some(
         ([id, point]) => id !== contextId && point.resumeStatus !== 'resumed'
+      ),
+      ...resumerOf(
+        baseSnapshot.metadata,
+        pausePoint.resumedBy,
+        Object.entries(pausePoints)
+          .filter(([id, point]) => id !== contextId && point.resumeStatus === 'resumed')
+          .map(([, point]) => point)
       ),
     }
 

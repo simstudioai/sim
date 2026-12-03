@@ -18,6 +18,7 @@ import {
 } from '@sim/workflow-code'
 import { diagnostic } from '@sim/workflow-code/diagnostics'
 import { and, inArray, ne } from 'drizzle-orm'
+import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { WorkflowSourceDiagnostic } from '@/lib/workflows/application/source-error'
 import { createLocator, hasErrors } from '@/lib/workflows/application/source-locate'
@@ -36,19 +37,25 @@ import { loadAvailableResourceKeys, loadResourceKeyResolver } from '@/lib/workfl
  * `primary`, falling back to `fallback` for a key, id or name it does not resolve. Whether an id
  * is built in is `primary`'s answer alone.
  */
-function withFallback(
+export function withFallback(
   primary: ResourceKeyResolver,
-  fallback: Pick<ResourceKeyResolver, 'toKey' | 'toId' | 'nameOf'>
+  fallback: Pick<ResourceKeyResolver, 'toKey' | 'toId' | 'nameOf' | 'uploadOf'>
 ): ResourceKeyResolver {
   return {
     toKey: (kind, id) => primary.toKey(kind, id) ?? fallback.toKey(kind, id),
     toId: (kind, key) => primary.toId(kind, key) ?? fallback.toId(kind, key),
     nameOf: (kind, id) => primary.nameOf?.(kind, id) ?? fallback.nameOf?.(kind, id) ?? null,
     isBuiltin: primary.isBuiltin,
+    uploadOf: (path) => primary.uploadOf?.(path) ?? fallback.uploadOf?.(path) ?? null,
   }
 }
 
-/** `resources`, falling back to `pending` for a key, id or name it does not resolve. */
+/**
+ * `resources`, falling back to `pending` for a key, id or name it does not resolve; a resource the
+ * apply moves to a new key (`moved`) is named by that key first. A file the apply has yet to create
+ * uploads as its stand-in id, name and path: a plan resolving it is planned again once the file is
+ * written (`planForCommit`), so the stand-in is never stored.
+ */
 function withPendingResources(
   resources: ResourceKeyResolver,
   pending: readonly PendingResource[]
@@ -56,17 +63,30 @@ function withPendingResources(
   if (pending.length === 0) return resources
   const byId = (kind: ResourceKind, id: string) =>
     pending.find((entry) => entry.kind === kind && entry.id === id)
-  return withFallback(resources, {
+  const byKey = (kind: ResourceKind, key: string) =>
+    pending.find((entry) => entry.kind === kind && entry.key === key)
+  const resolver = withFallback(resources, {
     toKey: (kind, id) => byId(kind, id)?.key ?? null,
-    toId: (kind, key) =>
-      pending.find((entry) => entry.kind === kind && entry.key === key)?.id ?? null,
+    toId: (kind, key) => byKey(kind, key)?.id ?? null,
     nameOf: (kind, id) => byId(kind, id)?.name ?? null,
+    uploadOf: (path) => {
+      const file = byKey('file', path)
+      return file ? { name: file.name ?? path, path, id: file.id } : null
+    },
   })
+  const moved = pending.filter((entry) => entry.moved)
+  if (moved.length === 0) return resolver
+  return {
+    ...resolver,
+    toKey: (kind, id) =>
+      moved.find((entry) => entry.kind === kind && entry.id === id)?.key ??
+      resolver.toKey(kind, id),
+  }
 }
 
 /**
  * Every `(kind, key)` resource reference in a compiled model, for ident lookup, and the tool each
- * MCP agent tool (`mcp(key).tool(name)`) names on its server.
+ * MCP agent tool (`mcp(key).tool(name)`) names on its server, each at `span`.
  */
 function collectResourceKeys(
   value: unknown,
@@ -85,7 +105,7 @@ function collectResourceKeys(
     isResourceKind(record.kind) &&
     typeof record.key === 'string'
   ) {
-    refs.push({ kind: record.kind, key: record.key })
+    refs.push({ kind: record.kind, key: record.key, ...(span ? { span } : {}) })
   }
   const tool = mcpToolReference(record)
   if (tool) refs.push(span ? { ...tool, span } : tool)
@@ -163,13 +183,28 @@ export async function resolveSubmission(
 
   const compiledKeys: SourceReference[] = []
   for (const [key, block] of Object.entries(compiledWorkflow.blocks)) {
-    const span =
-      compiled.spans[encodeAnchor({ kind: 'param', block: key, param: 'tools' })] ??
-      compiled.spans[encodeAnchor({ kind: 'block', block: key })]
-    collectResourceKeys(block, compiledKeys, span)
+    const blockSpan = compiled.spans[encodeAnchor({ kind: 'block', block: key })]
+    const { params, ...rest } = block
+    for (const [param, value] of Object.entries(params)) {
+      const span = compiled.spans[encodeAnchor({ kind: 'param', block: key, param })] ?? blockSpan
+      collectResourceKeys(value, compiledKeys, span)
+    }
+    collectResourceKeys(rest, compiledKeys, blockSpan)
   }
   const storedResources = resources
-  const newKeys = compiledKeys.filter(({ kind, key }) => storedResources.toId(kind, key) === null)
+  let filesWithheld: Promise<boolean> | undefined
+  // permission-group-enforced: files.use — a path the stored workflow does not hold names a file only for a caller the file list serves; for any other it names no file
+  const isFilesWithheld = () =>
+    (filesWithheld ??= isWorkspaceCapabilityWithheld(
+      scope.subjectUserId,
+      scope.workspaceId,
+      'files.use',
+      scope.workspaceOrganizationId
+    ))
+  let newKeys = compiledKeys.filter(({ kind, key }) => storedResources.toId(kind, key) === null)
+  if (newKeys.some(({ kind }) => kind === 'file') && (await isFilesWithheld())) {
+    newKeys = newKeys.filter(({ kind }) => kind !== 'file')
+  }
   if (newKeys.length > 0) {
     const extra = await loadResourceKeyResolver(
       scope.workspaceId,
@@ -247,9 +282,14 @@ export async function resolveSubmission(
   let materialized = materializeWith(lock)
   if (materialized.diagnostics.some((d) => d.code === 'E_MAT_UNKNOWN_RESOURCE')) {
     // Only on a miss: list the keys the source could have named, for the finding's did-you-mean.
-    const missingKinds = compiledKeys
+    let missingKinds = compiledKeys
       .filter(({ kind, key }) => resources.toId(kind, key) === null)
       .map(({ kind }) => kind)
+    // As in the source resources manifest, file paths stay unlisted when the caller's group
+    // withholds Files.
+    if (missingKinds.includes('file') && (await isFilesWithheld())) {
+      missingKinds = missingKinds.filter((kind) => kind !== 'file')
+    }
     if (missingKinds.length > 0) {
       const available = await loadAvailableResourceKeys(
         scope.workspaceId,

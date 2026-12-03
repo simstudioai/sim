@@ -1,3 +1,4 @@
+import { isValidTimezone } from '@sim/utils/timezone'
 import { z } from 'zod'
 
 export const PEOPLE_SEARCH_MAX_LENGTH = 200
@@ -7,6 +8,16 @@ export const PEOPLE_ID_MAX_LENGTH = 255
 export const PEOPLE_DEPARTMENT_KEY_PATTERN = /^[0-9a-f]{64}$/
 export const PROFILE_TEXT_MAX_LENGTH = 200
 export const DIRECTORY_TEXT_MAX_LENGTH = 2048
+
+/**
+ * Directory display text cut to {@link DIRECTORY_TEXT_MAX_LENGTH} characters, counted in code points
+ * as Postgres `left` counts them for SCIM.
+ */
+export function truncateDirectoryText(value: string): string {
+  const trimmed = value.trim()
+  if (trimmed.length <= DIRECTORY_TEXT_MAX_LENGTH) return trimmed
+  return Array.from(trimmed).slice(0, DIRECTORY_TEXT_MAX_LENGTH).join('').trimEnd()
+}
 
 /**
  * A date with one separator throughout, optionally followed by a real time of day and offset,
@@ -29,12 +40,22 @@ function calendarDate(year: number, month: number, day: number): string | null {
  * dropped), `2024/1/31`, or the US `1/31/2024`. Anything else, including two-digit years and
  * day-first dates, is refused rather than guessed, and so is a date that doesn't exist.
  */
-export function parseStartDate(value: string): string | null {
+export function parseStartDate(value: string | null | undefined): string | null {
+  if (!value) return null
   const iso = ISO_DATE.exec(value.trim())
   if (iso) return calendarDate(Number(iso[1]), Number(iso[3]), Number(iso[4]))
   const us = US_DATE.exec(value.trim())
   if (us) return calendarDate(Number(us[3]), Number(us[1]), Number(us[2]))
   return null
+}
+
+/** Longest IANA time zone name accepted from a directory source. */
+const TIME_ZONE_MAX_LENGTH = 64
+
+/** An IANA time zone a source records, such as `America/Los_Angeles`; anything else is dropped. */
+export function directoryTimeZone(value: string | null | undefined): string | null {
+  const zone = value?.trim()
+  return zone && zone.length <= TIME_ZONE_MAX_LENGTH && isValidTimezone(zone) ? zone : null
 }
 
 const profileTextSchema = z

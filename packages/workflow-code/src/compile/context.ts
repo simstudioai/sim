@@ -172,8 +172,11 @@ export interface CompileContext {
   envNames: ReadonlySet<string> | undefined
   /** `CompileInput.envDeclaredIn`: the file the env names are declared in, when there is one. */
   envDeclaredIn: string | undefined
-  /** Every env name the source reads, whether or not `envNames` holds it. */
-  envReferences: Set<string>
+  /**
+   * Every env name the source reads, whether or not `envNames` holds it, with where it is first
+   * read.
+   */
+  envReferences: Map<string, SourceSpan>
   /**
    * JSON code fields written as literals. Their text depends on the output types of the blocks
    * they reference (`json-fields.ts`), so it is written once every block is compiled.
@@ -280,6 +283,13 @@ export function lookup(scope: Scope, name: string): Binding | null {
     if (binding) return binding
   }
   return null
+}
+
+/** Whether `node` is the SDK's `stored()` as `scope` binds it, called with no arguments. */
+export function isStoredCall(scope: Scope, node: Node): boolean {
+  if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return false
+  const binding = lookup(scope, node.callee.name)
+  return binding?.kind === 'sdk' && binding.name === 'stored' && node.arguments.length === 0
 }
 
 /** Every identifier visible from `scope`, innermost first, for did-you-mean. */

@@ -1,3 +1,4 @@
+import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import {
@@ -21,6 +22,7 @@ vi.mock('@/lib/mothership/server/agent-url', () => mothershipAgentUrlMock)
 vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
 
 vi.mock('@/providers/utils', () => providersUtilsMock)
+vi.mock('@/lib/api-key/byok', () => apiKeyByokMock)
 
 import {
   type AutoRoutingSignals,
@@ -30,12 +32,28 @@ import {
 import { ModelRouterRequest } from '@/lib/mothership/generated/model-router'
 import type { ExecutionContext } from '@/executor/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 
 const mockFetchWorker = mothershipWorkerFetchMockFns.mockFetchWorker
 const mockGetMothershipBaseURL = mothershipAgentUrlMockFns.mockGetMothershipBaseURL
 
 const mockGetProviderFromModel = providersUtilsMockFns.mockGetProviderFromModel
 const mockValidateModelProvider = permissionCheckMockFns.mockValidateModelProvider
+const mockHasHostedModelKey = apiKeyByokMockFns.mockHasHostedModelKey
+
+/** The providers the pool and fallback chain actually span, by model id. */
+function providerOf(model: string): string {
+  if (model.startsWith('fireworks/')) return 'fireworks'
+  if (model.startsWith('claude-')) return 'anthropic'
+  if (model.startsWith('gemini-')) return 'google'
+  if (model.startsWith('gpt-')) return 'openai'
+  throw new Error(`unknown model ${model}`)
+}
+
+/** A free payer, refused Sim's hosted keys, holding BYOK keys for only these providers. */
+function freePayerWithKeysFor(...providers: string[]) {
+  mockHasHostedModelKey.mockImplementation(async (provider: string) => providers.includes(provider))
+}
 
 setEnvFlags({ isHosted: true })
 envFlagsMockFns.getCostMultiplier.mockReturnValue(2)
@@ -87,7 +105,8 @@ describe('resolveAutoModel', () => {
   beforeEach(() => {
     mockGetMothershipBaseURL.mockResolvedValue('https://copilot.test')
     mockValidateModelProvider.mockResolvedValue(undefined)
-    mockGetProviderFromModel.mockReturnValue('fireworks')
+    mockGetProviderFromModel.mockImplementation(providerOf)
+    mockHasHostedModelKey.mockResolvedValue(true)
   })
 
   /** The full pool, exactly as specified: media kind → tier → model. */
@@ -97,15 +116,15 @@ describe('resolveAutoModel', () => {
   }> = [
     {
       mediaKind: 'none',
-      byTier: ['fireworks/glm-5.2', 'fireworks/glm-5.2', 'fireworks/kimi-k3'],
+      byTier: ['fireworks/glm-5.3', 'fireworks/glm-5.3', 'fireworks/kimi-k3.1-pro'],
     },
     {
       mediaKind: 'image',
-      byTier: ['gemini-3.6-flash', 'fireworks/kimi-k3', 'fireworks/kimi-k3'],
+      byTier: ['gemini-3.8-flash', 'fireworks/kimi-k3.1-pro', 'fireworks/kimi-k3.1-pro'],
     },
     {
       mediaKind: 'file',
-      byTier: ['gemini-3.6-flash', 'claude-sonnet-5', 'gpt-5.6-sol'],
+      byTier: ['gemini-3.8-flash', 'claude-sonnet-5-5', 'gpt-6.2-sol'],
     },
   ]
 
@@ -130,10 +149,10 @@ describe('resolveAutoModel', () => {
 
   it('never crosses media kinds when walking down from a denied tier', async () => {
     mockFetchWorker.mockResolvedValue(routerResponse({ choice: '3' }))
-    // gpt-5.6-sol denied; the file column must drop to sonnet, never to a
+    // gpt-6.2-sol denied; the file column must drop to sonnet, never to a
     // Fireworks model that cannot accept the attachment at all.
     mockValidateModelProvider.mockImplementation(async (_u, _w, model: string) => {
-      if (model === 'gpt-5.6-sol') throw new Error('provider blocked')
+      if (model === 'gpt-6.2-sol') throw new Error('provider blocked')
     })
 
     const result = await resolveAutoModel({
@@ -143,7 +162,7 @@ describe('resolveAutoModel', () => {
       fallbackModel: 'claude-sonnet-5',
     })
 
-    expect(result.model).toBe('claude-sonnet-5')
+    expect(result.model).toBe('claude-sonnet-5-5')
     expect(result.tier).toBe('3')
   })
 
@@ -153,7 +172,7 @@ describe('resolveAutoModel', () => {
         choice: '2',
         decidedBy: 'llm',
         usage: {
-          model: 'glm-5.2',
+          model: 'claude-haiku-5-5',
           inputTokens: 900,
           cachedInputTokens: 0,
           outputTokens: 2,
@@ -168,7 +187,7 @@ describe('resolveAutoModel', () => {
       signals: makeSignals(),
       fallbackModel: 'claude-sonnet-5',
     })
-    expect(result.model).toBe('fireworks/glm-5.2')
+    expect(result.model).toBe('fireworks/glm-5.3')
     expect(result.tier).toBe('2')
     expect(result.decidedBy).toBe('llm')
     expect(result.billableRoutingCost).toBeCloseTo(0.002)
@@ -194,7 +213,7 @@ describe('resolveAutoModel', () => {
       routerResponse({
         choice: '1',
         usage: {
-          model: 'glm-5.2',
+          model: 'claude-haiku-5-5',
           inputTokens: 900,
           cachedInputTokens: 0,
           outputTokens: 2,
@@ -208,19 +227,19 @@ describe('resolveAutoModel', () => {
       signals: makeSignals(),
       fallbackModel: 'claude-sonnet-5',
     })
-    expect(result.model).toBe('fireworks/glm-5.2')
+    expect(result.model).toBe('fireworks/glm-5.3')
     expect(result.billableRoutingCost).toBe(0)
   })
 
-  it('falls back when the router call fails', async () => {
+  it('falls back to the default model when the router call fails', async () => {
     mockFetchWorker.mockRejectedValue(new Error('timeout'))
     const result = await resolveAutoModel({
       ctx,
       blockId: 'b1',
       signals: makeSignals(),
-      fallbackModel: 'claude-sonnet-5',
+      fallbackModel: 'caller-fallback',
     })
-    expect(result.model).toBe('claude-sonnet-5')
+    expect(result.model).toBe(DEFAULT_BLOCK_MODEL)
     expect(result.decidedBy).toBe('fallback')
   })
 
@@ -233,10 +252,12 @@ describe('resolveAutoModel', () => {
       ctx,
       blockId: 'b1',
       signals: makeSignals(),
-      fallbackModel: 'claude-sonnet-5',
+      fallbackModel: 'caller-fallback',
     })
-    expect(result.model).toBe('claude-sonnet-5')
+    // Nothing is usable, so the caller's own fallback runs and reports the refusal itself.
+    expect(result.model).toBe('caller-fallback')
     expect(result.decidedBy).toBe('fallback')
+    expect(result.backups).toEqual([])
   })
 
   it('refuses a denied sim-auto instead of running a pool or fallback model', async () => {
@@ -269,5 +290,120 @@ describe('resolveAutoModel', () => {
     } finally {
       setEnvFlags({ isHosted: true })
     }
+  })
+  it('backs a routed model with one on another provider', async () => {
+    mockFetchWorker.mockResolvedValue(routerResponse({ choice: '1' }))
+    const result = await resolveAutoModel({
+      ctx,
+      blockId: 'b1',
+      signals: makeSignals(),
+      fallbackModel: 'claude-sonnet-5',
+    })
+    // Every text candidate is on Fireworks, so the backup must leave it.
+    expect(result.model).toBe('fireworks/glm-5.3')
+    expect(result.backups).toEqual(['claude-sonnet-5-5'])
+  })
+
+  it('skips a backup this run cannot serve', async () => {
+    mockFetchWorker.mockResolvedValue(routerResponse({ choice: '1' }))
+    freePayerWithKeysFor('fireworks', 'openai')
+    const result = await resolveAutoModel({
+      ctx,
+      blockId: 'b1',
+      signals: makeSignals(),
+      fallbackModel: 'claude-sonnet-5',
+    })
+    expect(result.model).toBe('fireworks/glm-5.3')
+    expect(result.backups).toEqual(['gpt-6-luna'])
+  })
+
+  it('routes a payer without a Fireworks key to a model they hold a key for, without routing', async () => {
+    mockFetchWorker.mockResolvedValue(routerResponse({ choice: '2' }))
+    freePayerWithKeysFor('openai')
+    const result = await resolveAutoModel({
+      ctx,
+      blockId: 'b1',
+      signals: makeSignals(),
+      fallbackModel: 'claude-sonnet-5',
+    })
+    // Nothing in the text column is servable, so the router's answer could not be used.
+    expect(mockFetchWorker).not.toHaveBeenCalled()
+    expect(result.model).toBe('gpt-6-luna')
+    expect(result.decidedBy).toBe('fallback')
+    expect(result.backups).toEqual([])
+  })
+
+  it('serves the next pool candidate of a tier when the first is not permitted', async () => {
+    mockFetchWorker.mockResolvedValue(routerResponse({ choice: '3' }))
+    mockValidateModelProvider.mockImplementation(async (_u, _w, model: string) => {
+      if (model === 'fireworks/kimi-k3.1-pro') throw new Error('model denied')
+    })
+    const result = await resolveAutoModel({
+      ctx,
+      blockId: 'b1',
+      signals: makeSignals(),
+      fallbackModel: 'claude-sonnet-5',
+    })
+    expect(result.model).toBe('fireworks/kimi-k3')
+    expect(result.tier).toBe('3')
+  })
+
+  it("on a self-hosted deployment runs the caller's fallback model, without routing or backups", async () => {
+    setEnvFlags({ isHosted: false })
+    try {
+      const result = await resolveAutoModel({
+        ctx,
+        blockId: 'b1',
+        signals: makeSignals(),
+        fallbackModel: 'caller-fallback',
+      })
+      // The block's only key is the one its API Key field asks for: the default model's.
+      expect(mockFetchWorker).not.toHaveBeenCalled()
+      expect(mockHasHostedModelKey).not.toHaveBeenCalled()
+      expect(result).toMatchObject({ model: 'caller-fallback', decidedBy: 'fallback', backups: [] })
+    } finally {
+      setEnvFlags({ isHosted: true })
+    }
+  })
+  it('keeps the routed model when its key check fails instead of dropping to the fallback', async () => {
+    // A database blip, or a payer balance that cannot be read, is not a missing key.
+    mockFetchWorker.mockResolvedValue(routerResponse({ choice: '1' }))
+    mockHasHostedModelKey.mockRejectedValue(new Error('connection terminated'))
+    const result = await resolveAutoModel({
+      ctx,
+      blockId: 'b1',
+      signals: makeSignals(),
+      fallbackModel: 'caller-fallback',
+    })
+    expect(result).toMatchObject({ model: 'fireworks/glm-5.3', decidedBy: 'llm' })
+  })
+
+  it('checks each model at most once per resolution', async () => {
+    // Tier 1 walks the same models the any-servable pre-check already asked about.
+    mockFetchWorker.mockResolvedValue(routerResponse({ choice: '1' }))
+    await resolveAutoModel({
+      ctx,
+      blockId: 'b1',
+      signals: makeSignals(),
+      fallbackModel: 'caller-fallback',
+    })
+    const modelsChecked = mockHasHostedModelKey.mock.calls.map(([, model]) => model)
+    expect(modelsChecked.length).toBeGreaterThan(0)
+    expect(modelsChecked).toEqual([...new Set(modelsChecked)])
+  })
+
+  it('routes up the column when nothing at or below the chosen tier is servable', async () => {
+    // Gemini (image tier 1) is denied, so a tier-1 image task takes the Kimi tier above it.
+    mockFetchWorker.mockResolvedValue(routerResponse({ choice: '1' }))
+    mockValidateModelProvider.mockImplementation(async (_u, _w, model: string) => {
+      if (model === 'gemini-3.8-flash') throw new Error('model denied')
+    })
+    const result = await resolveAutoModel({
+      ctx,
+      blockId: 'b1',
+      signals: makeSignals({ mediaKind: 'image' }),
+      fallbackModel: 'caller-fallback',
+    })
+    expect(result).toMatchObject({ model: 'fireworks/kimi-k3.1-pro', tier: '1', decidedBy: 'llm' })
   })
 })

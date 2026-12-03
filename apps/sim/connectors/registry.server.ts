@@ -61,6 +61,7 @@ import { trelloConnector } from '@/connectors/trello'
 import { typeformConnector } from '@/connectors/typeform'
 import type { ConnectorRegistry } from '@/connectors/types'
 import { webflowConnector } from '@/connectors/webflow'
+import { websiteConnector } from '@/connectors/website'
 import { wordpressConnector } from '@/connectors/wordpress'
 import { workdayConnector } from '@/connectors/workday'
 import { xConnector } from '@/connectors/x'
@@ -139,6 +140,7 @@ export const CONNECTOR_REGISTRY: ConnectorRegistry = {
   trello: trelloConnector,
   typeform: typeformConnector,
   webflow: webflowConnector,
+  website: websiteConnector,
   wordpress: wordpressConnector,
   workday: workdayConnector,
   x: xConnector,

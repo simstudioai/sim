@@ -27,6 +27,11 @@ interface ModelFallbackRequestInput {
   fallbackModels: unknown
   /** The original system prompt, before an Auto identity preamble was added. */
   fallbackSystemPrompt: string
+  /**
+   * sim-auto's own backups (`AutoRoutingResult.backups`), tried after the builder's
+   * rows. They stand in for the routed model, so they keep its system prompt.
+   */
+  autoBackups?: string[]
   retry?: BlockRetryAttempt
   resolvedSecretTraceRegistry: ResolvedSecretTraceRegistry | undefined
   /**
@@ -52,10 +57,14 @@ export async function executeModelRequestWithFallbacks({
   configuredModel,
   fallbackModels,
   fallbackSystemPrompt,
+  autoBackups = [],
   retry,
   resolvedSecretTraceRegistry,
   credentials,
 }: ModelFallbackRequestInput): Promise<{ result: ProviderResponse; usedFallback: boolean }> {
+  const configuredFallbacks = getModelFallbacks(ctx, block, fallbackModels, logger)
+  const configuredModels = new Set(configuredFallbacks.map((c) => c.model.toLowerCase()))
+  const addedBackups = autoBackups.filter((model) => !configuredModels.has(model.toLowerCase()))
   return walkModelCandidates({
     ctx,
     block,
@@ -64,7 +73,7 @@ export async function executeModelRequestWithFallbacks({
       ...(isAutoModel(configuredModel) ? { traceName: SIM_AUTO_MODEL_ID } : {}),
     },
     primaryProviderId: providerId,
-    fallbacks: getModelFallbacks(ctx, block, fallbackModels, logger),
+    fallbacks: [...configuredFallbacks, ...addedBackups.map((model) => ({ model }))],
     retry,
     credentials,
     attempt: async (
@@ -94,7 +103,9 @@ export async function executeModelRequestWithFallbacks({
             blockId: block.id,
             logger,
           }),
-          systemPrompt: fallbackSystemPrompt,
+          systemPrompt: addedBackups.includes(candidate.model)
+            ? request.systemPrompt
+            : fallbackSystemPrompt,
         }
       }
       if (savedCredentials) {
@@ -106,7 +117,8 @@ export async function executeModelRequestWithFallbacks({
         request: candidateRequest,
         resolvedSecretTraceRegistry,
       })
-      return { result, usedFallback: !isPrimary }
+      // Auto's own backup answers as Auto; only a builder-named row is a fallback.
+      return { result, usedFallback: !isPrimary && !addedBackups.includes(candidate.model) }
     },
     onSkip: (model, error) =>
       logger.warn(

@@ -83,14 +83,13 @@ Ctrl-C. If the CLI says a write may have happened, `status` shows whether it did
 
 ## A command answers `403` [#forbidden]
 
-- **"Workflows as code is in preview and not enabled for this workspace".** The feature is off for this workspace; see [Workflows as code](/workflows/code) for how it is enabled.
 - **A workspace API key.** Saving a workflow acts as a person, so it needs a personal API key or an OAuth login. In a workspace directory, a workspace key can apply only some kinds and the rest are refused with `E_APPLY_FORBIDDEN`; see [Workspace API keys](/workflows/code/workspace#workspace-api-keys).
 
 ## By diagnostic code
 
 ### `E_UNSUPPORTED_SYNTAX` [#e-unsupported-syntax]
 
-The file holds a form Sim cannot read without running it, such as a helper function, an `if`, a loop that creates blocks, or an import from anything but `@sim/workflow-sdk`. Write each block as its own `const`, use `loop()`, `parallel()`, `condition` or `router` blocks for control flow, and put logic inside function code. The hint names the supported form; [File syntax](/workflows/code/syntax) lists them all.
+The file holds a form Sim cannot read without running it, such as a helper function, an `if`, a loop that creates blocks, or an import from anything but `@sim/workflow-sdk`. Write each block as its own `const`, use `loop.forEach()`/`loop.for()`, `parallel()`, `condition` or `router` blocks for control flow, and put logic inside function code. The hint names the supported form; [File syntax](/workflows/code/syntax) lists them all.
 
 ### `E_UNKNOWN_BUILDER` and `E_UNKNOWN_PARAM` [#e-unknown-param]
 
@@ -128,7 +127,11 @@ A declaration in a workspace directory matches a resource Sim holds that the dir
 
 ### `E_KEY_RENAMED` [#e-key-renamed]
 
-A resource file or folder in a workspace directory was renamed. Keys never change: move it back to its key, and change the resource's `name` inside the file instead.
+A resource file or folder in a workspace directory was renamed. Only a workflow folder's key moves when you rename it; every other key stays: move the file or folder back to its key, and change the resource's `name` inside the file instead.
+
+### `E_WORKFLOW_RENAMED_IN_USE` [#e-workflow-renamed-in-use]
+
+Renaming `workflows/<key>/` moves the workflow's key, and its deployment's with it, but something in the directory still names the old key. The finding names the file and the rename to make: rename `deployments/<old key>.ts` to the new key, or change `childWorkflow('<old key>')` to the new key in the workflow that calls it. Then apply again.
 
 ### `E_APPLY_FORBIDDEN` [#e-apply-forbidden]
 
@@ -136,7 +139,7 @@ Your role in the workspace, or a workspace API key, does not allow the change. T
 
 ### `E_EDGE_CYCLE` [#e-edge-cycle]
 
-The wiring closes a cycle, so no block on it would ever run. Remove the edge the finding points at, and repeat work with `loop()` instead.
+The wiring closes a cycle, so no block on it would ever run. Remove the edge the finding points at, and repeat work with `loop.forEach()`/`loop.for()` or `parallel()` instead.
 
 ### `E_STORED_VALUE_MISSING` [#e-stored-value-missing]
 
@@ -153,7 +156,6 @@ You deleted or retyped a block that serves a live webhook, schedule, chat or MCP
 ## Other problems
 
 - **The builder does not show a change.** An apply saves the draft. The builder shows it at once, but runs of the deployed version do not change until you deploy.
-- **The Code tab is missing.** Workflows as code is not enabled for the workspace; see [Workflows as code](/workflows/code).
 
 ## Related docs
 

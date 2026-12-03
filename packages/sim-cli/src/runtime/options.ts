@@ -2,6 +2,7 @@ import { type Command, Option } from 'commander'
 import type { CommandSpec } from '../contract/types'
 import type { V2OperationName } from '../generated/v2-api'
 import {
+  bothSpellingsRefusal,
   cursorSlot,
   type FieldSpec,
   flagNameFor,
@@ -13,6 +14,9 @@ import {
   takesJson,
 } from './request'
 import type { OperationSpec } from './types'
+
+/** The commander value source of a documented flag set from another spelling. */
+export const OTHER_SPELLING_SOURCE = 'implied'
 
 /** The value placeholder of a flag that takes JSON inline or from a file. */
 export const JSON_PLACEHOLDER = '<json|@file>'
@@ -255,26 +259,53 @@ function addFieldOption(
       : ''
   }${literalNull ? literalNullHint(documented, name) : ''}`
 
-  const hiddenNames = otherSpellings(flag).map(({ name }) => name)
   const option = new Option(`${short}--${name} ${placeholder}`, describe)
   if (choices && !takesList) option.choices([...choices])
   if (descriptor.default !== undefined && field !== 'limit') {
     option.default(undefined, String(descriptor.default))
   }
-  // Commander's mandatory check runs before `executeOperation` can fold another
-  // spelling or trailing arguments onto the flag, so a required field supplied
-  // either way would be rejected. The requirement is not lost: `buildRequest`
-  // raises it once every spelling has had its chance.
-  if (descriptor.required && hiddenNames.length === 0 && !flag.trailing) {
-    option.makeOptionMandatory()
-  }
+  // Commander's mandatory check runs before `executeOperation` can fold trailing
+  // arguments onto the flag, so a required field supplied that way would be
+  // rejected. The requirement is not lost: `buildRequest` raises it once the
+  // trailing arguments have had their chance.
+  if (descriptor.required && !flag.trailing) option.makeOptionMandatory()
   command.addOption(option)
 
-  for (const previous of hiddenNames) {
+  for (const { name: previous, renamed } of otherSpellings(flag)) {
     const hidden = new Option(`--${previous} ${placeholder}`).hideHelp()
     if (choices && !takesList) hidden.choices([...choices])
     command.addOption(hidden)
+    copyOntoCurrentSpelling(command, hidden, option, renamed)
   }
+}
+
+/**
+ * Copies a value typed under another spelling onto the documented flag as it is parsed, so the
+ * documented flag is the one commander's mandatory check, help, the command inventory and any
+ * action read. The copy is marked `implied`, so `foldOtherSpellings` can still warn about a former
+ * name. Both spellings at once are refused here, as they are parsed in either order, so no hook or
+ * action (a workflow name resolved to its id) runs on a command line that names the flag twice.
+ */
+function copyOntoCurrentSpelling(
+  command: Command,
+  other: Option,
+  current: Option,
+  renamed: boolean
+): void {
+  const refuseBoth = () =>
+    command.error(bothSpellingsRefusal(other.name(), renamed, current.name()))
+  command.on(`option:${other.name()}`, () => {
+    const target = current.attributeName()
+    if (command.getOptionValueSource(target) === 'cli') refuseBoth()
+    command.setOptionValueWithSource(
+      target,
+      command.getOptionValue(other.attributeName()),
+      OTHER_SPELLING_SOURCE
+    )
+  })
+  command.on(`option:${current.name()}`, () => {
+    if (command.getOptionValueSource(other.attributeName()) === 'cli') refuseBoth()
+  })
 }
 
 /** Adds request-field and safety options for one generated operation. */

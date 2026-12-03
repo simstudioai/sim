@@ -76,6 +76,12 @@ export const AuditAction = {
   DESKTOP_TOOL_CALL_CLAIMED: 'desktop_tool_call.claimed',
   DESKTOP_TOOL_CALL_COMPLETED: 'desktop_tool_call.completed',
 
+  /**
+   * A built-in integration tool run directly for a person, through the v2 API or Sim's MCP
+   * server, outside any workflow or chat. Recorded for every tool not marked read-only.
+   */
+  TOOL_EXECUTED: 'tool.executed',
+
   DOCUMENT_UPLOADED: 'document.uploaded',
   DOCUMENT_UPDATED: 'document.updated',
   DOCUMENT_DELETED: 'document.deleted',
@@ -184,6 +190,7 @@ export const AuditAction = {
   ORG_PEOPLE_SYNC_CONFIGURED: 'org_people.sync_configured',
   ORG_PEOPLE_SYNC_REQUESTED: 'org_people.sync_requested',
   ORG_PEOPLE_SYNC_DISCONNECTED: 'org_people.sync_disconnected',
+  ORG_PEOPLE_SYNC_ISSUES_EXPORTED: 'org_people.sync_issues_exported',
   ORG_INVITATION_CREATED: 'org_invitation.created',
   ORG_INVITATION_UPDATED: 'org_invitation.updated',
   ORG_INVITATION_ACCEPTED: 'org_invitation.accepted',
@@ -327,6 +334,8 @@ export const AuditResourceType = {
   SKILL: 'skill',
   SUBSCRIPTION: 'subscription',
   TABLE: 'table',
+  /** Not a stored resource: a built-in integration tool, identified by its tool id. */
+  TOOL: 'tool',
   USER: 'user',
   WEBHOOK: 'webhook',
   WORKFLOW: 'workflow',

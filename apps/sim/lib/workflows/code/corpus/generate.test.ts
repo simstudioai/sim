@@ -28,6 +28,13 @@ import { getBlockRegistry } from '@/blocks/registry'
 const corpus = generateRegistryCorpus()
 const known = corpus.filter((c) => !c.unknownTypes)
 
+/** Field types whose stored value a `legacy-stored-value` case holds in a shape their validator refuses. */
+const LEGACY_SHAPE_TYPES: ReadonlySet<string> = new Set([
+  'condition-input',
+  'router-input',
+  'input-format',
+])
+
 function valueProblems(corpusCase: CorpusCase): string[] {
   const problems: string[] = []
   for (const block of Object.values(corpusCase.state.blocks)) {
@@ -47,7 +54,10 @@ function valueProblems(corpusCase: CorpusCase): string[] {
         corpusCase.storedQuirk === 'legacy-scalar-text' &&
         typeof subBlock.value === 'string' &&
         declarations.some((declared) => declared.type === 'switch' || declared.type === 'slider')
-      if (!legacyText && !results.some((result) => result.valid)) {
+      const legacyShape =
+        corpusCase.storedQuirk === 'legacy-stored-value' &&
+        declarations.some((declared) => LEGACY_SHAPE_TYPES.has(declared.type))
+      if (!legacyText && !legacyShape && !results.some((result) => result.valid)) {
         problems.push(`${block.type}.${id}: ${results[0]?.error?.error}`)
       }
     }
@@ -139,11 +149,26 @@ describe('generateRegistryCorpus', () => {
       'unicode-names',
       'crlf-text',
       'agent-tools',
+      'stored-shapes',
     ]) {
       expect(kinds).toContain(kind)
     }
     expect(corpus.some((c) => c.id.endsWith(':advanced'))).toBe(true)
-    expect(corpus.some((c) => c.id === 'branches:condition:null-rows')).toBe(true)
+    const ids = new Set(corpus.map((c) => c.id))
+    const pinned = [
+      'branches:condition:null-rows',
+      'agent-tools:agent:params-repeat-operation',
+      'stored-shapes:condition:native-legacy-rows',
+      'stored-shapes:condition:empty-string-branches',
+      'stored-shapes:router_v2:empty-string-branches',
+      'stored-shapes:start_trigger:input-format-schema-object',
+      'stored-shapes:start_trigger:input-format-object-text',
+      'stored-shapes:api:native-json-object',
+      'stored-shapes:api:native-json-array',
+      'stored-shapes:response:native-json-object',
+      'stored-shapes:apollo:extra-code-param',
+    ]
+    expect(pinned.filter((id) => !ids.has(id))).toEqual([])
     const toolLists = known
       .filter((c) => c.kind !== 'agent-tools')
       .flatMap((c) =>

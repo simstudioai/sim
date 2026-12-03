@@ -2,8 +2,11 @@ import { isRecordLike } from '@sim/utils/object'
 import type { z } from 'zod'
 import {
   chatSearchMcpSchema,
+  listMyActivityMcpSchema,
+  listMyChatHistoryMcpSchema,
   liveSearchMcpSchema,
   readLiveDocumentMcpSchema,
+  searchExpertsMcpSchema,
 } from '@/lib/api/contracts/knowledge/mcp'
 import { mcpToolCallParamsSchema } from '@/lib/api/contracts/mcp'
 import {
@@ -27,6 +30,9 @@ const TOOL_INPUT_SCHEMAS = new Map<string, z.ZodType>([
   ['read_document', readLiveDocumentMcpSchema],
   ['chat', chatSearchMcpSchema],
   ['search_people', searchPeopleInputSchema],
+  ['list_my_chat_history', listMyChatHistoryMcpSchema],
+  ['search_experts', searchExpertsMcpSchema],
+  ['list_my_activity', listMyActivityMcpSchema],
 ])
 
 function readToolCall(message: Record<string, unknown>) {

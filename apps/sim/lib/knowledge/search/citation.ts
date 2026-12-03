@@ -10,3 +10,13 @@ import { liveDocumentKey } from '@/lib/sim-search/live/reference'
 export function liveCitationId(documentId: string): string {
   return `live:${sha256Hex(liveDocumentKey(documentId)).slice(0, 32)}`
 }
+
+/**
+ * The citation ID of one activity entry. Entries that read the same document can link to
+ * different places in it, such as two comments on one page, so the link is part of the identity.
+ */
+export function activityCitationId(documentId: string, url: string | null): string {
+  return url
+    ? `live:${sha256Hex(`${liveDocumentKey(documentId)}\n${url}`).slice(0, 32)}`
+    : liveCitationId(documentId)
+}

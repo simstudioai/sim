@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
 
+const { mockOpenAppLinkWithConsent } = vi.hoisted(() => ({
+  mockOpenAppLinkWithConsent: vi.fn(async () => true),
+}))
+vi.mock('@/main/app-links', () => ({ openAppLinkWithConsent: mockOpenAppLinkWithConsent }))
+
 import type { WebContents } from 'electron'
 import { app, shell } from 'electron'
 import { attachNavigationGuards, type GuardDeps, installGlobalGuards } from '@/main/security-guards'
@@ -70,6 +75,43 @@ describe('attachNavigationGuards', () => {
     )
     expect(preventDefault).toHaveBeenCalled()
     expect(deps.onLoginHandoff).toHaveBeenCalled()
+  })
+
+  it('hands the login page callbackUrl and chosen provider to the browser sign-in', () => {
+    const deps = makeDeps()
+    const contents = makeContents(`${APP}/login?callbackUrl=%2Finvite%2Fabc`)
+    attachNavigationGuards(contents as unknown as WebContents, deps)
+    fire(contents, 'will-navigate', 'https://accounts.google.com/o/oauth2/v2/auth')
+    expect(deps.onLoginHandoff).toHaveBeenCalledWith({
+      returnPath: '/invite/abc',
+      provider: 'google',
+    })
+  })
+
+  it('opens a plain http link the user followed in the system browser', () => {
+    const contents = makeContents(`${APP}/workspace/ws1`)
+    attachNavigationGuards(contents as unknown as WebContents, makeDeps())
+    const preventDefault = fire(contents, 'will-navigate', 'http://intranet.example/page')
+    expect(preventDefault).toHaveBeenCalled()
+    expect(shell.openExternal).toHaveBeenCalledWith('http://intranet.example/page')
+  })
+
+  it('keeps a redirect to plain http out of the system browser', () => {
+    const contents = makeContents(`${APP}/workspace/ws1`)
+    attachNavigationGuards(contents as unknown as WebContents, makeDeps())
+    const preventDefault = fire(contents, 'will-redirect', 'http://intranet.example/page')
+    expect(preventDefault).toHaveBeenCalled()
+    expect(shell.openExternal).not.toHaveBeenCalled()
+  })
+
+  it('asks before opening a link to another app from the app window', () => {
+    mockOpenAppLinkWithConsent.mockClear()
+    const contents = makeContents(`${APP}/workspace/ws1`)
+    attachNavigationGuards(contents as unknown as WebContents, makeDeps())
+    const preventDefault = fire(contents, 'will-navigate', 'tel:+15555550100')
+    expect(preventDefault).toHaveBeenCalled()
+    expect(mockOpenAppLinkWithConsent).toHaveBeenCalledWith('tel:+15555550100', contents)
+    expect(shell.openExternal).not.toHaveBeenCalled()
   })
 
   it('opens unknown cross-origin departures externally instead of replacing the app page', () => {

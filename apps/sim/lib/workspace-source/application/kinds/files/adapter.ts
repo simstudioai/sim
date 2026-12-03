@@ -26,7 +26,6 @@ import {
 } from '@sim/workspace-code/kinds/files'
 import { WORKSPACE_SOURCE_LIMITS } from '@sim/workspace-code/limits'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbTransaction } from '@/lib/db/types'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { resolveEffectiveMimeType } from '@/lib/uploads/utils/file'
 import { encodeVfsPathSegments, normalizeDisplaySegment } from '@/lib/vfs/path'
@@ -70,12 +69,6 @@ import type {
   StoredResource,
   StoredSet,
 } from '@/lib/workspace-source/application/types'
-import {
-  claimResourceKey,
-  nextFreeKey,
-  resolveIds,
-  resourceKeyBase,
-} from '@/lib/workspaces/resource-keys'
 
 const logger = createLogger('WorkspaceSourceFiles')
 
@@ -97,17 +90,11 @@ interface StoredFileState {
 type StoredFile = StoredResource<StoredFileState>
 
 /**
- * What a write carries out: for an update or delete, the content revision the plan saw (the
- * write refuses a file that moved past it); for a create, the resource key it claims.
+ * What an update or delete carries out: the content revision the plan saw (the write refuses a
+ * file that moved past it).
  */
 export interface FilePlan {
   rev?: string
-  /**
-   * The key a workflow names the created file by (`file('report-pdf')`), as a get would first
-   * allocate it from the file's name: the create claims it, so a workflow this apply writes
-   * after it resolves the file, as the dry run did through the create's pending entry.
-   */
-  resourceKey?: string
 }
 
 type FileChange = PlannedChange<'file'>
@@ -303,7 +290,7 @@ function planFile(
         key,
         existing.state.unmanaged.code,
         `${fileBlobPath(key)} on the server is never written by source: ${existing.state.unmanaged.reason}.`,
-        { hint: 'Remove it from files/ and change it in the Files tab.', file: fileBlobPath(key) }
+        { hint: 'Remove it from files/ and change it in the Files tab.' }
       )
     )
     return { ...change, storedId: existing.id }
@@ -334,7 +321,6 @@ function planFile(
     change.diagnostics.push(
       kindFinding('file', key, 'E_FILE_PATH', `${fileBlobPath(key)} ${WORKFLOW_TEST_REASON}.`, {
         hint: 'Workflow tests are managed apart from files/; move this file to another folder.',
-        file: fileBlobPath(key),
       })
     )
     return change
@@ -347,10 +333,7 @@ function planFile(
         key,
         'E_FILE_NAME',
         `${fileBlobPath(key)} cannot be created under this name: ${renamed}.`,
-        {
-          hint: 'Rename it locally to the name the server would store.',
-          file: fileBlobPath(key),
-        }
+        { hint: 'Rename it locally to the name the server would store.' }
       )
     )
   }
@@ -409,73 +392,22 @@ function refuseCollisions(
     creates.get(key)?.diagnostics.push(
       kindFinding('file', key, 'E_FILE_PATH_COLLISION', `${conflict} on the server.`, {
         hint: 'Use the server’s spelling, or delete the server’s file in this apply (--allow-delete).',
-        file: fileBlobPath(key),
       })
     )
   }
 }
 
-/** Keys past those a plan's creates of one key base take, checked for files holding them live. */
-const KEY_CANDIDATES = 8
-
 /**
- * Gives each create (one without findings) the resource key a get would first allocate it, so a
- * workflow of the same apply can name the file: a pending entry under that key, and the key the
- * create claims once written. A key a live file holds already is skipped, as allocation skips it.
+ * Gives each create (one without findings) a pending entry under its path, so a workflow of the
+ * same apply naming it (`file('<path>')`) dry-runs; the workflow resolves the written file by the
+ * same path once the create runs.
  */
-async function keyCreates(ctx: PlanContext, files: FileChange[]): Promise<void> {
-  const creates = files.filter(
-    (change) => change.action === 'create' && change.diagnostics.length === 0
-  )
-  if (creates.length === 0) return
-  const bases = creates.map((change) =>
-    resourceKeyBase('file', change.key.slice(change.key.lastIndexOf('/') + 1))
-  )
-  const sharing = new Map<string, number>()
-  for (const base of bases) sharing.set(base, (sharing.get(base) ?? 0) + 1)
-  // Every key the creates of a base could take: one each, plus as many as live files may hold.
-  const candidates = [...sharing].flatMap(([base, creates]) => {
-    const keys = new Set<string>()
-    while (keys.size < creates + KEY_CANDIDATES) keys.add(nextFreeKey(base, keys))
-    return [...keys]
-  })
-  const live = (
-    await resolveIds(
-      ctx.workspace.workspaceId,
-      candidates.map((key) => ({ kind: 'file' as const, key }))
-    )
-  ).get('file')
-  const taken = new Set(live?.keys() ?? [])
-  creates.forEach((change, index) => {
-    const resourceKey = nextFreeKey(bases[index], taken)
-    taken.add(resourceKey)
+function pendCreates(files: FileChange[]): void {
+  for (const change of files) {
+    if (change.action !== 'create' || change.diagnostics.length > 0) continue
     const name = change.key.slice(change.key.lastIndexOf('/') + 1)
-    change.detail = { resourceKey }
-    change.pending = { kind: 'file', key: resourceKey, id: generateId(), placeholder: true, name }
-  })
-}
-
-/**
- * Binds `resourceKey` to a file this apply creates, inside the create's transaction `tx`, so a
- * claim that fails undoes the create rather than leaving a file no later apply keys. A key another
- * live file took since the plan refuses the create (`E_NAME_TAKEN`); applying again picks a free
- * key.
- */
-async function claimFileKey(
-  ctx: SourceContext,
-  resourceKey: string,
-  fileId: string,
-  tx: DbTransaction
-): Promise<void> {
-  await claimResourceKey({
-    workspaceId: ctx.workspace.workspaceId,
-    kind: 'file',
-    key: resourceKey,
-    resourceId: fileId,
-    origin: 'created',
-    createdBy: ctx.createdBy,
-    tx,
-  })
+    change.pending = { kind: 'file', key: change.key, id: generateId(), placeholder: true, name }
+  }
 }
 
 /**
@@ -569,7 +501,7 @@ export const fileAdapter: KindAdapter<'file', StoredFileState> = {
     const files = [...desired].map(([key, decl]) => planFile(key, decl, stored, ctx, byId))
     const deletes = planDeletes(desired, stored, ctx, files)
     refuseCollisions(files, stored, deletes)
-    await keyCreates(ctx, files)
+    pendCreates(files)
     return [...files, ...deletes]
   },
 
@@ -609,7 +541,6 @@ export const fileAdapter: KindAdapter<'file', StoredFileState> = {
     const { content, sha256, stored } = await contentOf(change, ctx)
     if (change.action === 'create') {
       const segments = change.key.split('/')
-      const resourceKey = change.detail?.resourceKey
       const created = await createWorkspaceFileBufferByPath.execute({
         principal,
         input: {
@@ -619,9 +550,6 @@ export const fileAdapter: KindAdapter<'file', StoredFileState> = {
           contentType: resolveEffectiveMimeType(undefined, segments[segments.length - 1] ?? ''),
           mode: 'create',
           exactName: true,
-          ...(resourceKey
-            ? { withinCreate: (tx, fileId) => claimFileKey(ctx, resourceKey, fileId, tx) }
-            : {}),
         },
       })
       stored()

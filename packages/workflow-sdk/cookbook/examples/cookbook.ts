@@ -36,10 +36,10 @@ import {
 //   integrations.ts:40 api: HTTP request: headers, retries, retryDelayMs
 //   integrations.ts:50 table.updateRowById: update one row by id
 //   integrations.ts:87 onError: error path to a response
-//   agents.ts:31 router: routes the model picks from
-//   agents.ts:51 tools: agent tools: custom, MCP, integration, child workflow
-//   agents.ts:62 runWorkflow: child workflow: inputMapping, enrich.result.data.<field>
-//   agents.ts:71 parallel.collection: parallel fan-out
+//   agents.ts:32 router: routes the model picks from
+//   agents.ts:52 tools: agent tools: custom, MCP, integration, table, child workflow
+//   agents.ts:64 runWorkflow: child workflow: inputMapping, enrich.result.data.<field>
+//   agents.ts:73 parallel.collection: parallel fan-out
 
 // An example to copy from, not a workflow of yours: `orders`, `policies`, `ops-slack` and
 // ANTHROPIC_API_KEY stand in for this workspace's resources. `sim workflows source resources`
@@ -138,8 +138,8 @@ export default workflow('Cookbook', { description: 'One example of each common b
     else: true,
   })
 
-  // Loop over a list: p.currentItem is one element and p.index its position; the loop's results
-  // is the list of iteration outputs. In js`` code a reference is the value itself, not text
+  // Loop over a list: p.currentItem is one element and p.index its position; each.results[i] is
+  // iteration i's body-block outputs (one block: [i][0]). In js`` code a reference is the value itself, not text
   // spliced in: write it where an expression goes, never inside quotes ('${x}' would give the
   // JSON, quotes included). A function code file (code: codeFile('./functions/line.js')) reads
   // other blocks as $ref.<block key>.<path> ($ref.recentorders.rows) and, inside the loop body,

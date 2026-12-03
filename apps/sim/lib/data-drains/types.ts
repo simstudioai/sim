@@ -16,6 +16,7 @@ export const DESTINATION_TYPES = [
   'azure_blob',
   'sentinel',
   'datadog',
+  'splunk',
   'bigquery',
   'snowflake',
   'webhook',
@@ -23,7 +24,7 @@ export const DESTINATION_TYPES = [
 
 export type DestinationType = (typeof DESTINATION_TYPES)[number]
 
-export const CADENCE_TYPES = ['hourly', 'daily'] as const
+export const CADENCE_TYPES = ['every_15_minutes', 'hourly', 'daily'] as const
 
 export type CadenceType = (typeof CADENCE_TYPES)[number]
 

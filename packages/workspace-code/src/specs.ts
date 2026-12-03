@@ -42,6 +42,7 @@ interface WorkspaceKindSpec {
     | 'skills'
     | 'mcpServerDeclarations'
     | 'workflows'
+    | 'files'
     | null
   /** The kind's entry in the directory's agent guide: its files, and how a workflow names one. */
   guide: string
@@ -55,7 +56,7 @@ export const WORKSPACE_KIND_SPECS: { readonly [K in WorkspaceKind]: WorkspaceKin
     resourceKind: null,
     typeChecked: [KIND_DIRS.secret],
     manifestKey: 'secretDeclarations',
-    guide: `\`${KIND_DIRS.secret}\`: \`export default defineSecrets({ NAME: { description? } })\`, the workspace secrets workflows read, by name and description only (never a value: set one with \`sim secrets set NAME --scope workspace\`). A workflow: \`env.NAME\`; one using a declared secret the workspace has no value for is held back, and the rest apply.`,
+    guide: `\`${KIND_DIRS.secret}\`: \`export default defineSecrets({ NAME: { description? } })\`, the workspace secrets workflows read, by name and description only (never a value: set one with \`sim secrets set NAME --scope workspace\`). A workflow: \`env.NAME\`; one using a declared secret the workspace has no value for is held back, and the rest apply. A get prints only the secrets the workspace has a value for, so a declared secret without one stays only in your directory.`,
   },
   credential: {
     noun: 'credential',
@@ -110,8 +111,8 @@ export const WORKSPACE_KIND_SPECS: { readonly [K in WorkspaceKind]: WorkspaceKin
     keyShape: 'path',
     resourceKind: null,
     typeChecked: [],
-    manifestKey: null,
-    guide: `\`${KIND_DIRS.file}/<path>\`: every file is one workspace file at that folder path; no declaration.`,
+    manifestKey: 'files',
+    guide: `\`${KIND_DIRS.file}/<path>\`: every file is one workspace file at that folder path; no declaration. A workflow: \`file('<path>')\` (the path under \`${KIND_DIRS.file}/\`), as a file-upload field's value.`,
   },
   workflow: {
     noun: 'workflow',

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -88,6 +88,82 @@ describe('createConfigStore', () => {
     expect(repaired.browserKnownSites).toBeUndefined()
     expect(repaired.browserDownloadDirectory).toBeUndefined()
     expect(readFileSync(filePath, 'utf8')).not.toContain('private.example')
+  })
+
+  it('names why a rejected file was not used and keeps a copy when repairing it', () => {
+    for (const [contents, problem] of [
+      ['{ "origin": "https://sim.example.com", }', 'unparseable'],
+      ['[]', 'unparseable'],
+      ['{ "origin": null }', 'unparseable'],
+      ['{ "origin": "http://192.168.1.20:3000" }', 'invalid-origin'],
+    ] as const) {
+      const filePath = tempSettingsPath()
+      writeFileSync(filePath, contents)
+      const store = createConfigStore(filePath, {})
+      expect(store.getLoadProblem()?.kind).toBe(problem)
+
+      expect(store.setOrigin(DEFAULT_ORIGIN).ok).toBe(true)
+      expect(store.getLoadProblem()).toBeNull()
+      const backups = readdirSync(dirname(filePath)).filter((name) =>
+        name.startsWith('settings.json.bak-')
+      )
+      expect(backups).toHaveLength(1)
+      expect(readFileSync(join(dirname(filePath), backups[0]), 'utf8')).toBe(contents)
+    }
+  })
+
+  it('reports no problem for a valid or missing file and keeps no copy when changing servers', () => {
+    const filePath = tempSettingsPath()
+    expect(createConfigStore(filePath, {}).getLoadProblem()).toBeNull()
+    writeFileSync(filePath, JSON.stringify({ origin: 'https://sim.example.com' }))
+    const store = createConfigStore(filePath, {})
+    expect(store.getLoadProblem()).toBeNull()
+    expect(store.setOrigin('https://other.example.com').ok).toBe(true)
+    expect(readdirSync(dirname(filePath))).toEqual(['settings.json'])
+  })
+
+  it('retries a failed write instead of dropping every later change', () => {
+    const filePath = tempSettingsPath()
+    const parent = dirname(filePath)
+    const store = createConfigStore(filePath, {})
+    rmSync(parent, { recursive: true })
+    writeFileSync(parent, 'not a directory')
+
+    try {
+      store.set('zoomLevel', 2)
+      expect(store.flush()).toBe(false)
+
+      rmSync(parent)
+      mkdirSync(parent)
+      store.set('trayEnabled', false)
+      expect(store.flush()).toBe(true)
+      expect(JSON.parse(readFileSync(filePath, 'utf8'))).toMatchObject({
+        zoomLevel: 2,
+        trayEnabled: false,
+      })
+    } finally {
+      rmSync(parent, { recursive: true, force: true })
+    }
+  })
+
+  it('reports a re-confirmed origin as saved only once pending changes reach disk', () => {
+    const filePath = tempSettingsPath()
+    const parent = dirname(filePath)
+    const store = createConfigStore(filePath, {})
+    rmSync(parent, { recursive: true })
+    writeFileSync(parent, 'not a directory')
+
+    try {
+      store.set('computerUseAllowedApps', [])
+      expect(store.setOrigin(DEFAULT_ORIGIN).ok).toBe(false)
+
+      rmSync(parent)
+      mkdirSync(parent)
+      expect(store.setOrigin(DEFAULT_ORIGIN).ok).toBe(true)
+      expect(JSON.parse(readFileSync(filePath, 'utf8')).computerUseAllowedApps).toEqual([])
+    } finally {
+      rmSync(parent, { recursive: true, force: true })
+    }
   })
 
   it('keeps the active origin unchanged when its immediate write fails', () => {

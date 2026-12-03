@@ -264,6 +264,7 @@ function workspaceManifestFrom({
   skills,
   customTools,
   mcpServers,
+  files,
   env,
 }: GetSourceResourcesResponse['data']): WorkspaceManifest {
   return {
@@ -288,6 +289,7 @@ function workspaceManifestFrom({
     mcpServers: Object.fromEntries(
       mcpServers.map((server) => [server.key, server.tools ? { tools: server.tools } : {}])
     ),
+    files,
     env,
   }
 }
@@ -304,6 +306,7 @@ export type LocalDeclarations = Pick<
   | 'customTools'
   | 'mcpServerDeclarations'
   | 'workflows'
+  | 'files'
 >
 
 /** `workspace.d.ts`, and the stored manifest it was generated from (`null` when none was read). */
@@ -315,7 +318,7 @@ export interface WorkspaceTypes {
 /**
  * `workspace.d.ts` for the `stored` resources with what a workspace directory declares typed too:
  * its tables, secrets and credentials from their declarations, and its knowledge base, skill,
- * custom tool and workflow keys beside the stored ones. A workflow the directory declares only by
+ * custom tool, file and workflow keys beside the stored ones. A workflow the directory declares only by
  * its key (no `inputs`) keeps its stored inputs, so a parent's `inputMapping` stays checked; a
  * declared `inputs` wins. `null` without either.
  */
@@ -330,7 +333,7 @@ function workspaceTypesFrom(
     )
     return declared ? { text: generateWorkspaceTypes(local).text, stored: null } : null
   }
-  const both = (key: 'knowledgeBases' | 'skills' | 'customTools') => [
+  const both = (key: 'knowledgeBases' | 'skills' | 'customTools' | 'files') => [
     ...(stored[key] ?? []),
     ...(local[key] ?? []),
   ]
@@ -346,6 +349,7 @@ function workspaceTypesFrom(
     knowledgeBases: both('knowledgeBases'),
     skills: both('skills'),
     customTools: both('customTools'),
+    files: both('files'),
     workflows: Object.fromEntries([
       ...Object.entries(stored.workflows ?? {}),
       ...Object.entries(local.workflows ?? {}).filter(
@@ -747,12 +751,14 @@ function fullIndexPath(cacheIndex: string | null): string {
  * block types, and rewrites `tsconfig.json` only when it exists (`tsconfig.full.json`, which names
  * this machine's cache, is written again when missing, as a fresh clone lacks it). It reads the
  * cached catalog, so it costs no request; without one nothing changes until the next get. A file
- * whose text would not change is not rewritten.
+ * whose text would not change is not rewritten. Declarations another catalog or CLI build wrote
+ * (after `sim update`, or a committed `.sim/sdk`) are replaced as a get replaces them, so every
+ * block `tsconfig.json` includes is declared; `workspace.d.ts`, which needs the server, is kept.
  */
 export async function refreshTsconfigs(
   dir: string,
   workspaceId: string,
-  profile: Pick<SourceTreeProfile, 'tsconfig'>,
+  profile: Pick<SourceTreeProfile, 'tsconfig' | 'sdk'>,
   use: SourceTreeUse,
   options: { incremental?: boolean } = {}
 ): Promise<void> {
@@ -782,9 +788,9 @@ export async function refreshTsconfigs(
     [TSCONFIG_FILE, tsconfig],
     [TSCONFIG_FULL_FILE, full],
   ])
-  // Declarations of another catalog or generator are left for the next get, which replaces them.
+  const sdkCurrent = index?.startsWith(`${sdkIndexHead(catalog)}\n`) === true
   const declarations =
-    cacheIndex !== null && index?.startsWith(`${sdkIndexHead(catalog)}\n`)
+    sdkCurrent && cacheIndex !== null
       ? localSdkFiles(catalog, used, true).filter(([path]) => path.startsWith(`${SDK_DIR}/blocks/`))
       : []
   const texts = await mapWithConcurrency(declarations, FILE_CONCURRENCY, ([path]) =>
@@ -796,7 +802,19 @@ export async function refreshTsconfigs(
       current.get(path) !== text &&
       (!options.incremental || path !== TSCONFIG_FILE || current.get(path) !== null)
   )
-  if (changed.length > 0) await updateSourceDir(dir, { write: changed })
+  if (sdkCurrent) {
+    if (changed.length > 0) await updateSourceDir(dir, { write: changed })
+    return
+  }
+  await updateSourceDir(dir, {
+    write: [
+      ...changed,
+      [`${SDK_DIR}/core.d.ts`, CORE_DTS],
+      ...(profile.sdk ?? []),
+      ...localSdkFiles(catalog, used, cacheIndex !== null),
+    ],
+    remove: [`${SDK_DIR}/blocks`],
+  })
 }
 
 const INCLUDED_BLOCK = new RegExp(`^${escapeRegExp(SDK_DIR)}/blocks/(.+)\\.d\\.ts$`)

@@ -932,7 +932,10 @@ export function showToolbarMenu(
       },
     },
     { label: 'Passwords', click: () => sendCommand('passwords') },
-    { label: 'Import Passwords', click: () => sendCommand('import') },
+    // The importer is macOS-only; elsewhere this would open a dead end.
+    ...(process.platform === 'darwin'
+      ? [{ label: 'Import Passwords', click: () => sendCommand('import') }]
+      : []),
     { type: 'separator' },
     { label: 'Browser Settings', click: () => sendCommand('browser-settings') },
   ]

@@ -11,7 +11,7 @@ import { setOwn } from '../records'
 import { structuredCodec } from '../structured'
 import type { CanonContext } from './context'
 import { liftTools } from './tools'
-import { liftResourceValue, toValue } from './values'
+import { liftResourceValue, liftUploadValue, toValue } from './values'
 
 /**
  * Server-owned trigger runtime ids (triggers/constants.ts
@@ -233,6 +233,8 @@ export function canonicalParams(inputs: ParamInputs, context: CanonContext): Par
           location,
           declaration.multiple
         ) ?? toValue(decoded, context)
+    } else if (declaration?.valueKind === 'upload') {
+      value = liftUploadValue(decoded, context) ?? toValue(decoded, context)
     } else {
       value = toValue(decoded, context)
     }

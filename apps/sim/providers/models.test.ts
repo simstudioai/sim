@@ -13,8 +13,10 @@ import {
   isModelDeprecated,
   orderModelIdsByReleaseDate,
   PROVIDER_DEFINITIONS,
+  updateBasetenModels,
   updateFireworksModels,
   updateOllamaModels,
+  updateTogetherModels,
 } from '@/providers/models'
 
 describe('custom cloud model routing', () => {
@@ -305,6 +307,7 @@ describe('zai provider definition', () => {
 
 describe('kimi provider definition', () => {
   const expectedModels = [
+    { id: 'kimi-k3.1-pro', contextWindow: 1048576 },
     { id: 'kimi-k3', contextWindow: 1048576 },
     { id: 'kimi-k2.7-code', contextWindow: 262144 },
     { id: 'kimi-k2.7-code-highspeed', contextWindow: 262144 },
@@ -319,16 +322,20 @@ describe('kimi provider definition', () => {
   })
 })
 
-describe('fireworks static catalog (the sim-auto pool)', () => {
-  const poolModels = ['fireworks/glm-5.2', 'fireworks/kimi-k3']
-
-  it('prices every pool model so hosted usage is billable', () => {
-    for (const model of poolModels) {
+describe('hosted models', () => {
+  it('prices every hosted model, so platform-key inference is always billed', () => {
+    const unpriced = getHostedModels().filter((model) => {
       const pricing = getModelPricing(model)
-      expect(pricing?.input).toBeGreaterThan(0)
-      expect(pricing?.output).toBeGreaterThan(0)
-    }
+      // Evaluation models return a score, not generated text, so they bill input only.
+      const billsOutput = !getModelCapabilities(model)?.evaluation
+      return !(pricing && pricing.input > 0 && (pricing.output > 0 || !billsOutput))
+    })
+    expect(unpriced).toEqual([])
   })
+})
+
+describe('fireworks static catalog (the hosted catalog)', () => {
+  const poolModels = ['fireworks/glm-5.3', 'fireworks/kimi-k3.1-pro', 'fireworks/kimi-k3']
 
   it('survives a dynamic model sync, which merges rather than replaces', () => {
     updateFireworksModels(['fireworks/accounts/acme/models/custom'])
@@ -347,6 +354,35 @@ describe('fireworks static catalog (the sim-auto pool)', () => {
       1
     )
     expect(getModelPricing('fireworks/glm-5.2')?.input).toBeGreaterThan(0)
+  })
+})
+
+describe.each([
+  {
+    provider: 'together',
+    update: updateTogetherModels,
+    catalogModel: 'together/moonshotai/Kimi-K3.1-Pro',
+  },
+  {
+    provider: 'baseten',
+    update: updateBasetenModels,
+    catalogModel: 'baseten/moonshotai/Kimi-K3.1-Pro',
+  },
+] as const)('$provider static catalog (BYOK-only)', ({ provider, update, catalogModel }) => {
+  it('keeps its priced entries across a dynamic sync and appends discovered ids once', () => {
+    const originalModels = PROVIDER_DEFINITIONS[provider].models
+    try {
+      update([catalogModel.toLowerCase(), `${provider}/acme/custom`])
+
+      const ids = getProviderModels(provider)
+      expect(ids.filter((id) => id.toLowerCase() === catalogModel.toLowerCase())).toEqual([
+        catalogModel,
+      ])
+      expect(ids).toContain(`${provider}/acme/custom`)
+      expect(getModelPricing(catalogModel)?.input).toBeGreaterThan(0)
+    } finally {
+      PROVIDER_DEFINITIONS[provider].models = originalModels
+    }
   })
 })
 

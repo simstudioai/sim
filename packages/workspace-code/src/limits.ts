@@ -52,9 +52,11 @@ export const WORKSPACE_SOURCE_LIMITS = {
 } as const
 
 /**
- * Body cap for a workspace source apply: declarations, table rows and workflow files doubled for
- * JSON string escaping, plus room for the base and the blob manifest (blob bytes are staged
- * beforehand).
+ * Body cap for a workspace source apply or plan: declarations, table rows and workflow files
+ * doubled for JSON string escaping, plus room for the base and the blob manifest (blob bytes are
+ * staged beforehand). Both routes are left out of the `apps/sim/proxy.ts` matcher, so this cap,
+ * not {@link SOURCE_REQUEST_BODY_CEILING_BYTES}, is the one in force; the CLI refuses a larger body
+ * before sending it.
  */
 export const WORKSPACE_SOURCE_REQUEST_MAX_BYTES =
   2 *

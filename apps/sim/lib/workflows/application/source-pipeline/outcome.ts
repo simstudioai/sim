@@ -1,20 +1,24 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
-import type {
-  BlockCatalog,
-  CanonicalizeResult,
-  SourceBase,
-  WorkflowLockV1,
-  WorkflowSourceMetaV1,
+import {
+  type BlockCatalog,
+  type CanonicalizeResult,
+  canonicalize,
+  type ResourceKeyResolver,
+  type SourceBase,
+  type WorkflowLockV1,
+  type WorkflowSourceMetaV1,
 } from '@sim/workflow-code'
 import type { WorkflowState } from '@sim/workflow-types/workflow'
 import { withCatalogBlockScope } from '@/lib/catalog/application/context'
 import { previewSourceCommit } from '@/lib/workflows/application/source-commit'
 import { emptyDiffSummary, type SourceDiffSummary } from '@/lib/workflows/application/source-diff'
 import type { WorkflowSourceDiagnostic } from '@/lib/workflows/application/source-error'
+import { withFallback } from '@/lib/workflows/application/source-pipeline/evaluate/resolve'
 import { type CommitTarget, targetIds } from '@/lib/workflows/application/source-pipeline/load'
 import type { PlannedSource, RefusedSource } from '@/lib/workflows/application/source-pipeline/plan'
 import { type PrintedSource, printStoredSource } from '@/lib/workflows/code/print-stored'
+import { loadResourceKeyResolver, type ResourceReferences } from '@/lib/workflows/code/resources'
 import {
   type DeploymentDrift,
   readDeploymentDrift,
@@ -102,7 +106,10 @@ export function printPlanned(
   { plan, loaded }: Pick<PlannedSource, 'plan' | 'loaded'>,
   state: WorkflowState,
   sourceMeta: WorkflowSourceMetaV1 | null,
-  lockless?: CanonicalizeResult
+  {
+    lockless,
+    resources = plan.resources,
+  }: { lockless?: CanonicalizeResult; resources?: ResourceKeyResolver } = {}
 ): PrintedSource {
   /** The function files the submission named, kept so a write never renames the author's. */
   const codeFiles: Record<string, string> = {}
@@ -113,7 +120,7 @@ export function printPlanned(
     state,
     meta: plan.meta,
     catalog: loaded.catalog,
-    resources: plan.resources,
+    resources,
     sourceMeta,
     functionCode: plan.functionCode,
     identity: plan.identity,
@@ -123,16 +130,46 @@ export function printPlanned(
   })
 }
 
-/** Prints the blocks and edges a write stores with the plan's variables and source meta. */
-export function printWritten(
+/**
+ * Prints the blocks and edges a write stores, or a dry run would, with the plan's variables and
+ * source meta, as the next read prints them. The plan's resolver knows the resources the source
+ * named by key; one the source wrote by id (a `raw()` tool's literal `tableId`) resolves through
+ * the workspace's resource keys, allocating a missing key when `allocate` (a commit) as that read
+ * does. With the plan's resolver alone such a resource would print, and fingerprint, unlike every
+ * later read and a pinned deploy's draft check.
+ */
+export async function printWritten(
   planned: Pick<PlannedSource, 'plan' | 'loaded'>,
-  written: Omit<WorkflowState, 'variables'>
-): PrintedSource {
-  return printPlanned(
-    planned,
-    { ...written, variables: planned.plan.storedVariables },
-    planned.plan.sourceMeta
+  written: Omit<WorkflowState, 'variables'>,
+  { allocate }: { allocate: boolean }
+): Promise<PrintedSource> {
+  const { plan, loaded } = planned
+  const state = { ...written, variables: plan.storedVariables }
+  const unresolved: ResourceReferences['ids'] = []
+  const recording: ResourceKeyResolver = {
+    toKey(kind, id) {
+      const key = plan.resources.toKey(kind, id)
+      if (key === null) unresolved.push({ kind, id })
+      return key
+    },
+    toId: (kind, key) => plan.resources.toId(kind, key),
+    nameOf: (kind, id) => plan.resources.nameOf?.(kind, id) ?? null,
+    isBuiltin: plan.resources.isBuiltin,
+  }
+  const lockless = canonicalize(state, {
+    catalog: loaded.catalog,
+    meta: plan.meta,
+    resources: recording,
+  })
+  if (unresolved.length === 0) return printPlanned(planned, state, plan.sourceMeta, { lockless })
+  const byId = await loadResourceKeyResolver(
+    loaded.scope.workspaceId,
+    { ids: unresolved },
+    { actorUserId: loaded.scope.subjectUserId, allocate }
   )
+  return printPlanned(planned, state, plan.sourceMeta, {
+    resources: withFallback(plan.resources, byId),
+  })
 }
 
 /**
@@ -177,7 +214,7 @@ export async function previewSource(
       workspaceId: loaded.scope.workspaceId,
       principalKind: principal.kind,
     })
-    return shapeOutcome(frame, printWritten(planned, preview.state), {
+    return shapeOutcome(frame, await printWritten(planned, preview.state, { allocate: false }), {
       applied: false,
       ...(isNew
         ? UNDEPLOYED

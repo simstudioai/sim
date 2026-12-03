@@ -32,7 +32,14 @@ import {
 import { deepEqual, getOwn, setOwn } from '../records'
 import { CUSTOM_TOOL_TYPE, hasToolForm } from '../sdk'
 import { holdsSecret, literalSecretFinding } from '../secrets'
-import { type CompileContext, lockBinds, lookup, rangeOf, unsupported } from './context'
+import {
+  type CompileContext,
+  isStoredCall,
+  lockBinds,
+  lookup,
+  rangeOf,
+  unsupported,
+} from './context'
 import { didYouMean, hintForNode, nodeLabel, suggestBuilder } from './hints'
 import {
   calleePath,
@@ -247,7 +254,7 @@ function compileToolCall(
   if (!block || !hasToolForm(named.path, builder, block)) {
     ctx.reporter.report(
       'E_UNKNOWN_BUILDER',
-      `${named.path} is not an agent tool: only an integration operation has a tool form.`,
+      `${named.path} is not an agent tool: only an integration, Table, Knowledge or File operation has a tool form.`,
       rangeOf(ctx, call.callee),
       {
         hint: "Write an integration operation as namespace.tool.method(params), a child workflow as childWorkflow('key').asTool(), or any other stored tool as raw(tool).",
@@ -661,7 +668,7 @@ function compileMcpTool(
             site.decl.key
           )
         }
-        if (isStoredCall(site, argProperty.value)) {
+        if (isStoredCall(site.scope, argProperty.value)) {
           // Holds the argument's place; `resolveStoredParams` fills in the stored value.
           setOwn(form.args, arg, null)
           pending.push({ param: arg, key: arg, node: argProperty.value })
@@ -786,12 +793,6 @@ function literalKey(property: ObjectProperty): string | null {
   return null
 }
 
-function isStoredCall(site: ValueSite, node: Node): boolean {
-  if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return false
-  const binding = lookup(site.scope, node.callee.name)
-  return binding?.kind === 'sdk' && binding.name === 'stored' && node.arguments.length === 0
-}
-
 /**
  * `raw(tool)`, the canonical tool verbatim. The printer writes a password param holding literal
  * text as `params: { key: stored() }`, so a direct `stored()` entry of `params` is taken out of
@@ -823,7 +824,7 @@ function compileRawTool(
       if (
         key !== null &&
         property.type === 'ObjectProperty' &&
-        isStoredCall(site, property.value)
+        isStoredCall(site.scope, property.value)
       ) {
         pending.push({ param: key, key, node: property.value })
       } else kept.push(property)

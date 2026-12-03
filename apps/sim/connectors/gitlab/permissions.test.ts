@@ -227,6 +227,18 @@ describe('GitLab source permission audiences', () => {
     ])
   })
 
+  it('grants a commit to the repository audience only, withdrawn with repository access', async () => {
+    const commit = document('commit:4109c2d8', {})
+    const acls = await getGitLabDocumentAcls('test-token', config, [commit])
+    expect(acls['commit:4109c2d8']).toEqual([
+      'g:gitlab:gitlab.example.com%3A8443/42:project:42:repository',
+    ])
+    sourceProject = { ...project, repository_access_level: 'disabled' }
+    expect(
+      (await getGitLabDocumentAcls('test-token', config, [commit]))['commit:4109c2d8']
+    ).toEqual([])
+  })
+
   it('rejects a project path reassigned between directory identity and permission reads', async () => {
     const directory = await openGitLabDirectory('test-token', config, {})
     sourceProject = { ...project, id: 43 }

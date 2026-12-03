@@ -24,7 +24,7 @@ runs:
   steps:
     - name: Mount sticky disk
       if: inputs.provider == '' || inputs.provider == 'blacksmith'
-      uses: useblacksmith/stickydisk@3f6be1451e3cad893b778bc93495c80452a5da26 # v1
+      uses: useblacksmith/stickydisk@61dac6a8aa5927f7d3343d9dbdc8153787d08a1c # v1
       with:
         key: ${{ inputs.key }}
         path: ${{ inputs.path }}

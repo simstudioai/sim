@@ -180,7 +180,49 @@ describe('sim workflows source params', () => {
     await params('table.upsertRow', '--full')
     const full = stdoutJson() as { builder: { params: { common: unknown[] } } }
     expect(full.builder.params.common.length).toBeGreaterThan(brief.builder.required.length)
-    expect(JSON.stringify(full).length).toBeGreaterThan(JSON.stringify(brief).length * 2)
+    expect(JSON.stringify(full.builder).length).toBeGreaterThan(
+      JSON.stringify(brief.builder).length * 2
+    )
+  })
+
+  it('names the --full lookup in the JSON brief as typed, and that lookup types the optional params', async () => {
+    cacheCatalogText(join(dir, 'config'), WORKSPACE_ID, FIXTURE_TEXT)
+    writeBase()
+    /** The CLI from its root, so a printed command line runs as typed. */
+    const sim = async (...argv: string[]) => {
+      const root = new Command('sim').option('--workspace <id>')
+      const source = root.command('workflows').command('source')
+      attachWorkflowSourceParams(source)
+      source.commands.forEach((command) => command.exitOverride())
+      await root.parseAsync(['node', 'sim', ...argv])
+    }
+
+    await sim(
+      '--workspace',
+      WORKSPACE_ID,
+      'workflows',
+      'source',
+      'params',
+      'slack.tool.sendMessage',
+      '--dir',
+      dir
+    )
+    const { builder, next } = stdoutJson() as {
+      builder: { optional: string[] }
+      next?: { command: string; reason: string }
+    }
+    const words = (next?.command ?? '').split(' ').map((word) => word.replace(/^'(.*)'$/, '$1'))
+    expect(words.slice(0, 3)).toEqual(['sim', '--workspace', WORKSPACE_ID])
+    expect(words).toContain('--full')
+
+    vi.mocked(console.log).mockClear()
+    await sim(...words.slice(1))
+    const full = stdoutJson() as {
+      builder: { key: string; params: { common: Array<{ key: string; type: string }> } }
+    }
+    expect(full.builder.key).toBe('slack.sendMessage')
+    const typed = full.builder.params.common.map((param) => param.key)
+    expect(builder.optional.every((key) => typed.includes(key))).toBe(true)
   })
 
   it('keeps the call signature of a builder whose required params core.d.ts types', async () => {

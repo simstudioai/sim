@@ -46,6 +46,16 @@ spec:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
   {{- end }}
+  # Allow ingress from the Mothership, which calls the app back at SIM_ENDPOINT
+  {{- if .Values.copilot.enabled }}
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "sim.copilot.selectorLabels" . | nindent 10 }}
+    ports:
+    - protocol: TCP
+      port: {{ .Values.app.service.targetPort }}
+  {{- end }}
   # Allow custom ingress rules
   {{- with .Values.networkPolicy.ingress }}
   {{- toYaml . | nindent 2 }}
@@ -100,6 +110,16 @@ spec:
     ports:
     - protocol: TCP
       port: {{ .Values.pii.service.targetPort }}
+  {{- end }}
+  # Allow egress to the Mothership (Chat)
+  {{- if .Values.copilot.enabled }}
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "sim.copilot.selectorLabels" . | nindent 10 }}
+    ports:
+    - protocol: TCP
+      port: {{ .Values.copilot.server.service.targetPort }}
   {{- end }}
   # Allow egress to OpenTelemetry collector (OTLP gRPC + HTTP)
   {{- if .Values.telemetry.enabled }}

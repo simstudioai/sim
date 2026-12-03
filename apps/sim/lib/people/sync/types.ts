@@ -1,12 +1,23 @@
+import type { DirectoryIssueField } from '@/lib/api/contracts/people-sync'
+
 /** Source identities and reporting references, independent of Sim accounts and memberships. */
 export interface DirectoryPerson {
   externalId: string
   managerExternalId: string | null
   name: string
+  /** Normalized; empty when the source gives no usable address. */
   email: string
+  /** The source's sign-in name: Okta `login`, Entra `userPrincipalName`, SCIM `userName`. */
+  login: string | null
   title: string | null
   department: string | null
   location: string | null
+  /** `YYYY-MM-DD`, when the source records a hire or start date. */
+  startDate: string | null
+  /** IANA time zone, when the source records one. */
+  timezone: string | null
+  /** Fields the source returned unusable, which the reader left empty. */
+  clearedFields: DirectoryIssueField[]
 }
 
 export interface DirectoryReportRequest {

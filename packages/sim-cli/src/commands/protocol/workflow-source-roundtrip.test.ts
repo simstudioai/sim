@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -5,7 +6,9 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -41,6 +44,7 @@ vi.mock('../../context', async () => {
     profileFrom: () => profile,
     actingProfileFrom: () => profile,
     clientFrom: () => ({ client: new SimClient(profile), profile }),
+    setWorkingDirectoryWorkspace: () => {},
   }
 })
 
@@ -322,6 +326,25 @@ describe('sim workflows source get --dir → apply --dir', () => {
     expect(JSON.parse(read('.sim/base.json'))).toEqual(baseFor(NEW_WORKFLOW_ID, SECOND))
     await expect(apply()).rejects.toThrow(`holds the source of workflow ${NEW_WORKFLOW_ID}`)
   })
+  it('names the typed workflow as one shell word in the recovery command for a mismatched apply', async () => {
+    await get()
+
+    const error = await sim(
+      'workflows',
+      'source',
+      'apply',
+      'Lead Router',
+      '--dir',
+      dir,
+      '--yes'
+    ).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(Error)
+    const typed = /`sim workflows source get (.+) --dir <dir>`/.exec((error as Error).message)?.[1]
+    expect(typed).toBeDefined()
+    const words = execFileSync('sh', ['-c', `printf '%s\\n' ${typed}`], { encoding: 'utf8' })
+    expect(words.split('\n').filter(Boolean)).toEqual(['Lead Router'])
+  })
 })
 
 describe('the source directory never reaches outside --dir', () => {
@@ -476,6 +499,30 @@ describe('line endings', () => {
     expect(read('.gitattributes')).toBe(
       '*.png binary\nworkflow.ts text eol=lf\nfunctions/** text eol=lf\n'
     )
+  })
+})
+
+describe('writing an answer back', () => {
+  const PAST = new Date('2020-01-01T00:00:00Z')
+  const modified = (path: string) => statSync(join(dir, path)).mtimeMs
+
+  it('leaves a file whose text the answer keeps untouched, and rewrites one edited by hand', async () => {
+    await get()
+    for (const path of Object.keys(FILES)) utimesSync(join(dir, path), PAST, PAST)
+    server.apply = () => json(appliedResponse(FILES))
+
+    await apply()
+
+    expect(modified('workflow.ts')).toBe(PAST.getTime())
+    expect(modified('functions/score.js')).toBe(PAST.getTime())
+
+    writeFileSync(join(dir, 'functions/score.js'), 'return 9\n')
+    utimesSync(join(dir, 'functions/score.js'), PAST, PAST)
+
+    await sim('workflows', 'source', 'get', WORKFLOW_ID, '--dir', dir, '--force')
+
+    expect(read('functions/score.js')).toBe(FILES['functions/score.js'])
+    expect(modified('workflow.ts')).toBe(PAST.getTime())
   })
 })
 

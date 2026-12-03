@@ -72,7 +72,13 @@ describe('Search MCP protocol', () => {
       await server.connect(serverTransport)
       await client.connect(clientTransport)
       const { tools } = await client.listTools()
-      expect(tools.map((tool) => tool.name)).toEqual(['search', 'read_document', 'chat'])
+      expect(tools.map((tool) => tool.name)).toEqual([
+        'search',
+        'read_document',
+        'chat',
+        'list_my_chat_history',
+        'search_experts',
+      ])
       const searchSchema = tools.find((tool) => tool.name === 'search')?.inputSchema
       const readSchema = tools.find((tool) => tool.name === 'read_document')?.inputSchema
       expect(searchSchema?.properties).toHaveProperty('nativeQueries')

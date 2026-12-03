@@ -13,7 +13,8 @@
     "audit-logs",
     "usage-tracking",
     "data-retention",
-    "data-drains"
+    "data-drains",
+    "siem"
   ],
   "defaultOpen": false
 }

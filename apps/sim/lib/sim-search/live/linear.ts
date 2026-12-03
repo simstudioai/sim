@@ -1,20 +1,32 @@
+import { oldestInstant } from '@/lib/sim-search/live/activity-page'
 import { dateSortDirection, nativeDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import { readDiscussionSection } from '@/lib/sim-search/live/discussion'
 import { array, NativeSearchError, object, string } from '@/lib/sim-search/live/http'
-import type {
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeSearchInput,
+import {
+  liveContributor,
+  type NativeActivityEvent,
+  type NativeActivityInput,
+  type NativeActivityPage,
+  type NativeActivityStream,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 const COMMENT_PAGE_SIZE = 50
-const ISSUE_FIELDS = `
-  id identifier title description url updatedAt archivedAt
-  creator { name } assignee { name } state { name }
+/** Issues one activity listing reads per call. */
+const LINEAR_ACTIVITY_PAGE_SIZE = 100
+/** An issue's fields; an expert search also asks for the creator's and assignee's emails. */
+function issueFields(contributors = false) {
+  const person = contributors ? '{ name email }' : '{ name }'
+  return `
+  id identifier title description url createdAt updatedAt archivedAt
+  creator ${person} assignee ${person} state { name }
   team { id name } project { id name }
 `
+}
 
 /** Linear returns GraphQL failures with HTTP 200, including quota and revoked access. */
 async function linearQuery(
@@ -82,6 +94,16 @@ function issueDocument(issue: Record<string, unknown>): NativeDocument | undefin
     containerName: string(team.name) || undefined,
     modifiedAt: string(issue.updatedAt) || undefined,
     author: string(object(issue.creator).name) || undefined,
+    contributors: [
+      ...liveContributor('author', {
+        name: string(object(issue.creator).name),
+        email: string(object(issue.creator).email),
+      }),
+      ...liveContributor('assignee', {
+        name: string(object(issue.assignee).name),
+        email: string(object(issue.assignee).email),
+      }),
+    ],
   }
 }
 
@@ -136,7 +158,7 @@ export async function searchLinear(
         filter: $filter, includeArchived: $includeArchived, orderBy: $orderBy
         ${term ? ', term: $term, includeComments: $includeComments' : ''}
       ) {
-        nodes { ${ISSUE_FIELDS} }
+        nodes { ${issueFields(input.contributors)} }
         pageInfo { hasNextPage endCursor hasPreviousPage startCursor }
       }
     }
@@ -176,6 +198,69 @@ export async function searchLinear(
 }
 
 /**
+ * One Linear activity listing, newest first by `field` up to the bound: issues the member created
+ * (at their creation), or issues assigned to them (at their last update, which may be someone
+ * else's).
+ */
+async function linearActivityStream(
+  client: NativeClient,
+  input: NativeActivityInput,
+  person: 'creator' | 'assignee',
+  field: 'createdAt' | 'updatedAt',
+  action: NativeActivityEvent['action']
+): Promise<NativeActivityStream> {
+  const data = await linearQuery(
+    client,
+    `
+    query LinearActivity($first: Int, $filter: IssueFilter, $orderBy: PaginationOrderBy) {
+      issues(first: $first, filter: $filter, orderBy: $orderBy, includeArchived: true) {
+        nodes { ${issueFields()} }
+        pageInfo { hasNextPage }
+      }
+    }
+  `,
+    {
+      /**
+       * A fixed, large page: a bulk edit can give many issues one timestamp, and a continuation
+       * resumes at that instant, so a small page could hold only issues already returned.
+       */
+      first: LINEAR_ACTIVITY_PAGE_SIZE,
+      orderBy: field,
+      filter: {
+        [person]: { isMe: { eq: true } },
+        [field]: { gte: input.start, lte: input.end },
+      },
+    }
+  )
+  const result = object(data.issues)
+  if (!Array.isArray(result.nodes) || typeof object(result.pageInfo).hasNextPage !== 'boolean')
+    throw new NativeSearchError('unavailable', 'Linear returned an unsupported result format.')
+  const rows = array(result.nodes)
+  return {
+    events: rows.flatMap((row): NativeActivityEvent[] => {
+      const document = issueDocument(row)
+      const at = Date.parse(string(row[field]))
+      if (!document || !Number.isFinite(at)) return []
+      return [{ document, at: new Date(at).toISOString(), action, collaborators: [] }]
+    }),
+    more: object(result.pageInfo).hasNextPage === true,
+    scannedTo: oldestInstant(rows.map((row) => string(row[field]))),
+  }
+}
+
+/** The member's Linear activity: issues they created and issues assigned to them. */
+export async function linearActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const streams = await Promise.all([
+    linearActivityStream(client, input, 'creator', 'createdAt', 'created'),
+    linearActivityStream(client, input, 'assignee', 'updatedAt', 'involved'),
+  ])
+  return { streams }
+}
+
+/**
  * The issue a link's key names in the account's own workspace, or undefined when the account's
  * workspace is another one: issue keys repeat across Linear workspaces.
  */
@@ -208,7 +293,7 @@ export async function readLinear(client: NativeClient, id: string): Promise<Nati
     client,
     `
     query ReadLinearIssue($id: String!) {
-      issue(id: $id) { ${ISSUE_FIELDS} }
+      issue(id: $id) { ${issueFields()} }
     }
   `,
     { id }

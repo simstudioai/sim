@@ -1,11 +1,18 @@
 import { isRecordLike } from '@sim/utils/object'
 import { mcpBinding, mcpToolId } from '../agent-tools'
+import { liftsIntoRows } from '../canonicalize/branches'
 import { shouldDecode } from '../canonicalize/params'
 import { decodeToolParam, toolParamDeclaration } from '../canonicalize/tools'
 import type { CatalogSubBlock } from '../catalog/types'
 import { JSON_TEXT_CONTAINER_TYPES, parseJsonContainer } from '../json-text'
 import type { LockItem } from '../lock'
-import type { BlockKey, CanonicalParam, CanonicalTool, SubBlockId } from '../model'
+import type {
+  BlockKey,
+  CanonicalBranches,
+  CanonicalParam,
+  CanonicalTool,
+  SubBlockId,
+} from '../model'
 import { deepEqual, getOwn, parseStoredList, setOwn } from '../records'
 import { structuredCodec } from '../structured'
 import type { MaterializeContext } from './context'
@@ -22,8 +29,11 @@ export interface ParamSite {
   prevParam: CanonicalParam | undefined
   /** Ids to give inputFormat fields, by name, in preference order (lock first, then prev). */
   itemIds: LockItem[]
-  /** Branch lists are always stored as text: the canvas reads them with `toString()`. */
-  forceText: boolean
+  /**
+   * Set on a block's branch subBlock (`conditions` / `routes`), whose params are `raw(v)` values:
+   * its kind, and the block id that derived row ids are built from.
+   */
+  branch: { kind: CanonicalBranches['kind']; blockId: string } | undefined
 }
 
 /**
@@ -41,14 +51,19 @@ function storesAsText(site: ParamSite): boolean {
 }
 
 /**
- * The encoding a decoded value is written in: JSON text when the site forces text, or when the
- * field is one canonicalize decodes and {@link storesAsText}; native otherwise. Scalars are always
- * native, and a field canonicalize never decodes keeps a structured value native so it reads back
- * unchanged.
+ * The encoding a decoded value is written in. Scalars are always native. A branch value is JSON
+ * text when it lifts into rows, since the canvas reads branch rows with `toString()` and
+ * `JSON.parse`; any other branch value stays as written, so it reads back as the same `raw(v)`.
+ * Elsewhere it is JSON text when the field is one canonicalize decodes and {@link storesAsText},
+ * and native otherwise: a field canonicalize never decodes keeps a structured value native so it
+ * reads back unchanged.
  */
 function encodeStorage(json: unknown, site: ParamSite): unknown {
   if (typeof json !== 'object' || json === null) return json
-  if (site.forceText) return JSON.stringify(json)
+  if (site.branch) {
+    const { kind, blockId } = site.branch
+    return liftsIntoRows(kind, blockId, json) ? JSON.stringify(json) : json
+  }
   if (!shouldDecode(site.declaration)) return json
   return storesAsText(site) ? JSON.stringify(json) : json
 }
