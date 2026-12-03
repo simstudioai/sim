@@ -23,6 +23,31 @@ export const CORPUS_VARIABLE_NAME = 'corpusNote'
  */
 export const CORPUS_SKILL = { id: 'corpus-skill', key: 'corpus-skill', name: 'Corpus skill' }
 
+/**
+ * A workspace file a corpus upload field picked, stored as the editor's workspace file picker
+ * writes it (`handleSelectWorkspaceFile`). The round-trip harness holds this file, so the upload
+ * lifts to `file('Corpus reports/q3 report.pdf')` and writes back through `uploadOf`.
+ */
+export const CORPUS_WORKSPACE_UPLOAD = {
+  name: 'q3 report.pdf',
+  path: '/api/files/serve/workspace%2Fcorpus%2Fq3-report.pdf?context=workspace',
+  key: 'workspace/corpus/q3-report.pdf',
+  size: 2048,
+  type: 'application/pdf',
+  id: 'corpus-file',
+  folderPath: 'Corpus reports',
+}
+
+/** A picked workspace file since deleted: it resolves nowhere, so the upload stays verbatim. */
+export const CORPUS_DELETED_UPLOAD = {
+  name: 'gone.csv',
+  path: '/api/files/serve/workspace%2Fcorpus%2Fgone.csv?context=workspace',
+  key: 'workspace/corpus/gone.csv',
+  size: 64,
+  type: 'text/csv',
+  id: 'corpus-file-deleted',
+}
+
 /** The markers every free-text corpus string carries. */
 export const CORPUS_TEXT_MARKERS = [
   '<start.input>',
