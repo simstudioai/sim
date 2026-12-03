@@ -110,6 +110,22 @@ export async function enforceCredentialGroupEnrollmentOAuthRateLimit(
     : rateLimitResponse(result.retryAfterMs, PUBLIC_OAUTH_START_RATE_LIMIT.refillIntervalMs)
 }
 
+const CONNECT_LINK_USER_RATE_LIMIT: TokenBucketConfig = {
+  maxTokens: 20,
+  refillRate: 20,
+  refillIntervalMs: 15 * 60_000,
+}
+
+/** Bounds how many connect links one signed-in person can mint, wherever they open them from. */
+export async function isCredentialGroupConnectUserRateLimited(userId: string): Promise<boolean> {
+  const result = await rateLimiter.checkRateLimitDirect(
+    `credential-group-connect:user:${userId}`,
+    CONNECT_LINK_USER_RATE_LIMIT,
+    { failClosed: true }
+  )
+  return !result.allowed
+}
+
 export class CredentialGroupInvitationRateLimitError extends RateLimitError {
   constructor(
     readonly retryAfterSeconds: number,

@@ -31,6 +31,7 @@ import {
 
 const organizationAccountsParamsSchema = z.object({ id: organizationIdSchema })
 const organizationCredentialGroupSchema = credentialGroupSchema.extend({
+  publicId: z.string().min(1).max(128),
   workspaceId: z.null(),
   organizationId: organizationIdSchema,
 })

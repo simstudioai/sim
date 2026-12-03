@@ -1,0 +1,563 @@
+/**
+ * The secret-free connect URL against real Postgres: who it opens for, what it mints, and how the
+ * focused link it mints is held to its one account option. Failure modes: an invited person
+ * (minted link scoped to the option, one hour, enrollment fields untouched), an enrollment bound
+ * to someone else, an unverified session, a revoked enrollment, a stranger, an organization member
+ * with no enrollment, a disabled group or unknown provider (indistinguishable from an unknown
+ * public ID), a provider with two options, a workflow-requested enrollment with no live link, a
+ * focused link used for another option or an MCP server, and the saved connection completing the
+ * enrollment exactly once. Only email delivery, the provider code exchange, and the workflow
+ * trigger fan-out are faked.
+ */
+import type { CredentialGroupEnrollmentPrincipal } from '@sim/auth/principal'
+import { db } from '@sim/db'
+import {
+  credential,
+  credentialGroup,
+  credentialGroupEnrollment,
+  credentialGroupEnrollmentLink,
+  member,
+  organization,
+  user,
+} from '@sim/db/schema'
+import { sha256Hex } from '@sim/security/hash'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { generateId } from '@sim/utils/id'
+import { eq, inArray } from 'drizzle-orm'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import { resolveCredentialGroupConnectTarget } from '@/lib/credential-groups/application/connect-target'
+import {
+  completePublicCredentialGroupOAuth,
+  startPublicCredentialGroupMcpOAuth,
+  startPublicCredentialGroupOAuth,
+} from '@/lib/credential-groups/application/public-enrollment'
+import {
+  authenticatePublicCredentialGroupEnrollment,
+  inviteCredentialGroupEnrollment,
+  revokeCredentialGroupEnrollment,
+} from '@/lib/credential-groups/enrollments'
+import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
+import { CredentialGroupLinkFocusError } from '@/lib/credential-groups/provider-adapter'
+import type { CredentialGroupProvider } from '@/lib/credential-groups/providers'
+import { ensureWorkspaceAccountsGroup } from '@/lib/credential-groups/service'
+
+const POLICY = { authorizationAppId: 'fixture-app', requiredScopes: ['read'], scopeVersion: 1 }
+
+const triggerEvents: Array<{ event: string; enrollmentId: string }> = []
+
+vi.mock('@/lib/credential-groups/scoped-availability', () => ({
+  isScopedCredentialGroupsAvailable: async () => true,
+}))
+
+vi.mock('@/components/emails/credential-groups/render', () => ({
+  renderCredentialGroupInvitationEmail: async (input: { invitationLink: string }) =>
+    input.invitationLink,
+}))
+
+vi.mock('@/lib/messaging/email/mailer', () => ({
+  sendEmail: async () => ({ success: true, message: 'sent' }),
+}))
+
+vi.mock('@/lib/credential-groups/trigger', () => ({
+  fireCredentialGroupTrigger: async (input: { event: string; enrollmentId: string }) => {
+    triggerEvents.push({ event: input.event, enrollmentId: input.enrollmentId })
+  },
+}))
+
+vi.mock('@/lib/credential-groups/provider-registry', async (importOriginal) => {
+  const { getCredentialGroupProviderId } = await import('@/lib/credential-groups/providers')
+  return {
+    ...(await importOriginal<typeof import('@/lib/credential-groups/provider-registry')>()),
+    getCredentialGroupProviderAdapter: (provider: CredentialGroupProvider) => {
+      const policy = { ...POLICY, provider, providerId: getCredentialGroupProviderId(provider) }
+      return {
+        provider,
+        requiresRefreshToken: false,
+        getPolicy: async () => policy,
+        exchangeAndVerify: async ({ code }: { code: string }) => ({
+          providerId: policy.providerId,
+          providerSubjectId: code,
+          providerTenantId: null,
+          displayName: code,
+          metadata: { email: code },
+          accessToken: `token-for-${code}`,
+          grantedScopes: POLICY.requiredScopes,
+          accessTokenExpiresAt: null,
+          refreshTokenExpiresAt: null,
+        }),
+      }
+    },
+  }
+})
+
+function driveOption(id: string, label = 'Google Drive') {
+  return {
+    id,
+    provider: 'google-drive' as const,
+    label,
+    authorizationAppId: POLICY.authorizationAppId,
+    requiredScopes: POLICY.requiredScopes,
+    scopeVersion: POLICY.scopeVersion,
+    required: false,
+    status: 'active' as const,
+  }
+}
+
+const DRIVE = driveOption('option-google-drive')
+const DRIVE_PROVIDER_ID = 'google-drive'
+const HOUR_MS = 60 * 60 * 1000
+
+const userIds: string[] = []
+const organizationIds: string[] = []
+
+interface Fixture {
+  adminId: string
+  organizationId: string
+  groupId: string
+  publicId: string
+  scope: { kind: 'organization'; organizationId: string }
+}
+
+async function createOrganization(
+  options: ReturnType<typeof driveOption>[] = [DRIVE]
+): Promise<Fixture> {
+  const { userId: adminId } = await createPerson()
+  const organizationId = generateId()
+  organizationIds.push(organizationId)
+  await db.insert(organization).values({ id: organizationId, name: 'Acme', slug: organizationId })
+  await db
+    .insert(member)
+    .values({ id: generateId(), organizationId, userId: adminId, role: 'owner' })
+  const scope = { kind: 'organization' as const, organizationId }
+  const group = await ensureWorkspaceAccountsGroup(scope, adminId)
+  const [updated] = await db
+    .update(credentialGroup)
+    .set({ options })
+    .where(eq(credentialGroup.id, group.id))
+    .returning({ publicId: credentialGroup.publicId })
+  if (!updated) throw new Error('Group fixture missing')
+  return { adminId, organizationId, groupId: group.id, publicId: updated.publicId, scope }
+}
+
+async function createPerson(emailVerified = true): Promise<{ userId: string; email: string }> {
+  const userId = generateId()
+  const email = `${userId}@connect.test`
+  await db.insert(user).values({
+    id: userId,
+    name: 'Connect fixture',
+    email,
+    emailVerified,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+  userIds.push(userId)
+  return { userId, email }
+}
+
+function resolveTarget(
+  userId: string,
+  input: { publicId: string; provider?: string; optionId?: string; returnUrl?: string }
+) {
+  return resolveCredentialGroupConnectTarget.execute({
+    principal: createSessionPrincipal({ userId }),
+    input: { provider: DRIVE_PROVIDER_ID, ...input },
+  })
+}
+
+async function readyToken(
+  userId: string,
+  input: { publicId: string; optionId?: string }
+): Promise<string> {
+  const target = await resolveTarget(userId, input)
+  if (target.kind !== 'ready') throw new Error(`Expected ready, got ${target.kind}`)
+  return target.invitationToken
+}
+
+async function principalFor(
+  token: string,
+  userId: string
+): Promise<CredentialGroupEnrollmentPrincipal> {
+  const identity = await authenticatePublicCredentialGroupEnrollment(token)
+  if (!identity) throw new Error('Link did not resolve')
+  return {
+    kind: 'credential_group_enrollment',
+    userId,
+    ...resourceScopeFields(resourceScopeFromOwner(identity)),
+    credentialGroupId: identity.credentialGroupId,
+    enrollmentId: identity.enrollmentId,
+    email: identity.email,
+    invitationTokenHash: identity.invitationTokenHash,
+  }
+}
+
+function attemptFor(
+  fixture: Fixture,
+  principal: CredentialGroupEnrollmentPrincipal,
+  token: string,
+  optionId: string
+): CredentialGroupOAuthAttempt {
+  return {
+    userId: principal.userId,
+    state: generateId(),
+    provider: 'google-drive',
+    nonceHash: 'nonce',
+    organizationId: fixture.organizationId,
+    email: principal.email,
+    enrollmentId: principal.enrollmentId,
+    credentialGroupId: fixture.groupId,
+    optionId,
+    authorizationAppId: POLICY.authorizationAppId,
+    scopeVersion: POLICY.scopeVersion,
+    requiredScopes: POLICY.requiredScopes,
+    redirectUri: 'https://sim.test/callback',
+    invitationToken: token,
+    createdAt: Date.now(),
+  }
+}
+
+async function enrollmentOf(groupId: string, email: string) {
+  const [row] = await db
+    .select()
+    .from(credentialGroupEnrollment)
+    .where(eq(credentialGroupEnrollment.credentialGroupId, groupId))
+  if (!row || row.email !== email) throw new Error('Enrollment not found')
+  return row
+}
+
+afterAll(async () => {
+  await db.delete(credential).where(inArray(credential.organizationId, organizationIds))
+  await db.delete(organization).where(inArray(organization.id, organizationIds))
+  await db.delete(user).where(inArray(user.id, userIds))
+})
+
+describe('resolveCredentialGroupConnectTarget', () => {
+  it('mints a one-hour connect link scoped to the option and binds the invited person', async () => {
+    const fixture = await createOrganization()
+    const person = await createPerson()
+    await inviteCredentialGroupEnrollment(
+      fixture.scope,
+      fixture.groupId,
+      fixture.adminId,
+      'Admin',
+      person.email
+    )
+    const before = await enrollmentOf(fixture.groupId, person.email)
+
+    const target = await resolveTarget(person.userId, {
+      publicId: fixture.publicId,
+      returnUrl: 'slack',
+    })
+
+    expect(target).toMatchObject({ kind: 'ready', optionId: DRIVE.id, returnUrl: 'slack://open' })
+    if (target.kind !== 'ready') return
+    const [link] = await db
+      .select()
+      .from(credentialGroupEnrollmentLink)
+      .where(eq(credentialGroupEnrollmentLink.tokenHash, sha256Hex(target.invitationToken)))
+    expect(link).toMatchObject({ purpose: 'connect', optionId: DRIVE.id, revokedAt: null })
+    const ttl = (link?.expiresAt.getTime() ?? 0) - Date.now()
+    expect(ttl).toBeGreaterThan(HOUR_MS - 60_000)
+    expect(ttl).toBeLessThanOrEqual(HOUR_MS)
+    const after = await enrollmentOf(fixture.groupId, person.email)
+    expect(after).toMatchObject({
+      userId: person.userId,
+      status: before.status,
+      createdBy: before.createdBy,
+      invitedAt: before.invitedAt,
+      invitationTokenHash: before.invitationTokenHash,
+    })
+  })
+
+  it('refuses an enrollment bound to another user as the wrong account', async () => {
+    const fixture = await createOrganization()
+    const person = await createPerson()
+    const other = await createPerson()
+    await inviteCredentialGroupEnrollment(
+      fixture.scope,
+      fixture.groupId,
+      fixture.adminId,
+      'Admin',
+      person.email
+    )
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ userId: other.userId })
+      .where(eq(credentialGroupEnrollment.credentialGroupId, fixture.groupId))
+
+    await expect(resolveTarget(person.userId, { publicId: fixture.publicId })).resolves.toEqual({
+      kind: 'wrong_account',
+      organizationName: 'Acme',
+    })
+  })
+
+  it('refuses an unverified session', async () => {
+    const fixture = await createOrganization()
+    const person = await createPerson(false)
+    await inviteCredentialGroupEnrollment(
+      fixture.scope,
+      fixture.groupId,
+      fixture.adminId,
+      'Admin',
+      person.email
+    )
+
+    await expect(
+      resolveTarget(person.userId, { publicId: fixture.publicId })
+    ).rejects.toMatchObject({ code: 'forbidden' })
+    const enrollment = await enrollmentOf(fixture.groupId, person.email)
+    expect(enrollment.userId).toBeNull()
+  })
+
+  it('tells a revoked person the connection is no longer needed and mints nothing', async () => {
+    const fixture = await createOrganization()
+    const person = await createPerson()
+    const enrollment = await inviteCredentialGroupEnrollment(
+      fixture.scope,
+      fixture.groupId,
+      fixture.adminId,
+      'Admin',
+      person.email
+    )
+    await revokeCredentialGroupEnrollment(fixture.scope, fixture.groupId, enrollment.id)
+
+    await expect(resolveTarget(person.userId, { publicId: fixture.publicId })).resolves.toEqual({
+      kind: 'revoked',
+      organizationName: 'Acme',
+      provider: 'google-drive',
+    })
+    const links = await db
+      .select()
+      .from(credentialGroupEnrollmentLink)
+      .where(eq(credentialGroupEnrollmentLink.enrollmentId, enrollment.id))
+    expect(links.every((link) => link.purpose !== 'connect')).toBe(true)
+  })
+
+  it('tells someone with no enrollment outside the organization they were not asked', async () => {
+    const fixture = await createOrganization()
+    const stranger = await createPerson()
+
+    await expect(resolveTarget(stranger.userId, { publicId: fixture.publicId })).resolves.toEqual({
+      kind: 'not_invited',
+      organizationName: 'Acme',
+      provider: 'google-drive',
+    })
+    const enrollments = await db
+      .select()
+      .from(credentialGroupEnrollment)
+      .where(eq(credentialGroupEnrollment.credentialGroupId, fixture.groupId))
+    expect(enrollments).toHaveLength(0)
+  })
+
+  it('enrolls an organization member with no enrollment and mints their link', async () => {
+    const fixture = await createOrganization()
+    const teammate = await createPerson()
+    await db.insert(member).values({
+      id: generateId(),
+      organizationId: fixture.organizationId,
+      userId: teammate.userId,
+      role: 'member',
+    })
+
+    const target = await resolveTarget(teammate.userId, { publicId: fixture.publicId })
+
+    expect(target).toMatchObject({ kind: 'ready', optionId: DRIVE.id })
+    const enrollment = await enrollmentOf(fixture.groupId, teammate.email)
+    expect(enrollment.userId).toBe(teammate.userId)
+  })
+
+  it('answers a disabled group, an unoffered provider and an unknown ID identically', async () => {
+    const fixture = await createOrganization()
+    const disabled = await createOrganization()
+    const person = await createPerson()
+    await inviteCredentialGroupEnrollment(
+      disabled.scope,
+      disabled.groupId,
+      disabled.adminId,
+      'Admin',
+      person.email
+    )
+    await db
+      .update(credentialGroup)
+      .set({ status: 'disabled' })
+      .where(eq(credentialGroup.id, disabled.groupId))
+
+    const unknown = await resolveTarget(person.userId, { publicId: generateId() })
+    expect(unknown).toEqual({ kind: 'unavailable' })
+    await expect(resolveTarget(person.userId, { publicId: disabled.publicId })).resolves.toEqual(
+      unknown
+    )
+    const disabledEnrollment = await enrollmentOf(disabled.groupId, person.email)
+    const mintedForDisabled = await db
+      .select()
+      .from(credentialGroupEnrollmentLink)
+      .where(eq(credentialGroupEnrollmentLink.enrollmentId, disabledEnrollment.id))
+    expect(mintedForDisabled.every((link) => link.purpose !== 'connect')).toBe(true)
+    await expect(
+      resolveTarget(person.userId, { publicId: fixture.publicId, provider: 'slack' })
+    ).resolves.toEqual(unknown)
+    await expect(
+      resolveTarget(person.userId, { publicId: fixture.publicId, provider: 'not-a-provider' })
+    ).resolves.toEqual(unknown)
+  })
+
+  it('asks which account to connect when the provider has two options', async () => {
+    const fixture = await createOrganization([
+      driveOption('drive-work', 'Work Drive'),
+      driveOption('drive-shared', 'Shared Drive'),
+    ])
+    const person = await createPerson()
+    await inviteCredentialGroupEnrollment(
+      fixture.scope,
+      fixture.groupId,
+      fixture.adminId,
+      'Admin',
+      person.email
+    )
+
+    await expect(resolveTarget(person.userId, { publicId: fixture.publicId })).resolves.toEqual({
+      kind: 'choose_option',
+      organizationName: 'Acme',
+      provider: 'google-drive',
+      options: [
+        { id: 'drive-work', label: 'Work Drive' },
+        { id: 'drive-shared', label: 'Shared Drive' },
+      ],
+    })
+    await expect(
+      resolveTarget(person.userId, { publicId: fixture.publicId, optionId: 'drive-shared' })
+    ).resolves.toMatchObject({ kind: 'ready', optionId: 'drive-shared' })
+  })
+
+  it('opens a workflow-requested enrollment whose only invitation is long expired', async () => {
+    const fixture = await createOrganization()
+    const person = await createPerson()
+    await db.insert(credentialGroupEnrollment).values({
+      id: generateId(),
+      credentialGroupId: fixture.groupId,
+      email: person.email,
+      status: 'invited',
+      invitationTokenHash: sha256Hex(generateId()),
+      invitationExpiresAt: new Date(Date.now() - 30 * 24 * HOUR_MS),
+      invitedAt: new Date(),
+    })
+
+    const token = await readyToken(person.userId, { publicId: fixture.publicId })
+
+    await expect(authenticatePublicCredentialGroupEnrollment(token)).resolves.toMatchObject({
+      userId: person.userId,
+    })
+  })
+})
+
+describe('a focused connect link', () => {
+  it('refuses to start OAuth for another option or an MCP server', async () => {
+    const fixture = await createOrganization([
+      driveOption('drive-work', 'Work Drive'),
+      driveOption('drive-shared', 'Shared Drive'),
+    ])
+    const person = await createPerson()
+    await inviteCredentialGroupEnrollment(
+      fixture.scope,
+      fixture.groupId,
+      fixture.adminId,
+      'Admin',
+      person.email
+    )
+    const token = await readyToken(person.userId, {
+      publicId: fixture.publicId,
+      optionId: 'drive-work',
+    })
+    const principal = await principalFor(token, person.userId)
+
+    await expect(
+      startPublicCredentialGroupOAuth.execute({
+        principal,
+        input: { invitationToken: token, optionId: 'drive-shared' },
+      })
+    ).rejects.toBeInstanceOf(CredentialGroupLinkFocusError)
+    await expect(
+      startPublicCredentialGroupMcpOAuth.execute({
+        principal,
+        input: { invitationToken: token, mcpServerId: generateId() },
+      })
+    ).rejects.toBeInstanceOf(CredentialGroupLinkFocusError)
+    await expect(
+      completePublicCredentialGroupOAuth.execute({
+        principal,
+        input: {
+          attempt: attemptFor(fixture, principal, token, 'drive-shared'),
+          code: `${person.userId}@drive.test`,
+        },
+      })
+    ).rejects.toBeInstanceOf(CredentialGroupLinkFocusError)
+  })
+
+  it('completes the enrollment when its connection is saved, firing form_submitted once', async () => {
+    const fixture = await createOrganization()
+    const person = await createPerson()
+    await inviteCredentialGroupEnrollment(
+      fixture.scope,
+      fixture.groupId,
+      fixture.adminId,
+      'Admin',
+      person.email
+    )
+    const token = await readyToken(person.userId, { publicId: fixture.publicId })
+    const principal = await principalFor(token, person.userId)
+
+    for (const code of ['same@drive.test', 'same@drive.test']) {
+      await completePublicCredentialGroupOAuth.execute({
+        principal,
+        input: { attempt: attemptFor(fixture, principal, token, DRIVE.id), code },
+      })
+    }
+
+    const enrollment = await enrollmentOf(fixture.groupId, person.email)
+    expect(enrollment.status).toBe('completed')
+    expect(
+      triggerEvents.filter(
+        (event) => event.enrollmentId === enrollment.id && event.event === 'form_submitted'
+      )
+    ).toHaveLength(1)
+  })
+
+  it('leaves an enrollment connected through an unfocused link for Submit', async () => {
+    const fixture = await createOrganization()
+    const person = await createPerson()
+    await inviteCredentialGroupEnrollment(
+      fixture.scope,
+      fixture.groupId,
+      fixture.adminId,
+      'Admin',
+      person.email
+    )
+    await readyToken(person.userId, { publicId: fixture.publicId })
+    const enrollment = await enrollmentOf(fixture.groupId, person.email)
+    const token = generateId()
+    await db.insert(credentialGroupEnrollmentLink).values({
+      id: generateId(),
+      enrollmentId: enrollment.id,
+      tokenHash: sha256Hex(token),
+      purpose: 'email',
+      expiresAt: new Date(Date.now() + HOUR_MS),
+    })
+    const principal = await principalFor(token, person.userId)
+
+    await completePublicCredentialGroupOAuth.execute({
+      principal,
+      input: {
+        attempt: attemptFor(fixture, principal, token, DRIVE.id),
+        code: `${person.userId}@drive.test`,
+      },
+    })
+
+    const after = await enrollmentOf(fixture.groupId, person.email)
+    expect(after.status).not.toBe('completed')
+    expect(
+      triggerEvents.some(
+        (event) => event.enrollmentId === enrollment.id && event.event === 'form_submitted'
+      )
+    ).toBe(false)
+  })
+})

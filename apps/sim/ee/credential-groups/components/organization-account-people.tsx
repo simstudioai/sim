@@ -1,9 +1,29 @@
 'use client'
 
 import { useState } from 'react'
-import { Avatar, Badge, Chip, ChipConfirmModal, ChipModalError, toast } from '@sim/emcn'
+import {
+  Avatar,
+  Badge,
+  Chip,
+  ChipConfirmModal,
+  ChipModalError,
+  chipVariants,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  toast,
+  writeTextToClipboard,
+} from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import type { CredentialGroupEnrollmentDetail } from '@/lib/api/contracts/credential-groups'
+import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
+import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
+import {
+  type CredentialGroupProvider,
+  getCredentialGroupProviderId,
+  getCredentialGroupProviderService,
+} from '@/lib/credential-groups/providers'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
@@ -27,6 +47,42 @@ import { useOrganizationAccountPeopleSearch } from '@/hooks/use-organization-acc
 
 interface OrganizationAccountPeopleProps {
   organizationId: string
+  group: NonNullable<OrganizationAccountsSettings['credentialGroup']>
+}
+
+interface CopyConnectLinkMenuProps {
+  publicId: string
+  providers: CredentialGroupProvider[]
+}
+
+/**
+ * Copies the stable connect URL for one integration. The URL carries no secret: whoever opens it
+ * signs in and only reaches their own enrollment.
+ */
+function CopyConnectLinkMenu({ publicId, providers }: CopyConnectLinkMenuProps) {
+  const copy = (provider: CredentialGroupProvider) =>
+    writeTextToClipboard(
+      buildCredentialGroupConnectUrl({ publicId, provider: getCredentialGroupProviderId(provider) })
+    ).then(
+      () => toast.success('Link copied'),
+      () => toast.error('Could not copy the link')
+    )
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type='button' className={chipVariants()}>
+          Copy connect link
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end'>
+        {providers.map((provider) => (
+          <DropdownMenuItem key={provider} onSelect={() => void copy(provider)}>
+            {getCredentialGroupProviderService(provider).name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 const PERSON_STATUS_BADGES = {
@@ -57,7 +113,10 @@ function getPersonStatus(
   return 'invited'
 }
 
-export function OrganizationAccountPeople({ organizationId }: OrganizationAccountPeopleProps) {
+export function OrganizationAccountPeople({
+  organizationId,
+  group,
+}: OrganizationAccountPeopleProps) {
   const resend = useResendOrganizationAccountInvitation()
   const revoke = useRevokeOrganizationAccountEnrollment()
   const [peopleSearch, setPeopleSearch] = useOrganizationAccountPeopleSearch()
@@ -68,6 +127,11 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
   const error = resend.error ?? revoke.error
   const pending = resend.isPending || revoke.isPending
   const enrollments = people.data?.pages.flatMap((page) => page.enrollments) ?? []
+  const connectProviders = [
+    ...new Set(
+      group.options.filter((option) => option.status === 'active').map((option) => option.provider)
+    ),
+  ]
   return (
     <SettingsPanel
       search={{ value: peopleSearch, onChange: setPeopleSearch, placeholder: 'Search people...' }}
@@ -81,6 +145,11 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
         },
       ]}
     >
+      {connectProviders.length > 0 && (
+        <div className='flex justify-end'>
+          <CopyConnectLinkMenu publicId={group.publicId} providers={connectProviders} />
+        </div>
+      )}
       {people.isPending && (
         <SettingsEmptyState variant='inline'>Loading people…</SettingsEmptyState>
       )}

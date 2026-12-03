@@ -159,6 +159,7 @@ describe('public Credential Group enrollment application operations', () => {
     expect(mocks.getEnrollment).toHaveBeenCalledWith(identity, undefined)
     expect(result).toEqual({
       canSearch: false,
+      focusOptionId: null,
       enrollment: {
         status: 'invited',
         credentialGroupName: 'Credential Group',

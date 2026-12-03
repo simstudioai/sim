@@ -13,7 +13,7 @@ export type CredentialGroupEnrollmentLinkOutcome =
   | { kind: 'paused'; organizationName: string }
   | {
       kind: 'needs_new_link'
-      reason: 'expired' | 'delivery_failed'
+      reason: 'expired' | 'delivery_failed' | 'link_revoked'
       organizationName: string
       inviterName: string | null
     }
@@ -48,6 +48,13 @@ export async function explainCredentialGroupEnrollmentLink({
   const { organizationName } = record
   if (record.revoked) return { kind: 'revoked', organizationName }
   if (!record.groupActive) return { kind: 'paused', organizationName }
+  if (record.linkRevoked)
+    return {
+      kind: 'needs_new_link',
+      reason: 'link_revoked',
+      organizationName,
+      inviterName: record.inviterName,
+    }
   if (record.status === 'delivery_failed')
     return {
       kind: 'needs_new_link',
@@ -55,7 +62,7 @@ export async function explainCredentialGroupEnrollmentLink({
       organizationName,
       inviterName: record.inviterName,
     }
-  if (record.expiresAt.getTime() <= Date.now())
+  if (record.expired)
     return {
       kind: 'needs_new_link',
       reason: 'expired',

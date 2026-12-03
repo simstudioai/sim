@@ -18,7 +18,8 @@ export class MockCredentialGroupEnrollmentError extends Error {
  * Controllable mock functions for `@/lib/credential-groups/enrollments`.
  *
  * Every function is a bare `vi.fn()` except `mockLockCredentialGroupEnrollmentLifecycle` and
- * `mockRevokeCredentialGroupEnrollmentLinks`, which resolve `undefined`, and
+ * `mockRevokeCredentialGroupEnrollmentLinks`, which resolve `undefined`,
+ * `mockGetCredentialGroupEnrollmentLinkOptionId`, which resolves `null` (an unfocused link), and
  * `mockLiveEnrollmentLinkCondition`, which returns a `{ type: 'liveEnrollmentLink', tokenHash }`
  * condition node a test can find in a WHERE tree.
  *
@@ -59,6 +60,12 @@ export const credentialGroupsEnrollmentsMockFns = {
   mockGetCredentialGroupOAuthContextForEnrollment: vi.fn(),
   mockGetAuthorizedCredentialGroupMcpOAuthContext: vi.fn(),
   mockGetCredentialGroupMcpOAuthContextForEnrollment: vi.fn(),
+  mockGetCredentialGroupEnrollmentLinkOptionId: vi.fn(
+    async (_invitationTokenHash: string): Promise<string | null> => null
+  ),
+  mockIssueCredentialGroupConnectLink: vi.fn(),
+  mockLoadCredentialGroupConnectSubject: vi.fn(),
+  mockFindCredentialGroupEnrollmentLinkRecord: vi.fn(),
 }
 
 const fns = credentialGroupsEnrollmentsMockFns
@@ -96,4 +103,8 @@ export const credentialGroupsEnrollmentsMock = {
   getAuthorizedCredentialGroupMcpOAuthContext: fns.mockGetAuthorizedCredentialGroupMcpOAuthContext,
   getCredentialGroupMcpOAuthContextForEnrollment:
     fns.mockGetCredentialGroupMcpOAuthContextForEnrollment,
+  getCredentialGroupEnrollmentLinkOptionId: fns.mockGetCredentialGroupEnrollmentLinkOptionId,
+  issueCredentialGroupConnectLink: fns.mockIssueCredentialGroupConnectLink,
+  loadCredentialGroupConnectSubject: fns.mockLoadCredentialGroupConnectSubject,
+  findCredentialGroupEnrollmentLinkRecord: fns.mockFindCredentialGroupEnrollmentLinkRecord,
 }

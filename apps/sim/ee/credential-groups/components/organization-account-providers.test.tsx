@@ -39,6 +39,7 @@ import { OrganizationAccountProviders } from '@/ee/credential-groups/components/
 
 const group: NonNullable<OrganizationAccountsSettings['credentialGroup']> = {
   id: 'group-1',
+  publicId: 'group-public-1',
   organizationId: 'org-1',
   workspaceId: null,
   name: 'Connected accounts',

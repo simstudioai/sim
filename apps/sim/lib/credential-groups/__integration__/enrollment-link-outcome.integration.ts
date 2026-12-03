@@ -3,13 +3,20 @@
  * the token lookup, the joins that name the organization and inviter, and the identity check run
  * on stored rows. Failure modes: an unknown token, a forwarded link opened by someone else (who
  * must learn nothing but a masked address, whatever state the enrollment is in), a revoked
- * enrollment, a disabled group, a failed delivery, and an expired link.
+ * enrollment, a disabled group, a failed delivery, an expired link, and a link revoked (by a
+ * disconnect) while its enrollment stays live.
  */
 import { db } from '@sim/db'
-import { credentialGroup, credentialGroupEnrollment, organization, user } from '@sim/db/schema'
+import {
+  credentialGroup,
+  credentialGroupEnrollment,
+  credentialGroupEnrollmentLink,
+  organization,
+  user,
+} from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { generateId } from '@sim/utils/id'
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { explainCredentialGroupEnrollmentLink } from '@/lib/credential-groups/application/enrollment-link-outcome'
 
@@ -62,6 +69,28 @@ async function seedEnrollment(
     invitationExpiresAt: new Date(Date.now() + DAY_MS),
     invitedAt: new Date(),
     createdBy: inviterId,
+    ...values,
+  })
+  return token
+}
+
+/** Adds a link row to the enrollment `enrollmentToken` names and returns the link's own token. */
+async function seedLink(
+  enrollmentToken: string,
+  values: Partial<typeof credentialGroupEnrollmentLink.$inferInsert> = {}
+): Promise<string> {
+  const [enrollment] = await db
+    .select({ id: credentialGroupEnrollment.id })
+    .from(credentialGroupEnrollment)
+    .where(eq(credentialGroupEnrollment.invitationTokenHash, sha256Hex(enrollmentToken)))
+  if (!enrollment) throw new Error('Seeded enrollment not found')
+  const token = generateId()
+  await db.insert(credentialGroupEnrollmentLink).values({
+    id: generateId(),
+    enrollmentId: enrollment.id,
+    tokenHash: sha256Hex(token),
+    purpose: 'email',
+    expiresAt: new Date(Date.now() + DAY_MS),
     ...values,
   })
   return token
@@ -183,5 +212,34 @@ describe('explainCredentialGroupEnrollmentLink', () => {
     await expect(
       explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
     ).resolves.toEqual({ kind: 'unavailable' })
+  })
+
+  it('tells the person a link revoked by a disconnect needs reissuing while the enrollment lives', async () => {
+    const enrollmentToken = await seedEnrollment({ email: inviteeEmail, userId: inviteeId })
+    const token = await seedLink(enrollmentToken, { revokedAt: new Date() })
+    await expect(
+      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
+    ).resolves.toEqual({
+      kind: 'needs_new_link',
+      reason: 'link_revoked',
+      organizationName: 'Acme Corp',
+      inviterName: 'Ada Admin',
+    })
+  })
+
+  it('never calls an expired link of a bound person expired', async () => {
+    const enrollmentToken = await seedEnrollment({ email: inviteeEmail, userId: inviteeId })
+    const token = await seedLink(enrollmentToken, { expiresAt: new Date(Date.now() - DAY_MS) })
+    await expect(
+      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
+    ).resolves.toEqual({ kind: 'unavailable' })
+  })
+
+  it('reports an unbound link expired by its own expiry, not the legacy column', async () => {
+    const enrollmentToken = await seedEnrollment({ email: inviteeEmail })
+    const token = await seedLink(enrollmentToken, { expiresAt: new Date(Date.now() - DAY_MS) })
+    await expect(
+      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
+    ).resolves.toMatchObject({ kind: 'needs_new_link', reason: 'expired' })
   })
 })

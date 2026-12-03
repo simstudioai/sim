@@ -83,7 +83,9 @@ export function OrganizationConnectedAccounts({
           availableMcpConnectors={accounts.data.availableMcpConnectors}
         />
       )}
-      {tab === 'people' && <OrganizationAccountPeople organizationId={organizationId} />}
+      {tab === 'people' && (
+        <OrganizationAccountPeople organizationId={organizationId} group={group} />
+      )}
       {tab === 'workspace-access' && (
         <OrganizationAccountWorkspaceAccess organizationId={organizationId} />
       )}

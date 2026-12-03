@@ -16,6 +16,7 @@ import {
   getAuthorizedCredentialGroupMcpOAuthContext,
   getAuthorizedCredentialGroupOAuthContext,
   getAuthorizedPublicCredentialGroupEnrollment,
+  getCredentialGroupEnrollmentLinkOptionId,
   getCredentialGroupMcpOAuthContextForEnrollment,
   getCredentialGroupOAuthContextForEnrollment,
   type PublicCredentialGroupEnrollmentIdentity,
@@ -30,16 +31,36 @@ import {
   startCredentialGroupOAuth,
 } from '@/lib/credential-groups/oauth'
 import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
-import { CredentialGroupInvitationUnavailableError } from '@/lib/credential-groups/provider-adapter'
+import {
+  CredentialGroupInvitationUnavailableError,
+  CredentialGroupLinkFocusError,
+} from '@/lib/credential-groups/provider-adapter'
 import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-url'
 import { fireCredentialGroupTrigger } from '@/lib/credential-groups/trigger'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
 import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
 
+/** What an operation's input connects, for holding a focused link to its one account option. */
+type EnrollmentConnectionTarget = { optionId: string } | { mcpServerId: string }
+
 interface AuthorizedCredentialGroupEnrollmentUseCaseDefinition<O, I, C, R> {
   operation: O
-  resolveContext(args: { principal: CredentialGroupEnrollmentPrincipal; input: I }): Promise<C>
-  execute(args: { principal: CredentialGroupEnrollmentPrincipal; input: I; context: C }): Promise<R>
+  /**
+   * The account this input connects, when the operation connects one. A link limited to an
+   * option refuses every other option and every MCP server.
+   */
+  target?(input: I): EnrollmentConnectionTarget
+  resolveContext(args: {
+    principal: CredentialGroupEnrollmentPrincipal
+    input: I
+    linkOptionId: string | null
+  }): Promise<C>
+  execute(args: {
+    principal: CredentialGroupEnrollmentPrincipal
+    input: I
+    context: C
+    linkOptionId: string | null
+  }): Promise<R>
 }
 
 function requireCredentialGroupEnrollmentPrincipal(
@@ -81,9 +102,15 @@ function defineAuthorizedCredentialGroupEnrollmentUseCase<
   async function authorize(principal: Principal, input: I) {
     requireCredentialGroupEnrollmentPrincipal(principal)
     await bindCredentialGroupEnrollmentUser(identityFromPrincipal(principal), principal.userId)
-    const context = await definition.resolveContext({ principal, input })
+    const linkOptionId = await getCredentialGroupEnrollmentLinkOptionId(
+      principal.invitationTokenHash
+    )
+    const target = definition.target?.(input)
+    if (linkOptionId && target && !('optionId' in target && target.optionId === linkOptionId))
+      throw new CredentialGroupLinkFocusError()
+    const context = await definition.resolveContext({ principal, input, linkOptionId })
     requireMatchingContext(principal, context)
-    return { principal, input, context }
+    return { principal, input, context, linkOptionId }
   }
 
   return {
@@ -140,19 +167,22 @@ async function resolvePublicEnrollmentContext(
 export const readPublicCredentialGroupEnrollment = defineAuthorizedCredentialGroupEnrollmentUseCase(
   {
     operation: credentialGroupEnrollmentOperations.read,
+    /** A focused link only ever shows its one option, whatever the page asked for. */
     resolveContext: ({
       principal,
       input,
+      linkOptionId,
     }: {
       principal: CredentialGroupEnrollmentPrincipal
       input: { optionId?: string }
-    }) => resolvePublicEnrollmentContext(principal, input.optionId),
-    async execute({ context, principal }) {
+      linkOptionId: string | null
+    }) => resolvePublicEnrollmentContext(principal, linkOptionId ?? input.optionId),
+    async execute({ context, principal, linkOptionId }) {
       const canSearch =
         !context.organizationId ||
         ((await getOrganizationSettingsAccess(context.organizationId, principal.userId)).isMember &&
           (await isKnowledgeMemberAccessAvailable({ organizationId: context.organizationId })))
-      return { enrollment: context.enrollment, canSearch }
+      return { enrollment: context.enrollment, canSearch, focusOptionId: linkOptionId }
     },
   }
 )
@@ -162,21 +192,34 @@ export const completePublicCredentialGroupEnrollment =
     operation: credentialGroupEnrollmentOperations.complete,
     resolveContext: ({ principal }) => resolvePublicEnrollmentContext(principal),
     async execute({ context }) {
-      const completion = await completeAuthorizedCredentialGroupEnrollment(context)
-      if (completion?.transitioned && context.organizationId) {
-        await fireCredentialGroupTrigger({
-          event: 'form_submitted',
-          organizationId: context.organizationId,
-          credentialGroupId: context.credentialGroupId,
-          credentialGroupName: context.enrollment.credentialGroupName,
-          enrollmentId: context.enrollmentId,
-          email: context.email,
-          enrollmentStatus: 'completed',
-        })
+      return {
+        completed: await completeEnrollment(context, context.enrollment.credentialGroupName),
       }
-      return { completed: completion?.completed ?? null }
     },
   })
+
+/**
+ * Marks the enrollment submitted and, the first time only, tells the organization's workflows.
+ * Shared by the Submit button and by a focused link, whose saved connection is the submission.
+ */
+async function completeEnrollment(
+  identity: PublicCredentialGroupEnrollmentIdentity,
+  credentialGroupName: string
+): Promise<true | null> {
+  const completion = await completeAuthorizedCredentialGroupEnrollment(identity)
+  if (completion?.transitioned && identity.organizationId) {
+    await fireCredentialGroupTrigger({
+      event: 'form_submitted',
+      organizationId: identity.organizationId,
+      credentialGroupId: identity.credentialGroupId,
+      credentialGroupName,
+      enrollmentId: identity.enrollmentId,
+      email: identity.email,
+      enrollmentStatus: 'completed',
+    })
+  }
+  return completion?.completed ?? null
+}
 
 interface PublicCredentialGroupOAuthInput {
   invitationToken: string
@@ -202,6 +245,7 @@ async function resolvePublicOAuthContext(
 
 export const startPublicCredentialGroupOAuth = defineAuthorizedCredentialGroupEnrollmentUseCase({
   operation: credentialGroupEnrollmentOperations.startOAuth,
+  target: (input) => ({ optionId: input.optionId }),
   resolveContext: ({
     principal,
     input,
@@ -265,6 +309,7 @@ async function resolveOAuthAttemptContext(
 
 export const completePublicCredentialGroupOAuth = defineAuthorizedCredentialGroupEnrollmentUseCase({
   operation: credentialGroupEnrollmentOperations.completeOAuth,
+  target: (input) => ({ optionId: input.attempt.optionId }),
   resolveContext: ({
     principal,
     input,
@@ -272,7 +317,7 @@ export const completePublicCredentialGroupOAuth = defineAuthorizedCredentialGrou
     principal: CredentialGroupEnrollmentPrincipal
     input: CompletePublicCredentialGroupOAuthInput
   }) => resolveOAuthAttemptContext(principal, input.attempt),
-  async execute({ principal, input, context }) {
+  async execute({ principal, input, context, linkOptionId }) {
     requireInvitationToken(principal, input.attempt.invitationToken)
     const completion = await completeCredentialGroupOAuth(context.oauth, input.attempt, input.code)
     if (context.organizationId)
@@ -292,6 +337,7 @@ export const completePublicCredentialGroupOAuth = defineAuthorizedCredentialGrou
           displayName: completion.displayName,
         },
       })
+    if (linkOptionId) await completeEnrollment(context, context.oauth.credentialGroupName)
     return { connectedOptionId: context.oauth.option.id }
   },
 })
@@ -317,6 +363,7 @@ async function resolvePublicMcpOAuthContext(
 
 export const startPublicCredentialGroupMcpOAuth = defineAuthorizedCredentialGroupEnrollmentUseCase({
   operation: credentialGroupEnrollmentOperations.startMcpOAuth,
+  target: (input) => ({ mcpServerId: input.mcpServerId }),
   resolveContext: ({
     principal,
     input,
@@ -340,6 +387,7 @@ interface CompletePublicCredentialGroupMcpOAuthInput {
 export const completePublicCredentialGroupMcpOAuth =
   defineAuthorizedCredentialGroupEnrollmentUseCase({
     operation: credentialGroupEnrollmentOperations.completeMcpOAuth,
+    target: (input) => ({ mcpServerId: input.attempt.mcpServerId }),
     async resolveContext({
       principal,
       input,

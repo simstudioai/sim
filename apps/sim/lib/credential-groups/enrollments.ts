@@ -674,6 +674,134 @@ async function issueInvitation(
   }
 }
 
+const CONNECT_LINK_TTL_MS = 60 * 60 * 1000
+
+/**
+ * Mints a short-lived link focused on one account option for an enrollment the caller already
+ * matched to the signed-in person. Inserts a link row only: the enrollment's issuer, timestamps,
+ * status and legacy token column stay as they are. Returns the bearer token, or null when the
+ * enrollment was revoked or removed before the lifecycle lock was taken.
+ */
+export async function issueCredentialGroupConnectLink(
+  enrollmentId: string,
+  optionId: string
+): Promise<string | null> {
+  const token = generateId()
+  const now = new Date()
+  return db.transaction(async (tx) => {
+    await lockCredentialGroupEnrollmentLifecycle(tx, enrollmentId)
+    const [current] = await tx
+      .select({ status: credentialGroupEnrollment.status })
+      .from(credentialGroupEnrollment)
+      .where(
+        and(
+          eq(credentialGroupEnrollment.id, enrollmentId),
+          isNull(credentialGroupEnrollment.revokedAt)
+        )
+      )
+      .limit(1)
+    if (!current || current.status === 'revoked') return null
+    await tx.insert(credentialGroupEnrollmentLink).values({
+      id: generateId(),
+      enrollmentId,
+      tokenHash: hashInvitationToken(token),
+      purpose: 'connect',
+      optionId,
+      expiresAt: new Date(now.getTime() + CONNECT_LINK_TTL_MS),
+      createdAt: now,
+    })
+    return token
+  })
+}
+
+/**
+ * The single account option a link is limited to, or null when the link (or a legacy token with
+ * no link row) may connect any option.
+ */
+export async function getCredentialGroupEnrollmentLinkOptionId(
+  invitationTokenHash: string
+): Promise<string | null> {
+  const [row] = await db
+    .select({ optionId: credentialGroupEnrollmentLink.optionId })
+    .from(credentialGroupEnrollmentLink)
+    .where(eq(credentialGroupEnrollmentLink.tokenHash, invitationTokenHash))
+    .limit(1)
+  return row?.optionId ?? null
+}
+
+export interface CredentialGroupConnectSubject {
+  viewer: { email: string; emailVerified: boolean }
+  group: {
+    id: string
+    workspaceId: string | null
+    organizationId: string | null
+    status: 'active' | 'disabled'
+    options: CredentialGroupOptionConfig[]
+    organizationName: string
+  }
+  enrollment: Pick<EnrollmentRow, 'id' | 'email' | 'userId' | 'status' | 'revokedAt'> | null
+}
+
+/**
+ * Loads the group a public connect URL names and the enrollment that belongs to the signed-in
+ * person: the one bound to them, else the one invited at their email. Null for an unknown
+ * public ID or user. Authorizes nothing; the connect use case decides what the person may do.
+ */
+export async function loadCredentialGroupConnectSubject(input: {
+  publicId: string
+  userId: string
+}): Promise<CredentialGroupConnectSubject | null> {
+  const [viewer] = await db
+    .select({ email: user.email, emailVerified: user.emailVerified })
+    .from(user)
+    .where(eq(user.id, input.userId))
+    .limit(1)
+  if (!viewer) return null
+  const [group] = await db
+    .select({
+      id: credentialGroup.id,
+      workspaceId: credentialGroup.workspaceId,
+      organizationId: credentialGroup.organizationId,
+      status: credentialGroup.status,
+      options: credentialGroup.options,
+      organizationName: organization.name,
+      workspaceName: workspace.name,
+    })
+    .from(credentialGroup)
+    .leftJoin(workspace, eq(workspace.id, credentialGroup.workspaceId))
+    .leftJoin(organization, eq(organization.id, credentialGroup.organizationId))
+    .where(eq(credentialGroup.publicId, input.publicId))
+    .limit(1)
+  if (!group) return null
+  const enrollments = await db
+    .select({
+      id: credentialGroupEnrollment.id,
+      email: credentialGroupEnrollment.email,
+      userId: credentialGroupEnrollment.userId,
+      status: credentialGroupEnrollment.status,
+      revokedAt: credentialGroupEnrollment.revokedAt,
+    })
+    .from(credentialGroupEnrollment)
+    .where(
+      and(
+        eq(credentialGroupEnrollment.credentialGroupId, group.id),
+        or(
+          eq(credentialGroupEnrollment.userId, input.userId),
+          eq(credentialGroupEnrollment.email, normalizeEmail(viewer.email))
+        )
+      )
+    )
+    .limit(2)
+  const enrollment =
+    enrollments.find((candidate) => candidate.userId === input.userId) ?? enrollments[0] ?? null
+  const { workspaceName, organizationName, ...rest } = group
+  return {
+    viewer,
+    group: { ...rest, organizationName: organizationName ?? workspaceName ?? '' },
+    enrollment,
+  }
+}
+
 /** True while the link an invitation was sent with is unrevoked. */
 function enrollmentLinkStillLive(linkId: string): SQL {
   const link = credentialGroupEnrollmentLink
@@ -1578,8 +1706,12 @@ export interface CredentialGroupEnrollmentLinkRecord {
   email: string
   userId: string | null
   status: CredentialGroupEnrollmentStatus
-  expiresAt: Date
+  /** Past its expiry while the enrollment has no bound user, the only time expiry applies. */
+  expired: boolean
+  /** The enrollment itself was revoked by an admin. */
   revoked: boolean
+  /** This link alone was revoked (a disconnect) while the enrollment may still be live. */
+  linkRevoked: boolean
   groupActive: boolean
   organizationName: string
   inviterName: string | null
@@ -1587,20 +1719,26 @@ export interface CredentialGroupEnrollmentLinkRecord {
 
 /**
  * Reads the enrollment an invitation token names in any state, so the person holding it can be
- * told why it stopped working. Grants no authority: live-link callers use
+ * told why it stopped working. Resolves the token the way {@link liveEnrollmentLinkCondition}
+ * does (its link row, else the legacy column when no link row carries the hash) without the
+ * liveness filter. Grants no authority: live-link callers use
  * {@link authenticatePublicCredentialGroupEnrollment}.
  */
 export async function findCredentialGroupEnrollmentLinkRecord(
   token: string
 ): Promise<CredentialGroupEnrollmentLinkRecord | null> {
   if (!token.trim() || token.length > 128) return null
+  const tokenHash = hashInvitationToken(token)
+  const link = credentialGroupEnrollmentLink
   const [row] = await db
     .select({
       email: credentialGroupEnrollment.email,
       userId: credentialGroupEnrollment.userId,
       status: credentialGroupEnrollment.status,
-      expiresAt: credentialGroupEnrollment.invitationExpiresAt,
+      legacyExpiresAt: credentialGroupEnrollment.invitationExpiresAt,
       revokedAt: credentialGroupEnrollment.revokedAt,
+      linkExpiresAt: link.expiresAt,
+      linkRevokedAt: link.revokedAt,
       groupStatus: credentialGroup.status,
       workspaceId: credentialGroup.workspaceId,
       organizationId: credentialGroup.organizationId,
@@ -1610,18 +1748,32 @@ export async function findCredentialGroupEnrollmentLinkRecord(
     })
     .from(credentialGroupEnrollment)
     .innerJoin(credentialGroup, eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId))
+    .leftJoin(
+      link,
+      and(eq(link.enrollmentId, credentialGroupEnrollment.id), eq(link.tokenHash, tokenHash))
+    )
     .leftJoin(workspace, eq(workspace.id, credentialGroup.workspaceId))
     .leftJoin(organization, eq(organization.id, credentialGroup.organizationId))
     .leftJoin(user, eq(user.id, credentialGroupEnrollment.createdBy))
-    .where(eq(credentialGroupEnrollment.invitationTokenHash, hashInvitationToken(token)))
+    .where(
+      or(
+        isNotNull(link.id),
+        and(
+          eq(credentialGroupEnrollment.invitationTokenHash, tokenHash),
+          sql`not exists (select 1 from ${link} where ${eq(link.tokenHash, tokenHash)})`
+        )
+      )
+    )
     .limit(1)
   if (!row || !(await isScopedCredentialGroupsAvailable(resourceScopeFromOwner(row)))) return null
+  const expiresAt = row.linkExpiresAt ?? row.legacyExpiresAt
   return {
     email: row.email,
     userId: row.userId,
     status: row.status,
-    expiresAt: row.expiresAt,
+    expired: !row.userId && expiresAt.getTime() <= Date.now(),
     revoked: row.status === 'revoked' || row.revokedAt !== null,
+    linkRevoked: row.linkRevokedAt !== null,
     groupActive: row.groupStatus === 'active',
     organizationName: row.organizationName ?? row.workspaceName ?? '',
     inviterName: row.inviterName,

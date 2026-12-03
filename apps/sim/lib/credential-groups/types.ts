@@ -51,6 +51,8 @@ export type CredentialGroupOption =
 
 export interface CredentialGroupRecord {
   id: string
+  /** Names the group in secret-free connect URLs. */
+  publicId: string
   workspaceId: string | null
   organizationId?: string
   name: string

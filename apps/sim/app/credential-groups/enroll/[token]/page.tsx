@@ -1,4 +1,4 @@
-import { type ReactNode, Suspense } from 'react'
+import { Suspense } from 'react'
 import {
   AuthButton as Chip,
   AuthLinkButton as ChipLink,
@@ -26,11 +26,15 @@ import { getCredentialGroupProviderService } from '@/lib/credential-groups/provi
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
 import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-url'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
-import { AuthHeader, AuthShell as LogoShell, SupportFooter } from '@/app/(auth)/components'
+import { AuthHeader } from '@/app/(auth)/components'
 import { OAuthConnectLink } from '@/app/credential-groups/enroll/[token]/oauth-reconnect-link'
 import { CredentialGroupOAuthToast } from '@/app/credential-groups/enroll/[token]/oauth-toast'
+import {
+  CredentialGroupPageShell as PageShell,
+  UnavailableInvitation,
+  WrongAccount,
+} from '@/app/credential-groups/link-states'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
-import { SwitchAccount } from '@/app/desktop/connect/switch-account'
 
 export const metadata: Metadata = {
   title: 'Connect accounts',
@@ -42,56 +46,6 @@ export const dynamic = 'force-dynamic'
 interface CredentialGroupEnrollmentPageProps {
   params: Promise<{ token: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
-}
-
-interface PageShellProps {
-  children: ReactNode
-}
-
-function PageShell({ children }: PageShellProps) {
-  return (
-    <LogoShell footer={<SupportFooter />}>
-      <div>{children}</div>
-    </LogoShell>
-  )
-}
-
-interface UnavailableInvitationProps {
-  token?: string
-  title?: string
-  rateLimited?: boolean
-  message?: string
-  recoveryHref?: string
-  recoveryLabel?: string
-}
-
-function UnavailableInvitation({
-  token,
-  title,
-  rateLimited = false,
-  message,
-  recoveryHref = APP_ENTRY_PATH,
-  recoveryLabel = 'Open Sim',
-}: UnavailableInvitationProps) {
-  return (
-    <PageShell>
-      {token && <SourceCompletion kind='enrollment' id={token} error='unavailable' />}
-      <div className='au:my-auto au:py-16 au:text-center'>
-        <AuthHeader
-          title={title ?? (rateLimited ? 'Too many requests' : 'Invitation unavailable')}
-          description={
-            message ??
-            (rateLimited
-              ? 'This link has been opened too many times. Wait a few minutes and try again.'
-              : 'Sign in with the account this invitation was sent to. If the link has expired, ask an organization admin for a new invitation.')
-          }
-        />
-        <div className='au:mt-6 au:flex au:justify-center'>
-          <ChipLink href={recoveryHref}>{recoveryLabel}</ChipLink>
-        </div>
-      </div>
-    </PageShell>
-  )
 }
 
 interface EnrollmentLinkProblemProps {
@@ -126,18 +80,11 @@ function EnrollmentLinkProblem({
   switch (outcome.kind) {
     case 'wrong_account':
       return (
-        <PageShell>
-          <SourceCompletion kind='enrollment' id={token} error='unavailable' />
-          <div className='au:my-auto au:py-16 au:text-center'>
-            <AuthHeader
-              title='Wrong account'
-              description={`You’re signed in as ${signedInEmail}. This link is for ${outcome.maskedEmail}.`}
-            />
-            <div className='au:mt-6 au:flex au:justify-center'>
-              <SwitchAccount returnTo={callbackUrl} />
-            </div>
-          </div>
-        </PageShell>
+        <WrongAccount
+          token={token}
+          description={`You’re signed in as ${signedInEmail}. This link is for ${outcome.maskedEmail}.`}
+          callbackUrl={callbackUrl}
+        />
       )
     case 'revoked':
       return (
@@ -202,6 +149,7 @@ const OAUTH_MESSAGES = {
   configuration_changed: 'This credential option changed. Reload the page and try again.',
   unavailable: 'Account authorization is temporarily unavailable. Please try again.',
   failed: 'Account authorization did not complete. Please try again.',
+  other_option: 'This link only connects the account shown here.',
 } as const
 
 function getSearchParam(
@@ -269,18 +217,20 @@ export default async function CredentialGroupEnrollmentPage({
   if (!principal) return explainLinkProblem()
   const returnTo = getSearchParam(resolvedSearchParams, 'returnTo')
   const returnToSearch = returnTo === 'search'
-  const focusedReturnTo =
+  const requestedReturnTo =
     returnTo === 'search' || returnTo === 'accounts' || returnTo === 'connect'
       ? returnTo
       : undefined
-  const focused = focusedReturnTo !== undefined
   const requestedOptionId = resolvedSearchParams.optionId
-  const focusedOptionId =
+  const requestedFocusOptionId =
     typeof requestedOptionId === 'string' && requestedOptionId.length <= 128
       ? requestedOptionId
       : ''
   const enrollmentResult = await readPublicCredentialGroupEnrollment
-    .execute({ principal, input: focused ? { optionId: focusedOptionId } : {} })
+    .execute({
+      principal,
+      input: requestedReturnTo ? { optionId: requestedFocusOptionId } : {},
+    })
     .catch((error: unknown) => {
       if (error instanceof CredentialGroupEnrollmentError)
         return { enrollment: null, enrollmentError: error.message }
@@ -293,6 +243,11 @@ export default async function CredentialGroupEnrollmentPage({
   if ('enrollmentError' in enrollmentResult)
     return explainLinkProblem(enrollmentResult.enrollmentError)
   const { enrollment } = enrollmentResult
+  /** A link limited to one option is focused on it whatever the query says; the server enforces it. */
+  const linkOptionId = 'focusOptionId' in enrollmentResult ? enrollmentResult.focusOptionId : null
+  const focusedReturnTo = linkOptionId ? (requestedReturnTo ?? 'connect') : requestedReturnTo
+  const focused = focusedReturnTo !== undefined
+  const focusedOptionId = linkOptionId ?? requestedFocusOptionId
   const canReturnToSearch =
     returnToSearch &&
     ('canSearch' in enrollmentResult ? enrollmentResult.canSearch : !principal.organizationId)

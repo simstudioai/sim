@@ -7,7 +7,10 @@ import { parseRequest } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { authenticateCredentialGroupEnrollment } from '@/lib/credential-groups/application/enrollment-auth'
 import { startPublicCredentialGroupOAuth } from '@/lib/credential-groups/application/public-enrollment'
-import { CredentialGroupOAuthError } from '@/lib/credential-groups/provider-adapter'
+import {
+  CredentialGroupLinkFocusError,
+  CredentialGroupOAuthError,
+} from '@/lib/credential-groups/provider-adapter'
 import {
   enforceCredentialGroupEnrollmentOAuthRateLimit,
   enforcePublicCredentialGroupOAuthStartIpRateLimit,
@@ -67,6 +70,8 @@ export const GET = withRouteHandler(
       response.headers.set('Referrer-Policy', 'no-referrer')
       return response
     } catch (error) {
+      if (error instanceof CredentialGroupLinkFocusError)
+        return createCredentialGroupEnrollmentRedirect(token, { ...focus, oauth: 'other_option' })
       logger.error('Failed to start managed OAuth authorization', {
         error: getErrorMessage(error),
       })
