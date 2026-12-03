@@ -18,7 +18,9 @@ done
 
 if ! bunx --no-install playwright install-deps --dry-run "${browsers[@]}"; then
   for attempt in $(seq "$DEPS_ATTEMPTS"); do
-    if timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" \
+    # Run as root so playwright starts apt directly: under playwright's own sudo, apt runs as root
+    # beyond this user's timeout, and a stalled one outlives the attempt holding apt's lock.
+    if sudo env "PATH=$PATH" timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" \
       bunx --no-install playwright install-deps "${browsers[@]}"; then
       break
     fi
@@ -28,7 +30,7 @@ if ! bunx --no-install playwright install-deps --dry-run "${browsers[@]}"; then
     fi
     echo "Browser system package install attempt $attempt failed or stalled; retrying." >&2
     # An attempt cut off while dpkg was unpacking leaves it interrupted, which blocks the retry.
-    if ! timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" sudo dpkg --configure -a; then
+    if ! sudo timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" dpkg --configure -a; then
       echo "Browser system package recovery failed or stalled; retrying anyway." >&2
     fi
   done
