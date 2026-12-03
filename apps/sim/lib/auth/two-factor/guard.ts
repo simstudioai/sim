@@ -19,6 +19,7 @@ import {
   TWO_FACTOR_ISSUER,
   TWO_FACTOR_PAGE_PATH,
   TWO_FACTOR_REQUIRED_BY_ORGANIZATION_ERROR_CODE,
+  TWO_FACTOR_REQUIRED_BY_ORGANIZATION_MESSAGE,
   TWO_FACTOR_REQUIRED_ERROR_CODE,
   TWO_FACTOR_REQUIRED_MESSAGE,
   TWO_FACTOR_SETUP_INCOMPLETE_ERROR_CODE,
@@ -609,7 +610,7 @@ export function twoFactorGuardPlugin() {
             if (ctx.path === '/two-factor/disable' && state.required) {
               throw new APIError('FORBIDDEN', {
                 code: TWO_FACTOR_REQUIRED_BY_ORGANIZATION_ERROR_CODE,
-                message: 'Your organization requires two-factor authentication.',
+                message: TWO_FACTOR_REQUIRED_BY_ORGANIZATION_MESSAGE,
               })
             }
             if (!state.enabled) {

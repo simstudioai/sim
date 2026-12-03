@@ -125,6 +125,9 @@ export const TWO_FACTOR_SETUP_REQUIRED_MESSAGE =
 /** Turning two-factor off, refused because the member's organization requires it. */
 export const TWO_FACTOR_REQUIRED_BY_ORGANIZATION_ERROR_CODE = 'TWO_FACTOR_REQUIRED_BY_ORGANIZATION'
 
+export const TWO_FACTOR_REQUIRED_BY_ORGANIZATION_MESSAGE =
+  'Your organization requires two-factor authentication.'
+
 /** A backup code offered before a required enrollment proved the authenticator app. */
 export const TWO_FACTOR_SETUP_INCOMPLETE_ERROR_CODE = 'TWO_FACTOR_SETUP_INCOMPLETE'
 
