@@ -34,10 +34,12 @@ import {
   ScheduleDisabledEmail,
   type SubprocessorChange,
   SubprocessorChangeEmail,
+  TriggerDisabledEmail,
 } from '@/components/emails/notifications'
 import { HelpConfirmationEmail } from '@/components/emails/support'
 import type { UpgradeReason } from '@/lib/billing/upgrade-reasons'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import type { WebhookDisableReason } from '@/lib/webhooks/polling/disable-reasons'
 import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 
 interface WorkspaceInvitation {
@@ -175,6 +177,16 @@ export async function renderScheduleDisabledEmail(params: {
   manageLink?: string
 }): Promise<string> {
   return await render(ScheduleDisabledEmail(params))
+}
+
+export async function renderTriggerDisabledEmail(params: {
+  recipientName?: string
+  workflowName?: string
+  reason: WebhookDisableReason
+  failedCount?: number
+  manageLink?: string
+}): Promise<string> {
+  return await render(TriggerDisabledEmail(params))
 }
 
 export async function renderDeprecatedModelEmail(params: {

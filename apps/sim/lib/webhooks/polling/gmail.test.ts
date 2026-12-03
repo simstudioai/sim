@@ -29,6 +29,7 @@ const {
   mockUpdateWebhookProviderConfig: mockUpdateConfig,
   mockResolveOAuthCredential,
   mockMarkWebhookFailed,
+  mockRecordPollSourceFailure,
 } = webhooksPollingUtilsMockFns
 const mockProcessEvent = webhooksProcessorMockFns.mockProcessPolledWebhookEvent
 
@@ -360,5 +361,29 @@ describe('gmailPollingHandler admission refusal', () => {
     await expect(gmailPollingHandler.pollWebhook(context({}))).resolves.toBe('success')
 
     expect(mockUpdateConfig).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('gmailPollingHandler source failure', () => {
+  it('backs off a poll Gmail could not answer instead of counting every tick toward the auto-disable', async () => {
+    const outage = new Error('Gmail API error: 503 Service Unavailable')
+    mockResolveOAuthCredential.mockResolvedValue('access-token')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw outage
+      })
+    )
+
+    await expect(gmailPollingHandler.pollWebhook(context({}))).resolves.toBe('failure')
+
+    expect(mockRecordPollSourceFailure).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'gmail-webhook' }),
+      expect.any(Number),
+      outage,
+      expect.any(String),
+      expect.anything()
+    )
+    expect(mockMarkWebhookFailed).not.toHaveBeenCalled()
   })
 })
