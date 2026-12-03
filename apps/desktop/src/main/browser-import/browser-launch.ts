@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { app } from 'electron'
+import type { BrowserSource } from '@/main/browser-import/browser-sources'
 
 const execFileAsync = promisify(execFile)
 
@@ -28,20 +29,22 @@ export async function defaultBrowserBundleId(): Promise<string | null> {
 }
 
 /**
- * Opens `url` in one profile of an installed Chromium-family browser.
+ * Opens `url` in one profile of an installed Chromium-family browser, or in
+ * the browser's frontmost profile when it cannot be told which.
  *
  * `-n` launches a fresh instance whose command line Chromium's process
  * singleton forwards to the running browser; without it a running browser
- * drops `--args` and opens the page in whichever profile was last active.
+ * drops `--args` and opens the page in whichever profile was last active. A
+ * single-instance app shell (Arc, Dia) gets neither: a second instance is
+ * refused, so the running one is just handed the page.
  */
 export async function openInBrowserProfile(
-  bundleId: string,
+  source: Pick<BrowserSource, 'bundleId' | 'opensChosenProfile'>,
   profileDirectory: string,
   url: string
 ): Promise<void> {
-  await execFileAsync(
-    '/usr/bin/open',
-    ['-n', '-b', bundleId, '--args', `--profile-directory=${profileDirectory}`, url],
-    { timeout: OPEN_TIMEOUT_MS }
-  )
+  const args = source.opensChosenProfile
+    ? ['-n', '-b', source.bundleId, '--args', `--profile-directory=${profileDirectory}`, url]
+    : ['-b', source.bundleId, url]
+  await execFileAsync('/usr/bin/open', args, { timeout: OPEN_TIMEOUT_MS })
 }

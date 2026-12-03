@@ -449,6 +449,13 @@ export interface BrowserImportProfile {
   browserLabel: string
   /** The profile on its own, e.g. `Microtrades` or `Default`. */
   profileLabel: string
+  /**
+   * False for a browser that opens a handed-off page in whichever of its
+   * profiles is in front (Arc, Dia), so a sign-in cannot be sent to one
+   * profile and is offered once per browser. Absent on older shells, which
+   * always open the chosen profile.
+   */
+  opensChosenProfile?: boolean
 }
 
 /**
@@ -549,7 +556,7 @@ interface SimDesktopBrowserImportApi {
    */
   continueSignIn?(profileId: string, scopeId: string): Promise<BrowserContinueSignInResult>
   /** Imports the chat's pending sign-in back. @see continueSignIn */
-  bringSignInBack?(scopeId: string): Promise<BrowserImportResult>
+  bringSignInBack?(scopeId: string): Promise<BrowserBringBackResult>
   /** Drops the chat's pending sign-in. @see continueSignIn */
   cancelSignIn?(scopeId: string): Promise<void>
   /** The chat's pending sign-in, so a remounted panel can keep offering to bring it back. */
@@ -569,6 +576,22 @@ export interface BrowserPendingSignIn {
   site: string
   /** The browser it was continued in, e.g. `Chrome`. */
   browserLabel: string
+  /**
+   * True once a bring-back has imported the site. The handoff stays pending
+   * until the user is done, so a sign-in the browser saved after an early
+   * bring-back can still be brought back again. Absent on older shells.
+   */
+  broughtBack?: boolean
+}
+
+/**
+ * A bring-back's import outcome. `retired` is true when a cancel, a newer
+ * continue, or sign-out ended the handoff while it was being brought back:
+ * nothing was written and the result should be ignored. Shells that keep the
+ * handoff pending after a bring-back always set it; older shells omit it.
+ */
+export interface BrowserBringBackResult extends BrowserImportResult {
+  retired?: boolean
 }
 
 /**

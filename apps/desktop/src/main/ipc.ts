@@ -10,6 +10,7 @@ import {
   isCurrentBrowserToolName,
 } from '@sim/browser-protocol'
 import {
+  type BrowserBringBackResult,
   ComputerUseError,
   type ComputerUseToolFailure,
   type DesktopExecutorDevice,
@@ -113,6 +114,12 @@ const logger = createLogger('DesktopIpc')
 /** Workspace/chat ids are opaque tokens; anything else never reaches a URL. */
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 const TERMINAL_WRITE_CHUNK_CHARACTERS = 64 * 1024
+const BRING_BACK_DENIED: BrowserBringBackResult = {
+  cookiesImported: 0,
+  cookiesSkipped: 0,
+  error: 'unknown',
+  retired: false,
+}
 
 function writeTerminalText(
   terminal: TerminalRegistry,
@@ -1568,18 +1575,26 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     // Imports the chat's pending sign-in, then reopens the handed-off page
     // through the omnibox's navigation path, or in a new tab if it was closed.
+    // The handoff stays pending, so a later bring-back reopens it again.
     'browser-import:bring-sign-in-back': {
       kind: 'invoke',
       gate: 'app-origin',
       requires: 'browser',
       passSender: true,
       needsUserActivation: true,
-      denied: { cookiesImported: 0, cookiesSkipped: 0, error: 'unknown' },
+      denied: BRING_BACK_DENIED,
       handler: async (sender, rawScope) => {
-        const scopeId = activeRendererScope(browserScopeBySender, sender as WebContents, rawScope)
-        if (!scopeId) return { cookiesImported: 0, cookiesSkipped: 0, error: 'unknown' }
-        const { result, handoff, current } = await bringSignInBack(scopeId)
-        if (!handoff || !current || result.cookiesImported === 0) return result
+        const requestScopeId = activeRendererScope(
+          browserScopeBySender,
+          sender as WebContents,
+          rawScope
+        )
+        if (!requestScopeId) {
+          return BRING_BACK_DENIED
+        }
+        // The chat's id may have migrated while the import ran; reopen in the one it has now.
+        const { result, handoff, scopeId } = await bringSignInBack(requestScopeId)
+        if (!handoff || !scopeId || result.cookiesImported === 0) return result
         const tabOpen = withBrowserScope(scopeId, () =>
           peekTabsState().tabs.some(({ tabId }) => tabId === handoff.tabId)
         )

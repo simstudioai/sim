@@ -83,7 +83,7 @@ test.describe('continue a sign-in in another browser', () => {
       pending: null,
       profiles: [],
       continued: { error: 'unknown' },
-      broughtBack: { cookiesImported: 0, cookiesSkipped: 0, error: 'unknown' },
+      broughtBack: { cookiesImported: 0, cookiesSkipped: 0, error: 'unknown', retired: false },
     })
   })
 
@@ -108,6 +108,6 @@ test.describe('continue a sign-in in another browser', () => {
     await page.locator('#back').click()
     await expect
       .poll(() => read('broughtBack'))
-      .toEqual({ cookiesImported: 0, cookiesSkipped: 0, error: 'unknown' })
+      .toEqual({ cookiesImported: 0, cookiesSkipped: 0, error: 'unknown', retired: false })
   })
 })
