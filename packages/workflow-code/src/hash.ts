@@ -8,6 +8,18 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { compareStrings } from '@sim/utils/string'
 
+/**
+ * `JSON.stringify(key)` without the call for the common key: printable ASCII with no `"` or `\`
+ * quotes as itself. Anything else (controls, non-ASCII, lone surrogates) takes the exact path.
+ */
+function quoteKey(key: string): string {
+  for (let index = 0; index < key.length; index++) {
+    const code = key.charCodeAt(index)
+    if (code < 0x20 || code > 0x7e || code === 0x22 || code === 0x5c) return JSON.stringify(key)
+  }
+  return `"${key}"`
+}
+
 function serialize(value: unknown, ancestors: Set<object>): string {
   if (value === null) return 'null'
   switch (typeof value) {
@@ -27,12 +39,12 @@ function serialize(value: unknown, ancestors: Set<object>): string {
   ancestors.add(value)
   let text: string
   if (Array.isArray(value)) {
-    const items: string[] = []
+    const items = new Array<string>(value.length)
     // Indexed, not `map`: `map` skips a hole, which would hash `[,]` as `[]`.
     for (let index = 0; index < value.length; index++) {
       const item: unknown = value[index]
       if (item === undefined) throw new TypeError('Cannot hash undefined inside an array')
-      items.push(serialize(item, ancestors))
+      items[index] = serialize(item, ancestors)
     }
     text = `[${items.join(',')}]`
   } else {
@@ -40,11 +52,12 @@ function serialize(value: unknown, ancestors: Set<object>): string {
     if (prototype !== Object.prototype && prototype !== null) {
       throw new TypeError('Cannot hash a non-plain object')
     }
-    const entries: Array<[string, unknown]> = Object.entries(value)
-    entries.sort(([a], [b]) => compareStrings(a, b))
+    const record = value as Record<string, unknown>
+    const keys = Object.keys(record).sort(compareStrings)
     const fields: string[] = []
-    for (const [key, field] of entries) {
-      if (field !== undefined) fields.push(`${JSON.stringify(key)}:${serialize(field, ancestors)}`)
+    for (const key of keys) {
+      const field = record[key]
+      if (field !== undefined) fields.push(`${quoteKey(key)}:${serialize(field, ancestors)}`)
     }
     text = `{${fields.join(',')}}`
   }
