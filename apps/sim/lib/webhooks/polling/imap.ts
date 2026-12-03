@@ -17,6 +17,7 @@ import {
   type PollWebhookContext,
 } from '@/lib/webhooks/polling/types'
 import {
+  holdsCursorPastCompletedItems,
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
@@ -607,6 +608,7 @@ async function processEmails(
         )
         processedCount++
       } catch (error) {
+        if (holdsCursorPastCompletedItems(error)) throw error
         if (isUncountedPollFailure(error) && processedCount === 0) throw error
         logger.error(`Error processing email ${email.uid}`)
         failedCount++

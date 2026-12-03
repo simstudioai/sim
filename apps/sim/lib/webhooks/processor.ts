@@ -89,6 +89,9 @@ export interface WebhookPreprocessingResult {
   transientAdmissionFailure?: TransientAdmissionFailure
   /** Set when the refusal holds until billing or account state changes; see `lib/core/admission/rejection`. */
   admissionRejectionCode?: string
+  /** The preprocessing error's own code and retry verdict, for a poller to classify the refusal. */
+  errorCode?: string
+  retryable?: boolean
   actorUserId?: string
   billingAttribution?: BillingAttributionSnapshot
   executionId?: string
@@ -706,6 +709,8 @@ export async function checkWebhookPreprocessing(
             : formatProviderErrorResponse(foundWebhook, error.message, error.statusCode),
         ...(transientAdmissionFailure ? { transientAdmissionFailure } : {}),
         ...(admissionRejectionCode ? { admissionRejectionCode } : {}),
+        ...(error.code ? { errorCode: error.code } : {}),
+        ...(error.retryable !== undefined ? { retryable: error.retryable } : {}),
       }
     }
 
@@ -1106,12 +1111,12 @@ export async function processPolledWebhookEvent(
         success: false,
         error: errorMessage,
         statusCode,
+        ...(preprocessResult.errorCode ? { code: preprocessResult.errorCode } : {}),
+        ...(preprocessResult.retryable !== undefined
+          ? { retryable: preprocessResult.retryable }
+          : {}),
         ...(preprocessResult.transientAdmissionFailure
-          ? {
-              code: preprocessResult.transientAdmissionFailure.code,
-              retryable: preprocessResult.transientAdmissionFailure.retryable,
-              retryAfterSeconds: preprocessResult.transientAdmissionFailure.retryAfterSeconds,
-            }
+          ? { retryAfterSeconds: preprocessResult.transientAdmissionFailure.retryAfterSeconds }
           : {}),
       }
     }

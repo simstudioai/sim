@@ -6,6 +6,7 @@ import { toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { and, eq, isNull, ne, or, sql } from 'drizzle-orm'
 import { getDeterministicAdmissionRejectionCode } from '@/lib/core/admission/rejection'
+import { isReservationHeadroomDenial } from '@/lib/core/admission/transient-failure'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import {
   getOAuthToken,
@@ -43,33 +44,64 @@ export function isPollBackedOff(providerConfig: unknown, now: number): boolean {
 }
 
 /**
- * Stops a poller's batch when execution admission refused an item for a reason
- * that holds until a person acts (`lib/core/admission/rejection`). Thrown from
- * inside the item's idempotency callback, so the refused item is not recorded as
- * processed. A poller rethrows it out of its batch only while no item in the
- * batch has completed, then returns `skipped` without advancing its cursor or
- * counting a failure. Once an item has completed, the refusal is handled as an
- * ordinary item failure, so the poller saves the completed work exactly as before.
+ * Stops a poller's batch when execution admission refused an item. The refusal
+ * says nothing about the item, so it must be delivered once admission lets it
+ * through. Thrown from inside the item's idempotency callback, so the refused
+ * item is not recorded as processed; the poller returns `skipped` without
+ * counting a failure. `clearsOnItsOwn` is false for a refusal that holds until a
+ * person acts (`lib/core/admission/rejection`), which can outlast the duplicate
+ * checks of items completed before it.
  */
 export class PollAdmissionRefusedError extends Error {
-  constructor(result: Pick<PolledWebhookEventResult, 'statusCode' | 'error'>) {
+  readonly clearsOnItsOwn: boolean
+
+  constructor(
+    result: Pick<PolledWebhookEventResult, 'statusCode' | 'error'>,
+    clearsOnItsOwn: boolean
+  ) {
     super(`Execution admission refused (${result.statusCode}): ${result.error}`)
     this.name = 'PollAdmissionRefusedError'
+    this.clearsOnItsOwn = clearsOnItsOwn
   }
 }
 
-/** Throws {@link PollAdmissionRefusedError} when a polled event was refused deterministically. */
+/**
+ * Throws {@link PollAdmissionRefusedError} when execution admission refused a polled event: for a
+ * reason that holds until a person acts, or for capacity that frees up on its own (a refusal
+ * marked `retryable`, or base-charge headroom held by runs in flight).
+ */
 export function throwIfAdmissionRefused(result: PolledWebhookEventResult): void {
-  if (getDeterministicAdmissionRejectionCode(result)) throw new PollAdmissionRefusedError(result)
+  if (getDeterministicAdmissionRejectionCode(result) !== undefined) {
+    throw new PollAdmissionRefusedError(result, false)
+  }
+  const clearsOnItsOwn =
+    result.retryable === true ||
+    (result.statusCode !== undefined &&
+      isReservationHeadroomDenial({ statusCode: result.statusCode, code: result.code }))
+  if (clearsOnItsOwn) throw new PollAdmissionRefusedError(result, true)
 }
 
 /**
  * Whether a poll stopped by `error` is stopped by something that is not the webhook's fault: an
  * execution admission refusal ({@link PollAdmissionRefusedError}) or an outage of Sim's own egress
- * route. A poller rethrows it out of its batch while no item has completed, as it does a refusal.
+ * route.
  */
 export function isUncountedPollFailure(error: unknown): boolean {
   return error instanceof PollAdmissionRefusedError || isUnavailableFailure(error)
+}
+
+/**
+ * Whether a poller whose cursor moves past what it fetched should stop its batch on `error` even
+ * after earlier items completed, leaving its cursor for the next poll. Only for a stop that clears
+ * within minutes: the completed items' duplicate checks then still hold when the next poll fetches
+ * them again. A refusal that holds until a person acts can outlast those checks, so after a
+ * completed item it is counted as an item failure instead.
+ */
+export function holdsCursorPastCompletedItems(error: unknown): boolean {
+  return (
+    isUnavailableFailure(error) ||
+    (error instanceof PollAdmissionRefusedError && error.clearsOnItsOwn)
+  )
 }
 
 /**

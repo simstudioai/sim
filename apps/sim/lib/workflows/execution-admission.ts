@@ -64,6 +64,8 @@ const TARGET_RESERVATION_DENIAL_MESSAGE = {
   payer_concurrency: 'Target workspace execution concurrency is currently exhausted',
   payer_headroom: 'Target workspace payer usage headroom is currently exhausted',
   member_headroom: 'Target workspace member usage headroom is currently exhausted',
+  payer_limit_reached: 'Target workspace payer usage limit is reached',
+  member_limit_reached: 'Target workspace member usage limit is reached',
 } as const satisfies Record<ReservationDenialReason, string>
 
 export async function prepareWorkflowExecutionAdmission(
