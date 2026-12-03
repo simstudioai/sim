@@ -6,3 +6,4 @@ export {
   SubprocessorChangeEmail,
   type SubprocessorChangeType,
 } from './subprocessor-change-email'
+export { TriggerDisabledEmail } from './trigger-disabled-email'

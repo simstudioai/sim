@@ -12,6 +12,7 @@ import {
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
+  recordPollSourceFailure,
   resolveOAuthCredential,
   skipUncountedPollFailure,
   throwIfAdmissionRefused,
@@ -200,6 +201,7 @@ export const hubspotPollingHandler: PollingProviderHandler = {
   async pollWebhook(ctx: PollWebhookContext): Promise<PollOutcome> {
     const { webhookData, requestId, logger } = ctx
     const webhookId = webhookData.id
+    const pollStartedAt = Date.now()
 
     try {
       const accessToken = await resolveOAuthCredential(webhookData, 'hubspot', requestId)
@@ -212,8 +214,13 @@ export const hubspotPollingHandler: PollingProviderHandler = {
     } catch (error) {
       const skipped = skipUncountedPollFailure(error, logger, webhookId)
       if (skipped) return skipped
-      logger.error(`Error processing HubSpot webhook ${webhookId}:`, error)
-      await markWebhookFailed(webhookId, logger)
+      await recordPollSourceFailure(
+        webhookData,
+        pollStartedAt,
+        error,
+        `Error processing HubSpot webhook ${webhookId}:`,
+        logger
+      )
       return 'failure'
     }
   },

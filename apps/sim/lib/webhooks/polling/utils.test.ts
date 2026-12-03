@@ -1,5 +1,5 @@
-import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
-import { authOAuthUtilsMock } from '@sim/testing/mocks/auth-oauth-utils.mock'
+import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
+import { authOAuthUtilsMock, authOAuthUtilsMockFns } from '@sim/testing/mocks/auth-oauth-utils.mock'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/oauth/credential-service', () => authOAuthUtilsMock)
@@ -7,6 +7,7 @@ vi.mock('@/triggers/constants', () => ({ MAX_CONSECUTIVE_FAILURES: 5 }))
 
 import { sql } from 'drizzle-orm'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
+import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import {
   holdsCursorPastCompletedItems,
   isPollBackedOff,
@@ -14,6 +15,7 @@ import {
   PollFetchError,
   readPollRetryAfterMs,
   recordPollSourceFailure,
+  resolveOAuthCredential,
   skipUncountedPollFailure,
   throwIfAdmissionRefused,
   updateWebhookProviderConfig,
@@ -211,5 +213,34 @@ describe('throwIfAdmissionRefused', () => {
     expect(() =>
       throwIfAdmissionRefused({ success: false, error: 'failed', ...result })
     ).not.toThrow()
+  })
+})
+
+describe('resolveOAuthCredential', () => {
+  const revoked = new CredentialRevokedError('The google credential was revoked by the provider')
+
+  it('surfaces a revoked credential to the poll instead of a generic token failure', async () => {
+    authOAuthUtilsMockFns.mockResolveOAuthAccountId.mockResolvedValue({
+      accountId: 'account-1',
+      credentialType: 'oauth',
+    })
+    queueTableRows(schemaMock.account, [{ id: 'account-1', userId: 'owner-1' }])
+    authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded.mockRejectedValue(revoked)
+
+    await expect(
+      resolveOAuthCredential(
+        { id: 'wh-1', providerConfig: { credentialId: 'credential-1' } } as never,
+        'google-email',
+        'request-1'
+      )
+    ).rejects.toBe(revoked)
+    expect(authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded).toHaveBeenCalledWith(
+      'account-1',
+      'owner-1',
+      'request-1',
+      undefined,
+      undefined,
+      { throwIfRevoked: true }
+    )
   })
 })

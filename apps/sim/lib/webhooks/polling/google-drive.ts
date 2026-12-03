@@ -13,6 +13,9 @@ import {
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
+  PollFetchError,
+  readPollRetryAfterMs,
+  recordPollSourceFailure,
   resolveOAuthCredential,
   skipUncountedPollFailure,
   throwIfAdmissionRefused,
@@ -90,6 +93,7 @@ export const googleDrivePollingHandler: PollingProviderHandler = {
   async pollWebhook(ctx: PollWebhookContext): Promise<PollOutcome> {
     const { webhookData, workflowData, requestId, logger } = ctx
     const webhookId = webhookData.id
+    const pollStartedAt = Date.now()
 
     try {
       const accessToken = await resolveOAuthCredential(webhookData, 'google-drive', requestId)
@@ -176,15 +180,13 @@ export const googleDrivePollingHandler: PollingProviderHandler = {
         logger.warn(`Drive page token invalid for webhook ${webhookId}, re-seeding on next poll`)
         return 'success'
       }
-      if (error instanceof Error && error.name === 'DriveRateLimitError') {
-        await markWebhookSuccess(webhookId, logger)
-        logger.warn(
-          `Drive API rate limited for webhook ${webhookId}, skipping to retry next poll cycle`
-        )
-        return 'success'
-      }
-      logger.error(`Error processing Google Drive webhook ${webhookId}:`, error)
-      await markWebhookFailed(webhookId, logger)
+      await recordPollSourceFailure(
+        webhookData,
+        pollStartedAt,
+        error,
+        `Error processing Google Drive webhook ${webhookId}:`,
+        logger
+      )
       return 'failure'
     }
   },
@@ -218,9 +220,11 @@ async function getStartPageToken(
     const status = response.status
     const errorData = await response.json().catch(() => ({}))
     if (status === 429 || isDriveRateLimitError(status, errorData)) {
-      const err = new Error(`Drive API rate limit (${status}): ${JSON.stringify(errorData)}`)
-      err.name = 'DriveRateLimitError'
-      throw err
+      throw new PollFetchError(
+        `Drive API rate limit (${status}): ${JSON.stringify(errorData)}`,
+        status,
+        readPollRetryAfterMs(response.headers.get('retry-after'), '')
+      )
     }
     throw new Error(
       `Failed to get Drive start page token: ${status} - ${JSON.stringify(errorData)}`
@@ -270,9 +274,11 @@ async function fetchChanges(
         throw err
       }
       if (status === 429 || isDriveRateLimitError(status, errorData)) {
-        const err = new Error(`Drive API rate limit (${status}): ${JSON.stringify(errorData)}`)
-        err.name = 'DriveRateLimitError'
-        throw err
+        throw new PollFetchError(
+          `Drive API rate limit (${status}): ${JSON.stringify(errorData)}`,
+          status,
+          readPollRetryAfterMs(response.headers.get('retry-after'), '')
+        )
       }
       throw new Error(`Failed to fetch Drive changes: ${status} - ${JSON.stringify(errorData)}`)
     }

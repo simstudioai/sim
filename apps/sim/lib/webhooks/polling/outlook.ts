@@ -16,6 +16,7 @@ import {
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
+  recordPollSourceFailure,
   resolveOAuthCredential,
   skipUncountedPollFailure,
   throwIfAdmissionRefused,
@@ -146,6 +147,7 @@ export const outlookPollingHandler: PollingProviderHandler = {
   async pollWebhook(ctx: PollWebhookContext): Promise<PollOutcome> {
     const { webhookData, workflowData, requestId, logger } = ctx
     const webhookId = webhookData.id
+    const pollStartedAt = Date.now()
 
     try {
       logger.info(`Processing Outlook webhook: ${webhookId}`)
@@ -199,8 +201,13 @@ export const outlookPollingHandler: PollingProviderHandler = {
     } catch (error) {
       const skipped = skipUncountedPollFailure(error, logger, webhookId)
       if (skipped) return skipped
-      logger.error(`Error processing Outlook webhook ${webhookId}:`, error)
-      await markWebhookFailed(webhookId, logger)
+      await recordPollSourceFailure(
+        webhookData,
+        pollStartedAt,
+        error,
+        `Error processing Outlook webhook ${webhookId}:`,
+        logger
+      )
       return 'failure'
     }
   },

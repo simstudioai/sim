@@ -132,6 +132,11 @@ export interface CredentialTokenResolutionOptions {
    * waiting on an OAuth refresh without cancelling the refresh other callers share.
    */
   signal?: AbortSignal
+  /**
+   * Throw {@link CredentialRevokedError} instead of returning `null` when the provider revoked the
+   * grant, for a caller that acts differently on a credential only its owner can restore.
+   */
+  throwIfRevoked?: boolean
 }
 
 function privateCredentialIdentity(namespace: string, value: string): string {
@@ -2085,7 +2090,12 @@ export async function resolveCredentialTokenBundle(
     logger.warn('OAuth access token expired and cannot be refreshed; reconnect the account')
     return null
   }
-  if (result.kind === 'failed') return null
+  if (result.kind === 'failed') {
+    if (options?.throwIfRevoked && result.outcome?.kind === 'revoked') {
+      throw revokedCredentialError(credential.providerId, result.outcome.errorCode)
+    }
+    return null
+  }
   if (!result.accessToken) {
     // We have no access token and either no refresh token or not eligible to refresh
     logger.error('Missing access token for credential', { requestId })
@@ -2152,10 +2162,14 @@ export async function refreshTokenIfNeeded(
     }
   }
   if (result.outcome?.kind === 'revoked') {
-    throw new CredentialRevokedError(
-      `The ${credential.providerId} credential was revoked by the provider (${result.outcome.errorCode}). Reconnect it to continue.`,
-      { providerId: credential.providerId, errorCode: result.outcome.errorCode }
-    )
+    throw revokedCredentialError(credential.providerId, result.outcome.errorCode)
   }
   throw new Error('Failed to refresh token')
+}
+
+function revokedCredentialError(providerId: string, errorCode: string): CredentialRevokedError {
+  return new CredentialRevokedError(
+    `The ${providerId} credential was revoked by the provider (${errorCode}). Reconnect it to continue.`,
+    { providerId, errorCode }
+  )
 }
