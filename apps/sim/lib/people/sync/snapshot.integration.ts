@@ -28,6 +28,7 @@ import {
   requestDirectorySync,
 } from '@/lib/people/sync/service'
 import { openDirectoryReader } from '@/lib/people/sync/snapshot'
+import { DIRECTORY_TEXT_MAX_LENGTH } from '@/lib/people/validation'
 import { readProvisionedProfiles } from '@/ee/scim/lib/repository/people-profiles'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
@@ -550,6 +551,14 @@ it('projects SCIM resource IDs, preferred names and employee-number managers eve
       managerEmail: manager.email.toLowerCase(),
     }),
   ])
+  // An oversized username is dropped, never shortened, so its prefix names nobody in an import or a sync.
+  await managerUserName(sql`repeat('m', ${DIRECTORY_TEXT_MAX_LENGTH + 10})`)
+  await managerValue(sql`to_jsonb(repeat('m', ${DIRECTORY_TEXT_MAX_LENGTH}))`)
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ unmatchedManagers: 1 })
+  const oversized = await db.transaction((tx) => readProvisionedProfiles(tx, organizationId, false))
+  expect(oversized.rows[0]?.managerEmail).toBe('(unavailable in this directory)')
+  await managerUserName(sql`${manager.email}`)
+  await managerValue(sql`'"E-7"'`)
   await db.delete(member).where(eq(member.id, workerMember))
 
   const locked = createDeferred<void>()
