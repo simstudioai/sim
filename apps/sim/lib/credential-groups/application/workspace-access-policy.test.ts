@@ -1,3 +1,4 @@
+import { validateOrganizationAccountPolicyDocument } from '@sim/db/credential-group-resource-policies'
 import { describe, expect, it } from 'vitest'
 import {
   buildOrganizationAccountAccessPolicy,
@@ -5,7 +6,10 @@ import {
   listOrganizationAccountWorkspaceIds,
   organizationAccountAccessPolicyCodec,
   organizationAccountPolicyAllowsWorkspace,
+  readWorkflowConnectionRequestPolicy,
+  withWorkflowConnectionRequestPolicy,
 } from '@/lib/credential-groups/application/workspace-access-policy'
+import type { ConnectionRequestPolicy } from '@/lib/credential-groups/connection-request-policy'
 import { organizationAccountWorkspaceGrantsSchema } from '@/lib/credential-groups/workspace-grants'
 
 describe('organization account workspace policy', () => {
@@ -153,7 +157,9 @@ describe('integration-specific organization grants', () => {
             ...policy,
             statements: [
               {
-                ...policy.statements.find((statement) => statement.condition),
+                ...policy.statements.find(
+                  (statement) => 'condition' in statement && statement.condition
+                ),
                 condition: { StringEquals: { 'credential_group:CredentialType': types } },
               },
             ],
@@ -165,8 +171,12 @@ describe('integration-specific organization grants', () => {
   })
 
   it('rejects ambiguous overlapping or duplicate statements', () => {
-    const selected = policy.statements.find((statement) => statement.condition)!
-    const unrestricted = policy.statements.find((statement) => !statement.condition)!
+    const selected = policy.statements.find(
+      (statement) => 'condition' in statement && statement.condition
+    )!
+    const unrestricted = policy.statements.find(
+      (statement) => !('condition' in statement && statement.condition)
+    )!
     for (const statements of [
       [selected, selected],
       [selected, { ...unrestricted, principals: selected.principals }],
@@ -179,5 +189,71 @@ describe('integration-specific organization grants', () => {
         )
       ).toThrow()
     }
+  })
+})
+
+describe('workflow connection request statement', () => {
+  const expected = { type: 'credential_group' as const, id: 'group-1' }
+  const requests: ConnectionRequestPolicy = {
+    enabled: true,
+    workspaces: { mode: 'selected', workspaceIds: ['workspace-requests'] },
+    emailDomains: ['example.com'],
+    providers: ['google-drive'],
+    dailyLimit: 50,
+    sendEmail: true,
+  }
+  const grants = [{ workspaceId: 'workspace-1', access: { mode: 'all' as const } }]
+
+  it('parses a version 2 document saved before requests existed, with requests off', () => {
+    const stored = {
+      version: 2,
+      resource: { type: 'credential_group', id: 'group-1' },
+      statements: [
+        {
+          sid: 'WorkspaceCredentialAccess',
+          effect: 'allow',
+          actions: ['credential_groups.credentials.use'],
+          principals: [{ type: 'workspace', workspaceId: 'workspace-1' }],
+        },
+      ],
+    }
+    const document = organizationAccountAccessPolicyCodec.parse(stored, expected)
+    expect(readWorkflowConnectionRequestPolicy(document)).toBeNull()
+    expect(listOrganizationAccountWorkspaceGrants(document)).toEqual(grants)
+  })
+
+  it('round-trips the policy without granting its workspaces credential use', () => {
+    const document = organizationAccountAccessPolicyCodec.parse(
+      buildOrganizationAccountAccessPolicy('group-1', grants, requests),
+      expected
+    )
+    expect(readWorkflowConnectionRequestPolicy(document)).toEqual(requests)
+    expect(listOrganizationAccountWorkspaceGrants(document)).toEqual(grants)
+    expect(listOrganizationAccountWorkspaceIds(document)).toEqual(['workspace-1'])
+    expect(organizationAccountPolicyAllowsWorkspace(document, 'workspace-requests')).toBe(false)
+    expect(organizationAccountPolicyAllowsWorkspace(document, 'workspace-1')).toBe(true)
+    expect(
+      readWorkflowConnectionRequestPolicy(withWorkflowConnectionRequestPolicy(document, null))
+    ).toBeNull()
+  })
+
+  it('is accepted by the database policy validator', () => {
+    for (const workspaces of [requests.workspaces, { mode: 'all' as const }])
+      expect(() =>
+        validateOrganizationAccountPolicyDocument(
+          buildOrganizationAccountAccessPolicy('group-1', grants, { ...requests, workspaces }),
+          'group-1'
+        )
+      ).not.toThrow()
+  })
+
+  it('rejects wildcard domains, an empty domain list, and an out-of-range daily limit', () => {
+    for (const invalid of [
+      { ...requests, emailDomains: ['*.example.com'] },
+      { ...requests, emailDomains: [] },
+      { ...requests, dailyLimit: 1001 },
+      { ...requests, dailyLimit: 0 },
+    ])
+      expect(() => buildOrganizationAccountAccessPolicy('group-1', grants, invalid)).toThrow()
   })
 })

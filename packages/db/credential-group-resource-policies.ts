@@ -10,6 +10,8 @@ const WORKFLOW_ACCESS_SID = 'WorkflowCredentialAccess'
 /** Statements the knowledge module writes for connectors crawling through an option. */
 const KNOWLEDGE_CONNECTOR_ACCESS_SID_PREFIX = 'KnowledgeConnectorCredentialAccess:'
 const CREDENTIAL_USE_ACTION = 'credential_groups.credentials.use'
+const CONNECTION_REQUEST_SID = 'WorkflowConnectionRequests'
+const CONNECTION_REQUEST_ACTION = 'credential_groups.connections.request'
 const ACTOR_OWNS_CREDENTIAL_CONDITION_KEY = 'credential_group:ActorOwnsCredential'
 const DEPLOYMENT_MODE_CONDITION_KEY = 'execution:WorkflowMode'
 
@@ -377,6 +379,13 @@ export function validateOrganizationAccountPolicyDocument(
   const selectedWorkspaces = new Set<string>()
   for (const value of document.statements) {
     const statement = requireRecord(value, 'Organization account workspace statement')
+    if (statement.sid === CONNECTION_REQUEST_SID) {
+      if (seenStatements.has(CONNECTION_REQUEST_SID))
+        throw new Error('Organization account policy repeats its connection request statement')
+      seenStatements.add(CONNECTION_REQUEST_SID)
+      validateConnectionRequestStatement(statement)
+      continue
+    }
     requireExactKeys(
       statement,
       [
@@ -440,6 +449,59 @@ export function validateOrganizationAccountPolicyDocument(
     throw new Error('Workspace has overlapping all and selected grants')
   if (new Set([...allWorkspaces, ...selectedWorkspaces]).size > 1000)
     throw new Error('Organization account policy supports at most 1000 workspaces')
+}
+
+/** The workflow connection request statement; the application owns its settings' finer rules. */
+function validateConnectionRequestStatement(statement: Record<string, unknown>): void {
+  requireExactKeys(
+    statement,
+    ['sid', 'effect', 'actions', 'principals', 'settings'],
+    'Organization account connection request statement'
+  )
+  if (
+    statement.effect !== 'allow' ||
+    !Array.isArray(statement.actions) ||
+    statement.actions.length !== 1 ||
+    statement.actions[0] !== CONNECTION_REQUEST_ACTION ||
+    !Array.isArray(statement.principals) ||
+    statement.principals.length > 1000
+  )
+    throw new Error('Organization account connection request statement is invalid')
+  let previous = ''
+  for (const value of statement.principals) {
+    const principal = requireRecord(value, 'Organization account connection request principal')
+    requireExactKeys(
+      principal,
+      ['type', 'workspaceId'],
+      'Organization account connection request principal'
+    )
+    const id = requireCanonicalId(principal.workspaceId, 'Organization account workspace ID')
+    if (principal.type !== 'workspace' || id <= previous)
+      throw new Error('Organization account workspace principals must be unique and sorted')
+    previous = id
+  }
+  const settings = requireRecord(statement.settings, 'Organization account connection request')
+  requireExactKeys(
+    settings,
+    ['enabled', 'emailDomains', 'providers', 'dailyLimit', 'sendEmail'],
+    'Organization account connection request'
+  )
+  const { dailyLimit } = settings
+  if (
+    typeof settings.enabled !== 'boolean' ||
+    typeof settings.sendEmail !== 'boolean' ||
+    typeof dailyLimit !== 'number' ||
+    !Number.isInteger(dailyLimit) ||
+    dailyLimit < 1 ||
+    dailyLimit > 1000 ||
+    !Array.isArray(settings.emailDomains) ||
+    settings.emailDomains.length < 1 ||
+    !settings.emailDomains.every((domain) => typeof domain === 'string') ||
+    !Array.isArray(settings.providers) ||
+    settings.providers.length < 1 ||
+    !settings.providers.every((provider) => typeof provider === 'string')
+  )
+    throw new Error('Organization account connection request settings are invalid')
 }
 
 function assertPage<T extends { id: string }>(

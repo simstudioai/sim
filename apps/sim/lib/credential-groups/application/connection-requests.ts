@@ -1,0 +1,250 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
+import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
+import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  credentialGroupDelegationPolicy,
+  requireCredentialGroupCurrentWorkflow,
+  requireCredentialGroupWorkflowActor,
+} from '@/lib/credential-groups/application/authorization'
+import { credentialGroupOperations } from '@/lib/credential-groups/application/operations'
+import {
+  type OrganizationAccountsWorkspaceContext,
+  requireOrganizationAccountsWorkspaceAccess,
+  resolveOrganizationAccountsWorkspaceContext,
+} from '@/lib/credential-groups/application/organization-workspace-access'
+import {
+  type OrganizationAccountAccessPolicy,
+  organizationAccountPolicyAllowsWorkspace,
+  readWorkflowConnectionRequestPolicy,
+} from '@/lib/credential-groups/application/workspace-access-policy'
+import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
+import {
+  ConnectionRequestDailyLimitError,
+  loadConnectionRequestGroup,
+  loadOrganizationAccountConnectionStatus,
+  type OrganizationAccountConnectionStatus,
+  recordCredentialGroupConnectionRequest,
+  sendConnectionRequestEmail,
+} from '@/lib/credential-groups/connection-requests'
+import {
+  getCredentialGroupProviderId,
+  isCredentialGroupProvider,
+} from '@/lib/credential-groups/providers'
+
+export interface OrganizationAccountConnectionInput {
+  workspaceId: string
+  email: string
+  /** Credential provider ID, as Find Organization Account takes it. */
+  providerId: string
+}
+
+export interface OrganizationAccountConnectionStatusResult {
+  status: OrganizationAccountConnectionStatus
+  connected: boolean
+  credentialId: string | null
+  provider: string
+  connectUrl: string
+}
+
+/** Identical for every person, so a workflow cannot tell invited, revoked, or connected apart. */
+interface OrganizationAccountConnectionRequestResult {
+  requested: true
+  connectUrl: string
+}
+
+function requireEmail(value: string): string {
+  const email = normalizeEmail(value)
+  if (!isValidEmailSyntax(email))
+    throw new OrchestrationError('validation', 'Email must be a valid address')
+  return email
+}
+
+/**
+ * Resolves the group options collecting this provider that the executing workspace may use,
+ * with the same errors List Organization Accounts gives for an inactive or disallowed provider.
+ */
+function requireAllowedProviderOptions(
+  context: OrganizationAccountsWorkspaceContext,
+  policy: OrganizationAccountAccessPolicy,
+  providerId: string
+) {
+  if (context.status !== 'active')
+    throw new OrchestrationError('conflict', 'Credential group is disabled')
+  const options = context.options.flatMap((option) =>
+    option.status === 'active' &&
+    isCredentialGroupProvider(option.provider) &&
+    getCredentialGroupProviderId(option.provider) === providerId
+      ? [{ ...option, provider: option.provider }]
+      : []
+  )
+  const [first] = options
+  if (!first)
+    throw new OrchestrationError(
+      'validation',
+      `Credential provider is not active in this group: ${providerId}`
+    )
+  const allowed = options.filter((option) =>
+    organizationAccountPolicyAllowsWorkspace(
+      policy,
+      context.workspaceId,
+      `oauth:${option.provider}`
+    )
+  )
+  if (!allowed.length)
+    throw new OrchestrationError(
+      'forbidden',
+      'This workspace is not allowed to use the requested credential provider'
+    )
+  return { options: allowed, label: first.label }
+}
+
+function requireWorkspacePolicy(context: OrganizationAccountsWorkspaceContext) {
+  const policy = context.workspaceAccessPolicy
+  if (!policy) throw new Error('Connection lookups require workspace policy authorization')
+  return policy
+}
+
+export const getOrganizationAccountConnectionStatus = defineAuthorizedWorkspaceUseCase({
+  operation: credentialGroupOperations.getConnectionStatus,
+  resolveContext: ({ input }: { input: OrganizationAccountConnectionInput }) =>
+    resolveOrganizationAccountsWorkspaceContext(input.workspaceId),
+  authorizationOptions: { delegation: credentialGroupDelegationPolicy },
+  async authorizeResource({ principal, context }) {
+    requireCredentialGroupWorkflowActor(principal)
+    context.workspaceAccessPolicy = await requireOrganizationAccountsWorkspaceAccess(context)
+  },
+  execute: async ({ input, context }): Promise<OrganizationAccountConnectionStatusResult> => {
+    const email = requireEmail(input.email)
+    const { options } = requireAllowedProviderOptions(
+      context,
+      requireWorkspacePolicy(context),
+      input.providerId
+    )
+    const [{ status, credentialId }, group] = await Promise.all([
+      loadOrganizationAccountConnectionStatus({
+        organizationId: context.organizationId,
+        credentialGroupId: context.credentialGroupId,
+        credentialGroupOptionIds: options.map((option) => option.id),
+        email,
+        providerId: input.providerId,
+      }),
+      loadConnectionRequestGroup(context.credentialGroupId),
+    ])
+    return {
+      status,
+      connected: status === 'connected',
+      credentialId,
+      provider: input.providerId,
+      connectUrl: buildCredentialGroupConnectUrl({
+        publicId: group.publicId,
+        provider: input.providerId,
+      }),
+    }
+  },
+})
+
+interface RecordedRequest extends OrganizationAccountConnectionRequestResult {
+  enrollmentId: string
+  created: boolean
+  workflowId: string
+  providerId: string
+}
+
+/**
+ * Asks a person to connect one integration on a workflow's behalf. Authority is the
+ * organization admin's connection request policy, checked here rather than through the
+ * operation's role: an actorless deployed run has no role to check. Policy refusals are the
+ * workflow author's configuration problem and say so; per-person outcomes all look the same.
+ */
+export const requestOrganizationAccountConnection = defineAuthorizedWorkspaceUseCase({
+  operation: credentialGroupOperations.requestConnection,
+  resolveContext: ({ input }: { input: OrganizationAccountConnectionInput }) =>
+    resolveOrganizationAccountsWorkspaceContext(input.workspaceId),
+  authorizationOptions: { delegation: credentialGroupDelegationPolicy },
+  async authorizeResource({ principal, context }) {
+    requireCredentialGroupWorkflowActor(principal)
+    context.workspaceAccessPolicy = await requireOrganizationAccountsWorkspaceAccess(context)
+  },
+  execute: async ({ principal, input, context }): Promise<RecordedRequest> => {
+    const { workflowId } = requireCredentialGroupCurrentWorkflow(principal)
+    const email = requireEmail(input.email)
+    const accessPolicy = requireWorkspacePolicy(context)
+    const requests = readWorkflowConnectionRequestPolicy(accessPolicy)
+    if (!requests?.enabled)
+      throw new OrchestrationError(
+        'forbidden',
+        'Workflow connection requests are turned off for this organization'
+      )
+    if (
+      requests.workspaces.mode === 'selected' &&
+      !requests.workspaces.workspaceIds.includes(context.workspaceId)
+    )
+      throw new OrchestrationError(
+        'forbidden',
+        'This workspace is not allowed to request connections'
+      )
+    const domain = email.slice(email.lastIndexOf('@') + 1)
+    if (!requests.emailDomains.includes(domain))
+      throw new OrchestrationError(
+        'forbidden',
+        `Connection requests are not allowed for ${domain} addresses`
+      )
+    if (!requests.providers.includes(input.providerId))
+      throw new OrchestrationError(
+        'forbidden',
+        `Connection requests are not allowed for ${input.providerId}`
+      )
+    const { label } = requireAllowedProviderOptions(context, accessPolicy, input.providerId)
+
+    const group = await loadConnectionRequestGroup(context.credentialGroupId)
+    const connectUrl = buildCredentialGroupConnectUrl({
+      publicId: group.publicId,
+      provider: input.providerId,
+    })
+    let recorded
+    try {
+      recorded = await recordCredentialGroupConnectionRequest({
+        credentialGroupId: context.credentialGroupId,
+        email,
+        workflowId,
+        dailyLimit: requests.dailyLimit,
+        sendEmail: requests.sendEmail,
+      })
+    } catch (error) {
+      if (error instanceof ConnectionRequestDailyLimitError)
+        throw new OrchestrationError('conflict', error.message)
+      throw error
+    }
+    if (recorded.notify)
+      await sendConnectionRequestEmail({
+        enrollmentId: recorded.enrollmentId,
+        email,
+        organizationName: group.organizationName,
+        credentialGroupName: group.groupName,
+        providerName: label,
+        connectUrl,
+      })
+    return {
+      requested: true,
+      connectUrl,
+      enrollmentId: recorded.enrollmentId,
+      created: recorded.created,
+      workflowId,
+      providerId: input.providerId,
+    }
+  },
+  projectAudit: ({ context, result }) => ({
+    action: AuditAction.CREDENTIAL_GROUP_UPDATED,
+    resourceType: AuditResourceType.CREDENTIAL_GROUP,
+    resourceId: context.credentialGroupId,
+    resourceName: context.name,
+    description: 'A workflow requested an account connection',
+    metadata: {
+      workflowId: result.workflowId,
+      providerId: result.providerId,
+      enrollmentId: result.enrollmentId,
+      created: result.created,
+    },
+  }),
+})

@@ -91,6 +91,13 @@ function requireConsistentWorkflowSubject(
   return subject
 }
 
+/** The workflow whose run holds this executor delegation, for attribution only. */
+export function requireCredentialGroupCurrentWorkflow(
+  principal: Principal
+): WorkflowExecutionAuthority {
+  return requireCurrentWorkflow(principal)
+}
+
 /**
  * Asserts the delegation still names the subject its run was minted for, without
  * requiring that subject to be a Sim user.

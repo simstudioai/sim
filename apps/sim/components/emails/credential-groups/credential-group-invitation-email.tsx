@@ -10,6 +10,11 @@ interface CredentialGroupInvitationEmailProps {
   credentialGroupName: string
   invitationLink: string
   searchProviderName?: string
+  /**
+   * Set when a workflow asked for one integration. The link is then the stable connect
+   * page, which signs the person in instead of expiring, so the footer says so.
+   */
+  requestedProviderName?: string
 }
 
 export function CredentialGroupInvitationEmail({
@@ -19,7 +24,9 @@ export function CredentialGroupInvitationEmail({
   credentialGroupName,
   invitationLink,
   searchProviderName,
+  requestedProviderName,
 }: CredentialGroupInvitationEmailProps) {
+  const providerName = searchProviderName ?? requestedProviderName
   return (
     <EmailLayout
       preview={
@@ -45,6 +52,11 @@ export function CredentialGroupInvitationEmail({
             to connect your {searchProviderName} account for Search in{' '}
             <strong>{workspaceName}</strong>.
           </>
+        ) : requestedProviderName ? (
+          <>
+            to connect your {requestedProviderName} account for <strong>{workspaceName}</strong> on
+            Sim.
+          </>
         ) : (
           <>
             to connect accounts for <strong>{credentialGroupName}</strong> in the{' '}
@@ -60,16 +72,18 @@ export function CredentialGroupInvitationEmail({
 
       <Link href={invitationLink} style={{ textDecoration: 'none' }}>
         <Text style={baseStyles.button}>
-          {searchProviderName ? `Connect ${searchProviderName}` : 'Connect Accounts'}
+          {providerName ? `Connect ${providerName}` : 'Connect Accounts'}
         </Text>
       </Link>
 
       <div style={baseStyles.divider} />
 
       <Text style={{ ...baseStyles.footerText, textAlign: 'left' }}>
-        This private link expires in 7 days. Sim will send you to each provider to sign in and will
-        never ask for your provider password. If you did not expect this invitation, you can ignore
-        it.
+        {requestedProviderName
+          ? `Sign in to Sim as ${recipientEmail} to continue. `
+          : 'This private link expires in 7 days. '}
+        Sim will send you to each provider to sign in and will never ask for your provider password.
+        If you did not expect this invitation, you can ignore it.
       </Text>
     </EmailLayout>
   )

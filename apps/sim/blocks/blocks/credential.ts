@@ -3,8 +3,10 @@ import { CREDENTIAL_GROUP_EVENT_TRIGGER_ID } from '@/lib/credential-groups/trigg
 import type { BlockConfig } from '@/blocks/types'
 import { getTrigger } from '@/triggers'
 
+const CONNECTION_OPERATIONS = ['get_connection_status', 'request_connection']
 const ORGANIZATION_OPERATIONS = [
   'find_organization_account',
+  ...CONNECTION_OPERATIONS,
   'list_organization_accounts',
   'find_organization_mcp_connection',
   'list_organization_mcp_connections',
@@ -19,9 +21,10 @@ const MCP_OPERATIONS = ['find_organization_mcp_connection', 'list_organization_m
 export const CredentialBlock: BlockConfig = {
   type: 'credential',
   name: 'Credential',
-  description: 'Select credentials or find organization accounts and MCP connections',
+  description:
+    'Select credentials, find organization accounts and MCP connections, or ask people to connect',
   longDescription:
-    'Select workspace OAuth credentials or find and list organization accounts in an allowlisted workspace. List Organization Accounts discovers connected accounts by provider without requiring an email. An optional exact enrollment email narrows the list. Only active accounts for integrations allowed in the executing workspace are returned; disconnected accounts are excluded. Results are paginated using hasMore and nextCursor. Manage invitations in organization settings.',
+    'Select workspace OAuth credentials or find and list organization accounts in an allowlisted workspace. List Organization Accounts discovers connected accounts by provider without requiring an email. An optional exact enrollment email narrows the list. Only active accounts for integrations allowed in the executing workspace are returned; disconnected accounts are excluded. Results are paginated using hasMore and nextCursor. Get Connection Status reports whether a person has connected an integration and returns a link they can open to connect it. Request Connection asks them to connect, when an organization admin allows workflow connection requests. Manage invitations in organization settings.',
   bestPractices: `
   - Use "Select Credential" to define an OAuth credential once and reference <CredentialBlock.credentialId> in multiple downstream blocks instead of repeating credential IDs.
   - Use "List Credentials" with a ForEach loop to iterate over all OAuth accounts (e.g. all Gmail accounts).
@@ -29,6 +32,8 @@ export const CredentialBlock: BlockConfig = {
   - Use "List Organization Accounts" with Providers selected and Email blank to discover all accessible accounts for those integrations.
   - Organization lists return one page at a time. While hasMore is true, pass nextCursor as Cursor with the same filters to get every matching account.
   - "Find Organization Account" requires an exact enrollment email and provider, and returns that person's first connected account for the provider, or fails if there is none. Use "List Organization Accounts" to reach their other accounts.
+  - Use "Get Connection Status" before acting for a person: when connected is false, show them connectUrl (for example as a Slack button). The status is only connected, not_connected, or needs_reconnect.
+  - Use "Request Connection" to also notify the person, when organization settings allow workflow connection requests for that email domain and integration. It returns the same result whatever the person's state.
   - Outputs contain account identities and credential references, never secret values.
   - To switch credentials across environments, replace the single Credential block rather than updating every downstream block.
   `,
@@ -46,6 +51,16 @@ export const CredentialBlock: BlockConfig = {
           'List organization accounts',
           { text: 'from', field: 'organizationProviders' },
           { text: 'for', field: 'email' },
+        ],
+        get_connection_status: [
+          'Get connection status',
+          { text: 'for', field: 'email' },
+          { text: 'in', field: 'organizationProvider' },
+        ],
+        request_connection: [
+          'Request connection',
+          { text: 'from', field: 'email' },
+          { text: 'for', field: 'organizationProvider' },
         ],
         find_organization_mcp_connection: [
           'Find organization MCP connection',
@@ -69,6 +84,8 @@ export const CredentialBlock: BlockConfig = {
         { label: 'List Credentials', id: 'list' },
         { label: 'Find Organization Account', id: 'find_organization_account' },
         { label: 'List Organization Accounts', id: 'list_organization_accounts' },
+        { label: 'Get Connection Status', id: 'get_connection_status' },
+        { label: 'Request Connection', id: 'request_connection' },
         { label: 'Find Organization MCP Connection', id: 'find_organization_mcp_connection' },
         { label: 'List Organization MCP Connections', id: 'list_organization_mcp_connections' },
       ],
@@ -107,7 +124,10 @@ export const CredentialBlock: BlockConfig = {
       title: 'Provider',
       type: 'dropdown',
       selectorKey: 'workspace.credentialGroupProviders',
-      condition: { field: 'operation', value: 'find_organization_account' },
+      condition: {
+        field: 'operation',
+        value: ['find_organization_account', ...CONNECTION_OPERATIONS],
+      },
       required: true,
     },
     {
@@ -136,7 +156,11 @@ export const CredentialBlock: BlockConfig = {
       condition: { field: 'operation', value: ORGANIZATION_OPERATIONS },
       required: {
         field: 'operation',
-        value: ['find_organization_account', 'find_organization_mcp_connection'],
+        value: [
+          'find_organization_account',
+          'find_organization_mcp_connection',
+          ...CONNECTION_OPERATIONS,
+        ],
       },
     },
     {
@@ -163,7 +187,8 @@ export const CredentialBlock: BlockConfig = {
     operation: { type: 'string', description: 'Credential operation' },
     email: {
       type: 'string',
-      description: 'Exact enrollment email; optional for lists, required for find operations',
+      description:
+        'Exact enrollment email; optional for lists, required for find and connection operations',
     },
     organizationProvider: {
       type: 'string',
@@ -189,11 +214,42 @@ export const CredentialBlock: BlockConfig = {
   outputs: {
     credentialId: {
       type: 'string',
-      description: "Credential ID — pipe into other blocks' credential fields",
+      description:
+        "Credential ID — pipe into other blocks' credential fields. Null from Get Connection Status unless connected.",
       condition: {
         field: 'operation',
-        value: [...OAUTH_FIND_OPERATIONS, 'find_organization_mcp_connection'],
+        value: [
+          ...OAUTH_FIND_OPERATIONS,
+          'find_organization_mcp_connection',
+          'get_connection_status',
+        ],
       },
+    },
+    status: {
+      type: 'string',
+      description: 'connected, not_connected, or needs_reconnect',
+      condition: { field: 'operation', value: 'get_connection_status' },
+    },
+    connected: {
+      type: 'boolean',
+      description: 'Whether the person has a usable account for the provider',
+      condition: { field: 'operation', value: 'get_connection_status' },
+    },
+    provider: {
+      type: 'string',
+      description: 'Provider ID the status refers to',
+      condition: { field: 'operation', value: 'get_connection_status' },
+    },
+    connectUrl: {
+      type: 'string',
+      description:
+        'Link the person opens to sign in and connect this provider. Safe to share; it carries no secret.',
+      condition: { field: 'operation', value: CONNECTION_OPERATIONS },
+    },
+    requested: {
+      type: 'boolean',
+      description: 'Always true once the request is accepted, whatever the person has done before',
+      condition: { field: 'operation', value: 'request_connection' },
     },
     displayName: {
       type: 'string',

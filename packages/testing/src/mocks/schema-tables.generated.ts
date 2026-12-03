@@ -1875,6 +1875,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'revokedAt',
     'lastDeliveryError',
     'createdBy',
+    'requestedByWorkflowId',
     'createdAt',
     'updatedAt',
   ],

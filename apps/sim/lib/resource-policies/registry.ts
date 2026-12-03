@@ -3,7 +3,13 @@ import type { ResourcePolicyPrincipalType } from '@/lib/resource-policies/princi
 
 export const RESOURCE_POLICY_RESOURCE_TYPES = ['credential_group'] as const
 export const CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION = 'credential_groups.credentials.use' as const
-export const RESOURCE_POLICY_ACTIONS = [CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION] as const
+/** Lets a workflow ask a person to connect an account; the statement carries the admin's limits. */
+export const CREDENTIAL_GROUP_CONNECTION_REQUEST_ACTION =
+  'credential_groups.connections.request' as const
+export const RESOURCE_POLICY_ACTIONS = [
+  CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION,
+  CREDENTIAL_GROUP_CONNECTION_REQUEST_ACTION,
+] as const
 
 export type ResourcePolicyResourceType = (typeof RESOURCE_POLICY_RESOURCE_TYPES)[number]
 export type ResourcePolicyAction = (typeof RESOURCE_POLICY_ACTIONS)[number]

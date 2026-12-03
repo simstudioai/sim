@@ -8,6 +8,7 @@ export async function renderCredentialGroupInvitationEmail(params: {
   credentialGroupName: string
   invitationLink: string
   searchProviderName?: string
+  requestedProviderName?: string
 }): Promise<string> {
   return await render(CredentialGroupInvitationEmail(params))
 }

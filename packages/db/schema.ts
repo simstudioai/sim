@@ -7421,6 +7421,8 @@ export const credentialGroupEnrollment = pgTable(
     revokedAt: timestamp('revoked_at'),
     lastDeliveryError: text('last_delivery_error'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    /** Set when a workflow's connection request created the row; admin invitations leave it null. */
+    requestedByWorkflowId: text('requested_by_workflow_id'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },

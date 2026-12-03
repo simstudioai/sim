@@ -10,6 +10,7 @@ import {
   buildOrganizationAccountAccessPolicy,
   listOrganizationAccountWorkspaceGrants,
   organizationAccountAccessPolicyCodec,
+  readWorkflowConnectionRequestPolicy,
 } from '@/lib/credential-groups/application/workspace-access-policy'
 import { getOrganizationCredentialTypeCatalog } from '@/lib/credential-groups/credential-types'
 import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
@@ -125,7 +126,22 @@ export const updateOrganizationAccountWorkspaceAccess = defineOrganizationAccoun
           'Every allowed workspace must be active and belong to this organization'
         )
     }
-    const document = buildOrganizationAccountAccessPolicy(group.credentialGroupId, parsed.data)
+    const current = await requireResourcePolicy({
+      organizationId: context.organizationId,
+      resourceType: 'credential_group',
+      resourceId: group.credentialGroupId,
+      codec: organizationAccountAccessPolicyCodec,
+    })
+    if (current.revision !== input.revision)
+      throw new OrchestrationError(
+        'conflict',
+        'Workspace access changed. Reload before saving again.'
+      )
+    const document = buildOrganizationAccountAccessPolicy(
+      group.credentialGroupId,
+      parsed.data,
+      readWorkflowConnectionRequestPolicy(current.document)
+    )
     /** Indented JSON conservatively includes the whitespace PostgreSQL adds to jsonb text. */
     if (
       Buffer.byteLength(JSON.stringify(document, null, 1), 'utf8') >

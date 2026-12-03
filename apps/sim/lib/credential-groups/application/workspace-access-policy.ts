@@ -1,5 +1,9 @@
 import { z } from 'zod'
 import {
+  type ConnectionRequestPolicy,
+  connectionRequestSettingsSchema,
+} from '@/lib/credential-groups/connection-request-policy'
+import {
   ORGANIZATION_CREDENTIAL_TYPES,
   type OrganizationCredentialType,
 } from '@/lib/credential-groups/credential-types'
@@ -12,7 +16,10 @@ import {
 import { CREDENTIAL_TYPE_CONDITION_KEY } from '@/lib/resource-policies/conditions/credential-type'
 import { evaluateResourcePolicy } from '@/lib/resource-policies/evaluator'
 import { workspaceResourcePolicyPrincipalSchema } from '@/lib/resource-policies/principals/workspace'
-import { CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION } from '@/lib/resource-policies/registry'
+import {
+  CREDENTIAL_GROUP_CONNECTION_REQUEST_ACTION,
+  CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION,
+} from '@/lib/resource-policies/registry'
 import type { ResourcePolicyCodec } from '@/lib/resource-policies/types'
 
 const workspaceAccessStatementSchema = z
@@ -55,6 +62,43 @@ const workspaceAccessStatementSchema = z
     }
   })
 
+const WORKFLOW_CONNECTION_REQUEST_SID = 'WorkflowConnectionRequests'
+
+/**
+ * Whether, and within which limits, workflows may ask a person to connect an account.
+ * No principals means every workspace the Access statements allow; the request is
+ * still refused for a workspace those statements do not allow.
+ */
+const workflowConnectionRequestStatementSchema = z
+  .object({
+    sid: z.literal(WORKFLOW_CONNECTION_REQUEST_SID),
+    effect: z.literal('allow'),
+    actions: z.tuple([z.literal(CREDENTIAL_GROUP_CONNECTION_REQUEST_ACTION)]),
+    principals: z
+      .array(workspaceResourcePolicyPrincipalSchema)
+      .max(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT)
+      .refine(
+        (principals) =>
+          principals.every(
+            (principal, index) =>
+              index === 0 || principals[index - 1].workspaceId < principal.workspaceId
+          ),
+        'Workspace principals must be sorted and unique'
+      ),
+    settings: connectionRequestSettingsSchema,
+  })
+  .strict()
+
+type WorkspaceAccessStatement = z.output<typeof workspaceAccessStatementSchema>
+type WorkflowConnectionRequestStatement = z.output<typeof workflowConnectionRequestStatementSchema>
+
+function isWorkspaceAccessStatement(
+  statement: WorkspaceAccessStatement | WorkflowConnectionRequestStatement
+): statement is WorkspaceAccessStatement {
+  return statement.sid !== WORKFLOW_CONNECTION_REQUEST_SID
+}
+
+/** Version 2 documents written before connection requests existed parse unchanged. */
 export const organizationAccountAccessPolicySchema = z
   .object({
     version: z.literal(2),
@@ -62,14 +106,15 @@ export const organizationAccountAccessPolicySchema = z
       .object({ type: z.literal('credential_group'), id: z.string().min(1).max(128) })
       .strict(),
     statements: z
-      .array(workspaceAccessStatementSchema)
-      .max(ORGANIZATION_CREDENTIAL_TYPES.length + 1),
+      .array(z.union([workspaceAccessStatementSchema, workflowConnectionRequestStatementSchema]))
+      .max(ORGANIZATION_CREDENTIAL_TYPES.length + 2),
   })
   .strict()
-  .superRefine(({ statements }, context) => {
-    const statementIds = new Set(statements.map((statement) => statement.sid))
-    if (statementIds.size !== statements.length)
+  .superRefine(({ statements: allStatements }, context) => {
+    const statementIds = new Set(allStatements.map((statement) => statement.sid))
+    if (statementIds.size !== allStatements.length)
       context.addIssue({ code: 'custom', message: 'Workspace statements must be unique' })
+    const statements = allStatements.filter(isWorkspaceAccessStatement)
     const unrestricted = new Set(
       statements
         .filter((statement) => !statement.condition)
@@ -105,9 +150,14 @@ export const organizationAccountAccessPolicyCodec: ResourcePolicyCodec<
   },
 }
 
+/**
+ * Builds the Access statements from grants. Pass the current document's connection
+ * request statement through `requests` so saving Access never drops it.
+ */
 export function buildOrganizationAccountAccessPolicy(
   credentialGroupId: string,
-  grants: OrganizationAccountWorkspaceGrant[]
+  grants: OrganizationAccountWorkspaceGrant[],
+  requests: ConnectionRequestPolicy | null = null
 ): OrganizationAccountAccessPolicy {
   const parsed = organizationAccountWorkspaceGrantsSchema.parse(grants)
   const byType = new Map<OrganizationCredentialType | 'all', string[]>()
@@ -122,25 +172,80 @@ export function buildOrganizationAccountAccessPolicy(
   return organizationAccountAccessPolicySchema.parse({
     version: 2,
     resource: { type: 'credential_group', id: credentialGroupId },
-    statements: [...byType]
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([type, workspaceIds]) => ({
-        sid: type === 'all' ? 'WorkspaceCredentialAccess' : `WorkspaceCredentialAccess:${type}`,
-        effect: 'allow',
-        actions: [CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION],
-        principals: workspaceIds.sort().map((workspaceId) => ({ type: 'workspace', workspaceId })),
-        ...(type === 'all'
-          ? {}
-          : { condition: { StringEquals: { [CREDENTIAL_TYPE_CONDITION_KEY]: type } } }),
-      })),
+    statements: [
+      ...[...byType]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([type, workspaceIds]) => ({
+          sid: type === 'all' ? 'WorkspaceCredentialAccess' : `WorkspaceCredentialAccess:${type}`,
+          effect: 'allow',
+          actions: [CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION],
+          principals: workspaceIds
+            .sort()
+            .map((workspaceId) => ({ type: 'workspace', workspaceId })),
+          ...(type === 'all'
+            ? {}
+            : { condition: { StringEquals: { [CREDENTIAL_TYPE_CONDITION_KEY]: type } } }),
+        })),
+      ...(requests ? [toWorkflowConnectionRequestStatement(requests)] : []),
+    ],
   })
+}
+
+function toWorkflowConnectionRequestStatement({
+  workspaces,
+  ...settings
+}: ConnectionRequestPolicy): WorkflowConnectionRequestStatement {
+  return {
+    sid: WORKFLOW_CONNECTION_REQUEST_SID,
+    effect: 'allow',
+    actions: [CREDENTIAL_GROUP_CONNECTION_REQUEST_ACTION],
+    principals:
+      workspaces.mode === 'all'
+        ? []
+        : workspaces.workspaceIds.map((workspaceId) => ({ type: 'workspace', workspaceId })),
+    settings,
+  }
+}
+
+/** Replaces (or, with `null`, removes) the connection request statement, keeping Access as is. */
+export function withWorkflowConnectionRequestPolicy(
+  document: OrganizationAccountAccessPolicy,
+  requests: ConnectionRequestPolicy | null
+): OrganizationAccountAccessPolicy {
+  return organizationAccountAccessPolicySchema.parse({
+    ...document,
+    statements: [
+      ...document.statements.filter(isWorkspaceAccessStatement),
+      ...(requests ? [toWorkflowConnectionRequestStatement(requests)] : []),
+    ],
+  })
+}
+
+/** The admin's connection request policy, or `null` when none was ever saved (requests are off). */
+export function readWorkflowConnectionRequestPolicy(
+  document: OrganizationAccountAccessPolicy
+): ConnectionRequestPolicy | null {
+  const statement = document.statements.find(
+    (candidate): candidate is WorkflowConnectionRequestStatement =>
+      !isWorkspaceAccessStatement(candidate)
+  )
+  if (!statement) return null
+  return {
+    ...statement.settings,
+    workspaces: statement.principals.length
+      ? {
+          mode: 'selected',
+          workspaceIds: statement.principals.map((principal) => principal.workspaceId),
+        }
+      : { mode: 'all' },
+  }
 }
 
 export function listOrganizationAccountWorkspaceGrants(
   document: OrganizationAccountAccessPolicy
 ): OrganizationAccountWorkspaceGrant[] {
   const grants = new Map<string, OrganizationAccountWorkspaceGrant>()
-  for (const statement of document.statements) {
+  for (const statement of document.statements.filter(isWorkspaceAccessStatement)) {
     const type = statement.condition?.StringEquals[CREDENTIAL_TYPE_CONDITION_KEY]
     for (const { workspaceId } of statement.principals) {
       if (!type) {
@@ -167,9 +272,9 @@ export function listOrganizationAccountWorkspaceIds(
 ): string[] {
   return [
     ...new Set(
-      document.statements.flatMap((statement) =>
-        statement.principals.map((principal) => principal.workspaceId)
-      )
+      document.statements
+        .filter(isWorkspaceAccessStatement)
+        .flatMap((statement) => statement.principals.map((principal) => principal.workspaceId))
     ),
   ].sort()
 }

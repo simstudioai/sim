@@ -17,6 +17,7 @@ import {
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { OrganizationConnectionRequests } from '@/ee/credential-groups/components/organization-connection-requests'
 import { OrganizationWorkspaceGrantModal } from '@/ee/credential-groups/components/organization-workspace-grant-modal'
 import { credentialGroupWorkspaceSearchParam } from '@/ee/credential-groups/search-params'
 import {
@@ -195,6 +196,7 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
           </div>
         )}
       </SettingsSection>
+      <OrganizationConnectionRequests organizationId={organizationId} />
       {editor && (
         <OrganizationWorkspaceGrantModal
           {...(editor.mode === 'create'

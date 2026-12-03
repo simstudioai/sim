@@ -188,7 +188,7 @@ export async function lockCredentialGroupEnrollmentLifecycle(
 }
 
 /** Serializes invitation issuance before an enrollment row is known or locked. */
-async function lockCredentialGroupInvitationTarget(
+export async function lockCredentialGroupInvitationTarget(
   executor: DbTransaction,
   groupId: string,
   email: string

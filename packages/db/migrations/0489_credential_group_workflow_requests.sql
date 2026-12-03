@@ -1,0 +1,1 @@
+ALTER TABLE "credential_group_enrollment" ADD COLUMN "requested_by_workflow_id" text;

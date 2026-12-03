@@ -16,6 +16,12 @@ import {
 } from '@/lib/api/contracts/credential-groups'
 import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import {
+  CONNECTION_REQUEST_DAILY_LIMIT_MAX,
+  CONNECTION_REQUEST_EMAIL_DOMAIN_LIMIT,
+  CONNECTION_REQUEST_PROVIDER_LIMIT,
+  connectionRequestPolicySchema,
+} from '@/lib/credential-groups/connection-request-policy'
 import { ORGANIZATION_CREDENTIAL_TYPES } from '@/lib/credential-groups/credential-types'
 import {
   ACCOUNT_SITE_LIMIT,
@@ -208,6 +214,71 @@ export type OrganizationAccountWorkspaceAccess = z.output<
 >
 export type UpdateOrganizationAccountWorkspaceAccessBody = z.input<
   NonNullable<typeof updateOrganizationAccountWorkspaceAccessContract.body>
+>
+
+export const getOrganizationConnectionRequestPolicyContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/connected-accounts/workflow-requests',
+  params: organizationAccountsParamsSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      revision: z.number().int().positive(),
+      policy: connectionRequestPolicySchema.nullable(),
+      workspaces: z
+        .array(z.object({ id: workspaceIdSchema, name: z.string().max(256) }))
+        .max(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT),
+      providers: z
+        .array(z.object({ id: z.string().min(1).max(64), label: z.string().max(256) }))
+        .max(CONNECTION_REQUEST_PROVIDER_LIMIT),
+    }),
+  },
+})
+
+/** Lists may arrive unsorted or mixed-case; the use case normalizes them before validating. */
+const updateOrganizationConnectionRequestPolicyBodySchema = z
+  .object({
+    revision: z.number().int().positive(),
+    policy: z
+      .object({
+        enabled: z.boolean(),
+        workspaces: z.discriminatedUnion('mode', [
+          z.object({ mode: z.literal('all') }).strict(),
+          z
+            .object({
+              mode: z.literal('selected'),
+              workspaceIds: z.array(workspaceIdSchema).max(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT),
+            })
+            .strict(),
+        ]),
+        emailDomains: z.array(z.string().max(253)).max(CONNECTION_REQUEST_EMAIL_DOMAIN_LIMIT),
+        providers: z.array(z.string().max(64)).max(CONNECTION_REQUEST_PROVIDER_LIMIT),
+        dailyLimit: z.number().int().min(1).max(CONNECTION_REQUEST_DAILY_LIMIT_MAX),
+        sendEmail: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict()
+
+export const updateOrganizationConnectionRequestPolicyContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/organizations/[id]/connected-accounts/workflow-requests',
+  params: organizationAccountsParamsSchema,
+  body: updateOrganizationConnectionRequestPolicyBodySchema,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      revision: z.number().int().positive(),
+      policy: connectionRequestPolicySchema.nullable(),
+    }),
+  },
+})
+export type OrganizationConnectionRequestPolicyState = z.output<
+  typeof getOrganizationConnectionRequestPolicyContract.response.schema
+>
+export type UpdateOrganizationConnectionRequestPolicyBody = z.input<
+  NonNullable<typeof updateOrganizationConnectionRequestPolicyContract.body>
 >
 
 export const listOrganizationAccountPeopleQuerySchema = z.object({
