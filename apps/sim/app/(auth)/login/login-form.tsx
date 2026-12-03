@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AuthStack } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -93,6 +93,18 @@ export default function LoginPage({
   const searchParams = useSearchParams()
   useCaptureWhenReady('login_page_viewed', {})
   const [isLoading, setIsLoading] = useState(false)
+
+  /**
+   * A sign-in that leaves for the two-factor page keeps the form busy, and Back can restore this
+   * page from the back-forward cache in that state; a restored page starts idle again.
+   */
+  useEffect(() => {
+    const resetOnRestore = (event: PageTransitionEvent) => {
+      if (event.persisted) setIsLoading(false)
+    }
+    window.addEventListener('pageshow', resetOnRestore)
+    return () => window.removeEventListener('pageshow', resetOnRestore)
+  }, [])
   const [password, setPassword] = useState('')
   const [passwordErrors, setPasswordErrors] = useState<string[]>([])
   const [showValidationError, setShowValidationError] = useState(false)

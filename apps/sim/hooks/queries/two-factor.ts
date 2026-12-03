@@ -73,9 +73,10 @@ export function useConfirmTwoFactorSetup() {
   return useMutation({
     mutationFn: async ({ code }: { code: string }) =>
       unwrap(await client.twoFactor.verifyTotp({ code })),
+    /** The change has committed; a failed session read afterwards must not report it as failed. */
     onSuccess: async () => {
-      await refreshSessionQuery(queryClient)
       await queryClient.invalidateQueries({ queryKey: twoFactorKeys.policies() })
+      await refreshSessionQuery(queryClient).catch(() => undefined)
     },
   })
 }
@@ -92,9 +93,10 @@ export function useDisableTwoFactor() {
           body: password ? { password, code } : { code },
         })
       ),
+    /** The change has committed; a failed session read afterwards must not report it as failed. */
     onSuccess: async () => {
-      await refreshSessionQuery(queryClient)
       await queryClient.invalidateQueries({ queryKey: twoFactorKeys.policies() })
+      await refreshSessionQuery(queryClient).catch(() => undefined)
     },
   })
 }

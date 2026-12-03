@@ -5,12 +5,16 @@ import { member, organization, session, user } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { OrganizationTwoFactorPolicy } from '@/lib/api/contracts/organization'
-import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
+import { revokeOAuthGrantsForUsers } from '@/lib/auth/oauth-access-token'
 import { invalidateSecurityPolicyVersionCache } from '@/lib/auth/security-policy'
 import { invalidateTwoFactorPolicyCache } from '@/lib/auth/two-factor/policy'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
+import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  OrchestrationError,
+  type OrchestrationRequestContext,
+} from '@/lib/core/orchestration/types'
 import { defineOrganizationConfigurationUseCase } from '@/lib/organizations/application/authorized-configuration-use-case'
 import { organizationSecurityOperations } from '@/lib/organizations/application/operations'
 
@@ -99,7 +103,15 @@ export const setOrganizationTwoFactorPolicy = defineOrganizationConfigurationUse
   operation: organizationSecurityOperations.setTwoFactorPolicy,
   administratorError:
     'Forbidden - Only organization owners and admins can change the two-factor requirement',
-  async execute({ principal, input }: { principal: Principal; input: SetTwoFactorPolicyInput }) {
+  async execute({
+    principal,
+    input,
+    request,
+  }: {
+    principal: Principal
+    input: SetTwoFactorPolicyInput
+    request?: OrchestrationRequestContext
+  }) {
     const actorUserId = principalUserId(principal)
     if (principal.kind !== 'session' || !actorUserId) {
       throw new OrchestrationError('forbidden', 'A current browser session is required')
@@ -134,7 +146,7 @@ export const setOrganizationTwoFactorPolicy = defineOrganizationConfigurationUse
      * sign-in) end together, so a member without two-factor keeps no interactive access. Personal
      * API keys are credentials of their own and keep working.
      */
-    const revokedSessions = await db.transaction(async (tx) => {
+    const { organizationName, revokedSessions } = await db.transaction(async (tx) => {
       const [updated] = await tx
         .update(organization)
         .set({
@@ -143,9 +155,10 @@ export const setOrganizationTwoFactorPolicy = defineOrganizationConfigurationUse
           updatedAt: new Date(),
         })
         .where(eq(organization.id, input.organizationId))
-        .returning({ id: organization.id })
+        .returning({ name: organization.name })
       if (!updated) throw new OrchestrationError('not_found', 'Organization not found')
-      if (!input.requireTwoFactor) return 0
+      const committed = { organizationName: updated.name, revokedSessions: 0 }
+      if (!input.requireTwoFactor) return committed
 
       const unenrolled = await tx
         .select({ userId: member.userId })
@@ -155,32 +168,43 @@ export const setOrganizationTwoFactorPolicy = defineOrganizationConfigurationUse
           and(eq(member.organizationId, input.organizationId), eq(user.twoFactorEnabled, false))
         )
       const userIds = unenrolled.map((row) => row.userId)
-      if (userIds.length === 0) return 0
+      if (userIds.length === 0) return committed
       const revoked = await tx
         .delete(session)
         .where(and(inArray(session.userId, userIds), isNull(session.impersonatedBy)))
         .returning({ id: session.id })
-      for (const userId of userIds) await revokeUserOAuthGrants(userId, tx)
-      return revoked.length
+      await revokeOAuthGrantsForUsers(userIds, tx)
+      return { ...committed, revokedSessions: revoked.length }
     })
 
     invalidateTwoFactorPolicyCache(input.organizationId)
     invalidateSecurityPolicyVersionCache(input.organizationId)
 
+    /**
+     * Recorded from the committed values before the read-back below, so a failure there cannot
+     * leave a change that signed members out without an audit entry.
+     */
+    recordProjectedUseCaseAuditEntries(
+      organizationSecurityOperations.setTwoFactorPolicy,
+      null,
+      principal,
+      request,
+      [
+        {
+          action: AuditAction.ORGANIZATION_TWO_FACTOR_POLICY_UPDATED,
+          resourceType: AuditResourceType.ORGANIZATION,
+          resourceId: input.organizationId,
+          resourceName: organizationName,
+          description: input.requireTwoFactor
+            ? 'Required two-factor authentication'
+            : 'Stopped requiring two-factor authentication',
+          metadata: { requireTwoFactor: input.requireTwoFactor, revokedSessions },
+        },
+      ],
+      input.organizationId
+    )
+
     const policy = await loadPolicy(input.organizationId, actorUserId, true)
     return { ...policy, revokedSessions }
   },
-  projectAudit: ({ input, result }) => ({
-    action: AuditAction.ORGANIZATION_TWO_FACTOR_POLICY_UPDATED,
-    resourceType: AuditResourceType.ORGANIZATION,
-    resourceId: input.organizationId,
-    resourceName: result.organizationName,
-    description: input.requireTwoFactor
-      ? 'Required two-factor authentication'
-      : 'Stopped requiring two-factor authentication',
-    metadata: {
-      requireTwoFactor: input.requireTwoFactor,
-      revokedSessions: result.revokedSessions,
-    },
-  }),
 })

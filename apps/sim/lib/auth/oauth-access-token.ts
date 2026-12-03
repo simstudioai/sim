@@ -4,7 +4,7 @@ import { db } from '@sim/db'
 import { oauthAccessToken, oauthClient, oauthTokenFamily, user } from '@sim/db/schema'
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
-import { eq, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { isAccountBlocked } from '@/lib/auth/ban'
 import {
   OAUTH_ACCESS_TOKEN_PREFIX,
@@ -182,6 +182,15 @@ export async function verifyOAuthAccessToken(
  * rotatable. Consents are kept, so a legitimate client re-authorizes without a new consent prompt.
  */
 export async function revokeUserOAuthGrants(userId: string, database: DbOrTx = db): Promise<void> {
-  await database.delete(oauthTokenFamily).where(eq(oauthTokenFamily.userId, userId))
-  await database.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId))
+  await revokeOAuthGrantsForUsers([userId], database)
+}
+
+/** {@link revokeUserOAuthGrants} for many users at once: one statement per table, not per user. */
+export async function revokeOAuthGrantsForUsers(
+  userIds: readonly string[],
+  database: DbOrTx = db
+): Promise<void> {
+  if (userIds.length === 0) return
+  await database.delete(oauthTokenFamily).where(inArray(oauthTokenFamily.userId, [...userIds]))
+  await database.delete(oauthAccessToken).where(inArray(oauthAccessToken.userId, [...userIds]))
 }

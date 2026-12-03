@@ -124,9 +124,14 @@ export function normalizeBackupCode(value: string): string {
   return compact
 }
 
-/** Strips every space from a code typed for a step-up check, which may be either kind. */
+/**
+ * Tidies a code typed for a step-up check, which may be either kind: an authenticator code keeps
+ * its digits, and anything else is tidied as a backup code, so one typed without its dash still
+ * matches rather than counting toward the lockout.
+ */
 export function normalizeStepUpCode(value: string): string {
-  return value.replace(/\s/g, '')
+  const compact = value.replace(/\s/g, '')
+  return /^\d{6}$/.test(compact) ? compact : normalizeBackupCode(compact)
 }
 
 /** Shown under a freshly minted set of backup codes. */

@@ -108,7 +108,11 @@ export function TwoFactorSettings() {
               <Chip onClick={() => setDialog('regenerate')} disabled={passwordUnknown}>
                 Regenerate backup codes
               </Chip>
-              {policyPending ? null : requiredByOrganization ? (
+              {policy.isError && !policy.data ? (
+                <Chip onClick={() => void policy.refetch()}>
+                  {policy.isFetching ? 'Retrying…' : 'Retry policy check'}
+                </Chip>
+              ) : policyPending ? null : requiredByOrganization ? (
                 <span className='text-[var(--text-muted)] text-caption'>
                   Required by your organization
                 </span>
