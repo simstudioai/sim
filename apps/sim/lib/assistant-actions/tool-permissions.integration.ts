@@ -1326,7 +1326,8 @@ describe('Managed account identity across Assistant approvals', () => {
       const state = new URL(authorizationUrl).searchParams.get('state')
       if (!state) throw new Error('Fixture authorization did not return state')
       const attempt = await consumeCredentialGroupOAuthAttempt(state)
-      if (!attempt) throw new Error('Fixture authorization state was unavailable')
+      if (!attempt || 'expired' in attempt)
+        throw new Error('Fixture authorization state was unavailable')
       expect(await consumeCredentialGroupOAuthAttempt(state)).toBeNull()
       const completion = completeCredentialGroupOAuth(context, attempt, 'fixture-code')
 

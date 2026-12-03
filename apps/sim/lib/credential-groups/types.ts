@@ -100,6 +100,10 @@ export interface CredentialGroupEnrollmentMcpConnection {
 }
 
 export interface CredentialGroupEnrollmentDetail extends CredentialGroupEnrollmentRecord {
+  /** A workflow asked for this connection rather than an admin. */
+  requestedByWorkflow: boolean
+  /** The person accepted: the enrollment is bound to their Sim account. */
+  bound: boolean
   connections: CredentialGroupEnrollmentConnection[]
   mcpConnections: CredentialGroupEnrollmentMcpConnection[]
 }
