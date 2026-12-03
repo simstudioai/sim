@@ -27,8 +27,10 @@ export function sandboxAgentPathError(path: string): string | null {
 export function sandboxAgentFilePathError(path: string): string | null {
   if (path.startsWith('/')) return sandboxAgentPathError(path)
   if (path.includes('\0')) return 'Path cannot contain a NUL byte'
-  const normalized = posix.normalize(path).replace(/\/+$/, '')
-  return normalized === '.' || normalized === '..' || normalized.startsWith('../')
+  // `normalize` collapses repeated slashes, so at most one trailing slash remains.
+  const normalized = posix.normalize(path)
+  const trimmed = normalized.endsWith('/') ? normalized.slice(0, -1) : normalized
+  return trimmed === '.' || trimmed === '..' || trimmed.startsWith('../')
     ? 'Path must name something below the home directory'
     : null
 }
