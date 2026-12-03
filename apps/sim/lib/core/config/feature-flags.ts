@@ -71,12 +71,6 @@ const FEATURE_FLAGS = {
       'Enable the organization People directory, org chart, profile imports, and directory sync. Supports organization rollout; disabled by default.',
     fallback: 'PEOPLE',
   },
-  'my-activity': {
-    description:
-      "Enable list_my_activity: the caller's own activity across their connected sources, in the " +
-      'Search MCP and the organization Assistant. Supports organization rollout; disabled by default.',
-    fallback: 'MY_ACTIVITY',
-  },
   'mothership-model-selector': {
     description:
       'Show the Mothership model selector, model-specific effort levels, and Fast for supported ' +

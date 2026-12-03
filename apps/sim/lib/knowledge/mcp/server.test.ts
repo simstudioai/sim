@@ -515,6 +515,7 @@ describe('organization chat', () => {
       'chat',
       'list_my_chat_history',
       'search_experts',
+      'list_my_activity',
     ])
   })
   it('offers no chat history to a workspace API key, which acts for no person', () => {
@@ -525,12 +526,13 @@ describe('organization chat', () => {
     })
     expect(mocks.tools.has('list_my_chat_history')).toBe(false)
     expect(mocks.tools.has('search_experts')).toBe(false)
+    expect(mocks.tools.has('list_my_activity')).toBe(false)
     expect(mocks.configs.get('search')?.description).not.toContain('Other tools')
   })
   it.each([
-    [{}, 'Other tools: who knows a topic: search_experts.'],
+    [{}, 'Other tools: your own activity: list_my_activity; who knows a topic: search_experts.'],
     [
-      { searchPeople: true, listMyActivity: true },
+      { searchPeople: true },
       'Other tools: your own activity: list_my_activity; who knows a topic: search_experts; colleagues by name/role: search_people.',
     ],
   ])('points search at only the other tools this caller has (%o)', (offered, routing) => {

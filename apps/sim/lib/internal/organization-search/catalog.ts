@@ -59,8 +59,8 @@ export interface OrganizationToolEntry {
   inputSchema: z.ZodType
   /** The arguments a workflow run's secret could fill, projected out of what the tool returns. */
   modelInputPaths: readonly string[]
-  /** Who may call it: anyone, only a person (not a workspace API key), or callers with a feature on. */
-  requires?: 'person' | 'people' | 'activity'
+  /** Who may call it: anyone, only a person (not a workspace API key), or callers with People on. */
+  requires?: 'person' | 'people'
   description: (context: DescriptionContext) => string
 }
 
@@ -141,7 +141,7 @@ export const ORGANIZATION_TOOL_CATALOG = {
     label: 'List My Activity',
     inputSchema: listMyActivityMcpSchema,
     modelInputPaths: [],
-    requires: 'activity',
+    requires: 'person',
     description: ({ surface }): string => {
       const [who, they, their] =
         surface === 'mcp'

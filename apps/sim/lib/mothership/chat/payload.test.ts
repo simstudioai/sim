@@ -462,7 +462,7 @@ describe('buildCopilotRequestPayload', () => {
         model: '',
       })
       expect(payload.entitlements).toEqual(
-        enabled ? [entitlement, 'workflow-code'] : ['workflow-code']
+        enabled ? [entitlement, 'workflow-code', 'my-activity'] : ['workflow-code', 'my-activity']
       )
       expect(featureFlagsMockFns.mockIsFeatureEnabled).toHaveBeenCalledWith(rolloutFlag, {
         orgId: 'org-1',
