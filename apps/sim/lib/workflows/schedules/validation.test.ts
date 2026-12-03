@@ -14,3 +14,19 @@ describe('validateScheduleBlock reason', () => {
     expect(result.reason).toBe('invalid')
   })
 })
+
+describe('validateScheduleBlock weekly day', () => {
+  it('schedules a Sunday run for Sunday instead of falling back to Monday', () => {
+    const result = validateScheduleBlock({
+      type: 'schedule',
+      subBlocks: {
+        scheduleType: { value: 'weekly' },
+        weeklyDay: { value: 'SUN' },
+        weeklyDayTime: { value: '09:00' },
+        timezone: { value: 'UTC' },
+      },
+    })
+    expect(result.cronExpression).toBe('0 9 * * 0')
+    expect(result.nextRunAt?.getUTCDay()).toBe(0)
+  })
+})
