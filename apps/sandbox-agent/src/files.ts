@@ -114,7 +114,14 @@ function sizedFileStream(handle: FileHandle, size: number): ReadableStream<Uint8
         return
       }
       const buffer = new Uint8Array(Math.min(READ_CHUNK_BYTES, size - position))
-      const { bytesRead } = await handle.read(buffer, 0, buffer.byteLength, position)
+      let bytesRead = 0
+      try {
+        bytesRead = (await handle.read(buffer, 0, buffer.byteLength, position)).bytesRead
+      } catch (error) {
+        // An errored stream is never cancelled, so its descriptor is closed here.
+        await close().catch(() => {})
+        throw error
+      }
       if (bytesRead === 0) {
         await close()
         controller.error(new Error('File shrank while it was being read'))
@@ -146,7 +153,14 @@ export async function writeFileAtomically(
   let committed = false
   try {
     if (body) {
-      for await (const chunk of body) await handle.write(chunk)
+      for await (const chunk of body) {
+        // A write may take fewer bytes than offered; the rest follows until the chunk is done.
+        for (let offset = 0; offset < chunk.byteLength; ) {
+          const { bytesWritten } = await handle.write(chunk, offset, chunk.byteLength - offset)
+          if (bytesWritten === 0) throw new Error('File write made no progress')
+          offset += bytesWritten
+        }
+      }
     }
     await handle.chmod(0o644)
     await handle.close()

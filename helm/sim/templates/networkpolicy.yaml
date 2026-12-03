@@ -140,7 +140,7 @@ spec:
   - to:
     - namespaceSelector:
         matchLabels:
-          kubernetes.io/metadata.name: {{ .Values.sandbox.kubernetes.namespace.name }}
+          kubernetes.io/metadata.name: {{ .Values.sandbox.kubernetes.namespace.name | quote }}
     ports:
     - protocol: TCP
       port: {{ include "sim.sandbox.agentPort" . }}

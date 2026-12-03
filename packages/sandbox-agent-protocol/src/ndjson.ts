@@ -8,7 +8,7 @@ export function encodeNdjson(value: unknown): string {
 
 const NEWLINE = 0x0a
 
-/** A line exceeded the decoder's bound, or the stream ended mid-line. */
+/** A line exceeded the decoder's bound, was not UTF-8 or JSON, or the stream ended mid-line. */
 export class NdjsonDecodeError extends Error {
   constructor(message: string) {
     super(message)
@@ -72,7 +72,11 @@ export class NdjsonDecoder {
     }
     this.pending = []
     this.pendingBytes = 0
-    return this.decoder.decode(line)
+    try {
+      return this.decoder.decode(line)
+    } catch {
+      throw new NdjsonDecodeError('NDJSON line is not valid UTF-8')
+    }
   }
 
   private parse(line: string): unknown {

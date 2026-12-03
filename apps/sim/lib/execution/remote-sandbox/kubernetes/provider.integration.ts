@@ -12,7 +12,8 @@ import {
   SANDBOX_AGENT_TOKEN_SHA256_ENV,
   sandboxAgentTokenDigest,
 } from '@sim/sandbox-agent-protocol'
-import { setEnv } from '@sim/testing/mocks/env.mock'
+import { envMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { sleep } from '@sim/utils/helpers'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from '@/lib/core/config/env'
 import {
@@ -30,6 +31,8 @@ import {
 } from '@/lib/execution/remote-sandbox/kubernetes/token'
 
 const { podNetwork } = vi.hoisted(() => ({ podNetwork: { agentPort: 0 } }))
+
+vi.mock('@/lib/core/config/env', () => envMock)
 
 /**
  * The pod network: routes a pod's IP to the loopback port the stand-in agent bound. A real pod's
@@ -59,12 +62,16 @@ vi.mock('@/lib/execution/remote-sandbox/kubernetes/pod', async (importOriginal) 
  * The fake API server speaks the REST shapes the client uses: pods create/get/list (honouring
  * `limit` and `continue`, and free to return short pages as the API allows), watch (replaying
  * from a resourceVersion, and scriptable to fail or end early), merge-patch (refusing any other
- * Content-Type), delete (marking `deletionTimestamp` before removal), events list, and
+ * Content-Type, and answering 409 to a stale `metadata.resourceVersion`), delete (marking `deletionTimestamp` before removal), events list, and
  * RuntimeClass get. Its kubelet stand-in only ever writes pod status; its scheduler stand-in only
  * binds `spec.nodeName`, as the real binding subresource does.
  *
  * Each test configures a fresh provider: a provider reads its settings, opens its cluster client,
  * and keeps its RuntimeClass verdict once, so a test never sees another's cached verdict.
+ *
+ * Both fake servers are real loopback HTTP and the waits are real timers, so this is an
+ * integration suite, beside the agent handle suite. It reads neither PostgreSQL nor Redis, which
+ * the integration setup still requires to be configured.
  */
 
 const HOUR_MS = 60 * 60 * 1000
@@ -127,6 +134,8 @@ class FakeKubernetes {
   readonly deleteQueries: string[] = []
   /** When set, RuntimeClass reads are accepted but never answered. */
   hangRuntimeClassReads = false
+  /** How long a RuntimeClass read waits before it is answered. */
+  runtimeClassReadDelayMs = 0
   /** When set, every pod patch is refused as forbidden. */
   refusePatches = false
   /** When set, every request is refused as unauthenticated, as for a revoked token. */
@@ -172,6 +181,7 @@ class FakeKubernetes {
     this.watchStartedAt.length = 0
     this.deleteQueries.length = 0
     this.hangRuntimeClassReads = false
+    this.runtimeClassReadDelayMs = 0
     this.refusePatches = false
     this.rejectCredentials = false
     for (const response of this.hung) response.destroy()
@@ -259,6 +269,9 @@ class FakeKubernetes {
       if (this.hangRuntimeClassReads) {
         this.hung.push(response)
         return
+      }
+      if (this.runtimeClassReadDelayMs > 0) {
+        await sleep(this.runtimeClassReadDelayMs)
       }
       const handler = this.runtimeClasses.get(runtimeClass[1])
       if (handler === undefined) return json(404, statusBody(404, 'NotFound', 'not found'))
@@ -366,6 +379,10 @@ class FakeKubernetes {
           return json(415, statusBody(415, 'UnsupportedMediaType', 'unsupported patch type'))
         }
         const patch = (await readBody(request)) as V1Pod
+        const precondition = patch.metadata?.resourceVersion
+        if (precondition !== undefined && precondition !== pod.metadata?.resourceVersion) {
+          return json(409, statusBody(409, 'Conflict', 'the object has been modified'))
+        }
         return json(
           200,
           this.put({
@@ -920,6 +937,18 @@ describe('isolation guard', () => {
     expect(timeline.filter((entry) => entry.includes('runtimeclasses'))).toHaveLength(2)
   })
 
+  it('lets a create whose deadline passed during the shared RuntimeClass read fail alone', async () => {
+    cluster.runtimeClassReadDelayMs = 1_500
+    cluster.onCreate = (name) => startPod(name)
+    const sandboxes = configure()
+    const [short, long] = await Promise.allSettled([
+      sandboxes.create('code', { lifetimeMs: 500 }),
+      sandboxes.create('code', { lifetimeMs: 60_000 }),
+    ])
+    expect(short.status).toBe('rejected')
+    expect(long.status).toBe('fulfilled')
+  })
+
   it('runs without a RuntimeClass only when the operator opted into a shared kernel', async () => {
     cluster.runtimeClasses.clear()
     cluster.onCreate = (name) => startPod(name)
@@ -1020,6 +1049,27 @@ describe('findSessionSandbox', () => {
     await expect(
       configure().findSessionSandbox?.('chat', { lifetimeMs: 30 * 60_000 })
     ).rejects.toThrow(/patch refused/)
+  })
+
+  it('never lowers a deadline another handle on the same pod recorded', async () => {
+    seedPod({ name: 'shared', createdAgoMs: HOUR_MS, expiresInMs: 60_000, sessionKey: 'chat' })
+    const sandboxes = configure()
+    const shortRun = await sandboxes.findSessionSandbox?.('chat', { lifetimeMs: 60_000 })
+    const longRun = await sandboxes.findSessionSandbox?.('chat', { lifetimeMs: 60_000 })
+    const recorded = () =>
+      Number(cluster.pods.get('shared')?.metadata?.annotations?.['sim.ai/expires-at'])
+    await longRun?.extendLifetime?.(2 * HOUR_MS)
+    const longDeadline = recorded()
+    await shortRun?.extendLifetime?.(10 * 60_000)
+    expect(recorded()).toBe(longDeadline)
+  })
+
+  it('refuses to reuse a session pod while its RuntimeClass is not isolating', async () => {
+    seedPod({ name: 'live', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'chat' })
+    cluster.runtimeClasses.set('gvisor', 'runc')
+    await expect(configure().findSessionSandbox?.('chat', { lifetimeMs: 60_000 })).rejects.toThrow(
+      /"runc"/
+    )
   })
 
   it('resolves null when the session has no live pod', async () => {

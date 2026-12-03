@@ -245,6 +245,12 @@ class StandInCluster implements SandboxCluster {
     }
   }
 
+  async extendExpiresAt(name: string, expiresAtMs: number): Promise<void> {
+    const recorded = Number(this.pods.get(name)?.pod.metadata?.annotations?.['sim.ai/expires-at'])
+    if (recorded >= expiresAtMs) return
+    await this.setExpiresAt(name, expiresAtMs)
+  }
+
   /** Deletes every pod a scenario left behind and forgets the history. */
   async reset(): Promise<void> {
     await Promise.all([...this.pods.keys()].map((name) => this.remove(name)))

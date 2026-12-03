@@ -23,7 +23,10 @@ import {
   type KubernetesApiFailure,
   KubernetesSandboxConfigError,
 } from '@/lib/execution/remote-sandbox/kubernetes/errors'
-import { EXPIRES_AT_ANNOTATION } from '@/lib/execution/remote-sandbox/kubernetes/pod'
+import {
+  EXPIRES_AT_ANNOTATION,
+  podExpiresAtMs,
+} from '@/lib/execution/remote-sandbox/kubernetes/pod'
 
 const logger = createLogger('KubernetesSandboxCluster')
 
@@ -98,7 +101,13 @@ export interface SandboxCluster {
     onUpdate: (pod: V1Pod) => boolean,
     signal: AbortSignal
   ): Promise<PodWatchEnd>
+  /** Overwrites the pod's `sim.ai/expires-at`, lowering it too (retiring a pod). */
   setExpiresAt(name: string, expiresAtMs: number, options?: CallOptions): Promise<void>
+  /**
+   * Raises the pod's `sim.ai/expires-at` to `expiresAtMs` and never lowers it, so a handle holding
+   * an older deadline cannot undo a later one that another handle on the same pod recorded.
+   */
+  extendExpiresAt(name: string, expiresAtMs: number, options?: CallOptions): Promise<void>
   /**
    * Deletes the pod with its own termination grace period. Resolves once the API server accepts
    * the delete (or the pod was never there); its containers may still be stopping, so a caller
@@ -336,6 +345,46 @@ class ClientSandboxCluster implements SandboxCluster {
         ),
       { retry: true, contentType: MERGE_PATCH, ...options }
     )
+  }
+
+  /**
+   * Reads the recorded deadline and patches only when it is earlier, preconditioned on the read's
+   * resourceVersion: a write that landed in between makes the API server answer 409, and the
+   * deadline is read again. A pod that no longer exists fails the patch with 404.
+   */
+  async extendExpiresAt(
+    name: string,
+    expiresAtMs: number,
+    options: CallOptions = {}
+  ): Promise<void> {
+    for (let attempt = 1; ; attempt++) {
+      const pod = await this.readPod(name, options)
+      const recordedAtMs = pod ? podExpiresAtMs(pod) : null
+      if (recordedAtMs !== null && recordedAtMs >= expiresAtMs) return
+      try {
+        await this.call(
+          'pod patch',
+          (request) =>
+            this.core.patchNamespacedPod(
+              {
+                name,
+                namespace: this.namespace,
+                body: {
+                  metadata: {
+                    resourceVersion: pod?.metadata?.resourceVersion,
+                    annotations: { [EXPIRES_AT_ANNOTATION]: String(expiresAtMs) },
+                  },
+                },
+              },
+              request
+            ),
+          { retry: true, contentType: MERGE_PATCH, ...options }
+        )
+        return
+      } catch (error) {
+        if (!isKubernetesStatus(error, 409) || attempt >= MAX_ATTEMPTS) throw error
+      }
+    }
   }
 
   async deletePod(name: string, options: CallOptions = {}): Promise<void> {

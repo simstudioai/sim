@@ -129,6 +129,14 @@ class StreamInterruptedError extends Error {
   }
 }
 
+/** The caller's `onStdout`/`onStderr` threw; carries its error, which the command rethrows. */
+class OutputCallbackError extends Error {
+  constructor(cause: unknown) {
+    super('Sandbox command output callback failed', { cause })
+    this.name = 'OutputCallbackError'
+  }
+}
+
 /**
  * Normalizes an absolute path, as E2B accepts `..` in one; the agent refuses any `..` that still
  * reaches it. A relative path is sent as is: the agent resolves it against the sandbox user's
@@ -369,7 +377,11 @@ class AgentSandboxHandle implements SandboxHandle {
           budget.add(event.data)
           const output = event.type === 'stdout' ? stdout : stderr
           const callback = event.type === 'stdout' ? options.onStdout : options.onStderr
-          callback?.(event.data)
+          try {
+            callback?.(event.data)
+          } catch (error) {
+            throw new OutputCallbackError(error)
+          }
           output.append(event.data)
           return undefined
         }
@@ -398,6 +410,7 @@ class AgentSandboxHandle implements SandboxHandle {
       } catch (error) {
         if (
           error instanceof SandboxOutputLimitError ||
+          error instanceof OutputCallbackError ||
           error instanceof StreamInterruptedError ||
           error instanceof ZodError ||
           error instanceof NdjsonDecodeError
@@ -492,8 +505,12 @@ class AgentSandboxHandle implements SandboxHandle {
       if (terminal.timedOut) return timedOutResult()
       return { ...collected(), exitCode: terminal.exitCode }
     } catch (error) {
-      if (!settled && (budget.error || options.signal?.aborted)) settled = await stop()
+      const callbackError = error instanceof OutputCallbackError ? error : undefined
+      if (!settled && (budget.error || callbackError || options.signal?.aborted)) {
+        settled = await stop()
+      }
       if (budget.error) throw budget.error
+      if (callbackError) throw callbackError.cause
       if (options.signal?.aborted) {
         // A session caller's own deadline can stop the command before the agent's timeout does,
         // as on E2B; a Stop stays a cancellation.

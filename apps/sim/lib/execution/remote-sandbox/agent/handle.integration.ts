@@ -114,17 +114,16 @@ describe('runCode over the agent', () => {
     const sandbox = createAgentSandboxHandle(
       connection({ language: CodeLanguage.Python, sessionKey: 'session-a' })
     )
+    // The sandbox user's home: the agent's own HOME when unprivileged, the user's when root.
+    const home = (await sandbox.runCommand('printf %s "$HOME"', { timeoutMs: 10_000 })).stdout
     const result = await sandbox.runCode(
       'import json, os\nprint("__SIM_RESULT__=" + json.dumps({"cwd": os.getcwd(), "v": os.environ["MINE"]}))',
       { timeoutMs: 20_000, envs: { MINE: 'set' } }
     )
     expect(result.error).toBeUndefined()
     const marker = result.stdout.trim().split('\n').at(-1) ?? ''
-    expect(JSON.parse(marker.slice('__SIM_RESULT__='.length))).toEqual({
-      cwd: agent.root,
-      v: 'set',
-    })
-    expect(readdirSync(agent.root).filter((name) => name.startsWith('.sim-function-'))).toEqual([])
+    expect(JSON.parse(marker.slice('__SIM_RESULT__='.length))).toEqual({ cwd: home, v: 'set' })
+    expect(readdirSync(home).filter((name) => name.startsWith('.sim-function-'))).toEqual([])
   })
 
   it('runs JavaScript through the CommonJS preload with require and runtime bindings', async () => {
@@ -191,6 +190,21 @@ describe('commands over the agent', () => {
     expect(seen.join('')).toBe('out\n')
     expect(errors.join('')).toBe('err\n')
     expect(result).toMatchObject({ stdout: 'out\n', stderr: 'err\n', exitCode: 0 })
+  })
+
+  it('fails with the error an output callback throws and stops the command', async () => {
+    const sandbox = createAgentSandboxHandle(connection())
+    const pidFile = path.join(agent.root, `pid-${generateId()}`)
+    const consumerFailure = new Error('consumer gone')
+    const run = sandbox.runCommand(`echo $$ > ${pidFile}; echo out; exec sleep 30`, {
+      timeoutMs: 60_000,
+      onStdout: () => {
+        throw consumerFailure
+      },
+    })
+    await expect(run).rejects.toBe(consumerFailure)
+    const pid = Number(readFileSync(pidFile, 'utf8'))
+    await vi.waitFor(() => expect(isAlive(pid)).toBe(false), { timeout: 10_000 })
   })
 
   it('refuses an unsafe environment name before contacting the agent', async () => {

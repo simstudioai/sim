@@ -20,7 +20,7 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: {{ $ns }}
+  name: {{ $ns | quote }}
   labels:
     {{- include "sim.sandbox.labels" . | nindent 4 }}
     pod-security.kubernetes.io/enforce: baseline
@@ -43,7 +43,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: {{ include "sim.fullname" . }}-sandbox-manager
-  namespace: {{ $ns }}
+  namespace: {{ $ns | quote }}
   labels:
     {{- include "sim.sandbox.labels" . | nindent 4 }}
 rules:
@@ -59,7 +59,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: {{ include "sim.fullname" . }}-sandbox-manager
-  namespace: {{ $ns }}
+  namespace: {{ $ns | quote }}
   labels:
     {{- include "sim.sandbox.labels" . | nindent 4 }}
 roleRef:
@@ -127,7 +127,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: {{ include "sim.fullname" . }}-sandbox
-  namespace: {{ $ns }}
+  namespace: {{ $ns | quote }}
   labels:
     {{- include "sim.sandbox.labels" . | nindent 4 }}
 spec:
@@ -205,7 +205,7 @@ apiVersion: v1
 kind: ResourceQuota
 metadata:
   name: {{ include "sim.fullname" . }}-sandbox
-  namespace: {{ $ns }}
+  namespace: {{ $ns | quote }}
   labels:
     {{- include "sim.sandbox.labels" . | nindent 4 }}
 spec:
@@ -226,7 +226,7 @@ apiVersion: v1
 kind: LimitRange
 metadata:
   name: {{ include "sim.fullname" . }}-sandbox
-  namespace: {{ $ns }}
+  namespace: {{ $ns | quote }}
   labels:
     {{- include "sim.sandbox.labels" . | nindent 4 }}
 spec:

@@ -523,6 +523,61 @@ tests:
     asserts:
       - notFailedTemplate: {}
 
+  - it: refuses a zero resource limit even without a LimitRange
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.limitRange.enabled: false
+      sandbox.kubernetes.resources.cpu: "0"
+    asserts:
+      - failedTemplate:
+          errorPattern: "resources.cpu"
+
+  - it: refuses a node selector with a non-string value
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.nodeSelector:
+        sandbox: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "nodeSelector"
+
+  - it: refuses a toleration with an operator Kubernetes does not have
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.tolerations:
+        - key: sandbox
+          operator: Matches
+          effect: NoSchedule
+    asserts:
+      - failedTemplate:
+          errorPattern: "tolerations"
+
+  - it: refuses a RuntimeClass name that is not a DNS subdomain
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: custom
+      sandbox.kubernetes.runtimeClass.name: My Runtime
+    asserts:
+      - failedTemplate:
+          errorPattern: "runtimeClass"
+
+  - it: renders an all-digit sandbox namespace name as a string
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.namespace.name: "123"
+    documentSelector:
+      path: kind
+      value: Namespace
+    asserts:
+      - equal:
+          path: metadata.name
+          value: "123"
+
   - it: caps concurrent sandboxes and their resources with a quota
     template: sandbox-kubernetes.yaml
     set:

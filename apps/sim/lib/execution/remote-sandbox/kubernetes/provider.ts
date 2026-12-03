@@ -468,8 +468,9 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
       expiresAtMs: podExpiresAtMs(pod) ?? options.fallbackExpiresAtMs,
       maxExpiresAtMs: podHardDeadlineMs(pod) ?? Date.now() + SANDBOX_POD_MAX_LIFETIME_MS,
       // Recorded on the pod before the agent hears of it, so the reaper, which reads only the
-      // annotation, never deletes a pod whose agent was told to stay up.
-      beforeLifetimeExtended: (expiresAtMs) => cluster.setExpiresAt(name, expiresAtMs),
+      // annotation, never deletes a pod whose agent was told to stay up. Only ever raised: another
+      // handle on the same session pod may already have recorded a later deadline.
+      beforeLifetimeExtended: (expiresAtMs) => cluster.extendExpiresAt(name, expiresAtMs),
       ...(options.sessionKey !== undefined ? { sessionKey: options.sessionKey } : {}),
       ...(options.language ? { language: options.language } : {}),
       kill: () => cluster.deletePod(name),
@@ -531,7 +532,10 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
       key: string,
       options: { language?: CodeLanguage; lifetimeMs?: number }
     ): Promise<SandboxHandle | null> {
-      const { settings, cluster } = await open()
+      const { settings, cluster, guard } = await open()
+      // A pod started while the operator accepted a shared kernel names the same RuntimeClass, so
+      // a session is reused only while new pods could be created too.
+      await guard.assertIsolated()
       const nowMs = Date.now()
       const { pod, exhausted } = selectSessionPods(
         await cluster.listPods(`${MANAGED_SELECTOR},${SESSION_LABEL}=${sessionLabelValue(key)}`),

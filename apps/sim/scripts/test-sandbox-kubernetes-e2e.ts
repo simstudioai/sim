@@ -94,9 +94,9 @@ async function preflight(environment: NodeJS.ProcessEnv): Promise<void> {
     () => 'no'
   )
   if (canExec === 'yes') {
-    logger.warn('This identity can exec into sandboxes; the app service account should not', {
-      namespace,
-    })
+    throw new Error(
+      `The current identity can exec into sandboxes in ${namespace}; run with the app service account, which cannot`
+    )
   }
 
   logger.info('Cluster ready for the sandbox suite', {

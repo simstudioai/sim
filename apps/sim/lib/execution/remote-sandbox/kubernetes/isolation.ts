@@ -59,7 +59,23 @@ export class IsolationGuard {
     private readonly settings: KubernetesSandboxSettings
   ) {}
 
+  /**
+   * Resolves once the RuntimeClass is verified. Concurrent callers share one read, which runs
+   * under the cluster client's own request bounds rather than any caller's deadline, so a caller
+   * whose `signal` aborts stops waiting without failing the others.
+   */
   assertIsolated(signal?: AbortSignal): Promise<void> {
+    const verdict = this.currentVerdict()
+    if (!signal) return verdict
+    if (signal.aborted) return Promise.reject(signal.reason)
+    return new Promise<void>((resolve, reject) => {
+      const onAbort = () => reject(signal.reason)
+      signal.addEventListener('abort', onAbort, { once: true })
+      verdict.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+    })
+  }
+
+  private currentVerdict(): Promise<void> {
     if (
       this.verdict &&
       (this.refusedAtMs === 0 || Date.now() - this.refusedAtMs < REFUSAL_TTL_MS)
@@ -67,7 +83,7 @@ export class IsolationGuard {
       return this.verdict
     }
     this.refusedAtMs = 0
-    const verdict = this.check(signal)
+    const verdict = this.check()
     this.verdict = verdict
     verdict.catch((error: unknown) => {
       if (this.verdict !== verdict) return
@@ -78,7 +94,7 @@ export class IsolationGuard {
     return verdict
   }
 
-  private async check(signal?: AbortSignal): Promise<void> {
+  private async check(): Promise<void> {
     const { settings } = this
     if (settings.allowUnisolated) {
       logger.warn(
@@ -90,7 +106,7 @@ export class IsolationGuard {
     const { runtimeClassName } = settings
     let handler: string | null
     try {
-      handler = await this.cluster.readRuntimeClassHandler(runtimeClassName, { signal })
+      handler = await this.cluster.readRuntimeClassHandler(runtimeClassName)
     } catch (error) {
       if (isKubernetesStatus(error, 401)) throw credentialsRejectedError({ cause: error })
       if (isKubernetesStatus(error, 403)) {

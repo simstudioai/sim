@@ -33,4 +33,9 @@ describe('NdjsonDecoder', () => {
   it('rejects a line that is not JSON', () => {
     expect(() => new NdjsonDecoder().push(bytes('not json\n'))).toThrow(NdjsonDecodeError)
   })
+
+  it('rejects a line that is not UTF-8 as malformed', () => {
+    const line = Uint8Array.of(0x22, 0xff, 0x22, 0x0a)
+    expect(() => new NdjsonDecoder().push(line)).toThrow(NdjsonDecodeError)
+  })
 })

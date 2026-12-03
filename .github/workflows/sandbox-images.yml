@@ -164,9 +164,10 @@ jobs:
               exit 1
             fi
             verification_changed=false
-            # grep reads the whole listing: -q would close the pipe at the first match
-            # and fail the pipeline under pipefail while gh is still paging.
-            if gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename' \
+            # Captured first, so a failed listing fails the step instead of reading as
+            # "no match"; grep reads all of it (-q could SIGPIPE printf under pipefail).
+            changed_files="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename')"
+            if printf '%s\n' "$changed_files" \
               | grep -E '^(\.github/workflows/sandbox-images\.yml|\.github/actions/image/.*|apps/sim/scripts/(verify-sandbox-image|function-sandbox-parity-manifest)\.ts)$' > /dev/null; then
               verification_changed=true
             fi
