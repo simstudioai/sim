@@ -1,3 +1,4 @@
+import type { SearchOpenSurface } from '@/lib/api/contracts/knowledge/search-activity'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -19,7 +20,7 @@ export const searchActivityOperations = {
 interface RecordSearchOpenInput {
   organizationId: string
   connectorType: LiveSearchProviderId
-  surface: 'search' | 'assistant' | 'agent'
+  surface: SearchOpenSurface
 }
 
 /**

@@ -9,6 +9,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sql } from 'drizzle-orm'
+import type { LiveSearchAccountStatus } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getRedisClient } from '@/lib/core/config/redis'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import type { LiveSearchProviderId } from '@/lib/sim-search/live/provider-catalog'
@@ -38,13 +39,7 @@ export function isPersonWorkflowRun(
 }
 
 /** How one integration served one search, as the accounts and queries that searched it reported. */
-export type SearchIntegrationOutcome =
-  | 'ok'
-  | 'partial'
-  | 'reconnect'
-  | 'rate_limited'
-  | 'unavailable'
-  | 'timeout'
+export type SearchIntegrationOutcome = LiveSearchAccountStatus['status']
 
 export type SearchIntegrationEvent =
   | { kind: 'search'; outcome: SearchIntegrationOutcome }

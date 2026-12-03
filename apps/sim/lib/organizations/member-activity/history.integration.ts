@@ -21,6 +21,7 @@ import { generateId } from '@sim/utils/id'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
+import type { ResourceScope } from '@/lib/core/resource-scope'
 import { recordSearchOpen } from '@/lib/knowledge/application/search-activity'
 import { recordOrganizationSearchMcpActivity } from '@/lib/knowledge/mcp/activity'
 import {
@@ -58,9 +59,7 @@ const orgScope = { kind: 'organization', organizationId } as const
 function use(
   surface: MemberActivitySurface,
   userId = memberUserId,
-  scope:
-    | { kind: 'organization'; organizationId: string }
-    | { kind: 'workspace'; workspaceId: string } = orgScope
+  scope: ResourceScope = orgScope
 ) {
   recordMemberActivity({ userId, surface, scope })
 }
@@ -82,9 +81,7 @@ function reach(
   connectorType: LiveSearchProviderId,
   event: SearchIntegrationEvent,
   userId = memberUserId,
-  scope:
-    | { kind: 'organization'; organizationId: string }
-    | { kind: 'workspace'; workspaceId: string } = orgScope
+  scope: ResourceScope = orgScope
 ) {
   recordSearchIntegrationActivity({ userId, surface, scope, connectorType, event })
 }
