@@ -60,6 +60,10 @@ const RESERVATION_DENIAL_MESSAGE = {
     'This billing account has no guaranteed base-charge headroom. Wait for in-progress executions to finish or raise the usage limit.',
   member_headroom:
     'Your organization member usage limit has no guaranteed base-charge headroom. Wait for in-progress executions to finish or ask an administrator to raise your limit.',
+  payer_limit_reached:
+    "Usage limit reached: the remaining limit can't cover another execution. Please upgrade your plan or raise your usage limit to continue.",
+  member_limit_reached:
+    "Your organization member usage limit is reached: the remaining limit can't cover another execution. Ask an administrator to raise your limit.",
 } as const satisfies Record<ReservationDenialReason, string>
 
 export interface PreprocessExecutionOptions {

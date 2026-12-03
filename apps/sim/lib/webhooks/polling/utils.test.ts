@@ -8,11 +8,14 @@ vi.mock('@/triggers/constants', () => ({ MAX_CONSECUTIVE_FAILURES: 5 }))
 import { sql } from 'drizzle-orm'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import {
+  holdsCursorPastCompletedItems,
   isPollBackedOff,
+  PollAdmissionRefusedError,
   PollFetchError,
   readPollRetryAfterMs,
   recordPollSourceFailure,
   skipUncountedPollFailure,
+  throwIfAdmissionRefused,
   updateWebhookProviderConfig,
 } from '@/lib/webhooks/polling/utils'
 
@@ -164,5 +167,49 @@ describe('skipUncountedPollFailure', () => {
 
   it('leaves any other failure to be counted', () => {
     expect(skipUncountedPollFailure(new Error('invalid_grant'), logger, 'wh-1')).toBeNull()
+  })
+})
+
+describe('throwIfAdmissionRefused', () => {
+  it.each([
+    {
+      refusal: 'admission capacity',
+      result: { statusCode: 429, code: 'EXECUTION_CONCURRENCY_LIMIT', retryable: true },
+      clearsOnItsOwn: true,
+    },
+    {
+      refusal: 'an unreadable usage ledger',
+      result: { statusCode: 402, retryable: true },
+      clearsOnItsOwn: true,
+    },
+    {
+      refusal: 'headroom held by runs in flight',
+      result: { statusCode: 402, code: 'EXECUTION_PAYER_HEADROOM_EXHAUSTED', retryable: false },
+      clearsOnItsOwn: true,
+    },
+    {
+      refusal: 'a spent usage limit',
+      result: { statusCode: 402, code: 'USAGE_LIMIT_EXCEEDED' },
+      clearsOnItsOwn: false,
+    },
+  ])('stops the batch on $refusal', ({ result, clearsOnItsOwn }) => {
+    let refusal: unknown
+    try {
+      throwIfAdmissionRefused({ success: false, error: 'refused', ...result })
+    } catch (error) {
+      refusal = error
+    }
+
+    expect(refusal).toBeInstanceOf(PollAdmissionRefusedError)
+    expect(holdsCursorPastCompletedItems(refusal)).toBe(clearsOnItsOwn)
+  })
+
+  it.each([
+    { failure: 'a missing trigger block', statusCode: 404 },
+    { failure: 'an enqueue error', statusCode: 500 },
+  ])('leaves $failure to the poller as an item failure', ({ failure: _failure, ...result }) => {
+    expect(() =>
+      throwIfAdmissionRefused({ success: false, error: 'failed', ...result })
+    ).not.toThrow()
   })
 })

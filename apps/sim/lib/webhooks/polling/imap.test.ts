@@ -4,7 +4,10 @@ import {
   webhooksPollingUtilsMock,
   webhooksPollingUtilsMockFns,
 } from '@sim/testing/mocks/webhooks-polling-utils.mock'
-import { webhooksProcessorMock } from '@sim/testing/mocks/webhooks-processor.mock'
+import {
+  webhooksProcessorMock,
+  webhooksProcessorMockFns,
+} from '@sim/testing/mocks/webhooks-processor.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -109,5 +112,57 @@ describe('IMAP runtime polling policy', () => {
       expect.objectContaining({ username: 'resolved-user', password: 'resolved-password' })
     )
     expect(mockMarkWebhookFailed).toHaveBeenCalledWith('webhook-1', mockLogger)
+  })
+})
+
+describe('IMAP admission refusal', () => {
+  const { mockUpdateWebhookProviderConfig } = webhooksPollingUtilsMockFns
+  const mockProcessEvent = webhooksProcessorMockFns.mockProcessPolledWebhookEvent
+
+  /** A mailbox holding two new messages, fetched through the client `createSecureImapClient` returns. */
+  function mailboxWithTwoMessages() {
+    mockHasImapEnvironmentReferences.mockReturnValue(false)
+    mockCreateSecureImapClient.mockResolvedValue({
+      connect: vi.fn(async () => {}),
+      logout: vi.fn(async () => {}),
+      mailboxOpen: vi.fn(async () => ({ uidValidity: 7 })),
+      search: vi.fn(async () => [41, 42]),
+      fetch: async function* () {
+        for (const uid of [41, 42]) {
+          yield { uid, envelope: { subject: `message ${uid}` }, bodyStructure: {} }
+        }
+      },
+    })
+  }
+
+  it('keeps the UIDs when admission capacity refuses mail after earlier mail in the batch succeeded', async () => {
+    mailboxWithTwoMessages()
+    mockProcessEvent.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({
+      success: false,
+      statusCode: 429,
+      code: 'EXECUTION_CONCURRENCY_LIMIT',
+      retryable: true,
+      error: 'Too many concurrent executions are in progress for this billing account.',
+    })
+
+    const result = await imapPollingHandler.pollWebhook({
+      webhookData: {
+        id: 'webhook-1',
+        providerConfig: {
+          host: 'imap.example.com',
+          username: 'user',
+          password: 'secret',
+          lastProcessedUidByMailbox: { INBOX: 40 },
+        },
+      } as never,
+      workflowData: { id: 'workflow-1', workspaceId: 'workspace-1' } as never,
+      requestId: 'request-1',
+      logger: mockLogger as never,
+    })
+
+    expect(result).toBe('skipped')
+    expect(mockProcessEvent).toHaveBeenCalledTimes(2)
+    expect(mockMarkWebhookFailed).not.toHaveBeenCalled()
+    expect(mockUpdateWebhookProviderConfig).not.toHaveBeenCalled()
   })
 })
