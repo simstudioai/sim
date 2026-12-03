@@ -23,6 +23,9 @@ const { adapter } = vi.hoisted(() => ({
   },
 }))
 
+vi.mock('@/lib/messaging/email/verification', () => ({
+  isEmailVerificationEffectivelyEnabled: () => true,
+}))
 vi.mock('@/components/emails/credential-groups/render', () => ({
   renderCredentialGroupInvitationEmail: vi.fn(),
 }))
@@ -602,7 +605,7 @@ describe('verified immutable enrollment identity binding', () => {
   })
   it('binds an invitation once to its verified recipient', async () => {
     queueTableRows(schemaMock.credentialGroupEnrollment, [
-      { enrollment: { ...ENROLLMENT, userId: null }, email: ENROLLMENT.email, verified: true },
+      { enrollment: { ...ENROLLMENT, userId: null }, email: ENROLLMENT.email, emailVerified: true },
     ])
     await bindCredentialGroupEnrollmentUser(identity, 'recipient')
     expect(dbChainMockFns.set).toHaveBeenCalledWith(
@@ -615,11 +618,11 @@ describe('verified immutable enrollment identity binding', () => {
     )
   })
   it.each([
-    { email: 'someone-else@example.com', verified: true },
-    { email: ENROLLMENT.email, verified: false },
-  ])('rejects a different or unverified recipient', async ({ email, verified }) => {
+    { email: 'someone-else@example.com', emailVerified: true },
+    { email: ENROLLMENT.email, emailVerified: false },
+  ])('rejects a different or unverified recipient', async ({ email, emailVerified }) => {
     queueTableRows(schemaMock.credentialGroupEnrollment, [
-      { enrollment: { ...ENROLLMENT, userId: null }, email, verified },
+      { enrollment: { ...ENROLLMENT, userId: null }, email, emailVerified },
     ])
     await expect(bindCredentialGroupEnrollmentUser(identity, 'recipient')).rejects.toThrow(
       'verified email'
@@ -631,7 +634,7 @@ describe('verified immutable enrollment identity binding', () => {
       {
         enrollment: { ...ENROLLMENT, userId: 'recipient' },
         email: 'new@example.com',
-        verified: true,
+        emailVerified: true,
       },
     ])
     await expect(bindCredentialGroupEnrollmentUser(identity, 'recipient')).resolves.toBeUndefined()
@@ -642,7 +645,7 @@ describe('verified immutable enrollment identity binding', () => {
       {
         enrollment: { ...ENROLLMENT, userId: 'recipient' },
         email: ENROLLMENT.email,
-        verified: true,
+        emailVerified: true,
       },
     ])
     await expect(bindCredentialGroupEnrollmentUser(identity, 'new-user')).rejects.toThrow(

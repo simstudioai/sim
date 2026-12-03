@@ -10,11 +10,15 @@ import {
 } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { generateId } from '@sim/utils/id'
-import { and, eq, gt, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
-import { DAY_MS } from '@/lib/credential-groups/limits'
+import {
+  INVITATION_TTL_MS,
+  isEnrollmentRevoked,
+  isUnissuedInvitationTokenHash,
+} from '@/lib/credential-groups/enrollment-lifecycle'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import type { DbTransaction } from '@/lib/db/types'
 
@@ -23,24 +27,22 @@ import type { DbTransaction } from '@/lib/db/types'
  * self-enrollment and connect-page hand-off is one `credential_group_enrollment_link` row, so issuing
  * a link never invalidates another. Callers that write hold the enrollment's lifecycle lock.
  *
- * Link lifetimes:
- * - `email`: {@link INVITATION_TTL_MS}, and only while the enrollment is unbound; once a verified
- *   user is bound, the signed-in user is the authority, not the email's age.
+ * Link lifetimes, decided by {@link unexpiredLinkCondition} alone:
+ * - `email`: {@link INVITATION_TTL_MS}. Once a verified user is bound, the newest emailed link (the
+ *   one the enrollment's legacy column mirrors) stops expiring: the signed-in user is the authority,
+ *   not the email's age. The pre-link app's disconnect rewrites that column, so it also ends that.
  * - `self` and `connect`: {@link SESSION_LINK_TTL_MS}, always. They are minted for the sitting the
- *   person is in, so a self link from before the link table that the backfill recorded as `email`
- *   keeps the emailed lifetime instead.
+ *   person is in.
  *
  * contract-pending(after the enrollment-link expand is fully deployed and no rollback target
  * predates it): the enrollment's legacy `invitation_token_hash` column and its `unissued:` values
- * go in two steps. First make the column nullable and stop writing it (enrollments created without
- * an emailed link then store null instead of {@link createUnissuedInvitationTokenHash}); then drop
- * it with its unique index and length check, along with the legacy branch of
- * {@link liveEnrollmentLinkCondition}, {@link adoptLegacyInvitationLink}, and the legacy fallback of
- * {@link findCredentialGroupEnrollmentLinkRecord}.
+ * go in two steps. First make the column nullable and stop writing it; then drop it with its
+ * unique index and length check, along with {@link legacyInvitationUnexpiredCondition},
+ * {@link adoptLegacyInvitationLink}, and the legacy fallback of
+ * {@link findCredentialGroupEnrollmentLinkRecord}. Bound emailed links then need their own marker
+ * in place of the column comparison in {@link unexpiredLinkCondition}.
  */
 
-/** How long an emailed invitation, or a workflow-requested enrollment, waits for its person. */
-export const INVITATION_TTL_MS = 7 * DAY_MS
 /** How long a `self` or `connect` link lives: it is opened in the sitting it was minted for. */
 const SESSION_LINK_TTL_MS = 60 * 60 * 1000
 
@@ -52,70 +54,28 @@ export function hashInvitationToken(token: string): string {
   return sha256Hex(token)
 }
 
-const UNISSUED_INVITATION_PREFIX = 'unissued:'
-
 /**
- * A value for the legacy `invitation_token_hash` column of an enrollment created without an
- * emailed link (by self-enrollment or a workflow's connection request). It contains a character
- * no hex digest does, so no token ever hashes to it: the legacy branch of
- * {@link liveEnrollmentLinkCondition} never matches it and link adoption skips it. It is unique
- * and 64 characters long, as the column requires.
+ * Whether a `credential_group_enrollment_link` row is unexpired at `now`, against its enrollment
+ * row in the same query. The one expiry rule for links: lookups, the explanation of a dead link,
+ * and retention all use it.
  */
-export function createUnissuedInvitationTokenHash(): string {
-  return `${UNISSUED_INVITATION_PREFIX}${sha256Hex(generateId()).slice(UNISSUED_INVITATION_PREFIX.length)}`
+export function unexpiredLinkCondition(now: Date): SQL {
+  const link = credentialGroupEnrollmentLink
+  const enrollment = credentialGroupEnrollment
+  return sql`(${or(
+    and(
+      isNotNull(enrollment.userId),
+      eq(link.purpose, 'email'),
+      eq(link.tokenHash, enrollment.invitationTokenHash)
+    ),
+    gt(link.expiresAt, now)
+  )})`
 }
 
-function isUnissuedInvitationTokenHash(value: string): boolean {
-  return value.startsWith(UNISSUED_INVITATION_PREFIX)
-}
-
-/**
- * Insert values for an enrollment created without an emailed link (member self-enrollment, the
- * connect page, or a workflow's connection request). It waits for its person as long as an
- * emailed invitation would, so an unbound enrollment ages out alike.
- */
-export function unissuedEnrollmentValues(input: {
-  credentialGroupId: string
-  email: string
-  now: Date
-}) {
-  return {
-    id: generateId(),
-    credentialGroupId: input.credentialGroupId,
-    email: input.email,
-    status: 'invited',
-    invitationTokenHash: createUnissuedInvitationTokenHash(),
-    invitationExpiresAt: new Date(input.now.getTime() + INVITATION_TTL_MS),
-    invitedAt: input.now,
-    createdBy: null,
-    createdAt: input.now,
-    updatedAt: input.now,
-  } satisfies typeof credentialGroupEnrollment.$inferInsert
-}
-
-/**
- * Whether an admin revoked the enrollment. Status is authoritative while an app that revokes by
- * status alone may still be deployed, so either marker counts.
- */
-export function isEnrollmentRevoked(
-  enrollment: Pick<EnrollmentRow, 'status' | 'revokedAt'>
-): boolean {
-  return enrollment.status === 'revoked' || enrollment.revokedAt !== null
-}
-
-/**
- * Whether a link is past its expiry: the TypeScript form of the rule
- * {@link liveEnrollmentLinkCondition} applies in SQL. An emailed link never expires once its
- * enrollment is bound to a user; `self` and `connect` links always do. A legacy column value is an
- * emailed link.
- */
-function isEnrollmentLinkExpired(
-  link: { purpose: EnrollmentLinkPurpose; expiresAt: Date },
-  bound: boolean,
-  now = Date.now()
-): boolean {
-  if (bound && link.purpose === 'email') return false
-  return link.expiresAt.getTime() <= now
+/** Whether an invitation known only by the enrollment's legacy column is unexpired at `now`. */
+function legacyInvitationUnexpiredCondition(now: Date): SQL {
+  const enrollment = credentialGroupEnrollment
+  return sql`(${or(isNotNull(enrollment.userId), gt(enrollment.invitationExpiresAt, now))})`
 }
 
 /**
@@ -138,26 +98,30 @@ function enrollmentIdForTokenHash(tokenHash: string): SQL {
 }
 
 /**
- * Matches the enrollment row that `tokenHash` is a live link into: an unrevoked link that has not
- * expired under {@link isEnrollmentLinkExpired}. A hash with no link row falls back to the
- * enrollment's legacy column, an emailed invitation the pre-link app still writes during a deploy
- * or rollback. The pre-link app revokes an enrollment by its status alone, leaving its links
- * unrevoked, so every caller also refuses a `revoked` enrollment.
+ * Matches the enrollment row that `tokenHash` is a live link into: an enrollment nobody revoked,
+ * and an unrevoked link that {@link unexpiredLinkCondition} keeps. A hash with no link row falls
+ * back to the enrollment's legacy column, an emailed invitation the pre-link app still writes
+ * during a deploy or rollback. The pre-link app revokes an enrollment by its status alone, leaving
+ * its links unrevoked, so the enrollment's status is checked here too.
  *
  * The enrollment is found by primary key first ({@link enrollmentIdForTokenHash}); the liveness
  * checks then run against that one row.
  */
 export function liveEnrollmentLinkCondition(tokenHash: string, now = new Date()): SQL {
   const link = credentialGroupEnrollmentLink
-  const bound = isNotNull(credentialGroupEnrollment.userId)
-  return sql`(${credentialGroupEnrollment.id} = ${enrollmentIdForTokenHash(tokenHash)} and (exists (select 1 from ${link} where ${and(
+  const enrollment = credentialGroupEnrollment
+  return sql`(${and(
+    sql`${enrollment.id} = ${enrollmentIdForTokenHash(tokenHash)}`,
+    ne(enrollment.status, 'revoked'),
+    isNull(enrollment.revokedAt)
+  )} and (exists (select 1 from ${link} where ${and(
     eq(link.tokenHash, tokenHash),
-    eq(link.enrollmentId, credentialGroupEnrollment.id),
+    eq(link.enrollmentId, enrollment.id),
     isNull(link.revokedAt),
-    or(and(bound, eq(link.purpose, 'email')), gt(link.expiresAt, now))
+    unexpiredLinkCondition(now)
   )}) or (${and(
-    eq(credentialGroupEnrollment.invitationTokenHash, tokenHash),
-    or(bound, gt(credentialGroupEnrollment.invitationExpiresAt, now))
+    eq(enrollment.invitationTokenHash, tokenHash),
+    legacyInvitationUnexpiredCondition(now)
   )} and not exists (select 1 from ${link} where ${eq(link.tokenHash, tokenHash)}))))`
 }
 
@@ -258,12 +222,8 @@ export async function getCredentialGroupEnrollmentLinkOptionId(
   return row?.optionId ?? null
 }
 
-const LINK_FOCUS_REASON = 'link_focus'
-
 /** A link focused on one account option was used to connect a different one. */
 export class CredentialGroupLinkFocusError extends OrchestrationError {
-  readonly reason = LINK_FOCUS_REASON
-
   constructor() {
     super('forbidden', 'This link only connects the account it was sent for')
     this.name = 'CredentialGroupLinkFocusError'
@@ -272,12 +232,7 @@ export class CredentialGroupLinkFocusError extends OrchestrationError {
 
 /** Whether `error`, or an error it wraps, is a {@link CredentialGroupLinkFocusError}. */
 export function isCredentialGroupLinkFocusError(error: unknown): boolean {
-  const orchestrationError = asOrchestrationError(error)
-  return (
-    orchestrationError?.code === 'forbidden' &&
-    'reason' in orchestrationError &&
-    orchestrationError.reason === LINK_FOCUS_REASON
-  )
+  return asOrchestrationError(error) instanceof CredentialGroupLinkFocusError
 }
 
 interface CredentialGroupEnrollmentLinkRecord {
@@ -286,7 +241,7 @@ interface CredentialGroupEnrollmentLinkRecord {
   status: EnrollmentRow['status']
   /** The link's purpose; a legacy column value is an emailed link. */
   purpose: EnrollmentLinkPurpose
-  /** Past its expiry under {@link isEnrollmentLinkExpired}. */
+  /** Past its expiry under {@link unexpiredLinkCondition}. */
   expired: boolean
   /** The enrollment itself was revoked by an admin. */
   revoked: boolean
@@ -314,14 +269,14 @@ export async function findCredentialGroupEnrollmentLinkRecord(
   if (!token.trim() || token.length > 128) return null
   const tokenHash = hashInvitationToken(token)
   const link = credentialGroupEnrollmentLink
+  const now = new Date()
   const [row] = await db
     .select({
       email: credentialGroupEnrollment.email,
       userId: credentialGroupEnrollment.userId,
       status: credentialGroupEnrollment.status,
-      legacyExpiresAt: credentialGroupEnrollment.invitationExpiresAt,
       revokedAt: credentialGroupEnrollment.revokedAt,
-      linkExpiresAt: link.expiresAt,
+      expired: sql<boolean>`not (case when ${link.id} is null then ${legacyInvitationUnexpiredCondition(now)} else ${unexpiredLinkCondition(now)} end)`,
       linkPurpose: link.purpose,
       linkOptionId: link.optionId,
       linkRevokedAt: link.revokedAt,
@@ -360,10 +315,7 @@ export async function findCredentialGroupEnrollmentLinkRecord(
     userId: row.userId,
     status: row.status,
     purpose,
-    expired: isEnrollmentLinkExpired(
-      { purpose, expiresAt: row.linkExpiresAt ?? row.legacyExpiresAt },
-      row.userId !== null
-    ),
+    expired: row.expired,
     revoked: isEnrollmentRevoked(row),
     linkRevoked: row.linkRevokedAt !== null,
     groupActive: row.groupStatus === 'active',

@@ -1283,7 +1283,6 @@
   "apps/sim/lib/api/contracts/copilot.ts#validateCopilotApiKeyUsageExceededSchema",
   "apps/sim/lib/api/contracts/copilot.ts#validateCopilotByokBodySchema",
   "apps/sim/lib/api/contracts/credential-groups.ts#CreateCredentialGroupMcpConnectorBody",
-  "apps/sim/lib/api/contracts/credential-groups.ts#CredentialGroup",
   "apps/sim/lib/api/contracts/credential-groups.ts#CredentialGroupAccessPolicy",
   "apps/sim/lib/api/contracts/credential-groups.ts#CredentialGroupAccessResponse",
   "apps/sim/lib/api/contracts/credential-groups.ts#CredentialGroupEnrollment",

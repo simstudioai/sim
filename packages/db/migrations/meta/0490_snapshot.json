@@ -5766,6 +5766,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "requested_provider_id": {
+          "name": "requested_provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "connection_request_reminders": {
           "name": "connection_request_reminders",
           "type": "integer",

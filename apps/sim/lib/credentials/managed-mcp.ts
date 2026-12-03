@@ -354,7 +354,6 @@ export async function persistManagedMcpCredential(params: {
     const [source] = await tx
       .select({
         enrollmentStatus: credentialGroupEnrollment.status,
-        enrollmentRevokedAt: credentialGroupEnrollment.revokedAt,
         credentialGroupId: credentialGroupEnrollment.credentialGroupId,
         groupStatus: credentialGroup.status,
         linkedCredentialGroupId: mcpServers.credentialGroupId,
@@ -387,10 +386,6 @@ export async function persistManagedMcpCredential(params: {
       !source ||
       !source.managedConnectorId ||
       source.groupStatus !== 'active' ||
-      source.enrollmentRevokedAt ||
-      !['invited', 'delivery_failed', 'in_progress', 'completed'].includes(
-        source.enrollmentStatus
-      ) ||
       source.linkedCredentialGroupId !== source.credentialGroupId
     ) {
       throw new ManagedMcpCredentialError('Managed MCP connection is no longer available', 404)

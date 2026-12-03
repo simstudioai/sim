@@ -32,6 +32,10 @@ export const credentialGroupsEnrollmentsMockFns = {
   mockLockCredentialGroupEnrollmentLifecycle: vi.fn(
     async (_executor: unknown, _enrollmentId: string): Promise<void> => {}
   ),
+  mockLockCredentialGroupInvitationTarget: vi.fn(),
+  mockFindOrCreateUnissuedEnrollment: vi.fn(),
+  mockToCredentialGroupEnrollment: vi.fn(),
+  mockIsFocusedConnectionComplete: vi.fn(),
   mockAuthenticatePublicCredentialGroupEnrollment: vi.fn(),
   mockBindCredentialGroupEnrollmentUser: vi.fn(),
   mockListCredentialGroupEnrollments: vi.fn(),
@@ -63,6 +67,10 @@ const fns = credentialGroupsEnrollmentsMockFns
 export const credentialGroupsEnrollmentsMock = {
   CredentialGroupEnrollmentError: MockCredentialGroupEnrollmentError,
   lockCredentialGroupEnrollmentLifecycle: fns.mockLockCredentialGroupEnrollmentLifecycle,
+  lockCredentialGroupInvitationTarget: fns.mockLockCredentialGroupInvitationTarget,
+  findOrCreateUnissuedEnrollment: fns.mockFindOrCreateUnissuedEnrollment,
+  toCredentialGroupEnrollment: fns.mockToCredentialGroupEnrollment,
+  isFocusedConnectionComplete: fns.mockIsFocusedConnectionComplete,
   authenticatePublicCredentialGroupEnrollment: fns.mockAuthenticatePublicCredentialGroupEnrollment,
   bindCredentialGroupEnrollmentUser: fns.mockBindCredentialGroupEnrollmentUser,
   listCredentialGroupEnrollments: fns.mockListCredentialGroupEnrollments,

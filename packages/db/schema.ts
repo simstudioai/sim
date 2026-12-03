@@ -7459,7 +7459,10 @@ export const credentialGroupEnrollment = pgTable(
      * invitation resolves through the link table.
      */
     invitationTokenHash: text('invitation_token_hash').notNull(),
-    /** Latest expiry among the enrollment's links; reporting only. */
+    /**
+     * When an unbound enrollment stops waiting for its person. An admin's invitation or reminder,
+     * or a workflow's request or reminder, renews it; a bound enrollment never expires.
+     */
     invitationExpiresAt: timestamp('invitation_expires_at').notNull(),
     invitedAt: timestamp('invited_at').notNull(),
     sentAt: timestamp('sent_at'),
@@ -7469,6 +7472,8 @@ export const credentialGroupEnrollment = pgTable(
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     /** Set when a workflow's connection request created the row; an admin invitation clears it. */
     requestedByWorkflowId: text('requested_by_workflow_id'),
+    /** The credential provider the workflow last asked for, so a reminder asks for it again. */
+    requestedProviderId: text('requested_provider_id'),
     /** Reminder emails sent for a workflow-requested enrollment after its first invitation. */
     connectionRequestReminders: integer('connection_request_reminders').notNull().default(0),
     createdAt: timestamp('created_at').notNull().defaultNow(),

@@ -119,13 +119,13 @@ describe('runCleanupCredentialGroupLinks', () => {
     )
   })
 
-  it('keeps rows exactly at their cutoff and deletes those a millisecond older', async () => {
+  it('keeps a request exactly at its cutoff and a link not yet expired at its cutoff', async () => {
     const { groupId, enrollmentId } = await createEnrollment(sha256Hex(generateId()))
     const now = Date.now()
     const atRequestCutoff = await insertRequest(groupId, new Date(now - 2 * DAY_MS))
     await insertRequest(groupId, new Date(now - 2 * DAY_MS - 1))
-    const atLinkCutoff = await insertLink(enrollmentId, 'connect', new Date(now - DAY_MS))
-    await insertLink(enrollmentId, 'connect', new Date(now - DAY_MS - 1))
+    const pastLinkCutoff = await insertLink(enrollmentId, 'connect', new Date(now - DAY_MS + 1))
+    await insertLink(enrollmentId, 'connect', new Date(now - DAY_MS))
 
     await runCleanupCredentialGroupLinks(new Date(now))
 
@@ -138,7 +138,7 @@ describe('runCleanupCredentialGroupLinks', () => {
       .select({ id: credentialGroupEnrollmentLink.id })
       .from(credentialGroupEnrollmentLink)
       .where(eq(credentialGroupEnrollmentLink.enrollmentId, enrollmentId))
-    expect(links.map((row) => row.id)).toEqual([atLinkCutoff])
+    expect(links.map((row) => row.id)).toEqual([pastLinkCutoff])
   })
 
   it('skips a row another run holds instead of waiting for it', async () => {

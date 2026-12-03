@@ -5,8 +5,10 @@ import {
   credentialGroupEnrollmentLink,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm'
+import { getErrorMessage } from '@sim/utils/errors'
+import { and, asc, eq, inArray, lt, ne, not } from 'drizzle-orm'
 import { DAY_MS } from '@/lib/credential-groups/limits'
+import { unexpiredLinkCondition } from '@/lib/credential-groups/links'
 
 const logger = createLogger('CleanupCredentialGroupLinks')
 const cleanupDb = dbFor('cleanup')
@@ -19,13 +21,24 @@ const CREDENTIAL_GROUP_PRUNE_BATCH_SIZE = 1_000
 /** Batches per table per run; a larger backlog drains over the next runs. */
 const MAX_BATCHES_PER_TABLE = 5
 
-/** Runs a bounded batch delete until one comes up short or the batch cap is reached. */
-async function drain(deleteBatch: () => Promise<number>): Promise<number> {
+/**
+ * Runs a bounded batch delete until one comes up short or the batch cap is reached. A failure is
+ * logged and ends only this drain, so one table's trouble never stops the other's retention.
+ */
+async function drain(table: string, deleteBatch: () => Promise<number>): Promise<number> {
   let deleted = 0
-  for (let batch = 0; batch < MAX_BATCHES_PER_TABLE; batch += 1) {
-    const count = await deleteBatch()
-    deleted += count
-    if (count < CREDENTIAL_GROUP_PRUNE_BATCH_SIZE) break
+  try {
+    for (let batch = 0; batch < MAX_BATCHES_PER_TABLE; batch += 1) {
+      const count = await deleteBatch()
+      deleted += count
+      if (count < CREDENTIAL_GROUP_PRUNE_BATCH_SIZE) break
+    }
+  } catch (error) {
+    logger.error('Credential group retention drain failed', {
+      table,
+      deleted,
+      error: getErrorMessage(error),
+    })
   }
   return deleted
 }
@@ -45,7 +58,7 @@ export async function runCleanupCredentialGroupLinks(
   const request = credentialGroupConnectionRequest
   const link = credentialGroupEnrollmentLink
 
-  const connectionRequests = await drain(async () => {
+  const connectionRequests = await drain('connection_requests', async () => {
     const removed = await cleanupDb
       .delete(request)
       .where(
@@ -64,7 +77,7 @@ export async function runCleanupCredentialGroupLinks(
     return removed.length
   })
 
-  const sessionLinks = await drain(async () => {
+  const sessionLinks = await drain('session_links', async () => {
     const removed = await cleanupDb
       .delete(link)
       .where(
@@ -73,19 +86,20 @@ export async function runCleanupCredentialGroupLinks(
           cleanupDb
             .select({ id: link.id })
             .from(link)
+            .innerJoin(
+              credentialGroupEnrollment,
+              eq(credentialGroupEnrollment.id, link.enrollmentId)
+            )
             .where(
               and(
                 inArray(link.purpose, ['self', 'connect']),
-                lt(link.expiresAt, linkCutoff),
-                sql`not exists (select 1 from ${credentialGroupEnrollment} where ${and(
-                  eq(credentialGroupEnrollment.id, link.enrollmentId),
-                  eq(credentialGroupEnrollment.invitationTokenHash, link.tokenHash)
-                )})`
+                not(unexpiredLinkCondition(linkCutoff)),
+                ne(credentialGroupEnrollment.invitationTokenHash, link.tokenHash)
               )
             )
             .orderBy(asc(link.expiresAt))
             .limit(CREDENTIAL_GROUP_PRUNE_BATCH_SIZE)
-            .for('update', { skipLocked: true })
+            .for('update', { of: link, skipLocked: true })
         )
       )
       .returning({ id: link.id })

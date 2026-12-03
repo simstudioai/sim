@@ -1888,6 +1888,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'lastDeliveryError',
     'createdBy',
     'requestedByWorkflowId',
+    'requestedProviderId',
     'connectionRequestReminders',
     'createdAt',
     'updatedAt',

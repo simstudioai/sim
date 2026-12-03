@@ -124,7 +124,7 @@ describe('credential group OAuth persistence', () => {
     createAttempt.mockResolvedValue({ state: 'state', nonce: 'nonce' })
     await expect(
       startCredentialGroupOAuth(CONTEXT, 'invitation', {
-        returnTo: 'search',
+        origin: 'search',
         completionRedirect: true,
         completionId: '550e8400-e29b-41d4-a716-446655440000',
       })
@@ -138,7 +138,7 @@ describe('credential group OAuth persistence', () => {
         authorizationAppId: POLICY.authorizationAppId,
         scopeVersion: POLICY.scopeVersion,
         requiredScopes: POLICY.requiredScopes,
-        returnTo: 'search',
+        origin: 'search',
         completionRedirect: true,
         completionId: '550e8400-e29b-41d4-a716-446655440000',
         invitationToken: 'invitation',
@@ -149,39 +149,6 @@ describe('credential group OAuth persistence', () => {
       nonce: 'nonce',
     })
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
-  })
-
-  it('does not reactivate a credential after its enrollment is revoked', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([{ status: 'revoked' }])
-
-    await expect(
-      completeCredentialGroupOAuth(
-        CONTEXT,
-        {
-          state: 'state-1',
-          userId: 'person-1',
-          provider: 'gmail',
-          nonceHash: 'nonce-hash',
-          workspaceId: CONTEXT.workspaceId,
-          email: CONTEXT.email,
-          enrollmentId: CONTEXT.enrollmentId,
-          credentialGroupId: CONTEXT.credentialGroupId,
-          optionId: CONTEXT.option.id,
-          authorizationAppId: POLICY.authorizationAppId,
-          scopeVersion: POLICY.scopeVersion,
-          requiredScopes: POLICY.requiredScopes,
-          redirectUri: 'https://sim.ai/api/auth/oauth2/callback/google-email',
-          codeVerifier: 'verifier',
-          invitationToken: 'invitation-token',
-          createdAt: Date.now(),
-        },
-        'authorization-code'
-      )
-    ).rejects.toBeInstanceOf(CredentialGroupInvitationUnavailableError)
-
-    expect(dbChainMockFns.execute).toHaveBeenCalledTimes(2)
-    expect(dbChainMockFns.update).not.toHaveBeenCalled()
-    expect(dbChainMockFns.insert).not.toHaveBeenCalled()
   })
 
   it('persists a different-email provider account under the enrolled Sim user', async () => {
@@ -462,8 +429,8 @@ describe('credential group OAuth persistence', () => {
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
   })
-  it('refuses a retained revocation timestamp and locks the original email/group identity', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([{ status: 'in_progress', revokedAt: new Date() }])
+  it('refuses an enrollment the live-link lookup no longer finds, by its original email and group', async () => {
+    dbChainMockFns.limit.mockResolvedValueOnce([])
     await expect(
       completeCredentialGroupOAuth(
         CONTEXT,

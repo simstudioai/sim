@@ -6,6 +6,12 @@
 -- Contract, in two later migrations: first make invitation_token_hash nullable and stop writing
 -- it (enrollments created without an emailed link then store null instead of an 'unissued:'
 -- placeholder), then drop it with its unique index and length check.
+--
+-- Expand first: two enrollment columns for workflow connection requests (the requesting workflow and
+-- integration) and its reminder count. Nullable or defaulted, so the released app is unaffected.
+ALTER TABLE "credential_group_enrollment" ADD COLUMN IF NOT EXISTS "requested_by_workflow_id" text;--> statement-breakpoint
+ALTER TABLE "credential_group_enrollment" ADD COLUMN IF NOT EXISTS "requested_provider_id" text;--> statement-breakpoint
+ALTER TABLE "credential_group_enrollment" ADD COLUMN IF NOT EXISTS "connection_request_reminders" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 DO $$ BEGIN
   CREATE TYPE "public"."credential_group_enrollment_link_purpose" AS ENUM('email', 'self', 'connect');
 EXCEPTION WHEN duplicate_object THEN NULL;
@@ -42,8 +48,8 @@ SELECT
 FROM "credential_group_enrollment" e
 ON CONFLICT ("token_hash") DO NOTHING;
 --> statement-breakpoint
--- Expand: workflow connection requests. A request log the daily cap counts, the admin's request
--- policy, and two enrollment columns (the requesting workflow and its reminder count). Every
+-- Expand: workflow connection requests. A request log the daily cap counts and the admin's request
+-- policy (the enrollment columns are added at the top of this file). Every
 -- statement is idempotent: a replay after an earlier migration's embedded COMMIT re-runs this
 -- file in autocommit.
 CREATE TABLE IF NOT EXISTS "credential_group_connection_request" (
@@ -66,8 +72,6 @@ CREATE TABLE IF NOT EXISTS "credential_group_connection_request_policy" (
 	CONSTRAINT "credential_group_connection_request_policy_revision_check" CHECK ("credential_group_connection_request_policy"."revision" >= 1)
 );
 --> statement-breakpoint
-ALTER TABLE "credential_group_enrollment" ADD COLUMN IF NOT EXISTS "requested_by_workflow_id" text;--> statement-breakpoint
-ALTER TABLE "credential_group_enrollment" ADD COLUMN IF NOT EXISTS "connection_request_reminders" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 DO $$ BEGIN
   ALTER TABLE "credential_group_connection_request" ADD CONSTRAINT "credential_group_connection_request_credential_group_id_credential_group_id_fk" FOREIGN KEY ("credential_group_id") REFERENCES "public"."credential_group"("id") ON DELETE cascade ON UPDATE no action;
 EXCEPTION WHEN duplicate_object THEN NULL;

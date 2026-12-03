@@ -271,10 +271,20 @@ describe('explainCredentialGroupEnrollmentLink', () => {
     })
   })
 
-  it('never calls an expired emailed link of a bound person expired', async () => {
+  it("never calls a bound person's newest emailed link expired, only an older one", async () => {
     const enrollmentToken = await seedEnrollment({ email: inviteeEmail, userId: inviteeId })
-    const token = await seedLink(enrollmentToken, { expiresAt: new Date(Date.now() - DAY_MS) })
-    await expect(explain(token, invitee)).resolves.toEqual({ kind: 'unavailable' })
+    const older = await seedLink(enrollmentToken, { expiresAt: new Date(Date.now() - DAY_MS) })
+    const newest = await seedLink(enrollmentToken, { expiresAt: new Date(Date.now() - DAY_MS) })
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ invitationTokenHash: sha256Hex(newest) })
+      .where(eq(credentialGroupEnrollment.invitationTokenHash, sha256Hex(enrollmentToken)))
+
+    await expect(explain(newest, invitee)).resolves.toEqual({ kind: 'unavailable' })
+    await expect(explain(older, invitee)).resolves.toMatchObject({
+      kind: 'needs_new_link',
+      reason: 'expired',
+    })
   })
 
   it('calls an expired connect link of a bound person expired', async () => {

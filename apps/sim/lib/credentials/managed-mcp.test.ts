@@ -35,7 +35,6 @@ const input = {
 }
 const source = {
   enrollmentStatus: 'in_progress',
-  enrollmentRevokedAt: null,
   credentialGroupId: input.credentialGroupId,
   groupStatus: 'active',
   linkedCredentialGroupId: input.credentialGroupId,
@@ -49,8 +48,6 @@ describe('managed MCP grant persistence', () => {
 
   it.each([
     null,
-    { ...source, enrollmentRevokedAt: new Date() },
-    { ...source, enrollmentStatus: 'revoked' },
     { ...source, groupStatus: 'disabled' },
     { ...source, linkedCredentialGroupId: 'another-group' },
   ])(

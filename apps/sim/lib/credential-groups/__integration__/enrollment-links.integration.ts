@@ -428,6 +428,40 @@ describe('credential group enrollment links', () => {
     expect(await resolves(self.token)).toBe(false)
   })
 
+  it('refuses every link into an enrollment the pre-link app revoked, even to bind or complete', async () => {
+    const person = await createPerson()
+    const emailed = await adminInvite(person.email)
+    const identity = await identityOf(emailed.token)
+    /** The released app revokes the enrollment row only; its links stay unrevoked. */
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ status: 'revoked' })
+      .where(eq(credentialGroupEnrollment.id, emailed.enrollmentId))
+
+    expect(await resolves(emailed.token)).toBe(false)
+    await expect(bindCredentialGroupEnrollmentUser(identity, person.userId)).rejects.toThrow(
+      'Invitation is invalid or expired'
+    )
+    await expect(completeAuthorizedCredentialGroupEnrollment(identity)).resolves.toBeNull()
+    expect((await enrollmentRow(emailed.enrollmentId)).userId).toBeNull()
+  })
+
+  it("ends a bound person's emailed link when the pre-link app's disconnect rewrites the legacy column", async () => {
+    const person = await createPerson()
+    const emailed = await adminInvite(person.email)
+    await bindCredentialGroupEnrollmentUser(await identityOf(emailed.token), person.userId)
+    await expire(emailed.enrollmentId)
+    expect(await resolves(emailed.token)).toBe(true)
+
+    /** The released app's disconnect writes a fresh hash to the column and leaves links alone. */
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ invitationTokenHash: sha256Hex(generateId()) })
+      .where(eq(credentialGroupEnrollment.id, emailed.enrollmentId))
+
+    expect(await resolves(emailed.token)).toBe(false)
+  })
+
   it('keeps an invitation the pre-link app emailed during a deploy working after a resend', async () => {
     const person = await createPerson()
     const emailed = await adminInvite(person.email)

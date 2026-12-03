@@ -13,12 +13,10 @@ import { defineOperation } from '@/lib/core/application'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
+import { createUnissuedInvitationTokenHash } from '@/lib/credential-groups/enrollment-lifecycle'
 import { createCredentialGroupOAuthStartUrl } from '@/lib/credential-groups/enrollment-links'
 import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
-import {
-  createUnissuedInvitationTokenHash,
-  revokeCredentialGroupEnrollmentLinks,
-} from '@/lib/credential-groups/links'
+import { revokeCredentialGroupEnrollmentLinks } from '@/lib/credential-groups/links'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { createViewerCredentialGroupEnrollment } from '@/lib/credential-groups/self-enrollment'
 import {
@@ -157,7 +155,7 @@ export const reconnectPersonalOrganizationAccount = defineAuthorizedCredentialUs
         userId: principal.userId,
         credentialGroupId: account.groupId,
         completionId: input.oauthCompletionId,
-        returnTo: 'integrations' as const,
+        origin: 'integrations' as const,
       }
       return runWithOutboundOrganization(account.organizationId, () => {
         if (account.type === 'managed_oauth' && account.optionId) {
@@ -185,7 +183,7 @@ export const reconnectPersonalOrganizationAccount = defineAuthorizedCredentialUs
     const url = new URL(invitationLink)
     if (account.optionId) {
       url.searchParams.set('optionId', account.optionId)
-      url.searchParams.set('returnTo', 'accounts')
+      url.searchParams.set('origin', 'accounts')
     }
     return {
       invitationLink: url.toString(),
@@ -194,7 +192,7 @@ export const reconnectPersonalOrganizationAccount = defineAuthorizedCredentialUs
             authorizationUrl: createCredentialGroupOAuthStartUrl({
               invitationLink,
               optionId: account.optionId,
-              returnTo: 'accounts',
+              origin: 'accounts',
             }),
           }
         : {}),

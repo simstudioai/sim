@@ -13,16 +13,17 @@ import {
 } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { resolveAccountWrite } from '@/lib/credential-groups/account-rules'
+import type { ConnectReturnDestination } from '@/lib/credential-groups/connect-return'
 import {
   type CredentialGroupOAuthContext,
   lockCredentialGroupEnrollmentLifecycle,
 } from '@/lib/credential-groups/enrollments'
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
-import { isEnrollmentRevoked, liveEnrollmentLinkCondition } from '@/lib/credential-groups/links'
+import { liveEnrollmentLinkCondition } from '@/lib/credential-groups/links'
 import type { CredentialGroupConnectionIntent } from '@/lib/credential-groups/oauth-intent'
 import {
   type CredentialGroupOAuthAttempt,
-  type CredentialGroupOAuthReturnTo,
+  type CredentialGroupOAuthOrigin,
   createCredentialGroupOAuthAttempt,
 } from '@/lib/credential-groups/oauth-state'
 import type {
@@ -123,8 +124,8 @@ export async function startCredentialGroupOAuth(
     completionRedirect?: boolean
     connectionIntent?: CredentialGroupConnectionIntent
     completionId?: string
-    returnTo?: CredentialGroupOAuthReturnTo
-    returnUrl?: string
+    origin?: CredentialGroupOAuthOrigin
+    returnTo?: ConnectReturnDestination
   } = {}
 ): Promise<string> {
   if (!context.credentialOwnerId) throw new CredentialGroupInvitationUnavailableError()
@@ -147,8 +148,8 @@ export async function startCredentialGroupOAuth(
     completionRedirect: options.completionRedirect,
     completionId: options.completionId,
     connectionIntent: options.connectionIntent,
+    origin: options.origin,
     returnTo: options.returnTo,
-    returnUrl: options.returnUrl,
     invitationToken,
   })
   return await prepared.buildAuthorizationUrl({ state, nonce })
@@ -175,10 +176,7 @@ async function persistGrant(
       `credential-group-oauth:${context.enrollmentId}:${context.option.id}`
     )
     const [enrollment] = await tx
-      .select({
-        status: credentialGroupEnrollment.status,
-        revokedAt: credentialGroupEnrollment.revokedAt,
-      })
+      .select({ status: credentialGroupEnrollment.status })
       .from(credentialGroupEnrollment)
       .where(
         and(
@@ -190,7 +188,7 @@ async function persistGrant(
         )
       )
       .limit(1)
-    if (!enrollment || isEnrollmentRevoked(enrollment)) {
+    if (!enrollment) {
       throw new CredentialGroupInvitationUnavailableError()
     }
 
@@ -414,7 +412,7 @@ export async function completeCredentialGroupOAuth(
     attempt.connectionIntent &&
     attempt.completionId &&
     attempt.organizationId &&
-    attempt.returnTo !== 'integrations'
+    attempt.origin !== 'integrations'
   ) {
     await recordSearchConnectionCompletion({
       organizationId: attempt.organizationId,
