@@ -11,7 +11,6 @@ import {
 } from '@/lib/credential-groups/application/workspace-access-policy'
 import type { ConnectionRequestPolicy } from '@/lib/credential-groups/connection-request-policy'
 import {
-  ConnectionRequestPolicyConflictError,
   loadConnectionRequestPolicy,
   writeConnectionRequestPolicy,
 } from '@/lib/credential-groups/connection-requests'
@@ -50,15 +49,12 @@ async function loadConnectionRequestState(organizationId: string) {
   })
   if (!group)
     throw new OrchestrationError('not_found', 'Organization connected accounts are not configured')
-  const [access, stored] = await Promise.all([
-    requireResourcePolicy({
-      organizationId,
-      resourceType: 'credential_group',
-      resourceId: group.credentialGroupId,
-      codec: organizationAccountAccessPolicyCodec,
-    }),
-    loadConnectionRequestPolicy(group.credentialGroupId),
-  ])
+  const access = await requireResourcePolicy({
+    organizationId,
+    resourceType: 'credential_group',
+    resourceId: group.credentialGroupId,
+    codec: organizationAccountAccessPolicyCodec,
+  })
   const accessWorkspaceIds = listOrganizationAccountWorkspaceIds(access.document)
   const workspaces = accessWorkspaceIds.length
     ? await db
@@ -78,7 +74,13 @@ async function loadConnectionRequestState(organizationId: string) {
       ? [{ id: getCredentialGroupProviderId(option.provider), label: option.label }]
       : []
   )
-  return { group, stored, workspaces, providers }
+  return {
+    group,
+    workspaces,
+    providers,
+    workspaceIds: new Set(workspaces.map((entry) => entry.id)),
+    providerIds: new Set(providers.map((provider) => provider.id)),
+  }
 }
 
 /**
@@ -106,18 +108,13 @@ function pruneConnectionRequestPolicy(
 export const getOrganizationConnectionRequestPolicy = defineOrganizationAccountsUseCase({
   operation: organizationConnectionRequestOperations.read,
   async execute({ context }) {
-    const { stored, workspaces, providers } = await loadConnectionRequestState(
-      context.organizationId
-    )
+    const { group, workspaces, providers, workspaceIds, providerIds } =
+      await loadConnectionRequestState(context.organizationId)
+    const stored = await loadConnectionRequestPolicy(group.credentialGroupId)
     return {
       revision: stored.revision,
       policy:
-        stored.policy &&
-        pruneConnectionRequestPolicy(
-          stored.policy,
-          new Set(workspaces.map((entry) => entry.id)),
-          new Set(providers.map((provider) => provider.id))
-        ),
+        stored.policy && pruneConnectionRequestPolicy(stored.policy, workspaceIds, providerIds),
       workspaces,
       providers,
     }
@@ -126,9 +123,9 @@ export const getOrganizationConnectionRequestPolicy = defineOrganizationAccounts
 
 /**
  * Saves the admin's policy, as the route contract parsed it (`connectionRequestPolicySchema`:
- * normalized lists, and non-empty ones when turned on). Turning requests on requires every chosen workspace to be on the
- * Access tab and every integration to be active; turning them off never fails on choices that
- * went stale, which are pruned instead.
+ * normalized lists, and non-empty ones when turned on). Turning requests on requires every
+ * chosen workspace to be on the Access tab and every integration to be active; turning them off
+ * never fails on choices that went stale, which are pruned instead.
  */
 export const updateOrganizationConnectionRequestPolicy = defineOrganizationAccountsUseCase({
   operation: organizationConnectionRequestOperations.update,
@@ -139,11 +136,9 @@ export const updateOrganizationConnectionRequestPolicy = defineOrganizationAccou
     input: { organizationId: string; revision: number; policy: ConnectionRequestPolicy }
     context: OrganizationMembershipContext
   }) {
-    const { group, workspaces, providers } = await loadConnectionRequestState(
+    const { group, workspaceIds, providerIds } = await loadConnectionRequestState(
       context.organizationId
     )
-    const workspaceIds = new Set(workspaces.map((entry) => entry.id))
-    const providerIds = new Set(providers.map((provider) => provider.id))
     const next = input.policy
     if (next.enabled) {
       if (next.providers.some((provider) => !providerIds.has(provider)))
@@ -163,19 +158,13 @@ export const updateOrganizationConnectionRequestPolicy = defineOrganizationAccou
     const policy = next.enabled
       ? next
       : pruneConnectionRequestPolicy(next, workspaceIds, providerIds)
-    try {
-      const revision = await writeConnectionRequestPolicy({
-        credentialGroupId: group.credentialGroupId,
-        expectedRevision: input.revision,
-        policy,
-        actorUserId: context.userId,
-      })
-      return { credentialGroupId: group.credentialGroupId, name: group.name, revision, policy }
-    } catch (error) {
-      if (error instanceof ConnectionRequestPolicyConflictError)
-        throw new OrchestrationError('conflict', error.message)
-      throw error
-    }
+    const revision = await writeConnectionRequestPolicy({
+      credentialGroupId: group.credentialGroupId,
+      expectedRevision: input.revision,
+      policy,
+      actorUserId: context.userId,
+    })
+    return { credentialGroupId: group.credentialGroupId, name: group.name, revision, policy }
   },
   projectAudit: (result) => ({
     resourceId: result.credentialGroupId,

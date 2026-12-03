@@ -25,7 +25,6 @@ import {
   connectionRequestRefusal,
 } from '@/lib/credential-groups/connection-request-policy'
 import {
-  ConnectionRequestDailyLimitError,
   loadConnectionRequestPolicy,
   loadOrganizationAccountConnectionStatus,
   type OrganizationAccountConnectionStatus,
@@ -211,23 +210,16 @@ const recordOrganizationAccountConnectionRequest = defineAuthorizedWorkspaceUseC
       provider: input.providerId,
       returnKey: input.returnTo,
     })
-    let recorded
-    try {
-      recorded = await recordCredentialGroupConnectionRequest({
-        credentialGroupId: context.credentialGroupId,
-        email,
-        workspaceId: context.workspaceId,
-        workflowId,
-        providerName: label,
-        connectUrl,
-        dailyLimit: policy.dailyLimit,
-        sendEmail: policy.sendEmail,
-      })
-    } catch (error) {
-      if (error instanceof ConnectionRequestDailyLimitError)
-        throw new OrchestrationError('conflict', error.message)
-      throw error
-    }
+    const recorded = await recordCredentialGroupConnectionRequest({
+      credentialGroupId: context.credentialGroupId,
+      email,
+      workspaceId: context.workspaceId,
+      workflowId,
+      providerName: label,
+      connectUrl,
+      dailyLimit: policy.dailyLimit,
+      sendEmail: policy.sendEmail,
+    })
     if (recorded.emailEventId) deliverSoon(recorded.emailEventId)
     return {
       requested: true,

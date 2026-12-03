@@ -1,7 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { NextRequest } from 'next/server'
-import { NextResponse } from 'next/server'
 import { startCredentialGroupMcpOAuthContract } from '@/lib/api/contracts/credential-groups'
 import { parseRequest } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -13,7 +12,10 @@ import {
   enforcePublicCredentialGroupOAuthStartIpRateLimit,
 } from '@/lib/credential-groups/rate-limit'
 import { makeTimedStep } from '@/lib/mcp/oauth'
-import { createCredentialGroupEnrollmentRedirect } from '@/app/api/credential-groups/enrollment-redirect'
+import {
+  createCredentialGroupEnrollmentRedirect,
+  createNoStoreRedirect,
+} from '@/app/api/credential-groups/enrollment-redirect'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -59,10 +61,7 @@ export const GET = withRouteHandler(
             request,
           })
       )
-      const response = NextResponse.redirect(authorizationUrl)
-      response.headers.set('Cache-Control', 'no-store')
-      response.headers.set('Referrer-Policy', 'no-referrer')
-      return response
+      return createNoStoreRedirect(authorizationUrl)
     } catch (error) {
       if (isCredentialGroupLinkFocusError(error)) return backToEnrollment('other_option')
       logger.error('Failed to start managed MCP OAuth authorization', {

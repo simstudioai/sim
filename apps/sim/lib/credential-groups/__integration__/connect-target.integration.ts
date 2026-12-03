@@ -34,10 +34,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
-import {
-  resolveCredentialGroupConnectTarget,
-  startCredentialGroupConnect,
-} from '@/lib/credential-groups/application/connect-target'
+import { startCredentialGroupConnect } from '@/lib/credential-groups/application/connect-target'
 import {
   completePublicCredentialGroupEnrollment,
   completePublicCredentialGroupMcpOAuth,
@@ -342,36 +339,6 @@ describe('startCredentialGroupConnect', () => {
       expect(target.kind).toBe('ready')
       expect(target).not.toHaveProperty('returnUrl')
     }
-  })
-
-  it('resolves without binding the person or minting a link', async () => {
-    const fixture = await createOrganization()
-    const person = await createPerson()
-    const enrollment = await inviteCredentialGroupEnrollment(
-      fixture.scope,
-      fixture.groupId,
-      fixture.adminId,
-      'Admin',
-      person.email
-    )
-
-    await expect(
-      resolveCredentialGroupConnectTarget.execute({
-        principal: createSessionPrincipal({ userId: person.userId }),
-        input: { publicId: fixture.publicId, provider: DRIVE_PROVIDER_ID },
-      })
-    ).resolves.toEqual({
-      kind: 'connect',
-      organizationName: 'Acme',
-      provider: 'google-drive',
-      optionId: DRIVE.id,
-    })
-    expect((await enrollmentOf(fixture.groupId, person.email)).userId).toBeNull()
-    const links = await db
-      .select()
-      .from(credentialGroupEnrollmentLink)
-      .where(eq(credentialGroupEnrollmentLink.enrollmentId, enrollment.id))
-    expect(links.every((link) => link.purpose !== 'connect')).toBe(true)
   })
 
   it('refuses an enrollment bound to another user as the wrong account', async () => {

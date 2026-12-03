@@ -26,12 +26,11 @@ export const dynamic = 'force-dynamic'
 export default async function CredentialGroupCompletePage({
   searchParams,
 }: CredentialGroupCompletePageProps) {
-  const session = await getSession()
+  const query = await searchParams
+  /** Only a stored Slack return is bound to the viewer, so only then is the session read. */
+  const session = query.returnId ? await getSession() : null
   const { failure, completionId, integrationsHref, slackReturnHref } =
-    await resolveCredentialGroupCompletionView({
-      searchParams: await searchParams,
-      userId: session?.user.id,
-    })
+    await resolveCredentialGroupCompletionView({ searchParams: query, userId: session?.user.id })
   const error = failure ? CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES[failure] : undefined
   /**
    * Rendered only as links the person clicks: no automatic hop to an external scheme. After a

@@ -70,6 +70,40 @@ function isUnissuedInvitationTokenHash(value: string): boolean {
 }
 
 /**
+ * Insert values for an enrollment created without an emailed link (member self-enrollment, the
+ * connect page, or a workflow's connection request). It waits for its person as long as an
+ * emailed invitation would, so an unbound enrollment ages out alike.
+ */
+export function unissuedEnrollmentValues(input: {
+  credentialGroupId: string
+  email: string
+  now: Date
+}) {
+  return {
+    id: generateId(),
+    credentialGroupId: input.credentialGroupId,
+    email: input.email,
+    status: 'invited',
+    invitationTokenHash: createUnissuedInvitationTokenHash(),
+    invitationExpiresAt: new Date(input.now.getTime() + INVITATION_TTL_MS),
+    invitedAt: input.now,
+    createdBy: null,
+    createdAt: input.now,
+    updatedAt: input.now,
+  } satisfies typeof credentialGroupEnrollment.$inferInsert
+}
+
+/**
+ * Whether an admin revoked the enrollment. Status is authoritative while an app that revokes by
+ * status alone may still be deployed, so either marker counts.
+ */
+export function isEnrollmentRevoked(
+  enrollment: Pick<EnrollmentRow, 'status' | 'revokedAt'>
+): boolean {
+  return enrollment.status === 'revoked' || enrollment.revokedAt !== null
+}
+
+/**
  * Whether a link is past its expiry: the TypeScript form of the rule
  * {@link liveEnrollmentLinkCondition} applies in SQL. An emailed link never expires once its
  * enrollment is bound to a user; `self` and `connect` links always do. A legacy column value is an
@@ -163,7 +197,7 @@ export async function adoptLegacyInvitationLink(
       tokenHash: current.invitationTokenHash,
       purpose: 'email',
       expiresAt: current.invitationExpiresAt,
-      revokedAt: current.status === 'revoked' || current.revokedAt ? now : null,
+      revokedAt: isEnrollmentRevoked(current) ? now : null,
       createdAt: current.invitedAt,
     })
     .onConflictDoNothing({ target: credentialGroupEnrollmentLink.tokenHash })
@@ -330,7 +364,7 @@ export async function findCredentialGroupEnrollmentLinkRecord(
       { purpose, expiresAt: row.linkExpiresAt ?? row.legacyExpiresAt },
       row.userId !== null
     ),
-    revoked: row.status === 'revoked' || row.revokedAt !== null,
+    revoked: isEnrollmentRevoked(row),
     linkRevoked: row.linkRevokedAt !== null,
     groupActive: row.groupStatus === 'active',
     organizationName: row.organizationName ?? row.workspaceName ?? '',

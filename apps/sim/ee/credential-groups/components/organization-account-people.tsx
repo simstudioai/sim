@@ -65,7 +65,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
   const people = useOrganizationAccountPeople(organizationId, search)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [revokingPerson, setRevokingPerson] = useState<{ id: string; email: string } | null>(null)
-  const error = resend.error ?? revoke.error
+  const error = resend.error
   const pending = resend.isPending || revoke.isPending
   const enrollments = people.data?.pages.flatMap((page) => page.enrollments) ?? []
   return (
@@ -191,7 +191,6 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
             label: 'Revoke',
             pendingLabel: 'Revoking…',
             pending: revoke.isPending,
-            variant: 'destructive',
             onClick: () =>
               revoke.mutate(
                 { organizationId, enrollmentId: revokingPerson.id },

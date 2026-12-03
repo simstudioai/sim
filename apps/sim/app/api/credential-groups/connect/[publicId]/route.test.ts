@@ -8,7 +8,7 @@
  * explains the outcome); a same-origin post goes through without leaking the minted link through
  * a cache or a Referer. No GET handler exists, so a link click or prefetch never confirms.
  */
-import { authMockFns } from '@sim/testing'
+import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'

@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { truncate, truncateAtCodePoint } from '@sim/utils/string'
-import { and, eq, inArray, isNotNull, isNull, type SQL } from 'drizzle-orm'
+import { and, eq, type SQL } from 'drizzle-orm'
 import { renderCredentialGroupInvitationEmail } from '@/components/emails/credential-groups/render'
 import { getCredentialGroupConnectionRequestSubject } from '@/components/emails/subjects'
 import type { OutboxHandler } from '@/lib/core/outbox/service'
@@ -12,6 +12,7 @@ import {
   CONNECTION_REQUEST_EMAIL_EVENT,
   type ConnectionRequestEmailPayload,
 } from '@/lib/credential-groups/connection-request-event'
+import { pendingWorkflowRequestCondition } from '@/lib/credential-groups/connection-requests'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress } from '@/lib/messaging/email/utils'
 
@@ -58,11 +59,8 @@ function connectionRequestWorkflowName(name: string | undefined): string {
  */
 function stillRequested(enrollmentId: string, invitedAt: Date): SQL | undefined {
   return and(
-    eq(credentialGroupEnrollment.id, enrollmentId),
-    eq(credentialGroupEnrollment.invitedAt, invitedAt),
-    inArray(credentialGroupEnrollment.status, ['invited', 'delivery_failed']),
-    isNull(credentialGroupEnrollment.userId),
-    isNotNull(credentialGroupEnrollment.requestedByWorkflowId)
+    pendingWorkflowRequestCondition(enrollmentId),
+    eq(credentialGroupEnrollment.invitedAt, invitedAt)
   )
 }
 
@@ -79,31 +77,31 @@ function stillRequested(enrollmentId: string, invitedAt: Date): SQL | undefined 
  */
 const sendConnectionRequestEmail: OutboxHandler = async (rawPayload) => {
   const payload = parsePayload(rawPayload)
-  const [target] = await db
-    .select({
-      email: credentialGroupEnrollment.email,
-      invitedAt: credentialGroupEnrollment.invitedAt,
-      organizationName: organization.name,
-      credentialGroupName: credentialGroup.name,
-    })
-    .from(credentialGroupEnrollment)
-    .innerJoin(credentialGroup, eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId))
-    .innerJoin(organization, eq(organization.id, credentialGroup.organizationId))
-    .where(
-      and(
-        eq(credentialGroupEnrollment.id, payload.enrollmentId),
-        inArray(credentialGroupEnrollment.status, ['invited', 'delivery_failed']),
-        isNull(credentialGroupEnrollment.userId),
-        isNotNull(credentialGroupEnrollment.requestedByWorkflowId)
+  const [[target], [requester]] = await Promise.all([
+    db
+      .select({
+        email: credentialGroupEnrollment.email,
+        invitedAt: credentialGroupEnrollment.invitedAt,
+        organizationName: organization.name,
+        credentialGroupName: credentialGroup.name,
+      })
+      .from(credentialGroupEnrollment)
+      .innerJoin(
+        credentialGroup,
+        eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId)
       )
-    )
-    .limit(1)
+      .innerJoin(organization, eq(organization.id, credentialGroup.organizationId))
+      .where(pendingWorkflowRequestCondition(payload.enrollmentId))
+      .limit(1),
+    db
+      .select({ name: workflow.name })
+      .from(workflow)
+      .where(
+        and(eq(workflow.id, payload.workflowId), eq(workflow.workspaceId, payload.workspaceId))
+      )
+      .limit(1),
+  ])
   if (!target) return
-  const [requester] = await db
-    .select({ name: workflow.name })
-    .from(workflow)
-    .where(and(eq(workflow.id, payload.workflowId), eq(workflow.workspaceId, payload.workspaceId)))
-    .limit(1)
 
   const html = await renderCredentialGroupInvitationEmail({
     recipientEmail: target.email,

@@ -371,6 +371,7 @@ export function useUpdateOrganizationConnectionRequestPolicy() {
         params: { id: organizationId },
         body,
       }),
+    /** Also after a refused save, so a stale-revision conflict picks up the current revision. */
     onSettled: (_data, _error, { organizationId }) =>
       queryClient.invalidateQueries({
         queryKey: organizationAccountsKeys.connectionRequests(organizationId),

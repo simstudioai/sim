@@ -25,7 +25,10 @@ import { CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES } from '@/lib/credential-groups
 import { CredentialGroupProviderConfigurationError } from '@/lib/credential-groups/provider-adapter'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
-import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-url'
+import {
+  CREDENTIAL_GROUP_SLACK_RETURN_KEYWORD,
+  parseCredentialGroupReturnUrl,
+} from '@/lib/credential-groups/return-url'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { AuthHeader } from '@/app/(auth)/components'
 import { OAuthConnectLink } from '@/app/credential-groups/enroll/[token]/oauth-reconnect-link'
@@ -83,10 +86,6 @@ function EnrollmentLinkProblem({
   const recovery = slackReturnUrl
     ? { recoveryHref: slackReturnUrl, recoveryLabel: 'Return to Slack' }
     : {}
-  const organizationName =
-    'organizationName' in outcome && outcome.organizationName
-      ? outcome.organizationName
-      : 'Your organization'
   switch (outcome.kind) {
     case 'wrong_account':
       return (
@@ -110,7 +109,7 @@ function EnrollmentLinkProblem({
         <UnavailableInvitation
           token={token}
           title='Connections paused'
-          message={`${organizationName} isn’t collecting account connections right now.`}
+          message={`${outcome.organizationName || 'Your organization'} isn’t collecting account connections right now.`}
           {...recovery}
         />
       )
@@ -125,7 +124,7 @@ function EnrollmentLinkProblem({
               <ChipLink
                 href={buildCredentialGroupConnectPath({
                   ...outcome.connect,
-                  returnValue: slackReturnUrl ? 'slack' : undefined,
+                  returnValue: slackReturnUrl ? CREDENTIAL_GROUP_SLACK_RETURN_KEYWORD : undefined,
                 })}
                 variant='primary'
               >

@@ -28,12 +28,13 @@ import { getBaseUrl } from '@/lib/core/utils/urls'
 import { moreUsableAccount } from '@/lib/credential-groups/account-rules'
 import {
   adoptLegacyInvitationLink,
-  createUnissuedInvitationTokenHash,
   hashInvitationToken,
   INVITATION_TTL_MS,
   insertEnrollmentLink,
+  isEnrollmentRevoked,
   liveEnrollmentLinkCondition,
   revokeCredentialGroupEnrollmentLinks,
+  unissuedEnrollmentValues,
 } from '@/lib/credential-groups/links'
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
 import { getManagedMcpConnector } from '@/lib/credential-groups/managed-mcp-connectors'
@@ -289,7 +290,7 @@ async function loadLiveEnrollmentRow(scope: SQL | undefined) {
     .limit(1)
 
   if (!row || row.groupStatus !== 'active') return null
-  if (row.enrollment.status === 'revoked' || row.enrollment.revokedAt) return null
+  if (isEnrollmentRevoked(row.enrollment)) return null
 
   const ownerScope = resourceScopeFromOwner(row)
   if (!(await isScopedCredentialGroupsAvailable(ownerScope))) return null
@@ -576,7 +577,7 @@ async function issueInvitation(
        * links into an enrollment it revoked may still be unrevoked, and none of them may survive
        * a reinvitation.
        */
-      if (current.status === 'revoked' || current.revokedAt)
+      if (isEnrollmentRevoked(current))
         await revokeCredentialGroupEnrollmentLinks(tx, current.id, now)
     }
 
@@ -639,26 +640,14 @@ async function issueSelfEnrollmentLink(
   return db.transaction(async (tx) => {
     const now = new Date()
     const current = await lockInvitationEnrollment(tx, groupId, email)
-    if (current?.status === 'revoked' || current?.revokedAt) {
+    if (current && isEnrollmentRevoked(current)) {
       throw new CredentialGroupEnrollmentError('Revoked enrollment cannot be resent', 409)
     }
     const [enrollment] = current
       ? [current]
       : await tx
           .insert(credentialGroupEnrollment)
-          .values({
-            id: generateId(),
-            credentialGroupId: groupId,
-            email,
-            status: 'invited',
-            /** No invitation was emailed; the legacy column names no link. */
-            invitationTokenHash: createUnissuedInvitationTokenHash(),
-            invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS),
-            invitedAt: now,
-            createdBy: null,
-            createdAt: now,
-            updatedAt: now,
-          })
+          .values(unissuedEnrollmentValues({ credentialGroupId: groupId, email, now }))
           .returning()
     if (!enrollment) throw new Error('Credential group enrollment insert returned no row')
     const { token } = await insertEnrollmentLink(tx, {

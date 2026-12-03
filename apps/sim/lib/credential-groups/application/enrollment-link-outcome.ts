@@ -49,7 +49,7 @@ export type CredentialGroupEnrollmentLinkOutcome =
 /**
  * Explains a link that failed to open, for the page that shows the person what to do next. Reads
  * only, and only about the enrollment the link names. A `delivery_failed` enrollment is not an
- * outcome: it no longer keeps a live link from opening, so a link that failed is explained by
+ * outcome: it does not keep a live link from opening, so a link that failed is explained by
  * what did stop it.
  */
 export const explainCredentialGroupEnrollmentLink = defineAuthorizedCredentialUserUseCase({

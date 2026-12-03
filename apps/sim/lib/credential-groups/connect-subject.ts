@@ -7,7 +7,6 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
-import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, or } from 'drizzle-orm'
 import {
@@ -15,9 +14,9 @@ import {
   lockCredentialGroupInvitationTarget,
 } from '@/lib/credential-groups/enrollments'
 import {
-  createUnissuedInvitationTokenHash,
-  INVITATION_TTL_MS,
   insertEnrollmentLink,
+  isEnrollmentRevoked,
+  unissuedEnrollmentValues,
 } from '@/lib/credential-groups/links'
 
 /**
@@ -165,21 +164,14 @@ export async function issueCredentialGroupConnectLink(input: {
       if (existing) {
         enrollmentId = existing.id
       } else {
-        enrollmentId = generateId()
-        created = true
-        await tx.insert(credentialGroupEnrollment).values({
-          id: enrollmentId,
+        const values = unissuedEnrollmentValues({
           credentialGroupId: input.credentialGroupId,
           email: viewerEmail,
-          status: 'invited',
-          /** No invitation was emailed; the legacy column names no link. */
-          invitationTokenHash: createUnissuedInvitationTokenHash(),
-          invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS),
-          invitedAt: now,
-          createdBy: null,
-          createdAt: now,
-          updatedAt: now,
+          now,
         })
+        enrollmentId = values.id
+        created = true
+        await tx.insert(credentialGroupEnrollment).values(values)
       }
     } else {
       enrollmentId = input.target.enrollmentId
@@ -208,8 +200,7 @@ export async function issueCredentialGroupConnectLink(input: {
       .limit(1)
       .for('update', { of: credentialGroupEnrollment })
     if (!current) return { issued: false, reason: 'unavailable' }
-    if (current.status === 'revoked' || current.revokedAt)
-      return { issued: false, reason: 'revoked' }
+    if (isEnrollmentRevoked(current)) return { issued: false, reason: 'revoked' }
     if (current.groupStatus !== 'active') return { issued: false, reason: 'unavailable' }
     if (current.userId ? current.userId !== input.userId : current.email !== viewerEmail)
       return { issued: false, reason: 'unavailable' }

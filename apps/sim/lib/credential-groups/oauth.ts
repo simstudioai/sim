@@ -18,7 +18,7 @@ import {
   lockCredentialGroupEnrollmentLifecycle,
 } from '@/lib/credential-groups/enrollments'
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
-import { liveEnrollmentLinkCondition } from '@/lib/credential-groups/links'
+import { isEnrollmentRevoked, liveEnrollmentLinkCondition } from '@/lib/credential-groups/links'
 import type { CredentialGroupConnectionIntent } from '@/lib/credential-groups/oauth-intent'
 import {
   type CredentialGroupOAuthAttempt,
@@ -190,7 +190,7 @@ async function persistGrant(
         )
       )
       .limit(1)
-    if (!enrollment || enrollment.status === 'revoked' || enrollment.revokedAt) {
+    if (!enrollment || isEnrollmentRevoked(enrollment)) {
       throw new CredentialGroupInvitationUnavailableError()
     }
 

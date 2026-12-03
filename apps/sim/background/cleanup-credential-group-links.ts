@@ -1,4 +1,4 @@
-import { db } from '@sim/db'
+import { dbFor } from '@sim/db'
 import {
   credentialGroupConnectionRequest,
   credentialGroupEnrollment,
@@ -9,6 +9,7 @@ import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm'
 import { DAY_MS } from '@/lib/credential-groups/limits'
 
 const logger = createLogger('CleanupCredentialGroupLinks')
+const cleanupDb = dbFor('cleanup')
 
 /** The daily cap reads one day of the request log; a second day is slack for clock skew. */
 const CONNECTION_REQUEST_RETENTION_MS = 2 * DAY_MS
@@ -45,12 +46,12 @@ export async function runCleanupCredentialGroupLinks(
   const link = credentialGroupEnrollmentLink
 
   const connectionRequests = await drain(async () => {
-    const removed = await db
+    const removed = await cleanupDb
       .delete(request)
       .where(
         inArray(
           request.id,
-          db
+          cleanupDb
             .select({ id: request.id })
             .from(request)
             .where(lt(request.createdAt, requestCutoff))
@@ -64,12 +65,12 @@ export async function runCleanupCredentialGroupLinks(
   })
 
   const sessionLinks = await drain(async () => {
-    const removed = await db
+    const removed = await cleanupDb
       .delete(link)
       .where(
         inArray(
           link.id,
-          db
+          cleanupDb
             .select({ id: link.id })
             .from(link)
             .where(

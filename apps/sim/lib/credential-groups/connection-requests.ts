@@ -6,7 +6,8 @@ import {
   credentialGroupEnrollment,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, count, eq, gt, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
+import { and, count, eq, gt, inArray, isNotNull, isNull, lt, type SQL, sql } from 'drizzle-orm'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
@@ -24,7 +25,7 @@ import {
 } from '@/lib/credential-groups/credentials'
 import { lockCredentialGroupInvitationTarget } from '@/lib/credential-groups/enrollments'
 import { DAY_MS } from '@/lib/credential-groups/limits'
-import { createUnissuedInvitationTokenHash, INVITATION_TTL_MS } from '@/lib/credential-groups/links'
+import { unissuedEnrollmentValues } from '@/lib/credential-groups/links'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 
 /** Reminders a workflow-requested enrollment may receive after its first email. */
@@ -32,15 +33,21 @@ const CONNECTION_REQUEST_MAX_REMINDERS = 3
 /** No reminder goes out for an enrollment requested longer ago than this. */
 const CONNECTION_REQUEST_REMINDER_WINDOW_MS = 30 * DAY_MS
 
+/**
+ * An enrollment that is still a workflow's open request: unbound, never revoked, and not taken
+ * over by an admin's invitation (which clears `requestedByWorkflowId`).
+ */
+export function pendingWorkflowRequestCondition(enrollmentId: string): SQL | undefined {
+  return and(
+    eq(credentialGroupEnrollment.id, enrollmentId),
+    inArray(credentialGroupEnrollment.status, ['invited', 'delivery_failed']),
+    isNull(credentialGroupEnrollment.userId),
+    isNotNull(credentialGroupEnrollment.requestedByWorkflowId)
+  )
+}
+
 /** What a workflow may learn about one person and integration. Nothing finer is exposed. */
 export type OrganizationAccountConnectionStatus = 'connected' | 'not_connected' | 'needs_reconnect'
-
-export class ConnectionRequestDailyLimitError extends Error {
-  constructor() {
-    super('This organization reached its daily limit for workflow connection requests')
-    this.name = 'ConnectionRequestDailyLimitError'
-  }
-}
 
 /**
  * Collapses a person's enrollment and credentials for one integration into a workflow-safe
@@ -118,13 +125,6 @@ export async function loadConnectionRequestPolicy(
   return { revision: row.revision, policy: storedConnectionRequestPolicySchema.parse(row.policy) }
 }
 
-export class ConnectionRequestPolicyConflictError extends Error {
-  constructor() {
-    super('Connection request settings changed. Reload before saving again.')
-    this.name = 'ConnectionRequestPolicyConflictError'
-  }
-}
-
 /**
  * Saves the policy when the stored revision still equals `expectedRevision` (`0` for the first
  * save), returning the new revision.
@@ -166,7 +166,11 @@ export async function writeConnectionRequestPolicy(input: {
           )
           .returning({ revision: credentialGroupConnectionRequestPolicy.revision })
   const [row] = written
-  if (!row) throw new ConnectionRequestPolicyConflictError()
+  if (!row)
+    throw new OrchestrationError(
+      'conflict',
+      'Connection request settings changed. Reload before saving again.'
+    )
   return row.revision
 }
 
@@ -190,8 +194,9 @@ interface RecordedConnectionRequest {
  * Only an absent enrollment is created. An existing one keeps its status and attribution: a
  * revoked person stays revoked, an admin's invitation stays the admin's, and a connected person
  * stays connected. The only write to an existing row is a reminder on an unbound, still-invited
- * enrollment a workflow created (including one whose last email failed): when nobody asked for this address in the last day, the
- * enrollment was requested within the last 30 days, and it has had fewer than
+ * enrollment a workflow created (including one whose last email failed): when nobody asked for
+ * this address in the last day, the enrollment was requested within
+ * {@link CONNECTION_REQUEST_REMINDER_WINDOW_MS}, and it has had fewer than
  * {@link CONNECTION_REQUEST_MAX_REMINDERS} reminders. That update re-checks the row's state, so a
  * revocation committed meanwhile sends nothing.
  *
@@ -226,7 +231,11 @@ export async function recordCredentialGroupConnectionRequest(input: {
           gt(credentialGroupConnectionRequest.createdAt, dayAgo)
         )
       )
-    if ((recent?.total ?? 0) >= input.dailyLimit) throw new ConnectionRequestDailyLimitError()
+    if ((recent?.total ?? 0) >= input.dailyLimit)
+      throw new OrchestrationError(
+        'conflict',
+        'This organization reached its daily limit for workflow connection requests'
+      )
 
     await lockCredentialGroupInvitationTarget(tx, input.credentialGroupId, input.email)
     const [[askedToday], [existing]] = await Promise.all([
@@ -291,10 +300,7 @@ export async function recordCredentialGroupConnectionRequest(input: {
         })
         .where(
           and(
-            eq(credentialGroupEnrollment.id, existing.id),
-            inArray(credentialGroupEnrollment.status, ['invited', 'delivery_failed']),
-            isNull(credentialGroupEnrollment.userId),
-            isNotNull(credentialGroupEnrollment.requestedByWorkflowId),
+            pendingWorkflowRequestCondition(existing.id),
             lt(
               credentialGroupEnrollment.connectionRequestReminders,
               CONNECTION_REQUEST_MAX_REMINDERS
@@ -313,23 +319,18 @@ export async function recordCredentialGroupConnectionRequest(input: {
       }
     }
 
-    const enrollmentId = generateId()
-    await tx.insert(credentialGroupEnrollment).values({
-      id: enrollmentId,
+    const values = unissuedEnrollmentValues({
       credentialGroupId: input.credentialGroupId,
       email: input.email,
-      status: 'invited',
-      /** No invitation link is issued: the person signs in on the connect page instead. */
-      invitationTokenHash: createUnissuedInvitationTokenHash(),
-      /** The admin invitation lifetime, so an unbound requested enrollment ages out alike. */
-      invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS),
-      invitedAt: now,
-      sentAt: input.sendEmail ? now : null,
-      createdBy: null,
-      requestedByWorkflowId: input.workflowId,
-      createdAt: now,
-      updatedAt: now,
+      now,
     })
+    await tx.insert(credentialGroupEnrollment).values({
+      ...values,
+      /** No invitation link is issued: the person signs in on the connect page instead. */
+      sentAt: input.sendEmail ? now : null,
+      requestedByWorkflowId: input.workflowId,
+    })
+    const enrollmentId = values.id
     return {
       enrollmentId,
       created: true,

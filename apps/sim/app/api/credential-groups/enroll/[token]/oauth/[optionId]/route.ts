@@ -1,7 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { NextRequest } from 'next/server'
-import { NextResponse } from 'next/server'
 import { startCredentialGroupOAuthContract } from '@/lib/api/contracts/credential-groups'
 import { parseRequest } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -13,7 +12,10 @@ import {
   enforceCredentialGroupEnrollmentOAuthRateLimit,
   enforcePublicCredentialGroupOAuthStartIpRateLimit,
 } from '@/lib/credential-groups/rate-limit'
-import { createCredentialGroupEnrollmentRedirect } from '@/app/api/credential-groups/enrollment-redirect'
+import {
+  createCredentialGroupEnrollmentRedirect,
+  createNoStoreRedirect,
+} from '@/app/api/credential-groups/enrollment-redirect'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -36,20 +38,16 @@ export const GET = withRouteHandler(
       ...(returnTo ? { optionId, returnTo } : {}),
       ...(returnUrl ? { return: returnUrl } : {}),
     }
-    if (limited) {
-      return createCredentialGroupEnrollmentRedirect(token, { ...focus, oauth: 'rate_limited' })
-    }
+    const backToEnrollment = (oauth: string) =>
+      createCredentialGroupEnrollmentRedirect(token, { ...focus, oauth })
+    if (limited) return backToEnrollment('rate_limited')
     const principal = await authenticateCredentialGroupEnrollment(token)
-    if (!principal) {
-      return createCredentialGroupEnrollmentRedirect(token, { ...focus, oauth: 'unavailable' })
-    }
+    if (!principal) return backToEnrollment('unavailable')
 
     const enrollmentLimited = await enforceCredentialGroupEnrollmentOAuthRateLimit(
       principal.enrollmentId
     )
-    if (enrollmentLimited) {
-      return createCredentialGroupEnrollmentRedirect(token, { ...focus, oauth: 'rate_limited' })
-    }
+    if (enrollmentLimited) return backToEnrollment('rate_limited')
 
     try {
       const { authorizationUrl } = await startPublicCredentialGroupOAuth.execute({
@@ -62,23 +60,17 @@ export const GET = withRouteHandler(
         },
         request,
       })
-      const response = NextResponse.redirect(authorizationUrl)
-      response.headers.set('Cache-Control', 'no-store')
-      response.headers.set('Referrer-Policy', 'no-referrer')
-      return response
+      return createNoStoreRedirect(authorizationUrl)
     } catch (error) {
-      if (isCredentialGroupLinkFocusError(error))
-        return createCredentialGroupEnrollmentRedirect(token, { ...focus, oauth: 'other_option' })
+      if (isCredentialGroupLinkFocusError(error)) return backToEnrollment('other_option')
       logger.error('Failed to start managed OAuth authorization', {
         error: getErrorMessage(error),
       })
-      return createCredentialGroupEnrollmentRedirect(token, {
-        ...focus,
-        oauth:
-          error instanceof CredentialGroupOAuthError && error.statusCode === 409
-            ? 'configuration_changed'
-            : 'unavailable',
-      })
+      return backToEnrollment(
+        error instanceof CredentialGroupOAuthError && error.statusCode === 409
+          ? 'configuration_changed'
+          : 'unavailable'
+      )
     }
   }
 )

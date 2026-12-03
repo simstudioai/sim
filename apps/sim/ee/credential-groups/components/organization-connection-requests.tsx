@@ -18,6 +18,7 @@ import type { OrganizationConnectionRequestPolicyState } from '@/lib/api/contrac
 import {
   CONNECTION_REQUEST_DAILY_LIMIT_DEFAULT,
   CONNECTION_REQUEST_DAILY_LIMIT_MAX,
+  connectionRequestPolicySchema,
   FREE_MAIL_DOMAINS,
   normalizeConnectionRequestList,
 } from '@/lib/credential-groups/connection-request-policy'
@@ -81,7 +82,8 @@ export function OrganizationConnectionRequests({
       setEditing(false)
       toast.success('Connection requests updated')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not update connection requests'))
+      /** The open modal shows the error itself; only the header switch needs a toast. */
+      if (!editing) toast.error(getErrorMessage(error, 'Could not update connection requests'))
     }
   }
 
@@ -164,8 +166,16 @@ function ConnectionRequestPolicyModal({
   const limit = Number(dailyLimit)
   const limitValid =
     Number.isInteger(limit) && limit >= 1 && limit <= CONNECTION_REQUEST_DAILY_LIMIT_MAX
-  const workspacesValid = workspaces.mode === 'all' || workspaces.workspaceIds.length > 0
-  const valid = emailDomains.length > 0 && providers.length > 0 && limitValid && workspacesValid
+  const draft: Policy = {
+    enabled: initial?.enabled ?? true,
+    workspaces,
+    emailDomains,
+    providers,
+    dailyLimit: limit,
+    sendEmail,
+  }
+  /** Held to the rules of an enabled policy either way, so a saved draft can be turned on. */
+  const valid = connectionRequestPolicySchema.safeParse({ ...draft, enabled: true }).success
 
   return (
     <ChipModal
@@ -285,15 +295,7 @@ function ConnectionRequestPolicyModal({
         primaryAction={{
           label: 'Save',
           disabled: disabled || !valid,
-          onClick: () =>
-            onSave({
-              enabled: initial?.enabled ?? true,
-              workspaces,
-              emailDomains,
-              providers,
-              dailyLimit: limit,
-              sendEmail,
-            }),
+          onClick: () => onSave(draft),
         }}
       />
     </ChipModal>

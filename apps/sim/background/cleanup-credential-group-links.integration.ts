@@ -7,7 +7,7 @@
  * deleted early; a row another run has locked stalling this run; one run draining an unbounded
  * backlog instead of capping its batches.
  */
-import { db } from '@sim/db'
+import { db, dbFor } from '@sim/db'
 import {
   credentialGroup,
   credentialGroupConnectionRequest,
@@ -81,6 +81,7 @@ async function insertRequest(groupId: string, createdAt: Date) {
 
 afterAll(async () => {
   await db.delete(organization).where(inArray(organization.id, organizationIds))
+  await Promise.all([db.$client.end(), dbFor('cleanup').$client.end()])
 })
 
 describe('runCleanupCredentialGroupLinks', () => {

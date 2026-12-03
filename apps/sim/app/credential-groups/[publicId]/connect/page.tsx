@@ -3,10 +3,7 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import {
-  resolveCredentialGroupConnectTarget,
-  startCredentialGroupConnect,
-} from '@/lib/credential-groups/application/connect-target'
+import { startCredentialGroupConnect } from '@/lib/credential-groups/application/connect-target'
 import {
   buildCredentialGroupConnectHandoffPath,
   buildCredentialGroupConnectPath,
@@ -78,10 +75,10 @@ export default async function CredentialGroupConnectPage({
     'metadata'
   )
   if (limited) return <UnavailableInvitation rateLimited />
-  if (!publicId || publicId.length > 128 || !provider || provider.length > 128)
-    return (
-      <UnavailableInvitation title='Link unavailable' message={UNAVAILABLE_MESSAGE} {...recovery} />
-    )
+  const unavailable = (
+    <UnavailableInvitation title='Link unavailable' message={UNAVAILABLE_MESSAGE} {...recovery} />
+  )
+  if (!publicId || publicId.length > 128 || !provider || provider.length > 128) return unavailable
 
   const callbackUrl = buildCredentialGroupConnectPath({ publicId, provider, optionId, returnValue })
 
@@ -110,11 +107,7 @@ export default async function CredentialGroupConnectPage({
     ...(optionId ? { optionId } : {}),
     ...(returnValue ? { returnUrl: returnValue } : {}),
   }
-  const resolved = await resolveCredentialGroupConnectTarget.execute({ principal, input })
-  const target =
-    resolved.kind === 'connect'
-      ? await startCredentialGroupConnect.execute({ principal, input })
-      : resolved
+  const target = await startCredentialGroupConnect.execute({ principal, input })
 
   switch (target.kind) {
     case 'ready':
@@ -186,12 +179,6 @@ export default async function CredentialGroupConnectPage({
       )
     }
     case 'unavailable':
-      return (
-        <UnavailableInvitation
-          title='Link unavailable'
-          message={UNAVAILABLE_MESSAGE}
-          {...recovery}
-        />
-      )
+      return unavailable
   }
 }

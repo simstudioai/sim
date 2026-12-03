@@ -16,6 +16,7 @@ import {
   loadCredentialGroupConnectSubject,
 } from '@/lib/credential-groups/connect-subject'
 import { maskEnrollmentEmail } from '@/lib/credential-groups/email-mask'
+import { isEnrollmentRevoked } from '@/lib/credential-groups/links'
 import {
   OrganizationAccountsSetupRequiredError,
   requireOrganizationAccountsSetup,
@@ -30,17 +31,10 @@ import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/applica
 
 const credentialGroupConnectOperations = {
   /**
+   * A member's self-enrollment is held to the Integrations capability by the same check the
+   * member self-enroll path uses.
    * permission-group-exempt: the person connecting may be outside the organization; authority is
    * their own verified email or bound enrollment, never a workspace role.
-   */
-  resolve: defineOperation({
-    id: 'credential_groups.connect.resolve',
-    principalKinds: ['session'],
-    capability: 'none',
-  }),
-  /**
-   * permission-group-exempt: as for `resolve`; a member's self-enrollment is held to the
-   * Integrations capability by the same check the member self-enroll path uses.
    */
   start: defineOperation({
     id: 'credential_groups.connect.start',
@@ -66,7 +60,12 @@ interface StartCredentialGroupConnectInput extends CredentialGroupConnectInput {
   confirmSelfEnrollment?: boolean
 }
 
-/** A refusal the connect page explains; the same for {@link resolveCredentialGroupConnectTarget} and the start. */
+/**
+ * A refusal the connect page explains. Every refusal that would reveal whether a group exists, is
+ * enabled, or offers the provider is the same `unavailable`; the organization is only named once
+ * the group is known to be active and to offer the provider, since the link holder got the URL
+ * from that organization.
+ */
 type CredentialGroupConnectRefusal =
   | { kind: 'unavailable' }
   | { kind: 'not_invited'; organizationName: string; provider: CredentialGroupProvider }
@@ -85,23 +84,6 @@ interface ConfirmSelfEnrollment {
   provider: CredentialGroupProvider
   optionId: string
 }
-
-/**
- * What the connect page does for the signed-in person. Every refusal that would reveal whether a
- * group exists, is enabled, or offers the provider is the same `unavailable`; the organization is
- * only named once the group is known to be active and to offer the provider, since the link holder
- * got the URL from that organization. `connect` means the person may connect now, which
- * {@link startCredentialGroupConnect} does.
- */
-type CredentialGroupConnectTarget =
-  | CredentialGroupConnectRefusal
-  | ConfirmSelfEnrollment
-  | {
-      kind: 'connect'
-      organizationName: string
-      provider: CredentialGroupProvider
-      optionId: string
-    }
 
 /** What starting a connection did: minted the person's focused link, or why it did not. */
 type CredentialGroupConnectStart =
@@ -200,7 +182,7 @@ async function decideConnectTarget(
       organizationName,
       maskedEmail: maskEnrollmentEmail(enrollment.email),
     }
-  if (enrollment && (enrollment.status === 'revoked' || enrollment.revokedAt))
+  if (enrollment && isEnrollmentRevoked(enrollment))
     return { kind: 'revoked', organizationName, provider }
   if (!enrollment) {
     if (!group.organizationId || !(await canSelfEnroll(principal, group.organizationId, group.id)))
@@ -243,29 +225,9 @@ async function decideConnectTarget(
 }
 
 /**
- * Tells the connect page what the signed-in person may do with a secret-free connect URL, without
- * changing anything: a page load, link unfurler, or prefetch that only resolves leaves no trace.
- */
-export const resolveCredentialGroupConnectTarget = defineAuthorizedCredentialUserUseCase({
-  operation: credentialGroupConnectOperations.resolve,
-  async execute({
-    principal,
-    input,
-  }: {
-    principal: SessionPrincipal
-    input: CredentialGroupConnectInput
-  }): Promise<CredentialGroupConnectTarget> {
-    const decision = await decideConnectTarget(principal, input)
-    if (decision.kind === 'confirm_self_enrollment')
-      return omit(decision, ['credentialGroupId', 'organizationId'])
-    if (decision.kind === 'connect') return omit(decision, ['credentialGroupId', 'enrollment'])
-    return decision
-  },
-})
-
-/**
- * Mints the signed-in person's one-hour link focused on the single matching account option, after
- * deciding again what they may do. In one transaction it enrolls a member who confirmed
+ * Mints the signed-in person's one-hour link focused on the single matching account option, once
+ * {@link decideConnectTarget} allows it; every refusal and the self-enrollment confirmation come
+ * back unchanged and write nothing. In one transaction it enrolls a member who confirmed
  * self-enrollment, binds the person to an enrollment invited at their email, and inserts the link,
  * so a revocation either lands first (and the person is told the connection is no longer needed)
  * or kills the new link. Creating or binding an enrollment is audited; minting a link for one

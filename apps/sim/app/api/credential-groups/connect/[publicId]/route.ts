@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { confirmCredentialGroupConnectContract } from '@/lib/api/contracts/credential-groups'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
-import { isSameOrigin } from '@/lib/core/utils/validation'
+import { isSameOriginSessionRequest } from '@/lib/core/security/same-origin'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { startCredentialGroupConnect } from '@/lib/credential-groups/application/connect-target'
 import {
@@ -14,28 +14,10 @@ import {
   enforcePublicCredentialGroupIpRateLimit,
   isCredentialGroupConnectUserRateLimited,
 } from '@/lib/credential-groups/rate-limit'
+import { createNoStoreRedirect } from '@/app/api/credential-groups/enrollment-redirect'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-
-function seeOther(location: string): NextResponse {
-  return new NextResponse(null, {
-    status: 303,
-    headers: { Location: location, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
-  })
-}
-
-/**
- * Whether the POST came from a page on this origin. The browser sets `Sec-Fetch-Site` and
- * `Origin` and page script cannot forge either, so a cross-site form or a `same-site` sibling
- * subdomain cannot enroll the signed-in person. A client that sends neither is refused.
- */
-function isSameOriginPost(request: NextRequest): boolean {
-  const fetchSite = request.headers.get('sec-fetch-site')
-  if (fetchSite) return fetchSite === 'same-origin'
-  const origin = request.headers.get('origin')
-  return origin !== null && isSameOrigin(origin)
-}
 
 /**
  * The connect page's "Connect" button for an organization member with no enrollment: enrolls
@@ -44,7 +26,7 @@ function isSameOriginPost(request: NextRequest): boolean {
  */
 export const POST = withRouteHandler(
   async (request: NextRequest, context: { params: Promise<{ publicId: string }> }) => {
-    if (!isSameOriginPost(request))
+    if (!isSameOriginSessionRequest(request))
       return NextResponse.json(
         { error: 'Cross-site request refused' },
         { status: 403, headers: { 'Cache-Control': 'no-store' } }
@@ -64,8 +46,9 @@ export const POST = withRouteHandler(
     })
 
     const session = await getSession()
-    if (!session?.user?.emailVerified) return seeOther(connectPath)
-    if (await isCredentialGroupConnectUserRateLimited(session.user.id)) return seeOther(connectPath)
+    if (!session?.user?.emailVerified) return createNoStoreRedirect(connectPath, 303)
+    if (await isCredentialGroupConnectUserRateLimited(session.user.id))
+      return createNoStoreRedirect(connectPath, 303)
 
     const target = await startCredentialGroupConnect.execute({
       principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
@@ -78,8 +61,9 @@ export const POST = withRouteHandler(
       },
       request,
     })
-    return seeOther(
-      target.kind === 'ready' ? buildCredentialGroupConnectHandoffPath(target) : connectPath
+    return createNoStoreRedirect(
+      target.kind === 'ready' ? buildCredentialGroupConnectHandoffPath(target) : connectPath,
+      303
     )
   }
 )
