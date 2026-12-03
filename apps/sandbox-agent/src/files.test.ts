@@ -39,6 +39,9 @@ describe('path validation', () => {
     ['a NUL byte', '/tmp/a\0b'],
     ['a relative NUL byte', 'a\0b'],
     ['an absolute parent segment', '/tmp/../etc/passwd'],
+    ['a relative path naming the home itself', '.'],
+    ['a relative path normalizing to the home', 'sub/..'],
+    ['a relative path climbing out of the home', 'sub/../../etc'],
   ])('refuses %s', async (_, target) => {
     const response = await agent.request(fileRoute(SANDBOX_AGENT_ROUTES.fileStat, { path: target }))
     expect(response.status).toBe(400)

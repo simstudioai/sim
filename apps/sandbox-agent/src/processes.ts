@@ -146,7 +146,7 @@ export class ProcessRecord {
    * final `exit` flagged `lifetimeExpired` (or, before launch, a `cancelled` refusal) right away,
    * so attached clients learn the outcome before the agent exits.
    */
-  expire(): void {
+  expire(asUser: SandboxUserTasks): void {
     if (this.finished) return
     if (this.state === 'launching') {
       this.cancelled = true
@@ -155,12 +155,30 @@ export class ProcessRecord {
     }
     killGroup(this.child?.pid, 'SIGKILL')
     if (this.reapDescendants && this.child?.pid !== undefined) {
-      void reapCommandProcesses(this.child.pid, this.key).catch((error: unknown) => {
-        logger.warn('Descendant sweep failed', { error: getErrorMessage(error) })
-      })
+      void reapSessionDescendants(this.child.pid, this.key, asUser)
     }
     this.emit({ type: 'exit', exitCode: LIFETIME_EXIT_CODE, lifetimeExpired: true })
   }
+}
+
+/**
+ * Kills a session command's escaped descendants, found by its marker. The daemon's sweep and the
+ * sandbox user's see different processes' environments, so they run side by side; a failed sweep
+ * is logged rather than thrown, since the command itself is already ending.
+ */
+function reapSessionDescendants(
+  leaderPid: number,
+  key: string,
+  asUser: SandboxUserTasks
+): Promise<void> {
+  return Promise.all([
+    reapCommandProcesses(leaderPid, key).catch((error: unknown) => {
+      logger.warn('Descendant sweep failed', { error: getErrorMessage(error) })
+    }),
+    asUser.reap(leaderPid, key).catch((error: unknown) => {
+      logger.warn('Sandbox-user descendant sweep failed', { error: getErrorMessage(error) })
+    }),
+  ]).then(() => {})
 }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
@@ -242,7 +260,7 @@ export class ProcessTable {
     )
     this.records.set(request.processKey, record)
     if (this.expired) {
-      record.expire()
+      record.expire(this.asUser)
       return { record }
     }
     void this.launch(record, request).catch((error: unknown) => {
@@ -274,7 +292,7 @@ export class ProcessTable {
    */
   expireAll(): void {
     this.expired = true
-    for (const record of this.records.values()) record.expire()
+    for (const record of this.records.values()) record.expire(this.asUser)
   }
 
   private evictFinished(): void {
@@ -462,16 +480,8 @@ function superviseProcess(
     clearTimeout(timeoutTimer)
     if (record.reapDescendants) {
       killGroup(pid, 'SIGKILL')
-      // The daemon's sweep and the sandbox user's see different processes' environments, so
-      // they run side by side; the exit is reported once both are done.
-      reaped = Promise.all([
-        reapCommandProcesses(pid, record.key).catch((error: unknown) => {
-          logger.warn('Descendant sweep failed', { error: getErrorMessage(error) })
-        }),
-        asUser.reap(pid, record.key).catch((error: unknown) => {
-          logger.warn('Sandbox-user descendant sweep failed', { error: getErrorMessage(error) })
-        }),
-      ]).then(() => {})
+      // The exit is reported once the descendants are gone.
+      reaped = reapSessionDescendants(pid, record.key, asUser)
     }
     drainTimer = setTimeout(() => {
       child.stdout?.destroy()

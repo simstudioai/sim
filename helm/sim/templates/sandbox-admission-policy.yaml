@@ -45,8 +45,6 @@ spec:
     message: "Sandbox pods may mount only emptyDir volumes."
   - expression: "object.spec.?securityContext.?sysctls.orValue([]).size() == 0"
     message: "Sandbox pods must not set sysctls."
-  - expression: "object.spec.?securityContext.?seccompProfile.?type.orValue('RuntimeDefault') in ['RuntimeDefault', 'Localhost']"
-    message: "Sandbox pods must not set an Unconfined seccomp profile."
   - expression: "variables.allContainers.all(c, !c.?securityContext.?privileged.orValue(false))"
     message: "Sandbox pods must not run privileged containers."
   - expression: "variables.allContainers.all(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)"
@@ -59,8 +57,8 @@ spec:
     message: "Sandbox containers must not use a hostPort."
   - expression: "variables.allContainers.all(c, c.?securityContext.?procMount.orValue('Default') == 'Default')"
     message: "Sandbox containers must use the Default procMount."
-  - expression: "variables.allContainers.all(c, c.?securityContext.?seccompProfile.?type.orValue('RuntimeDefault') in ['RuntimeDefault', 'Localhost'])"
-    message: "Sandbox containers must not set an Unconfined seccomp profile."
+  - expression: "variables.allContainers.all(c, c.?securityContext.?seccompProfile.?type.orValue(object.spec.?securityContext.?seccompProfile.?type.orValue('')) == 'RuntimeDefault')"
+    message: "Every sandbox container must run under the RuntimeDefault seccomp profile, set on the container or the pod."
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

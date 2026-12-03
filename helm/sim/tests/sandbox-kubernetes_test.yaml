@@ -974,8 +974,6 @@ tests:
               message: "Sandbox pods may mount only emptyDir volumes."
             - expression: "object.spec.?securityContext.?sysctls.orValue([]).size() == 0"
               message: "Sandbox pods must not set sysctls."
-            - expression: "object.spec.?securityContext.?seccompProfile.?type.orValue('RuntimeDefault') in ['RuntimeDefault', 'Localhost']"
-              message: "Sandbox pods must not set an Unconfined seccomp profile."
             - expression: "variables.allContainers.all(c, !c.?securityContext.?privileged.orValue(false))"
               message: "Sandbox pods must not run privileged containers."
             - expression: "variables.allContainers.all(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)"
@@ -988,8 +986,8 @@ tests:
               message: "Sandbox containers must not use a hostPort."
             - expression: "variables.allContainers.all(c, c.?securityContext.?procMount.orValue('Default') == 'Default')"
               message: "Sandbox containers must use the Default procMount."
-            - expression: "variables.allContainers.all(c, c.?securityContext.?seccompProfile.?type.orValue('RuntimeDefault') in ['RuntimeDefault', 'Localhost'])"
-              message: "Sandbox containers must not set an Unconfined seccomp profile."
+            - expression: "variables.allContainers.all(c, c.?securityContext.?seccompProfile.?type.orValue(object.spec.?securityContext.?seccompProfile.?type.orValue('')) == 'RuntimeDefault')"
+              message: "Every sandbox container must run under the RuntimeDefault seccomp profile, set on the container or the pod."
 
   - it: drops only the RuntimeClass check for an unisolated install without one
     template: sandbox-admission-policy.yaml
@@ -1003,7 +1001,7 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.validations
-          count: 12
+          count: 11
       - equal:
           path: spec.validations[0].message
           value: "Sandbox pods must not use the host network, PID, or IPC namespace."

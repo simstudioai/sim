@@ -377,9 +377,9 @@ async function main(): Promise<void> {
     assert.equal(files.length, 1, 'Expected exactly one output file')
     assert.equal(files[0].name, 'report.csv')
     assert.equal(files[0].size, Buffer.byteLength(EXPECTED_CSV))
-    if (typeof files[0].base64 === 'string') {
-      assert.equal(Buffer.from(files[0].base64, 'base64').toString('utf8'), EXPECTED_CSV)
-    }
+    const { base64 } = files[0]
+    assert.ok(typeof base64 === 'string', 'Expected the file contents as base64')
+    assert.equal(Buffer.from(base64, 'base64').toString('utf8'), EXPECTED_CSV)
   })
 
   await check('the run used sandbox pods under the isolation runtime', async () => {

@@ -1117,6 +1117,9 @@ export function kubernetesQuantityValue(quantity: string): number | null {
 
 /** A namespace name as Kubernetes accepts it: a DNS-1123 label of at most 63 characters. */
 export const KUBERNETES_NAMESPACE_PATTERN = /^(?=.{1,63}$)[a-z0-9]([-a-z0-9]*[a-z0-9])?$/
+/** A RuntimeClass name: a DNS-1123 subdomain, as the API server requires. */
+export const KUBERNETES_RUNTIME_CLASS_PATTERN =
+  /^(?=.{1,253}$)[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/
 
 const KUBERNETES_QUANTITY_KEYS = [
   'SANDBOX_K8S_CPU',
@@ -1260,7 +1263,14 @@ export const SANDBOX_CAPABILITY = defineCapability({
       // a microVM) unless the operator explicitly accepts sharing the node kernel. Every image
       // the Function and Pi kinds need defaults to the release's published refs.
       requires: anyOf(
-        envField('SANDBOX_K8S_RUNTIME_CLASS'),
+        envField('SANDBOX_K8S_RUNTIME_CLASS', {
+          validation: {
+            kind: 'pattern',
+            pattern: KUBERNETES_RUNTIME_CLASS_PATTERN,
+            message:
+              'must be a DNS-1123 subdomain: at most 253 lowercase letters, digits, hyphens, or dots, starting and ending with a letter or digit',
+          },
+        }),
         envField('SANDBOX_K8S_ALLOW_UNISOLATED', {
           validation: {
             kind: 'pattern',

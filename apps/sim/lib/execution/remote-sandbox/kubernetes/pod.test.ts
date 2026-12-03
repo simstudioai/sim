@@ -217,6 +217,16 @@ describe('Kubernetes sandbox settings', () => {
     ).toBe(true)
   })
 
+  it('refuses a RuntimeClass name the API server would reject, even when unisolated', () => {
+    expect(() =>
+      readKubernetesSandboxSettings({
+        INTERNAL_API_SECRET: SECRET,
+        SANDBOX_K8S_RUNTIME_CLASS: 'g visor',
+        SANDBOX_K8S_ALLOW_UNISOLATED: true,
+      })
+    ).toThrow(/SANDBOX_K8S_RUNTIME_CLASS must be a DNS-1123 subdomain/)
+  })
+
   it('fails a Mothership or doc sandbox closed when its image is unset', () => {
     const resolved = settings()
     expect(() => imageFor('mothership', resolved)).toThrow(/SANDBOX_K8S_MOTHERSHIP_IMAGE/)

@@ -790,6 +790,11 @@ describe('sandbox kind availability', () => {
       expected: { function: false, mothership: false, doc: false, pi: false },
     },
     {
+      name: 'Kubernetes with a RuntimeClass name the API server would refuse',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_RUNTIME_CLASS: 'g visor' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
       name: 'Kubernetes with tolerations that are not an array of objects',
       values: { ...KUBERNETES_FULL, SANDBOX_K8S_TOLERATIONS: '{"key":"sandbox"}' },
       expected: { function: false, mothership: false, doc: false, pi: false },

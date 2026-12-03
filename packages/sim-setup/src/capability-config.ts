@@ -684,6 +684,7 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
                   key: 'SANDBOX_K8S_RUNTIME_CLASS',
                   input: 'text',
                   required: true,
+                  validate: true,
                   hint: 'RuntimeClass name, such as gvisor, kata, or isolated-sandbox',
                 },
                 {

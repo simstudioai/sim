@@ -28,6 +28,8 @@ export class Lifetime {
    * so a renewal changes nothing and reports 0.
    */
   extend(ttlMs: number): number {
+    // The expiry timer can lag its deadline; a deadline already past ends the sandbox now.
+    if (this.deadlineMs !== undefined && this.deadlineMs <= Date.now()) this.arm()
     if (this.expired) return 0
     const requested = Date.now() + ttlMs
     if (this.deadlineMs === undefined || requested > this.deadlineMs) {
