@@ -17,7 +17,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
-import { pruneCredentialGroupConnectHistory } from '@/lib/credential-groups/retention'
+import { runCleanupCredentialGroupLinks } from '@/background/cleanup-credential-group-links'
 
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
@@ -80,7 +80,7 @@ afterAll(async () => {
   await db.delete(organization).where(inArray(organization.id, organizationIds))
 })
 
-describe('pruneCredentialGroupConnectHistory', () => {
+describe('runCleanupCredentialGroupLinks', () => {
   it('deletes request log rows past two days and session links a day past expiry, nothing else', async () => {
     const legacyTokenHash = sha256Hex(generateId())
     const { groupId, enrollmentId } = await createEnrollment(legacyTokenHash)
@@ -99,7 +99,7 @@ describe('pruneCredentialGroupConnectHistory', () => {
       legacyTokenHash
     )
 
-    await pruneCredentialGroupConnectHistory(new Date(now))
+    await runCleanupCredentialGroupLinks(new Date(now))
 
     const requests = await db
       .select({ id: credentialGroupConnectionRequest.id })

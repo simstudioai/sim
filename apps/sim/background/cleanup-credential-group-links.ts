@@ -6,10 +6,10 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm'
+import { DAY_MS } from '@/lib/credential-groups/limits'
 
-const logger = createLogger('CredentialGroupRetention')
+const logger = createLogger('CleanupCredentialGroupLinks')
 
-const DAY_MS = 24 * 60 * 60 * 1000
 /** The daily cap reads one day of the request log; a second day is slack for clock skew. */
 const CONNECTION_REQUEST_RETENTION_MS = 2 * DAY_MS
 /** Session links expire after an hour; a day past that they only explain an old link. */
@@ -36,7 +36,7 @@ async function drain(deleteBatch: () => Promise<number>): Promise<number> {
  * too, since deleting its row would let that token resolve through the column instead. Each
  * batch takes its rows oldest first, skipping rows another run has locked.
  */
-export async function pruneCredentialGroupConnectHistory(
+export async function runCleanupCredentialGroupLinks(
   now = new Date()
 ): Promise<{ connectionRequests: number; sessionLinks: number }> {
   const requestCutoff = new Date(now.getTime() - CONNECTION_REQUEST_RETENTION_MS)
