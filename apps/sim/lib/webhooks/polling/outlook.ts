@@ -16,6 +16,8 @@ import {
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
+  PollFetchError,
+  readPollRetryAfterMs,
   recordPollSourceFailure,
   resolveOAuthCredential,
   skipUncountedPollFailure,
@@ -261,8 +263,10 @@ async function fetchNewOutlookEmails(
           statusText: response.statusText,
           error: errorData,
         })
-        throw new Error(
-          `Microsoft Graph API error: ${response.status} ${response.statusText} - ${JSON.stringify(errorData)}`
+        throw new PollFetchError(
+          `Microsoft Graph API error: ${response.status} ${response.statusText} - ${JSON.stringify(errorData)}`,
+          response.status,
+          readPollRetryAfterMs(response.headers.get('retry-after'), '')
         )
       }
 

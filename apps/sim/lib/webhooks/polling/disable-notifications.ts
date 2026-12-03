@@ -74,7 +74,18 @@ export async function notifyWebhookAutoDisabled(params: {
           failedCount,
           manageLink,
         })
-        await sendEmail({ to: recipient.email, subject, html, emailType: 'notifications' })
+        const result = await sendEmail({
+          to: recipient.email,
+          subject,
+          html,
+          emailType: 'notifications',
+        })
+        if (!result.success) {
+          logger.error('Trigger-disabled email was not sent', {
+            webhookId,
+            message: result.message,
+          })
+        }
       } catch (error) {
         logger.error('Failed to send trigger-disabled email', error, { webhookId })
       }

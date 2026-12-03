@@ -12,6 +12,8 @@ import {
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
+  PollFetchError,
+  readPollRetryAfterMs,
   recordPollSourceFailure,
   resolveOAuthCredential,
   skipUncountedPollFailure,
@@ -699,7 +701,11 @@ async function fetchHubSpotChanges(args: FetchArgs): Promise<HubSpotSearchResult
         objectType,
         error: errorBody,
       })
-      throw new Error(`HubSpot search API ${response.status}: ${errorBody.slice(0, 500)}`)
+      throw new PollFetchError(
+        `HubSpot search API ${response.status}: ${errorBody.slice(0, 500)}`,
+        response.status,
+        readPollRetryAfterMs(response.headers.get('retry-after'), errorBody)
+      )
     }
 
     const data = (await response.json()) as HubSpotSearchResponse
@@ -937,8 +943,10 @@ async function fetchListMembershipPages(
     if (!response.ok) {
       const errorText = await response.text().catch(() => '')
       logger.error(`HubSpot list memberships fetch failed ${response.status}: ${errorText}`)
-      throw new Error(
-        `HubSpot list memberships fetch ${response.status}: ${errorText.slice(0, 500)}`
+      throw new PollFetchError(
+        `HubSpot list memberships fetch ${response.status}: ${errorText.slice(0, 500)}`,
+        response.status,
+        readPollRetryAfterMs(response.headers.get('retry-after'), errorText)
       )
     }
 
