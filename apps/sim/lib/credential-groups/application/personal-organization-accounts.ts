@@ -16,7 +16,10 @@ import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { createCredentialGroupOAuthStartUrl } from '@/lib/credential-groups/enrollment-links'
-import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
+import {
+  lockCredentialGroupEnrollmentLifecycle,
+  revokeCredentialGroupEnrollmentLinks,
+} from '@/lib/credential-groups/enrollments'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { createViewerCredentialGroupEnrollment } from '@/lib/credential-groups/self-enrollment'
 import {
@@ -216,13 +219,15 @@ export const disconnectPersonalOrganizationAccount = defineAuthorizedCredentialU
       const [current] = await ownAccounts(principal.userId, input, tx)
       if (!current || current.enrollmentId !== account.enrollmentId)
         throw new OrchestrationError('not_found', 'Connected account not found')
+      const now = new Date()
       await tx
         .update(credential)
-        .set({ managedOauthStatus: 'revoked', revokedAt: new Date(), updatedAt: new Date() })
+        .set({ managedOauthStatus: 'revoked', revokedAt: now, updatedAt: now })
         .where(eq(credential.id, current.credentialId))
+      await revokeCredentialGroupEnrollmentLinks(tx, current.enrollmentId, now)
       await tx
         .update(credentialGroupEnrollment)
-        .set({ invitationTokenHash: sha256Hex(generateId()), updatedAt: new Date() })
+        .set({ invitationTokenHash: sha256Hex(generateId()), updatedAt: now })
         .where(eq(credentialGroupEnrollment.id, current.enrollmentId))
     })
     return {

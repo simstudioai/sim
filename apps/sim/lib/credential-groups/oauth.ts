@@ -15,6 +15,7 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { resolveAccountWrite } from '@/lib/credential-groups/account-rules'
 import {
   type CredentialGroupOAuthContext,
+  liveEnrollmentLinkCondition,
   lockCredentialGroupEnrollmentLifecycle,
 } from '@/lib/credential-groups/enrollments'
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
@@ -182,7 +183,7 @@ async function persistGrant(
           eq(credentialGroupEnrollment.credentialGroupId, context.credentialGroupId),
           eq(credentialGroupEnrollment.email, context.email),
           eq(credentialGroupEnrollment.userId, context.credentialOwnerId),
-          eq(credentialGroupEnrollment.invitationTokenHash, invitationTokenHash)
+          liveEnrollmentLinkCondition(invitationTokenHash)
         )
       )
       .limit(1)

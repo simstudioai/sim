@@ -375,7 +375,9 @@ describe('verified self enrollment', () => {
 
   it('permits a token enrollment in an empty canonical group without sending email', async () => {
     dbChainMockFns.limit.mockResolvedValueOnce([group]).mockResolvedValueOnce([])
-    dbChainMockFns.returning.mockResolvedValueOnce([ENROLLMENT])
+    dbChainMockFns.returning
+      .mockResolvedValueOnce([ENROLLMENT])
+      .mockResolvedValueOnce([{ id: 'link-1' }])
     const result = await createCredentialGroupSelfEnrollmentLink(
       'workspace-1',
       'group-1',
@@ -456,6 +458,7 @@ describe('resendCredentialGroupEnrollment', () => {
       .mockResolvedValueOnce([ENROLLMENT])
     dbChainMockFns.returning
       .mockResolvedValueOnce([ENROLLMENT])
+      .mockResolvedValueOnce([{ id: 'link-1' }])
       .mockResolvedValueOnce([{ ...ENROLLMENT, sentAt: new Date() }])
     vi.mocked(sendEmail).mockResolvedValueOnce({ success: true, message: 'sent' })
 
@@ -621,7 +624,7 @@ describe('enrollment context for session-authorized or consumed-attempt OAuth', 
   beforeEach(() => {
     resetDbChainMock()
   })
-  it('resolves pinned identity after invitation rotation or expiry without looking up the old bearer', async () => {
+  it('resolves pinned identity without looking up an invitation bearer', async () => {
     queueTableRows(schemaMock.credentialGroupEnrollment, [row])
     expect(await getCredentialGroupOAuthContextForEnrollment(identity, 'option-1')).toMatchObject({
       enrollmentId: identity.enrollmentId,
@@ -637,22 +640,10 @@ describe('enrollment context for session-authorized or consumed-attempt OAuth', 
       schemaMock.credentialGroupEnrollment.invitationTokenHash,
       expect.anything()
     )
-    queueTableRows(schemaMock.credentialGroupEnrollment, [row])
-    expect(
-      await getAuthorizedCredentialGroupOAuthContext(
-        { ...identity, invitationTokenHash: 'old-hash' },
-        'option-1'
-      )
-    ).toBeNull()
-    expect(eq).toHaveBeenCalledWith(
-      schemaMock.credentialGroupEnrollment.invitationTokenHash,
-      'old-hash'
-    )
   })
   it.each([
     { groupStatus: 'disabled' },
     { enrollment: { ...row.enrollment, status: 'revoked' } },
-    { enrollment: { ...row.enrollment, status: 'delivery_failed' } },
     { enrollment: { ...row.enrollment, revokedAt: NOW } },
     { options: [] },
     { options: [{ id: 'option-1', provider: 'gmail', status: 'disabled' }] },

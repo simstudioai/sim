@@ -17,8 +17,10 @@ export class MockCredentialGroupEnrollmentError extends Error {
 /**
  * Controllable mock functions for `@/lib/credential-groups/enrollments`.
  *
- * Every function is a bare `vi.fn()` except `mockLockCredentialGroupEnrollmentLifecycle`, which
- * resolves `undefined` (an uncontended advisory lock).
+ * Every function is a bare `vi.fn()` except `mockLockCredentialGroupEnrollmentLifecycle` and
+ * `mockRevokeCredentialGroupEnrollmentLinks`, which resolve `undefined`, and
+ * `mockLiveEnrollmentLinkCondition`, which returns a `{ type: 'liveEnrollmentLink', tokenHash }`
+ * condition node a test can find in a WHERE tree.
  *
  * @example
  * ```ts
@@ -31,6 +33,13 @@ export class MockCredentialGroupEnrollmentError extends Error {
 export const credentialGroupsEnrollmentsMockFns = {
   mockLockCredentialGroupEnrollmentLifecycle: vi.fn(
     async (_executor: unknown, _enrollmentId: string): Promise<void> => {}
+  ),
+  mockLiveEnrollmentLinkCondition: vi.fn((tokenHash: string) => ({
+    type: 'liveEnrollmentLink',
+    tokenHash,
+  })),
+  mockRevokeCredentialGroupEnrollmentLinks: vi.fn(
+    async (_executor: unknown, _enrollmentId: string, _now?: Date): Promise<void> => {}
   ),
   mockAuthenticatePublicCredentialGroupEnrollment: vi.fn(),
   mockBindCredentialGroupEnrollmentUser: vi.fn(),
@@ -65,6 +74,8 @@ const fns = credentialGroupsEnrollmentsMockFns
 export const credentialGroupsEnrollmentsMock = {
   CredentialGroupEnrollmentError: MockCredentialGroupEnrollmentError,
   lockCredentialGroupEnrollmentLifecycle: fns.mockLockCredentialGroupEnrollmentLifecycle,
+  liveEnrollmentLinkCondition: fns.mockLiveEnrollmentLinkCondition,
+  revokeCredentialGroupEnrollmentLinks: fns.mockRevokeCredentialGroupEnrollmentLinks,
   authenticatePublicCredentialGroupEnrollment: fns.mockAuthenticatePublicCredentialGroupEnrollment,
   bindCredentialGroupEnrollmentUser: fns.mockBindCredentialGroupEnrollmentUser,
   listCredentialGroupEnrollments: fns.mockListCredentialGroupEnrollments,

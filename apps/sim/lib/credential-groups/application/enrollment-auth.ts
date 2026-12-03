@@ -27,7 +27,7 @@ export async function authenticateCredentialGroupEnrollment(
   })
 }
 
-/** A consumed one-time attempt retains only its original enrollment authority, never a rotated invitation. */
+/** A consumed one-time attempt keeps only the authority of the link it started from, while that link stays live. */
 export async function credentialGroupOAuthAttemptPrincipal(
   attempt: Pick<
     CredentialGroupOAuthAttempt,

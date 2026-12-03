@@ -84,6 +84,7 @@ function expectLiveBinding() {
   expect(eq).toHaveBeenCalledWith(schemaMock.user.id, schemaMock.credentialGroupEnrollment.userId)
   expect(inArray).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.status, [
     'invited',
+    'delivery_failed',
     'in_progress',
     'completed',
   ])

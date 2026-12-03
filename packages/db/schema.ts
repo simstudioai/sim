@@ -7413,7 +7413,15 @@ export const credentialGroupEnrollment = pgTable(
     /** Bound once after the invitee signs in with the verified invitation email. */
     userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
     status: credentialGroupEnrollmentStatusEnum('status').notNull().default('invited'),
+    /**
+     * Mirrors the newest `credential_group_enrollment_link` so a rollback to the pre-link app
+     * still resolves invitations. contract-pending(after the enrollment-link expand is fully
+     * deployed and no rollback target predates it): retire this column with its unique index,
+     * length check, and the legacy branch of `liveEnrollmentLinkCondition` — once deployed, every
+     * invitation resolves through the link table.
+     */
     invitationTokenHash: text('invitation_token_hash').notNull(),
+    /** Latest expiry among the enrollment's links; reporting only. */
     invitationExpiresAt: timestamp('invitation_expires_at').notNull(),
     invitedAt: timestamp('invited_at').notNull(),
     sentAt: timestamp('sent_at'),
@@ -7452,6 +7460,44 @@ export const credentialGroupEnrollment = pgTable(
     invitationTokenHashLength: check(
       'credential_group_enrollment_invitation_token_hash_length_check',
       sql`length(${table.invitationTokenHash}) = 64`
+    ),
+  })
+)
+
+export const credentialGroupEnrollmentLinkPurposeEnum = pgEnum(
+  'credential_group_enrollment_link_purpose',
+  ['email', 'self', 'connect']
+)
+
+/**
+ * One bearer link into an enrollment. Issuing a link never invalidates another; expiry binds
+ * only while the enrollment has no user, and disconnect or revocation revokes every link.
+ */
+export const credentialGroupEnrollmentLink = pgTable(
+  'credential_group_enrollment_link',
+  {
+    id: text('id').primaryKey(),
+    enrollmentId: text('enrollment_id')
+      .notNull()
+      .references(() => credentialGroupEnrollment.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    purpose: credentialGroupEnrollmentLinkPurposeEnum('purpose').notNull(),
+    /** Set when the link focuses a single account option. */
+    optionId: text('option_id'),
+    expiresAt: timestamp('expires_at').notNull(),
+    revokedAt: timestamp('revoked_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    tokenHashUnique: uniqueIndex('credential_group_enrollment_link_token_hash_unique').on(
+      table.tokenHash
+    ),
+    enrollmentIdx: index('credential_group_enrollment_link_enrollment_id_idx').on(
+      table.enrollmentId
+    ),
+    tokenHashLength: check(
+      'credential_group_enrollment_link_token_hash_length_check',
+      sql`length(${table.tokenHash}) = 64`
     ),
   })
 )
