@@ -46,7 +46,6 @@ import {
   unissuedEnrollmentValues,
 } from '@/lib/credential-groups/enrollment-lifecycle'
 import {
-  adoptLegacyInvitationLink,
   hashInvitationToken,
   insertEnrollmentLink,
   liveEnrollmentLinkCondition,
@@ -610,10 +609,9 @@ async function issueInvitation(
   options: SendInvitationOptions
 ): Promise<IssuedInvitation> {
   const now = new Date()
-  const token = generateId()
   const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS)
 
-  const issued = await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const current = await lockInvitationEnrollment(tx, context.groupId, email)
     if (options.expectedEnrollmentId && current?.id !== options.expectedEnrollmentId) {
       throw new CredentialGroupEnrollmentError('Enrollment not found', 404)
@@ -621,20 +619,10 @@ async function issueInvitation(
     if (current?.status === 'revoked' && options.revokedEnrollment === 'reject') {
       throw new CredentialGroupEnrollmentError('Revoked enrollment cannot be resent', 409)
     }
-    if (current) {
-      await adoptLegacyInvitationLink(tx, current, now)
-      // The released app revokes by status alone, so its revoked enrollment's links may still be
-      // unrevoked; none of them may survive a reinvitation.
-      if (isEnrollmentRevoked(current))
-        await revokeCredentialGroupEnrollmentLinks(tx, current.id, now)
-    }
 
     const preservesProgress = current?.status === 'in_progress' || current?.status === 'completed'
     const nextStatus = preservesProgress ? current.status : ('invited' as const)
-    // The legacy column mirrors the newest emailed link; a bound person's emailed link stays
-    // live only while it is that one.
     const invitationValues = {
-      invitationTokenHash: hashInvitationToken(token),
       invitationExpiresAt: expiresAt,
       status: nextStatus,
       invitedAt: now,
@@ -664,17 +652,14 @@ async function issueInvitation(
           })
           .returning()
     if (!next) throw new Error('Credential group enrollment write returned no row')
-    const { linkId } = await insertEnrollmentLink(tx, {
+    const { token, linkId } = await insertEnrollmentLink(tx, {
       enrollmentId: next.id,
       purpose: 'email',
-      token,
       expiresAt,
       now,
     })
-    return { enrollment: next, linkId }
+    return { enrollment: next, linkId, invitationLink: invitationLinkFor(token) }
   })
-
-  return { ...issued, invitationLink: invitationLinkFor(token) }
 }
 
 /**

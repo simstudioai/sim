@@ -597,7 +597,6 @@ describe('the connect URL', () => {
         email: teammate.email,
         status: 'revoked',
         revokedAt: new Date(),
-        invitationTokenHash: sha256Hex(generateId()),
         invitationExpiresAt: new Date(Date.now() + HOUR_MS),
         invitedAt: new Date(),
       })

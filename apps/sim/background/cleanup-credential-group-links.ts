@@ -6,7 +6,7 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { and, asc, eq, inArray, lt, ne, not } from 'drizzle-orm'
+import { and, asc, eq, inArray, lt, not } from 'drizzle-orm'
 import { DAY_MS } from '@/lib/credential-groups/limits'
 import { unexpiredLinkCondition } from '@/lib/credential-groups/links'
 
@@ -46,9 +46,7 @@ async function drain(table: string, deleteBatch: () => Promise<number>): Promise
 /**
  * Deletes workflow connection request log rows older than two days, and `self` and `connect`
  * links that expired more than a day ago. Emailed links are kept: once bound, they outlive their
- * expiry. A session link whose hash an enrollment's legacy invitation column still names is kept
- * too, since deleting its row would let that token resolve through the column instead. Each
- * batch takes its rows oldest first, skipping rows another run has locked.
+ * expiry. Each batch takes its rows oldest first, skipping rows another run has locked.
  */
 export async function runCleanupCredentialGroupLinks(
   now = new Date()
@@ -93,8 +91,7 @@ export async function runCleanupCredentialGroupLinks(
             .where(
               and(
                 inArray(link.purpose, ['self', 'connect']),
-                not(unexpiredLinkCondition(linkCutoff)),
-                ne(credentialGroupEnrollment.invitationTokenHash, link.tokenHash)
+                not(unexpiredLinkCondition(linkCutoff))
               )
             )
             .orderBy(asc(link.expiresAt))

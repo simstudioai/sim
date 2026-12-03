@@ -7452,13 +7452,11 @@ export const credentialGroupEnrollment = pgTable(
     userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
     status: credentialGroupEnrollmentStatusEnum('status').notNull().default('invited'),
     /**
-     * Mirrors the newest `credential_group_enrollment_link` so a rollback to the pre-link app
-     * still resolves invitations. contract-pending(after the enrollment-link expand is fully
-     * deployed and no rollback target predates it): retire this column with its unique index,
-     * length check, and the legacy branch of `liveEnrollmentLinkCondition` — once deployed, every
-     * invitation resolves through the link table.
+     * @deprecated Unused: invitation tokens live in `credential_group_enrollment_link`, and the app
+     * neither reads nor writes this column. Scheduled for removal, with its unique index and
+     * length check, in its own contract migration.
      */
-    invitationTokenHash: text('invitation_token_hash').notNull(),
+    invitationTokenHash: text('invitation_token_hash'),
     /**
      * When an unbound enrollment stops waiting for its person. An admin's invitation or reminder,
      * or a workflow's request or reminder, renews it; a bound enrollment never expires.

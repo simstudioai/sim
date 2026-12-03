@@ -1,10 +1,9 @@
 /**
  * Enrollment links against real Postgres: issuing a link never invalidates another, an emailed
  * link's expiry binds only an unbound enrollment while self and connect links always expire, and
- * disconnect or revocation (by this app or the released one) kills every link. A token is resolved
- * through indexes, never a scan of every enrollment. Only the email
- * transport and the provider code exchange are faked; the emailed link is read from what would
- * have been sent.
+ * disconnect or revocation kills every link. A token is resolved through indexes, never a scan of
+ * every enrollment. Only the email transport and the provider code exchange are faked; the
+ * emailed link is read from what would have been sent.
  */
 import { db } from '@sim/db'
 import {
@@ -17,7 +16,6 @@ import {
   user,
 } from '@sim/db/schema'
 import { explainCaptured } from '@sim/db/testing/explain'
-import { sha256Hex } from '@sim/security/hash'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
@@ -181,7 +179,7 @@ async function waitForBlockedBy(blockerPid: number) {
   throw new Error('The request never waited on the held transaction')
 }
 
-/** Ages every link of an enrollment, and the legacy column, past its expiry. */
+/** Ages every link of an enrollment, and the enrollment's request, past its expiry. */
 async function expire(enrollmentId: string) {
   const past = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000)
   await db
@@ -265,32 +263,22 @@ afterAll(async () => {
 })
 
 describe('credential group enrollment links', () => {
-  it.each([
-    ['a link row', false],
-    ['an invitation in the legacy column', true],
-  ])(
-    'finds the enrollment %s names by an index lookup, never by scanning enrollments',
-    async (_label, legacy) => {
-      const person = await createPerson()
-      const emailed = await adminInvite(person.email)
-      if (legacy)
-        await db
-          .delete(credentialGroupEnrollmentLink)
-          .where(eq(credentialGroupEnrollmentLink.enrollmentId, emailed.enrollmentId))
+  it('finds the enrollment a link names by an index lookup, never by scanning enrollments', async () => {
+    const person = await createPerson()
+    const emailed = await adminInvite(person.email)
 
-      const plan = await explainCaptured(
-        db,
-        async () => expect(await resolves(emailed.token)).toBe(true),
-        { gucs: { enable_seqscan: 'off' } }
-      )
+    const plan = await explainCaptured(
+      db,
+      async () => expect(await resolves(emailed.token)).toBe(true),
+      { gucs: { enable_seqscan: 'off' } }
+    )
 
-      const enrollmentScans = plan.filter(
-        (node) => node['Relation Name'] === 'credential_group_enrollment'
-      )
-      expect(enrollmentScans.length).toBeGreaterThan(0)
-      for (const scan of enrollmentScans) expect(scan['Index Cond']).toBeDefined()
-    }
-  )
+    const enrollmentScans = plan.filter(
+      (node) => node['Relation Name'] === 'credential_group_enrollment'
+    )
+    expect(enrollmentScans.length).toBeGreaterThan(0)
+    for (const scan of enrollmentScans) expect(scan['Index Cond']).toBeDefined()
+  })
 
   it('keeps an emailed link working after the person connects themselves', async () => {
     const person = await createPerson()
@@ -344,6 +332,18 @@ describe('credential group enrollment links', () => {
     expect(later).toMatchObject({ enrollmentId: emailed.enrollmentId, userId: person.userId })
     if (!later) throw new Error('Expired link of a bound person did not resolve')
     await expect(bindCredentialGroupEnrollmentUser(later, person.userId)).resolves.toBeUndefined()
+  })
+
+  it('keeps every emailed link of a bound person live past its expiry', async () => {
+    const person = await createPerson()
+    const emailed = await adminInvite(person.email)
+    const resent = await resend(emailed.enrollmentId, person.email)
+    await bindCredentialGroupEnrollmentUser(await identityOf(resent), person.userId)
+
+    await expire(emailed.enrollmentId)
+
+    expect(await resolves(emailed.token)).toBe(true)
+    expect(await resolves(resent)).toBe(true)
   })
 
   it('expires self and connect links even once the enrollment is bound', async () => {
@@ -410,29 +410,11 @@ describe('credential group enrollment links', () => {
     expect(await resolves(self.token)).toBe(false)
   })
 
-  it('kills links into an enrollment the pre-link app revoked when it is reinvited', async () => {
-    const person = await createPerson()
-    const emailed = await adminInvite(person.email)
-    const self = await selfEnroll(person.userId)
-    /** The released app revokes the enrollment row only; its links stay unrevoked. */
-    await db
-      .update(credentialGroupEnrollment)
-      .set({ status: 'revoked', revokedAt: new Date() })
-      .where(eq(credentialGroupEnrollment.id, emailed.enrollmentId))
-
-    const reinvited = await adminInvite(person.email)
-
-    expect(reinvited.enrollmentId).toBe(emailed.enrollmentId)
-    expect(await resolves(reinvited.token)).toBe(true)
-    expect(await resolves(emailed.token)).toBe(false)
-    expect(await resolves(self.token)).toBe(false)
-  })
-
-  it('refuses every link into an enrollment the pre-link app revoked, even to bind or complete', async () => {
+  it('refuses every link into a revoked enrollment, even to bind or complete', async () => {
     const person = await createPerson()
     const emailed = await adminInvite(person.email)
     const identity = await identityOf(emailed.token)
-    /** The released app revokes the enrollment row only; its links stay unrevoked. */
+    /** The status alone decides revocation, so the links are left unrevoked here. */
     await db
       .update(credentialGroupEnrollment)
       .set({ status: 'revoked' })
@@ -444,41 +426,6 @@ describe('credential group enrollment links', () => {
     )
     await expect(completeAuthorizedCredentialGroupEnrollment(identity)).resolves.toBeNull()
     expect((await enrollmentRow(emailed.enrollmentId)).userId).toBeNull()
-  })
-
-  it("ends a bound person's emailed link when the pre-link app's disconnect rewrites the legacy column", async () => {
-    const person = await createPerson()
-    const emailed = await adminInvite(person.email)
-    await bindCredentialGroupEnrollmentUser(await identityOf(emailed.token), person.userId)
-    await expire(emailed.enrollmentId)
-    expect(await resolves(emailed.token)).toBe(true)
-
-    /** The released app's disconnect writes a fresh hash to the column and leaves links alone. */
-    await db
-      .update(credentialGroupEnrollment)
-      .set({ invitationTokenHash: sha256Hex(generateId()) })
-      .where(eq(credentialGroupEnrollment.id, emailed.enrollmentId))
-
-    expect(await resolves(emailed.token)).toBe(false)
-  })
-
-  it('keeps an invitation the pre-link app emailed during a deploy working after a resend', async () => {
-    const person = await createPerson()
-    const emailed = await adminInvite(person.email)
-    const legacyToken = generateId()
-    await db
-      .update(credentialGroupEnrollment)
-      .set({
-        invitationTokenHash: sha256Hex(legacyToken),
-        invitationExpiresAt: new Date(Date.now() + 60_000),
-      })
-      .where(eq(credentialGroupEnrollment.id, emailed.enrollmentId))
-
-    const resent = await resend(emailed.enrollmentId, person.email)
-
-    expect(await resolves(legacyToken)).toBe(true)
-    expect(await resolves(resent)).toBe(true)
-    expect(await resolves(emailed.token)).toBe(true)
   })
 
   it('never lets a slower, older send record its failure over a newer send', async () => {
@@ -511,26 +458,6 @@ describe('credential group enrollment links', () => {
     expect(row?.sentAt).not.toBeNull()
   })
 
-  it('resolves an invitation the pre-link app wrote during a deploy', async () => {
-    const person = await createPerson()
-    const token = generateId()
-    const enrollmentId = generateId()
-    await db.insert(credentialGroupEnrollment).values({
-      id: enrollmentId,
-      credentialGroupId: groupId,
-      email: person.email,
-      status: 'invited',
-      invitationTokenHash: sha256Hex(token),
-      invitationExpiresAt: new Date(Date.now() + 60_000),
-      invitedAt: new Date(),
-      createdBy: adminId,
-    })
-
-    expect(await resolves(token)).toBe(true)
-    await expire(enrollmentId)
-    expect(await resolves(token)).toBe(false)
-  })
-
   it('keeps both links when a resend races the person connecting themselves', async () => {
     const person = await createPerson()
     const emailed = await adminInvite(person.email)
@@ -559,7 +486,7 @@ describe('credential group enrollment links', () => {
     const revoked = await createPerson()
     const revokedInvite = await adminInvite(revoked.email)
     const identity = await identityOf(revokedInvite.token)
-    /** Revoked by status alone, as the released app does, so its link is still unrevoked. */
+    /** The status alone decides revocation, so its link is left unrevoked here. */
     await db
       .update(credentialGroupEnrollment)
       .set({ status: 'revoked' })

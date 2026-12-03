@@ -5716,7 +5716,7 @@
           "name": "invitation_token_hash",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "invitation_expires_at": {
           "name": "invitation_expires_at",

@@ -3,6 +3,7 @@ import {
   credential,
   credentialGroup,
   credentialGroupEnrollment,
+  credentialGroupEnrollmentLink,
   organization,
   user,
 } from '@sim/db/schema'
@@ -100,10 +101,16 @@ beforeAll(async () => {
     userId,
     email: `${userId}@example.test`,
     status: 'completed',
-    invitationTokenHash: sha256Hex(invitationToken),
     invitationExpiresAt: new Date(Date.now() + 3_600_000),
     invitedAt: new Date(),
     createdBy: userId,
+  })
+  await db.insert(credentialGroupEnrollmentLink).values({
+    id: generateId(),
+    enrollmentId,
+    tokenHash: sha256Hex(invitationToken),
+    purpose: 'email',
+    expiresAt: new Date(Date.now() + 3_600_000),
   })
 })
 

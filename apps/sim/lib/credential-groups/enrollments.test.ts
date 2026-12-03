@@ -83,12 +83,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const TOKEN_HASH = 'a'.repeat(64)
+
 const ENROLLMENT = {
   id: 'enrollment-1',
   credentialGroupId: 'group-1',
   email: 'alex@example.com',
   status: 'completed' as const,
-  invitationTokenHash: 'a'.repeat(64),
   invitationExpiresAt: new Date('2026-08-18T12:00:00.000Z'),
   invitedAt: new Date('2026-08-11T12:00:00.000Z'),
   sentAt: new Date('2026-08-11T12:00:01.000Z'),
@@ -106,7 +107,7 @@ describe('focused public enrollment projection', () => {
     credentialGroupId: 'group-1',
     enrollmentId: ENROLLMENT.id,
     email: ENROLLMENT.email,
-    invitationTokenHash: ENROLLMENT.invitationTokenHash,
+    invitationTokenHash: TOKEN_HASH,
   }
   const options = [
     { id: 'first', provider: 'gmail', label: 'First account', status: 'active', required: false },
@@ -457,7 +458,6 @@ describe('enrollment context for session-authorized or consumed-attempt OAuth', 
     enrollment: {
       ...ENROLLMENT,
       userId: 'person-1',
-      invitationTokenHash: 'rotated-hash',
       invitationExpiresAt: new Date(0),
     },
     groupId: 'group-1',
@@ -474,7 +474,6 @@ describe('enrollment context for session-authorized or consumed-attempt OAuth', 
   it.each([
     { groupStatus: 'disabled' },
     { enrollment: { ...row.enrollment, status: 'revoked' } },
-    { enrollment: { ...row.enrollment, revokedAt: NOW } },
     { options: [] },
     { options: [{ id: 'option-1', provider: 'gmail', status: 'disabled' }] },
   ])('refuses an enrollment or option that is no longer live', async (change) => {
@@ -509,13 +508,13 @@ describe('enrollment context for session-authorized or consumed-attempt OAuth', 
     expect(eq).toHaveBeenCalledWith(schemaMock.mcpServers.authType, 'oauth')
     expect(isNull).toHaveBeenCalledWith(schemaMock.mcpServers.deletedAt)
     expect(eq).not.toHaveBeenCalledWith(
-      schemaMock.credentialGroupEnrollment.invitationTokenHash,
+      schemaMock.credentialGroupEnrollmentLink.tokenHash,
       expect.anything()
     )
   })
   it('denies a consumed MCP attempt after the enrollment is revoked or its linked server is unavailable', async () => {
     queueTableRows(schemaMock.credentialGroupEnrollment, [
-      { ...row, enrollment: { ...row.enrollment, revokedAt: new Date() } },
+      { ...row, enrollment: { ...row.enrollment, status: 'revoked' } },
     ])
     expect(
       await getCredentialGroupMcpOAuthContextForEnrollment(identity, 'mcp-server-1')
@@ -535,7 +534,7 @@ describe('organization enrollment bound identity', () => {
     credentialGroupId: 'group-1',
     enrollmentId: ENROLLMENT.id,
     email: ENROLLMENT.email,
-    invitationTokenHash: ENROLLMENT.invitationTokenHash,
+    invitationTokenHash: TOKEN_HASH,
   }
   const row = {
     enrollment: { ...ENROLLMENT, userId: 'person-1' },
@@ -598,7 +597,7 @@ describe('verified immutable enrollment identity binding', () => {
     credentialGroupId: 'group-1',
     enrollmentId: ENROLLMENT.id,
     email: ENROLLMENT.email,
-    invitationTokenHash: ENROLLMENT.invitationTokenHash,
+    invitationTokenHash: TOKEN_HASH,
   }
   beforeEach(() => {
     resetDbChainMock()
@@ -613,7 +612,7 @@ describe('verified immutable enrollment identity binding', () => {
     )
     expect(isNull).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.userId)
     expect(eq).toHaveBeenCalledWith(
-      schemaMock.credentialGroupEnrollment.invitationTokenHash,
+      schemaMock.credentialGroupEnrollmentLink.tokenHash,
       identity.invitationTokenHash
     )
   })

@@ -1,5 +1,4 @@
 import type { credentialGroupEnrollment } from '@sim/db/schema'
-import { sha256Hex } from '@sim/security/hash'
 import { generateId } from '@sim/utils/id'
 import { DAY_MS } from '@/lib/credential-groups/limits'
 
@@ -16,22 +15,6 @@ type EnrollmentRow = typeof credentialGroupEnrollment.$inferSelect
  */
 export const INVITATION_TTL_MS = 7 * DAY_MS
 
-const UNISSUED_INVITATION_PREFIX = 'unissued:'
-
-/**
- * A value for the legacy `invitation_token_hash` column of an enrollment created without an
- * emailed link. It contains a character no hex digest does, so no token ever hashes to it: the
- * legacy branch of the link lookup never matches it and link adoption skips it. It is unique and
- * 64 characters long, as the column requires.
- */
-export function createUnissuedInvitationTokenHash(): string {
-  return `${UNISSUED_INVITATION_PREFIX}${sha256Hex(generateId()).slice(UNISSUED_INVITATION_PREFIX.length)}`
-}
-
-export function isUnissuedInvitationTokenHash(value: string): boolean {
-  return value.startsWith(UNISSUED_INVITATION_PREFIX)
-}
-
 /**
  * Insert values for an enrollment created without an emailed link (member self-enrollment, the
  * connect page, or a workflow's connection request). It waits for its person as long as an
@@ -47,7 +30,6 @@ export function unissuedEnrollmentValues(input: {
     credentialGroupId: input.credentialGroupId,
     email: input.email,
     status: 'invited',
-    invitationTokenHash: createUnissuedInvitationTokenHash(),
     invitationExpiresAt: new Date(input.now.getTime() + INVITATION_TTL_MS),
     invitedAt: input.now,
     createdBy: null,
@@ -56,14 +38,9 @@ export function unissuedEnrollmentValues(input: {
   } satisfies typeof credentialGroupEnrollment.$inferInsert
 }
 
-/**
- * Whether an admin revoked the enrollment. Status is authoritative while an app that revokes by
- * status alone may still be deployed, so either marker counts.
- */
-export function isEnrollmentRevoked(
-  enrollment: Pick<EnrollmentRow, 'status' | 'revokedAt'>
-): boolean {
-  return enrollment.status === 'revoked' || enrollment.revokedAt !== null
+/** Whether an admin revoked the enrollment; a revocation sets the status (and `revoked_at`). */
+export function isEnrollmentRevoked(enrollment: Pick<EnrollmentRow, 'status'>): boolean {
+  return enrollment.status === 'revoked'
 }
 
 /**
@@ -72,7 +49,7 @@ export function isEnrollmentRevoked(
  * request and People labels it Expired, both through this one rule.
  */
 export function isEnrollmentRequestExpired(
-  enrollment: Pick<EnrollmentRow, 'userId' | 'status' | 'revokedAt' | 'invitationExpiresAt'>,
+  enrollment: Pick<EnrollmentRow, 'userId' | 'status' | 'invitationExpiresAt'>,
   now = new Date()
 ): boolean {
   return (

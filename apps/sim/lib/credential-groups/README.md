@@ -72,7 +72,7 @@ Every bearer link into an enrollment is a row in `credential_group_enrollment_li
 
 | Purpose | Issued by | Lifetime |
 | --- | --- | --- |
-| `email` | An admin's invitation or resend, or an automatic invitation | 7 days; once a verified user is bound, the newest emailed link (the one the legacy column mirrors) no longer expires |
+| `email` | An admin's invitation or resend, or an automatic invitation | 7 days while the enrollment is unbound; once a verified user is bound, emailed links no longer expire |
 | `self` | A member enrolling themselves from Integrations | 1 hour, always |
 | `connect` | The connect page's Connect button, for one account option | 1 hour, always; an expired one sends the person back to the connect page to start again |
 
@@ -80,12 +80,7 @@ The 0490 migration's backfill recorded every existing invitation, including self
 
 An emailed reinvitation deliberately restarts the invitation: the issuer, invited and sent times move to the new send, a workflow's request marker and reminder count are cleared, and the status returns to Invited unless the person already made progress. Earlier links stay live.
 
-Status is authoritative for revocation. The pre-link app revokes an enrollment by setting its status alone, so during a deploy or rollback its links can stay unrevoked; every link check also refuses a `revoked` enrollment, and a reinvitation revokes such links. The pre-link app's disconnect rewrites only the legacy column; a bound person's emailed link stays unexpired only while that column names it, so that disconnect ends it too.
-
-Contract phase (after the link expand is fully deployed and no rollback target predates it):
-
-1. Make `credential_group_enrollment.invitation_token_hash` nullable and stop writing it. Enrollments created without an emailed link store null instead of an `unissued:` value. Revoke live links into enrollments whose legacy column matches no link row.
-2. Drop the column with its unique index and length check, and remove the legacy branch of `liveEnrollmentLinkCondition`, `adoptLegacyInvitationLink`, and the legacy fallback of `findCredentialGroupEnrollmentLinkRecord`.
+Revoking an enrollment sets its status to `revoked` and revokes all of its links; every link check refuses a `revoked` enrollment.
 
 ## Connect URL
 
@@ -101,7 +96,7 @@ The daily request limit counts distinct addresses per group per day; asking agai
 
 ## Rollout
 
-OAuth attempt state changes at this release boundary (OAuth v6 and managed MCP v5). Older attempts lack a verified Sim user binding; older MCP attempts also lack the configuration version. They are deliberately rejected before token exchange, with an explicit instruction to reopen the invitation and connect again. Existing saved credentials are not invalidated by the state version change. Mixed application versions cannot complete each other's in-flight attempts: pause enrollment starts, allow the thirty-minute state lifetime to drain, replace the application instances together, and only then reopen enrollment. Do not run enrollment OAuth across mixed versions or roll back with active attempts.
+OAuth attempt state is versioned (OAuth v6, managed MCP v5) and lives thirty minutes. An attempt of any other version is rejected before token exchange, with an instruction to reopen the invitation and connect again; saved credentials are unaffected.
 
 1. Apply `0328_organization_connected_accounts.sql` before deploying code that reads the new columns. It expands ownership columns and checks, adds stable enrollment identity and MCP configuration versions, and builds indexes concurrently. No grants, enrollments, or Search data are moved or deleted. Constraints are added `NOT VALID` to avoid scanning existing tables while holding the DDL lock; validate them separately after auditing existing rows.
 2. Inventory existing groups and their Search dependencies before enabling the feature. The queries below read IDs/counts only. Review archived/deleted sources too because a reset must account for retained documents and cleanup work.

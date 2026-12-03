@@ -306,7 +306,6 @@ async function enroll(
     credentialGroupId: fixture.groupId,
     email,
     status: 'invited',
-    invitationTokenHash: sha256Hex(generateId()),
     invitationExpiresAt: new Date(Date.now() + 3_600_000),
     invitedAt: new Date(),
     createdBy: ownerId,
@@ -335,10 +334,13 @@ async function connectPerson(fixture: OrgFixture, email: string) {
     createdAt: new Date(),
   })
   const invitationToken = generateId()
-  const enrollmentId = await enroll(fixture, email, {
-    userId,
-    status: 'completed',
-    invitationTokenHash: sha256Hex(invitationToken),
+  const enrollmentId = await enroll(fixture, email, { userId, status: 'completed' })
+  await db.insert(credentialGroupEnrollmentLink).values({
+    id: generateId(),
+    enrollmentId,
+    tokenHash: sha256Hex(invitationToken),
+    purpose: 'email',
+    expiresAt: new Date(Date.now() + 3_600_000),
   })
   const context: CredentialGroupOAuthContext = {
     enrollmentId,
@@ -842,7 +844,6 @@ describe('connection request emails', () => {
       requestedProviderId: DRIVE_ID,
       createdBy: null,
       invitedAt: requested.invitedAt,
-      invitationTokenHash: requested.invitationTokenHash,
     })
     expect(after?.invitationExpiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * DAY_MS)
     const links = await db
@@ -1093,15 +1094,11 @@ describe('a requested enrollment on the connect page', () => {
       email
     )
 
-    const [invited] = await enrollmentsFor(orgA, email)
     const links = await db
-      .select({
-        tokenHash: credentialGroupEnrollmentLink.tokenHash,
-        purpose: credentialGroupEnrollmentLink.purpose,
-      })
+      .select({ purpose: credentialGroupEnrollmentLink.purpose })
       .from(credentialGroupEnrollmentLink)
       .where(eq(credentialGroupEnrollmentLink.enrollmentId, requested.id))
-    expect(links).toEqual([{ tokenHash: invited?.invitationTokenHash, purpose: 'email' }])
+    expect(links).toEqual([{ purpose: 'email' }])
   })
 })
 

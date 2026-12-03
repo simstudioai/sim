@@ -13,7 +13,6 @@ import { defineOperation } from '@/lib/core/application'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { createUnissuedInvitationTokenHash } from '@/lib/credential-groups/enrollment-lifecycle'
 import { createCredentialGroupOAuthStartUrl } from '@/lib/credential-groups/enrollment-links'
 import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
 import { revokeCredentialGroupEnrollmentLinks } from '@/lib/credential-groups/links'
@@ -222,10 +221,6 @@ export const disconnectPersonalOrganizationAccount = defineAuthorizedCredentialU
         .set({ managedOauthStatus: 'revoked', revokedAt: now, updatedAt: now })
         .where(eq(credential.id, current.credentialId))
       await revokeCredentialGroupEnrollmentLinks(tx, current.enrollmentId, now)
-      await tx
-        .update(credentialGroupEnrollment)
-        .set({ invitationTokenHash: createUnissuedInvitationTokenHash(), updatedAt: now })
-        .where(eq(credentialGroupEnrollment.id, current.enrollmentId))
     })
     return {
       success: true as const,

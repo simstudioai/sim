@@ -41,7 +41,7 @@ interface CredentialGroupConnectSubject {
   }
   enrollment: Pick<
     EnrollmentRow,
-    'id' | 'email' | 'userId' | 'status' | 'revokedAt' | 'invitationExpiresAt'
+    'id' | 'email' | 'userId' | 'status' | 'invitationExpiresAt'
   > | null
 }
 
@@ -82,7 +82,6 @@ export async function loadCredentialGroupConnectSubject(input: {
       email: credentialGroupEnrollment.email,
       userId: credentialGroupEnrollment.userId,
       status: credentialGroupEnrollment.status,
-      revokedAt: credentialGroupEnrollment.revokedAt,
       invitationExpiresAt: credentialGroupEnrollment.invitationExpiresAt,
     })
     .from(credentialGroupEnrollment)
@@ -135,10 +134,10 @@ type IssuedCredentialGroupConnectLink =
 /**
  * Mints a short-lived link focused on one account option and, in the same transaction, creates
  * the member's enrollment when they enroll themselves and binds the signed-in person to an
- * unbound one, renewing an expired request a member may answer. The enrollment's lifecycle lock serializes it with revocation, so a revocation that
- * commits first is reported as `revoked` and a later one kills the new link. Inserts a link row
- * only: an existing enrollment's issuer, timestamps, status and legacy token column stay as they
- * are.
+ * unbound one, renewing an expired request a member may answer. The enrollment's lifecycle lock
+ * serializes it with revocation, so a revocation that commits first is reported as `revoked` and
+ * a later one kills the new link. Inserts a link row only: an existing enrollment's issuer,
+ * timestamps and status stay as they are.
  *
  * The caller has already decided the person may connect; this re-checks, under the lock, only what
  * may have changed since: revocation, expiry, the group still being active, the binding, and that
@@ -180,7 +179,6 @@ export async function issueCredentialGroupConnectLink(input: {
         email: credentialGroupEnrollment.email,
         userId: credentialGroupEnrollment.userId,
         status: credentialGroupEnrollment.status,
-        revokedAt: credentialGroupEnrollment.revokedAt,
         invitationExpiresAt: credentialGroupEnrollment.invitationExpiresAt,
         groupStatus: credentialGroup.status,
       })

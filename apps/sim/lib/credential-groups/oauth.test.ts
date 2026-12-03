@@ -255,7 +255,7 @@ describe('credential group OAuth persistence', () => {
         connectedCredentialId: 'credential-1',
       })
       expect(eq).toHaveBeenCalledWith(
-        schemaMock.credentialGroupEnrollment.invitationTokenHash,
+        schemaMock.credentialGroupEnrollmentLink.tokenHash,
         expect.any(String)
       )
     }

@@ -1,11 +1,9 @@
 /**
  * Retention of the connect flow's short-lived rows against real PostgreSQL. Failure modes: a
  * request log row the daily cap still reads being deleted; an expired session link a day past
- * expiry being kept; an emailed link, which outlives its expiry once bound, being deleted; a
- * session link the enrollment's legacy invitation column still names being deleted, which would
- * let its token resolve through the column with no expiry; a row exactly at a cutoff being
- * deleted early; a row another run has locked stalling this run; one run draining an unbounded
- * backlog instead of capping its batches.
+ * expiry being kept; an emailed link, which outlives its expiry once bound, being deleted; a row
+ * exactly at a cutoff being deleted early; a row another run has locked stalling this run; one
+ * run draining an unbounded backlog instead of capping its batches.
  */
 import { db, dbFor } from '@sim/db'
 import {
@@ -26,7 +24,7 @@ const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
 const organizationIds: string[] = []
 
-async function createEnrollment(legacyTokenHash: string) {
+async function createEnrollment() {
   const organizationId = generateId()
   organizationIds.push(organizationId)
   await db
@@ -46,7 +44,6 @@ async function createEnrollment(legacyTokenHash: string) {
     credentialGroupId: groupId,
     email: `${enrollmentId}@retention.test`,
     status: 'invited',
-    invitationTokenHash: legacyTokenHash,
     invitationExpiresAt: new Date(Date.now() + 7 * DAY_MS),
     invitedAt: new Date(),
   })
@@ -56,13 +53,12 @@ async function createEnrollment(legacyTokenHash: string) {
 async function insertLink(
   enrollmentId: string,
   purpose: 'email' | 'self' | 'connect',
-  expiresAt: Date,
-  tokenHash = sha256Hex(generateId())
+  expiresAt: Date
 ) {
   const id = generateId()
   await db
     .insert(credentialGroupEnrollmentLink)
-    .values({ id, enrollmentId, tokenHash, purpose, expiresAt })
+    .values({ id, enrollmentId, tokenHash: sha256Hex(generateId()), purpose, expiresAt })
   return id
 }
 
@@ -86,8 +82,7 @@ afterAll(async () => {
 
 describe('runCleanupCredentialGroupLinks', () => {
   it('deletes request log rows past two days and session links a day past expiry, nothing else', async () => {
-    const legacyTokenHash = sha256Hex(generateId())
-    const { groupId, enrollmentId } = await createEnrollment(legacyTokenHash)
+    const { groupId, enrollmentId } = await createEnrollment()
     const now = Date.now()
     await insertRequest(groupId, new Date(now - 2 * DAY_MS - HOUR_MS))
     const recentRequest = await insertRequest(groupId, new Date(now - DAY_MS - HOUR_MS))
@@ -96,12 +91,6 @@ describe('runCleanupCredentialGroupLinks', () => {
     const recentlyExpired = await insertLink(enrollmentId, 'connect', new Date(now - HOUR_MS))
     const live = await insertLink(enrollmentId, 'connect', new Date(now + HOUR_MS))
     const oldEmail = await insertLink(enrollmentId, 'email', new Date(now - 30 * DAY_MS))
-    const namedByLegacyColumn = await insertLink(
-      enrollmentId,
-      'self',
-      new Date(now - 30 * DAY_MS),
-      legacyTokenHash
-    )
 
     await runCleanupCredentialGroupLinks(new Date(now))
 
@@ -114,13 +103,11 @@ describe('runCleanupCredentialGroupLinks', () => {
       .select({ id: credentialGroupEnrollmentLink.id })
       .from(credentialGroupEnrollmentLink)
       .where(eq(credentialGroupEnrollmentLink.enrollmentId, enrollmentId))
-    expect(links.map((row) => row.id).sort()).toEqual(
-      [recentlyExpired, live, oldEmail, namedByLegacyColumn].sort()
-    )
+    expect(links.map((row) => row.id).sort()).toEqual([recentlyExpired, live, oldEmail].sort())
   })
 
   it('keeps a request exactly at its cutoff and a link not yet expired at its cutoff', async () => {
-    const { groupId, enrollmentId } = await createEnrollment(sha256Hex(generateId()))
+    const { groupId, enrollmentId } = await createEnrollment()
     const now = Date.now()
     const atRequestCutoff = await insertRequest(groupId, new Date(now - 2 * DAY_MS))
     await insertRequest(groupId, new Date(now - 2 * DAY_MS - 1))
@@ -142,7 +129,7 @@ describe('runCleanupCredentialGroupLinks', () => {
   })
 
   it('skips a row another run holds instead of waiting for it', async () => {
-    const { groupId } = await createEnrollment(sha256Hex(generateId()))
+    const { groupId } = await createEnrollment()
     const old = new Date(Date.now() - 3 * DAY_MS)
     const held = await insertRequest(groupId, old)
     const free = await insertRequest(groupId, old)
@@ -179,7 +166,7 @@ describe('runCleanupCredentialGroupLinks', () => {
   })
 
   it('deletes at most five batches per run, oldest first, leaving the rest for the next run', async () => {
-    const { groupId } = await createEnrollment(sha256Hex(generateId()))
+    const { groupId } = await createEnrollment()
     const now = Date.now()
     const rows = Array.from({ length: 5_001 }, (_, index) => ({
       id: generateId(),

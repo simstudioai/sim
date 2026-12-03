@@ -1,8 +1,9 @@
 /**
- * The 0490 link backfill against real Postgres: invitations the pre-link app wrote (only the legacy
- * `invitation_token_hash` column, no link row) each become exactly one emailed link, a replay of
- * the statement adds nothing, and every token gets the same answer through the link table as it
- * got through the legacy column. The backfill statement is read from the migration file itself.
+ * The 0490 link backfill against real Postgres: invitations written before links existed (only the
+ * enrollment's `invitation_token_hash` column, no link row) each become exactly one emailed link
+ * carrying the enrollment's expiry and revocation, an enrollment without a hash gets none, a replay
+ * of the statement adds nothing, and every token then answers as its invitation did. The backfill
+ * statement is read from the migration file itself.
  */
 import { readFile } from 'node:fs/promises'
 import { db } from '@sim/db'
@@ -38,7 +39,7 @@ const adminId = generateId()
 const boundUserId = generateId()
 let groupId = ''
 
-interface LegacyInvitation {
+interface SeededInvitation {
   label: string
   enrollmentId: string
   token: string
@@ -46,10 +47,11 @@ interface LegacyInvitation {
   expiresAt: Date
 }
 
-const invitations: LegacyInvitation[] = []
+const invitations: SeededInvitation[] = []
+const hashlessEnrollmentId = generateId()
 
-/** Writes an enrollment the way the pre-link app did: its invitation only in the legacy column. */
-async function seedLegacyInvitation(input: {
+/** Writes an enrollment as it was before links existed: its invitation only in the column. */
+async function seedColumnInvitation(input: {
   label: string
   expiresInMs: number
   status?: 'invited' | 'revoked' | 'completed'
@@ -122,18 +124,25 @@ beforeAll(async () => {
   groupId = (await ensureWorkspaceAccountsGroup({ kind: 'organization', organizationId }, adminId))
     .id
 
-  await seedLegacyInvitation({ label: 'live and unbound', expiresInMs: 3 * DAY_MS })
-  await seedLegacyInvitation({
+  await seedColumnInvitation({ label: 'live and unbound', expiresInMs: 3 * DAY_MS })
+  await seedColumnInvitation({
     label: 'revoked by status alone',
     expiresInMs: 3 * DAY_MS,
     status: 'revoked',
   })
-  await seedLegacyInvitation({ label: 'expired and unbound', expiresInMs: -DAY_MS })
-  await seedLegacyInvitation({
+  await seedColumnInvitation({ label: 'expired and unbound', expiresInMs: -DAY_MS })
+  await seedColumnInvitation({
     label: 'expired but bound to its person',
     expiresInMs: -DAY_MS,
     status: 'completed',
     userId: boundUserId,
+  })
+  await db.insert(credentialGroupEnrollment).values({
+    id: hashlessEnrollmentId,
+    credentialGroupId: groupId,
+    email: `${hashlessEnrollmentId}@backfill.test`.toLowerCase(),
+    invitationExpiresAt: new Date(Date.now() + DAY_MS),
+    invitedAt: new Date(),
   })
 })
 
@@ -143,10 +152,7 @@ afterAll(async () => {
 })
 
 describe('0490 enrollment link backfill', () => {
-  it('turns each legacy invitation into one emailed link that answers exactly as before, even when replayed', async () => {
-    const before = await Promise.all(invitations.map((invitation) => answers(invitation.token)))
-    expect(before.map((answer) => answer.live)).toEqual([true, false, false, true])
-
+  it('turns each invitation into one emailed link that answers as the invitation did, even when replayed', async () => {
     const statement = await backfillStatement()
     await db.execute(sql.raw(statement))
     await db.execute(sql.raw(statement))
@@ -155,10 +161,10 @@ describe('0490 enrollment link backfill', () => {
       .select()
       .from(credentialGroupEnrollmentLink)
       .where(
-        inArray(
-          credentialGroupEnrollmentLink.enrollmentId,
-          invitations.map((invitation) => invitation.enrollmentId)
-        )
+        inArray(credentialGroupEnrollmentLink.enrollmentId, [
+          ...invitations.map((invitation) => invitation.enrollmentId),
+          hashlessEnrollmentId,
+        ])
       )
     for (const invitation of invitations) {
       const own = links.filter((link) => link.enrollmentId === invitation.enrollmentId)
@@ -172,9 +178,14 @@ describe('0490 enrollment link backfill', () => {
       expect(own[0]?.revokedAt !== null, invitation.label).toBe(invitation.revokedByStatus)
     }
 
+    expect(links.some((link) => link.enrollmentId === hashlessEnrollmentId)).toBe(false)
+
     const after = await Promise.all(invitations.map((invitation) => answers(invitation.token)))
-    expect(after.map(({ linkRevoked, ...rest }) => rest)).toEqual(
-      before.map(({ linkRevoked, ...rest }) => rest)
-    )
+    expect(after).toEqual([
+      { live: true, expired: false, revoked: false, linkRevoked: false },
+      { live: false, expired: false, revoked: true, linkRevoked: true },
+      { live: false, expired: true, revoked: false, linkRevoked: false },
+      { live: true, expired: false, revoked: false, linkRevoked: false },
+    ])
   })
 })

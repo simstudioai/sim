@@ -121,9 +121,7 @@ describe('personal organization contributions', () => {
     expect(dbChainMockFns.set).toHaveBeenCalledWith(
       expect.objectContaining({ managedOauthStatus: 'revoked', revokedAt: expect.any(Date) })
     )
-    expect(dbChainMockFns.set).toHaveBeenCalledWith(
-      expect.objectContaining({ invitationTokenHash: expect.any(String) })
-    )
+    expect(dbChainMockFns.update).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollmentLink)
     expect(mocks.evict).toHaveBeenCalledWith('mcp-cg-person', expect.any(String))
     expect(mocks.available).not.toHaveBeenCalled()
   })

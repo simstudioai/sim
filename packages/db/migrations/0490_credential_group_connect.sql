@@ -1,14 +1,10 @@
--- Expand: invitation bearer links move to their own table so issuing one never invalidates
--- another. credential_group_enrollment.invitation_token_hash stays NOT NULL and the app keeps
--- writing it (mirroring the newest link), so the released app and a rollback keep resolving
--- invitations through it. Every statement is idempotent: a replay after an earlier migration's
--- embedded COMMIT re-runs this file in autocommit.
--- Contract, in two later migrations: first make invitation_token_hash nullable and stop writing
--- it (enrollments created without an emailed link then store null instead of an 'unissued:'
--- placeholder), then drop it with its unique index and length check.
+-- Invitation bearer links move to their own table so issuing one never invalidates another.
+-- credential_group_enrollment.invitation_token_hash becomes nullable: the app no longer reads or
+-- writes it, and a later contract migration drops it. Every statement is idempotent: a replay
+-- after an earlier migration's embedded COMMIT re-runs this file in autocommit.
 --
--- Expand first: two enrollment columns for workflow connection requests (the requesting workflow and
--- integration) and its reminder count. Nullable or defaulted, so the released app is unaffected.
+-- Two enrollment columns for workflow connection requests (the requesting workflow and
+-- integration) and its reminder count.
 ALTER TABLE "credential_group_enrollment" ADD COLUMN IF NOT EXISTS "requested_by_workflow_id" text;--> statement-breakpoint
 ALTER TABLE "credential_group_enrollment" ADD COLUMN IF NOT EXISTS "requested_provider_id" text;--> statement-breakpoint
 ALTER TABLE "credential_group_enrollment" ADD COLUMN IF NOT EXISTS "connection_request_reminders" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
@@ -32,10 +28,9 @@ CREATE TABLE IF NOT EXISTS "credential_group_enrollment_link" (
 CREATE UNIQUE INDEX IF NOT EXISTS "credential_group_enrollment_link_token_hash_unique" ON "credential_group_enrollment_link" USING btree ("token_hash");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "credential_group_enrollment_link_enrollment_id_idx" ON "credential_group_enrollment_link" USING btree ("enrollment_id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "credential_group_enrollment_link_session_expires_at_idx" ON "credential_group_enrollment_link" USING btree ("expires_at") WHERE "credential_group_enrollment_link"."purpose" in ('self', 'connect');--> statement-breakpoint
--- Backfill: each existing enrollment's current invitation becomes its first link. One row per
--- enrollment (a small table), and ON CONFLICT on the unique token hash makes a replay a no-op.
--- Rows the released app writes after this runs carry no link and resolve through the legacy
--- branch of liveEnrollmentLinkCondition until they are reissued.
+-- Backfill: each existing enrollment's current invitation becomes its first link, revoked when
+-- the enrollment is. One row per enrollment (a small table), and ON CONFLICT on the unique token
+-- hash makes a replay a no-op.
 INSERT INTO "credential_group_enrollment_link" ("id", "enrollment_id", "token_hash", "purpose", "expires_at", "revoked_at", "created_at")
 SELECT
 	gen_random_uuid()::text,
@@ -46,12 +41,12 @@ SELECT
 	COALESCE(e."revoked_at", CASE WHEN e."status" = 'revoked' THEN now() END),
 	e."invited_at"
 FROM "credential_group_enrollment" e
+WHERE e."invitation_token_hash" IS NOT NULL
 ON CONFLICT ("token_hash") DO NOTHING;
 --> statement-breakpoint
--- Expand: workflow connection requests. A request log the daily cap counts and the admin's request
--- policy (the enrollment columns are added at the top of this file). Every
--- statement is idempotent: a replay after an earlier migration's embedded COMMIT re-runs this
--- file in autocommit.
+ALTER TABLE "credential_group_enrollment" ALTER COLUMN "invitation_token_hash" DROP NOT NULL;--> statement-breakpoint
+-- Workflow connection requests: a request log the daily cap counts and the admin's request
+-- policy (the enrollment columns are added at the top of this file).
 CREATE TABLE IF NOT EXISTS "credential_group_connection_request" (
 	"id" text PRIMARY KEY NOT NULL,
 	"credential_group_id" text NOT NULL,

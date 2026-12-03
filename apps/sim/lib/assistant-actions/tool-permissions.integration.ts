@@ -16,6 +16,7 @@ import {
   credential,
   credentialGroup,
   credentialGroupEnrollment,
+  credentialGroupEnrollmentLink,
   member,
   organization,
   organizationSearchIntegration,
@@ -265,7 +266,6 @@ beforeAll(async () => {
       credentialGroupId: groupId,
       email: `${userId}@example.test`,
       status: 'completed' as const,
-      invitationTokenHash: id.replaceAll('-', '').repeat(2),
       invitationExpiresAt: new Date(Date.now() + 60_000),
       invitedAt: new Date(),
     }))
@@ -1255,10 +1255,13 @@ describe('Managed account identity across Assistant approvals', () => {
           revokedAt: null,
         })
         .where(eq(credential.id, selectedCredentialId))
-      await db
-        .update(credentialGroupEnrollment)
-        .set({ invitationTokenHash: sha256Hex(invitationToken) })
-        .where(eq(credentialGroupEnrollment.id, enrollmentId))
+      await db.insert(credentialGroupEnrollmentLink).values({
+        id: generateId(),
+        enrollmentId,
+        tokenHash: sha256Hex(invitationToken),
+        purpose: 'email',
+        expiresAt: new Date(Date.now() + 60_000),
+      })
       if (scenario.mode === 'new') {
         await db.update(credentialGroup).set({ options }).where(eq(credentialGroup.id, groupId))
       }

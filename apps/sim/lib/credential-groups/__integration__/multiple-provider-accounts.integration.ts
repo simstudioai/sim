@@ -167,17 +167,29 @@ const rows = () =>
     .from(credential)
     .where(eq(credential.organizationId, organizationId))
 
-/** Mirrors the disconnect operation, which also invalidates the outstanding invitation token. */
+/** Mints a fresh link into the enrollment and makes its token the outstanding one. */
+async function issueLink() {
+  invitationToken = generateId()
+  await db.insert(credentialGroupEnrollmentLink).values({
+    id: generateId(),
+    enrollmentId,
+    tokenHash: sha256Hex(invitationToken),
+    purpose: 'email',
+    expiresAt: new Date(Date.now() + 3_600_000),
+  })
+}
+
+/** Mirrors the disconnect operation, which also revokes every outstanding link. */
 async function disconnect(id: string) {
   await db
     .update(credential)
     .set({ managedOauthStatus: 'revoked', revokedAt: new Date() })
     .where(eq(credential.id, id))
-  invitationToken = generateId()
   await db
-    .update(credentialGroupEnrollment)
-    .set({ invitationTokenHash: sha256Hex(invitationToken) })
-    .where(eq(credentialGroupEnrollment.id, enrollmentId))
+    .update(credentialGroupEnrollmentLink)
+    .set({ revokedAt: new Date() })
+    .where(eq(credentialGroupEnrollmentLink.enrollmentId, enrollmentId))
+  await issueLink()
 }
 
 beforeAll(async () => {
@@ -228,11 +240,11 @@ beforeAll(async () => {
     userId,
     email,
     status: 'completed',
-    invitationTokenHash: sha256Hex(invitationToken),
     invitationExpiresAt: new Date(Date.now() + 3_600_000),
     invitedAt: new Date(),
     createdBy: userId,
   })
+  await issueLink()
 })
 
 beforeEach(async () => {
