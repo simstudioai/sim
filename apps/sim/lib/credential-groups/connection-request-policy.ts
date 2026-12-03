@@ -11,12 +11,26 @@ export const CONNECTION_REQUEST_PROVIDER_LIMIT = 100
  * so the admin settings warn when one is entered.
  */
 export const FREE_MAIL_DOMAINS: ReadonlySet<string> = new Set([
+  '163.com',
+  'aol.com',
   'gmail.com',
-  'outlook.com',
+  'gmx.com',
+  'gmx.de',
+  'googlemail.com',
   'hotmail.com',
-  'yahoo.com',
   'icloud.com',
+  'live.com',
+  'mail.com',
+  'me.com',
+  'msn.com',
+  'outlook.com',
   'proton.me',
+  'protonmail.com',
+  'qq.com',
+  'yahoo.com',
+  'yandex.com',
+  'yandex.ru',
+  'zoho.com',
 ])
 
 const EMAIL_DOMAIN_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/

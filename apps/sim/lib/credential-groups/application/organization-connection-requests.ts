@@ -8,6 +8,7 @@ import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/appli
 import {
   listOrganizationAccountWorkspaceIds,
   organizationAccountAccessPolicyCodec,
+  organizationAccountPolicyAllowsWorkspace,
 } from '@/lib/credential-groups/application/workspace-access-policy'
 import type { ConnectionRequestPolicy } from '@/lib/credential-groups/connection-request-policy'
 import {
@@ -69,19 +70,56 @@ async function loadConnectionRequestState(organizationId: string) {
         )
         .orderBy(asc(workspace.name), asc(workspace.id))
     : []
-  const providers = group.options.flatMap((option) =>
+  const activeProviders = group.options.flatMap((option) =>
     option.status === 'active' && isCredentialGroupProvider(option.provider)
-      ? [{ id: getCredentialGroupProviderId(option.provider), label: option.label }]
+      ? [{ id: getCredentialGroupProviderId(option.provider), label: option.label, option }]
       : []
   )
   return {
     group,
     workspaces,
-    providers,
+    providers: activeProviders.map(({ id, label }) => ({ id, label })),
     workspaceIds: new Set(workspaces.map((entry) => entry.id)),
-    providerIds: new Set(providers.map((provider) => provider.id)),
+    providerIds: new Set(activeProviders.map((provider) => provider.id)),
+    /** Whether the Access tab lets a workspace use an integration, by provider ID. */
+    accessAllows: (workspaceId: string, providerId: string) =>
+      activeProviders.some(
+        ({ id, option }) =>
+          id === providerId &&
+          isCredentialGroupProvider(option.provider) &&
+          organizationAccountPolicyAllowsWorkspace(
+            access.document,
+            workspaceId,
+            `oauth:${option.provider}`
+          )
+      ),
   }
 }
+
+/** The workspaces a policy lets request: its selection, or every workspace on the Access tab. */
+function policyWorkspaceIds(
+  policy: ConnectionRequestPolicy,
+  workspaceIds: ReadonlySet<string>
+): string[] {
+  return policy.workspaces.mode === 'all' ? [...workspaceIds] : policy.workspaces.workspaceIds
+}
+
+/**
+ * Whether a request could pass the policy at all: it is on, names a domain, and some chosen
+ * workspace may use some chosen integration on the Access tab.
+ */
+function isConnectionRequestPolicyInEffect(
+  policy: ConnectionRequestPolicy | null,
+  state: Pick<ConnectionRequestState, 'workspaceIds' | 'accessAllows'>
+): boolean {
+  if (!policy?.enabled || !policy.emailDomains.length) return false
+  const workspaceIds = policyWorkspaceIds(policy, state.workspaceIds)
+  return policy.providers.some((providerId) =>
+    workspaceIds.some((workspaceId) => state.accessAllows(workspaceId, providerId))
+  )
+}
+
+type ConnectionRequestState = Awaited<ReturnType<typeof loadConnectionRequestState>>
 
 /**
  * Drops workspaces no longer on the Access tab and integrations no longer active. Requests from
@@ -108,15 +146,17 @@ function pruneConnectionRequestPolicy(
 export const getOrganizationConnectionRequestPolicy = defineOrganizationAccountsUseCase({
   operation: organizationConnectionRequestOperations.read,
   async execute({ context }) {
-    const { group, workspaces, providers, workspaceIds, providerIds } =
-      await loadConnectionRequestState(context.organizationId)
-    const stored = await loadConnectionRequestPolicy(group.credentialGroupId)
+    const state = await loadConnectionRequestState(context.organizationId)
+    const stored = await loadConnectionRequestPolicy(state.group.credentialGroupId)
+    const policy =
+      stored.policy &&
+      pruneConnectionRequestPolicy(stored.policy, state.workspaceIds, state.providerIds)
     return {
       revision: stored.revision,
-      policy:
-        stored.policy && pruneConnectionRequestPolicy(stored.policy, workspaceIds, providerIds),
-      workspaces,
-      providers,
+      policy,
+      inEffect: isConnectionRequestPolicyInEffect(policy, state),
+      workspaces: state.workspaces,
+      providers: state.providers,
     }
   },
 })
@@ -136,9 +176,8 @@ export const updateOrganizationConnectionRequestPolicy = defineOrganizationAccou
     input: { organizationId: string; revision: number; policy: ConnectionRequestPolicy }
     context: OrganizationMembershipContext
   }) {
-    const { group, workspaceIds, providerIds } = await loadConnectionRequestState(
-      context.organizationId
-    )
+    const state = await loadConnectionRequestState(context.organizationId)
+    const { group, workspaceIds, providerIds } = state
     const next = input.policy
     if (next.enabled) {
       if (next.providers.some((provider) => !providerIds.has(provider)))
@@ -153,6 +192,16 @@ export const updateOrganizationConnectionRequestPolicy = defineOrganizationAccou
         throw new OrchestrationError(
           'validation',
           'Every workspace must already be allowed on the Access tab'
+        )
+      const chosenWorkspaceIds = policyWorkspaceIds(next, workspaceIds)
+      const unusable = next.providers.find(
+        (providerId) =>
+          !chosenWorkspaceIds.some((workspaceId) => state.accessAllows(workspaceId, providerId))
+      )
+      if (unusable)
+        throw new OrchestrationError(
+          'validation',
+          `${state.providers.find((provider) => provider.id === unusable)?.label ?? unusable} is not allowed in any chosen workspace on the Access tab`
         )
     }
     const policy = next.enabled

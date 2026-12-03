@@ -50,11 +50,13 @@ import {
   requestOrganizationAccountConnection,
 } from '@/lib/credential-groups/application/connection-requests'
 import { updateOrganizationAccountWorkspaceAccess } from '@/lib/credential-groups/application/organization-access'
+import { resendOrganizationAccountInvitation } from '@/lib/credential-groups/application/organization-account-management'
 import {
   getOrganizationConnectionRequestPolicy,
   updateOrganizationConnectionRequestPolicy,
 } from '@/lib/credential-groups/application/organization-connection-requests'
 import { buildOrganizationAccountAccessPolicy } from '@/lib/credential-groups/application/workspace-access-policy'
+import { connectRequestHandle } from '@/lib/credential-groups/connect-request-handle'
 import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import { credentialGroupConnectionRequestOutboxHandlers } from '@/lib/credential-groups/connection-request-email'
 import {
@@ -465,17 +467,23 @@ afterAll(async () => {
   await db.delete(user).where(inArray(user.id, [ownerId, ...people.values()]))
 })
 
-describe('get_connection_status', () => {
-  const connectUrl = () =>
-    `http://localhost:3000/credential-groups/${orgA.publicId}/connect?provider=${DRIVE_ID}`
+/** The connect URL a workflow gets for one person: the stable page, with that person's handle. */
+function personConnectUrl(fixture: OrgFixture, email: string) {
+  return buildCredentialGroupConnectUrl({
+    publicId: fixture.publicId,
+    provider: DRIVE_ID,
+    requestHandle: connectRequestHandle(fixture.groupId, email),
+  })
+}
 
+describe('get_connection_status', () => {
   it('reports a connected person with the credential Find Organization Account returns', async () => {
     const { credentialId } = await connectPerson(orgA, address('connected'))
     expect(await status(orgA, address('connected'))).toEqual({
       status: 'connected',
       connected: true,
       credentialId,
-      connectUrl: connectUrl(),
+      connectUrl: personConnectUrl(orgA, address('connected')),
     })
   })
 
@@ -489,7 +497,7 @@ describe('get_connection_status', () => {
       status: 'needs_reconnect',
       connected: false,
       credentialId: null,
-      connectUrl: connectUrl(),
+      connectUrl: personConnectUrl(orgA, address('stale')),
     })
   })
 
@@ -503,17 +511,12 @@ describe('get_connection_status', () => {
       .set({ status: 'revoked', revokedAt: new Date() })
       .where(eq(credentialGroupEnrollment.id, revoked.enrollmentId))
 
-    const answers = await Promise.all(
-      ['invited', 'failed', 'expired', 'revoked', 'nobody'].map((label) =>
-        status(orgA, address(label))
-      )
-    )
-    for (const answer of answers)
-      expect(answer).toEqual({
+    for (const label of ['invited', 'failed', 'expired', 'revoked', 'nobody'])
+      expect(await status(orgA, address(label))).toEqual({
         status: 'not_connected',
         connected: false,
         credentialId: null,
-        connectUrl: connectUrl(),
+        connectUrl: personConnectUrl(orgA, address(label)),
       })
   })
 
@@ -574,7 +577,7 @@ describe('request_connection', () => {
     const result = await request(orgA, address('new'))
     expect(result).toEqual({
       requested: true,
-      connectUrl: `http://localhost:3000/credential-groups/${orgA.publicId}/connect?provider=${DRIVE_ID}`,
+      connectUrl: personConnectUrl(orgA, address('new')),
     })
     expect(await enrollmentsFor(orgA, address('new'))).toEqual([
       expect.objectContaining({
@@ -596,20 +599,60 @@ describe('request_connection', () => {
     const fresh = await request(orgA, address('fresh-request'))
     await enroll(orgA, address('known-request'))
     const known = await request(orgA, address('known-request'))
-    expect(revoked).toEqual(fresh)
-    expect(known).toEqual(fresh)
+    expect(revoked).toEqual({
+      requested: true,
+      connectUrl: personConnectUrl(orgA, address('revoked-request')),
+    })
+    expect(fresh).toEqual({
+      requested: true,
+      connectUrl: personConnectUrl(orgA, address('fresh-request')),
+    })
+    expect(known).toEqual({
+      requested: true,
+      connectUrl: personConnectUrl(orgA, address('known-request')),
+    })
     const [after] = await enrollmentsFor(orgA, address('revoked-request'))
     expect(after).toEqual(before)
     expect(after?.id).toBe(revokedId)
   })
 
-  it('leaves an admin invitation attributed to the admin', async () => {
-    await enroll(orgA, address('admin-invited'))
+  it('leaves an admin invitation attributed to the admin, renewing only its wait', async () => {
+    await enroll(orgA, address('admin-invited'), {
+      invitationExpiresAt: new Date(Date.now() - DAY_MS),
+    })
     const [before] = await enrollmentsFor(orgA, address('admin-invited'))
     await request(orgA, address('admin-invited'))
     const [after] = await enrollmentsFor(orgA, address('admin-invited'))
-    expect(after).toEqual(before)
+    expect(after).toEqual({
+      ...before,
+      invitationExpiresAt: expect.any(Date),
+      updatedAt: expect.any(Date),
+    })
     expect(after).toMatchObject({ createdBy: ownerId, requestedByWorkflowId: null })
+    expect(after?.invitationExpiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * DAY_MS)
+  })
+
+  it('renews a request nobody answered, but never a bound or revoked enrollment', async () => {
+    await request(orgA, address('renewed'))
+    await enroll(orgA, address('renew-revoked'), { status: 'revoked', revokedAt: new Date() })
+    const past = new Date(Date.now() - DAY_MS)
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ invitationExpiresAt: past })
+      .where(
+        and(
+          eq(credentialGroupEnrollment.credentialGroupId, orgA.groupId),
+          inArray(credentialGroupEnrollment.email, [address('renewed'), address('renew-revoked')])
+        )
+      )
+
+    await request(orgA, address('renewed'))
+    await request(orgA, address('renew-revoked'))
+
+    const [renewed] = await enrollmentsFor(orgA, address('renewed'))
+    const [revoked] = await enrollmentsFor(orgA, address('renew-revoked'))
+    expect(renewed?.invitationExpiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * DAY_MS)
+    expect(revoked?.invitationExpiresAt).toEqual(past)
   })
 
   it('creates a single enrollment when the same person is requested concurrently', async () => {
@@ -662,12 +705,21 @@ describe('request_connection input and daily limit', () => {
     ).toEqual([])
   })
 
-  it('counts requests for an address that already has an enrollment', async () => {
+  it('counts distinct addresses: asking again for one already asked today is free and unlogged', async () => {
     await enroll(orgC, address('limit-existing'))
+    for (let attempt = 0; attempt < 3; attempt++) await request(orgC, address('limit-existing'))
+    await request(orgC, address('limit-new'))
     await request(orgC, address('limit-existing'))
-    await request(orgC, address('limit-existing'))
-    expect((await refusal(request(orgC, address('limit-new')))).code).toBe('conflict')
-    expect(await enrollmentsFor(orgC, address('limit-new'))).toEqual([])
+
+    expect((await refusal(request(orgC, address('limit-third')))).code).toBe('conflict')
+    expect(await enrollmentsFor(orgC, address('limit-third'))).toEqual([])
+    const logged = await db
+      .select({ email: credentialGroupConnectionRequest.email })
+      .from(credentialGroupConnectionRequest)
+      .where(eq(credentialGroupConnectionRequest.credentialGroupId, orgC.groupId))
+    expect(logged.map((row) => row.email).sort()).toEqual(
+      [address('limit-existing'), address('limit-new')].sort()
+    )
   })
 
   it('counts only requests from the last day toward the limit', async () => {
@@ -766,6 +818,40 @@ describe('connection request emails', () => {
     expect(await emailEvents(requested.id)).toHaveLength(2)
   })
 
+  it("reminds a workflow's request when an admin sends a reminder, keeping it the workflow's", async () => {
+    const email = address('admin-reminded')
+    await request(orgA, email)
+    const [requested] = await enrollmentsFor(orgA, email)
+    if (!requested) throw new Error('Request created no enrollment')
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ invitationExpiresAt: new Date(Date.now() - DAY_MS) })
+      .where(eq(credentialGroupEnrollment.id, requested.id))
+
+    await resendOrganizationAccountInvitation.execute({
+      principal: createSessionPrincipal({ userId: orgA.adminId, sessionId: generateId() }),
+      input: { organizationId: orgA.organizationId, enrollmentId: requested.id },
+    })
+
+    const events = await emailEvents(requested.id)
+    expect(events).toHaveLength(2)
+    expect(events).toEqual(expect.arrayContaining([{ reminder: null }, { reminder: true }]))
+    const [after] = await enrollmentsFor(orgA, email)
+    expect(after).toMatchObject({
+      requestedByWorkflowId: workflowId,
+      requestedProviderId: DRIVE_ID,
+      createdBy: null,
+      invitedAt: requested.invitedAt,
+      invitationTokenHash: requested.invitationTokenHash,
+    })
+    expect(after?.invitationExpiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * DAY_MS)
+    const links = await db
+      .select({ id: credentialGroupEnrollmentLink.id })
+      .from(credentialGroupEnrollmentLink)
+      .where(eq(credentialGroupEnrollmentLink.enrollmentId, requested.id))
+    expect(links).toEqual([])
+  })
+
   it('sends one reminder when a workflow asks again several times at once', async () => {
     const email = address('reminded-at-once')
     await request(orgA, email)
@@ -856,13 +942,11 @@ describe('connection request email delivery', () => {
       CONNECTION_REQUEST_EMAIL_EVENT,
       {
         enrollmentId,
-        workspaceId: orgA.workspaceId,
         workflowId: namedWorkflowId,
         providerName: DRIVE.label,
         connectUrl: buildCredentialGroupConnectUrl({ publicId: orgA.publicId, provider: DRIVE_ID }),
         ...(reminder ? { reminder } : {}),
-      },
-      { maxAttempts: 3 }
+      }
     )
     await processOutboxEventById(eventId, credentialGroupConnectionRequestOutboxHandlers)
   }
@@ -903,14 +987,16 @@ describe('connection request email delivery', () => {
     ])
   })
 
-  it('records a failed delivery as Email failed, and a later successful one clears it', async () => {
+  it('records a failed delivery as Email failed and not emailed, and a later success as emailed', async () => {
     const { enrollmentId } = await requestedEnrollment('bounced-request')
+    expect((await enrollmentRow(enrollmentId)).sentAt).toBeNull()
 
     mail.failWith = 'Mailbox unavailable'
     await deliver(enrollmentId)
     expect(await enrollmentRow(enrollmentId)).toMatchObject({
       status: 'delivery_failed',
       lastDeliveryError: 'Mailbox unavailable',
+      sentAt: null,
     })
 
     mail.failWith = null
@@ -918,6 +1004,7 @@ describe('connection request email delivery', () => {
     expect(await enrollmentRow(enrollmentId)).toMatchObject({
       status: 'invited',
       lastDeliveryError: null,
+      sentAt: expect.any(Date),
     })
   })
 
@@ -964,9 +1051,7 @@ describe('a requested enrollment on the connect page', () => {
           sql`${outboxEvent.payload} ->> 'enrollmentId' = ${enrollment.id}`
         )
       )
-    expect(event?.payload).toMatchObject({
-      connectUrl: buildCredentialGroupConnectUrl({ publicId: orgA.publicId, provider: DRIVE_ID }),
-    })
+    expect(event?.payload).toMatchObject({ connectUrl: personConnectUrl(orgA, email) })
 
     const userId = generateId()
     people.set(email, userId)
@@ -980,11 +1065,15 @@ describe('a requested enrollment on the connect page', () => {
     })
     const target = await startCredentialGroupConnect.execute({
       principal: createSessionPrincipal({ userId }),
-      input: { publicId: orgA.publicId, provider: DRIVE_ID },
+      input: {
+        publicId: orgA.publicId,
+        provider: DRIVE_ID,
+        requestHandle: connectRequestHandle(orgA.groupId, email),
+      },
     })
 
-    expect(target).toMatchObject({ kind: 'ready', optionId: DRIVE.id })
-    if (target.kind !== 'ready') return
+    expect(target).toMatchObject({ kind: 'started', optionId: DRIVE.id })
+    if (target.kind !== 'started') return
     await expect(
       authenticatePublicCredentialGroupEnrollment(target.invitationToken)
     ).resolves.toMatchObject({ enrollmentId: enrollment.id, userId })
@@ -1064,10 +1153,12 @@ describe('admin connection request settings', () => {
 
   it('lets an admin turn requests off after a selected workspace left the Access tab', async () => {
     const saved = await save(orgC, 0, selected(orgC))
+    expect((await read(orgC)).inEffect).toBe(true)
     await setAccess(orgC, [orgC.outsideWorkspaceId])
 
     const state = await read(orgC)
     expect(state.policy?.workspaces).toEqual({ mode: 'selected', workspaceIds: [] })
+    expect(state.inEffect).toBe(false)
     const off = await save(orgC, saved.revision, { ...selected(orgC), enabled: false })
     expect(off.policy).toMatchObject({
       enabled: false,

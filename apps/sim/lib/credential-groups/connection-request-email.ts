@@ -1,5 +1,11 @@
 import { db } from '@sim/db'
-import { credentialGroup, credentialGroupEnrollment, organization, workflow } from '@sim/db/schema'
+import {
+  credentialGroup,
+  credentialGroupEnrollment,
+  organization,
+  workflow,
+  workspace,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
@@ -24,7 +30,6 @@ function parsePayload(payload: unknown): ConnectionRequestEmailPayload {
   if (
     !isRecordLike(payload) ||
     typeof payload.enrollmentId !== 'string' ||
-    typeof payload.workspaceId !== 'string' ||
     typeof payload.workflowId !== 'string' ||
     typeof payload.providerName !== 'string' ||
     typeof payload.connectUrl !== 'string'
@@ -32,7 +37,6 @@ function parsePayload(payload: unknown): ConnectionRequestEmailPayload {
     throw new Error('Invalid connection request email payload')
   return {
     enrollmentId: payload.enrollmentId,
-    workspaceId: payload.workspaceId,
     workflowId: payload.workflowId,
     providerName: payload.providerName,
     connectUrl: payload.connectUrl,
@@ -77,37 +81,31 @@ function stillRequested(enrollmentId: string, invitedAt: Date): SQL | undefined 
  */
 const sendConnectionRequestEmail: OutboxHandler = async (rawPayload) => {
   const payload = parsePayload(rawPayload)
-  const [[target], [requester]] = await Promise.all([
-    db
-      .select({
-        email: credentialGroupEnrollment.email,
-        invitedAt: credentialGroupEnrollment.invitedAt,
-        organizationName: organization.name,
-        credentialGroupName: credentialGroup.name,
-      })
-      .from(credentialGroupEnrollment)
-      .innerJoin(
-        credentialGroup,
-        eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId)
-      )
-      .innerJoin(organization, eq(organization.id, credentialGroup.organizationId))
-      .where(pendingWorkflowRequestCondition(payload.enrollmentId))
-      .limit(1),
-    db
-      .select({ name: workflow.name })
-      .from(workflow)
-      .where(
-        and(eq(workflow.id, payload.workflowId), eq(workflow.workspaceId, payload.workspaceId))
-      )
-      .limit(1),
-  ])
+  const [target] = await db
+    .select({
+      email: credentialGroupEnrollment.email,
+      invitedAt: credentialGroupEnrollment.invitedAt,
+      organizationId: organization.id,
+      organizationName: organization.name,
+    })
+    .from(credentialGroupEnrollment)
+    .innerJoin(credentialGroup, eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId))
+    .innerJoin(organization, eq(organization.id, credentialGroup.organizationId))
+    .where(pendingWorkflowRequestCondition(payload.enrollmentId))
+    .limit(1)
   if (!target) return
+  const [requester] = await db
+    .select({ name: workflow.name })
+    .from(workflow)
+    .innerJoin(workspace, eq(workspace.id, workflow.workspaceId))
+    .where(
+      and(eq(workflow.id, payload.workflowId), eq(workspace.organizationId, target.organizationId))
+    )
+    .limit(1)
 
   const html = await renderCredentialGroupInvitationEmail({
     recipientEmail: target.email,
-    workspaceName: target.organizationName,
-    ownerKind: 'organization',
-    credentialGroupName: target.credentialGroupName,
+    owner: { kind: 'organization', name: target.organizationName },
     invitationLink: payload.connectUrl,
     workflowRequest: {
       workflowName: connectionRequestWorkflowName(requester?.name),
@@ -142,7 +140,12 @@ const sendConnectionRequestEmail: OutboxHandler = async (rawPayload) => {
   try {
     await db
       .update(credentialGroupEnrollment)
-      .set({ status: 'invited', lastDeliveryError: null, updatedAt: new Date() })
+      .set({
+        status: 'invited',
+        sentAt: new Date(),
+        lastDeliveryError: null,
+        updatedAt: new Date(),
+      })
       .where(stillRequested(payload.enrollmentId, target.invitedAt))
   } catch (error) {
     logger.error('Failed to record a sent connection request email', {

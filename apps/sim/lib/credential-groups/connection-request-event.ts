@@ -3,8 +3,10 @@ export const CONNECTION_REQUEST_EMAIL_EVENT = 'credential-group.connection-reque
 
 export interface ConnectionRequestEmailPayload {
   enrollmentId: string
-  workspaceId: string
-  /** The requesting workflow; the email names it, read from the workflow record when sent. */
+  /**
+   * The requesting workflow; the email names it, read when sent from the workflow record in the
+   * group's organization.
+   */
   workflowId: string
   providerName: string
   connectUrl: string

@@ -2,15 +2,19 @@ import { Link, Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailLayout } from '@/components/emails/components'
 
+export type CredentialGroupInvitationOwner =
+  | { kind: 'organization'; name: string }
+  | { kind: 'workspace'; name: string; credentialGroupName: string }
+
 interface CredentialGroupInvitationEmailProps {
   recipientEmail: string
   /** Absent when a workflow issued the invitation: there is no person to name. */
   inviterName?: string
-  /** The organization or workspace name, per {@link ownerKind}. */
-  workspaceName: string
-  /** Whether the Credential Group belongs to an organization or a single workspace. */
-  ownerKind: 'organization' | 'workspace'
-  credentialGroupName: string
+  /**
+   * Who collects the accounts. An organization has one Credential Group, so only a workspace
+   * group is named.
+   */
+  owner: CredentialGroupInvitationOwner
   invitationLink: string
   searchProviderName?: string
   /**
@@ -24,22 +28,21 @@ interface CredentialGroupInvitationEmailProps {
 export function CredentialGroupInvitationEmail({
   recipientEmail,
   inviterName,
-  workspaceName,
-  ownerKind,
-  credentialGroupName,
+  owner,
   invitationLink,
   searchProviderName,
   workflowRequest,
 }: CredentialGroupInvitationEmailProps) {
   const providerName = searchProviderName ?? workflowRequest?.providerName
+  const ownerName = owner.name
   return (
     <EmailLayout
       preview={
         workflowRequest
-          ? `${workspaceName} asked you to connect ${workflowRequest.providerName}`
+          ? `${ownerName} asked you to connect ${workflowRequest.providerName}`
           : inviterName
-            ? `${inviterName} invited you to connect accounts for ${workspaceName}`
-            : `You have been invited to connect accounts for ${workspaceName}`
+            ? `${inviterName} invited you to connect accounts for ${ownerName}`
+            : `You have been invited to connect accounts for ${ownerName}`
       }
       showUnsubscribe={false}
     >
@@ -47,8 +50,8 @@ export function CredentialGroupInvitationEmail({
       <Text style={baseStyles.paragraph}>
         {workflowRequest ? (
           <>
-            <strong>{workflowRequest.workflowName}</strong> in <strong>{workspaceName}</strong>{' '}
-            asked you to connect {workflowRequest.providerName}.
+            <strong>{workflowRequest.workflowName}</strong> in <strong>{ownerName}</strong> asked
+            you to connect {workflowRequest.providerName}.
           </>
         ) : (
           <>
@@ -64,17 +67,18 @@ export function CredentialGroupInvitationEmail({
             {searchProviderName ? (
               <>
                 to connect your {searchProviderName} account for Search in{' '}
-                <strong>{workspaceName}</strong>.
+                <strong>{ownerName}</strong>.
               </>
             ) : (
               <>
-                to connect accounts for <strong>{credentialGroupName}</strong> in{' '}
-                {ownerKind === 'workspace' ? (
+                to connect accounts for{' '}
+                {owner.kind === 'workspace' ? (
                   <>
-                    the <strong>{workspaceName}</strong> workspace
+                    <strong>{owner.credentialGroupName}</strong> in the <strong>{ownerName}</strong>{' '}
+                    workspace
                   </>
                 ) : (
-                  <strong>{workspaceName}</strong>
+                  <strong>{ownerName}</strong>
                 )}{' '}
                 on Sim.
               </>
@@ -98,7 +102,7 @@ export function CredentialGroupInvitationEmail({
 
       <Text style={{ ...baseStyles.footerText, textAlign: 'left' }}>
         {workflowRequest
-          ? `Sign in to Sim as ${recipientEmail} to continue. Sim will send you to ${workflowRequest.providerName} to sign in and will never ask for your ${workflowRequest.providerName} password. If you did not expect this request, you can ignore it.`
+          ? `Sign in or create a Sim account with ${recipientEmail} to continue. Sim will send you to ${workflowRequest.providerName} to sign in and will never ask for your ${workflowRequest.providerName} password. If you did not expect this request, you can ignore it.`
           : 'This private link expires in 7 days. Sim will send you to each provider to sign in and will never ask for your provider password. If you did not expect this invitation, you can ignore it.'}
       </Text>
     </EmailLayout>

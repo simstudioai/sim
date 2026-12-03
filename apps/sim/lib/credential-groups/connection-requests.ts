@@ -6,11 +6,23 @@ import {
   credentialGroupEnrollment,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, count, eq, gt, inArray, isNotNull, isNull, lt, type SQL, sql } from 'drizzle-orm'
+import {
+  and,
+  countDistinct,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
+import { enqueueOutboxEvent, processOutboxEventById } from '@/lib/core/outbox/service'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
+import { runDetached } from '@/lib/core/utils/background'
 import {
   CONNECTION_REQUEST_EMAIL_EVENT,
   type ConnectionRequestEmailPayload,
@@ -23,15 +35,24 @@ import {
   LIVE_ENROLLMENT_STATUSES,
   listCredentialGroupCredentialReferences,
 } from '@/lib/credential-groups/credentials'
-import { lockCredentialGroupInvitationTarget } from '@/lib/credential-groups/enrollments'
+import {
+  INVITATION_TTL_MS,
+  isEnrollmentRevoked,
+} from '@/lib/credential-groups/enrollment-lifecycle'
+import {
+  findOrCreateUnissuedEnrollment,
+  lockCredentialGroupEnrollmentLifecycle,
+} from '@/lib/credential-groups/enrollments'
 import { DAY_MS } from '@/lib/credential-groups/limits'
-import { unissuedEnrollmentValues } from '@/lib/credential-groups/links'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
+import type { DbTransaction } from '@/lib/db/types'
 
 /** Reminders a workflow-requested enrollment may receive after its first email. */
 const CONNECTION_REQUEST_MAX_REMINDERS = 3
 /** No reminder goes out for an enrollment requested longer ago than this. */
 const CONNECTION_REQUEST_REMINDER_WINDOW_MS = 30 * DAY_MS
+
+type EnrollmentRow = typeof credentialGroupEnrollment.$inferSelect
 
 /**
  * An enrollment that is still a workflow's open request: unbound, never revoked, and not taken
@@ -169,7 +190,7 @@ export async function writeConnectionRequestPolicy(input: {
   if (!row)
     throw new OrchestrationError(
       'conflict',
-      'Connection request settings changed. Reload before saving again.'
+      'Someone else changed these settings. Review and save again.'
     )
   return row.revision
 }
@@ -182,23 +203,52 @@ interface RecordedConnectionRequest {
   emailEventId: string | null
 }
 
+/** Starts a new wait for an unbound enrollment nobody revoked; any other enrollment is left alone. */
+async function renewEnrollmentRequest(
+  tx: DbTransaction,
+  enrollment: EnrollmentRow,
+  now: Date,
+  requestedProviderId?: string
+): Promise<void> {
+  if (enrollment.userId !== null || isEnrollmentRevoked(enrollment)) return
+  await tx
+    .update(credentialGroupEnrollment)
+    .set({
+      invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS),
+      ...(requestedProviderId && enrollment.requestedByWorkflowId !== null
+        ? { requestedProviderId }
+        : {}),
+      updatedAt: now,
+    })
+    .where(eq(credentialGroupEnrollment.id, enrollment.id))
+}
+
+function enqueueConnectionRequestEmail(
+  tx: DbTransaction,
+  payload: ConnectionRequestEmailPayload
+): Promise<string> {
+  return enqueueOutboxEvent<ConnectionRequestEmailPayload>(
+    tx,
+    CONNECTION_REQUEST_EMAIL_EVENT,
+    payload
+  )
+}
+
 /**
  * Records one workflow's request that a person connect an account, in one transaction.
  *
- * The group lock serializes the daily cap, which counts every accepted request in the request
- * log, before the address is looked up: whatever the person's state, a request past the cap
- * fails the same way, and a request under it is logged and counted the same way. The per-email
- * invitation lock is the one admin invitations take, so a request never races an invite for the
- * same address.
+ * The daily cap counts distinct addresses asked per group per day, under the group lock. A repeat
+ * request for an address already asked today is neither logged nor capped, so retries and loops
+ * over the same person cost nothing. The per-email invitation lock is the one admin invitations
+ * take, so a request never races an invite for the same address.
  *
  * Only an absent enrollment is created. An existing one keeps its status and attribution: a
  * revoked person stays revoked, an admin's invitation stays the admin's, and a connected person
- * stays connected. The only write to an existing row is a reminder on an unbound, still-invited
- * enrollment a workflow created (including one whose last email failed): when nobody asked for
- * this address in the last day, the enrollment was requested within
- * {@link CONNECTION_REQUEST_REMINDER_WINDOW_MS}, and it has had fewer than
- * {@link CONNECTION_REQUEST_MAX_REMINDERS} reminders. That update re-checks the row's state, so a
- * revocation committed meanwhile sends nothing.
+ * stays connected. An unbound one is renewed (it waits {@link INVITATION_TTL_MS} again). A
+ * reminder goes out only for an unbound, still-invited enrollment a workflow created (including one
+ * whose last email failed): when nobody asked for this address in the last day, the enrollment was
+ * requested within {@link CONNECTION_REQUEST_REMINDER_WINDOW_MS}, and it has had fewer than
+ * {@link CONNECTION_REQUEST_MAX_REMINDERS} reminders.
  *
  * Emails are enqueued on the outbox in the same transaction, so nothing here waits on rendering
  * or delivery. Log rows are only read inside the cap's one-day window and are pruned after two
@@ -209,6 +259,7 @@ export async function recordCredentialGroupConnectionRequest(input: {
   email: string
   workspaceId: string
   workflowId: string
+  providerId: string
   providerName: string
   connectUrl: string
   dailyLimit: number
@@ -217,124 +268,149 @@ export async function recordCredentialGroupConnectionRequest(input: {
   return db.transaction(async (tx) => {
     const now = new Date()
     const dayAgo = new Date(now.getTime() - DAY_MS)
+    const log = credentialGroupConnectionRequest
     await acquireAdvisoryXactLock(
       tx,
       'credential_group_connection_request',
       `credential-group-connection-request:${input.credentialGroupId}`
     )
-    const [recent] = await tx
-      .select({ total: count() })
-      .from(credentialGroupConnectionRequest)
+    const [askedToday] = await tx
+      .select({ id: log.id })
+      .from(log)
       .where(
         and(
-          eq(credentialGroupConnectionRequest.credentialGroupId, input.credentialGroupId),
-          gt(credentialGroupConnectionRequest.createdAt, dayAgo)
+          eq(log.credentialGroupId, input.credentialGroupId),
+          eq(log.email, input.email),
+          gt(log.createdAt, dayAgo)
         )
       )
-    if ((recent?.total ?? 0) >= input.dailyLimit)
-      throw new OrchestrationError(
-        'conflict',
-        'This organization reached its daily limit for workflow connection requests'
-      )
-
-    await lockCredentialGroupInvitationTarget(tx, input.credentialGroupId, input.email)
-    const [[askedToday], [existing]] = await Promise.all([
-      tx
-        .select({ id: credentialGroupConnectionRequest.id })
-        .from(credentialGroupConnectionRequest)
-        .where(
-          and(
-            eq(credentialGroupConnectionRequest.credentialGroupId, input.credentialGroupId),
-            eq(credentialGroupConnectionRequest.email, input.email),
-            gt(credentialGroupConnectionRequest.createdAt, dayAgo)
-          )
+      .limit(1)
+    if (!askedToday) {
+      const [today] = await tx
+        .select({ emails: countDistinct(log.email) })
+        .from(log)
+        .where(and(eq(log.credentialGroupId, input.credentialGroupId), gt(log.createdAt, dayAgo)))
+      if ((today?.emails ?? 0) >= input.dailyLimit)
+        throw new OrchestrationError(
+          'conflict',
+          'This organization reached its daily limit for workflow connection requests'
         )
-        .limit(1),
-      tx
-        .select({
-          id: credentialGroupEnrollment.id,
-          requestedByWorkflowId: credentialGroupEnrollment.requestedByWorkflowId,
-        })
-        .from(credentialGroupEnrollment)
-        .where(
-          and(
-            eq(credentialGroupEnrollment.credentialGroupId, input.credentialGroupId),
-            eq(credentialGroupEnrollment.email, input.email)
-          )
-        )
-        .limit(1),
-    ])
-    await tx.insert(credentialGroupConnectionRequest).values({
-      id: generateId(),
-      credentialGroupId: input.credentialGroupId,
-      email: input.email,
-      workspaceId: input.workspaceId,
-      workflowId: input.workflowId,
-      createdAt: now,
-    })
-
-    const enqueueEmail = (enrollmentId: string, reminder: boolean) =>
-      enqueueOutboxEvent<ConnectionRequestEmailPayload>(
-        tx,
-        CONNECTION_REQUEST_EMAIL_EVENT,
-        {
-          enrollmentId,
-          workspaceId: input.workspaceId,
-          workflowId: input.workflowId,
-          providerName: input.providerName,
-          connectUrl: input.connectUrl,
-          ...(reminder ? { reminder } : {}),
-        },
-        { maxAttempts: 3 }
-      )
-
-    if (existing) {
-      if (!input.sendEmail || askedToday || existing.requestedByWorkflowId === null)
-        return { enrollmentId: existing.id, created: false, emailEventId: null }
-      const [reminded] = await tx
-        .update(credentialGroupEnrollment)
-        .set({
-          sentAt: now,
-          connectionRequestReminders: sql`${credentialGroupEnrollment.connectionRequestReminders} + 1`,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            pendingWorkflowRequestCondition(existing.id),
-            lt(
-              credentialGroupEnrollment.connectionRequestReminders,
-              CONNECTION_REQUEST_MAX_REMINDERS
-            ),
-            gt(
-              credentialGroupEnrollment.createdAt,
-              new Date(now.getTime() - CONNECTION_REQUEST_REMINDER_WINDOW_MS)
-            )
-          )
-        )
-        .returning({ id: credentialGroupEnrollment.id })
-      return {
-        enrollmentId: existing.id,
-        created: false,
-        emailEventId: reminded ? await enqueueEmail(existing.id, true) : null,
-      }
+      await tx.insert(log).values({
+        id: generateId(),
+        credentialGroupId: input.credentialGroupId,
+        email: input.email,
+        workspaceId: input.workspaceId,
+        workflowId: input.workflowId,
+        createdAt: now,
+      })
     }
 
-    const values = unissuedEnrollmentValues({
+    const { row, created } = await findOrCreateUnissuedEnrollment(tx, {
       credentialGroupId: input.credentialGroupId,
       email: input.email,
       now,
+      request: { workflowId: input.workflowId, providerId: input.providerId },
     })
-    await tx.insert(credentialGroupEnrollment).values({
-      ...values,
-      /** No invitation link is issued: the person signs in on the connect page instead. */
-      sentAt: input.sendEmail ? now : null,
-      requestedByWorkflowId: input.workflowId,
+    const email = (reminder: boolean) => ({
+      enrollmentId: row.id,
+      workflowId: input.workflowId,
+      providerName: input.providerName,
+      connectUrl: input.connectUrl,
+      ...(reminder ? { reminder } : {}),
     })
-    const enrollmentId = values.id
+    if (created)
+      return {
+        enrollmentId: row.id,
+        created,
+        emailEventId: input.sendEmail
+          ? await enqueueConnectionRequestEmail(tx, email(false))
+          : null,
+      }
+
+    await renewEnrollmentRequest(tx, row, now, input.providerId)
+    if (!input.sendEmail || askedToday || row.requestedByWorkflowId === null)
+      return { enrollmentId: row.id, created, emailEventId: null }
+    const [reminded] = await tx
+      .update(credentialGroupEnrollment)
+      .set({
+        connectionRequestReminders: sql`${credentialGroupEnrollment.connectionRequestReminders} + 1`,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          pendingWorkflowRequestCondition(row.id),
+          lt(
+            credentialGroupEnrollment.connectionRequestReminders,
+            CONNECTION_REQUEST_MAX_REMINDERS
+          ),
+          gt(
+            credentialGroupEnrollment.createdAt,
+            new Date(now.getTime() - CONNECTION_REQUEST_REMINDER_WINDOW_MS)
+          )
+        )
+      )
+      .returning({ id: credentialGroupEnrollment.id })
     return {
-      enrollmentId,
-      created: true,
-      emailEventId: input.sendEmail ? await enqueueEmail(enrollmentId, false) : null,
+      enrollmentId: row.id,
+      created,
+      emailEventId: reminded ? await enqueueConnectionRequestEmail(tx, email(true)) : null,
     }
+  })
+}
+
+/**
+ * An admin's "Send reminder" on a workflow's open request: emails the workflow's request for the
+ * integration it asked for again and renews the wait, keeping the workflow's attribution (an
+ * admin invitation would take the enrollment over). Returns null, writing nothing, when the
+ * enrollment is no longer a workflow's open request or its integration is no longer active; the
+ * admin's reminder is then an ordinary reinvitation.
+ */
+export async function remindWorkflowConnectionRequest(input: {
+  credentialGroupId: string
+  enrollmentId: string
+  connectUrlFor: (enrollment: { providerId: string; email: string }) => string
+  providerNameFor: (providerId: string) => string | null
+}): Promise<{ enrollment: EnrollmentRow; emailEventId: string } | null> {
+  return db.transaction(async (tx) => {
+    const now = new Date()
+    await lockCredentialGroupEnrollmentLifecycle(tx, input.enrollmentId)
+    const [row] = await tx
+      .select()
+      .from(credentialGroupEnrollment)
+      .where(
+        and(
+          pendingWorkflowRequestCondition(input.enrollmentId),
+          eq(credentialGroupEnrollment.credentialGroupId, input.credentialGroupId)
+        )
+      )
+      .limit(1)
+    const workflowId = row?.requestedByWorkflowId
+    const providerId = row?.requestedProviderId
+    const providerName = providerId ? input.providerNameFor(providerId) : null
+    if (!row || !workflowId || !providerId || !providerName) return null
+    const [renewed] = await tx
+      .update(credentialGroupEnrollment)
+      .set({ invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS), updatedAt: now })
+      .where(eq(credentialGroupEnrollment.id, row.id))
+      .returning()
+    if (!renewed) throw new Error('Credential group enrollment update returned no row')
+    const emailEventId = await enqueueConnectionRequestEmail(tx, {
+      enrollmentId: row.id,
+      workflowId,
+      providerName,
+      connectUrl: input.connectUrlFor({ providerId, email: row.email }),
+      reminder: true,
+    })
+    return { enrollment: renewed, emailEventId }
+  })
+}
+
+/** Sends an enqueued request email now, off the request path; the outbox worker retries it otherwise. */
+export function deliverConnectionRequestEmailSoon(eventId: string): void {
+  runDetached('credential-group-connection-request-email', async () => {
+    const { credentialGroupConnectionRequestOutboxHandlers } = await import(
+      '@/lib/credential-groups/connection-request-email'
+    )
+    await processOutboxEventById(eventId, credentialGroupConnectionRequestOutboxHandlers)
   })
 }

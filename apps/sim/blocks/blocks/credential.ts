@@ -4,7 +4,8 @@ import type { BlockConfig } from '@/blocks/types'
 import { getTrigger } from '@/triggers'
 
 const CONNECTION_OPERATIONS = ['get_connection_status', 'request_connection']
-const ORGANIZATION_OPERATIONS = [
+/** Operations that read the organization's Credential Group; hidden where the workspace cannot. */
+export const ORGANIZATION_OPERATIONS = [
   'find_organization_account',
   ...CONNECTION_OPERATIONS,
   'list_organization_accounts',
@@ -164,7 +165,7 @@ export const CredentialBlock: BlockConfig = {
       },
     },
     {
-      id: 'connectReturnTo',
+      id: 'returnTo',
       title: 'Return to',
       type: 'dropdown',
       options: [
@@ -209,7 +210,7 @@ export const CredentialBlock: BlockConfig = {
       type: 'json',
       description: 'Optional organization OAuth provider IDs',
     },
-    connectReturnTo: {
+    returnTo: {
       type: 'string',
       description:
         'Where connectUrl offers to send the person once connected: none, or slack to open the Slack app',

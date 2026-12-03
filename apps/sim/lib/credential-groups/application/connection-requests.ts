@@ -2,8 +2,6 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
 import { type AuthorizingUseCase, defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { processOutboxEventById } from '@/lib/core/outbox/service'
-import { runDetached } from '@/lib/core/utils/background'
 import {
   credentialGroupDelegationPolicy,
   requireCredentialGroupWorkflowActor,
@@ -19,12 +17,15 @@ import {
   type OrganizationAccountAccessPolicy,
   organizationAccountPolicyAllowsWorkspace,
 } from '@/lib/credential-groups/application/workspace-access-policy'
+import { connectRequestHandle } from '@/lib/credential-groups/connect-request-handle'
+import type { ConnectReturnDestination } from '@/lib/credential-groups/connect-return'
 import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import {
   CONNECTION_REQUESTS_OFF,
   connectionRequestRefusal,
 } from '@/lib/credential-groups/connection-request-policy'
 import {
+  deliverConnectionRequestEmailSoon,
   loadConnectionRequestPolicy,
   loadOrganizationAccountConnectionStatus,
   type OrganizationAccountConnectionStatus,
@@ -40,11 +41,8 @@ export interface OrganizationAccountConnectionInput {
   email: string
   /** Credential provider ID, as Find Organization Account takes it. */
   providerId: string
-  /**
-   * Where the connect page offers to send the person once connected. Only `slack`, the Slack
-   * app's generic deep link, can be asked for; a workflow never supplies a URL.
-   */
-  returnTo?: 'slack'
+  /** Where the connect page offers to send the person once connected; never a URL. */
+  returnTo?: ConnectReturnDestination
 }
 
 export interface OrganizationAccountConnectionStatusResult {
@@ -79,16 +77,6 @@ function requireRequestableEmail(value: string): string {
       "Use the person's primary email address, without a + alias"
     )
   return email
-}
-
-/** Sends the enqueued email now, off the request path; the outbox worker retries it otherwise. */
-function deliverSoon(eventId: string) {
-  runDetached('credential-group-connection-request-email', async () => {
-    const { credentialGroupConnectionRequestOutboxHandlers } = await import(
-      '@/lib/credential-groups/connection-request-email'
-    )
-    await processOutboxEventById(eventId, credentialGroupConnectionRequestOutboxHandlers)
-  })
 }
 
 /**
@@ -130,6 +118,20 @@ function requireAllowedProviderOptions(
   return { options: allowed, label: first.label }
 }
 
+/** The connect URL for one person: its `for` handle tells the page whom it was made for. */
+function personConnectUrl(
+  context: OrganizationAccountsWorkspaceContext,
+  email: string,
+  input: OrganizationAccountConnectionInput
+): string {
+  return buildCredentialGroupConnectUrl({
+    publicId: context.publicId,
+    provider: input.providerId,
+    returnTo: input.returnTo,
+    requestHandle: connectRequestHandle(context.credentialGroupId, email),
+  })
+}
+
 function requireWorkspacePolicy(context: OrganizationAccountsWorkspaceContext) {
   const policy = context.workspaceAccessPolicy
   if (!policy) throw new Error('Connection lookups require workspace policy authorization')
@@ -163,11 +165,7 @@ export const getOrganizationAccountConnectionStatus = defineAuthorizedWorkspaceU
       status,
       connected: status === 'connected',
       credentialId,
-      connectUrl: buildCredentialGroupConnectUrl({
-        publicId: context.publicId,
-        provider: input.providerId,
-        returnKey: input.returnTo,
-      }),
+      connectUrl: personConnectUrl(context, email, input),
     }
   },
 })
@@ -205,22 +203,19 @@ const recordOrganizationAccountConnectionRequest = defineAuthorizedWorkspaceUseC
     if (refusal) throw new OrchestrationError('forbidden', refusal)
     const { label } = requireAllowedProviderOptions(context, accessPolicy, input.providerId)
 
-    const connectUrl = buildCredentialGroupConnectUrl({
-      publicId: context.publicId,
-      provider: input.providerId,
-      returnKey: input.returnTo,
-    })
+    const connectUrl = personConnectUrl(context, email, input)
     const recorded = await recordCredentialGroupConnectionRequest({
       credentialGroupId: context.credentialGroupId,
       email,
       workspaceId: context.workspaceId,
       workflowId,
+      providerId: input.providerId,
       providerName: label,
       connectUrl,
       dailyLimit: policy.dailyLimit,
       sendEmail: policy.sendEmail,
     })
-    if (recorded.emailEventId) deliverSoon(recorded.emailEventId)
+    if (recorded.emailEventId) deliverConnectionRequestEmailSoon(recorded.emailEventId)
     return {
       requested: true,
       connectUrl,

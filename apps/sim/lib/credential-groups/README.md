@@ -4,7 +4,7 @@ An organization has at most one account pool. Owners and admins manage it in **O
 
 Credential Groups remains available whenever its organization feature is enabled, independently of Search. Search administrators use **Settings → Sources**; members use **Integrations**. The live Sources page has no credential-pool setup or People tabs. These surfaces reuse current grants without changing credential-group API access or stored workspace policies.
 
-**Credential Groups → People → Request connections** sends manual email invitations. Each person shows one status (Invited, Expired, Email failed, Connected, Needs reconnect, or Revoked) and has **Send reminder** (until their enrollment is completed) and **Revoke** in their actions menu. If no org credential group exists, the page offers **Set up Credential Groups** first. Search source creation does not replace required provider app configuration.
+**Credential Groups → People → Request connections** sends manual email invitations. Each person shows one status (Invited, Requested, Expired, Email failed, Not connected, Connected, Needs reconnect, or Revoked) and has **Send reminder** and **Revoke** in their actions menu; a revoked person has **Re-invite**, which is the ordinary invitation. **Send reminder** on a workflow's open request emails that workflow's request for its integration again and keeps it the workflow's; on anyone else it is the admin's invitation again. If no org credential group exists, the page offers **Set up Credential Groups** first. Search source creation does not replace required provider app configuration.
 
 ## Permissions
 
@@ -72,24 +72,36 @@ Every bearer link into an enrollment is a row in `credential_group_enrollment_li
 
 | Purpose | Issued by | Lifetime |
 | --- | --- | --- |
-| `email` | An admin's invitation or resend, or an automatic invitation | 7 days while the enrollment is unbound; no expiry once a verified user is bound |
+| `email` | An admin's invitation or resend, or an automatic invitation | 7 days; once a verified user is bound, the newest emailed link (the one the legacy column mirrors) no longer expires |
 | `self` | A member enrolling themselves from Integrations | 1 hour, always |
-| `connect` | The connect page, for one account option | 1 hour, always; an expired one sends the person back to the connect page to start again |
+| `connect` | The connect page's Connect button, for one account option | 1 hour, always; an expired one sends the person back to the connect page to start again |
 
-The 0490 migration's backfill recorded every existing invitation, including self-enrollment tokens issued before links existed, as `email`, so those keep the emailed lifetime. The hourly `cleanup-credential-group-links` cron job deletes `self` and `connect` links a day after they expire, and the workflow connection-request log after two days.
+The 0490 migration's backfill recorded every existing invitation, including self-enrollment tokens issued before links existed, as `email`, so those keep the emailed lifetime. One rule, `unexpiredLinkCondition`, decides every link's expiry, for lookups, explanations and retention alike. The hourly `cleanup-credential-group-links` cron job deletes `self` and `connect` links a day after they expire, and the workflow connection-request log after two days.
 
 An emailed reinvitation deliberately restarts the invitation: the issuer, invited and sent times move to the new send, a workflow's request marker and reminder count are cleared, and the status returns to Invited unless the person already made progress. Earlier links stay live.
 
-Status is authoritative for revocation. The pre-link app revokes an enrollment by setting its status alone, so during a deploy or rollback its links can stay unrevoked; every link check also refuses a `revoked` enrollment, and a reinvitation revokes such links. The pre-link app's disconnect rewrites only the legacy column, so the same bound person's emailed links stay live through it; the contract migration below revokes links whose enrollment's legacy column no longer names any link.
+Status is authoritative for revocation. The pre-link app revokes an enrollment by setting its status alone, so during a deploy or rollback its links can stay unrevoked; every link check also refuses a `revoked` enrollment, and a reinvitation revokes such links. The pre-link app's disconnect rewrites only the legacy column; a bound person's emailed link stays unexpired only while that column names it, so that disconnect ends it too.
 
 Contract phase (after the link expand is fully deployed and no rollback target predates it):
 
 1. Make `credential_group_enrollment.invitation_token_hash` nullable and stop writing it. Enrollments created without an emailed link store null instead of an `unissued:` value. Revoke live links into enrollments whose legacy column matches no link row.
 2. Drop the column with its unique index and length check, and remove the legacy branch of `liveEnrollmentLinkCondition`, `adoptLegacyInvitationLink`, and the legacy fallback of `findCredentialGroupEnrollmentLinkRecord`.
 
+## Connect URL
+
+A workflow's `connectUrl` is `/credential-groups/<publicId>/connect?provider=<id>`, plus `for=<handle>` when it was built for one person (a keyed hash of the group and their address) and `return=slack` when the workflow asked to send the person back to Slack. It carries no secret. Opening it only reads (`openCredentialGroupConnect`); its one Connect button is a same-origin POST (`startCredentialGroupConnect`) that, in one transaction, enrolls a member enrolling themselves, binds the person to the enrollment requested at their verified address, and mints a one-hour `connect` link, then goes straight to the provider. A link whose `for` names someone else says so without revealing the address and never offers self-enrollment.
+
+An unbound enrollment is a request that waits seven days (`invitation_expires_at`); after that the connect page refuses it as expired and People shows Expired, both through `isEnrollmentRequestExpired`. A workflow asking again, a workflow reminder, and an admin's reminder or invitation renew it. A bound enrollment never expires. A connection made through a connect link completes the enrollment when the request is done: a workflow's request after its one integration, anyone else once every active option is connected.
+
+`return=slack` is the only return destination (`ConnectReturnDestination`). It travels through the OAuth attempt and is rendered as "Return to Slack" (`slack://open`) with "You can close this tab." A forged one can at most open the Slack app.
+
+On a deployment that cannot verify email (verification off, or no mail provider), a signed-in user's address is taken as verified for claiming an enrollment.
+
+The daily request limit counts distinct addresses per group per day; asking again for an address already asked today is neither logged nor counted.
+
 ## Rollout
 
-OAuth attempt state changes at this release boundary (OAuth v5 and managed MCP v3). Older attempts lack a verified Sim user binding; older MCP attempts also lack the configuration version. They are deliberately rejected before token exchange, with an explicit instruction to reopen the invitation and connect again. Existing saved credentials are not invalidated by the state version change. Mixed application versions cannot complete each other's in-flight attempts: pause enrollment starts, allow the ten-minute state lifetime to drain, replace the application instances together, and only then reopen enrollment. Do not run enrollment OAuth across mixed versions or roll back with active attempts.
+OAuth attempt state changes at this release boundary (OAuth v6 and managed MCP v5). Older attempts lack a verified Sim user binding; older MCP attempts also lack the configuration version. They are deliberately rejected before token exchange, with an explicit instruction to reopen the invitation and connect again. Existing saved credentials are not invalidated by the state version change. Mixed application versions cannot complete each other's in-flight attempts: pause enrollment starts, allow the thirty-minute state lifetime to drain, replace the application instances together, and only then reopen enrollment. Do not run enrollment OAuth across mixed versions or roll back with active attempts.
 
 1. Apply `0328_organization_connected_accounts.sql` before deploying code that reads the new columns. It expands ownership columns and checks, adds stable enrollment identity and MCP configuration versions, and builds indexes concurrently. No grants, enrollments, or Search data are moved or deleted. Constraints are added `NOT VALID` to avoid scanning existing tables while holding the DDL lock; validate them separately after auditing existing rows.
 2. Inventory existing groups and their Search dependencies before enabling the feature. The queries below read IDs/counts only. Review archived/deleted sources too because a reset must account for retained documents and cleanup work.
