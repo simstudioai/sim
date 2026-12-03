@@ -20,13 +20,17 @@ export function sandboxAgentPathError(path: string): string | null {
  * Why a file-API path is refused, or null when it is acceptable. As on E2B's `envd`, a relative
  * path names a location under the home directory of the identity the agent runs file operations
  * as, and is resolved there by {@link resolveSandboxAgentFilePath}. An absolute path follows
- * {@link sandboxAgentPathError}. An empty path is refused: it would resolve to the home itself,
- * so a missing path on a delete would remove the whole home.
+ * {@link sandboxAgentPathError}. A relative path must stay strictly below the home once
+ * normalized: one naming the home itself (empty, `.`, `sub/..`) would let a delete remove the
+ * whole home, and one climbing out of it names a place the request did not appear to name.
  */
 export function sandboxAgentFilePathError(path: string): string | null {
-  if (!path) return 'Path cannot be empty'
+  if (path.startsWith('/')) return sandboxAgentPathError(path)
   if (path.includes('\0')) return 'Path cannot contain a NUL byte'
-  return path.startsWith('/') ? sandboxAgentPathError(path) : null
+  const normalized = posix.normalize(path).replace(/\/+$/, '')
+  return normalized === '.' || normalized === '..' || normalized.startsWith('../')
+    ? 'Path must name something below the home directory'
+    : null
 }
 
 /**

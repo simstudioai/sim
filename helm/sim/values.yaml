@@ -1320,8 +1320,9 @@ sandbox:
     # allowUnisolated with no RuntimeClass), automountServiceAccountToken: false,
     # emptyDir volumes only, no host network, PID, or IPC, no sysctls, and in every
     # container no privilege or privilege escalation, no capabilities beyond the
-    # six the agent adds, no hostPort, the Default procMount, and no Unconfined
-    # seccomp profile. It holds whether or not Pod Security covers the namespace.
+    # six the agent adds, no hostPort, the Default procMount, and the
+    # RuntimeDefault seccomp profile (an unset profile is Unconfined on most
+    # clusters). It holds whether or not Pod Security covers the namespace.
     # Needs Kubernetes 1.30+ (admissionregistration.k8s.io/v1); disable it on
     # older clusters, which then need namespace.create=true.
     admissionPolicy:

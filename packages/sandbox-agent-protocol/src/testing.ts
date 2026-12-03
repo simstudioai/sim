@@ -144,7 +144,9 @@ async function waitUntilHealthy(baseUrl: string, exited: Promise<number | null>)
   const deadline = Date.now() + READY_TIMEOUT_MS
   while (Date.now() < deadline) {
     if (exitCode !== undefined) throw new Error(`Sandbox agent exited with ${exitCode}`)
-    const healthy = await fetch(`${baseUrl}${SANDBOX_AGENT_ROUTES.healthz}`).then(
+    const healthy = await fetch(`${baseUrl}${SANDBOX_AGENT_ROUTES.healthz}`, {
+      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+    }).then(
       (response) => response.ok,
       () => false
     )

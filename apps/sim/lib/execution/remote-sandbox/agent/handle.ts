@@ -41,6 +41,11 @@ import type {
  * JSON envelope around them.
  */
 const MAX_LISTING_BYTES = 16 * 1024 * 1024 + 64 * 1024
+/**
+ * How long a file read waits for the agent's response headers, which it sends once the file is
+ * open; the body then has its own idle bound. Without it an unreachable agent hangs the read.
+ */
+const FILE_READ_HEADERS_TIMEOUT_MS = 30_000
 
 /** How to reach one sandbox's agent, supplied by the control plane that created the sandbox. */
 export interface AgentSandboxConnection {
@@ -215,6 +220,7 @@ class AgentSandboxHandle implements SandboxHandle {
         },
         signal,
         timeout: false,
+        headersTimeoutMs: FILE_READ_HEADERS_TIMEOUT_MS,
         retry: true,
       })
     } catch (error) {

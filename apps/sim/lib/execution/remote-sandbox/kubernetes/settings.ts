@@ -1,6 +1,7 @@
 import type { V1Toleration } from '@kubernetes/client-node'
 import {
   KUBERNETES_NAMESPACE_PATTERN,
+  KUBERNETES_RUNTIME_CLASS_PATTERN,
   kubernetesQuantityValue,
 } from '@sim/deployment-config/env-capabilities'
 import { z } from 'zod'
@@ -171,6 +172,11 @@ function publishedImage(reference: string, registry: string | undefined): string
 
 function readIsolation(values: KubernetesSandboxEnv): KubernetesSandboxIsolation {
   const runtimeClassName = optional(values.SANDBOX_K8S_RUNTIME_CLASS)
+  if (runtimeClassName && !KUBERNETES_RUNTIME_CLASS_PATTERN.test(runtimeClassName)) {
+    throw new KubernetesSandboxConfigError(
+      `SANDBOX_K8S_RUNTIME_CLASS must be a DNS-1123 subdomain (lowercase letters, digits, hyphens, and dots), not "${runtimeClassName}".`
+    )
+  }
   if (isTruthy(values.SANDBOX_K8S_ALLOW_UNISOLATED)) {
     return { allowUnisolated: true, ...(runtimeClassName ? { runtimeClassName } : {}) }
   }

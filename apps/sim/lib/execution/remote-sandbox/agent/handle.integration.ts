@@ -244,8 +244,14 @@ describe('commands over the agent', () => {
       const sandbox = createAgentSandboxHandle(connection())
       const asRoot = await sandbox.runCommand('id -u', { timeoutMs: 10_000, rootUser: true })
       const asUser = await sandbox.runCommand('id -u', { timeoutMs: 10_000 })
+      // A host that already has the account keeps its uid, so compare with the account's own.
+      const sandboxUid = await sandbox.runCommand(`id -u ${SANDBOX_AGENT_USER.name}`, {
+        timeoutMs: 10_000,
+        rootUser: true,
+      })
       expect(asRoot.stdout.trim()).toBe('0')
-      expect(asUser.stdout.trim()).toBe('1000')
+      expect(asUser.stdout.trim()).toBe(sandboxUid.stdout.trim())
+      expect(asUser.stdout.trim()).not.toBe('0')
     }
   )
 })
