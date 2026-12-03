@@ -12,6 +12,7 @@ export interface MailchimpUpdateAudienceParams {
   apiKey: string
   listId: string
   audienceName?: string
+  contact?: string
   permissionReminder?: string
   campaignDefaults?: string
   emailTypeOption?: string | boolean | null
@@ -56,6 +57,13 @@ export const mailchimpUpdateAudienceTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'The name of the audience/list (e.g., "Newsletter Subscribers")',
     },
+    contact: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'JSON object of contact information (e.g., {"company": "Acme", "address1": "123 Main St", "city": "NYC", "state": "NY", "zip": "10001", "country": "US"})',
+    },
     permissionReminder: {
       type: 'string',
       required: false,
@@ -98,6 +106,14 @@ export const mailchimpUpdateAudienceTool: ToolConfig<
           throw new Error('emailTypeOption must be "true" or "false"')
         }
         body.email_type_option = emailTypeOption
+      }
+
+      if (params.contact) {
+        try {
+          body.contact = JSON.parse(params.contact)
+        } catch {
+          throw new Error('contact must be valid JSON')
+        }
       }
 
       if (params.campaignDefaults) {

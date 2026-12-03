@@ -24,6 +24,7 @@ export interface ZendeskCreateTicketParams {
   assigneeId?: string
   groupId?: string
   requesterId?: string
+  organizationId?: string
   customFields?: string
 }
 
@@ -122,6 +123,13 @@ export const zendeskCreateTicketTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Requester user ID as a numeric string (e.g., "11111")',
     },
+    organizationId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Organization ID as a numeric string (e.g., "67890"). Must be an organization the requester belongs to',
+    },
     customFields: {
       type: 'string',
       required: false,
@@ -149,6 +157,7 @@ export const zendeskCreateTicketTool: ToolConfig<
       if (params.assigneeId) ticket.assignee_id = params.assigneeId
       if (params.groupId) ticket.group_id = params.groupId
       if (params.requesterId) ticket.requester_id = params.requesterId
+      if (params.organizationId) ticket.organization_id = params.organizationId
       if (params.tags) ticket.tags = params.tags.split(',').map((t) => t.trim())
 
       if (params.customFields) {
@@ -166,14 +175,15 @@ export const zendeskCreateTicketTool: ToolConfig<
 
   /**
    * A dry run's placeholder holds the subject, first comment and the priority, status, type,
-   * assignee, group and requester the call sets on the ticket it creates (each id as the number
-   * Zendesk returns); Zendesk's defaults and the ticket's id stay placeholders.
+   * assignee, group, requester and organization the call sets on the ticket it creates (each id as
+   * the number Zendesk returns); Zendesk's defaults and the ticket's id stay placeholders.
    */
   dryRunOutput: (params) => {
     const ids = Object.entries({
       assignee_id: params.assigneeId,
       group_id: params.groupId,
       requester_id: params.requesterId,
+      organization_id: params.organizationId,
     }).flatMap(([field, id]) => {
       const digits = id ? String(id).trim() : ''
       return /^\d+$/.test(digits) ? [[field, Number(digits)] as const] : []

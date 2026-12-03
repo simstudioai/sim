@@ -179,6 +179,23 @@ describe('Mailchimp campaign and audience requests', () => {
     })
     expect(body).toMatchObject({ email_type_option: true })
   })
+
+  it('sends the contact details an audience update changes', () => {
+    const contact = { company: 'Acme', address1: '1 Main St', city: 'Oslo', country: 'NO' }
+    expect(
+      bodyOf(mailchimpUpdateAudienceTool, {
+        apiKey,
+        listId: 'list1',
+        contact: JSON.stringify(contact),
+      })
+    ).toEqual({ contact })
+  })
+
+  it('rejects malformed contact JSON instead of updating the audience without it', () => {
+    expect(() =>
+      bodyOf(mailchimpUpdateAudienceTool, { apiKey, listId: 'list1', contact: '{"company":' })
+    ).toThrow('contact must be valid JSON')
+  })
 })
 
 describe('Mailchimp email type option defaults', () => {
