@@ -132,7 +132,7 @@ export function createNativeClient(input: {
               error.status === 429 ? 'rate_limited' : 'unavailable',
               error.message,
               Math.ceil(error.retryAfterMs / 1000),
-              undefined,
+              error.status,
               'outbound_admission'
             )
           throw error
