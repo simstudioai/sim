@@ -93,7 +93,7 @@ Configure a public app origin, realtime routing, allowed origins, and TLS togeth
 ```yaml
 app:
   image:
-    tag: "v0.9.17"
+    tag: "v0.9.72"
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.yourdomain.com"
     BETTER_AUTH_URL: "https://sim.yourdomain.com"
@@ -101,13 +101,13 @@ app:
 
 realtime:
   image:
-    tag: "v0.9.17"
+    tag: "v0.9.72"
   env:
     ALLOWED_ORIGINS: "https://sim.yourdomain.com"
 
 migrations:
   image:
-    tag: "v0.9.17"
+    tag: "v0.9.72"
 
 postgresql:
   persistence:
@@ -195,7 +195,7 @@ postgresql:
       passwordKey: POSTGRES_PASSWORD
 ```
 
-Use the public URL configuration above without putting credentials under `app.env`. Both Deployments consume the app Secret. See the [complete existing-Secret example](https://github.com/simstudioai/sim/blob/v0.9.17/helm/sim/examples/values-existing-secret.yaml).
+Use the public URL configuration above without putting credentials under `app.env`. Both Deployments consume the app Secret. See the [complete existing-Secret example](https://github.com/simstudioai/sim/blob/v0.9.72/helm/sim/examples/values-existing-secret.yaml).
 
 ### External Secrets Operator
 
@@ -229,7 +229,7 @@ externalSecrets:
       password: "sim/postgresql/password"
 ```
 
-Map additional credentials, such as `RESEND_API_KEY`, under `remoteRefs.app`. Remote value changes do not themselves restart processes; recreate the affected pods after credentials change. See the [complete ESO example](https://github.com/simstudioai/sim/blob/v0.9.17/helm/sim/examples/values-external-secrets.yaml).
+Map additional credentials, such as `RESEND_API_KEY`, under `remoteRefs.app`. Remote value changes do not themselves restart processes; recreate the affected pods after credentials change. See the [complete ESO example](https://github.com/simstudioai/sim/blob/v0.9.72/helm/sim/examples/values-external-secrets.yaml).
 
 Configure model provider keys, such as `OPENAI_API_KEY`, through the same selected secret strategy. A healthy release does not establish that a model provider is configured.
 
@@ -238,7 +238,7 @@ Configure model provider keys, such as `OPENAI_API_KEY`, through the same select
 Use a cloud example as a starting file, not a complete install configuration. Fetch it from the release corresponding to the pinned chart example:
 
 ```bash
-SIM_RELEASE=v0.9.17
+SIM_RELEASE=v0.9.72
 curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/$SIM_RELEASE/helm/sim/examples/values-aws.yaml"
 ```
 

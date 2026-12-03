@@ -1,4 +1,5 @@
 import type { ContentMeta } from '@/lib/content/schema'
+import { byDateDesc } from '@/lib/content/utils'
 
 export const POSTS_PER_PAGE = 20
 export const FEATURED_COUNT = 3
@@ -22,9 +23,7 @@ export function paginateContentPosts(
   { tag, page }: { tag?: string; page: number }
 ): PaginatedContentPosts {
   const filtered = tag ? posts.filter((p) => p.tags.includes(tag)) : posts
-  const dateSorted = [...filtered].sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-  )
+  const dateSorted = [...filtered].sort(byDateDesc)
 
   const explicitlyFeatured = dateSorted.filter((p) => p.featured).slice(0, FEATURED_COUNT)
   const featuredPosts =

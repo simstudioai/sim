@@ -4095,7 +4095,6 @@
   "apps/sim/lib/compare/data/types.ts#ProseSegment",
   "apps/sim/lib/consent/scripts.ts#X_PIXEL_ID",
   "apps/sim/lib/content/index-list.ts#FEATURED_COUNT",
-  "apps/sim/lib/content/index-list.ts#POSTS_PER_PAGE",
   "apps/sim/lib/content/registry-factory.ts#ContentComponentLoaders",
   "apps/sim/lib/content/schema.ts#ContentFrontmatter",
   "apps/sim/lib/content/seo.ts#buildBreadcrumbJsonLd",

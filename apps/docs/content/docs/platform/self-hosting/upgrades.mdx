@@ -33,13 +33,13 @@ ghcr.io/simstudioai/migrations
 ```yaml
 app:
   image:
-    tag: "v0.9.17"  # a tag from the releases page
+    tag: "v0.9.72"  # a tag from the releases page
 realtime:
   image:
-    tag: "v0.9.17"  # a tag from the releases page
+    tag: "v0.9.72"  # a tag from the releases page
 migrations:
   image:
-    tag: "v0.9.17"  # a tag from the releases page
+    tag: "v0.9.72"  # a tag from the releases page
 ```
 
 When `image.tag` is unset it uses the selected chart's `appVersion`; `helm show chart oci://ghcr.io/simstudioai/charts/sim --version <chart-version>` prints it, and local checkout metadata can differ. Setting tags explicitly decouples image selection from chart upgrades. For maximum determinism, pin `image.digest` instead:
@@ -57,7 +57,7 @@ Images track `latest` by default. To pin, set `SIM_VERSION` in `.env` to a tag f
 
 ```bash
 # .env
-SIM_VERSION=v0.9.17
+SIM_VERSION=v0.9.72
 ```
 
 One variable drives all three schema-coupled images, so they cannot drift apart. The `cron` service is deliberately excluded — it only makes HTTP calls and shares no schema, so it tracks `latest` unless you pin `SIM_CRON_VERSION`.
