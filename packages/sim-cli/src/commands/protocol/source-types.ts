@@ -472,10 +472,14 @@ export async function typeCheck(
     const { file, line, column, message } = error
     const source = sources.get(file)
     if (asWritten.has(errorKey(error))) continue
+    const usedEarly = USED_BEFORE_DECLARATION.exec(message)
     findings.push({
       code: 'E_TYPE',
       severity: 'error',
       message,
+      ...(usedEarly && {
+        hint: `Move \`const ${usedEarly[1]}\` above this line: a block can be named only after it is declared. When two blocks read each other, write one side as its raw reference, ref('blockname.path').`,
+      }),
       file: file.slice(scope.length),
       line,
       column,
@@ -486,6 +490,10 @@ export async function typeCheck(
   }
   return { checked: true, findings }
 }
+
+/** tsc's error on a `const` named above its declaration: the block's variable. */
+const USED_BEFORE_DECLARATION =
+  /^TS2448: Block-scoped variable '([^']+)' used before its declaration/
 
 /** tsc's excess-property error: the property, and the object type it is missing from. */
 const UNKNOWN_PROPERTY = /^TS2353: .*'([^']+)' does not exist in type '(.*)'\.?$/

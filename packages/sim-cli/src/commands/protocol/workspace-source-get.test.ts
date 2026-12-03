@@ -1305,6 +1305,26 @@ describe('the type check of workspaces source check', () => {
     expect(codes).not.toContain('E_TYPE:7')
   })
 
+  it('names the move for a block wired above its declaration', async () => {
+    serve({ 'tables/leads.ts': LEADS })
+    await get()
+    writeInserting(
+      'leads',
+      "  save.to(done)\n  const done = response('Done', { body: { email: start.email } })"
+    )
+
+    await runWorkspaceSource('check', dir)
+
+    expect(result().diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'E_TYPE',
+        line: 7,
+        message: expect.stringMatching(/^TS2448: /),
+        hint: expect.stringContaining('Move `const done` above this line'),
+      })
+    )
+  })
+
   it('reports only its own folder from a workflow folder, files relative to it', async () => {
     serve({ 'tables/leads.ts': LEADS })
     await get()
