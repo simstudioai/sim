@@ -10,11 +10,13 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   toast,
+  writeTextToClipboard,
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
+import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
   MANAGED_MCP_CONNECTORS,
@@ -23,6 +25,7 @@ import {
 import { getOrganizationAccountUpdateOptions } from '@/lib/credential-groups/organization-account-options'
 import {
   type CredentialGroupProvider,
+  getCredentialGroupProviderId,
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
 import {
@@ -50,6 +53,19 @@ import {
   useUpdateOrganizationAccounts,
 } from '@/hooks/queries/organization-accounts'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
+
+/**
+ * Copies the stable connect URL for one integration. The URL carries no secret: whoever opens it
+ * signs in and only reaches their own enrollment.
+ */
+function copyConnectLink(publicId: string, provider: CredentialGroupProvider) {
+  void writeTextToClipboard(
+    buildCredentialGroupConnectUrl({ publicId, provider: getCredentialGroupProviderId(provider) })
+  ).then(
+    () => toast.success('Link copied'),
+    () => toast.error('Could not copy the link')
+  )
+}
 
 interface OrganizationAccountProvidersProps {
   organizationId: string
@@ -157,6 +173,10 @@ export function OrganizationAccountProviders({
         name: service.name,
         icon: service.icon,
         configure: option.provider === 'slack' ? () => setSlackOpen(true) : undefined,
+        copyLink:
+          option.status === 'active'
+            ? () => copyConnectLink(group.publicId, option.provider)
+            : undefined,
         choice: { kind: 'oauth', provider: option.provider } as const,
       }
     }),
@@ -171,6 +191,7 @@ export function OrganizationAccountProviders({
         icon: getManagedMcpConnectorIcon(server.managedConnectorId),
         configure:
           server.managedConnectorId === 'databricks' ? () => setDatabricksOpen(true) : undefined,
+        copyLink: undefined,
         choice: { kind: 'mcp', connectorId: server.managedConnectorId } as const,
       })),
   ].sort((left, right) => left.name.localeCompare(right.name))
@@ -222,7 +243,7 @@ export function OrganizationAccountProviders({
         }
       >
         <div className={RESOURCE_LIST_STACK}>
-          {visibleRows.map(({ id, name, icon: Icon, configure, choice }) => (
+          {visibleRows.map(({ id, name, icon: Icon, configure, copyLink, choice }) => (
             <SettingsResourceRow
               key={id}
               iconVariant='custom'
@@ -243,6 +264,7 @@ export function OrganizationAccountProviders({
                   <RowActionsMenu
                     label={`${name} actions`}
                     actions={[
+                      ...(copyLink ? [{ label: 'Copy connect link', onSelect: copyLink }] : []),
                       {
                         label: 'Remove',
                         destructive: true,

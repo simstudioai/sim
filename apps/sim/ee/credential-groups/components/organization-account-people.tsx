@@ -1,29 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  Avatar,
-  Badge,
-  Chip,
-  ChipConfirmModal,
-  ChipModalError,
-  chipVariants,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  toast,
-  writeTextToClipboard,
-} from '@sim/emcn'
+import { Avatar, Badge, Chip, ChipConfirmModal, ChipModalError, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import type { CredentialGroupEnrollmentDetail } from '@/lib/api/contracts/credential-groups'
-import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
-import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
-import {
-  type CredentialGroupProvider,
-  getCredentialGroupProviderId,
-  getCredentialGroupProviderService,
-} from '@/lib/credential-groups/providers'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
@@ -47,42 +27,6 @@ import { useOrganizationAccountPeopleSearch } from '@/hooks/use-organization-acc
 
 interface OrganizationAccountPeopleProps {
   organizationId: string
-  group: NonNullable<OrganizationAccountsSettings['credentialGroup']>
-}
-
-interface CopyConnectLinkMenuProps {
-  publicId: string
-  providers: CredentialGroupProvider[]
-}
-
-/**
- * Copies the stable connect URL for one integration. The URL carries no secret: whoever opens it
- * signs in and only reaches their own enrollment.
- */
-function CopyConnectLinkMenu({ publicId, providers }: CopyConnectLinkMenuProps) {
-  const copy = (provider: CredentialGroupProvider) =>
-    writeTextToClipboard(
-      buildCredentialGroupConnectUrl({ publicId, provider: getCredentialGroupProviderId(provider) })
-    ).then(
-      () => toast.success('Link copied'),
-      () => toast.error('Could not copy the link')
-    )
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type='button' className={chipVariants()}>
-          Copy connect link
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
-        {providers.map((provider) => (
-          <DropdownMenuItem key={provider} onSelect={() => void copy(provider)}>
-            {getCredentialGroupProviderService(provider).name}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
 }
 
 const PERSON_STATUS_BADGES = {
@@ -113,10 +57,7 @@ function getPersonStatus(
   return 'invited'
 }
 
-export function OrganizationAccountPeople({
-  organizationId,
-  group,
-}: OrganizationAccountPeopleProps) {
+export function OrganizationAccountPeople({ organizationId }: OrganizationAccountPeopleProps) {
   const resend = useResendOrganizationAccountInvitation()
   const revoke = useRevokeOrganizationAccountEnrollment()
   const [peopleSearch, setPeopleSearch] = useOrganizationAccountPeopleSearch()
@@ -127,11 +68,6 @@ export function OrganizationAccountPeople({
   const error = resend.error ?? revoke.error
   const pending = resend.isPending || revoke.isPending
   const enrollments = people.data?.pages.flatMap((page) => page.enrollments) ?? []
-  const connectProviders = [
-    ...new Set(
-      group.options.filter((option) => option.status === 'active').map((option) => option.provider)
-    ),
-  ]
   return (
     <SettingsPanel
       search={{ value: peopleSearch, onChange: setPeopleSearch, placeholder: 'Search people...' }}
@@ -145,14 +81,7 @@ export function OrganizationAccountPeople({
         },
       ]}
     >
-      {connectProviders.length > 0 && (
-        <div className='flex justify-end'>
-          <CopyConnectLinkMenu publicId={group.publicId} providers={connectProviders} />
-        </div>
-      )}
-      {people.isPending && (
-        <SettingsEmptyState variant='inline'>Loading people…</SettingsEmptyState>
-      )}
+      {people.isPending && <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>}
       {people.error && !people.isFetchNextPageError && (
         <SettingsQueryErrorState
           error={people.error}
@@ -171,13 +100,14 @@ export function OrganizationAccountPeople({
         <>
           {enrollments.length === 0 ? (
             <SettingsEmptyState variant='inline'>
-              {search ? 'No people match your search' : 'No people invited yet'}
+              {search ? 'No people match your search' : 'No connection requests yet'}
             </SettingsEmptyState>
           ) : (
             <div className={RESOURCE_LIST_STACK}>
               {enrollments.map((person) => {
-                const status = PERSON_STATUS_BADGES[getPersonStatus(person)]
-                const revoked = person.status === 'revoked'
+                const personStatus = getPersonStatus(person)
+                const status = PERSON_STATUS_BADGES[personStatus]
+                const revoked = personStatus === 'revoked'
                 return (
                   <SettingsResourceRow
                     key={person.id}
@@ -191,33 +121,35 @@ export function OrganizationAccountPeople({
                       </Badge>
                     }
                     trailing={
-                      <RowActionsMenu
-                        label={`${person.email} actions`}
-                        actions={[
-                          ...(revoked || person.status === 'completed'
-                            ? []
-                            : [
-                                {
-                                  label: 'Send reminder',
-                                  disabled: pending,
-                                  onSelect: () =>
-                                    resend.mutate(
-                                      { organizationId, enrollmentId: person.id },
-                                      { onSuccess: () => toast.success('Reminder sent') }
-                                    ),
-                                },
-                              ]),
-                          {
-                            label: 'Revoke',
-                            destructive: true,
-                            disabled: pending || revoked,
-                            onSelect: () => {
-                              revoke.reset()
-                              setRevokingPerson({ id: person.id, email: person.email })
+                      revoked ? undefined : (
+                        <RowActionsMenu
+                          label={`${person.email} actions`}
+                          actions={[
+                            ...(personStatus === 'connected'
+                              ? []
+                              : [
+                                  {
+                                    label: 'Send reminder',
+                                    disabled: pending,
+                                    onSelect: () =>
+                                      resend.mutate(
+                                        { organizationId, enrollmentId: person.id },
+                                        { onSuccess: () => toast.success('Reminder sent') }
+                                      ),
+                                  },
+                                ]),
+                            {
+                              label: 'Revoke',
+                              destructive: true,
+                              disabled: pending,
+                              onSelect: () => {
+                                revoke.reset()
+                                setRevokingPerson({ id: person.id, email: person.email })
+                              },
                             },
-                          },
-                        ]}
-                      />
+                          ]}
+                        />
+                      )
                     }
                   />
                 )
@@ -226,7 +158,7 @@ export function OrganizationAccountPeople({
           )}
           {people.hasNextPage && !people.isFetchNextPageError && (
             <Chip disabled={people.isFetchingNextPage} onClick={() => void people.fetchNextPage()}>
-              {people.isFetchingNextPage ? 'Loading...' : 'Load more'}
+              {people.isFetchingNextPage ? 'Loading…' : 'Load more'}
             </Chip>
           )}
         </>

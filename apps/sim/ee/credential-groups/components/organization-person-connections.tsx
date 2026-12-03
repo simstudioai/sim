@@ -75,16 +75,7 @@ export function OrganizationPersonConnections({ person }: OrganizationPersonConn
       {accounts.map(({ key, name, icon, count, needsReconnect }) => {
         const label = count > 1 ? `${name} (${count})` : name
         return (
-          <ChipTag
-            key={key}
-            variant='gray'
-            leftIcon={icon}
-            className={cn(
-              'max-w-[220px] shrink-0',
-              needsReconnect &&
-                'border-transparent bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)]'
-            )}
-          >
+          <ChipTag key={key} variant='gray' leftIcon={icon} className='max-w-[220px] shrink-0'>
             <OverflowText label={needsReconnect ? `${label}: needs reconnect` : label} />
           </ChipTag>
         )
