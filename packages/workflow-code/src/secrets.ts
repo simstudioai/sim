@@ -224,16 +224,18 @@ type SecretFieldSource = Partial<
  * block's subBlocks, or at least the members of its pair). Print and compile both derive them
  * here, so one field gets one finding: a member of a pair whose picker takes a saved credential is
  * a credential (`credential: 'xoxb-…'` lands in `manualCredential`, but the fix is
- * `credential('<key>')`).
+ * `credential('<key>')`). An agent tool keys a pair's value by its canonical id, which names no
+ * subBlock: pass that id as `param` when `sub` is undefined.
  */
 export function secretFieldOf(
   sub: SecretFieldSource | undefined,
-  siblings: ReadonlyArray<SecretFieldSource>
+  siblings: ReadonlyArray<SecretFieldSource>,
+  param?: string
 ): SecretField {
-  if (!sub) return {}
-  if (isCredentialIdTwin(sub, siblings))
-    return { password: sub.password, resourceKind: 'credential' }
-  return { password: sub.password, resourceKind: sub.resourceKind, valueKind: sub.valueKind }
+  if (isCredentialIdTwin(sub ?? { canonicalParamId: param }, siblings)) {
+    return { password: sub?.password, resourceKind: 'credential' }
+  }
+  return { password: sub?.password, resourceKind: sub?.resourceKind, valueKind: sub?.valueKind }
 }
 
 /**
