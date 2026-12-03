@@ -1,5 +1,5 @@
 /**
- * The 0489 backfill against real Postgres: invitations the pre-link app wrote (only the legacy
+ * The 0490 link backfill against real Postgres: invitations the pre-link app wrote (only the legacy
  * `invitation_token_hash` column, no link row) each become exactly one emailed link, a replay of
  * the statement adds nothing, and every token gets the same answer through the link table as it
  * got through the legacy column. The backfill statement is read from the migration file itself.
@@ -28,7 +28,7 @@ vi.mock('@/lib/credential-groups/scoped-availability', () => ({
 }))
 
 const MIGRATION_URL = new URL(
-  '../../../../../packages/db/migrations/0489_credential_group_enrollment_links.sql',
+  '../../../../../packages/db/migrations/0490_credential_group_connect.sql',
   import.meta.url
 )
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -81,10 +81,12 @@ async function seedLegacyInvitation(input: {
 
 async function backfillStatement(): Promise<string> {
   const migration = await readFile(MIGRATION_URL, 'utf8')
-  const statement = migration.split('--> statement-breakpoint').at(-1)
-  if (!statement?.includes('INSERT INTO "credential_group_enrollment_link"'))
-    throw new Error('0489 no longer ends with its backfill')
-  return statement
+  const statements = migration
+    .split('--> statement-breakpoint')
+    .filter((statement) => statement.includes('INSERT INTO "credential_group_enrollment_link"'))
+  if (statements.length !== 1 || !statements[0])
+    throw new Error('0490 no longer has exactly one link backfill statement')
+  return statements[0]
 }
 
 async function answers(token: string) {
@@ -140,7 +142,7 @@ afterAll(async () => {
   await db.delete(user).where(inArray(user.id, [adminId, boundUserId]))
 })
 
-describe('0489 enrollment link backfill', () => {
+describe('0490 enrollment link backfill', () => {
   it('turns each legacy invitation into one emailed link that answers exactly as before, even when replayed', async () => {
     const before = await Promise.all(invitations.map((invitation) => answers(invitation.token)))
     expect(before.map((answer) => answer.live)).toEqual([true, false, false, true])

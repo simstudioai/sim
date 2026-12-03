@@ -1446,6 +1446,24 @@ export default workflow('W', {}, () => {
     expect(process.exitCode).toBe(1)
   })
 
+  it('names the secret flow and the code reference on a credential written into Function code', async () => {
+    cacheCatalog()
+    const key = ['sk', 'proj', 'a1b2c3d4e5f6a7b8c9d0e1f2'].join('-')
+    writeFileSync(
+      join(dir, 'workflow.ts'),
+      CLEAN.replace('import { response,', 'import { fn, response,').replace(
+        '  start.to(done)',
+        `  const scrape = fn('Scrape', { code: "const apiKey = '${key}'\\nreturn apiKey.length" })\n  start.to(scrape)\n  scrape.to(done)`
+      )
+    )
+
+    await check()
+
+    expect(findingLines()).toMatch(
+      /W_LITERAL_SECRET: code holds what looks like a literal credential, so get prints the whole code[\s\S]*hint: .*\{\{NAME\}\}.*\$env\.NAME.*sim secrets set NAME --scope workspace --value @-/
+    )
+  })
+
   it('passes that stored state on blocks renamed in source, which keep their lock ident', async () => {
     cacheCatalog()
     writeFileSync(join(dir, 'workflow.ts'), STORED_SHAPES_RENAMED)

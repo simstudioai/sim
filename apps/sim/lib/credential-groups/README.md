@@ -76,7 +76,7 @@ Every bearer link into an enrollment is a row in `credential_group_enrollment_li
 | `self` | A member enrolling themselves from Integrations | 1 hour, always |
 | `connect` | The connect page, for one account option | 1 hour, always; an expired one sends the person back to the connect page to start again |
 
-The 0489 backfill recorded every existing invitation, including self-enrollment tokens issued before links existed, as `email`, so those keep the emailed lifetime. The hourly `cleanup-credential-group-links` cron job deletes `self` and `connect` links a day after they expire, and the workflow connection-request log after two days.
+The 0490 migration's backfill recorded every existing invitation, including self-enrollment tokens issued before links existed, as `email`, so those keep the emailed lifetime. The hourly `cleanup-credential-group-links` cron job deletes `self` and `connect` links a day after they expire, and the workflow connection-request log after two days.
 
 An emailed reinvitation deliberately restarts the invitation: the issuer, invited and sent times move to the new send, a workflow's request marker and reminder count are cleared, and the status returns to Invited unless the person already made progress. Earlier links stay live.
 

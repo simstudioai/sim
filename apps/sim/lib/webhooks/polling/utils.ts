@@ -6,7 +6,9 @@ import { toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { and, eq, isNull, ne, or, sql } from 'drizzle-orm'
 import { getDeterministicAdmissionRejectionCode } from '@/lib/core/admission/rejection'
+import { isReservationHeadroomDenial } from '@/lib/core/admission/transient-failure'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
+import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import {
   getOAuthToken,
   refreshAccessTokenIfNeeded,
@@ -14,6 +16,7 @@ import {
   resolveServiceAccountToken,
 } from '@/lib/oauth/credential-service'
 import { deliverableWebhookPredicate } from '@/lib/webhooks/delivery-predicate'
+import { notifyWebhookAutoDisabled } from '@/lib/webhooks/polling/disable-notifications'
 import type { PollOutcome, WebhookRecord, WorkflowRecord } from '@/lib/webhooks/polling/types'
 import type { PolledWebhookEventResult } from '@/lib/webhooks/processor'
 import { MAX_CONSECUTIVE_FAILURES } from '@/triggers/constants'
@@ -34,7 +37,7 @@ export const POLL_SOURCE_FAILURES_KEY = 'pollSourceFailures'
 
 /**
  * Whether a webhook is inside the backoff window {@link recordPollSourceFailure}
- * set after its source fetch failed. Item-processing failures never set one.
+ * set after a poll failed. Item-processing failures never set one.
  */
 export function isPollBackedOff(providerConfig: unknown, now: number): boolean {
   const value = toRecord(providerConfig)[POLL_BACKOFF_UNTIL_KEY]
@@ -43,33 +46,64 @@ export function isPollBackedOff(providerConfig: unknown, now: number): boolean {
 }
 
 /**
- * Stops a poller's batch when execution admission refused an item for a reason
- * that holds until a person acts (`lib/core/admission/rejection`). Thrown from
- * inside the item's idempotency callback, so the refused item is not recorded as
- * processed. A poller rethrows it out of its batch only while no item in the
- * batch has completed, then returns `skipped` without advancing its cursor or
- * counting a failure. Once an item has completed, the refusal is handled as an
- * ordinary item failure, so the poller saves the completed work exactly as before.
+ * Stops a poller's batch when execution admission refused an item. The refusal
+ * says nothing about the item, so it must be delivered once admission lets it
+ * through. Thrown from inside the item's idempotency callback, so the refused
+ * item is not recorded as processed; the poller returns `skipped` without
+ * counting a failure. `clearsOnItsOwn` is false for a refusal that holds until a
+ * person acts (`lib/core/admission/rejection`), which can outlast the duplicate
+ * checks of items completed before it.
  */
 export class PollAdmissionRefusedError extends Error {
-  constructor(result: Pick<PolledWebhookEventResult, 'statusCode' | 'error'>) {
+  readonly clearsOnItsOwn: boolean
+
+  constructor(
+    result: Pick<PolledWebhookEventResult, 'statusCode' | 'error'>,
+    clearsOnItsOwn: boolean
+  ) {
     super(`Execution admission refused (${result.statusCode}): ${result.error}`)
     this.name = 'PollAdmissionRefusedError'
+    this.clearsOnItsOwn = clearsOnItsOwn
   }
 }
 
-/** Throws {@link PollAdmissionRefusedError} when a polled event was refused deterministically. */
+/**
+ * Throws {@link PollAdmissionRefusedError} when execution admission refused a polled event: for a
+ * reason that holds until a person acts, or for capacity that frees up on its own (a refusal
+ * marked `retryable`, or base-charge headroom held by runs in flight).
+ */
 export function throwIfAdmissionRefused(result: PolledWebhookEventResult): void {
-  if (getDeterministicAdmissionRejectionCode(result)) throw new PollAdmissionRefusedError(result)
+  if (getDeterministicAdmissionRejectionCode(result) !== undefined) {
+    throw new PollAdmissionRefusedError(result, false)
+  }
+  const clearsOnItsOwn =
+    result.retryable === true ||
+    (result.statusCode !== undefined &&
+      isReservationHeadroomDenial({ statusCode: result.statusCode, code: result.code }))
+  if (clearsOnItsOwn) throw new PollAdmissionRefusedError(result, true)
 }
 
 /**
  * Whether a poll stopped by `error` is stopped by something that is not the webhook's fault: an
  * execution admission refusal ({@link PollAdmissionRefusedError}) or an outage of Sim's own egress
- * route. A poller rethrows it out of its batch while no item has completed, as it does a refusal.
+ * route.
  */
 export function isUncountedPollFailure(error: unknown): boolean {
   return error instanceof PollAdmissionRefusedError || isUnavailableFailure(error)
+}
+
+/**
+ * Whether a poller whose cursor moves past what it fetched should stop its batch on `error` even
+ * after earlier items completed, leaving its cursor for the next poll. Only for a stop that clears
+ * within minutes: the completed items' duplicate checks then still hold when the next poll fetches
+ * them again. A refusal that holds until a person acts can outlast those checks, so after a
+ * completed item it is counted as an item failure instead.
+ */
+export function holdsCursorPastCompletedItems(error: unknown): boolean {
+  return (
+    isUnavailableFailure(error) ||
+    (error instanceof PollAdmissionRefusedError && error.clearsOnItsOwn)
+  )
 }
 
 /**
@@ -125,14 +159,16 @@ export function clearPollBackoff(providerConfig: unknown): Record<string, undefi
 }
 
 /**
- * Records a poll whose source fetch failed: logs it once (a source's own 4xx at
+ * Records a failed poll (its source fetch, or the credential it needed): logs it once (a source's own 4xx at
  * `warn`, anything else at `error`) and counts the failure. The next fetch waits
  * about 2^(n-1) minutes after n consecutive source failures, capped at an hour and
  * measured from the failed poll's start so a slow poll does not also cost the next
  * tick, or longer when the source's `Retry-After`, counted from its answer, asks.
  * Skipped polls do not count toward `MAX_CONSECUTIVE_FAILURES`, so a source failing
  * nonstop reaches the auto-disable after roughly four days instead of 100 minutes. An
- * outage of Sim's own egress route backs off the same way but never counts.
+ * outage of Sim's own egress route backs off the same way but never counts. A credential
+ * the provider revoked turns the webhook off at once: only its owner reconnecting can
+ * restore it, so retrying for days would only delay telling them.
  */
 export async function recordPollSourceFailure(
   webhookData: Pick<WebhookRecord, 'id' | 'providerConfig'>,
@@ -141,6 +177,11 @@ export async function recordPollSourceFailure(
   message: string,
   logger: Logger
 ): Promise<void> {
+  if (error instanceof CredentialRevokedError) {
+    logger.warn(message, { error: error.message })
+    await disableWebhookForRevokedCredential(webhookData.id, logger)
+    return
+  }
   const retryAfterMs = error instanceof PollFetchError ? error.retryAfterMs : null
   if (error instanceof PollFetchError && error.status >= 400 && error.status < 500) {
     logger.warn(message, {
@@ -171,11 +212,32 @@ export async function recordPollSourceFailure(
 }
 
 /**
+ * Turns off a webhook whose credential the provider revoked, and tells its owner and the
+ * workspace admins. Only the update that actually turns it off notifies.
+ */
+async function disableWebhookForRevokedCredential(webhookId: string, logger: Logger) {
+  try {
+    const now = new Date()
+    const [disabled] = await db
+      .update(webhook)
+      .set({ isActive: false, lastFailedAt: now, updatedAt: now })
+      .where(and(eq(webhook.id, webhookId), eq(webhook.isActive, true)))
+      .returning({ id: webhook.id })
+    if (!disabled) return
+    logger.warn('Webhook auto-disabled after its credential was revoked', { webhookId })
+    await notifyWebhookAutoDisabled({ webhookId, reason: 'credential_revoked' })
+  } catch (err) {
+    logger.error('Failed to disable webhook with a revoked credential', { webhookId, error: err })
+  }
+}
+
+/**
  * Increment the webhook's failure count, auto-disabling it once the count
  * reaches MAX_CONSECUTIVE_FAILURES. One statement, so an enable that resets the
  * count concurrently is never followed by a disable decided on the old count.
  * The locked `prior` read reports whether this update is the one that disabled
- * the webhook, so a failure on an already-disabled webhook logs nothing.
+ * the webhook, so a failure on an already-disabled webhook neither logs nor
+ * notifies anyone.
  */
 export async function markWebhookFailed(webhookId: string, logger: Logger): Promise<void> {
   try {
@@ -204,23 +266,37 @@ export async function markWebhookFailed(webhookId: string, logger: Logger): Prom
         webhookId,
         consecutiveFailures: MAX_CONSECUTIVE_FAILURES,
       })
+      await notifyWebhookAutoDisabled({
+        webhookId,
+        reason: 'consecutive_failures',
+        failedCount: MAX_CONSECUTIVE_FAILURES,
+      })
     }
   } catch (err) {
     logger.error('Failed to mark webhook as failed', { webhookId, error: err })
   }
 }
 
-/** Reset the webhook's failure count on successful poll. */
+/**
+ * Resets the webhook's failure count on a successful poll, and drops any source
+ * backoff {@link recordPollSourceFailure} left, so the next failure starts over.
+ */
 export async function markWebhookSuccess(webhookId: string, logger: Logger): Promise<void> {
   try {
+    /** Only an object config can hold a backoff. */
+    const backoffRecorded = sql`(jsonb_typeof(${webhook.providerConfig}::jsonb) = 'object' AND ${webhook.providerConfig}::jsonb ? ${POLL_SOURCE_FAILURES_KEY}::text)`
     await db
       .update(webhook)
       .set({
         failedCount: 0,
+        providerConfig: sql`CASE WHEN ${backoffRecorded} THEN (${webhook.providerConfig}::jsonb - ${POLL_SOURCE_FAILURES_KEY}::text - ${POLL_BACKOFF_UNTIL_KEY}::text)::json ELSE ${webhook.providerConfig} END`,
         updatedAt: new Date(),
       })
       .where(
-        and(eq(webhook.id, webhookId), or(isNull(webhook.failedCount), ne(webhook.failedCount, 0)))
+        and(
+          eq(webhook.id, webhookId),
+          or(isNull(webhook.failedCount), ne(webhook.failedCount, 0), backoffRecorded)
+        )
       )
   } catch (err) {
     logger.error('Failed to mark webhook as successful', { webhookId, error: err })
@@ -390,7 +466,14 @@ export async function resolveOAuthCredential(
       throw new Error(`Credential ${credentialId} not found for webhook ${webhookData.id}`)
     }
     const ownerUserId = rows[0].userId
-    accessToken = await refreshAccessTokenIfNeeded(resolved.accountId, ownerUserId, requestId)
+    accessToken = await refreshAccessTokenIfNeeded(
+      resolved.accountId,
+      ownerUserId,
+      requestId,
+      undefined,
+      undefined,
+      { throwIfRevoked: true }
+    )
   } else if (userId) {
     accessToken = await getOAuthToken(userId, oauthProvider)
   }

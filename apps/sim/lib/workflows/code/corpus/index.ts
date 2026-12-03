@@ -5,5 +5,6 @@ export {
   generateDroppedEdgeCorpus,
   generateReapplyCorpus,
   generateRegistryCorpus,
+  generateStoredUploadCorpus,
 } from './generate'
 export { CORPUS_TEXT, CORPUS_TEXT_MARKERS } from './values'

@@ -1,15 +1,19 @@
 ---
 title: Security
-description: Find session controls and configured outbound IP addresses
+description: Require two-factor authentication, manage session controls, and find configured outbound IP addresses
 ---
 
-Organization owners and admins open **Settings → Organization → Security** to manage session policies and view outbound IP addresses. On Sim Cloud, this page requires an Enterprise organization.
+Organization owners and admins open **Settings → Organization → Security** to require two-factor authentication, manage session policies, and view outbound IP addresses. On Sim Cloud, this page requires an Enterprise organization.
 
 ## Session policies
 
 Set session lifetime and idle limits, or use **Sign out all members** to revoke member sessions except your current session. This action does not revoke API keys.
 
 See [Session policies](/platform/enterprise/session-policies) for setup, defaults, limits, and enforcement.
+
+## Two-factor authentication
+
+Turn on **Require two-factor authentication** to make every member use an authenticator app. Members without 2FA are signed out and set it up at their next sign-in. See [Two-factor authentication](/platform/two-factor-authentication).
 
 ## Outbound IP addresses
 

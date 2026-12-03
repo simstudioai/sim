@@ -714,7 +714,8 @@ export const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] 
     docsLink: 'https://docs.sim.ai/platform/enterprise/security',
     unified: {
       id: 'security',
-      description: 'Manage session policies and view outbound IP addresses.',
+      description:
+        'Require two-factor authentication, manage session policies, and view outbound IP addresses.',
       group: 'organization',
       order: 8,
       requiresHosted: true,

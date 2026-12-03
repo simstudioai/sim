@@ -1,11 +1,12 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AuthStack } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { normalizeEmail } from '@sim/utils/string'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor/utils'
 import { requestJson } from '@/lib/api/client/request'
 import { forgetPasswordContract } from '@/lib/api/contracts'
 import { client } from '@/lib/auth/client'
@@ -96,6 +97,18 @@ export default function LoginPage({
   const searchParams = useSearchParams()
   useCaptureWhenReady('login_page_viewed', {})
   const [isLoading, setIsLoading] = useState(false)
+
+  /**
+   * A sign-in that leaves for the two-factor page keeps the form busy, and Back can restore this
+   * page from the back-forward cache in that state; a restored page starts idle again.
+   */
+  useEffect(() => {
+    const resetOnRestore = (event: PageTransitionEvent) => {
+      if (event.persisted) setIsLoading(false)
+    }
+    window.addEventListener('pageshow', resetOnRestore)
+    return () => window.removeEventListener('pageshow', resetOnRestore)
+  }, [])
   const [password, setPassword] = useState('')
   const [passwordErrors, setPasswordErrors] = useState<string[]>([])
   const [showValidationError, setShowValidationError] = useState(false)
@@ -180,6 +193,8 @@ export default function LoginPage({
       return
     }
 
+    /** Set when the page is leaving, so the button stays busy until the next document loads. */
+    let navigatingAway = false
     try {
       const safeCallbackUrl = callbackUrl
       let errorHandled = false
@@ -274,6 +289,13 @@ export default function LoginPage({
       // Clear reset success message on successful login
       setResetSuccessMessage(null)
 
+      const twoFactorChallenge = readTwoFactorChallenge(result.data)
+      if (twoFactorChallenge) {
+        navigatingAway = true
+        window.location.href = buildTwoFactorPagePath(safeCallbackUrl, twoFactorChallenge)
+        return
+      }
+
       /** Fallback when better-auth does not redirect: a document navigation, like signup's, so the workspace shell initializes its own theme store. */
       window.location.href = safeCallbackUrl
     } catch (err: any) {
@@ -284,7 +306,7 @@ export default function LoginPage({
 
       logger.error('Uncaught login error:', err)
     } finally {
-      setIsLoading(false)
+      if (!navigatingAway) setIsLoading(false)
     }
   }
 

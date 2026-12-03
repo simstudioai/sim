@@ -1,3 +1,4 @@
+import { OutboundAdmissionError } from '@/lib/core/network/admission'
 import {
   type PinnedConnectionPool,
   secureFetchWithValidation,
@@ -125,6 +126,16 @@ export function createNativeClient(input: {
             : {}),
           acceptCompressed: true,
           connectionPool: input.pool,
+        }).catch((error: unknown) => {
+          if (error instanceof OutboundAdmissionError)
+            throw new NativeSearchError(
+              error.status === 429 ? 'rate_limited' : 'unavailable',
+              error.message,
+              Math.ceil(error.retryAfterMs / 1000),
+              error.status,
+              'outbound_admission'
+            )
+          throw error
         })
         record({ httpStatus: response.status })
         if (!response.ok) {

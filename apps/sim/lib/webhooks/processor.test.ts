@@ -517,6 +517,38 @@ describe('deterministic admission rejections', () => {
       code: ADMISSION_REJECTION_CODE.USAGE_LIMIT_EXCEEDED,
     })
   })
+
+  it.each([
+    {
+      refusal: 'headroom held by runs in flight',
+      error: {
+        message: 'This billing account has no guaranteed base-charge headroom.',
+        statusCode: 402,
+        code: ADMISSION_ERROR_CODE.RESERVATION_PAYER_HEADROOM,
+        retryable: false,
+      },
+    },
+    {
+      refusal: 'an unreadable usage ledger',
+      error: { message: 'Usage limit check unavailable', statusCode: 402, retryable: true },
+    },
+  ])('hands a poller the code and retry verdict of $refusal', async ({ error }) => {
+    mockPreprocessExecution.mockResolvedValueOnce({ success: false, error })
+
+    const result = await processPolledWebhookEvent(
+      makeWebhookRecord({ provider: 'gmail' }),
+      makeWorkflowRecord({}),
+      { email: {} },
+      'request-1'
+    )
+
+    expect(result).toMatchObject({
+      success: false,
+      statusCode: error.statusCode,
+      retryable: error.retryable,
+      ...('code' in error ? { code: error.code } : {}),
+    })
+  })
 })
 
 describe('webhook processor execution identity', () => {

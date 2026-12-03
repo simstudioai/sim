@@ -1,5 +1,9 @@
 import { createLogger } from '@sim/logger'
 import { normalizeEmail } from '@sim/utils/string'
+import {
+  createPinnedConnectionPool,
+  type PinnedConnectionPool,
+} from '@/lib/core/security/input-validation.server'
 import { groupToken, sortAccessTokens, userToken } from '@/lib/knowledge/access/tokens'
 import { secureFetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
@@ -73,7 +77,8 @@ export async function validateGitLabGroupToken(
   token: string,
   config: Record<string, unknown>,
   mode: 'csv' | 'administrator',
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  connectionPool?: PinnedConnectionPool
 ): Promise<Pick<GitLabGroupScope, 'host' | 'group'>> {
   const host = normalizeGitLabHost(config.host)
   const requested = typeof config.group === 'string' ? config.group.trim() : ''
@@ -83,7 +88,14 @@ export async function validateGitLabGroupToken(
     throw new Error('Invalid GitLab subgroup setting')
   const encodedGroup = encodeGitLabResourceId(requested)
   const base = `https://${host}/api/v4`
-  const viewer = await read<GitLabPermissionUser>(`${base}/user`, token, 'account', true, signal)
+  const viewer = await read<GitLabPermissionUser>(
+    `${base}/user`,
+    token,
+    'account',
+    true,
+    signal,
+    connectionPool
+  )
   if (
     viewer.state !== 'active' ||
     viewer.locked === true ||
@@ -100,7 +112,8 @@ export async function validateGitLabGroupToken(
     token,
     'group',
     true,
-    signal
+    signal,
+    connectionPool
   )
   if (
     !Number.isSafeInteger(record.id) ||
@@ -126,8 +139,15 @@ export async function discoverGitLabGroup(
 ): Promise<GitLabGroupScope> {
   const deadline = AbortSignal.timeout(5 * 60 * 1000)
   const discoverySignal = signal ? AbortSignal.any([signal, deadline]) : deadline
+  const connectionPool = createPinnedConnectionPool()
   try {
-    const { host, group } = await validateGitLabGroupToken(token, config, mode, discoverySignal)
+    const { host, group } = await validateGitLabGroupToken(
+      token,
+      config,
+      mode,
+      discoverySignal,
+      connectionPool
+    )
     const base = `https://${host}/api/v4`
     const projects: GitLabGroupScope['projects'] = []
     const ids = new Set<number>()
@@ -137,7 +157,8 @@ export async function discoverGitLabGroup(
       `${base}/groups/${group.id}/projects?with_shared=false&include_subgroups=${group.includeSubgroups}&simple=true&order_by=id&sort=asc`,
       token,
       discoverySignal,
-      GITLAB_GROUP_MAX_PROJECTS
+      GITLAB_GROUP_MAX_PROJECTS,
+      connectionPool
     )) {
       for (const row of rows) {
         if (
@@ -171,6 +192,8 @@ export async function discoverGitLabGroup(
         'GitLab group discovery exceeded five minutes. Retry or choose a narrower group.'
       )
     throw error
+  } finally {
+    connectionPool.destroy()
   }
 }
 
@@ -230,13 +253,15 @@ async function read<T>(
   token: string,
   operation: 'account' | 'project' | 'group',
   validating = false,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  connectionPool?: PinnedConnectionPool
 ): Promise<T> {
   const response = await secureFetchWithRetry(
     url,
     {
       profile: 'configuredEndpoint',
       signal,
+      connectionPool,
       headers: { 'PRIVATE-TOKEN': token, Accept: 'application/json' },
     },
     { ...(validating ? VALIDATE_RETRY_OPTIONS : {}), maxResponseBytes: MAX_RESPONSE_BYTES, signal }
@@ -309,7 +334,8 @@ async function* listPages<T>(
   url: string,
   token: string,
   signal?: AbortSignal,
-  maxItems?: number
+  maxItems?: number,
+  connectionPool?: PinnedConnectionPool
 ): AsyncGenerator<T[]> {
   const initial = new URL(url)
   initial.searchParams.set('per_page', String(PAGE_SIZE))
@@ -329,6 +355,7 @@ async function* listPages<T>(
       {
         profile: 'configuredEndpoint',
         signal,
+        connectionPool,
         headers: { 'PRIVATE-TOKEN': token, Accept: 'application/json' },
       },
       { maxResponseBytes: MAX_RESPONSE_BYTES, signal }

@@ -10,9 +10,13 @@ import {
   type PollWebhookContext,
 } from '@/lib/webhooks/polling/types'
 import {
+  holdsCursorPastCompletedItems,
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
+  PollFetchError,
+  readPollRetryAfterMs,
+  recordPollSourceFailure,
   resolveOAuthCredential,
   skipUncountedPollFailure,
   throwIfAdmissionRefused,
@@ -78,6 +82,7 @@ export const gmailPollingHandler: PollingProviderHandler = {
   async pollWebhook(ctx: PollWebhookContext): Promise<PollOutcome> {
     const { webhookData, workflowData, requestId, logger } = ctx
     const webhookId = webhookData.id
+    const pollStartedAt = Date.now()
 
     try {
       const accessToken = await resolveOAuthCredential(webhookData, 'google-email', requestId)
@@ -127,8 +132,13 @@ export const gmailPollingHandler: PollingProviderHandler = {
     } catch (error) {
       const skipped = skipUncountedPollFailure(error, logger, webhookId)
       if (skipped) return skipped
-      logger.error(`Error processing Gmail webhook ${webhookId}:`, error)
-      await markWebhookFailed(webhookId, logger)
+      await recordPollSourceFailure(
+        webhookData,
+        pollStartedAt,
+        error,
+        `Error processing Gmail webhook ${webhookId}:`,
+        logger
+      )
       return 'failure'
     }
   },
@@ -173,8 +183,10 @@ async function fetchNewEmails(accessToken: string, config: GmailWebhookConfig, l
           })
 
           if (status === 403 || status === 429) {
-            throw new Error(
-              `Gmail API error ${status} — skipping to retry next poll cycle: ${JSON.stringify(errorData)}`
+            throw new PollFetchError(
+              `Gmail API error ${status}: ${JSON.stringify(errorData)}`,
+              status,
+              readPollRetryAfterMs(historyResponse.headers.get('retry-after'), '')
             )
           }
 
@@ -308,8 +320,10 @@ async function searchEmails(accessToken: string, config: GmailWebhookConfig, log
         query,
         error: errorData,
       })
-      throw new Error(
-        `Gmail API error: ${searchResponse.status} ${searchResponse.statusText} - ${JSON.stringify(errorData)}`
+      throw new PollFetchError(
+        `Gmail API error: ${searchResponse.status} ${searchResponse.statusText} - ${JSON.stringify(errorData)}`,
+        searchResponse.status,
+        readPollRetryAfterMs(searchResponse.headers.get('retry-after'), '')
       )
     }
 
@@ -568,9 +582,7 @@ async function processEmails(
       logger.info(`Successfully processed email ${email.id} for webhook ${webhookData.id}`)
       processedCount++
     } catch (error) {
-      // An outage leaves the cursor where it is even after earlier emails succeeded; those
-      // emails already saved their duplicate checks, so the next poll skips them.
-      if (isUnavailableFailure(error)) throw error
+      if (holdsCursorPastCompletedItems(error)) throw error
       if (isUncountedPollFailure(error) && processedCount === 0) throw error
       const errorMessage = getErrorMessage(error, 'Unknown error')
       logger.error(`Error processing email ${email.id}:`, errorMessage)

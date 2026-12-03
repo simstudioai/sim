@@ -24,6 +24,7 @@ import {
   genericOAuth,
   oneTimeToken,
   organization,
+  twoFactor,
 } from 'better-auth/plugins'
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import { headers } from 'next/headers'
@@ -46,6 +47,7 @@ import {
   applyRegistrationGate,
   getRequestedSignInProviderId,
   isSignInProviderAllowed,
+  TWO_FACTOR_ISSUER,
 } from '@/lib/auth/constants'
 import { getAuthDatabase } from '@/lib/auth/database-context'
 import { refuseDisposableAccountEmail } from '@/lib/auth/disposable-email-gate'
@@ -69,7 +71,7 @@ import {
   SIM_CLI_CLIENT_ID,
 } from '@/lib/auth/oauth-provider'
 import { bindOAuthIssuedResource, oauthResourcePlugin } from '@/lib/auth/oauth-resource'
-import { getSessionCookieCacheVersion } from '@/lib/auth/security-policy'
+import { getMemberOrganizationId, getSessionCookieCacheVersion } from '@/lib/auth/security-policy'
 import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
@@ -78,6 +80,12 @@ import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
 import { refuseSsoCallbackEmailOutsideProviderDomain } from '@/lib/auth/sso/callback-email-domain'
 import { isSsoCallbackPath, resolveSsoCallbackProviderId } from '@/lib/auth/sso/callback-provider'
 import { configuredSsoPlugin } from '@/lib/auth/sso/plugin'
+import { pendingSecondFactor, twoFactorGuardPlugin } from '@/lib/auth/two-factor/guard'
+import {
+  getTwoFactorState,
+  isTwoFactorRequiredForOrganization,
+  needsTwoFactorSetup,
+} from '@/lib/auth/two-factor/policy'
 import {
   assertPersonalCheckoutAllowed,
   assertSelfServeCheckoutRequest,
@@ -339,6 +347,13 @@ export const auth = betterAuth({
     ...additionalTrustedOrigins,
   ].filter(Boolean),
   database: (options: BetterAuthOptions) => createSimAuthAdapter(options),
+  /**
+   * The two-factor plugin's endpoints Sim does not use. Reading back the authenticator URI needs
+   * only a session for users without a password, so a stolen session could copy the secret; the
+   * emailed-code factor is not offered, because a code sent to the inbox that also resets the
+   * password is not a second factor.
+   */
+  disabledPaths: ['/two-factor/get-totp-uri', '/two-factor/send-otp', '/two-factor/verify-otp'],
   session: {
     cookieCache: {
       enabled: true,
@@ -1302,9 +1317,15 @@ export const auth = betterAuth({
           returned: ctx.context.returned,
           request: ctx.request ?? (ctx.headers ? { headers: ctx.headers } : undefined),
         })
+        /**
+         * A sign-in that still owes a second factor has not happened yet: the guard plugin, which
+         * runs after this hook, replaces its session with a challenge. The login is recorded when
+         * the code is proven (see `recordTwoFactorAudit`).
+         */
+        const awaitingSecondFactor = (await pendingSecondFactor(ctx)) !== null
         return recordAuthenticationAudit({
           path: ctx.path,
-          userId: ctx.context.newSession?.user?.id,
+          userId: awaitingSecondFactor ? undefined : ctx.context.newSession?.user?.id,
           email: ctx.body?.email,
           logoutUserId: auditContext.authenticationAuditLogoutUserId,
           providerId: admittedSsoProviderId ?? ctx.params?.providerId ?? ctx.params?.id,
@@ -1440,6 +1461,17 @@ export const auth = betterAuth({
         ]
       : []),
     admin(),
+    /**
+     * Before `oauthProvider`, whose after hook resumes an MCP authorization on a fresh sign-in:
+     * a challenged sign-in clears the new session, so nothing resumes until the code is proven.
+     * Users without a password (Google, GitHub, SSO) can enroll too; changing an existing
+     * enrollment needs a current code instead (see `twoFactorGuardPlugin`).
+     */
+    twoFactor({
+      issuer: TWO_FACTOR_ISSUER,
+      allowPasswordless: true,
+    }),
+    twoFactorGuardPlugin(),
     oneTimeToken({
       /**
        * Minutes, and deliberately close to zero. A one-time token redeems through
@@ -1998,10 +2030,59 @@ async function getSessionImpl() {
 
   const hdrs = await headers()
   return recordSessionAuth(
-    await auth.api.getSession({
-      headers: hdrs,
-    })
+    await enforceTwoFactorRequirement(
+      await auth.api.getSession({
+        headers: hdrs,
+      })
+    )
   )
+}
+
+type ResolvedSession = Awaited<ReturnType<typeof auth.api.getSession>>
+
+/**
+ * Ends a session whose user's organization requires two-factor authentication they have not set
+ * up. Sign-in already refuses such a session, so this catches the ones that predate the
+ * requirement or the membership: someone who joined, or whose organization turned the requirement
+ * on, while signed in. Revoking rather than only hiding it means the session also stops working on
+ * Better Auth's own endpoints; the app's stale-session recovery then sends them to sign in, where
+ * they are asked to enroll. Every server read of the current session goes through this — `getSession`
+ * and the desktop pages that read the session directly to bypass the cookie cache.
+ */
+export async function enforceTwoFactorRequirement(
+  session: ResolvedSession
+): Promise<ResolvedSession> {
+  if (!session?.user?.id) return session
+  /** Better Auth's inferred session type omits plugin fields; read them untyped. */
+  const user: Record<string, unknown> = session.user
+  const current: Record<string, unknown> = session.session
+  if (user.twoFactorEnabled === true) return session
+  /** Platform-admin impersonation stays available for supporting a member who cannot enroll. */
+  if (current.impersonatedBy) return session
+  const organizationId = await getMemberOrganizationId(session.user.id)
+  try {
+    if (!(await isTwoFactorRequiredForOrganization(organizationId))) return session
+    /** The cookie cache may predate an enrollment; only a fresh read can condemn the session. */
+    if (!needsTwoFactorSetup(await getTwoFactorState(session.user.id))) return session
+  } catch (error) {
+    /**
+     * Fails closed for this request only: a member whose requirement cannot be read is treated as
+     * signed out, without revoking a session that may well be compliant.
+     */
+    logger.error('Could not check the organization two-factor requirement', {
+      userId: session.user.id,
+      organizationId,
+      error,
+    })
+    return null
+  }
+
+  logger.warn('Revoking a session that does not meet its organization two-factor requirement', {
+    userId: session.user.id,
+    organizationId,
+  })
+  await db.delete(schema.session).where(eq(schema.session.id, session.session.id))
+  return null
 }
 
 /**

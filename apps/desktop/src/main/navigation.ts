@@ -51,6 +51,7 @@ const AUTH_SURFACE_PREFIXES: readonly string[] = [
   '/sso',
   '/reset-password',
   '/verify',
+  '/two-factor',
   '/desktop/auth',
 ]
 

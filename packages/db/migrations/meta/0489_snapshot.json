@@ -1,5 +1,5 @@
 {
-  "id": "c545d68d-eef3-405a-89ea-36781560bffd",
+  "id": "32dff090-1cd7-4284-8167-19869fa46e89",
   "prevId": "71fe2561-72db-41f3-a89e-d44b1520cbce",
   "version": "7",
   "dialect": "postgresql",
@@ -5733,131 +5733,6 @@
         "credential_group_enrollment_invitation_token_hash_length_check": {
           "name": "credential_group_enrollment_invitation_token_hash_length_check",
           "value": "length(\"credential_group_enrollment\".\"invitation_token_hash\") = 64"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.credential_group_enrollment_link": {
-      "name": "credential_group_enrollment_link",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "enrollment_id": {
-          "name": "enrollment_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "purpose": {
-          "name": "purpose",
-          "type": "credential_group_enrollment_link_purpose",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "option_id": {
-          "name": "option_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "credential_group_enrollment_link_token_hash_unique": {
-          "name": "credential_group_enrollment_link_token_hash_unique",
-          "columns": [
-            {
-              "expression": "token_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "credential_group_enrollment_link_enrollment_id_idx": {
-          "name": "credential_group_enrollment_link_enrollment_id_idx",
-          "columns": [
-            {
-              "expression": "enrollment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "credential_group_enrollment_link_session_expires_at_idx": {
-          "name": "credential_group_enrollment_link_session_expires_at_idx",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"credential_group_enrollment_link\".\"purpose\" in ('self', 'connect')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "credential_group_enrollment_link_enrollment_id_credential_group_enrollment_id_fk": {
-          "name": "credential_group_enrollment_link_enrollment_id_credential_group_enrollment_id_fk",
-          "tableFrom": "credential_group_enrollment_link",
-          "tableTo": "credential_group_enrollment",
-          "columnsFrom": ["enrollment_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "credential_group_enrollment_link_token_hash_length_check": {
-          "name": "credential_group_enrollment_link_token_hash_length_check",
-          "value": "length(\"credential_group_enrollment_link\".\"token_hash\") = 64"
         }
       },
       "isRLSEnabled": false
@@ -16955,6 +16830,13 @@
           "notNull": true,
           "default": false
         },
+        "require_two_factor": {
+          "name": "require_two_factor",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "data_retention_settings": {
           "name": "data_retention_settings",
           "type": "json",
@@ -25240,6 +25122,96 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.two_factor": {
+      "name": "two_factor",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "secret": {
+          "name": "secret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "backup_codes": {
+          "name": "backup_codes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verified": {
+          "name": "verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "failed_verification_count": {
+          "name": "failed_verification_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "locked_until": {
+          "name": "locked_until",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "two_factor_user_id_idx": {
+          "name": "two_factor_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "two_factor_user_id_user_id_fk": {
+          "name": "two_factor_user_id_user_id_fk",
+          "tableFrom": "two_factor",
+          "tableTo": "user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.upload_session": {
       "name": "upload_session",
       "schema": "",
@@ -25972,6 +25944,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "two_factor_enabled": {
+          "name": "two_factor_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -34573,11 +34552,6 @@
       "name": "copilot_tool_permission_decision",
       "schema": "public",
       "values": ["allow", "allow_chat", "always_allow", "skip"]
-    },
-    "public.credential_group_enrollment_link_purpose": {
-      "name": "credential_group_enrollment_link_purpose",
-      "schema": "public",
-      "values": ["email", "self", "connect"]
     },
     "public.credential_group_enrollment_status": {
       "name": "credential_group_enrollment_status",

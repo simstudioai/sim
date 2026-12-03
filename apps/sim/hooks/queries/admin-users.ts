@@ -214,6 +214,25 @@ export function useSendPasswordReset() {
   })
 }
 
+/**
+ * Removes a user's two-factor enrollment and signs them out, for someone who lost both their
+ * authenticator and their backup codes. The user row changes, so the list is refetched.
+ */
+export function useResetUserTwoFactor() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ userId }: { userId: string; email: string }) => {
+      const result = await client.admin.resetTwoFactor({ userId })
+      if (result.error) throw new Error(result.error.message ?? 'Could not reset two-factor')
+      return result.data
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: adminUserKeys.lists() }),
+    onError: (err) => {
+      logger.error('Failed to reset two-factor authentication', err)
+    },
+  })
+}
+
 export function useSetUserRole() {
   const queryClient = useQueryClient()
   return useMutation({

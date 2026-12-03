@@ -12,7 +12,7 @@ import {
 } from '../agent-tools'
 import { toolModeOverrides } from '../canonicalize/modes'
 import { builderPins, buildFieldIndex, paramAliases, typedForBuilder } from '../catalog/surface'
-import type { BlockCatalog, CatalogBlock, CatalogBuilder } from '../catalog/types'
+import type { BlockCatalog, CatalogBlock, CatalogBuilder, CatalogSubBlock } from '../catalog/types'
 import { catalogBlock, catalogBuildersOfType, declarationsOf } from '../catalog/view'
 import { diagnostic } from '../diagnostics/factory'
 import { isJson } from '../lock'
@@ -26,7 +26,13 @@ import {
 } from '../model'
 import { getOwn } from '../records'
 import { CUSTOM_TOOL_TYPE, hasToolForm } from '../sdk'
-import { holdsDetectedSecret, holdsSecret, isLiteralSecret, literalSecretFinding } from '../secrets'
+import {
+  holdsDetectedSecret,
+  holdsSecret,
+  isLiteralSecret,
+  literalSecretFinding,
+  type SecretField,
+} from '../secrets'
 import type { PrintContext } from './context'
 import { printKey } from './strings'
 import { arrayExpr, type Expr, objectExpr, type Property } from './syntax'
@@ -137,7 +143,7 @@ function mcpToolCall(ctx: PrintContext, block: CanonicalBlock, form: McpToolForm
         args.map(([name, value]) => ({
           key: printKey(name),
           value: holdsDetectedSecret(value)
-            ? storedSecret(ctx, block, name, false)
+            ? storedSecret(ctx, block, name, { password: false })
             : ctx.values.value(value, nested),
         }))
       ),
@@ -216,7 +222,10 @@ export function printTools(
         return {
           key: printKey(aliases.get(id) ?? id),
           value: holdsSecret(sb, value)
-            ? storedSecret(ctx, block, aliases.get(id) ?? id, sb?.password === true)
+            ? storedSecret(ctx, block, aliases.get(id) ?? id, {
+                password: sb?.password === true,
+                valueKind: sb?.valueKind,
+              })
             : sb
               ? ctx.values.field(value, { ...nested, subBlock: sb })
               : ctx.values.value(value, nested),
@@ -286,8 +295,8 @@ function toolParamsTyped(
 }
 
 /**
- * `raw(tool)`: the tool verbatim, except that a password param holding literal text prints as
- * `stored()`, as it does through a builder. A param spelled like an alias is a password when the
+ * `raw(tool)`: the tool verbatim, except that a param holding a secret prints as `stored()`, as it
+ * does through a builder. A param spelled like an alias is a password when the
  * param the alias names is one.
  */
 function rawToolCall(
@@ -297,15 +306,15 @@ function rawToolCall(
   declared: CatalogBlock | undefined,
   aliases: ReadonlyMap<string, string>
 ): Expr {
-  const passwordIds = new Set<string>()
+  const fields = new Map<string, CatalogSubBlock>()
   for (const subBlock of declared?.subBlocks ?? []) {
-    if (!subBlock.password) continue
-    passwordIds.add(subBlock.id)
-    const alias = aliases.get(subBlock.id)
-    if (alias !== undefined) passwordIds.add(alias)
+    for (const key of [subBlock.id, aliases.get(subBlock.id)]) {
+      // A password field keeps its name when another field shares it.
+      if (key !== undefined && !fields.get(key)?.password) fields.set(key, subBlock)
+    }
   }
   const secret = (id: string, value: Value) =>
-    passwordIds.has(id) ? isLiteralSecret(value) : holdsDetectedSecret(value)
+    fields.get(id)?.password ? isLiteralSecret(value) : holdsDetectedSecret(value)
   const json = asToolJson(tool, tool)
   if (!isPlainRecord(json) || !Object.entries(tool.params).some(([id, v]) => secret(id, v))) {
     return ctx.values.raw(json)
@@ -314,7 +323,10 @@ function rawToolCall(
     Object.entries(tool.params).map(([id, value]) => ({
       key: printKey(id),
       value: secret(id, value)
-        ? storedSecret(ctx, block, id, passwordIds.has(id))
+        ? storedSecret(ctx, block, id, {
+            password: fields.get(id)?.password === true,
+            valueKind: fields.get(id)?.valueKind,
+          })
         : ctx.values.json(asToolJson(tool, value)),
     }))
   )
@@ -340,16 +352,16 @@ function modesExpr(ctx: PrintContext, modes: Record<string, ParamMode>): Expr {
 }
 
 /**
- * `stored()` for a password field holding literal text (`isLiteralSecret`), which keeps the
- * secret out of source, with the `W_LITERAL_SECRET` warning that it is stored as text.
+ * `stored()` for a param holding a secret, which keeps the secret out of source, with the
+ * `W_LITERAL_SECRET` finding `literalSecretFinding` builds for `field`.
  */
 export function storedSecret(
   ctx: PrintContext,
   block: CanonicalBlock,
   name: string,
-  password = true
+  field: SecretField
 ): Expr {
-  const { message, hint } = literalSecretFinding(name, { password })
+  const { message, hint } = literalSecretFinding(name, field)
   ctx.diagnostics.push(
     diagnostic('W_LITERAL_SECRET', message, { hint, blockKey: block.key, param: name })
   )

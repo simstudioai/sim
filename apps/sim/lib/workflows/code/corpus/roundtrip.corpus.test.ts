@@ -33,7 +33,12 @@ import {
   printWorkflow,
 } from '@sim/workflow-code'
 import { registryCatalog as catalog } from '@/lib/workflows/code/catalog/registry-catalog.test-helpers'
-import { generateDroppedEdgeCorpus, generateReapplyCorpus } from '@/lib/workflows/code/corpus'
+import {
+  generateDroppedEdgeCorpus,
+  generateReapplyCorpus,
+  generateRegistryCorpus,
+  generateStoredUploadCorpus,
+} from '@/lib/workflows/code/corpus'
 import {
   CORPUS_RESOURCES,
   caseSubject,
@@ -48,13 +53,16 @@ import {
   assertNoopIdentity,
   createProofReport,
   executionParity,
+  findDifferences,
   idempotence,
   type OracleResult,
   type ProofProperty,
   reportPathVariable,
 } from '@/lib/workflows/code/corpus/proof'
+import { CORPUS_WORKSPACE_UPLOAD } from '@/lib/workflows/code/corpus/values'
 import { createMaterializeHooks } from '@/lib/workflows/code/materialize-hooks'
 import { hasWorkflowChanged } from '@/lib/workflows/comparison/compare'
+import { workspaceFileSourcePath } from '@/lib/workspace-files/folder-display-path'
 import { Serializer } from '@/serializer'
 import { validateEdges } from '@/stores/workflows/workflow/edge-validation'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
@@ -73,7 +81,16 @@ const hooks = createMaterializeHooks()
 /** Properties that serialize the original, which an unknown block type makes throw. */
 const SERIALIZING_PROPERTIES: ReadonlySet<ProofProperty> = new Set(['P2', 'O2'])
 
-const subjects: ProofSubject[] = corpusSubjects()
+const registryCorpus = generateRegistryCorpus()
+
+/** Upload fields holding a picked workspace file, one per block type and field. */
+const uploadCases = generateStoredUploadCorpus(registryCorpus)
+const uploadSubjects: ProofSubject[] = uploadCases.map(caseSubject)
+
+const subjects: ProofSubject[] = [...corpusSubjects(registryCorpus), ...uploadSubjects]
+
+/** The `file(...)` path of the workspace file the upload subjects pick. */
+const CORPUS_FILE_PATH = workspaceFileSourcePath(CORPUS_WORKSPACE_UPLOAD)
 
 /** Subjects only the re-apply property judges (`generateReapplyCorpus`). */
 const reapplySubjects: ProofSubject[] = generateReapplyCorpus().map(caseSubject)
@@ -392,6 +409,31 @@ describe(`round-trip corpus (${subjects.length} workflows)`, () => {
     },
     corpusBudgetMs(subjects.length, PROPERTY_BUDGET_MS)
   )
+
+  it('writes a picked workspace file back as the object the picker stored', () => {
+    expect(uploadSubjects.map((subject) => subject.id)).toContain(
+      'stored-uploads:agent:attachmentFiles'
+    )
+    const failures: string[] = []
+    uploadCases.forEach(({ upload }, index) => {
+      const subject = uploadSubjects[index]
+      if (!upload) throw new Error(`${subject.id} names no upload field`)
+      if (!sourceRun(subject).printed.files[0].text.includes(`file('${CORPUS_FILE_PATH}')`)) {
+        failures.push(`${subject.id}: not printed as file()`)
+        return
+      }
+      const created = materialized(compiledOrThrow(sourceRun(subject).compiled))
+      const storedBlock = subject.state.blocks[upload.blockId]
+      const createdBlock = Object.values(created.blocks).find(
+        (block) => block.name === storedBlock.name
+      )
+      const stored = storedBlock.subBlocks[upload.subBlockId].value
+      const written = createdBlock?.subBlocks[upload.subBlockId]?.value
+      const differences = findDifferences(stored, written)
+      if (differences.length > 0) failures.push(`${subject.id}: ${JSON.stringify(differences)}`)
+    })
+    expect(failures).toEqual([])
+  })
 
   describe.each(generateDroppedEdgeCorpus())('a stored edge every save drops: $id', (c) => {
     const subject: ProofSubject = { id: c.id, blockTypes: [], state: c.state }
