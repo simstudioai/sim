@@ -101,6 +101,23 @@ describe('printWorkflow round trip', () => {
   })
 })
 
+describe('a Function whose code holds a detected credential', () => {
+  it('prints the code as stored() with a finding naming the secret reference that makes it editable', () => {
+    const key = ['sk', 'proj', 'a1b2c3d4e5f6a7b8c9d0e1f2'].join('-')
+    const code = `const res = await fetch('https://api.x.co', { headers: { Authorization: 'Bearer ${key}' } })\nreturn res.json()`
+    const output = printed(
+      compiled(`  const scrape = fn('Scrape', { code: ${JSON.stringify(code)} })`)
+    )
+    expect(output.files[0]?.text).toContain('code: stored()')
+    expect(JSON.stringify(output)).not.toContain(key)
+    const finding = output.diagnostics.find((d) => d.code === 'W_LITERAL_SECRET')
+    expect(finding).toMatchObject({ blockKey: 'scrape', param: 'code' })
+    expect(finding?.message).toContain('whole code')
+    expect(finding?.hint).toContain('{{NAME}}')
+    expect(finding?.hint).toContain('$env.NAME')
+  })
+})
+
 describe('a container param holding a detected credential', () => {
   it('prints as stored() under meta.extra and compiles back to the stored value', () => {
     const token = ['Bearer', 'abcdef0123456789abcdef'].join(' ')

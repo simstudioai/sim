@@ -141,7 +141,10 @@ function printParamValue(
   if (holdsSecret(sb, param.value)) {
     // A value creation minted (a webhook token) stays out of the file, but source never wrote it.
     if (sb && mintsFreshValue(sb)) return ctx.values.call('stored', [])
-    return storedSecret(ctx, block, sb?.id ?? id, sb?.password === true)
+    return storedSecret(ctx, block, sb?.id ?? id, {
+      password: sb?.password === true,
+      valueKind: sb?.valueKind,
+    })
   }
   if (
     jsonLiteral &&

@@ -310,7 +310,10 @@ function compileToolCall(
     if (value === undefined) return null
     const declared = declarationsOf(block, param)[0]
     if (holdsSecret(declared, value)) {
-      const { message, hint } = literalSecretFinding(key, { password: declared?.password === true })
+      const { message, hint } = literalSecretFinding(key, {
+        password: declared?.password === true,
+        valueKind: declared?.valueKind,
+      })
       ctx.reporter.report('W_LITERAL_SECRET', message, rangeOf(ctx, property), {
         hint,
         blockKey: site.decl.key,

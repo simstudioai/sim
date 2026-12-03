@@ -78,7 +78,7 @@ import {
 } from '../model'
 import { getOwn, setOwn } from '../records'
 import { BLOCK_META_KEYS, RESPONSE_BODY_KEYS, SDK_RESOURCE_CALLS } from '../sdk'
-import { holdsSecret, literalSecretFinding } from '../secrets'
+import { holdsSecret, literalSecretFinding, type SecretField } from '../secrets'
 import { structuredCodec } from '../structured'
 import { checkStorableText } from './characters'
 import {
@@ -581,7 +581,7 @@ function reportLiteralSecret(
   ctx: CompileContext,
   blockKey: BlockKey,
   entry: Pick<WrittenParam, 'property' | 'param'>,
-  field: Pick<CatalogSubBlock, 'password' | 'resourceKind'>
+  field: SecretField
 ): void {
   const { message, hint } = literalSecretFinding(entry.param, field)
   ctx.reporter.report('W_LITERAL_SECRET', message, rangeOf(ctx, entry.property), {
@@ -807,7 +807,8 @@ function pairMode(field: Extract<CatalogField, { kind: 'pair' }>, value: Compile
 type StoredMember = Pick<
   CatalogSubBlock,
   'id' | 'password' | 'hidden' | 'readOnly' | 'valueDefault'
->
+> &
+  Partial<Pick<CatalogSubBlock, 'valueKind'>>
 
 /**
  * `stored()`: the param keeps what the stored block holds (`CompileInput.stored`), a pair its
@@ -1640,11 +1641,7 @@ function checkOption(
  * marked a credential when it is the manual member of a pair whose picker takes a saved credential
  * (`credential: 'xoxb-…'` lands in `manualCredential`, but the fix is `credential('<key>')`).
  */
-function secretFieldOf(
-  index: FieldIndex,
-  param: string,
-  sub: CatalogSubBlock
-): Pick<CatalogSubBlock, 'password' | 'resourceKind'> {
+function secretFieldOf(index: FieldIndex, param: string, sub: CatalogSubBlock): SecretField {
   const field = index.fields.get(param) ?? index.aliased.get(param)
   const credentialPair =
     field?.kind === 'pair' && field.members.some((member) => member.resourceKind === 'credential')
