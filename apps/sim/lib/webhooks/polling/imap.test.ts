@@ -236,7 +236,7 @@ describe('IMAP admission refusal', () => {
     )
   })
 
-  it('pins the first poll search window while a refusal holds its mail', async () => {
+  it('saves the exact first-poll search window while a refusal holds its mail', async () => {
     mailboxWith([41, 42])
     mockProcessEvent
       .mockResolvedValueOnce({ success: true })
@@ -244,10 +244,12 @@ describe('IMAP admission refusal', () => {
 
     await poll({})
 
+    const client = await mockCreateSecureImapClient.mock.results[0].value
+    const [criteria] = client.search.mock.calls[0] as [{ since: Date }]
     const [, saved] = mockUpdateWebhookProviderConfig.mock.calls[0]
-    const pinnedMs = Date.parse(
+    const savedMs = Date.parse(
       String((saved as { lastCheckedTimestamp?: string }).lastCheckedTimestamp)
     )
-    expect(Date.now() - pinnedMs).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000 - 60_000)
+    expect(savedMs - 60_000).toBe(criteria.since.getTime())
   })
 })

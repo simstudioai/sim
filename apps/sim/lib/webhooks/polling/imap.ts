@@ -29,6 +29,8 @@ import { processPolledWebhookEvent } from '@/lib/webhooks/processor'
 
 /** How far back the first poll of a mailbox (with no stored check time) searches. */
 const FIRST_POLL_LOOKBACK_MS = 24 * 60 * 60 * 1000
+/** How far before the stored check time each later search starts. */
+const SINCE_BUFFER_MS = 60_000
 
 interface ImapWebhookConfig {
   host: string
@@ -145,6 +147,7 @@ export const imapPollingHandler: PollingProviderHandler = {
         await client.connect()
 
         const result = await fetchNewEmails(client, config, logger)
+        const { firstPollSince } = result
         emails = result.emails
         latestUidByMailbox = result.latestUidByMailbox
         uidValidityByMailbox = result.uidValidityByMailbox
@@ -186,7 +189,7 @@ export const imapPollingHandler: PollingProviderHandler = {
             webhookId,
             highestUidByMailbox(emails.slice(0, refusedAt)),
             config.lastCheckedTimestamp ??
-              new Date(Date.parse(pollTimestamp) - FIRST_POLL_LOOKBACK_MS).toISOString(),
+              new Date(firstPollSince.getTime() + SINCE_BUFFER_MS).toISOString(),
             config,
             logger,
             uidValidityByMailbox
@@ -308,6 +311,8 @@ async function fetchNewEmails(client: ImapFlow, config: ImapWebhookConfig, logge
 
   const maxEmails = config.maxEmailsPerPoll || 25
   let totalEmailsCollected = 0
+  /** One window for every mailbox, so a poll held by a refusal can save exactly what it searched. */
+  const firstPollSince = new Date(Date.now() - FIRST_POLL_LOOKBACK_MS)
 
   for (const mailboxPath of mailboxes) {
     if (totalEmailsCollected >= maxEmails) break
@@ -348,10 +353,10 @@ async function fetchNewEmails(client: ImapFlow, config: ImapWebhookConfig, logge
 
       if (config.lastCheckedTimestamp) {
         const lastChecked = new Date(config.lastCheckedTimestamp)
-        const bufferTime = new Date(lastChecked.getTime() - 60000)
+        const bufferTime = new Date(lastChecked.getTime() - SINCE_BUFFER_MS)
         searchCriteria = { ...searchCriteria, since: bufferTime }
       } else {
-        searchCriteria = { ...searchCriteria, since: new Date(Date.now() - FIRST_POLL_LOOKBACK_MS) }
+        searchCriteria = { ...searchCriteria, since: firstPollSince }
       }
 
       let messageUids: number[] = []
@@ -392,7 +397,7 @@ async function fetchNewEmails(client: ImapFlow, config: ImapWebhookConfig, logge
     emails.push(...mailboxEmails.sort((a, b) => a.uid - b.uid))
   }
 
-  return { emails, latestUidByMailbox, uidValidityByMailbox }
+  return { emails, latestUidByMailbox, uidValidityByMailbox, firstPollSince }
 }
 
 function getMailboxesToCheck(config: ImapWebhookConfig): string[] {
