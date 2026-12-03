@@ -25,12 +25,15 @@ class PollAdmissionRefusedError extends Error {
 
 /**
  * Faithful copy of the production egress-outage test (`asOrchestrationError(error)?.code ===
- * 'unavailable'`): an `OutboundRoutingError` other than `MISSING_SCOPE`, or an
- * `OrchestrationError` coded `unavailable`, anywhere in the cause chain.
+ * 'unavailable'`): an `OutboundAdmissionError`, an `OutboundRoutingError` other than
+ * `MISSING_SCOPE`, or an `OrchestrationError` coded `unavailable`, anywhere in the cause chain
+ * before a `PayloadSizeLimitError`, which classifies the error first.
  */
 function isSimOutage(error: unknown): boolean {
   let current: unknown = error
   while (current instanceof Error) {
+    if (current.name === 'OutboundAdmissionError') return true
+    if (current.name === 'PayloadSizeLimitError') return false
     if (current.name === 'OutboundRoutingError') {
       if ((current as Error & { code?: string }).code !== 'MISSING_SCOPE') return true
     }
