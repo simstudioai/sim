@@ -5,7 +5,7 @@ description: 'Learn how to create an AI agent from scratch using a visual worksp
 seoTitle: 'How to Create an AI Agent: Step-by-Step Guide'
 seoDescription: 'Learn how to create an AI agent step by step in a visual workspace: pick one task, connect tools, test each run, and deploy your first agent with Sim.'
 date: 2026-06-27
-updated: 2026-10-24
+updated: 2026-12-03
 authors:
   - waleed
 readingTime: 29
@@ -246,7 +246,7 @@ The gap comes down to four components that every agent needs:
 
 | Component | What It Does | Example in Sim |
 | --- | --- | --- |
-| LLM | The reasoning engine - interprets input, plans next steps, generates output | GPT-4o, Claude Sonnet, Gemini, or any supported model in the Agent block |
+| LLM | The reasoning engine - interprets input, plans next steps, generates output | OpenAI GPT, Anthropic Claude, Google Gemini, or any supported model in the Agent block |
 | Memory | Stores context across steps (short-term) and across sessions (long-term) | Conversation history within a workflow; vector store for persistent knowledge |
 | Tools | APIs, databases, and services the agent can call to act in the world | Slack, Gmail, Google Sheets, HubSpot, Tavily search, and 280+ integrations |
 | Run loop | The observe-reason-act cycle that keeps the agent working until the task is done | Sim's Agent block with attached tools - the LLM decides which tool to call, reads the result, and decides what to do next |
@@ -372,7 +372,7 @@ As of October 2026, go to sim.ai, create an account on the free plan, and create
 
 The Agent block is where the LLM reasoning happens. Three configuration points matter most here:
 
-- **Choose the LLM:** OpenAI GPT-4o, Claude Sonnet, Gemini, or others. Each model has different strengths; GPT-4o is a strong default for general-purpose agents.
+- **Choose the LLM:** OpenAI GPT, Anthropic Claude, Google Gemini, or any other supported model. Each model has different strengths. On Sim Cloud, a new Agent block starts on Auto, which picks a hosted model for each run based on the task; self-hosted deployments start on a current Claude Sonnet model. You can switch models at any time without rebuilding the workflow.
 
 - **Write the system prompt:** Think of this as the agent's job description. Be specific about what it should do, what it should not do, and how it should format its output.
 

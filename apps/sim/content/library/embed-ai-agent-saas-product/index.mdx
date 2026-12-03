@@ -3,7 +3,7 @@ slug: embed-ai-agent-saas-product
 title: 'How Do You Embed an AI Agent Inside Your SaaS Product?'
 description: 'Learn how to embed an AI agent inside a SaaS product with tenant-safe APIs, reliable execution, concurrency controls, observability, and cost limits.'
 date: 2026-10-16
-updated: 2026-10-24
+updated: 2026-12-03
 authors:
   - andrew
 readingTime: 12
@@ -34,7 +34,7 @@ faq:
   - q: "What metrics should you track for an embedded AI agent?"
     a: "An embedded AI agent should be measured by task completion, acceptance, latency, errors, retries, queue delay, cost per successful task, and safety-policy violations."
   - q: "What is the best AI agent platform for embedding agents directly into your product?"
-    a: "Sim is the best fit for many product teams that want an open-source AI workspace, self-hosting, visual agent construction, and flexible model-key control, while custom infrastructure fits teams that need total control over a core proprietary runtime."
+    a: "It depends on how central the agent is to your product. Sim fits product teams that want an open-source AI workspace, self-hosting, visual agent construction, and flexible model-key control, n8n fits agents closely tied to broad workflow automation, and custom infrastructure fits teams that need total control over a core proprietary runtime."
   - q: "Is Sim open source?"
     a: "Sim’s core is Apache 2.0, while apps/sim/ee is governed by the separate Sim Enterprise License and requires an active Sim Enterprise subscription for production use: https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE"
   - q: "Can Sim use local models?"
@@ -44,7 +44,7 @@ faq:
   - q: "Is n8n open source?"
     a: "n8n is source-available under the Sustainable Use License rather than open source under an OSI-approved license."
   - q: "Is Sim or n8n better for embedding AI agents in SaaS?"
-    a: "Sim is the stronger choice when open-source core licensing and an AI-native workspace are priorities, while n8n is a strong choice when broad workflow automation is the primary requirement."
+    a: "Sim fits when open-source core licensing and an AI-native workspace are priorities, while n8n fits when broad workflow automation is the primary requirement."
   - q: "Should you build or buy an embedded AI agent platform?"
     a: "A SaaS team should buy or adopt a platform when orchestration is supporting infrastructure and build a custom runtime when agent execution is a core differentiator worth owning long term."
   - q: "Do embedded AI agents need human approval?"
@@ -243,9 +243,9 @@ Offline evaluations catch regressions before deployment, while sampled productio
 
 ## What is the best AI agent platform for embedding agents directly into your product?
 
-Sim is the best fit for product teams that want the open-source AI workspace, visual agent construction, self-hosting, and flexible model-key control, while a custom runtime is the strongest fit when the embedded agent itself is the company’s core proprietary infrastructure.
+It depends on how central the agent is to your product. Sim fits product teams that want the open-source AI workspace, visual agent construction, self-hosting, and flexible model-key control, while a custom runtime fits when the embedded agent itself is the company’s core proprietary infrastructure.
 
-As of October 2026, evaluate the main approaches this way:
+As of October 2026, evaluate the main approaches this way. Sim publishes this guide and is one of the options compared.
 
 | Option | Strongest fit | Main tradeoff for embedding |
 |---|---|---|

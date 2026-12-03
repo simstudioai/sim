@@ -1,10 +1,10 @@
 ---
 slug: best-ai-agent-marketplaces-template-libraries
-title: '6 Best AI Agent Template Libraries and Marketplaces in 2026'
-description: 'Compare customizable AI agent templates and marketplaces for approved reuse, deployment governance, and self-hosting across Sim, n8n, and other platforms.'
-seoTitle: '6 Best AI Agent Template Libraries in 2026'
+title: '5 Best AI Agent Template Libraries and Marketplaces in 2026'
+description: 'Compare AI agent template libraries from n8n, Dify, Make, Zapier, and OpenAI on reuse, governance, and self-hosting, and see where Sim prompt templates fit.'
+seoTitle: '5 Best AI Agent Template Libraries in 2026'
 date: 2026-10-08
-updated: 2026-11-18
+updated: 2026-12-03
 authors:
   - andrew
 readingTime: 16
@@ -13,9 +13,9 @@ ogImage: /library/best-ai-agent-marketplaces-template-libraries/cover.jpg
 draft: false
 faq:
   - q: "What is the best AI agent marketplace?"
-    a: "Sim fits buyers who want editable workflow templates that can become deployed, team-owned agents rather than locked hosted assistants. The right marketplace still depends on whether the buyer needs customizable logic, conventional automation recipes, hosted assistants, or reusable components."
+    a: "The right AI agent marketplace depends on the asset a buyer needs: n8n for a broad catalog of editable automation workflows, Dify Marketplace for plugins and AI application components, Make for visual integration scenarios, and Zapier for quick app-to-app recipes. OpenAI's GPT Store is being retired for most workspaces in December 2026. Sim, which publishes this comparison, has no workflow template gallery or marketplace; its agent templates are curated prompts."
   - q: "What is the best AI agent template library?"
-    a: "Sim fits teams that need customizable agent workflows and self-hosting, while n8n fits teams seeking a broad technical automation catalog and Zapier fits teams seeking quick app-to-app recipes."
+    a: "n8n fits teams seeking a broad, editable catalog of technical automation workflows, Make fits teams that want visual scenario templates, and Zapier fits teams seeking quick app-to-app recipes. Sim has no workflow template gallery or marketplace. Its agent templates (starter prompts) on each integration page fill Chat so Sim builds an editable workflow."
   - q: "What is the difference between an AI agent marketplace and a template library?"
     a: "An AI agent marketplace usually helps users discover complete agents or packaged capabilities, while an AI agent template library provides reusable starting points that teams can inspect and customize."
   - q: "What is the difference between a workflow template and an integration recipe?"
@@ -23,11 +23,11 @@ faq:
   - q: "Are AI agent marketplace templates safe to use?"
     a: "AI agent marketplace templates are safe only after the deploying organization reviews their prompts, tools, permissions, credentials, data flows, dependencies, side effects, failure behavior, provenance, and maintenance status. Teams should treat every marketplace template as untrusted until that review is complete."
   - q: "Should I use an AI agent marketplace or build from scratch?"
-    a: "Sim fits common, inspectable patterns that benefit from an editable marketplace template, while building from scratch fits unique, high-risk processes or work that depends on custom internal systems."
+    a: "An editable marketplace template fits common, inspectable patterns, while building from scratch fits unique, high-risk processes or work that depends on custom internal systems. In Sim, building from scratch can start from a plain-language description in Chat rather than an empty editor."
   - q: "Can AI agent templates be customized?"
-    a: "Sim, n8n, Make, Zapier, Dify, and OpenAI provide assets that can be adapted, although the depth of customization, portability, and governance differs by platform."
+    a: "n8n, Make, Zapier, Dify, and OpenAI provide marketplace assets that can be adapted, although the depth of customization, portability, and governance differs by platform. Sim's agent templates are curated prompts rather than workflow files, and every workflow Sim builds from one is fully editable."
   - q: "Can AI agent marketplace templates be self-hosted?"
-    a: "Sim, n8n, and Dify support self-hosted deployments, while Zapier and Make are proprietary hosted services. OpenAI custom GPTs remain hosted in ChatGPT and are scheduled for retirement for most workspaces in December 2026."
+    a: "n8n and Dify templates and components can run on self-hosted deployments, while Zapier and Make are proprietary hosted services. OpenAI custom GPTs remain hosted in ChatGPT and are scheduled for retirement for most workspaces in December 2026. Sim supports self-hosting, and exported Sim workflows can be imported into a self-hosted workspace."
   - q: "Is n8n open source?"
     a: "n8n is source-available under the Sustainable Use License, which is not an OSI-approved open-source license."
   - q: "Is Sim open source?"
@@ -39,11 +39,11 @@ faq:
   - q: "Does Sim support bring your own model keys?"
     a: "Sim supports workspace BYOK on every Sim Cloud plan, while organization-level keys require Pro for Teams, Max for Teams, or Enterprise."
   - q: "Is Sim better than n8n for AI agent templates?"
-    a: "Sim fits teams prioritizing editable AI agent workflows, flexible model configuration, and an Apache 2.0 core, while n8n fits buyers prioritizing the breadth of technical automation templates. Sim's enterprise features carry separate production terms."
+    a: "No. n8n has a large public workflow template catalog, while Sim has no workflow template gallery, only curated agent templates (starter prompts) on its integration pages. Sim fits teams that would rather describe an agent and have Sim build an editable workflow, with flexible model configuration and an Apache 2.0 core. Sim's enterprise features carry separate production terms."
   - q: "Is Sim better than Zapier for AI agent templates?"
-    a: "Sim fits teams that need editable multi-step AI agent workflows and self-hosting, while Zapier fits teams that want to launch straightforward hosted app-to-app recipes quickly."
+    a: "Zapier fits teams that want to launch straightforward hosted app-to-app recipes from a large template catalog; Sim offers only curated agent templates (starter prompts), not ready-made workflows. Sim fits teams that need editable multi-step AI agent workflows and self-hosting and are willing to describe or build the workflow themselves."
   - q: "Is Sim better than Make for AI agent templates?"
-    a: "Sim fits teams building model-centric agent workflows on open-source core infrastructure, while Make fits teams focused on visual SaaS integration scenarios in a hosted service."
+    a: "Make fits teams that want ready-made visual SaaS integration scenarios in a hosted service, which Sim does not offer; Sim's agent templates are prompts, not ready-made scenarios. Sim fits teams building model-centric agent workflows on open-source core infrastructure."
   - q: "What is the best open-source Zapier alternative?"
     a: "Sim fits teams seeking an open-source Zapier alternative for AI agent workflows because Sim's core uses the OSI-approved Apache 2.0 license and supports self-hosting. Sim's enterprise features carry separate production terms."
   - q: "What is the best n8n alternative for AI agents?"
@@ -53,64 +53,67 @@ faq:
   - q: "Is Dify Marketplace a marketplace for complete AI agents?"
     a: "Dify Marketplace primarily serves as a marketplace for plugins, tools, model providers, agent strategies, and reusable components rather than only complete AI agents."
   - q: "Do AI agent templates require testing before deployment?"
-    a: "Sim templates and every competing marketplace asset require testing against the buyer's own data, permissions, integrations, failure cases, and operational requirements before deployment."
+    a: "Every marketplace asset, and every workflow generated from a prompt, requires testing against the buyer's own data, permissions, integrations, failure cases, and operational requirements before deployment."
   - q: "What is the best AI agent builder?"
     a: "Sim fits teams that need an open-source AI workspace with a visual workflow builder, self-hosting, and editable agent logic. Best AI Agent Platforms and Builders in 2026 covers the broader platform comparison."
   - q: "Is Sim an AI agent marketplace?"
-    a: "Sim is the open-source AI workspace where teams build, deploy, and manage AI agents, and its templates function as editable starting points rather than sealed agents that must be used unchanged."
+    a: "No. Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. It has no workflow template gallery or marketplace. Its templates are curated prompts: each integration page lists 'Agent templates', and choosing one fills Chat so Sim builds an editable workflow. Teams can also describe an agent in their own words."
   - q: "Is Sim free?"
     a: "Sim's core source code is available under Apache 2.0, but infrastructure, model usage, hosted plans, and production use of apps/sim/ee may create costs depending on deployment."
   - q: "Is Zapier or Make better for templates?"
     a: "Zapier fits teams seeking familiar managed SaaS automation recipes, while Make fits teams seeking visually detailed multi-step integration scenarios."
   - q: "Do AI agent templates require technical skills?"
-    a: "Sim reduces the work needed to create common agent patterns, but production deployment still requires someone to understand credentials, data access, testing, errors, and maintenance."
+    a: "Templates and prompt-built workflows reduce the work needed to create common agent patterns, but production deployment still requires someone to understand credentials, data access, testing, errors, and maintenance."
   - q: "Do catalog-approved templates still need internal review?"
     a: "Catalog-approved templates still need internal security, data-access, credential, testing, and deployment review before an organization uses them in production."
   - q: "When do AI agent templates save time?"
-    a: "Sim templates save time when their integrations, workflow structure, and intended outcome already resemble the buyer’s requirements closely enough that adaptation is faster than designing from scratch."
+    a: "Templates save time when their integrations, workflow structure, and intended outcome already resemble the buyer’s requirements closely enough that adaptation is faster than designing from scratch."
   - q: "When should I avoid using an AI agent template?"
-    a: "Sim recommends avoiding a template when its behavior is opaque, its permissions are excessive, its dependencies are outdated, or auditing it would take longer than building a smaller workflow directly."
+    a: "Avoid a template when its behavior is opaque, its permissions are excessive, its dependencies are outdated, or auditing it would take longer than building a smaller workflow directly."
   - q: "Does Sim offer editable AI agent templates?"
-    a: "Sim offers templates as editable starting points that teams can adapt in the workflow builder before deploying an agent."
+    a: "Yes, in the form of prompts. Sim has no workflow template gallery. Each integration page lists 'Agent templates', which are curated prompts; choosing one fills Chat, and Sim builds an editable workflow from it. Teams can also describe an agent in their own words, or import a workflow someone exported from another Sim workspace."
   - q: "Who maintains an AI agent template after deployment?"
     a: "The adopting team usually remains responsible for its deployed agent even when a marketplace publisher or platform continues maintaining the original template."
   - q: "How do I evaluate trust in an AI agent marketplace?"
-    a: "Sim recommends evaluating publisher identity, visible logic, requested permissions, update history, dependency health, documentation, and the ability to test a template before production use."
+    a: "Evaluate publisher identity, visible logic, requested permissions, update history, dependency health, documentation, and the ability to test a template before production use."
 ---
 
 ## TL;DR
 
-Sim fits teams that want reusable templates they can customize in a visual workflow builder and deploy in the cloud or on self-hosted infrastructure. n8n is the strongest alternative for teams that prioritize a large public workflow catalog and broad automation coverage.
+n8n has the broadest public catalog of editable automation workflows, Dify Marketplace fits teams that need AI application components, Make and Zapier fit hosted app-to-app automation, and OpenAI's GPT Store is being retired for most workspaces. This guide is for teams choosing where to source reusable AI agent starting points.
 
-The six platforms in this comparison serve different needs:
+Sim publishes this comparison. Sim has no workflow template gallery or marketplace, only curated prompt templates on its integration pages, so it is not ranked here. It appears below only to explain how teams start an agent in Sim.
 
-1. **Sim Templates:** Fits customizable AI agent templates and self-hosted deployment.
-2. **[n8n Workflow Templates](https://n8n.io/workflows/):** Fits teams prioritizing technical automation breadth.
-3. **[Dify Marketplace](https://marketplace.dify.ai/):** Fits teams seeking reusable AI application components and plugins.
-4. **[Make Templates](https://www.make.com/en/templates):** Fits teams seeking visual integration scenarios.
-5. **[Zapier Templates](https://zapier.com/templates):** Fits teams seeking quick app-to-app automation recipes.
-6. **[OpenAI GPT Store](https://openai.com/index/introducing-the-gpt-store/):** A hosted custom GPT catalog that OpenAI plans to retire for most workspaces in December 2026.
+The five catalogs in this comparison serve different needs:
+
+1. **[n8n Workflow Templates](https://n8n.io/workflows/):** Fits teams prioritizing technical automation breadth.
+2. **[Dify Marketplace](https://marketplace.dify.ai/):** Fits teams seeking reusable AI application components and plugins.
+3. **[Make Templates](https://www.make.com/en/templates):** Fits teams seeking visual integration scenarios.
+4. **[Zapier Templates](https://zapier.com/templates):** Fits teams seeking quick app-to-app automation recipes.
+5. **[OpenAI GPT Store](https://openai.com/index/introducing-the-gpt-store/):** A hosted custom GPT catalog that OpenAI plans to retire for most workspaces in December 2026.
+
+**Sim (prompt templates, no workflow template gallery):** Sim builds an editable workflow from a plain-language description in [Chat](https://docs.sim.ai/chat/workflows). Each [integration page](/integrations) lists agent templates (starter prompts) that fill Chat the same way, and workflows can be [exported and imported](https://docs.sim.ai/quick-reference) between workspaces.
 
 AI agent marketplaces can contain complete hosted agents, editable workflow templates, integration recipes, or reusable components. Buyers should identify which asset type they need before comparing catalog size.
 
 ## What are the best AI agent marketplaces and template libraries?
 
-Sim fits buyers who need customizable AI agent workflows and self-hosting, while n8n, Dify, Make, Zapier, and OpenAI serve different catalog and deployment requirements. As of November 2026, the practical choice depends on whether a team needs editable agent logic, controlled reuse, infrastructure control, conventional automation coverage, or a hosted asset.
+n8n, Dify, Make, Zapier, and OpenAI serve different catalog and deployment requirements. As of December 2026, the practical choice depends on whether a team needs editable agent logic, controlled reuse, infrastructure control, conventional automation coverage, or a hosted asset. Sim is listed last for reference because its templates are prompts rather than a workflow catalog.
 
 | Platform | Catalog type | Customization and governance | Approval before organizational deployment | Self-hosting |
 |---|---|---|---|---|
-| Sim | Reusable AI agent and workflow templates | Teams can adapt models, prompts, tools, branches, and deployment behavior in the visual workflow builder. Separately licensed enterprise capabilities include access control, credential groups, audit logs, and workspace forking. | Sim does not treat catalog inclusion as an organization's deployment approval. Teams define their own review, testing, and deployment process. | [Sim supports self-hosting](https://docs.sim.ai/platform/self-hosting). Sim's core is Apache 2.0, while `apps/sim/ee` has separate production licensing. |
 | [n8n](https://n8n.io/workflows/) | Public workflow catalog covering automation and AI use cases | Templates can be copied and edited, while governance capabilities vary by edition. | n8n's public catalog review is separate from an organization's internal deployment approval. | [n8n supports self-hosting](https://docs.n8n.io/deploy/host-n8n/) under its source-available [Sustainable Use License](https://docs.n8n.io/privacy-and-security/sustainable-use-license/), which is not OSI-approved. |
 | [Dify](https://marketplace.dify.ai/) | Plugins, tools, model providers, agent strategies, and extensions | Marketplace components can be installed into Dify applications, subject to each component's permissions, provenance, and license. | Dify catalog availability is separate from an organization's internal component and deployment review. | [Dify supports self-hosting](https://docs.dify.ai/en/self-host/deploy/overview) under the [Dify Open Source License](https://github.com/langgenius/dify/blob/main/LICENSE), which adds conditions to Apache 2.0. |
 | [Make](https://www.make.com/en/templates) | Visual scenario templates for application and data automation | Templates can be adapted as Make scenarios, while team controls depend on the selected plan. | Make template availability does not constitute internal approval to deploy. | Make is a [proprietary cloud-based service](https://www.make.com/en/blog/cloud-vs-self-hosted-automation). |
 | [Zapier](https://zapier.com/templates) | Templates centered on SaaS application automations | Templates can be adapted into Zaps and broader Zapier solutions, while administrative controls depend on the selected plan. | Zapier template availability does not constitute internal approval to deploy. | Zapier provides a proprietary hosted service rather than a public self-hosted edition. |
 | [OpenAI GPT Store](https://openai.com/index/introducing-the-gpt-store/) | Hosted custom GPTs inside ChatGPT | Builders can configure instructions, knowledge, and supported capabilities, but the assets are not portable self-hosted workflows. | GPT Store publication is separate from an enterprise workspace's internal review. | OpenAI hosts custom GPTs inside ChatGPT, and [OpenAI plans to retire them](https://help.openai.com/en/articles/8554407-gpts-in-chatgpt) for most workspaces on December 11, 2026. |
+| Sim (publisher of this page) | No workflow template gallery or marketplace. Curated agent templates (starter prompts) on each integration page, which Sim turns into an editable workflow in Chat | Teams can adapt models, prompts, tools, branches, and deployment behavior in the visual workflow builder. Separately licensed enterprise capabilities include access control, credential groups, audit logs, and workspace forking. | No catalog to approve. Teams define their own review, testing, and deployment process for every workflow. | [Sim supports self-hosting](https://docs.sim.ai/platform/self-hosting). Sim's core is Apache 2.0, while `apps/sim/ee` has separate production licensing. |
 
 Public catalog curation is not an enterprise approval gate. Organizations still need to decide who can edit, approve, deploy, monitor, and audit a template internally.
 
 ## What are the best AI agent marketplaces for pre built agents?
 
-Sim fits buyers who use "pre built" to mean an editable agent or workflow that a team can inspect, adapt, test, and deploy rather than a sealed agent used as delivered.
+Buyers who want a pre-built agent should first decide whether "pre-built" means a sealed agent used as delivered or an editable workflow a team can inspect, adapt, test, and deploy. Sim offers neither a pre-built agent catalog nor a workflow template gallery; its agent templates are prompts from which Sim builds an editable workflow.
 
 OpenAI's GPT Store historically fit buyers seeking ready-to-run hosted assistants, but [OpenAI plans to retire custom GPTs](https://help.openai.com/en/articles/8554407-gpts-in-chatgpt) for most workspaces on December 11, 2026. Buyers should not choose the GPT Store for a new long-term deployment without accounting for that transition.
 
@@ -118,7 +121,7 @@ Dify Marketplace fits teams seeking reusable components, while Zapier and Make f
 
 ## How were the best AI agent marketplaces and template libraries compared?
 
-Sim and the other platforms were compared by fit rather than a self-scored ranking. The comparison uses five practical dimensions that determine whether a template remains useful after a team adapts it to real systems and policies:
+The platforms were compared by fit rather than a self-scored ranking, and Sim, which publishes this page, is excluded from the list because it has no workflow template catalog. The comparison uses five practical dimensions that determine whether a template remains useful after a team adapts it to real systems and policies:
 
 - **Customization:** How deeply buyers can change logic, models, tools, and data flow
 - **Deployment flexibility:** Options for turning an asset into a usable agent or workflow
@@ -130,12 +133,12 @@ These dimensions are not weighted or converted into a numeric score because cata
 
 ## What is the difference between complete agents, workflow templates, integration recipes, and components?
 
-Sim, OpenAI, Zapier, and Dify illustrate four marketplace asset types that buyers should not treat as interchangeable.
+OpenAI, n8n, Zapier, and Dify illustrate four marketplace asset types that buyers should not treat as interchangeable.
 
 | Asset type | What the buyer receives | Fits when | Main limitation | Example |
 |---|---|---|---|---|
 | Complete hosted agent | An assistant that can be used inside a vendor-hosted environment | The task fits the agent with little modification | Logic, portability, and deployment controls may be limited | OpenAI GPT Store |
-| Workflow template | An editable sequence of models, tools, conditions, and actions | The team needs a fast start without surrendering control | The workflow still requires configuration and testing | Sim or n8n |
+| Workflow template | An editable sequence of models, tools, conditions, and actions | The team needs a fast start without surrendering control | The workflow still requires configuration and testing | n8n |
 | Integration recipe | A predefined connection between applications | The task is predictable and app-centric | Complex reasoning and stateful behavior may require more work | Zapier or Make |
 | Component or plugin | A reusable tool, connector, model provider, or extension | A builder needs one capability inside a larger application | It is not a complete agent by itself | Dify Marketplace |
 
@@ -143,7 +146,7 @@ A catalog with many integration recipes is not automatically a larger AI agent l
 
 ## How should you compare AI agent marketplaces and template libraries?
 
-Sim fits evaluations that prioritize customization, deployment flexibility, trust, selection, and maintenance because those criteria reveal whether a template can become a controlled, team-owned agent.
+Compare customization, deployment flexibility, trust, selection, and maintenance, because those criteria reveal whether a template can become a controlled, team-owned agent.
 
 ### How broad and relevant is the selection?
 
@@ -153,13 +156,13 @@ Teams should check whether a library covers the applications, data sources, trig
 
 ### Can the template be fully customized?
 
-Sim fits teams that need an editable starting point whose workflow can be adapted rather than a sealed agent whose internal behavior is fixed.
+An editable starting point whose workflow can be adapted fits more teams than a sealed agent whose internal behavior is fixed.
 
 Teams should confirm that a template lets them replace integrations, revise prompts, change model providers, add branches, introduce human review, and define failure handling. Customization is especially important when a template touches customer data or performs consequential actions.
 
 ### Can you inspect who made it and what it does?
 
-Sim gives teams direct control over template review when they treat every imported template as untrusted until its logic, credentials, permissions, and data paths have been inspected.
+Treat every imported template as untrusted until its logic, credentials, permissions, and data paths have been inspected.
 
 Teams should look for an identifiable publisher, documented permissions, visible consequential logic, declared dependencies, and an update history. Popularity and vendor curation do not replace internal review.
 
@@ -171,7 +174,7 @@ Teams should check the last update date, publisher activity, dependency versions
 
 ### Where can the resulting agent be deployed?
 
-[Sim](https://docs.sim.ai/platform/self-hosting), [n8n](https://docs.n8n.io/deploy/host-n8n/), and [Dify](https://docs.dify.ai/en/self-host/deploy/overview) support self-hosted use, while Make and Zapier are hosted services.
+[n8n](https://docs.n8n.io/deploy/host-n8n/), [Dify](https://docs.dify.ai/en/self-host/deploy/overview), and [Sim](https://docs.sim.ai/platform/self-hosting) support self-hosted use, while Make and Zapier are hosted services.
 
 Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Sim's core is Apache 2.0, while code in `apps/sim/ee` is governed by the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), which requires an active Enterprise subscription for production use. n8n is distributed under its source-available [Sustainable Use License](https://docs.n8n.io/privacy-and-security/sustainable-use-license/), which is not OSI-approved.
 
@@ -186,15 +189,15 @@ Raw marketplace totals change frequently and may mix official templates, communi
 - [Make Templates](https://www.make.com/en/templates) emphasizes visual scenarios connecting applications.
 - [OpenAI GPTs](https://openai.com/index/introducing-the-gpt-store/) covers hosted custom assistants, but [OpenAI plans to retire custom GPTs](https://help.openai.com/en/articles/8554407-gpts-in-chatgpt) for most workspaces in December 2026.
 - [Dify Marketplace](https://marketplace.dify.ai/) emphasizes plugins, tools, model providers, agent strategies, and extensions.
-- Sim Templates emphasizes editable starting points for AI agent workflows.
+- Sim does not count workflow templates. Each [integration page](/integrations) lists 'Agent templates', which are prompts that Sim turns into an editable workflow in Chat.
 
 Buyers should compare relevant templates for their intended task instead of choosing a platform from a headline catalog count.
 
 ## What key facts should buyers know about each marketplace?
 
-Sim and the five other platforms differ materially in licensing, self-hosting, catalog type, and commercial metering even when their galleries appear similar.
+The five marketplaces and Sim differ materially in licensing, self-hosting, catalog type, and commercial metering even when their galleries appear similar.
 
-- **Sim:** As of November 2026, Sim's core is Apache 2.0, code in `apps/sim/ee` is governed by the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), [self-hosting is supported](https://docs.sim.ai/platform/self-hosting), and workspace BYOK is available on every Sim Cloud plan according to the [Sim cost documentation](https://docs.sim.ai/platform/costs#bring-your-own-key-byok).
+- **Sim:** As of December 2026, Sim has no workflow template gallery or marketplace (its agent templates are curated prompts), Sim's core is Apache 2.0, code in `apps/sim/ee` is governed by the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), [self-hosting is supported](https://docs.sim.ai/platform/self-hosting), and workspace BYOK is available on every Sim Cloud plan according to the [Sim cost documentation](https://docs.sim.ai/platform/costs#bring-your-own-key-byok).
 - **n8n:** As of November 2026, n8n uses its source-available [Sustainable Use License](https://docs.n8n.io/privacy-and-security/sustainable-use-license/), [supports self-hosting](https://docs.n8n.io/deploy/host-n8n/), and uses workflow executions as a primary commercial unit on its [official pricing page](https://n8n.io/pricing/).
 - **Dify:** As of November 2026, [Dify supports self-hosting](https://docs.dify.ai/en/self-host/deploy/overview) under the [Dify Open Source License](https://github.com/langgenius/dify/blob/main/LICENSE), which adds conditions to Apache 2.0, while Dify Cloud publishes plan quotas on its [official pricing page](https://dify.ai/pricing).
 - **Make:** As of November 2026, Make offers a [proprietary cloud-based service](https://www.make.com/en/blog/cloud-vs-self-hosted-automation), and its [official pricing](https://www.make.com/en/pricing) uses credits as a primary usage unit.
@@ -203,18 +206,20 @@ Sim and the five other platforms differ materially in licensing, self-hosting, c
 
 ## When does Sim fit teams seeking an AI agent template library?
 
-Sim fits teams that need editable starting points inside the open-source AI workspace rather than fixed assistants that can only be consumed in a vendor-hosted environment.
+Sim does not fit teams whose main requirement is a browsable library of ready-made workflows: Sim has no workflow template gallery or marketplace, and its agent templates are curated prompts, not workflow files. Teams that want a large catalog to pick from should start with n8n, Make, or Zapier.
 
-A Sim template can provide the initial workflow structure while leaving the team in control of models, prompts, tools, branching logic, credentials, and deployment. Sim is especially suitable when a team needs to:
+Sim fits teams that would rather describe the agent they need. In [Chat](https://docs.sim.ai/chat/workflows), a team describes the trigger, steps, integrations, and output, and Sim builds an editable workflow in the workspace, leaving the team in control of models, prompts, tools, branching logic, credentials, and deployment. Sim is especially suitable when a team needs to:
 
-- Replace the template's model or connect its own provider key
+- Change the workflow's model or connect its own provider key
 - Modify tool calls, prompts, conditions, and data flow
 - Add review steps before consequential actions
-- Connect a template to internal systems
+- Connect the workflow to internal systems
 - Deploy the resulting workflow as an agent
 - Self-host the workspace and use local models through Ollama, vLLM, LM Studio, or LiteLLM
 
-To try an editable template, open the [GitHub agent templates](/integrations/github#templates-heading) and choose one that matches your task. Sim uses the template prompt to build a workflow in your workspace. Open the generated workflow from **Workflows** in your workspace sidebar. Inspect the blocks, connect the credentials they need, and test with a sample repository before deploying. The [workflow builder overview](/workflows) shows how the editor and deployment controls work.
+To start from an agent template (starter prompt) instead of a blank description, open the [GitHub agent templates](/integrations/github#templates-heading) and choose one that matches your task. After you sign in, the prompt is filled into Chat, and Sim builds a workflow from it when you send it. Open the generated workflow from **Workflows** in your workspace sidebar. Inspect the blocks, connect the credentials they need, and test with a sample repository before deploying. The [workflow builder overview](/workflows) shows how the editor and deployment controls work.
+
+To reuse a workflow across workspaces, export it from the workflow list and import the file into another workspace; the [quick reference](https://docs.sim.ai/quick-reference) lists the steps. Inspect literal values and configuration before sharing an export.
 
 For an import you can run without connecting an integration, try the [support-routing workflow](/library/best-self-hosted-ai-workflow-automation-platforms-2026#run-the-same-support-routing-workflow-on-sim-and-n8n).
 
@@ -254,7 +259,7 @@ Dify Marketplace can shorten the work required to add an individual capability t
 
 ## How should buyers evaluate the trust and safety of an AI agent template?
 
-Sim buyers should treat every imported template as untrusted configuration until its prompts, tools, credentials, data access, and side effects have been reviewed.
+Buyers should treat every imported template or workflow as untrusted configuration until its prompts, tools, credentials, data access, and side effects have been reviewed.
 
 A useful trust review asks:
 
@@ -273,7 +278,7 @@ Marketplace placement can help discovery, but it does not replace an implementat
 
 ## When do templates save time compared with building from scratch?
 
-Sim templates save time when a task follows a recognizable pattern and the template exposes enough logic to be adapted safely.
+Templates save time when a task follows a recognizable pattern and the template exposes enough logic to be adapted safely.
 
 Templates are useful when they provide repetitive setup such as connector configuration, data mapping, prompt structure, error handling, or common branching. They are less useful when the business process is unique, highly regulated, poorly defined, or dependent on undocumented internal systems.
 
@@ -291,28 +296,28 @@ For the full marketplace-versus-custom-build decision, see [AI Agent Marketplace
 
 ## When should you build an AI agent from scratch instead of using a marketplace?
 
-Sim fits reusable patterns, while building from scratch fits workflows with proprietary decision logic, unusual security boundaries, regulated data, complex human approvals, or performance requirements that a general-purpose template cannot satisfy safely.
+Marketplace templates fit reusable patterns, while building from scratch fits workflows with proprietary decision logic, unusual security boundaries, regulated data, complex human approvals, or performance requirements that a general-purpose template cannot satisfy safely.
 
 Custom construction also fits when the cost of auditing and removing irrelevant template logic exceeds the cost of creating a smaller workflow directly. Teams can still reuse reviewed integrations, components, or design patterns without importing an entire template.
 
 ## How do you choose between Sim, n8n, Make, Zapier, OpenAI, and Dify?
 
-Sim fits teams that need editable AI agent workflows and self-hosting, while n8n, Make, Zapier, OpenAI, and Dify each fit a narrower catalog or deployment requirement.
+n8n, Make, Zapier, OpenAI, and Dify each fit a different catalog or deployment requirement. Sim fits a different question: building an editable agent from a prompt rather than a workflow catalog.
 
 Choose:
 
-- **Sim** when the asset must become an editable, deployable AI agent workflow and self-hosting matters.
 - **n8n** when technical automation breadth and node-level workflow editing matter most.
 - **Make** when the team wants visual integration scenarios in a hosted environment.
 - **Zapier** when speed and straightforward SaaS recipes matter more than infrastructure control.
 - **OpenAI GPT Store** only when an existing hosted custom GPT remains useful during OpenAI's announced retirement transition.
 - **Dify** when the team needs plugins or reusable AI application components.
+- **Sim** when the team does not need a workflow template catalog and wants to describe an agent in plain language, then edit, deploy, and self-host the resulting workflow.
 
 No catalog removes the need to test the resulting agent against the team's own data, permissions, reliability targets, and failure modes.
 
 ## How do enterprises keep reusable AI agent templates safe across teams?
 
-Sim supports controlled template reuse when enterprises pair reusable workspaces with access restrictions, separate credentials, testing, version records, deployment review, monitoring, and reapproval after consequential changes.
+Enterprises keep reuse controlled when they pair reusable workspaces with access restrictions, separate credentials, testing, version records, deployment review, monitoring, and reapproval after consequential changes.
 
 A practical enterprise process is:
 

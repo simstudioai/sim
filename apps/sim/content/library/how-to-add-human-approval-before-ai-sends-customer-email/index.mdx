@@ -4,7 +4,7 @@ title: 'How do you add a human approval step before an AI sends an email to a cu
 description: 'Step-by-step: pause an AI-drafted customer email for human review in Sim with the Human block, check the decision with a Condition, then send or reject.'
 seoTitle: 'Add Human Approval Before AI Sends Customer Email'
 date: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-03
 authors:
   - andrew
 readingTime: 10
@@ -34,7 +34,7 @@ faq:
 
 ## The short answer
 
-To add a human approval step before an AI sends an email to a customer, put a pause between the step that drafts the email and the step that sends it, and only let the send step run when a person has explicitly approved. In Sim, the open-source AI workspace, that is three blocks in the workflow builder: an Agent drafts the email, a [Human block](https://docs.sim.ai/workflows/blocks/human-in-the-loop) pauses the run and sends a reviewer an approval link, and a [Condition](https://docs.sim.ai/workflows/blocks/condition) checks the reviewer's decision before a Gmail or Outlook block sends the message. A rejected draft takes a different branch and never reaches the send step.
+To add a human approval step before an AI sends an email to a customer, put a pause between the step that drafts the email and the step that sends it, and only let the send step run when a person has explicitly approved. In Sim, the open-source AI workspace, that pause is the Human block, and the whole flow is four blocks in the workflow builder: an Agent drafts the email, a [Human block](https://docs.sim.ai/workflows/blocks/human-in-the-loop) pauses the run and sends a reviewer an approval link through Slack, Gmail, Microsoft Teams, Twilio SMS, or a webhook, a [Condition](https://docs.sim.ai/workflows/blocks/condition) checks `<approval.approved> === true`, and a Gmail or Outlook block on the approved branch sends the message. A rejected draft takes a different branch and never reaches the send step.
 
 This guide is for support, success, and operations teams that use AI to draft replies but need a person to sign off before anything reaches a customer.
 
@@ -163,6 +163,8 @@ The pattern is not specific to Sim. Any tool can do it if it supports four thing
 2. **A review surface that shows the exact draft.** The reviewer should approve the text that will be sent, not a summary of it.
 3. **An explicit decision check.** Approval should be a field the workflow tests, not the mere fact that someone clicked a link.
 4. **A send step reachable only from the approved branch.** The model should never hold the send permission.
+
+In Sim, those four map to the Human block (a pause with no timeout that survives days of waiting), its approval portal showing the Display Data you choose, a Condition on `<approval.approved>`, and a Gmail or Outlook block connected only to that Condition's **if** branch.
 
 Some ways teams implement it outside a full approval workflow:
 
