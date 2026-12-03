@@ -1593,6 +1593,26 @@
                 }
               }
             },
+            "warmCapacity": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "sandboxes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "image": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "registry": { "type": "string" },
+                    "repository": { "type": "string", "minLength": 1 },
+                    "tag": { "type": "string" },
+                    "digest": { "type": "string" }
+                  }
+                }
+              }
+            },
             "prePull": {
               "type": "object",
               "additionalProperties": false,

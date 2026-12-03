@@ -1,10 +1,14 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
+import { SandboxCapacityError } from '@/lib/execution/remote-sandbox/capacity-error'
 
 /** Kubernetes sandbox provider docs, named in every configuration error. */
 const KUBERNETES_SANDBOX_DOCS_URL =
   'https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party'
+/** How sandbox concurrency is sized, named when the namespace's quota is spent. */
+const KUBERNETES_SANDBOX_CAPACITY_DOCS_URL =
+  'https://docs.sim.ai/platform/self-hosting/sandboxes#capacity-and-cost'
 
 /**
  * The deployment is configured in a way no retry can fix: an unset or non-isolating RuntimeClass,
@@ -23,7 +27,7 @@ export class KubernetesSandboxConfigError extends NonRetryableExecutionError {
  * the API server is throttling, or no node could run the pod before the create deadline. Unlike a
  * configuration error, a later attempt may succeed.
  */
-export class KubernetesSandboxCapacityError extends Error {
+export class KubernetesSandboxCapacityError extends SandboxCapacityError {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options)
     this.name = 'KubernetesSandboxCapacityError'
@@ -100,7 +104,7 @@ export function isRetryableKubernetesFailure(failure: KubernetesApiFailure): boo
 export function toPodCreateError(failure: KubernetesApiFailure, namespace: string): Error {
   if (failure.status === 403 && /exceeded quota/i.test(failure.message)) {
     return new KubernetesSandboxCapacityError(
-      `The Kubernetes sandbox namespace "${namespace}" has reached its ResourceQuota, so no new sandbox can start until running ones finish. Raise the quota or lower concurrent sandbox use. Cluster detail: ${failure.message}`
+      `Sandbox limit reached: the Kubernetes sandbox namespace "${namespace}" has used its ResourceQuota, so no new sandbox can start until running ones finish. Raise sandbox.kubernetes.quota (pods, cpu, memory, ephemeralStorage) in the Helm values, or the namespace's ResourceQuota directly, or run fewer sandboxes at once. See ${KUBERNETES_SANDBOX_CAPACITY_DOCS_URL}. Cluster detail: ${failure.message}`
     )
   }
   if (failure.status === 429) {

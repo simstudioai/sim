@@ -170,8 +170,8 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
       await guard.assertIsolated(deadline)
 
       const sessionLabel = options?.sessionKey ? sessionLabelValue(options.sessionKey) : undefined
-      logger.info('Creating Kubernetes sandbox pod', { kind, image, namespace: settings.namespace })
       options?.onProviderRequestStarted?.(requestedAtMs)
+      const createStartedAt = performance.now()
       const created = await createPod(
         cluster,
         settings,
@@ -187,8 +187,23 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
           }),
         deadline
       )
+      const acceptedMs = Math.round(performance.now() - createStartedAt)
       try {
-        const ready = await waitUntilReady(cluster, created, kind, settings, deadline)
+        const { timings, ...ready } = await waitUntilReady(
+          cluster,
+          created,
+          kind,
+          settings,
+          deadline
+        )
+        logger.info('Kubernetes sandbox pod ready', {
+          name: created.name,
+          kind,
+          image,
+          namespace: settings.namespace,
+          acceptedMs,
+          ...timings,
+        })
         return connect(
           cluster,
           { ...ready, name: created.name, token: created.token },

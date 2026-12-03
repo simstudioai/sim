@@ -357,7 +357,7 @@ A kind with no image fails closed with a configuration error. The Chat code-tool
 
 Each sandbox gets the limits in `sandbox.kubernetes.resources` (1 CPU, 2 GiB memory, and 4 GiB ephemeral storage by default), and requests at half of each. The same values become the sandbox namespace's LimitRange maximum, so no container there can ask for more.
 
-The ResourceQuota caps concurrent sandboxes at `quota.pods` (20 by default) and their total limits at `quota.cpu`, `quota.memory`, and `quota.ephemeralStorage`. A sandbox started past the quota fails with a provider-limit error instead of waiting. Size the quota and the sandbox nodes together: nodes that cannot fit the quota leave sandboxes pending until their start times out.
+The ResourceQuota caps concurrent sandboxes at `quota.pods` (20 by default) and their total limits at `quota.cpu`, `quota.memory`, and `quota.ephemeralStorage`. It counts each sandbox's limits, not its requests, so the defaults admit exactly 20 sandboxes on every dimension (20 × 1 CPU, 2 GiB, and 4 GiB). Raising `sandbox.kubernetes.resources` without raising the matching quota lowers that count: with `resources.cpu: "2"`, the CPU quota stops at 10 sandboxes. Set each quota to `quota.pods` times the matching resource. A RuntimeClass `overhead` (VM runtimes have one) counts against the quota too, so add it to each sandbox's share. Session sandboxes (chat workbenches and Pi) hold their share until they expire. A sandbox started past the quota fails at once with a "Sandbox limit reached" error instead of waiting. Size the quota and the sandbox nodes together: nodes that cannot fit the quota leave sandboxes pending until their start times out.
 
 Sim records no sandbox cost for this provider: you pay for the nodes. Set the kubelet's `podPidsLimit` on sandbox nodes (for example `4096`): the memory limit does not bound processes, so a fork bomb in user code otherwise exhausts the node's PIDs for every pod on it ([Kubernetes: Process ID limits](https://kubernetes.io/docs/concepts/policy/pid-limiting/)). Per-platform density:
 
@@ -370,6 +370,18 @@ Sim records no sandbox cost for this provider: you pay for the nodes. Set the ku
 A sandbox's start time is dominated by the first image pull on its node. `sandbox.kubernetes.prePull.enabled: true` renders a DaemonSet that keeps the Function image on every node a sandbox can land on, under the same RuntimeClass, node selector, and tolerations. The RuntimeClass is deliberate: it carries the scheduling that places pods on sandbox nodes (GKE Sandbox's, or `runtimeClass.scheduling`), and the holder then pulls the image the way a sandbox does. It needs `images.function.tag` or `digest`, so it holds exactly the image the app runs. Each node then runs one idle pod; under a VM runtime that pod is a small VM, which counts against the node's sandbox density.
 
 On VM runtimes the image is loaded into each pod's VM at start (an EKS Nitro Sandbox runs its own containerd inside the guest), so measure how much pre-pulling helps on your platform before relying on it.
+
+Each sandbox that starts logs one `Kubernetes sandbox pod ready` line with the milliseconds each step took: the create request (`acceptedMs`), then, from its acceptance, the pod scheduled to a node (`scheduledMs`), its agent copied in (`initializedMs`), the container running (`runningMs`), and the agent answering (`agentMs`). A sandbox that does not start logs `Kubernetes sandbox pod did not start` with the steps it reached. Use them to see where your start time goes before tuning anything.
+
+### Warm capacity
+
+When no sandbox node has room, a sandbox waits for your node autoscaler to add one, about 2 minutes on EKS Auto Mode, and may run into its 3-minute start deadline. `sandbox.kubernetes.warmCapacity.sandboxes: N` keeps room for N sandboxes free. The chart runs N placeholder pods in the release namespace at priority -10. Each one has a sandbox pod's requests and limits, and runs under the sandbox RuntimeClass (so its overhead is reserved too) with the same node selector and tolerations. When a sandbox needs the room, the scheduler evicts a placeholder and the sandbox starts on a running node. The evicted placeholder goes pending, and your autoscaler adds the next node in the background. This is the standard [cluster-autoscaler overprovisioning](https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/FAQ.md#how-can-i-configure-overprovisioning-with-cluster-autoscaler) pattern, and it works with cluster-autoscaler, Karpenter, EKS Auto Mode, and GKE.
+
+- You pay for N idle sandbox slots. Under a VM runtime each placeholder is an idle VM, and on GKE Autopilot the placeholders are billed.
+- The placeholders run outside the sandbox namespace, so they never count against `quota`. The chart refuses more room than `quota.pods`, which could never be used.
+- Sandbox pods set no priority class, so they run at 0 and preempt the placeholders. A cluster whose default PriorityClass (`globalDefault: true`) is -10 or lower defeats this.
+- Any pod at default priority can take the room. Give sandboxes dedicated nodes (`nodeSelector` and `tolerations`) so the room stays theirs.
+- A placeholder holds room, not the image. The first sandbox on a newly added node still pulls the Function image unless `prePull` is on, and on VM runtimes the image also loads into each pod's VM at start, so measure the gain on your platform.
 
 ### Amazon EKS Auto Mode
 
