@@ -293,6 +293,7 @@ export class BlockExecutor {
       blockId: mockedBlockId,
       blockName: block.metadata?.name ?? mockedBlockId,
       blockType: block.metadata?.id ?? '',
+      operation: typeof resolvedInputs.operation === 'string' ? resolvedInputs.operation : null,
     }
     const answeredBy = site && sideEffects?.answersBlock(site) ? sideEffects : undefined
     try {

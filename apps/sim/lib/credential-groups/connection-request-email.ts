@@ -46,13 +46,14 @@ function parsePayload(payload: unknown): ConnectionRequestEmailPayload {
 
 /**
  * The requesting workflow's name as the email body shows it. The name is whatever its builder
- * typed, so control and invisible formatting characters (which could reorder or hide text) are
- * removed, whitespace is collapsed, and it is cut to {@link WORKFLOW_NAME_MAX_LENGTH} characters.
+ * typed, so whitespace (line breaks and tabs included) is collapsed to single spaces, the
+ * remaining control and invisible formatting characters (which could reorder or hide text) are
+ * removed, and it is cut to {@link WORKFLOW_NAME_MAX_LENGTH} characters.
  */
 function connectionRequestWorkflowName(name: string | undefined): string {
   const cleaned = (name ?? '')
-    .replace(/[\p{Cc}\p{Cf}]/gu, '')
     .replace(/\s+/g, ' ')
+    .replace(/[\p{Cc}\p{Cf}]/gu, '')
     .trim()
   return cleaned ? truncateAtCodePoint(cleaned, WORKFLOW_NAME_MAX_LENGTH, '…') : 'A workflow'
 }

@@ -2,8 +2,9 @@
  * Retention of the connect flow's short-lived rows against real PostgreSQL. Failure modes: a
  * request log row the daily cap still reads being deleted; an expired session link a day past
  * expiry being kept; an emailed link, which outlives its expiry once bound, being deleted; a row
- * exactly at a cutoff being deleted early; a row another run has locked stalling this run; one
- * run draining an unbounded backlog instead of capping its batches.
+ * just inside a cutoff being deleted early, or the two tables treating a row exactly at their
+ * cutoff differently; a row another run has locked stalling this run; one run draining an
+ * unbounded backlog instead of capping its batches.
  */
 import { db, dbFor } from '@sim/db'
 import {
@@ -106,12 +107,12 @@ describe('runCleanupCredentialGroupLinks', () => {
     expect(links.map((row) => row.id).sort()).toEqual([recentlyExpired, live, oldEmail].sort())
   })
 
-  it('keeps a request exactly at its cutoff and a link not yet expired at its cutoff', async () => {
+  it('deletes a request and a link exactly at their cutoffs, keeping ones just inside', async () => {
     const { groupId, enrollmentId } = await createEnrollment()
     const now = Date.now()
-    const atRequestCutoff = await insertRequest(groupId, new Date(now - 2 * DAY_MS))
-    await insertRequest(groupId, new Date(now - 2 * DAY_MS - 1))
-    const pastLinkCutoff = await insertLink(enrollmentId, 'connect', new Date(now - DAY_MS + 1))
+    const insideRequestCutoff = await insertRequest(groupId, new Date(now - 2 * DAY_MS + 1))
+    await insertRequest(groupId, new Date(now - 2 * DAY_MS))
+    const insideLinkCutoff = await insertLink(enrollmentId, 'connect', new Date(now - DAY_MS + 1))
     await insertLink(enrollmentId, 'connect', new Date(now - DAY_MS))
 
     await runCleanupCredentialGroupLinks(new Date(now))
@@ -120,12 +121,12 @@ describe('runCleanupCredentialGroupLinks', () => {
       .select({ id: credentialGroupConnectionRequest.id })
       .from(credentialGroupConnectionRequest)
       .where(eq(credentialGroupConnectionRequest.credentialGroupId, groupId))
-    expect(requests.map((row) => row.id)).toEqual([atRequestCutoff])
+    expect(requests.map((row) => row.id)).toEqual([insideRequestCutoff])
     const links = await db
       .select({ id: credentialGroupEnrollmentLink.id })
       .from(credentialGroupEnrollmentLink)
       .where(eq(credentialGroupEnrollmentLink.enrollmentId, enrollmentId))
-    expect(links.map((row) => row.id)).toEqual([pastLinkCutoff])
+    expect(links.map((row) => row.id)).toEqual([insideLinkCutoff])
   })
 
   it('skips a row another run holds instead of waiting for it', async () => {

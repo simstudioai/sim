@@ -6,7 +6,7 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { and, asc, eq, inArray, lt, not } from 'drizzle-orm'
+import { and, asc, eq, inArray, lte, not } from 'drizzle-orm'
 import { DAY_MS } from '@/lib/credential-groups/limits'
 import { unexpiredLinkCondition } from '@/lib/credential-groups/links'
 
@@ -44,9 +44,11 @@ async function drain(table: string, deleteBatch: () => Promise<number>): Promise
 }
 
 /**
- * Deletes workflow connection request log rows older than two days, and `self` and `connect`
- * links that expired more than a day ago. Emailed links are kept: once bound, they outlive their
- * expiry. Each batch takes its rows oldest first, skipping rows another run has locked.
+ * Deletes workflow connection request log rows two or more days old, and `self` and `connect`
+ * links that expired a day or more ago. A row exactly at either cutoff is deleted, matching how
+ * {@link unexpiredLinkCondition} treats a link at its expiry. Emailed links are kept: once bound,
+ * they outlive their expiry. Each batch takes its rows oldest first, skipping rows another run has
+ * locked.
  */
 export async function runCleanupCredentialGroupLinks(
   now = new Date()
@@ -65,7 +67,7 @@ export async function runCleanupCredentialGroupLinks(
           cleanupDb
             .select({ id: request.id })
             .from(request)
-            .where(lt(request.createdAt, requestCutoff))
+            .where(lte(request.createdAt, requestCutoff))
             .orderBy(asc(request.createdAt))
             .limit(CREDENTIAL_GROUP_PRUNE_BATCH_SIZE)
             .for('update', { skipLocked: true })

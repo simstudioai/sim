@@ -69,7 +69,8 @@ export function OrganizationConnectionRequests({
 }: OrganizationConnectionRequestsProps) {
   const state = useOrganizationConnectionRequestPolicy(organizationId)
   const update = useUpdateOrganizationConnectionRequestPolicy()
-  const [editing, setEditing] = useState(false)
+  /** The open editor and whether its Save leaves requests on, or null when it is closed. */
+  const [editor, setEditor] = useState<{ enabled: boolean } | null>(null)
   const toggleId = useId()
 
   if (state.error)
@@ -92,19 +93,20 @@ export function OrganizationConnectionRequests({
     )
   const { policy, revision, inEffect } = state.data
 
-  const openEditor = () => {
+  const openEditor = (enabled: boolean) => {
     update.reset()
-    setEditing(true)
+    setEditor({ enabled })
   }
+  const editing = editor !== null
 
   const save = async (next: Policy) => {
     try {
       await update.mutateAsync({ organizationId, revision, policy: next })
-      setEditing(false)
+      setEditor(null)
       toast.success('Connection requests updated')
     } catch (error) {
       if (editing && isApiClientError(error) && error.status === 409) {
-        setEditing(false)
+        setEditor(null)
         update.reset()
         toast.error('Someone else changed these settings. Reopen to review.')
         return
@@ -135,7 +137,7 @@ export function OrganizationConnectionRequests({
         trailing={
           <div className='flex items-center gap-2'>
             {policy && (
-              <Chip disabled={update.isPending} onClick={openEditor}>
+              <Chip disabled={update.isPending} onClick={() => openEditor(policy.enabled)}>
                 Edit
               </Chip>
             )}
@@ -147,18 +149,19 @@ export function OrganizationConnectionRequests({
                 if (!checked) {
                   if (policy) void save({ ...policy, enabled: false })
                 } else if (policy && canEnable(policy)) void save({ ...policy, enabled: true })
-                else openEditor()
+                else openEditor(true)
               }}
             />
           </div>
         }
       />
-      {editing && (
+      {editor && (
         <ConnectionRequestPolicyModal
           state={state.data}
+          enabled={editor.enabled}
           disabled={update.isPending}
           error={update.error?.message}
-          onClose={() => setEditing(false)}
+          onClose={() => setEditor(null)}
           onSave={(next) => void save(next)}
         />
       )}
@@ -168,6 +171,8 @@ export function OrganizationConnectionRequests({
 
 interface ConnectionRequestPolicyModalProps {
   state: OrganizationConnectionRequestPolicyState
+  /** Whether Save leaves requests on: the stored value from Edit, on when the switch opened it. */
+  enabled: boolean
   disabled: boolean
   error?: string
   onClose: () => void
@@ -176,6 +181,7 @@ interface ConnectionRequestPolicyModalProps {
 
 function ConnectionRequestPolicyModal({
   state,
+  enabled,
   disabled,
   error,
   onClose,
@@ -202,7 +208,7 @@ function ConnectionRequestPolicyModal({
   const limitValid =
     Number.isInteger(limit) && limit >= 1 && limit <= CONNECTION_REQUEST_DAILY_LIMIT_MAX
   const draft: Policy = {
-    enabled: initial?.enabled ?? true,
+    enabled,
     workspaces,
     emailDomains,
     providers,

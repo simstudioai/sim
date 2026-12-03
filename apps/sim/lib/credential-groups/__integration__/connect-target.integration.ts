@@ -8,11 +8,12 @@
  * one, which never expires, and a member's own expired request, renewed by the start), a stranger,
  * an organization member with no enrollment (enrolled only by the start), a member the
  * Integrations permission group or an unfinished setup keeps from self-enrolling, a revocation
- * landing while a member self-enrolls, a member removed from the organization between the page's
+ * landing while a member self-enrolls, a group disabled after the page decided (the refused
+ * self-enrollment leaving no row), a member removed from the organization between the page's
  * checks and the start's transaction, a disabled group or unknown provider (indistinguishable from
- * an unknown public ID), a provider with two options, a focused link used for another option, an
+ * an unknown public ID, verified email or not), a provider with two options, a focused link used for another option, an
  * MCP server or Submit, the saved connection completing the enrollment exactly when the request is
- * done, and a link opened again after connecting running the provider's consent again (unless the
+ * done (a workflow's only once the integration it asked for is connected), and a link opened again after connecting running the provider's consent again (unless the
  * account needs reconnecting). Only email delivery, the provider code exchange, the workflow
  * trigger fan-out, and the Enterprise entitlement that turns permission groups on are faked.
  */
@@ -50,6 +51,7 @@ import {
   startPublicCredentialGroupOAuth,
 } from '@/lib/credential-groups/application/public-enrollment'
 import { connectRequestHandle } from '@/lib/credential-groups/connect-request-handle'
+import { issueCredentialGroupConnectLink } from '@/lib/credential-groups/connect-subject'
 import {
   authenticatePublicCredentialGroupEnrollment,
   inviteCredentialGroupEnrollment,
@@ -659,28 +661,50 @@ describe('the connect URL', () => {
     expect(await connectLinksIn(fixture.groupId)).toHaveLength(0)
   })
 
-  it('answers a disabled group, an unoffered provider and an unknown ID identically', async () => {
+  it('leaves no enrollment behind when the group is disabled before a member self-enrolls', async () => {
+    const fixture = await createOrganization()
+    const teammate = await createPerson()
+    await addMember(fixture, teammate.userId)
+    await db
+      .update(credentialGroup)
+      .set({ status: 'disabled' })
+      .where(eq(credentialGroup.id, fixture.groupId))
+
+    await expect(
+      issueCredentialGroupConnectLink({
+        credentialGroupId: fixture.groupId,
+        userId: teammate.userId,
+        optionId: DRIVE.id,
+        target: { kind: 'self_enrollment', mayEnroll: async () => true },
+      })
+    ).resolves.toEqual({ issued: false, reason: 'unavailable' })
+    expect(await enrollmentsIn(fixture.groupId)).toHaveLength(0)
+  })
+
+  it('answers a disabled group, an unoffered provider and an unknown ID identically, verified or not', async () => {
     const fixture = await createOrganization()
     const disabled = await createOrganization()
-    const person = await createPerson()
-    await invite(disabled, person.email)
+    const verified = await createPerson()
+    const unverified = await createPerson(false)
+    await invite(disabled, verified.email)
+    await invite(disabled, unverified.email)
     await db
       .update(credentialGroup)
       .set({ status: 'disabled' })
       .where(eq(credentialGroup.id, disabled.groupId))
 
-    const unknown = await startTarget(person.userId, { publicId: generateId() })
-    expect(unknown).toEqual({ kind: 'unavailable' })
-    await expect(startTarget(person.userId, { publicId: disabled.publicId })).resolves.toEqual(
-      unknown
-    )
+    for (const person of [verified, unverified]) {
+      for (const input of [
+        { publicId: generateId() },
+        { publicId: disabled.publicId },
+        { publicId: fixture.publicId, provider: 'slack' },
+        { publicId: fixture.publicId, provider: 'not-a-provider' },
+      ]) {
+        await expect(openTarget(person.userId, input)).resolves.toEqual({ kind: 'unavailable' })
+        await expect(startTarget(person.userId, input)).resolves.toEqual({ kind: 'unavailable' })
+      }
+    }
     expect(await connectLinksIn(disabled.groupId)).toHaveLength(0)
-    await expect(
-      startTarget(person.userId, { publicId: fixture.publicId, provider: 'slack' })
-    ).resolves.toEqual(unknown)
-    await expect(
-      startTarget(person.userId, { publicId: fixture.publicId, provider: 'not-a-provider' })
-    ).resolves.toEqual(unknown)
   })
 
   it('asks which account to connect when the provider has two options', async () => {
@@ -892,7 +916,7 @@ describe('a focused connect link', () => {
     await invite(fixture, requested.email)
     await db
       .update(credentialGroupEnrollment)
-      .set({ requestedByWorkflowId: 'workflow-1' })
+      .set({ requestedByWorkflowId: 'workflow-1', requestedProviderId: DRIVE_PROVIDER_ID })
       .where(eq(credentialGroupEnrollment.email, requested.email))
 
     for (const person of [invited, requested]) {
@@ -912,6 +936,40 @@ describe('a focused connect link', () => {
 
     expect((await enrollmentOf(fixture.groupId, invited.email)).status).toBe('in_progress')
     expect((await enrollmentOf(fixture.groupId, requested.email)).status).toBe('completed')
+  })
+
+  it("keeps a workflow's request open when the focused connection is for another integration", async () => {
+    const fixture = await createOrganization([
+      driveOption('drive-work', 'Work Drive'),
+      driveOption('drive-shared', 'Shared Drive'),
+    ])
+    const person = await createPerson()
+    await invite(fixture, person.email)
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ requestedByWorkflowId: 'workflow-1', requestedProviderId: 'google-calendar' })
+      .where(eq(credentialGroupEnrollment.email, person.email))
+    const token = await readyToken(person.userId, {
+      publicId: fixture.publicId,
+      optionId: 'drive-work',
+    })
+    const principal = await principalFor(token, person.userId)
+
+    await completePublicCredentialGroupOAuth.execute({
+      principal,
+      input: {
+        attempt: attemptFor(fixture, principal, token, 'drive-work'),
+        code: `${person.userId}@drive.test`,
+      },
+    })
+
+    const enrollment = await enrollmentOf(fixture.groupId, person.email)
+    expect(enrollment.status).toBe('in_progress')
+    expect(
+      triggerEvents.some(
+        (event) => event.enrollmentId === enrollment.id && event.event === 'form_submitted'
+      )
+    ).toBe(false)
   })
 
   it('leaves an enrollment connected through an unfocused link for Submit', async () => {
@@ -945,7 +1003,7 @@ describe('a focused connect link', () => {
     })
 
     const after = await enrollmentOf(fixture.groupId, person.email)
-    expect(after.status).not.toBe('completed')
+    expect(after.status).toBe('in_progress')
     expect(
       triggerEvents.some(
         (event) => event.enrollmentId === enrollment.id && event.event === 'form_submitted'

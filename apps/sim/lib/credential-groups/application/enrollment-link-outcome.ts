@@ -2,12 +2,13 @@ import type { SessionPrincipal } from '@sim/auth/principal'
 import { normalizeEmail } from '@sim/utils/string'
 import { defineOperation } from '@/lib/core/application'
 import { maskEnrollmentEmail } from '@/lib/credential-groups/email-mask'
-import { loadCredentialGroupInviterIdentity } from '@/lib/credential-groups/enrollments'
+import { loadCredentialGroupViewer } from '@/lib/credential-groups/enrollments'
 import { findCredentialGroupEnrollmentLinkRecord } from '@/lib/credential-groups/links'
 import {
   getCredentialGroupProviderId,
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
+import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
 
 const credentialGroupEnrollmentLinkOperations = {
@@ -23,9 +24,9 @@ const credentialGroupEnrollmentLinkOperations = {
 } as const
 
 /**
- * Why an invitation link did not open for a signed-in, verified person. Enrollment details are
- * only described to the person the enrollment belongs to; anyone else holding the link learns
- * just a masked form of the address it was sent to. `reopen` is an expired connect-page link:
+ * Why an invitation link did not open for a signed-in, verified person; anyone unverified learns
+ * only `unknown`. Enrollment details are only described to the person the enrollment belongs to;
+ * anyone else holding the link learns just a masked form of the address it was sent to. `reopen` is an expired connect-page link:
  * the person starts again from the connect URL, which mints a fresh one.
  */
 export type CredentialGroupEnrollmentLinkOutcome =
@@ -63,9 +64,9 @@ export const explainCredentialGroupEnrollmentLink = defineAuthorizedCredentialUs
   }): Promise<CredentialGroupEnrollmentLinkOutcome> {
     const [record, viewer] = await Promise.all([
       findCredentialGroupEnrollmentLinkRecord(input.invitationToken),
-      loadCredentialGroupInviterIdentity(principal.userId),
+      loadCredentialGroupViewer(principal.userId),
     ])
-    if (!record || !viewer) return { kind: 'unknown' }
+    if (!record || !viewer || !isCredentialGroupEmailVerified(viewer)) return { kind: 'unknown' }
 
     const belongsToUser = record.userId
       ? record.userId === principal.userId

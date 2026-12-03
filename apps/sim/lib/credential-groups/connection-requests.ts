@@ -203,20 +203,25 @@ interface RecordedConnectionRequest {
   emailEventId: string | null
 }
 
-/** Starts a new wait for an unbound enrollment nobody revoked; any other enrollment is left alone. */
+/**
+ * Starts a new wait for an unbound enrollment nobody revoked; any other enrollment is left alone.
+ * A workflow's open request then records this, the latest, request: the workflow and the
+ * integration it asked for change together, so a reminder names the workflow that asked for that
+ * integration. An admin's invitation keeps its attribution.
+ */
 async function renewEnrollmentRequest(
   tx: DbTransaction,
   enrollment: EnrollmentRow,
   now: Date,
-  requestedProviderId?: string
+  request: { workflowId: string; providerId: string }
 ): Promise<void> {
   if (enrollment.userId !== null || isEnrollmentRevoked(enrollment)) return
   await tx
     .update(credentialGroupEnrollment)
     .set({
       invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS),
-      ...(requestedProviderId && enrollment.requestedByWorkflowId !== null
-        ? { requestedProviderId }
+      ...(enrollment.requestedByWorkflowId !== null
+        ? { requestedByWorkflowId: request.workflowId, requestedProviderId: request.providerId }
         : {}),
       updatedAt: now,
     })
@@ -244,9 +249,10 @@ function enqueueConnectionRequestEmail(
  * same person cost no slot. The per-email invitation lock is the one admin invitations
  * take, so a request never races an invite for the same address.
  *
- * Only an absent enrollment is created. An existing one keeps its status and attribution: a
- * revoked person stays revoked, an admin's invitation stays the admin's, and a connected person
- * stays connected. An unbound one is renewed (it waits {@link INVITATION_TTL_MS} again). A
+ * Only an absent enrollment is created. An existing one keeps its status: a revoked person stays
+ * revoked, an admin's invitation stays the admin's, and a connected person stays connected. An
+ * unbound one is renewed (it waits {@link INVITATION_TTL_MS} again), and a workflow's open request
+ * then records the latest workflow and integration asked for. A
  * reminder goes out only for an unbound, still-invited enrollment a workflow created (including one
  * whose last email failed): when nobody asked for this address in the last day, the enrollment was
  * requested within {@link CONNECTION_REQUEST_REMINDER_WINDOW_MS}, and it has had fewer than
@@ -328,7 +334,10 @@ export async function recordCredentialGroupConnectionRequest(input: {
           : null,
       }
 
-    await renewEnrollmentRequest(tx, row, now, input.providerId)
+    await renewEnrollmentRequest(tx, row, now, {
+      workflowId: input.workflowId,
+      providerId: input.providerId,
+    })
     if (!input.sendEmail || askedToday || row.requestedByWorkflowId === null)
       return { enrollmentId: row.id, created, emailEventId: null }
     const [reminded] = await tx

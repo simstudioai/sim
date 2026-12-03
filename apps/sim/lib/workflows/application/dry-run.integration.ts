@@ -6,7 +6,8 @@
  * and keeps nothing else: no Agent memory (which its Agents still read), no workspace event, no run
  * count. An MCP write is authorized before it is answered, and its check leaves the server's health
  * as it found it. An allowed block writes for real while reads run for real; a child workflow's
- * writes, an Agent's included, stay stubbed; custom and Wait blocks are answered whole; code runs
+ * writes, an Agent's included, stay stubbed; custom and Wait blocks, and a Credential block's
+ * connection request, are answered whole; code runs
  * (a Condition's expressions and a While loop's condition included) and its isolate `fetch` writes
  * are stubbed; a mocked block steers a branch; a failed dry run keeps its side effects and is the source only of
  * another dry run. A test run is never the source of a run that sends its writes (the v2 use case,
@@ -1145,6 +1146,29 @@ describe('a dry run', () => {
         validationError
       )
     }
+  })
+
+  it('answers a Credential block’s connection request whole, so nobody is asked to connect', async () => {
+    const workflowId = await saveWorkflow(
+      graph(
+        [
+          block('start', 'start_trigger'),
+          block('ask', 'credential', {
+            operation: 'request_connection',
+            email: 'person@b.co',
+            organizationProvider: 'google-drive',
+          }),
+        ],
+        [['start', 'ask']]
+      ).state
+    )
+
+    const result = await run(workflowId, { dry: true })
+
+    expect(result.status, JSON.stringify(result.error)).toBe('completed')
+    expect(result.sideEffects?.stubbed.map((entry) => [entry.block, entry.tool])).toEqual([
+      ['ask', null],
+    ])
   })
 
   it('runs code for real, listing neither a Function block nor a Condition that sends nothing', async () => {

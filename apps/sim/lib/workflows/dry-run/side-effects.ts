@@ -26,8 +26,26 @@ const MAX_RECORDED = 50
 /** The tool a stubbed or allowed network request of code is recorded under. */
 const CODE_TOOL_ID = 'function_execute'
 
-/** Blocks whose handlers change state outside the tool seam, so a policy answers them whole. */
-const SELF_DIRECTED_BLOCK_TYPES: ReadonlySet<string> = new Set([BlockType.MOTHERSHIP, BlockType.PI])
+type SelfDirectedOperations = 'all' | ReadonlySet<string>
+
+/**
+ * Blocks whose handlers change state outside the tool seam, so a policy answers them whole: every
+ * operation of the block, or only the operations listed (the rest only read).
+ */
+const SELF_DIRECTED_BLOCKS: ReadonlyMap<string, SelfDirectedOperations> = new Map<
+  string,
+  SelfDirectedOperations
+>([
+  [BlockType.MOTHERSHIP, 'all'],
+  [BlockType.PI, 'all'],
+  [BlockType.CREDENTIAL, new Set(['request_connection'])],
+])
+
+function actsOutsideToolSeam(block: SideEffectBlockSite): boolean {
+  const operations = SELF_DIRECTED_BLOCKS.get(block.blockType)
+  if (operations === undefined) return false
+  return operations === 'all' || (block.operation !== null && operations.has(block.operation))
+}
 
 /**
  * Blocks that pause the run. A test run is never resumed, so a policy answers them whole and the
@@ -206,11 +224,11 @@ class RecordedList<T> {
  * in the isolate its reads (`isReadRequest`) are sent, unless they would send a placeholder, and any
  * other request is answered with an empty 200 and recorded like a write, while code in a remote
  * sandbox, whose network the run cannot see, is listed unchecked. Custom blocks and
- * {@link PAUSING_BLOCK_TYPES} are answered whole, as is a block that acts outside the tool seam
- * unless it is allowed, and `blockMocks` answers its blocks with fixed outputs. An allowed or
- * mocked block is keyed by its workflow and block id, so one of a child applies wherever that
- * child runs, at every depth, and an allowed Agent's own tool calls are sent, not a workflow or
- * custom block it calls.
+ * {@link PAUSING_BLOCK_TYPES} are answered whole, as is a block (or a block's operation) that acts
+ * outside the tool seam unless it is allowed, and `blockMocks` answers its blocks with fixed
+ * outputs. An allowed or mocked block is keyed by its workflow and block id, so one of a child
+ * applies wherever that child runs, at every depth, and an allowed Agent's own tool calls are
+ * sent, not a workflow or custom block it calls.
  */
 export class WriteStubPolicy implements SideEffectPolicy {
   private readonly stubbed = new RecordedList<StubbedSideEffect>()
@@ -335,7 +353,7 @@ export class WriteStubPolicy implements SideEffectPolicy {
     if (this.mockOf(block)) return true
     if (PAUSING_BLOCK_TYPES.has(block.blockType)) return true
     if (isCustomBlockType(block.blockType)) return true
-    if (!SELF_DIRECTED_BLOCK_TYPES.has(block.blockType)) return false
+    if (!actsOutsideToolSeam(block)) return false
     if (!this.allows(block)) return true
     this.allowed.add({ ...recordedSite(block), tool: null }, `${block.workflowId}:${block.blockId}`)
     return false

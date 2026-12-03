@@ -176,7 +176,6 @@ async function decideConnectTarget(
     publicId: input.publicId,
     userId: principal.userId,
   })
-  if (subject && !isCredentialGroupEmailVerified(subject.viewer)) return { kind: 'verify_email' }
   if (!subject || subject.group.status !== 'active') return UNAVAILABLE
   const { group, enrollment, viewer } = subject
   const provider = findCredentialGroupProviderFromProviderId(input.provider)
@@ -190,6 +189,7 @@ async function decideConnectTarget(
   )
   const [option] = options
   if (!option) return UNAVAILABLE
+  if (!isCredentialGroupEmailVerified(viewer)) return { kind: 'verify_email' }
   const { organizationName } = group
 
   if (

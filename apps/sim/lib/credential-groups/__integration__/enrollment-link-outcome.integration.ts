@@ -1,7 +1,8 @@
 /**
  * What a signed-in person is told when an invitation link does not open, against real Postgres so
  * the token lookup, the joins that name the organization and inviter, and the identity check run
- * on stored rows. Failure modes: an unknown token, a forwarded link opened by someone else (who
+ * on stored rows. Failure modes: an unknown token, a viewer whose email is unverified claiming the
+ * enrollment at that address, a forwarded link opened by someone else (who
  * must learn nothing but a masked address, whatever state the enrollment is in), a revoked
  * enrollment, a disabled group, a failed delivery (which no longer stops a live link, so is never
  * the explanation), an expired link, an expired connect-page link (sent back to start again), and
@@ -26,13 +27,19 @@ vi.mock('@/lib/credential-groups/scoped-availability', () => ({
   isScopedCredentialGroupsAvailable: async () => true,
 }))
 
+vi.mock('@/lib/messaging/email/verification', () => ({
+  isEmailVerificationEffectivelyEnabled: () => true,
+}))
+
 const inviterId = generateId()
 const inviteeId = generateId()
 const strangerId = generateId()
 const shouterId = generateId()
+const unverifiedId = generateId()
 const inviteeEmail = `invitee-${inviteeId}@example.test`
 const strangerEmail = `stranger-${strangerId}@example.test`
 const shouterEmail = `SHOUTER-${shouterId}@EXAMPLE.TEST`
+const unverifiedEmail = `unverified-${unverifiedId}@example.test`
 const invitee = { id: inviteeId }
 const stranger = { id: strangerId }
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -145,17 +152,36 @@ beforeAll(async () => {
       { id: shouterId, name: 'Shouter', email: shouterEmail },
     ].map((row) => ({ ...row, emailVerified: true, createdAt: now, updatedAt: now }))
   )
+  await db.insert(user).values({
+    id: unverifiedId,
+    name: 'Unverified',
+    email: unverifiedEmail,
+    emailVerified: false,
+    createdAt: now,
+    updatedAt: now,
+  })
 })
 
 afterAll(async () => {
   await db.delete(credentialGroup).where(inArray(credentialGroup.organizationId, organizationIds))
   await db.delete(organization).where(inArray(organization.id, organizationIds))
-  await db.delete(user).where(inArray(user.id, [inviterId, inviteeId, strangerId, shouterId]))
+  await db
+    .delete(user)
+    .where(inArray(user.id, [inviterId, inviteeId, strangerId, shouterId, unverifiedId]))
 })
 
 describe('explainCredentialGroupEnrollmentLink', () => {
   it('keeps an unknown token generic', async () => {
     await expect(explain(generateId(), invitee)).resolves.toEqual({ kind: 'unknown' })
+  })
+
+  it('tells a person whose email is unverified nothing about the enrollment at that address', async () => {
+    const token = await seedEnrollment({
+      email: unverifiedEmail,
+      status: 'revoked',
+      revokedAt: new Date(),
+    })
+    await expect(explain(token, { id: unverifiedId })).resolves.toEqual({ kind: 'unknown' })
   })
 
   it('tells the invitee an expired unbound link needs reissuing by its inviter', async () => {

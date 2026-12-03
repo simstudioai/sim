@@ -18,6 +18,7 @@ import {
 } from '@/lib/credential-groups/enrollment-lifecycle'
 import {
   findOrCreateUnissuedEnrollment,
+  loadCredentialGroupViewer,
   lockCredentialGroupEnrollmentLifecycle,
 } from '@/lib/credential-groups/enrollments'
 import { insertEnrollmentLink } from '@/lib/credential-groups/links'
@@ -57,11 +58,7 @@ export async function loadCredentialGroupConnectSubject(input: {
   publicId: string
   userId: string
 }): Promise<CredentialGroupConnectSubject | null> {
-  const [viewer] = await db
-    .select({ email: user.email, emailVerified: user.emailVerified })
-    .from(user)
-    .where(eq(user.id, input.userId))
-    .limit(1)
+  const viewer = await loadCredentialGroupViewer(input.userId)
   if (!viewer) return null
   const [group] = await db
     .select({
@@ -170,7 +167,27 @@ type IssuedCredentialGroupConnectLink =
       /** An expired request was renewed for this link. */
       renewed: boolean
     }
-  | { issued: false; reason: 'revoked' | 'expired' | 'unavailable' }
+  | { issued: false; reason: ConnectLinkRefusalReason }
+
+type ConnectLinkRefusalReason = 'revoked' | 'expired' | 'unavailable'
+
+interface ConnectLinkInput {
+  credentialGroupId: string
+  userId: string
+  optionId: string
+  target: CredentialGroupConnectLinkTarget
+}
+
+/**
+ * A refusal decided inside the link's transaction. Thrown rather than returned so the transaction
+ * rolls back: a refusal found after the self-enrollment insert leaves no enrollment behind.
+ */
+class ConnectLinkRefusal extends Error {
+  constructor(readonly reason: ConnectLinkRefusalReason) {
+    super(`Connect link refused: ${reason}`)
+    this.name = 'ConnectLinkRefusal'
+  }
+}
 
 /**
  * Mints a short-lived link focused on one account option and, in the same transaction, creates
@@ -178,95 +195,98 @@ type IssuedCredentialGroupConnectLink =
  * unbound one, renewing an expired request a member may answer. The enrollment's lifecycle lock
  * serializes it with revocation, so a revocation that commits first is reported as `revoked` and
  * a later one kills the new link. Inserts a link row only: an existing enrollment's issuer,
- * timestamps and status stay as they are.
+ * timestamps and status stay as they are. A refusal writes nothing.
  *
  * The caller has already decided the person may connect; this re-checks, under the lock, only what
  * may have changed since: revocation, expiry, the group still being active, the binding, that the
  * person's verified email still matches an unbound enrollment, and, for a member enrolling
  * themselves or renewing their expired request, that they still pass the member self-enroll checks.
  */
-export async function issueCredentialGroupConnectLink(input: {
-  credentialGroupId: string
-  userId: string
-  optionId: string
-  target: CredentialGroupConnectLinkTarget
-}): Promise<IssuedCredentialGroupConnectLink> {
-  return db.transaction(async (tx) => {
-    const now = new Date()
-    const [viewer] = await tx
-      .select({ email: user.email, emailVerified: user.emailVerified })
-      .from(user)
-      .where(eq(user.id, input.userId))
-      .limit(1)
-    if (!viewer || !isCredentialGroupEmailVerified(viewer))
-      return { issued: false, reason: 'unavailable' }
-    const viewerEmail = normalizeEmail(viewer.email)
+export async function issueCredentialGroupConnectLink(
+  input: ConnectLinkInput
+): Promise<IssuedCredentialGroupConnectLink> {
+  try {
+    return await db.transaction(async (tx) => issueConnectLinkInTransaction(tx, input))
+  } catch (error) {
+    if (error instanceof ConnectLinkRefusal) return { issued: false, reason: error.reason }
+    throw error
+  }
+}
 
-    const { target } = input
-    let enrollmentId = target.kind === 'self_enrollment' ? null : target.enrollmentId
-    let created = false
-    if (enrollmentId === null) {
-      if (target.kind === 'self_enrollment' && !(await target.mayEnroll(tx)))
-        return { issued: false, reason: 'unavailable' }
-      const enrollment = await findOrCreateUnissuedEnrollment(tx, {
-        credentialGroupId: input.credentialGroupId,
-        email: viewerEmail,
-        now,
-      })
-      enrollmentId = enrollment.row.id
-      created = enrollment.created
-    } else {
-      await lockCredentialGroupEnrollmentLifecycle(tx, enrollmentId)
-      if (target.kind === 'renew_expired_enrollment' && !(await target.mayEnroll(tx)))
-        return { issued: false, reason: 'unavailable' }
-    }
+async function issueConnectLinkInTransaction(
+  tx: DbTransaction,
+  input: ConnectLinkInput
+): Promise<Extract<IssuedCredentialGroupConnectLink, { issued: true }>> {
+  const now = new Date()
+  const [viewer] = await tx
+    .select({ email: user.email, emailVerified: user.emailVerified })
+    .from(user)
+    .where(eq(user.id, input.userId))
+    .limit(1)
+  if (!viewer || !isCredentialGroupEmailVerified(viewer))
+    throw new ConnectLinkRefusal('unavailable')
+  const viewerEmail = normalizeEmail(viewer.email)
 
-    const [current] = await tx
-      .select({
-        email: credentialGroupEnrollment.email,
-        userId: credentialGroupEnrollment.userId,
-        status: credentialGroupEnrollment.status,
-        invitationExpiresAt: credentialGroupEnrollment.invitationExpiresAt,
-        groupStatus: credentialGroup.status,
-      })
-      .from(credentialGroupEnrollment)
-      .innerJoin(
-        credentialGroup,
-        eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId)
-      )
-      .where(
-        and(
-          eq(credentialGroupEnrollment.id, enrollmentId),
-          eq(credentialGroupEnrollment.credentialGroupId, input.credentialGroupId)
-        )
-      )
-      .limit(1)
-    if (!current) return { issued: false, reason: 'unavailable' }
-    if (isEnrollmentRevoked(current)) return { issued: false, reason: 'revoked' }
-    const renewed =
-      target.kind === 'renew_expired_enrollment' && isEnrollmentRequestExpired(current, now)
-    if (!renewed && isEnrollmentRequestExpired(current, now))
-      return { issued: false, reason: 'expired' }
-    if (current.groupStatus !== 'active') return { issued: false, reason: 'unavailable' }
-    if (current.userId ? current.userId !== input.userId : current.email !== viewerEmail)
-      return { issued: false, reason: 'unavailable' }
-
-    const bound = !current.userId
-    if (bound)
-      await tx
-        .update(credentialGroupEnrollment)
-        .set({
-          userId: input.userId,
-          ...(renewed ? { invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS) } : {}),
-          updatedAt: now,
-        })
-        .where(eq(credentialGroupEnrollment.id, enrollmentId))
-    const { token } = await insertEnrollmentLink(tx, {
-      enrollmentId,
-      purpose: 'connect',
-      optionId: input.optionId,
+  const { target } = input
+  let enrollmentId = target.kind === 'self_enrollment' ? null : target.enrollmentId
+  let created = false
+  if (enrollmentId === null) {
+    if (target.kind === 'self_enrollment' && !(await target.mayEnroll(tx)))
+      throw new ConnectLinkRefusal('unavailable')
+    const enrollment = await findOrCreateUnissuedEnrollment(tx, {
+      credentialGroupId: input.credentialGroupId,
+      email: viewerEmail,
       now,
     })
-    return { issued: true, token, enrollmentId, created, bound, renewed }
+    enrollmentId = enrollment.row.id
+    created = enrollment.created
+  } else {
+    await lockCredentialGroupEnrollmentLifecycle(tx, enrollmentId)
+    if (target.kind === 'renew_expired_enrollment' && !(await target.mayEnroll(tx)))
+      throw new ConnectLinkRefusal('unavailable')
+  }
+
+  const [current] = await tx
+    .select({
+      email: credentialGroupEnrollment.email,
+      userId: credentialGroupEnrollment.userId,
+      status: credentialGroupEnrollment.status,
+      invitationExpiresAt: credentialGroupEnrollment.invitationExpiresAt,
+      groupStatus: credentialGroup.status,
+    })
+    .from(credentialGroupEnrollment)
+    .innerJoin(credentialGroup, eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId))
+    .where(
+      and(
+        eq(credentialGroupEnrollment.id, enrollmentId),
+        eq(credentialGroupEnrollment.credentialGroupId, input.credentialGroupId)
+      )
+    )
+    .limit(1)
+  if (!current) throw new ConnectLinkRefusal('unavailable')
+  if (isEnrollmentRevoked(current)) throw new ConnectLinkRefusal('revoked')
+  const renewed =
+    target.kind === 'renew_expired_enrollment' && isEnrollmentRequestExpired(current, now)
+  if (!renewed && isEnrollmentRequestExpired(current, now)) throw new ConnectLinkRefusal('expired')
+  if (current.groupStatus !== 'active') throw new ConnectLinkRefusal('unavailable')
+  if (current.userId ? current.userId !== input.userId : current.email !== viewerEmail)
+    throw new ConnectLinkRefusal('unavailable')
+
+  const bound = !current.userId
+  if (bound)
+    await tx
+      .update(credentialGroupEnrollment)
+      .set({
+        userId: input.userId,
+        ...(renewed ? { invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS) } : {}),
+        updatedAt: now,
+      })
+      .where(eq(credentialGroupEnrollment.id, enrollmentId))
+  const { token } = await insertEnrollmentLink(tx, {
+    enrollmentId,
+    purpose: 'connect',
+    optionId: input.optionId,
+    now,
   })
+  return { issued: true, token, enrollmentId, created, bound, renewed }
 }

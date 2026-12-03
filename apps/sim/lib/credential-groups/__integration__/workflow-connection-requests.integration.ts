@@ -6,7 +6,8 @@
  * Failure modes: a workflow learning more than connected / not_connected / needs_reconnect; a
  * workspace outside the Access allowlist reading status; another organization's accounts leaking
  * in; a request without (or outside) the admin policy succeeding; a request reactivating a revoked
- * person or re-attributing an admin invitation; concurrent requests creating two rows; the daily
+ * person or re-attributing an admin invitation; a later workflow's request leaving the earlier
+ * workflow named for the integration it asked for; concurrent requests creating two rows; the daily
  * cap being exceeded, or skipped for an address that already has an enrollment; the cap error
  * differing by target, or a repeat for an address asked today passing once the cap is hit; a `+`
  * alias slipping in; reminders beyond the per-enrollment cap or after 30 days; a revocation racing
@@ -161,11 +162,15 @@ interface OrgFixture {
 
 const ownerId = generateId()
 const workflowId = generateId()
+/** The workflow whose name the email delivery suite renders. */
+const namedWorkflowId = generateId()
 const domain = `${generateId().slice(0, 12).toLowerCase()}.test`
 const people = new Map<string, string>()
 let orgA: OrgFixture
 let orgB: OrgFixture
 let orgC: OrgFixture
+/** Organizations a single test creates for itself, removed with the shared ones. */
+const ownOrganizationIds: string[] = []
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const address = (label: string) => `${label}@${domain}`
@@ -251,7 +256,10 @@ const OPEN_POLICY: ConnectionRequestPolicy = {
 }
 
 /** An actorless deployed run: no subject, so no role check stands between it and the policy. */
-function deployedRun(workspaceId: string): WorkflowExecutionDelegatedPrincipal {
+function deployedRun(
+  workspaceId: string,
+  runWorkflowId = workflowId
+): WorkflowExecutionDelegatedPrincipal {
   const issuedAt = new Date(Date.now() - 1000)
   return {
     kind: 'delegated',
@@ -263,9 +271,13 @@ function deployedRun(workspaceId: string): WorkflowExecutionDelegatedPrincipal {
     expiresAt: new Date(issuedAt.getTime() + 60_000),
     delegationContext: {
       kind: 'workflow_execution',
-      workflowId,
-      principal: { kind: 'system', serviceId: 'schedule', workspaceId, workflowId },
-      currentWorkflow: { workflowId, mode: 'deployment', deploymentVersionId: generateId() },
+      workflowId: runWorkflowId,
+      principal: { kind: 'system', serviceId: 'schedule', workspaceId, workflowId: runWorkflowId },
+      currentWorkflow: {
+        workflowId: runWorkflowId,
+        mode: 'deployment',
+        deploymentVersionId: generateId(),
+      },
     },
   }
 }
@@ -280,10 +292,11 @@ const request = (
   fixture: OrgFixture,
   email: string,
   workspaceId = fixture.workspaceId,
-  providerId = DRIVE_ID
+  providerId = DRIVE_ID,
+  runWorkflowId = workflowId
 ) =>
   requestOrganizationAccountConnection.execute({
-    principal: deployedRun(workspaceId),
+    principal: deployedRun(workspaceId, runWorkflowId),
     input: { workspaceId, email, providerId },
   })
 
@@ -459,12 +472,13 @@ afterAll(async () => {
     .where(
       and(
         eq(outboxEvent.eventType, CONNECTION_REQUEST_EMAIL_EVENT),
-        sql`${outboxEvent.payload} ->> 'workflowId' = ${workflowId}`
+        inArray(sql`${outboxEvent.payload} ->> 'workflowId'`, [workflowId, namedWorkflowId])
       )
     )
-  const organizations = [orgA, orgB, orgC].flatMap((fixture) =>
-    fixture ? [fixture.organizationId] : []
-  )
+  const organizations = [
+    ...[orgA, orgB, orgC].flatMap((fixture) => (fixture ? [fixture.organizationId] : [])),
+    ...ownOrganizationIds,
+  ]
   await deleteWorkspaceFixture(db, inArray(workspace.organizationId, organizations))
   await db.delete(organization).where(inArray(organization.id, organizations))
   await db.delete(user).where(inArray(user.id, [ownerId, ...people.values()]))
@@ -854,6 +868,29 @@ describe('connection request emails', () => {
     expect(links).toEqual([])
   })
 
+  it('records the latest workflow and integration together when another workflow asks', async () => {
+    const fixture = await createOrg()
+    ownOrganizationIds.push(fixture.organizationId)
+    const calendar = { ...DRIVE, id: 'option-calendar', provider: 'google-calendar' as const }
+    const calendarId = getCredentialGroupProviderId('google-calendar')
+    await db
+      .update(credentialGroup)
+      .set({ options: [DRIVE, calendar] })
+      .where(eq(credentialGroup.id, fixture.groupId))
+    await setRequestPolicy(fixture, { ...OPEN_POLICY, providers: [DRIVE_ID, calendarId] })
+    const email = address('second-workflow')
+    const secondWorkflowId = generateId()
+
+    await request(fixture, email)
+    await request(fixture, email, fixture.workspaceId, calendarId, secondWorkflowId)
+
+    const [after] = await enrollmentsFor(fixture, email)
+    expect(after).toMatchObject({
+      requestedByWorkflowId: secondWorkflowId,
+      requestedProviderId: calendarId,
+    })
+  })
+
   it('sends one reminder when a workflow asks again several times at once', async () => {
     const email = address('reminded-at-once')
     await request(orgA, email)
@@ -894,24 +931,25 @@ describe('connection request emails', () => {
     })
     const holderPid = await locked
     const reminder = request(orgA, email)
-    await waitForBlockedBy(holderPid)
-    release()
-    await revocation
+    try {
+      await waitForBlockedBy(holderPid)
+    } finally {
+      release()
+      await revocation
+    }
     expect(await reminder).toMatchObject({ requested: true })
     expect(await emailEvents(enrollment.id)).toHaveLength(1)
   })
 })
 
 describe('connection request email delivery', () => {
-  const namedWorkflowId = generateId()
-
   beforeAll(async () => {
     const now = new Date()
     await db.insert(workflow).values({
       id: namedWorkflowId,
       userId: ownerId,
       workspaceId: orgA.workspaceId,
-      name: `\u202Eexe.pdf\u0007  Payroll\n\n bot ${'x'.repeat(80)}`,
+      name: `\u202Eexe.pdf\u0007  Payroll\nbot ${'x'.repeat(80)}`,
       lastSynced: now,
       createdAt: now,
       updatedAt: now,

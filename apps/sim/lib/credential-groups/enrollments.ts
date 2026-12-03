@@ -13,20 +13,7 @@ import {
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail, truncate } from '@sim/utils/string'
-import {
-  and,
-  asc,
-  count,
-  countDistinct,
-  desc,
-  eq,
-  inArray,
-  isNull,
-  lt,
-  or,
-  type SQL,
-  sql,
-} from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
 import { renderCredentialGroupInvitationEmail } from '@/components/emails/credential-groups/render'
 import { getCredentialGroupInvitationSubject } from '@/components/emails/subjects'
 import { searchFilter } from '@/lib/api/list-query'
@@ -59,6 +46,7 @@ import type { CredentialGroupProvider } from '@/lib/credential-groups/providers'
 import {
   CREDENTIAL_GROUP_PROVIDER_IDS,
   getCredentialGroupProviderFromProviderId,
+  getCredentialGroupProviderId,
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 import { credentialGroupScope } from '@/lib/credential-groups/scope'
@@ -1022,6 +1010,18 @@ export async function inviteCredentialGroupEnrollments(
   return { results, sentCount, failedCount: results.length - sentCount }
 }
 
+/** The signed-in person's address and whether it is verified, or null for an unknown user. */
+export async function loadCredentialGroupViewer(
+  userId: string
+): Promise<{ email: string; emailVerified: boolean } | null> {
+  const [row] = await db
+    .select({ email: user.email, emailVerified: user.emailVerified })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1)
+  return row ?? null
+}
+
 export async function loadCredentialGroupInviterIdentity(
   userId: string
 ): Promise<{ name: string | null; email: string } | null> {
@@ -1366,32 +1366,46 @@ async function buildPublicCredentialGroupEnrollment(
 
 /**
  * Whether a connection made through a focused link finishes the enrollment on its own: a
- * workflow's request asked for that one integration, and anyone else is done once every active
- * account option has a live connection. Otherwise the enrollment stays open for its other options.
+ * workflow's request is done once the integration it asked for has a live connection, and any
+ * enrollment is done once every active account option has one. Otherwise the enrollment stays
+ * open for its other options.
  */
 export async function isFocusedConnectionComplete(
   identity: PublicCredentialGroupEnrollmentIdentity
 ): Promise<boolean> {
   const row = await resolveAuthorizedPublicEnrollmentRow(identity)
   if (!row) return false
-  if (row.enrollment.requestedByWorkflowId !== null) return true
-  const activeOptionIds = row.options
-    .filter((option) => option.status === 'active')
-    .map((option) => option.id)
-  if (activeOptionIds.length === 0) return false
-  const [connected] = await db
-    .select({ options: countDistinct(credential.credentialGroupOptionId) })
+  const activeOptions = row.options.filter((option) => option.status === 'active')
+  if (activeOptions.length === 0) return false
+  const connected = await db
+    .selectDistinct({ optionId: credential.credentialGroupOptionId })
     .from(credential)
     .where(
       and(
         eq(credential.type, 'managed_oauth'),
         eq(credential.credentialGroupEnrollmentId, row.enrollment.id),
-        inArray(credential.credentialGroupOptionId, activeOptionIds),
+        inArray(
+          credential.credentialGroupOptionId,
+          activeOptions.map((option) => option.id)
+        ),
         eq(credential.managedOauthStatus, 'active'),
         isNull(credential.revokedAt)
       )
     )
-  return (connected?.options ?? 0) === activeOptionIds.length
+  const connectedOptionIds = new Set(connected.map((connection) => connection.optionId))
+  const requestedProviderId =
+    row.enrollment.requestedByWorkflowId !== null ? row.enrollment.requestedProviderId : null
+  if (
+    requestedProviderId !== null &&
+    activeOptions.some(
+      (option) =>
+        connectedOptionIds.has(option.id) &&
+        isCredentialGroupProvider(option.provider) &&
+        getCredentialGroupProviderId(option.provider) === requestedProviderId
+    )
+  )
+    return true
+  return activeOptions.every((option) => connectedOptionIds.has(option.id))
 }
 
 /** Finalizes an enrollment after the recipient finishes their optional account selections. */

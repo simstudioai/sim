@@ -7468,9 +7468,12 @@ export const credentialGroupEnrollment = pgTable(
     revokedAt: timestamp('revoked_at'),
     lastDeliveryError: text('last_delivery_error'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
-    /** Set when a workflow's connection request created the row; an admin invitation clears it. */
+    /**
+     * Set when a workflow's connection request created the row, then moved to the workflow that
+     * asked most recently; an admin invitation clears it.
+     */
     requestedByWorkflowId: text('requested_by_workflow_id'),
-    /** The credential provider the workflow last asked for, so a reminder asks for it again. */
+    /** The credential provider that workflow asked for, so a reminder asks for it again. */
     requestedProviderId: text('requested_provider_id'),
     /** Reminder emails sent for a workflow-requested enrollment after its first invitation. */
     connectionRequestReminders: integer('connection_request_reminders').notNull().default(0),

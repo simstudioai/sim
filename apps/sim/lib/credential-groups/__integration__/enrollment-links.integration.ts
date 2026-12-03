@@ -524,9 +524,12 @@ describe('credential group enrollment links', () => {
     })
     const holderPid = await locked
     const completion = completeAuthorizedCredentialGroupEnrollment(identity)
-    await waitForBlockedBy(holderPid)
-    release()
-    await revocation
+    try {
+      await waitForBlockedBy(holderPid)
+    } finally {
+      release()
+      await revocation
+    }
 
     await expect(completion).resolves.toBeNull()
     expect(await enrollmentRow(self.enrollmentId)).toMatchObject({

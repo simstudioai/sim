@@ -103,7 +103,7 @@ export function CredentialGroupInvitationEmail({
       <Text style={{ ...baseStyles.footerText, textAlign: 'left' }}>
         {workflowRequest
           ? `Sign in or create a Sim account with ${recipientEmail} to continue. Sim will send you to ${workflowRequest.providerName} to sign in and will never ask for your ${workflowRequest.providerName} password. If you did not expect this request, you can ignore it.`
-          : 'This private link expires in 7 days. Sim will send you to each provider to sign in and will never ask for your provider password. If you did not expect this invitation, you can ignore it.'}
+          : 'If you do not accept within 7 days, this private link expires. Sim will send you to each provider to sign in and will never ask for your provider password. If you did not expect this invitation, you can ignore it.'}
       </Text>
     </EmailLayout>
   )
