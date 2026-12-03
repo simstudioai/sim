@@ -18,11 +18,13 @@ import { z } from 'zod'
 import {
   TWO_FACTOR_ISSUER,
   TWO_FACTOR_PAGE_PATH,
+  TWO_FACTOR_REQUIRED_BY_ORGANIZATION_ERROR_CODE,
   TWO_FACTOR_REQUIRED_ERROR_CODE,
   TWO_FACTOR_REQUIRED_MESSAGE,
   TWO_FACTOR_SETUP_INCOMPLETE_ERROR_CODE,
+  TWO_FACTOR_SETUP_REQUIRED_ERROR_CODE,
+  TWO_FACTOR_SETUP_REQUIRED_MESSAGE,
 } from '@/lib/auth/constants'
-import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { isSsoCallbackPath } from '@/lib/auth/sso/callback-provider'
 import { recordTwoFactorAudit } from '@/lib/auth/two-factor/audit'
 import {
@@ -123,10 +125,12 @@ export async function assertTwoFactorAllowsSession(
     userId,
     path,
   })
-  throw new APIError('FORBIDDEN', {
-    code: TWO_FACTOR_REQUIRED_ERROR_CODE,
-    message: TWO_FACTOR_REQUIRED_MESSAGE,
-  })
+  throw new APIError(
+    'FORBIDDEN',
+    state.enabled
+      ? { code: TWO_FACTOR_REQUIRED_ERROR_CODE, message: TWO_FACTOR_REQUIRED_MESSAGE }
+      : { code: TWO_FACTOR_SETUP_REQUIRED_ERROR_CODE, message: TWO_FACTOR_SETUP_REQUIRED_MESSAGE }
+  )
 }
 
 type AuthMiddlewareContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]
@@ -333,6 +337,16 @@ async function assertStepUpCode(
   })
 }
 
+/** Whether the user's enrollment is inside a lockout from repeated wrong codes. */
+async function isLocked(userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ lockedUntil: twoFactor.lockedUntil })
+    .from(twoFactor)
+    .where(eq(twoFactor.userId, userId))
+    .limit(1)
+  return Boolean(row?.lockedUntil && row.lockedUntil.getTime() > Date.now())
+}
+
 const STEP_UP_PATHS = new Set([
   '/two-factor/enable',
   '/two-factor/disable',
@@ -429,8 +443,7 @@ export function twoFactorGuardPlugin() {
             where: [{ field: 'userId', value: target.id }],
           })
           await ctx.context.internalAdapter.updateUser(target.id, { twoFactorEnabled: false })
-          await revokeAllUserSessions(target.id)
-          await revokeUserOAuthGrants(target.id)
+          await revokeAllUserSessions(target.id, { revokeOAuthGrants: true })
           await forgetTrustedDevices(target.id)
           logger.warn('Platform administrator reset two-factor authentication', {
             actorUserId: actor.id,
@@ -595,7 +608,7 @@ export function twoFactorGuardPlugin() {
             const state = await getTwoFactorState(userId)
             if (ctx.path === '/two-factor/disable' && state.required) {
               throw new APIError('FORBIDDEN', {
-                code: TWO_FACTOR_REQUIRED_ERROR_CODE,
+                code: TWO_FACTOR_REQUIRED_BY_ORGANIZATION_ERROR_CODE,
                 message: 'Your organization requires two-factor authentication.',
               })
             }
@@ -686,6 +699,13 @@ export function twoFactorGuardPlugin() {
                     metadata: { secondFactor, statusCode: returned.statusCode },
                     request,
                   })
+                  /**
+                   * The plugin locks the account on the failure that spends its budget, which
+                   * still answers as a wrong code; later attempts answer 429 without counting.
+                   */
+                  if (returned.statusCode === 401 && (await isLocked(record.value))) {
+                    await recordTwoFactorAudit({ event: 'locked', userId: record.value, request })
+                  }
                 }
               }
               return

@@ -75,7 +75,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   TWO_FACTOR_SETUP_INCOMPLETE: 'Finish setting up your authenticator app to continue.',
   TWO_FACTOR_ALREADY_VERIFIED: 'Two-factor authentication is already set up.',
   TWO_FACTOR_ALREADY_ENABLED: 'Two-factor authentication is already set up. Enter a code.',
-  TWO_FACTOR_REQUIRED: 'Your organization requires two-factor authentication.',
+  TWO_FACTOR_REQUIRED:
+    'This account uses two-factor authentication. Sign in again to enter your code.',
+  TWO_FACTOR_SETUP_REQUIRED:
+    'Your organization requires two-factor authentication. Sign in again to set it up.',
+  TWO_FACTOR_REQUIRED_BY_ORGANIZATION: 'Your organization requires two-factor authentication.',
   INVALID_PASSWORD: 'Incorrect password.',
   SESSION_NOT_FRESH: 'For your security, sign out and sign back in, then try again.',
 }

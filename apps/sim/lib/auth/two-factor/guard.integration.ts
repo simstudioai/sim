@@ -35,6 +35,7 @@ describe('two-factor authentication in PostgreSQL', () => {
   let auth: typeof import('@/lib/auth/auth').auth
   let prepareSessionForCreation: typeof import('@/lib/auth/session-hooks').prepareSessionForCreation
   let enforceTwoFactorRequirement: typeof import('@/lib/auth/auth').enforceTwoFactorRequirement
+  let createDesktopHandoffToken: typeof import('@/lib/auth/desktop-handoff').createDesktopHandoffToken
   let invalidateTwoFactorPolicyCache: typeof import('@/lib/auth/two-factor/policy').invalidateTwoFactorPolicyCache
   let isTwoFactorRequiredForOrganization: typeof import('@/lib/auth/two-factor/policy').isTwoFactorRequiredForOrganization
   let readOrganizationTwoFactorPolicy: typeof import('@/lib/organizations/application/two-factor-policy').readOrganizationTwoFactorPolicy
@@ -46,6 +47,7 @@ describe('two-factor authentication in PostgreSQL', () => {
 
   beforeAll(async () => {
     ;({ auth, enforceTwoFactorRequirement } = await import('@/lib/auth/auth'))
+    ;({ createDesktopHandoffToken } = await import('@/lib/auth/desktop-handoff'))
     ;({ prepareSessionForCreation } = await import('@/lib/auth/session-hooks'))
     ;({ invalidateTwoFactorPolicyCache, isTwoFactorRequiredForOrganization } = await import(
       '@/lib/auth/two-factor/policy'
@@ -415,6 +417,9 @@ describe('two-factor authentication in PostgreSQL', () => {
       request('/two-factor/disable', { password, code: await currentCode(totpURI) }, cookie)
     )
     expect(whileRequired.status).toBe(403)
+    expect(await whileRequired.json()).toMatchObject({
+      code: 'TWO_FACTOR_REQUIRED_BY_ORGANIZATION',
+    })
 
     await setRequirement(organizationId, false)
     const allowed = await auth.handler(
@@ -613,7 +618,9 @@ describe('two-factor authentication in PostgreSQL', () => {
   it('ends an unenrolled member’s session and OAuth grants once their organization requires it', async () => {
     const fixture = await createUser()
     const organizationId = await createOrganization([{ userId: fixture.id, role: 'member' }])
+    await signInWithPassword(fixture.email)
     const { cookie } = await signInWithPassword(fixture.email)
+    expect(await sessionCount(fixture.id)).toBe(2)
     const [current] = await db
       .select({ id: session.id })
       .from(session)
@@ -656,6 +663,56 @@ describe('two-factor authentication in PostgreSQL', () => {
     } finally {
       await db.delete(oauthClient).where(eq(oauthClient.id, clientId))
     }
+  })
+
+  it('keeps a handed-over desktop session from counting as a fresh sign-in', async () => {
+    const fixture = await createUser()
+    await db.delete(account).where(eq(account.userId, fixture.id))
+    const otp = await auth.api.createVerificationOTP({
+      body: { email: fixture.email, type: 'sign-in' },
+    })
+    await auth.handler(request('/sign-in/email-otp', { email: fixture.email, otp }))
+    const signedInLongAgo = new Date(Date.now() - 60 * 60 * 1000)
+    await db
+      .update(session)
+      .set({ createdAt: signedInLongAgo })
+      .where(eq(session.userId, fixture.id))
+
+    const token = await createDesktopHandoffToken({
+      userId: fixture.id,
+      createdAt: signedInLongAgo,
+    })
+    const redeemed = await auth.handler(request('/one-time-token/verify', { token }))
+    expect(redeemed.status).toBe(200)
+    const desktopCookie = cookieHeader(redeemed)
+      .split('; ')
+      .filter((entry) => !entry.includes('session_data'))
+      .join('; ')
+    const enable = await auth.handler(request('/two-factor/enable', {}, desktopCookie))
+
+    expect(enable.status).toBe(403)
+    expect(await enable.json()).toMatchObject({ code: 'SESSION_NOT_FRESH' })
+  })
+
+  it('audits the lockout when repeated wrong sign-in codes lock the account', async () => {
+    const fixture = await createUser()
+    await enroll(fixture.email)
+    await db.delete(session).where(eq(session.userId, fixture.id))
+    await db.delete(auditLog).where(eq(auditLog.resourceId, fixture.id))
+
+    for (let challenge = 0; challenge < 2; challenge++) {
+      const { cookie } = await signInWithPassword(fixture.email)
+      for (let attempt = 0; attempt < 5; attempt++) {
+        await auth.handler(request('/two-factor/verify-totp', { code: '000000' }, cookie))
+      }
+    }
+
+    await expect
+      .poll(async () => (await auditActions(fixture.id)).map((row) => row.action))
+      .toContain('auth.two_factor_locked')
+    expect(
+      (await auditActions(fixture.id)).filter((row) => row.action === 'auth.two_factor_locked')
+    ).toHaveLength(1)
   })
 
   it('signs an administrator-reset member out of cached sessions as well', async () => {

@@ -34,9 +34,22 @@ const HANDOFF_TOKEN_TTL_MS = 3 * 60 * 1000
  */
 const DESKTOP_SESSION_USER_AGENT = 'Sim Desktop'
 
+/** The browser session authorizing a desktop sign-in. */
+interface AuthorizingSession {
+  userId: string
+  /** When that session's user signed in. */
+  createdAt: Date
+}
+
 /**
- * Mints a one-time token that signs the desktop app in as `userId` on a session
- * of its own.
+ * Mints a one-time token that signs the desktop app in on a session of its own.
+ *
+ * The desktop session keeps the authorizing session's sign-in time rather than
+ * starting a new one. It is handed over, not earned by signing in again, so it
+ * must not look like a fresh sign-in to the checks that ask for one (turning on
+ * two-factor authentication without a password, Better Auth's fresh-session
+ * endpoints) or restart an organization's maximum session lifetime, which is
+ * measured from that time.
  *
  * Better Auth's `generateOneTimeToken` binds the token to the *calling* session
  * row, and `/one-time-token/verify` then hands that same row's cookie to
@@ -52,11 +65,18 @@ const DESKTOP_SESSION_USER_AGENT = 'Sim Desktop'
  * does, and what RFC 8252 assumes of a native app: sign-out, revocation, and
  * expiry apply to one surface at a time.
  */
-export async function createDesktopHandoffToken(userId: string): Promise<string> {
+export async function createDesktopHandoffToken({
+  userId,
+  createdAt,
+}: AuthorizingSession): Promise<string> {
   const ctx = await auth.$context
-  const desktopSession = await ctx.internalAdapter.createSession(userId, false, {
-    userAgent: DESKTOP_SESSION_USER_AGENT,
-  })
+  /** `overrideAll`: Better Auth otherwise stamps a new session with the current time. */
+  const desktopSession = await ctx.internalAdapter.createSession(
+    userId,
+    false,
+    { userAgent: DESKTOP_SESSION_USER_AGENT, createdAt },
+    true
+  )
 
   const token = generateShortId(HANDOFF_TOKEN_LENGTH)
   await ctx.internalAdapter.createVerificationValue({
