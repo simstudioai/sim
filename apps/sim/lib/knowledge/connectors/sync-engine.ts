@@ -20,7 +20,7 @@ import {
   type BillingAttributionSnapshot,
 } from '@/lib/billing/core/attribution'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
-import { EGRESS_UNAVAILABLE_MESSAGE, isUnavailableFailure } from '@/lib/core/orchestration/types'
+import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import {
   type ResourceScope,
   resourceScopeFields,
@@ -773,11 +773,12 @@ async function resolveSyncFailureUpdate(
       })
     )
   }
-  if (isUnavailableFailure(error)) {
+  const classified = asOrchestrationError(error)
+  if (classified?.code === 'unavailable') {
     return buildSyncTransientRetryUpdate(
       now,
       failure.previousFailures,
-      EGRESS_UNAVAILABLE_MESSAGE,
+      classified.message,
       EGRESS_RETRY_DELAY_MS
     )
   }

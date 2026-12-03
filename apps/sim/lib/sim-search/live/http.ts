@@ -1,4 +1,4 @@
-import { OutboundAdmissionError } from '@/lib/core/network/admission.server'
+import { OutboundAdmissionError } from '@/lib/core/network/admission'
 import {
   type PinnedConnectionPool,
   secureFetchWithValidation,

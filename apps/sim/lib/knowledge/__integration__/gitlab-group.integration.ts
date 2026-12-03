@@ -38,7 +38,7 @@ vi.mock('@/lib/core/security/input-validation.server', async (original) => {
   }
 })
 
-import { OutboundAdmissionError } from '@/lib/core/network/admission.server'
+import { OutboundAdmissionError } from '@/lib/core/network/admission'
 import { seedKnowledgeAclFixture } from '@/lib/knowledge/__integration__/seed-source-access-fixture'
 import { updateKnowledgeConnectorAccess } from '@/lib/knowledge/application/connector-access'
 import { createKnowledgeConnector } from '@/lib/knowledge/application/connectors'

@@ -3,6 +3,7 @@ import { interruptibleSleep } from '@sim/utils/helpers'
 import { z } from 'zod'
 import { env } from '@/lib/core/config/env'
 import { getRedisClient } from '@/lib/core/config/redis'
+import { OutboundAdmissionError } from '@/lib/core/network/admission'
 import { currentOutboundOrganization } from '@/lib/core/network/context.server'
 import { OutboundRoutingError, parseOutboundJson } from '@/lib/core/network/routing'
 import { withinDeadline } from '@/lib/core/utils/deadline'
@@ -44,22 +45,6 @@ if wait > 0 then return wait end
 redis.call('SET', KEYS[1], now, 'PX', 120000)
 return 0
 `
-
-/** A shared operating budget is exhausted; callers must not retry outside this admission gate. */
-export class OutboundAdmissionError extends Error {
-  readonly retryable = false
-  constructor(
-    readonly retryAfterMs: number,
-    readonly status: 429 | 503 = 429
-  ) {
-    super(
-      status === 429
-        ? 'The connection is busy. Try again shortly.'
-        : 'Connection request admission is temporarily unavailable.'
-    )
-    this.name = 'OutboundAdmissionError'
-  }
-}
 
 /** Opt-in per-organization, per-origin pacing across sources, credentials and application processes. */
 export async function waitForOutboundAdmission(url: string, signal?: AbortSignal): Promise<void> {

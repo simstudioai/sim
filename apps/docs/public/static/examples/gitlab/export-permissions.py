@@ -67,6 +67,14 @@ class GitLab:
                 with self.opener.open(request, timeout=30) as response:
                     raw = response.read(8 * 1024 * 1024 + 1)
                     headers = response.headers
+                    declared_length = headers.get("Content-Length")
+                    if declared_length is not None:
+                        if not re.fullmatch(r"[0-9]{1,10}", declared_length):
+                            raise ExportError("GitLab returned an invalid response length.")
+                        if int(declared_length) > 8 * 1024 * 1024:
+                            raise ExportError("GitLab response exceeds the 8 MiB limit.")
+                        if len(raw) < int(declared_length):
+                            raise HTTPException("GitLab response ended before its declared length.")
                 break
             except HTTPError as error:
                 status = error.code
