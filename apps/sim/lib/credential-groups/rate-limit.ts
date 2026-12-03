@@ -121,9 +121,10 @@ const CONNECT_LINK_USER_RATE_LIMIT: TokenBucketConfig = {
 }
 
 /**
- * Bounds how many times one signed-in person can open or start connect links, wherever they open
- * them from. Fails closed, but tells an outage of the limiter (`unavailable`) apart from a person
- * who really is over the limit (`limited`), so neither is told the other.
+ * Bounds how many connections one signed-in person can start from connect links (the POST that
+ * enrolls and mints a link), wherever they open them from. Opening the page is bounded per IP.
+ * Fails closed, but tells an outage of the limiter (`unavailable`) apart from a person who really
+ * is over the limit (`limited`), so neither is told the other.
  */
 export async function checkCredentialGroupConnectUserRateLimit(
   userId: string

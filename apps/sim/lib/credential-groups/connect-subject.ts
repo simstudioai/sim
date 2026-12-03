@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import {
   type CredentialGroupOptionConfig,
+  credential,
   credentialGroup,
   credentialGroupEnrollment,
   organization,
@@ -8,7 +9,8 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, eq, or } from 'drizzle-orm'
+import { and, eq, inArray, or } from 'drizzle-orm'
+import { LIVE_ENROLLMENT_STATUSES } from '@/lib/credential-groups/credentials'
 import {
   INVITATION_TTL_MS,
   isEnrollmentRequestExpired,
@@ -20,6 +22,7 @@ import {
 } from '@/lib/credential-groups/enrollments'
 import { insertEnrollmentLink } from '@/lib/credential-groups/links'
 import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
+import type { DbTransaction } from '@/lib/db/types'
 
 /**
  * Reads and writes for the secret-free connect URL. The decision of what a signed-in person may
@@ -105,6 +108,44 @@ export async function loadCredentialGroupConnectSubject(input: {
   }
 }
 
+/**
+ * Whether the person's own enrollment already holds a live connection for the option: an active
+ * managed account they connected, on an enrollment bound to them that is still live. An account
+ * the provider stopped honoring is not live, so the person is offered a reconnect instead.
+ */
+export async function hasLiveConnectConnection(input: {
+  enrollmentId: string
+  optionId: string
+  userId: string
+}): Promise<boolean> {
+  const [row] = await db
+    .select({ id: credential.id })
+    .from(credential)
+    .innerJoin(
+      credentialGroupEnrollment,
+      eq(credentialGroupEnrollment.id, credential.credentialGroupEnrollmentId)
+    )
+    .where(
+      and(
+        eq(credentialGroupEnrollment.id, input.enrollmentId),
+        eq(credentialGroupEnrollment.userId, input.userId),
+        inArray(credentialGroupEnrollment.status, [...LIVE_ENROLLMENT_STATUSES]),
+        eq(credential.credentialGroupOptionId, input.optionId),
+        eq(credential.createdBy, input.userId),
+        eq(credential.type, 'managed_oauth'),
+        eq(credential.managedOauthStatus, 'active')
+      )
+    )
+    .limit(1)
+  return row !== undefined
+}
+
+/**
+ * Re-checks, inside the link's transaction, that the person may still enroll themselves (the
+ * member self-enroll checks), holding what it read until the transaction ends.
+ */
+type MayEnrollThemselves = (tx: DbTransaction) => Promise<boolean>
+
 /** Who the connect link is for and which enrollment it opens. */
 export type CredentialGroupConnectLinkTarget =
   /** An enrollment the person already holds: bound to them, or requested at their email. */
@@ -113,9 +154,9 @@ export type CredentialGroupConnectLinkTarget =
    * An organization member's own request that expired unanswered: as a member may enroll
    * themselves, the link renews it instead of creating another.
    */
-  | { kind: 'renew_expired_enrollment'; enrollmentId: string }
+  | { kind: 'renew_expired_enrollment'; enrollmentId: string; mayEnroll: MayEnrollThemselves }
   /** An organization member with no enrollment, who asked to connect. */
-  | { kind: 'self_enrollment' }
+  | { kind: 'self_enrollment'; mayEnroll: MayEnrollThemselves }
 
 type IssuedCredentialGroupConnectLink =
   | {
@@ -140,8 +181,9 @@ type IssuedCredentialGroupConnectLink =
  * timestamps and status stay as they are.
  *
  * The caller has already decided the person may connect; this re-checks, under the lock, only what
- * may have changed since: revocation, expiry, the group still being active, the binding, and that
- * the person's verified email still matches an unbound enrollment.
+ * may have changed since: revocation, expiry, the group still being active, the binding, that the
+ * person's verified email still matches an unbound enrollment, and, for a member enrolling
+ * themselves or renewing their expired request, that they still pass the member self-enroll checks.
  */
 export async function issueCredentialGroupConnectLink(input: {
   credentialGroupId: string
@@ -160,9 +202,12 @@ export async function issueCredentialGroupConnectLink(input: {
       return { issued: false, reason: 'unavailable' }
     const viewerEmail = normalizeEmail(viewer.email)
 
-    let enrollmentId = input.target.kind === 'self_enrollment' ? null : input.target.enrollmentId
+    const { target } = input
+    let enrollmentId = target.kind === 'self_enrollment' ? null : target.enrollmentId
     let created = false
     if (enrollmentId === null) {
+      if (target.kind === 'self_enrollment' && !(await target.mayEnroll(tx)))
+        return { issued: false, reason: 'unavailable' }
       const enrollment = await findOrCreateUnissuedEnrollment(tx, {
         credentialGroupId: input.credentialGroupId,
         email: viewerEmail,
@@ -172,6 +217,8 @@ export async function issueCredentialGroupConnectLink(input: {
       created = enrollment.created
     } else {
       await lockCredentialGroupEnrollmentLifecycle(tx, enrollmentId)
+      if (target.kind === 'renew_expired_enrollment' && !(await target.mayEnroll(tx)))
+        return { issued: false, reason: 'unavailable' }
     }
 
     const [current] = await tx
@@ -197,7 +244,7 @@ export async function issueCredentialGroupConnectLink(input: {
     if (!current) return { issued: false, reason: 'unavailable' }
     if (isEnrollmentRevoked(current)) return { issued: false, reason: 'revoked' }
     const renewed =
-      input.target.kind === 'renew_expired_enrollment' && isEnrollmentRequestExpired(current, now)
+      target.kind === 'renew_expired_enrollment' && isEnrollmentRequestExpired(current, now)
     if (!renewed && isEnrollmentRequestExpired(current, now))
       return { issued: false, reason: 'expired' }
     if (current.groupStatus !== 'active') return { issued: false, reason: 'unavailable' }

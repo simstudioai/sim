@@ -23,6 +23,8 @@ interface CredentialGroupLinkActionsProps {
   slackHref?: string
   /** Makes "Return to Slack" the primary action, for a page with nothing left to do. */
   slackPrimary?: boolean
+  /** The account is connected: "Return to Slack" is primary and the tab may be closed. */
+  connected?: boolean
   align?: 'center' | 'end'
   className?: string
   children?: ReactNode
@@ -30,11 +32,13 @@ interface CredentialGroupLinkActionsProps {
 
 /**
  * The action row of a connect page. "Return to Slack" opens the Slack app, which does nothing
- * for someone using Slack in a browser, so it always comes with "You can close this tab."
+ * for someone using Slack in a browser, so once the account is connected it comes with "You can
+ * close this tab."
  */
 export function CredentialGroupLinkActions({
   slackHref,
   slackPrimary = false,
+  connected = false,
   align = 'center',
   className,
   children,
@@ -49,13 +53,13 @@ export function CredentialGroupLinkActions({
     >
       <div className='au:flex au:gap-2'>
         {slackHref && (
-          <ChipLink href={slackHref} variant={slackPrimary ? 'primary' : undefined}>
+          <ChipLink href={slackHref} variant={slackPrimary || connected ? 'primary' : undefined}>
             Return to Slack
           </ChipLink>
         )}
         {children}
       </div>
-      {slackHref && (
+      {slackHref && connected && (
         <p className='au:text-[var(--auth-secondary)] au:text-caption'>You can close this tab.</p>
       )}
     </div>
@@ -69,20 +73,19 @@ interface UnavailableInvitationProps {
   rateLimited?: boolean
   /** The line under the title; `null` when the title says it all. */
   message?: string | null
-  recoveryHref?: string
-  recoveryLabel?: string
-  /** Offered instead of the recovery link when the person came from Slack. */
+  /** A way forward (Try again, Verify email), shown as the primary action. */
+  recovery?: { href: string; label: string }
+  /** Return to Slack: secondary to a recovery, else the way out in place of Open Sim. */
   slackHref?: string
 }
 
-/** A terminal state with a title, one line of copy, and one way out. */
+/** A state with a title, one line of copy, and a way forward or out. */
 export function UnavailableInvitation({
   token,
   title,
   rateLimited = false,
   message,
-  recoveryHref = APP_ENTRY_PATH,
-  recoveryLabel = 'Open Sim',
+  recovery,
   slackHref,
 }: UnavailableInvitationProps) {
   return (
@@ -100,8 +103,18 @@ export function UnavailableInvitation({
                   : 'Sign in with the account this invitation was sent to. If the link has expired, ask an organization admin for a new invitation.'))
           }
         />
-        <CredentialGroupLinkActions slackHref={slackHref} slackPrimary className='au:mt-6'>
-          {!slackHref && <ChipLink href={recoveryHref}>{recoveryLabel}</ChipLink>}
+        <CredentialGroupLinkActions
+          slackHref={slackHref}
+          slackPrimary={!recovery}
+          className='au:mt-6'
+        >
+          {recovery ? (
+            <ChipLink href={recovery.href} variant='primary'>
+              {recovery.label}
+            </ChipLink>
+          ) : (
+            !slackHref && <ChipLink href={APP_ENTRY_PATH}>Open Sim</ChipLink>
+          )}
         </CredentialGroupLinkActions>
       </div>
     </CredentialGroupPageShell>
@@ -214,17 +227,47 @@ export function RequestExpired({ organizationName, slackHref }: RequestExpiredPr
 }
 
 interface VerifyEmailProps {
+  token?: string
   verifyHref: string
+  slackHref?: string
 }
 
-export function VerifyEmail({ verifyHref }: VerifyEmailProps) {
+export function VerifyEmail({ token, verifyHref, slackHref }: VerifyEmailProps) {
   return (
     <UnavailableInvitation
+      token={token}
       title='Verify your email'
       message='Verify your Sim email address before connecting your account.'
-      recoveryHref={verifyHref}
-      recoveryLabel='Verify email'
+      recovery={{ href: verifyHref, label: 'Verify email' }}
+      slackHref={slackHref}
     />
+  )
+}
+
+interface AlreadyConnectedProps {
+  integration: string
+  organizationName: string
+  slackHref?: string
+}
+
+/** The person's account for this integration is already connected; nothing is asked of them. */
+export function AlreadyConnected({
+  integration,
+  organizationName,
+  slackHref,
+}: AlreadyConnectedProps) {
+  return (
+    <CredentialGroupPageShell>
+      <div className='au:my-auto au:py-16 au:text-center'>
+        <AuthHeader
+          title={`${integration} already connected`}
+          description={`Your account is connected for ${organizationName}.${slackHref ? '' : ' You can close this tab.'}`}
+        />
+        {slackHref && (
+          <CredentialGroupLinkActions slackHref={slackHref} connected className='au:mt-6' />
+        )}
+      </div>
+    </CredentialGroupPageShell>
   )
 }
 

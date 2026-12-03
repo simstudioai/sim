@@ -414,7 +414,7 @@ describe('credential group enrollment links', () => {
     const person = await createPerson()
     const emailed = await adminInvite(person.email)
     const identity = await identityOf(emailed.token)
-    /** The status alone decides revocation, so the links are left unrevoked here. */
+    // The status alone decides revocation, so the links are left unrevoked here.
     await db
       .update(credentialGroupEnrollment)
       .set({ status: 'revoked' })
@@ -486,7 +486,7 @@ describe('credential group enrollment links', () => {
     const revoked = await createPerson()
     const revokedInvite = await adminInvite(revoked.email)
     const identity = await identityOf(revokedInvite.token)
-    /** The status alone decides revocation, so its link is left unrevoked here. */
+    // The status alone decides revocation, so its link is left unrevoked here.
     await db
       .update(credentialGroupEnrollment)
       .set({ status: 'revoked' })

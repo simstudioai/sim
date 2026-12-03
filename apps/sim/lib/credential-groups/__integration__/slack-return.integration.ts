@@ -56,12 +56,12 @@ describe('Slack return destination', () => {
 
   it('offers only the Slack app, and tells an expired attempt to go back to Slack', () => {
     expect(
-      resolveCredentialGroupCompletionView({ return: 'https://evil.example' }).slackReturnHref
+      resolveCredentialGroupCompletionView({ return: 'https://evil.example' }).slackHref
     ).toBeUndefined()
     expect(resolveCredentialGroupCompletionView({ oauth: 'expired', return: 'slack' })).toEqual({
       failure: 'expired',
       error: 'This connection attempt expired. Go back to Slack and tap Connect again.',
-      slackReturnHref: 'slack://open',
+      slackHref: 'slack://open',
     })
   })
 })

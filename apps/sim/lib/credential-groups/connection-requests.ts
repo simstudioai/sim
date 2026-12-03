@@ -237,9 +237,11 @@ function enqueueConnectionRequestEmail(
 /**
  * Records one workflow's request that a person connect an account, in one transaction.
  *
- * The daily cap counts distinct addresses asked per group per day, under the group lock. A repeat
- * request for an address already asked today is neither logged nor capped, so retries and loops
- * over the same person cost nothing. The per-email invitation lock is the one admin invitations
+ * The daily cap counts distinct addresses asked per group per day, under the group lock. Once it
+ * is reached every request is refused with the same error, a repeat for an address asked today
+ * included, so whether a request succeeds never reveals what other workspaces asked. Below the
+ * cap a repeat for an address already asked today is not logged, so retries and loops over the
+ * same person cost no slot. The per-email invitation lock is the one admin invitations
  * take, so a request never races an invite for the same address.
  *
  * Only an absent enrollment is created. An existing one keeps its status and attribution: a
@@ -274,6 +276,15 @@ export async function recordCredentialGroupConnectionRequest(input: {
       'credential_group_connection_request',
       `credential-group-connection-request:${input.credentialGroupId}`
     )
+    const [today] = await tx
+      .select({ emails: countDistinct(log.email) })
+      .from(log)
+      .where(and(eq(log.credentialGroupId, input.credentialGroupId), gt(log.createdAt, dayAgo)))
+    if ((today?.emails ?? 0) >= input.dailyLimit)
+      throw new OrchestrationError(
+        'conflict',
+        'This organization reached its daily limit for workflow connection requests'
+      )
     const [askedToday] = await tx
       .select({ id: log.id })
       .from(log)
@@ -285,16 +296,7 @@ export async function recordCredentialGroupConnectionRequest(input: {
         )
       )
       .limit(1)
-    if (!askedToday) {
-      const [today] = await tx
-        .select({ emails: countDistinct(log.email) })
-        .from(log)
-        .where(and(eq(log.credentialGroupId, input.credentialGroupId), gt(log.createdAt, dayAgo)))
-      if ((today?.emails ?? 0) >= input.dailyLimit)
-        throw new OrchestrationError(
-          'conflict',
-          'This organization reached its daily limit for workflow connection requests'
-        )
+    if (!askedToday)
       await tx.insert(log).values({
         id: generateId(),
         credentialGroupId: input.credentialGroupId,
@@ -303,7 +305,6 @@ export async function recordCredentialGroupConnectionRequest(input: {
         workflowId: input.workflowId,
         createdAt: now,
       })
-    }
 
     const { row, created } = await findOrCreateUnissuedEnrollment(tx, {
       credentialGroupId: input.credentialGroupId,

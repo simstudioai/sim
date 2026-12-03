@@ -50,9 +50,10 @@ type PersonStatus = keyof typeof PERSON_STATUS_BADGES
 /**
  * Collapses an enrollment and its connections into the one status an admin
  * acts on. A broken connection outranks a working one so it is never hidden.
- * A request nobody has accepted yet is Expired once past its expiry (the same
- * `expired` the connect page refuses on), Requested when Sim never emailed it,
- * and Invited otherwise; once accepted, it is Not connected until an account is.
+ * Once the person accepted (the enrollment is bound or has progressed), it is
+ * Not connected until an account is. A request nobody accepted is Expired past
+ * its expiry (the same `expired` the connect page refuses on), Invited once Sim
+ * emailed it, Requested when only a workflow asked, and Not connected otherwise.
  */
 function getPersonStatus(person: CredentialGroupEnrollmentDetail): PersonStatus {
   if (person.status === 'revoked') return 'revoked'
@@ -62,9 +63,12 @@ function getPersonStatus(person: CredentialGroupEnrollmentDetail): PersonStatus 
     return 'needs_reconnect'
   }
   if (connections.some((connection) => connection.status === 'active')) return 'connected'
-  if (person.status !== 'invited') return 'not_connected'
+  if (person.status === 'in_progress' || person.status === 'completed' || person.bound) {
+    return 'not_connected'
+  }
   if (person.expired) return 'expired'
-  return person.emailed ? 'invited' : 'requested'
+  if (person.sentAt) return 'invited'
+  return person.requestedByWorkflow ? 'requested' : 'not_connected'
 }
 
 /** Whether some account the group collects is still missing for this person. */
@@ -174,7 +178,12 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
                                   onSelect: () =>
                                     reinvite.mutate(
                                       { organizationId, emails: [person.email] },
-                                      { onSuccess: () => toast.success('Invitation sent') }
+                                      {
+                                        onSuccess: ({ results: [result] }) => {
+                                          if (result && !result.success) toast.error(result.error)
+                                          else toast.success('Invitation sent')
+                                        },
+                                      }
                                     ),
                                 },
                               ]
@@ -182,7 +191,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
                                 ...(remindable
                                   ? [
                                       {
-                                        label: 'Send reminder',
+                                        label: person.sentAt ? 'Send reminder' : 'Send email',
                                         disabled: pending,
                                         onSelect: () =>
                                           resend.mutate(

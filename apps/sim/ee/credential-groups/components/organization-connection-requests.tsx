@@ -118,7 +118,13 @@ export function OrganizationConnectionRequests({
     <SettingsSection label={SECTION_LABEL}>
       <SettingsResourceRow
         title={<Label htmlFor={toggleId}>{TOGGLE_LABEL}</Label>}
-        description={policy ? summarize(policy) : undefined}
+        description={
+          policy
+            ? policy.enabled && !inEffect
+              ? `${summarize(policy)} · No chosen workspace can use a chosen integration on Access`
+              : summarize(policy)
+            : undefined
+        }
         badge={
           policy?.enabled && !inEffect ? (
             <Badge variant='amber' size='sm' dot>
@@ -204,7 +210,9 @@ function ConnectionRequestPolicyModal({
     sendEmail,
   }
   // Held to the rules of an enabled policy either way, so a saved draft can be turned on.
-  const valid = canEnable(draft)
+  const invalidReason = limitValid
+    ? connectionRequestPolicySchema.safeParse({ ...draft, enabled: true }).error?.issues[0]?.message
+    : 'Enter a valid daily limit'
 
   return (
     <ChipModal
@@ -330,7 +338,8 @@ function ConnectionRequestPolicyModal({
         cancelDisabled={disabled}
         primaryAction={{
           label: 'Save',
-          disabled: disabled || !valid,
+          disabled: disabled || invalidReason !== undefined,
+          disabledTooltip: invalidReason,
           onClick: () => onSave(draft),
         }}
       />

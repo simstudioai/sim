@@ -32,7 +32,9 @@ import {
   recordCredentialGroupConnectionRequest,
 } from '@/lib/credential-groups/connection-requests'
 import {
+  findCredentialGroupProviderFromProviderId,
   getCredentialGroupProviderId,
+  getCredentialGroupProviderService,
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 
@@ -79,9 +81,15 @@ function requireRequestableEmail(value: string): string {
   return email
 }
 
+/** The integration's name for an error message; the raw ID when no integration has it. */
+function integrationLabel(providerId: string): string {
+  const provider = findCredentialGroupProviderFromProviderId(providerId)
+  return provider ? getCredentialGroupProviderService(provider).name : providerId
+}
+
 /**
  * Resolves the group options collecting this provider that the executing workspace may use,
- * with the same errors List Organization Accounts gives for an inactive or disallowed provider.
+ * refusing an inactive or disallowed integration by name.
  */
 function requireAllowedProviderOptions(
   context: OrganizationAccountsWorkspaceContext,
@@ -101,7 +109,7 @@ function requireAllowedProviderOptions(
   if (!first)
     throw new OrchestrationError(
       'validation',
-      `Credential provider is not active in this group: ${providerId}`
+      `The ${integrationLabel(providerId)} integration is not active in this credential group`
     )
   const allowed = options.filter((option) =>
     organizationAccountPolicyAllowsWorkspace(
@@ -113,7 +121,7 @@ function requireAllowedProviderOptions(
   if (!allowed.length)
     throw new OrchestrationError(
       'forbidden',
-      'This workspace is not allowed to use the requested credential provider'
+      `This workspace is not allowed to use the ${integrationLabel(providerId)} integration`
     )
   return { options: allowed, label: first.label }
 }
@@ -199,6 +207,7 @@ const recordOrganizationAccountConnectionRequest = defineAuthorizedWorkspaceUseC
       workspaceId: context.workspaceId,
       email,
       providerId: input.providerId,
+      integration: integrationLabel(input.providerId),
     })
     if (refusal) throw new OrchestrationError('forbidden', refusal)
     const { label } = requireAllowedProviderOptions(context, accessPolicy, input.providerId)

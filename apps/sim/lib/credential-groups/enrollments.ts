@@ -970,7 +970,7 @@ export async function listCredentialGroupEnrollments(
     enrollments: pageRows.map(({ enrollment }) => ({
       ...toCredentialGroupEnrollment(enrollment),
       requestedByWorkflow: enrollment.requestedByWorkflowId !== null,
-      emailed: enrollment.sentAt !== null,
+      bound: enrollment.userId !== null,
       connections: connectionsByEnrollment.get(enrollment.id) ?? [],
       mcpConnections: mcpConnectionsByEnrollment.get(enrollment.id) ?? [],
     })),

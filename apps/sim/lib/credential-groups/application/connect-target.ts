@@ -11,6 +11,7 @@ import { organizationAccountOperations } from '@/lib/credential-groups/applicati
 import { connectRequestHandleMatches } from '@/lib/credential-groups/connect-request-handle'
 import {
   type CredentialGroupConnectLinkTarget,
+  hasLiveConnectConnection,
   issueCredentialGroupConnectLink,
   loadCredentialGroupConnectSubject,
 } from '@/lib/credential-groups/connect-subject'
@@ -30,6 +31,7 @@ import {
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
+import type { DbTransaction } from '@/lib/db/types'
 
 /**
  * Opening and starting a connect URL. A member's self-enrollment is held to the Integrations
@@ -96,8 +98,18 @@ interface ConnectOffer {
   optionId: string
 }
 
+/** The person's enrollment already holds a live connection for the option; nothing to start. */
+interface AlreadyConnected {
+  kind: 'already_connected'
+  organizationName: string
+  provider: CredentialGroupProvider
+}
+
 /** What the connect page shows a signed-in person. */
-export type CredentialGroupConnectOutcome = CredentialGroupConnectRefusal | ConnectOffer
+export type CredentialGroupConnectOutcome =
+  | CredentialGroupConnectRefusal
+  | ConnectOffer
+  | AlreadyConnected
 
 type ConnectDecision =
   | CredentialGroupConnectRefusal
@@ -108,18 +120,23 @@ const UNAVAILABLE = { kind: 'unavailable' } as const
 /**
  * Whether the member may enroll themselves, under the same checks as the member self-enroll path
  * (`organization_accounts.connect`): membership, the Integrations permission-group capability,
- * and an organization whose Connected accounts setup is complete.
+ * and an organization whose Connected accounts setup is complete. Given a transaction, it reads
+ * through it and holds the membership row until it ends, so a removal cannot commit in between.
  */
 async function canSelfEnroll(
   principal: SessionPrincipal,
   organizationId: string,
-  credentialGroupId: string
+  credentialGroupId: string,
+  tx?: DbTransaction
 ): Promise<boolean> {
   try {
-    await authorizeOrganizationOperation(principal, organizationAccountOperations.connect, {
-      organizationId,
-    })
-    await requireOrganizationAccountsSetup(organizationId, credentialGroupId)
+    await authorizeOrganizationOperation(
+      principal,
+      organizationAccountOperations.connect,
+      { organizationId },
+      tx ? { executor: tx, forShare: true } : {}
+    )
+    await requireOrganizationAccountsSetup(organizationId, credentialGroupId, tx)
     return true
   } catch (error) {
     if (
@@ -201,6 +218,9 @@ async function decideConnectTarget(
   ) {
     return UNAVAILABLE
   }
+  const { organizationId } = group
+  const mayEnroll = (tx: DbTransaction) =>
+    organizationId ? canSelfEnroll(principal, organizationId, group.id, tx) : Promise.resolve(false)
   if (options.length > 1)
     return {
       kind: 'choose_option',
@@ -215,9 +235,9 @@ async function decideConnectTarget(
     optionId: option.id,
     credentialGroupId: group.id,
     target: !enrollment
-      ? { kind: 'self_enrollment' }
+      ? { kind: 'self_enrollment', mayEnroll }
       : expired
-        ? { kind: 'renew_expired_enrollment', enrollmentId: enrollment.id }
+        ? { kind: 'renew_expired_enrollment', enrollmentId: enrollment.id, mayEnroll }
         : { kind: 'enrollment', enrollmentId: enrollment.id },
   }
 }
@@ -226,7 +246,11 @@ function isOffer(decision: ConnectDecision): decision is Extract<ConnectDecision
   return decision.kind === 'ready_to_connect' || decision.kind === 'confirm_self_enrollment'
 }
 
-/** Shows the person what the connect URL will do for them. Reads only: no enrollment, link, or audit. */
+/**
+ * Shows the person what the connect URL will do for them, or that their account is already
+ * connected, so a link opened again does not run the provider's consent again. Reads only: no
+ * enrollment, link, or audit.
+ */
 export const openCredentialGroupConnect = defineAuthorizedCredentialUserUseCase({
   operation: credentialGroupConnectOperations.open,
   async execute({
@@ -238,7 +262,16 @@ export const openCredentialGroupConnect = defineAuthorizedCredentialUserUseCase(
   }): Promise<CredentialGroupConnectOutcome> {
     const decision = await decideConnectTarget(principal, input)
     if (!isOffer(decision)) return decision
-    const { kind, organizationName, provider, optionId } = decision
+    const { kind, organizationName, provider, optionId, target } = decision
+    if (
+      target.kind === 'enrollment' &&
+      (await hasLiveConnectConnection({
+        enrollmentId: target.enrollmentId,
+        optionId,
+        userId: principal.userId,
+      }))
+    )
+      return { kind: 'already_connected', organizationName, provider }
     return { kind, organizationName, provider, optionId }
   },
 })

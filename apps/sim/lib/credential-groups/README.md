@@ -84,15 +84,15 @@ Revoking an enrollment sets its status to `revoked` and revokes all of its links
 
 ## Connect URL
 
-A workflow's `connectUrl` is `/credential-groups/<publicId>/connect?provider=<id>`, plus `for=<handle>` when it was built for one person (a keyed hash of the group and their address) and `return=slack` when the workflow asked to send the person back to Slack. It carries no secret. Opening it only reads (`openCredentialGroupConnect`); its one Connect button is a same-origin POST (`startCredentialGroupConnect`) that, in one transaction, enrolls a member enrolling themselves, binds the person to the enrollment requested at their verified address, and mints a one-hour `connect` link, then goes straight to the provider. A link whose `for` names someone else says so without revealing the address and never offers self-enrollment.
+A workflow's `connectUrl` is `/credential-groups/<publicId>/connect?provider=<id>`, plus `for=<handle>` when it was built for one person (a keyed hash of the group and their address) and `return=slack` when the workflow asked to send the person back to Slack. It carries no secret. Opening it only reads (`openCredentialGroupConnect`); its one Connect button is a same-origin POST (`startCredentialGroupConnect`) that, in one transaction, enrolls a member enrolling themselves, binds the person to the enrollment requested at their verified address, and mints a one-hour `connect` link, then goes straight to the provider. A link whose `for` names someone else says so without revealing the address and never offers self-enrollment. A person whose enrollment already holds an active account for the option is told it is already connected instead of being sent through consent again; an account that needs reconnecting is offered the Connect button. Opening the page is rate limited per IP; only the POST spends the person's own connect budget. The POST re-checks a self-enrolling member's membership, Integrations capability and setup inside its transaction.
 
 An unbound enrollment is a request that waits seven days (`invitation_expires_at`); after that the connect page refuses it as expired and People shows Expired, both through `isEnrollmentRequestExpired`. A workflow asking again, a workflow reminder, and an admin's reminder or invitation renew it. A bound enrollment never expires. A connection made through a connect link completes the enrollment when the request is done: a workflow's request after its one integration, anyone else once every active option is connected.
 
-`return=slack` is the only return destination (`ConnectReturnDestination`). It travels through the OAuth attempt and is rendered as "Return to Slack" (`slack://open`) with "You can close this tab." A forged one can at most open the Slack app.
+`return=slack` is the only return destination (`ConnectReturnDestination`). It travels through the OAuth attempt and is rendered as "Return to Slack" (`slack://open`), with "You can close this tab." once the account is connected. A forged one can at most open the Slack app.
 
 On a deployment that cannot verify email (verification off, or no mail provider), a signed-in user's address is taken as verified for claiming an enrollment.
 
-The daily request limit counts distinct addresses per group per day; asking again for an address already asked today is neither logged nor counted.
+The daily request limit counts distinct addresses per group per day; below it, asking again for an address already asked today is neither logged nor counted. Once it is reached every request is refused with the same error, a repeat included, so the result says nothing about what other workspaces asked.
 
 ## Rollout
 

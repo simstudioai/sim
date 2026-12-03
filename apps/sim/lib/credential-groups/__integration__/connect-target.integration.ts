@@ -5,14 +5,16 @@
  * option, one hour, enrollment fields untouched but the binding), a page load that would write, an
  * enrollment bound to someone else, an unverified session (and a deployment that cannot verify
  * email), a link made for another address, a revoked enrollment, an expired request (and a bound
- * one, which never expires, and a member's own expired request, renewed by the start), a stranger, an organization member with no enrollment (enrolled only
- * by the start), a member the Integrations permission group or an unfinished setup keeps from
- * self-enrolling, a revocation landing while a member self-enrolls, a disabled group or unknown
- * provider (indistinguishable from an unknown public ID), a provider with two options, a focused
- * link used for another option, an MCP server or Submit, and the saved connection completing the
- * enrollment exactly when the request is done. Only email delivery, the provider code exchange,
- * the workflow trigger fan-out, and the Enterprise entitlement that turns permission groups on are
- * faked.
+ * one, which never expires, and a member's own expired request, renewed by the start), a stranger,
+ * an organization member with no enrollment (enrolled only by the start), a member the
+ * Integrations permission group or an unfinished setup keeps from self-enrolling, a revocation
+ * landing while a member self-enrolls, a member removed from the organization between the page's
+ * checks and the start's transaction, a disabled group or unknown provider (indistinguishable from
+ * an unknown public ID), a provider with two options, a focused link used for another option, an
+ * MCP server or Submit, the saved connection completing the enrollment exactly when the request is
+ * done, and a link opened again after connecting running the provider's consent again (unless the
+ * account needs reconnecting). Only email delivery, the provider code exchange, the workflow
+ * trigger fan-out, and the Enterprise entitlement that turns permission groups on are faked.
  */
 import type { CredentialGroupEnrollmentPrincipal } from '@sim/auth/principal'
 import { db, runOutsideTransactionContext } from '@sim/db'
@@ -482,8 +484,13 @@ describe('the connect URL', () => {
     )
     const { enrollments } = await listCredentialGroupEnrollments(fixture.scope, fixture.groupId, 10)
     expect(
-      Object.fromEntries(enrollments.map((enrollment) => [enrollment.email, enrollment.expired]))
-    ).toEqual({ [person.email]: true, [bound.email]: false })
+      Object.fromEntries(
+        enrollments.map(({ email, expired, bound }) => [email, { expired, bound }])
+      )
+    ).toEqual({
+      [person.email]: { expired: true, bound: false },
+      [bound.email]: { expired: false, bound: true },
+    })
   })
 
   it('offers a member their expired request as self-enrollment and renews it when they start', async () => {
@@ -614,6 +621,41 @@ describe('the connect URL', () => {
       organizationName: 'Acme',
       provider: 'google-drive',
     })
+    expect(await connectLinksIn(fixture.groupId)).toHaveLength(0)
+  })
+
+  it('refuses to enroll or renew for a member removed from the organization while they start', async () => {
+    const fixture = await createOrganization()
+    const joiner = await createPerson()
+    const renewer = await createPerson()
+    await addMember(fixture, joiner.userId)
+    await addMember(fixture, renewer.userId)
+    await invite(fixture, renewer.email)
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ invitationExpiresAt: new Date(Date.now() - HOUR_MS) })
+      .where(eq(credentialGroupEnrollment.email, renewer.email))
+    const expired = await enrollmentOf(fixture.groupId, renewer.email)
+
+    for (const person of [joiner, renewer]) {
+      const { pending } = await db.transaction(async (tx) => {
+        await tx
+          .delete(member)
+          .where(
+            and(eq(member.organizationId, fixture.organizationId), eq(member.userId, person.userId))
+          )
+        const [holder] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+        if (!holder) throw new Error('No backend pid')
+        const pending = runOutsideTransactionContext(() =>
+          startTarget(person.userId, { publicId: fixture.publicId })
+        )
+        await runOutsideTransactionContext(() => waitForBlockedBy(holder.pid))
+        return { pending }
+      })
+      await expect(pending).resolves.toEqual({ kind: 'unavailable' })
+    }
+
+    expect(await enrollmentsIn(fixture.groupId)).toEqual([expired])
     expect(await connectLinksIn(fixture.groupId)).toHaveLength(0)
   })
 
@@ -806,6 +848,37 @@ describe('a focused connect link', () => {
         (event) => event.enrollmentId === enrollment.id && event.event === 'form_submitted'
       )
     ).toHaveLength(1)
+  })
+
+  it('tells a connected person so on a second open, but offers a reconnect once the account needs one', async () => {
+    const fixture = await createOrganization()
+    const person = await createPerson()
+    await invite(fixture, person.email)
+    const token = await readyToken(person.userId, { publicId: fixture.publicId })
+    const principal = await principalFor(token, person.userId)
+    await completePublicCredentialGroupOAuth.execute({
+      principal,
+      input: { attempt: attemptFor(fixture, principal, token, DRIVE.id), code: 'live@drive.test' },
+    })
+    const linksBefore = await connectLinksIn(fixture.groupId)
+
+    await expect(openTarget(person.userId, { publicId: fixture.publicId })).resolves.toEqual({
+      kind: 'already_connected',
+      organizationName: 'Acme',
+      provider: 'google-drive',
+    })
+    expect(await connectLinksIn(fixture.groupId)).toEqual(linksBefore)
+
+    await db
+      .update(credential)
+      .set({ managedOauthStatus: 'needs_reauth' })
+      .where(eq(credential.organizationId, fixture.organizationId))
+    await expect(openTarget(person.userId, { publicId: fixture.publicId })).resolves.toEqual({
+      kind: 'ready_to_connect',
+      organizationName: 'Acme',
+      provider: 'google-drive',
+      optionId: DRIVE.id,
+    })
   })
 
   it("keeps an admin's request open while other options lack a connection, but finishes a workflow's", async () => {

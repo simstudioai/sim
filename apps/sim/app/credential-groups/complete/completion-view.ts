@@ -1,5 +1,6 @@
 import { isValidUuid } from '@sim/utils/id'
 import {
+  type ConnectReturnDestination,
   connectReturnHref,
   parseConnectReturnDestination,
 } from '@/lib/credential-groups/connect-return'
@@ -21,11 +22,27 @@ export interface CredentialGroupCompletionView {
   /** Back to the organization's Integrations page, for a connection started there. */
   integrationsHref?: string
   /** "Return to Slack", for a connection a Slack workflow asked for. */
-  slackReturnHref?: string
+  slackHref?: string
 }
 
 function single(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined
+}
+
+/**
+ * An expired attempt is retried where it started: Slack, Integrations (whose button says Try
+ * again), or else the link the person was sent.
+ */
+function failureMessage(
+  failure: CredentialGroupOAuthFailure,
+  returnTo: ConnectReturnDestination | undefined,
+  integrationsHref: string | undefined
+): string {
+  if (failure !== 'expired' || integrationsHref)
+    return CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES[failure]
+  return returnTo === 'slack'
+    ? 'This connection attempt expired. Go back to Slack and tap Connect again.'
+    : 'This connection attempt expired. Open the link you were sent and connect again.'
 }
 
 /**
@@ -41,20 +58,14 @@ export function resolveCredentialGroupCompletionView(
   const returnTo = parseConnectReturnDestination(single(searchParams.return))
   const failure =
     oauth === undefined ? undefined : isCredentialGroupOAuthFailure(oauth) ? oauth : 'failed'
+  const integrationsHref =
+    organizationId && organizationId.length <= 128
+      ? organizationRoutes(encodeURIComponent(organizationId)).integrations
+      : undefined
   return {
-    ...(failure
-      ? {
-          failure,
-          error:
-            failure === 'expired' && returnTo === 'slack'
-              ? 'This connection attempt expired. Go back to Slack and tap Connect again.'
-              : CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES[failure],
-        }
-      : {}),
+    ...(failure ? { failure, error: failureMessage(failure, returnTo, integrationsHref) } : {}),
     ...(completionId && isValidUuid(completionId) ? { completionId } : {}),
-    ...(organizationId && organizationId.length <= 128
-      ? { integrationsHref: organizationRoutes(encodeURIComponent(organizationId)).integrations }
-      : {}),
-    ...(returnTo ? { slackReturnHref: connectReturnHref(returnTo) } : {}),
+    ...(integrationsHref ? { integrationsHref } : {}),
+    ...(returnTo ? { slackHref: connectReturnHref(returnTo) } : {}),
   }
 }

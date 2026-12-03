@@ -117,7 +117,10 @@ function EnrollmentLinkProblem({
         <PageShell>
           <SourceCompletion kind='enrollment' id={token} error='unavailable' />
           <div className='au:my-auto au:py-16 au:text-center'>
-            <AuthHeader title='Link expired' />
+            <AuthHeader
+              title='Link expired'
+              description='Links last an hour. Start again to continue.'
+            />
             <CredentialGroupLinkActions slackHref={slackHref} className='au:mt-6'>
               <ChipLink
                 href={buildCredentialGroupConnectPath({
@@ -202,18 +205,18 @@ export default async function CredentialGroupEnrollmentPage({
   searchParams,
 }: CredentialGroupEnrollmentPageProps) {
   const { token } = await params
+  const resolvedSearchParams = await searchParams
+  const returnTo = parseConnectReturnDestination(getSearchParam(resolvedSearchParams, 'return'))
+  const slackHref = returnTo ? connectReturnHref(returnTo) : undefined
   const requestHeaders = await headers()
   const limited = await enforcePublicCredentialGroupIpRateLimit(
     { headers: requestHeaders },
     'metadata'
   )
-  if (limited) return <UnavailableInvitation token={token} rateLimited />
+  if (limited) return <UnavailableInvitation token={token} rateLimited slackHref={slackHref} />
 
-  if (!token || token.length > 128) return <UnavailableInvitation token={token} />
-  const resolvedSearchParams = await searchParams
-  const rawReturn = getSearchParam(resolvedSearchParams, 'return')
-  const returnTo = parseConnectReturnDestination(rawReturn)
-  const slackHref = returnTo ? connectReturnHref(returnTo) : undefined
+  if (!token || token.length > 128)
+    return <UnavailableInvitation token={token} slackHref={slackHref} />
   const callback = new URLSearchParams()
   for (const key of ['origin', 'optionId']) {
     const value = getSearchParam(resolvedSearchParams, key)
@@ -230,8 +233,11 @@ export default async function CredentialGroupEnrollmentPage({
       <UnavailableInvitation
         token={token}
         message='Verify your Sim email address before connecting your accounts.'
-        recoveryHref={`/verify?redirectAfter=${encodeURIComponent(callbackUrl)}`}
-        recoveryLabel='Verify email'
+        recovery={{
+          href: `/verify?redirectAfter=${encodeURIComponent(callbackUrl)}`,
+          label: 'Verify email',
+        }}
+        slackHref={slackHref}
       />
     )
   const explainLinkProblem = async (fallbackMessage?: string) => (
@@ -346,6 +352,8 @@ export default async function CredentialGroupEnrollmentPage({
     focusedAccounts.length > 0 &&
     focusedAccounts.every((connection) => connection.status === 'connected') &&
     (originIsSearch || focusedOrigin === 'connect' || connectedOptionId === focusedOption.id)
+  // A connect link opened outside Slack has nowhere to send the person back: they close the tab.
+  const fromConnectWithoutReturn = focusedOrigin === 'connect' && !slackHref
   const connectedOption = connectedOptionId
     ? activeOptions.find((option) => option.id === connectedOptionId)
     : undefined
@@ -393,7 +401,9 @@ export default async function CredentialGroupEnrollmentPage({
         }
         description={
           focused
-            ? `${focusedConnected ? 'Your account is connected for' : 'Connect your account for'} ${enrollment.workspaceName}.`
+            ? focusedConnected
+              ? `Your account is connected for ${enrollment.workspaceName}.${fromConnectWithoutReturn ? ' You can close this tab.' : ''}`
+              : `Connect your account for ${enrollment.workspaceName}.`
             : `${enrollment.inviterName ? `${enrollment.inviterName} invited you` : 'You have been invited'} to connect accounts for ${enrollment.workspaceName}.`
         }
       />
@@ -467,11 +477,11 @@ export default async function CredentialGroupEnrollmentPage({
         {focused ? (
           <CredentialGroupLinkActions
             slackHref={slackHref}
-            slackPrimary={focusedConnected}
+            connected={focusedConnected}
             align='end'
             className='au:mt-[var(--auth-group-gap)]'
           >
-            {!slackHref && (
+            {!slackHref && focusedOrigin !== 'connect' && (
               <ChipLink href={returnHref} variant={focusedConnected ? 'primary' : undefined}>
                 {returnLabel}
               </ChipLink>

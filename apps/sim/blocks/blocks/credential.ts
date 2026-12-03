@@ -260,7 +260,7 @@ export const CredentialBlock: BlockConfig = {
     },
     requested: {
       type: 'boolean',
-      description: 'Always true once the request is accepted, whatever the person has done before',
+      description: 'Always true when the request succeeds, whatever the person has done before',
       condition: { field: 'operation', value: 'request_connection' },
     },
     displayName: {

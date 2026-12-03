@@ -113,7 +113,13 @@ export const CONNECTION_REQUESTS_OFF: ConnectionRequestPolicy = {
  */
 export function connectionRequestRefusal(
   policy: ConnectionRequestPolicy,
-  request: { workspaceId: string; email: string; providerId: string }
+  request: {
+    workspaceId: string
+    email: string
+    providerId: string
+    /** The integration's name, as the refusal shows it. */
+    integration: string
+  }
 ): string | null {
   if (!policy.enabled) return 'Workflow connection requests are turned off for this organization'
   if (
@@ -125,6 +131,6 @@ export function connectionRequestRefusal(
   if (!policy.emailDomains.includes(domain))
     return `Connection requests are not allowed for ${domain} addresses`
   if (!policy.providers.includes(request.providerId))
-    return `Connection requests are not allowed for ${request.providerId}`
+    return `Connection requests are not allowed for the ${request.integration} integration`
   return null
 }

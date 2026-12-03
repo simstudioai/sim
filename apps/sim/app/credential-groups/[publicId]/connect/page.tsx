@@ -11,6 +11,7 @@ import { buildCredentialGroupConnectPath } from '@/lib/credential-groups/connect
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
 import {
+  AlreadyConnected,
   ChooseConnectOption,
   ConnectConfirm,
   DifferentEmail,
@@ -52,9 +53,10 @@ const TRY_AGAIN_MESSAGE = 'Something went wrong. Try again in a moment.'
 
 /**
  * The secret-free link a workflow shows when someone has not connected an account yet. Signs the
- * person in and shows what the link will do for them; it writes nothing. Its one Connect button
- * POSTs to the start route, which enrolls or binds the person, mints their focused link, and goes
- * on to the provider. Link unfurlers and prefetchers only GET, so they never enroll anyone.
+ * person in and shows what the link will do for them, or that their account is already
+ * connected; it writes nothing. Its one Connect button POSTs to the start route, which enrolls or
+ * binds the person, mints their focused link, and goes on to the provider. Link unfurlers and
+ * prefetchers only GET, so they never enroll anyone.
  */
 export default async function CredentialGroupConnectPage({
   params,
@@ -81,7 +83,14 @@ export default async function CredentialGroupConnectPage({
       slackHref={slackHref}
     />
   )
-  if (!publicId || publicId.length > 128 || !provider || provider.length > 128) return unavailable
+  if (
+    startError === 'unavailable' ||
+    !publicId ||
+    publicId.length > 128 ||
+    !provider ||
+    provider.length > 128
+  )
+    return unavailable
 
   const linkPath = (overrides: { optionId?: string } = {}) =>
     buildCredentialGroupConnectPath({
@@ -97,8 +106,13 @@ export default async function CredentialGroupConnectPage({
     <UnavailableInvitation
       title='Connection not started'
       message={TRY_AGAIN_MESSAGE}
-      recoveryHref={callbackUrl}
-      recoveryLabel='Try again'
+      recovery={{ href: callbackUrl, label: 'Try again' }}
+      slackHref={slackHref}
+    />
+  )
+  const verifyEmail = (
+    <VerifyEmail
+      verifyHref={`/verify?redirectAfter=${encodeURIComponent(callbackUrl)}`}
       slackHref={slackHref}
     />
   )
@@ -108,11 +122,7 @@ export default async function CredentialGroupConnectPage({
     case 'sign_in':
       return redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
     case 'verify_email':
-      return <VerifyEmail verifyHref={`/verify?redirectAfter=${encodeURIComponent(callbackUrl)}`} />
-    case 'rate_limited':
-      return <UnavailableInvitation rateLimited slackHref={slackHref} />
-    case 'try_again':
-      return tryAgain
+      return verifyEmail
   }
   if (startError === 'rate_limited')
     return <UnavailableInvitation rateLimited slackHref={slackHref} />
@@ -142,8 +152,16 @@ export default async function CredentialGroupConnectPage({
         />
       )
     }
+    case 'already_connected':
+      return (
+        <AlreadyConnected
+          integration={getCredentialGroupProviderService(outcome.provider).name}
+          organizationName={outcome.organizationName}
+          slackHref={slackHref}
+        />
+      )
     case 'verify_email':
-      return <VerifyEmail verifyHref={`/verify?redirectAfter=${encodeURIComponent(callbackUrl)}`} />
+      return verifyEmail
     case 'different_email':
       return (
         <DifferentEmail

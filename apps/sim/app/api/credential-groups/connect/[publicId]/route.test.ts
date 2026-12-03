@@ -2,12 +2,13 @@
  * The connect page's Connect POST enrolls or binds the signed-in person and mints their link, so
  * it must only act on a request a page on this origin sent, by a verified person within their
  * rate limit. Failure modes: a cross-site form post, a post from another origin whose browser
- * sends no `Sec-Fetch-Site`, a client that sends neither header, a signed-out or unverified
- * session, a person over their limit, a limiter outage, and a start that ends anywhere but
- * started. Each leaves the person untouched and goes back to the connect page (with `error` for a
- * limit or an outage), never to raw JSON; a started connection goes straight to the provider's
- * OAuth start without leaking the minted link through a cache or a Referer. No GET handler exists,
- * so a link click or prefetch never starts anything.
+ * sends no `Sec-Fetch-Site`, a client that sends neither header, a malformed query, a signed-out
+ * or unverified session, a person over their limit, a limiter outage, and a start that ends
+ * anywhere but started. Each leaves the person untouched and goes back to the connect page (with
+ * `error` for a malformed or cross-origin request, a limit or an outage), never to raw JSON; a
+ * started connection goes straight to the provider's OAuth start without leaking the minted link
+ * through a cache or a Referer. No GET handler exists, so a link click or prefetch never starts
+ * anything.
  */
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
@@ -32,11 +33,14 @@ import * as connectRoute from '@/app/api/credential-groups/connect/[publicId]/ro
 
 const CONNECT_PATH = '/credential-groups/public-1/connect?provider=google-drive&return=slack'
 
-function confirm(headers: Record<string, string> = { 'sec-fetch-site': 'same-origin' }) {
+function confirm(
+  headers: Record<string, string> = { 'sec-fetch-site': 'same-origin' },
+  query = 'provider=google-drive&return=slack'
+) {
   return connectRoute.POST(
     createMockRequest({
       method: 'POST',
-      url: 'http://localhost:3000/api/credential-groups/connect/public-1?provider=google-drive&return=slack',
+      url: `http://localhost:3000/api/credential-groups/connect/public-1?${query}`,
       headers,
     }),
     { params: Promise.resolve({ publicId: 'public-1' }) }
@@ -58,10 +62,23 @@ describe('POST /api/credential-groups/connect/[publicId]', () => {
     ['a same-site sibling origin', { 'sec-fetch-site': 'same-site' }],
     ['another origin with no Sec-Fetch-Site', { origin: 'https://attacker.example' }],
     ['a client sending neither header', {}],
-  ])('refuses %s without enrolling anyone', async (_label, headers) => {
+  ])('sends %s back to try again, without enrolling anyone', async (_label, headers) => {
     const response = await confirm(headers)
     expect(response.status).toBe(303)
-    expect(response.headers.get('location')).toBe(CONNECT_PATH)
+    expect(response.headers.get('location')).toBe(`${CONNECT_PATH}&error=try_again`)
+    expect(mockStart).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['no provider', 'return=slack'],
+    ['an oversized option', `provider=google-drive&optionId=${'x'.repeat(200)}&return=slack`],
+  ])('sends a request with %s back as unavailable, never as JSON', async (_label, query) => {
+    const response = await confirm(undefined, query)
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toBe(
+      '/credential-groups/public-1/connect?error=unavailable&return=slack'
+    )
+    expect(mockUserRateLimit).not.toHaveBeenCalled()
     expect(mockStart).not.toHaveBeenCalled()
   })
 

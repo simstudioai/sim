@@ -26,19 +26,18 @@ export default async function CredentialGroupCompletePage({
   searchParams,
 }: CredentialGroupCompletePageProps) {
   const query = await searchParams
-  const { failure, error, completionId, integrationsHref, slackReturnHref } =
+  const { failure, error, completionId, integrationsHref, slackHref } =
     resolveCredentialGroupCompletionView(query)
   // Rendered only as links the person clicks: no automatic hop to an external scheme. After a
-  // failure, Integrations is where the connection started, so it is the way to try again.
-  const appLink =
-    error || integrationsHref ? (
-      <ChipLink
-        href={integrationsHref ?? APP_ENTRY_PATH}
-        variant={error && integrationsHref ? 'primary' : undefined}
-      >
-        {integrationsHref ? (error ? 'Try again' : 'Return to Integrations') : 'Open Sim'}
-      </ChipLink>
-    ) : null
+  // failure, Integrations is where the connection started, so it is the way to try again; with
+  // nowhere to retry, Open Sim is offered unless Slack is where the person came from.
+  const appLink = integrationsHref ? (
+    <ChipLink href={integrationsHref} variant={error ? 'primary' : undefined}>
+      {error ? 'Try again' : 'Return to Integrations'}
+    </ChipLink>
+  ) : error && !slackHref ? (
+    <ChipLink href={APP_ENTRY_PATH}>Open Sim</ChipLink>
+  ) : null
   return (
     <AuthShell>
       {completionId && (
@@ -52,17 +51,18 @@ export default async function CredentialGroupCompletePage({
         title={error ? 'Account not connected' : 'Accounts connected'}
         description={
           error ??
-          (slackReturnHref
+          (slackHref
             ? 'Return to Slack to continue.'
             : integrationsHref
               ? 'Returning to Integrations.'
               : 'Your accounts are ready to use. You can close this tab.')
         }
       />
-      {(appLink || slackReturnHref) && (
+      {(appLink || slackHref) && (
         <CredentialGroupLinkActions
-          slackHref={slackReturnHref}
-          slackPrimary={!error}
+          slackHref={slackHref}
+          slackPrimary={!integrationsHref || !error}
+          connected={!error}
           className='au:mt-6'
         >
           {appLink}

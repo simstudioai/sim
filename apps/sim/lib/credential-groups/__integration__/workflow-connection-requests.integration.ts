@@ -5,17 +5,18 @@
  *
  * Failure modes: a workflow learning more than connected / not_connected / needs_reconnect; a
  * workspace outside the Access allowlist reading status; another organization's accounts leaking
- * in; a request without (or outside) the admin policy succeeding; a request reactivating a
- * revoked person or re-attributing an admin invitation; concurrent requests creating two rows;
- * the daily cap being exceeded, or skipped for an address that already has an enrollment; the cap
- * error differing by target; a `+` alias slipping in; reminders beyond the per-enrollment cap or
- * after 30 days; a revocation racing a reminder still emailing; an admin unable to turn requests
- * off after their choices went stale; saving either the request policy or Access changing the
- * other; a request's placeholder invitation being adopted as a link by a later admin invite; an
- * admin's reinvitation leaving the workflow's reminders running; the emailed link not opening the
- * requested enrollment on the connect page; the requesting workflow's name reaching the email
- * subject, or reaching the body uncleaned; a failed delivery not showing as Email failed; and an
- * email still going out, or its outcome overwriting the enrollment, after an admin reinvited.
+ * in; a request without (or outside) the admin policy succeeding; a request reactivating a revoked
+ * person or re-attributing an admin invitation; concurrent requests creating two rows; the daily
+ * cap being exceeded, or skipped for an address that already has an enrollment; the cap error
+ * differing by target, or a repeat for an address asked today passing once the cap is hit; a `+`
+ * alias slipping in; reminders beyond the per-enrollment cap or after 30 days; a revocation racing
+ * a reminder still emailing; an admin unable to turn requests off after their choices went stale;
+ * saving either the request policy or Access changing the other; a request's placeholder
+ * invitation being adopted as a link by a later admin invite; an admin's reinvitation leaving the
+ * workflow's reminders running; the emailed link not opening the requested enrollment on the
+ * connect page; the requesting workflow's name reaching the email subject, or reaching the body
+ * uncleaned; a failed delivery not showing as Email failed; and an email still going out, or its
+ * outcome overwriting the enrollment, after an admin reinvited.
  */
 import type { WorkflowExecutionDelegatedPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
@@ -707,11 +708,10 @@ describe('request_connection input and daily limit', () => {
     ).toEqual([])
   })
 
-  it('counts distinct addresses: asking again for one already asked today is free and unlogged', async () => {
+  it('counts distinct addresses: below the limit, asking again for one already asked today is free and unlogged', async () => {
     await enroll(orgC, address('limit-existing'))
     for (let attempt = 0; attempt < 3; attempt++) await request(orgC, address('limit-existing'))
     await request(orgC, address('limit-new'))
-    await request(orgC, address('limit-existing'))
 
     expect((await refusal(request(orgC, address('limit-third')))).code).toBe('conflict')
     expect(await enrollmentsFor(orgC, address('limit-third'))).toEqual([])
@@ -741,15 +741,16 @@ describe('request_connection input and daily limit', () => {
     expect(await enrollmentsFor(orgC, address('window-3'))).toHaveLength(1)
   })
 
-  it('fails the same way at the limit whatever the target', async () => {
+  it('fails the same way at the limit whatever the target, an address asked today included', async () => {
     await enroll(orgC, address('limit-known'))
     await enroll(orgC, address('limit-revoked'), { status: 'revoked', revokedAt: new Date() })
     await request(orgC, address('limit-filler-1'))
     await request(orgC, address('limit-filler-2'))
     const known = await refusal(request(orgC, address('limit-known')))
     const revoked = await refusal(request(orgC, address('limit-revoked')))
+    const askedToday = await refusal(request(orgC, address('limit-filler-1')))
     const unknown = await refusal(request(orgC, address('limit-unknown')))
-    for (const error of [known, revoked])
+    for (const error of [known, revoked, askedToday])
       expect({ code: error.code, message: error.message }).toEqual({
         code: unknown.code,
         message: unknown.message,
