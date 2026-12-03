@@ -419,7 +419,6 @@
   "apps/sim/app/workspace/[workspaceId]/home/components/message-content/message-content.tsx#deriveThinkingLabel",
   "apps/sim/app/workspace/[workspaceId]/home/components/message-content/message-content.tsx#shouldSmoothTextSegment",
   "apps/sim/app/workspace/[workspaceId]/home/components/message-content/utils.ts#TOOL_ICONS",
-  "apps/sim/app/workspace/[workspaceId]/home/components/mothership-chat/components/index.ts#MothershipChatSkeleton",
   "apps/sim/app/workspace/[workspaceId]/home/components/mothership-chat/index.ts#MothershipChatSkeleton",
   "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown/add-resource-dropdown.tsx#FOLDERED_RESOURCE_TYPES",
   "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown/add-resource-dropdown.tsx#ResourceFolderTreeItems",

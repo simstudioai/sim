@@ -57,7 +57,7 @@
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/inline-markdown.test.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/message-content.test.ts": 2,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/message-content.tsx": 3,
-    "apps/sim/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat.tsx": 2,
+    "apps/sim/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-loading-bar.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/mothership-view.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/home.tsx": 3,
