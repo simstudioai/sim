@@ -5,18 +5,23 @@ import type {
   ConfigurationOptions,
   CoreV1Api,
   CoreV1Event,
+  HttpLibrary,
   KubeConfig,
   NodeV1Api,
   Observable,
   ObservableMiddleware,
   V1Pod,
-  Watch,
 } from '@kubernetes/client-node'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
+import {
+  createBunKubernetesTransport,
+  isBunRuntime,
+  type PodWatcher,
+} from '@/lib/execution/remote-sandbox/kubernetes/bun-tls'
 import {
   describeKubernetesApiFailure,
   isRetryableKubernetesFailure,
@@ -128,14 +133,17 @@ class ClientSandboxCluster implements SandboxCluster {
     readonly namespace: string,
     private readonly core: CoreV1Api,
     private readonly node: NodeV1Api,
-    private readonly watcher: Watch,
-    private readonly ObservableClass: ObservableConstructor
+    private readonly watcher: PodWatcher,
+    private readonly ObservableClass: ObservableConstructor,
+    /** Replaces client-node's own HTTP library on every call; set only under Bun. */
+    private readonly httpApi?: HttpLibrary
   ) {}
 
   /**
    * Request options carrying an abort signal (and optionally a Content-Type) into client-node's
    * fetch: a request middleware sets them on the `RequestContext`, which client-node passes to
    * `fetch` as its `signal`. Appended, so the client's own middleware (its User-Agent) still runs.
+   * Under Bun they also carry the HTTP library that hands the kubeconfig's TLS settings to fetch.
    */
   private requestOptions(signal: AbortSignal, contentType?: string): ConfigurationOptions {
     const ObservableClass = this.ObservableClass
@@ -147,7 +155,11 @@ class ClientSandboxCluster implements SandboxCluster {
       },
       post: (response) => new ObservableClass(Promise.resolve(response)),
     }
-    return { middleware: [middleware], middlewareMergeStrategy: 'append' }
+    return {
+      middleware: [middleware],
+      middlewareMergeStrategy: 'append',
+      ...(this.httpApi ? { httpApi: this.httpApi } : {}),
+    }
   }
 
   /**
@@ -420,22 +432,23 @@ export async function loadDefaultKubeConfig(): Promise<KubeConfig> {
   return config
 }
 
-/** Opens the cluster operations for one namespace. The client is ESM-only and loaded on demand. */
+/**
+ * Opens the cluster operations for one namespace. The client is ESM-only and loaded on demand.
+ * Under Bun (Sim's app image) requests go through the Bun transport, since Bun's fetch would drop
+ * the cluster CA and client certificate client-node hands it; under Node, client-node's own.
+ */
 export async function openSandboxCluster(
   config: KubeConfig,
   namespace: string
 ): Promise<SandboxCluster> {
-  const {
-    CoreV1Api,
-    NodeV1Api,
-    Observable: ObservableClass,
-    Watch,
-  } = await import('@kubernetes/client-node')
+  const client = await import('@kubernetes/client-node')
+  const bunTransport = isBunRuntime() ? createBunKubernetesTransport(config, client) : null
   return new ClientSandboxCluster(
     namespace,
-    config.makeApiClient(CoreV1Api),
-    config.makeApiClient(NodeV1Api),
-    new Watch(config),
-    ObservableClass
+    config.makeApiClient(client.CoreV1Api),
+    config.makeApiClient(client.NodeV1Api),
+    bunTransport?.watcher ?? new client.Watch(config),
+    client.Observable,
+    bunTransport?.httpApi
   )
 }

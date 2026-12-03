@@ -6,7 +6,7 @@ import { FileWorker, runFileWorker } from '@/file-worker'
 import { installSelf } from '@/install'
 import { Lifetime } from '@/lifetime'
 import { ProcessTable } from '@/processes'
-import { AGENT_MODE_ENV, AGENT_MODES } from '@/self'
+import { AGENT_MODES } from '@/self'
 import { SANDBOX_AGENT_VERSION, startAgentServer } from '@/server'
 
 const logger = createLogger('SandboxAgent')
@@ -63,7 +63,7 @@ async function install(): Promise<void> {
 }
 
 const mode =
-  process.env[AGENT_MODE_ENV] === AGENT_MODES.fileWorker
+  process.argv[2] === AGENT_MODES.fileWorker
     ? runFileWorker
     : process.argv[2] === 'install'
       ? install

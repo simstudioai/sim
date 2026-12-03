@@ -35,7 +35,7 @@ import {
   InboundStream,
   pumpData,
 } from '@/ipc'
-import { AGENT_MODE_ENV, AGENT_MODES, selfCommand } from '@/self'
+import { AGENT_MODES, selfCommand } from '@/self'
 import { type CliVerdict, verifyCli } from '@/verify-cli'
 
 const logger = createLogger('SandboxAgentFileWorker')
@@ -285,13 +285,9 @@ export class FileWorker {
   private ensureStarted(): ChildProcess {
     if (this.child) return this.child
     const { file, args } = selfCommand()
-    const child = spawn(file, args, {
+    const child = spawn(file, [...args, AGENT_MODES.fileWorker], {
       cwd: this.identity.home,
-      env: {
-        ...this.baseEnvironment,
-        HOME: this.identity.home,
-        [AGENT_MODE_ENV]: AGENT_MODES.fileWorker,
-      },
+      env: { ...this.baseEnvironment, HOME: this.identity.home },
       stdio: ['pipe', 'pipe', 'inherit'],
       ...(this.identity.uid !== undefined
         ? { uid: this.identity.uid, gid: this.identity.gid }

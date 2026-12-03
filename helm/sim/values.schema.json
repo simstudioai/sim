@@ -1349,6 +1349,9 @@
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
+                    "registry": {
+                      "type": "string"
+                    },
                     "repository": {
                       "type": "string"
                     },
@@ -1364,6 +1367,9 @@
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
+                    "registry": {
+                      "type": "string"
+                    },
                     "repository": {
                       "type": "string"
                     },
@@ -1379,6 +1385,9 @@
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
+                    "registry": {
+                      "type": "string"
+                    },
                     "repository": {
                       "type": "string"
                     },
@@ -1394,6 +1403,9 @@
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
+                    "registry": {
+                      "type": "string"
+                    },
                     "repository": {
                       "type": "string"
                     },
@@ -1409,6 +1421,9 @@
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
+                    "registry": {
+                      "type": "string"
+                    },
                     "repository": {
                       "type": "string"
                     },

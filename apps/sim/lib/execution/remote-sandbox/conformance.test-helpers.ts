@@ -659,6 +659,38 @@ export function conformanceScenarios(
     expect(sentinelIndex).toBeLessThan(codeIndex)
   })
 
+  it('creates the output directory before a one-shot shell run fetches URL mounts', async () => {
+    // The fetch runs as root and its `mkdir -p` leaves the shared `/tmp/sim` parent root-owned
+    // 0755. A provider whose file writes run as the sandbox user (Kubernetes) then cannot create
+    // the output directory beside it, so the sentinel has to land first.
+    const server = await serveMountedFile(200, 'a,b\n1')
+    const stdout = `${SIM_RESULT_PREFIX}null`
+    fixture.stubShellCommand('', '', 0)
+    fixture.stubShellCommand(stdout, '', 0)
+    fixture.stubOutputDirListing([])
+
+    try {
+      await executeShellInSandbox({
+        code: shellProgram({ stdout }),
+        envs: {},
+        timeoutMs: SCENARIO_BUDGET_MS,
+        sandboxFiles: [{ type: 'url', path: `${MOUNT_DIR}/data/in.csv`, url: server.url }],
+        outputSandboxDir: OUTPUTS_DIR,
+      })
+    } finally {
+      await server.close()
+    }
+
+    const { launchedAt: fetchLaunchedAt } = fixture.expectCommandEnvironment({
+      URL: server.url,
+      DST: `${MOUNT_DIR}/data/in.csv`,
+    })
+    const sentinel = fixture
+      .writes()
+      .find((write) => write.path === `${OUTPUTS_DIR}/${SANDBOX_OUTPUT_DIR_SENTINEL}`)
+    expect(sentinel?.order).toBeLessThan(fetchLaunchedAt)
+  })
+
   it('keeps the directory sentinel out of the harvest', async () => {
     const stdout = `__SIM_RESULT__=${JSON.stringify('done')}`
     fixture.stubCodeRun(stdout)

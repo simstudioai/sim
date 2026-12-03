@@ -29,8 +29,9 @@ import { truncate } from '@sim/utils/string'
  * pods), and the provider itself refuses to run in a worker.
  *
  * Usage (from apps/sim, with the app port-forwarded to a loopback origin and kubectl pointed at
- * the cluster):
- *   SANDBOX_K8S_APP_E2E_BASE_URL=http://127.0.0.1:3000 \
+ * the cluster). The origin must be one the app trusts (its app URL, `http://localhost:3000` when
+ * `NEXT_PUBLIC_APP_URL` is unset), or sign-up answers 403 INVALID_ORIGIN:
+ *   SANDBOX_K8S_APP_E2E_BASE_URL=http://localhost:3000 \
  *   SANDBOX_K8S_APP_E2E_CRON_SECRET=<the app's CRON_SECRET> \
  *   SANDBOX_K8S_APP_E2E_REPORT_PATH=/tmp/sandbox-k8s-app-report.json \
  *     bun run scripts/test-sandbox-kubernetes-app-e2e.ts
@@ -304,14 +305,17 @@ async function main(): Promise<void> {
         'State read'
       ).data
     )
+    // Fresh UUIDs per run: block ids are unique across the database, so fixed ids fail a
+    // re-run, and the execute response's `blockOutputs` projects only UUID block ids.
+    const ids = { pandas: generateId(), jsimport: generateId(), fileout: generateId() }
     const blocks = {
       ...toRecord(graph.blocks),
-      pandas: functionBlock('pandas', 'PythonPandas', 'python', PYTHON_PANDAS, 0),
-      jsimport: functionBlock('jsimport', 'JsImport', 'javascript', JAVASCRIPT_IMPORT, 200),
-      fileout: functionBlock('fileout', 'FileOut', 'python', PYTHON_FILE, 400),
+      [ids.pandas]: functionBlock(ids.pandas, 'PythonPandas', 'python', PYTHON_PANDAS, 0),
+      [ids.jsimport]: functionBlock(ids.jsimport, 'JsImport', 'javascript', JAVASCRIPT_IMPORT, 200),
+      [ids.fileout]: functionBlock(ids.fileout, 'FileOut', 'python', PYTHON_FILE, 400),
     }
-    const edges = ['pandas', 'jsimport', 'fileout'].map((target) => ({
-      id: `${startId}-${target}`,
+    const edges = Object.values(ids).map((target) => ({
+      id: generateId(),
       source: startId,
       target,
       sourceHandle: 'source',

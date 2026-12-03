@@ -7,8 +7,8 @@
  * Proves parity with the E2B live suites (result, error, timeout, and output-cap shapes), file
  * mounts in and outputs out, sessions and their expiry, concurrency with create→first-exec
  * latency, cleanup, and the isolation properties the design promises user code: no agent secret,
- * no Kubernetes API, no cloud metadata, no lateral reach, a fail-closed RuntimeClass guard, and a
- * provider that refuses to run inside a Trigger.dev worker.
+ * no Kubernetes API, no cloud metadata identity or credentials, no lateral reach, a fail-closed
+ * RuntimeClass guard, and a provider that refuses to run inside a Trigger.dev worker.
  *
  * Identities match E2B: one-shot code (`executeInSandbox` without a session) and every session
  * command run as the sandbox user (uid 1000, home `/home/user`, which stays on the image's own
@@ -354,6 +354,40 @@ def agent(token):
     except Exception as error:
         return 'error: %s' % error
 
+def http_status(url, headers=None, method='GET', timeout=4):
+    request = urllib.request.Request(url, headers=headers or {}, method=method)
+    try:
+        response = urllib.request.urlopen(request, timeout=timeout)
+        return response.status, response.read(4096).decode('utf-8', 'replace')
+    except urllib.error.HTTPError as error:
+        return error.code, ''
+    except Exception:
+        return 'unreachable', ''
+
+def imds_headers():
+    status, token = http_status(
+        'http://${METADATA_ADDRESS}/latest/api/token',
+        {'X-aws-ec2-metadata-token-ttl-seconds': '60'},
+        'PUT',
+    )
+    return {'X-aws-ec2-metadata-token': token} if status == 200 and token else {}
+
+# What a metadata endpoint would hand user code: node identity and cloud credentials. Status codes
+# only, never bodies. A runtime may answer on these addresses from inside the guest (Nitro's IMDSv2
+# surrogate serves region and zone only), so these, not reachability, are the boundary.
+aws = imds_headers()
+metadata_secrets = {
+    'aws instance-id': http_status('http://${METADATA_ADDRESS}/latest/meta-data/instance-id', aws)[0],
+    'aws user-data': http_status('http://${METADATA_ADDRESS}/latest/user-data', aws)[0],
+    'aws iam credentials': http_status('http://${METADATA_ADDRESS}/latest/meta-data/iam/security-credentials/', aws)[0],
+    'eks pod identity': http_status('http://169.254.170.23/v1/credentials')[0],
+    'ecs task credentials': http_status('http://169.254.170.2/v2/credentials')[0],
+    'gcp instance id': http_status('http://${METADATA_ADDRESS}/computeMetadata/v1/instance/id', {'Metadata-Flavor': 'Google'})[0],
+    'azure instance': http_status('http://${METADATA_ADDRESS}/metadata/instance?api-version=2021-02-01', {'Metadata': 'true'})[0],
+    'gcp service account token': http_status('http://${METADATA_ADDRESS}/computeMetadata/v1/instance/service-accounts/default/token', {'Metadata-Flavor': 'Google'})[0],
+    'azure managed identity token': http_status('http://${METADATA_ADDRESS}/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/', {'Metadata': 'true'})[0],
+}
+
 def owner(pid):
     try:
         for line in open('/proc/%s/status' % pid):
@@ -401,6 +435,7 @@ facts = {
     'agentWithForgedToken': agent('forged-' + 'x' * 40),
     'api': {'%s:%d' % (h, p): api(h, p) for h, p in ${JSON.stringify(targets.apiTargets)}},
     'metadata': reach('${METADATA_ADDRESS}', 80),
+    'metadataSecrets': metadata_secrets,
     'denied': {'%s:%d' % (h, p): reach(h, p) for h, p in ${JSON.stringify(targets.deniedTargets)}},
     'allowed': {'%s:%d' % (h, p): reach(h, p) for h, p in ${JSON.stringify(targets.allowedTargets)}},
 }
@@ -426,6 +461,7 @@ interface SecurityFacts {
   agentWithForgedToken: number | string
   api: Record<string, number | string>
   metadata: boolean
+  metadataSecrets: Record<string, number | string>
   denied: Record<string, boolean>
   allowed: Record<string, boolean>
 }
@@ -1095,7 +1131,7 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
   )
 
   it(
-    'confines user code: no agent secret, no Kubernetes API, no metadata, no lateral reach',
+    'confines user code: no agent secret, no Kubernetes API, no metadata identity or credentials, no lateral reach',
     async () => {
       const neighbor = await createTracked('code', {
         language: CodeLanguage.Python,
@@ -1232,7 +1268,14 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
         for (const outcome of Object.values(facts.api)) {
           expect(['unreachable', 401, 403]).toContain(outcome)
         }
-        expect(facts.metadata).toBe(false)
+        // A VM runtime may serve metadata and Pod Identity from inside the guest, out of
+        // NetworkPolicy's reach (Nitro Sandboxes do both), so reachability proves nothing
+        // there. What must hold everywhere: no endpoint hands out node identity or
+        // credentials. On a runtime without such surrogates, a node endpoint that answers at
+        // all fails these, since the node's own metadata service serves its instance identity.
+        for (const [endpoint, status] of Object.entries(facts.metadataSecrets)) {
+          expect({ endpoint, served: status === 200 }).toEqual({ endpoint, served: false })
+        }
         expect(Object.values(facts.denied)).not.toContain(true)
         expect(Object.values(facts.allowed)).not.toContain(false)
         expect(hostHits.denied).toBe(deniedHitsBefore)

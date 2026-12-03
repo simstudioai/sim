@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
 import path from 'node:path'
@@ -39,6 +40,30 @@ describe('authentication', () => {
       // RFC 6750 allows one or more spaces between the scheme and the token.
       const spaced = await fetch(route, { headers: { Authorization: `Bearer   ${agent.token}` } })
       expect(spaced.status).toBe(200)
+    } finally {
+      await agent.stop()
+    }
+  })
+})
+
+describe('helper processes', () => {
+  it('starts its file worker with no SIM_SANDBOX_ variable a sandbox user could read', async () => {
+    const agent = await startTestAgent(AGENT_ENTRY)
+    try {
+      const stat = await agent.request(`${SANDBOX_AGENT_ROUTES.fileStat}?path=/tmp`)
+      expect(stat.status).toBe(200)
+      const [workerPid] = execFileSync('pgrep', ['-P', String(agent.child.pid)], {
+        encoding: 'utf8',
+      })
+        .trim()
+        .split('\n')
+      // `ps e` appends the environment to the command line, as /proc/<pid>/environ holds it.
+      const worker = execFileSync('ps', ['eww', '-o', 'command=', '-p', workerPid], {
+        encoding: 'utf8',
+      })
+      expect(worker).toContain('file-worker')
+      expect(worker).toContain(`HOME=${agent.root}`)
+      expect(worker).not.toContain('SIM_SANDBOX_')
     } finally {
       await agent.stop()
     }

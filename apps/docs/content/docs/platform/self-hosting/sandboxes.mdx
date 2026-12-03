@@ -225,6 +225,27 @@ Ingress to sandbox pods is denied except from the Sim app pods to the agent port
 | `internet` (default) | DNS, and any public IPv4 or IPv6 address on any port, as E2B sandboxes have. It excludes RFC 1918 ranges, `100.64.0.0/10`, link-local, and IPv6 unique-local and link-local ranges. Those cover the cloud metadata endpoints `169.254.169.254` and `fd00:ec2::254`. Add pod and Service CIDRs outside those ranges to `egress.clusterCidrs`. |
 | `restricted` | DNS, plus only the CIDRs in `egress.allowedCidrs`. Package installs and outbound requests from user code fail unless you allow their destinations. |
 
+DNS is TCP and UDP port 53 to any address by default, in both profiles. A cluster's resolver is often a node-local address or the DNS Service IP in a private range, which no pod selector matches: EKS Auto Mode and NodeLocal DNSCache both work this way. Under `internet` this adds only port 53 on private and cluster addresses. Under `restricted`, set `egress.dns` to your resolvers so port 53 cannot reach an outside server:
+
+```yaml
+sandbox:
+  kubernetes:
+    egress:
+      profile: restricted
+      dns:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+        # The nameserver in a sandbox pod's /etc/resolv.conf, when it is node-local
+        - ipBlock:
+            cidr: 169.254.20.10/32
+```
+
+Narrowing the resolvers stops direct DNS to outside servers, not DNS tunneling through your own resolver, which forwards names it cannot answer.
+
 `egress.extraRules` appends raw NetworkPolicy egress rules in either profile. The sandbox CLI calls Sim back at `NEXT_PUBLIC_APP_URL`, or at `MOTHERSHIP_SANDBOX_CLI_ENDPOINT` when set. If that address is private, allow it with `extraRules`.
 
 <Callout type="warn">
@@ -233,7 +254,7 @@ Ingress to sandbox pods is denied except from the Sim app pods to the agent port
 
 ### Images
 
-Leave `sandbox.kubernetes.images.*` empty to use the images built for your Sim release. Set a `tag` or `digest` to mirror or pin one; `global.imageRegistry` rewrites these repositories as it does the app images, so an air-gapped install mirrors them along with the rest.
+Leave `sandbox.kubernetes.images.*` empty to use the images built for your Sim release. Set a `tag` or `digest` to mirror or pin one; `global.imageRegistry` rewrites these repositories as it does the app images, so an air-gapped install mirrors them along with the rest. Each image also takes its own `registry`, as the app images do.
 
 | Kind | Values key | Variable | Default |
 |---|---|---|---|
@@ -262,6 +283,29 @@ Sim records no sandbox cost for this provider: you pay for the nodes. Per-platfo
 A sandbox's start time is dominated by the first image pull on its node. `sandbox.kubernetes.prePull.enabled: true` renders a DaemonSet that keeps the Function image on every node a sandbox can land on, under the same RuntimeClass, node selector, and tolerations. The RuntimeClass is deliberate: it carries the scheduling that places pods on sandbox nodes (GKE Sandbox's, or `runtimeClass.scheduling`), and the holder then pulls the image the way a sandbox does. It needs `images.function.tag` or `digest`, so it holds exactly the image the app runs. Each node then runs one idle pod; under a VM runtime that pod is a small VM, which counts against the node's sandbox density.
 
 On VM runtimes the image is loaded into each pod's VM at start (an EKS Nitro Sandbox runs its own containerd inside the guest), so measure how much pre-pulling helps on your platform before relying on it.
+
+### Amazon EKS Auto Mode
+
+What Sim's sandboxes need on EKS Auto Mode with Nitro Sandboxes (`runtimeClass.preset: isolated-sandbox`), beyond the chart:
+
+- **Enable NetworkPolicy enforcement.** Auto Mode accepts NetworkPolicies but does not enforce them until you turn on its Network Policy Controller with this ConfigMap ([AWS: network policies with EKS Auto Mode](https://docs.aws.amazon.com/eks/latest/userguide/auto-net-pol.html)):
+
+  ```yaml
+  apiVersion: v1
+  kind: ConfigMap
+  metadata:
+    name: amazon-vpc-cni
+    namespace: kube-system
+  data:
+    enable-network-policy-controller: "true"
+  ```
+
+  Then confirm enforcement before running untrusted code, as above.
+- **DNS.** Auto Mode runs CoreDNS on each node at the `.10` address of the cluster's Service CIDR (`10.100.0.10` or `172.20.0.10` with EKS's default Service CIDRs) and creates no `kube-dns` Service or pods. The default `egress.dns` already allows it. Under `restricted`, set `egress.dns` to an `ipBlock` for that address.
+- **Policy at pod start.** The VPC CNI programs a new pod's policies while the pod starts, and until they are in place the pod's traffic is allowed: user code that runs in those first seconds may reach what the policy would deny. On the self-managed VPC CNI, strict mode (`NETWORK_POLICY_ENFORCING_MODE=strict`) starts pods denied instead ([AWS: network policy at pod startup](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html)). AWS does not document that setting for Auto Mode, so treat the window as present there.
+- **Instance metadata.** A Nitro Sandbox serves its own IMDSv2-only metadata at `169.254.169.254` from inside the guest, where NetworkPolicy does not apply. It answers only region, Availability Zone, and partition paths; instance ID, user data, and IAM credentials return 404 ([AWS: Pod Identity and credentials](https://docs.aws.amazon.com/eks/latest/userguide/sandboxing-metadata-credentials.html)). EKS Pod Identity's endpoint is also served in the guest; sandbox pods mount no service account token, so it gives them no credentials as long as you do not inject one (for example with a Pod Identity association on the sandbox namespace). AWS lets a pod turn the metadata surrogate off with a Cedar policy generated with `eks-nitro-sandbox-genpolicy --deny-imds` and attached as the `sandbox.amazonaws.com/policy` annotation; Sim does not set pod annotations yet, so sandboxes keep the surrogate.
+- **Capacity.** The scheduler counts each sandbox's requests plus the RuntimeClass overhead (check yours with `kubectl get runtimeclass isolated-sandbox -o yaml`; it was 256Mi on our test cluster). With `resources.memory: 1Gi` (a 512Mi request), a `c8a.large` node (about 2.3 GiB allocatable) fits three sandboxes.
+- **Start times.** Measured on Kubernetes 1.37 with `c8a.large` nodes: about 6 seconds from create to first command on a node that already has the image, and about 2 minutes when Auto Mode must launch a node first. Pre-pulling helps less than on gVisor: after a 31-second pull, loading the 840 MB Function image into the microVM took another 53 seconds.
 
 ### Limitations
 

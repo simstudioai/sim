@@ -1254,7 +1254,8 @@ sandbox:
     # its release, so leave them empty unless you mirror or pin them. mothership
     # (chat code tools) and doc (document generation) are private images with no
     # default: set them to enable those kinds, along with imagePullSecret.
-    # global.imageRegistry rewrites these repositories as it does the app images.
+    # global.imageRegistry rewrites these repositories as it does the app images,
+    # and each image also takes its own registry, as the app images do.
     images:
       agent:
         repository: simstudioai/sandbox-agent
@@ -1321,17 +1322,23 @@ sandbox:
       # internet: any public address on any port, as E2B sandboxes get.
       # restricted: DNS plus allowedCidrs only.
       profile: internet
-      # NetworkPolicy peers sandbox pods may query on port 53 in either profile.
-      # The default is the cluster DNS pods (CoreDNS and kube-dns both carry
-      # k8s-app=kube-dns). With NodeLocal DNSCache, add an ipBlock for its listen
-      # address (169.254.20.10/32) and for the kube-dns Service IP. Empty allows no DNS.
-      dns:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels:
-              k8s-app: kube-dns
+      # NetworkPolicy peers sandbox pods may reach on port 53 (TCP and UDP), in
+      # either profile. Empty (the default) allows port 53 to any address: on EKS
+      # Auto Mode and with NodeLocal DNSCache the resolver pods use is a node-local
+      # address no pod selector matches, often in a range the profiles block.
+      # Under internet this adds only port 53 on private and cluster addresses.
+      # Under restricted, narrow it to your resolvers so port 53 cannot reach an
+      # outside server: the cluster DNS pods, plus an ipBlock for the nameserver
+      # in a sandbox pod's /etc/resolv.conf when that resolver is node-local:
+      #   - namespaceSelector:
+      #       matchLabels:
+      #         kubernetes.io/metadata.name: kube-system
+      #     podSelector:
+      #       matchLabels:
+      #         k8s-app: kube-dns
+      #   - ipBlock:
+      #       cidr: 169.254.20.10/32
+      dns: []
       # Excluded from the internet profile: RFC 1918, CGNAT, link-local, and IPv6
       # unique-local and link-local. Those cover the cloud metadata endpoints
       # (169.254.169.254, and fd00:ec2::254 on AWS).

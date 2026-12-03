@@ -1273,12 +1273,15 @@ async function executeShellInSandboxWithinBudget(
           : (req.session.inputProvenance?.() ?? sandboxSessionInputProvenance())
       )
     await provisionWithinBudget(sandbox, selected, signal)
+    // Before the inputs: a URL mount fetched as root leaves the shared `/tmp/sim` parent
+    // root-owned, and a provider whose file writes run as the sandbox user (Kubernetes) could
+    // then no longer create the output directory beside it.
+    await ensureSandboxOutputDir(sandbox, req.outputSandboxDir, signal)
     await writeSandboxInputs(sandbox, req.sandboxFiles, {
       rootUser: !lease.session,
       signal,
       persistent: Boolean(lease.session),
     })
-    await ensureSandboxOutputDir(sandbox, req.outputSandboxDir, signal)
     privateInputFiles = await writeSandboxPrivateInputs(
       sandbox,
       req.privateInputs,

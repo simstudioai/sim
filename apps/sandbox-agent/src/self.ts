@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs'
 
-/** Environment variable that starts the agent binary in a helper mode instead of serving. */
-export const AGENT_MODE_ENV = 'SIM_SANDBOX_AGENT_MODE'
-
-/** Helper modes the agent re-executes itself in, always as the sandbox user. */
+/**
+ * Helper modes the agent re-executes itself in, always as the sandbox user, named by the first
+ * argument. An argument rather than an environment variable, so no `SIM_SANDBOX_*` variable ever
+ * reaches a process the sandbox user can inspect.
+ */
 export const AGENT_MODES = { fileWorker: 'file-worker' } as const
 
 /** True when running as a `bun build --compile` binary rather than from source. */

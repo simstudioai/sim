@@ -316,7 +316,19 @@ jobs:
               --rm --attach --quiet --command -- \
               python3 -c "import urllib.request; urllib.request.urlopen('http://${server_ip}:8080', timeout=5)"
           }
-          probe open
+          # Ready only means the container started; wait until the server listens.
+          opened=false
+          for attempt in $(seq 1 6); do
+            if probe "open-${attempt}"; then
+              opened=true
+              break
+            fi
+            sleep 5
+          done
+          if [ "$opened" != true ]; then
+            echo "::error::The NetworkPolicy check server never became reachable"
+            exit 1
+          fi
           kubectl apply --namespace netpol-check -f - <<'EOF'
           apiVersion: networking.k8s.io/v1
           kind: NetworkPolicy
@@ -357,11 +369,30 @@ jobs:
           kubectl config use-context e2e --kubeconfig "$app_config"
           chmod 0600 "$app_config"
           echo "APP_KUBECONFIG=${app_config}" >> "$GITHUB_ENV"
-          KUBECONFIG="$app_config" kubectl auth can-i create pods --namespace "$SANDBOX_NAMESPACE"
-          if KUBECONFIG="$app_config" kubectl auth can-i create pods/exec --namespace "$SANDBOX_NAMESPACE"; then
-            echo "::error::The app service account can exec into sandboxes"
+          # A SelfSubjectAccessReview, not `kubectl auth can-i`, which misreports
+          # subresources on some kubectl versions.
+          allowed() {
+            KUBECONFIG="$app_config" kubectl create -f - -o jsonpath='{.status.allowed}' <<EOF
+          apiVersion: authorization.k8s.io/v1
+          kind: SelfSubjectAccessReview
+          spec:
+            resourceAttributes:
+              namespace: ${SANDBOX_NAMESPACE}
+              verb: $1
+              resource: pods
+              subresource: "${2:-}"
+          EOF
+          }
+          if [ "$(allowed create)" != true ]; then
+            echo "::error::The app service account cannot create sandbox pods"
             exit 1
           fi
+          for verb in create get; do
+            if [ "$(allowed "$verb" exec)" != false ]; then
+              echo "::error::The app service account can exec into sandboxes (${verb} pods/exec)"
+              exit 1
+            fi
+          done
 
       - name: Setup workspace
         uses: ./.github/actions/setup
@@ -510,7 +541,7 @@ jobs:
           nohup kubectl port-forward --namespace "$RELEASE_NAMESPACE" svc/sim-app 3000:3000 \
             > "$RUNNER_TEMP/port-forward.log" 2>&1 &
           for _ in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:3000/api/health > /dev/null; then
+            if curl -fsS http://localhost:3000/api/health > /dev/null; then
               exit 0
             fi
             sleep 2
@@ -528,7 +559,7 @@ jobs:
       - name: Run Function blocks through the app
         working-directory: apps/sim
         env:
-          SANDBOX_K8S_APP_E2E_BASE_URL: http://127.0.0.1:3000
+          SANDBOX_K8S_APP_E2E_BASE_URL: http://localhost:3000
           SANDBOX_K8S_APP_E2E_REPORT_PATH: ${{ runner.temp }}/sandbox-kubernetes-app-e2e-report.json
           SANDBOX_K8S_NAMESPACE: ${{ env.SANDBOX_NAMESPACE }}
           SANDBOX_K8S_RUNTIME_CLASS: gvisor

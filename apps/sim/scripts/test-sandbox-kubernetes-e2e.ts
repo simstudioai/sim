@@ -50,6 +50,29 @@ async function kubectl(args: string[]): Promise<string> {
   return stdout.trim()
 }
 
+/**
+ * Whether the current identity may `verb` pods (or their `subresource`) in `namespace`, from a
+ * SelfSubjectAccessReview: `kubectl auth can-i` misreports subresources on some kubectl versions
+ * (1.37 answered yes to `create pods/exec` for an identity the API server denies it to).
+ */
+async function accessAllowed(verb: string, namespace: string, subresource = ''): Promise<boolean> {
+  const review = JSON.stringify({
+    apiVersion: 'authorization.k8s.io/v1',
+    kind: 'SelfSubjectAccessReview',
+    spec: { resourceAttributes: { namespace, verb, resource: 'pods', subresource } },
+  })
+  const pending = execFileAsync('kubectl', [
+    'create',
+    '-f',
+    '-',
+    '-o',
+    'jsonpath={.status.allowed}',
+  ])
+  pending.child.stdin?.end(review)
+  const { stdout } = await pending
+  return stdout.trim() === 'true'
+}
+
 function requestedContext(): string {
   const index = process.argv.indexOf('--context')
   const value = index === -1 ? undefined : process.argv[index + 1]
@@ -84,19 +107,15 @@ async function preflight(environment: NodeJS.ProcessEnv): Promise<void> {
     throw new Error(`RuntimeClass ${runtimeClass} uses handler "${handler}", a shared kernel`)
   }
 
-  const canCreate = await kubectl(['auth', 'can-i', 'create', 'pods', '-n', namespace]).catch(
-    () => 'no'
-  )
-  if (canCreate !== 'yes') {
+  if (!(await accessAllowed('create', namespace))) {
     throw new Error(`The current identity cannot create pods in ${namespace}`)
   }
-  const canExec = await kubectl(['auth', 'can-i', 'create', 'pods/exec', '-n', namespace]).catch(
-    () => 'no'
-  )
-  if (canExec === 'yes') {
-    throw new Error(
-      `The current identity can exec into sandboxes in ${namespace}; run with the app service account, which cannot`
-    )
+  for (const verb of ['create', 'get']) {
+    if (await accessAllowed(verb, namespace, 'exec')) {
+      throw new Error(
+        `The current identity can exec into sandboxes in ${namespace} (${verb} pods/exec); run with the app service account, which cannot`
+      )
+    }
   }
 
   logger.info('Cluster ready for the sandbox suite', {

@@ -324,6 +324,20 @@ tests:
           content: { name: SANDBOX_K8S_PI_IMAGE }
           any: true
 
+  - it: takes a per-image registry for a sandbox image, as the app images do
+    template: deployment-app.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.images.agent.registry: registry.example.com
+      sandbox.kubernetes.images.agent.repository: mirror/sandbox-agent
+      sandbox.kubernetes.images.agent.tag: v1.2.3
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_K8S_AGENT_IMAGE
+            value: registry.example.com/mirror/sandbox-agent:v1.2.3
+
   - it: vouches for the handler of a RuntimeClass the chart creates
     template: deployment-app.yaml
     set:
@@ -435,13 +449,6 @@ tests:
       - equal:
           path: spec.egress[0]
           value:
-            to:
-              - namespaceSelector:
-                  matchLabels:
-                    kubernetes.io/metadata.name: kube-system
-                podSelector:
-                  matchLabels:
-                    k8s-app: kube-dns
             ports:
               - protocol: UDP
                 port: 53
@@ -467,18 +474,61 @@ tests:
           path: spec.egress
           count: 1
 
-  - it: sends DNS only to the configured resolvers, and none when they are empty
+  - it: sends DNS to any address by default, since node-local and Service-IP resolvers sit in blocked ranges
     template: sandbox-kubernetes.yaml
     set:
       <<: *enabled
-      sandbox.kubernetes.egress.profile: restricted
-      sandbox.kubernetes.egress.dns: []
     documentSelector:
       path: kind
       value: NetworkPolicy
     asserts:
-      - isNullOrEmpty:
+      - equal:
+          path: spec.egress[0]
+          value:
+            ports:
+              - protocol: UDP
+                port: 53
+              - protocol: TCP
+                port: 53
+
+  - it: sends DNS only to the configured resolvers when egress.dns names them
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.egress.profile: restricted
+      sandbox.kubernetes.egress.dns:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+        - ipBlock:
+            cidr: 172.20.0.10/32
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - lengthEqual:
           path: spec.egress
+          count: 1
+      - equal:
+          path: spec.egress[0]
+          value:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: kube-system
+                podSelector:
+                  matchLabels:
+                    k8s-app: kube-dns
+              - ipBlock:
+                  cidr: 172.20.0.10/32
+            ports:
+              - protocol: UDP
+                port: 53
+              - protocol: TCP
+                port: 53
 
   - it: refuses namespace labels that would replace the Pod Security level
     template: sandbox-kubernetes.yaml
