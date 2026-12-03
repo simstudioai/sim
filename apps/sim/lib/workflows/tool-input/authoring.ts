@@ -8,6 +8,7 @@ import {
   v2AgentMcpServerAdvancedSchema,
   v2AgentMcpToolSchema,
 } from '@/lib/api/contracts/v2/workflows'
+import { createMcpToolId } from '@/lib/mcp/shared'
 
 /** Attachment identity comes from its definition, never an author-supplied alias. */
 const identityFields = ['title', 'name', 'toolId', 'functionName'] as const
@@ -60,6 +61,23 @@ export function getToolBindingAuthoringSchema(blockType: string) {
   return undefined
 }
 
+type IdentityField = (typeof identityFields)[number]
+
+/**
+ * The labels the editor's tool picker derives from a binding's own definition (tool-input.tsx): a
+ * child workflow tool's fixed title and tool id, and an MCP tool's name and the id built from it.
+ * They name nothing the binding does not, so writing them is not an override.
+ */
+function definitionLabels(tool: Record<string, unknown>): Partial<Record<IdentityField, string>> {
+  if (tool.type === 'workflow_input') return { title: 'Workflow', toolId: 'workflow_executor' }
+  const params = isPlainRecord(tool.params) ? tool.params : {}
+  const { serverId, toolName } = params
+  if (tool.type === 'mcp' && typeof serverId === 'string' && typeof toolName === 'string') {
+    return { title: toolName, toolId: createMcpToolId(serverId, toolName) }
+  }
+  return {}
+}
+
 function bindingIdentity(tool: Record<string, unknown>): unknown[] {
   const params = isPlainRecord(tool.params) ? tool.params : {}
   return [tool.type, tool.operation, tool.customToolId, params.serverId, params.toolName]
@@ -92,8 +110,11 @@ export function validateToolBindingAuthoring(
     )
     const saved = savedIndex === -1 ? undefined : remaining.splice(savedIndex, 1)[0]
     const isInline = tool.type === 'custom-tool' && !tool.customToolId
+    const derived = definitionLabels(tool)
     const carried = identityFields.filter(
-      (key) => saved && tool[key] === saved[key] && !(isInline && key === 'title')
+      (key) =>
+        (tool[key] !== undefined && tool[key] === derived[key]) ||
+        (saved && tool[key] === saved[key] && !(isInline && key === 'title'))
     )
     const candidate = omit(tool, carried)
     if (
