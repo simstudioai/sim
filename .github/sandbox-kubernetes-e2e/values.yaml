@@ -1,4 +1,4 @@
-# Helm values for .github/workflows/sandbox-kubernetes-e2e.yml, layered on
+# Helm values for the e2e jobs in .github/workflows/sandbox.yml, layered on
 # helm/sim/ci/default-values.yaml. Rendered with envsubst for NODE_IP (the
 # runner, which pods reach at that address) and ALLOWED_PORT (the live suite's
 # stand-in object store). Dummy sizing for one CI node; never use in a deployment.

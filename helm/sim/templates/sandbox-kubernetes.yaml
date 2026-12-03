@@ -147,16 +147,28 @@ spec:
     - protocol: TCP
       port: {{ include "sim.sandbox.agentPort" . }}
   egress:
-  # DNS: to egress.dns when it names resolvers, otherwise to any address, because
-  # node-local and Service-IP resolvers sit in ranges the profiles block
+  {{- /*
+    DNS goes to egress.dns when it names resolvers. Otherwise internet allows port
+    53 to any address, because node-local and Service-IP resolvers sit in ranges
+    that profile blocks; restricted allows only the cluster DNS pods, so port 53
+    never reaches an outside server.
+  */}}
   - ports:
     - protocol: UDP
       port: 53
     - protocol: TCP
       port: 53
-    {{- with $sbx.egress.dns }}
+    {{- if $sbx.egress.dns }}
     to:
-      {{- toYaml . | nindent 4 }}
+      {{- toYaml $sbx.egress.dns | nindent 4 }}
+    {{- else if eq $sbx.egress.profile "restricted" }}
+    to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
     {{- end }}
   {{- if eq $sbx.egress.profile "internet" }}
   {{- $blocked := concat $sbx.egress.blockedCidrs $sbx.egress.clusterCidrs }}

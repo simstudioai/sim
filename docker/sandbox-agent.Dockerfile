@@ -57,6 +57,9 @@ RUN cd apps/sandbox-agent && \
 # ========================================
 FROM gcr.io/distroless/cc-debian13@sha256:e8343d4a7da8bb210df0c3ea29de38bbadbba6c773bed0cd8bde506fca3a5c44
 
+LABEL org.opencontainers.image.source="https://github.com/simstudioai/sim" \
+    org.opencontainers.image.description="Sim sandbox agent, injected into every Kubernetes sandbox pod by an init container"
+
 COPY --from=builder /out/sim-sandbox-agent /sim-sandbox-agent
 
 ENTRYPOINT ["/sim-sandbox-agent"]

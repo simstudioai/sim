@@ -1,4 +1,4 @@
-# Helm values for the full-stack job in .github/workflows/sandbox-kubernetes-e2e.yml,
+# Helm values for the e2e-app job in .github/workflows/sandbox.yml,
 # layered on helm/sim/ci/default-values.yaml and values.yaml. The app, migrations,
 # and sandbox images are built from this checkout and imported into k3s under these
 # references, so nothing is pulled for them. Secrets are passed with --set from

@@ -25,7 +25,7 @@
  * `ghcr.io/simstudioai/sandbox-<kind>:<tag>`. The tag is the first 16 hex chars of
  * a sha256 over the image's declared build inputs ({@link SANDBOX_IMAGES}), so a
  * Sim release references exact images without rebuilding them per release, and
- * `.github/workflows/sandbox-images.yml` publishes a tag only when it is missing.
+ * `.github/workflows/sandbox.yml` publishes a tag only when it is missing.
  *
  * Usage:
  *   bun run apps/sim/scripts/generate-sandbox-dockerfiles.ts          # rewrite outputs
@@ -94,8 +94,11 @@ const CONTENT_TAG_LENGTH = 16
  * Every sandbox image and what its content tag hashes. Function and Pi COPY nothing,
  * so their Dockerfile is the whole input. The agent binary is the Bun runtime pinned
  * by its Dockerfile plus one bundle of `apps/sandbox-agent`, so its tag hashes that
- * Dockerfile and the source files the bundle is built from: an unrelated lockfile or shared-package change
- * leaves the tag alone, while any change to code the agent actually ships moves it.
+ * Dockerfile and every file the bundle reads. Those include the shared packages it
+ * imports (`@sim/logger`, `@sim/utils`, `@sim/sandbox-agent-protocol`) and its
+ * resolved dependencies such as zod, so a change to any of them, or a lockfile
+ * change that resolves one of them differently, moves the tag. A lockfile or
+ * shared-package change that touches nothing the bundle reads leaves it alone.
  */
 const SANDBOX_IMAGES = [
   { kind: 'function', inputs: ['docker/sandbox-function.Dockerfile'] },
@@ -118,6 +121,14 @@ const APT_INSTALL = 'DEBIAN_FRONTEND=noninteractive apt-get install -y --no-inst
 const CONTINUATION = ' \\\n    '
 
 const { name: USER, uid: USER_ID, gid: GROUP_ID, home: USER_HOME } = SANDBOX_AGENT_USER
+
+/** Links the GHCR package to the repository and describes it there. */
+function imageLabels(description: string): string {
+  return [
+    'LABEL org.opencontainers.image.source="https://github.com/simstudioai/sim"',
+    `org.opencontainers.image.description="${description}"`,
+  ].join(CONTINUATION)
+}
 
 /** The E2B sandbox user, which the agent switches to for user code. */
 const CREATE_SANDBOX_USER = [
@@ -188,6 +199,9 @@ function renderFunctionDockerfile(manifest: FunctionSandboxParityManifest): stri
       'Function sandbox (JavaScript, Python, Shell) for the Kubernetes sandbox provider.'
     ),
     `FROM ${FUNCTION_BASE_IMAGE}`,
+    imageLabels(
+      'Sim Function sandbox (JavaScript, Python, Shell) for the Kubernetes sandbox provider'
+    ),
     'ARG TARGETARCH',
     run(aptInstall(FUNCTION_APT_PACKAGES)),
     run(nodeArchiveInstall(FUNCTION_BASE_NODE_VERSION, FUNCTION_NODE_ARCHIVE_SHA256)),
@@ -208,6 +222,7 @@ function renderPiDockerfile(): string {
       'Pi sandbox (Create PR, Review Code) for the Kubernetes sandbox provider.'
     ),
     `FROM ${FUNCTION_BASE_IMAGE}`,
+    imageLabels('Sim Pi sandbox (Create PR, Review Code) for the Kubernetes sandbox provider'),
     'ARG TARGETARCH',
     run(aptInstall(['curl', 'ca-certificates', 'gnupg', 'xz-utils'])),
     run(
@@ -262,10 +277,6 @@ function sha256(content: string | Buffer): string {
 }
 
 /**
- * The content tag of one image: a hash over each input's path and content hash.
- * Rendered Dockerfiles are hashed from memory, so the tag never lags the render.
- */
-/**
  * The source files an entrypoint's production bundle is built from, read from the
  * bundler's metafile. Hashing these rather than the emitted bundle keeps the tag
  * independent of the local Bun version, while still moving it whenever code the
@@ -295,6 +306,10 @@ async function bundleInputs(entry: string): Promise<string[]> {
   }
 }
 
+/**
+ * The content tag of one image: a hash over each input's path and content hash.
+ * Rendered Dockerfiles are hashed from memory, so the tag never lags the render.
+ */
 async function contentTag(
   image: SandboxImageInputs,
   rendered: ReadonlyMap<string, string>

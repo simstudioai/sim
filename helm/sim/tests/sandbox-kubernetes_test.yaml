@@ -76,6 +76,32 @@ tests:
           name: sim-sandboxes
         not: true
 
+  - it: refuses an existing namespace with the admission policy off, since nothing would hold its pods to the sandbox shape
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.namespace.create: false
+      sandbox.kubernetes.admissionPolicy.enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "Keep admissionPolicy.enabled=true \\(Kubernetes 1.30\\+\\), or set namespace.create=true"
+
+  - it: renders the admission policy for an existing namespace
+    template: sandbox-admission-policy.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.namespace.create: false
+    asserts:
+      - hasDocuments: { count: 2 }
+
+  - it: allows the admission policy off when the chart creates the namespace with Pod Security baseline
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.admissionPolicy.enabled: false
+    asserts:
+      - notFailedTemplate: {}
+
   - it: grants the app pod lifecycle and event reads in the sandbox namespace, and nothing else
     template: sandbox-kubernetes.yaml
     set:
@@ -230,7 +256,7 @@ tests:
       sandbox.kubernetes.enabled: true
     asserts:
       - failedTemplate:
-          errorPattern: "need a VM or gVisor runtime"
+          errorPattern: "Set it for your platform: isolated-sandbox \\(EKS Nitro Sandboxes\\), gvisor .*, or kata \\(AKS Pod Sandboxing\\)"
 
   - it: passes the unisolated opt-in through to the app without a RuntimeClass
     template: deployment-app.yaml
@@ -483,12 +509,15 @@ tests:
                   - 192.168.0.0/16
                   - 100.64.0.0/10
                   - 169.254.0.0/16
+                  - 168.63.129.16/32
                   - 198.18.0.0/15
             - ipBlock:
                 cidr: ::/0
                 except:
                   - fc00::/7
                   - fe80::/10
+                  - 64:ff9b::/96
+                  - 64:ff9b:1::/48
                   - fd12::/64
       - notExists:
           path: spec.egress[1].ports
@@ -514,6 +543,13 @@ tests:
                 port: 53
               - protocol: TCP
                 port: 53
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: kube-system
+                podSelector:
+                  matchLabels:
+                    k8s-app: kube-dns
       - equal:
           path: spec.egress[1]
           value:
@@ -534,7 +570,26 @@ tests:
           path: spec.egress
           count: 1
 
-  - it: sends DNS to any address by default, since node-local and Service-IP resolvers sit in blocked ranges
+  - it: sends restricted DNS only to the cluster DNS pods by default, never to an outside server
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.egress.profile: restricted
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - equal:
+          path: spec.egress[0].to
+          value:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  k8s-app: kube-dns
+
+  - it: sends internet DNS to any address by default, since node-local and Service-IP resolvers sit in blocked ranges
     template: sandbox-kubernetes.yaml
     set:
       <<: *enabled
@@ -883,6 +938,14 @@ tests:
               operations: ["CREATE", "UPDATE"]
               resources: ["pods", "pods/ephemeralcontainers"]
       - equal:
+          path: spec.variables
+          value:
+            - name: allContainers
+              expression: >-
+                object.spec.containers +
+                object.spec.?initContainers.orValue([]) +
+                object.spec.?ephemeralContainers.orValue([])
+      - equal:
           path: spec.validations
           value:
             - expression: "object.spec.?runtimeClassName.orValue('') == 'gvisor'"
@@ -891,13 +954,24 @@ tests:
               message: "Sandbox pods must not use the host network, PID, or IPC namespace."
             - expression: "object.spec.?automountServiceAccountToken.orValue(true) == false"
               message: "Sandbox pods must set automountServiceAccountToken: false."
-            - expression: "object.spec.?volumes.orValue([]).all(v, v.?projected.?sources.orValue([]).all(s, !has(s.serviceAccountToken)))"
-              message: "Sandbox pods must not mount a projected service account token."
-            - expression: >-
-                object.spec.containers.all(c, !c.?securityContext.?privileged.orValue(false)) &&
-                (!has(object.spec.initContainers) || object.spec.initContainers.all(c, !c.?securityContext.?privileged.orValue(false))) &&
-                (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c, !c.?securityContext.?privileged.orValue(false)))
+            - expression: "object.spec.?volumes.orValue([]).all(v, has(v.emptyDir))"
+              message: "Sandbox pods may mount only emptyDir volumes."
+            - expression: "object.spec.?securityContext.?sysctls.orValue([]).size() == 0"
+              message: "Sandbox pods must not set sysctls."
+            - expression: "object.spec.?securityContext.?seccompProfile.?type.orValue('RuntimeDefault') in ['RuntimeDefault', 'Localhost']"
+              message: "Sandbox pods must not set an Unconfined seccomp profile."
+            - expression: "variables.allContainers.all(c, !c.?securityContext.?privileged.orValue(false))"
               message: "Sandbox pods must not run privileged containers."
+            - expression: "variables.allContainers.all(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)"
+              message: "Every sandbox container must set allowPrivilegeEscalation: false."
+            - expression: "variables.allContainers.all(c, c.?securityContext.?capabilities.?add.orValue([]).all(cap, cap in ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETUID', 'SETGID', 'KILL']))"
+              message: "Sandbox containers may add only the CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, and KILL capabilities."
+            - expression: "variables.allContainers.all(c, c.?ports.orValue([]).all(p, p.?hostPort.orValue(0) == 0))"
+              message: "Sandbox containers must not use a hostPort."
+            - expression: "variables.allContainers.all(c, c.?securityContext.?procMount.orValue('Default') == 'Default')"
+              message: "Sandbox containers must use the Default procMount."
+            - expression: "variables.allContainers.all(c, c.?securityContext.?seccompProfile.?type.orValue('RuntimeDefault') in ['RuntimeDefault', 'Localhost'])"
+              message: "Sandbox containers must not set an Unconfined seccomp profile."
 
   - it: drops only the RuntimeClass check for an unisolated install without one
     template: sandbox-admission-policy.yaml
@@ -911,7 +985,7 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.validations
-          count: 4
+          count: 11
       - equal:
           path: spec.validations[0].message
           value: "Sandbox pods must not use the host network, PID, or IPC namespace."

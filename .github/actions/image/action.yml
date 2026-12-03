@@ -35,6 +35,13 @@ inputs:
     description: Dockerfile stage to build. Empty builds the final stage.
     required: false
     default: ''
+  cache-key-suffix:
+    description: >-
+      Appended to the Blacksmith layer cache key, so a caller that must not share
+      the deploy pipeline's sticky disk (a pull request build) gets its own. Empty
+      keeps the shared key.
+    required: false
+    default: ''
   max-cache-size-mb:
     description: >-
       Layer cache to retain after this action prunes, in MB. Must stay above one
@@ -66,7 +73,8 @@ runs:
       env:
         FILE: ${{ inputs.file }}
         PLATFORMS: ${{ inputs.platforms }}
-      run: echo "value=${GITHUB_REPOSITORY##*/}/${FILE#./}/${PLATFORMS//\//-}" >> "$GITHUB_OUTPUT"
+        SUFFIX: ${{ inputs.cache-key-suffix }}
+      run: echo "value=${GITHUB_REPOSITORY##*/}/${FILE#./}/${PLATFORMS//\//-}${SUFFIX}" >> "$GITHUB_OUTPUT"
 
     # This action does NOT bound the disk — see the prune step below. BuildKit's
     # own GC is time-based only (layers unused for 8 days), and these disks are

@@ -1208,8 +1208,10 @@ networkPolicy:
 # https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party
 sandbox:
   kubernetes:
-    # Off by default. Enabling sets
-    # SANDBOX_PROVIDER=kubernetes on the app, so do not also set it in app.env.
+    # Off by default. The happy path is two values: enabled=true and
+    # runtimeClass.preset for your platform; everything else has a safe default.
+    # Enabling sets SANDBOX_PROVIDER=kubernetes on the app, so do not also set it
+    # in app.env.
     # The app creates and reaches the pods itself, so leave TRIGGER_DEV_ENABLED
     # unset: Trigger.dev workers cannot reach them, and Sim reports the provider
     # misconfigured while it is set.
@@ -1220,7 +1222,9 @@ sandbox:
     namespace:
       name: sim-sandboxes
       # Create it with the Pod Security labels the chart sets. With create=false,
-      # create it yourself and label it pod-security.kubernetes.io/enforce=baseline.
+      # create it yourself and label it pod-security.kubernetes.io/enforce=baseline;
+      # the chart then refuses to render with admissionPolicy.enabled=false, since
+      # nothing it renders would hold the namespace to the sandbox pod shape.
       create: true
       labels: {}
       annotations: {}
@@ -1252,14 +1256,15 @@ sandbox:
     # escape reaches the node. Only for trusted authors or a throwaway cluster.
     allowUnisolated: false
 
-    # Sandbox images. With tag and digest empty the app uses the images built for
-    # its release, so leave them empty unless you mirror or pin them. mothership
-    # (chat code tools) and doc (document generation) are private images with no
-    # default: set them to enable those kinds, along with imagePullSecret.
-    # global.imageRegistry applies to these as it does to the app images, to the
-    # release's defaults as well (mirror them under the same paths, e.g.
-    # <registry>/simstudioai/sandbox-agent:<tag>). An image's own registry and
-    # repository apply once it sets a tag or digest.
+    # Sandbox images. With tag and digest empty the app uses the public GHCR images
+    # its version names (apps/sim/lib/execution/remote-sandbox/kubernetes/
+    # images.generated.json at the release tag), so leave them empty unless you
+    # mirror or pin them. mothership (chat code tools) and doc (document
+    # generation) are private images with no default: set them to enable those
+    # kinds, along with imagePullSecret. global.imageRegistry applies to these as
+    # it does to the app images, to the defaults as well (mirror them under the
+    # same paths, e.g. <registry>/simstudioai/sandbox-agent:<tag>). An image's own
+    # registry and repository apply once it sets a tag or digest.
     images:
       agent:
         repository: simstudioai/sandbox-agent
@@ -1310,12 +1315,15 @@ sandbox:
     limitRange:
       enabled: true
 
-    # A ValidatingAdmissionPolicy on the sandbox namespace that refuses any pod not
-    # under the sandbox RuntimeClass (unless allowUnisolated with no RuntimeClass),
-    # with host networking, PID, or IPC, a privileged container, a projected
-    # service account token, or without automountServiceAccountToken: false. It backs the app's own pod spec against
-    # anything else that creates pods there. Needs Kubernetes 1.30+
-    # (admissionregistration.k8s.io/v1); disable it on older clusters.
+    # A ValidatingAdmissionPolicy on the sandbox namespace that admits only pods
+    # shaped like the app's own: under the sandbox RuntimeClass (unless
+    # allowUnisolated with no RuntimeClass), automountServiceAccountToken: false,
+    # emptyDir volumes only, no host network, PID, or IPC, no sysctls, and in every
+    # container no privilege or privilege escalation, no capabilities beyond the
+    # six the agent adds, no hostPort, the Default procMount, and no Unconfined
+    # seccomp profile. It holds whether or not Pod Security covers the namespace.
+    # Needs Kubernetes 1.30+ (admissionregistration.k8s.io/v1); disable it on
+    # older clusters, which then need namespace.create=true.
     admissionPolicy:
       enabled: true
 
@@ -1327,34 +1335,39 @@ sandbox:
       # restricted: DNS plus allowedCidrs only.
       profile: internet
       # NetworkPolicy peers sandbox pods may reach on port 53 (TCP and UDP), in
-      # either profile. Empty (the default) allows port 53 to any address: on EKS
-      # Auto Mode and with NodeLocal DNSCache the resolver pods use is a node-local
-      # address no pod selector matches, often in a range the profiles block.
-      # Under internet this adds only port 53 on private and cluster addresses.
-      # Under restricted, narrow it to your resolvers so port 53 cannot reach an
-      # outside server: the cluster DNS pods, plus an ipBlock for the nameserver
-      # in a sandbox pod's /etc/resolv.conf when that resolver is node-local:
-      #   - namespaceSelector:
-      #       matchLabels:
-      #         kubernetes.io/metadata.name: kube-system
-      #     podSelector:
-      #       matchLabels:
-      #         k8s-app: kube-dns
+      # either profile. When empty:
+      #   internet    port 53 to any address, which works on every cluster (on EKS
+      #               Auto Mode and with NodeLocal DNSCache the resolver is a
+      #               node-local address no pod selector matches) and adds only
+      #               port 53 on private and cluster addresses.
+      #   restricted  port 53 to the kube-system pods labeled k8s-app=kube-dns
+      #               only, so it cannot reach an outside server. Where the
+      #               resolver is node-local (EKS Auto Mode, NodeLocal DNSCache),
+      #               DNS then fails: set this to an ipBlock for the nameserver in
+      #               a sandbox pod's /etc/resolv.conf (169.254.20.10 for
+      #               NodeLocal DNSCache; the Service CIDR's .10 on Auto Mode):
       #   - ipBlock:
       #       cidr: 169.254.20.10/32
       dns: []
-      # Excluded from the internet profile: RFC 1918, CGNAT, link-local, and IPv6
-      # unique-local and link-local. Those cover the cloud metadata endpoints
-      # (169.254.169.254, and fd00:ec2::254 on AWS).
+      # Excluded from the internet profile: RFC 1918, CGNAT, link-local, Azure's
+      # WireServer (168.63.129.16), IPv6 unique-local and link-local, and the
+      # NAT64 prefixes, which would otherwise translate to any IPv4 address above.
+      # Those cover the cloud metadata endpoints (169.254.169.254, and
+      # fd00:ec2::254 on AWS).
       blockedCidrs:
         - "10.0.0.0/8"
         - "172.16.0.0/12"
         - "192.168.0.0/16"
         - "100.64.0.0/10"
         - "169.254.0.0/16"
+        - "168.63.129.16/32"
         - "fc00::/7"
         - "fe80::/10"
-      # Pod and Service CIDRs outside the ranges above, also excluded.
+        - "64:ff9b::/96"
+        - "64:ff9b:1::/48"
+      # Pod, Service, and node CIDRs outside the ranges above, also excluded. On an
+      # IPv6 or dual-stack cluster, pod and node addresses are usually global
+      # unicast, which internet otherwise allows: list them here.
       clusterCidrs: []
       # Destinations the restricted profile allows (CIDRs, any port).
       allowedCidrs: []
@@ -1669,7 +1682,9 @@ cronjobs:
 
     # Kills chat workbenches the sandbox provider paused once they went idle. The
     # provider keeps paused sandboxes indefinitely, so this bounds how long a
-    # workbench outlives its last use. A no-op without a session-capable provider.
+    # workbench outlives its last use. With the Kubernetes sandbox provider it also
+    # deletes sandbox pods that finished, passed their lifetime, or lost the run
+    # that owned them. A no-op without a session-capable provider.
     cleanupSessionSandboxes:
       enabled: true
       name: cleanup-session-sandboxes

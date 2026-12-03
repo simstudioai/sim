@@ -950,7 +950,7 @@ refuse or that would weaken isolation.
 {{- fail "sandbox.kubernetes.runtimeClass.name is required when runtimeClass.preset=custom" -}}
 {{- end -}}
 {{- if and (not (include "sim.sandbox.runtimeClassName" .)) (not $sbx.allowUnisolated) -}}
-{{- fail "sandbox.kubernetes.runtimeClass.preset (or runtimeClass.name) is required: sandboxes run untrusted code as root and need a VM or gVisor runtime. Set allowUnisolated=true only to accept running it on the shared node kernel. See https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party" -}}
+{{- fail "sandbox.kubernetes.runtimeClass.preset is required: sandboxes run untrusted code as root and need a VM or gVisor runtime. Set it for your platform: isolated-sandbox (EKS Nitro Sandboxes), gvisor (GKE Sandbox, or self-managed gVisor with runtimeClass.create=true), or kata (AKS Pod Sandboxing); any other runtime takes preset=custom with runtimeClass.name. Set allowUnisolated=true only to accept running it on the shared node kernel. See https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party" -}}
 {{- end -}}
 {{- if $sbx.runtimeClass.create -}}
 {{- if not (include "sim.sandbox.runtimeClassName" .) -}}
@@ -966,6 +966,9 @@ refuse or that would weaken isolation.
 {{- $handler := include "sim.sandbox.runtimeClassHandler" . -}}
 {{- if has $handler (list "runc" "crun") -}}
 {{- fail (printf "sandbox.kubernetes.runtimeClass.handler %q shares the node kernel; the chart neither creates nor vouches for a runc or crun RuntimeClass" $handler) -}}
+{{- end -}}
+{{- if and (not $sbx.namespace.create) (not $sbx.admissionPolicy.enabled) -}}
+{{- fail "sandbox.kubernetes.admissionPolicy.enabled=false with namespace.create=false leaves nothing the chart renders to refuse a privileged or host-mounting pod in the sandbox namespace. Keep admissionPolicy.enabled=true (Kubernetes 1.30+), or set namespace.create=true so the chart creates the namespace with Pod Security baseline enforced" -}}
 {{- end -}}
 {{- range $key, $_ := $sbx.namespace.labels -}}
 {{- if hasPrefix "pod-security.kubernetes.io/" $key -}}
