@@ -87,7 +87,8 @@ type CredentialGroupConnectRefusal =
 interface ConnectOffer {
   /**
    * `ready_to_connect`: the person holds an enrollment, which the POST binds.
-   * `confirm_self_enrollment`: an organization member with none, whom the POST enrolls.
+   * `confirm_self_enrollment`: an organization member with none, whom the POST enrolls, or whose
+   * own request expired, which the POST renews.
    */
   kind: 'ready_to_connect' | 'confirm_self_enrollment'
   organizationName: string
@@ -145,7 +146,8 @@ async function hasOrganizationSetup(organizationId: string, credentialGroupId: s
 /**
  * Decides what the signed-in person may do with a connect URL. Reads only. The person must
  * already hold an enrollment, bound to them or requested at their verified email and not yet
- * expired, or be an organization member who passes the member self-enroll checks. A link made for
+ * expired, or be an organization member who passes the member self-enroll checks; such a member's
+ * expired request is offered as self-enrollment and renewed, while anyone else sees `expired`. A link made for
  * another address (its `for` handle does not match the viewer) is refused before anything about
  * the viewer's own enrollment is said, and never offers self-enrollment.
  */
@@ -186,11 +188,12 @@ async function decideConnectTarget(
     }
   if (enrollment && isEnrollmentRevoked(enrollment))
     return { kind: 'revoked', organizationName, provider }
-  if (enrollment && isEnrollmentRequestExpired(enrollment))
-    return { kind: 'expired', organizationName, provider }
-  if (!enrollment) {
+  const expired = enrollment !== null && isEnrollmentRequestExpired(enrollment)
+  if (expired || !enrollment) {
     if (!group.organizationId || !(await canSelfEnroll(principal, group.organizationId, group.id)))
-      return { kind: 'not_invited', organizationName, provider }
+      return expired
+        ? { kind: 'expired', organizationName, provider }
+        : { kind: 'not_invited', organizationName, provider }
   } else if (
     !enrollment.userId &&
     group.organizationId &&
@@ -206,14 +209,16 @@ async function decideConnectTarget(
       options: options.map(({ id, label }) => ({ id, label })),
     }
   return {
-    kind: enrollment ? 'ready_to_connect' : 'confirm_self_enrollment',
+    kind: enrollment && !expired ? 'ready_to_connect' : 'confirm_self_enrollment',
     organizationName,
     provider,
     optionId: option.id,
     credentialGroupId: group.id,
-    target: enrollment
-      ? { kind: 'enrollment', enrollmentId: enrollment.id }
-      : { kind: 'self_enrollment' },
+    target: !enrollment
+      ? { kind: 'self_enrollment' }
+      : expired
+        ? { kind: 'renew_expired_enrollment', enrollmentId: enrollment.id }
+        : { kind: 'enrollment', enrollmentId: enrollment.id },
   }
 }
 
@@ -251,6 +256,7 @@ interface StartedConnect {
   enrollmentId: string
   created: boolean
   bound: boolean
+  renewed: boolean
 }
 
 const recordCredentialGroupConnectStart = defineAuthorizedCredentialUserUseCase({
@@ -286,6 +292,7 @@ const recordCredentialGroupConnectStart = defineAuthorizedCredentialUserUseCase(
       enrollmentId: issued.enrollmentId,
       created: issued.created,
       bound: issued.bound,
+      renewed: issued.renewed,
     }
   },
   projectAudit: ({ result }) =>
@@ -297,12 +304,15 @@ const recordCredentialGroupConnectStart = defineAuthorizedCredentialUserUseCase(
           resourceId: result.credentialGroupId,
           description: result.created
             ? 'Enrolled themselves to connect an account'
-            : 'Accepted a request to connect an account',
+            : result.renewed
+              ? 'Renewed an expired request to connect an account'
+              : 'Accepted a request to connect an account',
           metadata: {
             enrollmentId: result.enrollmentId,
             optionId: result.optionId,
             created: result.created,
             bound: result.bound,
+            renewed: result.renewed,
           },
         }
       : [],

@@ -10,6 +10,7 @@ import {
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, or } from 'drizzle-orm'
 import {
+  INVITATION_TTL_MS,
   isEnrollmentRequestExpired,
   isEnrollmentRevoked,
 } from '@/lib/credential-groups/enrollment-lifecycle'
@@ -109,6 +110,11 @@ export async function loadCredentialGroupConnectSubject(input: {
 export type CredentialGroupConnectLinkTarget =
   /** An enrollment the person already holds: bound to them, or requested at their email. */
   | { kind: 'enrollment'; enrollmentId: string }
+  /**
+   * An organization member's own request that expired unanswered: as a member may enroll
+   * themselves, the link renews it instead of creating another.
+   */
+  | { kind: 'renew_expired_enrollment'; enrollmentId: string }
   /** An organization member with no enrollment, who asked to connect. */
   | { kind: 'self_enrollment' }
 
@@ -121,13 +127,15 @@ type IssuedCredentialGroupConnectLink =
       created: boolean
       /** The person was bound to the enrollment by this link. */
       bound: boolean
+      /** An expired request was renewed for this link. */
+      renewed: boolean
     }
   | { issued: false; reason: 'revoked' | 'expired' | 'unavailable' }
 
 /**
  * Mints a short-lived link focused on one account option and, in the same transaction, creates
  * the member's enrollment when they enroll themselves and binds the signed-in person to an
- * unbound one. The enrollment's lifecycle lock serializes it with revocation, so a revocation that
+ * unbound one, renewing an expired request a member may answer. The enrollment's lifecycle lock serializes it with revocation, so a revocation that
  * commits first is reported as `revoked` and a later one kills the new link. Inserts a link row
  * only: an existing enrollment's issuer, timestamps, status and legacy token column stay as they
  * are.
@@ -153,7 +161,7 @@ export async function issueCredentialGroupConnectLink(input: {
       return { issued: false, reason: 'unavailable' }
     const viewerEmail = normalizeEmail(viewer.email)
 
-    let enrollmentId = input.target.kind === 'enrollment' ? input.target.enrollmentId : null
+    let enrollmentId = input.target.kind === 'self_enrollment' ? null : input.target.enrollmentId
     let created = false
     if (enrollmentId === null) {
       const enrollment = await findOrCreateUnissuedEnrollment(tx, {
@@ -190,7 +198,10 @@ export async function issueCredentialGroupConnectLink(input: {
       .limit(1)
     if (!current) return { issued: false, reason: 'unavailable' }
     if (isEnrollmentRevoked(current)) return { issued: false, reason: 'revoked' }
-    if (isEnrollmentRequestExpired(current, now)) return { issued: false, reason: 'expired' }
+    const renewed =
+      input.target.kind === 'renew_expired_enrollment' && isEnrollmentRequestExpired(current, now)
+    if (!renewed && isEnrollmentRequestExpired(current, now))
+      return { issued: false, reason: 'expired' }
     if (current.groupStatus !== 'active') return { issued: false, reason: 'unavailable' }
     if (current.userId ? current.userId !== input.userId : current.email !== viewerEmail)
       return { issued: false, reason: 'unavailable' }
@@ -199,7 +210,11 @@ export async function issueCredentialGroupConnectLink(input: {
     if (bound)
       await tx
         .update(credentialGroupEnrollment)
-        .set({ userId: input.userId, updatedAt: now })
+        .set({
+          userId: input.userId,
+          ...(renewed ? { invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS) } : {}),
+          updatedAt: now,
+        })
         .where(eq(credentialGroupEnrollment.id, enrollmentId))
     const { token } = await insertEnrollmentLink(tx, {
       enrollmentId,
@@ -207,6 +222,6 @@ export async function issueCredentialGroupConnectLink(input: {
       optionId: input.optionId,
       now,
     })
-    return { issued: true, token, enrollmentId, created, bound }
+    return { issued: true, token, enrollmentId, created, bound, renewed }
   })
 }

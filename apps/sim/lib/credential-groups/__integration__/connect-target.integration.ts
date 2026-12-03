@@ -5,7 +5,7 @@
  * option, one hour, enrollment fields untouched but the binding), a page load that would write, an
  * enrollment bound to someone else, an unverified session (and a deployment that cannot verify
  * email), a link made for another address, a revoked enrollment, an expired request (and a bound
- * one, which never expires), a stranger, an organization member with no enrollment (enrolled only
+ * one, which never expires, and a member's own expired request, renewed by the start), a stranger, an organization member with no enrollment (enrolled only
  * by the start), a member the Integrations permission group or an unfinished setup keeps from
  * self-enrolling, a revocation landing while a member self-enrolls, a disabled group or unknown
  * provider (indistinguishable from an unknown public ID), a provider with two options, a focused
@@ -484,6 +484,35 @@ describe('the connect URL', () => {
     expect(
       Object.fromEntries(enrollments.map((enrollment) => [enrollment.email, enrollment.expired]))
     ).toEqual({ [person.email]: true, [bound.email]: false })
+  })
+
+  it('offers a member their expired request as self-enrollment and renews it when they start', async () => {
+    const fixture = await createOrganization()
+    const teammate = await createPerson()
+    await addMember(fixture, teammate.userId)
+    await invite(fixture, teammate.email)
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ invitationExpiresAt: new Date(Date.now() - HOUR_MS) })
+      .where(eq(credentialGroupEnrollment.credentialGroupId, fixture.groupId))
+    const before = await enrollmentOf(fixture.groupId, teammate.email)
+
+    await expect(openTarget(teammate.userId, { publicId: fixture.publicId })).resolves.toEqual({
+      kind: 'confirm_self_enrollment',
+      organizationName: 'Acme',
+      provider: 'google-drive',
+      optionId: DRIVE.id,
+    })
+    expect(await enrollmentsIn(fixture.groupId)).toEqual([before])
+
+    await expect(
+      startTarget(teammate.userId, { publicId: fixture.publicId })
+    ).resolves.toMatchObject({ kind: 'started', optionId: DRIVE.id })
+    const enrollments = await enrollmentsIn(fixture.groupId)
+    expect(enrollments).toHaveLength(1)
+    expect(enrollments[0]).toMatchObject({ id: before.id, userId: teammate.userId })
+    expect(enrollments[0]?.invitationExpiresAt.getTime()).toBeGreaterThan(Date.now())
+    expect(await connectLinksIn(fixture.groupId)).toHaveLength(1)
   })
 
   it('tells someone with no enrollment outside the organization they were not asked', async () => {
