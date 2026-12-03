@@ -80,6 +80,7 @@ function JumpToLatestControl({
 
     const endLanding = () => {
       landedRef.current = true
+      schedule()
     }
 
     schedule()

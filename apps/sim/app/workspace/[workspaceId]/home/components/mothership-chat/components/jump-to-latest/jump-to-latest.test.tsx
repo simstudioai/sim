@@ -85,8 +85,11 @@ describe('JumpToLatest', () => {
     scrollTo(false)
     expect(isShown()).toBe(false)
 
-    scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -120 }))
-    scrollTo(false)
+    // At the very top an upward wheel moves nothing, so no scroll event follows it.
+    act(() => {
+      scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -120 }))
+      vi.advanceTimersByTime(FRAME_MS * 2)
+    })
 
     expect(isShown()).toBe(true)
   })

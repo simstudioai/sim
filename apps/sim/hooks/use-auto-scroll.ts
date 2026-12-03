@@ -86,7 +86,6 @@ export function useAutoScroll(isStreaming: boolean, paused = false) {
    * on unmount.
    */
   const settleCleanupRef = useRef<(() => void) | null>(null)
-  useEffect(() => () => settleCleanupRef.current?.(), [])
 
   useEffect(() => {
     if (paused) {
@@ -282,6 +281,10 @@ export function useAutoScroll(isStreaming: boolean, paused = false) {
       }
     }
   }, [isStreaming, paused])
+
+  // Declared after the streaming effect: unmount runs cleanups in declaration order, so this
+  // also cancels the settle that effect's teardown schedules on its way out.
+  useEffect(() => () => settleCleanupRef.current?.(), [])
 
   /**
    * Stops following for a scroll the user asked for that no gesture announces, such as

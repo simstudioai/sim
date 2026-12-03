@@ -149,6 +149,18 @@ describe('useAutoScroll', () => {
     expect(distanceFromBottom()).toBeLessThanOrEqual(1)
   })
 
+  it('leaves nothing gliding or pending after the transcript unmounts mid-stream', () => {
+    render({ streaming: true })
+    grow(1_000_000)
+
+    act(() => root.render(<div />))
+    const topAtUnmount = metrics.scrollTop
+    frames(120)
+
+    expect(metrics.scrollTop).toBe(topAtUnmount)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('follows streamed growth again after follow(), before any scroll reaches the bottom', () => {
     render({ streaming: true })
     wheelUp(800)
