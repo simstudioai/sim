@@ -18,6 +18,11 @@ import {
   explainCredentialGroupEnrollmentLink,
 } from '@/lib/credential-groups/application/enrollment-link-outcome'
 import { readPublicCredentialGroupEnrollment } from '@/lib/credential-groups/application/public-enrollment'
+import {
+  type ConnectReturnDestination,
+  connectReturnHref,
+  parseConnectReturnDestination,
+} from '@/lib/credential-groups/connect-return'
 import { buildCredentialGroupConnectPath } from '@/lib/credential-groups/connect-url'
 import { CredentialGroupEnrollmentError } from '@/lib/credential-groups/enrollments'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
@@ -25,10 +30,7 @@ import { CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES } from '@/lib/credential-groups
 import { CredentialGroupProviderConfigurationError } from '@/lib/credential-groups/provider-adapter'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
-import {
-  CREDENTIAL_GROUP_SLACK_RETURN_KEYWORD,
-  parseCredentialGroupReturnUrl,
-} from '@/lib/credential-groups/return-url'
+import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { AuthHeader } from '@/app/(auth)/components'
 import { OAuthConnectLink } from '@/app/credential-groups/enroll/[token]/oauth-reconnect-link'
@@ -59,11 +61,8 @@ interface EnrollmentLinkProblemProps {
   signedInEmail: string
   callbackUrl: string
   fallbackMessage?: string
-  /**
-   * An allowlisted Slack destination the link carried: the way out of a dead end, and offered
-   * beside Start again on an expired connect link.
-   */
-  slackReturnUrl?: string
+  /** Where the link offers to return: the way out of a dead end, and kept on Start again. */
+  returnTo?: ConnectReturnDestination
 }
 
 function needsNewLinkCopy(
@@ -82,8 +81,9 @@ function EnrollmentLinkProblem({
   signedInEmail,
   callbackUrl,
   fallbackMessage,
-  slackReturnUrl,
+  returnTo,
 }: EnrollmentLinkProblemProps) {
+  const slackHref = returnTo ? connectReturnHref(returnTo) : undefined
   switch (outcome.kind) {
     case 'wrong_account':
       return (
@@ -91,7 +91,7 @@ function EnrollmentLinkProblem({
           token={token}
           description={`You’re signed in as ${signedInEmail}. This link is for ${outcome.maskedEmail}.`}
           callbackUrl={callbackUrl}
-          slackHref={slackReturnUrl}
+          slackHref={slackHref}
         />
       )
     case 'revoked':
@@ -100,7 +100,7 @@ function EnrollmentLinkProblem({
           token={token}
           title='Connection no longer needed'
           message={null}
-          slackHref={slackReturnUrl}
+          slackHref={slackHref}
         />
       )
     case 'paused':
@@ -109,7 +109,7 @@ function EnrollmentLinkProblem({
           token={token}
           title='Connections paused'
           message={`${outcome.organizationName || 'Your organization'} isn’t collecting account connections right now.`}
-          slackHref={slackReturnUrl}
+          slackHref={slackHref}
         />
       )
     case 'reopen':
@@ -118,11 +118,11 @@ function EnrollmentLinkProblem({
           <SourceCompletion kind='enrollment' id={token} error='unavailable' />
           <div className='au:my-auto au:py-16 au:text-center'>
             <AuthHeader title='Link expired' />
-            <CredentialGroupLinkActions slackHref={slackReturnUrl} className='au:mt-6'>
+            <CredentialGroupLinkActions slackHref={slackHref} className='au:mt-6'>
               <ChipLink
                 href={buildCredentialGroupConnectPath({
                   ...outcome.connect,
-                  returnValue: slackReturnUrl ? CREDENTIAL_GROUP_SLACK_RETURN_KEYWORD : undefined,
+                  returnTo,
                 })}
                 variant='primary'
               >
@@ -138,15 +138,13 @@ function EnrollmentLinkProblem({
           token={token}
           title={outcome.reason === 'expired' ? 'Link expired' : 'Link no longer active'}
           message={needsNewLinkCopy(outcome)}
-          slackHref={slackReturnUrl}
+          slackHref={slackHref}
         />
       )
     case 'unavailable':
-      return (
-        <UnavailableInvitation token={token} message={fallbackMessage} slackHref={slackReturnUrl} />
-      )
+      return <UnavailableInvitation token={token} message={fallbackMessage} slackHref={slackHref} />
     case 'unknown':
-      return <UnavailableInvitation token={token} slackHref={slackReturnUrl} />
+      return <UnavailableInvitation token={token} slackHref={slackHref} />
   }
 }
 
@@ -213,22 +211,21 @@ export default async function CredentialGroupEnrollmentPage({
 
   if (!token || token.length > 128) return <UnavailableInvitation token={token} />
   const resolvedSearchParams = await searchParams
-  const rawReturnUrl = getSearchParam(resolvedSearchParams, 'return')
-  const slackReturnUrl = rawReturnUrl
-    ? parseCredentialGroupReturnUrl(rawReturnUrl)?.href
-    : undefined
+  const rawReturn = getSearchParam(resolvedSearchParams, 'return')
+  const returnTo = parseConnectReturnDestination(rawReturn)
+  const slackHref = returnTo ? connectReturnHref(returnTo) : undefined
   const callback = new URLSearchParams()
-  for (const key of ['returnTo', 'optionId']) {
+  for (const key of ['origin', 'optionId']) {
     const value = getSearchParam(resolvedSearchParams, key)
     if (value) callback.set(key, value)
   }
-  if (slackReturnUrl) callback.set('return', slackReturnUrl)
+  if (returnTo) callback.set('return', returnTo)
   const callbackUrl = `/credential-groups/enroll/${encodeURIComponent(token)}${callback.size ? `?${callback}` : ''}`
   const session = await getSession()
   if (!session?.user) {
     redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
   }
-  if (!session.user.emailVerified)
+  if (!isCredentialGroupEmailVerified(session.user))
     return (
       <UnavailableInvitation
         token={token}
@@ -249,17 +246,15 @@ export default async function CredentialGroupEnrollmentPage({
       signedInEmail={session.user.email}
       callbackUrl={callbackUrl}
       fallbackMessage={fallbackMessage}
-      slackReturnUrl={slackReturnUrl}
+      returnTo={returnTo}
     />
   )
   const principal = await authenticateCredentialGroupEnrollment(token)
   if (!principal) return explainLinkProblem()
-  const returnTo = getSearchParam(resolvedSearchParams, 'returnTo')
-  const returnToSearch = returnTo === 'search'
-  const requestedReturnTo =
-    returnTo === 'search' || returnTo === 'accounts' || returnTo === 'connect'
-      ? returnTo
-      : undefined
+  const origin = getSearchParam(resolvedSearchParams, 'origin')
+  const originIsSearch = origin === 'search'
+  const requestedOrigin =
+    origin === 'search' || origin === 'accounts' || origin === 'connect' ? origin : undefined
   const requestedOptionId = resolvedSearchParams.optionId
   const requestedFocusOptionId =
     typeof requestedOptionId === 'string' && requestedOptionId.length <= 128
@@ -268,13 +263,13 @@ export default async function CredentialGroupEnrollmentPage({
   const enrollmentResult = await readPublicCredentialGroupEnrollment
     .execute({
       principal,
-      input: requestedReturnTo ? { optionId: requestedFocusOptionId } : {},
+      input: requestedOrigin ? { optionId: requestedFocusOptionId } : {},
     })
     .catch((error: unknown) => {
       if (error instanceof CredentialGroupEnrollmentError)
         return { enrollment: null, enrollmentError: error.message }
       if (asOrchestrationError(error)?.code === 'not_found') return null
-      if (requestedReturnTo && error instanceof CredentialGroupProviderConfigurationError)
+      if (requestedOrigin && error instanceof CredentialGroupProviderConfigurationError)
         return { enrollment: null }
       throw error
     })
@@ -282,17 +277,16 @@ export default async function CredentialGroupEnrollmentPage({
   if ('enrollmentError' in enrollmentResult)
     return explainLinkProblem(enrollmentResult.enrollmentError)
   const { enrollment } = enrollmentResult
-  /** A link limited to one option is focused on it whatever the query says; the server enforces it. */
+  // A link limited to one option is focused on it whatever the query says; the server enforces it.
   const linkOptionId = 'focusOptionId' in enrollmentResult ? enrollmentResult.focusOptionId : null
-  const focusedReturnTo = linkOptionId ? (requestedReturnTo ?? 'connect') : requestedReturnTo
-  const focused = focusedReturnTo !== undefined
+  const focusedOrigin = linkOptionId ? (requestedOrigin ?? 'connect') : requestedOrigin
+  const focused = focusedOrigin !== undefined
   const focusedOptionId = linkOptionId ?? requestedFocusOptionId
   const canReturnToSearch =
-    returnToSearch &&
+    originIsSearch &&
     ('canSearch' in enrollmentResult ? enrollmentResult.canSearch : !principal.organizationId)
-  const returnHref =
-    slackReturnUrl ?? (canReturnToSearch ? sourceReturnPath(principal) : APP_ENTRY_PATH)
-  const returnLabel = slackReturnUrl
+  const returnHref = slackHref ?? (canReturnToSearch ? sourceReturnPath(principal) : APP_ENTRY_PATH)
+  const returnLabel = slackHref
     ? 'Return to Slack'
     : canReturnToSearch
       ? principal.organizationId
@@ -300,8 +294,8 @@ export default async function CredentialGroupEnrollmentPage({
         : 'Open knowledge bases'
       : 'Open Sim'
   const oauthStartQuery = new URLSearchParams()
-  if (focusedReturnTo) oauthStartQuery.set('returnTo', focusedReturnTo)
-  if (slackReturnUrl) oauthStartQuery.set('return', slackReturnUrl)
+  if (focusedOrigin) oauthStartQuery.set('origin', focusedOrigin)
+  if (returnTo) oauthStartQuery.set('return', returnTo)
   const oauthStartSuffix = oauthStartQuery.size ? `?${oauthStartQuery}` : ''
   if (!enrollment)
     return (
@@ -309,7 +303,7 @@ export default async function CredentialGroupEnrollmentPage({
         token={token}
         returnHref={returnHref}
         returnLabel={returnLabel}
-        slackHref={slackReturnUrl}
+        slackHref={slackHref}
       />
     )
 
@@ -319,21 +313,28 @@ export default async function CredentialGroupEnrollmentPage({
     getSearchParam(resolvedSearchParams, 'mcp') === 'connected'
       ? getSearchParam(resolvedSearchParams, 'mcpServerId')
       : undefined
-  const oauthMessage =
-    oauthStatus && Object.hasOwn(OAUTH_MESSAGES, oauthStatus)
-      ? OAUTH_MESSAGES[oauthStatus as keyof typeof OAUTH_MESSAGES]
-      : null
   const activeOptions = enrollment.options.filter((option) => option.status === 'active')
   const focusedOption = focused
     ? activeOptions.find((option) => option.id === focusedOptionId)
     : undefined
+  // An invitee reconnecting the wrong account is told which one to pick at the provider.
+  const mismatchedAccountEmail =
+    oauthStatus === 'account_mismatch'
+      ? focusedOption?.connections.find((connection) => connection.status !== 'revoked')?.email
+      : undefined
+  const oauthMessage =
+    mismatchedAccountEmail && focusedOption
+      ? `Choose ${mismatchedAccountEmail} when ${getCredentialGroupProviderService(focusedOption.provider).name} asks.`
+      : oauthStatus && Object.hasOwn(OAUTH_MESSAGES, oauthStatus)
+        ? OAUTH_MESSAGES[oauthStatus as keyof typeof OAUTH_MESSAGES]
+        : null
   if (focused && !focusedOption)
     return (
       <UnavailableSearchConnection
         token={token}
         returnHref={returnHref}
         returnLabel={returnLabel}
-        slackHref={slackReturnUrl}
+        slackHref={slackHref}
       />
     )
   const visibleOptions = focusedOption ? [focusedOption] : activeOptions
@@ -344,7 +345,7 @@ export default async function CredentialGroupEnrollmentPage({
     focusedOption !== undefined &&
     focusedAccounts.length > 0 &&
     focusedAccounts.every((connection) => connection.status === 'connected') &&
-    (returnToSearch || focusedReturnTo === 'connect' || connectedOptionId === focusedOption.id)
+    (originIsSearch || focusedOrigin === 'connect' || connectedOptionId === focusedOption.id)
   const connectedOption = connectedOptionId
     ? activeOptions.find((option) => option.id === connectedOptionId)
     : undefined
@@ -465,12 +466,12 @@ export default async function CredentialGroupEnrollmentPage({
         </SettingsSection>
         {focused ? (
           <CredentialGroupLinkActions
-            slackHref={slackReturnUrl}
+            slackHref={slackHref}
             slackPrimary={focusedConnected}
             align='end'
             className='au:mt-[var(--auth-group-gap)]'
           >
-            {!slackReturnUrl && (
+            {!slackHref && (
               <ChipLink href={returnHref} variant={focusedConnected ? 'primary' : undefined}>
                 {returnLabel}
               </ChipLink>
@@ -478,11 +479,11 @@ export default async function CredentialGroupEnrollmentPage({
           </CredentialGroupLinkActions>
         ) : (
           <form
-            action={`/api/credential-groups/enroll/${token}/complete${slackReturnUrl ? `?${new URLSearchParams({ return: slackReturnUrl })}` : ''}`}
+            action={`/api/credential-groups/enroll/${token}/complete${returnTo ? `?${new URLSearchParams({ return: returnTo })}` : ''}`}
             method='post'
             className='au:mt-[var(--auth-group-gap)]'
           >
-            <CredentialGroupLinkActions slackHref={slackReturnUrl} align='end'>
+            <CredentialGroupLinkActions slackHref={slackHref} align='end'>
               <Chip type='submit' variant='primary' disabled={enrollment.status === 'completed'}>
                 {enrollment.status === 'completed' ? 'Submitted' : 'Submit'}
               </Chip>

@@ -115,7 +115,7 @@ async function completeManagedMcpCallback(params: {
       ? createCredentialGroupCompletionRedirect({
           oauth,
           completionId: attempt.completionId,
-          organizationId: attempt.returnTo === 'integrations' ? attempt.organizationId : undefined,
+          organizationId: attempt.origin === 'integrations' ? attempt.organizationId : undefined,
         })
       : createCredentialGroupEnrollmentRedirect(attempt.invitationToken, { oauth })
   if (params.error) {
@@ -155,7 +155,7 @@ async function completeManagedMcpCallback(params: {
     if (attempt.completionId)
       return createCredentialGroupCompletionRedirect({
         completionId: attempt.completionId,
-        organizationId: attempt.returnTo === 'integrations' ? attempt.organizationId : undefined,
+        organizationId: attempt.origin === 'integrations' ? attempt.organizationId : undefined,
       })
     return createCredentialGroupEnrollmentRedirect(attempt.invitationToken, {
       mcp: 'connected',

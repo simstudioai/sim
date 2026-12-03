@@ -29,22 +29,22 @@ export const GET = withRouteHandler(
     request: NextRequest,
     context: { params: Promise<{ token: string; mcpServerId: string }> }
   ) => {
-    const limited = await enforcePublicCredentialGroupOAuthStartIpRateLimit(request)
     const parsed = await parseRequest(startCredentialGroupMcpOAuthContract, request, context)
-    if (!parsed.success) return limited ?? parsed.response
+    if (!parsed.success) return parsed.response
     const { token, mcpServerId } = parsed.data.params
-    const { returnTo, return: returnUrl } = parsed.data.query
-    /** Passed back as given, like the OAuth start route: the enrollment page keeps only allowed ones. */
+    const { origin, return: returnTo } = parsed.data.query
+    // Passed back as given, like the OAuth start route, so the enrollment page keeps its focus.
     const focus: Record<string, string> = {
-      ...(returnTo ? { returnTo } : {}),
-      ...(returnUrl ? { return: returnUrl } : {}),
+      ...(origin ? { origin } : {}),
+      ...(returnTo ? { return: returnTo } : {}),
     }
     const backToEnrollment = (oauth: string) =>
       createCredentialGroupEnrollmentRedirect(token, { ...focus, oauth })
-    if (limited) return backToEnrollment('rate_limited')
-
     const principal = await authenticateCredentialGroupEnrollment(token)
-    if (!principal) return backToEnrollment('unavailable')
+    if (!principal) {
+      const limited = await enforcePublicCredentialGroupOAuthStartIpRateLimit(request)
+      return backToEnrollment(limited ? 'rate_limited' : 'unavailable')
+    }
     const enrollmentLimited = await enforceCredentialGroupEnrollmentOAuthRateLimit(
       principal.enrollmentId
     )

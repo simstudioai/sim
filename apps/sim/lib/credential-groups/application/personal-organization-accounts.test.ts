@@ -88,9 +88,9 @@ describe('personal organization contributions', () => {
     const result = await reconnectPersonalOrganizationAccount.execute({ principal, input })
     const url = new URL(result.invitationLink)
     expect(url.searchParams.get('optionId')).toBe('gmail-option')
-    expect(url.searchParams.get('returnTo')).toBe('accounts')
+    expect(url.searchParams.get('origin')).toBe('accounts')
     expect(result.authorizationUrl).toBe(
-      'https://sim.test/api/credential-groups/enroll/fixture-token/oauth/gmail-option?returnTo=accounts'
+      'https://sim.test/api/credential-groups/enroll/fixture-token/oauth/gmail-option?origin=accounts'
     )
     expect(dbChainMockFns.from).not.toHaveBeenCalledWith(schemaMock.member)
   })

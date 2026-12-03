@@ -10,7 +10,7 @@ import {
   sameResourceScope,
 } from '@/lib/core/resource-scope'
 import { credentialGroupEnrollmentOperations } from '@/lib/credential-groups/application/enrollment-operations'
-import { createCredentialGroupCompletionReturn } from '@/lib/credential-groups/completion-return'
+import type { ConnectReturnDestination } from '@/lib/credential-groups/connect-return'
 import {
   bindCredentialGroupEnrollmentUser,
   completeAuthorizedCredentialGroupEnrollment,
@@ -19,6 +19,7 @@ import {
   getAuthorizedPublicCredentialGroupEnrollment,
   getCredentialGroupMcpOAuthContextForEnrollment,
   getCredentialGroupOAuthContextForEnrollment,
+  isFocusedConnectionComplete,
   type PublicCredentialGroupEnrollmentIdentity,
 } from '@/lib/credential-groups/enrollments'
 import {
@@ -36,7 +37,6 @@ import {
 } from '@/lib/credential-groups/oauth'
 import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
 import { CredentialGroupInvitationUnavailableError } from '@/lib/credential-groups/provider-adapter'
-import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-url'
 import { fireCredentialGroupTrigger } from '@/lib/credential-groups/trigger'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
 import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
@@ -188,11 +188,6 @@ export const readPublicCredentialGroupEnrollment = defineAuthorizedCredentialGro
   }
 )
 
-interface CompletePublicCredentialGroupEnrollmentInput {
-  /** Raw `return` query value; kept for the completion page only when it is an allowed Slack destination. */
-  returnUrl?: string
-}
-
 export const completePublicCredentialGroupEnrollment =
   defineAuthorizedCredentialGroupEnrollmentUseCase({
     operation: credentialGroupEnrollmentOperations.complete,
@@ -200,19 +195,14 @@ export const completePublicCredentialGroupEnrollment =
       principal,
     }: {
       principal: CredentialGroupEnrollmentPrincipal
-      input: CompletePublicCredentialGroupEnrollmentInput
+      input: Record<string, never>
     }) => resolvePublicEnrollmentContext(principal),
     /** A focused link completes itself when its connection is saved; it has no Submit. */
-    async execute({ context, principal, input, linkOptionId }) {
+    async execute({ context, linkOptionId }) {
       if (linkOptionId) throw new CredentialGroupLinkFocusError()
-      const completed = await completeEnrollment(context, context.enrollment.credentialGroupName)
-      const completionReturnId = completed
-        ? await createCredentialGroupCompletionReturn({
-            userId: principal.userId,
-            returnUrl: input.returnUrl,
-          })
-        : undefined
-      return { completed, ...(completionReturnId ? { completionReturnId } : {}) }
+      return {
+        completed: await completeEnrollment(context, context.enrollment.credentialGroupName),
+      }
     },
   })
 
@@ -242,9 +232,8 @@ async function completeEnrollment(
 interface PublicCredentialGroupOAuthInput {
   invitationToken: string
   optionId: string
-  returnTo?: 'search' | 'accounts' | 'connect'
-  /** Raw `return` query value; kept only when it is an allowed Slack destination. */
-  returnUrl?: string
+  origin?: 'search' | 'accounts' | 'connect'
+  returnTo?: ConnectReturnDestination
 }
 
 interface PublicCredentialGroupOAuthContext extends PublicCredentialGroupEnrollmentIdentity {
@@ -275,10 +264,8 @@ export const startPublicCredentialGroupOAuth = defineAuthorizedCredentialGroupEn
     requireInvitationToken(principal, input.invitationToken)
     return {
       authorizationUrl: await startCredentialGroupOAuth(context.oauth, input.invitationToken, {
+        origin: input.origin,
         returnTo: input.returnTo,
-        returnUrl: input.returnUrl
-          ? parseCredentialGroupReturnUrl(input.returnUrl)?.href
-          : undefined,
       }),
     }
   },
@@ -355,7 +342,8 @@ export const completePublicCredentialGroupOAuth = defineAuthorizedCredentialGrou
           displayName: completion.displayName,
         },
       })
-    if (linkOptionId) await completeEnrollment(context, context.oauth.credentialGroupName)
+    if (linkOptionId && (await isFocusedConnectionComplete(context)))
+      await completeEnrollment(context, context.oauth.credentialGroupName)
     return { connectedOptionId: context.oauth.option.id }
   },
 })

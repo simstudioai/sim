@@ -194,7 +194,7 @@ const oauthAttempt = {
   redirectUri: 'https://sim.example/api/auth/oauth2/callback/github-repositories',
   completionRedirect: true,
   completionId: input.setupId,
-  returnTo: 'github-installation' as const,
+  origin: 'github-installation' as const,
   invitationToken: 'fixture-invitation',
   createdAt: 0,
 }

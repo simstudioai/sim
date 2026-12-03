@@ -1,7 +1,5 @@
 import { AuthLinkButton as ChipLink } from '@sim/auth-ui'
 import type { Metadata } from 'next'
-import { getSession } from '@/lib/auth'
-import { CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES } from '@/lib/credential-groups/oauth-completion'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { AuthHeader, AuthShell } from '@/app/(auth)/components'
 import { CredentialGroupCompletionHandoff } from '@/app/credential-groups/complete/completion-handoff'
@@ -28,15 +26,10 @@ export default async function CredentialGroupCompletePage({
   searchParams,
 }: CredentialGroupCompletePageProps) {
   const query = await searchParams
-  /** Only a stored Slack return is bound to the viewer, so only then is the session read. */
-  const session = query.returnId ? await getSession() : null
-  const { failure, completionId, integrationsHref, slackReturnHref } =
-    await resolveCredentialGroupCompletionView({ searchParams: query, userId: session?.user.id })
-  const error = failure ? CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES[failure] : undefined
-  /**
-   * Rendered only as links the person clicks: no automatic hop to an external scheme. After a
-   * failure, Integrations is where the connection started, so it is the way to try again.
-   */
+  const { failure, error, completionId, integrationsHref, slackReturnHref } =
+    resolveCredentialGroupCompletionView(query)
+  // Rendered only as links the person clicks: no automatic hop to an external scheme. After a
+  // failure, Integrations is where the connection started, so it is the way to try again.
   const appLink =
     error || integrationsHref ? (
       <ChipLink

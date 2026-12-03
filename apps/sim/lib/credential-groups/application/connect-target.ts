@@ -1,22 +1,24 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { SessionPrincipal } from '@sim/auth/principal'
-import { omit } from '@sim/utils/object'
-import { defineOperation } from '@/lib/core/application'
+import { defineOperation, type OperationUseCase } from '@/lib/core/application'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import {
   authorizeOrganizationOperation,
   OrganizationMembershipNotFoundError,
 } from '@/lib/core/application/organization-authorization'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { organizationAccountOperations } from '@/lib/credential-groups/application/organization-accounts'
+import { connectRequestHandleMatches } from '@/lib/credential-groups/connect-request-handle'
 import {
   type CredentialGroupConnectLinkTarget,
   issueCredentialGroupConnectLink,
   loadCredentialGroupConnectSubject,
 } from '@/lib/credential-groups/connect-subject'
 import { maskEnrollmentEmail } from '@/lib/credential-groups/email-mask'
-import { isEnrollmentRevoked } from '@/lib/credential-groups/links'
+import {
+  isEnrollmentRequestExpired,
+  isEnrollmentRevoked,
+} from '@/lib/credential-groups/enrollment-lifecycle'
 import {
   OrganizationAccountsSetupRequiredError,
   requireOrganizationAccountsSetup,
@@ -25,17 +27,25 @@ import {
   type CredentialGroupProvider,
   findCredentialGroupProviderFromProviderId,
 } from '@/lib/credential-groups/providers'
-import { resolveCredentialGroupConnectReturnUrl } from '@/lib/credential-groups/return-url'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
+import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
 
+/**
+ * Opening and starting a connect URL. A member's self-enrollment is held to the Integrations
+ * capability by the check the member self-enroll path uses.
+ */
 const credentialGroupConnectOperations = {
   /**
-   * A member's self-enrollment is held to the Integrations capability by the same check the
-   * member self-enroll path uses.
    * permission-group-exempt: the person connecting may be outside the organization; authority is
    * their own verified email or bound enrollment, never a workspace role.
    */
+  open: defineOperation({
+    id: 'credential_groups.connect.open',
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
+  /** permission-group-exempt: as `open`, the person's own verified email or bound enrollment. */
   start: defineOperation({
     id: 'credential_groups.connect.start',
     principalKinds: ['session'],
@@ -48,29 +58,25 @@ interface CredentialGroupConnectInput {
   /** The credential provider ID the workflow asked for (e.g. `google-drive`). */
   provider: string
   optionId?: string
-  /** Raw `return` query value; only the keyword `slack` is honored. */
-  returnUrl?: string
-}
-
-interface StartCredentialGroupConnectInput extends CredentialGroupConnectInput {
-  /**
-   * Set only by the confirmation POST. Without it an organization member with no enrollment is
-   * asked to confirm instead of enrolled, so a cross-site navigation enrolls nobody.
-   */
-  confirmSelfEnrollment?: boolean
+  /** The connect URL's `for` handle, when it was built for one person's email. */
+  requestHandle?: string
 }
 
 /**
- * A refusal the connect page explains. Every refusal that would reveal whether a group exists, is
- * enabled, or offers the provider is the same `unavailable`; the organization is only named once
- * the group is known to be active and to offer the provider, since the link holder got the URL
- * from that organization.
+ * Why the connect page cannot start a connection for the signed-in person. Every refusal that
+ * would reveal whether a group exists, is enabled, or offers the provider is the same
+ * `unavailable`; the organization is only named once the group is known to be active and to
+ * offer the provider, since the link holder got the URL from that organization. The address a
+ * person-specific link was made for is never revealed.
  */
 type CredentialGroupConnectRefusal =
   | { kind: 'unavailable' }
+  | { kind: 'verify_email' }
+  | { kind: 'different_email' }
   | { kind: 'not_invited'; organizationName: string; provider: CredentialGroupProvider }
   | { kind: 'wrong_account'; organizationName: string; maskedEmail: string }
   | { kind: 'revoked'; organizationName: string; provider: CredentialGroupProvider }
+  | { kind: 'expired'; organizationName: string; provider: CredentialGroupProvider }
   | {
       kind: 'choose_option'
       organizationName: string
@@ -78,40 +84,23 @@ type CredentialGroupConnectRefusal =
       options: Array<{ id: string; label: string }>
     }
 
-interface ConfirmSelfEnrollment {
-  kind: 'confirm_self_enrollment'
+interface ConnectOffer {
+  /**
+   * `ready_to_connect`: the person holds an enrollment, which the POST binds.
+   * `confirm_self_enrollment`: an organization member with none, whom the POST enrolls.
+   */
+  kind: 'ready_to_connect' | 'confirm_self_enrollment'
   organizationName: string
   provider: CredentialGroupProvider
   optionId: string
 }
 
-/** What starting a connection did: minted the person's focused link, or why it did not. */
-type CredentialGroupConnectStart =
-  | CredentialGroupConnectRefusal
-  | ConfirmSelfEnrollment
-  | {
-      kind: 'ready'
-      invitationToken: string
-      optionId: string
-      returnUrl?: string
-      /** For the audit record; the page never shows these. */
-      credentialGroupId: string
-      enrollmentId: string
-      created: boolean
-      bound: boolean
-    }
+/** What the connect page shows a signed-in person. */
+export type CredentialGroupConnectOutcome = CredentialGroupConnectRefusal | ConnectOffer
 
 type ConnectDecision =
   | CredentialGroupConnectRefusal
-  | (ConfirmSelfEnrollment & { credentialGroupId: string; organizationId: string })
-  | {
-      kind: 'connect'
-      organizationName: string
-      provider: CredentialGroupProvider
-      optionId: string
-      credentialGroupId: string
-      enrollment: { id: string; bound: boolean }
-    }
+  | (ConnectOffer & { credentialGroupId: string; target: CredentialGroupConnectLinkTarget })
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
 
@@ -142,14 +131,23 @@ async function canSelfEnroll(
   }
 }
 
+/** Binding an invited person needs the organization's setup, as the invitation page does. */
+async function hasOrganizationSetup(organizationId: string, credentialGroupId: string) {
+  try {
+    await requireOrganizationAccountsSetup(organizationId, credentialGroupId)
+    return true
+  } catch (error) {
+    if (error instanceof OrganizationAccountsSetupRequiredError) return false
+    throw error
+  }
+}
+
 /**
- * Decides what the signed-in person may do with a connect URL. Reads only. The session is the
- * authority, not an earlier invitation: an unbound enrollment whose emailed link (or legacy
- * invitation column) expired, or that a workflow requested with no link at all, is still
- * connectable by the person at its email, because the link minted for it carries its own expiry.
- * An organization member with no enrollment who passes the member self-enroll checks is asked to
- * confirm; anyone else must already hold an enrollment bound to them or invited at their verified
- * email.
+ * Decides what the signed-in person may do with a connect URL. Reads only. The person must
+ * already hold an enrollment, bound to them or requested at their verified email and not yet
+ * expired, or be an organization member who passes the member self-enroll checks. A link made for
+ * another address (its `for` handle does not match the viewer) is refused before anything about
+ * the viewer's own enrollment is said, and never offers self-enrollment.
  */
 async function decideConnectTarget(
   principal: SessionPrincipal,
@@ -159,10 +157,9 @@ async function decideConnectTarget(
     publicId: input.publicId,
     userId: principal.userId,
   })
-  if (subject && !subject.viewer.emailVerified)
-    throw new OrchestrationError('forbidden', 'Verify your email address before connecting')
+  if (subject && !isCredentialGroupEmailVerified(subject.viewer)) return { kind: 'verify_email' }
   if (!subject || subject.group.status !== 'active') return UNAVAILABLE
-  const { group, enrollment } = subject
+  const { group, enrollment, viewer } = subject
   const provider = findCredentialGroupProviderFromProviderId(input.provider)
   if (!provider) return UNAVAILABLE
   if (!(await isScopedCredentialGroupsAvailable(resourceScopeFromOwner(group)))) return UNAVAILABLE
@@ -176,6 +173,11 @@ async function decideConnectTarget(
   if (!option) return UNAVAILABLE
   const { organizationName } = group
 
+  if (
+    input.requestHandle !== undefined &&
+    !connectRequestHandleMatches(input.requestHandle, group.id, viewer.email)
+  )
+    return { kind: 'different_email' }
   if (enrollment?.userId && enrollment.userId !== principal.userId)
     return {
       kind: 'wrong_account',
@@ -184,17 +186,17 @@ async function decideConnectTarget(
     }
   if (enrollment && isEnrollmentRevoked(enrollment))
     return { kind: 'revoked', organizationName, provider }
+  if (enrollment && isEnrollmentRequestExpired(enrollment))
+    return { kind: 'expired', organizationName, provider }
   if (!enrollment) {
     if (!group.organizationId || !(await canSelfEnroll(principal, group.organizationId, group.id)))
       return { kind: 'not_invited', organizationName, provider }
-  } else if (!enrollment.userId && group.organizationId) {
-    /** Binding an invited person needs the organization's setup, as the invitation page does. */
-    try {
-      await requireOrganizationAccountsSetup(group.organizationId, group.id)
-    } catch (error) {
-      if (error instanceof OrganizationAccountsSetupRequiredError) return UNAVAILABLE
-      throw error
-    }
+  } else if (
+    !enrollment.userId &&
+    group.organizationId &&
+    !(await hasOrganizationSetup(group.organizationId, group.id))
+  ) {
+    return UNAVAILABLE
   }
   if (options.length > 1)
     return {
@@ -203,76 +205,83 @@ async function decideConnectTarget(
       provider,
       options: options.map(({ id, label }) => ({ id, label })),
     }
-  if (!enrollment) {
-    if (!group.organizationId) return UNAVAILABLE
-    return {
-      kind: 'confirm_self_enrollment',
-      organizationName,
-      provider,
-      optionId: option.id,
-      credentialGroupId: group.id,
-      organizationId: group.organizationId,
-    }
-  }
   return {
-    kind: 'connect',
+    kind: enrollment ? 'ready_to_connect' : 'confirm_self_enrollment',
     organizationName,
     provider,
     optionId: option.id,
     credentialGroupId: group.id,
-    enrollment: { id: enrollment.id, bound: Boolean(enrollment.userId) },
+    target: enrollment
+      ? { kind: 'enrollment', enrollmentId: enrollment.id }
+      : { kind: 'self_enrollment' },
   }
 }
 
-/**
- * Mints the signed-in person's one-hour link focused on the single matching account option, once
- * {@link decideConnectTarget} allows it; every refusal and the self-enrollment confirmation come
- * back unchanged and write nothing. In one transaction it enrolls a member who confirmed
- * self-enrollment, binds the person to an enrollment invited at their email, and inserts the link,
- * so a revocation either lands first (and the person is told the connection is no longer needed)
- * or kills the new link. Creating or binding an enrollment is audited; minting a link for one
- * already bound is not, since the person can repeat it freely.
- */
-export const startCredentialGroupConnect = defineAuthorizedCredentialUserUseCase({
+function isOffer(decision: ConnectDecision): decision is Extract<ConnectDecision, ConnectOffer> {
+  return decision.kind === 'ready_to_connect' || decision.kind === 'confirm_self_enrollment'
+}
+
+/** Shows the person what the connect URL will do for them. Reads only: no enrollment, link, or audit. */
+export const openCredentialGroupConnect = defineAuthorizedCredentialUserUseCase({
+  operation: credentialGroupConnectOperations.open,
+  async execute({
+    principal,
+    input,
+  }: {
+    principal: SessionPrincipal
+    input: CredentialGroupConnectInput
+  }): Promise<CredentialGroupConnectOutcome> {
+    const decision = await decideConnectTarget(principal, input)
+    if (!isOffer(decision)) return decision
+    const { kind, organizationName, provider, optionId } = decision
+    return { kind, organizationName, provider, optionId }
+  },
+})
+
+/** What starting a connection did: minted the person's focused link, or why it did not. */
+type CredentialGroupConnectStart =
+  | CredentialGroupConnectRefusal
+  | { kind: 'started'; invitationToken: string; optionId: string }
+
+interface StartedConnect {
+  kind: 'started'
+  invitationToken: string
+  optionId: string
+  credentialGroupId: string
+  enrollmentId: string
+  created: boolean
+  bound: boolean
+}
+
+const recordCredentialGroupConnectStart = defineAuthorizedCredentialUserUseCase({
   operation: credentialGroupConnectOperations.start,
   async execute({
     principal,
     input,
   }: {
     principal: SessionPrincipal
-    input: StartCredentialGroupConnectInput
-  }): Promise<CredentialGroupConnectStart> {
+    input: CredentialGroupConnectInput
+  }): Promise<CredentialGroupConnectRefusal | StartedConnect> {
     const decision = await decideConnectTarget(principal, input)
-    let target: CredentialGroupConnectLinkTarget
-    if (decision.kind === 'connect') {
-      target = { kind: 'enrollment', enrollmentId: decision.enrollment.id }
-    } else if (decision.kind === 'confirm_self_enrollment') {
-      if (!input.confirmSelfEnrollment)
-        return omit(decision, ['credentialGroupId', 'organizationId'])
-      target = { kind: 'self_enrollment' }
-    } else {
-      return decision
-    }
+    if (!isOffer(decision)) return decision
     const issued = await issueCredentialGroupConnectLink({
       credentialGroupId: decision.credentialGroupId,
       userId: principal.userId,
       optionId: decision.optionId,
-      target,
+      target: decision.target,
     })
     if (!issued.issued)
-      return issued.reason === 'revoked'
-        ? {
-            kind: 'revoked',
+      return issued.reason === 'unavailable'
+        ? UNAVAILABLE
+        : {
+            kind: issued.reason,
             organizationName: decision.organizationName,
             provider: decision.provider,
           }
-        : UNAVAILABLE
-    const returnUrl = resolveCredentialGroupConnectReturnUrl(input.returnUrl)
     return {
-      kind: 'ready',
+      kind: 'started',
       invitationToken: issued.token,
       optionId: decision.optionId,
-      ...(returnUrl ? { returnUrl } : {}),
       credentialGroupId: decision.credentialGroupId,
       enrollmentId: issued.enrollmentId,
       created: issued.created,
@@ -280,7 +289,7 @@ export const startCredentialGroupConnect = defineAuthorizedCredentialUserUseCase
     }
   },
   projectAudit: ({ result }) =>
-    result.kind === 'ready' && (result.created || result.bound)
+    result.kind === 'started' && (result.created || result.bound)
       ? {
           workspaceId: null,
           action: AuditAction.CREDENTIAL_GROUP_UPDATED,
@@ -298,3 +307,24 @@ export const startCredentialGroupConnect = defineAuthorizedCredentialUserUseCase
         }
       : [],
 })
+
+/**
+ * Starts the connection the connect page offered, from its same-origin POST. In one transaction
+ * it enrolls a member enrolling themselves, binds the person to an enrollment requested at their
+ * email, and mints a one-hour link focused on the one option, so a revocation either lands first
+ * (and the person is told) or kills the new link. Creating or binding an enrollment is audited;
+ * minting a link for one already bound is not, since the person can repeat it freely. The result
+ * carries only what the caller needs to continue.
+ */
+export const startCredentialGroupConnect: OperationUseCase<
+  typeof credentialGroupConnectOperations.start,
+  CredentialGroupConnectInput,
+  CredentialGroupConnectStart
+> = {
+  ...recordCredentialGroupConnectStart,
+  async execute(args) {
+    const result = await recordCredentialGroupConnectStart.execute(args)
+    if (result.kind !== 'started') return result
+    return { kind: 'started', invitationToken: result.invitationToken, optionId: result.optionId }
+  },
+}

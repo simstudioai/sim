@@ -1,6 +1,10 @@
 import { isValidUuid } from '@sim/utils/id'
-import { readCredentialGroupCompletionReturn } from '@/lib/credential-groups/completion-return'
 import {
+  connectReturnHref,
+  parseConnectReturnDestination,
+} from '@/lib/credential-groups/connect-return'
+import {
+  CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES,
   type CredentialGroupOAuthFailure,
   isCredentialGroupOAuthFailure,
 } from '@/lib/credential-groups/oauth-completion'
@@ -10,11 +14,13 @@ type CompletionSearchParams = Record<string, string | string[] | undefined>
 
 export interface CredentialGroupCompletionView {
   failure?: CredentialGroupOAuthFailure
+  /** What the page says about {@link failure}. */
+  error?: string
   /** The opener tab's correlation ID, for the cross-tab completion handoff. */
   completionId?: string
   /** Back to the organization's Integrations page, for a connection started there. */
   integrationsHref?: string
-  /** A "Return to Slack" destination, only ever from server-held state bound to the viewer. */
+  /** "Return to Slack", for a connection a Slack workflow asked for. */
   slackReturnHref?: string
 }
 
@@ -23,32 +29,32 @@ function single(value: string | string[] | undefined): string | undefined {
 }
 
 /**
- * Resolves what the completion page shows from its query and the signed-in viewer. A Slack
- * destination comes only from `returnId`, an opaque ID the server stored for this viewer; a
- * `return` URL in the query is never read.
+ * Resolves what the completion page shows from its query. `return` names only a fixed
+ * destination, so a forged one can at most offer to open Slack.
  */
-export async function resolveCredentialGroupCompletionView({
-  searchParams,
-  userId,
-}: {
+export function resolveCredentialGroupCompletionView(
   searchParams: CompletionSearchParams
-  userId: string | undefined
-}): Promise<CredentialGroupCompletionView> {
+): CredentialGroupCompletionView {
   const oauth = searchParams.oauth
   const completionId = single(searchParams.completionId)
   const organizationId = single(searchParams.organizationId)
-  const slackReturnHref = await readCredentialGroupCompletionReturn({
-    returnId: single(searchParams.returnId),
-    userId,
-  })
+  const returnTo = parseConnectReturnDestination(single(searchParams.return))
+  const failure =
+    oauth === undefined ? undefined : isCredentialGroupOAuthFailure(oauth) ? oauth : 'failed'
   return {
-    ...(oauth === undefined
-      ? {}
-      : { failure: isCredentialGroupOAuthFailure(oauth) ? oauth : 'failed' }),
+    ...(failure
+      ? {
+          failure,
+          error:
+            failure === 'expired' && returnTo === 'slack'
+              ? 'This connection attempt expired. Go back to Slack and tap Connect again.'
+              : CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES[failure],
+        }
+      : {}),
     ...(completionId && isValidUuid(completionId) ? { completionId } : {}),
     ...(organizationId && organizationId.length <= 128
       ? { integrationsHref: organizationRoutes(encodeURIComponent(organizationId)).integrations }
       : {}),
-    ...(slackReturnHref ? { slackReturnHref } : {}),
+    ...(returnTo ? { slackReturnHref: connectReturnHref(returnTo) } : {}),
   }
 }

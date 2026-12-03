@@ -1,30 +1,31 @@
 /**
- * The connect page's confirmation POST enrolls the signed-in person, so it must only act on a
- * request a page on this origin sent, by a verified person within their rate limits. Failure
- * modes: a cross-site form post, a post from another origin whose browser sends no
- * `Sec-Fetch-Site`, a client that sends neither header, an IP over its bucket, a signed-out or
- * unverified session, a person over their connect-link limit, and a start that ends anywhere but
- * ready. Each must leave the person unenrolled (or send them back to the connect page, which
- * explains the outcome); a same-origin post goes through without leaking the minted link through
- * a cache or a Referer. No GET handler exists, so a link click or prefetch never confirms.
+ * The connect page's Connect POST enrolls or binds the signed-in person and mints their link, so
+ * it must only act on a request a page on this origin sent, by a verified person within their
+ * rate limit. Failure modes: a cross-site form post, a post from another origin whose browser
+ * sends no `Sec-Fetch-Site`, a client that sends neither header, a signed-out or unverified
+ * session, a person over their limit, a limiter outage, and a start that ends anywhere but
+ * started. Each leaves the person untouched and goes back to the connect page (with `error` for a
+ * limit or an outage), never to raw JSON; a started connection goes straight to the provider's
+ * OAuth start without leaking the minted link through a cache or a Referer. No GET handler exists,
+ * so a link click or prefetch never starts anything.
  */
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
-import { NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockStart, mockIpRateLimit, mockUserRateLimited } = vi.hoisted(() => ({
+const { mockStart, mockUserRateLimit } = vi.hoisted(() => ({
   mockStart: vi.fn(),
-  mockIpRateLimit: vi.fn(),
-  mockUserRateLimited: vi.fn(),
+  mockUserRateLimit: vi.fn(),
 }))
 
 vi.mock('@/lib/credential-groups/application/connect-target', () => ({
   startCredentialGroupConnect: { execute: mockStart },
 }))
+vi.mock('@/lib/messaging/email/verification', () => ({
+  isEmailVerificationEffectivelyEnabled: () => true,
+}))
 vi.mock('@/lib/credential-groups/rate-limit', () => ({
-  enforcePublicCredentialGroupIpRateLimit: mockIpRateLimit,
-  isCredentialGroupConnectUserRateLimited: mockUserRateLimited,
+  checkCredentialGroupConnectUserRateLimit: mockUserRateLimit,
 }))
 
 import * as connectRoute from '@/app/api/credential-groups/connect/[publicId]/route'
@@ -48,9 +49,8 @@ describe('POST /api/credential-groups/connect/[publicId]', () => {
       user: { id: 'user-1', emailVerified: true },
       session: { id: 'session-1' },
     })
-    mockIpRateLimit.mockResolvedValue(null)
-    mockUserRateLimited.mockResolvedValue(false)
-    mockStart.mockResolvedValue({ kind: 'ready', invitationToken: 'token-1', optionId: 'drive' })
+    mockUserRateLimit.mockResolvedValue('allowed')
+    mockStart.mockResolvedValue({ kind: 'started', invitationToken: 'token-1', optionId: 'drive' })
   })
 
   it.each([
@@ -60,17 +60,8 @@ describe('POST /api/credential-groups/connect/[publicId]', () => {
     ['a client sending neither header', {}],
   ])('refuses %s without enrolling anyone', async (_label, headers) => {
     const response = await confirm(headers)
-    expect(response.status).toBe(403)
-    expect(response.headers.get('location')).toBeNull()
-    expect(mockStart).not.toHaveBeenCalled()
-  })
-
-  it('refuses an IP over its bucket without enrolling anyone', async () => {
-    mockIpRateLimit.mockResolvedValueOnce(
-      NextResponse.json({ error: 'Too many requests' }, { status: 429 })
-    )
-    const response = await confirm()
-    expect(response.status).toBe(429)
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toBe(CONNECT_PATH)
     expect(mockStart).not.toHaveBeenCalled()
   })
 
@@ -88,14 +79,20 @@ describe('POST /api/credential-groups/connect/[publicId]', () => {
     expect(mockStart).not.toHaveBeenCalled()
   })
 
-  it('sends a person over their connect-link limit back without enrolling them', async () => {
-    mockUserRateLimited.mockResolvedValueOnce(true)
-    const response = await confirm()
-    expect(response.headers.get('location')).toBe(CONNECT_PATH)
-    expect(mockStart).not.toHaveBeenCalled()
-  })
+  it.each([
+    ['over their limit', 'limited', 'rate_limited'],
+    ['during a limiter outage', 'unavailable', 'try_again'],
+  ])(
+    'sends a person %s back with the reason, without enrolling them',
+    async (_label, limit, error) => {
+      mockUserRateLimit.mockResolvedValueOnce(limit)
+      const response = await confirm()
+      expect(response.headers.get('location')).toBe(`${CONNECT_PATH}&error=${error}`)
+      expect(mockStart).not.toHaveBeenCalled()
+    }
+  )
 
-  it.each(['not_invited', 'revoked', 'unavailable', 'wrong_account'])(
+  it.each(['not_invited', 'revoked', 'expired', 'different_email', 'unavailable', 'wrong_account'])(
     'sends a %s outcome back to the connect page to explain it',
     async (kind) => {
       mockStart.mockResolvedValueOnce({ kind })
@@ -105,13 +102,14 @@ describe('POST /api/credential-groups/connect/[publicId]', () => {
     }
   )
 
-  it('confirms enrollment and continues to the focused enrollment page, uncached and unreferred', async () => {
+  it('goes straight to the OAuth start for the started option, uncached and unreferred', async () => {
     const response = await confirm()
     expect(response.status).toBe(303)
-    expect(response.headers.get('location')).toMatch(/^\/credential-groups\/enroll\/token-1\?/)
+    expect(response.headers.get('location')).toBe(
+      '/api/credential-groups/enroll/token-1/oauth/drive?origin=connect&return=slack'
+    )
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(response.headers.get('referrer-policy')).toBe('no-referrer')
-    expect(mockStart.mock.calls[0]?.[0]?.input).toMatchObject({ confirmSelfEnrollment: true })
   })
 
   it('has no GET handler, so following or prefetching the URL never confirms', () => {

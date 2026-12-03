@@ -1,7 +1,10 @@
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { NextResponse } from 'next/server'
 import { RateLimitError, RateLimiter, type TokenBucketConfig } from '@/lib/core/rate-limiter'
 import { getClientIp } from '@/lib/core/utils/request'
 
+const logger = createLogger('CredentialGroupRateLimit')
 const rateLimiter = new RateLimiter()
 
 const CREDENTIAL_GROUP_INVITATION_RATE_LIMIT = {
@@ -37,7 +40,6 @@ type PublicCredentialGroupRateLimitScope =
   | 'oauth-start'
   | 'oauth-callback'
   | 'complete'
-  | 'connect-confirm'
 
 function rateLimitResponse(retryAfterMs: number | undefined, fallbackMs: number): NextResponse {
   const retryAfterSeconds = Math.ceil((retryAfterMs ?? fallbackMs) / 1000)
@@ -55,8 +57,7 @@ function rateLimitResponse(retryAfterMs: number | undefined, fallbackMs: number)
 
 function configForPublicScope(scope: PublicCredentialGroupRateLimitScope): TokenBucketConfig {
   if (scope === 'metadata') return PUBLIC_ENROLLMENT_METADATA_RATE_LIMIT
-  if (scope === 'oauth-start' || scope === 'complete' || scope === 'connect-confirm')
-    return PUBLIC_OAUTH_START_RATE_LIMIT
+  if (scope === 'oauth-start' || scope === 'complete') return PUBLIC_OAUTH_START_RATE_LIMIT
   return PUBLIC_OAUTH_CALLBACK_RATE_LIMIT
 }
 
@@ -89,8 +90,9 @@ export async function enforcePublicCredentialGroupIpRateLimit(
 }
 
 /**
- * Applies the OAuth-start IP bucket when resolvable and otherwise defers to the
- * mandatory per-enrollment OAuth budget applied after invitation authentication.
+ * Applies the OAuth-start IP bucket when resolvable and otherwise defers. Only a start that did
+ * not authenticate uses it: a signed-in start is bounded by its enrollment's OAuth budget instead,
+ * so people behind one office or carrier address do not share a bucket.
  */
 export async function enforcePublicCredentialGroupOAuthStartIpRateLimit(request: {
   headers: { get(name: string): string | null }
@@ -118,14 +120,26 @@ const CONNECT_LINK_USER_RATE_LIMIT: TokenBucketConfig = {
   refillIntervalMs: 15 * 60_000,
 }
 
-/** Bounds how many connect links one signed-in person can mint, wherever they open them from. */
-export async function isCredentialGroupConnectUserRateLimited(userId: string): Promise<boolean> {
-  const result = await rateLimiter.checkRateLimitDirect(
-    `credential-group-connect:user:${userId}`,
-    CONNECT_LINK_USER_RATE_LIMIT,
-    { failClosed: true }
-  )
-  return !result.allowed
+/**
+ * Bounds how many times one signed-in person can open or start connect links, wherever they open
+ * them from. Fails closed, but tells an outage of the limiter (`unavailable`) apart from a person
+ * who really is over the limit (`limited`), so neither is told the other.
+ */
+export async function checkCredentialGroupConnectUserRateLimit(
+  userId: string
+): Promise<'allowed' | 'limited' | 'unavailable'> {
+  try {
+    const result = await rateLimiter.checkRateLimitDirectOrThrow(
+      `credential-group-connect:user:${userId}`,
+      CONNECT_LINK_USER_RATE_LIMIT
+    )
+    return result.allowed ? 'allowed' : 'limited'
+  } catch (error) {
+    logger.error('Credential group connect rate limit unavailable', {
+      error: getErrorMessage(error),
+    })
+    return 'unavailable'
+  }
 }
 
 export class CredentialGroupInvitationRateLimitError extends RateLimitError {

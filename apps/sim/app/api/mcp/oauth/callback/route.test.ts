@@ -113,7 +113,7 @@ describe('MCP OAuth callback route', () => {
       invitationToken: 'invitation-token',
       mcpServerId: 'server-1',
       completionId,
-      returnTo: 'integrations',
+      origin: 'integrations',
     })
     const response = await GET(
       new NextRequest(

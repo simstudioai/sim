@@ -45,7 +45,7 @@ const attempt = {
   provider: 'github-repositories',
   invitationToken: 'invitation-token',
   optionId: 'option-1',
-  returnTo: 'search',
+  origin: 'search',
 } as const
 
 function completeCallback() {
@@ -104,7 +104,7 @@ describe('GitHub managed OAuth failure presentation', () => {
       } else {
         expect(location.pathname).toBe('/credential-groups/enroll/invitation-token')
         expect(location.searchParams.get('optionId')).toBe(attempt.optionId)
-        expect(location.searchParams.get('returnTo')).toBe('search')
+        expect(location.searchParams.get('origin')).toBe('search')
       }
       expect(logError).toHaveBeenCalledExactlyOnceWith('Managed OAuth authorization failed', {
         provider: 'github-repositories',
@@ -175,7 +175,7 @@ describe('GitHub installation setup OAuth return target', () => {
     async (stage) => {
       mocks.consumeAttempt.mockResolvedValue({
         ...attempt,
-        returnTo: 'github-installation',
+        origin: 'github-installation',
         organizationId: 'organization',
         completionId,
       })
@@ -200,7 +200,7 @@ describe('GitHub installation setup OAuth return target', () => {
   it('resumes only the server-owned setup after the guarded OAuth completion', async () => {
     mocks.consumeAttempt.mockResolvedValue({
       ...attempt,
-      returnTo: 'github-installation',
+      origin: 'github-installation',
       organizationId: 'organization',
       completionId,
       completionRedirect: true,
@@ -218,7 +218,7 @@ describe('GitHub installation setup OAuth return target', () => {
   it('returns classified OAuth failure to setup status without accepting a client redirect URL', async () => {
     mocks.consumeAttempt.mockResolvedValue({
       ...attempt,
-      returnTo: 'github-installation',
+      origin: 'github-installation',
       organizationId: 'organization',
       completionId,
       completionRedirect: true,
@@ -245,7 +245,7 @@ describe('Integrations OAuth completion', () => {
     async (error) => {
       mocks.consumeAttempt.mockResolvedValueOnce({
         ...attempt,
-        returnTo: 'integrations',
+        origin: 'integrations',
         organizationId: 'organization-1',
         completionRedirect: true,
         completionId,
@@ -270,7 +270,7 @@ describe('Integrations OAuth completion', () => {
 })
 
 describe('Slack return destination', () => {
-  const forgedReturn = 'https://slack.com/app_redirect?app=AFORGED'
+  const forgedReturn = 'https://evil.example'
 
   function callbackWithForgedReturn() {
     return handleCredentialGroupOAuthCallback({
@@ -290,14 +290,14 @@ describe('Slack return destination', () => {
 
   it.each([
     { stored: undefined, expected: null },
-    { stored: 'slack://open', expected: 'slack://open' },
+    { stored: 'slack', expected: 'slack' },
   ])(
     'returns to $expected from the stored attempt, ignoring the callback query',
     async ({ stored, expected }) => {
       mocks.consumeAttempt.mockResolvedValueOnce({
         ...attempt,
-        returnTo: 'connect',
-        ...(stored ? { returnUrl: stored } : {}),
+        origin: 'connect',
+        ...(stored ? { returnTo: stored } : {}),
       })
       const response = await callbackWithForgedReturn()
       const destination = new URL(response.headers.get('location') ?? '', 'https://sim.test')

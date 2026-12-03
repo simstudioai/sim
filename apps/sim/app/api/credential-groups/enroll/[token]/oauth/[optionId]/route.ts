@@ -27,22 +27,21 @@ export const GET = withRouteHandler(
     request: NextRequest,
     context: { params: Promise<{ token: string; optionId: string }> }
   ) => {
-    const limited = await enforcePublicCredentialGroupOAuthStartIpRateLimit(request)
-
     const parsed = await parseRequest(startCredentialGroupOAuthContract, request, context)
-    if (!parsed.success) return limited ?? parsed.response
+    if (!parsed.success) return parsed.response
     const { token, optionId } = parsed.data.params
-    const { returnTo, return: returnUrl } = parsed.data.query
-    /** Passed through as given: the use case and the enrollment page each keep only an allowed one. */
+    const { origin, return: returnTo } = parsed.data.query
     const focus: Record<string, string> = {
-      ...(returnTo ? { optionId, returnTo } : {}),
-      ...(returnUrl ? { return: returnUrl } : {}),
+      ...(origin ? { optionId, origin } : {}),
+      ...(returnTo ? { return: returnTo } : {}),
     }
     const backToEnrollment = (oauth: string) =>
       createCredentialGroupEnrollmentRedirect(token, { ...focus, oauth })
-    if (limited) return backToEnrollment('rate_limited')
     const principal = await authenticateCredentialGroupEnrollment(token)
-    if (!principal) return backToEnrollment('unavailable')
+    if (!principal) {
+      const limited = await enforcePublicCredentialGroupOAuthStartIpRateLimit(request)
+      return backToEnrollment(limited ? 'rate_limited' : 'unavailable')
+    }
 
     const enrollmentLimited = await enforceCredentialGroupEnrollmentOAuthRateLimit(
       principal.enrollmentId
@@ -55,8 +54,8 @@ export const GET = withRouteHandler(
         input: {
           invitationToken: token,
           optionId,
+          ...(origin ? { origin } : {}),
           ...(returnTo ? { returnTo } : {}),
-          ...(returnUrl ? { returnUrl } : {}),
         },
         request,
       })

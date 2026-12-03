@@ -5,6 +5,7 @@ import {
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { CONNECT_RETURN_DESTINATIONS } from '@/lib/credential-groups/connect-return'
 import {
   CREDENTIAL_GROUP_MCP_SERVER_LIMIT,
   CREDENTIAL_GROUP_WORKFLOW_ACCESS_LIMIT,
@@ -16,7 +17,6 @@ import {
   CREDENTIAL_GROUP_PROVIDER_IDS,
   CREDENTIAL_GROUP_STANDARD_OAUTH_PROVIDER_IDS,
 } from '@/lib/credential-groups/providers'
-import { CREDENTIAL_GROUP_RETURN_QUERY_MAX_LENGTH } from '@/lib/credential-groups/return-url'
 
 export const credentialGroupProviderSchema = z.enum(CREDENTIAL_GROUP_PROVIDER_IDS)
 export const credentialGroupStatusSchema = z.enum(['active', 'disabled'])
@@ -576,21 +576,18 @@ export const slackCredentialGroupConfigurationCallbackContract = defineRouteCont
 })
 
 /**
- * A Slack destination to offer once the person is done. The use case keeps it only when it passes
- * the return allowlist; an invalid or oversized value is ignored, never refused.
+ * Where to offer to send the person once they are done. Any other value is ignored, never refused,
+ * so a mangled link still connects.
  */
-const credentialGroupReturnQuerySchema = z
-  .string()
-  .max(CREDENTIAL_GROUP_RETURN_QUERY_MAX_LENGTH)
-  .optional()
+const connectReturnQuerySchema = z.enum(CONNECT_RETURN_DESTINATIONS).optional().catch(undefined)
 
 const completeCredentialGroupEnrollmentQuerySchema = z.object({
-  return: credentialGroupReturnQuerySchema,
+  return: connectReturnQuerySchema,
 })
 
 export const startCredentialGroupOAuthQuerySchema = z.object({
-  returnTo: z.enum(['search', 'accounts', 'connect']).optional(),
-  return: credentialGroupReturnQuerySchema,
+  origin: z.enum(['search', 'accounts', 'connect']).optional(),
+  return: connectReturnQuerySchema,
 })
 export type StartCredentialGroupOAuthQuery = z.output<typeof startCredentialGroupOAuthQuerySchema>
 
@@ -611,17 +608,19 @@ export const startCredentialGroupMcpOAuthContract = defineRouteContract({
 })
 
 /**
- * The connect page's confirmation, the only request that enrolls an organization member who has
- * no enrollment yet. A form POST, so a cross-site navigation (sent with Lax cookies) cannot make it.
+ * The connect page's Connect button, the only request that enrolls, binds, or mints a link for
+ * the connect URL. A same-origin form POST, so a cross-site navigation or a link unfurler cannot
+ * make it.
  */
-export const confirmCredentialGroupConnectContract = defineRouteContract({
+export const startCredentialGroupConnectContract = defineRouteContract({
   method: 'POST',
   path: '/api/credential-groups/connect/[publicId]',
   params: z.object({ publicId: z.string().min(1).max(128) }),
   query: z.object({
     provider: z.string().min(1).max(128),
     optionId: z.string().min(1).max(128).optional(),
-    return: credentialGroupReturnQuerySchema,
+    for: z.string().min(1).max(64).optional(),
+    return: connectReturnQuerySchema,
   }),
   response: { mode: 'redirect' },
 })

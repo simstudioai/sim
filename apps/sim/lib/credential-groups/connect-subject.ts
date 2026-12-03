@@ -10,14 +10,15 @@ import {
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, or } from 'drizzle-orm'
 import {
-  lockCredentialGroupEnrollmentLifecycle,
-  lockCredentialGroupInvitationTarget,
-} from '@/lib/credential-groups/enrollments'
-import {
-  insertEnrollmentLink,
+  isEnrollmentRequestExpired,
   isEnrollmentRevoked,
-  unissuedEnrollmentValues,
-} from '@/lib/credential-groups/links'
+} from '@/lib/credential-groups/enrollment-lifecycle'
+import {
+  findOrCreateUnissuedEnrollment,
+  lockCredentialGroupEnrollmentLifecycle,
+} from '@/lib/credential-groups/enrollments'
+import { insertEnrollmentLink } from '@/lib/credential-groups/links'
+import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 
 /**
  * Reads and writes for the secret-free connect URL. The decision of what a signed-in person may
@@ -37,7 +38,10 @@ interface CredentialGroupConnectSubject {
     options: CredentialGroupOptionConfig[]
     organizationName: string
   }
-  enrollment: Pick<EnrollmentRow, 'id' | 'email' | 'userId' | 'status' | 'revokedAt'> | null
+  enrollment: Pick<
+    EnrollmentRow,
+    'id' | 'email' | 'userId' | 'status' | 'revokedAt' | 'invitationExpiresAt'
+  > | null
 }
 
 /**
@@ -78,6 +82,7 @@ export async function loadCredentialGroupConnectSubject(input: {
       userId: credentialGroupEnrollment.userId,
       status: credentialGroupEnrollment.status,
       revokedAt: credentialGroupEnrollment.revokedAt,
+      invitationExpiresAt: credentialGroupEnrollment.invitationExpiresAt,
     })
     .from(credentialGroupEnrollment)
     .where(
@@ -102,9 +107,9 @@ export async function loadCredentialGroupConnectSubject(input: {
 
 /** Who the connect link is for and which enrollment it opens. */
 export type CredentialGroupConnectLinkTarget =
-  /** An enrollment the person already holds: bound to them, or invited at their email. */
+  /** An enrollment the person already holds: bound to them, or requested at their email. */
   | { kind: 'enrollment'; enrollmentId: string }
-  /** An organization member with no enrollment, who confirmed enrolling themselves. */
+  /** An organization member with no enrollment, who asked to connect. */
   | { kind: 'self_enrollment' }
 
 type IssuedCredentialGroupConnectLink =
@@ -117,19 +122,19 @@ type IssuedCredentialGroupConnectLink =
       /** The person was bound to the enrollment by this link. */
       bound: boolean
     }
-  | { issued: false; reason: 'revoked' | 'unavailable' }
+  | { issued: false; reason: 'revoked' | 'expired' | 'unavailable' }
 
 /**
  * Mints a short-lived link focused on one account option and, in the same transaction, creates
- * the member's enrollment when they confirmed self-enrollment and binds the signed-in person to an
+ * the member's enrollment when they enroll themselves and binds the signed-in person to an
  * unbound one. The enrollment's lifecycle lock serializes it with revocation, so a revocation that
  * commits first is reported as `revoked` and a later one kills the new link. Inserts a link row
  * only: an existing enrollment's issuer, timestamps, status and legacy token column stay as they
  * are.
  *
  * The caller has already decided the person may connect; this re-checks, under the lock, only what
- * may have changed since: revocation, the group still being active, the binding, and that the
- * person's verified email still matches an unbound enrollment.
+ * may have changed since: revocation, expiry, the group still being active, the binding, and that
+ * the person's verified email still matches an unbound enrollment.
  */
 export async function issueCredentialGroupConnectLink(input: {
   credentialGroupId: string
@@ -144,46 +149,31 @@ export async function issueCredentialGroupConnectLink(input: {
       .from(user)
       .where(eq(user.id, input.userId))
       .limit(1)
-    if (!viewer?.emailVerified) return { issued: false, reason: 'unavailable' }
+    if (!viewer || !isCredentialGroupEmailVerified(viewer))
+      return { issued: false, reason: 'unavailable' }
     const viewerEmail = normalizeEmail(viewer.email)
 
-    let enrollmentId: string
+    let enrollmentId = input.target.kind === 'enrollment' ? input.target.enrollmentId : null
     let created = false
-    if (input.target.kind === 'self_enrollment') {
-      await lockCredentialGroupInvitationTarget(tx, input.credentialGroupId, viewerEmail)
-      const [existing] = await tx
-        .select({ id: credentialGroupEnrollment.id })
-        .from(credentialGroupEnrollment)
-        .where(
-          and(
-            eq(credentialGroupEnrollment.credentialGroupId, input.credentialGroupId),
-            eq(credentialGroupEnrollment.email, viewerEmail)
-          )
-        )
-        .limit(1)
-      if (existing) {
-        enrollmentId = existing.id
-      } else {
-        const values = unissuedEnrollmentValues({
-          credentialGroupId: input.credentialGroupId,
-          email: viewerEmail,
-          now,
-        })
-        enrollmentId = values.id
-        created = true
-        await tx.insert(credentialGroupEnrollment).values(values)
-      }
+    if (enrollmentId === null) {
+      const enrollment = await findOrCreateUnissuedEnrollment(tx, {
+        credentialGroupId: input.credentialGroupId,
+        email: viewerEmail,
+        now,
+      })
+      enrollmentId = enrollment.row.id
+      created = enrollment.created
     } else {
-      enrollmentId = input.target.enrollmentId
+      await lockCredentialGroupEnrollmentLifecycle(tx, enrollmentId)
     }
 
-    await lockCredentialGroupEnrollmentLifecycle(tx, enrollmentId)
     const [current] = await tx
       .select({
         email: credentialGroupEnrollment.email,
         userId: credentialGroupEnrollment.userId,
         status: credentialGroupEnrollment.status,
         revokedAt: credentialGroupEnrollment.revokedAt,
+        invitationExpiresAt: credentialGroupEnrollment.invitationExpiresAt,
         groupStatus: credentialGroup.status,
       })
       .from(credentialGroupEnrollment)
@@ -198,9 +188,9 @@ export async function issueCredentialGroupConnectLink(input: {
         )
       )
       .limit(1)
-      .for('update', { of: credentialGroupEnrollment })
     if (!current) return { issued: false, reason: 'unavailable' }
     if (isEnrollmentRevoked(current)) return { issued: false, reason: 'revoked' }
+    if (isEnrollmentRequestExpired(current, now)) return { issued: false, reason: 'expired' }
     if (current.groupStatus !== 'active') return { issued: false, reason: 'unavailable' }
     if (current.userId ? current.userId !== input.userId : current.email !== viewerEmail)
       return { issued: false, reason: 'unavailable' }

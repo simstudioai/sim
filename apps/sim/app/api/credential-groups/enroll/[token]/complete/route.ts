@@ -23,16 +23,16 @@ export const POST = withRouteHandler(
     const parsed = await parseRequest(completeCredentialGroupEnrollmentContract, request, context)
     if (!parsed.success) return parsed.response
     const { token } = parsed.data.params
-    const { return: returnUrl } = parsed.data.query
+    const { return: returnTo } = parsed.data.query
     const backToEnrollment = (oauth: 'unavailable' | 'other_option') =>
       createCredentialGroupEnrollmentRedirect(token, {
         oauth,
-        ...(returnUrl ? { return: returnUrl } : {}),
+        ...(returnTo ? { return: returnTo } : {}),
       })
     const principal = await authenticateCredentialGroupEnrollment(token)
     if (!principal) return backToEnrollment('unavailable')
     const completion = await completePublicCredentialGroupEnrollment
-      .execute({ principal, input: returnUrl ? { returnUrl } : {}, request })
+      .execute({ principal, input: {}, request })
       .catch((error: unknown) => {
         if (isCredentialGroupLinkFocusError(error)) return 'focused' as const
         if (asOrchestrationError(error)?.code === 'not_found') return null
@@ -40,8 +40,6 @@ export const POST = withRouteHandler(
       })
     if (completion === 'focused') return backToEnrollment('other_option')
     if (!completion || completion.completed === null) return backToEnrollment('unavailable')
-    return createCredentialGroupCompletionRedirect({
-      completionReturnId: completion.completionReturnId,
-    })
+    return createCredentialGroupCompletionRedirect({ returnTo })
   }
 )

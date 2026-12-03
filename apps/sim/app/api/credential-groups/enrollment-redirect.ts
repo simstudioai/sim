@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import type { ConnectReturnDestination } from '@/lib/credential-groups/connect-return'
 import type { CredentialGroupOAuthFailure } from '@/lib/credential-groups/oauth-completion'
 
 /**
@@ -27,24 +28,20 @@ interface CredentialGroupCompletionRedirectOptions {
   completionId?: string
   /** Set when the connection started from the organization's Integrations page. */
   organizationId?: string
-  /** The opaque ID of a Slack return destination the server stored for the person. */
-  completionReturnId?: string
+  returnTo?: ConnectReturnDestination
 }
 
-/**
- * Sends the person to the completion page. A Slack return travels only as `completionReturnId`,
- * the opaque ID of a destination the server stored for them, never as a URL in the query.
- */
+/** Sends the person to the completion page. */
 export function createCredentialGroupCompletionRedirect({
   oauth,
   completionId,
   organizationId,
-  completionReturnId,
+  returnTo,
 }: CredentialGroupCompletionRedirectOptions = {}): NextResponse {
   const query = new URLSearchParams()
   if (oauth) query.set('oauth', oauth)
   if (completionId) query.set('completionId', completionId)
   if (organizationId) query.set('organizationId', organizationId)
-  if (completionReturnId) query.set('returnId', completionReturnId)
+  if (returnTo) query.set('return', returnTo)
   return createNoStoreRedirect(`/credential-groups/complete${query.size ? `?${query}` : ''}`, 303)
 }
