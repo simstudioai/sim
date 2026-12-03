@@ -26,7 +26,13 @@ import {
 } from '../model'
 import { getOwn } from '../records'
 import { CUSTOM_TOOL_TYPE, hasToolForm } from '../sdk'
-import { holdsDetectedSecret, holdsSecret, isLiteralSecret, literalSecretFinding } from '../secrets'
+import {
+  holdsDetectedSecret,
+  holdsSecret,
+  isLiteralSecret,
+  literalSecretFinding,
+  type SecretField,
+} from '../secrets'
 import type { PrintContext } from './context'
 import { printKey } from './strings'
 import { arrayExpr, type Expr, objectExpr, type Property } from './syntax'
@@ -137,7 +143,7 @@ function mcpToolCall(ctx: PrintContext, block: CanonicalBlock, form: McpToolForm
         args.map(([name, value]) => ({
           key: printKey(name),
           value: holdsDetectedSecret(value)
-            ? storedSecret(ctx, block, name, false)
+            ? storedSecret(ctx, block, name, { password: false })
             : ctx.values.value(value, nested),
         }))
       ),
@@ -216,7 +222,7 @@ export function printTools(
         return {
           key: printKey(aliases.get(id) ?? id),
           value: holdsSecret(sb, value)
-            ? storedSecret(ctx, block, aliases.get(id) ?? id, sb?.password === true)
+            ? storedSecret(ctx, block, aliases.get(id) ?? id, { password: sb?.password === true })
             : sb
               ? ctx.values.field(value, { ...nested, subBlock: sb })
               : ctx.values.value(value, nested),
@@ -314,7 +320,7 @@ function rawToolCall(
     Object.entries(tool.params).map(([id, value]) => ({
       key: printKey(id),
       value: secret(id, value)
-        ? storedSecret(ctx, block, id, passwordIds.has(id))
+        ? storedSecret(ctx, block, id, { password: passwordIds.has(id) })
         : ctx.values.json(asToolJson(tool, value)),
     }))
   )
@@ -340,16 +346,16 @@ function modesExpr(ctx: PrintContext, modes: Record<string, ParamMode>): Expr {
 }
 
 /**
- * `stored()` for a password field holding literal text (`isLiteralSecret`), which keeps the
- * secret out of source, with the `W_LITERAL_SECRET` warning that it is stored as text.
+ * `stored()` for a param holding a secret, which keeps the secret out of source, with the
+ * `W_LITERAL_SECRET` finding `literalSecretFinding` builds for `field`.
  */
 export function storedSecret(
   ctx: PrintContext,
   block: CanonicalBlock,
   name: string,
-  password = true
+  field: SecretField
 ): Expr {
-  const { message, hint } = literalSecretFinding(name, { password })
+  const { message, hint } = literalSecretFinding(name, field)
   ctx.diagnostics.push(
     diagnostic('W_LITERAL_SECRET', message, { hint, blockKey: block.key, param: name })
   )

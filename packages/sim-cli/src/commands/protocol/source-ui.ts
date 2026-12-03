@@ -243,18 +243,30 @@ const QUIET_INFO_CODES: ReadonlySet<Diagnostic['code']> = new Set(['I_MAT_NEEDS_
 /** The compiler's message on a password field holding a literal secret, naming the param. */
 const LITERAL_PASSWORD = /^(\S+) holds a literal secret instead of an env reference/
 
+/** The compiler's message on code holding a detected credential, which get hides whole. */
+const LITERAL_IN_CODE = /prints the whole code as stored\(\)/
+
+const SECRETS_SET =
+  '`sim secrets set NAME --scope workspace --value @-` with the value piped from a file or variable, never typed into the command'
+
 /**
  * A finding with the CLI's own next step in its hint: a literal secret in a password field (a
- * webhook token, an API key) names the commands that store it and the reference that reads it,
- * so the fix is one command and one edit, not a lookup.
+ * webhook token, an API key) or in code names the commands that store it and the reference that
+ * reads it, so the fix is one command and one edit, not a lookup.
  */
 function withCliHint(diagnostic: Diagnostic): Diagnostic {
   if (diagnostic.code !== 'W_LITERAL_SECRET') return diagnostic
+  if (LITERAL_IN_CODE.test(diagnostic.message)) {
+    return {
+      ...diagnostic,
+      hint: `${diagnostic.hint ?? ''} Store it with ${SECRETS_SET}.`.trim(),
+    }
+  }
   const param = LITERAL_PASSWORD.exec(diagnostic.message)?.[1]
   if (param === undefined) return diagnostic
   return {
     ...diagnostic,
-    hint: `Store the value as a secret, never in the file: \`sim secrets set NAME --scope workspace --value @-\` with the value piped from a file or variable, never typed into the command, then write ${param}: env.NAME (import env from '@sim/workflow-sdk'). A check passes a name set since the get; the apply checks it against the workspace.`,
+    hint: `Store the value as a secret, never in the file: ${SECRETS_SET}, then write ${param}: env.NAME (import env from '@sim/workflow-sdk'). A check passes a name set since the get; the apply checks it against the workspace.`,
   }
 }
 

@@ -189,7 +189,9 @@ value `CompileInput.stored` (the stored workflow the file continues) holds for t
 type and param, a pair's members and mode included. A new block, another type or an empty field is
 `E_STORED_VALUE_MISSING`; inside a value it is `E_UNSUPPORTED_SYNTAX`. A variable's
 `value: stored()` compiles to the stored workflow's variable of the same key, and is
-`E_STORED_VALUE_MISSING` when there is none.
+`E_STORED_VALUE_MISSING` when there is none. A code field (a Function's code) holding a detected credential prints
+whole as `stored()`, so source can neither show nor edit it until the key moves into a workspace
+secret the code reads as `{{NAME}}`; its `W_LITERAL_SECRET` says so.
 
 A tool's `stored()` takes the value of the stored tool it continues, matched by identity: the one
 stored tool of the same type and operation whose params agree with every param the source writes.
@@ -465,7 +467,7 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `W_VALUE_KIND` | A value whose JSON type differs from the field's. |
 | `W_OUT_OF_RANGE` | A literal slider value outside the catalog `min`/`max`, off its `step`, or fractional where it takes whole numbers; kept as written, and the executor forwards it unclamped. |
 | `W_TABLE_FILTER_SHAPE` | A literal table filter the runtime refuses: the legacy `$` operator grammar, or predicate and builder rows mixed. |
-| `W_LITERAL_SECRET` | A password field (an API key, a token) holding literal text instead of an env reference, or any field or workflow variable holding a detected credential (a token format, an `Authorization` header, a credential-named property or query parameter); get prints it as `stored()`. A value Sim minted at creation (a webhook token) is not reported. For a literal token in a credential field, the hint says `credential('<key>')`. |
+| `W_LITERAL_SECRET` | A password field (an API key, a token) holding literal text instead of an env reference, or any field or workflow variable holding a detected credential (a token format, an `Authorization` header, a credential-named property or query parameter); get prints it as `stored()`. A value Sim minted at creation (a webhook token) is not reported. For a literal token in a credential field, the hint says `credential('<key>')`. On a code field (a Function's code) get hides the whole code, and the hint says how to make it editable: store the key as a workspace secret and read it in the code as `{{NAME}}` (`$env.NAME` in a JavaScript code file). |
 | `W_SUBFLOW_COUNT` | A loop or parallel count, or a parallel batch size, the runtime replaces or clamps. |
 | `W_UNKNOWN_OUTPUT_PATH` | A ref path the block's outputs do not have; the hint has a did-you-mean or lists the outputs. |
 | `W_OUTPUT_PATH_UNDECLARED` | A path the block does not declare that the run still accepts: an undeclared `inputFormat` input, or `x.error` with no error edge. Never refused. |
