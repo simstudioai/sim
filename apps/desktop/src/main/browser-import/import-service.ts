@@ -58,7 +58,7 @@ export interface ImportServiceDeps {
   }
 }
 
-export function cookieFailure(error: BrowserImportResult['error']): BrowserImportResult {
+function cookieFailure(error: BrowserImportResult['error']): BrowserImportResult {
   return { cookiesImported: 0, cookiesSkipped: 0, error }
 }
 
