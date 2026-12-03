@@ -274,6 +274,16 @@ A malformed entry in either allowlist stops the app at startup with a message na
 
 Most `/api` routes also pass through Next.js Proxy, which buffers only the first 10 MiB with the current app configuration. Raising these variables or an external proxy limit does not raise that buffer. See [Request size limits](/platform/self-hosting/networking#request-size-limits) for the layers to configure.
 
+## Outbound request limits
+
+`OUTBOUND_REQUEST_LIMITS` optionally paces guarded HTTP requests by canonical organization and HTTPS origin. Entries share a Redis budget across application processes, sources and credentials. Configure the same policy on every app and worker process; Redis is required and an unavailable admission store prevents requests to the configured destination.
+
+For example: `OUTBOUND_REQUEST_LIMITS='[{"organizationId":"org_example","origin":"https://gitlab.example.com","requestsPerMinute":480}]'`.
+
+The origin must have no path, trailing slash, query or credentials. Up to 100 unique organization/origin pairs are supported, with integer ceilings from 1 to 60,000 requests/minute. Requests are paced without a startup burst; waits remain bounded by the operation's cancellation and a one-minute admission timeout. Existing installations are unchanged when this variable is unset.
+
+This is an operating budget, not a provider quota or a firewall rule. It covers requests through Sim's guarded HTTP transport, including GitLab Search, discovery and retries. External CI jobs, direct SDK transports and personal/platform operations are outside this organization budget. A request to a configured origin without an established ownership scope fails closed. Keep provider-specific endpoint limits and operation timeouts in mind when choosing a ceiling.
+
 ## Limits
 
 With `BILLING_ENABLED` disabled, hosted-plan execution rates/timeouts and table/storage quotas are not enforced unless you set their free-tier variables. Independent protocol, body-size, concurrency, and security rate limits still apply. Billing-enabled deployments enforce their plan limits.
@@ -368,13 +378,3 @@ This is an app/source-checkout example, not a replacement for the [Compose setup
 - [Authentication](/platform/self-hosting/authentication)
 - [Verify your install](/platform/self-hosting/verify)
 - [Security](/platform/self-hosting/security)
-
-## Outbound request limits
-
-`OUTBOUND_REQUEST_LIMITS` optionally paces guarded HTTP requests by canonical organization and HTTPS origin. Entries share a Redis budget across application processes, sources and credentials. Configure the same policy on every app and worker process; Redis is required and an unavailable admission store prevents requests to the configured destination.
-
-For example: `OUTBOUND_REQUEST_LIMITS='[{"organizationId":"org_example","origin":"https://gitlab.example.com","requestsPerMinute":480}]'`.
-
-The origin must have no path, trailing slash, query or credentials. Up to 100 unique organization/origin pairs are supported, with integer ceilings from 1 to 60,000 requests/minute. Requests are paced without a startup burst; waits remain bounded by the operation's cancellation and a one-minute admission timeout. Existing installations are unchanged when this variable is unset.
-
-This is an operating budget, not a provider quota or a firewall rule. It covers requests through Sim's guarded HTTP transport, including GitLab Search, discovery and retries. External CI jobs, direct SDK transports and personal/platform operations are outside this organization budget. A request to a configured origin without an established ownership scope fails closed. Keep provider-specific endpoint limits and operation timeouts in mind when choosing a ceiling.
