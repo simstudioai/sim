@@ -859,12 +859,13 @@ export type ScheduleExecutionPayload = {
 }
 
 function calculateNextRunTime(
-  schedule: { cronExpression?: string; lastRanAt?: string },
+  schedule: { blockId?: string; cronExpression?: string; lastRanAt?: string },
   blocks: Record<string, BlockState>
 ): Date {
-  const scheduleBlock = Object.values(blocks).find(
-    (block) => block.type === 'starter' || block.type === 'schedule'
-  )
+  const ownBlock = schedule.blockId ? blocks[schedule.blockId] : undefined
+  const scheduleBlock =
+    ownBlock ??
+    Object.values(blocks).find((block) => block.type === 'starter' || block.type === 'schedule')
   if (!scheduleBlock) throw new Error('No starter or schedule block found')
   const scheduleType = getSubBlockValue(scheduleBlock, 'scheduleType')
   const scheduleValues = getScheduleTimeValues(scheduleBlock)
