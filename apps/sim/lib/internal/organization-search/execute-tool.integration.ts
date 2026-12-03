@@ -45,7 +45,6 @@ import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-tr
 
 vi.hoisted(() => {
   vi.stubEnv('PEOPLE', 'true')
-  vi.stubEnv('MY_ACTIVITY', 'true')
 })
 
 const { searchAvailable, liveItems } = vi.hoisted(() => ({

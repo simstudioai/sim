@@ -91,8 +91,6 @@ interface KnowledgeMcpContext {
   auth: V2ApiKeyAuthContext
   /** Registers search_people, which its use cases authorize on every call. */
   searchPeople?: boolean
-  /** Registers list_my_activity, which its use case authorizes on every call. */
-  listMyActivity?: boolean
 }
 
 /** What a caller is told when the rate limit refuses a call, with when to retry if known. */
@@ -170,7 +168,6 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
   const granted = {
     person: personal,
     people: Boolean(context.searchPeople),
-    activity: Boolean(context.listMyActivity) && personal,
   }
   /** Whether this caller has a tool, so the server lists only those and descriptions point only to them. */
   const offers = (name: OrganizationToolName): boolean => {

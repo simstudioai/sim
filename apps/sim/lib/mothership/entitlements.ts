@@ -7,7 +7,6 @@ import { readDashboardAvailability } from '@/lib/dashboards/application/availabi
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
 import { ENTITLEMENTS, type Entitlement } from '@/lib/mothership/generated/protocol'
 import { canLookUpPeople } from '@/lib/people/directory-lookup'
-import { isMyActivityEnabled } from '@/lib/sim-search/live/activity'
 import { readWorkflowTestAvailability } from '@/lib/workflow-tests/application/availability'
 import { isWorkflowTestsEnabled } from '@/lib/workflow-tests/feature-flag'
 
@@ -90,10 +89,14 @@ const EVALUATORS: Record<Entitlement, EntitlementEvaluator> = {
     assistant: ({ principal, organizationId }) =>
       principal ? canLookUpPeople(principal, organizationId) : Promise.resolve(false),
   },
-  /** `list_my_activity` in organization chats; its use case re-checks the flag. */
+  /**
+   * `list_my_activity` in organization chats, generally available; its use case authorizes every
+   * call. Vestigial like `workflowCode`: delete it once the Mothership worker stops gating the
+   * tool on it, via the `contracts:sync` that drops the name.
+   */
   [ENTITLEMENTS.myActivity]: {
-    assistant: ({ organizationId }) => isMyActivityEnabled(organizationId),
-    organization: ({ organizationId }) => isMyActivityEnabled(organizationId),
+    assistant: () => Promise.resolve(true),
+    organization: () => Promise.resolve(true),
   },
 }
 
