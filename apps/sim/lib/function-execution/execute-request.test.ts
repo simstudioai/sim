@@ -34,6 +34,7 @@ import {
   PRIVATE_SECRET_PROVENANCE_FIELD,
   PRIVATE_SECRET_PROVENANCE_HEADER,
 } from '@/lib/execution/private-tool-metadata'
+import { KubernetesSandboxCapacityError } from '@/lib/execution/remote-sandbox/kubernetes/errors'
 import {
   attachTrustedSandboxOutputCost,
   MAX_SANDBOX_OUTPUT_BYTES,
@@ -1539,6 +1540,25 @@ describe('Function execution request', () => {
       expect(data.error).toBe(`Sandbox output files exceed ${MAX_SANDBOX_OUTPUT_BYTES} bytes total`)
       expect(data.output.cost).toEqual(cost)
       expect(mockWriteWorkspaceFileByPath).not.toHaveBeenCalled()
+    })
+
+    it('reports a sandbox that found no capacity as is, not as a crash', async () => {
+      envFlagsMock.isRemoteSandboxEnabled = true
+      const message =
+        'Sandbox pod sim-sbx-a did not start before its create deadline (Unschedulable). The cluster may be out of capacity for sandboxes.'
+      mockExecuteInSandbox.mockRejectedValueOnce(new KubernetesSandboxCapacityError(message))
+
+      const response = await POST(
+        createMockRequest('POST', {
+          code: 'print("done")',
+          language: 'python',
+          workspaceId: 'workspace-1',
+        })
+      )
+      const data = await response.json()
+
+      expect(response.status).toBe(503)
+      expect(data.error).toBe(message)
     })
 
     it('rejects non-regular sandbox output paths as a client error', async () => {

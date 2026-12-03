@@ -1385,6 +1385,20 @@ sandbox:
         - 443
         - 6443
 
+    # Spare room for this many sandboxes, kept free on sandbox nodes by placeholder
+    # pods the scheduler evicts as soon as a real sandbox needs the space. A
+    # sandbox then starts on a running node instead of waiting for the node
+    # autoscaler, which adds the next node in the background. Each placeholder is
+    # one sandbox pod's size (resources, plus the RuntimeClass overhead), so you
+    # pay for this much idle capacity. 0 renders nothing.
+    warmCapacity:
+      sandboxes: 0
+      image:
+        registry: registry.k8s.io
+        repository: pause
+        tag: "3.10"
+        digest: ""
+
     # Keeps the function image on every sandbox node so a sandbox does not pull it
     # on first use. Needs images.function.tag or digest, so it holds exactly the
     # image the app runs. It runs in the release namespace, so it pulls with

@@ -39,7 +39,8 @@ const MAX_CREATE_ATTEMPTS = 3
 const CREATE_BACKOFF = { baseMs: 500, maxMs: 5_000 }
 /** Pause before re-watching a pod whose watch ended without news; an API outage must not spin. */
 const WATCH_BACKOFF = { baseMs: 250, maxMs: 5_000 }
-const HEALTH_BACKOFF = { baseMs: 100, maxMs: 1_000 }
+/** Short and capped low: the agent listens within moments of its container starting. */
+const HEALTH_BACKOFF = { baseMs: 50, maxMs: 250 }
 const HEALTH_REQUEST_TIMEOUT_MS = 2_000
 
 /** Names what could stand between Sim and a pod's agent, for errors about an unreachable one. */
@@ -91,6 +92,14 @@ type PodProgress =
   | { state: 'pending'; detail?: string; pullError?: string }
   | { state: 'failed'; error: Error }
 
+function isSandboxContainerRunning(pod: V1Pod): boolean {
+  return Boolean(
+    pod.status?.containerStatuses?.some(
+      (status) => status.name === SANDBOX_CONTAINER_NAME && status.state?.running
+    )
+  )
+}
+
 /**
  * Where a starting pod stands. `failed` when it can no longer become ready: it finished, is being
  * deleted, or a container is stuck on a problem no retry fixes. A transient pull failure stays
@@ -136,11 +145,9 @@ function podProgress(pod: V1Pod, kind: SandboxKind): PodProgress {
       pullError = `${waiting.reason} for ${variable}: ${message}`
     }
   }
-  const sandboxRunning = pod.status?.containerStatuses?.some(
-    (status) => status.name === SANDBOX_CONTAINER_NAME && status.state?.running
-  )
   const baseUrl = agentBaseUrl(pod)
-  if (phase === 'Running' && sandboxRunning && baseUrl) return { state: 'ready', baseUrl }
+  if (phase === 'Running' && isSandboxContainerRunning(pod) && baseUrl)
+    return { state: 'ready', baseUrl }
   const unscheduled = pod.status?.conditions?.find(
     (condition) => condition.type === 'PodScheduled' && condition.status === 'False'
   )
@@ -154,6 +161,18 @@ function missingRuntimeHandler(events: readonly CoreV1Event[]): CoreV1Event | un
     (event) =>
       event.reason === 'FailedCreatePodSandBox' && MISSING_RUNTIME_HANDLER.test(event.message ?? '')
   )
+}
+
+/**
+ * Milliseconds from the first create request to when Sim first saw each startup step: the pod
+ * scheduled to a node, its init container done, the sandbox container running, and its agent
+ * answering. Pod timestamps have one-second resolution, too coarse for this.
+ */
+interface PodStartupTimings {
+  scheduledMs?: number
+  initializedMs?: number
+  runningMs?: number
+  agentMs?: number
 }
 
 /** Polls the agent's `/healthz` until it answers as a compatible agent or `signal` aborts. */
@@ -245,20 +264,31 @@ export async function createPod(
  * A watch that ends without news is re-read and re-watched after a back-off, so an API server
  * that refuses or drops watches is never hammered. After each re-read of a scheduled pod, its
  * events are checked for a node that has no runtime for the RuntimeClass, which never clears.
+ * `startedAt` is the `performance.now()` of the first create request, which the timings count from.
  */
 export async function waitUntilReady(
   cluster: SandboxCluster,
   created: { pod: V1Pod; name: string; token: string },
   kind: SandboxKind,
   settings: KubernetesSandboxSettings,
-  signal: AbortSignal
-): Promise<{ pod: V1Pod; baseUrl: string }> {
+  signal: AbortSignal,
+  startedAt: number
+): Promise<{ pod: V1Pod; baseUrl: string; timings: PodStartupTimings }> {
   const { name } = created
   let pod = created.pod
   let detail: string | undefined
   let pullError: string | undefined
+  const timings: PodStartupTimings = {}
+  const mark = (step: keyof PodStartupTimings) => {
+    timings[step] ??= Math.round(performance.now() - startedAt)
+  }
   const observe = (update: V1Pod): PodProgress => {
     pod = update
+    if (update.spec?.nodeName) mark('scheduledMs')
+    if (update.status?.conditions?.some((c) => c.type === 'Initialized' && c.status === 'True')) {
+      mark('initializedMs')
+    }
+    if (isSandboxContainerRunning(update)) mark('runningMs')
     const progress = podProgress(update, kind)
     if (progress.state === 'pending') {
       detail = progress.detail
@@ -272,7 +302,8 @@ export async function waitUntilReady(
       if (progress.state === 'failed') throw progress.error
       if (progress.state === 'ready') {
         await waitForAgent(new SandboxAgentClient(progress.baseUrl, created.token), signal)
-        return { pod, baseUrl: progress.baseUrl }
+        mark('agentMs')
+        return { pod, baseUrl: progress.baseUrl, timings }
       }
       const end = await cluster.watchPod(
         name,
@@ -302,6 +333,7 @@ export async function waitUntilReady(
       }
     }
   } catch (error) {
+    logger.warn('Kubernetes sandbox pod did not start', { name, ...timings })
     if (!signal.aborted) throw error
     const reached = agentBaseUrl(pod)
     throw new KubernetesSandboxCapacityError(

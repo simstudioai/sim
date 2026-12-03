@@ -993,6 +993,9 @@ refuse or that would weaken isolation.
 {{- if and $sbx.prePull.enabled (not (include "sim.sandbox.image" (dict "root" . "kind" "function"))) -}}
 {{- fail "sandbox.kubernetes.prePull.enabled=true needs sandbox.kubernetes.images.function.tag or .digest, so the DaemonSet holds the exact image the app runs" -}}
 {{- end -}}
+{{- if and $sbx.quota.enabled (gt (int $sbx.warmCapacity.sandboxes) (int $sbx.quota.pods)) -}}
+{{- fail (printf "sandbox.kubernetes.warmCapacity.sandboxes (%d) is above quota.pods (%d): room for more sandboxes than the quota admits is never used" (int $sbx.warmCapacity.sandboxes) (int $sbx.quota.pods)) -}}
+{{- end -}}
 {{- end -}}
 {{- end }}
 
@@ -1066,4 +1069,23 @@ Kubernetes sandbox provider: env entries for the app container.
 - name: SANDBOX_K8S_IMAGE_PULL_SECRET
   value: {{ . | quote }}
 {{- end }}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: what one sandbox pod requests of a resource, as the
+scheduler counts it: half the limit (halfQuantity in kubernetes/settings.ts), or
+the agent init container's request when that is larger (pod.ts), since a pod
+requests the larger of its init containers and the sum of its containers.
+Usage: {{ include "sim.sandbox.podRequest" (dict "limit" "1" "unit" "cpu" "init" "10m") }}
+*/}}
+{{- define "sim.sandbox.podRequest" -}}
+{{- $limit := float64 (include "sim.quantity" (toString .limit)) -}}
+{{- $init := float64 (include "sim.quantity" .init) -}}
+{{- if eq .unit "cpu" -}}
+{{- $half := max 1 (int64 (ceil (divf (round (mulf $limit 1000) 0) 2))) -}}
+{{- printf "%dm" (max $half (int64 (round (mulf $init 1000) 0))) -}}
+{{- else -}}
+{{- $half := max 1 (int64 (ceil (divf (round $limit 0) 2))) -}}
+{{- printf "%d" (max $half (int64 (round $init 0))) -}}
+{{- end -}}
 {{- end }}

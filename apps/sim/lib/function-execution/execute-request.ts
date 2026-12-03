@@ -82,6 +82,7 @@ import {
   executeShellInSandbox,
   SIM_RESULT_PREFIX,
 } from '@/lib/execution/remote-sandbox'
+import { findSandboxCapacityError } from '@/lib/execution/remote-sandbox/capacity-error'
 import { isBinarySandboxPath } from '@/lib/execution/remote-sandbox/encoding'
 import { sandboxSessionInputProvenance } from '@/lib/execution/remote-sandbox/observer'
 import {
@@ -3524,6 +3525,23 @@ export async function executeFunctionRequest(
         ? functionJsonResponse(indeterminateResponse, routeContext, { status: 503 })
         : appendPrivateResolvedSecretNames(
             NextResponse.json(indeterminateResponse, { status: 503 }),
+            includePrivateResolvedSecretNames ? [] : null,
+            privateResolvedSecretNamesMetadataType
+          )
+    }
+
+    // Reported as is: the crash heuristic below would read its "deadline" as an OOM or time-limit kill.
+    const capacityError = findSandboxCapacityError(error)
+    if (capacityError) {
+      const capacityResponse = {
+        success: false,
+        error: capacityError.message,
+        output: { result: null, stdout: cleanStdout(stdout), executionTime },
+      }
+      return routeContext
+        ? functionJsonResponse(capacityResponse, routeContext, { status: 503 })
+        : appendPrivateResolvedSecretNames(
+            NextResponse.json(capacityResponse, { status: 503 }),
             includePrivateResolvedSecretNames ? [] : null,
             privateResolvedSecretNamesMetadataType
           )
