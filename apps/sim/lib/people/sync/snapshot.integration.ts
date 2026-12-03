@@ -526,6 +526,18 @@ it('projects SCIM resource IDs, preferred names and employee-number managers eve
   await managerValue(sql`'"E-7"'`)
   expect(await requestDirectorySync(organizationId)).toMatchObject({ unmatchedManagers: 0 })
 
+  // A manager named by a username the provider sent with a trailing tab still links.
+  const managerUserName = (value: SQL) =>
+    db.update(scimUser).set({ userName: value }).where(eq(scimUser.id, manager.id))
+  await managerUserName(sql`'lead.login' || chr(9)`)
+  await managerValue(sql`'"LEAD.LOGIN"'`)
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ unmatchedManagers: 0 })
+  expect(
+    (await publishedDirectory()).find((entry) => entry.id === report.id)?.managerExternalId
+  ).toBe(manager.id)
+  await managerUserName(sql`${manager.email}`)
+  await managerValue(sql`'"E-7"'`)
+
   // A one-time import of the members finds the same manager, though they are not a member.
   const workerMember = generateId()
   await db

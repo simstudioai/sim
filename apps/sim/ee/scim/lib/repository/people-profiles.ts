@@ -75,7 +75,7 @@ function projectedPeople(
         string | null
       >`rtrim(left(trim(${scimUser.attributes} #>> '{enterprise,department}'),${max}))`,
       manager: managerReference,
-      login: sql<string>`left(${scimUser.userName},${DIRECTORY_TEXT_MAX_LENGTH})`,
+      login: sql<string>`left(btrim(${scimUser.userName}, ${WHITESPACE}),${DIRECTORY_TEXT_MAX_LENGTH})`,
       titleUnreadable: memberOnly ? sql<boolean>`false` : extraAttributeUnreadable('title'),
       employeeNumber,
     })
@@ -105,7 +105,7 @@ async function managerCandidates(tx: DbTransaction, connectionId: string, refere
     .select({
       externalId: scimUser.id,
       email: foldedEmail(user.email),
-      login: scimUser.userName,
+      login: sql<string>`btrim(${scimUser.userName}, ${WHITESPACE})`,
       employeeNumber,
     })
     .from(scimUser)
@@ -116,7 +116,7 @@ async function managerCandidates(tx: DbTransaction, connectionId: string, refere
         eq(scimUser.active, true),
         isNull(user.suspendedAt),
         sql`(${scimUser.id} in ${named} or ${foldedEmail(user.email)} in ${folded}
-          or lower(btrim(${scimUser.userName})) in ${folded} or lower(${employeeNumber}) in ${folded})`
+          or lower(btrim(${scimUser.userName}, ${WHITESPACE})) in ${folded} or lower(${employeeNumber}) in ${folded})`
       )
     )
 }
