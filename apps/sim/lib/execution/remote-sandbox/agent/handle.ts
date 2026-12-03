@@ -1,26 +1,12 @@
 import { posix } from 'node:path'
-import { createLogger } from '@sim/logger'
 import {
   fileStatResponseSchema,
   lifetimeResponseSchema,
   listFilesResponseSchema,
-  NdjsonDecodeError,
-  type ProcessEvent,
-  readProcessEvents,
   SANDBOX_AGENT_FILE_SIZE_HEADER,
-  SANDBOX_AGENT_HEARTBEAT_MS,
-  SANDBOX_AGENT_MAX_OUTPUT_BYTES,
   SANDBOX_AGENT_MAX_TIMEOUT_MS,
   SANDBOX_AGENT_ROUTES,
-  type StartProcessRequest,
-  sandboxAgentProcessEventsPath,
 } from '@sim/sandbox-agent-protocol'
-import { getErrorMessage } from '@sim/utils/errors'
-import { interruptibleSleep } from '@sim/utils/helpers'
-import { generateId } from '@sim/utils/id'
-import { backoffWithJitter } from '@sim/utils/retry'
-import { ZodError } from 'zod'
-import { isTimeoutAbortReason } from '@/lib/core/execution-limits'
 import {
   isPayloadSizeLimitError,
   readStreamToBufferWithLimit,
@@ -30,29 +16,18 @@ import {
   SandboxAgentClient,
   SandboxAgentRequestError,
 } from '@/lib/execution/remote-sandbox/agent/client'
+import {
+  runAgentCommand,
+  SANDBOX_LIFETIME_LIMIT_ERROR,
+} from '@/lib/execution/remote-sandbox/agent/command'
+import { checkedFileBody } from '@/lib/execution/remote-sandbox/agent/streams'
 import { type CodeRunOptions, runCodeAsProcess } from '@/lib/execution/remote-sandbox/code-process'
 import {
-  providerLimitCommandResult,
-  settleClaimedSandboxProcess,
-  throwIfLaunchIndeterminate,
-  timedOutCommandResult,
-} from '@/lib/execution/remote-sandbox/command-process'
-import { preserveLoginShellPath } from '@/lib/execution/remote-sandbox/login-shell'
-import { recordSandboxProcess } from '@/lib/execution/remote-sandbox/observer'
-import {
-  createStreamedOutputCollector,
   MAX_SANDBOX_OUTPUT_BYTES,
-  MAX_SANDBOX_PROCESS_OUTPUT_BYTES,
   SandboxOutputFileError,
   SandboxOutputLimitError,
-  SandboxProcessOutputBudget,
 } from '@/lib/execution/remote-sandbox/output-limits'
 import { resolveSandboxDirectoryEntryPath } from '@/lib/execution/remote-sandbox/paths'
-import { assertSafeProcessEnvironment } from '@/lib/execution/remote-sandbox/process-environment'
-import {
-  SessionCliStaleError,
-  SessionCliVerificationError,
-} from '@/lib/execution/remote-sandbox/session-cli'
 import type {
   RunCommandOptions,
   SandboxCodeResult,
@@ -61,34 +36,11 @@ import type {
   SandboxHandle,
 } from '@/lib/execution/remote-sandbox/types'
 
-const logger = createLogger('AgentSandboxHandle')
-
-/** Launch-indeterminate errors name the agent: the handle does not know its control plane. */
-const PROVIDER_LABEL = 'The sandbox agent'
-
-/** Consecutive reattaches without new events before a command's outcome counts as lost. */
-const MAX_STREAM_REATTACHES = 5
-const REATTACH_BACKOFF = { baseMs: 250, maxMs: 5_000 }
-
-/** An event stream silent for three heartbeats is dead, even if its socket never closes. */
-const STREAM_IDLE_MS = 3 * SANDBOX_AGENT_HEARTBEAT_MS
-
-/** A file body stalled this long fails, as E2B's `streamIdleTimeoutMs` does. */
-const FILE_STREAM_IDLE_MS = 120_000
-
 /**
  * Most bytes read from a directory listing: its entry cap at generous path lengths, plus the
  * JSON envelope around them.
  */
 const MAX_LISTING_BYTES = 16 * 1024 * 1024 + 64 * 1024
-
-/** How long a cancelled command may take to confirm its exit. */
-const CANCEL_SETTLE_MS = 5_000
-
-const PATH_ALIAS_PREFIX = '__SIM_COMMAND_PATH'
-
-const SANDBOX_LIFETIME_LIMIT_ERROR =
-  'The sandbox reached the end of its lifetime before this command finished. The workflow timeout may be longer, but this Function call must finish within the sandbox lifetime.'
 
 /** How to reach one sandbox's agent, supplied by the control plane that created the sandbox. */
 export interface AgentSandboxConnection {
@@ -125,24 +77,6 @@ export interface AgentSandboxConnection {
   kill(): Promise<void>
 }
 
-type TerminalEvent = Extract<ProcessEvent, { type: 'exit' | 'rejected' }>
-
-/** The stream ended, broke, or went silent before a terminal event; the process may still run. */
-class StreamInterruptedError extends Error {
-  constructor(cause?: unknown) {
-    super('Sandbox agent event stream ended before the process finished', { cause })
-    this.name = 'StreamInterruptedError'
-  }
-}
-
-/** The caller's `onStdout`/`onStderr` threw; carries its error, which the command rethrows. */
-class OutputCallbackError extends Error {
-  constructor(cause: unknown) {
-    super('Sandbox command output callback failed', { cause })
-    this.name = 'OutputCallbackError'
-  }
-}
-
 /**
  * Normalizes an absolute path, as E2B accepts `..` in one; the agent refuses any `..` that still
  * reaches it. A relative path is sent as is: the agent resolves it against the sandbox user's
@@ -150,78 +84,6 @@ class OutputCallbackError extends Error {
  */
 function agentFilePath(path: string): string {
   return path.startsWith('/') ? posix.normalize(path) : path
-}
-
-/** Reads the next chunk, failing with `onIdle()` (after cancelling) when none arrives in time. */
-async function readWithin<T>(
-  reader: ReadableStreamDefaultReader<T>,
-  idleMs: number,
-  onIdle: () => Error
-): Promise<ReadableStreamReadResult<T>> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const idle = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      void reader.cancel().catch(() => {})
-      reject(onIdle())
-    }, idleMs)
-  })
-  try {
-    return await Promise.race([reader.read(), idle])
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
-/** A reader's chunks, failing with `onIdle()` when one takes longer than `idleMs`. */
-async function* chunksWithin(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  idleMs: number,
-  onIdle: () => Error
-): AsyncGenerator<Uint8Array, void, undefined> {
-  while (true) {
-    const { value, done } = await readWithin(reader, idleMs, onIdle)
-    if (done) return
-    yield value
-  }
-}
-
-/**
- * Wraps a file body so it errors unless exactly `expectedBytes` arrive, and when no chunk arrives
- * for {@link FILE_STREAM_IDLE_MS}. Cancelling the wrapper cancels the request.
- */
-function checkedFileBody(
-  body: ReadableStream<Uint8Array>,
-  expectedBytes: number
-): ReadableStream<Uint8Array> {
-  const reader = body.getReader()
-  let received = 0
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const { value, done } = await readWithin(
-        reader,
-        FILE_STREAM_IDLE_MS,
-        () => new Error('Sandbox agent file read stalled')
-      )
-      if (done) {
-        if (received !== expectedBytes) {
-          controller.error(new Error('Sandbox agent file read was truncated'))
-        } else {
-          controller.close()
-        }
-        return
-      }
-      received += value.byteLength
-      if (received > expectedBytes) {
-        await reader.cancel()
-        controller.error(new Error('Sandbox agent sent more bytes than the file held'))
-        return
-      }
-      controller.enqueue(value)
-    },
-    cancel(reason) {
-      return reader.cancel(reason)
-    },
-  })
 }
 
 class AgentSandboxHandle implements SandboxHandle {
@@ -306,246 +168,19 @@ class AgentSandboxHandle implements SandboxHandle {
   }
 
   /**
-   * The command's outcome can no longer be observed. Past the sandbox deadline that is its
-   * lifetime ending; otherwise an at-most-once caller gets an indeterminate failure rather than
-   * a rerun, and anyone else a plain error.
+   * Launches under a fresh processKey and follows its event stream; see {@link runAgentCommand}.
    */
-  private outcomeLost(
-    error: unknown,
-    started: boolean,
-    options: RunCommandOptions
-  ): SandboxCommandResult {
-    if (Date.now() >= this.deadlineAtMs) {
-      return providerLimitCommandResult(SANDBOX_LIFETIME_LIMIT_ERROR)
-    }
-    throwIfLaunchIndeterminate(PROVIDER_LABEL, error, options.atMostOnce)
-    throw new Error(
-      `Lost the sandbox command's ${started ? 'output' : 'start'}: ${getErrorMessage(error)}`,
-      { cause: error }
+  runCommand(command: string, options: RunCommandOptions): Promise<SandboxCommandResult> {
+    return runAgentCommand(
+      {
+        client: this.client,
+        sandboxId: this.sandboxId,
+        ...(this.sessionKey !== undefined ? { sessionKey: this.sessionKey } : {}),
+        deadlineAtMs: () => this.deadlineAtMs,
+      },
+      command,
+      options
     )
-  }
-
-  /**
-   * Launches under a fresh processKey and follows its event stream, reattaching from the last
-   * sequence number whenever the stream drops or goes silent. The key makes every start and
-   * reattach safe to repeat (the agent launches a key at most once), so `atMostOnce` holds
-   * through any transport failure. A session command is claimed before launch and settled (or
-   * reported unsettled) after, exactly as E2B's session commands are, and the agent kills its
-   * whole process tree before reporting its exit.
-   */
-  async runCommand(command: string, options: RunCommandOptions): Promise<SandboxCommandResult> {
-    options.signal?.throwIfAborted()
-    assertSafeProcessEnvironment(options.envs)
-    const prepared = preserveLoginShellPath(command, options.envs, PATH_ALIAS_PREFIX)
-    const processKey = generateId()
-    const sessionKey = this.sessionKey
-    /** A session command is claimed before launch and settled after, as on E2B. */
-    const recorded = sessionKey !== undefined
-    const outputLimit = Math.min(
-      options.maxOutputBytes ?? MAX_SANDBOX_PROCESS_OUTPUT_BYTES,
-      SANDBOX_AGENT_MAX_OUTPUT_BYTES
-    )
-    const request: StartProcessRequest = {
-      processKey,
-      shell: prepared.command,
-      envs: prepared.envs ?? {},
-      user: options.rootUser ? 'root' : 'user',
-      timeoutMs: Math.max(1, Math.min(Math.ceil(options.timeoutMs), SANDBOX_AGENT_MAX_TIMEOUT_MS)),
-      maxOutputBytes: outputLimit,
-      ...(options.verifyCli ? { verifyCli: options.verifyCli } : {}),
-      ...(recorded ? { reapDescendants: true } : {}),
-    }
-
-    const budget = new SandboxProcessOutputBudget(outputLimit)
-    const stdout = createStreamedOutputCollector(options.onStdout === undefined)
-    const stderr = createStreamedOutputCollector(options.onStderr === undefined)
-    let lastSeq = -1
-    let started = false
-    /** True once the agent has reported this command finished (or its stop confirmed it). */
-    let settled = false
-    let stopping: Promise<boolean> | undefined
-    /** Stops the command at most once; resolves true once its exit is confirmed. */
-    const stop = () =>
-      (stopping ??= this.client.stopProcess(
-        processKey,
-        lastSeq + 1,
-        AbortSignal.timeout(CANCEL_SETTLE_MS)
-      ))
-
-    const collected = () => ({ stdout: stdout.result(), stderr: stderr.result() })
-    const timedOutResult = () => timedOutCommandResult(collected(), options.timeoutMs)
-
-    const streamAbort = new AbortController()
-    const onAbort = () => streamAbort.abort(options.signal?.reason)
-    options.signal?.addEventListener('abort', onAbort, { once: true })
-
-    const apply = (event: ProcessEvent): TerminalEvent | undefined => {
-      if (event.type === 'heartbeat' || event.seq <= lastSeq) return undefined
-      lastSeq = event.seq
-      switch (event.type) {
-        case 'started':
-          started = true
-          return undefined
-        case 'stdout':
-        case 'stderr': {
-          budget.add(event.data)
-          const output = event.type === 'stdout' ? stdout : stderr
-          const callback = event.type === 'stdout' ? options.onStdout : options.onStderr
-          try {
-            callback?.(event.data)
-          } catch (error) {
-            throw new OutputCallbackError(error)
-          }
-          output.append(event.data)
-          return undefined
-        }
-        default:
-          return event
-      }
-    }
-
-    /** Follows one response; protocol violations fail fast rather than being retried. */
-    const follow = async (response: Response): Promise<TerminalEvent> => {
-      if (!response.body) throw new StreamInterruptedError()
-      const reader = response.body.getReader()
-      const chunks = chunksWithin(
-        reader,
-        STREAM_IDLE_MS,
-        () => new StreamInterruptedError(new Error('No heartbeat from the sandbox agent'))
-      )
-      try {
-        for await (const event of readProcessEvents(chunks)) {
-          const terminal = apply(event)
-          if (terminal) return terminal
-        }
-      } catch (error) {
-        if (
-          error instanceof SandboxOutputLimitError ||
-          error instanceof OutputCallbackError ||
-          error instanceof StreamInterruptedError ||
-          error instanceof ZodError ||
-          error instanceof NdjsonDecodeError
-        ) {
-          throw error
-        }
-        throw new StreamInterruptedError(error)
-      } finally {
-        // However the follow ends, its stream is released, so no response outlives it.
-        await reader.cancel().catch(() => {})
-      }
-      throw new StreamInterruptedError()
-    }
-
-    if (recorded) {
-      await recordSandboxProcess({ id: processKey, sandboxId: this.sandboxId, sessionKey })
-    }
-    try {
-      options.signal?.throwIfAborted()
-      let response: Response
-      try {
-        response = await this.client.request(SANDBOX_AGENT_ROUTES.processes, {
-          method: 'POST',
-          json: request,
-          signal: streamAbort.signal,
-          timeout: false,
-          headersTimeoutMs: STREAM_IDLE_MS,
-          retry: true,
-        })
-      } catch (error) {
-        options.signal?.throwIfAborted()
-        // A protocol refusal ran nothing; an unrecognized error status says nothing either way.
-        if (error instanceof SandboxAgentRequestError && error.code !== 'unknown') {
-          settled = true
-          throw error
-        }
-        return this.outcomeLost(error, false, options)
-      }
-
-      let terminal: TerminalEvent | undefined
-      let fruitlessReattaches = 0
-      while (terminal === undefined) {
-        const seqBefore = lastSeq
-        try {
-          terminal = await follow(response)
-        } catch (error) {
-          if (error instanceof ZodError || error instanceof NdjsonDecodeError) {
-            return this.outcomeLost(error, started, options)
-          }
-          if (!(error instanceof StreamInterruptedError) || options.signal?.aborted) throw error
-          fruitlessReattaches = lastSeq > seqBefore ? 1 : fruitlessReattaches + 1
-          if (fruitlessReattaches > MAX_STREAM_REATTACHES) {
-            return this.outcomeLost(error, started, options)
-          }
-          logger.warn('Sandbox agent event stream dropped; reattaching to the same process', {
-            sandboxId: this.sandboxId,
-            processKey,
-            lastSeq,
-          })
-          await interruptibleSleep(
-            backoffWithJitter(fruitlessReattaches, null, REATTACH_BACKOFF),
-            options.signal
-          )
-          options.signal?.throwIfAborted()
-          try {
-            response = await this.client.request(sandboxAgentProcessEventsPath(processKey), {
-              query: { from: String(lastSeq + 1) },
-              signal: streamAbort.signal,
-              timeout: false,
-              headersTimeoutMs: STREAM_IDLE_MS,
-              retry: true,
-            })
-          } catch (reattachError) {
-            options.signal?.throwIfAborted()
-            return this.outcomeLost(reattachError, started, options)
-          }
-        }
-      }
-      settled = true
-
-      if (terminal.type === 'rejected') {
-        if (terminal.reason === 'cli_stale') throw new SessionCliStaleError()
-        if (terminal.reason === 'cli_check_failed') throw new SessionCliVerificationError()
-        options.signal?.throwIfAborted()
-        // The agent cancels a launch still in progress when the sandbox's lifetime runs out.
-        if (terminal.reason === 'cancelled' && Date.now() >= this.deadlineAtMs) {
-          return providerLimitCommandResult(SANDBOX_LIFETIME_LIMIT_ERROR)
-        }
-        throw new Error(
-          `Sandbox command did not start (${terminal.reason})${terminal.message ? `: ${terminal.message}` : ''}`
-        )
-      }
-      if (terminal.lifetimeExpired) return providerLimitCommandResult(SANDBOX_LIFETIME_LIMIT_ERROR)
-      if (terminal.outputLimitExceeded) {
-        throw new SandboxOutputLimitError(outputLimit + 1, outputLimit, 'process')
-      }
-      if (terminal.timedOut) return timedOutResult()
-      return { ...collected(), exitCode: terminal.exitCode }
-    } catch (error) {
-      const callbackError = error instanceof OutputCallbackError ? error : undefined
-      if (!settled && (budget.error || callbackError || options.signal?.aborted)) {
-        settled = await stop()
-      }
-      if (budget.error) throw budget.error
-      if (callbackError) throw callbackError.cause
-      if (options.signal?.aborted) {
-        // A session caller's own deadline can stop the command before the agent's timeout does,
-        // as on E2B; a Stop stays a cancellation.
-        if (recorded && isTimeoutAbortReason(options.signal.reason)) {
-          return timedOutResult()
-        }
-        throw options.signal.reason
-      }
-      throw error
-    } finally {
-      options.signal?.removeEventListener('abort', onAbort)
-      // A session command settles as E2B's do: one the agent has not reported finished is stopped
-      // first (unless a stop was already tried), and one whose exit cannot be confirmed fails.
-      if (recorded) {
-        await settleClaimedSandboxProcess(processKey, async () => {
-          if (!settled && !(await stop())) throw new Error('Sandbox command exit is unconfirmed')
-        })
-      }
-    }
   }
 
   async getFileSize(path: string): Promise<number> {

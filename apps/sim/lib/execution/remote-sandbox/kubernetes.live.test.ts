@@ -14,7 +14,7 @@
  * command run as the sandbox user (uid 1000, home `/home/user`, which stays on the image's own
  * filesystem rather than an emptyDir); one-shot shell, dependency installs, and Pi run as root.
  *
- * Enable with `SANDBOX_K8S_E2E=1`. Run by `.github/workflows/sandbox-kubernetes-e2e.yml` on k3s
+ * Enable with `SANDBOX_K8S_E2E=1`. Run by `.github/workflows/sandbox.yml` on k3s
  * with gVisor, and by `apps/sim/scripts/test-sandbox-kubernetes-e2e.ts` against any cluster.
  *
  * Provider configuration (read by the provider, never by this file): `SANDBOX_PROVIDER=kubernetes`,
