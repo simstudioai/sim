@@ -74,7 +74,7 @@ const chipVariants = cva(
         destructive:
           'bg-[var(--text-error)] text-white hover-hover:text-white hover-hover:brightness-106',
         'border-shadow': `bg-[var(--surface-2)] ${chipBorderShadowRing} hover-hover:bg-[var(--surface-3)] focus-visible:bg-[var(--surface-3)] dark:focus-visible:bg-[var(--surface-4)] dark:hover-hover:bg-[var(--surface-4)]`,
-        border: `shadow-[0_0_0_1px_rgba(28,40,64,0.08),0_1px_3px_0_rgba(28,40,64,0.1)] ${chipHoverSurfaceClass} dark:shadow-[0_0_0_1px_var(--border-1),0_1px_3px_0_rgba(0,0,0,0.3)]`,
+        border: `${chipBorderShadowRing} ${chipHoverSurfaceClass}`,
         outline:
           'border border-[var(--border)] bg-transparent hover-hover:border-[color-mix(in_srgb,var(--border)_80%,var(--text-secondary))]',
       },

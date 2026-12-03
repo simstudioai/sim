@@ -39,6 +39,11 @@ const SCROLL_UP_KEYS = new Set(['ArrowUp', 'PageUp', 'Home'])
 const POST_STOP_SETTLE_WINDOW = 800
 /** How often a settle window that is still gliding at its end checks again for the park. */
 const SETTLE_PARK_RECHECK = 100
+
+function distanceFromBottom(el: HTMLElement): number {
+  return el.scrollHeight - el.scrollTop - el.clientHeight
+}
+
 /**
  * Manages sticky auto-scroll for a streaming chat container.
  *
@@ -122,8 +127,7 @@ export function useAutoScroll(isStreaming: boolean, paused = false) {
     )
     chaseRef.current = chase
 
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
-    const isNearBottom = distanceFromBottom <= STICK_THRESHOLD
+    const isNearBottom = distanceFromBottom(el) <= STICK_THRESHOLD
     stickyRef.current = isNearBottom
     userDetachedRef.current = !isNearBottom
     prevScrollTopRef.current = el.scrollTop
@@ -176,15 +180,15 @@ export function useAutoScroll(isStreaming: boolean, paused = false) {
      * re-stick on its own scroll event.
      */
     const onScroll = () => {
-      const { scrollTop, scrollHeight, clientHeight } = el
-      const distanceFromBottom = scrollHeight - scrollTop - clientHeight
+      const { scrollTop, scrollHeight } = el
+      const distance = distanceFromBottom(el)
       const threshold = userDetachedRef.current ? REATTACH_THRESHOLD : STICK_THRESHOLD
       const userDriven =
         pointerDownRef.current ||
         performance.now() - lastUserGestureAtRef.current < USER_GESTURE_WINDOW
       const movedDown = scrollTop > prevScrollTopRef.current
 
-      if (distanceFromBottom <= threshold && (!userDetachedRef.current || movedDown)) {
+      if (distance <= threshold && (!userDetachedRef.current || movedDown)) {
         stickyRef.current = true
         userDetachedRef.current = false
       } else if (
@@ -317,7 +321,7 @@ export function useAutoScroll(isStreaming: boolean, paused = false) {
     const el = containerRef.current
     if (!el) return true
     if (stickyRef.current && chaseRef.current?.isActive()) return true
-    return el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_THRESHOLD
+    return distanceFromBottom(el) <= STICK_THRESHOLD
   }, [])
 
   return { ref: callbackRef, release, follow, isAtLatest }

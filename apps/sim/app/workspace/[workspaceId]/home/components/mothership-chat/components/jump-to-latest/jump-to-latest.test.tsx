@@ -27,7 +27,6 @@ function render(chatId: string | undefined) {
         enabled
         isAtLatest={isAtLatest}
         onJump={noop}
-        onFocusAfterJump={noop}
       />
     )
   )

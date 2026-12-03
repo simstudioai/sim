@@ -923,12 +923,11 @@ export function MothershipChat({
     [messageIndexById, releaseAutoScroll, virtualizer]
   )
 
-  const jumpToLatest = () => {
+  /** A keyboard jump moves focus to the default composer, or the chat when a surface brings its own. */
+  const jumpToLatest = (fromKeyboard: boolean) => {
     virtualizer.scrollToIndex(lastIndex, { align: 'end' })
     followAutoScroll()
-  }
-  /** Focus moves on to the default composer, or stays in the chat when a surface brings its own. */
-  const focusAfterJump = () => {
+    if (!fromKeyboard) return
     if (userInputRef.current) userInputRef.current.focus()
     else containerRef.current?.focus()
   }
@@ -1183,7 +1182,6 @@ export function MothershipChat({
           enabled={hasMessages && !initialScrollBlocked}
           isAtLatest={isAtLatest}
           onJump={jumpToLatest}
-          onFocusAfterJump={focusAfterJump}
         />
 
         <ComposerScrollArea

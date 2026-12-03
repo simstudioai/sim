@@ -11,7 +11,6 @@ const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as 
 interface JumpToLatestProps {
   /** The chat shown. A different chat lands at its latest message before the button can show. */
   chatId: string | undefined
-  /** The transcript's scroll container. */
   scrollElementRef: RefObject<HTMLElement | null>
   /** The transcript's sizer, whose growth moves the bottom away without a scroll. */
   contentRef: RefObject<HTMLElement | null>
@@ -19,10 +18,11 @@ interface JumpToLatestProps {
   enabled: boolean
   /** Whether the latest content is in view, read once per frame. */
   isAtLatest: () => boolean
-  /** Scrolls to the latest message and resumes following. */
-  onJump: () => void
-  /** Receives keyboard focus after a keyboard jump hides the button under it. */
-  onFocusAfterJump: () => void
+  /**
+   * Scrolls to the latest message and resumes following. `fromKeyboard` asks the caller to
+   * move focus on, since the focused button unmounts.
+   */
+  onJump: (fromKeyboard: boolean) => void
 }
 
 /**
@@ -50,7 +50,6 @@ function JumpToLatestControl({
   enabled,
   isAtLatest,
   onJump,
-  onFocusAfterJump,
 }: Omit<JumpToLatestProps, 'chatId'>) {
   /**
    * Whether this chat has finished landing: its latest message has been in view, or the user has
@@ -110,8 +109,7 @@ function JumpToLatestControl({
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     const fromKeyboard = event.currentTarget.matches(':focus-visible')
     setAway(false)
-    onJump()
-    if (fromKeyboard) onFocusAfterJump()
+    onJump(fromKeyboard)
   }
 
   return (
