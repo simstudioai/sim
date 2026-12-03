@@ -65,7 +65,7 @@ curl -X POST 'https://www.sim.ai/api/v2/workflows/{workflow-id}/deploy' \
   -d '{"name":"Release 4","description":"Fixes the agent prompt"}'
 ```
 
-The deploy body is optional. Activation finishes in the background, so poll `GET /api/v2/workflows/{workflow-id}/deployment` until `latestDeploymentAttempt.status` is `active`. To undeploy:
+The deploy body is optional. Activation finishes in the background, so poll `GET /api/v2/workflows/{workflow-id}/deployment` until `latestDeploymentAttempt.status` is `active`, and stop if it is `failed` or `superseded`. To undeploy:
 
 ```bash
 curl -X DELETE 'https://www.sim.ai/api/v2/workflows/{workflow-id}/deploy' \
