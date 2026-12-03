@@ -276,7 +276,8 @@ export const deploymentShapeSchema = z.object({
   /**
    * Server-only switches, resolved on the server and projected for the browser. Optional
    * for rolling compatibility with app versions that predate projecting them; readers
-   * treat absent as `false`.
+   * treat absent as `false`. `e2bEnabled` means the selected sandbox provider runs Pi's
+   * cloud modes; it keeps the name it had before providers were selectable.
    */
   e2bEnabled: z.boolean().optional(),
   slackExtendedScopes: z.boolean().optional(),

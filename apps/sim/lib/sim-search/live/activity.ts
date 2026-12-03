@@ -13,7 +13,6 @@ import {
 import { fingerprint, instantScopePart } from '@/lib/api/cursor-binding'
 import { admitContent } from '@/lib/core/application'
 import { env } from '@/lib/core/config/env'
-import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
 import { createPinnedConnectionPool } from '@/lib/core/security/input-validation.server'
@@ -89,11 +88,6 @@ export interface ListMyActivityInput {
    * surface with a per-call budget rejects by throwing.
    */
   admitReads?: (accounts: number) => Promise<void>
-}
-
-/** Whether `list_my_activity` is rolled out to this organization (the `my-activity` flag). */
-export function isMyActivityEnabled(organizationId: string): Promise<boolean> {
-  return isFeatureEnabled('my-activity', { orgId: organizationId })
 }
 
 /** Why an account's page stopped early when some of its items could not be checked in time. */
@@ -198,17 +192,11 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
   async execute({ principal, input }): Promise<ListMyActivityResult> {
     const userId = requirePrincipalSubjectUserId(principal)
     const { organizationId } = input
-    const [, , enabled] = await Promise.all([
+    await Promise.all([
       /** Live provider results carry no stored provenance; they are projected through `safeContent`. */
       admitContent(principal, []),
       requireOrganizationSearchAvailable(organizationId),
-      isMyActivityEnabled(organizationId),
     ])
-    if (!enabled)
-      throw new OrchestrationError(
-        'forbidden',
-        'Activity listing is not enabled for this organization'
-      )
     const parsed = listMyActivityInputSchema.parse({
       startDate: input.startDate,
       endDate: input.endDate,

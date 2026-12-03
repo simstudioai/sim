@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { open, rename, rm, truncate } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { BROWSER_FILE_TRANSFER_MAX_BYTES } from '@sim/browser-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -21,6 +22,7 @@ function appSession(fetch: (url: string, init: RequestInit) => Promise<Response>
 beforeEach(() => {
   temp = mkdtempSync(join(tmpdir(), 'sim-file-transfer-'))
   vi.mocked(app.getPath).mockReturnValue(temp)
+  vi.mocked(app.getAppPath).mockReturnValue(fileURLToPath(new URL('../../..', import.meta.url)))
 })
 
 afterEach(async () => {

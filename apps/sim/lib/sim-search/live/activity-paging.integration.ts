@@ -13,8 +13,6 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
 import type { LiveAccount, NativeActivityInput, NativeDocument } from '@/lib/sim-search/live/types'
 
-vi.hoisted(() => vi.stubEnv('MY_ACTIVITY', 'true'))
-
 interface FakeItem {
   id: string
   at: string

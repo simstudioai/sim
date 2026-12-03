@@ -3,6 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { observeSandboxExecution } from '@/lib/execution/remote-sandbox/observer'
+import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
 import {
   SIM_TOOL_EXECUTION_HEARTBEAT_MS,
   SimToolExecutionLeaseLostError,
@@ -164,7 +165,10 @@ export async function withToolExecutionLifetime<T>(
       claimProcess: async (process) => {
         leaseAbort.signal.throwIfAborted()
         if (!owner) throw new Error('Sandbox command requires an admitted tool execution')
-        await recordSimSandboxProcess({ ...owner, process }).catch(() => {
+        // Every sandbox comes from the provider selected for this process, so it launched this
+        // command; the receipt names it so recovery reaches the same provider after a switch.
+        const receipt = { ...process, providerId: process.providerId ?? resolveProvider().id }
+        await recordSimSandboxProcess({ ...owner, process: receipt }).catch(() => {
           throw new Error('Sandbox command could not start because its ownership is unavailable')
         })
         recordedProcesses.add(process.id)

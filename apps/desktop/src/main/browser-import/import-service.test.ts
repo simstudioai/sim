@@ -57,7 +57,13 @@ function cookie(name = 'session'): ImportableCookie {
 }
 
 function read(overrides: Partial<ReadCookiesResult> = {}): ReadCookiesResult {
-  return { cookies: [cookie()], skipped: emptySkipCounts(), rowsSeen: 1, ...overrides }
+  return {
+    cookies: [cookie()],
+    skipped: emptySkipCounts(),
+    rowsSeen: 1,
+    newestChange: 0n,
+    ...overrides,
+  }
 }
 
 function readPasswords(overrides: Partial<ReadPasswordsResult> = {}): ReadPasswordsResult {
@@ -138,6 +144,7 @@ describe('listImportableProfiles', () => {
         browserId: 'chrome',
         browserLabel: 'Chrome',
         profileLabel: 'Person 1',
+        opensChosenProfile: true,
       },
       {
         id: 'arc:Profile 2',
@@ -145,6 +152,7 @@ describe('listImportableProfiles', () => {
         browserId: 'arc',
         browserLabel: 'Arc',
         profileLabel: 'Work',
+        opensChosenProfile: false,
       },
     ])
   })
@@ -215,6 +223,14 @@ describe('importChromeCookies', () => {
     })
     await expect(importChromeCookies(undefined, deps)).resolves.toMatchObject({
       error: 'profile-unreadable',
+    })
+  })
+  it('reports cookies the built-in browser refused as nothing usable, not as an empty profile', async () => {
+    const deps = createDeps({ writeCookies: async () => ({ imported: 0, failed: 1 }) })
+    await expect(importChromeCookies(undefined, deps)).resolves.toEqual({
+      cookiesImported: 0,
+      cookiesSkipped: 1,
+      error: 'nothing-imported',
     })
   })
 })
@@ -569,25 +585,5 @@ describe('remembering the sites an import brought over', () => {
     await importChromePasswords(undefined, 'keep-existing', deps)
 
     expect(readSites).toHaveBeenCalledWith('/chrome/Default/History', new Set(['example.com']))
-  })
-})
-
-describe('importChromeCookies with a site scope', () => {
-  it('reads only the scoped site from the chosen profile', async () => {
-    const readCookies = vi.fn<ImportServiceDeps['readCookies']>(async () => read())
-    const scope = { domain: 'amazon.com', exact: false }
-
-    await expect(
-      importChromeCookies('arc:Profile 2', createDeps({ readCookies }), scope)
-    ).resolves.toEqual({ cookiesImported: 1, cookiesSkipped: 0 })
-    expect(readCookies).toHaveBeenCalledWith('/arc/Profile 2/Cookies', expect.any(Buffer), scope)
-  })
-
-  it('reports nothing found, not a failure, when the profile has no sign-in for the site', async () => {
-    const deps = createDeps({ readCookies: async () => read({ cookies: [], rowsSeen: 0 }) })
-
-    await expect(
-      importChromeCookies('chrome:Default', deps, { domain: 'example.com', exact: false })
-    ).resolves.toEqual({ cookiesImported: 0, cookiesSkipped: 0 })
   })
 })

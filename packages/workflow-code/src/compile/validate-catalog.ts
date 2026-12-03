@@ -79,23 +79,24 @@ export function hiddenReason(
  * (`W_REQUIRED_MISSING`). `values` are the block's compiled params, which already hold each
  * omitted field's editor default (`catalog/defaults.ts` `editorDefaults`, the one source of what
  * an omitted param means), so an omitted Slack `destinationType` reads as the `'channel'` the
- * canvas writes. A field counts when no member holds a value and some member is certainly visible
- * and certainly required under those values: a provider's credential fields never count for a
- * model of another provider, and the half of a channel/DM switch the block does not use never
- * counts, nor does a basic-only field of a block in advanced mode (`basicOnlyHidden`), which never
- * runs. The server's lint, which runs the registry's own conditions, still reports what this
- * static check cannot decide.
+ * canvas writes. A field counts when no member holds a value (`holdsValue`: written, and not the
+ * `''` the runtime also reads as missing) and some member is certainly visible and certainly
+ * required under those values: a provider's credential fields never count for a model of another
+ * provider, and the half of a channel/DM switch the block does not use never counts, nor does a
+ * basic-only field of a block in advanced mode (`basicOnlyHidden`), which never runs. The server's
+ * lint, which runs the registry's own conditions, still reports what this static check cannot
+ * decide.
  */
 export function missingRequiredFields(
   index: FieldIndex,
   values: ReadonlyMap<string, Value>,
-  isWritten: (subBlockId: SubBlockId) => boolean,
+  holdsValue: (subBlockId: SubBlockId) => boolean,
   advancedMode: boolean
 ): CatalogField[] {
   const missing: CatalogField[] = []
   for (const field of index.fields.values()) {
     const members = field.kind === 'single' ? [field.sub] : field.members
-    if (members.some((sub) => isWritten(sub.id))) continue
+    if (members.some((sub) => holdsValue(sub.id))) continue
     const lookup = paramLookup(values)
     const declared = members.flatMap((sub) => index.declarations.get(sub.id) ?? [sub])
     if (

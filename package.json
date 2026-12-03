@@ -109,6 +109,8 @@
     "generate:sdk-fixture-catalog": "bun run apps/sim/scripts/generate-sdk-fixture-catalog.ts",
     "check:sdk-fixture-catalog": "bun run apps/sim/scripts/generate-sdk-fixture-catalog.ts --check",
     "check:sdk-names-frozen": "bun run scripts/check-sdk-names-frozen.ts",
+    "generate:sandbox-dockerfiles": "bun run apps/sim/scripts/generate-sandbox-dockerfiles.ts",
+    "check:sandbox-dockerfiles": "bun run apps/sim/scripts/generate-sandbox-dockerfiles.ts --check",
     "generate:docs": "bun run scripts/generate-docs.ts",
     "check:docs": "bun run scripts/generate-docs.ts --check",
     "generate:deployment-config": "bun run scripts/generate-deployment-config.ts",

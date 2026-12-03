@@ -451,7 +451,12 @@ describe('executeToolForCaller', () => {
         resourceType: 'tool',
         resourceId: 'slack_message',
         resourceName: 'Slack Send Message',
-        metadata: { toolId: 'slack_message', status: 'succeeded', credentialId: 'credential-1' },
+        metadata: {
+          toolId: 'slack_message',
+          status: 'succeeded',
+          effect: 'write',
+          credentialId: 'credential-1',
+        },
       })
       expect(JSON.stringify(entry)).not.toContain('secret plan')
     })
@@ -473,11 +478,18 @@ describe('executeToolForCaller', () => {
       expect(JSON.stringify(entry)).not.toContain(error)
     })
 
-    it('leaves reads to the credential trail', async () => {
-      await run({ input: { url: 'https://example.com' } })
+    it('records a read as a read, without copying its input', async () => {
+      await run({ input: { url: 'https://example.com/private-report' } })
 
-      expect(mocks.executeRegistryTool).toHaveBeenCalled()
-      expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
+      expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
+      const entry = auditMockFns.mockRecordAudit.mock.calls[0][0]
+      expect(entry).toMatchObject({
+        action: 'tool.executed',
+        resourceId: 'firecrawl_scrape',
+        description: 'Ran Firecrawl Scrape',
+        metadata: { toolId: 'firecrawl_scrape', status: 'succeeded', effect: 'read' },
+      })
+      expect(JSON.stringify(entry)).not.toContain('private-report')
     })
 
     it('records nothing for a call refused before it dispatched', async () => {

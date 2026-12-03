@@ -78,6 +78,7 @@ describe('Search MCP protocol', () => {
         'chat',
         'list_my_chat_history',
         'search_experts',
+        'list_my_activity',
       ])
       const searchSchema = tools.find((tool) => tool.name === 'search')?.inputSchema
       const readSchema = tools.find((tool) => tool.name === 'read_document')?.inputSchema

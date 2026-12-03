@@ -27,6 +27,21 @@ describe('tool binding authoring contract', () => {
     ).toContain('read-only')
   })
 
+  it('accepts the labels the picker derives from a binding, and no other label', () => {
+    const child = { type: 'workflow_input', params: { workflowId: 'wf-1' } }
+    const picked = [
+      { ...child, title: 'Workflow', toolId: 'workflow_executor' },
+      { ...mcp, title: 'search_docs', toolId: 'mcp-server-1-search_docs' },
+    ]
+    expect(validateToolBindingAuthoring('agent', picked)).toBeUndefined()
+    expect(validateToolBindingAuthoring('agent', [{ ...child, title: 'Billing' }])).toContain(
+      'read-only'
+    )
+    expect(validateToolBindingAuthoring('agent', [{ ...mcp, title: 'delete_all' }])).toContain(
+      'read-only'
+    )
+  })
+
   it('does not grant an existing label to a different operation or an extra binding', () => {
     const saved = [{ ...integration, title: 'Old UI label' }]
     expect(

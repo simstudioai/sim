@@ -1,5 +1,9 @@
 import { dbFor } from '@sim/db'
-import { organizationMemberActivityDaily, organizationSearchMcpInvocation } from '@sim/db/schema'
+import {
+  organizationMemberActivityDaily,
+  organizationSearchIntegrationDaily,
+  organizationSearchMcpInvocation,
+} from '@sim/db/schema'
 import { getPostgresCancellationReason } from '@sim/utils/errors'
 import { type SQL, sql } from 'drizzle-orm'
 
@@ -7,8 +11,8 @@ const cleanupDb = dbFor('cleanup')
 
 /**
  * Adoption history is kept 400 days, so a year compares with the same weeks of the year before.
- * Daily counts and Search MCP call metadata share it, so no period can show Search MCP use whose
- * breakdown has already been swept.
+ * Daily counts, Search integration counts and Search MCP call metadata share it, so no period can
+ * show Search use whose breakdown has already been swept.
  */
 export const ADOPTION_HISTORY_RETENTION_DAYS = 400
 
@@ -16,9 +20,9 @@ const DAY_MS = 86_400_000
 const DELETE_BATCH = 5_000
 /**
  * Each table's share of the cron's 60-second request timeout, so a backlog in one never starves
- * the other. A batch cannot outlast its table's remaining share.
+ * the others. A batch cannot outlast its table's remaining share.
  */
-const TABLE_BUDGET_MS = 20_000
+const TABLE_BUDGET_MS = 15_000
 
 /** Runs a `LIMIT DELETE_BATCH` delete until it comes up short or the table's budget is spent. */
 async function drain(statement: SQL): Promise<{ deleted: number; finished: boolean }> {
@@ -45,8 +49,8 @@ async function drain(statement: SQL): Promise<{ deleted: number; finished: boole
 
 /**
  * Removes adoption history older than {@link ADOPTION_HISTORY_RETENTION_DAYS}: daily member
- * activity and Search MCP invocations. Batched by age index and time-boxed per table, so a
- * backlog drains over several runs without one long transaction.
+ * activity, daily Search integration counts and Search MCP invocations. Batched by age index and
+ * time-boxed per table, so a backlog drains over several runs without one long transaction.
  */
 export async function sweepActivityHistory(now = new Date()) {
   const cutoff = new Date(now.getTime() - ADOPTION_HISTORY_RETENTION_DAYS * DAY_MS)
@@ -65,6 +69,19 @@ export async function sweepActivityHistory(now = new Date()) {
       WHERE d.organization_id = old.organization_id AND d.day = old.day
         AND d.surface = old.surface AND d.user_id = old.user_id`
   )
+  const searchIntegrationDays = await drain(
+    sql`
+      DELETE FROM ${organizationSearchIntegrationDaily} AS d
+      USING (
+        SELECT organization_id, day, surface, connector_type, user_id
+        FROM ${organizationSearchIntegrationDaily}
+        WHERE day < ${dayCutoff}::date
+        LIMIT ${DELETE_BATCH}
+      ) AS old
+      WHERE d.organization_id = old.organization_id AND d.day = old.day
+        AND d.surface = old.surface AND d.connector_type = old.connector_type
+        AND d.user_id = old.user_id`
+  )
   const searchMcpInvocations = await drain(
     sql`
       DELETE FROM ${organizationSearchMcpInvocation}
@@ -76,7 +93,11 @@ export async function sweepActivityHistory(now = new Date()) {
   )
   return {
     memberActivityDays: memberActivityDays.deleted,
+    searchIntegrationDays: searchIntegrationDays.deleted,
     searchMcpInvocations: searchMcpInvocations.deleted,
-    finished: memberActivityDays.finished && searchMcpInvocations.finished,
+    finished:
+      memberActivityDays.finished &&
+      searchIntegrationDays.finished &&
+      searchMcpInvocations.finished,
   }
 }

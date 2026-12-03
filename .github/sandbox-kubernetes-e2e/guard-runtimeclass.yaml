@@ -1,0 +1,8 @@
+# A shared-kernel RuntimeClass the provider's isolation guard must refuse. The
+# chart never creates a runc or crun class, so the live suite's guard check
+# brings its own.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: sim-e2e-runc
+handler: runc

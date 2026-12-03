@@ -1794,8 +1794,12 @@ function checkFields(ctx: CompileContext, index: FieldIndex, state: BlockState):
       )
     }
   }
-  const isWritten = (id: SubBlockId) => Object.hasOwn(params, id)
-  for (const field of missingRequiredFields(index, values, isWritten, state.meta.advancedMode)) {
+  // A written `''` is missing to the runtime too (`collectBlockFieldIssues`).
+  const holdsValue = (id: SubBlockId) => {
+    const param = getOwn(params, id)
+    return param !== undefined && !(param.kind === 'value' && param.value === '')
+  }
+  for (const field of missingRequiredFields(index, values, holdsValue, state.meta.advancedMode)) {
     if (state.explained.has(field.name)) continue
     const todo = state.todos.get(field.name)
     ctx.reporter.report(

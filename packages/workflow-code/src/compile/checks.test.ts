@@ -1185,6 +1185,11 @@ describe('hints that name the fix', () => {
     })
     expect(findings(result, 'W_REQUIRED_MISSING').map((d) => d.param)).toEqual(['url'])
   })
+
+  it("reports a required param written as '' as missing, as the runtime does", () => {
+    const result = run([START, "const a = api('A', { url: '' })"].join('\n'))
+    expect(findings(result, 'W_REQUIRED_MISSING').map((d) => d.param)).toEqual(['url'])
+  })
 })
 
 describe('an options object passed to .to()', () => {

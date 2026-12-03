@@ -10,6 +10,10 @@ import {
   organizationAuthorizationMockFns,
 } from '@sim/testing/mocks/organization-authorization.mock'
 import {
+  remoteSandboxProviderMock,
+  remoteSandboxProviderMockFns,
+} from '@sim/testing/mocks/remote-sandbox-provider.mock'
+import {
   workspaceAuthorizationMock,
   workspaceAuthorizationMockFns,
 } from '@sim/testing/mocks/workspace-authorization.mock'
@@ -52,7 +56,7 @@ const {
 vi.mock('@/lib/mothership/async-runs/repository', () => mothershipAsyncRunsMock)
 vi.mock('@/lib/execution/cancellation', () => ({ markExecutionCancelled: mockCancelWorkflow }))
 vi.mock('@/lib/execution/manual-cancellation', () => ({ abortManualExecution: mockAbortWorkflow }))
-vi.mock('@/lib/execution/remote-sandbox/e2b', () => ({ stopE2BSessionProcess: mockStopProcess }))
+vi.mock('@/lib/execution/remote-sandbox/provider', () => remoteSandboxProviderMock)
 vi.mock('@/lib/mothership/request/session', () => ({
   abortActiveStream: mockAbortActiveStream,
   waitForPendingChatStream: mockWaitForPendingChatStream,
@@ -122,6 +126,10 @@ describe('POST /api/mothership/chat/abort', () => {
     mockCancelWorkflow.mockResolvedValue({ durablyRecorded: true, reason: 'recorded' })
     mockAbortWorkflow.mockReturnValue(false)
     mockStopProcess.mockResolvedValue(undefined)
+    remoteSandboxProviderMockFns.mockGetSandboxProvider.mockImplementation((id: string) => ({
+      id,
+      stopSessionProcess: mockStopProcess,
+    }))
     mockSettleProcess.mockResolvedValue(undefined)
   })
 

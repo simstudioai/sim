@@ -106,7 +106,9 @@ function encodeTool(
     const { shape } = toolParamDeclaration(context.catalog, tool.type, key)
     setOwn(params, key, encodeToolParam(unliftValue(value, context, location), shape))
   }
-  stored.params = params
+  // The picker writes a saved custom tool as its id alone, with no params.
+  const savedCustomTool = tool.customTool?.ref !== undefined && !tool.customTool.snapshot
+  if (!(savedCustomTool && Object.keys(params).length === 0)) stored.params = params
   const binding = tool.toolId === undefined ? mcpBinding(tool.type, params) : null
   // Canonicalize drops the toolId the binding derives, since it embeds the server's id.
   if (binding) stored.toolId = mcpToolId(binding.serverId, binding.toolName)

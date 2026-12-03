@@ -48,12 +48,12 @@ import {
   getRegistrationMode,
   isAccessControlEnabled,
   isAuditLogsEnabled,
-  isE2bEnabled,
   isEmailPasswordAuthEnabled,
   isEmailSignupAllowed,
   isInboxEnabled,
   isInvitationsDisabled,
   isOrganizationsEnabled,
+  isPiCloudEnabled,
   isPublicApiDisabled,
   isSandboxesEnabled,
   isSelfServeRegistrationClosed,
@@ -88,7 +88,7 @@ describe('browser registration flags', () => {
 
 describe('browser deployment switches', () => {
   it('take the projected server answer over the browser environment', () => {
-    expect(isE2bEnabled).toBe(true)
+    expect(isPiCloudEnabled).toBe(true)
     expect(isSlackExtendedScopesEnabled).toBe(true)
     expect(isInvitationsDisabled).toBe(true)
   })

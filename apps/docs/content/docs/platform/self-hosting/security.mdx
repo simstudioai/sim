@@ -19,6 +19,7 @@ Review access, secrets, networking, and code execution before exposing a self-ho
 - `DISABLE_AUTH` **not** set
 - NetworkPolicy enabled and `ingressFrom` scoped to the ingress controller
 - Namespace labelled `pod-security.kubernetes.io/enforce=restricted`, with the GPU device-plugin exception reviewed if GPU Ollama is enabled
+- With Kubernetes sandboxes, an isolating RuntimeClass configured (not `allowUnisolated`) and a CNI that enforces NetworkPolicy
 - Object storage buckets private, with CORS limited to your Sim origin
 - Database reachable only from the deployment — on Compose, no host `ports:` mapping on the `db` service, or one bound to `127.0.0.1` — with a generated `POSTGRES_PASSWORD`
 - TLS enforced (`sslMode: require`) on an externally managed database, or on the bundled one once you have configured it for TLS — the shipped Compose database does not enable it
@@ -167,6 +168,8 @@ Chart workloads set `runAsNonRoot`, drop Linux capabilities, disable privilege e
 kubectl label namespace simstudio pod-security.kubernetes.io/enforce=restricted
 ```
 
+The Kubernetes sandbox namespace is the other exception, by design: the chart labels it `enforce=baseline`, because the sandbox agent runs as root and adds capabilities that `restricted` forbids. A microVM or gVisor runtime is what contains it; see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#install-with-helm).
+
 `readOnlyRootFilesystem` is not set by default: Postgres and Ollama need a writable root, and the app container writes to Next.js's `.next/cache`. It is viable on the genuinely stateless services — set `realtime.securityContext`, `pii.securityContext`, or `copilot.server.securityContext` (the copilot keys nest one level deeper) to `readOnlyRootFilesystem: true`, and mount an `emptyDir` at `/tmp` via the matching `extraVolumes` / `extraVolumeMounts`.
 
 ## Where user code runs
@@ -178,6 +181,7 @@ Workflows can execute user-authored JavaScript and Python. Know which sandbox yo
 | **isolated-vm** (default) | none | V8 isolate in a Node child worker inside the app container. The worker shares the container's network namespace and OS/filesystem context. JavaScript only. |
 | **E2B** | `E2B_ENABLED=true`, `E2B_API_KEY`, `E2B_FUNCTION_TEMPLATE_ID`, `E2B_FUNCTION_TEMPLATE_GENERATION` | Remote sandbox per execution; requires outbound access to E2B. Review the provider's isolation and network configuration. |
 | **Daytona** | `SANDBOX_PROVIDER=daytona`, `DAYTONA_API_KEY`, `DAYTONA_FUNCTION_SNAPSHOT_ID` | Remote sandbox per execution. |
+| **Kubernetes** | `sandbox.kubernetes.enabled: true` and a `runtimeClass.preset` in the Helm chart (`SANDBOX_PROVIDER=kubernetes`, `SANDBOX_K8S_RUNTIME_CLASS`) | Pod per sandbox in a dedicated namespace on your cluster, under a microVM or gVisor RuntimeClass (EKS Nitro Sandboxes, GKE Sandbox, AKS Pod Sandboxing, or self-managed). Shared-kernel `runc` is refused unless `SANDBOX_K8S_ALLOW_UNISOLATED=true`. Default-deny ingress, egress to the public internet only, no ServiceAccount token. See [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party). |
 
 Python, Shell, JavaScript with external imports, and tooling-dependent blocks
 require a remote sandbox provider and, on a billing-disabled self-host, the sandbox
@@ -195,7 +199,7 @@ no remote provider is configured.
   Without valid provider credentials and the required Function image, code that needs a remote sandbox fails with a configuration error. Verify readiness before enabling its browser controls.
 </Callout>
 
-The Function block's Sandbox selector, Shell, and **Settings → Sandboxes** follow the server's own readiness check; no browser variable is involved. The E2B-backed Pi block modes appear when `E2B_ENABLED` is set. Revealing them is not enough to make them run — Pi executes on its own image, pinned with `E2B_PI_TEMPLATE_ID` or `DAYTONA_PI_SNAPSHOT_ID`, and fails closed without it. See [Sandboxes](/platform/self-hosting/sandboxes) for the base-image build and promotion procedure.
+The Function block's Sandbox selector, Shell, and **Settings → Sandboxes** follow the server's own readiness check; no browser variable is involved. The Pi block's cloud modes appear when the selected sandbox provider is enabled and has its Pi image configured (`DAYTONA_PI_SNAPSHOT_ID` on Daytona). On E2B, `E2B_ENABLED` alone still reveals them, but revealing them is not enough to make them run — Pi executes on its own image, pinned with `E2B_PI_TEMPLATE_ID`, and fails closed without it. See [Sandboxes](/platform/self-hosting/sandboxes) for the base-image build and promotion procedure.
 
 <Callout type="warn">
   With the default local sandbox, treat everyone who can author a workflow as someone running code in your app container's security context. If your Sim instance is open to a wide or partly-trusted audience, use a remote sandbox provider and enable the NetworkPolicy egress restrictions.

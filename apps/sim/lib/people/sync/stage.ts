@@ -76,6 +76,7 @@ export async function stageUsers(
       proposedId: generateId(),
       email: usable ? email : email.slice(0, MAX_EMAIL_LENGTH) || null,
       login: person.login?.trim() || null,
+      employeeNumber: person.employeeNumber?.trim() || null,
       issue: !usable
         ? ('invalid_email' as const)
         : cleared.length

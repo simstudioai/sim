@@ -453,6 +453,8 @@ class McpService {
       throw new Error('OAuth MCP server requires both userId and workspaceId')
     }
     const workspaceId = config.workspaceId
+    const serverUrl = config.url
+    if (!serverUrl) throw new Error('OAuth MCP server requires a URL')
 
     const loadProvider = async () => {
       const row = await getOrCreateOauthRow({
@@ -464,7 +466,7 @@ class McpService {
         throw new McpOauthAuthorizationRequiredError(config.id, config.name)
       }
       const preregistered = await loadPreregisteredClient(config.id)
-      return new SimMcpOauthProvider({ row, preregistered, preserveGrant })
+      return new SimMcpOauthProvider({ row, serverUrl, preregistered, preserveGrant })
     }
     const client = new McpClient({
       config,

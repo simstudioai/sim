@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { createSmoothBottomChase } from '@/lib/core/utils/smooth-bottom-chase'
+import {
+  createSmoothBottomChase,
+  type SmoothBottomChaseHandle,
+} from '@/lib/core/utils/smooth-bottom-chase'
 
-/** Tolerance for keeping stickiness during programmatic auto-scroll. */
+/**
+ * Tolerance for keeping stickiness during programmatic auto-scroll, and how close to the
+ * bottom still counts as showing the latest content.
+ */
 const STICK_THRESHOLD = 30
 /** User must scroll back to within this distance to re-engage auto-scroll. */
 const REATTACH_THRESHOLD = 5
@@ -31,6 +37,13 @@ const SCROLL_UP_KEYS = new Set(['ArrowUp', 'PageUp', 'Home'])
  * append only after the abort round-trips.
  */
 const POST_STOP_SETTLE_WINDOW = 800
+/** How often a settle window that is still gliding at its end checks again for the park. */
+const SETTLE_PARK_RECHECK = 100
+
+function distanceFromBottom(el: HTMLElement): number {
+  return el.scrollHeight - el.scrollTop - el.clientHeight
+}
+
 /**
  * Manages sticky auto-scroll for a streaming chat container.
  *
@@ -41,7 +54,9 @@ const POST_STOP_SETTLE_WINDOW = 800
  * current scroll position, so a user who scrolled up beforehand stays put.
  *
  * Yields scroll ownership while paused, including between streams.
- * Returns `ref`, the callback ref for the scroll container, and `release`.
+ * Returns `ref`, the callback ref for the scroll container, with `release` and `follow`
+ * to hand following off and back, and `isAtLatest` to read whether the latest content
+ * is in view.
  */
 export function useAutoScroll(isStreaming: boolean, paused = false) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -62,6 +77,8 @@ export function useAutoScroll(isStreaming: boolean, paused = false) {
    * so a keypress near a stream's end can't carry into the next session.
    */
   const lastUserGestureAtRef = useRef(Number.NEGATIVE_INFINITY)
+  /** The streaming session's chase, kept until its settle window ends and it parks; null between. */
+  const chaseRef = useRef<SmoothBottomChaseHandle | null>(null)
 
   const callbackRef = useCallback((el: HTMLDivElement | null) => {
     containerRef.current = el
@@ -74,7 +91,6 @@ export function useAutoScroll(isStreaming: boolean, paused = false) {
    * on unmount.
    */
   const settleCleanupRef = useRef<(() => void) | null>(null)
-  useEffect(() => () => settleCleanupRef.current?.(), [])
 
   useEffect(() => {
     if (paused) {
@@ -109,9 +125,9 @@ export function useAutoScroll(isStreaming: boolean, paused = false) {
       },
       () => stickyRef.current
     )
+    chaseRef.current = chase
 
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
-    const isNearBottom = distanceFromBottom <= STICK_THRESHOLD
+    const isNearBottom = distanceFromBottom(el) <= STICK_THRESHOLD
     stickyRef.current = isNearBottom
     userDetachedRef.current = !isNearBottom
     prevScrollTopRef.current = el.scrollTop
@@ -164,15 +180,15 @@ export function useAutoScroll(isStreaming: boolean, paused = false) {
      * re-stick on its own scroll event.
      */
     const onScroll = () => {
-      const { scrollTop, scrollHeight, clientHeight } = el
-      const distanceFromBottom = scrollHeight - scrollTop - clientHeight
+      const { scrollTop, scrollHeight } = el
+      const distance = distanceFromBottom(el)
       const threshold = userDetachedRef.current ? REATTACH_THRESHOLD : STICK_THRESHOLD
       const userDriven =
         pointerDownRef.current ||
         performance.now() - lastUserGestureAtRef.current < USER_GESTURE_WINDOW
       const movedDown = scrollTop > prevScrollTopRef.current
 
-      if (distanceFromBottom <= threshold && (!userDetachedRef.current || movedDown)) {
+      if (distance <= threshold && (!userDetachedRef.current || movedDown)) {
         stickyRef.current = true
         userDetachedRef.current = false
       } else if (
@@ -247,17 +263,32 @@ export function useAutoScroll(isStreaming: boolean, paused = false) {
         el.removeEventListener('wheel', cancelOnGesture)
         el.removeEventListener('touchmove', cancelOnGesture)
       }
-      const guardTimeout = setTimeout(() => {
+      const endSettle = () => {
         removeGestureGuard()
+        if (chaseRef.current === chase) chaseRef.current = null
+      }
+      // A glide can outlast the window when frames were starved, such as a tab coming
+      // back to a reply that finished in the background; the guard stays until it parks.
+      const endSettleOnceParked = () => {
+        if (chase.isActive()) {
+          guardTimeout = setTimeout(endSettleOnceParked, SETTLE_PARK_RECHECK)
+          return
+        }
+        endSettle()
         settleCleanupRef.current = null
-      }, POST_STOP_SETTLE_WINDOW + 100)
+      }
+      let guardTimeout = setTimeout(endSettleOnceParked, POST_STOP_SETTLE_WINDOW + 100)
       settleCleanupRef.current = () => {
         chase.cancel()
         clearTimeout(guardTimeout)
-        removeGestureGuard()
+        endSettle()
       }
     }
   }, [isStreaming, paused])
+
+  // Declared after the streaming effect: unmount runs cleanups in declaration order, so this
+  // also cancels the settle that effect's teardown schedules on its way out.
+  useEffect(() => () => settleCleanupRef.current?.(), [])
 
   /**
    * Stops following for a scroll the user asked for that no gesture announces, such as
@@ -268,5 +299,30 @@ export function useAutoScroll(isStreaming: boolean, paused = false) {
     userDetachedRef.current = true
   }, [])
 
-  return { ref: callbackRef, release }
+  /**
+   * Resumes following after the user asked for the latest content, such as from a jump
+   * button whose own scroll may land before the last streamed growth does. Paused
+   * ownership still wins: a stream starting after the pause re-seeds from the position.
+   */
+  const follow = useCallback(() => {
+    stickyRef.current = true
+    userDetachedRef.current = false
+    chaseRef.current?.kick()
+  }, [])
+
+  /**
+   * Whether the latest content is in view: the container sits within
+   * {@link STICK_THRESHOLD} of its bottom, or following is gliding it there behind
+   * streamed growth. Read it after the frame's scroll writes, not inside a scroll
+   * listener, since the gestures that stop following reach their own listeners in an
+   * order the caller does not control.
+   */
+  const isAtLatest = useCallback(() => {
+    const el = containerRef.current
+    if (!el) return true
+    if (stickyRef.current && chaseRef.current?.isActive()) return true
+    return distanceFromBottom(el) <= STICK_THRESHOLD
+  }, [])
+
+  return { ref: callbackRef, release, follow, isAtLatest }
 }

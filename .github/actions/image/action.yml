@@ -17,14 +17,29 @@ inputs:
     description: Target platforms, e.g. linux/amd64.
     required: true
   tags:
-    description: Comma-separated list of tags to push.
+    description: Comma-separated list of tags to push (or to load, when push is off).
     required: true
+  push:
+    description: Push the tags to their registries. 'false' builds without publishing, for validation.
+    required: false
+    default: 'true'
+  load:
+    description: Load the built image into the runner's Docker daemon, so later steps can run it.
+    required: false
+    default: 'false'
   build-args:
     description: Newline-separated Docker build arguments.
     required: false
     default: ''
   target:
     description: Dockerfile stage to build. Empty builds the final stage.
+    required: false
+    default: ''
+  cache-key-suffix:
+    description: >-
+      Appended to the Blacksmith layer cache key, so a caller that must not share
+      the deploy pipeline's sticky disk (a pull request build) gets its own. Empty
+      keeps the shared key.
     required: false
     default: ''
   max-cache-size-mb:
@@ -58,7 +73,8 @@ runs:
       env:
         FILE: ${{ inputs.file }}
         PLATFORMS: ${{ inputs.platforms }}
-      run: echo "value=${GITHUB_REPOSITORY##*/}/${FILE#./}/${PLATFORMS//\//-}" >> "$GITHUB_OUTPUT"
+        SUFFIX: ${{ inputs.cache-key-suffix }}
+      run: echo "value=${GITHUB_REPOSITORY##*/}/${FILE#./}/${PLATFORMS//\//-}${SUFFIX}" >> "$GITHUB_OUTPUT"
 
     # This action does NOT bound the disk — see the prune step below. BuildKit's
     # own GC is time-based only (layers unused for 8 days), and these disks are
@@ -78,7 +94,8 @@ runs:
         context: ${{ inputs.context }}
         file: ${{ inputs.file }}
         platforms: ${{ inputs.platforms }}
-        push: true
+        push: ${{ inputs.push }}
+        load: ${{ inputs.load }}
         tags: ${{ inputs.tags }}
         build-args: ${{ inputs.build-args }}
         target: ${{ inputs.target }}
@@ -185,7 +202,8 @@ runs:
         context: ${{ inputs.context }}
         file: ${{ inputs.file }}
         platforms: ${{ inputs.platforms }}
-        push: true
+        push: ${{ inputs.push }}
+        load: ${{ inputs.load }}
         tags: ${{ inputs.tags }}
         build-args: ${{ inputs.build-args }}
         target: ${{ inputs.target }}

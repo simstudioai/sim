@@ -11,11 +11,31 @@ import { z } from 'zod'
 import { PEOPLE_IMPORT_MAX_ROWS } from '@/lib/api/contracts/people'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
+import { managerFinder } from '@/lib/people/manager-reference'
 import { DIRECTORY_TEXT_MAX_LENGTH, PROFILE_TEXT_MAX_LENGTH } from '@/lib/people/validation'
 import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 
-/** One character beyond a valid SCIM resource ID keeps oversized PATCH values unresolved. */
-const UNRESOLVED_MANAGER_LENGTH = 257
+const WHITESPACE = sql.raw(`' ' || chr(9) || chr(10) || chr(13)`)
+
+/**
+ * An employee number trimmed of whitespace, or null when empty or longer than any reference it could
+ * answer. It is never shortened, since a shortened number could match someone else's reference.
+ */
+const employeeNumber = sql<string | null>`(select value
+  from btrim(${scimUser.attributes} #>> '{enterprise,employeeNumber}', ${WHITESPACE}) value
+  where char_length(value) between 1 and ${DIRECTORY_TEXT_MAX_LENGTH})`
+
+/**
+ * A manager reference trimmed of whitespace, cut one character beyond the longest key so an oversized
+ * one still counts as matching nobody without ever matching someone.
+ */
+const managerReference = sql<string | null>`nullif(left(btrim(
+  ${scimUser.attributes} #>> '{enterprise,manager,value}', ${WHITESPACE}), ${DIRECTORY_TEXT_MAX_LENGTH + 1}), '')`
+
+/** The username trimmed of whitespace, or null when longer than any reference it could answer. */
+const login = sql<string | null>`(select value
+  from btrim(${scimUser.userName}, ${WHITESPACE}) value
+  where char_length(value) <= ${DIRECTORY_TEXT_MAX_LENGTH})`
 
 /** A string core attribute SCIM keeps in `extra`, matched by name ignoring case, trimmed and cut to `max`. */
 function extraAttribute(name: string, max: number) {
@@ -59,11 +79,10 @@ function projectedPeople(
       department: sql<
         string | null
       >`rtrim(left(trim(${scimUser.attributes} #>> '{enterprise,department}'),${max}))`,
-      manager: sql<
-        string | null
-      >`left(${scimUser.attributes} #>> '{enterprise,manager,value}',${UNRESOLVED_MANAGER_LENGTH})`,
-      login: sql<string>`left(${scimUser.userName},${DIRECTORY_TEXT_MAX_LENGTH})`,
+      manager: managerReference,
+      login,
       titleUnreadable: memberOnly ? sql<boolean>`false` : extraAttributeUnreadable('title'),
+      employeeNumber,
     })
     .from(scimUser)
     .innerJoin(user, eq(user.id, scimUser.userId))
@@ -75,6 +94,34 @@ function projectedPeople(
         memberOnly
           ? sql`exists(select 1 from ${member} where ${member.userId}=${scimUser.userId} and ${member.organizationId}=${organizationId})`
           : undefined
+      )
+    )
+}
+
+/**
+ * Every active account on the connection a manager reference could name, members or not, so a one-time
+ * import judges a match and an ambiguous one against the same accounts a directory sync does.
+ */
+async function managerCandidates(tx: DbTransaction, connectionId: string, references: string[]) {
+  if (!references.length) return []
+  const named = sql`(select jsonb_array_elements_text(${JSON.stringify(references)}::text::jsonb))`
+  const folded = sql`(select lower(value) from jsonb_array_elements_text(${JSON.stringify(references)}::text::jsonb) value)`
+  return tx
+    .select({
+      externalId: scimUser.id,
+      email: foldedEmail(user.email),
+      login,
+      employeeNumber,
+    })
+    .from(scimUser)
+    .innerJoin(user, eq(user.id, scimUser.userId))
+    .where(
+      and(
+        eq(scimUser.connectionId, connectionId),
+        eq(scimUser.active, true),
+        isNull(user.suspendedAt),
+        sql`(${scimUser.id} in ${named} or ${foldedEmail(user.email)} in ${folded}
+          or lower(${login}) in ${folded} or lower(${employeeNumber}) in ${folded})`
       )
     )
 }
@@ -106,13 +153,22 @@ export async function readProvisionedProfiles(
       'validation',
       'One-time imports support up to 10,000 people. Use Directory sync for a larger directory.'
     )
-  const emails = new Map(profiles.map((profile) => [profile.id, profile.email]))
+  const findManager = managerFinder(
+    await managerCandidates(
+      tx,
+      connection.id,
+      profiles.flatMap((profile) => (profile.manager ? [profile.manager] : []))
+    )
+  )
   const rows = profiles.map((profile) => {
     const row: Record<string, string> = { email: profile.email }
     if (profile.title?.trim()) row.title = profile.title
     if (profile.department?.trim()) row.department = profile.department
-    if (profile.manager)
-      row.managerEmail = emails.get(profile.manager) ?? '(unavailable in this directory)'
+    if (profile.manager) {
+      const manager = findManager(profile.manager)
+      if (manager?.externalId !== profile.id)
+        row.managerEmail = manager?.email || '(unavailable in this directory)'
+    }
     return row
   })
   return {
@@ -158,7 +214,7 @@ export async function stageScimDirectory(
     )
   const source = projectedPeople(tx, organizationId, expectedConnectionId, false)
   const [result] = await tx.execute<{ complete: boolean; total: string }>(sql`
-    WITH source(external_id,email,name,location,title,timezone,department,manager_external_id,login,title_unreadable) AS (${source}),
+    WITH source(external_id,email,name,location,title,timezone,department,manager_external_id,login,title_unreadable,employee_number) AS (${source}),
     zones AS (SELECT lower(name) AS zone_key, min(name) AS zone_name FROM pg_timezone_names GROUP BY 1),
     checked AS (
       SELECT source.*,
@@ -166,11 +222,11 @@ export async function stageScimDirectory(
       FROM source
     ),
     staged AS (
-      INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,login,issue,issue_fields,
-        name,title,department,location,timezone,manager_external_id,reports_complete)
+      INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,login,employee_number,
+        issue,issue_fields,name,title,department,location,timezone,manager_external_id,reports_complete)
       SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,
              CASE WHEN usable THEN email ELSE nullif(left(email,320),'') END,
-             nullif(btrim(login),''),
+             nullif(login,''),employee_number,
              CASE WHEN NOT usable THEN 'invalid_email' WHEN title_unreadable THEN 'field_cleared' END,
              CASE WHEN usable AND title_unreadable THEN ARRAY['title'] END,
              coalesce(nullif(btrim(name),''),nullif(email,''),external_id),nullif(title,''),

@@ -135,6 +135,36 @@ spec:
     - protocol: TCP
       port: 4318
   {{- end }}
+  {{- if .Values.sandbox.kubernetes.enabled }}
+  # Allow egress to sandbox pods' agent port (Kubernetes sandbox provider)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Values.sandbox.kubernetes.namespace.name | quote }}
+    ports:
+    - protocol: TCP
+      port: {{ include "sim.sandbox.agentPort" . }}
+  # Allow egress to the Kubernetes API, which the sandbox provider manages pods through
+  - to:
+    {{- with .Values.sandbox.kubernetes.apiServerEgress.cidrs }}
+    {{- range . }}
+    - ipBlock:
+        cidr: {{ . | quote }}
+    {{- end }}
+    {{- else }}
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
+          - {{ . | quote }}
+          {{- end }}
+    {{- end }}
+    ports:
+    {{- range .Values.sandbox.kubernetes.apiServerEgress.ports }}
+    - protocol: TCP
+      port: {{ . }}
+    {{- end }}
+  {{- end }}
   # Allow DNS resolution
   - to: []
     ports:

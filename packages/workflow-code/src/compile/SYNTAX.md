@@ -89,9 +89,9 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
 - A param not visible under the block's values is `W_FIELD_NOT_APPLICABLE`, naming the value that
   hides it, as is a basic-only field (`mode: 'basic'`, no canonical pair) on a block with
   `advancedMode`, which the serializer never sends: it never runs, so apply keeps the stored value
-  (preserved state) and the written-back source drops the line. A required field left empty (or
-  `todo()`) is `W_REQUIRED_MISSING`. A value whose JSON type differs from the field's is
-  `W_VALUE_KIND`; it is never coerced.
+  (preserved state) and the written-back source drops the line. A required field left empty
+  (omitted, `''`, or `todo()`) is `W_REQUIRED_MISSING`. A value whose JSON type differs from the
+  field's is `W_VALUE_KIND`; it is never coerced.
 
 ### Pair mode
 
@@ -455,7 +455,7 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `E_UNKNOWN_PARAM` | A param the block does not have; the hint has a did-you-mean, or for block meta written there (`retry`, `disabled`, `locked`, `errorPort`) the third argument that takes it. |
 | `E_FIXED_PARAM` | A param the builder already pins. |
 | `W_FIELD_NOT_APPLICABLE` | A param not visible under the block's values, or a basic-only field on a block with `advancedMode`; apply keeps the stored value and the written-back source drops it. |
-| `W_REQUIRED_MISSING` | A required field left empty, including `todo()`; not repeated for a field an `E_UNKNOWN_PARAM` did-you-mean names, or one written with a value that failed to compile. |
+| `W_REQUIRED_MISSING` | A required field left empty, including `''` and `todo()`; not repeated for a field an `E_UNKNOWN_PARAM` did-you-mean names, or one written with a value that failed to compile. |
 | `W_UNKNOWN_OPTION` | A dropdown value none of its options names; `hint` lists them. |
 | `E_UNKNOWN_OPERATION` | An `operation` the block does not offer; `hint` lists them. A retired one the stored block holds is `W_UNKNOWN_OPTION`. |
 | `W_UNKNOWN_MODEL` | A `model` the catalog does not list (kept: custom models are free text). |

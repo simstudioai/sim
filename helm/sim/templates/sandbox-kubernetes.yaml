@@ -1,0 +1,253 @@
+{{- /*
+  Kubernetes sandbox provider: the namespace sandbox pods run in, the app's rights
+  over it, and the boundaries every sandbox pod inherits from it (Pod Security,
+  NetworkPolicy, quota). The app creates the pods themselves at run time.
+*/}}
+{{- if .Values.sandbox.kubernetes.enabled }}
+{{- include "sim.sandbox.validate" . }}
+{{- $sbx := .Values.sandbox.kubernetes }}
+{{- $ns := $sbx.namespace.name }}
+{{- $runtimeClassName := include "sim.sandbox.runtimeClassName" . }}
+{{- if $sbx.namespace.create }}
+---
+{{- /*
+  Pod Security "baseline", not "restricted": the in-sandbox agent runs as root and
+  adds CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, and KILL so it can run user code
+  as uid 1000 and install dependencies. "restricted" forbids both. Baseline still
+  refuses privileged pods, host namespaces, and hostPath; the VM or gVisor runtime
+  is the boundary that contains root.
+*/}}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns | quote }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: baseline
+    pod-security.kubernetes.io/warn-version: latest
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/audit-version: latest
+    {{- with $sbx.namespace.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with $sbx.namespace.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
+---
+{{- /* No pods/exec and no Secrets: the app talks to sandboxes only through the agent port. */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "sim.fullname" . }}-sandbox-manager
+  namespace: {{ $ns | quote }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "watch", "delete", "patch"]
+  {{- /* Read while a pod starts, to fail fast when its node has no runtime for the RuntimeClass. */}}
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "sim.fullname" . }}-sandbox-manager
+  namespace: {{ $ns | quote }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "sim.fullname" . }}-sandbox-manager
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "sim.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace | quote }}
+{{- if $runtimeClassName }}
+---
+{{- /* The app reads its RuntimeClass to refuse one whose handler shares the node kernel. */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ printf "%s-%s-sandbox-runtimeclass" .Release.Namespace (include "sim.fullname" .) }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["node.k8s.io"]
+    resources: ["runtimeclasses"]
+    resourceNames: [{{ $runtimeClassName | quote }}]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ printf "%s-%s-sandbox-runtimeclass" .Release.Namespace (include "sim.fullname" .) }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ printf "%s-%s-sandbox-runtimeclass" .Release.Namespace (include "sim.fullname" .) }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "sim.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace | quote }}
+{{- end }}
+{{- if $sbx.runtimeClass.create }}
+---
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: {{ $runtimeClassName | quote }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+handler: {{ include "sim.sandbox.runtimeClassHandler" . | quote }}
+{{- with $sbx.runtimeClass.overhead }}
+overhead:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with $sbx.runtimeClass.scheduling }}
+scheduling:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+---
+{{- /*
+  Selects every pod in the sandbox namespace: only the Sim app reaches the agent,
+  and egress follows the chosen profile.
+*/}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "sim.fullname" . }}-sandbox
+  namespace: {{ $ns | quote }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Release.Namespace | quote }}
+      podSelector:
+        matchLabels:
+          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+    ports:
+    - protocol: TCP
+      port: {{ include "sim.sandbox.agentPort" . }}
+  egress:
+  {{- /*
+    DNS goes to egress.dns when it names resolvers. Otherwise internet allows port
+    53 to any address, because node-local and Service-IP resolvers sit in ranges
+    that profile blocks; restricted allows only the cluster DNS pods, so port 53
+    never reaches an outside server.
+  */}}
+  - ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+    {{- if $sbx.egress.dns }}
+    to:
+      {{- toYaml $sbx.egress.dns | nindent 4 }}
+    {{- else if eq $sbx.egress.profile "restricted" }}
+    to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    {{- end }}
+  {{- if eq $sbx.egress.profile "internet" }}
+  {{- $blocked := concat $sbx.egress.blockedCidrs $sbx.egress.clusterCidrs }}
+  {{- $blockedV4 := list }}
+  {{- $blockedV6 := list }}
+  {{- range $blocked }}
+  {{- if contains ":" . }}
+  {{- $blockedV6 = append $blockedV6 . }}
+  {{- else }}
+  {{- $blockedV4 = append $blockedV4 . }}
+  {{- end }}
+  {{- end }}
+  # Public internet minus private, cluster, and link-local (cloud metadata) ranges
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        {{- with $blockedV4 }}
+        except:
+          {{- range . }}
+          - {{ . | quote }}
+          {{- end }}
+        {{- end }}
+    - ipBlock:
+        cidr: ::/0
+        {{- with $blockedV6 }}
+        except:
+          {{- range . }}
+          - {{ . | quote }}
+          {{- end }}
+        {{- end }}
+  {{- else }}
+  {{- with $sbx.egress.allowedCidrs }}
+  # Operator allowlist
+  - to:
+    {{- range . }}
+    - ipBlock:
+        cidr: {{ . | quote }}
+    {{- end }}
+  {{- end }}
+  {{- end }}
+  {{- with $sbx.egress.extraRules }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
+{{- if $sbx.quota.enabled }}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: {{ include "sim.fullname" . }}-sandbox
+  namespace: {{ $ns | quote }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+spec:
+  hard:
+    pods: {{ $sbx.quota.pods | toString | quote }}
+    limits.cpu: {{ $sbx.quota.cpu | toString | quote }}
+    limits.memory: {{ $sbx.quota.memory | toString | quote }}
+    limits.ephemeral-storage: {{ $sbx.quota.ephemeralStorage | toString | quote }}
+{{- end }}
+{{- if $sbx.limitRange.enabled }}
+---
+{{- /*
+  The app sizes every container it creates, so this sets no defaults. max refuses
+  a container sized past one sandbox, which the quota alone would admit while room
+  remains; the API server defaults an unsized container's limits to max.
+*/}}
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: {{ include "sim.fullname" . }}-sandbox
+  namespace: {{ $ns | quote }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+spec:
+  limits:
+  - type: Container
+    max:
+      cpu: {{ $sbx.resources.cpu | toString | quote }}
+      memory: {{ $sbx.resources.memory | toString | quote }}
+      ephemeral-storage: {{ $sbx.resources.ephemeralStorage | toString | quote }}
+{{- end }}
+{{- end }}

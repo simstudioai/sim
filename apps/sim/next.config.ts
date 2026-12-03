@@ -82,6 +82,7 @@ const nextConfig: NextConfig = {
     '@e2b/code-interpreter',
     'e2b',
     '@daytona/sdk',
+    '@kubernetes/client-node',
     '@earendil-works/pi-ai',
     '@earendil-works/pi-coding-agent',
     /**

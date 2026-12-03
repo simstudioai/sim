@@ -228,6 +228,7 @@ app:
     BLACKLISTED_PROVIDERS: ""                            # Comma-separated provider IDs to hide from UI (e.g., "openai,anthropic,google")
     BLACKLISTED_MODELS: ""                               # Comma-separated model names/prefixes to hide (e.g., "gpt-4,claude-*")
     ALLOWED_MCP_DOMAINS: ""                              # Comma-separated domains for MCP servers (e.g., "internal.company.com,mcp.example.org"). Empty = all allowed.
+    MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED: ""       # Set to "true" to identify Sim to MCP OAuth servers with a client ID metadata document instead of dynamic registration. Needs an HTTPS app URL reachable from the internet
 
     # Integration/Block Restrictions (leave empty if not restricting)
     ALLOWED_INTEGRATIONS: ""                             # Comma-separated block types to allow (e.g., "slack,github,agent"). Empty = all allowed.
@@ -1201,6 +1202,220 @@ networkPolicy:
   # selector and do not need it.
   allowExternalEgress: false
 
+# Code sandboxes on this cluster: the app runs Python, Shell, imported JavaScript,
+# Pi, and chat code tools in short-lived pods it creates in a dedicated namespace,
+# instead of calling E2B or Daytona. See
+# https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party
+sandbox:
+  kubernetes:
+    # Off by default. The happy path is two values: enabled=true and
+    # runtimeClass.preset for your platform; everything else has a safe default.
+    # Enabling sets SANDBOX_PROVIDER=kubernetes on the app, so do not also set it
+    # in app.env.
+    # The app creates and reaches the pods itself, so leave TRIGGER_DEV_ENABLED
+    # unset: Trigger.dev workers cannot reach them, and Sim reports the provider
+    # misconfigured while it is set.
+    enabled: false
+
+    # Namespace that holds sandbox pods. It must differ from the release namespace:
+    # its Pod Security level, quota, and NetworkPolicies apply to every pod in it.
+    namespace:
+      name: sim-sandboxes
+      # Create it with the Pod Security labels the chart sets. With create=false,
+      # create it yourself and label it pod-security.kubernetes.io/enforce=baseline;
+      # the chart then refuses to render with admissionPolicy.enabled=false, since
+      # nothing it renders would hold the namespace to the sandbox pod shape.
+      create: true
+      labels: {}
+      annotations: {}
+
+    # Isolation runtime for sandbox pods. User code runs as root inside the
+    # sandbox, so it needs a VM or gVisor boundary; the app refuses a RuntimeClass
+    # whose handler is runc, crun, or empty.
+    #   isolated-sandbox  EKS Nitro Sandboxes (Kubernetes 1.36+, provided by EKS)
+    #   gvisor            GKE Sandbox, or a self-managed gVisor install (handler runsc)
+    #   kata              AKS Pod Sandboxing (RuntimeClass kata-vm-isolation, provided by AKS)
+    #   custom            any other VM or gVisor RuntimeClass; set name
+    runtimeClass:
+      preset: ""
+      # Overrides the preset's RuntimeClass name. Required for `custom`.
+      name: ""
+      # Create the RuntimeClass object. Only for self-managed runtimes: EKS, GKE,
+      # and AKS create theirs. The chart never creates a runc or crun RuntimeClass.
+      create: false
+      # Handler for a created RuntimeClass (gvisor defaults to runsc). For an
+      # existing class whose isolating handler Sim does not recognise, name it here
+      # and the app accepts it (it still reads the class's real handler).
+      handler: ""
+      # Scheduling and overhead for a created RuntimeClass.
+      scheduling: {}
+      overhead: {}
+
+    # Run sandboxes without a RuntimeClass, or on a runc/crun one. User code then
+    # shares the node kernel with your other workloads, so a kernel or runtime
+    # escape reaches the node. Only for trusted authors or a throwaway cluster.
+    allowUnisolated: false
+
+    # Sandbox images. With tag and digest empty the app uses the public GHCR images
+    # its version names (apps/sim/lib/execution/remote-sandbox/kubernetes/
+    # images.generated.json at the release tag), so leave them empty unless you
+    # mirror or pin them. mothership (chat code tools) and doc (document
+    # generation) are private images with no default: set them to enable those
+    # kinds, along with imagePullSecret. global.imageRegistry applies to these as
+    # it does to the app images, to the defaults as well (mirror them under the
+    # same paths, e.g. <registry>/simstudioai/sandbox-agent:<tag>). An image's own
+    # registry and repository apply once it sets a tag or digest.
+    images:
+      agent:
+        repository: simstudioai/sandbox-agent
+        tag: ""
+        digest: ""
+      function:
+        repository: simstudioai/sandbox-function
+        tag: ""
+        digest: ""
+      pi:
+        repository: simstudioai/sandbox-pi
+        tag: ""
+        digest: ""
+      mothership:
+        repository: simstudioai/copilot-sandbox-shell
+        tag: ""
+        digest: ""
+      doc:
+        repository: simstudioai/copilot-sandbox-doc
+        tag: ""
+        digest: ""
+
+    # Name of a docker-registry Secret in the sandbox namespace, attached to every
+    # sandbox pod. Create it yourself: the chart does not copy Secrets across namespaces.
+    imagePullSecret: ""
+
+    # Per-sandbox limits; requests are half. They are also the namespace
+    # LimitRange maximum, so no container there can ask for more.
+    resources:
+      cpu: "1"
+      memory: 2Gi
+      ephemeralStorage: 4Gi
+
+    # Scheduling for sandbox pods and the pre-pull DaemonSet, e.g. a dedicated
+    # node pool. A RuntimeClass's own scheduling rules apply on top.
+    nodeSelector: {}
+    tolerations: []
+
+    # Namespace-wide ceiling on concurrent sandboxes. Past it, new sandboxes fail
+    # with a quota error instead of queueing. Keep pods x resources within it.
+    quota:
+      enabled: true
+      pods: 20
+      cpu: "20"
+      memory: 40Gi
+      ephemeralStorage: 80Gi
+
+    limitRange:
+      enabled: true
+
+    # A ValidatingAdmissionPolicy on the sandbox namespace that admits only pods
+    # shaped like the app's own: under the sandbox RuntimeClass (unless
+    # allowUnisolated with no RuntimeClass), automountServiceAccountToken: false,
+    # emptyDir volumes only, no host network, PID, or IPC, no sysctls, and in every
+    # container no privilege or privilege escalation, no capabilities beyond the
+    # six the agent adds, no hostPort, the Default procMount, and the
+    # RuntimeDefault seccomp profile (an unset profile is Unconfined on most
+    # clusters). It holds whether or not Pod Security covers the namespace.
+    # Needs Kubernetes 1.30+ (admissionregistration.k8s.io/v1); disable it on
+    # older clusters, which then need namespace.create=true.
+    admissionPolicy:
+      enabled: true
+
+    # Sandbox network access. These NetworkPolicies render whenever the provider is
+    # enabled, independent of networkPolicy.enabled. Ingress is always limited to
+    # the Sim app pods on the agent port (49983).
+    egress:
+      # internet: any public address on any port, as E2B sandboxes get.
+      # restricted: DNS plus allowedCidrs only.
+      profile: internet
+      # NetworkPolicy peers sandbox pods may reach on port 53 (TCP and UDP), in
+      # either profile. When empty:
+      #   internet    port 53 to any address, which works on every cluster (on EKS
+      #               Auto Mode and with NodeLocal DNSCache the resolver is a
+      #               node-local address no pod selector matches) and adds only
+      #               port 53 on private and cluster addresses.
+      #   restricted  port 53 to the kube-system pods labeled k8s-app=kube-dns
+      #               only, so it cannot reach an outside server. Where the
+      #               resolver is node-local (EKS Auto Mode, NodeLocal DNSCache),
+      #               DNS then fails: set this to an ipBlock for the nameserver in
+      #               a sandbox pod's /etc/resolv.conf (169.254.20.10 for
+      #               NodeLocal DNSCache; the Service CIDR's .10 on Auto Mode):
+      #   - ipBlock:
+      #       cidr: 169.254.20.10/32
+      dns: []
+      # Excluded from the internet profile: RFC 1918, CGNAT, link-local, Azure's
+      # WireServer (168.63.129.16), IPv6 unique-local and link-local, and the
+      # NAT64 prefixes, which would otherwise translate to any IPv4 address above.
+      # Those cover the cloud metadata endpoints (169.254.169.254, and
+      # fd00:ec2::254 on AWS).
+      blockedCidrs:
+        - "10.0.0.0/8"
+        - "172.16.0.0/12"
+        - "192.168.0.0/16"
+        - "100.64.0.0/10"
+        - "169.254.0.0/16"
+        - "168.63.129.16/32"
+        - "fc00::/7"
+        - "fe80::/10"
+        - "64:ff9b::/96"
+        - "64:ff9b:1::/48"
+      # Pod, Service, and node CIDRs outside the ranges above, also excluded. On an
+      # IPv6 or dual-stack cluster, pod and node addresses are usually global
+      # unicast, which internet otherwise allows: list them here.
+      clusterCidrs: []
+      # Destinations the restricted profile allows (CIDRs, any port).
+      allowedCidrs: []
+      # Extra NetworkPolicy egress rules appended in either profile.
+      extraRules: []
+
+    # Egress the app NetworkPolicy (networkPolicy.enabled=true) gains so the app
+    # can reach the Kubernetes API. Narrow cidrs to your API server endpoints;
+    # empty means any address except networkPolicy.egressExceptCidrs. ports needs
+    # at least one entry: NetworkPolicy reads an empty list as every port.
+    apiServerEgress:
+      cidrs: []
+      ports:
+        - 443
+        - 6443
+
+    # Spare room for this many sandboxes, kept free on sandbox nodes by placeholder
+    # pods the scheduler evicts as soon as a real sandbox needs the space. A
+    # sandbox then starts on a running node instead of waiting for the node
+    # autoscaler, which adds the next node in the background. Each placeholder is
+    # one sandbox pod's size (resources, plus the RuntimeClass overhead), so you
+    # pay for this much idle capacity. 0 renders nothing.
+    warmCapacity:
+      sandboxes: 0
+      image:
+        registry: registry.k8s.io
+        repository: pause
+        tag: "3.10"
+        digest: ""
+
+    # Keeps the function image on every sandbox node so a sandbox does not pull it
+    # on first use. Needs images.function.tag or digest, so it holds exactly the
+    # image the app runs. It runs in the release namespace, so it pulls with
+    # global.imagePullSecrets, not imagePullSecret. Each node runs one idle pod under the sandbox RuntimeClass,
+    # so it schedules where sandboxes do and pulls the way they do.
+    prePull:
+      enabled: false
+      priorityClassName: ""
+      # VM runtimes size the pod VM from these, so keep room for a guest kernel.
+      resources:
+        limits:
+          cpu: 100m
+          memory: 256Mi
+        requests:
+          cpu: 10m
+          memory: 64Mi
+
 # Additional volumes for custom configurations (advanced users)
 extraVolumes: []
 extraVolumeMounts: []
@@ -1482,7 +1697,9 @@ cronjobs:
 
     # Kills chat workbenches the sandbox provider paused once they went idle. The
     # provider keeps paused sandboxes indefinitely, so this bounds how long a
-    # workbench outlives its last use. A no-op without a session-capable provider.
+    # workbench outlives its last use. With the Kubernetes sandbox provider it also
+    # deletes sandbox pods that finished, passed their lifetime, or lost the run
+    # that owned them. A no-op without a session-capable provider.
     cleanupSessionSandboxes:
       enabled: true
       name: cleanup-session-sandboxes

@@ -865,3 +865,227 @@ values, then extraEnvVars. Shared with the migrations init container so both res
 {{ toYaml . }}
 {{- end }}
 {{- end }}
+
+{{/*
+Kubernetes sandbox provider: the port the in-sandbox agent listens on
+(SANDBOX_AGENT_PORT in @sim/sandbox-agent-protocol).
+*/}}
+{{- define "sim.sandbox.agentPort" -}}
+49983
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the RuntimeClass sandbox pods run under. An explicit
+runtimeClass.name wins over the preset's name; empty when neither is set (only
+valid with allowUnisolated).
+*/}}
+{{- define "sim.sandbox.runtimeClassName" -}}
+{{- $rc := .Values.sandbox.kubernetes.runtimeClass -}}
+{{- $presetNames := dict "isolated-sandbox" "isolated-sandbox" "gvisor" "gvisor" "kata" "kata-vm-isolation" -}}
+{{- default (get $presetNames (toString $rc.preset)) $rc.name -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the handler of a chart-created RuntimeClass.
+*/}}
+{{- define "sim.sandbox.runtimeClassHandler" -}}
+{{- $rc := .Values.sandbox.kubernetes.runtimeClass -}}
+{{- $presetHandlers := dict "gvisor" "runsc" -}}
+{{- default (get $presetHandlers (toString $rc.preset)) $rc.handler -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: one sandbox image reference, or empty when neither
+tag nor digest is set (the app then uses the image built for its release, from
+the registry sim.sandbox.defaultImageRegistry names).
+Usage: {{ include "sim.sandbox.image" (dict "root" . "kind" "function") }}
+*/}}
+{{- define "sim.sandbox.image" -}}
+{{- $image := index .root.Values.sandbox.kubernetes.images .kind -}}
+{{- if or $image.tag $image.digest -}}
+{{- include "sim.image" (dict "imageRoot" $image "global" .root.Values.global "chartAppVersion" "") -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the registry the release's default sandbox images
+are pulled from, or empty to keep the registry they were published to. Those
+images are simstudioai/* repositories, which sim.image prefixes with
+global.imageRegistry whether or not useRegistryForAllImages is set, so the
+global registry is the one that applies.
+*/}}
+{{- define "sim.sandbox.defaultImageRegistry" -}}
+{{- with .Values.global -}}
+{{- .imageRegistry | default "" -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider labels.
+*/}}
+{{- define "sim.sandbox.labels" -}}
+{{ include "sim.labels" . }}
+app.kubernetes.io/component: sandbox
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: fail at render time on a configuration the app would
+refuse or that would weaken isolation.
+*/}}
+{{- define "sim.sandbox.validate" -}}
+{{- $sbx := .Values.sandbox.kubernetes -}}
+{{- if $sbx.enabled -}}
+{{- $ns := $sbx.namespace.name -}}
+{{- if not $ns -}}
+{{- fail "sandbox.kubernetes.namespace.name is required when sandbox.kubernetes.enabled=true" -}}
+{{- end -}}
+{{- if eq $ns .Release.Namespace -}}
+{{- fail (printf "sandbox.kubernetes.namespace.name must differ from the release namespace %q: the sandbox namespace's Pod Security level, quota, and NetworkPolicies apply to every pod in it" .Release.Namespace) -}}
+{{- end -}}
+{{- $preset := toString $sbx.runtimeClass.preset -}}
+{{- if and $preset (not (has $preset (list "isolated-sandbox" "gvisor" "kata" "custom"))) -}}
+{{- fail (printf "sandbox.kubernetes.runtimeClass.preset %q is not one of isolated-sandbox, gvisor, kata, custom" $preset) -}}
+{{- end -}}
+{{- if and (eq $preset "custom") (not $sbx.runtimeClass.name) -}}
+{{- fail "sandbox.kubernetes.runtimeClass.name is required when runtimeClass.preset=custom" -}}
+{{- end -}}
+{{- if and (not (include "sim.sandbox.runtimeClassName" .)) (not $sbx.allowUnisolated) -}}
+{{- fail "sandbox.kubernetes.runtimeClass.preset is required: sandboxes run untrusted code as root and need a VM or gVisor runtime. Set it for your platform: isolated-sandbox (EKS Nitro Sandboxes), gvisor (GKE Sandbox, or self-managed gVisor with runtimeClass.create=true), or kata (AKS Pod Sandboxing); any other runtime takes preset=custom with runtimeClass.name. Set allowUnisolated=true only to accept running it on the shared node kernel. See https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party" -}}
+{{- end -}}
+{{- if $sbx.runtimeClass.create -}}
+{{- if not (include "sim.sandbox.runtimeClassName" .) -}}
+{{- fail "sandbox.kubernetes.runtimeClass.preset or runtimeClass.name is required when runtimeClass.create=true: the chart has no name for the RuntimeClass it would create" -}}
+{{- end -}}
+{{- if has $preset (list "isolated-sandbox" "kata") -}}
+{{- fail (printf "sandbox.kubernetes.runtimeClass.create must be false for preset %q: the cloud provider manages that RuntimeClass" $preset) -}}
+{{- end -}}
+{{- if not (include "sim.sandbox.runtimeClassHandler" .) -}}
+{{- fail "sandbox.kubernetes.runtimeClass.handler is required when runtimeClass.create=true" -}}
+{{- end -}}
+{{- end -}}
+{{- $handler := include "sim.sandbox.runtimeClassHandler" . -}}
+{{- if has $handler (list "runc" "crun") -}}
+{{- fail (printf "sandbox.kubernetes.runtimeClass.handler %q shares the node kernel; the chart neither creates nor vouches for a runc or crun RuntimeClass" $handler) -}}
+{{- end -}}
+{{- if and (not $sbx.namespace.create) (not $sbx.admissionPolicy.enabled) -}}
+{{- fail "sandbox.kubernetes.admissionPolicy.enabled=false with namespace.create=false leaves nothing the chart renders to refuse a privileged or host-mounting pod in the sandbox namespace. Keep admissionPolicy.enabled=true (Kubernetes 1.30+), or set namespace.create=true so the chart creates the namespace with Pod Security baseline enforced" -}}
+{{- end -}}
+{{- range $key, $_ := $sbx.namespace.labels -}}
+{{- if hasPrefix "pod-security.kubernetes.io/" $key -}}
+{{- fail (printf "sandbox.kubernetes.namespace.labels must not set %q: the chart sets the sandbox namespace's Pod Security labels" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- if $sbx.limitRange.enabled -}}
+{{- /* The agent init container's limits (pod.ts agentInstallerContainer); the LimitRange max applies to it too. */ -}}
+{{- range $field, $floor := dict "cpu" "100m" "memory" "128Mi" "ephemeralStorage" "32Mi" -}}
+{{- $value := toString (index $sbx.resources $field) -}}
+{{- if lt (float64 (include "sim.quantity" $value)) (float64 (include "sim.quantity" $floor)) -}}
+{{- fail (printf "sandbox.kubernetes.resources.%s %q is below %s, the agent init container's limit: the sandbox LimitRange would refuse every sandbox pod" $field $value $floor) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if not (has (toString $sbx.egress.profile) (list "internet" "restricted")) -}}
+{{- fail (printf "sandbox.kubernetes.egress.profile %q is not one of internet, restricted" (toString $sbx.egress.profile)) -}}
+{{- end -}}
+{{- if eq (include "sim.serviceAccountName" .) "default" -}}
+{{- fail "sandbox.kubernetes.enabled=true binds pod-management RBAC to the app ServiceAccount, which resolves to \"default\". Set serviceAccount.create=true or serviceAccount.name to a dedicated ServiceAccount" -}}
+{{- end -}}
+{{- if and $sbx.prePull.enabled (not (include "sim.sandbox.image" (dict "root" . "kind" "function"))) -}}
+{{- fail "sandbox.kubernetes.prePull.enabled=true needs sandbox.kubernetes.images.function.tag or .digest, so the DaemonSet holds the exact image the app runs" -}}
+{{- end -}}
+{{- if and $sbx.quota.enabled (gt (int $sbx.warmCapacity.sandboxes) (int $sbx.quota.pods)) -}}
+{{- fail (printf "sandbox.kubernetes.warmCapacity.sandboxes (%d) is above quota.pods (%d): room for more sandboxes than the quota admits is never used" (int $sbx.warmCapacity.sandboxes) (int $sbx.quota.pods)) -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+A Kubernetes quantity in base units, for comparison. Takes the grammar
+values.schema.json admits for sandbox resources: a decimal with an optional suffix.
+*/}}
+{{- define "sim.quantity" -}}
+{{- $number := regexFind "^[0-9]+(\\.[0-9]+)?" . -}}
+{{- $suffix := trimPrefix $number . -}}
+{{- $multipliers := dict "" 1.0 "m" 0.001 "k" 1e3 "M" 1e6 "G" 1e9 "T" 1e12 "P" 1e15 "E" 1e18 "Ki" 1024.0 "Mi" 1048576.0 "Gi" 1073741824.0 "Ti" 1099511627776.0 "Pi" 1125899906842624.0 "Ei" 1152921504606846976.0 -}}
+{{- if or (not $number) (not (hasKey $multipliers $suffix)) -}}
+{{- fail (printf "%q is not a Kubernetes quantity" .) -}}
+{{- end -}}
+{{- mulf (float64 $number) (get $multipliers $suffix) -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: env entries for the app container.
+*/}}
+{{- define "sim.sandbox.appEnv" -}}
+{{- $sbx := .Values.sandbox.kubernetes -}}
+- name: SANDBOX_PROVIDER
+  value: kubernetes
+- name: SANDBOX_K8S_NAMESPACE
+  value: {{ $sbx.namespace.name | quote }}
+{{- with include "sim.sandbox.runtimeClassName" . }}
+- name: SANDBOX_K8S_RUNTIME_CLASS
+  value: {{ . | quote }}
+{{- end }}
+{{- /*
+  The handler of a RuntimeClass the chart created, or the one the operator named
+  for an existing class. validate already refused runc and crun, so the chart
+  vouches for it; naming it even when the app's built-in list covers it keeps that
+  list in one place (isolation.ts). The app still compares it with the class's
+  real handler, so a wrong name only refuses sandboxes.
+*/}}
+{{- if or $sbx.runtimeClass.create $sbx.runtimeClass.handler }}
+- name: SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS
+  value: {{ include "sim.sandbox.runtimeClassHandler" . | quote }}
+{{- end }}
+{{- if $sbx.allowUnisolated }}
+- name: SANDBOX_K8S_ALLOW_UNISOLATED
+  value: "true"
+{{- end }}
+{{- with include "sim.sandbox.defaultImageRegistry" . }}
+- name: SANDBOX_K8S_IMAGE_REGISTRY
+  value: {{ . | quote }}
+{{- end }}
+{{- range $kind := list "agent" "function" "pi" "mothership" "doc" }}
+{{- with include "sim.sandbox.image" (dict "root" $ "kind" $kind) }}
+- name: SANDBOX_K8S_{{ upper $kind }}_IMAGE
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
+- name: SANDBOX_K8S_CPU
+  value: {{ $sbx.resources.cpu | toString | quote }}
+- name: SANDBOX_K8S_MEMORY
+  value: {{ $sbx.resources.memory | toString | quote }}
+- name: SANDBOX_K8S_EPHEMERAL_STORAGE
+  value: {{ $sbx.resources.ephemeralStorage | toString | quote }}
+{{- with $sbx.nodeSelector }}
+- name: SANDBOX_K8S_NODE_SELECTOR
+  value: {{ toJson . | quote }}
+{{- end }}
+{{- with $sbx.tolerations }}
+- name: SANDBOX_K8S_TOLERATIONS
+  value: {{ toJson . | quote }}
+{{- end }}
+{{- with $sbx.imagePullSecret }}
+- name: SANDBOX_K8S_IMAGE_PULL_SECRET
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: what one sandbox pod requests of a resource, as the
+scheduler counts it: half the limit (halfQuantity in kubernetes/settings.ts), or
+the agent init container's request when that is larger (pod.ts), since a pod
+requests the larger of its init containers and the sum of its containers.
+Usage: {{ include "sim.sandbox.podRequest" (dict "limit" "1" "unit" "cpu" "init" "10m") }}
+*/}}
+{{- define "sim.sandbox.podRequest" -}}
+{{- $limit := float64 (include "sim.quantity" (toString .limit)) -}}
+{{- $init := float64 (include "sim.quantity" .init) -}}
+{{- if eq .unit "cpu" -}}
+{{- $half := max 1 (int64 (ceil (divf (round (mulf $limit 1000) 0) 2))) -}}
+{{- printf "%dm" (max $half (int64 (round (mulf $init 1000) 0))) -}}
+{{- else -}}
+{{- $half := max 1 (int64 (ceil (divf (round $limit 0) 2))) -}}
+{{- printf "%d" (max $half (int64 (round $init 0))) -}}
+{{- end -}}
+{{- end }}

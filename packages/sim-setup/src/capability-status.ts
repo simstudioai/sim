@@ -13,17 +13,19 @@ import {
   hasEnvCapabilityValue,
   inspectCapability,
   inspectOAuthClientCapability,
-  isTruthyEnvCapabilityValue,
   KNOWLEDGE_EMBEDDINGS_CAPABILITY,
   LLM_KEY_POOLS,
   OAUTH_CLIENT_CAPABILITIES,
   type OAuthClientCapabilityId,
   OCR_CAPABILITY,
   type ProviderConfigurationState,
+  type ProviderId,
   type ProviderInspection,
   SANDBOX_CAPABILITY,
   STORAGE_CAPABILITY,
+  selectedProviderInspection,
 } from '@sim/deployment-config/env-capabilities'
+import { SANDBOX_PROVIDER_IDS } from '@sim/utils/sandbox-references'
 import { SETUP_FEATURES, type SetupFeatureId } from './capability-config'
 
 export type SetupStatusFeatureId = Exclude<SetupFeatureId, 'chat' | 'integration'>
@@ -63,8 +65,14 @@ export interface StorageCapabilityStatus extends FeatureStatusBase<'storage'> {
   providers: readonly ProviderInspection<(typeof STORAGE_CAPABILITY.providers)[number]['id']>[]
 }
 
+type SandboxProviderId = ProviderId<typeof SANDBOX_CAPABILITY>
+
+function isSandboxProviderId(value: string): value is SandboxProviderId {
+  return SANDBOX_PROVIDER_IDS.some((id) => id === value)
+}
+
 export interface SandboxCapabilityStatus extends FeatureStatusBase<'sandbox'> {
-  providerId: 'disabled' | 'e2b' | 'daytona' | null
+  providerId: 'disabled' | SandboxProviderId | null
 }
 
 export interface JobsCapabilityStatus extends FeatureStatusBase<'jobs'> {
@@ -237,9 +245,7 @@ function inspectSandbox(values: EnvCapabilityValues): SandboxCapabilityStatus {
     readConfiguredString(values, SANDBOX_CAPABILITY.selectorKey) ??
     SANDBOX_CAPABILITY.defaultProvider.id
   const providerId =
-    inspection.providerId === 'e2b' && !isTruthyEnvCapabilityValue(values, 'E2B_ENABLED')
-      ? 'disabled'
-      : inspection.providerId
+    selectedProviderInspection(inspection)?.state === 'absent' ? 'disabled' : inspection.providerId
 
   if (!inspection.error) {
     return {
@@ -249,11 +255,9 @@ function inspectSandbox(values: EnvCapabilityValues): SandboxCapabilityStatus {
     }
   }
 
-  const knownProvider = requestedProvider === 'e2b' || requestedProvider === 'daytona'
-  const selectedProvider = inspection.providers.find(
-    (provider) => provider.id === requestedProvider
-  )
-  const state = !knownProvider || selectedProvider?.state === 'invalid' ? 'invalid' : 'missing'
+  const knownProvider = isSandboxProviderId(requestedProvider)
+  const requested = inspection.providers.find((provider) => provider.id === requestedProvider)
+  const state = !knownProvider || requested?.state === 'invalid' ? 'invalid' : 'missing'
 
   return {
     ...featureMetadata('sandbox'),
@@ -264,7 +268,7 @@ function inspectSandbox(values: EnvCapabilityValues): SandboxCapabilityStatus {
       inspection.error,
       knownProvider
         ? inspection.error.message
-        : 'Unknown SANDBOX_PROVIDER. Expected one of: e2b, daytona'
+        : `Unknown SANDBOX_PROVIDER. Expected one of: ${SANDBOX_PROVIDER_IDS.join(', ')}`
     ),
   }
 }

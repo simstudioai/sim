@@ -299,14 +299,15 @@ function assertRequiredCallerInputsPresent(
  * one, applies the `deniedTools` denylist against the resolved id, and projects
  * secrets out of the result.
  *
- * A call that dispatched to a tool not marked read-only is audited as
- * `tool.executed`, whether it succeeded or not: a write the provider rejected
- * may have partly applied, and one Sim refused inside the run, such as a tool
- * the admin denied, is an attempt an admin needs to see. The error text is not
- * kept, since a provider or parser error can echo the caller's input. Reads are left to
- * the credential's own `credential.accessed` trail, which keeps the audit log at
- * human scale when a coding agent lists or searches in a loop. Inputs and outputs
- * are never copied into the entry; they can hold message bodies and secrets.
+ * Every call that dispatched is audited as `tool.executed`, reads included, so
+ * an admin can answer who read a mailbox or a repository through a coding agent,
+ * not only who changed something. `metadata.effect` separates reads from writes;
+ * a tool without a declared effect counts as a write, as it does everywhere else.
+ * A failed call is recorded too: a write the provider rejected may have partly
+ * applied, and one Sim refused inside the run, such as a tool the admin denied,
+ * is an attempt an admin needs to see. The error text is not kept, since a
+ * provider or parser error can echo the caller's input. Inputs and outputs are
+ * never copied into the entry; they can hold message bodies and secrets.
  */
 export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
   operation: toolExecutionOperations.execute,
@@ -513,7 +514,6 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
   },
   projectAudit: ({ input, result }) => {
     const tool = getTool(result.toolId)
-    if (tool?.effect === 'read') return []
     const toolName = tool?.name ?? result.toolId
     return {
       action: AuditAction.TOOL_EXECUTED,
@@ -524,6 +524,7 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
       metadata: {
         toolId: result.toolId,
         status: result.status,
+        effect: tool?.effect === 'read' ? 'read' : 'write',
         ...(input.credentialId ? { credentialId: input.credentialId } : {}),
       },
     }

@@ -46,6 +46,7 @@ export async function createManagedMcpAuthProvider(
   let tokenVersion: string | null = current.tokenVersion
   return new ManagedMcpOauthProvider({
     clientRow,
+    serverUrl: current.mcpServerUrl,
     preregistered,
     tokens: current.tokens,
     async onSaveTokens(tokens) {

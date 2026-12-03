@@ -1,6 +1,7 @@
 import { getSelectedSandboxProviderId } from '@/lib/core/config/env-capabilities.server'
 import { daytonaProvider } from '@/lib/execution/remote-sandbox/daytona'
 import { e2bProvider } from '@/lib/execution/remote-sandbox/e2b'
+import { kubernetesProvider } from '@/lib/execution/remote-sandbox/kubernetes/provider'
 import type { SandboxProvider, SandboxProviderId } from '@/lib/execution/remote-sandbox/types'
 
 /**
@@ -11,6 +12,17 @@ import type { SandboxProvider, SandboxProviderId } from '@/lib/execution/remote-
 const PROVIDERS: Record<SandboxProviderId, SandboxProvider> = {
   e2b: e2bProvider,
   daytona: daytonaProvider,
+  kubernetes: kubernetesProvider,
+}
+
+/**
+ * The adapter registered under `id`, or undefined for an id no provider declares (a value read
+ * back from storage or the environment, which may name a provider this release does not know).
+ */
+export function getSandboxProvider(id: SandboxProviderId): SandboxProvider
+export function getSandboxProvider(id: string): SandboxProvider | undefined
+export function getSandboxProvider(id: string): SandboxProvider | undefined {
+  return Object.hasOwn(PROVIDERS, id) ? PROVIDERS[id as SandboxProviderId] : undefined
 }
 
 /**
@@ -24,6 +36,5 @@ const PROVIDERS: Record<SandboxProviderId, SandboxProvider> = {
  * `SANDBOX_PROVIDER` and redeploy; in-flight executions are unaffected.
  */
 export function resolveProvider(): SandboxProvider {
-  const configured = getSelectedSandboxProviderId()
-  return PROVIDERS[configured]
+  return PROVIDERS[getSelectedSandboxProviderId()]
 }

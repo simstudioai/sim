@@ -4,7 +4,7 @@ title: 'How do you get invoice line items from email into a spreadsheet?'
 description: 'Build an AI agent in Sim that reads invoice emails, extracts line items from PDF attachments, checks them, and writes rows to Google Sheets, Excel, or a table.'
 seoTitle: 'Invoice Line Items From Email to a Spreadsheet'
 date: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-03
 authors:
   - andrew
 readingTime: 14
@@ -27,12 +27,12 @@ faq:
   - q: "How does this handle scanned or multi-page invoices?"
     a: "Multi-page PDFs can go to a PDF-capable model or to the Mistral Parser, which returns text page by page. Scanned invoices need OCR (text recognition for scanned images), so route them through the Mistral Parser or AWS Textract. AWS Textract handles single-page files directly and multi-page PDFs through an S3 URI, after you upload the file with the S3 block."
   - q: "Can Zapier, Make, or n8n do this instead?"
-    a: "Yes, all three can watch a mailbox and write to a spreadsheet. Zapier has a Gmail New Attachment trigger and an AI by Zapier step for extraction, Make splits arrays into bundles with its Iterator, and n8n has a Gmail Trigger, an Extract From File node for PDFs, and an Information Extractor node for structured fields. The difference is how much of the per-line-item handling, validation, duplicate tracking, review, and run inspection you assemble yourself."
+    a: "Yes, all three can watch a mailbox and write to a spreadsheet. Zapier has a Gmail New Attachment trigger and an AI by Zapier step for extraction, Make splits arrays into bundles with its Iterator, and n8n has a Gmail Trigger, an Extract From File node for PDFs, and an Information Extractor node for structured fields. The difference is how much of the per-line-item handling, validation, duplicate tracking, review, and run inspection you assemble yourself. In Sim, each of those is a block in the same workflow: a Loop per attachment, a Function for the totals, a Sim table with a unique invoice-key column, a Human block for review, and a trace of every run in Logs."
   - q: "Is Sim open source?"
     a: "Sim's core is open source under the Apache License 2.0 and supports self-hosting. Code in apps/sim/ee uses the separate Sim Enterprise License, which requires an active Sim Enterprise subscription for production use."
 ---
 
-To build something that reads incoming invoices from email and puts the line items in a spreadsheet, use an AI agent with five parts: an email trigger that watches the inbox, a step that pulls out the PDF attachment, a model that turns the invoice into structured line items, a check that the numbers add up, and a write to the sheet. In Sim, the open-source AI workspace, that is a Gmail or Outlook Email Trigger with **Include Attachments** on, an Agent block with a JSON Schema **Response Format**, a Function block for the math, an optional Human block for review, and the Google Sheets **Append Data** or Microsoft Excel **Add Table Rows** operation. You can build it in the workflow builder or describe it to Sim in Chat.
+To get invoice line items from email into a spreadsheet, use an AI agent with five parts: an email trigger that watches the inbox, a step that pulls out the PDF attachment, a model that turns the invoice into structured line items, a check that the numbers add up, and a write to the sheet. In Sim, the open-source AI workspace, each of those five parts is a block: a Gmail or Outlook Email Trigger with **Include Attachments** on, a Loop over the attachments, an Agent block with a JSON Schema **Response Format**, a Function block for the math, and the Google Sheets **Append Data** or Microsoft Excel **Add Table Rows** operation. A sixth, optional Human block adds review before the write. You can build it in the workflow builder or describe it to Sim in Chat (paid plans; on Free, build it in the visual editor).
 
 This guide is for finance, accounts payable, and operations teams that receive supplier invoices by email and keep a line-item log in Google Sheets or Excel.
 

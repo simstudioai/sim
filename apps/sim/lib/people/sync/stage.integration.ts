@@ -23,6 +23,7 @@ const person = (id: string, managerExternalId: string | null = null): DirectoryP
   externalId: id,
   email: `${id}@example.test`,
   login: `${id}@example.test`,
+  employeeNumber: null,
   name: id,
   clearedFields: [],
   managerExternalId,
@@ -104,7 +105,7 @@ it('rejects a repeated cursor, keeps the first copy of a repeated ID, and leaves
     stable: 'stable@example.test',
   })
 })
-it('clears the links of everyone on a reporting loop or managing themselves, and keeps the rest of the tree', async () => {
+it('clears the links of everyone on a reporting loop with a warning, and of someone managing themselves without one, keeping the rest of the tree', async () => {
   await writeUsers(null, [
     person('root'),
     person('one', 'two'),
@@ -130,7 +131,7 @@ it('clears the links of everyone on a reporting loop or managing themselves, and
     .select({ id: peopleDirectoryIssue.externalId, kind: peopleDirectoryIssue.kind })
     .from(peopleDirectoryIssue)
     .where(eq(peopleDirectoryIssue.organizationId, run.organizationId))
-  expect(recorded.map((row) => row.id).sort()).toEqual(['one', 'self', 'three', 'two'])
+  expect(recorded.map((row) => row.id).sort()).toEqual(['one', 'three', 'two'])
   expect(new Set(recorded.map((row) => row.kind))).toEqual(new Set(['manager_cleared']))
 })
 it('resumes relationship pages from stored continuations, refuses incomplete Graph data, and keeps the latest manager read', async () => {

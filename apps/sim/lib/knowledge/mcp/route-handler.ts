@@ -20,7 +20,6 @@ import { createKnowledgeMcpServer } from '@/lib/knowledge/mcp/server'
 import { repairToolCallMessage, toolCallInputIssues } from '@/lib/knowledge/mcp/tool-arguments'
 import { getSearchMcpUrl } from '@/lib/knowledge/mcp/urls'
 import { canLookUpPeople } from '@/lib/people/directory-lookup'
-import { isMyActivityEnabled } from '@/lib/sim-search/live/activity'
 import { v2CaughtOrchestrationError, v2Error } from '@/app/api/v2/lib/response'
 
 const logger = createLogger('KnowledgeMcp')
@@ -41,16 +40,6 @@ async function offersSearchPeople(
 
 function mcpAuth(resource: string) {
   return mcpCredentialAuth({ resource, allowUnboundApiTokens: true })
-}
-
-/**
- * Whether this message needs list_my_activity registered: a call to it, which its use case
- * authorizes, or a tools/list while the feature is on for this organization.
- */
-async function offersListMyActivity(message: Record<string, unknown>, organizationId: string) {
-  if (message.method === 'tools/call')
-    return isRecordLike(message.params) && message.params.name === 'list_my_activity'
-  return message.method === 'tools/list' && isMyActivityEnabled(organizationId)
 }
 
 export function createKnowledgeMcpHandlers() {
@@ -93,7 +82,6 @@ export function createKnowledgeMcpHandlers() {
           auth: admission.auth,
           ...parsed.data.params,
           searchPeople: await offersSearchPeople(message, admission.auth.principal, organizationId),
-          listMyActivity: await offersListMyActivity(message, organizationId),
         })
         return await serveStatelessMcp(server, request, message)
       } catch (error) {

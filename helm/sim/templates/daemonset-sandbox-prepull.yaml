@@ -1,0 +1,59 @@
+{{- /*
+  Holds the sandbox function image on every node sandbox pods can land on, so a
+  sandbox start does not wait for the pull. The idle container keeps the image in
+  use, which also keeps kubelet image garbage collection from removing it. It runs
+  under the sandbox RuntimeClass, not the default runtime: the RuntimeClass carries
+  the scheduling that puts pods on sandbox nodes (GKE Sandbox's, or runtimeClass.scheduling),
+  and the pull then takes the same path a sandbox's does, whether the runtime reads
+  the node's containerd store (gVisor) or hands layers to a guest that runs its own
+  containerd (EKS Nitro Sandboxes). Lives in the release namespace so it never counts
+  against the sandbox quota.
+*/}}
+{{- if and .Values.sandbox.kubernetes.enabled .Values.sandbox.kubernetes.prePull.enabled }}
+{{- include "sim.sandbox.validate" . }}
+{{- $sbx := .Values.sandbox.kubernetes }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "sim.fullname" . }}-sandbox-prepull
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "sim.labels" . | nindent 4 }}
+    app.kubernetes.io/component: sandbox-prepull
+spec:
+  selector:
+    matchLabels:
+      {{- include "sim.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: sandbox-prepull
+  updateStrategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        {{- include "sim.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: sandbox-prepull
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with include "sim.sandbox.runtimeClassName" . }}
+      runtimeClassName: {{ . | quote }}
+      {{- end }}
+      {{- with $sbx.prePull.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- include "sim.podSecurityContext" (dict) | nindent 6 }}
+      {{- include "sim.nodeSelector" $sbx | nindent 6 }}
+      {{- include "sim.tolerations" $sbx | nindent 6 }}
+      terminationGracePeriodSeconds: 0
+      containers:
+        - name: hold-function-image
+          image: {{ include "sim.sandbox.image" (dict "root" . "kind" "function") }}
+          imagePullPolicy: IfNotPresent
+          command: ["sleep", "infinity"]
+          {{- include "sim.resources" $sbx.prePull | nindent 10 }}
+          {{- include "sim.containerSecurityContext" (dict) | nindent 10 }}
+{{- end }}

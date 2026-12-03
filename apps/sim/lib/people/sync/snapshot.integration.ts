@@ -14,7 +14,7 @@ import {
   inputValidationMockFns,
 } from '@sim/testing/mocks/input-validation.mock'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { eq, inArray, type SQL, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { getChartBranch, getPerson } from '@/lib/people/repository'
 import { DirectoryRetryError } from '@/lib/people/sync/provider-request'
@@ -28,6 +28,8 @@ import {
   requestDirectorySync,
 } from '@/lib/people/sync/service'
 import { openDirectoryReader } from '@/lib/people/sync/snapshot'
+import { DIRECTORY_TEXT_MAX_LENGTH } from '@/lib/people/validation'
+import { readProvisionedProfiles } from '@/ee/scim/lib/repository/people-profiles'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
@@ -364,7 +366,7 @@ it('ignores a completed provider read after its source has been disconnected', a
   expect(await publishedDirectory()).toEqual([])
 })
 
-it('projects SCIM resource IDs and preferred names even when the linked account has no local membership', async () => {
+it('projects SCIM resource IDs, preferred names and employee-number managers even when the linked account has no local membership', async () => {
   const connectionId = generateId()
   const users = ['manager', 'worker', 'deprovisioned', 'suspended'].map((label) => ({
     label,
@@ -490,6 +492,74 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
       keptPrevious: true,
     })
   )
+
+  // An identity provider that sends the manager's employee number, whitespace included, still links the report.
+  await db
+    .update(scimUser)
+    .set({
+      attributes: sql`jsonb_set(${scimUser.attributes}, '{enterprise,employeeNumber}', '" E-7 "')`,
+    })
+    .where(eq(scimUser.id, manager.id))
+  await db
+    .update(scimUser)
+    .set({
+      attributes: sql`jsonb_set(${scimUser.attributes}, '{enterprise,manager,value}', '"\\tE-7 "')`,
+    })
+    .where(eq(scimUser.id, worker.id))
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ lastError: null })
+  expect(
+    (await publishedDirectory()).find((entry) => entry.id === report.id)?.managerExternalId
+  ).toBe(manager.id)
+
+  // An oversized manager value matches nobody but still counts as a manager not found.
+  const managerValue = (value: SQL) =>
+    db
+      .update(scimUser)
+      .set({
+        attributes: sql`jsonb_set(${scimUser.attributes}, '{enterprise,manager,value}', ${value})`,
+      })
+      .where(eq(scimUser.id, worker.id))
+  await managerValue(sql`to_jsonb(repeat('x', 3000))`)
+  expect(await requestDirectorySync(organizationId)).toMatchObject({
+    lastError: null,
+    unmatchedManagers: 1,
+  })
+  await managerValue(sql`'"E-7"'`)
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ unmatchedManagers: 0 })
+
+  // A manager named by a username the provider sent with a trailing tab still links.
+  const managerUserName = (value: SQL) =>
+    db.update(scimUser).set({ userName: value }).where(eq(scimUser.id, manager.id))
+  await managerUserName(sql`'lead.login' || chr(9)`)
+  await managerValue(sql`'"LEAD.LOGIN"'`)
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ unmatchedManagers: 0 })
+  expect(
+    (await publishedDirectory()).find((entry) => entry.id === report.id)?.managerExternalId
+  ).toBe(manager.id)
+  await managerUserName(sql`${manager.email}`)
+  await managerValue(sql`'"E-7"'`)
+
+  // A one-time import of the members finds the same manager, though they are not a member.
+  const workerMember = generateId()
+  await db
+    .insert(member)
+    .values({ id: workerMember, organizationId, userId: worker.userId, role: 'member' })
+  const imported = await db.transaction((tx) => readProvisionedProfiles(tx, organizationId, false))
+  expect(imported.rows).toEqual([
+    expect.objectContaining({
+      email: worker.email.toLowerCase(),
+      managerEmail: manager.email.toLowerCase(),
+    }),
+  ])
+  // An oversized username is dropped, never shortened, so its prefix names nobody in an import or a sync.
+  await managerUserName(sql`repeat('m', ${DIRECTORY_TEXT_MAX_LENGTH + 10})`)
+  await managerValue(sql`to_jsonb(repeat('m', ${DIRECTORY_TEXT_MAX_LENGTH}))`)
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ unmatchedManagers: 1 })
+  const oversized = await db.transaction((tx) => readProvisionedProfiles(tx, organizationId, false))
+  expect(oversized.rows[0]?.managerEmail).toBe('(unavailable in this directory)')
+  await managerUserName(sql`${manager.email}`)
+  await managerValue(sql`'"E-7"'`)
+  await db.delete(member).where(eq(member.id, workerMember))
 
   const locked = createDeferred<void>()
   const release = createDeferred<void>()

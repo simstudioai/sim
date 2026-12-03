@@ -2392,6 +2392,8 @@ export const peopleDirectorySync = pgTable(
     phase: text('phase').$type<'users' | 'relationships' | 'publish'>(),
     cursor: text('cursor'),
     usersRead: integer('users_read').notNull().default(0),
+    /** Distinct manager references the last publish matched to nobody, such as departed managers. */
+    unmatchedManagers: integer('unmatched_managers').notNull().default(0),
     retryCount: integer('retry_count').notNull().default(0),
     nextSyncAt: timestamp('next_sync_at').notNull().defaultNow(),
     lastAttemptAt: timestamp('last_attempt_at'),
@@ -2463,6 +2465,8 @@ export const peopleDirectoryStage = pgTable(
     email: text('email'),
     /** The source's sign-in name, which decides which account keeps an email two accounts share. */
     login: text('login'),
+    /** The source's employee or worker ID, which a manager reference may name instead of an account ID. */
+    employeeNumber: text('employee_number'),
     /**
      * `invalid_email` cannot be published as read; `field_cleared` is published without the
      * fields in `issueFields`; publication marks accounts that share an email `duplicate_email`.
@@ -2512,7 +2516,13 @@ export const peopleDirectoryIssue = pgTable(
       .references(() => peopleDirectorySync.organizationId, { onDelete: 'cascade' }),
     externalId: text('external_id').notNull(),
     kind: text('kind')
-      .$type<'duplicate_email' | 'invalid_email' | 'field_cleared' | 'manager_cleared'>()
+      .$type<
+        | 'duplicate_email'
+        | 'invalid_email'
+        | 'field_cleared'
+        | 'manager_cleared'
+        | 'manager_ambiguous'
+      >()
       .notNull(),
     /** The address as the source gave it, which for `invalid_email` may be missing or malformed. */
     email: text('email'),
@@ -2523,6 +2533,8 @@ export const peopleDirectoryIssue = pgTable(
     fields: text('fields').array().$type<Array<'title' | 'department' | 'location' | 'manager'>>(),
     /** How a shared email was settled; null for every other kind. */
     resolution: text('resolution').$type<'auto' | 'needs_review'>(),
+    /** The manager reference several accounts match, for `manager_ambiguous`; null for every other kind. */
+    reference: text('reference'),
     /** The chart still shows this account's last published details. */
     keptPrevious: boolean('kept_previous').notNull().default(false),
     since: timestamp('since').notNull().defaultNow(),
@@ -5809,7 +5821,14 @@ export const copilotAsyncToolCalls = pgTable(
       .$type<
         Record<
           string,
-          { sandboxId: string; sessionKey: string; settled: boolean; ownerToken?: string }
+          {
+            sandboxId: string
+            sessionKey: string
+            settled: boolean
+            ownerToken?: string
+            /** The sandbox provider that launched it; absent on legacy (E2B) receipts. */
+            providerId?: string
+          }
         >
       >()
       .notNull()
@@ -6769,6 +6788,67 @@ export const organizationMemberActivityDaily = pgTable(
       sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
     ),
     check('organization_member_activity_daily_count_check', sql`${table.eventCount} > 0`),
+  ]
+)
+
+/**
+ * How a member's Search use reached each integration on one UTC day: the searches that queried
+ * it, by that integration's outcome, and the results they opened from it. Counted as the action
+ * happens, and only for a surface that `organization_member_activity_daily` also counts.
+ * Content-free: no query, link, title or document. `connector_type` is the live Search
+ * provider ID, the same ID `organization_search_integration.connector_type` and Search's service
+ * sources in `knowledge_connector.connector_type` hold. Rows go with the user or the organization
+ * and are swept with the rest of adoption history.
+ */
+export const organizationSearchIntegrationDaily = pgTable(
+  'organization_search_integration_daily',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    surface: text('surface')
+      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows'>()
+      .notNull(),
+    connectorType: text('connector_type').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** Searches this integration served completely. */
+    searchesOk: integer('searches_ok').notNull().default(0),
+    /** Searches it served in part: some of its accounts or queries, or incomplete coverage. */
+    searchesPartial: integer('searches_partial').notNull().default(0),
+    /** Searches it could not serve until the member reconnects or the source is reconfigured. */
+    searchesReconnect: integer('searches_reconnect').notNull().default(0),
+    searchesRateLimited: integer('searches_rate_limited').notNull().default(0),
+    searchesUnavailable: integer('searches_unavailable').notNull().default(0),
+    searchesTimeout: integer('searches_timeout').notNull().default(0),
+    /** Results from this integration the member opened from a Search result or a chat citation. */
+    opens: integer('opens').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({
+      name: 'organization_search_integration_daily_pk',
+      columns: [table.organizationId, table.day, table.surface, table.connectorType, table.userId],
+    }),
+    index('organization_search_integration_daily_day_idx').on(table.day),
+    index('organization_search_integration_daily_user_idx').on(table.userId),
+    check(
+      'organization_search_integration_daily_surface_check',
+      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
+    ),
+    check(
+      'organization_search_integration_daily_connector_type_check',
+      sql`${table.connectorType} ~ '^[a-z][a-z0-9_]{0,63}$'`
+    ),
+    check(
+      'organization_search_integration_daily_counts_check',
+      sql`LEAST(${table.searchesOk}, ${table.searchesPartial}, ${table.searchesReconnect}, ${table.searchesRateLimited}, ${table.searchesUnavailable}, ${table.searchesTimeout}, ${table.opens}) >= 0`
+    ),
+    check(
+      'organization_search_integration_daily_total_check',
+      sql`${table.searchesOk} + ${table.searchesPartial} + ${table.searchesReconnect} + ${table.searchesRateLimited} + ${table.searchesUnavailable} + ${table.searchesTimeout} + ${table.opens} > 0`
+    ),
   ]
 )
 

@@ -204,6 +204,75 @@ describe('directory imports', () => {
     expect(people[0]?.startDate).toBe('2021-05-06')
   })
 
+  it('reads Okta people who still work there, leaving out staged and suspended accounts', async () => {
+    fetchPage.mockResolvedValueOnce(
+      jsonResponse(
+        ['ACTIVE', 'LOCKED_OUT', 'PROVISIONED', 'STAGED', 'SUSPENDED'].map((status) => ({
+          id: status,
+          status,
+          profile: { email: `${status.toLowerCase()}@example.test` },
+        }))
+      )
+    )
+    const { people } = await externalDirectoryUsers(okta).users(null)
+    expect(people.map((person) => person.externalId)).toEqual([
+      'ACTIVE',
+      'LOCKED_OUT',
+      'PROVISIONED',
+    ])
+  })
+
+  it('names an imported manager by employee number or login in any case, leaving a self-named head and a shared reference unnamed', async () => {
+    fetchPage.mockResolvedValueOnce(
+      jsonResponse([
+        {
+          id: 'head',
+          status: 'ACTIVE',
+          profile: {
+            email: 'head@example.test',
+            login: 'Head.Login',
+            employeeNumber: 'W1',
+            managerId: 'W1',
+          },
+        },
+        {
+          id: 'by-number',
+          status: 'ACTIVE',
+          profile: { email: 'by-number@example.test', managerId: 'w1' },
+        },
+        {
+          id: 'by-login',
+          status: 'ACTIVE',
+          profile: { email: 'by-login@example.test', managerId: 'head.login' },
+        },
+        {
+          id: 'twin-a',
+          status: 'ACTIVE',
+          profile: { email: 'twin-a@example.test', employeeNumber: 'E7' },
+        },
+        {
+          id: 'twin-b',
+          status: 'ACTIVE',
+          profile: { email: 'twin-b@example.test', employeeNumber: 'E7' },
+        },
+        {
+          id: 'shared',
+          status: 'ACTIVE',
+          profile: { email: 'shared@example.test', managerId: 'E7' },
+        },
+      ])
+    )
+    const { rows } = await readProviderProfiles(okta)
+    expect(rows).toEqual([
+      { email: 'by-login@example.test', managerEmail: 'head@example.test' },
+      { email: 'by-number@example.test', managerEmail: 'head@example.test' },
+      { email: 'head@example.test' },
+      { email: 'shared@example.test', managerEmail: '(unavailable in this directory)' },
+      { email: 'twin-a@example.test' },
+      { email: 'twin-b@example.test' },
+    ])
+  })
+
   it('keeps an Okta name built from first and last names within the display limit', async () => {
     fetchPage.mockResolvedValueOnce(
       jsonResponse([

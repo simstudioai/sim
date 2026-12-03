@@ -1,4 +1,5 @@
 import type {
+  BrowserBringBackResult,
   BrowserChromeImportResult,
   BrowserCredentialConflictPolicy,
   BrowserImportProfile,
@@ -6,6 +7,7 @@ import type {
   BrowserPasswordImportResult,
 } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
+import { sleep } from '@sim/utils/helpers'
 import { normalizeOrigin, normalizeUsername } from '@/main/browser-credentials/origin'
 import type { ImportCandidate, ImportOutcome } from '@/main/browser-credentials/vault'
 import type { ReadCookiesResult } from '@/main/browser-import/chromium-cookies'
@@ -56,7 +58,7 @@ export interface ImportServiceDeps {
   }
 }
 
-export function cookieFailure(error: BrowserImportResult['error']): BrowserImportResult {
+function cookieFailure(error: BrowserImportResult['error']): BrowserImportResult {
   return { cookiesImported: 0, cookiesSkipped: 0, error }
 }
 
@@ -95,13 +97,19 @@ async function openBrowserProfile(
   if (!profile) {
     throw new ImportFailure('chrome-not-found', 'No matching browser profile.')
   }
-  // Each browser has its own Safe Storage item, so the prompt the user sees
-  // names the browser they actually chose.
+  return { profile, key: await readBrowserKey(profile, deps) }
+}
+
+/**
+ * Every profile of one browser shares its Safe Storage item, so one read
+ * opens them all, and the prompt the user sees names the browser they chose.
+ */
+async function readBrowserKey(profile: BrowserProfile, deps: ImportServiceDeps): Promise<Buffer> {
   const safeStoragePassword = await deps.readSafeStoragePassword(profile.source.keychain)
   if (safeStoragePassword === null) {
     throw new ImportFailure('keychain-unavailable', 'Keychain access was unavailable.')
   }
-  return { profile, key: deriveEncryptionKey(safeStoragePassword) }
+  return deriveEncryptionKey(safeStoragePassword)
 }
 
 /**
@@ -150,27 +158,22 @@ export function toDisplayProfiles(profiles: BrowserProfile[]): BrowserImportProf
       // Shown on its own in a profile picker, where the browser is already
       // chosen — so an unnamed profile reads as "Default" rather than blank.
       profileLabel: name === '' ? directory : name,
+      opensChosenProfile: source.opensChosenProfile,
     }
   })
 }
 
 /**
- * Copies one Chrome profile's cookies into the built-in browser — or, given a
- * `scope`, only one site's: the sign-in the user just finished there.
+ * Copies one Chrome profile's cookies into the built-in browser.
  *
  * Fails closed at every step: an unsupported platform, an absent Chrome, a
  * refused Keychain prompt, or an unrecognised database all stop the import
  * with a category instead of falling back to a weaker path. The result carries
  * counts only — no cookie material, domain, or path reaches the caller.
- *
- * When a read finds no cookies and `lookAgain` resolves true, the profile is read
- * once more with the same key, so a second look never re-prompts the Keychain.
  */
 export async function importChromeCookies(
   profileId: string | undefined,
-  deps: ImportServiceDeps,
-  scope?: SiteScope,
-  lookAgain?: () => Promise<boolean>
+  deps: ImportServiceDeps
 ): Promise<BrowserImportResult> {
   if (deps.platform !== 'darwin') return cookieFailure('unsupported-platform')
 
@@ -178,12 +181,7 @@ export async function importChromeCookies(
     const open = await openBrowserProfile(profileId, deps)
     let outcome: CookieOutcome
     try {
-      outcome = await runCookieImport(open, deps, scope)
-      const { cookiesImported, cookiesSkipped, error } = outcome.result
-      const readNothing = cookiesImported === 0 && cookiesSkipped === 0 && !error
-      if (readNothing && lookAgain && (await lookAgain())) {
-        outcome = await runCookieImport(open, deps, scope)
-      }
+      outcome = await runCookieImport(open, deps)
     } finally {
       zeroKey(open)
     }
@@ -192,6 +190,114 @@ export async function importChromeCookies(
   } catch (error) {
     return cookieFailure(categorize(error, 'cookie'))
   }
+}
+
+/**
+ * Chromium commits cookie changes to disk every 30 seconds (or 512 changes),
+ * so a sign-in finished moments ago can still be missing from the database.
+ * A bring-back that finds nothing for the site reads again on this interval
+ * until the window closes.
+ */
+const SIGN_IN_READ_INTERVAL_MS = 3_000
+const SIGN_IN_WAIT_MS = 30_000
+
+const RETIRED: BrowserBringBackResult = { cookiesImported: 0, cookiesSkipped: 0, retired: true }
+
+/** A bring-back that ran for a current handoff and failed. */
+export function bringBackFailure(error: BrowserImportResult['error']): BrowserBringBackResult {
+  return { ...cookieFailure(error), retired: false }
+}
+
+interface ProfileCookieRead {
+  profile: BrowserProfile
+  read: ReadCookiesResult
+}
+
+/**
+ * Brings one site's sign-in back from `profiles` (all one browser's): from the
+ * profile that changed the site's cookies last, the earlier one on a tie.
+ *
+ * Imports whatever the site has there at once. Only when no profile has any
+ * cookie for it yet, it reads again until the browser has had time to save a
+ * sign-in. The key is read once for every profile and every read, so waiting
+ * never re-prompts the Keychain, and the wait starts after the prompt is
+ * answered. Nothing is written once `isCurrent` turns false.
+ */
+export async function importSignInCookies(
+  profiles: readonly BrowserProfile[],
+  scope: SiteScope,
+  isCurrent: () => boolean,
+  deps: ImportServiceDeps
+): Promise<BrowserBringBackResult> {
+  if (deps.platform !== 'darwin') return bringBackFailure('unsupported-platform')
+  const [first] = profiles
+  if (!first) return bringBackFailure('chrome-not-found')
+
+  try {
+    const key = await readBrowserKey(first, deps)
+    let latest: ProfileCookieRead | null
+    try {
+      latest = await readUntilFound(profiles, key, scope, isCurrent, deps)
+    } finally {
+      key.fill(0)
+    }
+    if (!latest || !isCurrent()) return RETIRED
+    const outcome = await writeCookieRead(latest.read, deps)
+    await rememberImportedSites(outcome.domains, latest.profile, deps)
+    return { ...outcome.result, retired: false }
+  } catch (error) {
+    return bringBackFailure(categorize(error, 'cookie'))
+  }
+}
+
+/** The latest profile read, once one has the site or the window closes; null once retired. */
+async function readUntilFound(
+  profiles: readonly BrowserProfile[],
+  key: Buffer,
+  scope: SiteScope,
+  isCurrent: () => boolean,
+  deps: ImportServiceDeps
+): Promise<ProfileCookieRead | null> {
+  const deadline = Date.now() + SIGN_IN_WAIT_MS
+  let latest = await readLatestProfile(profiles, key, scope, deps)
+  while (latest.read.rowsSeen === 0 && Date.now() + SIGN_IN_READ_INTERVAL_MS <= deadline) {
+    await sleep(SIGN_IN_READ_INTERVAL_MS)
+    if (!isCurrent()) return null
+    latest = await readLatestProfile(profiles, key, scope, deps)
+  }
+  return latest
+}
+
+/**
+ * Reads the site from every profile and keeps the one that changed it last,
+ * the earlier profile on a tie. One unreadable profile does not hide a sign-in
+ * that landed in another.
+ */
+async function readLatestProfile(
+  profiles: readonly BrowserProfile[],
+  key: Buffer,
+  scope: SiteScope,
+  deps: ImportServiceDeps
+): Promise<ProfileCookieRead> {
+  const reads = await Promise.allSettled(
+    profiles.map(async (profile) => {
+      if (profile.cookiesPath === null) {
+        throw new ImportFailure('profile-unreadable', 'The profile has no cookie database.')
+      }
+      return { profile, read: await deps.readCookies(profile.cookiesPath, key, scope) }
+    })
+  )
+  let latest: ProfileCookieRead | undefined
+  let firstFailure: unknown
+  for (const read of reads) {
+    if (read.status === 'rejected') {
+      firstFailure ??= read.reason
+    } else if (!latest || read.value.read.newestChange > latest.read.newestChange) {
+      latest = read.value
+    }
+  }
+  if (!latest) throw firstFailure
+  return latest
 }
 
 /** What an import half brought over, and the hosts it can vouch for. */
@@ -213,14 +319,18 @@ interface PasswordOutcome {
  */
 async function runCookieImport(
   { profile, key }: OpenProfile,
-  deps: ImportServiceDeps,
-  scope?: SiteScope
+  deps: ImportServiceDeps
 ): Promise<CookieOutcome> {
   if (profile.cookiesPath === null) {
     return { result: cookieFailure('profile-unreadable'), domains: new Set() }
   }
+  return writeCookieRead(await deps.readCookies(profile.cookiesPath, key), deps)
+}
 
-  const read = await deps.readCookies(profile.cookiesPath, key, scope)
+async function writeCookieRead(
+  read: ReadCookiesResult,
+  deps: ImportServiceDeps
+): Promise<CookieOutcome> {
   const skippedReading = totalSkipped(read.skipped)
   // Rows present but nothing usable means the profile did not decrypt —
   // typically a scheme this importer does not support. Report it as a
@@ -239,6 +349,8 @@ async function runCookieImport(
   const result: BrowserImportResult = {
     cookiesImported: written.imported,
     cookiesSkipped: skippedReading + written.failed,
+    // Cookies that decrypted but that the built-in browser refused are no more usable.
+    ...(written.imported === 0 ? { error: 'nothing-imported' as const } : {}),
   }
   // Counts only: cookie names, values, domains, and the profile path are
   // deliberately absent from local diagnostics.

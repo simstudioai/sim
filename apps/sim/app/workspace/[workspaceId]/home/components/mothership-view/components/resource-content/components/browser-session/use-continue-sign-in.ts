@@ -1,9 +1,13 @@
 'use client'
 
 import { useCallback, useSyncExternalStore } from 'react'
-import type { BrowserContinueSignInError, BrowserImportProfile } from '@sim/desktop-bridge'
+import type {
+  BrowserBringBackResult,
+  BrowserContinueSignInError,
+  BrowserImportProfile,
+} from '@sim/desktop-bridge'
 import { toast } from '@sim/emcn'
-import { importErrorMessage } from '@/components/browser-import/browser-import-dialog'
+import type { MutationState } from '@tanstack/react-query'
 import {
   continuablePage,
   signInHintHost,
@@ -17,18 +21,37 @@ import {
   useStartSignInHandoff,
 } from '@/hooks/queries/browser-import'
 
-const CONTINUE_ERROR_MESSAGES: Record<BrowserContinueSignInError, string> = {
-  'chrome-not-found': importErrorMessage('chrome-not-found'),
-  'unsupported-page': 'This page can’t be continued in another browser.',
-  'launch-failed': 'Could not open that browser.',
-  unknown: 'Could not open this page in another browser.',
+/** An error a newer shell adds reads as unknown. */
+function continueErrorMessage(error: BrowserContinueSignInError, browserLabel: string): string {
+  switch (error) {
+    case 'chrome-not-found':
+      return `That ${browserLabel} profile no longer exists. Choose another one.`
+    case 'unsupported-page':
+      return 'This page can’t be continued in another browser.'
+    case 'launch-failed':
+      return `Couldn’t open ${browserLabel}. Open it, then try again.`
+    default:
+      return `Couldn’t open this page in ${browserLabel}.`
+  }
 }
 
-/** As with import errors, a value from a newer shell reads as unknown. */
-function continueErrorMessage(error: BrowserContinueSignInError): string {
-  return Object.hasOwn(CONTINUE_ERROR_MESSAGES, error)
-    ? CONTINUE_ERROR_MESSAGES[error]
-    : CONTINUE_ERROR_MESSAGES.unknown
+/** A bring-back that threw reads like one the shell reported as unknown. */
+const FAILED_BRING_BACK: BrowserBringBackResult = {
+  cookiesImported: 0,
+  cookiesSkipped: 0,
+  error: 'unknown',
+}
+
+/**
+ * The settled bring-back's outcome worth showing, or null. A retired one (the
+ * handoff was cancelled or replaced while it ran) wrote nothing and is ignored.
+ */
+function bringBackOutcomeOf(
+  state: MutationState<BrowserBringBackResult> | undefined
+): BrowserBringBackResult | null {
+  if (state?.status === 'error') return FAILED_BRING_BACK
+  if (state?.status !== 'success' || !state.data || state.data.retired) return null
+  return state.data
 }
 
 /** Hosts whose hint the user dismissed, for as long as the app stays open. */
@@ -44,6 +67,30 @@ function subscribeToDismissals(listener: () => void): () => void {
 
 const dismissalCount = () => dismissedHintHosts.size
 
+/**
+ * One choice per profile, except for browsers that open a handed-off page in
+ * whichever profile is in front (Arc, Dia): those get one choice, named for
+ * the browser, since picking a profile would not be honored.
+ */
+function continueChoices(profiles: readonly BrowserImportProfile[]): BrowserImportProfile[] {
+  const offeredBrowsers = new Set<string>()
+  const choices: BrowserImportProfile[] = []
+  for (const profile of profiles) {
+    if (profile.opensChosenProfile !== false) {
+      choices.push(profile)
+    } else if (!offeredBrowsers.has(profile.browserId)) {
+      offeredBrowsers.add(profile.browserId)
+      choices.push({ ...profile, label: profile.browserLabel })
+    }
+  }
+  return choices
+}
+
+/** Whether `hostname` belongs to the registrable domain `site`. */
+function isOnSite(hostname: string, site: string): boolean {
+  return hostname === site || hostname.endsWith(`.${site}`)
+}
+
 interface UseContinueSignInProps {
   scopeId: string
   pageUrl: string | undefined
@@ -57,11 +104,14 @@ interface UseContinueSignInProps {
  */
 export function useContinueSignIn({ scopeId, pageUrl }: UseContinueSignInProps) {
   const supported = supportsContinueSignIn()
-  const { data: profiles = [] } = useBrowserImportProfiles(supported)
+  const { data: importProfiles = [] } = useBrowserImportProfiles(supported)
+  const profiles = continueChoices(importProfiles)
   const { data: pendingData = null, isSuccess: pendingKnown } = usePendingSignIn(scopeId, supported)
   const pending = supported ? pendingData : null
   const { mutateAsync: startHandoff, isPending: starting } = useStartSignInHandoff(scopeId)
-  const { mutateAsync: importBack, isPending: importing } = useBringSignInBack(scopeId)
+  const { bringBack: importBack, latest } = useBringSignInBack(scopeId)
+  const importing = latest?.status === 'pending'
+  const bringBackOutcome = bringBackOutcomeOf(latest)
   const { mutate: cancelHandoff } = useCancelSignInHandoff(scopeId)
   useSyncExternalStore(subscribeToDismissals, dismissalCount, dismissalCount)
 
@@ -71,6 +121,8 @@ export function useContinueSignIn({ scopeId, pageUrl }: UseContinueSignInProps) 
   // also support, so cached profiles alone must not reveal this feature.
   const canContinue = supported && profiles.length > 0 && page !== null
   const hintHost = page ? signInHintHost(page) : null
+  const replacesPending =
+    pending !== null && page !== null && !isOnSite(page.hostname, pending.site)
   // Until the shell answers, an existing handoff may be pending; the hint's Continue would replace it.
   const hintVisible =
     canContinue &&
@@ -83,34 +135,27 @@ export function useContinueSignIn({ scopeId, pageUrl }: UseContinueSignInProps) 
     async (profile: BrowserImportProfile) => {
       try {
         const result = await startHandoff(profile.id)
-        if (result.error) toast.error(continueErrorMessage(result.error))
+        if (result.error) toast.error(continueErrorMessage(result.error, profile.browserLabel))
       } catch {
-        toast.error(CONTINUE_ERROR_MESSAGES.unknown)
+        toast.error(continueErrorMessage('unknown', profile.browserLabel))
       }
     },
     [startHandoff]
   )
 
   const bringBack = useCallback(async () => {
-    if (!pending) return
+    if (!pending || importing) return
     const { site, browserLabel } = pending
     try {
       const result = await importBack()
-      if (result.error) {
-        toast.error(importErrorMessage(result.error))
-      } else if (result.cookiesImported === 0 && result.cookiesSkipped > 0) {
-        toast.error(`Could not import a usable ${site} sign-in from ${browserLabel}.`)
-      } else if (result.cookiesImported === 0) {
-        toast.warning(
-          `${browserLabel} hasn’t saved your ${site} sign-in yet. Wait a few seconds and try again. If the site offers “Stay signed in”, choose it.`
-        )
-      } else {
+      // An older shell (no `retired`) ends the handoff on success, taking the notice with it.
+      if (!result.error && result.cookiesImported > 0 && result.retired === undefined) {
         toast.success(`Brought back your ${site} session from ${browserLabel}`)
       }
     } catch {
-      toast.error(importErrorMessage('unknown'))
+      // The failure stays in the mutation state, which the notice shows.
     }
-  }, [importBack, pending])
+  }, [importBack, importing, pending])
 
   const cancel = useCallback(() => cancelHandoff(), [cancelHandoff])
 
@@ -126,6 +171,8 @@ export function useContinueSignIn({ scopeId, pageUrl }: UseContinueSignInProps) 
     pending,
     starting,
     importing,
+    bringBackOutcome,
+    replacesPending,
     hintVisible,
     continueIn,
     bringBack,

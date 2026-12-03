@@ -27,6 +27,7 @@ import { generateRegistryCorpus } from '@/lib/workflows/code/corpus'
 import { CORPUS_RESOURCES } from '@/lib/workflows/code/corpus/fixtures.test-helpers'
 import { createMaterializeHooks } from '@/lib/workflows/code/materialize-hooks'
 import { typeCheckAgainstSdk, writeSdkTypes } from '@/lib/workflows/code/sdk-typecheck.test-helpers'
+import { validateToolBindingAuthoring } from '@/lib/workflows/tool-input/authoring'
 
 const hooks = createMaterializeHooks()
 
@@ -395,4 +396,31 @@ export default workflow('Nightly', {}, () => {
     expect(entry.text).not.toContain('modes:')
     expect(typeCheck('every-tool', entry.text)).toBe('')
   }, 120_000)
+})
+
+describe('an agent tool added in source', () => {
+  it.each([
+    ['a child workflow', "childWorkflow('enrich').asTool()"],
+    ['an MCP tool', "mcp('docs').tool('search_docs')"],
+    ['a saved custom tool', "customTool('lookup')"],
+  ])('stores %s in a shape the copilot authoring check accepts', (_, form) => {
+    const text = `${HEADER}import { agent, childWorkflow, customTool, mcp, trigger, workflow } from '@sim/workflow-sdk'
+
+export default workflow('Tools', () => {
+  const start = trigger.start('Start', { inputFormat: {} })
+  const helper = agent('Helper', { model: 'claude-sonnet-4-6', messages: [{ role: 'user', content: 'hi' }], tools: [${form}] })
+  start.to(helper)
+})
+`
+    const compiled = compile(text)
+    if (!compiled.workflow) throw new Error(compiled.diagnostics.map((d) => d.message).join('; '))
+    const stored = materialize(compiled.workflow, null, {
+      catalog,
+      hooks,
+      resources: RESOURCES,
+      lockFreshness: 'none',
+    }).state
+    const helper = Object.values(stored.blocks).find((block) => block.type === 'agent')
+    expect(validateToolBindingAuthoring('agent', helper?.subBlocks.tools?.value)).toBeUndefined()
+  })
 })

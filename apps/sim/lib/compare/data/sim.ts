@@ -9,8 +9,11 @@ import { formatLowerBound } from '@sim/utils/formatting'
 import type { CompetitorProfile } from '@/lib/compare/data/types'
 import { SITE_URL } from '@/lib/core/utils/urls'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import { PROVIDER_DEFINITIONS } from '@/providers/models'
 
 const CONNECTOR_COUNT_LABEL = formatLowerBound(Object.keys(CONNECTOR_META_REGISTRY).length)
+/** Model providers Sim defines, counted live so comparison copy cannot drift from `PROVIDER_DEFINITIONS`. */
+export const MODEL_PROVIDER_COUNT = Object.keys(PROVIDER_DEFINITIONS).length
 
 /**
  * Sim's own profile, for use as the constant left-hand column on every
@@ -371,16 +374,15 @@ export const simProfile: CompetitorProfile = {
     },
     aiCapabilities: {
       multiLlmSupport: {
-        value:
-          '28 provider integrations (OpenAI, Anthropic, Google/Gemini, Azure OpenAI, Azure Anthropic, Vertex, Bedrock, xAI, Mistral, DeepSeek, Groq, Cerebras, Fireworks, Together, Ollama, OpenRouter, and more), with OpenRouter, LiteLLM, vLLM, and Ollama resolving models dynamically at runtime rather than from a fixed list, so effective model reach extends well beyond the 28 named providers',
-        detail: 'apps/sim/providers/models.ts defines 28 provider entries.',
-        shortValue: '28 providers plus dynamic-resolution aggregators (OpenRouter, LiteLLM, etc.)',
+        value: `${MODEL_PROVIDER_COUNT} provider integrations (OpenAI, Anthropic, Google/Gemini, Azure OpenAI, Azure Anthropic, Vertex, Bedrock, xAI, Mistral, DeepSeek, Groq, Cerebras, Fireworks, Together, Ollama, OpenRouter, and more), with OpenRouter, LiteLLM, vLLM, and Ollama resolving models dynamically at runtime rather than from a fixed list, so effective model reach extends well beyond the ${MODEL_PROVIDER_COUNT} named providers`,
+        detail: `apps/sim/providers/models.ts defines ${MODEL_PROVIDER_COUNT} provider entries.`,
+        shortValue: `${MODEL_PROVIDER_COUNT} providers plus dynamic-resolution aggregators (OpenRouter, LiteLLM, etc.)`,
         confidence: 'verified',
         sources: [
           {
             url: 'https://github.com/simstudioai/sim/blob/main/apps/sim/providers/models.ts',
             label: 'Sim codebase: PROVIDER_DEFINITIONS',
-            asOf: '2026-07-02',
+            asOf: '2026-12-03',
           },
         ],
       },

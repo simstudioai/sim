@@ -163,7 +163,7 @@ export const PiBlock: BlockConfig = {
       id: 'mode',
       title: 'Mode',
       type: 'dropdown',
-      /** Cloud modes require E2B and stay hidden when it is disabled. */
+      /** Cloud modes need a sandbox provider that runs Pi and stay hidden without one. */
       value: () => (getDeploymentShape().e2bEnabled ? 'cloud' : 'local'),
       options: () => {
         const options = [

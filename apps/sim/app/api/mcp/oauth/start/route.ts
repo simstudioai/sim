@@ -169,7 +169,7 @@ export const GET = withRouteHandler(
       const preregistered = await timedStep('loadPreregisteredClient', DB_STEP_MS, () =>
         loadPreregisteredClient(server.id)
       )
-      const provider = new SimMcpOauthProvider({ row, preregistered })
+      const provider = new SimMcpOauthProvider({ row, serverUrl, preregistered })
 
       // OAuth discovery + DCR through the guarded fetch, bounded so a transient stall fails
       // fast with a labeled log instead of hanging the popup. `McpOauthRedirectRequired` is

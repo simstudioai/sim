@@ -16,6 +16,7 @@ import type {
 } from '@sim/browser-protocol'
 import type {
   BrowserAddToChatPayload,
+  BrowserBringBackResult,
   BrowserChromeImportResult,
   BrowserContinueSignInResult,
   BrowserCredentialConflictPolicy,
@@ -453,7 +454,7 @@ const api: SimDesktopApi = {
             scopeId: string
           ): Promise<BrowserContinueSignInResult> =>
             ipcRenderer.invoke('browser-import:continue-sign-in', profileId, scopeId),
-          bringSignInBack: (scopeId: string): Promise<BrowserImportResult> =>
+          bringSignInBack: (scopeId: string): Promise<BrowserBringBackResult> =>
             ipcRenderer.invoke('browser-import:bring-sign-in-back', scopeId),
           cancelSignIn: (scopeId: string): Promise<void> =>
             ipcRenderer.invoke('browser-import:cancel-sign-in', scopeId),
