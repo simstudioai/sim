@@ -8,6 +8,7 @@ const logger = createLogger('TwoFactorAudit')
 
 type TwoFactorAuditEvent =
   | 'enabled'
+  | 'changed'
   | 'disabled'
   | 'backup_codes_regenerated'
   | 'reset'
@@ -19,6 +20,10 @@ const EVENTS: Record<TwoFactorAuditEvent, { action: AuditActionType; description
   enabled: {
     action: AuditAction.AUTH_TWO_FACTOR_ENABLED,
     description: 'Turned on two-factor authentication',
+  },
+  changed: {
+    action: AuditAction.AUTH_TWO_FACTOR_CHANGED,
+    description: 'Changed two-factor authenticator app',
   },
   disabled: {
     action: AuditAction.AUTH_TWO_FACTOR_DISABLED,

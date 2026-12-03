@@ -50,9 +50,13 @@ Organization owners and admins open **Settings → Organization → Security** a
 
 API keys are not affected. They keep working whether or not their owner has 2FA.
 
+## Email notifications
+
+Sim emails you whenever two-factor authentication on your account is turned on, turned off, reset by an administrator, or switched to a new authenticator app. If you didn't make the change, reset your password from the sign-in page and contact your administrator.
+
 ## Audit log
 
-Turning 2FA on or off, regenerating backup codes, an administrator reset, a lockout after repeated incorrect codes, and each sign-in completed or rejected at the code step appear in the [audit log](/platform/enterprise/audit-logs). A sign-in is recorded as successful only after the code is accepted.
+Turning 2FA on or off, changing your authenticator app, regenerating backup codes, an administrator reset, a lockout after repeated incorrect codes, and each sign-in completed or rejected at the code step appear in the [audit log](/platform/enterprise/audit-logs). A sign-in is recorded as successful only after the code is accepted.
 
 <Callout type="info">
   If your organization signs in through [single sign-on](/platform/enterprise/sso), your identity provider can already enforce MFA. Requiring 2FA in Sim as well asks members for a Sim code after the identity provider's sign-in.

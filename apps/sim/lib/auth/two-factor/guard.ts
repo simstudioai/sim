@@ -31,6 +31,7 @@ import {
   mintEnrollment,
   type StoredTwoFactor,
 } from '@/lib/auth/two-factor/codes'
+import { notifyTwoFactorChange } from '@/lib/auth/two-factor/notify'
 import { getTwoFactorState, needsTwoFactorSetup } from '@/lib/auth/two-factor/policy'
 import type { DbOrTx } from '@/lib/db/types'
 
@@ -440,6 +441,7 @@ export function twoFactorGuardPlugin() {
             actorUserId: actor.id,
             request: requestOf(ctx),
           })
+          await notifyTwoFactorChange(target.id, 'reset')
           return ctx.json({ success: true })
         }
       ),
@@ -556,6 +558,7 @@ export function twoFactorGuardPlugin() {
               metadata: { requiredByOrganization: true },
               request: requestOf(ctx),
             })
+            await notifyTwoFactorChange(pending.userId, 'enabled')
           }),
         },
         {
@@ -701,17 +704,30 @@ export function twoFactorGuardPlugin() {
                 .update(twoFactor)
                 .set({ verified: false })
                 .where(eq(twoFactor.userId, userId))
+              /**
+               * Replacing an enrolled authenticator retires the old one here, whether or not the
+               * new one is ever confirmed, so this is when the owner hears about it. A first
+               * enrollment is reported when its code is proven instead.
+               */
+              if ((await getTwoFactorState(userId)).enabled) {
+                await recordTwoFactorAudit({ event: 'changed', userId, request })
+                await notifyTwoFactorChange(userId, 'changed')
+              }
               return
             }
             if (ctx.path === '/two-factor/verify-totp') {
+              /** Only a first enrollment re-issues the session; confirming a replacement does not. */
+              if (!ctx.context.newSession) return
               await recordTwoFactorAudit({ event: 'enabled', userId, request })
+              await notifyTwoFactorChange(userId, 'enabled')
               return
             }
-            await recordTwoFactorAudit({
-              event: ctx.path === '/two-factor/disable' ? 'disabled' : 'backup_codes_regenerated',
-              userId,
-              request,
-            })
+            if (ctx.path === '/two-factor/disable') {
+              await recordTwoFactorAudit({ event: 'disabled', userId, request })
+              await notifyTwoFactorChange(userId, 'disabled')
+              return
+            }
+            await recordTwoFactorAudit({ event: 'backup_codes_regenerated', userId, request })
           }),
         },
       ],

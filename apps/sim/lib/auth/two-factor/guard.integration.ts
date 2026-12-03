@@ -12,7 +12,7 @@ import {
   verification,
 } from '@sim/db/schema'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
-import { emailTemplatesMock } from '@sim/testing/mocks/email-templates.mock'
+import { emailTemplatesMock, emailTemplatesMockFns } from '@sim/testing/mocks/email-templates.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { generateId } from '@sim/utils/id'
 import { createEmailVerificationToken } from 'better-auth/api'
@@ -323,6 +323,7 @@ describe('two-factor authentication in PostgreSQL', () => {
     const organizationId = await createOrganization([{ userId: fixture.id, role: 'member' }])
     await setRequirement(organizationId, true)
 
+    emailTemplatesMockFns.mockRenderTwoFactorChangedEmail.mockClear()
     const { response, cookie } = await signInWithPassword(fixture.email)
     expect(await response.json()).toMatchObject({
       twoFactorRedirect: true,
@@ -348,6 +349,9 @@ describe('two-factor authentication in PostgreSQL', () => {
     )
     expect(verified.status).toBe(200)
     expect(await sessionCount(fixture.id)).toBe(1)
+    expect(
+      emailTemplatesMockFns.mockRenderTwoFactorChangedEmail.mock.calls.map((call) => call[1])
+    ).toEqual(['enabled'])
     const [row] = await db
       .select({ enabled: user.twoFactorEnabled })
       .from(user)
@@ -547,6 +551,40 @@ describe('two-factor authentication in PostgreSQL', () => {
 
     expect((await readAs(teammate.id, teammate.email)).membersWithoutTwoFactor).toBeNull()
     expect((await readAs(owner.id, owner.email)).membersWithoutTwoFactor).toBe(2)
+  })
+
+  it('emails the owner when their second factor is turned on, changed, turned off or reset', async () => {
+    const fixture = await createUser()
+    const operator = await createUser()
+    const renderChange = emailTemplatesMockFns.mockRenderTwoFactorChangedEmail
+    renderChange.mockClear()
+    emailMailerMockFns.mockSendEmail.mockClear()
+
+    const { totpURI, cookie } = await enroll(fixture.email)
+    const replaced = await auth.handler(
+      request('/two-factor/enable', { password, code: await currentCode(totpURI) }, cookie)
+    )
+    const next = (await replaced.json()) as { totpURI: string }
+    await auth.handler(
+      request('/two-factor/verify-totp', { code: await currentCode(next.totpURI) }, cookie)
+    )
+    await auth.handler(
+      request('/two-factor/disable', { password, code: await currentCode(next.totpURI) }, cookie)
+    )
+    await db.update(user).set({ role: 'admin' }).where(eq(user.id, operator.id))
+    const { cookie: adminCookie } = await signInWithPassword(operator.email)
+    await auth.handler(request('/admin/reset-two-factor', { userId: fixture.id }, adminCookie))
+
+    expect(renderChange.mock.calls.map((call) => call[1])).toEqual([
+      'enabled',
+      'changed',
+      'disabled',
+      'reset',
+    ])
+    const recipients = emailMailerMockFns.mockSendEmail.mock.calls.map(
+      (call) => (call[0] as { to: string }).to
+    )
+    expect(recipients).toEqual([fixture.email, fixture.email, fixture.email, fixture.email])
   })
 
   it('lets only a platform administrator reset someone else’s two-factor', async () => {
