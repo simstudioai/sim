@@ -1,0 +1,78 @@
+{{- /*
+  Admission backstop for the sandbox namespace. The app already builds every
+  sandbox pod this way (apps/sim/lib/execution/remote-sandbox/kubernetes/pod.ts);
+  this refuses a pod without that shape whoever creates it. It does not lean on
+  Pod Security: it enforces the baseline controls a sandbox pod could abuse
+  (host namespaces, privileged, retained or added capabilities, hostPort, procMount, seccomp,
+  sysctls, hostPath) itself, and narrows them to exactly what the app's pod uses,
+  so it still holds in a namespace the chart did not create and nobody labeled.
+  Needs admissionregistration.k8s.io/v1 (Kubernetes 1.30+).
+*/}}
+{{- if and .Values.sandbox.kubernetes.enabled .Values.sandbox.kubernetes.admissionPolicy.enabled }}
+{{- include "sim.sandbox.validate" . }}
+{{- $name := printf "%s-%s-sandbox-pods" .Release.Namespace (include "sim.fullname" .) }}
+{{- $runtimeClassName := include "sim.sandbox.runtimeClassName" . }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: [""]
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["pods", "pods/ephemeralcontainers"]
+  variables:
+  - name: allContainers
+    expression: >-
+      object.spec.containers +
+      object.spec.?initContainers.orValue([]) +
+      object.spec.?ephemeralContainers.orValue([])
+  validations:
+  {{- if $runtimeClassName }}
+  - expression: "object.spec.?runtimeClassName.orValue('') == '{{ $runtimeClassName }}'"
+    message: "Sandbox pods must run under the {{ $runtimeClassName }} RuntimeClass."
+  {{- end }}
+  - expression: "!object.spec.?hostNetwork.orValue(false) && !object.spec.?hostPID.orValue(false) && !object.spec.?hostIPC.orValue(false)"
+    message: "Sandbox pods must not use the host network, PID, or IPC namespace."
+  - expression: "object.spec.?automountServiceAccountToken.orValue(true) == false"
+    message: "Sandbox pods must set automountServiceAccountToken: false."
+  - expression: "object.spec.?volumes.orValue([]).all(v, has(v.emptyDir))"
+    message: "Sandbox pods may mount only emptyDir volumes."
+  - expression: "object.spec.?securityContext.?sysctls.orValue([]).size() == 0"
+    message: "Sandbox pods must not set sysctls."
+  - expression: "object.spec.?securityContext.?seccompProfile.?type.orValue('RuntimeDefault') in ['RuntimeDefault', 'Localhost']"
+    message: "Sandbox pods must not set an Unconfined seccomp profile."
+  - expression: "variables.allContainers.all(c, !c.?securityContext.?privileged.orValue(false))"
+    message: "Sandbox pods must not run privileged containers."
+  - expression: "variables.allContainers.all(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)"
+    message: "Every sandbox container must set allowPrivilegeEscalation: false."
+  - expression: "variables.allContainers.all(c, 'ALL' in c.?securityContext.?capabilities.?drop.orValue([]))"
+    message: "Every sandbox container must drop ALL capabilities."
+  - expression: "variables.allContainers.all(c, c.?securityContext.?capabilities.?add.orValue([]).all(cap, cap in ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETUID', 'SETGID', 'KILL']))"
+    message: "Sandbox containers may add only the CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, and KILL capabilities."
+  - expression: "variables.allContainers.all(c, c.?ports.orValue([]).all(p, p.?hostPort.orValue(0) == 0))"
+    message: "Sandbox containers must not use a hostPort."
+  - expression: "variables.allContainers.all(c, c.?securityContext.?procMount.orValue('Default') == 'Default')"
+    message: "Sandbox containers must use the Default procMount."
+  - expression: "variables.allContainers.all(c, c.?securityContext.?seccompProfile.?type.orValue('RuntimeDefault') in ['RuntimeDefault', 'Localhost'])"
+    message: "Sandbox containers must not set an Unconfined seccomp profile."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $name }}
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ .Values.sandbox.kubernetes.namespace.name | quote }}
+{{- end }}

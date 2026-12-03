@@ -1,5 +1,6 @@
 {{- if .Values.app.enabled }}
 {{- include "sim.validateSecrets" . }}
+{{- include "sim.sandbox.validate" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -41,7 +42,8 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "sim.serviceAccountName" . }}
-      automountServiceAccountToken: false
+      {{- /* The Kubernetes sandbox provider manages pods through the API, so only then does the app mount its projected token. */}}
+      automountServiceAccountToken: {{ if .Values.sandbox.kubernetes.enabled }}true{{ else }}false{{ end }}
       {{- include "sim.podSecurityContext" .Values.app | nindent 6 }}
       {{- include "sim.nodeSelector" .Values.app | nindent 6 }}
       {{- include "sim.tolerations" .Values | nindent 6 }}
@@ -146,6 +148,9 @@ spec:
                 secretKeyRef:
                   name: {{ include "sim.copilot.envSecretName" . }}
                   key: COPILOT_INBOUND_API_KEY
+            {{- end }}
+            {{- if .Values.sandbox.kubernetes.enabled }}
+            {{- include "sim.sandbox.appEnv" . | nindent 12 }}
             {{- end }}
             {{- /* Operator overrides last, so they win over the defaults above and over envFrom. */}}
             {{- include "sim.appEnvOverrides" . | trim | nindent 12 }}

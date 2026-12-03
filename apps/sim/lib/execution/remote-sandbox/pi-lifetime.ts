@@ -1,18 +1,15 @@
 /**
- * How long a Pi sandbox may live. Separate from the provider adapters and the
- * `remote-sandbox` barrel so the Pi backends can cap their per-command timeouts
- * against the same number without importing the provider SDKs.
+ * How long a Pi sandbox may live; the Pi backends cap their per-command timeouts against the
+ * same number.
  */
 
 import { inspectCapability, SANDBOX_CAPABILITY } from '@sim/deployment-config/env-capabilities'
 import { createLogger } from '@sim/logger'
 import { env } from '@/lib/core/config/env'
 import { getMaxExecutionTimeout, getRemainingExecutionMs } from '@/lib/core/execution-limits'
+import { getSandboxProvider } from '@/lib/execution/remote-sandbox/provider'
 
 const logger = createLogger('PiSandboxLifetime')
-
-/** E2B's documented continuous-runtime ceiling for a single sandbox. */
-const E2B_PI_SANDBOX_PROVIDER_LIMIT_MS = 24 * 60 * 60 * 1000
 
 /**
  * The platform-wide ceiling for one workflow execution. Provider-specific
@@ -20,11 +17,15 @@ const E2B_PI_SANDBOX_PROVIDER_LIMIT_MS = 24 * 60 * 60 * 1000
  */
 export const PI_SANDBOX_MAX_LIFETIME_MS = getMaxExecutionTimeout()
 
+/**
+ * The platform ceiling as the selected provider can honor it (E2B and Kubernetes cap a sandbox
+ * at 24 hours). An unrecognised `SANDBOX_PROVIDER` takes the default provider's conservative cap
+ * rather than throwing, because this runs before any sandbox is requested.
+ */
 function providerLifetimeCeilingMs(): number {
-  const providerId = inspectCapability(SANDBOX_CAPABILITY, env).providerId
-  return providerId === 'daytona'
-    ? PI_SANDBOX_MAX_LIFETIME_MS
-    : Math.min(PI_SANDBOX_MAX_LIFETIME_MS, E2B_PI_SANDBOX_PROVIDER_LIMIT_MS)
+  const providerId =
+    inspectCapability(SANDBOX_CAPABILITY, env).providerId ?? SANDBOX_CAPABILITY.defaultProvider.id
+  return getSandboxProvider(providerId).resolveLifetimeMs(PI_SANDBOX_MAX_LIFETIME_MS)
 }
 
 /**

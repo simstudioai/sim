@@ -6,6 +6,7 @@ import {
   envField,
   getRedisConfigurationError,
   inspectCapability,
+  isSandboxKindAvailable,
   KNOWLEDGE_EMBEDDINGS_CAPABILITY,
   OCR_CAPABILITY,
   requireCapability,
@@ -702,5 +703,159 @@ describe('env capabilities', () => {
         'trello-service-account'
       )
     })
+  })
+})
+
+describe('sandbox kind availability', () => {
+  const E2B_FULL = {
+    E2B_ENABLED: 'true',
+    E2B_API_KEY: 'e2b-key',
+    E2B_FUNCTION_TEMPLATE_ID,
+    E2B_FUNCTION_TEMPLATE_GENERATION: '1',
+    MOTHERSHIP_E2B_TEMPLATE_ID: 'mothership-shell',
+    MOTHERSHIP_E2B_DOC_TEMPLATE_ID: 'mothership-docs',
+  }
+  const KUBERNETES_FULL = {
+    SANDBOX_PROVIDER: 'kubernetes',
+    SANDBOX_K8S_RUNTIME_CLASS: 'gvisor',
+    SANDBOX_K8S_MOTHERSHIP_IMAGE: 'registry/mothership-shell:1',
+    SANDBOX_K8S_DOC_IMAGE: 'registry/mothership-docs:1',
+  }
+  const DAYTONA_WITHOUT_PI = {
+    SANDBOX_PROVIDER: 'daytona',
+    DAYTONA_API_KEY: 'daytona-key',
+    DAYTONA_FUNCTION_SNAPSHOT_ID,
+    DAYTONA_SHELL_SNAPSHOT_ID: 'mothership-shell:v1',
+    DAYTONA_DOC_SNAPSHOT_ID: 'mothership-docs:v1',
+  }
+
+  it.each([
+    {
+      name: 'E2B enabled with every image',
+      values: E2B_FULL,
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'E2B enabled without a Pi template still shows Pi cloud',
+      values: { ...E2B_FULL, E2B_PI_TEMPLATE_ID: undefined },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'E2B switched off',
+      values: { ...E2B_FULL, E2B_ENABLED: 'false', E2B_PI_TEMPLATE_ID: 'sim-pi' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'E2B unset entirely',
+      values: {},
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Daytona with its Pi snapshot',
+      values: { ...DAYTONA_WITHOUT_PI, DAYTONA_PI_SNAPSHOT_ID: 'sim-pi:v1' },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Daytona without a Pi snapshot',
+      values: DAYTONA_WITHOUT_PI,
+      expected: { function: true, mothership: true, doc: true, pi: false },
+    },
+    {
+      name: 'Daytona with a leftover E2B_ENABLED and no Pi snapshot',
+      values: { ...DAYTONA_WITHOUT_PI, E2B_ENABLED: 'true', E2B_API_KEY: 'e2b-key' },
+      expected: { function: true, mothership: true, doc: true, pi: false },
+    },
+    {
+      name: 'Daytona Pi snapshot without the Daytona key',
+      values: {
+        ...DAYTONA_WITHOUT_PI,
+        DAYTONA_API_KEY: undefined,
+        DAYTONA_PI_SNAPSHOT_ID: 'sim-pi:v1',
+      },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'E2B on a Trigger.dev deployment, as hosted runs it',
+      values: { ...E2B_FULL, TRIGGER_DEV_ENABLED: 'true' },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes with an isolating RuntimeClass and every image',
+      values: KUBERNETES_FULL,
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes on a Trigger.dev deployment, whose workers cannot reach pods',
+      values: { ...KUBERNETES_FULL, TRIGGER_DEV_ENABLED: 'true' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with tolerations that are not an array of objects',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_TOLERATIONS: '{"key":"sandbox"}' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a toleration operator the API does not have',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_TOLERATIONS: '[{"key":"sandbox","operator":"Matches"}]',
+      },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a node selector whose label value is not a string',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_NODE_SELECTOR: '{"pool":1}' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a memory limit that is not a quantity',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_MEMORY: 'lots' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a zero CPU limit',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_CPU: '0' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a memory limit too large to represent',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_MEMORY: '1e9999' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with quantities in every grammar form',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_CPU: '.5',
+        SANDBOX_K8S_MEMORY: '1.5Gi',
+        SANDBOX_K8S_EPHEMERAL_STORAGE: '4e9',
+        SANDBOX_K8S_NODE_SELECTOR: '{"pool":"sandboxes"}',
+      },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes with nano- and micro-unit quantities',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_CPU: '500000000n',
+        SANDBOX_K8S_MEMORY: '2000000000000u',
+      },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes with an array of tolerations',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_TOLERATIONS: '[{"key":"sandbox","operator":"Exists"}]',
+      },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+  ])('$name', ({ values, expected }) => {
+    expect({
+      function: isSandboxKindAvailable(values, 'function'),
+      mothership: isSandboxKindAvailable(values, 'mothership'),
+      doc: isSandboxKindAvailable(values, 'doc'),
+      pi: isSandboxKindAvailable(values, 'pi'),
+    }).toEqual(expected)
   })
 })

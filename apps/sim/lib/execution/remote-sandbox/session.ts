@@ -11,6 +11,7 @@ import { initializeSessionFileProvenance } from '@/lib/execution/remote-sandbox/
 import { withSandboxSessionLock } from '@/lib/execution/remote-sandbox/session-lock'
 import type {
   CreateSandboxOptions,
+  ExpiredSandboxSweep,
   SandboxKind,
   SandboxProvider,
   SandboxSessionRequest,
@@ -114,12 +115,14 @@ export async function ensureSessionSandbox(args: {
  * under the session's lock, the same lock every resume takes, and the provider re-checks the
  * sandbox there, so a workbench a caller has just resumed is never killed.
  */
-export async function reapPausedSessionSandboxes(): Promise<{
+interface PausedSandboxSweep {
   killed: number
   skipped: number
   deferred: number
   failed: number
-}> {
+}
+
+async function reapPausedSessionSandboxes(): Promise<PausedSandboxSweep> {
   const provider = resolveProvider()
   const result = { killed: 0, skipped: 0, deferred: 0, failed: 0 }
   if (!provider.listPausedSessionSandboxes || !provider.killPausedSessionSandbox) return result
@@ -151,4 +154,49 @@ export async function reapPausedSessionSandboxes(): Promise<{
     })
   })
   return result
+}
+
+/**
+ * Deletes sandboxes the selected provider leaves behind once they finish or outlive their recorded
+ * deadline (for Kubernetes, completed and orphaned pods). A no-op on providers that reap their own.
+ */
+async function reapExpiredSandboxes(): Promise<ExpiredSandboxSweep> {
+  const provider = resolveProvider()
+  if (!provider.reapExpiredSandboxes) return { deleted: 0, deferred: 0, failed: 0 }
+  return provider.reapExpiredSandboxes(AbortSignal.timeout(REAP_DEADLINE_MS))
+}
+
+/** Outcome of one {@link sweepSessionSandboxes} run; a half that failed has no result. */
+interface SessionSandboxSweep {
+  paused?: PausedSandboxSweep
+  expired?: ExpiredSandboxSweep
+  /** Why each failed half failed, already logged. */
+  failures: unknown[]
+}
+
+/**
+ * The retention sweep for sandboxes the provider keeps past their use: paused workbenches past
+ * their retention, and sandboxes the provider leaves behind (Kubernetes pods). Each half is a
+ * no-op where it does not apply, and each settles on its own, so one failing neither stops nor
+ * hides the other.
+ */
+export async function sweepSessionSandboxes(): Promise<SessionSandboxSweep> {
+  const [paused, expired] = await Promise.allSettled([
+    reapPausedSessionSandboxes(),
+    reapExpiredSandboxes(),
+  ])
+  const failures: unknown[] = []
+  if (paused.status === 'rejected') {
+    logger.error('Failed to sweep paused session sandboxes', { error: paused.reason })
+    failures.push(paused.reason)
+  }
+  if (expired.status === 'rejected') {
+    logger.error('Failed to sweep expired sandboxes', { error: expired.reason })
+    failures.push(expired.reason)
+  }
+  return {
+    ...(paused.status === 'fulfilled' ? { paused: paused.value } : {}),
+    ...(expired.status === 'fulfilled' ? { expired: expired.value } : {}),
+    failures,
+  }
 }

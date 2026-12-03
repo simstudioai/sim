@@ -1,0 +1,39 @@
+# CI-only values: the Kubernetes sandbox provider with every optional object it
+# renders (created RuntimeClass, quota, LimitRange, admission policy, pre-pull
+# DaemonSet) plus the app NetworkPolicy, so lint and kubeconform cover them.
+# Standalone, because ct lint renders each ci/*-values.yaml file on its own. Dummy
+# values — never use in a deployment.
+app:
+  env:
+    BETTER_AUTH_SECRET: "cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici"
+    ENCRYPTION_KEY: "cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici"
+    INTERNAL_API_SECRET: "cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici"
+    CRON_SECRET: "cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici"
+
+postgresql:
+  auth:
+    password: "ci-dummy-password"
+
+networkPolicy:
+  enabled: true
+
+sandbox:
+  kubernetes:
+    enabled: true
+    runtimeClass:
+      preset: gvisor
+      create: true
+    images:
+      function:
+        tag: ci-dummy-tag
+    nodeSelector:
+      sim.ai/sandbox: "true"
+    tolerations:
+      - key: sim.ai/sandbox
+        operator: Exists
+        effect: NoSchedule
+    egress:
+      clusterCidrs:
+        - "198.18.0.0/15"
+    prePull:
+      enabled: true

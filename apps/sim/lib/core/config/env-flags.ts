@@ -8,21 +8,12 @@ import {
   type EnterpriseFeatureState,
   resolveEnterpriseFeatures,
 } from '@sim/deployment-config/enterprise-features'
-import {
-  hasEnvCapabilityValue,
-  inspectCapability,
-  SANDBOX_CAPABILITY,
-} from '@sim/deployment-config/env-capabilities'
+import { isSandboxKindAvailable } from '@sim/deployment-config/env-capabilities'
 import {
   getRegistrationPolicy,
   type RegistrationMode,
   resolveRegistrationMode,
 } from '@sim/deployment-config/registration'
-import {
-  isImmutableDaytonaSnapshotRef,
-  isImmutableE2BTemplateRef,
-  isValidSandboxReleaseGeneration,
-} from '@sim/utils/sandbox-references'
 import { resolveCostMultiplier } from './cost-multiplier'
 import {
   readProjectedBoolean,
@@ -457,40 +448,19 @@ export const isCredentialGroupsEnabled = enterpriseFeatures.credentialGroups
 export const isForkingEnabled = enterpriseFeatures.forking
 
 /**
- * The selected remote sandbox provider (`SANDBOX_PROVIDER`), defaulting to E2B.
- * Availability below is derived from THIS provider's credentials, so a
- * Daytona-only deployment (E2B unset) still enables remote execution.
- */
-const sandboxProvider = inspectCapability(SANDBOX_CAPABILITY, env).providerId
-
-/**
- * Whether remote code/shell execution is available with the selected provider.
+ * Whether remote code/shell execution is available with the selected provider
+ * (`SANDBOX_PROVIDER`, defaulting to E2B). Availability comes from THAT
+ * provider's declared requirements, so a Daytona-only deployment (E2B unset)
+ * still enables remote execution.
  * Server-only: the browser cannot inspect provider credentials, and reads the
  * combined Sandbox availability from the deployment-shape projection instead.
  *
- * Both providers require their credential and dedicated Function base. The old
+ * Every provider requires its credential and dedicated Function base. The old
  * Mothership shell template/snapshot names are intentionally not fallbacks: a
  * deployment must build and configure the Function-owned image before exposing
  * the runtime.
  */
-export const isRemoteSandboxEnabled =
-  sandboxProvider === 'daytona'
-    ? hasEnvCapabilityValue(env, 'DAYTONA_API_KEY') &&
-      Boolean(
-        env.DAYTONA_FUNCTION_SNAPSHOT_ID &&
-          isImmutableDaytonaSnapshotRef(env.DAYTONA_FUNCTION_SNAPSHOT_ID)
-      )
-    : sandboxProvider === 'e2b'
-      ? isTruthy(env.E2B_ENABLED) &&
-        hasEnvCapabilityValue(env, 'E2B_API_KEY') &&
-        Boolean(
-          env.E2B_FUNCTION_TEMPLATE_ID && isImmutableE2BTemplateRef(env.E2B_FUNCTION_TEMPLATE_ID)
-        ) &&
-        Boolean(
-          env.E2B_FUNCTION_TEMPLATE_GENERATION &&
-            isValidSandboxReleaseGeneration(env.E2B_FUNCTION_TEMPLATE_GENERATION)
-        )
-      : false
+export const isRemoteSandboxEnabled = isSandboxKindAvailable(env, 'function')
 
 /**
  * Whether the complete custom-Sandbox feature is available on this deployment.
@@ -511,15 +481,7 @@ export const isSandboxesEnabled =
  * This is intentionally independent of {@link isRemoteSandboxEnabled}: the
  * Function and Mothership images have separate release and rollout lifecycles.
  */
-export const isMothershipSandboxEnabled =
-  sandboxProvider === 'daytona'
-    ? hasEnvCapabilityValue(env, 'DAYTONA_API_KEY') &&
-      hasEnvCapabilityValue(env, 'DAYTONA_SHELL_SNAPSHOT_ID')
-    : sandboxProvider === 'e2b'
-      ? isTruthy(env.E2B_ENABLED) &&
-        hasEnvCapabilityValue(env, 'E2B_API_KEY') &&
-        hasEnvCapabilityValue(env, 'MOTHERSHIP_E2B_TEMPLATE_ID')
-      : false
+export const isMothershipSandboxEnabled = isSandboxKindAvailable(env, 'mothership')
 
 /**
  * Whether the document-generation sandbox is available with the selected
@@ -533,15 +495,7 @@ export const isMothershipSandboxEnabled =
  * unavailable). Drives both the Sim compile backend and the `docCompiler` flag
  * sent to the copilot file subagent so the agent's output and compiler agree.
  */
-export const isDocSandboxEnabled =
-  sandboxProvider === 'daytona'
-    ? hasEnvCapabilityValue(env, 'DAYTONA_API_KEY') &&
-      hasEnvCapabilityValue(env, 'DAYTONA_DOC_SNAPSHOT_ID')
-    : sandboxProvider === 'e2b'
-      ? isTruthy(env.E2B_ENABLED) &&
-        hasEnvCapabilityValue(env, 'E2B_API_KEY') &&
-        hasEnvCapabilityValue(env, 'MOTHERSHIP_E2B_DOC_TEMPLATE_ID')
-      : false
+export const isDocSandboxEnabled = isSandboxKindAvailable(env, 'doc')
 
 /**
  * Whether Ollama is configured (OLLAMA_URL is set).
@@ -582,10 +536,10 @@ export const isInvitationsDisabled = resolveServerSwitch(
 export const isPublicApiDisabled = resolveServerSwitch(env.DISABLE_PUBLIC_API, 'publicApiDisabled')
 
 /**
- * Is the E2B code-execution provider switched on (`E2B_ENABLED`). Pi's cloud modes
- * run in an E2B sandbox and stay hidden without it.
+ * Can the selected sandbox provider run Pi's cloud modes (Plan, Create PR, Update PR, Review
+ * Code); they stay hidden without it. Projected to the browser as `e2bEnabled`.
  */
-export const isE2bEnabled = resolveServerSwitch(env.E2B_ENABLED, 'e2bEnabled')
+export const isPiCloudEnabled = resolveServerSwitch(isSandboxKindAvailable(env, 'pi'), 'e2bEnabled')
 
 /**
  * Is Google OAuth login disabled

@@ -245,6 +245,9 @@ export default defineConfig({
       'e2b',
       '@e2b/code-interpreter',
       '@daytona/sdk',
+      // Loaded only by the Kubernetes sandbox provider, which refuses to run inside a worker
+      // before importing it; external so its lazy chunk stays out of the worker bundle.
+      '@kubernetes/client-node',
       // pdf.js resolves its worker via a runtime-relative dynamic import that
       // breaks inside the worker bundle; it must load from node_modules.
       'pdfjs-dist',

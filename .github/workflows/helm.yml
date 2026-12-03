@@ -121,23 +121,24 @@ jobs:
           echo "95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73  /tmp/kubeconform.tar.gz" | sha256sum -c -
           tar -xzf /tmp/kubeconform.tar.gz -C /tmp kubeconform
 
-      - name: Render and validate manifests (default configuration)
+      # The sandbox provider's admission policy is admissionregistration.k8s.io/v1,
+      # which Kubernetes 1.30 introduced, so its render validates against 1.30.
+      - name: Render and validate manifests
         run: |
-          helm template sim helm/sim --namespace sim \
-            --values helm/sim/ci/default-values.yaml \
-            | /tmp/kubeconform -strict -summary \
-                -kubernetes-version 1.29.0 \
-                -schema-location default \
-                -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
-
-      - name: Render and validate manifests (all components enabled)
-        run: |
-          helm template sim helm/sim --namespace sim \
-            --values helm/sim/ci/full-values.yaml \
-            | /tmp/kubeconform -strict -summary \
-                -kubernetes-version 1.29.0 \
-                -schema-location default \
-                -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          set -euo pipefail
+          for values in default full sandbox-kubernetes; do
+            kubernetes_version=1.29.0
+            if [ "$values" = sandbox-kubernetes ]; then
+              kubernetes_version=1.30.0
+            fi
+            echo "--- ci/${values}-values.yaml (Kubernetes ${kubernetes_version})"
+            helm template sim helm/sim --namespace sim \
+              --values "helm/sim/ci/${values}-values.yaml" \
+              | /tmp/kubeconform -strict -summary \
+                  -kubernetes-version "$kubernetes_version" \
+                  -schema-location default \
+                  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          done
 
       - name: Render every example values file
         run: |

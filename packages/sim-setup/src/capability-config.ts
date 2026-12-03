@@ -539,6 +539,70 @@ export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {
   optionOrder: ['local', 's3', 'azure', 'gcs'],
 })
 
+/** Every override the Kubernetes Customize choice prompts for; any one set makes it current. */
+const KUBERNETES_OVERRIDE_PROMPTS = [
+  { type: 'field', key: 'SANDBOX_K8S_AGENT_IMAGE', input: 'text' },
+  { type: 'field', key: 'SANDBOX_K8S_FUNCTION_IMAGE', input: 'text' },
+  { type: 'field', key: 'SANDBOX_K8S_PI_IMAGE', input: 'text' },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_IMAGE_REGISTRY',
+    input: 'text',
+    hint: 'mirror the default agent, function, and pi images are pulled from',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_CPU',
+    input: 'text',
+    hint: 'CPU limit, default 1',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_MEMORY',
+    input: 'text',
+    hint: 'memory limit, default 2Gi',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_EPHEMERAL_STORAGE',
+    input: 'text',
+    hint: 'disk limit, default 4Gi',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_NODE_SELECTOR',
+    input: 'text',
+    validate: true,
+    hint: 'JSON object of node labels',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_TOLERATIONS',
+    input: 'text',
+    validate: true,
+    hint: 'JSON array of tolerations',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_IMAGE_PULL_SECRET',
+    input: 'text',
+    hint: 'pull secret in the sandbox namespace, for private images',
+  },
+] as const satisfies readonly SetupFieldPrompt[]
+
+/** Sandboxes are disabled while no provider's activation keys switch it on. */
+const NO_SANDBOX_PROVIDER_ACTIVE: SetupCondition = {
+  kind: 'all',
+  conditions: SANDBOX_CAPABILITY.providers.flatMap((provider): SetupCondition[] =>
+    provider.activation.mode === 'enabled'
+      ? [{ kind: 'not', condition: { kind: 'truthy', key: provider.activation.key } }]
+      : provider.activation.keys.map((key) => ({
+          kind: 'not',
+          condition: { kind: 'present', key },
+        }))
+  ),
+}
+
 export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
   label: 'Function sandboxes',
   message: 'Function sandbox provider?',
@@ -546,20 +610,7 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
     disabled: {
       label: 'Disabled',
       hint: 'local JavaScript execution only',
-      currentWhen: {
-        kind: 'all',
-        conditions: [
-          { kind: 'not', condition: { kind: 'truthy', key: 'E2B_ENABLED' } },
-          {
-            kind: 'not',
-            condition: { kind: 'present', key: 'DAYTONA_API_KEY' },
-          },
-          {
-            kind: 'not',
-            condition: { kind: 'present', key: 'DAYTONA_FUNCTION_SNAPSHOT_ID' },
-          },
-        ],
-      },
+      currentWhen: NO_SANDBOX_PROVIDER_ACTIVE,
     },
   },
   providers: {
@@ -605,8 +656,90 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
         },
       ],
     },
+    kubernetes: {
+      hint: 'sandbox pods in your own cluster, isolated by a RuntimeClass',
+      prompts: [
+        {
+          type: 'choice',
+          id: 'kubernetes-isolation',
+          message: 'How are sandbox pods isolated from the node?',
+          options: [
+            {
+              id: 'runtime-class',
+              label: 'Isolating RuntimeClass',
+              hint: 'gVisor, Kata, or a microVM runtime installed in the cluster',
+              currentWhen: {
+                kind: 'all',
+                conditions: [
+                  { kind: 'present', key: 'SANDBOX_K8S_RUNTIME_CLASS' },
+                  {
+                    kind: 'not',
+                    condition: { kind: 'truthy', key: 'SANDBOX_K8S_ALLOW_UNISOLATED' },
+                  },
+                ],
+              },
+              prompts: [
+                {
+                  type: 'field',
+                  key: 'SANDBOX_K8S_RUNTIME_CLASS',
+                  input: 'text',
+                  required: true,
+                  hint: 'RuntimeClass name, such as gvisor, kata, or isolated-sandbox',
+                },
+                {
+                  type: 'field',
+                  key: 'SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS',
+                  input: 'text',
+                  hint: 'only for a custom isolating runtime Sim does not recognise: its handler names, comma-separated',
+                },
+              ],
+            },
+            {
+              id: 'unisolated',
+              label: 'Shared node kernel (unsafe)',
+              hint: 'untrusted code runs on the node kernel; for trusted or test clusters only',
+              currentWhen: { kind: 'truthy', key: 'SANDBOX_K8S_ALLOW_UNISOLATED' },
+              env: { SANDBOX_K8S_ALLOW_UNISOLATED: 'true' },
+            },
+          ],
+        },
+        {
+          type: 'field',
+          key: 'SANDBOX_K8S_NAMESPACE',
+          input: 'text',
+          defaultValue: 'sim-sandboxes',
+          validate: true,
+          hint: 'namespace the sandbox pods run in',
+        },
+        {
+          type: 'choice',
+          id: 'kubernetes-overrides',
+          message: 'Sandbox images, resources, and scheduling?',
+          options: [
+            {
+              id: 'defaults',
+              label: 'Release defaults',
+              hint: "this release's published images, 1 CPU, 2Gi memory, 4Gi disk per sandbox",
+            },
+            {
+              id: 'custom',
+              label: 'Customize',
+              hint: 'leave any prompt empty to keep its default',
+              currentWhen: {
+                kind: 'any',
+                conditions: KUBERNETES_OVERRIDE_PROMPTS.map(({ key }) => ({
+                  kind: 'present' as const,
+                  key,
+                })),
+              },
+              prompts: KUBERNETES_OVERRIDE_PROMPTS,
+            },
+          ],
+        },
+      ],
+    },
   },
-  optionOrder: ['disabled', 'e2b', 'daytona'],
+  optionOrder: ['disabled', ...SANDBOX_CAPABILITY.providers.map((provider) => provider.id)],
 })
 
 export const JOBS_SETUP = defineCapabilitySetup(ASYNC_JOBS_CAPABILITY, {

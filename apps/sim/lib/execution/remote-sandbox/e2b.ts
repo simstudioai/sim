@@ -7,7 +7,7 @@ import type {
 } from '@e2b/code-interpreter'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { generateId, generateShortId } from '@sim/utils/id'
+import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import {
   IMMUTABLE_E2B_TEMPLATE_REF_ERROR,
@@ -34,17 +34,20 @@ import {
   sandboxCliToolRecipes,
   sandboxCliVerificationCommand,
 } from '@/lib/execution/remote-sandbox/cli-tools.server'
-import { processCodeFailure } from '@/lib/execution/remote-sandbox/code-failure'
+import { type CodeRunOptions, runCodeAsProcess } from '@/lib/execution/remote-sandbox/code-process'
+import {
+  providerLimitCommandResult,
+  settleClaimedSandboxProcess,
+  throwIfLaunchIndeterminate,
+  timedOutCommandResult,
+} from '@/lib/execution/remote-sandbox/command-process'
 import {
   FUNCTION_SANDBOX_CPU_COUNT,
   FUNCTION_SANDBOX_MATERIALIZER_REVISION,
   FUNCTION_SANDBOX_MEMORY_MB,
 } from '@/lib/execution/remote-sandbox/function-resources'
-import {
-  recordSandboxProcess,
-  reportUnsettledSandboxProcess,
-  settleSandboxProcess,
-} from '@/lib/execution/remote-sandbox/observer'
+import { preserveLoginShellPath } from '@/lib/execution/remote-sandbox/login-shell'
+import { recordSandboxProcess } from '@/lib/execution/remote-sandbox/observer'
 import {
   assertSandboxProcessOutputWithinLimit,
   isSandboxOutputLimitError,
@@ -87,7 +90,6 @@ import type {
   SandboxImageMaterialization,
   SandboxKind,
   SandboxProvider,
-  SessionCliVerification,
 } from '@/lib/execution/remote-sandbox/types'
 
 const logger = createLogger('E2BSandboxProvider')
@@ -161,22 +163,6 @@ function isE2BExecutionTimeout(error: unknown): boolean {
         : ''
 
   return name === 'TimeoutError' && E2B_TIMEOUT_MESSAGE_PATTERN.test(message)
-}
-
-function prepareE2BCommand(
-  command: string,
-  envs: Record<string, string> | undefined
-): { command: string; envs?: Record<string, string> } {
-  if (!envs || !Object.hasOwn(envs, 'PATH')) return { command, ...(envs ? { envs } : {}) }
-
-  let pathAlias = E2B_COMMAND_PATH_ALIAS_PREFIX
-  while (Object.hasOwn(envs, pathAlias)) pathAlias += '_'
-
-  const { PATH, ...rest } = envs
-  return {
-    command: `export PATH="$${pathAlias}"; unset ${pathAlias}\n${command}`,
-    envs: { ...rest, [pathAlias]: PATH },
-  }
 }
 
 /** Only a command whose own timeout would outlive the cap can have been ended by it. */
@@ -450,80 +436,26 @@ class E2BSandboxHandle implements SandboxHandle {
     if (this.sessionKey !== undefined) this.recordSessionDeadline(requestedAtMs + timeoutMs)
   }
 
-  async runCode(
-    code: string,
-    options: {
-      timeoutMs: number
-      envs?: Record<string, string>
-      javascriptPreload?: string
-      maxOutputBytes?: number
-      signal?: AbortSignal
-      verifyCli?: SessionCliVerification
-    }
-  ): Promise<SandboxCodeResult> {
-    const runId = generateShortId(12)
-    const isPython = this.language === CodeLanguage.Python
-    const codePath = `.sim-function-${runId}.${isPython ? 'py' : 'mjs'}`
-    const preloadPath = `.sim-function-${runId}.cjs`
-
-    try {
-      await this.sandbox.files.write(codePath, code)
-      if (!isPython) {
-        const preload = ['global.require = require', options.javascriptPreload]
-          .filter(Boolean)
-          .join('\n')
-        await this.sandbox.files.write(preloadPath, `${preload}\n`)
-      }
-
-      const command = isPython
-        ? 'python3 "$SIM_CODE_PATH"'
-        : 'set -e; if [ -n "$SIM_NODE_MODULES_PATH" ] && [ ! -e node_modules ]; then ln -s "$SIM_NODE_MODULES_PATH" node_modules; fi; node --require "$SIM_PRELOAD_PATH" "$SIM_CODE_PATH"'
-      const result = await this.runCommandInternal(
-        command,
-        {
-          timeoutMs: options.timeoutMs,
-          maxOutputBytes: options.maxOutputBytes,
-          signal: options.signal,
-          atMostOnce: true,
-          verifyCli: options.verifyCli,
-          envs: {
-            ...options.envs,
-            SIM_CODE_PATH: codePath,
-            ...(!isPython
-              ? {
-                  SIM_NODE_MODULES_PATH: options.envs?.NODE_PATH ?? '',
-                  SIM_PRELOAD_PATH: `./${preloadPath}`,
-                }
-              : {}),
-          },
+  async runCode(code: string, options: CodeRunOptions): Promise<SandboxCodeResult> {
+    return runCodeAsProcess(
+      {
+        writeFile: async (path, content) => {
+          await this.sandbox.files.write(path, content)
         },
-        'code'
-      )
-
-      if (result.timedOut) {
-        return { text: '', stdout: result.stdout, stderr: result.stderr, timedOut: true }
+        removeFile: async (path) => {
+          await this.sandbox.files.remove(path)
+        },
+        run: (command, runOptions) => this.runCommandInternal(command, runOptions, 'code'),
+      },
+      this.language,
+      code,
+      options,
+      {
+        name: 'E2BProviderLimitError',
+        value: E2B_PROVIDER_LIMIT_ERROR,
+        traceback: E2B_PROVIDER_LIMIT_ERROR,
       }
-      if (result.exitCode !== 0) {
-        if (result.providerFailure === 'provider_limit') {
-          return {
-            text: '',
-            stdout: result.stdout,
-            stderr: result.stderr,
-            error: {
-              name: 'E2BProviderLimitError',
-              value: E2B_PROVIDER_LIMIT_ERROR,
-              traceback: E2B_PROVIDER_LIMIT_ERROR,
-            },
-            providerFailure: result.providerFailure,
-          }
-        }
-        return processCodeFailure(result)
-      }
-      return { text: '', stdout: result.stdout, stderr: result.stderr }
-    } finally {
-      await this.sandbox.files.remove(codePath).catch(() => {})
-      if (!isPython) await this.sandbox.files.remove(preloadPath).catch(() => {})
-    }
+    )
   }
 
   async runCommand(command: string, options: RunCommandOptions): Promise<SandboxCommandResult> {
@@ -620,7 +552,7 @@ class E2BSandboxHandle implements SandboxHandle {
         processRecorded = true
         options.signal?.throwIfAborted()
       }
-      const prepared = prepareE2BCommand(command, options.envs)
+      const prepared = preserveLoginShellPath(command, options.envs, E2B_COMMAND_PATH_ALIAS_PREFIX)
       const processOptions = {
         ...(prepared.envs ? { envs: prepared.envs } : {}),
         timeoutMs: e2bTimeoutMs(options.timeoutMs),
@@ -671,9 +603,7 @@ class E2BSandboxHandle implements SandboxHandle {
         ) {
           throw error
         }
-        if (options.atMostOnce) {
-          throw new SandboxLaunchIndeterminateError('E2B', { cause: error })
-        }
+        throwIfLaunchIndeterminate('E2B', error, options.atMostOnce)
         throw error
       }
 
@@ -743,12 +673,7 @@ class E2BSandboxHandle implements SandboxHandle {
         reachedE2BProviderLimit(error, this.providerLimitAtMs, commandDeadlineAtMs, options.signal)
       ) {
         recordSandboxProviderLimit({ provider: 'e2b', operation })
-        return {
-          stdout: '',
-          stderr: E2B_PROVIDER_LIMIT_ERROR,
-          exitCode: 1,
-          providerFailure: 'provider_limit',
-        }
+        return providerLimitCommandResult(E2B_PROVIDER_LIMIT_ERROR)
       }
       // A short workbench run hands the command its whole budget, so the caller's deadline can
       // stop it before E2B's own timeout replies; a Stop stays a cancellation.
@@ -781,14 +706,13 @@ class E2BSandboxHandle implements SandboxHandle {
         // The SDK's timeout error carries no streams; the callbacks observed the run's output.
         const stdout = mergeObservedOutput(observedStdout, failure.stdout ?? '')
         const stderr = mergeObservedOutput(observedStderr, failure.stderr ?? '')
-        return {
-          stdout: retainStdout ? stdout : tailStreamedSandboxOutput(stdout),
-          stderr:
-            (retainStderr ? stderr : tailStreamedSandboxOutput(stderr)) ||
-            `Command timed out after ${options.timeoutMs}ms`,
-          exitCode: 124,
-          timedOut: true,
-        }
+        return timedOutCommandResult(
+          {
+            stdout: retainStdout ? stdout : tailStreamedSandboxOutput(stdout),
+            stderr: retainStderr ? stderr : tailStreamedSandboxOutput(stderr),
+          },
+          options.timeoutMs
+        )
       }
       const failureStdout = tailIfStreamed(failure.stdout, retainStdout)
       const failureStderr = tailIfStreamed(failure.stderr, retainStderr)
@@ -801,11 +725,7 @@ class E2BSandboxHandle implements SandboxHandle {
       options.signal?.removeEventListener('abort', onAbort)
       /** The named SDK process can exit before its namespace; only the kernel receipt settles it. */
       if (processId && processRecorded) {
-        const receipt = await stopCommand().catch((error: unknown) => {
-          reportUnsettledSandboxProcess(processId)
-          throw error
-        })
-        await settleSandboxProcess(processId)
+        const receipt = await settleClaimedSandboxProcess(processId, stopCommand)
         if (receipt) onReceipt(receipt)
       }
     }
@@ -1286,4 +1206,5 @@ export const e2bProvider: SandboxProvider = {
     }
     return Sandbox.kill(sandbox.sandboxId, requestOptions)
   },
+  stopSessionProcess: stopE2BSessionProcess,
 }
