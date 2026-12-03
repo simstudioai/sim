@@ -110,6 +110,7 @@ export const env = createEnv({
   server: {
     OUTBOUND_ROUTING_SOURCE: z.enum(['env', 'appconfig']).optional(),
     OUTBOUND_ROUTING_CONFIG: z.string().optional(),
+    OUTBOUND_REQUEST_LIMITS: z.string().optional(),
     OUTBOUND_GATEWAYS: z.string().optional(),
     OUTBOUND_GATEWAY_CREDENTIALS: z.string().optional(),
     // Core Database & Authentication

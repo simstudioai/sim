@@ -43,8 +43,8 @@ class GitLabFixture(BaseHTTPRequestHandler):
         if scenario == "denied":
             self.reply(403, {"message": TOKEN})
             return
-        attempts = sum(1 for case, called, _, _ in self.calls if case == scenario and called == endpoint)
         if scenario in ("retry-429", "retry-503", "retry-exhausted") and endpoint.endswith("/members/all"):
+            attempts = sum(1 for case, called, _, _ in self.calls if case == scenario and called == endpoint)
             if attempts == 1 or scenario == "retry-exhausted":
                 self.reply(503 if scenario == "retry-503" else 429, {"message": TOKEN}, {"Retry-After": "1"})
                 return
@@ -56,13 +56,14 @@ class GitLabFixture(BaseHTTPRequestHandler):
                 query = parse_qs(parsed.query)
                 assert query.get("with_shared") == ["false"]
                 assert query.get("include_subgroups") == ["true" if scenario == "group-subgroups" else "false"]
-                if scenario in ("group-large", "group-too-large"):
+                if scenario in ("group-large", "group-scale", "group-too-large"):
                     if scenario == "group-too-large":
                         self.reply(200, [], {"X-Total": "50001"})
                     else:
                         page = int(query.get("page", ["1"])[0])
+                        end = 60000 if scenario == "group-scale" else 11200
                         self.reply(200, [{"id": index, "path_with_namespace": f"engineering/project-{index}"}
-                                        for index in range(10000 + (page - 1) * 100, min(11200, 10000 + page * 100))])
+                                        for index in range(10000 + (page - 1) * 100, min(end, 10000 + page * 100))])
                     return
                 changed = scenario == "group-changed" and sum(
                     1 for case, called, _, _ in self.calls if case == scenario and called == "groups/engineering") > 1
@@ -91,10 +92,11 @@ class GitLabFixture(BaseHTTPRequestHandler):
                     members = []
                 self.reply(200, members, {"X-Next-Page": "", "X-Total": str(len(members))})
                 return
-            if scenario == "group-large" and endpoint.startswith("projects/"):
+            if scenario in ("group-large", "group-scale") and endpoint.startswith("projects/"):
                 project_id = int(endpoint.split("/")[1])
                 if endpoint.endswith("/members/all"):
-                    self.reply(200, [member(1)] if project_id == 11199 else [])
+                    last = 59999 if scenario == "group-scale" else 11199
+                    self.reply(200, [member(1)] if project_id == last else [])
                 else:
                     self.reply(200, {"id": project_id, "path_with_namespace": f"engineering/project-{project_id}"})
                 return
@@ -305,24 +307,33 @@ process.stdout.write(JSON.stringify({
                     assert TOKEN not in result.stdout + result.stderr
                     assert len(GitLabFixture.calls) == calls, "Sent a token for an invalid group identifier"
                 report["checks"].append({"name": "invalid-group-identifiers", "passed": True})
-                for scenario in ("group-large", "group-too-large"):
+                for scenario in ("group-large", "group-scale", "group-too-large"):
                     output = root / scenario
+                    started = time.monotonic()
                     result = subprocess.run([
                         sys.executable, str(SCRIPT), "--gitlab-url",
                         f"https://127.0.0.1:{server.server_port}/{scenario}", "--group", "engineering",
                         "--output-dir", str(output), "--requests-per-minute", "600000",
-                    ], capture_output=True, text=True, timeout=60,
+                    ], capture_output=True, text=True, timeout=600 if scenario == "group-scale" else 60,
                         env={**os.environ, "GITLAB_EXPORT_TOKEN": TOKEN, "SSL_CERT_FILE": str(cert)})
                     if scenario == "group-too-large":
                         assert result.returncode != 0 and not output.exists(), result.stderr
                         assert "50,000-project limit" in result.stderr, result.stderr
                     else:
                         assert result.returncode == 0, result.stderr
+                        last = 59999 if scenario == "group-scale" else 11199
                         with (output / "project-permissions.csv").open() as handle:
                             assert list(csv.reader(handle)) == [
-                                ["project_path", "user_id"], ["engineering/project-11199", "1"]]
+                                ["project_path", "user_id"], [f"engineering/project-{last}", "1"]]
                         with (output / "users.csv").open() as handle:
                             assert list(csv.reader(handle)) == [["user_id", "email"], ["1", "alice@example.com"]]
+                        if scenario == "group-scale":
+                            calls = [endpoint for case, endpoint, _, _ in GitLabFixture.calls if case == scenario]
+                            assert sum(endpoint.endswith("/members/all") for endpoint in calls) == 50000
+                            assert len(calls) <= 51005, "Group export repeated per-project identity requests"
+                            report["scale"] = {"projects": 50000, "requests": len(calls),
+                                               "seconds": time.monotonic() - started,
+                                               "permissionBytes": (output / "project-permissions.csv").stat().st_size}
                     report["checks"].append({"name": scenario, "passed": True})
                 exporter = runpy.run_path(str(SCRIPT))
                 output = root / "large-csv"

@@ -843,8 +843,9 @@ describe('GitLab group Search permission boundary', () => {
     const before = transport.paths.length
     try {
       const result = await search(ids.aliceId, undefined, undefined, 20)
-      expect(new Set(result.results.map((row) => decodeLiveReference(row.documentId).container)))
-        .toEqual(new Set(['11', '13']))
+      expect(
+        new Set(result.results.map((row) => decodeLiveReference(row.documentId).container))
+      ).toEqual(new Set(['11', '13']))
       const requests = transport.paths.slice(before)
       expect(requests.filter((path) => path === '/api/v4/user')).toHaveLength(1)
       expect(requests.filter((path) => /^\/api\/v4\/projects\/(11|13)$/.test(path))).toHaveLength(2)

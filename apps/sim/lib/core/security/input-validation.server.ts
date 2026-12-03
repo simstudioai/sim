@@ -18,6 +18,7 @@ import {
   errors,
   type RequestInit as UndiciRequestInit,
 } from 'undici/index.js'
+import { waitForOutboundAdmission } from '@/lib/core/network/admission.server'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import {
   createOutboundTransport,
@@ -1046,6 +1047,7 @@ function createValidatedFetch(
 ): { fetch: typeof fetch; dispatcher: OutboundFetchDispatcher } {
   const dispatcher = createOutboundTransport({ ...options, direct })
   const rawFetch = async (url: string, init: UndiciRequestInit): Promise<Response> => {
+    await waitForOutboundAdmission(url, init.signal ?? undefined)
     const selected = await dispatcher.selectDispatcher(url, init.signal ?? undefined)
     if (!selected) throw new OutboundRoutingError('GATEWAY_UNAVAILABLE')
     return undiciRequestAsResponse(url, init, selected, options.maxResponseSize)
@@ -1196,6 +1198,7 @@ export async function secureFetchWithPinnedIP(
     resolvedIP,
     proxyUrl: options.proxyUrl,
   })
+  await waitForOutboundAdmission(url, options.signal)
   const outboundDispatcher = await transport.selectDispatcher(url, options.signal)
 
   return new Promise((resolve, reject) => {
