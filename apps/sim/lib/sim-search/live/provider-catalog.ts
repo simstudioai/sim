@@ -118,6 +118,10 @@ export const LIVE_SEARCH_PROVIDER_IDS = Object.keys(
   LIVE_SEARCH_PROVIDER_CATALOG
 ) as LiveSearchProviderId[]
 
+export function isLiveSearchProviderId(value: string | undefined): value is LiveSearchProviderId {
+  return value !== undefined && Object.hasOwn(LIVE_SEARCH_PROVIDER_CATALOG, value)
+}
+
 export function liveSearchProviderForCredential(
   credentialProviderId: string
 ): LiveSearchProviderId | undefined {

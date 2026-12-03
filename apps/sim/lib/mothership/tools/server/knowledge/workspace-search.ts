@@ -72,6 +72,7 @@ export const searchWorkspaceServerTool: BaseServerTool = {
             }
           const liveInput = {
             ...input,
+            activitySurface: context?.memberActivitySurface,
             involving,
             nativeQueries: searchWorkspaceInputSchema.shape.nativeQueries.parse(
               nativeQueries ? nativeProjection.value : undefined

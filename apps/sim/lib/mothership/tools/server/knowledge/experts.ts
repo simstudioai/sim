@@ -50,6 +50,7 @@ export const searchExpertsServerTool: BaseServerTool = {
         ...input.data,
         organizationId: context.organizationId,
         surface: 'copilot',
+        activitySurface: context.memberActivitySurface,
         resultSecretRegistry: registry,
         signal: context.abortSignal,
       })

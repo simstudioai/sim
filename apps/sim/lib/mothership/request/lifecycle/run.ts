@@ -96,6 +96,7 @@ import {
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
 import { prepareExecutionContext } from '@/lib/mothership/tools/handlers/context'
 import { getSimConnection } from '@/lib/mothership/transport/connection'
+import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { filterModelSafeWorkspaceFileAttachments } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { appendUnavailableAttachmentNotice } from '@/lib/uploads/utils/model-input'
@@ -289,6 +290,11 @@ export interface CopilotLifecycleOptions extends OrchestratorOptions {
   copilotResourceAdmission?: CopilotResourceAdmission
   /** Trusted entry point for Search metering; never read from model arguments. */
   searchSurface?: 'copilot' | 'slack'
+  /**
+   * Trusted: the person's use this turn counts as, so its searches count the integrations they
+   * reach toward the same adoption; unset for runs that are not a person's own turn.
+   */
+  memberActivitySurface?: MemberActivitySurface
   mcpBlockId?: string
   executorDelegationOrigin?: ExecutorDelegationOrigin
   userId: string
@@ -503,6 +509,7 @@ export async function runCopilotLifecycle(
     if (options.recovery?.userTimezone) execContext.userTimezone = options.recovery.userTimezone
     execContext.requestMode = requestMode
     execContext.searchSurface = lifecycleOptions.searchSurface ?? 'copilot'
+    execContext.memberActivitySurface = lifecycleOptions.memberActivitySurface
     if (lifecycleOptions.mcpBlockId) {
       execContext.mcpBlockId = lifecycleOptions.mcpBlockId
       execContext.executorDelegationOrigin = lifecycleOptions.executorDelegationOrigin

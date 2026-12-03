@@ -3403,6 +3403,13 @@
       "when": 1796246820564,
       "tag": "0486_splunk_data_drain",
       "breakpoints": true
+    },
+    {
+      "idx": 487,
+      "version": "7",
+      "when": 1796250373250,
+      "tag": "0487_search_integration_daily",
+      "breakpoints": true
     }
   ]
 }

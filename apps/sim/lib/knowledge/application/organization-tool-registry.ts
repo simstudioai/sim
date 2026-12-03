@@ -10,6 +10,7 @@ import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import { searchExperts } from '@/lib/knowledge/application/experts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import {
+  organizationToolActivitySurface,
   readOrganizationDocuments,
   searchOrganizationSources,
 } from '@/lib/knowledge/application/organization-tools'
@@ -132,6 +133,7 @@ export const ORGANIZATION_TOOLS: Record<OrganizationToolName, OrganizationToolEx
           ...input,
           organizationId: context.organizationId,
           surface: context.surface,
+          activitySurface: organizationToolActivitySurface(context.surface),
           resultSecretRegistry: context.registry,
           signal: context.signal,
           admitReads: context.admitReads,

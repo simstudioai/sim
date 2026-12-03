@@ -280,6 +280,7 @@ export async function runSlackSearchAssistant(
       timeout: SLACK_SEARCH_MAX_DURATION_SECONDS * 1000,
       autoExecuteTools: true,
       searchSurface: 'slack',
+      memberActivitySurface: 'slack',
       onEvent: async (event) => {
         try {
           await responseStream.onEvent(event)

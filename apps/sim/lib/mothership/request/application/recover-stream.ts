@@ -48,6 +48,7 @@ import { eventToStreamEvent } from '@/lib/mothership/request/session/event'
 import { startsAtReplayHead } from '@/lib/mothership/request/session/recovery'
 import { StreamRecoveryExhaustedError } from '@/lib/mothership/request/session/turn-failure'
 import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
+import { chatTurnSurface } from '@/lib/organizations/member-activity/record'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('MothershipStreamRecovery')
@@ -295,6 +296,13 @@ async function recoverStreamRun(context: StreamRunContext, admission?: AbortSign
         billingAttribution,
         userPermission: userPermission ?? undefined,
         interactive: !unattended,
+        /**
+         * A recovered chat turn counts its searches under the surface its chat post gave it, so a
+         * restart does not drop them. An unattended turn counted none when admitted and counts none.
+         */
+        ...(unattended
+          ? {}
+          : { memberActivitySurface: chatTurnSurface(Boolean(organizationId), intent.mode) }),
         autoExecuteTools: true,
         clientToolPickupExpected: config.data.clientToolPickupExpected,
         ...(secretAuthority
