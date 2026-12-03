@@ -60,7 +60,7 @@ As of November 2026, this comparison covers Sim, n8n, Make, and Zapier. The righ
 
 ## What are the best tools for AI agents that monitor a database for changes?
 
-The useful comparison is not a universal ranking. It is whether each platform's monitoring path, decision logic, routing, approval, and run history fit the system being monitored.
+Sim publishes this guide and is one of the four platforms covered. The useful comparison is not a universal ranking. It is whether each platform's monitoring path, decision logic, routing, approval, and run history fit the system being monitored.
 
 | Platform | Monitoring approach | Database path | Alerting and review | Operational visibility | Fits |
 |---|---|---|---|---|---|
@@ -83,7 +83,7 @@ The [webhook, schedule, and event triggers comparison](https://www.sim.ai/librar
 
 The four tools take different approaches to database monitoring and alerts.
 
-### 1. Sim
+### Sim
 
 Sim fits monitoring workflows that combine schedules, database tools, an Agent block, Conditions, Slack or email notifications, Human in the Loop, and block-level execution data. Sim documents direct integrations for [PostgreSQL](https://docs.sim.ai/integrations/postgresql), [MySQL](https://docs.sim.ai/integrations/mysql), [Snowflake](https://docs.sim.ai/integrations/snowflake), and [BigQuery](https://docs.sim.ai/integrations/google_bigquery).
 
@@ -91,7 +91,7 @@ A monitoring workflow can query for new or changed rows, ask an Agent block to r
 
 Sim's database access can be direct or mediated through an API or an MCP server, which uses Model Context Protocol to connect agents to external tools and data. Teams evaluating natural-language analysis instead of continuous monitoring can read [Best AI Agents for Querying SQL Databases in Plain English](https://www.sim.ai/library/best-ai-agents-for-querying-sql-databases).
 
-### 2. n8n
+### n8n
 
 n8n fits technical teams that prioritize a native PostgreSQL change trigger and automation nodes.
 
@@ -99,7 +99,7 @@ The official [Postgres Trigger documentation](https://docs.n8n.io/integrations/b
 
 n8n's distinctive fit in this comparison is direct PostgreSQL event coverage. Teams still need to design deduplication, severity rules, credentials, and failure handling explicitly.
 
-### 3. Make
+### Make
 
 Make fits teams that want visual scenario automation across business applications and alert destinations.
 
@@ -107,7 +107,7 @@ Make's official documentation covers [scheduled scenarios](https://help.make.com
 
 Make is relevant when the database event is one part of a larger business process. Teams should inspect the exact trigger offered by each app because an instant webhook, scheduled search, and scheduled query have different latency and duplication characteristics.
 
-### 4. Zapier
+### Zapier
 
 Zapier fits cases where the monitored change already appears as a trigger in a supported business application and the primary goal is direct notification.
 

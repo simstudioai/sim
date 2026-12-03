@@ -3,7 +3,7 @@ slug: how-to-build-ai-slackbot-without-code
 title: 'How do you build an AI Slackbot without code?'
 description: 'Build a secure AI Slackbot without code using Sim, Slack events, approved knowledge, controlled actions, human approval, testing, and gradual deployment.'
 date: 2026-09-28
-updated: 2026-11-07
+updated: 2026-12-03
 authors:
   - andrew
 readingTime: 18
@@ -24,7 +24,7 @@ faq:
   - q: "Can an AI Slackbot answer questions from internal documents?"
     a: "Sim can make an AI Slackbot answer from internal documents by retrieving approved excerpts and giving them to the model as evidence. The workflow must enforce the requesting user’s document permissions before the model receives the content."
   - q: "Can a Slack bot answer questions from Google Drive, Notion, or Confluence?"
-    a: "Sim can answer from approved document systems when the workflow can retrieve their content through a supported connection or API and pass relevant excerpts to the model. The bot must preserve the source system's intended access boundaries rather than treating every indexed document as available to every Slack user."
+    a: "Sim can answer from Google Drive, Notion, and Confluence through built-in knowledge base connectors. Each connector signs in with OAuth and syncs its source into a Sim knowledge base: Notion syncs a whole workspace, chosen databases, or a page and its direct child pages, and Google Drive syncs Docs, Sheets, Slides, PDFs, and text files. Syncs run daily by default, hourly or manually on any plan, and every 5 minutes on Max or Enterprise. The Slack workflow's Agent block then searches that knowledge base with the Knowledge tool. A Slack-triggered workflow searches with workspace access, not as the person who asked, so connect Google Drive with the Workspace method and sync only folders every asker may see."
   - q: "Can an AI Slackbot take actions in other tools?"
     a: "Sim can let an AI Slackbot take actions in connected tools through restricted workflow steps. Sensitive write actions should use validated fields, authorization checks, duplicate protection, and human approval."
   - q: "How do you stop an AI Slackbot from hallucinating?"
@@ -61,7 +61,9 @@ faq:
 
 ## TL;DR
 
-Sim, the open-source AI workspace, can build a no-code AI Slackbot that answers questions from internal documents and takes approved actions in other business tools. The practical pattern is to connect a Slack app to Sim, retrieve relevant internal knowledge, add tool steps, restrict permissions, test the workflow, and deploy it.
+To build a Slack bot that answers questions from Notion and Google Drive without code, use Sim, the open-source AI workspace. Create a knowledge base, then add the Notion and Google Drive connectors so pages and files sync into it on a schedule. Add a Slack trigger that fires when someone @mentions the bot. Give an Agent block the Knowledge tool pointed at that knowledge base and tell it to answer only from what it finds and cite the source document. Then reply in the thread with Slack's Send Message action (or, with a custom Slack bot, stream the answer back from the trigger). Deploy the workflow and the bot is live.
+
+The same no-code AI Slackbot pattern works for Confluence and other connected sources. The bot can also take approved actions in other business tools: connect a Slack app to Sim, retrieve relevant internal knowledge, add tool steps, restrict permissions, test the workflow, and deploy it.
 
 This guide covers the complete implementation, including Slack app setup, permissions, events, knowledge sources, actions, testing, deployment, security, troubleshooting, and maintenance.
 
