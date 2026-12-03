@@ -1,0 +1,784 @@
+/**
+ * Workflow-facing connection status and connection requests against real PostgreSQL, real
+ * workspace authorization, and the real resource policy. Only the provider token exchange is
+ * faked, so a connected account is minted by the same grant persistence production uses.
+ *
+ * Failure modes: a workflow learning more than connected / not_connected / needs_reconnect; a
+ * workspace outside the Access allowlist reading status; another organization's accounts leaking
+ * in; a request without (or outside) the admin policy succeeding; a request reactivating a
+ * revoked person or re-attributing an admin invitation; concurrent requests creating two rows;
+ * the daily cap being exceeded, or skipped for an address that already has an enrollment; the cap
+ * error differing by target; a `+` alias slipping in; reminders beyond the per-enrollment cap or
+ * after 30 days; a revocation racing a reminder still emailing; an admin unable to turn requests
+ * off after their choices went stale; saving either the request policy or Access changing the
+ * other.
+ */
+import type { WorkflowExecutionDelegatedPrincipal } from '@sim/auth/principal'
+import { db } from '@sim/db'
+import {
+  credential,
+  credentialGroup,
+  credentialGroupConnectionRequest,
+  credentialGroupConnectionRequestPolicy,
+  credentialGroupEnrollment,
+  member,
+  organization,
+  outboxEvent,
+  resourcePolicy,
+  user,
+  workspace,
+} from '@sim/db/schema'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { sha256Hex } from '@sim/security/hash'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { generateId } from '@sim/utils/id'
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { CREDENTIAL_GROUP_DELEGATION_AUDIENCE } from '@/lib/credential-groups/application/authorization'
+import {
+  getOrganizationAccountConnectionStatus,
+  requestOrganizationAccountConnection,
+} from '@/lib/credential-groups/application/connection-requests'
+import { updateOrganizationAccountWorkspaceAccess } from '@/lib/credential-groups/application/organization-access'
+import {
+  getOrganizationConnectionRequestPolicy,
+  updateOrganizationConnectionRequestPolicy,
+} from '@/lib/credential-groups/application/organization-connection-requests'
+import { buildOrganizationAccountAccessPolicy } from '@/lib/credential-groups/application/workspace-access-policy'
+import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
+import type { ConnectionRequestPolicy } from '@/lib/credential-groups/connection-request-policy'
+import type { CredentialGroupOAuthContext } from '@/lib/credential-groups/enrollments'
+import { completeCredentialGroupOAuth } from '@/lib/credential-groups/oauth'
+import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
+import type { CredentialGroupProvider } from '@/lib/credential-groups/providers'
+import { getCredentialGroupProviderId } from '@/lib/credential-groups/providers'
+
+const POLICY = { authorizationAppId: 'fixture-app', requiredScopes: ['read'], scopeVersion: 1 }
+
+vi.mock('@/lib/credential-groups/scoped-availability', () => ({
+  isScopedCredentialGroupsAvailable: async () => true,
+}))
+
+/** Delivery is outside this suite: the enqueued outbox event is what a request controls. */
+vi.mock('@/lib/messaging/email/mailer', () => ({
+  sendEmail: async () => ({ success: true, message: 'sent' }),
+}))
+
+vi.mock('@/lib/credential-groups/provider-registry', async (importOriginal) => {
+  const { getCredentialGroupProviderId: providerIdOf } = await import(
+    '@/lib/credential-groups/providers'
+  )
+  return {
+    ...(await importOriginal<typeof import('@/lib/credential-groups/provider-registry')>()),
+    getCredentialGroupProviderAdapter: (provider: CredentialGroupProvider) => {
+      const policy = { ...POLICY, provider, providerId: providerIdOf(provider) }
+      return {
+        provider,
+        requiresRefreshToken: false,
+        getPolicy: async () => policy,
+        exchangeAndVerify: async ({ code }: { code: string }) => ({
+          providerId: policy.providerId,
+          providerSubjectId: code,
+          providerTenantId: null,
+          displayName: code,
+          metadata: { email: code },
+          accessToken: `token-for-${code}`,
+          grantedScopes: POLICY.requiredScopes,
+          accessTokenExpiresAt: null,
+          refreshTokenExpiresAt: null,
+        }),
+      }
+    },
+  }
+})
+
+const DRIVE = {
+  id: 'option-drive',
+  provider: 'google-drive' as const,
+  label: 'Google Drive',
+  ...POLICY,
+  required: false,
+  status: 'active' as const,
+}
+const DRIVE_ID = getCredentialGroupProviderId('google-drive')
+
+interface OrgFixture {
+  organizationId: string
+  groupId: string
+  publicId: string
+  workspaceId: string
+  outsideWorkspaceId: string
+  policyId: string
+  adminId: string
+}
+
+const ownerId = generateId()
+const workflowId = generateId()
+const domain = `${generateId().slice(0, 12).toLowerCase()}.test`
+const people = new Map<string, string>()
+let orgA: OrgFixture
+let orgB: OrgFixture
+let orgC: OrgFixture
+const DAY_MS = 24 * 60 * 60 * 1000
+
+const address = (label: string) => `${label}@${domain}`
+
+async function createOrg(): Promise<OrgFixture> {
+  const fixture = {
+    organizationId: generateId(),
+    groupId: generateId(),
+    publicId: generateId(),
+    workspaceId: generateId(),
+    outsideWorkspaceId: generateId(),
+    policyId: generateId(),
+    adminId: generateId(),
+  }
+  await db.insert(organization).values({
+    id: fixture.organizationId,
+    name: 'Connection requests fixture',
+    slug: fixture.organizationId,
+    createdAt: new Date(),
+  })
+  await db.insert(user).values({
+    id: fixture.adminId,
+    name: 'Admin',
+    email: `admin-${fixture.adminId}@${domain}`,
+    emailVerified: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+  people.set(fixture.adminId, fixture.adminId)
+  await db.insert(member).values({
+    id: generateId(),
+    organizationId: fixture.organizationId,
+    userId: fixture.adminId,
+    role: 'owner',
+    createdAt: new Date(),
+  })
+  await insertWorkspaceFixture(
+    db,
+    [fixture.workspaceId, fixture.outsideWorkspaceId].map((id) => ({
+      id,
+      name: 'Fixture workspace',
+      ownerId,
+      billedAccountUserId: ownerId,
+      organizationId: fixture.organizationId,
+    }))
+  )
+  await db.insert(credentialGroup).values({
+    id: fixture.groupId,
+    organizationId: fixture.organizationId,
+    publicId: fixture.publicId,
+    name: 'Connected accounts',
+    options: [DRIVE],
+  })
+  await db.insert(resourcePolicy).values({
+    id: fixture.policyId,
+    organizationId: fixture.organizationId,
+    resourceType: 'credential_group',
+    resourceId: fixture.groupId,
+    document: buildOrganizationAccountAccessPolicy(fixture.groupId, [
+      { workspaceId: fixture.workspaceId, access: { mode: 'all' } },
+    ]),
+  })
+  return fixture
+}
+
+async function setRequestPolicy(fixture: OrgFixture, requests: ConnectionRequestPolicy | null) {
+  await db
+    .delete(credentialGroupConnectionRequestPolicy)
+    .where(eq(credentialGroupConnectionRequestPolicy.credentialGroupId, fixture.groupId))
+  if (requests)
+    await db
+      .insert(credentialGroupConnectionRequestPolicy)
+      .values({ credentialGroupId: fixture.groupId, policy: requests })
+}
+
+const OPEN_POLICY: ConnectionRequestPolicy = {
+  enabled: true,
+  workspaces: { mode: 'all' },
+  emailDomains: [domain],
+  providers: [DRIVE_ID],
+  dailyLimit: 50,
+  sendEmail: false,
+}
+
+/** An actorless deployed run: no subject, so no role check stands between it and the policy. */
+function deployedRun(workspaceId: string): WorkflowExecutionDelegatedPrincipal {
+  const issuedAt = new Date(Date.now() - 1000)
+  return {
+    kind: 'delegated',
+    serviceId: 'executor',
+    workspaceId,
+    delegationId: generateId(),
+    audience: CREDENTIAL_GROUP_DELEGATION_AUDIENCE,
+    issuedAt,
+    expiresAt: new Date(issuedAt.getTime() + 60_000),
+    delegationContext: {
+      kind: 'workflow_execution',
+      workflowId,
+      principal: { kind: 'system', serviceId: 'schedule', workspaceId, workflowId },
+      currentWorkflow: { workflowId, mode: 'deployment', deploymentVersionId: generateId() },
+    },
+  }
+}
+
+const status = (fixture: OrgFixture, email: string, workspaceId = fixture.workspaceId) =>
+  getOrganizationAccountConnectionStatus.execute({
+    principal: deployedRun(workspaceId),
+    input: { workspaceId, email, providerId: DRIVE_ID },
+  })
+
+const request = (
+  fixture: OrgFixture,
+  email: string,
+  workspaceId = fixture.workspaceId,
+  providerId = DRIVE_ID
+) =>
+  requestOrganizationAccountConnection.execute({
+    principal: deployedRun(workspaceId),
+    input: { workspaceId, email, providerId },
+  })
+
+async function refusal(result: Promise<unknown>) {
+  const error = await result.then(
+    () => null,
+    (caught: unknown) => caught
+  )
+  expect(error).toBeInstanceOf(OrchestrationError)
+  return error as OrchestrationError
+}
+
+async function enroll(
+  fixture: OrgFixture,
+  email: string,
+  values: Partial<typeof credentialGroupEnrollment.$inferInsert> = {}
+) {
+  const id = generateId()
+  await db.insert(credentialGroupEnrollment).values({
+    id,
+    credentialGroupId: fixture.groupId,
+    email,
+    status: 'invited',
+    invitationTokenHash: sha256Hex(generateId()),
+    invitationExpiresAt: new Date(Date.now() + 3_600_000),
+    invitedAt: new Date(),
+    createdBy: ownerId,
+    ...values,
+  })
+  return id
+}
+
+/** Binds a person and connects a Drive account through the real grant persistence. */
+async function connectPerson(fixture: OrgFixture, email: string) {
+  const userId = generateId()
+  people.set(email, userId)
+  await db.insert(user).values({
+    id: userId,
+    name: email,
+    email,
+    emailVerified: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+  await db.insert(member).values({
+    id: generateId(),
+    organizationId: fixture.organizationId,
+    userId,
+    role: 'member',
+    createdAt: new Date(),
+  })
+  const invitationToken = generateId()
+  const enrollmentId = await enroll(fixture, email, {
+    userId,
+    status: 'completed',
+    invitationTokenHash: sha256Hex(invitationToken),
+  })
+  const context: CredentialGroupOAuthContext = {
+    enrollmentId,
+    credentialGroupId: fixture.groupId,
+    credentialGroupName: 'Connected accounts',
+    organizationId: fixture.organizationId,
+    workspaceName: 'Fixture',
+    workspaceOwnerId: null,
+    credentialOwnerId: userId,
+    email,
+    enrollmentStatus: 'completed',
+    option: DRIVE,
+    options: [DRIVE],
+  }
+  const attempt: CredentialGroupOAuthAttempt = {
+    userId,
+    state: generateId(),
+    provider: 'google-drive',
+    nonceHash: 'nonce',
+    organizationId: fixture.organizationId,
+    email,
+    enrollmentId,
+    credentialGroupId: fixture.groupId,
+    optionId: DRIVE.id,
+    authorizationAppId: POLICY.authorizationAppId,
+    scopeVersion: POLICY.scopeVersion,
+    requiredScopes: POLICY.requiredScopes,
+    redirectUri: 'https://sim.test/callback',
+    invitationToken,
+    createdAt: Date.now(),
+    connectionIntent: { kind: 'create' },
+  }
+  const { credentialId } = await completeCredentialGroupOAuth(context, attempt, `${email}-drive`)
+  return { enrollmentId, credentialId }
+}
+
+const emailEvents = (enrollmentId: string) =>
+  db
+    .select({ id: outboxEvent.id })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, CONNECTION_REQUEST_EMAIL_EVENT),
+        sql`${outboxEvent.payload} ->> 'enrollmentId' = ${enrollmentId}`
+      )
+    )
+
+/** Moves every logged request for this address back past the one-day windows. */
+const ageRequests = (fixture: OrgFixture, email: string) =>
+  db
+    .update(credentialGroupConnectionRequest)
+    .set({ createdAt: new Date(Date.now() - DAY_MS - 3_600_000) })
+    .where(
+      and(
+        eq(credentialGroupConnectionRequest.credentialGroupId, fixture.groupId),
+        eq(credentialGroupConnectionRequest.email, email)
+      )
+    )
+
+const clearRequestLog = (fixture: OrgFixture) =>
+  db
+    .delete(credentialGroupConnectionRequest)
+    .where(eq(credentialGroupConnectionRequest.credentialGroupId, fixture.groupId))
+
+/** Resolves once some query waits on a row lock, so a test can commit the holder mid-request. */
+async function waitForLockedQuery() {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const waiting = await db.execute(
+      sql`SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%credential_group_enrollment%'`
+    )
+    if (waiting.length) return
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  throw new Error('The request never waited on the revocation')
+}
+
+const enrollmentsFor = (fixture: OrgFixture, email: string) =>
+  db
+    .select()
+    .from(credentialGroupEnrollment)
+    .where(
+      and(
+        eq(credentialGroupEnrollment.credentialGroupId, fixture.groupId),
+        eq(credentialGroupEnrollment.email, email)
+      )
+    )
+
+beforeAll(async () => {
+  await db.insert(user).values({
+    id: ownerId,
+    name: 'Owner',
+    email: `owner-${ownerId}@${domain}`,
+    emailVerified: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+  orgA = await createOrg()
+  orgB = await createOrg()
+  orgC = await createOrg()
+})
+
+afterAll(async () => {
+  await db
+    .delete(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, CONNECTION_REQUEST_EMAIL_EVENT),
+        sql`${outboxEvent.payload} ->> 'workflowId' = ${workflowId}`
+      )
+    )
+  const organizations = [orgA, orgB, orgC].flatMap((fixture) =>
+    fixture ? [fixture.organizationId] : []
+  )
+  await deleteWorkspaceFixture(db, inArray(workspace.organizationId, organizations))
+  await db.delete(organization).where(inArray(organization.id, organizations))
+  await db.delete(user).where(inArray(user.id, [ownerId, ...people.values()]))
+})
+
+describe('get_connection_status', () => {
+  const connectUrl = () =>
+    `http://localhost:3000/credential-groups/${orgA.publicId}/connect?provider=${DRIVE_ID}`
+
+  it('reports a connected person with the credential Find Organization Account returns', async () => {
+    const { credentialId } = await connectPerson(orgA, address('connected'))
+    expect(await status(orgA, address('connected'))).toEqual({
+      status: 'connected',
+      connected: true,
+      credentialId,
+      connectUrl: connectUrl(),
+    })
+  })
+
+  it('reports needs_reconnect, without a credential, when the account needs reauthorization', async () => {
+    const { credentialId } = await connectPerson(orgA, address('stale'))
+    await db
+      .update(credential)
+      .set({ managedOauthStatus: 'needs_reauth' })
+      .where(eq(credential.id, credentialId))
+    expect(await status(orgA, address('stale'))).toEqual({
+      status: 'needs_reconnect',
+      connected: false,
+      credentialId: null,
+      connectUrl: connectUrl(),
+    })
+  })
+
+  it('collapses invited, failed, revoked, expired and unknown people into one identical answer', async () => {
+    await enroll(orgA, address('invited'))
+    await enroll(orgA, address('failed'), { status: 'delivery_failed' })
+    await enroll(orgA, address('expired'), { invitationExpiresAt: new Date(Date.now() - 1000) })
+    const revoked = await connectPerson(orgA, address('revoked'))
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ status: 'revoked', revokedAt: new Date() })
+      .where(eq(credentialGroupEnrollment.id, revoked.enrollmentId))
+
+    const answers = await Promise.all(
+      ['invited', 'failed', 'expired', 'revoked', 'nobody'].map((label) =>
+        status(orgA, address(label))
+      )
+    )
+    for (const answer of answers)
+      expect(answer).toEqual({
+        status: 'not_connected',
+        connected: false,
+        credentialId: null,
+        connectUrl: connectUrl(),
+      })
+  })
+
+  it('refuses a workspace that is not on the Access allowlist', async () => {
+    const error = await refusal(status(orgA, address('connected'), orgA.outsideWorkspaceId))
+    expect(error.code).toBe('forbidden')
+  })
+
+  it("never reports another organization's connected account", async () => {
+    await connectPerson(orgB, address('other-org'))
+    expect(await status(orgB, address('other-org'))).toMatchObject({ status: 'connected' })
+    expect(await status(orgA, address('other-org'))).toMatchObject({
+      status: 'not_connected',
+      credentialId: null,
+    })
+  })
+})
+
+describe('request_connection', () => {
+  beforeEach(async () => {
+    await setRequestPolicy(orgA, OPEN_POLICY)
+  })
+
+  it('is refused while no policy was saved, or the saved policy is off', async () => {
+    await setRequestPolicy(orgA, null)
+    expect((await refusal(request(orgA, address('absent')))).code).toBe('forbidden')
+    await setRequestPolicy(orgA, { ...OPEN_POLICY, enabled: false })
+    expect((await refusal(request(orgA, address('absent')))).code).toBe('forbidden')
+    expect(await enrollmentsFor(orgA, address('absent'))).toEqual([])
+  })
+
+  it('is refused for a domain, integration or workspace outside the policy', async () => {
+    expect((await refusal(request(orgA, `someone@other-${domain}`))).message).toContain(
+      'not allowed'
+    )
+    await setRequestPolicy(orgA, { ...OPEN_POLICY, providers: ['github-repositories'] })
+    expect((await refusal(request(orgA, address('wrong-provider')))).code).toBe('forbidden')
+    await setRequestPolicy(orgA, {
+      ...OPEN_POLICY,
+      workspaces: { mode: 'selected', workspaceIds: [orgA.outsideWorkspaceId] },
+    })
+    expect((await refusal(request(orgA, address('wrong-workspace')))).code).toBe('forbidden')
+    expect(
+      await db
+        .select({ id: credentialGroupEnrollment.id })
+        .from(credentialGroupEnrollment)
+        .where(
+          inArray(credentialGroupEnrollment.email, [
+            `someone@other-${domain}`,
+            address('wrong-provider'),
+            address('wrong-workspace'),
+          ])
+        )
+    ).toEqual([])
+  })
+
+  it('creates one unattributed invited enrollment that names the requesting workflow', async () => {
+    const result = await request(orgA, address('new'))
+    expect({ requested: result.requested, connectUrl: result.connectUrl }).toEqual({
+      requested: true,
+      connectUrl: `http://localhost:3000/credential-groups/${orgA.publicId}/connect?provider=${DRIVE_ID}`,
+    })
+    expect(await enrollmentsFor(orgA, address('new'))).toEqual([
+      expect.objectContaining({
+        status: 'invited',
+        createdBy: null,
+        userId: null,
+        requestedByWorkflowId: workflowId,
+      }),
+    ])
+  })
+
+  it('never reactivates a revoked person and answers exactly as for anyone else', async () => {
+    const revokedId = await enroll(orgA, address('revoked-request'), {
+      status: 'revoked',
+      revokedAt: new Date(),
+    })
+    const [before] = await enrollmentsFor(orgA, address('revoked-request'))
+    const revoked = await request(orgA, address('revoked-request'))
+    const fresh = await request(orgA, address('fresh-request'))
+    expect({ requested: revoked.requested, connectUrl: revoked.connectUrl }).toEqual({
+      requested: fresh.requested,
+      connectUrl: fresh.connectUrl,
+    })
+    const [after] = await enrollmentsFor(orgA, address('revoked-request'))
+    expect(after).toEqual(before)
+    expect(after?.id).toBe(revokedId)
+  })
+
+  it('leaves an admin invitation attributed to the admin', async () => {
+    await enroll(orgA, address('admin-invited'))
+    const [before] = await enrollmentsFor(orgA, address('admin-invited'))
+    await request(orgA, address('admin-invited'))
+    const [after] = await enrollmentsFor(orgA, address('admin-invited'))
+    expect(after).toEqual(before)
+    expect(after).toMatchObject({ createdBy: ownerId, requestedByWorkflowId: null })
+  })
+
+  it('creates a single enrollment when the same person is requested concurrently', async () => {
+    const results = await Promise.allSettled(
+      Array.from({ length: 5 }, () => request(orgA, address('concurrent')))
+    )
+    expect(results.every((result) => result.status === 'fulfilled')).toBe(true)
+    expect(await enrollmentsFor(orgA, address('concurrent'))).toHaveLength(1)
+  })
+
+  it('stops creating requests at the daily limit, even under concurrency', async () => {
+    await setRequestPolicy(orgB, { ...OPEN_POLICY, dailyLimit: 2 })
+    const results = await Promise.allSettled(
+      ['cap-1', 'cap-2', 'cap-3', 'cap-4'].map((label) => request(orgB, address(label)))
+    )
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(2)
+    const created = await db
+      .select({ id: credentialGroupEnrollment.id })
+      .from(credentialGroupEnrollment)
+      .where(
+        and(
+          eq(credentialGroupEnrollment.credentialGroupId, orgB.groupId),
+          isNotNull(credentialGroupEnrollment.requestedByWorkflowId)
+        )
+      )
+      .then((rows) => rows.length)
+    expect(created).toBe(2)
+    expect((await refusal(request(orgB, address('cap-5')))).code).toBe('conflict')
+  })
+})
+
+describe('request_connection input and daily limit', () => {
+  beforeEach(async () => {
+    await setRequestPolicy(orgA, OPEN_POLICY)
+    await setRequestPolicy(orgC, { ...OPEN_POLICY, dailyLimit: 2 })
+    await clearRequestLog(orgC)
+  })
+
+  it('refuses a + alias before anything about the person is read or logged', async () => {
+    const alias = `alias+tag@${domain}`
+    const error = await refusal(request(orgA, alias))
+    expect(error.code).toBe('validation')
+    expect(error.message).toContain('primary email address')
+    expect(await enrollmentsFor(orgA, alias)).toEqual([])
+    expect(
+      await db
+        .select({ id: credentialGroupConnectionRequest.id })
+        .from(credentialGroupConnectionRequest)
+        .where(eq(credentialGroupConnectionRequest.email, alias))
+    ).toEqual([])
+  })
+
+  it('counts requests for an address that already has an enrollment', async () => {
+    await enroll(orgC, address('limit-existing'))
+    await request(orgC, address('limit-existing'))
+    await request(orgC, address('limit-existing'))
+    expect((await refusal(request(orgC, address('limit-new')))).code).toBe('conflict')
+    expect(await enrollmentsFor(orgC, address('limit-new'))).toEqual([])
+  })
+
+  it('fails the same way at the limit whatever the target', async () => {
+    await enroll(orgC, address('limit-known'))
+    await request(orgC, address('limit-filler-1'))
+    await request(orgC, address('limit-filler-2'))
+    const known = await refusal(request(orgC, address('limit-known')))
+    const revoked = await refusal(request(orgC, address('revoked-request')))
+    const unknown = await refusal(request(orgC, address('limit-unknown')))
+    for (const error of [known, revoked])
+      expect({ code: error.code, message: error.message }).toEqual({
+        code: unknown.code,
+        message: unknown.message,
+      })
+  })
+})
+
+describe('connection request emails', () => {
+  beforeEach(async () => {
+    await setRequestPolicy(orgA, { ...OPEN_POLICY, sendEmail: true })
+  })
+
+  it('emails a new request, then at most three reminders, each after a day without a request', async () => {
+    const email = address('reminded')
+    await request(orgA, email)
+    const [enrollment] = await enrollmentsFor(orgA, email)
+    if (!enrollment) throw new Error('Request created no enrollment')
+    expect(await emailEvents(enrollment.id)).toHaveLength(1)
+    await request(orgA, email)
+    expect(await emailEvents(enrollment.id)).toHaveLength(1)
+    for (const expected of [2, 3, 4, 4]) {
+      await ageRequests(orgA, email)
+      await request(orgA, email)
+      expect(await emailEvents(enrollment.id)).toHaveLength(expected)
+    }
+  })
+
+  it('sends no reminder once the enrollment was requested more than 30 days ago', async () => {
+    const email = address('long-ago')
+    await request(orgA, email)
+    const [enrollment] = await enrollmentsFor(orgA, email)
+    if (!enrollment) throw new Error('Request created no enrollment')
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ createdAt: new Date(Date.now() - 31 * DAY_MS) })
+      .where(eq(credentialGroupEnrollment.id, enrollment.id))
+    await ageRequests(orgA, email)
+    await request(orgA, email)
+    expect(await emailEvents(enrollment.id)).toHaveLength(1)
+  })
+
+  it('sends nothing when a revocation commits while the reminder is being claimed', async () => {
+    const email = address('revoke-race')
+    await request(orgA, email)
+    const [enrollment] = await enrollmentsFor(orgA, email)
+    if (!enrollment) throw new Error('Request created no enrollment')
+    await ageRequests(orgA, email)
+
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let markLocked = () => {}
+    const locked = new Promise<void>((resolve) => {
+      markLocked = resolve
+    })
+    const revocation = db.transaction(async (tx) => {
+      await tx
+        .update(credentialGroupEnrollment)
+        .set({ status: 'revoked', revokedAt: new Date() })
+        .where(eq(credentialGroupEnrollment.id, enrollment.id))
+      markLocked()
+      await held
+    })
+    await locked
+    const reminder = request(orgA, email)
+    await waitForLockedQuery()
+    release()
+    await revocation
+    expect(await reminder).toMatchObject({ requested: true })
+    expect(await emailEvents(enrollment.id)).toHaveLength(1)
+  })
+})
+
+describe('admin connection request settings', () => {
+  const admin = (fixture: OrgFixture) =>
+    createSessionPrincipal({ userId: fixture.adminId, sessionId: generateId() })
+  const read = (fixture: OrgFixture) =>
+    getOrganizationConnectionRequestPolicy.execute({
+      principal: admin(fixture),
+      input: { organizationId: fixture.organizationId },
+    })
+  const save = (fixture: OrgFixture, revision: number, policy: ConnectionRequestPolicy) =>
+    updateOrganizationConnectionRequestPolicy.execute({
+      principal: admin(fixture),
+      input: { organizationId: fixture.organizationId, revision, policy },
+    })
+  const setAccess = (fixture: OrgFixture, workspaceIds: string[]) =>
+    db
+      .update(resourcePolicy)
+      .set({
+        document: buildOrganizationAccountAccessPolicy(
+          fixture.groupId,
+          workspaceIds.map((workspaceId) => ({ workspaceId, access: { mode: 'all' as const } }))
+        ),
+      })
+      .where(eq(resourcePolicy.id, fixture.policyId))
+  const accessRow = (fixture: OrgFixture) =>
+    db
+      .select({
+        document: sql<string>`${resourcePolicy.document}::text`,
+        revision: resourcePolicy.revision,
+      })
+      .from(resourcePolicy)
+      .where(eq(resourcePolicy.id, fixture.policyId))
+  const requestPolicyRow = (fixture: OrgFixture) =>
+    db
+      .select()
+      .from(credentialGroupConnectionRequestPolicy)
+      .where(eq(credentialGroupConnectionRequestPolicy.credentialGroupId, fixture.groupId))
+  const selected = (fixture: OrgFixture): ConnectionRequestPolicy => ({
+    ...OPEN_POLICY,
+    workspaces: { mode: 'selected', workspaceIds: [fixture.workspaceId] },
+  })
+
+  beforeEach(async () => {
+    await setRequestPolicy(orgC, null)
+    await setAccess(orgC, [orgC.workspaceId])
+  })
+
+  it('lets an admin turn requests off after a selected workspace left the Access tab', async () => {
+    const saved = await save(orgC, 0, selected(orgC))
+    await setAccess(orgC, [orgC.outsideWorkspaceId])
+
+    const state = await read(orgC)
+    expect(state.policy?.workspaces).toEqual({ mode: 'selected', workspaceIds: [] })
+    const off = await save(orgC, saved.revision, { ...selected(orgC), enabled: false })
+    expect(off.policy).toMatchObject({
+      enabled: false,
+      workspaces: { mode: 'selected', workspaceIds: [] },
+    })
+    expect((await refusal(save(orgC, off.revision, selected(orgC)))).code).toBe('validation')
+  })
+
+  it('leaves the Access document untouched, and Access saves leave the request policy alone', async () => {
+    const accessBefore = await accessRow(orgC)
+    await save(orgC, 0, selected(orgC))
+    expect(await accessRow(orgC)).toEqual(accessBefore)
+
+    const [access] = accessBefore
+    if (!access) throw new Error('Access policy is missing')
+    const requestsBefore = await requestPolicyRow(orgC)
+    await updateOrganizationAccountWorkspaceAccess.execute({
+      principal: admin(orgC),
+      input: {
+        organizationId: orgC.organizationId,
+        revision: access.revision,
+        grants: [orgC.workspaceId, orgC.outsideWorkspaceId].map((workspaceId) => ({
+          workspaceId,
+          access: { mode: 'all' as const },
+        })),
+      },
+    })
+    expect((await accessRow(orgC))[0]?.revision).toBe(access.revision + 1)
+    expect(await requestPolicyRow(orgC)).toEqual(requestsBefore)
+  })
+})

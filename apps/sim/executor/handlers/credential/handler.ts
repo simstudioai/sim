@@ -1,5 +1,9 @@
 import { omit } from '@sim/utils/object'
 import { CREDENTIAL_GROUP_DELEGATION_AUDIENCE } from '@/lib/credential-groups/application/authorization'
+import {
+  getOrganizationAccountConnectionStatus,
+  requestOrganizationAccountConnection,
+} from '@/lib/credential-groups/application/connection-requests'
 import { listCredentialGroupCredentials } from '@/lib/credential-groups/application/list-credentials'
 import { listCredentialGroupMcpConnections } from '@/lib/credential-groups/application/list-mcp-connections'
 import { MAX_CREDENTIAL_GROUP_CREDENTIAL_PAGE_SIZE } from '@/lib/credential-groups/credentials'
@@ -124,6 +128,26 @@ export class CredentialBlockHandler implements BlockHandler {
             'No organization account found. Check the email, provider, and connection status.'
           )
         return omit(first, ['accountEmail'])
+      }
+      case 'get_connection_status':
+        return getOrganizationAccountConnectionStatus.execute({
+          principal,
+          input: {
+            workspaceId: ctx.workspaceId,
+            email: requireString(inputs.email, 'Email'),
+            providerId: requireString(inputs.organizationProvider, 'Provider'),
+          },
+        })
+      case 'request_connection': {
+        const { requested, connectUrl } = await requestOrganizationAccountConnection.execute({
+          principal,
+          input: {
+            workspaceId: ctx.workspaceId,
+            email: requireString(inputs.email, 'Email'),
+            providerId: requireString(inputs.organizationProvider, 'Provider'),
+          },
+        })
+        return { requested, connectUrl }
       }
       case 'find_organization_mcp_connection':
       case 'list_organization_mcp_connections': {

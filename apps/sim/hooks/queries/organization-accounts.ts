@@ -24,6 +24,7 @@ import {
   ensureOrganizationAccountsContract,
   getOrganizationAccountsContract,
   getOrganizationAccountWorkspaceAccessContract,
+  getOrganizationConnectionRequestPolicyContract,
   getOrganizationDatabricksSetupContract,
   getWorkspaceOrganizationAccountsContract,
   type InviteOrganizationAccountPeopleBody,
@@ -41,8 +42,10 @@ import {
   startOrganizationAccountConnectionContract,
   type UpdateOrganizationAccountsBody,
   type UpdateOrganizationAccountWorkspaceAccessBody,
+  type UpdateOrganizationConnectionRequestPolicyBody,
   updateOrganizationAccountsContract,
   updateOrganizationAccountWorkspaceAccessContract,
+  updateOrganizationConnectionRequestPolicyContract,
 } from '@/lib/api/contracts/organization-accounts'
 import { connectCredentialGroupInPopup } from '@/lib/credential-groups/oauth-popup'
 import { isDesktopApp } from '@/lib/desktop'
@@ -343,6 +346,35 @@ export function useUpdateOrganizationAccountWorkspaceAccess() {
         queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
         invalidateSelectorQueries(queryClient),
       ]),
+  })
+}
+export function useOrganizationConnectionRequestPolicy(organizationId: string) {
+  return useQuery({
+    queryKey: organizationAccountsKeys.connectionRequests(organizationId),
+    enabled: Boolean(organizationId),
+    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
+    queryFn: ({ signal }) =>
+      requestJson(getOrganizationConnectionRequestPolicyContract, {
+        params: { id: organizationId },
+        signal,
+      }),
+  })
+}
+export function useUpdateOrganizationConnectionRequestPolicy() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      organizationId,
+      ...body
+    }: { organizationId: string } & UpdateOrganizationConnectionRequestPolicyBody) =>
+      requestJson(updateOrganizationConnectionRequestPolicyContract, {
+        params: { id: organizationId },
+        body,
+      }),
+    onSettled: (_data, _error, { organizationId }) =>
+      queryClient.invalidateQueries({
+        queryKey: organizationAccountsKeys.connectionRequests(organizationId),
+      }),
   })
 }
 export function useOrganizationAccountPeople(

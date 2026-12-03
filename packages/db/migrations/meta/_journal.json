@@ -3424,6 +3424,13 @@
       "when": 1796325337826,
       "tag": "0489_credential_group_enrollment_links",
       "breakpoints": true
+    },
+    {
+      "idx": 490,
+      "version": "7",
+      "when": 1796327580611,
+      "tag": "0490_credential_group_connection_requests",
+      "breakpoints": true
     }
   ]
 }

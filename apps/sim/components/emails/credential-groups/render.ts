@@ -9,6 +9,7 @@ export async function renderCredentialGroupInvitationEmail(params: {
   credentialGroupName: string
   invitationLink: string
   searchProviderName?: string
+  workflowRequest?: { workflowName: string; providerName: string }
 }): Promise<string> {
   return await render(CredentialGroupInvitationEmail(params))
 }
