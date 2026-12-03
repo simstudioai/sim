@@ -1,6 +1,7 @@
 {
   "background-executor.spec.ts": 129.01,
   "browser-chrome.spec.ts": 16.68,
+  "browser-find-and-media.spec.ts": 15.0,
   "browser-focus.spec.ts": 14.91,
   "browser-page-dialogs.spec.ts": 36.22,
   "browser-page-parity.spec.ts": 3.89,
@@ -13,9 +14,11 @@
   "local-files.spec.ts": 32.44,
   "packaged-smoke.spec.ts": 0.0,
   "password-autofill.spec.ts": 40.27,
+  "quit-guard.spec.ts": 10.0,
   "session-cookies.spec.ts": 4.98,
   "smoke.spec.ts": 28.65,
   "source-connect.spec.ts": 40.84,
+  "startup.spec.ts": 25.0,
   "terminal-cancel.spec.ts": 205.16,
   "update-notification.spec.ts": 19.13,
   "updater.spec.ts": 6.33

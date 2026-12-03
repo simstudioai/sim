@@ -223,6 +223,11 @@ case "$group" in
     MCP_HOST_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
     MCP_HOST_E2E_REPORT_PATH="$report_dir/mcp-host-e2e-report.json" \
       bun --no-env-file scripts/test-mcp-host-e2e.ts
+    MCP_PUBLISHING_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
+    MCP_PUBLISHING_E2E_DATABASE_URL="$DATABASE_URL" \
+    MCP_PUBLISHING_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
+    MCP_PUBLISHING_E2E_REPORT_PATH="$report_dir/mcp-publishing-e2e-report.json" \
+      bun --no-env-file scripts/test-mcp-publishing-e2e.ts
     CLI_LATENCY_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
     CLI_LATENCY_E2E_DATABASE_URL="$DATABASE_URL" \
     CLI_LATENCY_E2E_RUNS=1 \

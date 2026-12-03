@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { FuseV1Options, FuseVersion, getCurrentFuseWire } from '@electron/fuses'
 import { type Browser, chromium } from '@playwright/test'
 import { expect, stopAndRemoveProfile, test } from './harness'
@@ -40,6 +40,17 @@ test('packaged Electron binary has the production fuse policy', async () => {
   expect(fuseIndexes).toEqual(EXPECTED_FUSE_POLICY.map(([index]) => index))
   for (const [index, state] of EXPECTED_FUSE_POLICY) {
     expect(Reflect.get(fuses, index)).toBe(state)
+  }
+})
+
+// Native addons cannot be dlopen'd from inside app.asar; one left packed fails
+// only when the feature that loads it runs (the Keychain one, during an import).
+test('packaged app ships every native addon outside the asar', () => {
+  const executablePath = process.env.SIM_DESKTOP_EXECUTABLE
+  if (!executablePath) throw new Error('SIM_DESKTOP_EXECUTABLE is required')
+  const unpacked = join(dirname(executablePath), '..', 'Resources', 'app.asar.unpacked')
+  for (const addon of ['directory', 'help-search', 'keychain']) {
+    expect(existsSync(join(unpacked, 'dist', 'native', `${addon}.node`)), addon).toBe(true)
   }
 })
 

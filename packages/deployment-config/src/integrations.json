@@ -1776,6 +1776,14 @@
           "description": "Lists interview schedules in Ashby, optionally filtered by application or interview stage."
         },
         {
+          "name": "Get File",
+          "description": "Download a resume or attachment from an Ashby file handle as a managed file."
+        },
+        {
+          "name": "Get Interview Briefing",
+          "description": "Read the feedback requirements and submission status of each interviewer."
+        },
+        {
           "name": "List Interview Plans",
           "description": "Lists Ashby interview plans, including optional archived plans and incremental changes."
         },
@@ -1820,7 +1828,7 @@
           "description": "Securely uploads a file and attaches it to an Ashby candidate."
         }
       ],
-      "operationCount": 44,
+      "operationCount": 46,
       "triggers": [
         {
           "id": "ashby_application_submit",
@@ -1914,7 +1922,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-12-02"
     },
     {
       "type": "athena_v2",

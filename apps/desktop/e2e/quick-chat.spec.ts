@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
 import type { DesktopPreferences, QuickChatShortcut } from '@sim/desktop-bridge'
 import { type DesktopBridge, expect, type FixtureServer, serve, test } from './harness'
@@ -90,6 +92,28 @@ const setShortcut = (page: Page, shortcut: string | null) =>
 
 const isRegistered = (app: ElectronApplication, shortcut: string) =>
   app.evaluate(({ globalShortcut }, value) => globalShortcut.isRegistered(value), shortcut)
+
+/**
+ * Whether Sim's application menu is in place. The stored shortcut is bound in the same step, so
+ * once it is, a shortcut that is not registered was never going to be.
+ */
+const startupBound = (app: ElectronApplication) =>
+  app.evaluate(({ Menu }) => {
+    const has = (items: Electron.MenuItem[]): boolean =>
+      items.some(
+        (item) => item.label === 'Quick Chat' || (item.submenu ? has(item.submenu.items) : false)
+      )
+    return has(Menu.getApplicationMenu()?.items ?? [])
+  })
+
+/** The shortcut the profile's settings file stores, `undefined` while it stores none. */
+const storedShortcut = (userData: string): unknown => {
+  try {
+    return JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8')).quickChatShortcut
+  } catch {
+    return undefined
+  }
+}
 
 test.describe('quick chat window', () => {
   let fixture: FixtureServer
@@ -289,6 +313,40 @@ test.describe('quick chat window', () => {
         .toMatchObject({ focused: true })
       await clickMenu(app, 'Quick Chat')
       await expect(quick.locator('#quick')).toHaveText('quick-chat')
+    })
+  })
+
+  test('an install from before the setting keeps ⌥Space; a new install claims no shortcut', async ({
+    desktop,
+  }) => {
+    test.skip(process.platform !== 'darwin', 'Only macOS ever bound ⌥Space by default')
+
+    await test.step('a settings file without the setting keeps the ⌥Space it always had', async () => {
+      const existing = await desktop.launch({ origin: fixture.origin, settings: settings() })
+      // Main-process evaluates race startup until the first window exists.
+      await existing.app.firstWindow()
+      await expect.poll(() => isRegistered(existing.app, 'Alt+Space')).toBe(true)
+      await expect.poll(() => storedShortcut(existing.userData)).toBe('Alt+Space')
+      await desktop.close(existing)
+    })
+
+    const fresh =
+      await test.step('a first run binds nothing and records that it is off', async () => {
+        const launched = await desktop.launch({ origin: fixture.origin })
+        await launched.app.firstWindow()
+        await expect.poll(() => startupBound(launched.app)).toBe(true)
+        expect(await isRegistered(launched.app, 'Alt+Space')).toBe(false)
+        await expect.poll(() => storedShortcut(launched.userData)).toBeNull()
+        await desktop.close(launched)
+        return launched
+      })
+
+    await test.step('relaunching that profile still binds nothing', async () => {
+      const relaunched = await desktop.launch({ origin: fixture.origin, userData: fresh.userData })
+      await relaunched.app.firstWindow()
+      await expect.poll(() => startupBound(relaunched.app)).toBe(true)
+      expect(await isRegistered(relaunched.app, 'Alt+Space')).toBe(false)
+      expect(storedShortcut(relaunched.userData)).toBeNull()
     })
   })
 
