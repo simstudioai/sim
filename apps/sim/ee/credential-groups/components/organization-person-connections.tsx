@@ -21,7 +21,7 @@ export function OrganizationPersonConnections({ person }: OrganizationPersonConn
   const connectionsRef = useRef<HTMLSpanElement>(null)
 
   const connections = person.connections
-    .filter((connection) => connection.status === 'active')
+    .filter((connection) => connection.status !== 'revoked')
     .map((connection) => {
       const display =
         connection.provider === 'gitlab'
@@ -40,17 +40,19 @@ export function OrganizationPersonConnections({ person }: OrganizationPersonConn
         name: service?.name ?? display?.detailTitle ?? 'GitLab',
         icon: service?.icon ?? display?.icon ?? undefined,
         count: connection.count,
+        needsReconnect: connection.status === 'needs_reauth',
       }
     })
   const accounts = [
     ...connections,
     ...person.mcpConnections
-      .filter((connection) => connection.status === 'active')
+      .filter((connection) => connection.status !== 'revoked')
       .map((connection) => ({
-        key: `mcp:${connection.mcpServerId}`,
+        key: `mcp:${connection.mcpServerId}:${connection.status}`,
         name: connection.name,
         count: connection.count,
         icon: undefined,
+        needsReconnect: connection.status === 'needs_reauth',
       })),
   ]
 
@@ -70,11 +72,23 @@ export function OrganizationPersonConnections({ person }: OrganizationPersonConn
       )}
       {...scrollFadeAttributes(edges)}
     >
-      {accounts.map(({ key, name, icon, count }) => (
-        <ChipTag key={key} variant='gray' leftIcon={icon} className='max-w-[180px] shrink-0'>
-          <OverflowText label={count > 1 ? `${name} (${count})` : name} />
-        </ChipTag>
-      ))}
+      {accounts.map(({ key, name, icon, count, needsReconnect }) => {
+        const label = count > 1 ? `${name} (${count})` : name
+        return (
+          <ChipTag
+            key={key}
+            variant='gray'
+            leftIcon={icon}
+            className={cn(
+              'max-w-[220px] shrink-0',
+              needsReconnect &&
+                'border-transparent bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)]'
+            )}
+          >
+            <OverflowText label={needsReconnect ? `${label}: needs reconnect` : label} />
+          </ChipTag>
+        )
+      })}
     </span>
   )
 }
