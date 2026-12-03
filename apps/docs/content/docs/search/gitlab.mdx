@@ -109,7 +109,7 @@ The exporter makes only these GitLab API requests:
 | --- | --- |
 | `GET /api/v4/groups/:id` | Resolve a group identity when using `--group`. |
 | `GET /api/v4/groups/:id/projects` | Page through group projects, excluding shared projects; include subgroups only when requested. |
-| `GET /api/v4/projects/:id` | Resolve the numeric ID and full project path. |
+| `GET /api/v4/projects/:id` | Resolve a single-project export. Group exports reuse identities from the group listing. |
 | `GET /api/v4/projects/:id/members/all` | Page through visible direct, inherited, and invited-group members, 100 at a time. |
 | `GET /api/v4/users/:id` | Read each eligible member's account state, email confirmation, and primary email. |
 
@@ -130,9 +130,19 @@ This creates `gitlab-permissions/users.csv` and `gitlab-permissions/project-perm
 
 The export includes active, unlocked human members with Reporter access or higher. It excludes Guests, Planners, bots, and memberships expiring today or earlier in UTC. It does not infer access from public/internal visibility, administrator or Auditor privileges, or custom permissions below Reporter. GitLab policies such as SSO or external authorization are not represented by these CSVs. Review the grants against your organization's access requirements before uploading them.
 
-Requests run serially, paced at 60 per minute by default. Set `--requests-per-minute` to change this export-job ceiling; it does not configure live Search traffic. Each run reads each project's identity and membership pages, plus one profile request per distinct candidate reader. Group exports also read the group identity and project listing. The request ceiling applies across the entire export. API errors, hidden emails, identity conflicts, inconsistent pagination totals (when GitLab provides them), and oversized exports stop the job without publishing either file. Run exports after bulk membership updates finish; paginated API reads are not a point-in-time snapshot.
+Requests run serially, paced at 60 per minute by default. Set `--requests-per-minute` to change this export-job ceiling; it does not configure live Search traffic. Group exports reuse project identities from the listing, read each project's membership pages, and fetch each distinct candidate reader's profile once. A second group listing checks for added, removed, moved or renamed projects before publishing. Every attempt, including retries, uses the same request ceiling. Transient connection failures, `429`, and retryable server errors get up to three retries, honoring `Retry-After` up to five minutes. Permanent errors, hidden emails, identity conflicts, inconsistent pagination, and oversized exports stop the job without publishing either file. Run exports after bulk membership updates finish; paginated API reads are not a point-in-time snapshot.
 
-Large exports can take hours. For example, 50,000 projects require at least 100,000 project and membership requests, before listing and profile requests: over 27 hours at the default ceiling. Set the CI job timeout and schedule accordingly, or use smaller groups. Agree any higher request rate with your GitLab administrator. CSV files are written incrementally and published only when the complete export succeeds.
+For 50,000 projects with one membership page each, budget approximately 51,000 requests plus one profile lookup per distinct candidate reader. That is at least 14 hours at 60 requests/minute, or seven hours at 120, before extra membership pages, latency and retries. Use a separate source and CI job per top-level group, stagger jobs off-peak, and agree higher rates with your GitLab administrator. Each job has its own ceiling; simultaneous jobs add together. CSV files are written incrementally and published only when the complete export succeeds. Upload complete snapshots; changed-only CSVs would remove omitted grants.
+
+## Plan Search capacity
+
+Repository count is not the request count for a search. In CSV group mode, Sim uses group-level search where GitLab supports it, then verifies the projects of readable results. For example, one group-search page with results from ten projects needs about 13 GitLab requests. Opening a code or wiki result adds about five calls; an issue with a short discussion adds about seven. Broader queries, more groups, pagination and project-search fallbacks increase these counts. These are planning examples, not measured latency or fixed per-question limits.
+
+These live Search sources do not periodically crawl projects. A 50,000-project catalog needs approximately 500 listing calls per discovery, plus identity checks. Saving group settings and replacing CSVs trigger discovery; a staged import validates at both creation and completion. Discovery must finish within five minutes. At low request ceilings, split the scope into smaller groups rather than assuming the maximum project count fits that deadline.
+
+Sim can configure an organization-wide outbound ceiling for a GitLab host, shared by its Search sources and application processes. The CI exporter runs in your infrastructure and has a separate ceiling. Agree both budgets and GitLab's endpoint-specific limits before rollout. Self-hosted operators can use [`OUTBOUND_REQUEST_LIMITS`](/platform/self-hosting/environment-variables#outbound-request-limits).
+
+One Search call covers at most 20 connected accounts. Skipped accounts are reported explicitly; API and MCP callers can repeat the query with `nativeQueries[].accountId`, targeting up to nine accounts per follow-up. The Search UI does not automatically traverse all remaining accounts. The group search candidate window described above also remains in effect.
 
 ## Access checks
 
