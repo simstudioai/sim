@@ -1051,6 +1051,40 @@ tests:
       - failedTemplate:
           errorPattern: "TRIGGER_DEV_ENABLED set"
 
+  - it: refuses a TRIGGER_DEV_ENABLED default that an empty app.env entry leaves in force
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      app.envDefaults.TRIGGER_DEV_ENABLED: "true"
+      app.env.TRIGGER_DEV_ENABLED: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "TRIGGER_DEV_ENABLED set"
+
+  - it: refuses TRIGGER_DEV_ENABLED set through extraEnvVars
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      extraEnvVars:
+        - name: TRIGGER_DEV_ENABLED
+          value: "true"
+    asserts:
+      - failedTemplate:
+          errorPattern: "TRIGGER_DEV_ENABLED set"
+
+  - it: lets the last extraEnvVars entry turn off TRIGGER_DEV_ENABLED from app.env
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      app.env.TRIGGER_DEV_ENABLED: "true"
+      extraEnvVars:
+        - name: TRIGGER_DEV_ENABLED
+          value: "true"
+        - name: TRIGGER_DEV_ENABLED
+          value: "false"
+    asserts:
+      - notFailedTemplate: {}
+
   - it: lets app.env turn off a TRIGGER_DEV_ENABLED default
     template: sandbox-kubernetes.yaml
     set:

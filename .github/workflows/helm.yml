@@ -349,10 +349,9 @@ jobs:
       - name: Bundle the release's sandbox Function image
         env:
           APP_VERSION: ${{ needs.release-version.outputs.version }}
-        run: |
-          set -euo pipefail
-          git fetch --no-tags --depth=1 origin "refs/tags/${APP_VERSION}:refs/tags/${APP_VERSION}"
-          bun run scripts/write-chart-sandbox-images.ts --version "${APP_VERSION}" --verify
+        # The script fetches the tag itself, and reads HEAD when this is the release commit
+        # whose tag the release job has not cut yet.
+        run: bun run scripts/write-chart-sandbox-images.ts --version "${APP_VERSION}" --verify
 
       - name: Package chart
         id: package
@@ -551,7 +550,6 @@ jobs:
         run: bun run scripts/sync-chart-appversion.ts --version "${APP_VERSION}"
 
       # Same bundled sandbox image as the OCI publish, so both repos ship the same chart.
-      # The full-history checkout already has the release tag.
       - name: Bundle the release's sandbox Function image
         if: steps.pages.outputs.exists == 'true'
         env:

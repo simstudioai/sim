@@ -19,9 +19,12 @@
  * installed, matching `sync-chart-appversion.ts`; for the same reason it reports
  * with `console` rather than `@sim/logger`.
  *
- * The release tag must be present locally (a shallow checkout fetches it first). A release
- * that predates the list (v0.9.72 and earlier) gets a notice and no file, so its chart
- * behaves like a checkout: pre-pull needs an explicit function image.
+ * The release tag is fetched when the checkout lacks it (publish jobs check out shallow). On
+ * the release commit itself the tag may not exist yet, since publishing does not wait for the
+ * job that cuts it, so HEAD is read when its subject names the release (`v1.2.3: ...`, the rule
+ * helm.yml resolves the version by). A release that predates the list (v0.9.72 and earlier)
+ * gets a notice and no file, so its chart behaves like a checkout: pre-pull needs an explicit
+ * function image.
  *
  * @example
  * ```
@@ -63,17 +66,55 @@ function run(command: string, args: string[]): string {
   return result.stdout
 }
 
-/** True when `path` exists at `revision`; throws when the revision itself is unknown. */
-function existsAt(revision: string, path: string): boolean {
-  const commit = spawnSync('git', ['rev-parse', '--verify', '--quiet', `${revision}^{commit}`], {
-    cwd: ROOT,
-  })
-  if (commit.status !== 0) throw new Error(`Release tag ${revision} is not present locally`)
-  return spawnSync('git', ['cat-file', '-e', `${revision}:${path}`], { cwd: ROOT }).status === 0
+function git(args: readonly string[]): { ok: boolean; stdout: string; stderr: string } {
+  const result = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
+  return { ok: result.status === 0, stdout: result.stdout ?? '', stderr: result.stderr ?? '' }
 }
 
-function releaseFunctionImage(version: string): string {
-  const list: unknown = JSON.parse(run('git', ['show', `${version}:${IMAGE_LIST_PATH}`]))
+/**
+ * The git revision to read `version`'s image list from: its tag when present, else HEAD when
+ * HEAD is the release commit that will be tagged `version`. Throws otherwise, naming why.
+ */
+export function releaseRevision(input: {
+  version: string
+  tagPresent: boolean
+  headSubject: string
+  fetchError?: string
+}): string {
+  if (input.tagPresent) return `refs/tags/${input.version}`
+  if (input.headSubject.startsWith(`${input.version}:`)) return 'HEAD'
+  throw new Error(
+    `Release tag ${input.version} is not present and HEAD ("${input.headSubject}") is not its release commit${input.fetchError ? `; fetching the tag failed: ${input.fetchError.trim()}` : ''}`
+  )
+}
+
+/** Resolves {@link releaseRevision} against the repository, fetching the tag when absent. */
+function resolveReleaseRevision(version: string): string {
+  const tagRef = `refs/tags/${version}`
+  const hasTag = () => git(['rev-parse', '--verify', '--quiet', `${tagRef}^{commit}`]).ok
+  let fetchError: string | undefined
+  if (!hasTag()) {
+    const fetched = git([
+      'fetch',
+      '--quiet',
+      '--no-tags',
+      '--depth',
+      '1',
+      'origin',
+      `+${tagRef}:${tagRef}`,
+    ])
+    if (!fetched.ok) fetchError = fetched.stderr
+  }
+  return releaseRevision({
+    version,
+    tagPresent: hasTag(),
+    headSubject: git(['log', '-1', '--format=%s', 'HEAD']).stdout.trim(),
+    fetchError,
+  })
+}
+
+function releaseFunctionImage(version: string, revision: string): string {
+  const list: unknown = JSON.parse(run('git', ['show', `${revision}:${IMAGE_LIST_PATH}`]))
   const image =
     typeof list === 'object' && list !== null && 'function' in list ? list.function : undefined
   if (typeof image !== 'string' || !FUNCTION_IMAGE.test(image)) {
@@ -111,13 +152,14 @@ function renderedPrePullImage(): string {
 
 async function main() {
   const { version, verify } = parseArgs(process.argv.slice(2))
-  if (!existsAt(version, IMAGE_LIST_PATH)) {
+  const revision = resolveReleaseRevision(version)
+  if (!git(['cat-file', '-e', `${revision}:${IMAGE_LIST_PATH}`]).ok) {
     console.log(
       `Notice: ${version} has no ${IMAGE_LIST_PATH}, so the chart carries no default sandbox Function image; sandbox.kubernetes.prePull needs images.function.tag or digest with it.`
     )
     return
   }
-  const image = releaseFunctionImage(version)
+  const image = releaseFunctionImage(version, revision)
   await mkdir(dirname(OUTPUT_PATH), { recursive: true })
   await writeFile(OUTPUT_PATH, `${JSON.stringify({ function: image }, null, 2)}\n`)
   console.log(`Wrote ${image} to helm/sim/files/sandbox-images.json.`)

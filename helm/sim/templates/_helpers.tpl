@@ -1244,14 +1244,22 @@ refuse or that would weaken isolation.
 {{- fail "sandbox.kubernetes.prePull.enabled=true needs sandbox.kubernetes.images.function.tag or .digest when the chart carries no default function image. Published charts (oci://ghcr.io/simstudioai/charts/sim and the Helm repository) carry the one their appVersion runs; a chart installed from a git checkout does not" -}}
 {{- end -}}
 {{- end -}}
-{{- $trigger := "" -}}
-{{- if hasKey .Values.app.env "TRIGGER_DEV_ENABLED" -}}
-{{- $trigger = toString (default "" (index .Values.app.env "TRIGGER_DEV_ENABLED")) -}}
-{{- else if hasKey (.Values.app.envDefaults | default dict) "TRIGGER_DEV_ENABLED" -}}
-{{- $trigger = toString (default "" (index .Values.app.envDefaults "TRIGGER_DEV_ENABLED")) -}}
+{{- /*
+  The app's effective TRIGGER_DEV_ENABLED: a literal extraEnvVars entry (the last
+  one, as Kubernetes keeps the last duplicate), else a non-empty app.env value
+  (an empty one reads as unset, so envDefaults still applies), else envDefaults.
+*/ -}}
+{{- $trigger := toString (default "" (index (.Values.app.envDefaults | default dict) "TRIGGER_DEV_ENABLED")) -}}
+{{- with toString (default "" (index .Values.app.env "TRIGGER_DEV_ENABLED")) -}}
+{{- $trigger = . -}}
+{{- end -}}
+{{- range .Values.extraEnvVars -}}
+{{- if and (eq (toString .name) "TRIGGER_DEV_ENABLED") (hasKey . "value") -}}
+{{- $trigger = toString (default "" .value) -}}
+{{- end -}}
 {{- end -}}
 {{- if has (lower $trigger) (list "true" "1") -}}
-{{- fail "sandbox.kubernetes.enabled=true with TRIGGER_DEV_ENABLED set: executions would run on Trigger.dev workers, which cannot reach sandbox pods in this cluster, and the app reports the Kubernetes provider misconfigured. Unset TRIGGER_DEV_ENABLED in app.env and app.envDefaults so executions run on the database-backed job queue" -}}
+{{- fail "sandbox.kubernetes.enabled=true with TRIGGER_DEV_ENABLED set: executions would run on Trigger.dev workers, which cannot reach sandbox pods in this cluster, and the app reports the Kubernetes provider misconfigured. Unset TRIGGER_DEV_ENABLED in app.env, app.envDefaults, and extraEnvVars so executions run on the database-backed job queue" -}}
 {{- end -}}
 {{- if $sbx.quota.enabled -}}
 {{- range $field := list "cpu" "memory" "ephemeralStorage" -}}

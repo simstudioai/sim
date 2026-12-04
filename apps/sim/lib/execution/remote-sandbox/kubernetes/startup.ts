@@ -201,8 +201,8 @@ export async function waitForAgent(client: SandboxAgentClient, signal: AbortSign
  * Why the sandbox container stopped, when it has: its current or last termination (reason and
  * exit code), or null while it has run without a restart.
  */
-function sandboxContainerCrash(pod: V1Pod | null): string | null {
-  const status = pod?.status?.containerStatuses?.find(({ name }) => name === SANDBOX_CONTAINER_NAME)
+function sandboxContainerCrash(pod: V1Pod): string | null {
+  const status = pod.status?.containerStatuses?.find(({ name }) => name === SANDBOX_CONTAINER_NAME)
   if (!status) return null
   const stillRunning = Boolean(status.state?.running)
   if (stillRunning && !status.restartCount) return null
@@ -233,12 +233,22 @@ async function waitForRunningAgent(
     await waitForAgent(client, AbortSignal.any([signal, unreachable.signal]))
   } catch (error) {
     if (signal.aborted || !unreachable.signal.aborted) throw error
-    const latest = await cluster.readPod(name, { signal }).catch(() => null)
+    const silent = `Sandbox pod ${name} is running but its agent at ${baseUrl} did not answer within ${AGENT_UNREACHABLE_MS / 1000}s`
+    let latest: V1Pod | null
+    try {
+      latest = await cluster.readPod(name, { signal })
+    } catch (readError) {
+      throw new KubernetesSandboxConfigError(
+        `${silent}, and re-reading the pod to tell a crashed container from a blocked network path failed: ${getErrorMessage(readError)}`,
+        { cause: error }
+      )
+    }
+    if (!latest) throw new Error(`Sandbox pod ${name} was deleted while its agent was starting`)
     const crash = sandboxContainerCrash(latest)
     throw new KubernetesSandboxConfigError(
       crash
         ? `Sandbox pod ${name}'s sandbox container stopped before its agent answered (${crash}). Check that the sandbox image runs the agent the init container installs.`
-        : `Sandbox pod ${name} is running but its agent at ${baseUrl} did not answer within ${AGENT_UNREACHABLE_MS / 1000}s. ${AGENT_PATH_HINT}`,
+        : `${silent}. ${AGENT_PATH_HINT}`,
       { cause: error }
     )
   } finally {

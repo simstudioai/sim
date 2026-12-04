@@ -91,15 +91,18 @@ function crashLoopingPod(name: string): V1Pod {
 }
 
 /**
- * A cluster whose pod never changes: every watch ends quietly and every read returns `latest`
+ * A cluster whose pod never changes: every watch ends quietly and every read answers with `read`
  * (the created pod unless given).
  */
-function staticCluster(pod: V1Pod, latest: V1Pod = pod): SandboxCluster {
+function staticCluster(
+  pod: V1Pod,
+  read: () => Promise<V1Pod | null> = async () => pod
+): SandboxCluster {
   return {
     namespace: SETTINGS.namespace,
     readRuntimeClassHandler: async () => 'runsc',
     createPod: async () => pod,
-    readPod: async () => latest,
+    readPod: read,
     listPods: async () => [],
     listPodEvents: async () => [],
     watchPod: (_name, _version, _onUpdate, signal) =>
@@ -117,13 +120,13 @@ function staticCluster(pod: V1Pod, latest: V1Pod = pod): SandboxCluster {
 }
 
 /** Starts `waitUntilReady` under a create deadline and records how it settled. */
-function start(pod: V1Pod, latest: V1Pod = pod) {
+function start(pod: V1Pod, read: () => Promise<V1Pod | null> = async () => pod) {
   const deadline = new AbortController()
   setTimeout(() => deadline.abort(), CREATE_DEADLINE_MS)
   const name = pod.metadata?.name ?? ''
   const outcome: { error?: unknown; settled: boolean } = { settled: false }
   waitUntilReady(
-    staticCluster(pod, latest),
+    staticCluster(pod, read),
     { pod, name, token: 'token' },
     'code',
     SETTINGS,
@@ -166,13 +169,42 @@ describe('waitUntilReady for a pod that runs but whose agent never answers', () 
 describe('waitUntilReady for a pod whose sandbox container crashes before its agent answers', () => {
   it('reports the crash and its exit, not the network path', async () => {
     checkHealth.mockResolvedValue(null)
-    const outcome = start(runningPod('sim-sbx-crashing'), crashLoopingPod('sim-sbx-crashing'))
+    const outcome = start(runningPod('sim-sbx-crashing'), async () =>
+      crashLoopingPod('sim-sbx-crashing')
+    )
 
     await vi.advanceTimersByTimeAsync(61_000)
 
     expect(outcome.settled).toBe(true)
     expect(outcome.error).toBeInstanceOf(KubernetesSandboxConfigError)
     expect(String(outcome.error)).toContain('Error, exit code 127')
+    expect(String(outcome.error)).not.toContain('NetworkPolicy')
+  })
+})
+
+describe('waitUntilReady when the re-read after a silent agent does not show the container', () => {
+  it('keeps a Kubernetes read failure in the error rather than blaming the network', async () => {
+    checkHealth.mockResolvedValue(null)
+    const outcome = start(runningPod('sim-sbx-unreadable'), async () => {
+      throw new Error('Kubernetes readPod failed: etcdserver: request timed out')
+    })
+
+    await vi.advanceTimersByTimeAsync(61_000)
+
+    expect(outcome.settled).toBe(true)
+    expect(outcome.error).toBeInstanceOf(KubernetesSandboxConfigError)
+    expect(String(outcome.error)).toContain('etcdserver: request timed out')
+    expect(String(outcome.error)).not.toContain('NetworkPolicy')
+  })
+
+  it('reports a pod deleted while its agent was starting', async () => {
+    checkHealth.mockResolvedValue(null)
+    const outcome = start(runningPod('sim-sbx-gone'), async () => null)
+
+    await vi.advanceTimersByTimeAsync(61_000)
+
+    expect(outcome.settled).toBe(true)
+    expect(String(outcome.error)).toContain('was deleted while its agent was starting')
     expect(String(outcome.error)).not.toContain('NetworkPolicy')
   })
 })
