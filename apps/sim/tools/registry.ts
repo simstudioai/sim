@@ -6681,6 +6681,16 @@ import {
   youtubeVideoDetailsTool,
 } from '@/tools/youtube'
 import {
+  zaltrackCheckProductTool,
+  zaltrackGetPriceHistoryTool,
+  zaltrackGetProductTool,
+  zaltrackListProductsTool,
+  zaltrackSearchProductsTool,
+  zaltrackTrackProductTool,
+  zaltrackUntrackProductTool,
+  zaltrackUpdateProductTool,
+} from '@/tools/zaltrack'
+import {
   zendeskAutocompleteOrganizationsTool,
   zendeskCreateOrganizationsBulkTool,
   zendeskCreateOrganizationTool,
@@ -12855,6 +12865,14 @@ export const tools: Record<string, ExecutableToolConfig> = {
   zendesk_get_current_user: zendeskGetCurrentUserTool,
   zendesk_get_organizations: zendeskGetOrganizationsTool,
   zendesk_get_organization: zendeskGetOrganizationTool,
+  zaltrack_search_products: zaltrackSearchProductsTool,
+  zaltrack_get_price_history: zaltrackGetPriceHistoryTool,
+  zaltrack_track_product: zaltrackTrackProductTool,
+  zaltrack_list_products: zaltrackListProductsTool,
+  zaltrack_get_product: zaltrackGetProductTool,
+  zaltrack_update_product: zaltrackUpdateProductTool,
+  zaltrack_check_product: zaltrackCheckProductTool,
+  zaltrack_untrack_product: zaltrackUntrackProductTool,
   zendesk_autocomplete_organizations: zendeskAutocompleteOrganizationsTool,
   zendesk_create_organization: zendeskCreateOrganizationTool,
   zendesk_create_organizations_bulk: zendeskCreateOrganizationsBulkTool,

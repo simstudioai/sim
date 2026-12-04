@@ -325,6 +325,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   x: 'X',
   youcom_v2: 'You.com',
   youtube_v2: 'YouTube',
+  zaltrack: 'ZalTrack',
   zendesk_v2: 'Zendesk',
   zep_v2: 'Zep',
   zerobounce: 'ZeroBounce',

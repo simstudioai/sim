@@ -381,6 +381,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/x.mdx',
   'integrations/youcom.mdx',
   'integrations/youtube.mdx',
+  'integrations/zaltrack.mdx',
   'integrations/zendesk.mdx',
   'integrations/zep.mdx',
   'integrations/zerobounce.mdx',
