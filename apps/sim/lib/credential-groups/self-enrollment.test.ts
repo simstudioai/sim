@@ -5,9 +5,6 @@ import {
 } from '@sim/testing/mocks/credential-groups-enrollments.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/messaging/email/verification', () => ({
-  isEmailVerificationEffectivelyEnabled: () => true,
-}))
 vi.mock('@/lib/credential-groups/enrollments', () => credentialGroupsEnrollmentsMock)
 
 import { CredentialGroupEnrollmentError } from '@/lib/credential-groups/enrollments'
@@ -35,6 +32,7 @@ describe('viewer account enrollment', () => {
     issue.mockResolvedValue({
       enrollment: { id: 'enrollment' },
       invitationLink: 'https://sim.test/enroll/token',
+      invitationToken: 'token',
     })
     await createViewerCredentialGroupEnrollment(input)
     expect(issue).toHaveBeenCalledWith(

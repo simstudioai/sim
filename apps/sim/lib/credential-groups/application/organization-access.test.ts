@@ -34,6 +34,7 @@ import {
   resourcePolicyRepositoryMock,
   resourcePolicyRepositoryMockFns,
 } from '@sim/testing/mocks/resource-policy-repository.mock'
+import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -210,7 +211,9 @@ describe('organization workspace sharing administration', () => {
     })
     mocks.invite.mockResolvedValue({
       invitationLink: 'https://sim.test/credential-groups/enroll/fixture-token',
+      invitationToken: 'fixture-token',
     })
+    urlsMockFns.mockGetBaseUrl.mockReturnValueOnce('https://sim.test')
     await expect(
       startOrganizationAccountConnection.execute({
         principal,
@@ -234,7 +237,9 @@ describe('organization workspace sharing administration', () => {
     })
     mocks.invite.mockResolvedValue({
       invitationLink: 'https://sim.test/credential-groups/enroll/fixture-token',
+      invitationToken: 'fixture-token',
     })
+    urlsMockFns.mockGetBaseUrl.mockReturnValueOnce('https://sim.test')
     expect(
       await startOrganizationAccountConnection.execute({
         principal,

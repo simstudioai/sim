@@ -13,6 +13,7 @@ import {
   CREDENTIAL_GROUP_WORKFLOW_NAME_MAX_LENGTH,
 } from '@/lib/credential-groups/limits'
 import { MANAGED_MCP_CONNECTOR_IDS } from '@/lib/credential-groups/managed-mcp-connectors'
+import { CREDENTIAL_GROUP_LINK_OAUTH_ORIGINS } from '@/lib/credential-groups/oauth-intent'
 import {
   CREDENTIAL_GROUP_PROVIDER_IDS,
   CREDENTIAL_GROUP_STANDARD_OAUTH_PROVIDER_IDS,
@@ -586,7 +587,7 @@ const completeCredentialGroupEnrollmentQuerySchema = z.object({
 })
 
 export const startCredentialGroupOAuthQuerySchema = z.object({
-  origin: z.enum(['search', 'accounts', 'connect']).optional(),
+  origin: z.enum(CREDENTIAL_GROUP_LINK_OAUTH_ORIGINS).optional(),
   return: connectReturnQuerySchema,
 })
 export type StartCredentialGroupOAuthQuery = z.output<typeof startCredentialGroupOAuthQuerySchema>

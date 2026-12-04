@@ -2,12 +2,12 @@ import type { OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { db } from '@sim/db'
 import { credential } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, eq, isNull } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import type { CredentialGroupMcpOAuthContext } from '@/lib/credential-groups/enrollments'
+import { hashInvitationToken } from '@/lib/credential-groups/links'
 import { managedMcpAccountIdentityCall } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   type ManagedMcpAccountIdentity,
@@ -215,7 +215,7 @@ export async function completeCredentialGroupMcpOAuth(
       server: context.server,
     })
   const completion = await persistManagedMcpCredential({
-    invitationTokenHash: sha256Hex(invitationToken),
+    invitationTokenHash: hashInvitationToken(invitationToken),
     oauthConfigVersion: context.server.oauthConfigVersion,
     configurationFingerprint: preregistered?.configurationFingerprint,
     enrollmentId: context.enrollmentId,

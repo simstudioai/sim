@@ -300,6 +300,20 @@ const request = (
     input: { workspaceId, email, providerId },
   })
 
+/** An organization of its own whose group offers, and whose policy allows, Drive and Calendar. */
+async function createOrgOfferingCalendar() {
+  const fixture = await createOrg()
+  ownOrganizationIds.push(fixture.organizationId)
+  const calendar = { ...DRIVE, id: 'option-calendar', provider: 'google-calendar' as const }
+  const calendarId = getCredentialGroupProviderId('google-calendar')
+  await db
+    .update(credentialGroup)
+    .set({ options: [DRIVE, calendar] })
+    .where(eq(credentialGroup.id, fixture.groupId))
+  await setRequestPolicy(fixture, { ...OPEN_POLICY, providers: [DRIVE_ID, calendarId] })
+  return { fixture, calendarId }
+}
+
 async function refusal(result: Promise<unknown>) {
   const error = await result.then(
     () => null,
@@ -793,6 +807,22 @@ describe('connection request emails', () => {
     expect((await emailEvents(enrollment.id)).filter((event) => event.reminder)).toHaveLength(3)
   })
 
+  it('sends the first email of a request created while emails were off as a request, not a reminder', async () => {
+    await setRequestPolicy(orgA, OPEN_POLICY)
+    const email = address('emailed-later')
+    await request(orgA, email)
+    const [enrollment] = await enrollmentsFor(orgA, email)
+    if (!enrollment) throw new Error('Request created no enrollment')
+    expect(await emailEvents(enrollment.id)).toEqual([])
+
+    await setRequestPolicy(orgA, { ...OPEN_POLICY, sendEmail: true })
+    await ageRequests(orgA, email)
+    await request(orgA, email)
+    expect(await emailEvents(enrollment.id)).toEqual([{ reminder: null }])
+    const [after] = await enrollmentsFor(orgA, email)
+    expect(after?.connectionRequestReminders).toBe(0)
+  })
+
   it('sends no reminder once the enrollment was requested more than 30 days ago', async () => {
     const email = address('long-ago')
     await request(orgA, email)
@@ -869,15 +899,7 @@ describe('connection request emails', () => {
   })
 
   it('records the latest workflow and integration together when another workflow asks', async () => {
-    const fixture = await createOrg()
-    ownOrganizationIds.push(fixture.organizationId)
-    const calendar = { ...DRIVE, id: 'option-calendar', provider: 'google-calendar' as const }
-    const calendarId = getCredentialGroupProviderId('google-calendar')
-    await db
-      .update(credentialGroup)
-      .set({ options: [DRIVE, calendar] })
-      .where(eq(credentialGroup.id, fixture.groupId))
-    await setRequestPolicy(fixture, { ...OPEN_POLICY, providers: [DRIVE_ID, calendarId] })
+    const { fixture, calendarId } = await createOrgOfferingCalendar()
     const email = address('second-workflow')
     const secondWorkflowId = generateId()
 
@@ -976,16 +998,22 @@ describe('connection request email delivery', () => {
     return { email, enrollmentId: enrollment.id }
   }
 
-  async function deliver(enrollmentId: string, reminder?: boolean) {
+  /** Queues a request email for {@link enrollmentId} in the given fixture's group, then processes it as the outbox would. */
+  async function deliver(
+    enrollmentId: string,
+    { reminder, fixture = orgA }: { reminder?: boolean; fixture?: OrgFixture } = {}
+  ) {
     const eventId = await enqueueOutboxEvent<ConnectionRequestEmailPayload>(
       db,
       CONNECTION_REQUEST_EMAIL_EVENT,
       {
         enrollmentId,
         workflowId: namedWorkflowId,
-        providerId: DRIVE_ID,
         providerName: DRIVE.label,
-        connectUrl: buildCredentialGroupConnectUrl({ publicId: orgA.publicId, provider: DRIVE_ID }),
+        connectUrl: buildCredentialGroupConnectUrl({
+          publicId: fixture.publicId,
+          provider: DRIVE_ID,
+        }),
         ...(reminder ? { reminder } : {}),
       }
     )
@@ -1018,7 +1046,7 @@ describe('connection request email delivery', () => {
   it('marks a reminder as one in the subject, still naming only the organization and integration', async () => {
     const { email, enrollmentId } = await requestedEnrollment('reminder-subject')
 
-    await deliver(enrollmentId, true)
+    await deliver(enrollmentId, { reminder: true })
 
     expect(mail.sent).toEqual([
       {
@@ -1049,20 +1077,23 @@ describe('connection request email delivery', () => {
     })
   })
 
-  it('sends nothing, and records nothing, once a later workflow request has replaced this one', async () => {
-    const { email, enrollmentId } = await requestedEnrollment('superseded-request')
-    await request(orgA, email, orgA.workspaceId, DRIVE_ID, workflowId)
-    const replaced = await enrollmentRow(enrollmentId)
-    expect(replaced.requestedByWorkflowId).toBe(workflowId)
+  it('still sends a request’s email, and records it, after another workflow asks for another integration', async () => {
+    const { fixture, calendarId } = await createOrgOfferingCalendar()
+    const email = address('later-request')
+    await request(fixture, email, fixture.workspaceId, DRIVE_ID, namedWorkflowId)
+    const [enrollment] = await enrollmentsFor(fixture, email)
+    if (!enrollment) throw new Error('Request created no enrollment')
+    await request(fixture, email, fixture.workspaceId, calendarId, generateId())
 
-    mail.failWith = 'Mailbox unavailable'
-    await deliver(enrollmentId)
+    await deliver(enrollment.id, { fixture })
 
-    expect(mail.sent).toEqual([])
-    expect(await enrollmentRow(enrollmentId)).toMatchObject({
-      status: replaced.status,
-      lastDeliveryError: replaced.lastDeliveryError,
-      sentAt: replaced.sentAt,
+    expect(mail.sent).toEqual([
+      { to: email, subject: 'Connection requests fixture asked you to connect Google Drive' },
+    ])
+    expect(await enrollmentRow(enrollment.id)).toMatchObject({
+      status: 'invited',
+      lastDeliveryError: null,
+      sentAt: expect.any(Date),
     })
   })
 

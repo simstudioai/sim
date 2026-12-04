@@ -129,7 +129,9 @@ function setAccess(grants = gmailGrants(['workspace-1']), revision = 3) {
     data: {
       grants,
       revision,
-      workspaces: WORKSPACES,
+      workspaces: WORKSPACES.filter((workspace) =>
+        grants.some((grant) => grant.workspaceId === workspace.id)
+      ),
       credentialTypes: [
         { id: 'oauth:gmail', label: 'Gmail' },
         { id: 'oauth:google-calendar', label: 'Google Calendar' },

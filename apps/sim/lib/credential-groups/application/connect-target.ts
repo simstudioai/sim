@@ -11,7 +11,7 @@ import { organizationAccountOperations } from '@/lib/credential-groups/applicati
 import { connectRequestHandleMatches } from '@/lib/credential-groups/connect-request-handle'
 import {
   type CredentialGroupConnectLinkTarget,
-  hasLiveConnectConnection,
+  findConnectConnectionStatus,
   issueCredentialGroupConnectLink,
   loadCredentialGroupConnectSubject,
 } from '@/lib/credential-groups/connect-subject'
@@ -29,7 +29,6 @@ import {
   findCredentialGroupProviderFromProviderId,
 } from '@/lib/credential-groups/providers'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
-import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
 import type { DbTransaction } from '@/lib/db/types'
 
@@ -105,10 +104,16 @@ interface AlreadyConnected {
   provider: CredentialGroupProvider
 }
 
+/** A connection the page offers to start. */
+interface ConnectConfirmOffer extends ConnectOffer {
+  /** The person's account for the option stopped working. */
+  reconnect: boolean
+}
+
 /** What the connect page shows a signed-in person. */
-export type CredentialGroupConnectOutcome =
+type CredentialGroupConnectOutcome =
   | CredentialGroupConnectRefusal
-  | ConnectOffer
+  | ConnectConfirmOffer
   | AlreadyConnected
 
 type ConnectDecision =
@@ -136,23 +141,25 @@ async function canSelfEnroll(
       { organizationId },
       tx ? { executor: tx, forShare: true } : {}
     )
-    await requireOrganizationAccountsSetup(organizationId, credentialGroupId, tx)
-    return true
   } catch (error) {
     if (
       error instanceof ForbiddenOperationError ||
-      error instanceof OrganizationMembershipNotFoundError ||
-      error instanceof OrganizationAccountsSetupRequiredError
+      error instanceof OrganizationMembershipNotFoundError
     )
       return false
     throw error
   }
+  return hasOrganizationSetup(organizationId, credentialGroupId, tx)
 }
 
-/** Binding an invited person needs the organization's setup, as the invitation page does. */
-async function hasOrganizationSetup(organizationId: string, credentialGroupId: string) {
+/** Whether the organization's Connected accounts setup is complete, read through `tx` when given. */
+async function hasOrganizationSetup(
+  organizationId: string,
+  credentialGroupId: string,
+  tx?: DbTransaction
+): Promise<boolean> {
   try {
-    await requireOrganizationAccountsSetup(organizationId, credentialGroupId)
+    await requireOrganizationAccountsSetup(organizationId, credentialGroupId, tx)
     return true
   } catch (error) {
     if (error instanceof OrganizationAccountsSetupRequiredError) return false
@@ -189,7 +196,7 @@ async function decideConnectTarget(
   )
   const [option] = options
   if (!option) return UNAVAILABLE
-  if (!isCredentialGroupEmailVerified(viewer)) return { kind: 'verify_email' }
+  if (!viewer.emailVerified) return { kind: 'verify_email' }
   const { organizationName } = group
 
   if (
@@ -263,16 +270,16 @@ export const openCredentialGroupConnect = defineAuthorizedCredentialUserUseCase(
     const decision = await decideConnectTarget(principal, input)
     if (!isOffer(decision)) return decision
     const { kind, organizationName, provider, optionId, target } = decision
-    if (
-      target.kind === 'enrollment' &&
-      (await hasLiveConnectConnection({
-        enrollmentId: target.enrollmentId,
-        optionId,
-        userId: principal.userId,
-      }))
-    )
-      return { kind: 'already_connected', organizationName, provider }
-    return { kind, organizationName, provider, optionId }
+    const connection =
+      target.kind === 'enrollment'
+        ? await findConnectConnectionStatus({
+            enrollmentId: target.enrollmentId,
+            optionId,
+            userId: principal.userId,
+          })
+        : null
+    if (connection === 'active') return { kind: 'already_connected', organizationName, provider }
+    return { kind, organizationName, provider, optionId, reconnect: connection === 'needs_reauth' }
   },
 })
 

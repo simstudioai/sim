@@ -1,11 +1,10 @@
 import type { CredentialGroupEnrollmentPrincipal } from '@sim/auth/principal'
-import { sha256Hex } from '@sim/security/hash'
 import { getSession } from '@/lib/auth'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { authenticatePublicCredentialGroupEnrollment } from '@/lib/credential-groups/enrollments'
+import { hashInvitationToken } from '@/lib/credential-groups/links'
 import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
-import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 
 /** Exchanges a valid invitation bearer for its bounded external enrollment principal. */
 export async function authenticateCredentialGroupEnrollment(
@@ -13,7 +12,7 @@ export async function authenticateCredentialGroupEnrollment(
 ): Promise<CredentialGroupEnrollmentPrincipal | null> {
   if (!invitationToken.trim() || invitationToken.length > 128) return null
   const session = await getSession()
-  if (!session?.user?.id || !isCredentialGroupEmailVerified(session.user)) return null
+  if (!session?.user?.id || !session.user.emailVerified) return null
   const identity = await authenticatePublicCredentialGroupEnrollment(invitationToken)
   if (!identity) return null
   if (identity.userId && identity.userId !== session.user.id) return null
@@ -45,7 +44,7 @@ export async function credentialGroupOAuthAttemptPrincipal(
   if (
     !attempt.userId ||
     !session?.user ||
-    !isCredentialGroupEmailVerified(session.user) ||
+    !session.user.emailVerified ||
     session.user.id !== attempt.userId
   ) {
     throw new OrchestrationError(
@@ -60,6 +59,6 @@ export async function credentialGroupOAuthAttemptPrincipal(
     credentialGroupId: attempt.credentialGroupId,
     enrollmentId: attempt.enrollmentId,
     email: attempt.email,
-    invitationTokenHash: sha256Hex(attempt.invitationToken),
+    invitationTokenHash: hashInvitationToken(attempt.invitationToken),
   })
 }

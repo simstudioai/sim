@@ -7,13 +7,19 @@ import {
   parseConnectReturnDestination,
 } from '@/lib/credential-groups/connect-return'
 import { resolveCredentialGroupConnectSession } from '@/lib/credential-groups/connect-session'
-import { buildCredentialGroupConnectPath } from '@/lib/credential-groups/connect-url'
+import {
+  buildCredentialGroupConnectPath,
+  buildCredentialGroupConnectStartPath,
+  parseCredentialGroupConnectError,
+} from '@/lib/credential-groups/connect-url'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
+import { resolveEmailVerificationRoute } from '@/app/(auth)/components/oauth-provider-checker'
 import {
   AlreadyConnected,
   ChooseConnectOption,
   ConnectConfirm,
+  ConnectionRevoked,
   DifferentEmail,
   NotInvited,
   RequestExpired,
@@ -64,18 +70,27 @@ export default async function CredentialGroupConnectPage({
 }: CredentialGroupConnectPageProps) {
   const { publicId } = await params
   const query = await searchParams
-  const provider = getSearchParam(query, 'provider')
+  const providerParam = getSearchParam(query, 'provider')
   const optionId = getSearchParam(query, 'optionId')
   const requestHandle = getSearchParam(query, 'for')
   const returnTo = parseConnectReturnDestination(getSearchParam(query, 'return'))
   const slackHref = returnTo ? connectReturnHref(returnTo) : undefined
-  const startError = getSearchParam(query, 'error')
+  const startError = parseCredentialGroupConnectError(getSearchParam(query, 'error'))
+  const provider =
+    publicId && publicId.length <= 128 && providerParam && providerParam.length <= 128
+      ? providerParam
+      : undefined
+  const link = { publicId, optionId, requestHandle, returnTo }
+  const rateLimited = (retryHref: string | undefined) => (
+    <UnavailableInvitation rateLimited retryHref={retryHref} slackHref={slackHref} />
+  )
 
   const limited = await enforcePublicCredentialGroupIpRateLimit(
     { headers: await headers() },
     'metadata'
   )
-  if (limited) return <UnavailableInvitation rateLimited slackHref={slackHref} />
+  if (limited)
+    return rateLimited(provider && buildCredentialGroupConnectPath({ ...link, provider }))
   const unavailable = (
     <UnavailableInvitation
       title='Link unavailable'
@@ -83,24 +98,10 @@ export default async function CredentialGroupConnectPage({
       slackHref={slackHref}
     />
   )
-  if (
-    startError === 'unavailable' ||
-    !publicId ||
-    publicId.length > 128 ||
-    !provider ||
-    provider.length > 128
-  )
-    return unavailable
+  if (startError === 'unavailable' || !provider) return unavailable
 
   const linkPath = (overrides: { optionId?: string } = {}) =>
-    buildCredentialGroupConnectPath({
-      publicId,
-      provider,
-      optionId,
-      requestHandle,
-      returnTo,
-      ...overrides,
-    })
+    buildCredentialGroupConnectPath({ ...link, provider, ...overrides })
   const callbackUrl = linkPath()
   const tryAgain = (
     <UnavailableInvitation
@@ -110,9 +111,10 @@ export default async function CredentialGroupConnectPage({
       slackHref={slackHref}
     />
   )
-  const verifyEmail = (
+  const verifyEmail = async () => (
     <VerifyEmail
-      verifyHref={`/verify?redirectAfter=${encodeURIComponent(callbackUrl)}`}
+      callbackUrl={callbackUrl}
+      verification={await resolveEmailVerificationRoute()}
       slackHref={slackHref}
     />
   )
@@ -122,11 +124,18 @@ export default async function CredentialGroupConnectPage({
     case 'sign_in':
       return redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
     case 'verify_email':
-      return verifyEmail
+      return verifyEmail()
   }
-  if (startError === 'rate_limited')
-    return <UnavailableInvitation rateLimited slackHref={slackHref} />
-  if (startError === 'try_again') return tryAgain
+  switch (startError) {
+    case 'rate_limited':
+      return rateLimited(callbackUrl)
+    case 'try_again':
+      return tryAgain
+    case undefined:
+      break
+    default:
+      startError satisfies never
+  }
 
   const outcome = await openCredentialGroupConnect.execute({
     principal: session.principal,
@@ -140,14 +149,18 @@ export default async function CredentialGroupConnectPage({
   switch (outcome.kind) {
     case 'ready_to_connect':
     case 'confirm_self_enrollment': {
-      const startQuery = new URLSearchParams({ provider, optionId: outcome.optionId })
-      if (requestHandle) startQuery.set('for', requestHandle)
-      if (returnTo) startQuery.set('return', returnTo)
       return (
         <ConnectConfirm
           integration={getCredentialGroupProviderService(outcome.provider).name}
           organizationName={outcome.organizationName}
-          action={`/api/credential-groups/connect/${encodeURIComponent(publicId)}?${startQuery}`}
+          reconnect={outcome.reconnect}
+          action={buildCredentialGroupConnectStartPath({
+            publicId,
+            provider,
+            optionId: outcome.optionId,
+            requestHandle,
+            returnTo,
+          })}
           slackHref={slackHref}
         />
       )
@@ -161,7 +174,7 @@ export default async function CredentialGroupConnectPage({
         />
       )
     case 'verify_email':
-      return verifyEmail
+      return verifyEmail()
     case 'different_email':
       return (
         <DifferentEmail
@@ -191,13 +204,7 @@ export default async function CredentialGroupConnectPage({
     case 'expired':
       return <RequestExpired organizationName={outcome.organizationName} slackHref={slackHref} />
     case 'revoked':
-      return (
-        <UnavailableInvitation
-          title='Connection no longer needed'
-          message={null}
-          slackHref={slackHref}
-        />
-      )
+      return <ConnectionRevoked organizationName={outcome.organizationName} slackHref={slackHref} />
     case 'choose_option':
       return (
         <ChooseConnectOption

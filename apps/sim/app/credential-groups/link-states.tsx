@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { AuthButton as Chip, AuthLinkButton as ChipLink, cn } from '@sim/auth-ui'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
+import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { AuthHeader, AuthShell as LogoShell, SupportFooter } from '@/app/(auth)/components'
+import type { EmailVerificationRoute } from '@/app/(auth)/components/oauth-provider-checker'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
 import { SwitchAccount } from '@/app/desktop/connect/switch-account'
 
@@ -70,7 +72,10 @@ interface UnavailableInvitationProps {
   /** The enrollment token, when the page was opened from one, so a desktop handoff can finish. */
   token?: string
   title?: string
+  /** Too many requests: defaults the title and copy, and offers Try again at {@link retryHref} unless {@link recovery} is given. */
   rateLimited?: boolean
+  /** The rate-limited link without its error, when it is well-formed enough to retry. */
+  retryHref?: string
   /** The line under the title; `null` when the title says it all. */
   message?: string | null
   /** A way forward (Try again, Verify email), shown as the primary action. */
@@ -84,10 +89,13 @@ export function UnavailableInvitation({
   token,
   title,
   rateLimited = false,
+  retryHref,
   message,
   recovery,
   slackHref,
 }: UnavailableInvitationProps) {
+  const action =
+    rateLimited && retryHref && !recovery ? { href: retryHref, label: 'Try again' } : recovery
   return (
     <CredentialGroupPageShell>
       {token && <SourceCompletion kind='enrollment' id={token} error='unavailable' />}
@@ -99,18 +107,18 @@ export function UnavailableInvitation({
               ? undefined
               : (message ??
                 (rateLimited
-                  ? 'This link has been opened too many times. Wait a few minutes and try again.'
+                  ? 'Wait a few minutes, then try again.'
                   : 'Sign in with the account this invitation was sent to. If the link has expired, ask an organization admin for a new invitation.'))
           }
         />
         <CredentialGroupLinkActions
           slackHref={slackHref}
-          slackPrimary={!recovery}
+          slackPrimary={!action}
           className='au:mt-6'
         >
-          {recovery ? (
-            <ChipLink href={recovery.href} variant='primary'>
-              {recovery.label}
+          {action ? (
+            <ChipLink href={action.href} variant='primary'>
+              {action.label}
             </ChipLink>
           ) : (
             !slackHref && <ChipLink href={APP_ENTRY_PATH}>Open Sim</ChipLink>
@@ -177,7 +185,7 @@ export function DifferentEmail({ viewerEmail, callbackUrl, slackHref }: Differen
   return (
     <SwitchAccountState
       title='Different email'
-      description={`This link was sent to a different email address. You’re signed in as ${viewerEmail}.`}
+      description={`This link was sent to a different email address. You’re signed in as ${viewerEmail}. Sign in or create an account with the email it was sent to.`}
       callbackUrl={callbackUrl}
       slackHref={slackHref}
     />
@@ -220,7 +228,26 @@ export function RequestExpired({ organizationName, slackHref }: RequestExpiredPr
   return (
     <UnavailableInvitation
       title='Request expired'
-      message={`This request expired. Ask an admin of ${organizationName} for a new one.`}
+      message={`Ask an admin of ${organizationName} for a new request, or ask again where you got this link.`}
+      slackHref={slackHref}
+    />
+  )
+}
+
+interface ConnectionRevokedProps {
+  token?: string
+  /** Empty when the organization is unknown. */
+  organizationName: string
+  slackHref?: string
+}
+
+/** An admin revoked the person; only an admin can ask them again. */
+export function ConnectionRevoked({ token, organizationName, slackHref }: ConnectionRevokedProps) {
+  return (
+    <UnavailableInvitation
+      token={token}
+      title='Connection no longer needed'
+      message={`Ask an admin of ${organizationName || 'your organization'} if you still need to connect.`}
       slackHref={slackHref}
     />
   )
@@ -228,20 +255,49 @@ export function RequestExpired({ organizationName, slackHref }: RequestExpiredPr
 
 interface VerifyEmailProps {
   token?: string
-  verifyHref: string
+  /** The page to come back to once the email is verified. */
+  callbackUrl: string
+  verification: EmailVerificationRoute
   slackHref?: string
 }
 
-export function VerifyEmail({ token, verifyHref, slackHref }: VerifyEmailProps) {
-  return (
-    <UnavailableInvitation
-      token={token}
-      title='Verify your email'
-      message='Verify your Sim email address before connecting your account.'
-      recovery={{ href: verifyHref, label: 'Verify email' }}
-      slackHref={slackHref}
-    />
-  )
+/**
+ * The signed-in person's email is unverified, so they cannot claim a request made for that
+ * address. Where no code can be sent, only signing in through a provider that vouches for the
+ * address can verify it; with none configured, nothing on this deployment can.
+ */
+export function VerifyEmail({ token, callbackUrl, verification, slackHref }: VerifyEmailProps) {
+  switch (verification.kind) {
+    case 'sign_in':
+      return (
+        <SwitchAccountState
+          token={token}
+          title='Verify your email'
+          description={`Sign in with ${verification.providers.join(' or ')} to confirm your email address.`}
+          callbackUrl={callbackUrl}
+          slackHref={slackHref}
+        />
+      )
+    case 'none':
+      return (
+        <UnavailableInvitation
+          token={token}
+          title='Email not verified'
+          message='Your email address can’t be confirmed here. Ask an admin of your organization for help.'
+          slackHref={slackHref}
+        />
+      )
+    case 'code':
+      return (
+        <UnavailableInvitation
+          token={token}
+          title='Verify your email'
+          message='Verify your Sim email address before connecting your account.'
+          recovery={{ href: buildVerifyEmailPath(callbackUrl), label: 'Verify email' }}
+          slackHref={slackHref}
+        />
+      )
+  }
 }
 
 interface AlreadyConnectedProps {
@@ -274,6 +330,8 @@ export function AlreadyConnected({
 interface ConnectConfirmProps {
   integration: string
   organizationName: string
+  /** The person's account stopped working and must be connected again. */
+  reconnect?: boolean
   /** The same-origin POST that starts the connection; the page itself never writes. */
   action: string
   slackHref?: string
@@ -286,19 +344,21 @@ interface ConnectConfirmProps {
 export function ConnectConfirm({
   integration,
   organizationName,
+  reconnect = false,
   action,
   slackHref,
 }: ConnectConfirmProps) {
+  const verb = reconnect ? 'Reconnect' : 'Connect'
   return (
     <CredentialGroupPageShell>
       <AuthHeader
-        title={`Connect your ${integration} account`}
+        title={`${verb} your ${integration} account`}
         description={`For ${organizationName}`}
       />
       <form action={action} method='post' className='au:mt-[var(--auth-group-gap)]'>
         <CredentialGroupLinkActions slackHref={slackHref}>
           <Chip type='submit' variant='primary'>
-            Connect {integration}
+            {verb} {integration}
           </Chip>
         </CredentialGroupLinkActions>
       </form>

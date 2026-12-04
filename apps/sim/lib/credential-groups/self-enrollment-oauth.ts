@@ -19,9 +19,8 @@ export async function startViewerCredentialGroupOAuth(input: {
   origin?: 'integrations'
   connectionIntent?: CredentialGroupConnectionIntent
 }): Promise<{ invitationLink: string; authorizationUrl: string }> {
-  const { enrollment, invitationLink } = await createViewerCredentialGroupEnrollment(input)
-  const token = new URL(invitationLink).pathname.split('/').at(-1)
-  if (!token) throw new Error('Account enrollment did not return an invitation token')
+  const { enrollment, invitationLink, invitationToken } =
+    await createViewerCredentialGroupEnrollment(input)
   const oauth = await getCredentialGroupOAuthContextForEnrollment(
     {
       organizationId: input.organizationId,
@@ -35,7 +34,7 @@ export async function startViewerCredentialGroupOAuth(input: {
   )
   if (!oauth)
     throw new OrchestrationError('forbidden', 'This account connection is no longer available')
-  const authorizationUrl = await startCredentialGroupOAuth(oauth, token, {
+  const authorizationUrl = await startCredentialGroupOAuth(oauth, invitationToken, {
     completionRedirect: true,
     origin: input.origin ?? 'search',
     completionId: input.completionId,
@@ -54,9 +53,8 @@ export async function startViewerCredentialGroupMcpOAuth(input: {
   origin?: 'integrations'
   connectionIntent?: CredentialGroupConnectionIntent
 }): Promise<{ invitationLink: string; authorizationUrl: string }> {
-  const { enrollment, invitationLink } = await createViewerCredentialGroupEnrollment(input)
-  const token = new URL(invitationLink).pathname.split('/').at(-1)
-  if (!token) throw new Error('Account enrollment did not return an invitation token')
+  const { enrollment, invitationLink, invitationToken } =
+    await createViewerCredentialGroupEnrollment(input)
   const oauth = await getCredentialGroupMcpOAuthContextForEnrollment(
     {
       organizationId: input.organizationId,
@@ -69,7 +67,7 @@ export async function startViewerCredentialGroupMcpOAuth(input: {
   )
   if (!oauth)
     throw new OrchestrationError('forbidden', 'This account connection is no longer available')
-  const authorizationUrl = await startCredentialGroupMcpOAuth(oauth, token, {
+  const authorizationUrl = await startCredentialGroupMcpOAuth(oauth, invitationToken, {
     completionId: input.completionId,
     origin: input.origin,
     connectionIntent: input.connectionIntent,

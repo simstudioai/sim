@@ -1,26 +1,25 @@
-import { db } from '@sim/db'
-import { workspace } from '@sim/db/schema'
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  listActiveGrantedWorkspaces,
+  requireOrganizationAccountAccess,
+} from '@/lib/credential-groups/application/organization-access'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
 import {
   listOrganizationAccountWorkspaceIds,
-  organizationAccountAccessPolicyCodec,
-  organizationAccountPolicyAllowsWorkspace,
+  organizationAccountPolicyAllowsProvider,
 } from '@/lib/credential-groups/application/workspace-access-policy'
 import type { ConnectionRequestPolicy } from '@/lib/credential-groups/connection-request-policy'
 import {
   loadConnectionRequestPolicy,
   writeConnectionRequestPolicy,
 } from '@/lib/credential-groups/connection-requests'
-import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
 import {
+  type CredentialGroupProvider,
   getCredentialGroupProviderId,
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
-import { requireResourcePolicy } from '@/lib/resource-policies/repository'
 
 export const organizationConnectionRequestOperations = {
   read: defineOrganizationOperation({
@@ -44,55 +43,33 @@ export const organizationConnectionRequestOperations = {
 } as const
 
 async function loadConnectionRequestState(organizationId: string) {
-  const group = await loadScopedAccountsCredentialListContext({
-    kind: 'organization',
+  const { group, policy: access } = await requireOrganizationAccountAccess(organizationId)
+  const workspaces = await listActiveGrantedWorkspaces(
     organizationId,
-  })
-  if (!group)
-    throw new OrchestrationError('not_found', 'Organization connected accounts are not configured')
-  const access = await requireResourcePolicy({
-    organizationId,
-    resourceType: 'credential_group',
-    resourceId: group.credentialGroupId,
-    codec: organizationAccountAccessPolicyCodec,
-  })
-  const accessWorkspaceIds = listOrganizationAccountWorkspaceIds(access.document)
-  const workspaces = accessWorkspaceIds.length
-    ? await db
-        .select({ id: workspace.id, name: workspace.name })
-        .from(workspace)
-        .where(
-          and(
-            eq(workspace.organizationId, organizationId),
-            inArray(workspace.id, accessWorkspaceIds),
-            isNull(workspace.archivedAt)
-          )
-        )
-        .orderBy(asc(workspace.name), asc(workspace.id))
-    : []
-  const activeProviders = group.options.flatMap((option) =>
-    option.status === 'active' && isCredentialGroupProvider(option.provider)
-      ? [{ id: getCredentialGroupProviderId(option.provider), label: option.label, option }]
-      : []
+    listOrganizationAccountWorkspaceIds(access.document)
   )
+  const providerById = new Map<string, CredentialGroupProvider>()
+  const providers: { id: string; label: string }[] = []
+  for (const option of group.options) {
+    if (option.status !== 'active' || !isCredentialGroupProvider(option.provider)) continue
+    const id = getCredentialGroupProviderId(option.provider)
+    providers.push({ id, label: option.label })
+    if (!providerById.has(id)) providerById.set(id, option.provider)
+  }
   return {
     group,
     workspaces,
-    providers: activeProviders.map(({ id, label }) => ({ id, label })),
+    providers,
     workspaceIds: new Set(workspaces.map((entry) => entry.id)),
-    providerIds: new Set(activeProviders.map((provider) => provider.id)),
+    providerIds: new Set(providers.map((provider) => provider.id)),
     /** Whether the Access tab lets a workspace use an integration, by provider ID. */
-    accessAllows: (workspaceId: string, providerId: string) =>
-      activeProviders.some(
-        ({ id, option }) =>
-          id === providerId &&
-          isCredentialGroupProvider(option.provider) &&
-          organizationAccountPolicyAllowsWorkspace(
-            access.document,
-            workspaceId,
-            `oauth:${option.provider}`
-          )
-      ),
+    accessAllows: (workspaceId: string, providerId: string) => {
+      const provider = providerById.get(providerId)
+      return (
+        provider !== undefined &&
+        organizationAccountPolicyAllowsProvider(access.document, workspaceId, provider)
+      )
+    },
   }
 }
 

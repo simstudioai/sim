@@ -49,7 +49,8 @@ type PersonStatus = keyof typeof PERSON_STATUS_BADGES
 
 /**
  * Collapses an enrollment and its connections into the one status an admin
- * acts on. A broken connection outranks a working one so it is never hidden.
+ * acts on. A failed email matters only until the person accepts the request.
+ * A broken connection outranks a working one so it is never hidden.
  * Once the person accepted (the enrollment is bound or has progressed), it is
  * Not connected until an account is. A request nobody accepted is Expired past
  * its expiry (the same `expired` the connect page refuses on), Invited once Sim
@@ -57,7 +58,7 @@ type PersonStatus = keyof typeof PERSON_STATUS_BADGES
  */
 function getPersonStatus(person: CredentialGroupEnrollmentDetail): PersonStatus {
   if (person.status === 'revoked') return 'revoked'
-  if (person.status === 'delivery_failed') return 'delivery_failed'
+  if (person.status === 'delivery_failed' && !person.bound) return 'delivery_failed'
   const connections = [...person.connections, ...person.mcpConnections]
   if (connections.some((connection) => connection.status === 'needs_reauth')) {
     return 'needs_reconnect'
@@ -196,7 +197,12 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
                                         onSelect: () =>
                                           resend.mutate(
                                             { organizationId, enrollmentId: person.id },
-                                            { onSuccess: () => toast.success('Reminder sent') }
+                                            {
+                                              onSuccess: () =>
+                                                toast.success(
+                                                  person.sentAt ? 'Reminder sent' : 'Email sent'
+                                                ),
+                                            }
                                           ),
                                       },
                                     ]

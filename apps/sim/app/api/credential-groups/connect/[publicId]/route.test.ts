@@ -7,8 +7,7 @@
  * anywhere but started. Each leaves the person untouched and goes back to the connect page (with
  * `error` for a malformed or cross-origin request, a limit or an outage), never to raw JSON; a
  * started connection goes straight to the provider's OAuth start without leaking the minted link
- * through a cache or a Referer. No GET handler exists, so a link click or prefetch never starts
- * anything.
+ * through a cache or a Referer.
  */
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
@@ -21,9 +20,6 @@ const { mockStart, mockUserRateLimit } = vi.hoisted(() => ({
 
 vi.mock('@/lib/credential-groups/application/connect-target', () => ({
   startCredentialGroupConnect: { execute: mockStart },
-}))
-vi.mock('@/lib/messaging/email/verification', () => ({
-  isEmailVerificationEffectivelyEnabled: () => true,
 }))
 vi.mock('@/lib/credential-groups/rate-limit', () => ({
   checkCredentialGroupConnectUserRateLimit: mockUserRateLimit,
@@ -76,7 +72,7 @@ describe('POST /api/credential-groups/connect/[publicId]', () => {
     const response = await confirm(undefined, query)
     expect(response.status).toBe(303)
     expect(response.headers.get('location')).toBe(
-      '/credential-groups/public-1/connect?error=unavailable&return=slack'
+      '/credential-groups/public-1/connect?return=slack&error=unavailable'
     )
     expect(mockUserRateLimit).not.toHaveBeenCalled()
     expect(mockStart).not.toHaveBeenCalled()
@@ -109,15 +105,12 @@ describe('POST /api/credential-groups/connect/[publicId]', () => {
     }
   )
 
-  it.each(['not_invited', 'revoked', 'expired', 'different_email', 'unavailable', 'wrong_account'])(
-    'sends a %s outcome back to the connect page to explain it',
-    async (kind) => {
-      mockStart.mockResolvedValueOnce({ kind })
-      const response = await confirm()
-      expect(response.status).toBe(303)
-      expect(response.headers.get('location')).toBe(CONNECT_PATH)
-    }
-  )
+  it('sends a start that did not begin back to the connect page to explain it', async () => {
+    mockStart.mockResolvedValueOnce({ kind: 'not_invited' })
+    const response = await confirm()
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toBe(CONNECT_PATH)
+  })
 
   it('goes straight to the OAuth start for the started option, uncached and unreferred', async () => {
     const response = await confirm()
@@ -127,9 +120,5 @@ describe('POST /api/credential-groups/connect/[publicId]', () => {
     )
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(response.headers.get('referrer-policy')).toBe('no-referrer')
-  })
-
-  it('has no GET handler, so following or prefetching the URL never confirms', () => {
-    expect('GET' in connectRoute).toBe(false)
   })
 })

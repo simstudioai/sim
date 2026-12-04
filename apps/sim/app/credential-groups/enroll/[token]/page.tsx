@@ -27,18 +27,21 @@ import { buildCredentialGroupConnectPath } from '@/lib/credential-groups/connect
 import { CredentialGroupEnrollmentError } from '@/lib/credential-groups/enrollments'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import { CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES } from '@/lib/credential-groups/oauth-completion'
+import { CREDENTIAL_GROUP_LINK_OAUTH_ORIGINS } from '@/lib/credential-groups/oauth-intent'
 import { CredentialGroupProviderConfigurationError } from '@/lib/credential-groups/provider-adapter'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
-import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { AuthHeader } from '@/app/(auth)/components'
+import { resolveEmailVerificationRoute } from '@/app/(auth)/components/oauth-provider-checker'
 import { OAuthConnectLink } from '@/app/credential-groups/enroll/[token]/oauth-reconnect-link'
 import { CredentialGroupOAuthToast } from '@/app/credential-groups/enroll/[token]/oauth-toast'
 import {
+  ConnectionRevoked,
   CredentialGroupLinkActions,
   CredentialGroupPageShell as PageShell,
   UnavailableInvitation,
+  VerifyEmail,
   WrongAccount,
 } from '@/app/credential-groups/link-states'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
@@ -70,7 +73,7 @@ function needsNewLinkCopy(
 ): string {
   const asker =
     outcome.inviterName ??
-    (outcome.organizationName ? `an admin at ${outcome.organizationName}` : 'an admin')
+    (outcome.organizationName ? `an admin of ${outcome.organizationName}` : 'an admin')
   return `Ask ${asker} for a new link.`
 }
 
@@ -96,10 +99,9 @@ function EnrollmentLinkProblem({
       )
     case 'revoked':
       return (
-        <UnavailableInvitation
+        <ConnectionRevoked
           token={token}
-          title='Connection no longer needed'
-          message={null}
+          organizationName={outcome.organizationName}
           slackHref={slackHref}
         />
       )
@@ -228,15 +230,12 @@ export default async function CredentialGroupEnrollmentPage({
   if (!session?.user) {
     redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
   }
-  if (!isCredentialGroupEmailVerified(session.user))
+  if (!session.user.emailVerified)
     return (
-      <UnavailableInvitation
+      <VerifyEmail
         token={token}
-        message='Verify your Sim email address before connecting your accounts.'
-        recovery={{
-          href: `/verify?redirectAfter=${encodeURIComponent(callbackUrl)}`,
-          label: 'Verify email',
-        }}
+        callbackUrl={callbackUrl}
+        verification={await resolveEmailVerificationRoute()}
         slackHref={slackHref}
       />
     )
@@ -259,8 +258,7 @@ export default async function CredentialGroupEnrollmentPage({
   if (!principal) return explainLinkProblem()
   const origin = getSearchParam(resolvedSearchParams, 'origin')
   const originIsSearch = origin === 'search'
-  const requestedOrigin =
-    origin === 'search' || origin === 'accounts' || origin === 'connect' ? origin : undefined
+  const requestedOrigin = CREDENTIAL_GROUP_LINK_OAUTH_ORIGINS.find((value) => value === origin)
   const requestedOptionId = resolvedSearchParams.optionId
   const requestedFocusOptionId =
     typeof requestedOptionId === 'string' && requestedOptionId.length <= 128

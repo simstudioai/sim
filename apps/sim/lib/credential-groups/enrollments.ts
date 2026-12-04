@@ -27,9 +27,9 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { moreUsableAccount } from '@/lib/credential-groups/account-rules'
 import {
-  INVITATION_TTL_MS,
   isEnrollmentRequestExpired,
   isEnrollmentRevoked,
+  requestExpiresAt,
   unissuedEnrollmentValues,
 } from '@/lib/credential-groups/enrollment-lifecycle'
 import {
@@ -44,9 +44,9 @@ import { requireOrganizationAccountsSetup } from '@/lib/credential-groups/organi
 import { getCredentialGroupProviderAdapter } from '@/lib/credential-groups/provider-registry'
 import type { CredentialGroupProvider } from '@/lib/credential-groups/providers'
 import {
+  activeOptionsForProviderId,
   CREDENTIAL_GROUP_PROVIDER_IDS,
   getCredentialGroupProviderFromProviderId,
-  getCredentialGroupProviderId,
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 import { credentialGroupScope } from '@/lib/credential-groups/scope'
@@ -58,7 +58,6 @@ import type {
   CredentialGroupEnrollmentRecord,
   InviteCredentialGroupEnrollmentsInput,
 } from '@/lib/credential-groups/types'
-import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
 import { sendEmail } from '@/lib/messaging/email/mailer'
@@ -83,6 +82,8 @@ export interface ListCredentialGroupEnrollmentFilters {
 export interface CredentialGroupInvitationLink {
   enrollment: CredentialGroupEnrollmentRecord
   invitationLink: string
+  /** The link's token, for the OAuth and MCP start paths that go through it. */
+  invitationToken: string
 }
 
 interface InvitationContext {
@@ -396,7 +397,7 @@ export async function bindCredentialGroupEnrollmentUser(
       throw new CredentialGroupEnrollmentError('Invitation is invalid or expired', 404)
     }
     if (
-      !isCredentialGroupEmailVerified(row) ||
+      !row.emailVerified ||
       (row.enrollment.userId
         ? row.enrollment.userId !== userId
         : normalizeEmail(row.email) !== identity.email)
@@ -597,7 +598,7 @@ async function issueInvitation(
   options: SendInvitationOptions
 ): Promise<IssuedInvitation> {
   const now = new Date()
-  const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS)
+  const expiresAt = requestExpiresAt(now)
 
   return db.transaction(async (tx) => {
     const current = await lockInvitationEnrollment(tx, context.groupId, email)
@@ -658,7 +659,7 @@ async function issueInvitation(
 async function issueSelfEnrollmentLink(
   groupId: string,
   email: string
-): Promise<{ enrollment: EnrollmentRow; invitationLink: string }> {
+): Promise<{ enrollment: EnrollmentRow; invitationLink: string; invitationToken: string }> {
   return db.transaction(async (tx) => {
     const now = new Date()
     const { row: enrollment } = await findOrCreateUnissuedEnrollment(tx, {
@@ -674,7 +675,7 @@ async function issueSelfEnrollmentLink(
       purpose: 'self',
       now,
     })
-    return { enrollment, invitationLink: invitationLinkFor(token) }
+    return { enrollment, invitationLink: invitationLinkFor(token), invitationToken: token }
   })
 }
 
@@ -1068,6 +1069,7 @@ export async function createCredentialGroupSelfEnrollmentLink(
   return {
     enrollment: toCredentialGroupEnrollment(issued.enrollment),
     invitationLink: issued.invitationLink,
+    invitationToken: issued.invitationToken,
   }
 }
 
@@ -1397,11 +1399,8 @@ export async function isFocusedConnectionComplete(
     row.enrollment.requestedByWorkflowId !== null ? row.enrollment.requestedProviderId : null
   if (
     requestedProviderId !== null &&
-    activeOptions.some(
-      (option) =>
-        connectedOptionIds.has(option.id) &&
-        isCredentialGroupProvider(option.provider) &&
-        getCredentialGroupProviderId(option.provider) === requestedProviderId
+    activeOptionsForProviderId(activeOptions, requestedProviderId).some((option) =>
+      connectedOptionIds.has(option.id)
     )
   )
     return true

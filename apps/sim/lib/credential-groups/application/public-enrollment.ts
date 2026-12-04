@@ -1,6 +1,5 @@
 import type { CredentialGroupEnrollmentPrincipal, Principal } from '@sim/auth/principal'
 import { safeCompare } from '@sim/security/compare'
-import { sha256Hex } from '@sim/security/hash'
 import type { OperationUseCase } from '@/lib/core/application'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -25,6 +24,7 @@ import {
 import {
   CredentialGroupLinkFocusError,
   getCredentialGroupEnrollmentLinkOptionId,
+  hashInvitationToken,
 } from '@/lib/credential-groups/links'
 import {
   completeCredentialGroupMcpOAuth,
@@ -35,6 +35,7 @@ import {
   completeCredentialGroupOAuth,
   startCredentialGroupOAuth,
 } from '@/lib/credential-groups/oauth'
+import type { CredentialGroupLinkOAuthOrigin } from '@/lib/credential-groups/oauth-intent'
 import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
 import { CredentialGroupInvitationUnavailableError } from '@/lib/credential-groups/provider-adapter'
 import { fireCredentialGroupTrigger } from '@/lib/credential-groups/trigger'
@@ -143,7 +144,7 @@ function requireInvitationToken(
   principal: CredentialGroupEnrollmentPrincipal,
   invitationToken: string
 ): void {
-  if (!safeCompare(sha256Hex(invitationToken), principal.invitationTokenHash)) {
+  if (!safeCompare(hashInvitationToken(invitationToken), principal.invitationTokenHash)) {
     throw new OrchestrationError('not_found', 'Invitation is invalid or expired')
   }
 }
@@ -232,7 +233,7 @@ async function completeEnrollment(
 interface PublicCredentialGroupOAuthInput {
   invitationToken: string
   optionId: string
-  origin?: 'search' | 'accounts' | 'connect'
+  origin?: CredentialGroupLinkOAuthOrigin
   returnTo?: ConnectReturnDestination
 }
 

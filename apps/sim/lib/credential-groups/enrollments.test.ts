@@ -23,9 +23,6 @@ const { adapter } = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('@/lib/messaging/email/verification', () => ({
-  isEmailVerificationEffectivelyEnabled: () => true,
-}))
 vi.mock('@/components/emails/credential-groups/render', () => ({
   renderCredentialGroupInvitationEmail: vi.fn(),
 }))

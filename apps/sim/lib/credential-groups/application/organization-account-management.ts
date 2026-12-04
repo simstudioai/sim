@@ -27,7 +27,7 @@ import {
 } from '@/lib/credential-groups/managed-mcp-service'
 import { clearCredentialGroupMcpOAuthAttempts } from '@/lib/credential-groups/mcp-oauth-state'
 import {
-  getCredentialGroupProviderId,
+  activeOptionsForProviderId,
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 import { evictMcpServerConnections } from '@/lib/mcp/connection-pool'
@@ -213,12 +213,7 @@ export const resendOrganizationAccountInvitation = defineOrganizationAccountsUse
       credentialGroupId: group.credentialGroupId,
       enrollmentId: input.enrollmentId,
       providerNameFor: (providerId) =>
-        group.options.find(
-          (option) =>
-            option.status === 'active' &&
-            isCredentialGroupProvider(option.provider) &&
-            getCredentialGroupProviderId(option.provider) === providerId
-        )?.label ?? null,
+        activeOptionsForProviderId(group.options, providerId)[0]?.label ?? null,
       connectUrlFor: ({ providerId, email }) =>
         buildCredentialGroupConnectUrl({
           publicId: group.publicId,

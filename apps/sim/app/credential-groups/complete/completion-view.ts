@@ -13,7 +13,7 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 
 type CompletionSearchParams = Record<string, string | string[] | undefined>
 
-export interface CredentialGroupCompletionView {
+interface CredentialGroupCompletionView {
   failure?: CredentialGroupOAuthFailure
   /** What the page says about {@link failure}. */
   error?: string
@@ -29,20 +29,14 @@ function single(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
-/**
- * An expired attempt is retried where it started: Slack, Integrations (whose button says Try
- * again), or else the link the person was sent.
- */
+/** An expired attempt a Slack workflow asked for is retried from Slack. */
 function failureMessage(
   failure: CredentialGroupOAuthFailure,
-  returnTo: ConnectReturnDestination | undefined,
-  integrationsHref: string | undefined
+  returnTo: ConnectReturnDestination | undefined
 ): string {
-  if (failure !== 'expired' || integrationsHref)
-    return CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES[failure]
-  return returnTo === 'slack'
+  return failure === 'expired' && returnTo === 'slack'
     ? 'This connection attempt expired. Go back to Slack and tap Connect again.'
-    : 'This connection attempt expired. Open the link you were sent and connect again.'
+    : CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES[failure]
 }
 
 /**
@@ -63,7 +57,7 @@ export function resolveCredentialGroupCompletionView(
       ? organizationRoutes(encodeURIComponent(organizationId)).integrations
       : undefined
   return {
-    ...(failure ? { failure, error: failureMessage(failure, returnTo, integrationsHref) } : {}),
+    ...(failure ? { failure, error: failureMessage(failure, returnTo) } : {}),
     ...(completionId && isValidUuid(completionId) ? { completionId } : {}),
     ...(integrationsHref ? { integrationsHref } : {}),
     ...(returnTo ? { slackHref: connectReturnHref(returnTo) } : {}),

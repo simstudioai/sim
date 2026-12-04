@@ -19,11 +19,11 @@ import {
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { validateUpdateCredentialGroupInput } from '@/lib/credential-groups/application/validation'
-import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
 import {
-  createCredentialGroupMcpOAuthStartUrl,
-  createCredentialGroupOAuthStartUrl,
-} from '@/lib/credential-groups/enrollment-links'
+  buildCredentialGroupMcpOAuthStartUrl,
+  buildCredentialGroupOAuthStartUrl,
+} from '@/lib/credential-groups/connect-url'
+import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
 import { CredentialGroupEnrollmentError } from '@/lib/credential-groups/enrollments'
 import { ManagedMcpConnectorError } from '@/lib/credential-groups/managed-mcp-service'
 import type { CredentialGroupConnectionIntent } from '@/lib/credential-groups/oauth-intent'
@@ -305,14 +305,17 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
           connectionIntent: input.connectionIntent ?? { kind: 'create' },
         })
       }
-      const { invitationLink } = await createViewerCredentialGroupEnrollment({
+      const { invitationLink, invitationToken } = await createViewerCredentialGroupEnrollment({
         organizationId: context.organizationId,
         userId: context.userId,
         credentialGroupId: group.id,
       })
       return {
         invitationLink,
-        authorizationUrl: createCredentialGroupMcpOAuthStartUrl(invitationLink, input.mcpServerId),
+        authorizationUrl: buildCredentialGroupMcpOAuthStartUrl({
+          invitationToken,
+          mcpServerId: input.mcpServerId,
+        }),
       }
     }
     if (
@@ -331,7 +334,7 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
         connectionIntent: input.connectionIntent ?? { kind: 'create' },
       })
     }
-    const { invitationLink } = await createViewerCredentialGroupEnrollment({
+    const { invitationLink, invitationToken } = await createViewerCredentialGroupEnrollment({
       organizationId: context.organizationId,
       userId: context.userId,
       credentialGroupId: group.id,
@@ -341,8 +344,8 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
     url.searchParams.set('origin', 'search')
     return {
       invitationLink: url.toString(),
-      authorizationUrl: createCredentialGroupOAuthStartUrl({
-        invitationLink,
+      authorizationUrl: buildCredentialGroupOAuthStartUrl({
+        invitationToken,
         optionId: input.optionId,
         origin: 'search',
       }),

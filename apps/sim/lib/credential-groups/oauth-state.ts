@@ -11,6 +11,7 @@ import {
 import { assertCredentialGroupOAuthAttemptVersion } from '@/lib/credential-groups/oauth-attempt-version'
 import {
   type CredentialGroupConnectionIntent,
+  type CredentialGroupLinkOAuthOrigin,
   credentialGroupConnectionIntentSchema,
 } from '@/lib/credential-groups/oauth-intent'
 import {
@@ -20,9 +21,7 @@ import {
 
 /** Where a managed-enrollment OAuth attempt lands once the provider sends the person back. */
 export type CredentialGroupOAuthOrigin =
-  | 'search'
-  | 'accounts'
-  | 'connect'
+  | CredentialGroupLinkOAuthOrigin
   | 'integrations'
   | 'github-installation'
 
@@ -241,7 +240,7 @@ export function isCredentialGroupOAuthState(state: string): boolean {
 }
 
 /** An attempt the person took too long to finish; only where they came from is kept. */
-export interface ExpiredCredentialGroupOAuthAttempt {
+interface ExpiredCredentialGroupOAuthAttempt {
   expired: true
   returnTo?: ConnectReturnDestination
 }

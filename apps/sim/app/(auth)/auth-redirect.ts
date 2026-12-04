@@ -11,6 +11,14 @@ export const POST_AUTH_REDIRECT_STORAGE_KEY = 'postAuthRedirectUrl'
 export const VERIFY_FROM_SIGNUP_ROUTE = '/verify?fromSignup=true'
 
 /**
+ * The verify page for a signed-in person whose email is still unverified. Nothing sent them a code
+ * on the way here, so the page sends one as it opens, then returns to `redirectAfter`.
+ */
+export function buildVerifyEmailPath(redirectAfter: string): string {
+  return `/verify?${new URLSearchParams({ sendCode: 'true', redirectAfter })}`
+}
+
+/**
  * Default post-auth destination when no callback URL was carried in: the app
  * entry, which resolves to the viewer's organization or their workspaces.
  */

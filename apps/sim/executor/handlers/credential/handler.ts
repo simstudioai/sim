@@ -69,7 +69,6 @@ function parseConnectReturnTo(value: unknown): { returnTo?: ConnectReturnDestina
   return { returnTo }
 }
 
-/** The person's address as Slack reports it (`users.info` → `profile.email`), not an alias. */
 const CONNECTION_EMAIL_REQUIRED =
   "Email is required. Use the person's primary email, for example profile.email from Slack users.info"
 
@@ -153,25 +152,17 @@ export class CredentialBlockHandler implements BlockHandler {
         return omit(first, ['accountEmail'])
       }
       case 'get_connection_status':
-        return getOrganizationAccountConnectionStatus.execute({
-          principal,
-          input: {
-            workspaceId: ctx.workspaceId,
-            email: requireConnectionEmail(inputs.email),
-            providerId: requireString(inputs.organizationProvider, 'Integration'),
-            ...parseConnectReturnTo(inputs.returnTo),
-          },
-        })
-      case 'request_connection':
-        return requestOrganizationAccountConnection.execute({
-          principal,
-          input: {
-            workspaceId: ctx.workspaceId,
-            email: requireConnectionEmail(inputs.email),
-            providerId: requireString(inputs.organizationProvider, 'Integration'),
-            ...parseConnectReturnTo(inputs.returnTo),
-          },
-        })
+      case 'request_connection': {
+        const input = {
+          workspaceId: ctx.workspaceId,
+          email: requireConnectionEmail(inputs.email),
+          providerId: requireString(inputs.organizationProvider, 'Integration'),
+          ...parseConnectReturnTo(inputs.returnTo),
+        }
+        return operation === 'get_connection_status'
+          ? getOrganizationAccountConnectionStatus.execute({ principal, input })
+          : requestOrganizationAccountConnection.execute({ principal, input })
+      }
       case 'find_organization_mcp_connection':
       case 'list_organization_mcp_connections': {
         const find = operation === 'find_organization_mcp_connection'

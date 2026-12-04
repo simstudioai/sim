@@ -347,12 +347,14 @@ describe('the connect URL', () => {
       organizationName: 'Acme',
       provider: 'google-drive',
       optionId: DRIVE.id,
+      reconnect: false,
     })
     await expect(openTarget(teammate.userId, { publicId: fixture.publicId })).resolves.toEqual({
       kind: 'confirm_self_enrollment',
       organizationName: 'Acme',
       provider: 'google-drive',
       optionId: DRIVE.id,
+      reconnect: false,
     })
     expect(await enrollmentsIn(fixture.groupId)).toEqual([before])
     expect(await connectLinksIn(fixture.groupId)).toHaveLength(0)
@@ -405,28 +407,23 @@ describe('the connect URL', () => {
     )
   })
 
-  it('asks an unverified person to verify, unless the deployment cannot verify email', async () => {
+  it('asks an unverified person to verify, even on a deployment that cannot verify email', async () => {
     const fixture = await createOrganization()
     const person = await createPerson(false)
     await invite(fixture, person.email)
 
-    await expect(openTarget(person.userId, { publicId: fixture.publicId })).resolves.toEqual({
-      kind: 'verify_email',
-    })
-    await expect(startTarget(person.userId, { publicId: fixture.publicId })).resolves.toEqual({
-      kind: 'verify_email',
-    })
-    expect((await enrollmentOf(fixture.groupId, person.email)).userId).toBeNull()
-
     emailVerification.enforced = false
     try {
-      await expect(readyToken(person.userId, { publicId: fixture.publicId })).resolves.toEqual(
-        expect.any(String)
-      )
+      await expect(openTarget(person.userId, { publicId: fixture.publicId })).resolves.toEqual({
+        kind: 'verify_email',
+      })
+      await expect(startTarget(person.userId, { publicId: fixture.publicId })).resolves.toEqual({
+        kind: 'verify_email',
+      })
     } finally {
       emailVerification.enforced = true
     }
-    expect((await enrollmentOf(fixture.groupId, person.email)).userId).toBe(person.userId)
+    expect((await enrollmentOf(fixture.groupId, person.email)).userId).toBeNull()
   })
 
   it('tells someone holding a link made for another address only that, and never enrolls them', async () => {
@@ -511,6 +508,7 @@ describe('the connect URL', () => {
       organizationName: 'Acme',
       provider: 'google-drive',
       optionId: DRIVE.id,
+      reconnect: false,
     })
     expect(await enrollmentsIn(fixture.groupId)).toEqual([before])
 
@@ -902,6 +900,7 @@ describe('a focused connect link', () => {
       organizationName: 'Acme',
       provider: 'google-drive',
       optionId: DRIVE.id,
+      reconnect: true,
     })
   })
 
