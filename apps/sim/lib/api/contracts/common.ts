@@ -14,6 +14,15 @@ export const helpFormBodySchema = z.object({
   type: z.enum(['bug', 'feedback', 'feature_request', 'other']),
 })
 
+/**
+ * The in-app path a help request was sent from. Context only: a value that fails this is
+ * dropped from the report rather than failing the request.
+ */
+export const helpReportPageSchema = z
+  .string()
+  .max(2048)
+  .regex(/^\/[^\s\u0000-\u001F\u007F]*$/)
+
 export const integrationRequestBodySchema = z.object({
   integrationName: z
     .string()
