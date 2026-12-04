@@ -6,24 +6,20 @@
  * release tag. The pre-pull DaemonSet then holds exactly that image without the
  * operator pinning `sandbox.kubernetes.images.function`, which would also pin the app.
  *
- * The file is gitignored and written only here, next to `sync-chart-appversion.ts` in
- * the publish jobs. Committing it would tie every sandbox image change to a chart
- * version bump, and from a checkout it would not match appVersion anyway; a chart
- * rendered from a checkout has no file, and pre-pull then needs an explicit tag.
+ * Gitignored: a checkout's copy would not match appVersion, so a chart rendered from a
+ * checkout needs an explicit pre-pull tag.
  *
  * `--verify` then renders the chart with pre-pull on and fails unless the DaemonSet
  * holds the written image, so a template regression cannot publish a chart whose
  * default pre-pull silently pulls something else. It needs `helm` on PATH.
  *
- * Only node builtins are imported so this runs on a CI job with no dependencies
- * installed, matching `sync-chart-appversion.ts`; for the same reason it reports
- * with `console` rather than `@sim/logger`.
+ * Imports only node builtins and logs with console, so it runs on a CI job with no install.
  *
  * The release tag is fetched when the checkout lacks it (publish jobs check out shallow). On
  * the release commit itself the tag may not exist yet, since publishing does not wait for the
  * job that cuts it, so HEAD is read when its subject names the release (`v1.2.3: ...`, the rule
- * helm.yml resolves the version by). A release that predates the list (v0.9.72 and earlier)
- * gets a notice and no file, so its chart behaves like a checkout: pre-pull needs an explicit
+ * helm.yml resolves the version by). A release that predates the list gets a notice and
+ * no file, so its chart behaves like a checkout: pre-pull needs an explicit
  * function image.
  *
  * @example

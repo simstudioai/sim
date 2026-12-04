@@ -1221,11 +1221,9 @@ sandbox:
     # runtimeClass.preset for your platform; everything else has a safe default.
     # Enabling sets SANDBOX_PROVIDER=kubernetes on the app, so do not also set it
     # in app.env.
-    # The app creates and reaches the pods itself, so leave TRIGGER_DEV_ENABLED
-    # unset: Trigger.dev workers cannot reach them, and the chart refuses to
-    # render with it set. Keep cronjobs.enabled and
-    # cronjobs.jobs.cleanupSessionSandboxes.enabled on: that job deletes idle
-    # session pods, and the install notes warn when it is off.
+    # Leave TRIGGER_DEV_ENABLED unset (Trigger.dev workers cannot reach sandbox
+    # pods; the chart refuses it), and keep cronjobs.jobs.cleanupSessionSandboxes
+    # on: it deletes idle session pods.
     enabled: false
 
     # Namespace that holds sandbox pods. It must differ from the release namespace:
@@ -1314,26 +1312,17 @@ sandbox:
     nodeSelector: {}
     tolerations: []
 
-    # Namespace-wide ceiling on concurrent sandboxes. Past it, new sandboxes fail
-    # with a quota error instead of queueing. cpu, memory, and ephemeralStorage
-    # cap the pods' summed limits, which include each pod's RuntimeClass
-    # overhead. Left empty, each is derived: pods x (resources + overhead), where
-    # overhead is runtimeClass.overhead.podFixed for a RuntimeClass the chart
-    # creates, or else overheadPerPod. A value set here wins, and the chart
-    # refuses one below that derived floor.
+    # Namespace-wide ceiling on concurrent sandboxes; past it, new sandboxes fail
+    # with a quota error. Empty cpu/memory/ephemeralStorage derive
+    # pods x (resources + RuntimeClass overhead); a lower explicit value fails
+    # the render. With a RuntimeClass the chart does not create, add its
+    # overhead.podFixed to these when you set them.
     quota:
       enabled: true
       pods: 20
       cpu: ""
       memory: ""
       ephemeralStorage: ""
-      # Overhead of a RuntimeClass the chart does not create (EKS, GKE, AKS),
-      # as `kubectl get runtimeclass <name> -o jsonpath='{.overhead.podFixed}'`
-      # shows it, e.g. cpu: 250m, memory: 256Mi. Empty counts as none.
-      overheadPerPod:
-        cpu: ""
-        memory: ""
-        ephemeralStorage: ""
 
     limitRange:
       enabled: true
@@ -1425,15 +1414,11 @@ sandbox:
         digest: ""
 
     # Keeps the function image on every sandbox node so a sandbox does not pull it
-    # on first use. With images.function tag and digest empty, a published chart
-    # holds the image its appVersion's app runs by default (files/sandbox-images.json,
-    # written at publish), on global.imageRegistry, and moves with every upgrade.
-    # A chart from a git checkout carries no default and needs images.function.tag
-    # or digest. If app.image.tag or digest points the app at another release,
-    # set images.function.tag or digest too: the chart refuses to guess. It runs in the release namespace,
-    # so it pulls with global.imagePullSecrets, not imagePullSecret. Each node
-    # runs one idle pod under the sandbox RuntimeClass, so it schedules where
-    # sandboxes do and pulls the way they do.
+    # on first use. A published chart defaults to the image its appVersion runs;
+    # from a git checkout, or with app.image.tag/digest overridden, set
+    # images.function.tag or digest. Runs in the release namespace (pulls with
+    # global.imagePullSecrets) under the sandbox RuntimeClass, so it schedules and
+    # pulls where sandboxes do.
     prePull:
       enabled: false
       priorityClassName: ""

@@ -109,9 +109,8 @@ STORAGE_PROVIDER in values.yaml).
 {{- $cleanup := .Values.cronjobs.jobs.cleanupSessionSandboxes | default dict }}
 {{- if not (and .Values.cronjobs.enabled $cleanup.enabled) }}
 
-WARNING: Kubernetes sandboxes are enabled but the cleanup-session-sandboxes
-cron job is off (cronjobs.enabled or cronjobs.jobs.cleanupSessionSandboxes.enabled).
-Idle chat-session sandbox pods then run until their 24-hour lifetime cap and
-hold sandbox quota. Turn the job back on.
+WARNING: the cleanup-session-sandboxes cron job is off, so idle session sandbox
+pods run to their 24-hour cap and hold quota. Turn on cronjobs.enabled and
+cronjobs.jobs.cleanupSessionSandboxes.enabled.
 {{- end }}
 {{- end }}

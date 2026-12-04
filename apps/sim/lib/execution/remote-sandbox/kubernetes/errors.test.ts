@@ -24,7 +24,7 @@ describe('toPodCreateError for an admission policy denial', () => {
 
     expect(error).toBeInstanceOf(KubernetesSandboxConfigError)
     expect(error.message).toContain(`ValidatingAdmissionPolicy "${POLICY}"`)
-    expect(error.message).toContain('upgrade the Helm chart and the app image together')
+    expect(error.message).toContain('upgrade the Helm chart and app image together')
     expect(error.message).not.toContain('SANDBOX_K8S_NODE_SELECTOR')
     expect(error.message).not.toContain('sandbox Role')
   })

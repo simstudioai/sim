@@ -122,7 +122,7 @@ export function toPodCreateError(failure: KubernetesApiFailure, namespace: strin
   const policy = ADMISSION_POLICY_DENIAL.exec(failure.message)?.[1]
   if (policy !== undefined && (failure.status === 403 || failure.status === 422)) {
     return new KubernetesSandboxConfigError(
-      `The ValidatingAdmissionPolicy "${policy}" refused the sandbox pod. When that is the chart's sandbox admission policy (sandbox.kubernetes.admissionPolicy), the policy and the app that builds the pod are from different releases: upgrade the Helm chart and the app image together. Cluster detail: ${failure.message}`
+      `ValidatingAdmissionPolicy "${policy}" refused the sandbox pod. If it is the chart's sandbox admission policy, upgrade the Helm chart and app image together. Cluster detail: ${failure.message}`
     )
   }
   if (failure.status === 403 && /violates PodSecurity/i.test(failure.message)) {

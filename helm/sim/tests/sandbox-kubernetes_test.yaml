@@ -860,30 +860,39 @@ tests:
             limits.memory: 50Gi
             limits.ephemeral-storage: 80Gi
 
-  - it: adds overheadPerPod for a RuntimeClass the cloud provider manages
+  - it: counts no overhead for a RuntimeClass the chart does not create, whose overhead it cannot see
     template: sandbox-kubernetes.yaml
     set:
       <<: *enabled
-      sandbox.kubernetes.quota.overheadPerPod.cpu: 100m
-      sandbox.kubernetes.quota.overheadPerPod.ephemeralStorage: 1Gi
+      sandbox.kubernetes.runtimeClass.overhead:
+        podFixed:
+          cpu: 250m
     documentSelector:
       path: kind
       value: ResourceQuota
     asserts:
       - equal:
-          path: spec.hard
-          value:
-            pods: "20"
-            limits.cpu: "22"
-            limits.memory: 40Gi
-            limits.ephemeral-storage: 100Gi
+          path: spec.hard["limits.cpu"]
+          value: "20"
+
+  - it: rejects the removed quota.overheadPerPod, whose overhead an explicit quota now carries
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.quota.overheadPerPod.cpu: 100m
+    asserts:
+      - failedTemplate:
+          errorPattern: "overheadPerPod"
 
   - it: rounds each sandbox's sub-millicore and fractional-byte share up, as Kubernetes does
     template: sandbox-kubernetes.yaml
     set:
       <<: *enabled
-      sandbox.kubernetes.quota.overheadPerPod.cpu: "0.0004"
-      sandbox.kubernetes.quota.overheadPerPod.memory: "0.4"
+      sandbox.kubernetes.runtimeClass.create: true
+      sandbox.kubernetes.runtimeClass.overhead:
+        podFixed:
+          cpu: "0.0004"
+          memory: "0.4"
     documentSelector:
       path: kind
       value: ResourceQuota
@@ -929,7 +938,10 @@ tests:
     set:
       <<: *enabled
       sandbox.kubernetes.quota.cpu: "20"
-      sandbox.kubernetes.quota.overheadPerPod.cpu: 250m
+      sandbox.kubernetes.runtimeClass.create: true
+      sandbox.kubernetes.runtimeClass.overhead:
+        podFixed:
+          cpu: 250m
     asserts:
       - failedTemplate:
           errorPattern: "quota.cpu \"20\" is below 25"
@@ -999,7 +1011,7 @@ tests:
       sandbox.kubernetes.prePull.enabled: true
     asserts:
       - failedTemplate:
-          errorPattern: "needs sandbox.kubernetes.images.function.tag or .digest when the chart carries no default function image"
+          errorPattern: "prePull needs images.function.tag or .digest: a chart from a git checkout carries no default function image"
 
   - it: refuses the bundled pre-pull image when the app image is pinned to another release
     template: sandbox-kubernetes.yaml
@@ -1009,7 +1021,7 @@ tests:
       app.image.tag: v0.0.1-other
     asserts:
       - failedTemplate:
-          errorPattern: "app.image.tag or .digest overridden needs sandbox.kubernetes.images.function.tag or .digest"
+          errorPattern: "prePull needs images.function.tag or .digest when app.image.tag or .digest is overridden"
 
   - it: refuses the bundled pre-pull image when the app image is pinned by digest
     template: sandbox-kubernetes.yaml
@@ -1019,7 +1031,7 @@ tests:
       app.image.digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
     asserts:
       - failedTemplate:
-          errorPattern: "app.image.tag or .digest overridden"
+          errorPattern: "when app.image.tag or .digest is overridden"
 
   - it: pre-pulls a pinned function image for an app pinned to another release
     template: daemonset-sandbox-prepull.yaml
@@ -1101,7 +1113,7 @@ tests:
       cronjobs.enabled: false
     asserts:
       - matchRegexRaw:
-          pattern: "WARNING: Kubernetes sandboxes are enabled but the cleanup-session-sandboxes"
+          pattern: "WARNING: the cleanup-session-sandboxes cron job is off"
 
   - it: warns when the session sandbox cleanup job alone is off
     template: NOTES.txt
@@ -1110,7 +1122,7 @@ tests:
       cronjobs.jobs.cleanupSessionSandboxes.enabled: false
     asserts:
       - matchRegexRaw:
-          pattern: "cleanup-session-sandboxes\\s+cron job is off"
+          pattern: "cronjobs.jobs.cleanupSessionSandboxes.enabled"
 
   - it: renders the sandbox objects with the cleanup job off
     template: sandbox-kubernetes.yaml

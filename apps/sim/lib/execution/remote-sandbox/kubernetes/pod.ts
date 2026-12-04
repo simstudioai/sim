@@ -128,10 +128,7 @@ export function buildSandboxPod(input: SandboxPodInput): V1Pod {
     privileged: false,
     runAsUser: 0,
     runAsGroup: 0,
-    // Kept under every runtime: admission never sees the runtime, and the sandbox admission
-    // policy requires it. A self-managed gVisor runsc enforces the OCI seccomp filter inside its
-    // sandbox (its `oci-seccomp` flag); GKE Sandbox does not apply seccomp, so there it is
-    // admission hygiene only. Under runc it is the usual host-kernel filter.
+    // Required by the sandbox admission policy under every runtime; GKE Sandbox does not apply it.
     seccompProfile: { type: 'RuntimeDefault' },
   }
   return {

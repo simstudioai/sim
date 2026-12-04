@@ -422,6 +422,20 @@ describe('Function execution request', () => {
       }
     )
 
+    it('keeps the self-hosting guide out of the error on Sim Cloud', async () => {
+      envFlagsMock.isHosted = true
+      try {
+        const response = await POST(createMockRequest('POST', { language: 'python', code: 'x' }))
+        const data = await response.json()
+
+        expect(data.success).toBe(false)
+        expect(data.error).toContain('requires a remote code sandbox')
+        expect(data.error).not.toContain('self-hosting')
+      } finally {
+        envFlagsMock.isHosted = false
+      }
+    })
+
     it.each([
       { language: 'python', code: 'return 42', kind: 'code' },
       { language: 'shell', code: 'echo ready', kind: 'shell' },

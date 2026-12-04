@@ -549,12 +549,18 @@ jobs:
           APP_VERSION: ${{ needs.release-version.outputs.version }}
         run: bun run scripts/sync-chart-appversion.ts --version "${APP_VERSION}"
 
+      - name: Set up Helm
+        if: steps.pages.outputs.exists == 'true'
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.16.4
+
       # Same bundled sandbox image as the OCI publish, so both repos ship the same chart.
       - name: Bundle the release's sandbox Function image
         if: steps.pages.outputs.exists == 'true'
         env:
           APP_VERSION: ${{ needs.release-version.outputs.version }}
-        run: bun run scripts/write-chart-sandbox-images.ts --version "${APP_VERSION}"
+        run: bun run scripts/write-chart-sandbox-images.ts --version "${APP_VERSION}" --verify
 
       - name: Configure Git
         if: steps.pages.outputs.exists == 'true'

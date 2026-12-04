@@ -42,10 +42,9 @@ export function getSelectedSandboxProviderId() {
 }
 
 /**
- * Logs why the remote sandbox cannot run when it is configured but incomplete or invalid (a
- * provider half set up, a bad image ref, Kubernetes sandboxes with `TRIGGER_DEV_ENABLED`). Python,
- * Shell, and JavaScript with imports are refused on such a deployment, so the operator needs the
- * reason at boot rather than from a failing run. Silent when no sandbox is configured at all.
+ * Logs why a configured remote sandbox cannot run (a half-set-up provider, a bad image ref,
+ * Kubernetes with `TRIGGER_DEV_ENABLED`), so the operator sees it at boot. Silent when no sandbox
+ * is configured.
  */
 export function reportSandboxConfiguration(): void {
   const { error } = inspectCapability(SANDBOX_CAPABILITY, env)

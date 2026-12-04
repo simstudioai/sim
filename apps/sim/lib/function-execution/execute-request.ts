@@ -11,7 +11,11 @@ import { generateShortId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
 import { NextResponse } from 'next/server'
 import type { ParsedFunctionExecuteBody } from '@/lib/api/contracts'
-import { isMothershipSandboxEnabled, isRemoteSandboxEnabled } from '@/lib/core/config/env-flags'
+import {
+  isHosted,
+  isMothershipSandboxEnabled,
+  isRemoteSandboxEnabled,
+} from '@/lib/core/config/env-flags'
 import {
   createTimeoutAbortController,
   isTimeoutAbortReason,
@@ -1009,6 +1013,11 @@ function cleanStdout(stdout: string): string {
  * representation instead of `[object Object]`. `null`/`undefined` become an empty
  * string to match POSIX env semantics.
  */
+/** Where a self-hosted operator sets up the sandbox a refused run needs; nothing on Sim Cloud. */
+function sandboxSetupHint(): string {
+  return isHosted ? '' : ` See ${SELF_HOSTED_SANDBOX_DOCS_URL}`
+}
+
 function serializeForShellEnv(value: unknown, nullValue = ''): string {
   if (value === null || value === undefined) return nullValue
   if (typeof value === 'string') return value
@@ -2649,19 +2658,19 @@ export async function executeFunctionRequest(
 
     if (lang === CodeLanguage.Shell && !remoteSandboxEnabled) {
       throw new Error(
-        `Shell execution requires a remote code sandbox to be enabled. Please contact your administrator to enable it. See ${SELF_HOSTED_SANDBOX_DOCS_URL}`
+        `Shell execution requires a remote code sandbox to be enabled. Please contact your administrator to enable it.${sandboxSetupHint()}`
       )
     }
 
     if (lang === CodeLanguage.Python && !remoteSandboxEnabled) {
       throw new Error(
-        `Python execution requires a remote code sandbox to be enabled. Please contact your administrator to enable it, or use JavaScript instead. See ${SELF_HOSTED_SANDBOX_DOCS_URL}`
+        `Python execution requires a remote code sandbox to be enabled. Please contact your administrator to enable it, or use JavaScript instead.${sandboxSetupHint()}`
       )
     }
 
     if (lang === CodeLanguage.JavaScript && hasImports && !remoteSandboxEnabled) {
       throw new Error(
-        `JavaScript code with import statements requires a remote code sandbox to be enabled. Please remove the import statements, or contact your administrator to enable it. See ${SELF_HOSTED_SANDBOX_DOCS_URL}`
+        `JavaScript code with import statements requires a remote code sandbox to be enabled. Please remove the import statements, or contact your administrator to enable it.${sandboxSetupHint()}`
       )
     }
 

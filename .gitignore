@@ -111,7 +111,5 @@ __pycache__/
 # anything added there later.
 /uploads
 
-# Written by scripts/write-chart-sandbox-images.ts in the chart publish jobs from the
-# release's sandbox image list, so a published chart pre-pulls the function image its
-# appVersion runs. Never committed: from a checkout it would not match appVersion.
+# Written at chart publish by scripts/write-chart-sandbox-images.ts; never committed.
 /helm/sim/files/sandbox-images.json

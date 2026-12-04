@@ -1238,10 +1238,10 @@ refuse or that would weaken isolation.
 {{- if and $sbx.prePull.enabled (not (include "sim.sandbox.image" (dict "root" . "kind" "function"))) -}}
 {{- $appImage := .Values.app.image -}}
 {{- if or $appImage.digest (and $appImage.tag (ne (toString $appImage.tag) (toString .Chart.AppVersion))) -}}
-{{- fail (printf "sandbox.kubernetes.prePull.enabled=true with app.image.tag or .digest overridden needs sandbox.kubernetes.images.function.tag or .digest: the function image the chart bundles is the one chart appVersion %s runs, so with a different app it would pre-pull an image the app never uses" (toString .Chart.AppVersion)) -}}
+{{- fail (printf "sandbox.kubernetes.prePull needs images.function.tag or .digest when app.image.tag or .digest is overridden: the bundled function image is the one appVersion %s runs." (toString .Chart.AppVersion)) -}}
 {{- end -}}
 {{- if not (include "sim.sandbox.bundledFunctionImage" .) -}}
-{{- fail "sandbox.kubernetes.prePull.enabled=true needs sandbox.kubernetes.images.function.tag or .digest when the chart carries no default function image. Published charts (oci://ghcr.io/simstudioai/charts/sim and the Helm repository) carry the one their appVersion runs; a chart installed from a git checkout does not" -}}
+{{- fail "sandbox.kubernetes.prePull needs images.function.tag or .digest: a chart from a git checkout carries no default function image." -}}
 {{- end -}}
 {{- end -}}
 {{- /*
@@ -1267,7 +1267,7 @@ refuse or that would weaken isolation.
 {{- if $explicit -}}
 {{- $needed := include "sim.sandbox.quotaFloor" (dict "root" $ "field" $field) -}}
 {{- if lt (float64 (include "sim.quantity" $explicit)) (float64 (include "sim.quantity" $needed)) -}}
-{{- fail (printf "sandbox.kubernetes.quota.%s %q is below %s, what quota.pods (%d) sandboxes of resources.%s plus their RuntimeClass overhead need: the quota would refuse sandboxes before quota.pods run. Raise it, or leave it empty to derive it" $field $explicit $needed (int $sbx.quota.pods) $field) -}}
+{{- fail (printf "sandbox.kubernetes.quota.%s %q is below %s, what quota.pods (%d) sandboxes need (resources.%s plus RuntimeClass overhead). Raise it, or leave it empty to derive it." $field $explicit $needed (int $sbx.quota.pods) $field) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -1280,9 +1280,9 @@ refuse or that would weaken isolation.
 
 {{/*
 Kubernetes sandbox provider: the overhead one sandbox pod carries for a resource,
-as a quantity ("0" when none): the chart-created RuntimeClass's
-overhead.podFixed, or quota.overheadPerPod for a RuntimeClass the chart does
-not create. ResourceQuota counts a pod's overhead on top of its containers.
+as a quantity ("0" when none): overhead.podFixed of a RuntimeClass the chart
+creates. The overhead of one the platform provides is unknown here, so explicit
+quotas cover it. ResourceQuota counts a pod's overhead on top of its containers.
 Usage: {{ include "sim.sandbox.podOverhead" (dict "root" . "field" "memory") }}
 */}}
 {{- define "sim.sandbox.podOverhead" -}}
@@ -1292,9 +1292,6 @@ Usage: {{ include "sim.sandbox.podOverhead" (dict "root" . "field" "memory") }}
 {{- if $sbx.runtimeClass.create -}}
 {{- $podFixed := (($sbx.runtimeClass.overhead | default dict).podFixed) | default dict -}}
 {{- $value = index $podFixed (get $podFixedKeys .field) | default "" -}}
-{{- end -}}
-{{- if not $value -}}
-{{- $value = index ($sbx.quota.overheadPerPod | default dict) .field | default "" -}}
 {{- end -}}
 {{- toString (default "0" $value) -}}
 {{- end }}
