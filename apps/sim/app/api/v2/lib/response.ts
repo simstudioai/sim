@@ -165,6 +165,11 @@ export function v2HeadNoEffect(options: V2SuccessOptions = {}): NextResponse {
   return new NextResponse(null, { status: options.status ?? 200, headers: successHeaders(options) })
 }
 
+/** A bodiless `204 No Content` (+ rate-limit headers), for a write with nothing to return. */
+export function v2NoContent(options: Omit<V2SuccessOptions, 'status'> = {}): NextResponse {
+  return new NextResponse(null, { status: 204, headers: successHeaders(options) })
+}
+
 /** `{ data }` (+ rate-limit headers). */
 export function v2Data<T>(data: T, options: V2SuccessOptions = {}): NextResponse {
   return NextResponse.json(

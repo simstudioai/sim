@@ -474,6 +474,107 @@ describe('log-message-tag', () => {
   })
 })
 
+describe('lru-cache-ceiling', () => {
+  const MODULE = 'packages/feature/src/cache.ts'
+
+  it('flags a cache whose options set no ceiling of their own', () => {
+    const source = [
+      'const a = new LRUCache({ ttl: 1000 })',
+      'const b = new LRUCache<string, number>({ ...shared, ttl: 1000 })',
+      'const c = new LRUCache(options)',
+      'const d = new lru.LRUCache({ ttlAutopurge: true, ttl: 1000 })',
+    ].join('\n')
+    expect(lines(MODULE, source, 'lru-cache-ceiling')).toEqual([1, 2, 3, 4])
+  })
+
+  it('allows max or maxSize as a literal key, however the options are cast', () => {
+    const source = [
+      'const a = new LRUCache({ max: 500, ttl: 1000 })',
+      'const b = new LRUCache({ ...shared, maxSize: 1024, sizeCalculation: (v) => v.length })',
+      "const c = new LRUCache({ 'max': 10 } as Options)",
+      'const d = new Map()',
+    ].join('\n')
+    expect(hits(MODULE, source, 'lru-cache-ceiling')).toEqual([])
+    expect(
+      hits('packages/feature/src/cache.test.ts', 'new LRUCache({})', 'lru-cache-ceiling')
+    ).toEqual([])
+  })
+})
+
+describe('v2-raw-response', () => {
+  const ROUTE = 'apps/sim/app/api/v2/things/route.ts'
+
+  it('flags every hand-built JSON or empty response under app/api/v2', () => {
+    const source = [
+      'return NextResponse.json({ data })',
+      'return Response.json({ error })',
+      'return new NextResponse(null, { status: 204 })',
+    ].join('\n')
+    expect(hits(ROUTE, source, 'v2-raw-response')).toEqual([
+      'NextResponse.json',
+      'Response.json',
+      'new NextResponse',
+    ])
+    expect(hits('apps/sim/app/api/v2/things/helpers.ts', source, 'v2-raw-response')).toHaveLength(3)
+  })
+
+  it('exempts the v2 response helpers, streams, tests, and routes outside v2', () => {
+    const raw = 'return NextResponse.json({ data })'
+    expect(hits('apps/sim/app/api/v2/lib/response.ts', raw, 'v2-raw-response')).toEqual([])
+    expect(hits('apps/sim/app/api/v2/things/route.test.ts', raw, 'v2-raw-response')).toEqual([])
+    expect(hits('apps/sim/app/api/things/route.ts', raw, 'v2-raw-response')).toEqual([])
+    const stream = 'return new Response(stream, { headers })\nreturn v2Data(row)'
+    expect(hits(ROUTE, stream, 'v2-raw-response')).toEqual([])
+  })
+})
+
+describe('non-barrel-reexport', () => {
+  const MODULE = 'apps/sim/lib/feature/service.ts'
+
+  it('flags every re-export form in a module that is not a barrel', () => {
+    const source = [
+      "export { a } from '@/lib/other/a'",
+      "export type { B } from '@/lib/other/b'",
+      "export * from '@/lib/other/c'",
+      "export * as d from '@/lib/other/d'",
+    ].join('\n')
+    expect(hits(MODULE, source, 'non-barrel-reexport')).toEqual([
+      '@/lib/other/a',
+      '@/lib/other/b',
+      '@/lib/other/c',
+      '@/lib/other/d',
+    ])
+  })
+
+  it('allows barrels, local exports, tests, and code outside apps/sim', () => {
+    const reExport = "export { a } from '@/lib/other/a'"
+    expect(hits('apps/sim/lib/feature/index.ts', reExport, 'non-barrel-reexport')).toEqual([])
+    expect(hits('apps/sim/lib/feature/index.tsx', reExport, 'non-barrel-reexport')).toEqual([])
+    expect(hits('apps/sim/lib/feature/service.test.ts', reExport, 'non-barrel-reexport')).toEqual(
+      []
+    )
+    expect(hits('packages/feature/src/service.ts', reExport, 'non-barrel-reexport')).toEqual([])
+    const local = "import { a } from '@/lib/other/a'\nexport const b = a + 1\nexport { b as c }"
+    expect(hits(MODULE, local, 'non-barrel-reexport')).toEqual([])
+  })
+})
+
+describe('route-audit', () => {
+  const ROUTE = 'apps/sim/app/api/things/route.ts'
+
+  it('flags recordAudit in a route or a helper beside it, bare or through a namespace', () => {
+    const source = ['recordAudit({ action })', 'await audit.recordAudit({ action })'].join('\n')
+    expect(lines(ROUTE, source, 'route-audit')).toEqual([1, 2])
+    expect(lines('apps/sim/app/api/things/utils.ts', source, 'route-audit')).toEqual([1, 2])
+  })
+
+  it('leaves application use cases and tests alone', () => {
+    const source = 'recordAudit({ action })'
+    expect(hits('apps/sim/lib/things/application/create.ts', source, 'route-audit')).toEqual([])
+    expect(hits('apps/sim/app/api/things/route.test.ts', source, 'route-audit')).toEqual([])
+  })
+})
+
 describe('baseline ratchet', () => {
   const EMPTY: CurrentCounts = {
     'relative-import': {},
@@ -482,6 +583,10 @@ describe('baseline ratchet', () => {
     'api-db-import': {},
     'bare-route-handler': {},
     'log-message-tag': {},
+    'lru-cache-ceiling': {},
+    'v2-raw-response': {},
+    'non-barrel-reexport': {},
+    'route-audit': {},
   }
   const counts = (partial: Partial<CurrentCounts>): CurrentCounts => ({ ...EMPTY, ...partial })
   const BASELINE: Baseline = { ...EMPTY, 'relative-import': { 'a.ts': 2, 'b.ts': 1 } }
@@ -562,10 +667,28 @@ describe('baseline ratchet', () => {
     })
   })
 
+  it('admits several untracked rules at once when --init-rule is repeated', () => {
+    const { 'bare-route-handler': _a, 'static-inline-style': _b, ...untracked } = BASELINE
+    const current = counts({
+      'relative-import': BASELINE['relative-import'],
+      'bare-route-handler': { 'route.ts': 2 },
+      'static-inline-style': { 'a.tsx': 1 },
+    })
+    expect(nextBaseline(untracked, current, ['bare-route-handler', 'static-inline-style'])).toEqual(
+      {
+        baseline: {
+          ...BASELINE,
+          'bare-route-handler': { 'route.ts': 2 },
+          'static-inline-style': { 'a.tsx': 1 },
+        },
+      }
+    )
+  })
+
   it('rejects an --init-rule that names no rule', () => {
     expect(nextBaseline(BASELINE, EMPTY, 'no-such-rule')).toEqual({
       errors: [
-        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag)',
+        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit)',
       ],
     })
   })
