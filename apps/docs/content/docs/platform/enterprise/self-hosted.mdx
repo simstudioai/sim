@@ -214,6 +214,7 @@ Persist the same value as `CRON_SECRET` on the application and its scheduler. Ea
 | Retention: Chat tasks | `GET /api/cron/cleanup-tasks` | Daily | No |
 | Retention: file versions | `GET /api/cron/cleanup-file-versions` | Daily | No |
 | OAuth token cleanup | `GET /api/cron/cleanup-oauth-tokens` | Hourly | Yes |
+| Credential Group link cleanup | `GET /api/cron/cleanup-credential-group-links` | Hourly | Yes |
 | Workspace source staging cleanup | `GET /api/cron/cleanup-source-staging` | Hourly | Yes |
 | Retention: activity history | `GET /api/cron/cleanup-activity-history` | Daily | Yes |
 

@@ -11,6 +11,7 @@ describe('organization account update options', () => {
     const slackBotCredentialId = '12345678-1234-4123-8123-123456789012'
     const group: NonNullable<OrganizationAccountsSettings['credentialGroup']> = {
       id: 'group-1',
+      publicId: 'group-public-1',
       workspaceId: null,
       organizationId: 'org-1',
       name: 'Connected accounts',

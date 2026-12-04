@@ -200,6 +200,7 @@ import { fetchSalesforceInstanceUrl } from '@/lib/oauth/salesforce-instance.serv
 import { extractSlackTeamId, fanOutSlackTokenChain } from '@/lib/oauth/slack'
 import { getCanonicalScopesForProvider } from '@/lib/oauth/utils'
 import { joinInstanceOrganization } from '@/lib/organizations/instance-org'
+import { revokeAllUserSessions } from '@/lib/organizations/members/revocation'
 import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
 import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { captureServerEvent, getPostHogClient } from '@/lib/posthog/server'
@@ -2041,13 +2042,13 @@ async function getSessionImpl() {
 type ResolvedSession = Awaited<ReturnType<typeof auth.api.getSession>>
 
 /**
- * Ends a session whose user's organization requires two-factor authentication they have not set
- * up. Sign-in already refuses such a session, so this catches the ones that predate the
- * requirement or the membership: someone who joined, or whose organization turned the requirement
- * on, while signed in. Revoking rather than only hiding it means the session also stops working on
- * Better Auth's own endpoints, and the member's OAuth grants go with it so an MCP client
- * authorized from the session does not outlive it; the app's stale-session recovery then sends
- * them to sign in, where they are asked to enroll. Every server read of the current session
+ * Signs out a member whose organization requires two-factor authentication they have not set up.
+ * Sign-in already refuses such a session, so this catches the ones that predate the requirement or
+ * the membership: someone who joined, or whose organization turned the requirement on, while
+ * signed in. Every one of their sessions and OAuth grants ends together, through the same
+ * revocation as removal and suspension, so cached session cookies re-read the database at once and
+ * an MCP client authorized from a session does not outlive it; the app's stale-session recovery
+ * then sends them to sign in, where they are asked to enroll. Every server read of the current session
  * goes through this — `getSession` and the desktop pages that read the session directly to bypass
  * the cookie cache.
  *
@@ -2086,11 +2087,7 @@ export async function enforceTwoFactorRequirement(
     userId: session.user.id,
     organizationId,
   })
-  /** Together, so a failed grant revocation cannot leave the grants behind a deleted session. */
-  await db.transaction(async (tx) => {
-    await tx.delete(schema.session).where(eq(schema.session.id, session.session.id))
-    await revokeUserOAuthGrants(session.user.id, tx)
-  })
+  await revokeAllUserSessions(session.user.id, { revokeOAuthGrants: true })
   return null
 }
 

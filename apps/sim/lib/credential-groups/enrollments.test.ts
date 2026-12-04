@@ -39,10 +39,8 @@ vi.mock('@/lib/credential-groups/availability', () => ({
 
 vi.mock('@/lib/credential-groups/provider-registry', () => credentialGroupsProvidersMock)
 
-import { renderCredentialGroupInvitationEmail } from '@/components/emails/credential-groups/render'
 import {
   bindCredentialGroupEnrollmentUser,
-  completeCredentialGroupEnrollment,
   createCredentialGroupSelfEnrollmentLink,
   deleteCredentialGroupEnrollment,
   getAuthorizedCredentialGroupOAuthContext,
@@ -82,12 +80,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const TOKEN_HASH = 'a'.repeat(64)
+
 const ENROLLMENT = {
   id: 'enrollment-1',
   credentialGroupId: 'group-1',
   email: 'alex@example.com',
   status: 'completed' as const,
-  invitationTokenHash: 'a'.repeat(64),
   invitationExpiresAt: new Date('2026-08-18T12:00:00.000Z'),
   invitedAt: new Date('2026-08-11T12:00:00.000Z'),
   sentAt: new Date('2026-08-11T12:00:01.000Z'),
@@ -105,7 +104,7 @@ describe('focused public enrollment projection', () => {
     credentialGroupId: 'group-1',
     enrollmentId: ENROLLMENT.id,
     email: ENROLLMENT.email,
-    invitationTokenHash: ENROLLMENT.invitationTokenHash,
+    invitationTokenHash: TOKEN_HASH,
   }
   const options = [
     { id: 'first', provider: 'gmail', label: 'First account', status: 'active', required: false },
@@ -373,21 +372,6 @@ describe('verified self enrollment', () => {
     options: [],
   }
 
-  it('permits a token enrollment in an empty canonical group without sending email', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([group]).mockResolvedValueOnce([])
-    dbChainMockFns.returning.mockResolvedValueOnce([ENROLLMENT])
-    const result = await createCredentialGroupSelfEnrollmentLink(
-      'workspace-1',
-      'group-1',
-      ENROLLMENT.email
-    )
-    expect(result.enrollment.id).toBe(ENROLLMENT.id)
-    expect(sendEmail).not.toHaveBeenCalled()
-    expect(dbChainMockFns.values).toHaveBeenCalledWith(
-      expect.objectContaining({ createdBy: null, email: ENROLLMENT.email })
-    )
-  })
-
   it('refuses a disabled group for self enrollment', async () => {
     dbChainMockFns.limit.mockResolvedValueOnce([{ ...group, groupStatus: 'disabled' }])
     await expect(
@@ -438,48 +422,6 @@ describe('resendCredentialGroupEnrollment', () => {
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
     expect(sendEmail).not.toHaveBeenCalled()
   })
-
-  it('rotates the invitation without hiding credentials from a completed enrollment', async () => {
-    dbChainMockFns.limit
-      .mockResolvedValueOnce([
-        {
-          workspaceId: 'workspace-1',
-          workspaceName: 'Workspace',
-          groupId: 'group-1',
-          groupName: 'Group',
-          groupStatus: 'active',
-          options: [{ id: 'option-1', status: 'active' }],
-        },
-      ])
-      .mockResolvedValueOnce([{ enrollment: ENROLLMENT }])
-      .mockResolvedValueOnce([ENROLLMENT])
-      .mockResolvedValueOnce([ENROLLMENT])
-    dbChainMockFns.returning
-      .mockResolvedValueOnce([ENROLLMENT])
-      .mockResolvedValueOnce([{ ...ENROLLMENT, sentAt: new Date() }])
-    vi.mocked(sendEmail).mockResolvedValueOnce({ success: true, message: 'sent' })
-
-    const result = await resendCredentialGroupEnrollment(
-      'workspace-1',
-      'group-1',
-      ENROLLMENT.id,
-      'user-1',
-      'Inviter',
-      { optionId: 'option-1', providerName: 'Gmail' }
-    )
-
-    expect(renderCredentialGroupInvitationEmail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        searchProviderName: 'Gmail',
-        invitationLink: expect.stringMatching(/\?optionId=option-1&returnTo=search$/),
-      })
-    )
-    expect(result.status).toBe('completed')
-    expect(dbChainMockFns.set).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ status: 'completed', completedAt: ENROLLMENT.completedAt })
-    )
-  })
 })
 
 describe('deleteCredentialGroupEnrollment', () => {
@@ -502,100 +444,6 @@ describe('deleteCredentialGroupEnrollment', () => {
   })
 })
 
-describe('completeCredentialGroupEnrollment', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-  })
-
-  it('returns unavailable when revocation wins before completion acquires the lifecycle lock', async () => {
-    queueTableRows(schemaMock.credentialGroupEnrollment, [
-      {
-        enrollment: { ...ENROLLMENT, status: 'in_progress' },
-        groupId: 'group-1',
-        groupName: 'Group',
-        groupStatus: 'active',
-        options: [
-          {
-            id: 'option-1',
-            provider: 'gmail',
-            label: 'Gmail',
-            required: true,
-            status: 'active',
-          },
-        ],
-        workspaceId: 'workspace-1',
-        workspaceName: 'Workspace',
-        workspaceOwnerId: 'owner-1',
-        inviterName: 'Inviter',
-      },
-    ])
-    queueTableRows(schemaMock.credentialGroupEnrollment, [
-      {
-        status: 'revoked',
-        invitationTokenHash: ENROLLMENT.invitationTokenHash,
-        invitationExpiresAt: ENROLLMENT.invitationExpiresAt,
-      },
-    ])
-
-    await expect(completeCredentialGroupEnrollment('invitation-token')).resolves.toBeNull()
-
-    expect(dbChainMockFns.execute).toHaveBeenCalledTimes(1)
-    expect(dbChainMockFns.update).not.toHaveBeenCalled()
-  })
-
-  it('completes when the recipient skips every optional account', async () => {
-    queueTableRows(schemaMock.credentialGroupEnrollment, [
-      {
-        enrollment: { ...ENROLLMENT, status: 'invited' },
-        groupId: 'group-1',
-        groupName: 'Group',
-        groupStatus: 'active',
-        options: [
-          {
-            id: 'option-1',
-            provider: 'gmail',
-            label: 'Gmail',
-            required: true,
-            status: 'active',
-          },
-        ],
-        workspaceId: 'workspace-1',
-        workspaceName: 'Workspace',
-        workspaceOwnerId: 'owner-1',
-        inviterName: 'Inviter',
-      },
-    ])
-    queueTableRows(schemaMock.credentialGroupEnrollment, [
-      {
-        status: 'invited',
-        invitationTokenHash: ENROLLMENT.invitationTokenHash,
-        invitationExpiresAt: ENROLLMENT.invitationExpiresAt,
-      },
-    ])
-    queueTableRows(schemaMock.credentialGroup, [
-      {
-        status: 'active',
-        options: [
-          {
-            id: 'option-1',
-            provider: 'gmail',
-            label: 'Gmail',
-            required: true,
-            status: 'active',
-          },
-        ],
-      },
-    ])
-    dbChainMockFns.returning.mockResolvedValueOnce([{ id: ENROLLMENT.id }])
-
-    await expect(completeCredentialGroupEnrollment('invitation-token')).resolves.toBe(true)
-
-    expect(dbChainMockFns.update).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment)
-    expect(dbChainMockFns.from).not.toHaveBeenCalledWith(schemaMock.credential)
-    expect(adapter.getPolicy).not.toHaveBeenCalled()
-  })
-})
-
 describe('enrollment context for session-authorized or consumed-attempt OAuth', () => {
   const identity = {
     workspaceId: 'workspace-1',
@@ -607,7 +455,6 @@ describe('enrollment context for session-authorized or consumed-attempt OAuth', 
     enrollment: {
       ...ENROLLMENT,
       userId: 'person-1',
-      invitationTokenHash: 'rotated-hash',
       invitationExpiresAt: new Date(0),
     },
     groupId: 'group-1',
@@ -621,39 +468,9 @@ describe('enrollment context for session-authorized or consumed-attempt OAuth', 
   beforeEach(() => {
     resetDbChainMock()
   })
-  it('resolves pinned identity after invitation rotation or expiry without looking up the old bearer', async () => {
-    queueTableRows(schemaMock.credentialGroupEnrollment, [row])
-    expect(await getCredentialGroupOAuthContextForEnrollment(identity, 'option-1')).toMatchObject({
-      enrollmentId: identity.enrollmentId,
-      workspaceId: identity.workspaceId,
-      email: identity.email,
-      option: { id: 'option-1' },
-    })
-    expect(eq).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.id, identity.enrollmentId)
-    expect(eq).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.email, identity.email)
-    expect(eq).toHaveBeenCalledWith(schemaMock.credentialGroup.id, identity.credentialGroupId)
-    expect(eq).toHaveBeenCalledWith(schemaMock.credentialGroup.workspaceId, identity.workspaceId)
-    expect(eq).not.toHaveBeenCalledWith(
-      schemaMock.credentialGroupEnrollment.invitationTokenHash,
-      expect.anything()
-    )
-    queueTableRows(schemaMock.credentialGroupEnrollment, [row])
-    expect(
-      await getAuthorizedCredentialGroupOAuthContext(
-        { ...identity, invitationTokenHash: 'old-hash' },
-        'option-1'
-      )
-    ).toBeNull()
-    expect(eq).toHaveBeenCalledWith(
-      schemaMock.credentialGroupEnrollment.invitationTokenHash,
-      'old-hash'
-    )
-  })
   it.each([
     { groupStatus: 'disabled' },
     { enrollment: { ...row.enrollment, status: 'revoked' } },
-    { enrollment: { ...row.enrollment, status: 'delivery_failed' } },
-    { enrollment: { ...row.enrollment, revokedAt: NOW } },
     { options: [] },
     { options: [{ id: 'option-1', provider: 'gmail', status: 'disabled' }] },
   ])('refuses an enrollment or option that is no longer live', async (change) => {
@@ -688,13 +505,13 @@ describe('enrollment context for session-authorized or consumed-attempt OAuth', 
     expect(eq).toHaveBeenCalledWith(schemaMock.mcpServers.authType, 'oauth')
     expect(isNull).toHaveBeenCalledWith(schemaMock.mcpServers.deletedAt)
     expect(eq).not.toHaveBeenCalledWith(
-      schemaMock.credentialGroupEnrollment.invitationTokenHash,
+      schemaMock.credentialGroupEnrollmentLink.tokenHash,
       expect.anything()
     )
   })
   it('denies a consumed MCP attempt after the enrollment is revoked or its linked server is unavailable', async () => {
     queueTableRows(schemaMock.credentialGroupEnrollment, [
-      { ...row, enrollment: { ...row.enrollment, revokedAt: new Date() } },
+      { ...row, enrollment: { ...row.enrollment, status: 'revoked' } },
     ])
     expect(
       await getCredentialGroupMcpOAuthContextForEnrollment(identity, 'mcp-server-1')
@@ -714,7 +531,7 @@ describe('organization enrollment bound identity', () => {
     credentialGroupId: 'group-1',
     enrollmentId: ENROLLMENT.id,
     email: ENROLLMENT.email,
-    invitationTokenHash: ENROLLMENT.invitationTokenHash,
+    invitationTokenHash: TOKEN_HASH,
   }
   const row = {
     enrollment: { ...ENROLLMENT, userId: 'person-1' },
@@ -777,14 +594,14 @@ describe('verified immutable enrollment identity binding', () => {
     credentialGroupId: 'group-1',
     enrollmentId: ENROLLMENT.id,
     email: ENROLLMENT.email,
-    invitationTokenHash: ENROLLMENT.invitationTokenHash,
+    invitationTokenHash: TOKEN_HASH,
   }
   beforeEach(() => {
     resetDbChainMock()
   })
   it('binds an invitation once to its verified recipient', async () => {
     queueTableRows(schemaMock.credentialGroupEnrollment, [
-      { enrollment: { ...ENROLLMENT, userId: null }, email: ENROLLMENT.email, verified: true },
+      { enrollment: { ...ENROLLMENT, userId: null }, email: ENROLLMENT.email, emailVerified: true },
     ])
     await bindCredentialGroupEnrollmentUser(identity, 'recipient')
     expect(dbChainMockFns.set).toHaveBeenCalledWith(
@@ -792,16 +609,16 @@ describe('verified immutable enrollment identity binding', () => {
     )
     expect(isNull).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.userId)
     expect(eq).toHaveBeenCalledWith(
-      schemaMock.credentialGroupEnrollment.invitationTokenHash,
+      schemaMock.credentialGroupEnrollmentLink.tokenHash,
       identity.invitationTokenHash
     )
   })
   it.each([
-    { email: 'someone-else@example.com', verified: true },
-    { email: ENROLLMENT.email, verified: false },
-  ])('rejects a different or unverified recipient', async ({ email, verified }) => {
+    { email: 'someone-else@example.com', emailVerified: true },
+    { email: ENROLLMENT.email, emailVerified: false },
+  ])('rejects a different or unverified recipient', async ({ email, emailVerified }) => {
     queueTableRows(schemaMock.credentialGroupEnrollment, [
-      { enrollment: { ...ENROLLMENT, userId: null }, email, verified },
+      { enrollment: { ...ENROLLMENT, userId: null }, email, emailVerified },
     ])
     await expect(bindCredentialGroupEnrollmentUser(identity, 'recipient')).rejects.toThrow(
       'verified email'
@@ -813,7 +630,7 @@ describe('verified immutable enrollment identity binding', () => {
       {
         enrollment: { ...ENROLLMENT, userId: 'recipient' },
         email: 'new@example.com',
-        verified: true,
+        emailVerified: true,
       },
     ])
     await expect(bindCredentialGroupEnrollmentUser(identity, 'recipient')).resolves.toBeUndefined()
@@ -824,7 +641,7 @@ describe('verified immutable enrollment identity binding', () => {
       {
         enrollment: { ...ENROLLMENT, userId: 'recipient' },
         email: ENROLLMENT.email,
-        verified: true,
+        emailVerified: true,
       },
     ])
     await expect(bindCredentialGroupEnrollmentUser(identity, 'new-user')).rejects.toThrow(

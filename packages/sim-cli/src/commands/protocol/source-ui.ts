@@ -103,18 +103,47 @@ function locationOf(diagnostic: Diagnostic): string {
     .trim()
 }
 
+/** Whether a code frame line is the caret line under a marked one: `    |    ^^^^`. */
+const CARET_LINE = /^\s*\|\s*\^/
+
 /**
- * Prints a write's findings on stderr for a person: every error with its location, frame and
- * hint; the first warning of each code the same way, and the rest of that code on one line
- * listing where they are, each with its own message when it differs from the first (one fix
- * usually serves them all, and twenty frames of the same warning buried the errors); each info
- * code folded into one line.
+ * A code frame cut to the lines it marks (`>`) and their carets: the lines around them are in the
+ * file the location names, and each finding's frame repeated them.
  */
-function printDiagnostics(diagnostics: readonly Diagnostic[]): void {
+function markedFrame(frame: string): string {
+  const lines = frame.split('\n')
+  const marked = (line: string | undefined) => line?.trimStart().startsWith('>') ?? false
+  const kept = lines.filter(
+    (line, index) => marked(line) || (CARET_LINE.test(line) && marked(lines[index - 1]))
+  )
+  return kept.length > 0 ? kept.join('\n') : frame
+}
+
+/**
+ * Prints a write's findings on stderr for a person: every error with its location, the marked
+ * line of its frame and its hint, a hint already printed for the same code (`hints`, shared by
+ * every print of one command) left out; the first
+ * warning of each code the same way, and the rest of that code on one line listing where they
+ * are, each with its own message when it differs from the first (one fix usually serves them
+ * all, and twenty frames of the same warning buried the errors); each info code folded into one
+ * line.
+ */
+function printDiagnostics(
+  diagnostics: readonly Diagnostic[],
+  hints: Set<string> = new Set()
+): void {
   const groups = new Map<string, Diagnostic[]>()
+  const compact = (diagnostic: Diagnostic): Diagnostic => ({
+    ...diagnostic,
+    frame: diagnostic.frame === undefined ? undefined : markedFrame(diagnostic.frame),
+    hint:
+      diagnostic.hint !== undefined && fresh(hints, `${diagnostic.code}\0${diagnostic.hint}`)
+        ? diagnostic.hint
+        : undefined,
+  })
   for (const diagnostic of diagnostics) {
     if (diagnostic.severity === 'error') {
-      printError(formatDiagnostic(diagnostic))
+      printError(formatDiagnostic(compact(diagnostic)))
       continue
     }
     const key = `${diagnostic.severity}:${diagnostic.code}`
@@ -131,7 +160,7 @@ function printDiagnostics(diagnostics: readonly Diagnostic[]): void {
       )
       continue
     }
-    printError(formatDiagnostic(first))
+    printError(formatDiagnostic(compact(first)))
     if (rest.length === 0) continue
     // A collapsed finding saying something else than the first keeps its words beside its place.
     const listed = rest
@@ -284,6 +313,7 @@ export function findingsOutput(
   dir?: string
 ): FindingsOutput {
   const printed = new Set<string>()
+  const hints = new Set<string>()
   const machine = isMachineFormat(format)
   return {
     machine,
@@ -295,7 +325,7 @@ export function findingsOutput(
             fresh(printed, findingKey(diagnostic))
         )
         .map((diagnostic) => boundFindingText(withCliHint(diagnostic)))
-      if (!machine) printDiagnostics(unseen)
+      if (!machine) printDiagnostics(unseen, hints)
       printAnnotations(unseen.flatMap((diagnostic) => findingAnnotation(diagnostic, dir)))
     },
     result: (diagnostics) =>

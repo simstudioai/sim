@@ -94,6 +94,14 @@ export async function getPersonalTokenCredentials(
   )
 }
 
+/** An enrollment whose invitation email bounced still binds its verified, signed-in owner. */
+const PERSONAL_TOKEN_ENROLLMENT_STATUSES = [
+  'invited',
+  'delivery_failed',
+  'in_progress',
+  'completed',
+] as const
+
 function liveEnrollmentConditions(workspaceId: string, userId: string) {
   return [
     or(
@@ -110,7 +118,7 @@ function liveEnrollmentConditions(workspaceId: string, userId: string) {
       isNull(credentialGroup.organizationId),
       sql`exists (select 1 from ${member} where ${member.organizationId} = ${credentialGroup.organizationId} and ${member.userId} = ${userId})`
     ),
-    inArray(credentialGroupEnrollment.status, ['invited', 'in_progress', 'completed']),
+    inArray(credentialGroupEnrollment.status, PERSONAL_TOKEN_ENROLLMENT_STATUSES),
     isNull(credentialGroupEnrollment.revokedAt),
   ]
 }
@@ -155,7 +163,7 @@ export async function requirePersonalTokenEnrollment(
               eq(credentialGroup.status, 'active'),
               eq(user.id, input.userId),
               eq(user.emailVerified, true),
-              inArray(credentialGroupEnrollment.status, ['invited', 'in_progress', 'completed']),
+              inArray(credentialGroupEnrollment.status, PERSONAL_TOKEN_ENROLLMENT_STATUSES),
               isNull(credentialGroupEnrollment.revokedAt),
               sql`exists (select 1 from ${member} where ${member.organizationId} = ${scope.organizationId} and ${member.userId} = ${input.userId})`,
             ])

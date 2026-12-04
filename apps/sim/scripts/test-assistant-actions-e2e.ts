@@ -261,8 +261,8 @@ try {
       values (${groupId}, ${organizationId}, ${generateId()}, 'Personal Jira', ${tx.json([{ id: 'jira', provider: 'jira' }, { id: 'jira-team', provider: 'jira' }, { id: 'salesforce', provider: 'salesforce' }, ...catalogAccounts.map((account) => ({ id: account.option, provider: account.option }))].map(({ id, provider }) => ({ id, provider, label: id, authorizationAppId: 'fixture', requiredScopes: [], scopeVersion: 1, required: false, status: 'active' })))})`
     await tx`insert into resource_policy (id, organization_id, resource_type, resource_id, document, created_by, updated_by)
       values (${generateId()}, ${organizationId}, 'credential_group', ${groupId}, ${tx.json({ version: 2, resource: { type: 'credential_group', id: groupId }, statements: [] })}, ${userId}, ${userId})`
-    await tx`insert into credential_group_enrollment (id, credential_group_id, user_id, email, status, invitation_token_hash, invitation_expires_at, invited_at)
-      values (${enrollmentId}, ${groupId}, ${userId}, ${email}, 'completed', ${enrollmentId.replaceAll('-', '').repeat(2)}, now() + interval '1 day', now())`
+    await tx`insert into credential_group_enrollment (id, credential_group_id, user_id, email, status, invitation_expires_at, invited_at)
+      values (${enrollmentId}, ${groupId}, ${userId}, ${email}, 'completed', now() + interval '1 day', now())`
     for (const [id, provider] of [
       [codaServerId, 'coda'],
       [firefliesServerId, 'fireflies'],

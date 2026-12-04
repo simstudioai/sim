@@ -1,16 +1,19 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
 import { normalizeEmail } from '@sim/utils/string'
 import { useSearchParams } from 'next/navigation'
-import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor/utils'
+import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor'
 import { client, useSession } from '@/lib/auth/client'
 import { SSO_REQUIRED_ERROR_CODE } from '@/lib/auth/constants'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { DEFAULT_POST_AUTH_ROUTE, POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(auth)/auth-redirect'
 
 const logger = createLogger('useVerification')
+
+/** How long after a code is sent before another may be requested. */
+const RESEND_COOLDOWN_SECONDS = 30
 
 /**
  * Resolves the post-auth destination at the moment of redirect rather than
@@ -61,6 +64,8 @@ interface UseVerificationReturn {
   email: string
   status: VerificationStatus
   isResending: boolean
+  /** Seconds until another code may be requested; 0 when it may be now. */
+  resendCountdown: number
   errorMessage: string
   isOtpComplete: boolean
   hasEmailService: boolean
@@ -82,6 +87,7 @@ export function useVerification({
   const [storedEmail, setStoredEmail] = useState('')
   const [status, setStatus] = useState<VerificationStatus>('idle')
   const [isResending, setIsResending] = useState(false)
+  const [resendCountdown, setResendCountdown] = useState(0)
   const [errorMessage, setErrorMessage] = useState('')
 
   useEffect(() => {
@@ -178,6 +184,7 @@ export function useVerification({
       return
 
     setIsResending(true)
+    setResendCountdown(RESEND_COOLDOWN_SECONDS)
     setErrorMessage('')
 
     const normalizedEmail = normalizeEmail(email)
@@ -228,6 +235,27 @@ export function useVerification({
     }
   }, [otp, email, status, isResending])
 
+  /**
+   * Signup and sign-in arrive with a code already on its way. A page that sends a signed-in,
+   * unverified person here asks for one with `sendCode`, sent once per visit to the session's
+   * own address: a signup address left in this tab's storage may belong to someone else.
+   */
+  const sendCodeOnOpen = searchParams.get('sendCode') === 'true'
+  const sessionEmail = session?.user?.email
+  const sessionVerified = session?.user?.emailVerified === true
+  const sentCodeOnOpen = useRef(false)
+  useEffect(() => {
+    if (!sendCodeOnOpen || !sessionEmail || sessionVerified || sentCodeOnOpen.current) return
+    sentCodeOnOpen.current = true
+    resendCode()
+  }, [sendCodeOnOpen, sessionEmail, sessionVerified])
+
+  useEffect(() => {
+    if (resendCountdown <= 0) return
+    const timer = setTimeout(() => setResendCountdown((seconds) => seconds - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [resendCountdown])
+
   useEffect(() => {
     if (isEmailVerificationEnabled) return
 
@@ -257,6 +285,7 @@ export function useVerification({
     email,
     status,
     isResending,
+    resendCountdown,
     errorMessage,
     isOtpComplete,
     hasEmailService,

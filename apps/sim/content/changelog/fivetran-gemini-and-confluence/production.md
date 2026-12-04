@@ -57,3 +57,12 @@ Email body:
 > Sim now supports Fivetran connection and sync controls, including workflows triggered by sync and transformation events. Gemini 4 Argon is available in Agent, and Confluence connectors can read image attachments as searchable text. Existing Confluence connectors require opt-in; image reading incurs model usage. See the update and setup links: https://www.sim.ai/changelog/fivetran-gemini-and-confluence
 
 These are drafts. Distribute only after production publication is verified.
+
+## Cover refresh — December 3, 2026
+
+- Replaced the article and share cover with `/changelog/sync-water-channel-v1.jpg` (JPEG, 1672 × 941).
+- Original AI-generated editorial illustration in the monochrome landscape and architectural style of the newer changelog covers. Alt text explicitly identifies it as an illustration. It contains no product UI and is not evidence of a product action or result.
+- Art direction: A stone aqueduct carrying water across a ravine.
+- Generated at the final dimensions and encoded as an optimized JPEG. Reviewed for composition, readable shapes at small sizes, and absence of fabricated controls, text, or logos.
+- Supersedes `/changelog/fivetran-sync-menu-v1.jpg` as the lead/share image. Historical capture evidence above remains a record of the earlier media; product claims and their source evidence are unchanged.
+- Publication and correction dates, release references, article wording, and canonical identity are unchanged.

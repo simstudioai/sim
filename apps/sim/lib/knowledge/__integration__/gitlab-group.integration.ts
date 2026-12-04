@@ -955,11 +955,16 @@ describe('GitLab group Search permission boundary', () => {
     try {
       expect(JSON.stringify(await read(ids.aliceId, url))).toContain('Atlas code content')
       transport.admissionFailurePath = '/api/v4/projects/team%2Fa'
-      for (const status of [429, 503] as const) {
-        transport.admissionFailure = new OutboundAdmissionError(1000, status)
+      for (const [status, message] of [
+        [429, 'The connection is busy. Try again shortly.'],
+        [503, 'Connection request admission is temporarily unavailable.'],
+      ] as const) {
+        transport.admissionFailure = new OutboundAdmissionError(2500, status)
         await expect(read(ids.aliceId, url)).rejects.toMatchObject({
           name: 'LiveReadError',
+          message,
           retryable: true,
+          retryAfterSeconds: 3,
         })
       }
       transport.admissionFailure = undefined

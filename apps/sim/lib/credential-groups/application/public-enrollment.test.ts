@@ -159,6 +159,7 @@ describe('public Credential Group enrollment application operations', () => {
     expect(mocks.getEnrollment).toHaveBeenCalledWith(identity, undefined)
     expect(result).toEqual({
       canSearch: false,
+      focusOptionId: null,
       enrollment: {
         status: 'invited',
         credentialGroupName: 'Credential Group',
@@ -226,13 +227,13 @@ describe('public Credential Group enrollment application operations', () => {
   it('keeps the Search return context with the exact authorized OAuth option', async () => {
     await startPublicCredentialGroupOAuth.execute({
       principal,
-      input: { invitationToken, optionId: 'option-1', returnTo: 'search' },
+      input: { invitationToken, optionId: 'option-1', origin: 'search' },
     })
     expect(mocks.getOAuthContext).toHaveBeenCalledWith(identity, 'option-1')
     expect(mocks.startOAuth).toHaveBeenCalledWith(
       expect.objectContaining({ option: { id: 'option-1', provider: 'gmail' } }),
       invitationToken,
-      { returnTo: 'search' }
+      { origin: 'search' }
     )
     expect(mocks.completeEnrollment).not.toHaveBeenCalled()
   })

@@ -16,6 +16,7 @@ const { mockGetSession, mockCreateSession, mockCreateVerificationValue } = authM
 
 const BROWSER_SESSION_TOKEN = 'browser-session-token'
 const DESKTOP_SESSION_TOKEN = 'desktop-session-token'
+const BROWSER_SIGNED_IN_AT = new Date('2026-01-01T00:00:00Z')
 
 function request() {
   return createMockRequest('POST', undefined, {}, 'http://localhost:3000/api/desktop/auth/handoff')
@@ -26,7 +27,7 @@ describe('POST /api/desktop/auth/handoff', () => {
     mockEnforceIpRateLimit.mockResolvedValue(null)
     mockGetSession.mockResolvedValue({
       user: { id: 'user-1' },
-      session: { token: BROWSER_SESSION_TOKEN },
+      session: { token: BROWSER_SESSION_TOKEN, createdAt: BROWSER_SIGNED_IN_AT },
     })
     mockCreateSession.mockResolvedValue({ id: 'session-2', token: DESKTOP_SESSION_TOKEN })
   })
@@ -38,9 +39,12 @@ describe('POST /api/desktop/auth/handoff', () => {
     const response = await POST(request())
 
     expect(response.status).toBe(200)
-    expect(mockCreateSession).toHaveBeenCalledWith('user-1', false, {
-      userAgent: 'Sim Desktop',
-    })
+    expect(mockCreateSession).toHaveBeenCalledWith(
+      'user-1',
+      false,
+      { userAgent: 'Sim Desktop', createdAt: BROWSER_SIGNED_IN_AT },
+      true
+    )
     expect(mockCreateVerificationValue).toHaveBeenCalledTimes(1)
     const verification = mockCreateVerificationValue.mock.calls[0][0]
     expect(verification.value).toBe(DESKTOP_SESSION_TOKEN)

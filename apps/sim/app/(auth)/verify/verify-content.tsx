@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense } from 'react'
 import { AuthCodeEntry } from '@sim/auth-ui'
 import { POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(auth)/auth-redirect'
 import { AuthHeader, AuthNavPrompt } from '@/app/(auth)/components'
@@ -22,23 +22,19 @@ function VerificationForm({
   isProduction: boolean
   isEmailVerificationEnabled: boolean
 }) {
-  const { otp, email, status, isResending, errorMessage, verifyCode, resendCode, handleOtpChange } =
-    useVerification({ hasEmailService, isProduction, isEmailVerificationEnabled })
+  const {
+    otp,
+    email,
+    status,
+    isResending,
+    resendCountdown,
+    errorMessage,
+    verifyCode,
+    resendCode,
+    handleOtpChange,
+  } = useVerification({ hasEmailService, isProduction, isEmailVerificationEnabled })
 
   const isVerified = status === 'verified'
-
-  const [countdown, setCountdown] = useState(0)
-
-  useEffect(() => {
-    if (countdown <= 0) return
-    const timer = setTimeout(() => setCountdown((c) => c - 1), 1000)
-    return () => clearTimeout(timer)
-  }, [countdown])
-
-  const handleResend = () => {
-    resendCode()
-    setCountdown(30)
-  }
 
   return (
     <div className='au:space-y-[var(--auth-group-gap)]'>
@@ -65,10 +61,10 @@ function VerificationForm({
             onVerify={() => {
               void verifyCode()
             }}
-            onResend={hasEmailService ? handleResend : undefined}
+            onResend={hasEmailService ? resendCode : undefined}
             verifying={status === 'verifying'}
             resending={isResending}
-            countdown={countdown}
+            countdown={resendCountdown}
             error={errorMessage}
             help={
               hasEmailService
