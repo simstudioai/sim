@@ -62,6 +62,7 @@ function isProjectAnswer(error: unknown): boolean {
   return (
     error.status === 'unavailable' &&
     error.diagnosticCode !== 'request_budget_exceeded' &&
+    error.diagnosticCode !== 'outbound_admission' &&
     (error.httpStatus === undefined || error.httpStatus < 500)
   )
 }
