@@ -21,6 +21,7 @@ const COMPONENT_IMPORTS: Record<string, readonly string[]> = {
   '@/components/ui/image': ['Image'],
   '@/components/ui/command-table': ['CommandTable'],
   '@/components/ui/reference-details': ['ReferenceDetails'],
+  '@/components/ui/integration-catalog': ['IntegrationCatalog'],
   '@/components/introduction': ['IntroductionHero', 'IntroductionLink'],
   '@/components/workflow-preview': ['WorkflowPreview', 'BlockPreview', 'OutputBundle'],
 }

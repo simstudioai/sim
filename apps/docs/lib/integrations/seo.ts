@@ -1,6 +1,7 @@
 import { INTEGRATION_TOTALS } from '@sim/deployment-config/integration-totals'
 import integrationsJson from '@sim/deployment-config/integrations.json'
 import { formatLowerBound } from '@sim/utils/formatting'
+import { compareStrings } from '@sim/utils/string'
 import type { DocsPage } from '@/lib/content/types'
 import { INTEGRATION_SEO_OVERRIDES } from '@/lib/integrations/seo-overrides'
 
@@ -202,9 +203,61 @@ const INDEX_SEO: IntegrationSeo = {
   faqs: CATALOG_FAQS,
 }
 
-/** The catalog, as the integrations index lists it. */
-export function listCatalogIntegrations(): readonly CatalogIntegration[] {
-  return INTEGRATIONS
+/** Display names for the catalog's integration categories, as the app labels them. */
+const CATEGORY_LABELS: Readonly<Record<string, string>> = {
+  ai: 'AI',
+  analytics: 'Analytics',
+  commerce: 'Commerce',
+  communication: 'Communication',
+  databases: 'Databases',
+  devops: 'DevOps',
+  documents: 'Documents',
+  email: 'Email',
+  hr: 'HR',
+  marketing: 'Marketing',
+  observability: 'Observability',
+  productivity: 'Productivity',
+  sales: 'Sales',
+  search: 'Search',
+  security: 'Security',
+  support: 'Support',
+}
+
+export interface IntegrationCatalogContent {
+  intro: string
+  categories: readonly {
+    id: string
+    label: string
+    integrations: readonly { name: string; path: string; description: string }[]
+  }[]
+}
+
+/**
+ * Every integration in the catalog, by category, with the catalog totals: what the integrations
+ * index lists, in HTML and in its Markdown copy.
+ */
+export function getIntegrationCatalogContent(): IntegrationCatalogContent {
+  const byCategory = new Map<string, CatalogIntegration[]>()
+  for (const integration of INTEGRATIONS) {
+    const members = byCategory.get(integration.integrationType) ?? []
+    members.push(integration)
+    byCategory.set(integration.integrationType, members)
+  }
+  const label = (id: string) => CATEGORY_LABELS[id] ?? id
+  return {
+    intro: `Connect every tool your team uses. Sim's catalog lists ${INTEGRATION_COUNT} integrations that together give AI agents ${formatLowerBound(INTEGRATION_TOTALS.actions)} actions; ${INTEGRATION_TOTALS.integrationsWithTriggers} of them include triggers that start an agent from an event in the external service.`,
+    categories: [...byCategory.entries()]
+      .sort(([a], [b]) => compareStrings(label(a), label(b)))
+      .map(([id, members]) => ({
+        id,
+        label: label(id),
+        integrations: members.map((integration) => ({
+          name: integration.name,
+          path: `/integrations/${integration.type.replace(/_v\d+$/, '')}`,
+          description: integration.description,
+        })),
+      })),
+  }
 }
 
 /** The search title, description and FAQ for an integration page or the integrations index. */

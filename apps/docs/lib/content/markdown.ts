@@ -1,5 +1,5 @@
 import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
-import type { Nodes, PhrasingContent, Root, RootContent, TableRow } from 'mdast'
+import type { ListItem, Nodes, PhrasingContent, Root, RootContent, TableRow } from 'mdast'
 import { gfmToMarkdown } from 'mdast-util-gfm'
 import { toMarkdown } from 'mdast-util-to-markdown'
 import { toString as mdastToString } from 'mdast-util-to-string'
@@ -7,6 +7,7 @@ import { SKIP, visit } from 'unist-util-visit'
 import { BLOCK_DISPLAY_WORKFLOWS } from '@/components/workflow-preview/block-display-workflows'
 import * as workflowExamples from '@/components/workflow-preview/examples'
 import { decodeOutputValues } from '@/lib/content/output'
+import { getIntegrationCatalogContent } from '@/lib/integrations/seo'
 
 const examples: Record<string, unknown> = workflowExamples
 
@@ -139,6 +140,50 @@ export function serializeMarkdown(tree: Root): string {
               ...(typeof props.caption === 'string' ? { title: props.caption } : {}),
             },
           ]
+        case 'IntegrationCatalog': {
+          const { intro, categories } = getIntegrationCatalogContent()
+          return [
+            {
+              type: 'heading',
+              depth: 2,
+              children: [{ type: 'text', value: 'Integrations for AI agents' }],
+            },
+            paragraph(intro),
+            ...categories.flatMap((category): Nodes[] => [
+              {
+                type: 'heading',
+                depth: 3,
+                children: [
+                  { type: 'text', value: `${category.label} (${category.integrations.length})` },
+                ],
+              },
+              {
+                type: 'list',
+                ordered: false,
+                spread: false,
+                children: category.integrations.map(
+                  (integration): ListItem => ({
+                    type: 'listItem',
+                    spread: false,
+                    children: [
+                      {
+                        type: 'paragraph',
+                        children: [
+                          {
+                            type: 'link',
+                            url: integration.path,
+                            children: [{ type: 'text', value: integration.name }],
+                          },
+                          { type: 'text', value: `: ${integration.description}` },
+                        ],
+                      },
+                    ],
+                  })
+                ),
+              },
+            ]),
+          ]
+        }
         case 'IntroductionHero':
           return [
             {
