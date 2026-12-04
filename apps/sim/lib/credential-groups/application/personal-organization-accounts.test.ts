@@ -88,9 +88,9 @@ describe('personal organization contributions', () => {
     const result = await reconnectPersonalOrganizationAccount.execute({ principal, input })
     const url = new URL(result.invitationLink)
     expect(url.searchParams.get('optionId')).toBe('gmail-option')
-    expect(url.searchParams.get('returnTo')).toBe('accounts')
+    expect(url.searchParams.get('origin')).toBe('accounts')
     expect(result.authorizationUrl).toBe(
-      'https://sim.test/api/credential-groups/enroll/fixture-token/oauth/gmail-option?returnTo=accounts'
+      'https://sim.test/api/credential-groups/enroll/fixture-token/oauth/gmail-option?origin=accounts'
     )
     expect(dbChainMockFns.from).not.toHaveBeenCalledWith(schemaMock.member)
   })
@@ -121,9 +121,7 @@ describe('personal organization contributions', () => {
     expect(dbChainMockFns.set).toHaveBeenCalledWith(
       expect.objectContaining({ managedOauthStatus: 'revoked', revokedAt: expect.any(Date) })
     )
-    expect(dbChainMockFns.set).toHaveBeenCalledWith(
-      expect.objectContaining({ invitationTokenHash: expect.any(String) })
-    )
+    expect(dbChainMockFns.update).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollmentLink)
     expect(mocks.evict).toHaveBeenCalledWith('mcp-cg-person', expect.any(String))
     expect(mocks.available).not.toHaveBeenCalled()
   })

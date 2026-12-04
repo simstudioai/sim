@@ -148,6 +148,21 @@ export function getOtpSubject(resourceLabel: string): string {
 }
 
 /**
+ * Names only the organization and the integration. The requesting workflow's name is chosen by
+ * whoever built the workflow, so it never appears in a subject line, where it could pose as a
+ * message from someone else; the body shows it, cleaned and shortened.
+ */
+export function getCredentialGroupConnectionRequestSubject(input: {
+  organizationName: string
+  providerName: string
+  /** A repeat request for a connection the person was already asked for. */
+  reminder?: boolean
+}): string {
+  const subject = `${input.organizationName} asked you to connect ${input.providerName}`
+  return input.reminder ? `Reminder: ${subject}` : subject
+}
+
+/**
  * Names the workspace so an external recipient can identify the request, and the
  * inviter when there is one — a workflow-issued invitation has no person to name.
  */

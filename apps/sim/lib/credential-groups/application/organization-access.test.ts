@@ -218,9 +218,9 @@ describe('organization workspace sharing administration', () => {
       })
     ).resolves.toEqual({
       invitationLink:
-        'https://sim.test/credential-groups/enroll/fixture-token?optionId=option-1&returnTo=search',
+        'https://sim.test/credential-groups/enroll/fixture-token?optionId=option-1&origin=search',
       authorizationUrl:
-        'https://sim.test/api/credential-groups/enroll/fixture-token/oauth/option-1?returnTo=search',
+        'https://sim.test/api/credential-groups/enroll/fixture-token/oauth/option-1?origin=search',
     })
   })
 

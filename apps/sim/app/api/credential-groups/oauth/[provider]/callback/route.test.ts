@@ -82,18 +82,18 @@ describe('credential group OAuth callback', () => {
     [new CredentialGroupOAuthError('Changed settings', 409), 'configuration_changed'],
     [new Error('Provider failed'), 'failed'],
   ])('retains Search focus after a rejected provider exchange: %s', async (error, status) => {
-    mocks.consumeAttempt.mockResolvedValue({ ...attempt, returnTo: 'search' })
+    mocks.consumeAttempt.mockResolvedValue({ ...attempt, origin: 'search' })
     mocks.completeOAuth.mockRejectedValueOnce(error)
     const response = await GET(request('state=state-1&code=code-1'), context)
     expect(response.headers.get('location')).toBe(
-      `/credential-groups/enroll/invitation-token?optionId=option-1&returnTo=search&oauth=${status}`
+      `/credential-groups/enroll/invitation-token?optionId=option-1&origin=search&oauth=${status}`
     )
   })
 
   it.each(['denied', 'rate_limited'])(
     'retains Search focus without exchanging after %s',
     async (status) => {
-      mocks.consumeAttempt.mockResolvedValue({ ...attempt, returnTo: 'search' })
+      mocks.consumeAttempt.mockResolvedValue({ ...attempt, origin: 'search' })
       if (status === 'rate_limited')
         mocks.rateLimit.mockResolvedValue(NextResponse.json({}, { status: 429 }))
       const response = await GET(
@@ -103,7 +103,7 @@ describe('credential group OAuth callback', () => {
         context
       )
       expect(response.headers.get('location')).toBe(
-        `/credential-groups/enroll/invitation-token?optionId=option-1&returnTo=search&oauth=${status}`
+        `/credential-groups/enroll/invitation-token?optionId=option-1&origin=search&oauth=${status}`
       )
       expect(mocks.completeOAuth).not.toHaveBeenCalled()
     }

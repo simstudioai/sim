@@ -1,8 +1,10 @@
+import { useCallback, useMemo } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import {
   keepPreviousData,
   queryOptions,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
@@ -134,12 +136,43 @@ export function usePinnedWorkspaceIds(enabled = true) {
   })
 }
 
+/** Identifies leaves in the mutation cache, so a workspace stays hidden while its leave is in flight. */
+export const LEAVE_WORKSPACE_MUTATION_KEY = ['workspace', 'leave'] as const
+
+function leavingWorkspaceId(variables: unknown): string | undefined {
+  if (typeof variables !== 'object' || variables === null || !('workspaceId' in variables)) {
+    return undefined
+  }
+  return typeof variables.workspaceId === 'string' ? variables.workspaceId : undefined
+}
+
+/**
+ * Workspaces whose leave is still in flight. A list re-fetch that lands before the leave commits
+ * still carries them, so they are hidden by the pending mutation rather than only by editing the
+ * cached list, which such a re-fetch overwrites.
+ */
+function useLeavingWorkspaceIds(): ReadonlySet<string> {
+  const ids = useMutationState({
+    filters: { mutationKey: LEAVE_WORKSPACE_MUTATION_KEY, status: 'pending' },
+    select: (mutation) => leavingWorkspaceId(mutation.state.variables),
+  })
+  return useMemo(() => new Set(ids.filter((id): id is string => Boolean(id))), [ids])
+}
+
 /** The viewer's active workspaces in switcher order: pinned, then most recently visited. */
 export function useOrderedWorkspacesQuery(enabled = true) {
+  const leaving = useLeavingWorkspaceIds()
+  const select = useCallback(
+    (data: WorkspacesResponse) => {
+      const ordered = selectOrderedWorkspaces(data)
+      return leaving.size ? ordered.filter((ws) => !leaving.has(ws.id)) : ordered
+    },
+    [leaving]
+  )
   return useQuery({
     queryKey: workspaceKeys.list('active'),
     queryFn: ({ signal }) => fetchWorkspaces('active', signal),
-    select: selectOrderedWorkspaces,
+    select,
     enabled,
     staleTime: WORKSPACE_LIST_STALE_TIME,
   })

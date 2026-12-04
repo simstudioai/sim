@@ -16,7 +16,7 @@ export async function startViewerCredentialGroupOAuth(input: {
   credentialGroupId: string
   optionId: string
   completionId: string
-  returnTo?: 'integrations'
+  origin?: 'integrations'
   connectionIntent?: CredentialGroupConnectionIntent
 }): Promise<{ invitationLink: string; authorizationUrl: string }> {
   const { enrollment, invitationLink } = await createViewerCredentialGroupEnrollment(input)
@@ -37,7 +37,7 @@ export async function startViewerCredentialGroupOAuth(input: {
     throw new OrchestrationError('forbidden', 'This account connection is no longer available')
   const authorizationUrl = await startCredentialGroupOAuth(oauth, token, {
     completionRedirect: true,
-    returnTo: input.returnTo ?? 'search',
+    origin: input.origin ?? 'search',
     completionId: input.completionId,
     connectionIntent: input.connectionIntent,
   })
@@ -51,7 +51,7 @@ export async function startViewerCredentialGroupMcpOAuth(input: {
   credentialGroupId: string
   mcpServerId: string
   completionId: string
-  returnTo?: 'integrations'
+  origin?: 'integrations'
   connectionIntent?: CredentialGroupConnectionIntent
 }): Promise<{ invitationLink: string; authorizationUrl: string }> {
   const { enrollment, invitationLink } = await createViewerCredentialGroupEnrollment(input)
@@ -71,7 +71,7 @@ export async function startViewerCredentialGroupMcpOAuth(input: {
     throw new OrchestrationError('forbidden', 'This account connection is no longer available')
   const authorizationUrl = await startCredentialGroupMcpOAuth(oauth, token, {
     completionId: input.completionId,
-    returnTo: input.returnTo,
+    origin: input.origin,
     connectionIntent: input.connectionIntent,
   })
   return { invitationLink, authorizationUrl }

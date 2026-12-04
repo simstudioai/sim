@@ -283,7 +283,7 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
   }: {
     input: OrganizationAccountsInput &
       StartOrganizationAccountConnectionBody & {
-        returnTo?: 'integrations'
+        origin?: 'integrations'
         connectionIntent?: CredentialGroupConnectionIntent
       }
     context: OrganizationMembershipContext
@@ -301,7 +301,7 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
           credentialGroupId: group.id,
           mcpServerId: input.mcpServerId,
           completionId: input.oauthCompletionId,
-          returnTo: input.returnTo,
+          origin: input.origin,
           connectionIntent: input.connectionIntent ?? { kind: 'create' },
         })
       }
@@ -327,7 +327,7 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
         credentialGroupId: group.id,
         optionId: input.optionId,
         completionId: input.oauthCompletionId,
-        returnTo: input.returnTo,
+        origin: input.origin,
         connectionIntent: input.connectionIntent ?? { kind: 'create' },
       })
     }
@@ -338,13 +338,13 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
     })
     const url = new URL(invitationLink)
     url.searchParams.set('optionId', input.optionId)
-    url.searchParams.set('returnTo', 'search')
+    url.searchParams.set('origin', 'search')
     return {
       invitationLink: url.toString(),
       authorizationUrl: createCredentialGroupOAuthStartUrl({
         invitationLink,
         optionId: input.optionId,
-        returnTo: 'search',
+        origin: 'search',
       }),
     }
   },

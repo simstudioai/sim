@@ -23,6 +23,7 @@ import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { resolveAccountWrite } from '@/lib/credential-groups/account-rules'
 import type { OrganizationCredentialType } from '@/lib/credential-groups/credential-types'
 import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
+import { liveEnrollmentLinkCondition } from '@/lib/credential-groups/links'
 import {
   getManagedMcpConnector,
   managedMcpAccountLimit,
@@ -353,7 +354,6 @@ export async function persistManagedMcpCredential(params: {
     const [source] = await tx
       .select({
         enrollmentStatus: credentialGroupEnrollment.status,
-        enrollmentRevokedAt: credentialGroupEnrollment.revokedAt,
         credentialGroupId: credentialGroupEnrollment.credentialGroupId,
         groupStatus: credentialGroup.status,
         linkedCredentialGroupId: mcpServers.credentialGroupId,
@@ -371,7 +371,7 @@ export async function persistManagedMcpCredential(params: {
           eq(credentialGroupEnrollment.credentialGroupId, params.credentialGroupId),
           eq(credentialGroupEnrollment.email, params.email),
           eq(credentialGroupEnrollment.userId, params.userId),
-          eq(credentialGroupEnrollment.invitationTokenHash, params.invitationTokenHash),
+          liveEnrollmentLinkCondition(params.invitationTokenHash),
           resourceScopeCondition(credentialGroup, scope),
           resourceScopeCondition(mcpServers, scope),
           eq(mcpServers.oauthConfigVersion, params.oauthConfigVersion),
@@ -386,8 +386,6 @@ export async function persistManagedMcpCredential(params: {
       !source ||
       !source.managedConnectorId ||
       source.groupStatus !== 'active' ||
-      source.enrollmentRevokedAt ||
-      !['invited', 'in_progress', 'completed'].includes(source.enrollmentStatus) ||
       source.linkedCredentialGroupId !== source.credentialGroupId
     ) {
       throw new ManagedMcpCredentialError('Managed MCP connection is no longer available', 404)

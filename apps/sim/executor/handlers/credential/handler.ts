@@ -1,7 +1,15 @@
 import { omit } from '@sim/utils/object'
 import { CREDENTIAL_GROUP_DELEGATION_AUDIENCE } from '@/lib/credential-groups/application/authorization'
+import {
+  getOrganizationAccountConnectionStatus,
+  requestOrganizationAccountConnection,
+} from '@/lib/credential-groups/application/connection-requests'
 import { listCredentialGroupCredentials } from '@/lib/credential-groups/application/list-credentials'
 import { listCredentialGroupMcpConnections } from '@/lib/credential-groups/application/list-mcp-connections'
+import {
+  type ConnectReturnDestination,
+  parseConnectReturnDestination,
+} from '@/lib/credential-groups/connect-return'
 import { MAX_CREDENTIAL_GROUP_CREDENTIAL_PAGE_SIZE } from '@/lib/credential-groups/credentials'
 import { resolveWorkflowCredentials } from '@/lib/credentials/application/resolve-workflow-credentials'
 import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
@@ -50,6 +58,25 @@ function parseOptionalString(value: unknown, label: string): string | undefined 
   if (typeof value !== 'string' || !value.trim())
     throw new Error(`${label} must be a non-empty string`)
   return value.trim()
+}
+
+/** The connect link's return destination, or none when blank or `none`. */
+function parseConnectReturnTo(value: unknown): { returnTo?: ConnectReturnDestination } {
+  const raw = parseOptionalString(value, 'Return to')
+  if (raw === undefined || raw === 'none') return {}
+  const returnTo = parseConnectReturnDestination(raw)
+  if (!returnTo) throw new Error('Return to must be none or slack')
+  return { returnTo }
+}
+
+/** The person's address as Slack reports it (`users.info` → `profile.email`), not an alias. */
+const CONNECTION_EMAIL_REQUIRED =
+  "Email is required. Use the person's primary email, for example profile.email from Slack users.info"
+
+function requireConnectionEmail(value: unknown): string {
+  const email = parseOptionalString(value, 'Email')
+  if (!email) throw new Error(CONNECTION_EMAIL_REQUIRED)
+  return email
 }
 
 function requireString(value: unknown, label: string): string {
@@ -109,7 +136,7 @@ export class CredentialBlockHandler implements BlockHandler {
               ? requireString(inputs.email, 'Email')
               : parseOptionalString(inputs.email, 'Email'),
             credentialProviderIds: find
-              ? [requireString(inputs.organizationProvider, 'Provider')]
+              ? [requireString(inputs.organizationProvider, 'Integration')]
               : parseStringList(inputs.organizationProviders, 'Providers'),
             limit: find ? 1 : parseLimit(inputs.limit),
             cursor: find ? undefined : parseOptionalString(inputs.cursor, 'Cursor'),
@@ -125,6 +152,26 @@ export class CredentialBlockHandler implements BlockHandler {
           )
         return omit(first, ['accountEmail'])
       }
+      case 'get_connection_status':
+        return getOrganizationAccountConnectionStatus.execute({
+          principal,
+          input: {
+            workspaceId: ctx.workspaceId,
+            email: requireConnectionEmail(inputs.email),
+            providerId: requireString(inputs.organizationProvider, 'Integration'),
+            ...parseConnectReturnTo(inputs.returnTo),
+          },
+        })
+      case 'request_connection':
+        return requestOrganizationAccountConnection.execute({
+          principal,
+          input: {
+            workspaceId: ctx.workspaceId,
+            email: requireConnectionEmail(inputs.email),
+            providerId: requireString(inputs.organizationProvider, 'Integration'),
+            ...parseConnectReturnTo(inputs.returnTo),
+          },
+        })
       case 'find_organization_mcp_connection':
       case 'list_organization_mcp_connections': {
         const find = operation === 'find_organization_mcp_connection'

@@ -51,6 +51,8 @@ export type CredentialGroupOption =
 
 export interface CredentialGroupRecord {
   id: string
+  /** Names the group in secret-free connect URLs. */
+  publicId: string
   workspaceId: string | null
   organizationId?: string
   name: string
@@ -98,6 +100,10 @@ export interface CredentialGroupEnrollmentMcpConnection {
 }
 
 export interface CredentialGroupEnrollmentDetail extends CredentialGroupEnrollmentRecord {
+  /** A workflow asked for this connection rather than an admin. */
+  requestedByWorkflow: boolean
+  /** The person accepted: the enrollment is bound to their Sim account. */
+  bound: boolean
   connections: CredentialGroupEnrollmentConnection[]
   mcpConnections: CredentialGroupEnrollmentMcpConnection[]
 }

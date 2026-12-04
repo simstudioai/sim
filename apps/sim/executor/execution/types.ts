@@ -351,6 +351,8 @@ export interface SideEffectBlockSite extends SideEffectSite {
   blockId: string
   blockName: string
   blockType: string
+  /** The block's resolved `operation` input; null for a block without one. */
+  operation: string | null
 }
 
 /** The MCP server and tool an MCP block's operation names. */

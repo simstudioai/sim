@@ -16,6 +16,7 @@ import {
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 import type { CredentialGroupEnrollmentStatus } from '@/lib/credential-groups/types'
+import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 
 export const MAX_CREDENTIAL_GROUP_CREDENTIAL_PAGE_SIZE = 100
 
@@ -139,7 +140,7 @@ export async function loadCredentialGroupEnrollmentAccess(
     .where(
       and(
         eq(user.id, userId),
-        eq(user.emailVerified, true),
+        isEmailVerificationEffectivelyEnabled() ? eq(user.emailVerified, true) : undefined,
         eq(credentialGroupEnrollment.credentialGroupId, credentialGroupId),
         inArray(credentialGroupEnrollment.status, [...LIVE_ENROLLMENT_STATUSES])
       )
@@ -487,6 +488,7 @@ export async function loadScopedAccountsCredentialListContext(
   const [row] = await db
     .select({
       credentialGroupId: credentialGroup.id,
+      publicId: credentialGroup.publicId,
       workspaceId: credentialGroup.workspaceId,
       organizationId: credentialGroup.organizationId,
       name: credentialGroup.name,

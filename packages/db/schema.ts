@@ -7451,7 +7451,16 @@ export const credentialGroupEnrollment = pgTable(
     /** Bound once after the invitee signs in with the verified invitation email. */
     userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
     status: credentialGroupEnrollmentStatusEnum('status').notNull().default('invited'),
-    invitationTokenHash: text('invitation_token_hash').notNull(),
+    /**
+     * @deprecated Unused: invitation tokens live in `credential_group_enrollment_link`, and the app
+     * neither reads nor writes this column. Scheduled for removal, with its unique index and
+     * length check, in its own contract migration.
+     */
+    invitationTokenHash: text('invitation_token_hash'),
+    /**
+     * When an unbound enrollment stops waiting for its person. An admin's invitation or reminder,
+     * or a workflow's request or reminder, renews it; a bound enrollment never expires.
+     */
     invitationExpiresAt: timestamp('invitation_expires_at').notNull(),
     invitedAt: timestamp('invited_at').notNull(),
     sentAt: timestamp('sent_at'),
@@ -7459,6 +7468,15 @@ export const credentialGroupEnrollment = pgTable(
     revokedAt: timestamp('revoked_at'),
     lastDeliveryError: text('last_delivery_error'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * Set when a workflow's connection request created the row, then moved to the workflow that
+     * asked most recently; an admin invitation clears it.
+     */
+    requestedByWorkflowId: text('requested_by_workflow_id'),
+    /** The credential provider that workflow asked for, so a reminder asks for it again. */
+    requestedProviderId: text('requested_provider_id'),
+    /** Reminder emails sent for a workflow-requested enrollment after its first invitation. */
+    connectionRequestReminders: integer('connection_request_reminders').notNull().default(0),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -7490,6 +7508,108 @@ export const credentialGroupEnrollment = pgTable(
     invitationTokenHashLength: check(
       'credential_group_enrollment_invitation_token_hash_length_check',
       sql`length(${table.invitationTokenHash}) = 64`
+    ),
+  })
+)
+
+export const credentialGroupEnrollmentLinkPurposeEnum = pgEnum(
+  'credential_group_enrollment_link_purpose',
+  ['email', 'self', 'connect']
+)
+
+/**
+ * One bearer link into an enrollment. Issuing a link never invalidates another; expiry binds
+ * only while the enrollment has no user, and disconnect or revocation revokes every link.
+ */
+export const credentialGroupEnrollmentLink = pgTable(
+  'credential_group_enrollment_link',
+  {
+    id: text('id').primaryKey(),
+    enrollmentId: text('enrollment_id')
+      .notNull()
+      .references(() => credentialGroupEnrollment.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    purpose: credentialGroupEnrollmentLinkPurposeEnum('purpose').notNull(),
+    /** Set when the link focuses a single account option. */
+    optionId: text('option_id'),
+    expiresAt: timestamp('expires_at').notNull(),
+    revokedAt: timestamp('revoked_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    tokenHashUnique: uniqueIndex('credential_group_enrollment_link_token_hash_unique').on(
+      table.tokenHash
+    ),
+    enrollmentIdx: index('credential_group_enrollment_link_enrollment_id_idx').on(
+      table.enrollmentId
+    ),
+    /** Retention deletes expired session links oldest first. */
+    sessionExpiresAtIdx: index('credential_group_enrollment_link_session_expires_at_idx')
+      .on(table.expiresAt)
+      .where(sql`${table.purpose} in ('self', 'connect')`),
+    tokenHashLength: check(
+      'credential_group_enrollment_link_token_hash_length_check',
+      sql`length(${table.tokenHash}) = 64`
+    ),
+  })
+)
+
+/**
+ * The organization admin's policy for workflow connection requests, one row per Credential Group.
+ * Kept apart from the group's Access resource policy so neither document format depends on the
+ * other. No row means requests are off; `revision` guards concurrent admin edits.
+ */
+export const credentialGroupConnectionRequestPolicy = pgTable(
+  'credential_group_connection_request_policy',
+  {
+    credentialGroupId: text('credential_group_id')
+      .primaryKey()
+      .references(() => credentialGroup.id, { onDelete: 'cascade' }),
+    policy: jsonb('policy').$type<unknown>().notNull(),
+    revision: integer('revision').notNull().default(1),
+    updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    revisionPositive: check(
+      'credential_group_connection_request_policy_revision_check',
+      sql`${table.revision} >= 1`
+    ),
+  })
+)
+
+/**
+ * One row per person a workflow asked about each day, whatever the person's state: a repeat
+ * request for an address already logged in the last 24 hours writes nothing. The daily cap counts
+ * these rows, so it counts distinct people per day. Rows are never read after that 24-hour window
+ * and are pruned two days after they were written.
+ */
+export const credentialGroupConnectionRequest = pgTable(
+  'credential_group_connection_request',
+  {
+    id: text('id').primaryKey(),
+    credentialGroupId: text('credential_group_id')
+      .notNull()
+      .references(() => credentialGroup.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    workspaceId: text('workspace_id').notNull(),
+    workflowId: text('workflow_id').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    groupCreatedAtIdx: index('credential_group_connection_request_group_created_at_idx').on(
+      table.credentialGroupId,
+      table.createdAt
+    ),
+    groupEmailCreatedAtIdx: index(
+      'credential_group_connection_request_group_email_created_at_idx'
+    ).on(table.credentialGroupId, table.email, table.createdAt),
+    /** Retention deletes rows past the cap's window oldest first, across every group. */
+    createdAtIdx: index('credential_group_connection_request_created_at_idx').on(table.createdAt),
+    normalizedEmail: check(
+      'credential_group_connection_request_normalized_email_check',
+      sql`${table.email} = lower(btrim(${table.email})) AND length(${table.email}) BETWEEN 3 AND 320`
     ),
   })
 )

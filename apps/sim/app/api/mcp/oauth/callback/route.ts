@@ -112,11 +112,11 @@ async function completeManagedMcpCallback(params: {
   }
   const failureRedirect = (oauth: CredentialGroupOAuthFailure) =>
     attempt.completionId
-      ? createCredentialGroupCompletionRedirect(
+      ? createCredentialGroupCompletionRedirect({
           oauth,
-          attempt.completionId,
-          attempt.returnTo === 'integrations' ? attempt.organizationId : undefined
-        )
+          completionId: attempt.completionId,
+          organizationId: attempt.origin === 'integrations' ? attempt.organizationId : undefined,
+        })
       : createCredentialGroupEnrollmentRedirect(attempt.invitationToken, { oauth })
   if (params.error) {
     const errorCode = [
@@ -153,11 +153,10 @@ async function completeManagedMcpCallback(params: {
       request: params.request,
     })
     if (attempt.completionId)
-      return createCredentialGroupCompletionRedirect(
-        undefined,
-        attempt.completionId,
-        attempt.returnTo === 'integrations' ? attempt.organizationId : undefined
-      )
+      return createCredentialGroupCompletionRedirect({
+        completionId: attempt.completionId,
+        organizationId: attempt.origin === 'integrations' ? attempt.organizationId : undefined,
+      })
     return createCredentialGroupEnrollmentRedirect(attempt.invitationToken, {
       mcp: 'connected',
       mcpServerId: result.mcpServerId,

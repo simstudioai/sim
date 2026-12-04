@@ -53,16 +53,16 @@ describe('credential group OAuth start route', () => {
 
   it.each(['search', 'accounts'] as const)(
     'forwards only a closed return context to the authorized operation: %s',
-    async (returnTo) => {
-      await GET(request(`?returnTo=${returnTo}`), context)
+    async (origin) => {
+      await GET(request(`?origin=${origin}`), context)
       expect(mocks.startOAuth).toHaveBeenCalledWith(
         expect.objectContaining({
           principal,
-          input: { invitationToken: 'invitation-token', optionId: 'option-1', returnTo },
+          input: { invitationToken: 'invitation-token', optionId: 'option-1', origin },
         })
       )
       mocks.startOAuth.mockClear()
-      const response = await GET(request('?returnTo=https://external.test'), context)
+      const response = await GET(request('?origin=https://external.test'), context)
       expect(response.status).toBe(400)
       expect(mocks.startOAuth).not.toHaveBeenCalled()
     }
@@ -71,28 +71,40 @@ describe('credential group OAuth start route', () => {
   it.each(['ip', 'enrollment', 'unavailable', 'configuration'])(
     'preserves exact Search focus after %s failure',
     async (failure) => {
-      if (failure === 'ip')
+      if (failure === 'ip') {
+        mocks.authenticate.mockResolvedValue(null)
         mocks.ipRateLimit.mockResolvedValue(NextResponse.json({}, { status: 429 }))
+      }
       if (failure === 'enrollment')
         mocks.enrollmentRateLimit.mockResolvedValue(NextResponse.json({}, { status: 429 }))
       if (failure === 'unavailable') mocks.authenticate.mockResolvedValue(null)
       if (failure === 'configuration')
         mocks.startOAuth.mockRejectedValue(new Error('Unavailable configuration'))
-      const response = await GET(request('?returnTo=search'), context)
+      const response = await GET(request('?origin=search'), context)
       const location = new URL(response.headers.get('location')!, 'http://localhost')
       expect(location.pathname).toBe('/credential-groups/enroll/invitation-token')
       expect(location.searchParams.get('optionId')).toBe('option-1')
-      expect(location.searchParams.get('returnTo')).toBe('search')
+      expect(location.searchParams.get('origin')).toBe('search')
       expect(location.searchParams.get('oauth')).toBe(
         failure === 'ip' || failure === 'enrollment' ? 'rate_limited' : 'unavailable'
       )
     }
   )
 
-  it('returns a rate-limited OAuth start to its enrollment page before token lookup', async () => {
-    mocks.ipRateLimit.mockResolvedValue(
-      NextResponse.json({ error: 'Too many requests' }, { status: 429 })
+  it('holds a signed-in start to its enrollment budget, not the shared IP bucket', async () => {
+    mocks.ipRateLimit.mockResolvedValue(NextResponse.json({}, { status: 429 }))
+
+    const response = await GET(request(), context)
+
+    expect(response.headers.get('location')).toBe(
+      'https://accounts.google.com/o/oauth2/v2/auth?state=state-1'
     )
+    expect(mocks.ipRateLimit).not.toHaveBeenCalled()
+  })
+
+  it('returns an unauthenticated start over its IP bucket to its enrollment page', async () => {
+    mocks.authenticate.mockResolvedValue(null)
+    mocks.ipRateLimit.mockResolvedValue(NextResponse.json({}, { status: 429 }))
 
     const response = await GET(request(), context)
 
@@ -100,6 +112,5 @@ describe('credential group OAuth start route', () => {
     expect(response.headers.get('location')).toBe(
       '/credential-groups/enroll/invitation-token?oauth=rate_limited'
     )
-    expect(mocks.authenticate).not.toHaveBeenCalled()
   })
 })

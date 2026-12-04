@@ -2,7 +2,7 @@
 export function createCredentialGroupOAuthStartUrl(input: {
   invitationLink: string
   optionId: string
-  returnTo: 'search' | 'accounts'
+  origin: 'search' | 'accounts'
 }): string {
   const invitation = new URL(input.invitationLink)
   const token = invitation.pathname.match(/^\/credential-groups\/enroll\/([^/]+)$/)?.[1]
@@ -11,7 +11,7 @@ export function createCredentialGroupOAuthStartUrl(input: {
     `/api/credential-groups/enroll/${encodeURIComponent(decodeURIComponent(token))}/oauth/${encodeURIComponent(input.optionId)}`,
     invitation.origin
   )
-  url.searchParams.set('returnTo', input.returnTo)
+  url.searchParams.set('origin', input.origin)
   return url.toString()
 }
 

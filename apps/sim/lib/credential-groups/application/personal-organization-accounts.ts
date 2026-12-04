@@ -8,8 +8,6 @@ import {
   mcpServers,
   organization,
 } from '@sim/db/schema'
-import { sha256Hex } from '@sim/security/hash'
-import { generateId } from '@sim/utils/id'
 import { and, asc, eq, gt, inArray, isNotNull } from 'drizzle-orm'
 import { defineOperation } from '@/lib/core/application'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
@@ -17,6 +15,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { createCredentialGroupOAuthStartUrl } from '@/lib/credential-groups/enrollment-links'
 import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
+import { revokeCredentialGroupEnrollmentLinks } from '@/lib/credential-groups/links'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { createViewerCredentialGroupEnrollment } from '@/lib/credential-groups/self-enrollment'
 import {
@@ -155,7 +154,7 @@ export const reconnectPersonalOrganizationAccount = defineAuthorizedCredentialUs
         userId: principal.userId,
         credentialGroupId: account.groupId,
         completionId: input.oauthCompletionId,
-        returnTo: 'integrations' as const,
+        origin: 'integrations' as const,
       }
       return runWithOutboundOrganization(account.organizationId, () => {
         if (account.type === 'managed_oauth' && account.optionId) {
@@ -183,7 +182,7 @@ export const reconnectPersonalOrganizationAccount = defineAuthorizedCredentialUs
     const url = new URL(invitationLink)
     if (account.optionId) {
       url.searchParams.set('optionId', account.optionId)
-      url.searchParams.set('returnTo', 'accounts')
+      url.searchParams.set('origin', 'accounts')
     }
     return {
       invitationLink: url.toString(),
@@ -192,7 +191,7 @@ export const reconnectPersonalOrganizationAccount = defineAuthorizedCredentialUs
             authorizationUrl: createCredentialGroupOAuthStartUrl({
               invitationLink,
               optionId: account.optionId,
-              returnTo: 'accounts',
+              origin: 'accounts',
             }),
           }
         : {}),
@@ -216,14 +215,12 @@ export const disconnectPersonalOrganizationAccount = defineAuthorizedCredentialU
       const [current] = await ownAccounts(principal.userId, input, tx)
       if (!current || current.enrollmentId !== account.enrollmentId)
         throw new OrchestrationError('not_found', 'Connected account not found')
+      const now = new Date()
       await tx
         .update(credential)
-        .set({ managedOauthStatus: 'revoked', revokedAt: new Date(), updatedAt: new Date() })
+        .set({ managedOauthStatus: 'revoked', revokedAt: now, updatedAt: now })
         .where(eq(credential.id, current.credentialId))
-      await tx
-        .update(credentialGroupEnrollment)
-        .set({ invitationTokenHash: sha256Hex(generateId()), updatedAt: new Date() })
-        .where(eq(credentialGroupEnrollment.id, current.enrollmentId))
+      await revokeCredentialGroupEnrollmentLinks(tx, current.enrollmentId, now)
     })
     return {
       success: true as const,

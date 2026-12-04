@@ -98,6 +98,20 @@ export function isOAuthAuthorizationCallback(callbackUrl: string, origin: string
   }
 }
 
+/**
+ * Whether sign-in continues into a Credential Group connect or enrollment page, written either as
+ * a path or as an absolute URL on this origin.
+ */
+export function isCredentialGroupConnectCallback(callbackUrl: string, origin: string): boolean {
+  if (!callbackUrl) return false
+  try {
+    const callback = new URL(callbackUrl, origin)
+    return callback.origin === origin && callback.pathname.startsWith('/credential-groups/')
+  } catch {
+    return false
+  }
+}
+
 interface AuthCrossLinkParams {
   /** Validated post-auth destination to carry over, or null to drop it. */
   callbackUrl: string | null

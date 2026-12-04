@@ -24,12 +24,12 @@ Open the organization's **Settings → Credential Groups**. If no pool exists, s
 | Tab | Purpose |
 | --- | --- |
 | **Integrations** | Add providers and manage their shared configuration |
-| **People** | Request connections, inspect accounts, resend invitations, and revoke access |
+| **People** | Request connections, inspect accounts, send reminders, and revoke access |
 | **Access** | Grant a workspace all or selected integrations |
 
 ### 1. Add integrations
 
-In **Integrations**, select **Add integration**, search the catalog, and complete any required setup. Use **Configure** to change an added provider's settings or **Remove** in its menu to remove it.
+In **Integrations**, select **Add integration**, search the catalog, and complete any required setup. Use **Configure** to change an added provider's settings, **Copy connect link** in its menu to share a link people open to connect it, or **Remove** in its menu to remove it. A copied link works for organization members and for people you or a workflow asked to connect; anyone else is told no connection was requested.
 
 | Provider | Required organization setup |
 | --- | --- |
@@ -62,7 +62,22 @@ On first use, the invitation email must match the signed-in user's verified Sim 
 
 The verified Sim user who starts authorization must complete it. The provider account may have a different email; its contribution belongs to the bound Sim user. Managed MCP connections use that person's authorization too. Search separately checks current provider identity and source-specific access requirements.
 
-Use **Resend** in a person's menu when they need the invitation again. **Revoke** stops the organization from using their contributions. They cannot undo an administrator's revocation by reconnecting themselves.
+Each person shows one status:
+
+| Status | Meaning |
+| --- | --- |
+| **Invited** | Sim emailed a request the person has not accepted yet |
+| **Requested** | A workflow asked, but Sim did not email the person |
+| **Expired** | The request went unaccepted for 7 days; send a reminder to renew it |
+| **Email failed** | Sim could not deliver the request email |
+| **Not connected** | The person accepted but has no connected account |
+| **Connected** | At least one account is connected |
+| **Needs reconnect** | An account stopped working and must be reconnected |
+| **Revoked** | An admin revoked the person |
+
+People asked by a workflow are also marked **Requested by workflow**.
+
+Use **Send reminder** in a person's menu while any integration they were asked for is not connected; it also renews an expired request. A reminder for a workflow's request stays attributed to the workflow. **Revoke** stops the organization from using their contributions. They cannot undo an administrator's revocation by reconnecting themselves; use **Re-invite** to ask them again.
 
 ### 3. Grant workspace access
 

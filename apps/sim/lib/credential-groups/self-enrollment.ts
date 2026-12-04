@@ -10,6 +10,7 @@ import {
   CredentialGroupEnrollmentError,
   createCredentialGroupSelfEnrollmentLink,
 } from '@/lib/credential-groups/enrollments'
+import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 
 /** Enrolls a verified workspace member without reviving access revoked by an administrator. */
 export async function createViewerCredentialGroupEnrollment(input: {
@@ -24,7 +25,7 @@ export async function createViewerCredentialGroupEnrollment(input: {
     .where(eq(user.id, input.userId))
     .limit(1)
   if (!viewer) throw new OrchestrationError('not_found', 'User not found')
-  if (!viewer.emailVerified) {
+  if (!isCredentialGroupEmailVerified(viewer)) {
     throw new OrchestrationError(
       'validation',
       'Verify your email address before connecting an account'

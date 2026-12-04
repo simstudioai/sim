@@ -41,7 +41,7 @@ export async function startCredentialGroupMcpOAuth(
   invitationToken: string,
   completion: {
     completionId?: string
-    returnTo?: 'integrations'
+    origin?: 'integrations'
     connectionIntent?: CredentialGroupConnectionIntent
   } = {}
 ): Promise<string> {

@@ -190,7 +190,7 @@ function connect(
       organizationId,
       mcpServerId,
       oauthCompletionId: generateId(),
-      returnTo: 'integrations',
+      origin: 'integrations',
     },
   })
 }
@@ -218,7 +218,7 @@ async function verifyAuthorization(start: typeof connect | typeof reconnect) {
     organizationId: directOrg,
     userId: owner,
     mcpServerId: servers.get(directOrg),
-    returnTo: 'integrations',
+    origin: 'integrations',
   })
   expect(authorization.searchParams.get('code_challenge')).toBe(
     createHash('sha256').update(attempt!.codeVerifier).digest('base64url')

@@ -4,6 +4,7 @@ import { db } from '@sim/db'
 import {
   credential,
   credentialGroupEnrollment,
+  credentialGroupEnrollmentLink,
   mcpServers,
   member,
   organization,
@@ -120,7 +121,6 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
       userId: owner,
       email: `${owner}@fixture.test`,
       status: 'completed',
-      invitationTokenHash: sha256Hex(generateId()),
       invitationExpiresAt: new Date(Date.now() + 60_000),
       invitedAt: new Date(),
     })
@@ -478,9 +478,15 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
       userId: owner,
       email,
       status: 'in_progress',
-      invitationTokenHash: sha256Hex(token),
       invitationExpiresAt: new Date(Date.now() + 60_000),
       invitedAt: new Date(),
+    })
+    await db.insert(credentialGroupEnrollmentLink).values({
+      id: generateId(),
+      enrollmentId,
+      tokenHash: sha256Hex(token),
+      purpose: 'email',
+      expiresAt: new Date(Date.now() + 60_000),
     })
     const principal = {
       kind: 'credential_group_enrollment' as const,

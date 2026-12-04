@@ -8,6 +8,7 @@ import {
   credential,
   credentialGroup,
   credentialGroupEnrollment,
+  credentialGroupEnrollmentLink,
   mcpServers,
   member,
   organization,
@@ -25,7 +26,10 @@ import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-
 import { CredentialGroupOAuthError } from '@/lib/credential-groups/provider-adapter'
 import type { CredentialGroupProvider } from '@/lib/credential-groups/providers'
 import { listViewerOrganizationAccounts } from '@/lib/credential-groups/viewer-accounts'
-import { persistManagedMcpCredential } from '@/lib/credentials/managed-mcp'
+import {
+  ManagedMcpCredentialError,
+  persistManagedMcpCredential,
+} from '@/lib/credentials/managed-mcp'
 import { decryptManagedOAuthTokenSet } from '@/lib/credentials/managed-oauth'
 import { resolveSlackSearchMember } from '@/lib/knowledge/application/slack-search/identity'
 import { mcpService } from '@/lib/mcp/service'
@@ -163,17 +167,29 @@ const rows = () =>
     .from(credential)
     .where(eq(credential.organizationId, organizationId))
 
-/** Mirrors the disconnect operation, which also invalidates the outstanding invitation token. */
+/** Mints a fresh link into the enrollment and makes its token the outstanding one. */
+async function issueLink() {
+  invitationToken = generateId()
+  await db.insert(credentialGroupEnrollmentLink).values({
+    id: generateId(),
+    enrollmentId,
+    tokenHash: sha256Hex(invitationToken),
+    purpose: 'email',
+    expiresAt: new Date(Date.now() + 3_600_000),
+  })
+}
+
+/** Mirrors the disconnect operation, which also revokes every outstanding link. */
 async function disconnect(id: string) {
   await db
     .update(credential)
     .set({ managedOauthStatus: 'revoked', revokedAt: new Date() })
     .where(eq(credential.id, id))
-  invitationToken = generateId()
   await db
-    .update(credentialGroupEnrollment)
-    .set({ invitationTokenHash: sha256Hex(invitationToken) })
-    .where(eq(credentialGroupEnrollment.id, enrollmentId))
+    .update(credentialGroupEnrollmentLink)
+    .set({ revokedAt: new Date() })
+    .where(eq(credentialGroupEnrollmentLink.enrollmentId, enrollmentId))
+  await issueLink()
 }
 
 beforeAll(async () => {
@@ -224,11 +240,11 @@ beforeAll(async () => {
     userId,
     email,
     status: 'completed',
-    invitationTokenHash: sha256Hex(invitationToken),
     invitationExpiresAt: new Date(Date.now() + 3_600_000),
     invitedAt: new Date(),
     createdBy: userId,
   })
+  await issueLink()
 })
 
 beforeEach(async () => {
@@ -585,10 +601,11 @@ describe('managed MCP accounts', () => {
   })
   const connectMcp = (
     identity: ReturnType<typeof identityOf> | null,
-    connectionIntent?: CredentialGroupOAuthAttempt['connectionIntent']
+    connectionIntent?: CredentialGroupOAuthAttempt['connectionIntent'],
+    token = invitationToken
   ) =>
     persistManagedMcpCredential({
-      invitationTokenHash: sha256Hex(invitationToken),
+      invitationTokenHash: sha256Hex(token),
       oauthConfigVersion: 1,
       enrollmentId,
       credentialGroupId: groupId,
@@ -817,5 +834,42 @@ describe('managed MCP accounts', () => {
       connectMcp(identityOf('one'), { kind: 'create' }),
     ])
     expect(await mcpRows()).toHaveLength(1)
+  })
+
+  it.each([
+    ['a revoked emailed link', { purpose: 'email', expiresInMs: 3_600_000, revoked: true }],
+    ['an expired connect link', { purpose: 'connect', expiresInMs: -60_000, revoked: false }],
+    ['an expired self link', { purpose: 'self', expiresInMs: -60_000, revoked: false }],
+  ] as const)('refuses to save a grant through %s, saving nothing', async (_label, link) => {
+    const token = generateId()
+    await db.insert(credentialGroupEnrollmentLink).values({
+      id: generateId(),
+      enrollmentId,
+      tokenHash: sha256Hex(token),
+      purpose: link.purpose,
+      expiresAt: new Date(Date.now() + link.expiresInMs),
+      revokedAt: link.revoked ? new Date() : null,
+    })
+
+    const error = await connectMcp(identityOf('one'), { kind: 'create' }, token).catch(
+      (caught: unknown) => caught
+    )
+    expect(error).toBeInstanceOf(ManagedMcpCredentialError)
+    expect(error).toMatchObject({ statusCode: 404 })
+    expect(await mcpRows()).toEqual([])
+  })
+
+  it('saves a grant through a live connect link', async () => {
+    const token = generateId()
+    await db.insert(credentialGroupEnrollmentLink).values({
+      id: generateId(),
+      enrollmentId,
+      tokenHash: sha256Hex(token),
+      purpose: 'connect',
+      expiresAt: new Date(Date.now() + 3_600_000),
+    })
+    await expect(connectMcp(identityOf('one'), { kind: 'create' }, token)).resolves.toMatchObject({
+      created: true,
+    })
   })
 })
