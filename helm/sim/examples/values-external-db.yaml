@@ -18,9 +18,9 @@
 #   export CRON_SECRET=$(openssl rand -hex 32)
 #   export DB_PASSWORD=$(openssl rand -hex 24)
 #
-#   helm install sim ./helm/sim \
+#   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
 #     --namespace sim --create-namespace \
-#     --values ./helm/sim/examples/values-external-db.yaml \
+#     --values values-external-db.yaml \
 #     --set externalDatabase.host=your-db.example.com \
 #     --set externalDatabase.username=simstudio_user \
 #     --set externalDatabase.password="$DB_PASSWORD" \
@@ -51,8 +51,16 @@ app:
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
     BETTER_AUTH_URL: "https://simstudio.acme.com"
-    SOCKET_SERVER_URL: "https://simstudio-ws.acme.com"
-    NEXT_PUBLIC_SOCKET_URL: "https://simstudio-ws.acme.com"
+    # Realtime is served on the app host under /socket.io (ingress below), so
+    # NEXT_PUBLIC_SOCKET_URL stays unset and browsers use the page origin.
+
+    # Object storage (REQUIRED with more than one app replica: local storage is
+    # per pod). S3 shown; Azure Blob and GCS keys are listed in values.yaml.
+    # Credentials: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY here, or a pod
+    # identity (IRSA / EKS Pod Identity) via serviceAccount.annotations.
+    STORAGE_PROVIDER: "s3"
+    AWS_REGION: "us-east-1"                        # EDIT
+    S3_BUCKET_NAME: "acme-sim-workspace-files"     # EDIT
     
     # Security settings (REQUIRED - replace with your own secure secrets)
     # Generate using: openssl rand -hex 32
@@ -134,14 +142,9 @@ ingress:
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
   
+  # Realtime is routed on this host under /socket.io (ingress.realtime defaults).
   app:
     host: simstudio.acme.com
-    paths:
-      - path: /
-        pathType: Prefix
-  
-  realtime:
-    host: simstudio-ws.acme.com
     paths:
       - path: /
         pathType: Prefix
@@ -186,8 +189,8 @@ networkPolicy:
           port: 5432
 
 # Example deployment command with secure secret generation:
-# helm install sim ./helm/sim \
-#   --values ./helm/sim/examples/values-external-db.yaml \
+# helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
+#   --values values-external-db.yaml \
 #   --set externalDatabase.host="your-db-host.com" \
 #   --set externalDatabase.username="your-db-user" \
 #   --set externalDatabase.password="your-db-password" \

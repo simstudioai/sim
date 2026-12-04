@@ -124,3 +124,51 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "app.env.BETTER_AUTH_SECRET is required for production deployment"
+
+  - it: fails when app.secrets.existingSecret is enabled without a name
+    set:
+      app.secrets.existingSecret.enabled: true
+      app.secrets.existingSecret.name: ""
+      postgresql.auth.password: xxxxxxxx
+    asserts:
+      - failedTemplate:
+          errorMessage: "app.secrets.existingSecret.enabled=true but app.secrets.existingSecret.name is empty. Set it to the name of your pre-created app Secret."
+
+  - it: fails when postgresql.auth.existingSecret is enabled without a name
+    set:
+      app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      app.env.INTERNAL_API_SECRET: x
+      app.env.CRON_SECRET: x
+      postgresql.auth.existingSecret.enabled: true
+      postgresql.auth.existingSecret.name: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "postgresql.auth.existingSecret.enabled=true but postgresql.auth.existingSecret.name is empty. Set it to the name of your pre-created Secret holding POSTGRES_PASSWORD."
+
+  - it: fails when externalDatabase.existingSecret is enabled without a name
+    set:
+      app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      app.env.INTERNAL_API_SECRET: x
+      app.env.CRON_SECRET: x
+      postgresql.enabled: false
+      externalDatabase.enabled: true
+      externalDatabase.existingSecret.enabled: true
+      externalDatabase.existingSecret.name: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "externalDatabase.existingSecret.enabled=true but externalDatabase.existingSecret.name is empty. Set it to the name of your pre-created Secret holding EXTERNAL_DB_PASSWORD."
+
+  - it: fails when both the bundled and an external database are enabled
+    set:
+      app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      app.env.INTERNAL_API_SECRET: x
+      app.env.CRON_SECRET: x
+      postgresql.auth.password: xxxxxxxx
+      externalDatabase.enabled: true
+      externalDatabase.password: xxxxxxxx
+    asserts:
+      - failedTemplate:
+          errorMessage: "Both postgresql.enabled and externalDatabase.enabled are true. The chart currently uses the bundled database; set externalDatabase.enabled=false to keep it, or migrate your data and set postgresql.enabled=false."

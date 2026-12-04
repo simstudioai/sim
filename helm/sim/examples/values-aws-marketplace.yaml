@@ -56,6 +56,12 @@ app:
     # The listing's product ID, which the Marketplace chart sets; rendered from this repository,
     # set it to the product ID shown on the listing. Its presence turns on the License Manager check.
     AWS_MARKETPLACE_LICENSE_PRODUCT_SKU: "prod-xxxxxxxxxxxxx" # EDIT
+    # Object storage for uploads (REQUIRED with more than one app replica: local storage is per
+    # pod). The IRSA role below also needs s3:GetObject, s3:PutObject, s3:DeleteObject and
+    # s3:ListBucket on the bucket, or add AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY to sim-app-secrets.
+    STORAGE_PROVIDER: "s3"
+    AWS_REGION: "us-east-1" # EDIT: the bucket's region
+    S3_BUCKET_NAME: "sim-workspace-files" # EDIT
 
 realtime:
   replicaCount: 2

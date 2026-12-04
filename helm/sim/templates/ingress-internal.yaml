@@ -2,7 +2,11 @@
 {{- $appActive := .Values.app.enabled -}}
 {{- $realtimeActive := .Values.realtime.enabled -}}
 {{- $hasCopilotIngress := and .Values.copilot.enabled .Values.ingressInternal.copilot -}}
-{{- $realtimeHasOwnRule := and $realtimeActive (or (not $appActive) (ne .Values.ingressInternal.realtime.host .Values.ingressInternal.app.host)) -}}
+{{- $realtimeHost := include "sim.ingressRealtimeHost" .Values.ingressInternal -}}
+{{- if and $appActive $realtimeActive }}
+{{- include "sim.validateIngressRealtimePaths" (list .Values.ingressInternal "ingressInternal") }}
+{{- end }}
+{{- $realtimeHasOwnRule := and $realtimeActive (or (not $appActive) (ne $realtimeHost (toString .Values.ingressInternal.app.host))) -}}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -25,14 +29,14 @@ spec:
         - {{ .Values.ingressInternal.app.host | quote }}
         {{- end }}
         {{- if $realtimeHasOwnRule }}
-        - {{ .Values.ingressInternal.realtime.host | quote }}
+        - {{ $realtimeHost | quote }}
         {{- end }}
         {{- if $hasCopilotIngress }}
           {{- $copilotHostCovered := false }}
           {{- if and $appActive (eq .Values.ingressInternal.copilot.host .Values.ingressInternal.app.host) }}
             {{- $copilotHostCovered = true }}
           {{- end }}
-          {{- if and $realtimeHasOwnRule (eq .Values.ingressInternal.copilot.host .Values.ingressInternal.realtime.host) }}
+          {{- if and $realtimeHasOwnRule (eq .Values.ingressInternal.copilot.host $realtimeHost) }}
             {{- $copilotHostCovered = true }}
           {{- end }}
           {{- if not $copilotHostCovered }}
@@ -46,7 +50,7 @@ spec:
     - host: {{ .Values.ingressInternal.app.host | quote }}
       http:
         paths:
-          {{- if and $realtimeActive (eq .Values.ingressInternal.realtime.host .Values.ingressInternal.app.host) }}
+          {{- if and $realtimeActive (eq $realtimeHost (toString .Values.ingressInternal.app.host)) }}
           {{- range .Values.ingressInternal.realtime.paths }}
           - path: {{ .path }}
             pathType: {{ .pathType }}
@@ -79,7 +83,7 @@ spec:
           {{- end }}
     {{- end }}
     {{- if $realtimeHasOwnRule }}
-    - host: {{ .Values.ingressInternal.realtime.host | quote }}
+    - host: {{ $realtimeHost | quote }}
       http:
         paths:
           {{- range .Values.ingressInternal.realtime.paths }}
@@ -91,7 +95,7 @@ spec:
                 port:
                   number: {{ $.Values.realtime.service.port }}
           {{- end }}
-          {{- if and $hasCopilotIngress (eq .Values.ingressInternal.copilot.host .Values.ingressInternal.realtime.host) }}
+          {{- if and $hasCopilotIngress (eq .Values.ingressInternal.copilot.host $realtimeHost) }}
           {{- range .Values.ingressInternal.copilot.paths }}
           - path: {{ .path }}
             pathType: {{ .pathType }}
@@ -108,7 +112,7 @@ spec:
       {{- if and $appActive (eq .Values.ingressInternal.copilot.host .Values.ingressInternal.app.host) }}
         {{- $copilotServed = true }}
       {{- end }}
-      {{- if and $realtimeHasOwnRule (eq .Values.ingressInternal.copilot.host .Values.ingressInternal.realtime.host) }}
+      {{- if and $realtimeHasOwnRule (eq .Values.ingressInternal.copilot.host $realtimeHost) }}
         {{- $copilotServed = true }}
       {{- end }}
       {{- if not $copilotServed }}

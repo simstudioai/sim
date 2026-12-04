@@ -1,6 +1,7 @@
 {{- if .Values.app.enabled }}
 {{- include "sim.validateSecrets" . }}
 {{- include "sim.sandbox.validate" . }}
+{{- include "sim.validateStorage" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

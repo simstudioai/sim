@@ -1,0 +1,171 @@
+suite: ingress — realtime reachable where browsers connect
+release:
+  name: t
+  namespace: sim
+defaults: &defaults
+  app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.INTERNAL_API_SECRET: x
+  app.env.CRON_SECRET: x
+  postgresql.auth.password: xxxxxxxx
+  ingress.enabled: true
+  ingress.app.host: sim.example.com
+tests:
+  # With NEXT_PUBLIC_SOCKET_URL empty, browsers open Socket.IO on the page origin, so the app host
+  # itself must route /socket.io to realtime.
+  - it: by default serves realtime on the app host under /socket.io, ahead of the app
+    template: ingress.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - lengthEqual:
+          path: spec.rules
+          count: 1
+      - equal:
+          path: spec.rules[0].host
+          value: sim.example.com
+      - equal:
+          path: spec.rules[0].http.paths[0]
+          value:
+            path: /socket.io
+            pathType: Prefix
+            backend:
+              service:
+                name: t-sim-realtime
+                port:
+                  number: 3002
+      - equal:
+          path: spec.rules[0].http.paths[1].backend.service.name
+          value: t-sim-app
+
+  - it: sets no socket URL on the app when realtime shares the app host
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_SOCKET_URL
+          any: true
+
+  - it: points the app at a separate realtime host over https when TLS is on
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      ingress.realtime.host: ws.example.com
+      ingress.tls.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_SOCKET_URL
+            value: https://ws.example.com
+
+  - it: points the app at a separate realtime host over http without TLS
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      ingress.realtime.host: ws.example.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_SOCKET_URL
+            value: http://ws.example.com
+
+  # TLS terminated at a load balancer in front of the ingress (ALB, cloud LB) leaves ingress.tls off.
+  - it: uses https for a separate realtime host when NEXT_PUBLIC_APP_URL is https
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      ingress.realtime.host: ws.example.com
+      app.env.NEXT_PUBLIC_APP_URL: https://sim.example.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_SOCKET_URL
+            value: https://ws.example.com
+
+  - it: uses https when an envDefaults NEXT_PUBLIC_APP_URL is https
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      ingress.realtime.host: ws.example.com
+      app.envDefaults.NEXT_PUBLIC_APP_URL: https://sim.example.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_SOCKET_URL
+            value: https://ws.example.com
+
+  - it: keeps an operator-set NEXT_PUBLIC_SOCKET_URL for a separate realtime host
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      ingress.realtime.host: ws.example.com
+      app.env.NEXT_PUBLIC_SOCKET_URL: wss://ws.example.com
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_SOCKET_URL
+          any: true
+
+  # A values file copied from a chart before 1.20.0 still names its placeholder realtime host.
+  - it: sets no socket URL for the former placeholder realtime host
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      ingress.realtime.host: sim-ws.local
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_SOCKET_URL
+          any: true
+
+  - it: gives a separate realtime host its own rule with the operator's paths
+    template: ingress.yaml
+    set:
+      <<: *defaults
+      ingress.realtime.host: ws.example.com
+      ingress.realtime.paths:
+        - path: /
+          pathType: Prefix
+    asserts:
+      - equal:
+          path: spec.rules[1].host
+          value: ws.example.com
+      - equal:
+          path: spec.rules[1].http.paths[0].path
+          value: /
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: t-sim-app
+
+  - it: refuses a "/" realtime path on the app host
+    template: ingress.yaml
+    set:
+      <<: *defaults
+      ingress.realtime.host: sim.example.com
+      ingress.realtime.paths:
+        - path: /
+          pathType: Prefix
+    asserts:
+      - failedTemplate:
+          errorMessage: 'ingress.realtime.paths contains "/" while realtime shares the app host "sim.example.com": that rule would send every app request to the realtime service. Use the path /socket.io (the default), or set ingress.realtime.host to a separate hostname.'
+
+  - it: refuses a "/" realtime path on the internal ingress app host
+    template: ingress-internal.yaml
+    set:
+      <<: *defaults
+      ingressInternal.enabled: true
+      ingressInternal.realtime.paths:
+        - path: /
+          pathType: Prefix
+    asserts:
+      - failedTemplate:
+          errorMessage: 'ingressInternal.realtime.paths contains "/" while realtime shares the app host "sim-internal.local": that rule would send every app request to the realtime service. Use the path /socket.io (the default), or set ingressInternal.realtime.host to a separate hostname.'

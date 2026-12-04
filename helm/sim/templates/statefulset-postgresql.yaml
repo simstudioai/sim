@@ -187,8 +187,7 @@ spec:
   volumeClaimTemplates:
     - metadata:
         name: postgresql-data
-        labels:
-          {{- include "sim.postgresql.labels" . | nindent 10 }}
+        {{- include "sim.volumeClaimTemplateLabels" (dict "root" . "name" (printf "%s-postgresql" (include "sim.fullname" .)) "claim" "postgresql-data" "selectorLabels" (include "sim.postgresql.selectorLabels" .)) | nindent 8 }}
       spec:
         {{- if .Values.postgresql.persistence.storageClass }}
         {{- if (eq "-" .Values.postgresql.persistence.storageClass) }}

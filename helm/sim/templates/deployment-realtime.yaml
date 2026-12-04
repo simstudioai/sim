@@ -75,33 +75,14 @@ spec:
               value: "service.name=sim-realtime,service.version={{ .Chart.AppVersion }},deployment.environment={{ $nodeEnv }}"
             {{- end }}
             {{- /*
-              Inline realtime.envDefaults, skipping keys explicitly set in realtime.env
-              OR app.env (K8s `env` overrides `envFrom`, so an inline default would
-              otherwise mask a Secret-bound value). The chart-managed Secret is shared
-              between app and realtime via envFrom, so a key set in app.env (e.g.
-              NEXT_PUBLIC_APP_URL=https://prod.example.com) lands on the realtime pod
-              too — inlining the localhost envDefault here would mask it.
+              realtime.envDefaults, skipping any key a Secret-bound source supplies (see
+              sim.envDefaultsEntries). The app Secret is shared with the app pod, so a key set
+              in app.env masks the default here too.
             */}}
             {{- $rtEnv := .Values.realtime.env | default dict }}
             {{- $appEnv := .Values.app.env | default dict }}
-            {{- $useExistingSecret := and .Values.app.secrets.existingSecret.enabled (not .Values.externalSecrets.enabled) }}
-            {{- /*
-              Skip envDefaults entirely in existingSecret mode — same rationale as
-              deployment-app.yaml: the pre-existing Secret is the source of truth,
-              and inlining localhost defaults would shadow URL keys (BETTER_AUTH_URL,
-              ALLOWED_ORIGINS, NEXT_PUBLIC_APP_URL, etc.) stored in the Secret.
-            */}}
-            {{- if not $useExistingSecret }}
-            {{- range $key, $value := .Values.realtime.envDefaults | default dict }}
-            {{- $rtOverride := index $rtEnv $key }}
-            {{- $appOverride := index $appEnv $key }}
-            {{- $hasRt := and $rtOverride (ne (toString $rtOverride) "") (ne (toString $rtOverride) "<nil>") }}
-            {{- $hasApp := and $appOverride (ne (toString $appOverride) "") (ne (toString $appOverride) "<nil>") }}
-            {{- if and (ne (toString $value) "") (ne (toString $value) "<nil>") (not $hasRt) (not $hasApp) }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
-            {{- end }}
-            {{- end }}
+            {{- with include "sim.envDefaultsEntries" (dict "root" . "component" "realtime") | trim }}
+            {{- . | nindent 12 }}
             {{- end }}
             {{- /*
               In existingSecret mode the chart-managed Secret is not rendered, so
@@ -135,6 +116,10 @@ spec:
             {{- end }}
             {{- with .Values.extraEnvVars }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- /* Last, so $(NEXT_PUBLIC_APP_URL) expands whichever entry above defines it. */}}
+            {{- with include "sim.betterAuthUrlEntry" (dict "root" . "component" "realtime") | trim }}
+            {{- . | nindent 12 }}
             {{- end }}
           envFrom:
             # Bundled Redis URL. Listed FIRST so any operator-supplied REDIS_URL

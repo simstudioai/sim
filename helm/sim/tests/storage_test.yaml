@@ -1,0 +1,184 @@
+suite: upload storage — several app replicas need object storage
+release:
+  name: t
+  namespace: sim
+defaults: &defaults
+  app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.INTERNAL_API_SECRET: x
+  app.env.CRON_SECRET: x
+  postgresql.auth.password: xxxxxxxx
+tests:
+  - it: refuses a multi-replica install that stores uploads on the pod
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.replicaCount: 2
+    asserts:
+      - failedTemplate:
+          errorMessage: "More than one app replica (app.replicaCount > 1 or autoscaling.enabled) with uploads stored on each pod's own filesystem: no object storage is configured. Fix it one of three ways: (1) configure object storage in app.env, e.g. STORAGE_PROVIDER=s3 with AWS_REGION + S3_BUCKET_NAME, STORAGE_PROVIDER=azure with AZURE_STORAGE_CONTAINER_NAME + AZURE_CONNECTION_STRING (or AZURE_ACCOUNT_NAME + AZURE_ACCOUNT_KEY), or STORAGE_PROVIDER=gcs with GCS_BUCKET_NAME; (2) mount a shared (ReadWriteMany) volume at /app/apps/sim/uploads via app.extraVolumes and app.extraVolumeMounts; or (3) set app.storage.allowLocalWithReplicas=true to accept that uploads stay on the pod that received them and are lost when it restarts."
+
+  - it: refuses an autoscaled install that stores uploads on the pod
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      autoscaling.enabled: true
+    asserts:
+      - failedTemplate: {}
+
+  # Argo CD renders with helm template, which always reports an install, so an upgrade-only pass
+  # would fail every sync anyway: install and upgrade behave the same.
+  - it: refuses an upgrade the same way
+    template: deployment-app.yaml
+    release:
+      upgrade: true
+    set:
+      <<: *defaults
+      app.replicaCount: 2
+    asserts:
+      - failedTemplate: {}
+
+  - it: accepts local storage with several replicas when the operator opts in
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.replicaCount: 2
+      app.storage.allowLocalWithReplicas: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts a single replica on local storage
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts S3 configured in app.env
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.replicaCount: 2
+      app.env.AWS_REGION: us-east-1
+      app.env.S3_BUCKET_NAME: sim-files
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses S3 without the region it needs
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.replicaCount: 2
+      app.env.S3_BUCKET_NAME: sim-files
+    asserts:
+      - failedTemplate: {}
+
+  - it: accepts Azure Blob configured in app.envDefaults
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.replicaCount: 2
+      app.envDefaults.AZURE_STORAGE_CONTAINER_NAME: files
+      app.envDefaults.AZURE_ACCOUNT_NAME: simfiles
+      app.env.AZURE_ACCOUNT_KEY: key
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses Azure Blob with an account name but no key or connection string
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.replicaCount: 2
+      app.env.AZURE_STORAGE_CONTAINER_NAME: files
+      app.env.AZURE_ACCOUNT_NAME: simfiles
+    asserts:
+      - failedTemplate: {}
+
+  - it: accepts GCS configured through extraEnvVars
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.replicaCount: 2
+      extraEnvVars:
+        - name: GCS_BUCKET_NAME
+          valueFrom:
+            configMapKeyRef: { name: storage, key: bucket }
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts storage keys mapped under External Secrets
+    template: deployment-app.yaml
+    set:
+      app.replicaCount: 2
+      externalSecrets.enabled: true
+      externalSecrets.secretStoreRef.name: store
+      externalSecrets.remoteRefs.app.BETTER_AUTH_SECRET: a
+      externalSecrets.remoteRefs.app.ENCRYPTION_KEY: b
+      externalSecrets.remoteRefs.app.INTERNAL_API_SECRET: c
+      externalSecrets.remoteRefs.app.CRON_SECRET: d
+      externalSecrets.remoteRefs.app.GCS_BUCKET_NAME: e
+      externalSecrets.remoteRefs.postgresql.password: f
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts an explicit non-local STORAGE_PROVIDER
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.replicaCount: 2
+      app.env.STORAGE_PROVIDER: s3
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses STORAGE_PROVIDER=local even with an object store configured
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.replicaCount: 2
+      app.env.STORAGE_PROVIDER: local
+      app.env.AWS_REGION: us-east-1
+      app.env.S3_BUCKET_NAME: sim-files
+    asserts:
+      - failedTemplate: {}
+
+  - it: trusts a pre-created app Secret it cannot read
+    template: deployment-app.yaml
+    set:
+      app.replicaCount: 2
+      app.secrets.existingSecret.enabled: true
+      app.secrets.existingSecret.name: my-secret
+      postgresql.auth.password: xxxxxxxx
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts a volume mounted at the uploads directory
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.replicaCount: 2
+      app.extraVolumes:
+        - name: uploads
+          persistentVolumeClaim: { claimName: sim-uploads }
+      app.extraVolumeMounts:
+        - name: uploads
+          mountPath: /app/apps/sim/uploads
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: warns in NOTES when uploads stay on the pod
+    template: NOTES.txt
+    set:
+      <<: *defaults
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: no object storage is configured"
+
+  - it: does not warn in NOTES once object storage is configured
+    template: NOTES.txt
+    set:
+      <<: *defaults
+      app.env.AWS_REGION: us-east-1
+      app.env.S3_BUCKET_NAME: sim-files
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "no object storage"

@@ -165,7 +165,7 @@ jobs:
     name: install
     needs: chart
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 25
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -192,6 +192,28 @@ jobs:
       - name: Run helm test
         run: helm test sim --namespace sim --timeout 5m
 
+      # Kubernetes refuses any change to a StatefulSet's volumeClaimTemplates, so
+      # a label that moves with the chart version there breaks every upgrade of
+      # the bundled Postgres while fresh installs keep passing. Install the newest
+      # published chart in its own namespace, then upgrade it to this checkout
+      # with the same values.
+      - name: Upgrade from the published chart
+        run: |
+          set -euo pipefail
+          chart=oci://ghcr.io/simstudioai/charts/sim
+          previous=$(helm show chart "$chart" | awk '/^version:/ {print $2}')
+          echo "Installing published chart ${previous}, then upgrading to this checkout"
+          helm install sim-upgrade "$chart" --version "$previous" \
+            --namespace sim-upgrade --create-namespace \
+            --values helm/sim/ci/default-values.yaml \
+            --values helm/sim/ci/kind-overlay.yaml \
+            --wait --timeout 10m
+          helm upgrade sim-upgrade helm/sim \
+            --namespace sim-upgrade \
+            --values helm/sim/ci/default-values.yaml \
+            --values helm/sim/ci/kind-overlay.yaml \
+            --wait --timeout 10m
+
       # After the test, so it also explains a failed probe, not only a failed
       # install. A failed test pod is kept (the hook deletes it only on success),
       # so its log says which URL refused.
@@ -205,6 +227,8 @@ jobs:
           kubectl -n sim logs deploy/sim-app --tail=80 || true
           kubectl -n sim logs deploy/sim-realtime --tail=80 || true
           kubectl -n sim logs sim-test-connection || true
+          kubectl -n sim-upgrade get pods -o wide || true
+          kubectl -n sim-upgrade get events --sort-by=.lastTimestamp | tail -20 || true
 
   # Resolved once and shared, so the two publish paths cannot package the same
   # immutable chart version with different appVersions -- they run in parallel,
@@ -296,7 +320,7 @@ jobs:
 
       # Derives appVersion rather than checking it, so the published chart cannot
       # be pinned to an older Sim than the release it ships with. The committed
-      # value is kept current too, but nothing depends on a human remembering.
+      # value is not kept current; only this step sets the one that ships.
       - name: Sync chart appVersion to the release
         env:
           APP_VERSION: ${{ needs.release-version.outputs.version }}
@@ -491,7 +515,7 @@ jobs:
 
       # Derives appVersion rather than checking it, so the published chart cannot
       # be pinned to an older Sim than the release it ships with. The committed
-      # value is kept current too, but nothing depends on a human remembering.
+      # value is not kept current; only this step sets the one that ships.
       - name: Sync chart appVersion to the release
         if: steps.pages.outputs.exists == 'true'
         env:
