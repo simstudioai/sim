@@ -3,13 +3,13 @@
  */
 
 import { act } from 'react'
+import { flushMacrotask } from '@sim/testing/helpers/async'
 import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
 import { nextNavigationMock, nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
 import { workflowRegistryStoreMock } from '@sim/testing/mocks/workflow-registry-store.mock'
-import { sleep } from '@sim/utils/helpers'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -52,10 +52,7 @@ function render(client: QueryClient, workspaceId: string) {
 
 async function flush() {
   await act(async () => {
-    for (let i = 0; i < 10; i++) {
-      await Promise.resolve()
-      await sleep(1)
-    }
+    for (let i = 0; i < 10; i++) await flushMacrotask()
   })
 }
 
