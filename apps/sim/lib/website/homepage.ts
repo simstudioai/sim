@@ -57,6 +57,36 @@ interface WebsiteHomepage {
   body: string
   /** The website's page policy; Markdown is not rendered as a page and carries none. */
   contentSecurityPolicy: string | null
+  /** The website's indexing directives (`X-Robots-Tag`), when they are all known directives. */
+  robotsTag: string | null
+}
+
+/** Indexing directives that may be passed on; anything else drops the whole header. */
+const ROBOTS_DIRECTIVES = new Set([
+  'all',
+  'index',
+  'follow',
+  'noindex',
+  'nofollow',
+  'none',
+  'noarchive',
+  'nosnippet',
+  'noimageindex',
+  'notranslate',
+])
+const ROBOTS_LIMIT_DIRECTIVE = /^max-(?:snippet|image-preview|video-preview):[a-z0-9-]+$/
+
+/**
+ * The website's `X-Robots-Tag` when every directive in it is a known one, so its indexing choice
+ * (e.g. `noindex` on a non-indexable build) holds at `/` too without passing anything else on.
+ */
+function readRobotsTag(value: string | null): string | null {
+  if (!value) return null
+  const directives = value.split(',').map((directive) => directive.trim().toLowerCase())
+  const known = directives.every(
+    (directive) => ROBOTS_DIRECTIVES.has(directive) || ROBOTS_LIMIT_DIRECTIVE.test(directive)
+  )
+  return known ? directives.join(', ') : null
 }
 
 /**
@@ -203,7 +233,12 @@ export async function fetchWebsiteHomepage(
   }
   if (body.byteLength === 0) return { ok: false, reason: 'empty' }
 
-  return { ok: true, body: body.toString('utf8'), contentSecurityPolicy }
+  return {
+    ok: true,
+    body: body.toString('utf8'),
+    contentSecurityPolicy,
+    robotsTag: readRobotsTag(response.headers.get('x-robots-tag')),
+  }
 }
 
 class HomepageFetchError extends Error {
@@ -250,6 +285,7 @@ const homepageCache = new LRUCache<string, CachedHomepage, HomepageCacheContext>
     return {
       body: result.body,
       contentSecurityPolicy: result.contentSecurityPolicy,
+      robotsTag: result.robotsTag,
       fetchedAt: Date.now(),
     }
   },
@@ -295,5 +331,6 @@ export async function getWebsiteHomepage(
     ...(refreshFailure ? { refreshFailure } : {}),
     body: cached.body,
     contentSecurityPolicy: cached.contentSecurityPolicy,
+    robotsTag: cached.robotsTag,
   }
 }

@@ -299,6 +299,34 @@ describe('GET /', () => {
     expect(upstream.requests.map((request) => request.url)).toEqual(['/'])
   })
 
+  it('keeps the website noindex on both the HTML page and the Markdown copy', async () => {
+    await hostedWebsite((response, request) => {
+      if (request.url === '/index.md') {
+        response.writeHead(200, {
+          'Content-Type': 'text/markdown; charset=utf-8',
+          'X-Robots-Tag': 'noindex',
+        })
+        response.end(MARKDOWN)
+      } else {
+        response.writeHead(200, {
+          'Content-Type': 'text/html',
+          'Content-Security-Policy': POLICY,
+          'X-Robots-Tag': 'noindex',
+        })
+        response.end(PAGE)
+      }
+    })
+
+    expect((await visit()).headers.get('x-robots-tag')).toBe('noindex')
+    expect((await visit('GET', 'text/markdown')).headers.get('x-robots-tag')).toBe('noindex')
+  })
+
+  it('leaves an indexable website page indexable at /', async () => {
+    await hostedWebsite((response, request) => website(request, response))
+    expect((await visit()).headers.get('x-robots-tag')).toBeNull()
+    expect((await visit('GET', 'text/markdown')).headers.get('x-robots-tag')).toBeNull()
+  })
+
   it('falls back to the HTML page when the website has no Markdown copy', async () => {
     await hostedWebsite((response, request) => {
       if (request.url === '/index.md') {

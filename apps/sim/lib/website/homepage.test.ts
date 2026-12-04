@@ -59,7 +59,7 @@ describe('fetchWebsiteHomepage', () => {
 
     const result = await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)
 
-    expect(result).toEqual({ ok: true, body: PAGE, contentSecurityPolicy: POLICY })
+    expect(result).toEqual({ ok: true, body: PAGE, contentSecurityPolicy: POLICY, robotsTag: null })
     expect(upstream.requests).toHaveLength(1)
     expect(upstream.requests[0].url).toBe('/')
   })
@@ -87,6 +87,31 @@ describe('fetchWebsiteHomepage', () => {
       contentSecurityPolicy: policy,
     })
   })
+
+  it.each([
+    ['noindex', 'noindex'],
+    ['noindex, nofollow', 'noindex, nofollow'],
+    ['NoIndex,max-snippet:-1', 'noindex, max-snippet:-1'],
+    ['noindex, unavailable_after: 2027-01-01', null],
+    ['googlebot: noindex', null],
+    ['noindex\nSet-Cookie: x=1', null],
+  ])(
+    'passes on the website indexing directives only when all are known: %j',
+    async (tag, expected) => {
+      const upstream = await startUpstream((response) => {
+        response.writeHead(200, {
+          'Content-Type': 'text/html',
+          'Content-Security-Policy': POLICY,
+          'X-Robots-Tag': tag.replace('\n', ' '),
+        })
+        response.end(PAGE)
+      })
+      expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toMatchObject({
+        ok: true,
+        robotsTag: expected,
+      })
+    }
+  )
 
   it('refuses a page without its own page policy', async () => {
     const upstream = await startUpstream((response) => {

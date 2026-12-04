@@ -76,6 +76,7 @@ export const GET = withRouteHandler(
             ...HOMEPAGE_HEADERS,
             'Content-Type': 'text/markdown; charset=utf-8',
             Link: `<${SIM_SITE_URL}/>; rel="canonical"`,
+            ...(markdown.robotsTag ? { 'X-Robots-Tag': markdown.robotsTag } : {}),
           },
         })
       }
@@ -104,6 +105,7 @@ export const GET = withRouteHandler(
         ...HOMEPAGE_HEADERS,
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Security-Policy': homepage.contentSecurityPolicy ?? FALLBACK_POLICY,
+        ...(homepage.robotsTag ? { 'X-Robots-Tag': homepage.robotsTag } : {}),
       },
     })
   },
