@@ -299,6 +299,12 @@ interface BlockConfig {
   }
   operations?: BlockOperation[]
   /**
+   * Source text of `tools.access` entries and `operation` options this scanner cannot read as
+   * string literals. They drop out of the page silently, so an integration block with any fails
+   * generation (`writeIntegrationsJson`).
+   */
+  unreadableActions?: string[]
+  /**
    * Param names the block itself supplies — via a `subBlocks` field (id or
    * `canonicalParamId`) or via its `tools.config.params` mapper.
    *
@@ -1316,7 +1322,10 @@ export function extractBlockSuppliedParamIds(
  * Parses the subBlocks array using brace/bracket counting to safely traverse
  * the nested structure without eval or a full AST parser.
  */
-function extractOperationsFromContent(blockContent: string): BlockOperation[] {
+function extractOperationsFromContent(
+  blockContent: string,
+  unreadable: string[] = []
+): BlockOperation[] {
   const subBlocksMatch = /subBlocks\s*:\s*\[/.exec(blockContent)
   if (!subBlocksMatch) return []
 
@@ -1335,12 +1344,20 @@ function extractOperationsFromContent(blockContent: string): BlockOperation[] {
 
       if (/\bid\s*:\s*['"]operation['"]/.test(objContent)) {
         const optionsMatch = /options\s*:\s*\[/.exec(objContent)
-        if (!optionsMatch) return []
+        if (!optionsMatch) {
+          const options = /\boptions\s*:\s*([^\n]*)/.exec(objContent)?.[1]
+          if (options) unreadable.push(`operation options: ${options.trim()}`)
+          return []
+        }
 
         const optArrayStart = optionsMatch.index + optionsMatch[0].length - 1
         const optArrayEnd = findMatchingClose(objContent, optArrayStart, '[', ']')
         if (optArrayEnd === -1) return []
         const optionsContent = objContent.substring(optArrayStart + 1, optArrayEnd - 1)
+        const nonObjectOptions = stripSourceComments(optionsContent)
+          .replace(/\{[^{}]*\}/g, '')
+          .replace(/[\s,]/g, '')
+        if (nonObjectOptions) unreadable.push(`operation options: ${nonObjectOptions}`)
 
         const pairs: BlockOperation[] = []
         const optionObjectRegex = /\{[^{}]*\}/g
@@ -1349,6 +1366,7 @@ function extractOperationsFromContent(blockContent: string): BlockOperation[] {
           const optObj = m[0]
           const labelMatch = /label\s*:\s*['"]([^'"]+)['"]/.exec(optObj)
           const idMatch = /\bid\s*:\s*['"]([^'"]+)['"]/.exec(optObj)
+          if (!idMatch) unreadable.push(`operation option: ${optObj.replace(/\s+/g, ' ')}`)
           if (labelMatch) {
             const group = extractStringPropertyFromContent(optObj, 'group')
             pairs.push({
@@ -2058,6 +2076,15 @@ async function writeIntegrationsJson(iconMapping: Record<string, IconRef>): Prom
         // `isIntegrationBlock` is the single source of truth for "is integration".
         if (!isIntegrationBlock(config)) continue
 
+        if (config.unreadableActions?.length) {
+          throw new Error(
+            `Block "${blockType}" has actions the docs generator cannot read, so they would be ` +
+              `missing from its page:\n  ${config.unreadableActions.join('\n  ')}\n` +
+              'Write each `tools.access` entry and `operation` option id as a string literal ' +
+              '(a spread of a same-file `const` array of string literals also works).'
+          )
+        }
+
         // Every tools-category block MUST declare an `integrationType` from the canonical
         // 16-value enum (apps/sim/blocks/types.ts). Fail loudly so the catalog never
         // ships a tool without a category bucket.
@@ -2455,7 +2482,11 @@ function extractBlockConfigFromContent(
       : inheritsOutputs
         ? { ...baseConfig?.outputs, ...ownOutputs }
         : ownOutputs
-    const toolsAccess = extractToolsAccessFromContent(blockContent)
+    const { ids: toolsAccess, unreadable: unreadableAccess } = extractToolsAccessFromContent(
+      blockContent,
+      fileContent
+    )
+    let unreadableActions = unreadableAccess
 
     /** Versioned mapped spreads retain their base tools alongside explicit additions. */
     let finalToolsAccess = toolsAccess
@@ -2466,6 +2497,9 @@ function extractBlockConfigFromContent(
         /access\s*:\s*(?:\[\s*\.\.\.)?\(\s*\w+Block\.tools\?\.access\s*\|\|\s*\[\]\s*\)\.map\s*\(\s*\(\s*\w+\s*\)\s*=>\s*`\$\{\s*\w+\s*\}_v(\d+)`\s*\)/
       )
       if (mapMatch) {
+        unreadableActions = unreadableActions.filter(
+          (entry) => !entry.includes('Block.tools?.access')
+        )
         const versionSuffix = `_v${mapMatch[1]}`
         finalToolsAccess = [
           ...baseConfig.tools.access.map((tool) => `${tool}${versionSuffix}`),
@@ -2482,7 +2516,10 @@ function extractBlockConfigFromContent(
       }
     }
 
-    const ownOperations = extractOperationsFromContent(blockContent)
+    const ownOperations = extractOperationsFromContent(blockContent, unreadableActions)
+    if (finalToolsAccess.length === 0 || ownOperations.length === 0) {
+      unreadableActions = [...unreadableActions, ...(baseConfig?.unreadableActions ?? [])]
+    }
     const baseOperations = baseConfig?.operations ?? []
     const operations =
       ownOperations.length > 0
@@ -2579,6 +2616,7 @@ function extractBlockConfigFromContent(
         access: finalToolsAccess.length > 0 ? finalToolsAccess : baseConfig?.tools?.access || [],
       },
       operations,
+      unreadableActions,
       userSettableParamIds,
       triggerIds: triggerIds.length > 0 ? triggerIds : (baseConfig as any)?.triggerIds || [],
       docsLink,
@@ -2876,20 +2914,47 @@ function extractOmittedOutputs<T>(
   return outputs
 }
 
-function extractToolsAccessFromContent(content: string): string[] {
+/** The elements of a top-level `const NAME = ['a', 'b'] as const` in the file, or null. */
+function resolveConstStringArray(fileContent: string, name: string): string[] | null {
+  const source = ts.createSourceFile('block.ts', fileContent, ts.ScriptTarget.Latest, true)
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue
+    for (const declaration of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name) || declaration.name.text !== name) continue
+      if (!declaration.initializer) return null
+      const array = unwrapExpression(declaration.initializer).expression
+      if (!ts.isArrayLiteralExpression(array)) return null
+      const ids = array.elements.flatMap((element) =>
+        ts.isStringLiteral(element) ? [element.text] : []
+      )
+      return ids.length === array.elements.length ? ids : null
+    }
+  }
+  return null
+}
+
+/**
+ * Reads `tools.access` from source. Entries are string literals, or a spread of a same-file
+ * `const` array of string literals; anything else lands in `unreadable`.
+ */
+function extractToolsAccessFromContent(
+  content: string,
+  fileContent?: string
+): { ids: string[]; unreadable: string[] } {
+  const none = { ids: [], unreadable: [] }
   const toolsMatch = /\btools\s*:\s*\{/.exec(content)
-  if (!toolsMatch) return []
+  if (!toolsMatch) return none
 
   const toolsStart = toolsMatch.index + toolsMatch[0].lastIndexOf('{')
   const toolsEnd = findMatchingClose(content, toolsStart)
-  if (toolsEnd === -1) return []
+  if (toolsEnd === -1) return none
 
   const toolsContent = content.substring(toolsStart, toolsEnd)
   const accessMatch = /access\s*:\s*\[/.exec(toolsContent)
-  if (!accessMatch) return []
+  if (!accessMatch) return none
   const start = accessMatch.index + accessMatch[0].lastIndexOf('[')
   const end = findMatchingClose(toolsContent, start, '[', ']')
-  if (end === -1) return []
+  if (end === -1) return none
   const source = ts.createSourceFile(
     'tool-access.ts',
     `const access = ${toolsContent.slice(start, end)}`,
@@ -2897,10 +2962,24 @@ function extractToolsAccessFromContent(content: string): string[] {
     true
   )
   const statement = source.statements[0]
-  if (!statement || !ts.isVariableStatement(statement)) return []
+  if (!statement || !ts.isVariableStatement(statement)) return none
   const array = statement.declarationList.declarations[0]?.initializer
-  if (!array || !ts.isArrayLiteralExpression(array)) return []
-  return array.elements.flatMap((element) => (ts.isStringLiteral(element) ? [element.text] : []))
+  if (!array || !ts.isArrayLiteralExpression(array)) return none
+  const ids: string[] = []
+  const unreadable: string[] = []
+  for (const element of array.elements) {
+    if (ts.isStringLiteral(element)) {
+      ids.push(element.text)
+      continue
+    }
+    const spread =
+      ts.isSpreadElement(element) && ts.isIdentifier(element.expression) && fileContent
+        ? resolveConstStringArray(fileContent, element.expression.text)
+        : null
+    if (spread) ids.push(...spread)
+    else unreadable.push(`tools.access: ${element.getText(source)}`)
+  }
+  return { ids, unreadable }
 }
 
 /**
