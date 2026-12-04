@@ -953,7 +953,7 @@ export function getModelPageTitle(provider: CatalogProvider, model: CatalogModel
 /** Model meta description; long model names drop the trailing Sim sentence. */
 export function getModelPageDescription(provider: CatalogProvider, model: CatalogModel): string {
   const lead = hasPublishedPricing(model.pricing)
-    ? `${model.displayName} by ${provider.name}: API pricing per 1M tokens, cached input cost, context window, and capabilities.`
+    ? `${model.displayName} by ${provider.name}: API pricing per 1M tokens, ${model.pricing.cachedInput !== undefined ? 'cached input cost, ' : ''}context window, and capabilities.`
     : `${model.displayName} by ${provider.name}: context window, max output, and capabilities.`
   return fitWithinLength([`${lead} Use it in Sim's AI agents.`, lead], 155)
 }
