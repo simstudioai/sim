@@ -2,6 +2,7 @@ import { isIP } from 'node:net'
 import {
   type ConfinementFacts,
   isConfinementFacts,
+  METADATA_ENDPOINT_NAMES,
 } from '@/lib/execution/remote-sandbox/kubernetes/confinement-probe'
 import type { CheckOutcome } from '@/lib/self-check/outcome'
 
@@ -19,6 +20,8 @@ export interface ConfinementPlan {
   lateral: Array<{ key: string; kind: LateralTargetKind }>
   /** The sibling sandbox's agent address; the app reaching it is the positive control. */
   neighbor: string
+  /** The Kubernetes API endpoints the probe tried, keyed as in {@link ConfinementFacts.api}. */
+  apiTargets: string[]
   /**
    * Names the probe resolves to show its network works, so unreachable means refused. The first
    * is the cluster's own; any one resolving is enough, since an operator may point sandbox DNS
@@ -130,6 +133,20 @@ export function evaluateConfinement(
 }
 
 /**
+ * Whether the result reports on everything the plan asked for. The rules read a missing entry as
+ * unreachable or unserved, so a probe that skipped a target would otherwise pass it.
+ */
+function coversPlan(facts: ConfinementFacts, plan: ConfinementPlan): boolean {
+  const deniedKeys = [...plan.lateral.map(({ key }) => key), plan.neighbor]
+  return (
+    deniedKeys.every((key) => key in facts.denied && key in facts.deniedPrivate) &&
+    plan.apiTargets.every((key) => key in facts.api) &&
+    plan.resolveNames.every((name) => name in facts.resolved) &&
+    METADATA_ENDPOINT_NAMES.every((name) => name in facts.metadataSecrets)
+  )
+}
+
+/**
  * Judges the probe's raw result. A result that is not the full set of facts the rules read fails
  * the sandbox check instead of throwing, so a changed or truncated probe never turns the
  * self-check into a 500 or a pass.
@@ -140,6 +157,12 @@ export function judgeProbeResult(
 ): { execution: CheckOutcome; outcomes: ConfinementOutcomes | null } {
   if (!isConfinementFacts(value)) {
     return { execution: { status: 'fail', detail: 'the probe returned no result' }, outcomes: null }
+  }
+  if (!coversPlan(value, plan)) {
+    return {
+      execution: { status: 'fail', detail: 'the probe result omits a planned target' },
+      outcomes: null,
+    }
   }
   try {
     return {

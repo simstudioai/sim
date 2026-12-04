@@ -95,6 +95,17 @@ tests:
             app.kubernetes.io/instance: t
             simstudio.ai/component-group: helm-test
 
+  - it: keeps both test pods after a pass so helm test --logs can read them, replacing them on the next run
+    templates:
+      - tests/test-connection.yaml
+      - tests/test-self-check.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - equal:
+          path: 'metadata.annotations["helm.sh/hook-delete-policy"]'
+          value: before-hook-creation
+
   - it: reads CRON_SECRET from the app Secret, optional so a Secret without it skips instead of failing to start
     template: tests/test-self-check.yaml
     set:

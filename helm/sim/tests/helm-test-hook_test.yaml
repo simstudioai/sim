@@ -21,7 +21,7 @@ tests:
           value: test
       - equal:
           path: 'metadata.annotations["helm.sh/hook-delete-policy"]'
-          value: before-hook-creation,hook-succeeded
+          value: before-hook-creation
       - equal:
           path: spec.restartPolicy
           value: Never

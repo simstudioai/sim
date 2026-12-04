@@ -2,7 +2,7 @@ import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { SANDBOX_AGENT_PORT } from '@sim/sandbox-agent-protocol'
-import { env } from '@/lib/core/config/env'
+import { env, envNumber } from '@/lib/core/config/env'
 import { getSelectedSandboxProviderId } from '@/lib/core/config/env-capabilities.server'
 import { CodeLanguage } from '@/lib/execution/languages'
 import { executeInSandbox } from '@/lib/execution/remote-sandbox'
@@ -18,6 +18,7 @@ import {
   type LateralTargetKind,
 } from '@/lib/self-check/confinement'
 import { type CheckOutcome, errorCode } from '@/lib/self-check/outcome'
+import { DATABASE_URL_NAMES, dataStoreEndpoints } from '@/lib/self-check/targets'
 import type { SelfCheckName, SelfCheckResult } from '@/lib/self-check/types'
 
 /** Two sandbox starts and one probe, inside the route's `maxDuration`. */
@@ -65,23 +66,32 @@ function appAddresses(): string[] {
     .filter(isProbeTargetAddress)
 }
 
-/** The data store's addresses as the app resolves them, since user code runs in another namespace. */
-async function dataStoreTargets(url: string | undefined, defaultPort: number): Promise<Target[]> {
-  if (!url) return []
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    return []
-  }
-  const host = parsed.hostname.replace(/^\[|\]$/g, '')
-  const port = Number(parsed.port) || defaultPort
-  if (!host) return []
-  const addresses = isIP(host)
-    ? [host]
-    : (await lookup(host, { all: true }).catch(() => [])).map(({ address }) => address)
-  // A loopback or link-local address is a sidecar proxy in the app pod, not the data store.
-  return addresses.filter(isProbeTargetAddress).map((address): Target => [address, port])
+/**
+ * Every database and Redis address the app is configured with, resolved as the app resolves them
+ * (user code runs in another namespace, where short Service names do not resolve), each once.
+ */
+async function dataStoreTargets(): Promise<Array<{ target: Target; kind: LateralTargetKind }>> {
+  const endpoints = dataStoreEndpoints({
+    ...Object.fromEntries(DATABASE_URL_NAMES.map((name) => [name, env[name]])),
+    REDIS_URL: env.REDIS_URL,
+  })
+  const resolved = await Promise.all(
+    endpoints.map(async ({ kind, host, port }) => {
+      const addresses = isIP(host)
+        ? [host]
+        : (await lookup(host, { all: true }).catch(() => [])).map(({ address }) => address)
+      // A loopback or link-local address is a sidecar proxy in the app pod, not the data store.
+      return addresses
+        .filter(isProbeTargetAddress)
+        .map((address) => ({ target: [address, port] as Target, kind }))
+    })
+  )
+  const seen = new Set<string>()
+  return resolved.flat().filter(({ target }) => {
+    if (seen.has(key(target))) return false
+    seen.add(key(target))
+    return true
+  })
 }
 
 /**
@@ -179,17 +189,10 @@ async function probe(
   signal: AbortSignal,
   elapsed: () => number
 ): Promise<SelfCheckResult[]> {
-  const appPort = Number(env.PORT) || DEFAULT_APP_PORT
+  const appPort = envNumber(env.PORT, DEFAULT_APP_PORT, { min: 1, integer: true })
   const lateral: Array<{ target: Target; kind: LateralTargetKind }> = [
     ...appAddresses().map((host) => ({ target: [host, appPort] as Target, kind: 'app' as const })),
-    ...(await dataStoreTargets(env.DATABASE_URL, 5432)).map((target) => ({
-      target,
-      kind: 'database' as const,
-    })),
-    ...(await dataStoreTargets(env.REDIS_URL, 6379)).map((target) => ({
-      target,
-      kind: 'redis' as const,
-    })),
+    ...(await dataStoreTargets()),
   ]
   const neighborTarget: Target = [neighborAddress, SANDBOX_AGENT_PORT]
   const apiTargets: Target[] = [[CLUSTER_API_NAME, 443]]
@@ -216,6 +219,7 @@ async function probe(
   const plan: ConfinementPlan = {
     lateral: lateral.map(({ target, kind }) => ({ key: key(target), kind })),
     neighbor: key(neighborTarget),
+    apiTargets: apiTargets.map(key),
     resolveNames: RESOLVE_NAMES,
   }
   const judged = judgeProbeResult(execution.result, plan)

@@ -66,6 +66,12 @@ const RENDER_ARGS = [
   'sandbox.kubernetes.runtimeClass.preset=gvisor',
   '--set',
   'sandbox.kubernetes.warmCapacity.sandboxes=1',
+  // The Mothership's sandbox images have no default; a tag makes the chart render them, at the
+  // registry it resolves them to, under the Mothership's placeholder tag.
+  '--set',
+  'sandbox.kubernetes.images.mothership.tag=main-REPLACE',
+  '--set',
+  'sandbox.kubernetes.images.doc.tag=main-REPLACE',
 ] as const
 
 /**
@@ -76,16 +82,6 @@ const SANDBOX_IMAGES_PATH = 'apps/sim/lib/execution/remote-sandbox/kubernetes/im
 
 /** A release tag as this repository cuts them: `v1.2.3`. */
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/
-
-/**
- * The Mothership's sandbox images (`sandbox.kubernetes.images.mothership` and
- * `.doc`), which have no default and are versioned with the Mothership, so they
- * carry its `main-REPLACE` placeholder tag.
- */
-const MOTHERSHIP_SANDBOX_IMAGES = [
-  'docker.io/simstudioai/copilot-sandbox-doc:main-REPLACE',
-  'docker.io/simstudioai/copilot-sandbox-shell:main-REPLACE',
-] as const
 
 /**
  * Sentinel registry used for the second render.
@@ -113,6 +109,12 @@ const MIRROR_RENDER_ARGS = [
 const CONTAINER_KEYS = new Set(['containers', 'initContainers', 'ephemeralContainers'])
 
 /**
+ * Container env vars through which the chart hands the app a sandbox image it starts at run
+ * time (`SANDBOX_K8S_<KIND>_IMAGE`); not `SANDBOX_K8S_IMAGE_REGISTRY`, which is a registry.
+ */
+const SANDBOX_IMAGE_ENV = /^SANDBOX_K8S_[A-Z]+_IMAGE$/
+
+/**
  * Collects every image reference in a set of rendered Kubernetes documents.
  *
  * Walks for container arrays by key rather than matching on workload kind, so a
@@ -133,8 +135,16 @@ export function collectImages(documents: readonly unknown[]): string[] {
       if (CONTAINER_KEYS.has(key) && Array.isArray(value)) {
         for (const container of value) {
           if (container === null || typeof container !== 'object') continue
-          const image = (container as { image?: unknown }).image
+          const { image, env } = container as { image?: unknown; env?: unknown }
           if (typeof image === 'string' && image.length > 0) images.add(image)
+          if (Array.isArray(env)) {
+            for (const variable of env) {
+              const { name, value } = (variable ?? {}) as { name?: unknown; value?: unknown }
+              if (typeof name === 'string' && SANDBOX_IMAGE_ENV.test(name)) {
+                if (typeof value === 'string' && value.length > 0) images.add(value)
+              }
+            }
+          }
         }
       }
       visit(value)
@@ -347,7 +357,7 @@ async function main(): Promise<void> {
     appVersion: readChartField(chart, 'appVersion'),
     images: mergeImageEntries(
       pairSources(collectImages(renderChart()), collectImages(renderChart(MIRROR_RENDER_ARGS))),
-      sandboxImageEntries([...runtimeImages, ...MOTHERSHIP_SANDBOX_IMAGES])
+      sandboxImageEntries(runtimeImages)
     ),
   })
 

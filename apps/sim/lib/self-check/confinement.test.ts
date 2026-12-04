@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { ConfinementFacts } from '@/lib/execution/remote-sandbox/kubernetes/confinement-probe'
+import {
+  type ConfinementFacts,
+  METADATA_ENDPOINT_NAMES,
+} from '@/lib/execution/remote-sandbox/kubernetes/confinement-probe'
 import {
   type ConfinementPlan,
   evaluateConfinement,
@@ -19,6 +22,7 @@ const plan: ConfinementPlan = {
     { key: REDIS, kind: 'redis' },
   ],
   neighbor: NEIGHBOR,
+  apiTargets: ['kubernetes.default.svc:443', '10.43.0.1:443'],
   resolveNames: ['kubernetes.default.svc', 'example.com'],
 }
 
@@ -41,7 +45,9 @@ function confinedFacts(overrides: Partial<ConfinementFacts> = {}): ConfinementFa
     agentWithForgedToken: 401,
     api: { 'kubernetes.default.svc:443': 'unreachable', '10.43.0.1:443': 'unreachable' },
     metadata: false,
-    metadataSecrets: { 'aws iam credentials': 'unreachable', 'gcp instance id': 'unreachable' },
+    metadataSecrets: Object.fromEntries(
+      METADATA_ENDPOINT_NAMES.map((name) => [name, 'unreachable'])
+    ),
     denied: { [APP]: false, [DATABASE]: false, [REDIS]: false, [NEIGHBOR]: false },
     deniedPrivate: { [APP]: true, [DATABASE]: true, [REDIS]: false, [NEIGHBOR]: true },
     allowed: {},
@@ -185,6 +191,23 @@ describe('judgeProbeResult', () => {
     ['a map holds the wrong type', { ...confinedFacts(), readableRootAgentEnviron: null }],
   ])('fails the sandbox check rather than throwing when the probe returned %s', (_, value) => {
     const judged = judgeProbeResult(value, plan)
+    expect(judged.execution.status).toBe('fail')
+    expect(judged.outcomes).toBeNull()
+  })
+})
+
+describe('judgeProbeResult fails closed', () => {
+  it.each([
+    ['a planned lateral target', 'denied', APP],
+    ["a planned lateral target's address class", 'deniedPrivate', DATABASE],
+    ['the neighbor', 'denied', NEIGHBOR],
+    ['a planned API target', 'api', 'kubernetes.default.svc:443'],
+    ['a metadata endpoint', 'metadataSecrets', 'aws iam credentials'],
+    ['a resolved name', 'resolved', 'example.com'],
+  ] as const)('fails the sandbox check when the result omits %s', (_, field, key) => {
+    const facts = confinedFacts()
+    const { [key]: _omitted, ...rest } = facts[field] as Record<string, unknown>
+    const judged = judgeProbeResult({ ...facts, [field]: rest }, plan)
     expect(judged.execution.status).toBe('fail')
     expect(judged.outcomes).toBeNull()
   })

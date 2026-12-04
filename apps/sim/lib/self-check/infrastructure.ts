@@ -52,7 +52,8 @@ export function checkMigrations(): Promise<SelfCheckResult> {
 
 export function checkRedis(): Promise<SelfCheckResult> {
   return timed('redis', async () => {
-    if (!env.REDIS_URL) return { status: 'skip', detail: 'REDIS_URL is not set' }
+    // Redis is required: the app refuses to start without it, so an unset URL is a failure.
+    if (!env.REDIS_URL) return { status: 'fail', detail: 'REDIS_URL is not set' }
     await withTimeout(getRedisClient().ping(), REDIS_TIMEOUT_MS)
     return { status: 'pass', detail: 'ping answered' }
   })
@@ -60,7 +61,7 @@ export function checkRedis(): Promise<SelfCheckResult> {
 
 export function checkRealtime(): Promise<SelfCheckResult> {
   return timed('realtime', async () => {
-    const response = await fetch(`${getSocketServerUrl()}/health`, {
+    const response = await fetch(`${getSocketServerUrl().replace(/\/+$/, '')}/health`, {
       signal: AbortSignal.timeout(REALTIME_TIMEOUT_MS),
     })
     await response.body?.cancel()

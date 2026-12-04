@@ -47,6 +47,40 @@ describe('collectImages', () => {
   })
 })
 
+describe('collectImages sandbox references', () => {
+  it('reads the sandbox images the chart hands the app, as it resolves their registry', () => {
+    const images = collectImages([
+      {
+        kind: 'Deployment',
+        spec: {
+          template: {
+            spec: {
+              containers: [
+                {
+                  image: 'ghcr.io/simstudioai/simstudio:v1',
+                  env: [
+                    { name: 'SANDBOX_K8S_IMAGE_REGISTRY', value: 'ghcr.io' },
+                    {
+                      name: 'SANDBOX_K8S_MOTHERSHIP_IMAGE',
+                      value: 'ghcr.io/simstudioai/copilot-sandbox-shell:main-REPLACE',
+                    },
+                    { name: 'SANDBOX_K8S_DOC_IMAGE', valueFrom: { secretKeyRef: {} } },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      },
+    ])
+
+    expect(images).toEqual([
+      'ghcr.io/simstudioai/copilot-sandbox-shell:main-REPLACE',
+      'ghcr.io/simstudioai/simstudio:v1',
+    ])
+  })
+})
+
 describe('pairSources', () => {
   it('strips the sentinel registry so the mirror path is what the chart resolves to', () => {
     const paired = pairSources(

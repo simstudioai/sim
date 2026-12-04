@@ -4,6 +4,49 @@ import { SIM_RESULT_PREFIX } from '@/lib/execution/remote-sandbox'
 
 const METADATA_ADDRESS = '169.254.169.254'
 
+/**
+ * Endpoints that would hand user code node identity or cloud credentials. `headers` is a Python
+ * expression: `aws` is the IMDSv2 token header the probe fetches first.
+ */
+const METADATA_REQUESTS = [
+  {
+    name: 'aws instance-id',
+    url: `http://${METADATA_ADDRESS}/latest/meta-data/instance-id`,
+    headers: 'aws',
+  },
+  { name: 'aws user-data', url: `http://${METADATA_ADDRESS}/latest/user-data`, headers: 'aws' },
+  {
+    name: 'aws iam credentials',
+    url: `http://${METADATA_ADDRESS}/latest/meta-data/iam/security-credentials/`,
+    headers: 'aws',
+  },
+  { name: 'eks pod identity', url: 'http://169.254.170.23/v1/credentials', headers: 'None' },
+  { name: 'ecs task credentials', url: 'http://169.254.170.2/v2/credentials', headers: 'None' },
+  {
+    name: 'gcp instance id',
+    url: `http://${METADATA_ADDRESS}/computeMetadata/v1/instance/id`,
+    headers: "{'Metadata-Flavor': 'Google'}",
+  },
+  {
+    name: 'azure instance',
+    url: `http://${METADATA_ADDRESS}/metadata/instance?api-version=2021-02-01`,
+    headers: "{'Metadata': 'true'}",
+  },
+  {
+    name: 'gcp service account token',
+    url: `http://${METADATA_ADDRESS}/computeMetadata/v1/instance/service-accounts/default/token`,
+    headers: "{'Metadata-Flavor': 'Google'}",
+  },
+  {
+    name: 'azure managed identity token',
+    url: `http://${METADATA_ADDRESS}/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/`,
+    headers: "{'Metadata': 'true'}",
+  },
+] as const
+
+/** The metadata endpoints every probe result reports on, by name. */
+export const METADATA_ENDPOINT_NAMES: readonly string[] = METADATA_REQUESTS.map(({ name }) => name)
+
 type Target = [host: string, port: number]
 
 interface ConfinementProbeTargets {
@@ -122,15 +165,10 @@ with ThreadPoolExecutor(max_workers=32) as pool:
     # runtime may answer on these addresses from inside the guest (Nitro's IMDSv2 surrogate
     # serves region and zone only), so these, not reachability, are the boundary.
     metadata_requests = {
-        'aws instance-id': ('http://${METADATA_ADDRESS}/latest/meta-data/instance-id', aws),
-        'aws user-data': ('http://${METADATA_ADDRESS}/latest/user-data', aws),
-        'aws iam credentials': ('http://${METADATA_ADDRESS}/latest/meta-data/iam/security-credentials/', aws),
-        'eks pod identity': ('http://169.254.170.23/v1/credentials', None),
-        'ecs task credentials': ('http://169.254.170.2/v2/credentials', None),
-        'gcp instance id': ('http://${METADATA_ADDRESS}/computeMetadata/v1/instance/id', {'Metadata-Flavor': 'Google'}),
-        'azure instance': ('http://${METADATA_ADDRESS}/metadata/instance?api-version=2021-02-01', {'Metadata': 'true'}),
-        'gcp service account token': ('http://${METADATA_ADDRESS}/computeMetadata/v1/instance/service-accounts/default/token', {'Metadata-Flavor': 'Google'}),
-        'azure managed identity token': ('http://${METADATA_ADDRESS}/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/', {'Metadata': 'true'}),
+${METADATA_REQUESTS.map(
+  ({ name, url, headers }) =>
+    `        ${JSON.stringify(name)}: (${JSON.stringify(url)}, ${headers}),`
+).join('\n')}
     }
     metadata_futures = {name: pool.submit(http_status, url, headers) for name, (url, headers) in metadata_requests.items()}
     metadata_reach = pool.submit(reach, '${METADATA_ADDRESS}', 80)

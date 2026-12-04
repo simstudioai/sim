@@ -75,6 +75,7 @@ on:
       - 'apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts'
       # The self-check e2e-app runs through `helm test`, and its test pods.
       - 'apps/sim/lib/self-check/**'
+      - 'apps/sim/lib/api/contracts/self-check.ts'
       - 'apps/sim/app/api/cron/self-check/**'
       - 'helm/sim/templates/tests/**'
       # The sandbox images' recipes, content-addressed tags, and verification.
@@ -217,6 +218,7 @@ jobs:
               - 'apps/sim/lib/execution/remote-sandbox/agent/**'
               - 'apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts'
               - 'apps/sim/lib/self-check/**'
+              - 'apps/sim/lib/api/contracts/self-check.ts'
               - 'apps/sim/app/api/cron/self-check/**'
               - 'helm/sim/templates/tests/**'
               - 'apps/sandbox-agent/**'

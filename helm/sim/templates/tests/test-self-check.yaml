@@ -4,6 +4,8 @@
   The app checks its database, migrations, Redis, realtime, and, with the
   Kubernetes sandbox provider, that a sandbox runs user code confined. Runs
   after the connectivity probe (hook weight), which waits out Service routing.
+  Both test pods stay after a pass, so `helm test --logs` and `kubectl logs`
+  can read them; the next `helm test` replaces them.
 */}}
 {{- if and .Values.tests.enabled .Values.tests.selfCheck.enabled }}
 {{- $selfCheck := .Values.tests.selfCheck }}
@@ -19,7 +21,7 @@ metadata:
   annotations:
     "helm.sh/hook": test
     "helm.sh/hook-weight": "1"
-    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+    "helm.sh/hook-delete-policy": before-hook-creation
 spec:
   restartPolicy: Never
   automountServiceAccountToken: false

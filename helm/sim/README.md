@@ -255,7 +255,8 @@ reach the app pod, a private database or Redis address, or the other sandbox's
 agent (which the app itself just reached, so the refusal is the policy's). That
 last one fails on a cluster whose network plugin does not enforce
 NetworkPolicy. `--logs` prints the report: one line per check with `pass`,
-`fail`, `warn`, or `skip` and a short reason.
+`fail`, `warn`, or `skip` and a short reason. The test pods stay until the next
+`helm test` replaces them, so `kubectl logs` reads them afterwards too.
 
 The self-check passes as skipped when `CRON_SECRET` is not in the app Secret,
 and when the app image predates the endpoint (`tests.selfCheck.requireEndpoint:
