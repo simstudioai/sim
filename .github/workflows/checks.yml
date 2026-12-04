@@ -219,6 +219,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      checks: read
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.http_matrix) }}
