@@ -7,9 +7,8 @@ import {
 } from '@sim/deployment-config/integration-docs'
 import integrationsJson from '@sim/deployment-config/integrations.json'
 import { createLogger } from '@sim/logger'
-import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
-import { SIM_SITE_URL } from '@sim/utils/site'
+import { SIM_DOCS_URL, SIM_SITE_URL } from '@sim/utils/site'
 import { load } from 'cheerio'
 import matter from 'gray-matter'
 import {
@@ -28,6 +27,8 @@ import {
   vellumProfile,
 } from '@/lib/compare/data'
 import { ContentFrontmatterSchema } from '@/lib/content/schema'
+import { MODEL_PROVIDERS_WITH_MODELS } from '@/lib/model-catalog/catalog'
+import { MODEL_COMPARISONS } from '@/lib/model-catalog/comparisons'
 import { HOME_FAQS } from '@/app/(landing)/components/home-faq/faqs'
 import { INTEGRATION_SEO } from '@/app/(landing)/integrations/data/seo-content'
 
@@ -110,11 +111,6 @@ async function get(
 
 function pageTitle(html: string): string {
   return decodeHtml(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '')
-}
-
-function canonicalPath(html: string): string | null {
-  const href = /<link rel="canonical" href="([^"]+)"/.exec(html)?.[1]
-  return href ? new URL(href).pathname : null
 }
 
 function robotsDirectives(html: string): string[] {
@@ -220,9 +216,6 @@ async function run() {
       '/blog/not-a-real-post',
       '/blog/authors/not-a-real-author',
       '/library/authors/not-a-real-author',
-      '/models/not-a-real-provider',
-      '/models/anthropic/not-a-real-model',
-      '/models/compare/not-a-real-pair',
     ]
     const failures: string[] = []
     for (const path of unknown) {
@@ -244,11 +237,6 @@ async function run() {
       firstPath(/^\/blog\/(?!authors\/|tags)[^/]+$/),
       firstPath(LIBRARY_ARTICLE_PATH),
       firstPath(/^\/integrations\/[^/]+$/),
-      firstPath(/^\/models\/anthropic\/[^/]+$/),
-      '/models/context-windows',
-      '/models/pricing-calculator',
-      '/models/token-counter',
-      firstPath(/^\/models\/compare\/[^/]+$/),
     ]
     const failures: string[] = []
     for (const path of known) {
@@ -289,73 +277,31 @@ async function run() {
     }
   )
 
-  await check(
-    'every model page carries a distinct search title within 60 characters and self-canonicalizes',
-    async () => {
-      const paths = sitemapPaths.filter((path) => path === '/models' || path.startsWith('/models/'))
-      const comparePaths = paths.filter((path) => path.startsWith('/models/compare/'))
-      assert(
-        comparePaths.length >= 5,
-        `The sitemap lists only ${comparePaths.length} compare pages`
-      )
-      for (const required of [
-        '/models',
-        '/models/anthropic',
-        '/models/context-windows',
-        '/models/pricing-calculator',
-        '/models/token-counter',
-      ]) {
-        assert(paths.includes(required), `The sitemap omits ${required}`)
+  await check('model pages redirect permanently to the docs in one hop', async () => {
+    const [comparison] = MODEL_COMPARISONS
+    const anthropic = MODEL_PROVIDERS_WITH_MODELS.find((provider) => provider.id === 'anthropic')
+    const model = anthropic?.models[0]
+    assert(comparison && model, 'The model catalog has no comparison or Anthropic model')
+    const expected: Array<[string, string]> = [
+      ['/models', '/models'],
+      ['/models/anthropic', '/models/anthropic'],
+      [model.href, model.href],
+      [comparison.href, comparison.href],
+      ['/models/context-windows', '/models/context-windows'],
+      ['/models/pricing-calculator', '/models/pricing'],
+      ['/models/token-counter', '/models/tokens'],
+      ['/models/compare/gpt-5-vs-claude-sonnet-4-5', '/models/compare/gpt-5-vs-claude-sonnet-4-6'],
+    ]
+    const failures: string[] = []
+    for (const [path, destination] of expected) {
+      const { status, location } = await get(path)
+      if (status !== 308 || location !== `${SIM_DOCS_URL}${destination}`) {
+        failures.push(`${path} → ${status} ${location}`)
       }
-      const pages = await mapWithConcurrency(paths, 8, async (path) => ({
-        path,
-        ...(await get(path)),
-      }))
-      const pathByTitle = new Map<string, string>()
-      let anthropicTitle = ''
-      const failures: string[] = []
-      for (const { path, status, body } of pages) {
-        const title = pageTitle(body)
-        const canonical = canonicalPath(body)
-        const duplicateOf = pathByTitle.get(title)
-        pathByTitle.set(title, duplicateOf ?? path)
-        if (path === '/models/anthropic') anthropicTitle = title
-        if (
-          status !== 200 ||
-          !title.endsWith(' | Sim') ||
-          title.endsWith(' | Sim | Sim') ||
-          title.length > 60 ||
-          duplicateOf ||
-          canonical !== path ||
-          !sitemap.has(path)
-        ) {
-          failures.push(
-            `${path} → ${status}, title "${title}" (${title.length})${duplicateOf ? ` duplicates ${duplicateOf}` : ''}, canonical ${canonical}, in sitemap ${sitemap.has(path)}`
-          )
-        }
-      }
-      assert.deepEqual(failures, [])
-      assert.match(anthropicTitle, /Claude/, '/models/anthropic does not name Claude in its title')
     }
-  )
-
-  await check('token counter ships no js-tiktoken code in its initial load', async () => {
-    const { status, body } = await get('/models/token-counter')
-    assert.equal(status, 200)
-    // Every js-tiktoken rank table is keyed `bpe_ranks` and its encoder reads that property, so the
-    // name appears in any chunk that bundles the tokenizer, which must load only on interaction.
-    const marker = /bpe_ranks/
-    assert(!marker.test(body), 'The initial HTML embeds js-tiktoken code')
-    const scripts = [...body.matchAll(/<script[^>]+src="([^"]+)"/g)]
-      .map((match) => new URL(decodeHtml(match[1]), baseUrl))
-      .filter((url) => url.origin === baseUrl.origin)
-    assert(scripts.length > 0, 'The initial HTML references no scripts')
-    const offenders: string[] = []
-    for (const url of scripts) {
-      const script = await get(`${url.pathname}${url.search}`)
-      if (marker.test(script.body)) offenders.push(url.pathname)
-    }
-    assert.deepEqual(offenders, [], 'An initial script chunk bundles js-tiktoken')
+    assert.deepEqual(failures, [])
+    const listed = sitemapPaths.filter((path) => path === '/models' || path.startsWith('/models/'))
+    assert.deepEqual(listed, [], 'The sitemap lists redirected model pages')
   })
 
   await check('docs integration slugs redirect to their landing page', async () => {
@@ -428,14 +374,6 @@ async function run() {
         .includes(`datetime="${integration.updatedAt}"`),
       'Visible last-updated date differs'
     )
-  })
-
-  await check('reseller model pages are in the sitemap and name their provider', async () => {
-    const resellerPath = firstPath(/^\/models\/(?:bedrock|vertex|azure-openai)\/[^/]+$/)
-    const { status, body } = await get(resellerPath)
-    assert.equal(status, 200)
-    const title = /<title>([^<]*)<\/title>/.exec(body)?.[1] ?? ''
-    assert.match(title, / on /, `${resellerPath} title "${title}" does not name the reseller`)
   })
 
   await check('footer integration links stay on the landing site', async () => {

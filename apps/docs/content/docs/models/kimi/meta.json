@@ -1,0 +1,11 @@
+{
+  "title": "Kimi",
+  "pages": ["kimi-k3-1-pro", "kimi-k3", "kimi-k2-7-code", "kimi-k2-7-code-highspeed", "kimi-k2-6"],
+  "labels": {
+    "kimi-k3-1-pro": "Kimi K3.1 Pro",
+    "kimi-k3": "Kimi K3",
+    "kimi-k2-7-code": "Kimi K2.7 Code",
+    "kimi-k2-7-code-highspeed": "Kimi K2.7 Code Highspeed",
+    "kimi-k2-6": "Kimi K2.6"
+  }
+}

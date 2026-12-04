@@ -40,7 +40,6 @@ export const LANDING_ROUTES = [
   'knowledge',
   'library',
   'logs',
-  'models',
   'platform',
   'pricing',
   'privacy',

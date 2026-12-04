@@ -1,12 +1,12 @@
 import 'server-only'
 
 import { BrainCircuit, Search } from '@sim/emcn/icons'
+import { MODEL_CATALOG_PROVIDERS } from '@/lib/model-catalog/catalog'
 import { MenuPreviewFrame } from '@/app/(landing)/components/navbar/components/nav-menu-chip/components/nav-menu-preview/components/menu-preview-frame'
 import {
   MenuPreviewHeader,
   MenuPreviewToolbar,
 } from '@/app/(landing)/components/navbar/components/nav-menu-chip/components/nav-menu-preview/components/menu-preview-header/menu-preview-header'
-import { MODEL_CATALOG_PROVIDERS } from '@/app/(landing)/models/utils'
 
 const FEATURED_MODELS = MODEL_CATALOG_PROVIDERS.flatMap((provider) =>
   provider.models
