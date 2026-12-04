@@ -26,6 +26,7 @@ import {
   isOrganizationsEnabled,
   isPiCloudEnabled,
   isPublicApiDisabled,
+  isRemoteSandboxEnabled,
   isSandboxesEnabled,
   isScimEnabled,
   isSessionPoliciesEnabled,
@@ -102,7 +103,8 @@ function browserFallbackShape(): DeploymentShape {
  * this is the `env-flags` fallback, used only when no projection exists.
  *
  * `features.sandboxes` is Sandbox *availability* (entitlement and a ready remote
- * provider), not the entitlement alone.
+ * provider), not the entitlement alone. `remoteCodeEnabled` is provider readiness
+ * alone: the Function runtimes (Python, Shell) need a provider, not the entitlement.
  */
 export function resolveDeploymentShape(): DeploymentShape {
   return {
@@ -113,6 +115,7 @@ export function resolveDeploymentShape(): DeploymentShape {
     cohereConfigured: isCohereConfigured,
     registrationMode: getRegistrationMode(),
     e2bEnabled: isPiCloudEnabled,
+    remoteCodeEnabled: isRemoteSandboxEnabled,
     slackExtendedScopes: isSlackExtendedScopesEnabled,
     invitationsDisabled: isInvitationsDisabled,
     publicApiDisabled: isPublicApiDisabled,

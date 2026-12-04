@@ -1222,8 +1222,10 @@ sandbox:
     # Enabling sets SANDBOX_PROVIDER=kubernetes on the app, so do not also set it
     # in app.env.
     # The app creates and reaches the pods itself, so leave TRIGGER_DEV_ENABLED
-    # unset: Trigger.dev workers cannot reach them, and Sim reports the provider
-    # misconfigured while it is set.
+    # unset: Trigger.dev workers cannot reach them, and the chart refuses to
+    # render with it set. Keep cronjobs.enabled and
+    # cronjobs.jobs.cleanupSessionSandboxes.enabled on: that job deletes idle
+    # session pods, and the install notes warn when it is off.
     enabled: false
 
     # Namespace that holds sandbox pods. It must differ from the release namespace:
@@ -1313,13 +1315,25 @@ sandbox:
     tolerations: []
 
     # Namespace-wide ceiling on concurrent sandboxes. Past it, new sandboxes fail
-    # with a quota error instead of queueing. Keep pods x resources within it.
+    # with a quota error instead of queueing. cpu, memory, and ephemeralStorage
+    # cap the pods' summed limits, which include each pod's RuntimeClass
+    # overhead. Left empty, each is derived: pods x (resources + overhead), where
+    # overhead is runtimeClass.overhead.podFixed for a RuntimeClass the chart
+    # creates, or else overheadPerPod. A value set here wins, and the chart
+    # refuses one below that derived floor.
     quota:
       enabled: true
       pods: 20
-      cpu: "20"
-      memory: 40Gi
-      ephemeralStorage: 80Gi
+      cpu: ""
+      memory: ""
+      ephemeralStorage: ""
+      # Overhead of a RuntimeClass the chart does not create (EKS, GKE, AKS),
+      # as `kubectl get runtimeclass <name> -o jsonpath='{.overhead.podFixed}'`
+      # shows it, e.g. cpu: 250m, memory: 256Mi. Empty counts as none.
+      overheadPerPod:
+        cpu: ""
+        memory: ""
+        ephemeralStorage: ""
 
     limitRange:
       enabled: true
@@ -1351,13 +1365,15 @@ sandbox:
       #               node-local address no pod selector matches) and adds only
       #               port 53 on private and cluster addresses.
       #   restricted  port 53 to the kube-system pods labeled k8s-app=kube-dns
-      #               only, so it cannot reach an outside server. Where the
-      #               resolver is node-local (EKS Auto Mode, NodeLocal DNSCache),
-      #               DNS then fails: set this to an ipBlock for the nameserver in
-      #               a sandbox pod's /etc/resolv.conf (169.254.20.10 for
-      #               NodeLocal DNSCache; the Service CIDR's .10 on Auto Mode):
+      #               and to the well-known node-local caches: 169.254.20.10
+      #               (GKE NodeLocal DNSCache, on by default on Autopilot) and
+      #               169.254.10.10 and 169.254.10.11 (AKS LocalDNS). It cannot
+      #               reach an outside server. Where the resolver is elsewhere
+      #               (EKS Auto Mode uses the Service CIDR's .10), DNS fails: set
+      #               this to an ipBlock for the nameserver in a sandbox pod's
+      #               /etc/resolv.conf, which replaces the defaults:
       #   - ipBlock:
-      #       cidr: 169.254.20.10/32
+      #       cidr: 172.20.0.10/32
       dns: []
       # Excluded from the internet profile: RFC 1918, CGNAT, link-local, Azure's
       # WireServer (168.63.129.16), IPv6 unique-local and link-local, and the
@@ -1409,10 +1425,15 @@ sandbox:
         digest: ""
 
     # Keeps the function image on every sandbox node so a sandbox does not pull it
-    # on first use. Needs images.function.tag or digest, so it holds exactly the
-    # image the app runs. It runs in the release namespace, so it pulls with
-    # global.imagePullSecrets, not imagePullSecret. Each node runs one idle pod under the sandbox RuntimeClass,
-    # so it schedules where sandboxes do and pulls the way they do.
+    # on first use. With images.function tag and digest empty, a published chart
+    # holds the image its appVersion's app runs by default (files/sandbox-images.json,
+    # written at publish), on global.imageRegistry, and moves with every upgrade.
+    # A chart from a git checkout carries no default and needs images.function.tag
+    # or digest. If app.image.tag or digest points the app at another release,
+    # set images.function.tag or digest too: the chart refuses to guess. It runs in the release namespace,
+    # so it pulls with global.imagePullSecrets, not imagePullSecret. Each node
+    # runs one idle pod under the sandbox RuntimeClass, so it schedules where
+    # sandboxes do and pulls the way they do.
     prePull:
       enabled: false
       priorityClassName: ""

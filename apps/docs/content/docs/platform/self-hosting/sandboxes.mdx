@@ -116,7 +116,7 @@ DAYTONA_FUNCTION_SNAPSHOT_ID=<snapshot-uuid>
 |---|---|
 | `SANDBOXES_ENABLED=true` | Grants the server-side sandbox entitlement on a billing-disabled self-hosted deployment |
 
-On a billing-disabled deployment, `ENTERPRISE_ENABLED=true` also grants the entitlement when `SANDBOXES_ENABLED` is unset. The server must verify provider credentials and the immutable Function base before offering Shell, the Function block's **Sandbox** selector, and the sandbox list. **Settings → Sandboxes** remains in the sidebar but shows an upgrade notice until access/readiness resolves. Python remains selectable; execution still requires the remote configuration.
+Shell needs no entitlement: it appears in the Function block's language list once the server has verified the provider credentials and the immutable Function base. The custom sandboxes (the Function block's **Sandbox** selector and the sandbox list in **Settings → Sandboxes**) also need the entitlement, an enterprise feature: `SANDBOXES_ENABLED=true` on a billing-disabled deployment, or `ENTERPRISE_ENABLED=true` when `SANDBOXES_ENABLED` is unset. Until both hold, **Settings → Sandboxes** stays in the sidebar with an upgrade notice. Python remains selectable; execution still requires the remote configuration, and a run without it fails with an error linking to this page. When a provider is configured but incomplete or invalid, the app logs why at startup.
 
 ## Promote or roll back a build
 
@@ -177,7 +177,7 @@ sandbox:
   </Tab>
   <Tab value="AKS">
 
-Add a node pool with `--workload-runtime KataVmIsolation --os-sku AzureLinux`, and create the cluster with a network policy engine (Azure, Cilium, or Calico).
+Add a node pool with `--workload-runtime KataVmIsolation --os-sku AzureLinux`, and create the cluster with a network policy engine (Azure, Cilium, or Calico). The `kata-vm-isolation` RuntimeClass steers sandboxes onto that pool but does not keep other pods off it, so taint the pool (for example `--node-taints sim.ai/sandbox=true:NoSchedule`) and let sandboxes tolerate it:
 
 ```yaml
 sandbox:
@@ -185,6 +185,10 @@ sandbox:
     enabled: true
     runtimeClass:
       preset: kata
+    tolerations:
+      - key: sim.ai/sandbox
+        operator: Exists
+        effect: NoSchedule
 ```
 
   </Tab>
@@ -254,7 +258,9 @@ sandbox:
         effect: NoSchedule
 ```
 
-Leave `SANDBOX_PROVIDER` and the `E2B_*` and `DAYTONA_*` variables unset in `app.env`: the chart sets `SANDBOX_PROVIDER=kubernetes` itself. Leave `TRIGGER_DEV_ENABLED` unset too. Sandboxes are created by the app, which reaches each pod's agent directly, and Trigger.dev workers cannot; with it set, Sim reports the provider as misconfigured and keeps sandbox features off. On a billing-disabled deployment, also set `SANDBOXES_ENABLED=true` ([Enable sandbox access and controls](#enable-sandbox-access-and-controls)).
+Leave `SANDBOX_PROVIDER` and the `E2B_*` and `DAYTONA_*` variables unset in `app.env`: the chart sets `SANDBOX_PROVIDER=kubernetes` itself. Leave `TRIGGER_DEV_ENABLED` unset too. Sandboxes are created by the app, which reaches each pod's agent directly, and Trigger.dev workers cannot; the chart refuses to render with it set. Keep `cronjobs.enabled` and `cronjobs.jobs.cleanupSessionSandboxes.enabled` on: without them idle session pods run until their 24-hour limit, and the install notes warn about it. Python and Shell work without an entitlement; for custom sandboxes on a billing-disabled deployment, also set `SANDBOXES_ENABLED=true` ([Enable sandbox access and controls](#enable-sandbox-access-and-controls)).
+
+Installing needs cluster-scoped rights as well as rights in the release namespace: the chart creates a ClusterRole and ClusterRoleBinding, the sandbox Namespace (with `namespace.create: true`) and a RuntimeClass (with `runtimeClass.create: true`), the ValidatingAdmissionPolicy and its binding, and, with `warmCapacity.sandboxes` above 0, a PriorityClass.
 
 With the provider enabled, the chart renders:
 
@@ -263,7 +269,7 @@ With the provider enabled, the chart renders:
 - **A ClusterRole** allowing `get` on the configured RuntimeClass only, so the app can check its handler.
 - **A NetworkPolicy** that selects every pod in the sandbox namespace (see [Network access](#network-access)).
 - **A ResourceQuota and LimitRange** (see [Capacity and cost](#capacity-and-cost)).
-- **A ValidatingAdmissionPolicy and its binding**, scoped to the sandbox namespace. It admits only pods shaped like the app's own: under the configured RuntimeClass, with `automountServiceAccountToken: false`, only `emptyDir` volumes, no host network, PID, or IPC namespace, and no sysctls; and in every init, regular, and ephemeral container, no privilege or privilege escalation, no capabilities beyond the six listed below, no `hostPort`, the `Default` procMount, and the `RuntimeDefault` seccomp profile (set on the container or the pod; an unset profile runs `Unconfined` on most clusters, so it is refused). It does not rely on Pod Security, so it holds in a namespace nobody labeled. It needs Kubernetes 1.30 or later. On an older cluster, set `sandbox.kubernetes.admissionPolicy.enabled: false` (which needs `namespace.create: true`), or the install fails on the unknown kind.
+- **A ValidatingAdmissionPolicy and its binding**, scoped to the sandbox namespace. It admits only pods shaped like the app's own: under the configured RuntimeClass, with `automountServiceAccountToken: false`, only `emptyDir` volumes, no host network, PID, or IPC namespace, and no sysctls; and in every init, regular, and ephemeral container, no privilege or privilege escalation, no capabilities beyond the six listed below, no `hostPort`, the `Default` procMount, and the `RuntimeDefault` seccomp profile (set on the container or the pod; an unset profile runs `Unconfined` on most clusters, so it is refused). GKE Sandbox does not apply seccomp profiles, so there the seccomp rule is admission hygiene and gVisor is the boundary. It does not rely on Pod Security, so it holds in a namespace nobody labeled. When the app and chart come from different releases, the policy can refuse the app's pods; the error then names the policy, and upgrading both together fixes it. It needs Kubernetes 1.30 or later. On an older cluster, set `sandbox.kubernetes.admissionPolicy.enabled: false` (which needs `namespace.create: true`), or the install fails on the unknown kind.
 - **With `runtimeClass.create: true`, or a `runtimeClass.handler` named for an existing class, that handler** is passed to the app as `SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS`, so a VM runtime whose handler Sim does not recognise is accepted. The app still compares it with the RuntimeClass's real handler, and the chart refuses `runc` and `crun`.
 
 The app pod mounts its ServiceAccount token only when the provider is enabled; every other chart pod keeps it unmounted. With `networkPolicy.enabled: true`, the app's own policy also allows egress to the sandbox namespace on port 49983, and to the Kubernetes API on ports 443 and 6443. Narrow that to your API server addresses with `sandbox.kubernetes.apiServerEgress.cidrs`.
@@ -290,7 +296,7 @@ Ingress to sandbox pods is denied except from the Sim app pods to the agent port
 DNS is TCP and UDP port 53, to `egress.dns` when it names resolvers. When it is empty, the default depends on the profile:
 
 - **`internet`** allows port 53 to any address. A cluster's resolver is often a node-local address or the DNS Service IP in a private range, which no pod selector matches (EKS Auto Mode and NodeLocal DNSCache both work this way), so this is the setting that works everywhere. It adds only port 53 on private and cluster addresses.
-- **`restricted`** allows port 53 only to the `kube-system` pods labeled `k8s-app: kube-dns`, so port 53 never reaches an outside server. That matches CoreDNS on EKS managed node groups, GKE, AKS, and k3s. Where the resolver is node-local, DNS then fails until you set `egress.dns` to an `ipBlock` for the nameserver in a sandbox pod's `/etc/resolv.conf`: the `.10` address of the Service CIDR on EKS Auto Mode, or `169.254.20.10` with NodeLocal DNSCache.
+- **`restricted`** allows port 53 only to the `kube-system` pods labeled `k8s-app: kube-dns` and to the well-known node-local caches: `169.254.20.10` (GKE NodeLocal DNSCache, on by default on Autopilot) and `169.254.10.10` and `169.254.10.11` (AKS LocalDNS). Port 53 never reaches an outside server. Where the resolver is somewhere else, DNS fails until you set `egress.dns` to an `ipBlock` for the nameserver in a sandbox pod's `/etc/resolv.conf`, such as the `.10` address of the Service CIDR on EKS Auto Mode; a non-empty `egress.dns` replaces these defaults.
 
 ```yaml
 sandbox:
@@ -357,7 +363,7 @@ A kind with no image fails closed with a configuration error. The Chat code-tool
 
 Each sandbox gets the limits in `sandbox.kubernetes.resources` (1 CPU, 2 GiB memory, and 4 GiB ephemeral storage by default), and requests at half of each. The same values become the sandbox namespace's LimitRange maximum, so no container there can ask for more.
 
-The ResourceQuota caps concurrent sandboxes at `quota.pods` (20 by default) and their total limits at `quota.cpu`, `quota.memory`, and `quota.ephemeralStorage`. It counts each sandbox's limits, not its requests, so the defaults admit exactly 20 sandboxes on every dimension (20 × 1 CPU, 2 GiB, and 4 GiB). Raising `sandbox.kubernetes.resources` without raising the matching quota lowers that count: with `resources.cpu: "2"`, the CPU quota stops at 10 sandboxes. Set each quota to `quota.pods` times the matching resource. A RuntimeClass `overhead` (VM runtimes have one) counts against the quota too, so add it to each sandbox's share. Session sandboxes (chat workbenches and Pi) hold their share until they expire. A sandbox started past the quota fails at once with a "Sandbox limit reached" error instead of waiting. Size the quota and the sandbox nodes together: nodes that cannot fit the quota leave sandboxes pending until their start times out.
+The ResourceQuota caps concurrent sandboxes at `quota.pods` (20 by default) and their total limits at `quota.cpu`, `quota.memory`, and `quota.ephemeralStorage`. It counts each sandbox's limits plus its RuntimeClass `overhead` (VM runtimes have one), not its requests. Left empty, as by default, each of the three is derived as `quota.pods` × (the matching `resources` value + overhead), so the quota admits `quota.pods` sandboxes whatever their size. The chart takes the overhead from `runtimeClass.overhead.podFixed` when it creates the RuntimeClass; for one your platform provides, set `quota.overheadPerPod` from `kubectl get runtimeclass <name> -o jsonpath='{.overhead.podFixed}'`, or the derived quota admits fewer sandboxes than `quota.pods`. An explicit quota wins, and the chart refuses one below that derived floor. Session sandboxes (chat workbenches and Pi) hold their share until they expire. A sandbox started past the quota fails at once with a "Sandbox limit reached" error instead of waiting. Size the quota and the sandbox nodes together: nodes that cannot fit the quota leave sandboxes pending until their start times out.
 
 Sim records no sandbox cost for this provider: you pay for the nodes. Set the kubelet's `podPidsLimit` on sandbox nodes (for example `4096`): the memory limit does not bound processes, so a fork bomb in user code otherwise exhausts the node's PIDs for every pod on it ([Kubernetes: Process ID limits](https://kubernetes.io/docs/concepts/policy/pid-limiting/)). Per-platform density:
 
@@ -367,7 +373,7 @@ Sim records no sandbox cost for this provider: you pay for the nodes. Set the ku
 
 ### Cold start and pre-pull
 
-A sandbox's start time is dominated by the first image pull on its node. `sandbox.kubernetes.prePull.enabled: true` renders a DaemonSet that keeps the Function image on every node a sandbox can land on, under the same RuntimeClass, node selector, and tolerations. The RuntimeClass is deliberate: it carries the scheduling that places pods on sandbox nodes (GKE Sandbox's, or `runtimeClass.scheduling`), and the holder then pulls the image the way a sandbox does. It needs `images.function.tag` or `digest`, so it holds exactly the image the app runs. Each node then runs one idle pod; under a VM runtime that pod is a small VM, which counts against the node's sandbox density.
+A sandbox's start time is dominated by the first image pull on its node. `sandbox.kubernetes.prePull.enabled: true` renders a DaemonSet that keeps the Function image on every node a sandbox can land on, under the same RuntimeClass, node selector, and tolerations. The RuntimeClass is deliberate: it carries the scheduling that places pods on sandbox nodes (GKE Sandbox's, or `runtimeClass.scheduling`), and the holder then pulls the image the way a sandbox does. With `images.function.tag` and `digest` empty, a published chart holds the image its appVersion's app runs by default, and moves with it on upgrade. A chart installed from a git checkout carries no default, so set `images.function.tag` or `digest` there, and also when `app.image.tag` or `digest` points the app at another release; the chart refuses to guess. Each node then runs one idle pod; under a VM runtime that pod is a small VM, which counts against the node's sandbox density.
 
 On VM runtimes the image is loaded into each pod's VM at start (an EKS Nitro Sandbox runs its own containerd inside the guest), so measure how much pre-pulling helps on your platform before relying on it.
 
@@ -401,6 +407,7 @@ What Sim's sandboxes need on EKS Auto Mode with Nitro Sandboxes (`runtimeClass.p
 
   Then confirm enforcement before running untrusted code, as above.
 - **DNS.** Auto Mode runs CoreDNS on each node at the `.10` address of the cluster's Service CIDR (`10.100.0.10` or `172.20.0.10` with EKS's default Service CIDRs) and creates no `kube-dns` Service or pods. The `internet` profile's default `egress.dns` already allows it. Under `restricted`, the default `kube-dns` selector matches nothing here, so set `egress.dns` to an `ipBlock` for that address, for example `- ipBlock: {cidr: 172.20.0.10/32}`.
+- **Ephemeral storage.** Nitro Sandboxes report emptyDir and writable-layer usage as zero, so the kubelet cannot enforce `resources.ephemeralStorage` there: a sandbox that fills its disk is not evicted. Size the nodes' disks for it.
 - **Policy at pod start.** The VPC CNI programs a new pod's policies while the pod starts, and until they are in place the pod's traffic is allowed: user code that runs in those first seconds may reach what the policy would deny. On the self-managed VPC CNI, strict mode (`NETWORK_POLICY_ENFORCING_MODE=strict`) starts pods denied instead ([AWS: network policy at pod startup](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html)). AWS does not document that setting for Auto Mode, so treat the window as present there.
 - **Instance metadata.** A Nitro Sandbox serves its own IMDSv2-only metadata at `169.254.169.254` from inside the guest, where NetworkPolicy does not apply. It answers only region, Availability Zone, and partition paths; instance ID, user data, and IAM credentials return 404 ([AWS: Pod Identity and credentials](https://docs.aws.amazon.com/eks/latest/userguide/sandboxing-metadata-credentials.html)). EKS Pod Identity's endpoint is also served in the guest; sandbox pods mount no service account token, so it gives them no credentials as long as you do not inject one (for example with a Pod Identity association on the sandbox namespace). AWS lets a pod turn the metadata surrogate off with a Cedar policy generated with `eks-nitro-sandbox-genpolicy --deny-imds` and attached as the `sandbox.amazonaws.com/policy` annotation; Sim does not set pod annotations yet, so sandboxes keep the surrogate.
 - **Capacity.** The scheduler counts each sandbox's requests plus the RuntimeClass overhead (check yours with `kubectl get runtimeclass isolated-sandbox -o yaml`; it was 256Mi on our test cluster). With `resources.memory: 1Gi` (a 512Mi request), a `c8a.large` node (about 2.3 GiB allocatable) fits three sandboxes.
@@ -417,7 +424,27 @@ SANDBOX_K8S_E2E_REPORT_PATH=/tmp/sandbox-k8s-report.json \
   bun run apps/sim/scripts/test-sandbox-kubernetes-e2e.ts --context <context>
 ```
 
-Set `SANDBOX_K8S_RUNTIME_CLASS` to your RuntimeClass (`isolated-sandbox` is the default). Run it from inside the cluster network, since it reaches each sandbox at its pod IP, and point `SANDBOX_K8S_E2E_DENIED_TARGETS` at the app Service and database (`host:port,...`) so it proves user code cannot reach them. The header of [`test-sandbox-kubernetes-e2e.ts`](https://github.com/simstudioai/sim/blob/main/apps/sim/scripts/test-sandbox-kubernetes-e2e.ts) lists every option. Then run a Function block with Python in a workflow: it runs in a pod in the sandbox namespace (`kubectl get pods -n sim-sandboxes -w`).
+Set `SANDBOX_K8S_RUNTIME_CLASS` to your RuntimeClass (`isolated-sandbox` is the default). Run it from inside the cluster network, since it reaches each sandbox at its pod IP. The chart's NetworkPolicy admits only the Sim app pods to the agent port, so while the suite runs, add a policy admitting the runner's address (policies add up), and delete it afterwards:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox-e2e-runner
+  namespace: sim-sandboxes
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: <runner-ip>/32
+      ports:
+        - protocol: TCP
+          port: 49983
+```
+
+Point `SANDBOX_K8S_E2E_DENIED_TARGETS` at the app Service and database (`host:port,...`) so it proves user code cannot reach them. The header of [`test-sandbox-kubernetes-e2e.ts`](https://github.com/simstudioai/sim/blob/main/apps/sim/scripts/test-sandbox-kubernetes-e2e.ts) lists every option. Then run a Function block with Python in a workflow: it runs in a pod in the sandbox namespace (`kubectl get pods -n sim-sandboxes -w`).
 
 ### Limitations
 

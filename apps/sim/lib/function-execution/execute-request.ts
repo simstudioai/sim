@@ -83,6 +83,7 @@ import {
   SIM_RESULT_PREFIX,
 } from '@/lib/execution/remote-sandbox'
 import { findSandboxCapacityError } from '@/lib/execution/remote-sandbox/capacity-error'
+import { SELF_HOSTED_SANDBOX_DOCS_URL } from '@/lib/execution/remote-sandbox/docs'
 import { isBinarySandboxPath } from '@/lib/execution/remote-sandbox/encoding'
 import { sandboxSessionInputProvenance } from '@/lib/execution/remote-sandbox/observer'
 import {
@@ -2648,19 +2649,19 @@ export async function executeFunctionRequest(
 
     if (lang === CodeLanguage.Shell && !remoteSandboxEnabled) {
       throw new Error(
-        'Shell execution requires a remote code sandbox to be enabled. Please contact your administrator to enable it.'
+        `Shell execution requires a remote code sandbox to be enabled. Please contact your administrator to enable it. See ${SELF_HOSTED_SANDBOX_DOCS_URL}`
       )
     }
 
     if (lang === CodeLanguage.Python && !remoteSandboxEnabled) {
       throw new Error(
-        'Python execution requires a remote code sandbox to be enabled. Please contact your administrator to enable it, or use JavaScript instead.'
+        `Python execution requires a remote code sandbox to be enabled. Please contact your administrator to enable it, or use JavaScript instead. See ${SELF_HOSTED_SANDBOX_DOCS_URL}`
       )
     }
 
     if (lang === CodeLanguage.JavaScript && hasImports && !remoteSandboxEnabled) {
       throw new Error(
-        'JavaScript code with import statements requires a remote code sandbox to be enabled. Please remove the import statements, or contact your administrator to enable it.'
+        `JavaScript code with import statements requires a remote code sandbox to be enabled. Please remove the import statements, or contact your administrator to enable it. See ${SELF_HOSTED_SANDBOX_DOCS_URL}`
       )
     }
 

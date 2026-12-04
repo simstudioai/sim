@@ -48,6 +48,8 @@ const AGENT_VOLUME_SIZE = '256Mi'
 /**
  * Writable scratch the sandbox user and dependency installs need. Each is an emptyDir capped at
  * the pod's ephemeral-storage limit, so a runaway write is evicted rather than filling the node.
+ * That relies on the kubelet measuring the usage: EKS Nitro Sandboxes report emptyDir and
+ * writable-layer usage as zero, so the kubelet cannot enforce the limit there.
  *
  * `/home/user` is deliberately not one: an emptyDir there is root-owned and hides the home the
  * image built for uid 1000 (its dotfiles and tool config), and the agent does not re-own an
@@ -126,9 +128,10 @@ export function buildSandboxPod(input: SandboxPodInput): V1Pod {
     privileged: false,
     runAsUser: 0,
     runAsGroup: 0,
-    // Kept under every runtime: admission never sees the runtime, and gVisor's runsc enforces
-    // the OCI seccomp filter inside its sandbox (its `oci-seccomp` flag defaults on) rather than
-    // refusing the container. Under runc it is the usual host-kernel filter.
+    // Kept under every runtime: admission never sees the runtime, and the sandbox admission
+    // policy requires it. A self-managed gVisor runsc enforces the OCI seccomp filter inside its
+    // sandbox (its `oci-seccomp` flag); GKE Sandbox does not apply seccomp, so there it is
+    // admission hygiene only. Under runc it is the usual host-kernel filter.
     seccompProfile: { type: 'RuntimeDefault' },
   }
   return {

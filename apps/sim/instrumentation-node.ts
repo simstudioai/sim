@@ -387,6 +387,9 @@ export async function register() {
   const { getConfiguredRedisUrl } = await import('@/lib/core/config/redis')
   getConfiguredRedisUrl()
 
+  const { reportSandboxConfiguration } = await import('@/lib/core/config/env-capabilities.server')
+  reportSandboxConfiguration()
+
   await initializeOpenTelemetry()
 
   const { reportAccountTokenSealing } = await import('@sim/db/sealed-text')

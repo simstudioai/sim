@@ -6,6 +6,7 @@
  */
 import type { CoreV1Event, V1Pod } from '@kubernetes/client-node'
 import { createLogger } from '@sim/logger'
+import { SANDBOX_AGENT_PORT } from '@sim/sandbox-agent-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateShortId } from '@sim/utils/id'
@@ -44,8 +45,14 @@ const HEALTH_BACKOFF = { baseMs: 50, maxMs: 250 }
 const HEALTH_REQUEST_TIMEOUT_MS = 2_000
 
 /** Names what could stand between Sim and a pod's agent, for errors about an unreachable one. */
-export const AGENT_PATH_HINT =
-  "Check that a NetworkPolicy lets Sim's pods reach the sandbox namespace on the agent port, and that no proxy or service mesh intercepts Sim's traffic to pod IPs."
+export const AGENT_PATH_HINT = `Check that a NetworkPolicy lets Sim's pods reach the sandbox namespace on the agent port (TCP ${SANDBOX_AGENT_PORT}), and that no proxy or service mesh intercepts Sim's traffic to pod IPs.`
+
+/**
+ * How long a running sandbox container may go without its agent answering before the create
+ * fails as a configuration error. The agent listens within moments of its container starting, so
+ * a minute of silence means the network path is blocked, not that the cluster is busy.
+ */
+const AGENT_UNREACHABLE_MS = 60_000
 
 /** Pod names: a fixed prefix plus 20 random lowercase alphanumerics (~103 bits). */
 const POD_NAME_PREFIX = 'sim-sbx-'
@@ -190,6 +197,55 @@ export async function waitForAgent(client: SandboxAgentClient, signal: AbortSign
   }
 }
 
+/**
+ * Why the sandbox container stopped, when it has: its current or last termination (reason and
+ * exit code), or null while it has run without a restart.
+ */
+function sandboxContainerCrash(pod: V1Pod | null): string | null {
+  const status = pod?.status?.containerStatuses?.find(({ name }) => name === SANDBOX_CONTAINER_NAME)
+  if (!status) return null
+  const stillRunning = Boolean(status.state?.running)
+  if (stillRunning && !status.restartCount) return null
+  const terminated = status.state?.terminated ?? status.lastState?.terminated
+  const reason = terminated
+    ? `${terminated.reason ?? 'terminated'}, exit code ${terminated.exitCode}${terminated.message ? `: ${terminated.message}` : ''}`
+    : (status.state?.waiting?.reason ?? 'not running')
+  return `${reason}; ${status.restartCount ?? 0} restart(s)`
+}
+
+/**
+ * {@link waitForAgent} for a pod whose sandbox container is running, bounded by `signal` and by
+ * {@link AGENT_UNREACHABLE_MS}. When the agent stays silent that long, the pod is re-read: a
+ * sandbox container that exited or restarted crashed (a broken image or agent), and one still
+ * running without a restart is behind a blocked network path. Neither is fixed by a retry, so
+ * both fail as configuration errors rather than waiting out the create deadline as capacity.
+ */
+async function waitForRunningAgent(
+  cluster: SandboxCluster,
+  client: SandboxAgentClient,
+  signal: AbortSignal,
+  name: string,
+  baseUrl: string
+): Promise<void> {
+  const unreachable = new AbortController()
+  const timer = setTimeout(() => unreachable.abort(), AGENT_UNREACHABLE_MS)
+  try {
+    await waitForAgent(client, AbortSignal.any([signal, unreachable.signal]))
+  } catch (error) {
+    if (signal.aborted || !unreachable.signal.aborted) throw error
+    const latest = await cluster.readPod(name, { signal }).catch(() => null)
+    const crash = sandboxContainerCrash(latest)
+    throw new KubernetesSandboxConfigError(
+      crash
+        ? `Sandbox pod ${name}'s sandbox container stopped before its agent answered (${crash}). Check that the sandbox image runs the agent the init container installs.`
+        : `Sandbox pod ${name} is running but its agent at ${baseUrl} did not answer within ${AGENT_UNREACHABLE_MS / 1000}s. ${AGENT_PATH_HINT}`,
+      { cause: error }
+    )
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** Deletes pods a failed create may have left behind; the reaper catches any this misses. */
 export async function discardPods(cluster: SandboxCluster, names: Iterable<string>): Promise<void> {
   const pending = [...names]
@@ -260,6 +316,30 @@ export async function createPod(
 }
 
 /**
+ * The error for a pod the create deadline cut off. A pod still short of a running sandbox
+ * container is capacity, which a later attempt may get past. A container that only started
+ * running within the last {@link AGENT_UNREACHABLE_MS} may just have run out of time, so it is
+ * capacity too, naming the network path in case its agent is unreachable.
+ */
+function deadlineError(
+  pod: V1Pod,
+  name: string,
+  pullError: string | undefined,
+  detail: string | undefined,
+  cause: unknown
+): Error {
+  const reached = isSandboxContainerRunning(pod) ? agentBaseUrl(pod) : null
+  return new KubernetesSandboxCapacityError(
+    reached
+      ? `Sandbox pod ${name} started running just before its create deadline and its agent at ${reached} had not answered yet. ${AGENT_PATH_HINT}`
+      : pullError
+        ? `Sandbox pod ${name} could not pull its image before its create deadline (${pullError}). Check the registry is reachable from the nodes.`
+        : `Sandbox pod ${name} did not start before its create deadline${detail ? ` (${detail})` : ''}. The cluster may be out of capacity for sandboxes.`,
+    { cause }
+  )
+}
+
+/**
  * Follows the pod with a watch until it runs, then waits for its agent; bounded by `signal`.
  * A watch that ends without news is re-read and re-watched after a back-off, so an API server
  * that refuses or drops watches is never hammered. After each re-read of a scheduled pod, its
@@ -301,7 +381,13 @@ export async function waitUntilReady(
       const progress = observe(pod)
       if (progress.state === 'failed') throw progress.error
       if (progress.state === 'ready') {
-        await waitForAgent(new SandboxAgentClient(progress.baseUrl, created.token), signal)
+        await waitForRunningAgent(
+          cluster,
+          new SandboxAgentClient(progress.baseUrl, created.token),
+          signal,
+          name,
+          progress.baseUrl
+        )
         mark('agentMs')
         return { pod, baseUrl: progress.baseUrl, timings }
       }
@@ -333,16 +419,12 @@ export async function waitUntilReady(
       }
     }
   } catch (error) {
-    logger.warn('Kubernetes sandbox pod did not start', { name, ...timings })
-    if (!signal.aborted) throw error
-    const reached = agentBaseUrl(pod)
-    throw new KubernetesSandboxCapacityError(
-      reached
-        ? `Sandbox pod ${name} is running but Sim could not reach its agent at ${reached}. ${AGENT_PATH_HINT}`
-        : pullError
-          ? `Sandbox pod ${name} could not pull its image before its create deadline (${pullError}). Check the registry is reachable from the nodes.`
-          : `Sandbox pod ${name} did not start before its create deadline${detail ? ` (${detail})` : ''}. The cluster may be out of capacity for sandboxes.`,
-      { cause: error }
-    )
+    const failure = signal.aborted ? deadlineError(pod, name, pullError, detail, error) : error
+    logger.warn('Kubernetes sandbox pod did not start', {
+      name,
+      ...timings,
+      error: getErrorMessage(failure),
+    })
+    throw failure
   }
 }

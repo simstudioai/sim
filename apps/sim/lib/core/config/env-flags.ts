@@ -452,15 +452,18 @@ export const isForkingEnabled = enterpriseFeatures.forking
  * (`SANDBOX_PROVIDER`, defaulting to E2B). Availability comes from THAT
  * provider's declared requirements, so a Daytona-only deployment (E2B unset)
  * still enables remote execution.
- * Server-only: the browser cannot inspect provider credentials, and reads the
- * combined Sandbox availability from the deployment-shape projection instead.
+ * The browser cannot inspect provider credentials, so it reads this answer from
+ * the deployment-shape projection (`remoteCodeEnabled`).
  *
  * Every provider requires its credential and dedicated Function base. The old
  * Mothership shell template/snapshot names are intentionally not fallbacks: a
  * deployment must build and configure the Function-owned image before exposing
  * the runtime.
  */
-export const isRemoteSandboxEnabled = isSandboxKindAvailable(env, 'function')
+export const isRemoteSandboxEnabled = resolveServerSwitch(
+  isSandboxKindAvailable(env, 'function'),
+  'remoteCodeEnabled'
+)
 
 /**
  * Whether the complete custom-Sandbox feature is available on this deployment.

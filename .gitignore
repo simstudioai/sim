@@ -110,3 +110,8 @@ __pycache__/
 # `apps/sim/lib/uploads/` — 61 files of tracked source — and silently ignore
 # anything added there later.
 /uploads
+
+# Written by scripts/write-chart-sandbox-images.ts in the chart publish jobs from the
+# release's sandbox image list, so a published chart pre-pulls the function image its
+# appVersion runs. Never committed: from a checkout it would not match appVersion.
+/helm/sim/files/sandbox-images.json
