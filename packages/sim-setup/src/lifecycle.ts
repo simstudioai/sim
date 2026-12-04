@@ -10,6 +10,7 @@ import {
 } from './compose-database'
 import {
   composeFileArgs,
+  composeFileEnvValue,
   composeFileSet,
   legacyComposeProjectName,
   parseRecordedComposeFiles,
@@ -282,8 +283,30 @@ function installComposeFiles(install: ComposeInstall): string[] {
   if (!warnedInstalls.has(install)) {
     warnedInstalls.add(install)
     for (const warning of warnings) p.log.warn(warning)
+    persistComposeFiles(install, files)
   }
   return files
+}
+
+/**
+ * `docker compose down` removes the project, and with it the record of which
+ * overlays it ran with, so the next `start` would rebuild from the base file
+ * alone. Saving a multi-file set as `COMPOSE_FILE` in the install's `.env`
+ * keeps it; a `COMPOSE_FILE` the operator already set is left alone.
+ */
+function persistComposeFiles(install: ComposeInstall, files: readonly string[]): void {
+  if (files.length <= 1) return
+  const envPath = path.join(install.dir, '.env')
+  const content = existsSync(envPath) ? readFileSync(envPath, 'utf8') : ''
+  const vars = parseEnv(content)
+  if (vars.get('COMPOSE_FILE')) return
+  const value = composeFileEnvValue(
+    files,
+    install.dir,
+    vars.get('COMPOSE_PATH_SEPARATOR') || undefined
+  )
+  writeEnvFile(envPath, upsertEnv(content, 'COMPOSE_FILE', value))
+  p.log.step(`Saved COMPOSE_FILE=${value} in ${envPath} so these files apply after down`)
 }
 
 /**

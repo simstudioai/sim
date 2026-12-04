@@ -147,7 +147,7 @@ For production, keep this Compose stack and point `OLLAMA_URL` at an Ollama serv
 OLLAMA_URL=http://host.docker.internal:11434
 ```
 
-Production Compose maps `host.docker.internal` to the host gateway, including on Linux. You can instead use a reachable host IP. The Ollama server must listen on an interface reachable from the container.
+Production Compose maps `host.docker.internal` to the host gateway, including on Linux. You can instead use a reachable host IP. The Ollama server must listen on an interface reachable from the container. On Linux, bind it to the Docker bridge address that `host.docker.internal` resolves to, usually `OLLAMA_HOST=172.17.0.1:11434` (check with `ip -4 addr show docker0`). Ollama's API has no authentication, so listen on `0.0.0.0` only behind a firewall that blocks port 11434 from outside the host.
 
 ```bash
 docker compose -f docker-compose.prod.yml up -d

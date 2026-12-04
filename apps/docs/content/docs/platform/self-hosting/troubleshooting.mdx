@@ -193,6 +193,8 @@ Inside Docker, `localhost` = the container, not your host machine.
 OLLAMA_URL=http://host.docker.internal:11434
 ```
 
+On Linux, Ollama must also listen where the container reaches the host: bind it to the Docker bridge address, usually `OLLAMA_HOST=172.17.0.1:11434`. Its API has no authentication, so do not bind `0.0.0.0` unless a firewall blocks port 11434 from outside the host.
+
 ## LM Studio requests route to Ollama
 
 Sim identifies dynamically discovered LM Studio and vLLM models by their `vllm/` prefix. If the endpoint is unavailable and you manually enter the raw LM Studio model identifier, Sim treats that unknown identifier as an Ollama model.

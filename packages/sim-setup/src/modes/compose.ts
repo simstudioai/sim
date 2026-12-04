@@ -12,6 +12,7 @@ import {
 } from '../compose-database'
 import {
   composeFileArgs,
+  composeFileEnvValue,
   composeFileSet,
   legacyComposeProjectName,
   parseRecordedComposeFiles,
@@ -221,6 +222,14 @@ export async function runComposeMode(
     recordedFiles: recordedProject?.files,
   })
   for (const warning of composeFileWarnings) p.log.warn(warning)
+  if (composeFiles.length > 1 && !root.vars.get('COMPOSE_FILE')) {
+    values.COMPOSE_FILE = composeFileEnvValue(
+      composeFiles,
+      ROOT,
+      root.vars.get('COMPOSE_PATH_SEPARATOR') || undefined
+    )
+    p.log.step(`Saving COMPOSE_FILE=${values.COMPOSE_FILE} so these files apply after down`)
+  }
   if (
     configuredComposeProject &&
     activeProject &&

@@ -40,6 +40,16 @@ export interface ComposeFileSet {
   warnings: string[]
 }
 
+/** Keeps the files still on disk, recording a warning for each one that is gone. */
+function existingFiles(files: readonly string[], origin: string, warnings: string[]): string[] {
+  const present = files.filter((file) => existsSync(file))
+  for (const file of files) {
+    if (!present.includes(file))
+      warnings.push(`${file} ${origin} but no longer exists; leaving it out`)
+  }
+  return present
+}
+
 /**
  * The Compose files every operation on an install must pass, in order. Passing
  * `-f` turns off Compose's own `COMPOSE_FILE` and override-file lookup, so a
@@ -66,15 +76,8 @@ export function composeFileSet({
   const base = path.resolve(baseFile)
   const warnings: string[] = []
 
-  const surviving = recordedFiles.filter((file) => existsSync(file))
-  for (const file of recordedFiles) {
-    if (!surviving.includes(file)) {
-      warnings.push(`${file} was recorded for this stack but no longer exists; leaving it out`)
-    }
-  }
-  if (surviving.some((file) => path.resolve(file) === base)) {
-    return { files: surviving, warnings }
-  }
+  const recorded = existingFiles(recordedFiles, 'was recorded for this stack', warnings)
+  if (recorded.some((file) => path.resolve(file) === base)) return { files: recorded, warnings }
 
   const envPath = path.join(dir, '.env')
   const env = existsSync(envPath)
@@ -83,19 +86,34 @@ export function composeFileSet({
   const configured = env.get('COMPOSE_FILE')
   if (configured) {
     const separator = env.get('COMPOSE_PATH_SEPARATOR') || path.delimiter
-    const files = configured
+    const listed = configured
       .split(separator)
       .map((entry) => entry.trim())
       .filter(Boolean)
       .map((entry) => path.resolve(dir, entry))
+    const files = existingFiles(listed, `is listed in COMPOSE_FILE in ${envPath}`, warnings)
     if (files.includes(base)) return { files, warnings }
     warnings.push(
-      `COMPOSE_FILE in ${envPath} does not include ${path.basename(baseFile)}; ignoring it`
+      `COMPOSE_FILE in ${envPath} does not include an existing ${path.basename(baseFile)}; ignoring it`
     )
   }
 
   const override = path.join(dir, COMPOSE_OVERRIDE_FILE)
   return { files: existsSync(override) ? [baseFile, override] : [baseFile], warnings }
+}
+
+/**
+ * The `COMPOSE_FILE` value that reproduces `files` for the install in `dir`:
+ * paths relative to it, joined with `separator` (the install's
+ * `COMPOSE_PATH_SEPARATOR`, else the OS path-list separator Compose defaults to).
+ * Saving it keeps overlays once `docker compose down` erases the record of them.
+ */
+export function composeFileEnvValue(
+  files: readonly string[],
+  dir: string,
+  separator: string = path.delimiter
+): string {
+  return files.map((file) => path.relative(dir, file) || '.').join(separator)
 }
 
 /** Expands a Compose file set into its `-f` arguments. */

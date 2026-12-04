@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
+import { networkInterfaces } from 'node:os'
 import path from 'node:path'
 import {
   ASYNC_JOBS_CAPABILITY,
@@ -826,28 +827,47 @@ async function checkService(label: string, port: number, url: string): Promise<F
   ]
 }
 
+/** The Docker bridge address Compose's `host-gateway` points at when the host does not report one. */
+const DEFAULT_DOCKER_BRIDGE = '172.17.0.1'
+
+/** The host's `docker0` IPv4 address, which `host.docker.internal` resolves to on Linux. */
+function dockerBridgeAddress(): string {
+  const bridge = networkInterfaces().docker0?.find((entry) => entry.family === 'IPv4')
+  return bridge?.address ?? DEFAULT_DOCKER_BRIDGE
+}
+
 /**
  * Where doctor, running on the host, probes the Ollama a Compose app reaches
- * through `host.docker.internal` — a name the host itself usually cannot resolve.
+ * through `host.docker.internal` — a name the host itself usually cannot
+ * resolve. Ollama may listen on loopback (Docker Desktop forwards to it) or,
+ * as the setup advice recommends on Linux, only on the Docker bridge address.
  */
-function hostOllamaUrl(ollamaUrl: string, compose: boolean): string {
-  if (!compose) return ollamaUrl
+function hostOllamaUrls(ollamaUrl: string, compose: boolean): string[] {
+  if (!compose) return [ollamaUrl]
   try {
     const url = new URL(ollamaUrl)
-    if (url.hostname !== 'host.docker.internal') return ollamaUrl
-    url.hostname = 'localhost'
-    return url.toString()
+    if (url.hostname !== 'host.docker.internal') return [ollamaUrl]
+    return ['localhost', dockerBridgeAddress()].map((host) => {
+      url.hostname = host
+      return url.toString()
+    })
   } catch {
-    return ollamaUrl
+    return [ollamaUrl]
   }
 }
 
 async function checkOllama(sim: EnvFile, compose: boolean): Promise<Finding[]> {
   const ollamaUrl = sim.vars.get('OLLAMA_URL')
   if (!ollamaUrl) return []
-  const probeUrl = hostOllamaUrl(ollamaUrl, compose)
+  let reachable = false
+  for (const probeUrl of hostOllamaUrls(ollamaUrl, compose)) {
+    if (await httpHealth(`${probeUrl.replace(/\/$/, '')}/api/tags`)) {
+      reachable = true
+      break
+    }
+  }
   return [
-    (await httpHealth(`${probeUrl.replace(/\/$/, '')}/api/tags`))
+    reachable
       ? { group: 'live', status: 'pass', message: 'ollama reachable' }
       : {
           group: 'live',

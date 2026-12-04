@@ -188,7 +188,7 @@ export async function promptLlmKeys(
       if (deployment === 'compose') {
         p.log.info(
           theme.muted(
-            'On Linux, Ollama must listen beyond 127.0.0.1 for the app container to reach it: run it with OLLAMA_HOST=0.0.0.0.'
+            'On Linux, bind Ollama to the Docker bridge address the app container reaches through host.docker.internal (usually OLLAMA_HOST=172.17.0.1:11434). Ollama has no authentication: listen on 0.0.0.0 only behind a firewall that blocks port 11434 from outside.'
           )
         )
       }

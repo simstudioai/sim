@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -50,6 +50,9 @@ describe('composeFileSet', () => {
   })
 
   it('reads COMPOSE_FILE from the install .env with its path separator', () => {
+    writeFileSync(base, '')
+    mkdirSync(path.join(dir, 'overlays'))
+    writeFileSync(path.join(dir, 'overlays/cron.yml'), '')
     writeFileSync(
       path.join(dir, '.env'),
       'COMPOSE_PATH_SEPARATOR=;\nCOMPOSE_FILE=docker-compose.prod.yml;overlays/cron.yml\n'
@@ -65,6 +68,8 @@ describe('composeFileSet', () => {
     const posixDelimiter = path.delimiter
     Object.assign(path, { delimiter: ';' })
     try {
+      writeFileSync(base, '')
+      writeFileSync(path.join(dir, 'cron.yml'), '')
       writeFileSync(path.join(dir, '.env'), 'COMPOSE_FILE=docker-compose.prod.yml;cron.yml\n')
 
       expect(composeFileSet({ baseFile: base, dir }).files).toEqual([
@@ -76,7 +81,19 @@ describe('composeFileSet', () => {
     }
   })
 
+  it('leaves out a COMPOSE_FILE entry that no longer exists and says so', () => {
+    writeFileSync(base, '')
+    writeFileSync(path.join(dir, '.env'), 'COMPOSE_FILE=docker-compose.prod.yml:gone.yml\n')
+
+    const { files, warnings } = composeFileSet({ baseFile: base, dir })
+
+    expect(files).toEqual([base])
+    expect(warnings).toEqual([expect.stringContaining(path.join(dir, 'gone.yml'))])
+  })
+
   it('ignores a COMPOSE_FILE that does not include the base file', () => {
+    writeFileSync(path.join(dir, 'docker-compose.local.yml'), '')
+    writeFileSync(path.join(dir, 'docker-compose.ollama.yml'), '')
     writeFileSync(
       path.join(dir, '.env'),
       'COMPOSE_FILE=docker-compose.local.yml:docker-compose.ollama.yml\n'
@@ -85,7 +102,9 @@ describe('composeFileSet', () => {
     const { files, warnings } = composeFileSet({ baseFile: base, dir })
 
     expect(files).toEqual([base])
-    expect(warnings).toEqual([expect.stringContaining('does not include docker-compose.prod.yml')])
+    expect(warnings).toEqual([
+      expect.stringContaining('does not include an existing docker-compose.prod.yml'),
+    ])
   })
 
   it('adds docker-compose.override.yml only when it exists', () => {

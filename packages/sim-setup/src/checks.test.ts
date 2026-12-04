@@ -1,20 +1,26 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { fakeRoot, mockSpawnSync } = vi.hoisted(() => {
+const { fakeRoot, mockSpawnSync, mockHttpHealth } = vi.hoisted(() => {
   const { mkdtempSync } = require('node:fs') as typeof import('node:fs')
   const { tmpdir } = require('node:os') as typeof import('node:os')
   const { join } = require('node:path') as typeof import('node:path')
   return {
     fakeRoot: mkdtempSync(join(tmpdir(), 'sim-setup-checks-')),
     mockSpawnSync: vi.fn(() => ({ status: 1, stdout: '', stderr: '' })),
+    mockHttpHealth: vi.fn(async (_url: string) => false),
   }
 })
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>()
   return { ...actual, spawnSync: mockSpawnSync }
+})
+
+vi.mock('./probes', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./probes')>()
+  return { ...actual, httpHealth: mockHttpHealth }
 })
 
 vi.mock('./context', async (importOriginal) => {
@@ -164,6 +170,26 @@ describe('realtime reachability from the browser', () => {
   })
 })
 
+describe("doctor probing a Compose install's host Ollama", () => {
+  async function ollamaFinding() {
+    const ctx = { ...rootContext({ OLLAMA_URL: 'http://host.docker.internal:11434' }), live: true }
+    const findings = await runChecks(ctx, ['live'])
+    return findings.find((finding) => finding.message.toLowerCase().includes('ollama'))
+  }
+
+  it('passes when Ollama answers only on the Docker bridge address', async () => {
+    mockHttpHealth.mockImplementation(async (url: string) => !url.includes('localhost'))
+
+    expect(await ollamaFinding()).toMatchObject({ status: 'pass' })
+  })
+
+  it('warns when Ollama answers on neither loopback nor the bridge', async () => {
+    mockHttpHealth.mockImplementation(async () => false)
+
+    expect(await ollamaFinding()).toMatchObject({ status: 'warn' })
+  })
+})
+
 describe('Compose root .env required keys', () => {
   const secrets = [
     `BETTER_AUTH_SECRET=${'a'.repeat(32)}`,
@@ -195,7 +221,6 @@ describe('Compose root .env required keys', () => {
     findings.filter((finding) => finding.message.includes(key))
 
   beforeEach(() => vi.stubEnv('POSTGRES_PASSWORD', undefined))
-  afterEach(() => vi.unstubAllEnvs())
 
   it('generates a missing CRON_SECRET, without which the cron service never runs', async () => {
     const findings = await schemaFindings(secrets, prodFile)
