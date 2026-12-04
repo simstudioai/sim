@@ -196,6 +196,19 @@ function persistsMemory(ctx: ExecutionContext, inputs: AgentInputs): boolean {
   return Boolean(inputs.memoryType && inputs.memoryType !== 'none' && !ctx.sideEffects)
 }
 
+/** Appends a section to the first system message, or opens the conversation with it. */
+function appendToSystemMessage(messages: Message[], section: string): void {
+  const systemIdx = messages.findIndex((m) => m.role === 'system')
+  if (systemIdx >= 0) {
+    messages[systemIdx] = {
+      ...messages[systemIdx],
+      content: messages[systemIdx].content + section,
+    }
+  } else {
+    messages.unshift({ role: 'system', content: section.trim() })
+  }
+}
+
 /** A stored conversation an Agent reads without opening a turn in it. */
 type StoredAgentConversation = Awaited<ReturnType<typeof findStoredAgentConversation>>
 
@@ -1632,16 +1645,12 @@ export class AgentBlockHandler implements BlockHandler {
 
     // 8. Inject skill metadata into the system message (progressive disclosure)
     if (skillMetadata.length > 0) {
-      const skillSection = buildSkillsSystemPromptSection(skillMetadata)
-      const systemIdx = messages.findIndex((m) => m.role === 'system')
-      if (systemIdx >= 0) {
-        messages[systemIdx] = {
-          ...messages[systemIdx],
-          content: messages[systemIdx].content + skillSection,
-        }
-      } else {
-        messages.unshift({ role: 'system', content: skillSection.trim() })
-      }
+      appendToSystemMessage(messages, buildSkillsSystemPromptSection(skillMetadata))
+    }
+
+    // 9. Tell the model today's date, which it otherwise takes to be its training cutoff
+    if (messages.length > 0) {
+      appendToSystemMessage(messages, `\n\nCurrent date: ${new Date().toISOString().slice(0, 10)}.`)
     }
 
     const messagesWithFiles = this.attachFilesToLastUserMessage(

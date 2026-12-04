@@ -40,7 +40,8 @@ export const searchTool: ToolConfig<ExaSearchParams, ExaSearchResponse> = {
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'The search query to execute',
+      description:
+        'The search query in plain words. Leave out any year or date unless the user asked about a specific time; to limit results by date, set startPublishedDate/endPublishedDate instead.',
     },
     numResults: {
       type: 'number',
@@ -169,13 +170,14 @@ export const searchTool: ToolConfig<ExaSearchParams, ExaSearchResponse> = {
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Only include results published on or after this ISO 8601 date (e.g., "2024-01-01" or "2024-01-01T00:00:00.000Z")',
+        'Only include results published on or after this date, formatted YYYY-MM-DD (or a full ISO 8601 timestamp)',
     },
     endPublishedDate: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only include results published on or before this ISO 8601 date',
+      description:
+        'Only include results published on or before this date, formatted YYYY-MM-DD (or a full ISO 8601 timestamp)',
     },
     startCrawlDate: {
       type: 'string',
