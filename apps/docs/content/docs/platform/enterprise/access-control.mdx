@@ -123,6 +123,8 @@ Restricting **Tool Auto-Approval** prevents remembering approval for future call
 
 **Workspace Creation** and **Member Directory** read only the organization default, because those actions have no workspace scope. Other groups show them as inactive with an **Organization** tag, and **Set shown to…** skips them. A newly created workspace uses the organization default until you add it to a workspace group.
 
+On Sim Cloud, only organization owners and admins create workspaces unless the default group turns on **Members can create workspaces**, under **Workspace Creation**. With it on, members create organization workspaces too, and any member who has no workspace gets one the next time they open Sim. Those workspaces are billed to the organization and governed by the default group, including forks members make of workspaces a stricter group targets, so make the default group your baseline restrictions before turning it on. Turning off **Workspace Creation** stops everyone, members and admins alike.
+
 **Integrations**, **API Keys**, **Invitations**, **Personal API Keys**, **CLI Access**, and **OAuth App Access** use the selected workspace group for workspace operations. Account-level operations use the organization default: minting a personal key, sending organization invitations, approving CLI login, authorizing or refreshing OAuth, and account-level billing or audit reads.
 
 ## How enforcement applies

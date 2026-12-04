@@ -16,6 +16,7 @@ import {
   ChipModalHeader,
   ChipModalTabs,
   Info,
+  Label,
   OverflowText,
   Skeleton,
   Switch,
@@ -361,7 +362,7 @@ export function GroupDetail({
   onBack,
   onDeleted,
 }: GroupDetailProps) {
-  const { hosted } = useDeploymentShape()
+  const { hosted, billingEnabled } = useDeploymentShape()
   const updatePermissionGroup = useUpdatePermissionGroup()
   const deletePermissionGroup = useDeletePermissionGroup()
   const removeMember = useRemovePermissionGroupMember()
@@ -707,6 +708,31 @@ export function GroupDetail({
         {...controls}
       />
     ),
+    /**
+     * Read only from the default group, so it is inert elsewhere like the row it sits under, but
+     * still shown so a value kept from an earlier default group stays visible. Hidden without
+     * billing, where every member can already create workspaces.
+     */
+    ...(billingEnabled && {
+      'disable-workspace-creation': (
+        <div className='flex items-center justify-between gap-3'>
+          <div className='flex flex-col gap-1'>
+            <Label htmlFor='allow-member-workspace-creation'>Members can create workspaces</Label>
+            <p className='text-[var(--text-muted)] text-caption'>
+              Members without a workspace get one the next time they open Sim.
+            </p>
+          </div>
+          <Switch
+            id='allow-member-workspace-creation'
+            checked={editingConfig.allowMemberWorkspaceCreation}
+            disabled={!viewingGroup.isDefault || editingConfig.disableWorkspaceCreation}
+            onCheckedChange={(allowMemberWorkspaceCreation) =>
+              setEditingConfig((prev) => ({ ...prev, allowMemberWorkspaceCreation }))
+            }
+          />
+        </div>
+      ),
+    }),
   }
 
   /** Persists the editing buffer — name/description are only sent when they changed. */
