@@ -185,12 +185,12 @@ export function formatTokenCount(value?: number | null): string {
     return 'Unknown'
   }
 
-  if (value >= 1000000) {
-    return `${trimTrailingZeros((value / 1000000).toFixed(2))}M`
-  }
-
   if (value >= 1000) {
-    return `${trimTrailingZeros((value / 1000).toFixed(0))}k`
+    // Values that round to 1000k read as 1M.
+    const thousands = Math.round(value / 1000)
+    return thousands < 1000
+      ? `${thousands}k`
+      : `${trimTrailingZeros((value / 1000000).toFixed(2))}M`
   }
 
   return value.toLocaleString('en-US')
@@ -851,9 +851,11 @@ export function buildModelCapabilityFacts(model: CatalogModel): CapabilityFact[]
   ]
 }
 
-/** The provider's current prompt model with the lowest input price. */
+/** The provider's current priced prompt model with the lowest input price. */
 function getCheapestProviderModel(provider: CatalogProvider): CatalogModel | null {
-  const candidates = provider.currentModels.filter(isPromptModel)
+  const candidates = provider.currentModels.filter(
+    (model) => isPromptModel(model) && hasPublishedPricing(model.pricing)
+  )
   if (candidates.length === 0) return null
   return candidates.reduce((min, m) => (m.pricing.input < min.pricing.input ? m : min))
 }
