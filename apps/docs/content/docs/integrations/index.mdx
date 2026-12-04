@@ -5,6 +5,7 @@ description: Connect a service, choose an account, and use it in a workflow.
 
 import { Callout } from '@/components/ui/callout'
 import { Image } from '@/components/ui/image'
+import { IntegrationCatalog } from '@/components/ui/integration-catalog'
 
 Connect workflows to Gmail, Slack, GitHub, HubSpot, and other services using OAuth, a supported API token, or a service account. Select the saved connection in the block that needs it.
 
@@ -89,3 +90,5 @@ If you disconnect an integration that is used in a workflow, that workflow will 
 Sim attempts OAuth token renewal when a provider supports it and the connection has a usable refresh token. A revoked or expired refresh token can make a block fail even when the saved connection still appears in **Integrations**. A credential Admin can open it and select **Reconnect** to authorize again.
 
 OAuth tokens are encrypted before storage. The account selector and credential ID reference the saved connection; they do not expose its token. API tokens and service-account secrets have provider-specific rotation rules documented in their setup guides.
+
+<IntegrationCatalog />
