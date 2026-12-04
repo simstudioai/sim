@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { toRecordOrNull } from '@sim/utils/object'
 import { ensureProductionComposeFile } from './compose-asset'
 import {
   choosePostgresPassword,
@@ -13,7 +14,7 @@ import {
   composeFileEnvValue,
   composeFileSet,
   legacyComposeProjectName,
-  parseRecordedComposeFiles,
+  listComposeProjects,
 } from './compose-project'
 import { directoryOverride, resolveSetupContextAtRoot, SETUP_CONTEXT } from './context'
 import { DB_CONTAINER, type Detection, REDIS_CONTAINER, runDetection } from './detect'
@@ -180,12 +181,6 @@ interface K8sInstall {
 }
 export type Install = ComposeInstall | DevInstall | K8sInstall
 
-interface ComposeProject {
-  Name: string
-  Status: string
-  ConfigFiles: string
-}
-
 /**
  * Markers that a compose file is actually Sim's: the published app image
  * (docker-compose.prod.yml) or the app Dockerfile this repo builds
@@ -224,25 +219,16 @@ function isSimComposeFile(file: string): boolean {
  * wherever it was started from.
  */
 function composeInstalls(): ComposeInstall[] {
-  const raw = dockerText(['compose', 'ls', '-a', '--format', 'json'])
-  if (!raw) return []
-  let projects: ComposeProject[]
-  try {
-    projects = JSON.parse(raw)
-  } catch {
-    return []
-  }
   const installs: ComposeInstall[] = []
-  for (const project of projects) {
-    const recordedFiles = parseRecordedComposeFiles(project.ConfigFiles)
-    const file = recordedFiles.find(isSimComposeFile)
+  for (const project of listComposeProjects()) {
+    const file = project.files.find(isSimComposeFile)
     if (!file) continue
     installs.push({
       kind: 'compose',
       file,
       dir: path.dirname(file),
-      project: project.Name,
-      recordedFiles,
+      project: project.name,
+      recordedFiles: project.files,
     })
   }
   return installs
@@ -283,7 +269,6 @@ function installComposeFiles(install: ComposeInstall): string[] {
   if (!warnedInstalls.has(install)) {
     warnedInstalls.add(install)
     for (const warning of warnings) p.log.warn(warning)
-    persistComposeFiles(install, files)
   }
   return files
 }
@@ -457,6 +442,7 @@ function composeSignupUrl(install: ComposeInstall): string {
 function start(install: Install): void {
   if (install.kind === 'compose') {
     ensureComposePostgresPassword(install)
+    persistComposeFiles(install, installComposeFiles(install))
     const spin = p.spinner()
     spin.start('Starting containers…')
     dockerRun(composeArgs(install, 'up', '-d'), 'docker compose up failed', install.dir)
@@ -555,7 +541,79 @@ export function refreshComposeFileForUpdate(file: string, dir: string): string {
   return ensureProductionComposeFile(resolveSetupContextAtRoot(dir))
 }
 
-function update(install: Install): void {
+/** Where the app keeps local uploads inside its container. */
+const UPLOADS_PATH = '/app/apps/sim/uploads'
+
+/**
+ * Whether recreating the app container would discard uploads: it holds files
+ * in its own filesystem at the uploads path, with no volume mounted there, as
+ * on installs that predate the `sim_uploads` volume. `mountsJson` is the
+ * container's `{{json .Mounts}}` and `uploadsListing` an `ls -A` of the path;
+ * `null` means the query failed, which is not evidence of files.
+ */
+export function uploadsLostOnRecreate(
+  mountsJson: string | null,
+  uploadsListing: string | null
+): boolean {
+  if (mountsJson === null || uploadsListing === null || !uploadsListing.trim()) return false
+  let mounts: unknown
+  try {
+    mounts = JSON.parse(mountsJson)
+  } catch {
+    return false
+  }
+  if (!Array.isArray(mounts)) return false
+  return !mounts.some((mount) => toRecordOrNull(mount)?.Destination === UPLOADS_PATH)
+}
+
+/** Inspects the running app container of `install` for uploads an update would discard. */
+function inContainerUploadsAtRisk(install: ComposeInstall): boolean {
+  const container = dockerText([
+    'ps',
+    '-q',
+    '--filter',
+    `label=com.docker.compose.project=${install.project}`,
+    '--filter',
+    'label=com.docker.compose.service=simstudio',
+  ])?.split('\n')[0]
+  if (!container) return false
+  return uploadsLostOnRecreate(
+    dockerText(['inspect', '--format', '{{json .Mounts}}', container]),
+    dockerText(['exec', container, 'ls', '-A', UPLOADS_PATH])
+  )
+}
+
+/**
+ * Stops an update that would discard in-container uploads until the operator
+ * has copied them out, printing the copy commands. Returns whether to continue.
+ */
+async function confirmUploadsCopied(install: ComposeInstall, yes: boolean): Promise<boolean> {
+  if (!inContainerUploadsAtRisk(install)) return true
+  const compose = ['docker', ...composeArgs(install)].join(' ')
+  p.note(
+    [
+      'This app container stores uploads in its own filesystem. Updating recreates it',
+      'and mounts the sim_uploads volume, so those files would be lost. Copy them out first:',
+      `  ${compose} cp simstudio:${UPLOADS_PATH} ./uploads-backup`,
+      'then, after the update:',
+      `  ${compose} cp ./uploads-backup/. simstudio:${UPLOADS_PATH}`,
+      `  ${compose} exec -u 0 simstudio chown -R nextjs:nodejs ${UPLOADS_PATH}`,
+    ].join('\n'),
+    'Uploads inside the app container'
+  )
+  if (yes) return true
+  if (!process.stdin.isTTY) {
+    throw new SetupError('update would discard uploads stored inside the app container.', [
+      `copy them out as shown above, then re-run ${theme.command('npx sim-setup update --yes')}`,
+    ])
+  }
+  return p.confirm({
+    message: 'Have you copied the uploads out? Continuing discards the ones in the container.',
+    initialValue: false,
+  })
+}
+
+async function update(install: Install, yes: boolean): Promise<void> {
   if (install.kind === 'dev') {
     throw new SetupError('update is only available for Docker Compose installs.', [
       'update the source checkout with git, run bun install, then restart bun run dev:full',
@@ -567,6 +625,10 @@ function update(install: Install): void {
     ])
   }
 
+  if (!(await confirmUploadsCopied(install, yes))) {
+    p.log.info('Update cancelled.')
+    return
+  }
   const mode = getComposeUpdateMode(install.file)
   if (mode === 'pull') {
     const previous = path.resolve(install.file)
@@ -576,7 +638,9 @@ function update(install: Install): void {
     )
   }
   ensureComposePostgresPassword(install)
-  p.log.step(`Applying ${installComposeFiles(install).join(', ')}`)
+  const files = installComposeFiles(install)
+  p.log.step(`Applying ${files.join(', ')}`)
+  persistComposeFiles(install, files)
   const spin = p.spinner()
   if (mode === 'pull') {
     spin.start('Pulling configured Sim images…')
@@ -631,6 +695,7 @@ async function down(install: Install): Promise<void> {
     return
   }
   if (install.kind === 'compose') {
+    persistComposeFiles(install, installComposeFiles(install))
     dockerRun(composeArgs(install, 'down'), 'docker compose down failed', install.dir)
     p.log.step('Containers removed (volumes kept)')
     return
@@ -782,7 +847,10 @@ async function status(): Promise<void> {
   console.log(` realtime (:3002)  ${realtime ? glyph.pass : glyph.fail}`)
 }
 
-export async function runLifecycle(command: LifecycleCommand): Promise<void> {
+export async function runLifecycle(
+  command: LifecycleCommand,
+  { yes = false }: { yes?: boolean } = {}
+): Promise<void> {
   if (command === 'status') return status()
 
   const installs = scopeInstallsToInvocation(detectInstalls(await runDetection()))
@@ -803,7 +871,7 @@ export async function runLifecycle(command: LifecycleCommand): Promise<void> {
     case 'restart':
       return restart(install)
     case 'update':
-      return update(install)
+      return update(install, yes)
     case 'logs':
       return showLogs(install)
     case 'down':

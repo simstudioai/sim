@@ -1,6 +1,8 @@
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { toRecordOrNull } from '@sim/utils/object'
 import { parseEnv } from './env-files'
 
 /** The file Compose merges over the base file when it runs without `-f`. */
@@ -26,12 +28,48 @@ export function legacyComposeProjectName(root: string): string {
   return name
 }
 
-/** Splits the comma-separated `ConfigFiles` value `docker compose ls` reports for a project. */
-export function parseRecordedComposeFiles(configFiles: string | undefined): string[] {
-  return (configFiles ?? '')
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter(Boolean)
+/** A Compose project as `docker compose ls` reports it, with its files in `-f` order. */
+export interface ComposeProjectRecord {
+  name: string
+  files: string[]
+}
+
+/**
+ * Parses `docker compose ls --format json`, or returns `null` when the output is
+ * not that shape. `ConfigFiles` is comma-separated when a project was started
+ * with several `-f` files.
+ */
+export function parseComposeProjects(output: string): ComposeProjectRecord[] | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(output)
+  } catch {
+    return null
+  }
+  if (!Array.isArray(parsed)) return null
+  const projects: ComposeProjectRecord[] = []
+  for (const item of parsed) {
+    const record = toRecordOrNull(item)
+    const name = record?.Name
+    const configFiles = record?.ConfigFiles
+    if (typeof name !== 'string' || typeof configFiles !== 'string') return null
+    const files = configFiles
+      .split(',')
+      .map((file) => file.trim())
+      .filter(Boolean)
+    if (files.length === 0) return null
+    projects.push({ name, files })
+  }
+  return projects
+}
+
+/** Every Compose project Docker knows about, or none when Docker cannot be queried. */
+export function listComposeProjects(): ComposeProjectRecord[] {
+  const result = spawnSync('docker', ['compose', 'ls', '-a', '--format', 'json'], {
+    encoding: 'utf8',
+  })
+  if (result.status !== 0) return []
+  return parseComposeProjects(result.stdout) ?? []
 }
 
 /** A resolved Compose file set and what was left out of it, for the caller to report. */

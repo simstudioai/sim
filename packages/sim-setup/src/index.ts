@@ -16,7 +16,7 @@ const USAGE = `Usage:
   sim-setup desktop [--url <url>]          install the macOS desktop app against this deployment
   sim-setup doctor [--fix] [--json]        check your setup
   sim-setup start | stop | restart         bring your install up / down / cycle
-  sim-setup update                         pull/rebuild and apply Compose images
+  sim-setup update [--yes]                 pull/rebuild and apply Compose images
   sim-setup status                         show what's installed and healthy
   sim-setup logs                           follow logs
   sim-setup down                           remove containers (data kept)
@@ -63,7 +63,7 @@ async function main(): Promise<void> {
 
   if (invocation.kind === 'lifecycle') {
     const { runLifecycle } = await import('./lifecycle')
-    await runLifecycle(invocation.command)
+    await runLifecycle(invocation.command, { yes: invocation.yes })
     return
   }
 

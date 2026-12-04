@@ -7,9 +7,7 @@ services:
     # so one variable drives all three. Set SIM_VERSION in .env to upgrade.
     image: ghcr.io/simstudioai/simstudio:${SIM_VERSION:-latest}
     restart: unless-stopped
-    # Set SIM_APP_PUBLISH=127.0.0.1:3000 in .env when a reverse proxy on this
-    # host fronts the app, so it is not also reachable directly. Change only the
-    # bind address, not the port: sim-setup probes the app on 3000.
+    # Set SIM_APP_PUBLISH=127.0.0.1:3000 in .env to expose the app only to a proxy on this host. Keep port 3000; sim-setup probes it.
     ports:
       - '${SIM_APP_PUBLISH:-3000}:3000'
     deploy:
@@ -61,8 +59,7 @@ services:
     # resolve, which it does not on Linux by default.
     extra_hosts:
       - 'host.docker.internal:host-gateway'
-    # Local file storage (the default when no cloud storage is configured).
-    # Survives container recreation; it is still local to this host.
+    # Local file storage when no cloud storage is configured; kept on this host.
     volumes:
       - sim_uploads:/app/apps/sim/uploads
     depends_on:
@@ -76,9 +73,6 @@ services:
         condition: service_completed_successfully
       realtime:
         condition: service_healthy
-    # The first probe runs one interval after start, and cron waits on this
-    # check, so a long interval makes `up -d` look hung for minutes. /api/health
-    # exists from v0.6.1; an older pinned SIM_VERSION never reports healthy.
     healthcheck:
       test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/api/health']
       interval: 15s
@@ -123,9 +117,7 @@ services:
       retries: 3
       start_period: 30s
 
-  # Hands the uploads volume to the app's non-root user. A new named volume is
-  # owned by root unless the image already ships the directory, which images
-  # built before it did not; this keeps those pinned versions writable too.
+  # Makes the uploads volume writable by the app's non-root user, for images that do not create the directory themselves.
   uploads-init:
     image: ghcr.io/simstudioai/simstudio:${SIM_VERSION:-latest}
     user: '0:0'

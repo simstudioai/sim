@@ -69,13 +69,13 @@ Set `CRON_SECRET` for scheduled work. Without it, the cron service prints instru
 
 ### 2. Configure durable uploads
 
-Without object storage, the app stores uploads in `/app/apps/sim/uploads`. The production Compose file mounts the `sim_uploads` volume there, so files survive container recreation and updates. The volume is still local to this host: it is not shared across hosts or app replicas, and it needs its own backup. A one-shot `uploads-init` service makes the volume writable by the app user before the app starts.
+Without object storage, the app stores uploads in the `sim_uploads` volume, so they survive container recreation and updates. It stays on this host and needs its own backup. A one-shot `uploads-init` service makes it writable by the app user.
 
 Follow [Object storage](/platform/self-hosting/object-storage) for AWS S3, Azure Blob, or Google Cloud Storage.
 
 #### Existing installs: keep uploads from before the volume
 
-Compose files from before `sim_uploads` stored local uploads inside the app container, and recreating it discards them. Copy them out before you switch to the new Compose file or run `npx sim-setup update`, then copy them into the volume:
+If your install predates the `sim_uploads` volume, uploads live inside the app container and recreating it discards them. Copy them out before switching to the new Compose file or running `npx sim-setup update`, then copy them in:
 
 ```bash
 docker compose -f docker-compose.prod.yml cp simstudio:/app/apps/sim/uploads ./uploads-backup
@@ -133,7 +133,7 @@ sim.yourdomain.com {
 
 Route `/socket.io` to realtime on 3002 and other requests to the app on 3000. The 250 MB decimal Caddy limit clears the configured 220 MiB deployed-chat cap, but the app's current Next.js proxy buffer still limits matching requests to 10 MiB. See [Request size limits](/platform/self-hosting/networking#request-size-limits) before increasing payload sizes. `flush_interval -1` explicitly disables response buffering; Caddy already flushes SSE immediately. It also keeps the upstream request running if the client disconnects. See [Caddy streaming behavior](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming).
 
-When the proxy runs on the same host, set `SIM_APP_PUBLISH=127.0.0.1:3000` and `SIM_REALTIME_PUBLISH=127.0.0.1:3002` in `.env` so the app and realtime are reachable only through it. Change only the bind address, not the ports: `sim-setup` checks the app on 3000 and realtime on 3002.
+When the proxy runs on the same host, set `SIM_APP_PUBLISH=127.0.0.1:3000` and `SIM_REALTIME_PUBLISH=127.0.0.1:3002` in `.env` so the app and realtime are reachable only through it. Keep the ports; `sim-setup` checks 3000 and 3002.
 
 This example assumes Caddy runs on the Docker host. A containerized proxy needs reachable Compose service addresses instead of its own `localhost`. For Nginx, Traefik, cloud load balancers, or separate socket hosts, see [Networking](/platform/self-hosting/networking).
 

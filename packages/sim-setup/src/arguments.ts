@@ -23,7 +23,7 @@ export type SetupInvocation =
   | { kind: 'add'; feature: string; args: string[] }
   | { kind: 'doctor'; fix: boolean; json: boolean }
   | { kind: 'desktop'; url?: string; noOpen: boolean }
-  | { kind: 'lifecycle'; command: LifecycleCommand }
+  | { kind: 'lifecycle'; command: LifecycleCommand; yes?: boolean }
 
 export class SetupArgumentError extends Error {
   constructor(message: string) {
@@ -191,6 +191,14 @@ function parseCore(
   }
 
   if (isLifecycleCommand(command)) {
+    if (command === 'update') {
+      const yes = oneFlag(commandArgs, '--yes')
+      expectNoArguments(
+        command,
+        commandArgs.filter((arg) => arg !== '--yes')
+      )
+      return { kind: 'lifecycle', command, ...(yes ? { yes } : {}) }
+    }
     expectNoArguments(command, commandArgs)
     return { kind: 'lifecycle', command }
   }

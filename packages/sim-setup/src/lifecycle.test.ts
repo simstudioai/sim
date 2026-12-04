@@ -38,6 +38,7 @@ import {
   type Install,
   runLifecycle,
   serviceStatusRows,
+  uploadsLostOnRecreate,
 } from './lifecycle'
 
 afterAll(() => {
@@ -215,5 +216,21 @@ describe('Compose operations on a stack started with overlays', () => {
     expect(composeCalls).toEqual([
       ['compose', '-p', 'sim-overlay', '-f', base, '-f', overlay, 'stop'],
     ])
+  })
+})
+
+describe('uploads an update would discard', () => {
+  const uploadsMount = JSON.stringify([
+    { Type: 'volume', Name: 'sim_sim_uploads', Destination: '/app/apps/sim/uploads' },
+  ])
+
+  it.each([
+    ['files with no volume at the uploads path', '[]', 'workspace/\n', true],
+    ['files on the sim_uploads volume', uploadsMount, 'workspace/\n', false],
+    ['an empty uploads directory', '[]', '', false],
+    ['an uploads directory that could not be listed', '[]', null, false],
+    ['mounts that could not be read', null, 'workspace/\n', false],
+  ])('%s', (_, mounts, listing, atRisk) => {
+    expect(uploadsLostOnRecreate(mounts, listing)).toBe(atRisk)
   })
 })

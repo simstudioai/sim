@@ -50,7 +50,7 @@ These are sizing suggestions, not enforced minimums or capacity guarantees. The 
 - Verify [background jobs](/platform/self-hosting/background-jobs), including the scheduler's `CRON_SECRET`.
 
 <Callout type="warn">
-  Local uploads live on the Docker host (the `sim_uploads` volume on Compose) and are not shared across hosts; on Kubernetes without object storage, recreating an app pod loses them. Losing an encryption key makes the data encrypted with it unreadable. A database backup does not replace file storage or key backups.
+  A database backup does not cover local uploads or encryption keys; back them up separately. Losing an encryption key makes the data encrypted with it unreadable.
 </Callout>
 
 Run [Verify your install](/platform/self-hosting/verify) before opening the deployment to your team and after upgrades or restores.

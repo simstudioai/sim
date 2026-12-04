@@ -11,11 +11,12 @@ import {
   reportPostgresPasswordChoice,
 } from '../compose-database'
 import {
+  type ComposeProjectRecord,
   composeFileArgs,
   composeFileEnvValue,
   composeFileSet,
   legacyComposeProjectName,
-  parseRecordedComposeFiles,
+  listComposeProjects,
   standaloneComposeProjectName,
 } from '../compose-project'
 import { SETUP_CONTEXT } from '../context'
@@ -42,33 +43,17 @@ import { APP_URL, configuredAppUrl, parsePublicUrl, signupUrl } from '../urls'
 
 const REQUIRED_PORTS = [3000, 3002] as const
 
-interface ComposeProject {
-  Name: string
-  ConfigFiles: string
-}
-
 /**
  * Returns the active Compose project already associated with this exact
  * configuration file, with every file it was started with.
  */
-function activeComposeProject(composeFile: string): { name: string; files: string[] } | null {
-  const result = spawnSync('docker', ['compose', 'ls', '-a', '--format', 'json'], {
-    encoding: 'utf8',
-  })
-  if (result.status !== 0) return null
-
-  let projects: ComposeProject[]
-  try {
-    projects = JSON.parse(result.stdout)
-  } catch {
-    return null
-  }
+function activeComposeProject(composeFile: string): ComposeProjectRecord | null {
   const target = path.resolve(composeFile)
-  for (const project of projects) {
-    const files = parseRecordedComposeFiles(project.ConfigFiles)
-    if (files.some((file) => path.resolve(file) === target)) return { name: project.Name, files }
-  }
-  return null
+  return (
+    listComposeProjects().find((project) =>
+      project.files.some((file) => path.resolve(file) === target)
+    ) ?? null
+  )
 }
 
 /** Builds a Compose command pinned to the selected standalone project when one is present. */

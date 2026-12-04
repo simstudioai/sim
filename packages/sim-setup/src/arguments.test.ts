@@ -16,6 +16,15 @@ describe('parseSetupArguments', () => {
     })
   })
 
+  it('accepts --yes only for update', () => {
+    expect(parseSetupArguments(['update', '--yes'])).toEqual({
+      kind: 'lifecycle',
+      command: 'update',
+      yes: true,
+    })
+    expect(() => parseSetupArguments(['stop', '--yes'])).toThrow('stop does not accept: --yes')
+  })
+
   it.each([
     [['--url', 'sim.example.com'], 'is not a URL'],
     [['--url', 'ftp://sim.example.com'], 'must use http or https'],

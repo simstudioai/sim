@@ -7,6 +7,7 @@ import {
   DEPLOYMENT_CONFIGURATION_KEYS,
 } from '@sim/deployment-config/env-capabilities'
 import { toRecordOrNull } from '@sim/utils/object'
+import { parseComposeProjects } from './compose-project'
 import { isPlaceholder, parseEnv, ROOT, SHARED_KEYS } from './env-files'
 
 export type ConfigurationSourceKind = 'dev' | 'compose' | 'helm'
@@ -313,25 +314,6 @@ export function parseDockerInspectEnvironment(output: string): Map<string, strin
     return right.created.localeCompare(left.created)
   })
   return candidates[0]?.values ?? null
-}
-
-function parseComposeProjects(output: string): ComposeProject[] | null {
-  const parsed = parseJson(output)
-  if (!Array.isArray(parsed)) return null
-  const projects: ComposeProject[] = []
-  for (const item of parsed) {
-    const record = toRecordOrNull(item)
-    const name = record?.Name
-    const configFiles = record?.ConfigFiles
-    if (typeof name !== 'string' || typeof configFiles !== 'string') return null
-    const files = configFiles
-      .split(',')
-      .map((file) => file.trim())
-      .filter(Boolean)
-    if (files.length === 0) return null
-    projects.push({ name, configFiles: files })
-  }
-  return projects
 }
 
 /** Reads `docker compose config --format json` and returns the resolved app environment. */
@@ -658,7 +640,10 @@ function discoverComposeProjects(
   if (info.status !== 0) return { projects: [] }
   const listed = runSafely(runner, 'docker', ['compose', 'ls', '-a', '--format', 'json'], root)
   if (listed.status !== 0) return { projects: [] }
-  const projects = parseComposeProjects(listed.stdout)
+  const projects = parseComposeProjects(listed.stdout)?.map(({ name, files }) => ({
+    name,
+    configFiles: files,
+  }))
   if (!projects) throw new Error('Docker Compose returned an invalid project list')
 
   const discovered: DiscoveredComposeProject[] = []

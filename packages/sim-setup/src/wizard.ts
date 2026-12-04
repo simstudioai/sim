@@ -4,7 +4,6 @@ import { loadCheckContext, runChecks } from './checks'
 import { SETUP_CONTEXT } from './context'
 import { type Detection, runDetection } from './detect'
 import { archiveEnvFile, ROOT } from './env-files'
-import { SetupError } from './errors'
 import { runComposeMode } from './modes/compose'
 import { runDevMode } from './modes/dev'
 import { runK8sMode } from './modes/k8s'
@@ -126,11 +125,6 @@ async function finalVerify(): Promise<void> {
 }
 
 export async function runWizard(flags: WizardFlags): Promise<void> {
-  if (flags.url && flags.mode && flags.mode !== 'compose') {
-    throw new SetupError('--url applies only to Docker Compose installs.', [
-      'drop --url, or run with --mode compose',
-    ])
-  }
   // Detection is ~600ms of subprocess work and the banner is ~600ms of animation
   // with nothing to do — overlap them so the spinner below usually resolves at once.
   const detecting = runDetection()

@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import path from 'node:path'
@@ -20,7 +19,7 @@ import { REGISTRATION_MODES, resolveRegistrationMode } from '@sim/deployment-con
 import { isLoopbackHostname } from '@sim/security/hostnames'
 import { getSetupCommand } from './capability-config'
 import { composeFileRequiresPostgresPassword } from './compose-database'
-import { parseRecordedComposeFiles } from './compose-project'
+import { listComposeProjects } from './compose-project'
 import { SETUP_CONTEXT } from './context'
 import { portOpen } from './detect'
 import {
@@ -142,26 +141,9 @@ function productionComposeFileInUse(): string | undefined {
   const file = path.join(ROOT, 'docker-compose.prod.yml')
   if (!existsSync(file)) return undefined
   if (SETUP_CONTEXT.kind === 'standalone') return file
-  const result = spawnSync('docker', ['compose', 'ls', '-a', '--format', 'json'], {
-    encoding: 'utf8',
-  })
-  if (result.status !== 0) return undefined
-  let projects: unknown
-  try {
-    projects = JSON.parse(result.stdout)
-  } catch {
-    return undefined
-  }
-  if (!Array.isArray(projects)) return undefined
-  const recorded = projects.some(
-    (project: unknown) =>
-      typeof project === 'object' &&
-      project !== null &&
-      'ConfigFiles' in project &&
-      typeof project.ConfigFiles === 'string' &&
-      parseRecordedComposeFiles(project.ConfigFiles).some(
-        (entry) => path.resolve(entry) === path.resolve(file)
-      )
+  const target = path.resolve(file)
+  const recorded = listComposeProjects().some((project) =>
+    project.files.some((entry) => path.resolve(entry) === target)
   )
   return recorded ? file : undefined
 }
