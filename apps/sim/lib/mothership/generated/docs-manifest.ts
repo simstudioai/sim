@@ -99,6 +99,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/box.mdx',
   'integrations/brandfetch.mdx',
   'integrations/brex.mdx',
+  'integrations/bricktrack.mdx',
   'integrations/brightdata.mdx',
   'integrations/browser_use.mdx',
   'integrations/buffer.mdx',

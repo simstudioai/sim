@@ -539,6 +539,16 @@ import {
   brexUploadReceiptTool,
 } from '@/tools/brex'
 import {
+  bricktrackCheckProductTool,
+  bricktrackGetPriceHistoryTool,
+  bricktrackGetProductTool,
+  bricktrackListProductsTool,
+  bricktrackSearchProductsTool,
+  bricktrackTrackProductTool,
+  bricktrackUntrackProductTool,
+  bricktrackUpdateProductTool,
+} from '@/tools/bricktrack'
+import {
   brightDataCancelSnapshotTool,
   brightDataDiscoverTool,
   brightDataDownloadSnapshotTool,
@@ -7114,6 +7124,14 @@ export const tools: Record<string, ExecutableToolConfig> = {
   brex_update_expense: brexUpdateExpenseTool,
   brex_update_vendor: brexUpdateVendorTool,
   brex_upload_receipt: brexUploadReceiptTool,
+  bricktrack_search_products: bricktrackSearchProductsTool,
+  bricktrack_get_price_history: bricktrackGetPriceHistoryTool,
+  bricktrack_track_product: bricktrackTrackProductTool,
+  bricktrack_list_products: bricktrackListProductsTool,
+  bricktrack_get_product: bricktrackGetProductTool,
+  bricktrack_update_product: bricktrackUpdateProductTool,
+  bricktrack_check_product: bricktrackCheckProductTool,
+  bricktrack_untrack_product: bricktrackUntrackProductTool,
   brightdata_cancel_snapshot: brightDataCancelSnapshotTool,
   brightdata_discover: brightDataDiscoverTool,
   brightdata_download_snapshot: brightDataDownloadSnapshotTool,

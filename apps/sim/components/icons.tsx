@@ -10549,3 +10549,21 @@ export function PlaneIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
+
+/** BrickTrack logo, as used by the BrickTrack block. */
+export function BrickTrackIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg' {...props}>
+      <title>BrickTrack</title>
+      <rect width='32' height='32' rx='8' fill='#2a0e0e' />
+      <g fill='#ffffff'>
+        <rect x='6.1' y='19.4' width='5.8' height='4.4' rx='1.2' />
+        <rect x='13.1' y='19.4' width='5.8' height='4.4' rx='1.2' />
+        <rect x='13.1' y='13.8' width='5.8' height='4.4' rx='1.2' />
+        <rect x='20.1' y='19.4' width='5.8' height='4.4' rx='1.2' />
+        <rect x='20.1' y='13.8' width='5.8' height='4.4' rx='1.2' />
+        <rect x='20.1' y='8.2' width='5.8' height='4.4' rx='1.2' />
+      </g>
+    </svg>
+  )
+}
