@@ -29,7 +29,6 @@ import {
   findCredentialGroupProviderFromProviderId,
 } from '@/lib/credential-groups/providers'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
-import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
 import type { DbTransaction } from '@/lib/db/types'
 
@@ -189,7 +188,7 @@ async function decideConnectTarget(
   )
   const [option] = options
   if (!option) return UNAVAILABLE
-  if (!isCredentialGroupEmailVerified(viewer)) return { kind: 'verify_email' }
+  if (!viewer.emailVerified) return { kind: 'verify_email' }
   const { organizationName } = group
 
   if (

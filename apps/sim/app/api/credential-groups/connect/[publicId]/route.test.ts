@@ -22,9 +22,6 @@ const { mockStart, mockUserRateLimit } = vi.hoisted(() => ({
 vi.mock('@/lib/credential-groups/application/connect-target', () => ({
   startCredentialGroupConnect: { execute: mockStart },
 }))
-vi.mock('@/lib/messaging/email/verification', () => ({
-  isEmailVerificationEffectivelyEnabled: () => true,
-}))
 vi.mock('@/lib/credential-groups/rate-limit', () => ({
   checkCredentialGroupConnectUserRateLimit: mockUserRateLimit,
 }))

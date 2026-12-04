@@ -10,6 +10,7 @@ import { resolveCredentialGroupConnectSession } from '@/lib/credential-groups/co
 import { buildCredentialGroupConnectPath } from '@/lib/credential-groups/connect-url'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
+import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import {
   AlreadyConnected,
   ChooseConnectOption,
@@ -112,7 +113,8 @@ export default async function CredentialGroupConnectPage({
   )
   const verifyEmail = (
     <VerifyEmail
-      verifyHref={`/verify?redirectAfter=${encodeURIComponent(callbackUrl)}`}
+      callbackUrl={callbackUrl}
+      canVerifyEmail={isEmailVerificationEffectivelyEnabled()}
       slackHref={slackHref}
     />
   )

@@ -22,7 +22,6 @@ import {
   lockCredentialGroupEnrollmentLifecycle,
 } from '@/lib/credential-groups/enrollments'
 import { insertEnrollmentLink } from '@/lib/credential-groups/links'
-import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 import type { DbTransaction } from '@/lib/db/types'
 
 /**
@@ -223,8 +222,7 @@ async function issueConnectLinkInTransaction(
     .from(user)
     .where(eq(user.id, input.userId))
     .limit(1)
-  if (!viewer || !isCredentialGroupEmailVerified(viewer))
-    throw new ConnectLinkRefusal('unavailable')
+  if (!viewer || !viewer.emailVerified) throw new ConnectLinkRefusal('unavailable')
   const viewerEmail = normalizeEmail(viewer.email)
 
   const { target } = input

@@ -321,7 +321,6 @@ export async function recordCredentialGroupConnectionRequest(input: {
     const email = (reminder: boolean) => ({
       enrollmentId: row.id,
       workflowId: input.workflowId,
-      providerId: input.providerId,
       providerName: input.providerName,
       connectUrl: input.connectUrl,
       ...(reminder ? { reminder } : {}),
@@ -408,7 +407,6 @@ export async function remindWorkflowConnectionRequest(input: {
     const emailEventId = await enqueueConnectionRequestEmail(tx, {
       enrollmentId: row.id,
       workflowId,
-      providerId,
       providerName,
       connectUrl: input.connectUrlFor({ providerId, email: row.email }),
       reminder: true,

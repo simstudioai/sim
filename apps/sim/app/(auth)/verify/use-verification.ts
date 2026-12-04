@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
 import { normalizeEmail } from '@sim/utils/string'
 import { useSearchParams } from 'next/navigation'
@@ -227,6 +227,18 @@ export function useVerification({
       return () => clearTimeout(timeoutId)
     }
   }, [otp, email, status, isResending])
+
+  /**
+   * Signup and sign-in arrive with a code already on its way. A page that sends a signed-in,
+   * unverified person here asks for one with `sendCode`, sent once per visit.
+   */
+  const sendCodeOnOpen = searchParams.get('sendCode') === 'true'
+  const sentCodeOnOpen = useRef(false)
+  useEffect(() => {
+    if (!sendCodeOnOpen || !email || sentCodeOnOpen.current) return
+    sentCodeOnOpen.current = true
+    resendCode()
+  }, [sendCodeOnOpen, email])
 
   useEffect(() => {
     if (isEmailVerificationEnabled) return

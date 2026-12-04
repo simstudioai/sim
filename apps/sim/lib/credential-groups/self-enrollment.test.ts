@@ -5,9 +5,6 @@ import {
 } from '@sim/testing/mocks/credential-groups-enrollments.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/messaging/email/verification', () => ({
-  isEmailVerificationEffectivelyEnabled: () => true,
-}))
 vi.mock('@/lib/credential-groups/enrollments', () => credentialGroupsEnrollmentsMock)
 
 import { CredentialGroupEnrollmentError } from '@/lib/credential-groups/enrollments'

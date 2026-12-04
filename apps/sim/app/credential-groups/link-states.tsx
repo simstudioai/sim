@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { AuthButton as Chip, AuthLinkButton as ChipLink, cn } from '@sim/auth-ui'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
+import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { AuthHeader, AuthShell as LogoShell, SupportFooter } from '@/app/(auth)/components'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
 import { SwitchAccount } from '@/app/desktop/connect/switch-account'
@@ -228,17 +229,35 @@ export function RequestExpired({ organizationName, slackHref }: RequestExpiredPr
 
 interface VerifyEmailProps {
   token?: string
-  verifyHref: string
+  /** The page to come back to once the email is verified. */
+  callbackUrl: string
+  /** Whether this deployment can send a verification code at all. */
+  canVerifyEmail: boolean
   slackHref?: string
 }
 
-export function VerifyEmail({ token, verifyHref, slackHref }: VerifyEmailProps) {
+/**
+ * The signed-in person's email is unverified, so they cannot claim a request made for that
+ * address. Where no code can be sent, only signing in through a provider that vouches for the
+ * address can verify it.
+ */
+export function VerifyEmail({ token, callbackUrl, canVerifyEmail, slackHref }: VerifyEmailProps) {
+  if (!canVerifyEmail)
+    return (
+      <SwitchAccountState
+        token={token}
+        title='Verify your email'
+        description='Sign in with Google or Microsoft to confirm your email address.'
+        callbackUrl={callbackUrl}
+        slackHref={slackHref}
+      />
+    )
   return (
     <UnavailableInvitation
       token={token}
       title='Verify your email'
       message='Verify your Sim email address before connecting your account.'
-      recovery={{ href: verifyHref, label: 'Verify email' }}
+      recovery={{ href: buildVerifyEmailPath(callbackUrl), label: 'Verify email' }}
       slackHref={slackHref}
     />
   )

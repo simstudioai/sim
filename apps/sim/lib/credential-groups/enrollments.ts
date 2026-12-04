@@ -58,7 +58,6 @@ import type {
   CredentialGroupEnrollmentRecord,
   InviteCredentialGroupEnrollmentsInput,
 } from '@/lib/credential-groups/types'
-import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
 import { sendEmail } from '@/lib/messaging/email/mailer'
@@ -396,7 +395,7 @@ export async function bindCredentialGroupEnrollmentUser(
       throw new CredentialGroupEnrollmentError('Invitation is invalid or expired', 404)
     }
     if (
-      !isCredentialGroupEmailVerified(row) ||
+      !row.emailVerified ||
       (row.enrollment.userId
         ? row.enrollment.userId !== userId
         : normalizeEmail(row.email) !== identity.email)

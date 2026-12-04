@@ -8,8 +8,6 @@ export interface ConnectionRequestEmailPayload {
    * group's organization.
    */
   workflowId: string
-  /** The requested integration; with `workflowId`, identifies the request the email belongs to. */
-  providerId: string
   providerName: string
   connectUrl: string
   /** A repeat request for an enrollment already asked for; its subject reads as a reminder. */

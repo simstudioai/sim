@@ -30,7 +30,7 @@ import { CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES } from '@/lib/credential-groups
 import { CredentialGroupProviderConfigurationError } from '@/lib/credential-groups/provider-adapter'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
-import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
+import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { AuthHeader } from '@/app/(auth)/components'
 import { OAuthConnectLink } from '@/app/credential-groups/enroll/[token]/oauth-reconnect-link'
@@ -39,6 +39,7 @@ import {
   CredentialGroupLinkActions,
   CredentialGroupPageShell as PageShell,
   UnavailableInvitation,
+  VerifyEmail,
   WrongAccount,
 } from '@/app/credential-groups/link-states'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
@@ -228,15 +229,12 @@ export default async function CredentialGroupEnrollmentPage({
   if (!session?.user) {
     redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
   }
-  if (!isCredentialGroupEmailVerified(session.user))
+  if (!session.user.emailVerified)
     return (
-      <UnavailableInvitation
+      <VerifyEmail
         token={token}
-        message='Verify your Sim email address before connecting your accounts.'
-        recovery={{
-          href: `/verify?redirectAfter=${encodeURIComponent(callbackUrl)}`,
-          label: 'Verify email',
-        }}
+        callbackUrl={callbackUrl}
+        canVerifyEmail={isEmailVerificationEffectivelyEnabled()}
         slackHref={slackHref}
       />
     )

@@ -2,7 +2,7 @@
 
 import { act } from 'react'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
-import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
+import { nextNavigationMock, nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -46,6 +46,8 @@ beforeEach(() => {
   document.body.appendChild(container)
   root = createRoot(container)
   sessionStorage.clear()
+  vi.clearAllMocks()
+  nextNavigationMockFns.mockUseSearchParams.mockReturnValue(new URLSearchParams())
   authClientMockFns.mockUseSession.mockReturnValue({
     data: { user: { email: 'member@example.com', emailVerified: false } },
     refetch: vi.fn(),
@@ -71,5 +73,29 @@ describe('verification after opening an enrollment in a new tab', () => {
       email: 'member@example.com',
       type: 'email-verification',
     })
+  })
+})
+
+describe('verification opened for a signed-in account nothing sent a code to', () => {
+  it('sends one code as the page opens', async () => {
+    nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
+      new URLSearchParams({ sendCode: 'true', redirectAfter: '/credential-groups/g/connect' })
+    )
+    renderVerification()
+    await act(async () => {})
+    expect(mocks.resend).toHaveBeenCalledTimes(1)
+    expect(mocks.resend).toHaveBeenCalledWith({
+      email: 'member@example.com',
+      type: 'email-verification',
+    })
+  })
+
+  it('sends nothing when the page is opened after signup already sent the code', async () => {
+    nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
+      new URLSearchParams({ fromSignup: 'true' })
+    )
+    renderVerification()
+    await act(async () => {})
+    expect(mocks.resend).not.toHaveBeenCalled()
   })
 })

@@ -27,10 +27,6 @@ vi.mock('@/lib/credential-groups/scoped-availability', () => ({
   isScopedCredentialGroupsAvailable: async () => true,
 }))
 
-vi.mock('@/lib/messaging/email/verification', () => ({
-  isEmailVerificationEffectivelyEnabled: () => true,
-}))
-
 const inviterId = generateId()
 const inviteeId = generateId()
 const strangerId = generateId()

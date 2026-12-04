@@ -8,7 +8,6 @@ import {
   getCredentialGroupProviderId,
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
-import { isCredentialGroupEmailVerified } from '@/lib/credential-groups/verified-email'
 import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
 
 const credentialGroupEnrollmentLinkOperations = {
@@ -66,7 +65,7 @@ export const explainCredentialGroupEnrollmentLink = defineAuthorizedCredentialUs
       findCredentialGroupEnrollmentLinkRecord(input.invitationToken),
       loadCredentialGroupViewer(principal.userId),
     ])
-    if (!record || !viewer || !isCredentialGroupEmailVerified(viewer)) return { kind: 'unknown' }
+    if (!record || !viewer || !viewer.emailVerified) return { kind: 'unknown' }
 
     const belongsToUser = record.userId
       ? record.userId === principal.userId
