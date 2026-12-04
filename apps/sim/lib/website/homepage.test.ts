@@ -75,6 +75,19 @@ describe('fetchWebsiteHomepage', () => {
     })
   })
 
+  it('accepts the website production policy', async () => {
+    // Verbatim from simstudioai/site deploy/nginx.conf (default policy, fix/landing-parity-audit).
+    const policy =
+      "default-src 'none'; script-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://analytics.ahrefs.com https://static.ads-twitter.com; style-src 'self'; img-src 'self' data: https://www.google.com https://*.google-analytics.com https://www.googletagmanager.com https://*.g.doubleclick.net https://www.googleadservices.com https://t.co https://analytics.twitter.com; media-src 'self'; font-src 'self'; connect-src 'self' https://sim-sim.inth.app https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://analytics.google.com https://www.google.com https://analytics.ahrefs.com https://*.g.doubleclick.net https://www.googleadservices.com https://analytics.twitter.com; frame-src https://td.doubleclick.net https://www.googleadservices.com; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+    const upstream = await startUpstream((response) =>
+      html(response, { 'Content-Security-Policy': policy })
+    )
+    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toMatchObject({
+      ok: true,
+      contentSecurityPolicy: policy,
+    })
+  })
+
   it('refuses a page without its own page policy', async () => {
     const upstream = await startUpstream((response) => {
       response.writeHead(200, { 'Content-Type': 'text/html' })
@@ -94,6 +107,13 @@ describe('fetchWebsiteHomepage', () => {
     "default-src 'none'; script-src 'self' http:",
     "default-src 'self' 'unsafe-inline'; style-src 'self'",
     "style-src 'self'; img-src 'self'",
+    "default-src 'none'; script-src 'self' https:",
+    "default-src 'none'; script-src 'self' blob:",
+    "default-src 'none'; script-src 'self' filesystem:",
+    "default-src 'none'; script-src 'self' https://*.example.com",
+    "default-src 'none'; script-src 'self'; script-src-elem 'self' 'unsafe-inline'",
+    "default-src 'none'; script-src 'self'; script-src-attr 'unsafe-inline'",
+    "default-src 'none'; script-src 'self'; script-src-elem https:",
   ])('refuses a page policy that lets script run unsafely: %s', async (policy) => {
     const upstream = await startUpstream((response) =>
       html(response, { 'Content-Security-Policy': policy })

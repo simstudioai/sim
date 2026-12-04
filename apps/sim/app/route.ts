@@ -30,21 +30,28 @@ const FALLBACK_POLICY =
 const FALLBACK_HTML =
   '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sim</title><p>Sim is temporarily unavailable. Please try again shortly.</p><p><a href="/login">Sign in</a></p></html>'
 
-/** Website failures are logged at most this often; every visitor meanwhile gets the same answer. */
+/** Each kind of website trouble is logged at most this often; visitors meanwhile get the same answer. */
 const FAILURE_LOG_INTERVAL_MS = 60_000
-let lastFailureLoggedAt = 0
 
-function logFailureThrottled(message: string, reason: string): void {
-  const now = Date.now()
-  if (now - lastFailureLoggedAt < FAILURE_LOG_INTERVAL_MS) return
-  lastFailureLoggedAt = now
-  logger.warn(message, { reason })
+function throttledWarning(message: string): (details: Record<string, string>) => void {
+  let lastLoggedAt = Number.NEGATIVE_INFINITY
+  return (details) => {
+    const now = Date.now()
+    if (now - lastLoggedAt < FAILURE_LOG_INTERVAL_MS) return
+    lastLoggedAt = now
+    logger.warn(message, details)
+  }
 }
+
+const warnUnavailable = throttledWarning('Website homepage unavailable')
+const warnStale = throttledWarning('Serving a stale website homepage')
+const warnMarkdownUnavailable = throttledWarning('Website Markdown homepage unavailable')
 
 /**
  * The anonymous homepage on Sim Cloud: the public website's static root, fetched privately from
  * `LANDING_INTERNAL_ORIGIN` and cached briefly; a client that asks for Markdown gets the
- * website's Markdown copy, pointing at the HTML page as canonical. Without a website to show
+ * website's Markdown copy, pointing at the HTML page as canonical, or the HTML page when the
+ * Markdown copy cannot be fetched. Without a website to show
  * (self-hosted, or the origin unset or empty while the website is disabled), `/` is sign-in. When
  * the website cannot be fetched and no recent copy remains, a minimal page offers sign-in rather
  * than an error.
@@ -59,10 +66,26 @@ export const GET = withRouteHandler(
       })
     }
 
-    const format = acceptsMarkdown(request.headers.get('accept')) ? 'markdown' : 'html'
-    const homepage = await getWebsiteHomepage(origin, format)
+    if (acceptsMarkdown(request.headers.get('accept'))) {
+      const markdown = await getWebsiteHomepage(origin, 'markdown')
+      if (markdown.ok) {
+        if (markdown.refreshFailure)
+          warnStale({ format: 'markdown', reason: markdown.refreshFailure })
+        return new Response(markdown.body, {
+          headers: {
+            ...HOMEPAGE_HEADERS,
+            'Content-Type': 'text/markdown; charset=utf-8',
+            Link: `<${SIM_SITE_URL}/>; rel="canonical"`,
+          },
+        })
+      }
+      /** The HTML page is the same homepage, so a missing Markdown copy falls back to it. */
+      warnMarkdownUnavailable({ reason: markdown.reason })
+    }
+
+    const homepage = await getWebsiteHomepage(origin, 'html')
     if (!homepage.ok) {
-      logFailureThrottled('Website homepage unavailable', homepage.reason)
+      warnUnavailable({ reason: homepage.reason })
       return new Response(FALLBACK_HTML, {
         status: 503,
         headers: {
@@ -74,17 +97,8 @@ export const GET = withRouteHandler(
         },
       })
     }
-    if (homepage.stale) logFailureThrottled('Serving a stale website homepage', 'refresh_failed')
+    if (homepage.refreshFailure) warnStale({ format: 'html', reason: homepage.refreshFailure })
 
-    if (format === 'markdown') {
-      return new Response(homepage.body, {
-        headers: {
-          ...HOMEPAGE_HEADERS,
-          'Content-Type': 'text/markdown; charset=utf-8',
-          Link: `<${SIM_SITE_URL}/>; rel="canonical"`,
-        },
-      })
-    }
     return new Response(homepage.body, {
       headers: {
         ...HOMEPAGE_HEADERS,

@@ -7,6 +7,7 @@ import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'nod
 import type { AddressInfo } from 'node:net'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -171,31 +172,95 @@ describe('GET /', () => {
     expect(website.requests).toHaveLength(1)
   })
 
-  it('refetches after a minute and serves the last good page while the website fails, for up to an hour', async () => {
+  it('serves the last good page while a minute-old copy refreshes, then the new page', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    let mode: 'first' | 'second' | 'down' = 'first'
-    const website = await hostedWebsite((response) => {
-      if (mode === 'down') failure(response)
-      else page(response, mode === 'first' ? '<p>first</p>' : '<p>second</p>')
-    })
+    let body = '<p>first</p>'
+    const website = await hostedWebsite((response) => page(response, body))
 
     expect(await (await visit()).text()).toBe('<p>first</p>')
     expect(await (await visit()).text()).toBe('<p>first</p>')
     expect(website.requests).toHaveLength(1)
 
-    mode = 'second'
+    body = '<p>second</p>'
     vi.setSystemTime(Date.now() + 61_000)
-    expect(await (await visit()).text()).toBe('<p>second</p>')
+    expect(await (await visit()).text()).toBe('<p>first</p>')
+    await vi.waitFor(async () => expect(await (await visit()).text()).toBe('<p>second</p>'))
     expect(website.requests).toHaveLength(2)
+  })
 
-    mode = 'down'
+  it('answers at once from the last good page while the website hangs', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    let hang = false
+    await hostedWebsite((response) => {
+      if (!hang) page(response)
+    })
+    expect((await visit()).status).toBe(200)
+
+    hang = true
     vi.setSystemTime(Date.now() + 61_000)
-    const stale = await visit()
-    expect(stale.status).toBe(200)
-    expect(await stale.text()).toBe('<p>second</p>')
+    const started = performance.now()
+    const response = await visit()
+
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe(PAGE)
+    expect(performance.now() - started).toBeLessThan(1_000)
+  })
+
+  it('stops serving the last good page an hour after the website began failing', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    let down = false
+    await hostedWebsite((response) => (down ? failure(response) : page(response)))
+    expect((await visit()).status).toBe(200)
+
+    down = true
+    vi.setSystemTime(Date.now() + 61_000)
+    expect((await visit()).status).toBe(200)
 
     vi.setSystemTime(Date.now() + 60 * 60_000)
     expect((await visit()).status).toBe(503)
+  })
+
+  it('waits for a fresh page, rather than refusing, once the last good page is over an hour old', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    let body = '<p>first</p>'
+    await hostedWebsite((response) => page(response, body))
+    expect(await (await visit()).text()).toBe('<p>first</p>')
+
+    body = '<p>recovered</p>'
+    vi.setSystemTime(Date.now() + 2 * 60 * 60_000)
+    const response = await visit()
+
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe('<p>recovered</p>')
+  })
+
+  it('logs why the website was refused, both with no copy and while serving a stale one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 24 * 60 * 60_000)
+    const warn = getMockLogger('WebsiteHomepage').warn
+    let policy = "default-src 'none'; script-src 'self' 'unsafe-inline'"
+    await hostedWebsite((response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html', 'Content-Security-Policy': policy })
+      response.end(PAGE)
+    })
+
+    expect((await visit()).status).toBe(503)
+    expect(warn).toHaveBeenCalledWith('Website homepage unavailable', { reason: 'unsafe_policy' })
+
+    policy = POLICY
+    vi.setSystemTime(Date.now() + 61_000)
+    expect((await visit()).status).toBe(200)
+
+    policy = "script-src 'self' https:"
+    vi.setSystemTime(Date.now() + 61_000)
+    await visit()
+    await vi.waitFor(async () => {
+      await visit()
+      expect(warn).toHaveBeenCalledWith('Serving a stale website homepage', {
+        format: 'html',
+        reason: 'unsafe_policy',
+      })
+    })
   })
 
   it.each(['text/markdown', 'text/html;q=0.5, text/markdown', 'text/plain, text/markdown;q=0.1'])(
@@ -234,8 +299,25 @@ describe('GET /', () => {
     expect(upstream.requests.map((request) => request.url)).toEqual(['/'])
   })
 
-  it('offers sign-in when the website answers the Markdown copy with another type', async () => {
-    await hostedWebsite((response) => page(response))
+  it('falls back to the HTML page when the website has no Markdown copy', async () => {
+    await hostedWebsite((response, request) => {
+      if (request.url === '/index.md') {
+        response.writeHead(404, { 'Content-Type': 'text/html' })
+        response.end('<p>not found</p>')
+      } else page(response)
+    })
+
+    const response = await visit('GET', 'text/markdown')
+
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe(PAGE)
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    expect(response.headers.get('content-security-policy')).toBe(POLICY)
+    expect(response.headers.get('vary')).toBe('Accept, Cookie')
+  })
+
+  it('offers sign-in when neither the Markdown copy nor the HTML page can be fetched', async () => {
+    await hostedWebsite((response) => failure(response))
 
     const response = await visit('GET', 'text/markdown')
 
