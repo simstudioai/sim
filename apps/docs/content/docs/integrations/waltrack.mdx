@@ -1,0 +1,354 @@
+---
+title: Waltrack
+description: Track Walmart prices with history and price alerts
+integration:
+  type: "waltrack"
+  color: "#0b2b26"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+## Use the block [#usage-instructions]
+
+Search Walmart and read the price history of any item ID, then keep a watchlist of Walmart products checked on a schedule: track a product with a target price, list and read tracked products with their lowest, highest and first price, change alerts and check intervals, check a price now or stop tracking.
+
+## Actions
+
+### Waltrack Search Products
+
+Search Walmart and get matching products with their item ID, title, price, rating and review count.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Search terms \(e.g., "air fryer"\) |
+| `apiKey` | string | Yes | Waltrack API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `results` | array | Products found on Walmart |
+|   ↳ `itemId` | string | Walmart item ID \(the number at the end of a walmart.com/ip/ link\), to track or read its history |
+|   ↳ `title` | string | Product title |
+|   ↳ `image` | string | Main product image |
+|   ↳ `price` | number | Price shown in the results |
+|   ↳ `currency` | string | ISO 4217 code of the marketplace |
+|   ↳ `rating` | number | Average rating out of 5 |
+|   ↳ `reviewsCount` | number | Number of reviews |
+
+</ReferenceDetails>
+
+### Waltrack Get Price History
+
+Get every price read for a Walmart product over a period, oldest first, with its lowest, highest and average price. The product does not have to be tracked.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `itemId` | string | Yes | Walmart item ID \(the number at the end of a walmart.com/ip/ link\) \(e.g., "17835006350"\) |
+| `days` | number | No | Days of history to return \(defaults to 90; the free plan reads the last 30\) |
+| `apiKey` | string | Yes | Waltrack API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `itemId` | string | Walmart item ID \(the number at the end of a walmart.com/ip/ link\) |
+| `marketplace` | string | Walmart store |
+| `currency` | string | ISO 4217 code of the marketplace |
+| `lowestPrice` | number | Lowest price of the period |
+| `highestPrice` | number | Highest price of the period |
+| `averagePrice` | number | Average of the period's prices |
+| `historyDays` | number | Days the history covers |
+| `historyLimited` | boolean | true when the period asked for was cut to the free plan's 30 days |
+| `history` | array | Prices read over the period, oldest first |
+|   ↳ `price` | number | Price read; null when there was no offer |
+|   ↳ `inStock` | boolean | Whether it was in stock |
+|   ↳ `seller` | string | Seller of the offer shown \(Buy Box\) |
+|   ↳ `checkedAt` | string | When Walmart was read |
+
+</ReferenceDetails>
+
+### Waltrack Track Product
+
+Add a Walmart product to the Waltrack watchlist, checked on a schedule, with an optional target price for email alerts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `product` | string | Yes | Item ID \(17835006350\) or Walmart product link |
+| `targetPrice` | number | No | Email the owner when the price goes at or below this amount |
+| `intervalMinutes` | number | No | Minutes between two checks: 5, 30, 60, 360, 720, 1440 \(1440 = daily, the default\). Checks faster than daily need a paid plan or a credit pack |
+| `wait` | boolean | No | Answer once the check is done, up to 45 seconds \(defaults to false\) |
+| `apiKey` | string | Yes | Waltrack API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `productId` | string | Id of this watchlist entry |
+| `itemId` | string | Walmart item ID \(the number at the end of a walmart.com/ip/ link\) |
+| `marketplace` | string | Walmart store |
+| `url` | string | Product page on Walmart |
+| `title` | string | null until the first check |
+| `image` | string | Main product image |
+| `brand` | string | Brand shown by Walmart |
+| `currency` | string | ISO code, e.g |
+| `price` | number | Latest price; null when there is no offer |
+| `firstPrice` | number | Price at the first check |
+| `lowestPrice` | number | Lowest price seen |
+| `highestPrice` | number | Highest price seen |
+| `inStock` | boolean | null until the first check |
+| `stock` | string | Walmart's availability text |
+| `seller` | string | Seller of the offer shown \(Buy Box\) |
+| `targetPrice` | number | Alert threshold |
+| `alertOnDrop` | boolean | Email when the price drops or the product is back in stock \(on the free plan, for the first 5 products with an alert\) |
+| `alertsPaused` | boolean | true when the product has an alert set \(alert_on_drop or target_price\) but no email goes: past the free plan's 5 products with an alert |
+| `intervalMinutes` | number | Minutes between two checks |
+| `status` | string | Paused products aren't checked |
+| `pauseReason` | string | Who paused it: user \(you, resumed with paused: false\) or team \(our team: only we resume it, write to us; paused: false answers paused_by_team\) |
+| `lastError` | string | Why the last check didn't go through, if it didn't |
+| `checking` | boolean | A check is due or running; poll until it's false |
+| `lastCheckedAt` | string | When the last check ran |
+| `nextCheckAt` | string | When the next one is due |
+| `createdAt` | string | When it was added |
+
+</ReferenceDetails>
+
+### Waltrack List Tracked Products
+
+List the products on the Waltrack watchlist with their latest, lowest and highest price, optionally narrowed to a watchlist filter.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Watchlist filter: all \(default\), drops \(cheaper than when added\), target \(at or below the target price\), out_of_stock, attention \(last check failed\) or paused |
+| `itemId` | string | No | Only this item id |
+| `page` | number | No | Page number \(defaults to 1\) |
+| `limit` | number | No | Products per page \(defaults to 20\) |
+| `apiKey` | string | Yes | Waltrack API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `products` | array | Tracked products on this page |
+|   ↳ `productId` | string | Id of this watchlist entry |
+|   ↳ `itemId` | string | Walmart item ID \(the number at the end of a walmart.com/ip/ link\) |
+|   ↳ `marketplace` | string | Walmart store |
+|   ↳ `url` | string | Product page on Walmart |
+|   ↳ `title` | string | null until the first check |
+|   ↳ `image` | string | Main product image |
+|   ↳ `brand` | string | Brand shown by Walmart |
+|   ↳ `currency` | string | ISO code, e.g |
+|   ↳ `price` | number | Latest price; null when there is no offer |
+|   ↳ `firstPrice` | number | Price at the first check |
+|   ↳ `lowestPrice` | number | Lowest price seen |
+|   ↳ `highestPrice` | number | Highest price seen |
+|   ↳ `inStock` | boolean | null until the first check |
+|   ↳ `stock` | string | Walmart's availability text |
+|   ↳ `seller` | string | Seller of the offer shown \(Buy Box\) |
+|   ↳ `targetPrice` | number | Alert threshold |
+|   ↳ `alertOnDrop` | boolean | Email when the price drops or the product is back in stock \(on the free plan, for the first 5 products with an alert\) |
+|   ↳ `alertsPaused` | boolean | true when the product has an alert set \(alert_on_drop or target_price\) but no email goes: past the free plan's 5 products with an alert |
+|   ↳ `intervalMinutes` | number | Minutes between two checks |
+|   ↳ `status` | string | Paused products aren't checked |
+|   ↳ `pauseReason` | string | Who paused it: user \(you, resumed with paused: false\) or team \(our team: only we resume it, write to us; paused: false answers paused_by_team\) |
+|   ↳ `lastError` | string | Why the last check didn't go through, if it didn't |
+|   ↳ `checking` | boolean | A check is due or running; poll until it's false |
+|   ↳ `lastCheckedAt` | string | When the last check ran |
+|   ↳ `nextCheckAt` | string | When the next one is due |
+|   ↳ `createdAt` | string | When it was added |
+|   ↳ `trend` | array | Up to 30 prices of the last 30 days, oldest first |
+| `total` | number | Products matching the filters |
+| `page` | number | Page returned |
+
+</ReferenceDetails>
+
+### Waltrack Get Tracked Product
+
+Get a tracked Walmart product with its latest price, alert settings and price history.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `productId` | string | Yes | Id of the tracked product, returned when it was added |
+| `days` | number | No | Days of history to return \(defaults to 90; the free plan reads the last 30\) |
+| `apiKey` | string | Yes | Waltrack API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `productId` | string | Id of this watchlist entry |
+| `itemId` | string | Walmart item ID \(the number at the end of a walmart.com/ip/ link\) |
+| `marketplace` | string | Walmart store |
+| `url` | string | Product page on Walmart |
+| `title` | string | null until the first check |
+| `image` | string | Main product image |
+| `brand` | string | Brand shown by Walmart |
+| `currency` | string | ISO code, e.g |
+| `price` | number | Latest price; null when there is no offer |
+| `firstPrice` | number | Price at the first check |
+| `lowestPrice` | number | Lowest price seen |
+| `highestPrice` | number | Highest price seen |
+| `inStock` | boolean | null until the first check |
+| `stock` | string | Walmart's availability text |
+| `seller` | string | Seller of the offer shown \(Buy Box\) |
+| `targetPrice` | number | Alert threshold |
+| `alertOnDrop` | boolean | Email when the price drops or the product is back in stock \(on the free plan, for the first 5 products with an alert\) |
+| `alertsPaused` | boolean | true when the product has an alert set \(alert_on_drop or target_price\) but no email goes: past the free plan's 5 products with an alert |
+| `intervalMinutes` | number | Minutes between two checks |
+| `status` | string | Paused products aren't checked |
+| `pauseReason` | string | Who paused it: user \(you, resumed with paused: false\) or team \(our team: only we resume it, write to us; paused: false answers paused_by_team\) |
+| `lastError` | string | Why the last check didn't go through, if it didn't |
+| `checking` | boolean | A check is due or running; poll until it's false |
+| `lastCheckedAt` | string | When the last check ran |
+| `nextCheckAt` | string | When the next one is due |
+| `createdAt` | string | When it was added |
+| `historyDays` | number | Days the history covers |
+| `historyLimited` | boolean | true when the period asked for was cut to the free plan's 30 days |
+| `history` | array | Prices read over the period, oldest first |
+|   ↳ `price` | number | Price read; null when there was no offer |
+|   ↳ `inStock` | boolean | Whether it was in stock |
+|   ↳ `seller` | string | Seller of the offer shown \(Buy Box\) |
+|   ↳ `checkedAt` | string | When Walmart was read |
+
+</ReferenceDetails>
+
+### Waltrack Update Tracked Product
+
+Change a tracked product's target price, check interval, drop alerts, or pause and resume its checks.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `productId` | string | Yes | Id of the tracked product, returned when it was added |
+| `targetPrice` | number | No | Email the owner when the price goes at or below this amount; leave empty to keep the current one |
+| `intervalMinutes` | number | No | Minutes between two checks: 5, 30, 60, 360, 720, 1440 \(1440 = daily\); leave empty to keep the current one |
+| `alertOnDrop` | boolean | No | Email the owner when the price drops or the product is back in stock |
+| `paused` | boolean | No | true stops checking \(and charging\) for now; false resumes |
+| `apiKey` | string | Yes | Waltrack API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `productId` | string | Id of this watchlist entry |
+| `itemId` | string | Walmart item ID \(the number at the end of a walmart.com/ip/ link\) |
+| `marketplace` | string | Walmart store |
+| `url` | string | Product page on Walmart |
+| `title` | string | null until the first check |
+| `image` | string | Main product image |
+| `brand` | string | Brand shown by Walmart |
+| `currency` | string | ISO code, e.g |
+| `price` | number | Latest price; null when there is no offer |
+| `firstPrice` | number | Price at the first check |
+| `lowestPrice` | number | Lowest price seen |
+| `highestPrice` | number | Highest price seen |
+| `inStock` | boolean | null until the first check |
+| `stock` | string | Walmart's availability text |
+| `seller` | string | Seller of the offer shown \(Buy Box\) |
+| `targetPrice` | number | Alert threshold |
+| `alertOnDrop` | boolean | Email when the price drops or the product is back in stock \(on the free plan, for the first 5 products with an alert\) |
+| `alertsPaused` | boolean | true when the product has an alert set \(alert_on_drop or target_price\) but no email goes: past the free plan's 5 products with an alert |
+| `intervalMinutes` | number | Minutes between two checks |
+| `status` | string | Paused products aren't checked |
+| `pauseReason` | string | Who paused it: user \(you, resumed with paused: false\) or team \(our team: only we resume it, write to us; paused: false answers paused_by_team\) |
+| `lastError` | string | Why the last check didn't go through, if it didn't |
+| `checking` | boolean | A check is due or running; poll until it's false |
+| `lastCheckedAt` | string | When the last check ran |
+| `nextCheckAt` | string | When the next one is due |
+| `createdAt` | string | When it was added |
+
+</ReferenceDetails>
+
+### Waltrack Check Price Now
+
+Check a tracked product's price right away (1 credit, at most once per 5 minutes).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `productId` | string | Yes | Id of the tracked product, returned when it was added |
+| `wait` | boolean | No | Answer once the check is done, up to 45 seconds \(defaults to false\) |
+| `apiKey` | string | Yes | Waltrack API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `productId` | string | Id of this watchlist entry |
+| `itemId` | string | Walmart item ID \(the number at the end of a walmart.com/ip/ link\) |
+| `marketplace` | string | Walmart store |
+| `url` | string | Product page on Walmart |
+| `title` | string | null until the first check |
+| `image` | string | Main product image |
+| `brand` | string | Brand shown by Walmart |
+| `currency` | string | ISO code, e.g |
+| `price` | number | Latest price; null when there is no offer |
+| `firstPrice` | number | Price at the first check |
+| `lowestPrice` | number | Lowest price seen |
+| `highestPrice` | number | Highest price seen |
+| `inStock` | boolean | null until the first check |
+| `stock` | string | Walmart's availability text |
+| `seller` | string | Seller of the offer shown \(Buy Box\) |
+| `targetPrice` | number | Alert threshold |
+| `alertOnDrop` | boolean | Email when the price drops or the product is back in stock \(on the free plan, for the first 5 products with an alert\) |
+| `alertsPaused` | boolean | true when the product has an alert set \(alert_on_drop or target_price\) but no email goes: past the free plan's 5 products with an alert |
+| `intervalMinutes` | number | Minutes between two checks |
+| `status` | string | Paused products aren't checked |
+| `pauseReason` | string | Who paused it: user \(you, resumed with paused: false\) or team \(our team: only we resume it, write to us; paused: false answers paused_by_team\) |
+| `lastError` | string | Why the last check didn't go through, if it didn't |
+| `checking` | boolean | A check is due or running; poll until it's false |
+| `lastCheckedAt` | string | When the last check ran |
+| `nextCheckAt` | string | When the next one is due |
+| `createdAt` | string | When it was added |
+
+</ReferenceDetails>
+
+### Waltrack Stop Tracking
+
+Remove a product from the Waltrack watchlist.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `productId` | string | Yes | Id of the tracked product, returned when it was added |
+| `apiKey` | string | Yes | Waltrack API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the product was removed |
+| `productId` | string | Id of the removed product |
+
+</ReferenceDetails>
+
+

@@ -368,6 +368,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/uptimerobot.mdx',
   'integrations/vanta.mdx',
   'integrations/vercel.mdx',
+  'integrations/waltrack.mdx',
   'integrations/wealthbox-service-account.mdx',
   'integrations/wealthbox.mdx',
   'integrations/webflow-service-account.mdx',
