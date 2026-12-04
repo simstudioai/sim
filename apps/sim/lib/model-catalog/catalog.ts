@@ -465,7 +465,9 @@ function buildModelSummary(
   const parts = [
     `${displayName} is ${/^[aeiouAEIOU]|^x[A-Z]/.test(providerName) ? 'an' : 'a'} ${providerName} model tracked in Sim.`,
     contextWindow ? `It supports a ${formatTokenCount(contextWindow)} token context window.` : null,
-    `Pricing starts at ${formatPrice(pricing.input)}/1M input tokens and ${formatPrice(pricing.output)}/1M output tokens.`,
+    hasPublishedPricing(pricing)
+      ? `Pricing starts at ${formatPrice(pricing.input)}/1M input tokens and ${formatPrice(pricing.output)}/1M output tokens.`
+      : 'Its API pricing is not published.',
     capabilityTags.length > 0
       ? `Key capabilities include ${capabilityTags.slice(0, 3).join(', ')}.`
       : null,
@@ -764,9 +766,11 @@ export function buildModelFaqs(model: CatalogModel): CatalogFaq[] {
     },
     {
       question: `How much does ${model.displayName} cost?`,
-      answer: `${model.displayName} starts at ${formatPrice(model.pricing.input)}/1M input tokens${model.pricing.cachedInput !== undefined ? `, ${formatPrice(model.pricing.cachedInput)}/1M cached input tokens` : ''}, and ${formatPrice(model.pricing.output)}/1M output tokens.${pricingTiers
-        .map((tier) => ` ${formatPricingTier(tier)}.`)
-        .join('')}`,
+      answer: hasPublishedPricing(model.pricing)
+        ? `${model.displayName} starts at ${formatPrice(model.pricing.input)}/1M input tokens${model.pricing.cachedInput !== undefined ? `, ${formatPrice(model.pricing.cachedInput)}/1M cached input tokens` : ''}, and ${formatPrice(model.pricing.output)}/1M output tokens.${pricingTiers
+            .map((tier) => ` ${formatPricingTier(tier)}.`)
+            .join('')}`
+        : `${model.displayName}'s API pricing is not published, so Sim lists no per-token rate for it.`,
     },
     {
       question: `What is the context window for ${model.displayName}?`,
