@@ -21,11 +21,13 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   capabilityDeniedBy,
   capabilityRefusal,
-  isEntitledOrganizationCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
-import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
+import {
+  getEntitledOrganizationPermissionConfig,
+  isOrganizationPermissionRegimeActive,
+} from '@/lib/permission-groups/resolve.server'
 import {
   CONTACT_OWNER_TO_UPGRADE_REASON,
   UPGRADE_TO_INVITE_REASON,
@@ -33,19 +35,39 @@ import {
 
 const logger = createLogger('WorkspacePolicy')
 
-/** Permission only: quotas and subscription availability are enforced when a workspace is created. */
+/**
+ * Permission only: quotas and subscription availability are enforced when a workspace is created.
+ * `config` is the organization-level config from `getUserPermissionConfigForOrganization`.
+ */
 export function canCreateOrganizationWorkspace(
   role: OrganizationRole | null,
   config: PermissionGroupConfig | null
 ): boolean {
   return (
-    organizationWorkspaceCreationRoleAllowed(role) &&
+    organizationWorkspaceCreationRoleAllowed(role, config) &&
     !capabilityDeniedBy('workspace.create', config)
   )
 }
 
-function organizationWorkspaceCreationRoleAllowed(role: string | null | undefined): boolean {
-  return Boolean(role) && (!isBillingEnabled || isOrgAdminRole(role))
+/**
+ * Owners and admins may always create organization workspaces. Members may when billing is off,
+ * since an organization workspace then draws on no paid seats or usage, or when the
+ * organization's default group grants it.
+ *
+ * `organizationConfig` must be the organization-level config (the default group, read only
+ * while the organization is governed), or `null` where no grant may apply. A grant on any other
+ * group would let a member create a workspace that group does not target.
+ */
+function organizationWorkspaceCreationRoleAllowed(
+  role: string | null | undefined,
+  organizationConfig: PermissionGroupConfig | null
+): boolean {
+  if (!role) return false
+  return (
+    !isBillingEnabled ||
+    isOrgAdminRole(role) ||
+    organizationConfig?.allowMemberWorkspaceCreation === true
+  )
 }
 
 export const WORKSPACE_MODE = {
@@ -254,11 +276,15 @@ export async function lockWorkspaceCreationContext(
   }
 
   let billedAccountUserId = userId
+  /**
+   * A member creating an organization workspace relies on the default group's grant, which is
+   * re-read below under the permission-group lock so an admin withdrawing it cannot race the insert.
+   */
+  let requiresMemberGrant = false
   if (organizationId) {
     if (isBillingEnabled) {
-      if (!currentMembership || !organizationWorkspaceCreationRoleAllowed(currentMembership.role)) {
-        throw new WorkspaceCreationContextChangedError()
-      }
+      if (!currentMembership) throw new WorkspaceCreationContextChangedError()
+      requiresMemberGrant = !organizationWorkspaceCreationRoleAllowed(currentMembership.role, null)
       const currentSubscription = await getOrganizationSubscription(organizationId, {
         executor: tx,
         onError: 'throw',
@@ -267,7 +293,12 @@ export async function lockWorkspaceCreationContext(
       if (
         !currentSubscription ||
         !hasUsableSubscriptionStatus(currentSubscription.status) ||
-        (!isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan))
+        (!isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan)) ||
+        /**
+         * The grant is an Enterprise permission-group setting. Governance was decided before this
+         * transaction, so a downgrade to Team since then must not leave the grant in force.
+         */
+        (requiresMemberGrant && !isEnterprise(currentSubscription.plan))
       ) {
         throw new WorkspaceCreationContextChangedError()
       }
@@ -278,19 +309,28 @@ export async function lockWorkspaceCreationContext(
     billedAccountUserId = currentOwnerId
   }
 
+  let organizationConfig: PermissionGroupConfig | null = null
   if (governingPermissionGroupOrganizationId) {
     await acquirePermissionGroupOrgLock(tx, governingPermissionGroupOrganizationId, {
       lockTimeoutAlreadyBounded: true,
     })
-    if (
-      await isEntitledOrganizationCapabilityWithheld(
-        governingPermissionGroupOrganizationId,
-        'workspace.create',
-        tx
-      )
-    ) {
+    organizationConfig = await getEntitledOrganizationPermissionConfig(
+      governingPermissionGroupOrganizationId,
+      tx
+    )
+    if (capabilityDeniedBy('workspace.create', organizationConfig)) {
       throw new WorkspaceCreationCapabilityWithheldError()
     }
+  }
+
+  if (
+    requiresMemberGrant &&
+    !(
+      governingPermissionGroupOrganizationId === organizationId &&
+      organizationWorkspaceCreationRoleAllowed(currentMembership?.role, organizationConfig)
+    )
+  ) {
+    throw new WorkspaceCreationContextChangedError()
   }
 
   return { billedAccountUserId }
@@ -503,6 +543,13 @@ export async function getWorkspaceCreationPolicy({
     organizationId,
     observedOrganizationId: membership?.organizationId ?? null,
   })
+  /**
+   * The default group's config, read once for both the `workspace.create` gate and the member
+   * grant. `null` when no organization governs this creation.
+   */
+  const organizationConfig = governingPermissionGroupOrganizationId
+    ? await getEntitledOrganizationPermissionConfig(governingPermissionGroupOrganizationId, db)
+    : null
   if (governingPermissionGroupOrganizationId) {
     /**
      * A new workspace carries no `permissionGroupWorkspace` row, so a member of
@@ -516,13 +563,7 @@ export async function getWorkspaceCreationPolicy({
      * so exempting it would leave the gate answering only the case it is not for.
      */
     // permission-group-enforced: workspace.create — no workspace exists yet, so the workspace-scoped funnel has nothing to resolve a group against
-    if (
-      await isEntitledOrganizationCapabilityWithheld(
-        governingPermissionGroupOrganizationId,
-        'workspace.create',
-        db
-      )
-    ) {
+    if (capabilityDeniedBy('workspace.create', organizationConfig)) {
       return {
         canCreate: false,
         workspaceMode:
@@ -618,7 +659,8 @@ export async function getWorkspaceCreationPolicy({
     ) {
       const billedAccountUserId = await requireOrganizationOwnerId(organizationId)
 
-      if (!organizationWorkspaceCreationRoleAllowed(orgRole)) {
+      /** Governed only by this organization, so `organizationConfig` is its default group. */
+      if (!organizationWorkspaceCreationRoleAllowed(orgRole, organizationConfig)) {
         return {
           canCreate: false,
           workspaceMode: WORKSPACE_MODE.ORGANIZATION,
@@ -655,8 +697,10 @@ export async function getWorkspaceCreationPolicy({
      * admins DO fall through to the personal regime below: they sit at the top
      * of the hierarchy, so there is no purview to escape, and after a
      * downgrade they are usually back on a personal plan they still pay for.
+     * The member grant does not apply: it admits members to organization
+     * workspaces, never to this personal fallback.
      */
-    if (!organizationWorkspaceCreationRoleAllowed(orgRole)) {
+    if (!organizationWorkspaceCreationRoleAllowed(orgRole, null)) {
       return {
         canCreate: false,
         workspaceMode: WORKSPACE_MODE.ORGANIZATION,

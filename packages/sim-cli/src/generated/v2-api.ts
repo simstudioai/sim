@@ -4143,6 +4143,7 @@ export type CreatePermissionGroupBody = {
     defaultAgentModel?: string | null
     deniedAccessRequests?: Array<string>
     disableComputerUse?: boolean
+    allowMemberWorkspaceCreation?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4200,6 +4201,7 @@ type CreatePermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowMemberWorkspaceCreation: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -8602,6 +8604,7 @@ type GetPermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowMemberWorkspaceCreation: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -11067,6 +11070,7 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowMemberWorkspaceCreation: boolean
   } | null
   entitled: boolean
   organizationId: string | null
@@ -13247,6 +13251,7 @@ type ListPermissionGroupsResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowMemberWorkspaceCreation: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -19404,6 +19409,7 @@ export type UpdatePermissionGroupBody = {
     defaultAgentModel?: string | null
     deniedAccessRequests?: Array<string>
     disableComputerUse?: boolean
+    allowMemberWorkspaceCreation?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -19461,6 +19467,7 @@ type UpdatePermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowMemberWorkspaceCreation: boolean
   }
   isDefault: boolean
   membershipMode: string

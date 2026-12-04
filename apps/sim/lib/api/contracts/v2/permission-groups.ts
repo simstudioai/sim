@@ -43,7 +43,7 @@ export const v2PermissionGroupSchema = z
     name: z.string().describe('Group name, unique within the organization.'),
     description: z.string().nullable().describe('Optional description of the group.'),
     config: permissionGroupFullConfigSchema.describe(
-      'Resolved group settings. True disables a boolean capability; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection.'
+      'Resolved group settings. True disables a boolean capability; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection. allowMemberWorkspaceCreation, read only from the default group, lets members as well as owners and admins create organization workspaces.'
     ),
     isDefault: z
       .boolean()
