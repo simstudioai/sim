@@ -57,11 +57,19 @@ app:
     # set it to the product ID shown on the listing. Its presence turns on the License Manager check.
     AWS_MARKETPLACE_LICENSE_PRODUCT_SKU: "prod-xxxxxxxxxxxxx" # EDIT
     # Object storage for uploads (REQUIRED with more than one app replica: local storage is per
-    # pod). The IRSA role below also needs s3:GetObject, s3:PutObject, s3:DeleteObject and
-    # s3:ListBucket on the bucket, or add AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY to sim-app-secrets.
+    # pod). The IRSA role below also needs s3:GetObject, s3:PutObject, s3:DeleteObject,
+    # s3:ListBucket, s3:AbortMultipartUpload and s3:ListMultipartUploadParts on every bucket (large
+    # uploads are multipart), or add AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY to sim-app-secrets.
     STORAGE_PROVIDER: "s3"
     AWS_REGION: "us-east-1" # EDIT: the bucket's region
     S3_BUCKET_NAME: "sim-workspace-files" # EDIT
+    # EDIT: these purposes do not fall back to S3_BUCKET_NAME, so each needs a
+    # bucket (OG images and workspace logos do fall back).
+    S3_KB_BUCKET_NAME: "sim-knowledge-base"
+    S3_EXECUTION_FILES_BUCKET_NAME: "sim-execution-files"
+    S3_CHAT_BUCKET_NAME: "sim-chat-files"
+    S3_COPILOT_BUCKET_NAME: "sim-copilot-files"
+    S3_PROFILE_PICTURES_BUCKET_NAME: "sim-profile-pictures"
 
 realtime:
   replicaCount: 2

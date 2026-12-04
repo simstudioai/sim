@@ -7,6 +7,8 @@
 # Prerequisites: a working kubectl context.
 #
 # Install:
+#   # Examples are not in the chart package: fetch them at the chart's release tag.
+#   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-development.yaml"
 #   helm install sim-dev oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
 #     --namespace sim-dev --create-namespace \
 #     --values values-development.yaml \

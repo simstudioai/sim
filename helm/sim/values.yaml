@@ -1053,8 +1053,12 @@ ingress:
   # browsers connect when app.env.NEXT_PUBLIC_SOCKET_URL is empty. To use a separate hostname, set
   # host (paths may then be /); unless NEXT_PUBLIC_SOCKET_URL is set (app.env, app.envDefaults,
   # extraEnvVars, or externalSecrets.remoteRefs.app), the chart points the app at
-  # http(s)://<host>, https when ingress.tls.enabled or NEXT_PUBLIC_APP_URL is https. On the app
-  # host a "/" path fails the render: it would route every app request to realtime.
+  # http(s)://<host>, https when ingress.tls.enabled or NEXT_PUBLIC_APP_URL is https (a URL only
+  # externalSecrets supplies can't be read: with TLS terminated in front of the ingress, set
+  # NEXT_PUBLIC_SOCKET_URL). In app.secrets.existingSecret mode the chart never derives it, so set
+  # NEXT_PUBLIC_SOCKET_URL in that Secret (or app.env). On the app host a "/" path fails the render:
+  # it would route every app request to realtime. The pre-1.20.0 placeholder host sim-ws.local
+  # counts as the app host, and its old "/" path as /socket.io.
   realtime:
     host: ""
     paths:

@@ -201,8 +201,22 @@ jobs:
         run: |
           set -euo pipefail
           chart=oci://ghcr.io/simstudioai/charts/sim
-          previous=$(helm show chart "$chart" | awk '/^version:/ {print $2}')
-          echo "Installing published chart ${previous}, then upgrading to this checkout"
+          # The newest published version strictly below this checkout's, so a rerun after this
+          # version is published still tests an upgrade rather than same to same. Helm cannot list
+          # OCI tags, so read them from the registry API with an anonymous pull token.
+          current=$(awk '/^version:/ {print $2}' helm/sim/Chart.yaml)
+          token=$(curl -fsS "https://ghcr.io/token?scope=repository:simstudioai/charts/sim:pull" | jq -r .token)
+          previous=$(curl -fsS -H "Authorization: Bearer ${token}" \
+              "https://ghcr.io/v2/simstudioai/charts/sim/tags/list?n=1000" \
+            | jq -r '.tags[]' \
+            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+            | { cat; echo "$current"; } | sort -uV \
+            | awk -v current="$current" '$0 == current {print prev; exit} {prev = $0}')
+          if [ -z "$previous" ]; then
+            echo "::error::No published chart version below ${current} to upgrade from."
+            exit 1
+          fi
+          echo "Installing published chart ${previous}, then upgrading to this checkout (${current})"
           helm install sim-upgrade "$chart" --version "$previous" \
             --namespace sim-upgrade --create-namespace \
             --values helm/sim/ci/default-values.yaml \

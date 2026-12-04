@@ -16,6 +16,9 @@
 #     --docker-password="$COPILOT_REGISTRY_TOKEN"
 #
 # Install (merge with your main values file using multiple --values flags):
+#   # Examples are not in the chart package: fetch them at the chart's release tag.
+#   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-production.yaml"
+#   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-copilot.yaml"
 #   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
 #     --namespace sim --create-namespace \
 #     --values values-production.yaml \

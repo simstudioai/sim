@@ -101,6 +101,44 @@ tests:
             name: NEXT_PUBLIC_SOCKET_URL
             value: https://ws.example.com
 
+  - it: uses https when an extraEnvVars NEXT_PUBLIC_APP_URL is https
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      ingress.realtime.host: ws.example.com
+      extraEnvVars:
+        - name: NEXT_PUBLIC_APP_URL
+          value: https://sim.example.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_SOCKET_URL
+            value: https://ws.example.com
+
+  # A URL only External Secrets supplies can't be read at render time: ingress.tls decides.
+  - it: falls back to ingress.tls when only External Secrets supplies NEXT_PUBLIC_APP_URL
+    template: deployment-app.yaml
+    set:
+      ingress.enabled: true
+      ingress.app.host: sim.example.com
+      ingress.realtime.host: ws.example.com
+      app.envDefaults.NEXT_PUBLIC_APP_URL: https://sim.example.com
+      externalSecrets.enabled: true
+      externalSecrets.secretStoreRef.name: store
+      externalSecrets.remoteRefs.app.BETTER_AUTH_SECRET: a
+      externalSecrets.remoteRefs.app.ENCRYPTION_KEY: b
+      externalSecrets.remoteRefs.app.INTERNAL_API_SECRET: c
+      externalSecrets.remoteRefs.app.CRON_SECRET: d
+      externalSecrets.remoteRefs.app.NEXT_PUBLIC_APP_URL: e
+      externalSecrets.remoteRefs.postgresql.password: f
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_SOCKET_URL
+            value: http://ws.example.com
+
   - it: keeps an operator-set NEXT_PUBLIC_SOCKET_URL for a separate realtime host
     template: deployment-app.yaml
     set:
@@ -113,6 +151,29 @@ tests:
           content:
             name: NEXT_PUBLIC_SOCKET_URL
           any: true
+
+  # A values file copied from a chart before 1.20.0 still names its placeholder realtime host and "/".
+  - it: routes the pre-1.20.0 placeholder realtime block on the app host under /socket.io
+    template: ingress.yaml
+    set:
+      <<: *defaults
+      ingress.realtime.host: sim-ws.local
+      ingress.realtime.paths:
+        - path: /
+          pathType: Prefix
+    asserts:
+      - lengthEqual:
+          path: spec.rules
+          count: 1
+      - equal:
+          path: spec.rules[0].http.paths[0].path
+          value: /socket.io
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: t-sim-realtime
+      - equal:
+          path: spec.rules[0].http.paths[1].path
+          value: /
 
   # A values file copied from a chart before 1.20.0 still names its placeholder realtime host.
   - it: sets no socket URL for the former placeholder realtime host

@@ -51,7 +51,7 @@ spec:
       http:
         paths:
           {{- if and $realtimeActive (eq $realtimeHost (toString .Values.ingress.app.host)) }}
-          {{- range .Values.ingress.realtime.paths }}
+          {{- range include "sim.ingressRealtimePaths" .Values.ingress | fromYamlArray }}
           - path: {{ .path }}
             pathType: {{ .pathType }}
             backend:
@@ -86,7 +86,7 @@ spec:
     - host: {{ $realtimeHost | quote }}
       http:
         paths:
-          {{- range .Values.ingress.realtime.paths }}
+          {{- range include "sim.ingressRealtimePaths" .Values.ingress | fromYamlArray }}
           - path: {{ .path }}
             pathType: {{ .pathType }}
             backend:

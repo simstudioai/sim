@@ -1028,11 +1028,29 @@ mask it.
 {{- end }}
 
 {{/*
-The host the public ingress serves realtime on: ingress.realtime.host, or the app host when empty.
-Takes the ingress values (.Values.ingress or .Values.ingressInternal).
+The host an ingress serves realtime on: realtime.host, or the app host when it is empty or
+sim-ws.local, the placeholder charts before 1.20.0 shipped (a values file copied from one still names
+it, and no browser connects there). Takes the ingress values (.Values.ingress or .Values.ingressInternal).
 */}}
 {{- define "sim.ingressRealtimeHost" -}}
-{{- default .app.host .realtime.host -}}
+{{- if or (not .realtime.host) (eq (toString .realtime.host) "sim-ws.local") -}}
+{{- .app.host -}}
+{{- else -}}
+{{- .realtime.host -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The realtime ingress paths, as a YAML list. Under the pre-1.20.0 placeholder host the old default
+paths ([/ Prefix]) become /socket.io, since that host now resolves to the app host. Takes the
+ingress values.
+*/}}
+{{- define "sim.ingressRealtimePaths" -}}
+{{- $paths := .realtime.paths | default list -}}
+{{- if and (eq (toString .realtime.host) "sim-ws.local") (eq (len $paths) 1) (eq (toString (index $paths 0).path) "/") (eq (toString (index $paths 0).pathType) "Prefix") -}}
+{{- $paths = list (dict "path" "/socket.io" "pathType" "Prefix") -}}
+{{- end -}}
+{{- toYaml $paths -}}
 {{- end }}
 
 {{/*
@@ -1042,7 +1060,7 @@ would route every app request to realtime. Takes (list <ingress values> "<values
 {{- define "sim.validateIngressRealtimePaths" -}}
 {{- $ingress := index . 0 -}}
 {{- if eq (include "sim.ingressRealtimeHost" $ingress) (toString $ingress.app.host) -}}
-{{- range $ingress.realtime.paths -}}
+{{- range include "sim.ingressRealtimePaths" $ingress | fromYamlArray -}}
 {{- if eq (toString .path) "/" -}}
 {{- fail (printf "%s.realtime.paths contains \"/\" while realtime shares the app host %q: that rule would send every app request to the realtime service. Use the path /socket.io (the default), or set %s.realtime.host to a separate hostname." (index $ 1) (toString $ingress.app.host) (index $ 1)) -}}
 {{- end -}}
@@ -1053,10 +1071,11 @@ would route every app request to realtime. Takes (list <ingress values> "<values
 {{/*
 NEXT_PUBLIC_SOCKET_URL for the app when the public ingress serves realtime on its own host and the
 operator set the URL nowhere the chart can see. Browsers otherwise connect to the page's origin,
-which that ingress does not route to realtime. The scheme is https when ingress.tls.enabled or
-NEXT_PUBLIC_APP_URL (app.env, else app.envDefaults) is https. Never in existingSecret mode (the pre-created
-Secret may hold it), and never for sim-ws.local, the placeholder host charts before 1.20.0 shipped:
-a values file copied from one still names it, and the page origin is what those installs use.
+which that ingress does not route to realtime. The scheme is https when ingress.tls.enabled or the
+NEXT_PUBLIC_APP_URL the pod resolves (extraEnvVars, else app.env, else app.envDefaults) is https.
+A URL only External Secrets supplies is opaque, so it falls back to ingress.tls.enabled; with TLS
+terminated in front of the ingress, set NEXT_PUBLIC_SOCKET_URL. Never in existingSecret mode (the
+pre-created Secret may hold it).
 */}}
 {{- define "sim.socketUrlEntry" -}}
 {{- $values := .Values -}}
@@ -1069,11 +1088,19 @@ a values file copied from one still names it, and the page origin is what those 
 {{- if include "sim.nonEmptyEnv" (list $values.app.env "NEXT_PUBLIC_APP_URL") -}}
 {{- $appUrl = toString (index $values.app.env "NEXT_PUBLIC_APP_URL") -}}
 {{- end -}}
+{{- if include "sim.remoteRefMapsApp" (dict "root" . "key" "NEXT_PUBLIC_APP_URL") -}}
+{{- $appUrl = "" -}}
+{{- end -}}
+{{- range $values.extraEnvVars | default list -}}
+{{- if eq (toString .name) "NEXT_PUBLIC_APP_URL" -}}
+{{- $appUrl = ternary "" (toString .value) (empty .value) -}}
+{{- end -}}
+{{- end -}}
 {{- $scheme := "http" -}}
 {{- if or (and $values.ingress.tls $values.ingress.tls.enabled) (hasPrefix "https://" $appUrl) -}}
 {{- $scheme = "https" -}}
 {{- end -}}
-{{- if and (ne $realtimeHost (toString $values.ingress.app.host)) (ne $realtimeHost "sim-ws.local") (not $explicit) }}
+{{- if and (ne $realtimeHost (toString $values.ingress.app.host)) (not $explicit) }}
 - name: NEXT_PUBLIC_SOCKET_URL
   value: {{ printf "%s://%s" $scheme $realtimeHost | quote }}
 {{- end -}}
@@ -1095,7 +1122,7 @@ mounted at the uploads directory keeps the files.
 {{- $useExistingSecret := and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled) -}}
 {{- $uploadsMounted := false -}}
 {{- range concat ($values.extraVolumeMounts | default list) ($values.app.extraVolumeMounts | default list) -}}
-{{- if hasPrefix "/app/apps/sim/uploads" (toString .mountPath) -}}
+{{- if eq (trimSuffix "/" (toString .mountPath)) "/app/apps/sim/uploads" -}}
 {{- $uploadsMounted = true -}}
 {{- end -}}
 {{- end -}}
