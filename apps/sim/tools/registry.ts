@@ -6513,6 +6513,16 @@ import {
 } from '@/tools/video'
 import { visionTool, visionToolV2 } from '@/tools/vision'
 import {
+  waltrackCheckProductTool,
+  waltrackGetPriceHistoryTool,
+  waltrackGetProductTool,
+  waltrackListProductsTool,
+  waltrackSearchProductsTool,
+  waltrackTrackProductTool,
+  waltrackUntrackProductTool,
+  waltrackUpdateProductTool,
+} from '@/tools/waltrack'
+import {
   wealthboxReadContactTool,
   wealthboxReadNoteTool,
   wealthboxReadTaskTool,
@@ -12028,6 +12038,14 @@ export const tools: Record<string, ExecutableToolConfig> = {
   google_forms_renew_watch: googleFormsRenewWatchTool,
   workflow_executor: workflowExecutorTool,
   deployed_block_executor: customBlockExecutorTool,
+  waltrack_search_products: waltrackSearchProductsTool,
+  waltrack_get_price_history: waltrackGetPriceHistoryTool,
+  waltrack_track_product: waltrackTrackProductTool,
+  waltrack_list_products: waltrackListProductsTool,
+  waltrack_get_product: waltrackGetProductTool,
+  waltrack_update_product: waltrackUpdateProductTool,
+  waltrack_check_product: waltrackCheckProductTool,
+  waltrack_untrack_product: waltrackUntrackProductTool,
   wealthbox_read_contact: wealthboxReadContactTool,
   wealthbox_write_contact: wealthboxWriteContactTool,
   wealthbox_read_task: wealthboxReadTaskTool,

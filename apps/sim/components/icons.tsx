@@ -10549,3 +10549,22 @@ export function PlaneIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
+
+/** Waltrack logo, as used by the Waltrack block. */
+export function WaltrackIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg' {...props}>
+      <title>Waltrack</title>
+      <rect width='32' height='32' rx='8' fill='#0b2b26' />
+      <path
+        d='M6.8 10.8 11 21l5-7.4 5 7.4 3.6-8.8'
+        fill='none'
+        stroke='#ffffff'
+        strokeWidth='2.8'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      />
+      <circle cx='24.9' cy='11.4' r='2.9' fill='#ffffff' />
+    </svg>
+  )
+}
