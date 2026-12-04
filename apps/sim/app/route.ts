@@ -1,8 +1,9 @@
 import { createLogger } from '@sim/logger'
+import { SIM_SITE_URL } from '@sim/utils/site'
 import { env } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { getWebsiteHomepage } from '@/lib/website/homepage'
+import { acceptsMarkdown, getWebsiteHomepage } from '@/lib/website/homepage'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,15 +12,20 @@ const logger = createLogger('WebsiteHomepage')
 /**
  * Who reaches this handler is decided in the proxy: a session cookie hint goes to the app entry,
  * and a self-hosted deployment goes to sign-in. Whether `/` redirects depends on the visitor's
- * cookies, so no response here may be stored and replayed to someone else.
+ * cookies, and its format on their `Accept`, so no response here may be stored and replayed to
+ * someone else.
  */
 const HOMEPAGE_HEADERS = {
   'Cache-Control': 'private, no-store',
-  Vary: 'Cookie',
+  Vary: 'Accept, Cookie',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 } as const
+
+/** Nothing on the fallback page loads anything. */
+const FALLBACK_POLICY =
+  "default-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 
 const FALLBACK_HTML =
   '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sim</title><p>Sim is temporarily unavailable. Please try again shortly.</p><p><a href="/login">Sign in</a></p></html>'
@@ -37,12 +43,14 @@ function logFailureThrottled(message: string, reason: string): void {
 
 /**
  * The anonymous homepage on Sim Cloud: the public website's static root, fetched privately from
- * `LANDING_INTERNAL_ORIGIN` and cached briefly. Without a website to show (self-hosted, or the
- * origin unset or empty while the website is disabled), `/` is sign-in. When the website cannot be
- * fetched and no recent copy remains, a minimal page offers sign-in rather than an error.
+ * `LANDING_INTERNAL_ORIGIN` and cached briefly; a client that asks for Markdown gets the
+ * website's Markdown copy, pointing at the HTML page as canonical. Without a website to show
+ * (self-hosted, or the origin unset or empty while the website is disabled), `/` is sign-in. When
+ * the website cannot be fetched and no recent copy remains, a minimal page offers sign-in rather
+ * than an error.
  */
 export const GET = withRouteHandler(
-  async () => {
+  async (request) => {
     const origin = isHosted ? env.LANDING_INTERNAL_ORIGIN : undefined
     if (!origin) {
       return new Response(null, {
@@ -51,7 +59,8 @@ export const GET = withRouteHandler(
       })
     }
 
-    const homepage = await getWebsiteHomepage(origin)
+    const format = acceptsMarkdown(request.headers.get('accept')) ? 'markdown' : 'html'
+    const homepage = await getWebsiteHomepage(origin, format)
     if (!homepage.ok) {
       logFailureThrottled('Website homepage unavailable', homepage.reason)
       return new Response(FALLBACK_HTML, {
@@ -59,8 +68,7 @@ export const GET = withRouteHandler(
         headers: {
           ...HOMEPAGE_HEADERS,
           'Content-Type': 'text/html; charset=utf-8',
-          'Content-Security-Policy':
-            "default-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+          'Content-Security-Policy': FALLBACK_POLICY,
           'Retry-After': '60',
           'X-Robots-Tag': 'noindex',
         },
@@ -68,11 +76,20 @@ export const GET = withRouteHandler(
     }
     if (homepage.stale) logFailureThrottled('Serving a stale website homepage', 'refresh_failed')
 
-    return new Response(homepage.html, {
+    if (format === 'markdown') {
+      return new Response(homepage.body, {
+        headers: {
+          ...HOMEPAGE_HEADERS,
+          'Content-Type': 'text/markdown; charset=utf-8',
+          Link: `<${SIM_SITE_URL}/>; rel="canonical"`,
+        },
+      })
+    }
+    return new Response(homepage.body, {
       headers: {
         ...HOMEPAGE_HEADERS,
         'Content-Type': 'text/html; charset=utf-8',
-        'Content-Security-Policy': homepage.contentSecurityPolicy,
+        'Content-Security-Policy': homepage.contentSecurityPolicy ?? FALLBACK_POLICY,
       },
     })
   },

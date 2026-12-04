@@ -7,6 +7,7 @@ import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'nod
 import type { AddressInfo } from 'node:net'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { SIM_SITE_URL } from '@sim/utils/site'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { GET } from '@/app/route'
@@ -19,14 +20,20 @@ const closers: (() => Promise<void>)[] = []
 
 interface Website {
   origin: string
-  requests: { method: string; headers: IncomingHttpHeaders }[]
+  requests: { method: string; url: string; headers: IncomingHttpHeaders }[]
 }
 
-async function startWebsite(respond: (response: ServerResponse) => void): Promise<Website> {
+async function startWebsite(
+  respond: (response: ServerResponse, request: { url?: string }) => void
+): Promise<Website> {
   const requests: Website['requests'] = []
   const server = createServer((request, response) => {
-    requests.push({ method: request.method ?? '', headers: request.headers })
-    respond(response)
+    requests.push({
+      method: request.method ?? '',
+      url: request.url ?? '',
+      headers: request.headers,
+    })
+    respond(response, request)
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   closers.push(
@@ -49,18 +56,34 @@ function failure(response: ServerResponse) {
   response.end('<p>upstream failure</p>')
 }
 
-async function hostedWebsite(respond: (response: ServerResponse) => void): Promise<Website> {
+async function hostedWebsite(
+  respond: (response: ServerResponse, request: { url?: string }) => void
+): Promise<Website> {
   const website = await startWebsite(respond)
   setEnvFlags({ isHosted: true })
   setEnv({ LANDING_INTERNAL_ORIGIN: website.origin })
   return website
 }
 
-const visit = (method = 'GET') =>
+const MARKDOWN = '# Sim\n\nAgents for the work that runs itself.\n'
+
+/** The website: its HTML page at `/`, its Markdown copy at `/index.md`. */
+function website(request: { url?: string }, response: ServerResponse) {
+  if (request.url === '/index.md') {
+    response.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8' })
+    response.end(MARKDOWN)
+  } else page(response)
+}
+
+const visit = (method = 'GET', accept?: string) =>
   GET(
     new NextRequest('https://www.sim.test/', {
       method,
-      headers: { cookie: 'better-auth.session_token=secret', authorization: 'Bearer secret' },
+      headers: {
+        cookie: 'better-auth.session_token=secret',
+        authorization: 'Bearer secret',
+        ...(accept ? { accept } : {}),
+      },
     }),
     {}
   )
@@ -95,7 +118,7 @@ describe('GET /', () => {
     expect(await response.text()).toBe(PAGE)
     expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
     expect(response.headers.get('cache-control')).toBe('private, no-store')
-    expect(response.headers.get('vary')).toBe('Cookie')
+    expect(response.headers.get('vary')).toBe('Accept, Cookie')
     expect(response.headers.get('x-frame-options')).toBe('DENY')
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
     expect(response.headers.get('content-security-policy')).toBe(POLICY)
@@ -173,6 +196,51 @@ describe('GET /', () => {
 
     vi.setSystemTime(Date.now() + 60 * 60_000)
     expect((await visit()).status).toBe(503)
+  })
+
+  it.each(['text/markdown', 'text/html;q=0.5, text/markdown', 'text/plain, text/markdown;q=0.1'])(
+    'serves the website Markdown copy to a client that asks for it: %s',
+    async (accept) => {
+      const upstream = await hostedWebsite((response, request) => website(request, response))
+
+      const response = await visit('GET', accept)
+
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe(MARKDOWN)
+      expect(response.headers.get('content-type')).toBe('text/markdown; charset=utf-8')
+      expect(response.headers.get('vary')).toBe('Accept, Cookie')
+      expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+      expect(response.headers.get('link')).toBe(`<${SIM_SITE_URL}/>; rel="canonical"`)
+      expect(upstream.requests.map((request) => request.url)).toEqual(['/index.md'])
+    }
+  )
+
+  it('caches the HTML page and the Markdown copy separately', async () => {
+    const upstream = await hostedWebsite((response, request) => website(request, response))
+
+    expect(await (await visit()).text()).toBe(PAGE)
+    expect(await (await visit('GET', 'text/markdown')).text()).toBe(MARKDOWN)
+    expect(await (await visit()).text()).toBe(PAGE)
+    expect(upstream.requests.map((request) => request.url)).toEqual(['/', '/index.md'])
+  })
+
+  it('serves HTML to a client that declines Markdown with q=0', async () => {
+    const upstream = await hostedWebsite((response, request) => website(request, response))
+
+    const response = await visit('GET', 'text/html, text/markdown;q=0')
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    expect(upstream.requests.map((request) => request.url)).toEqual(['/'])
+  })
+
+  it('offers sign-in when the website answers the Markdown copy with another type', async () => {
+    await hostedWebsite((response) => page(response))
+
+    const response = await visit('GET', 'text/markdown')
+
+    expect(response.status).toBe(503)
+    expect(response.headers.get('vary')).toBe('Accept, Cookie')
   })
 
   it('sends visitors to sign-in while the website origin is unset or empty (landing disabled)', async () => {

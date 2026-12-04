@@ -7,9 +7,10 @@ import {
 /**
  * The public website (`simstudioai/site`) is a separately deployed static service. The platform
  * keeps `/`, and answers an anonymous visitor there with the website's homepage, fetched privately
- * from `LANDING_INTERNAL_ORIGIN`. The fetch forwards nothing from the visitor's request and accepts
- * only a small, prompt, cookie-free HTML page whose own page policy keeps script execution tight:
- * anything else is refused, and the caller serves its fallback instead.
+ * from `LANDING_INTERNAL_ORIGIN` (or its Markdown copy, `/index.md`, for a client that asks for
+ * Markdown). The fetch forwards nothing from the visitor's request and accepts only a small,
+ * prompt, cookie-free document of the expected type, an HTML page also needing its own page policy
+ * that keeps script execution tight: anything else is refused, and the caller serves its fallback.
  */
 
 /** Bounds on the homepage fetch; the website's homepage is a few hundred kilobytes. */
@@ -36,7 +37,7 @@ type HomepageFetchFailure =
   | 'timeout'
   | 'redirect'
   | 'bad_status'
-  | 'not_html'
+  | 'wrong_type'
   | 'sets_cookie'
   | 'no_policy'
   | 'multiple_policies'
@@ -44,9 +45,34 @@ type HomepageFetchFailure =
   | 'empty'
   | 'too_large'
 
+/** The homepage as HTML, or as the Markdown copy the website publishes for agents. */
+export type HomepageFormat = 'html' | 'markdown'
+
+const FORMATS: Record<HomepageFormat, { path: string; mediaType: string }> = {
+  html: { path: '/', mediaType: 'text/html' },
+  markdown: { path: '/index.md', mediaType: 'text/markdown' },
+}
+
 interface WebsiteHomepage {
-  html: string
-  contentSecurityPolicy: string
+  body: string
+  /** The website's page policy; Markdown is not rendered as a page and carries none. */
+  contentSecurityPolicy: string | null
+}
+
+/**
+ * Whether an `Accept` header names `text/markdown` with a nonzero quality (RFC 9110 §12.5.1),
+ * in any position of a mixed list. `text/markdown;q=0` declines it.
+ */
+export function acceptsMarkdown(accept: string | null): boolean {
+  if (!accept) return false
+  return accept.split(',').some((range) => {
+    const [mediaRange, ...params] = range.split(';').map((part) => part.trim().toLowerCase())
+    if (mediaRange !== 'text/markdown') return false
+    const quality = params.find((param) => param.startsWith('q='))
+    if (!quality) return true
+    const value = Number(quality.slice(2))
+    return Number.isFinite(value) && value > 0
+  })
 }
 
 type HomepageFetchResult =
@@ -101,19 +127,21 @@ function isSafePolicy(policy: string): boolean {
  */
 export async function fetchWebsiteHomepage(
   configuredOrigin: string,
+  format: HomepageFormat = 'html',
   limits: HomepageFetchLimits = HOMEPAGE_FETCH_LIMITS
 ): Promise<HomepageFetchResult> {
+  const { path, mediaType: expectedType } = FORMATS[format]
   const origin = parseOrigin(configuredOrigin)
   if (!origin) return { ok: false, reason: 'invalid_origin' }
 
   const signal = AbortSignal.timeout(limits.timeoutMs)
   let response: Response
   try {
-    response = await fetch(new URL('/', origin), {
+    response = await fetch(new URL(path, origin), {
       method: 'GET',
       redirect: 'manual',
       cache: 'no-store',
-      headers: { Accept: 'text/html' },
+      headers: { Accept: expectedType },
       signal,
     })
   } catch (error) {
@@ -128,20 +156,24 @@ export async function fetchWebsiteHomepage(
   if (response.status >= 300 && response.status < 400) return refuse('redirect')
   if (response.status !== 200) return refuse('bad_status')
   const mediaType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
-  if (mediaType !== 'text/html') return refuse('not_html')
+  if (mediaType !== expectedType) return refuse('wrong_type')
   if (response.headers.has('set-cookie')) return refuse('sets_cookie')
-  /**
-   * The website owns its page policy, so it is carried over rather than copied here, where it
-   * would drift. Headers joins repeated fields with a comma, which a single policy never contains.
-   */
-  const contentSecurityPolicy = response.headers.get('content-security-policy')
-  if (!contentSecurityPolicy) return refuse('no_policy')
-  if (contentSecurityPolicy.includes(',')) return refuse('multiple_policies')
-  if (!isSafePolicy(contentSecurityPolicy)) return refuse('unsafe_policy')
 
-  let html: Buffer
+  let contentSecurityPolicy: string | null = null
+  if (format === 'html') {
+    /**
+     * The website owns its page policy, so it is carried over rather than copied here, where it
+     * would drift. Headers joins repeated fields with a comma, which a single policy never contains.
+     */
+    contentSecurityPolicy = response.headers.get('content-security-policy')
+    if (!contentSecurityPolicy) return refuse('no_policy')
+    if (contentSecurityPolicy.includes(',')) return refuse('multiple_policies')
+    if (!isSafePolicy(contentSecurityPolicy)) return refuse('unsafe_policy')
+  }
+
+  let body: Buffer
   try {
-    html = await readResponseToBufferWithLimit(response, {
+    body = await readResponseToBufferWithLimit(response, {
       maxBytes: limits.maxBytes,
       label: 'Website homepage',
     })
@@ -151,9 +183,9 @@ export async function fetchWebsiteHomepage(
     // The request's deadline also aborts its body stream, so a stalled body ends here.
     return { ok: false, reason: isTimeout(error) || signal.aborted ? 'timeout' : 'unreachable' }
   }
-  if (html.byteLength === 0) return { ok: false, reason: 'empty' }
+  if (body.byteLength === 0) return { ok: false, reason: 'empty' }
 
-  return { ok: true, html: html.toString('utf8'), contentSecurityPolicy }
+  return { ok: true, body: body.toString('utf8'), contentSecurityPolicy }
 }
 
 class HomepageFetchError extends Error {
@@ -167,23 +199,27 @@ interface CachedHomepage extends WebsiteHomepage {
 }
 
 /**
- * The last good homepage. One entry (one configured origin); concurrent misses share one fetch,
- * and a failed refresh keeps serving the previous page. Safe to share across visitors because the
- * request carries nothing from any of them. Freshness reads wall time on every check, so the
- * window is testable.
+ * The last good homepage, one entry per format of the one configured origin. Concurrent misses
+ * share one fetch, and a failed refresh keeps serving the previous copy. Safe to share across
+ * visitors because the request carries nothing from any of them. Freshness reads wall time on
+ * every check, so the window is testable.
  */
-const homepageCache = new LRUCache<string, CachedHomepage>({
-  max: 1,
+const homepageCache = new LRUCache<
+  string,
+  CachedHomepage,
+  { origin: string; format: HomepageFormat }
+>({
+  max: 2,
   ttl: HOMEPAGE_FRESH_MS,
   perf: { now: () => Date.now() },
   ttlResolution: 0,
   allowStaleOnFetchRejection: true,
   noDeleteOnFetchRejection: true,
-  fetchMethod: async (origin) => {
-    const result = await fetchWebsiteHomepage(origin)
+  fetchMethod: async (_key, _stale, { context }) => {
+    const result = await fetchWebsiteHomepage(context.origin, context.format)
     if (!result.ok) throw new HomepageFetchError(result.reason)
     return {
-      html: result.html,
+      body: result.body,
       contentSecurityPolicy: result.contentSecurityPolicy,
       fetchedAt: Date.now(),
     }
@@ -195,14 +231,17 @@ type HomepageResult =
   | { ok: false; reason: HomepageFetchFailure | 'stale_expired' }
 
 /**
- * The website's homepage for `/`: fresh for a minute, then refetched by the next request; while
- * the website keeps failing, the last good page is served for up to an hour. Not tied to any
- * visitor's request signal, since one fetch serves every waiting visitor.
+ * The website's homepage for `/` in the requested format: fresh for a minute, then refetched by
+ * the next request; while the website keeps failing, the last good copy is served for up to an
+ * hour. Not tied to any visitor's request signal, since one fetch serves every waiting visitor.
  */
-export async function getWebsiteHomepage(origin: string): Promise<HomepageResult> {
+export async function getWebsiteHomepage(
+  origin: string,
+  format: HomepageFormat
+): Promise<HomepageResult> {
   let cached: CachedHomepage | undefined
   try {
-    cached = await homepageCache.fetch(origin)
+    cached = await homepageCache.fetch(`${format} ${origin}`, { context: { origin, format } })
   } catch (error) {
     return { ok: false, reason: error instanceof HomepageFetchError ? error.reason : 'unreachable' }
   }
@@ -212,7 +251,7 @@ export async function getWebsiteHomepage(origin: string): Promise<HomepageResult
   return {
     ok: true,
     stale: age > HOMEPAGE_FRESH_MS,
-    html: cached.html,
+    body: cached.body,
     contentSecurityPolicy: cached.contentSecurityPolicy,
   }
 }

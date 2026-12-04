@@ -183,7 +183,6 @@ async function run() {
       '/changelog',
       '/comparisons/n8n',
       '/sitemap.xml',
-      '/index.md',
       '/llms.txt',
       '/llms-full.txt',
       '/changelog.xml',
