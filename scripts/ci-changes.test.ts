@@ -329,7 +329,7 @@ describe('CI task attribution through real Turborepo', () => {
       'markdown-viewer',
       'mobile',
       'organization-search',
-      'seo',
+      'public-routes',
       'workflow-code-ui',
     ])
     expect(plan.flags).toMatchObject({
@@ -349,7 +349,7 @@ describe('CI task attribution through real Turborepo', () => {
     (file) => {
       const plan = classifyFiles([file])
       expect(plan.fallback).toBeUndefined()
-      expect(groups(plan)).toContain('seo')
+      expect(groups(plan)).toContain('public-routes')
     }
   )
   it('preserves the implicit app test dependency on docs content', () => {
@@ -457,7 +457,7 @@ describe('CI task attribution through real Turborepo', () => {
     ['test-workflow-code-ui-e2e.ts', 'workflow-code-ui'],
     ['test-project-file-sharing-e2e.ts', 'project-files'],
     ['test-scim-e2e.ts', 'scim'],
-    ['test-landing-seo-e2e.ts', 'seo'],
+    ['test-public-routes-e2e.ts', 'public-routes'],
   ])('runs the affected acceptance boundary for %s', (file, group) => {
     const plan = classifyFiles([`apps/sim/scripts/${file}`])
     expect(plan.fallback).toBeUndefined()
@@ -502,9 +502,9 @@ describe('CI task attribution through real Turborepo', () => {
       'mobile',
       'organization-search',
       'project-files',
+      'public-routes',
       'scim',
       'search-permissions',
-      'seo',
       'stop-after',
       'workflow-code-ui',
     ])

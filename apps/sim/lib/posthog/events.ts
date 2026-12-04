@@ -31,29 +31,6 @@ export interface PostHogEventMap {
   } & AttributionProperties
 
   /**
-   * PostHog's reserved page-view event, sent by hand on marketing routes because
-   * `capture_pageview` is off app-wide. Its URL properties come from the browser.
-   */
-  $pageview: Record<string, never>
-
-  landing_page_viewed: Record<string, never>
-
-  landing_cta_clicked: {
-    label: string
-    section:
-      | 'hero'
-      | 'navbar'
-      | 'footer_cta'
-      | 'pricing'
-      | 'features'
-      | 'collaboration'
-      | 'templates'
-      | 'landing_preview'
-      | 'integrations'
-    destination: 'auth_modal' | 'demo_modal' | '/signup' | '/login' | '/workspace' | (string & {})
-  }
-
-  /**
    * A sign-in left for an identity provider. Paired with `user_created`
    * (server) to measure drop-off at the provider's consent screen. SSO serves
    * both sign-in and sign-up, so it carries no `view`.
@@ -61,34 +38,8 @@ export interface PostHogEventMap {
   external_sign_in_started: {
     provider: 'github' | 'google' | 'microsoft' | 'sso'
     view?: 'login' | 'signup'
-    surface: 'auth_page' | 'auth_modal' | 'sso_page'
+    surface: 'auth_page' | 'sso_page'
   }
-
-  auth_modal_opened: {
-    view: 'login' | 'signup'
-    source:
-      | 'hero'
-      | 'navbar'
-      | 'mobile_navbar'
-      | 'footer_cta'
-      | 'pricing'
-      | 'features'
-      | 'collaboration'
-      | 'landing_preview'
-      | 'integrations'
-  }
-
-  landing_demo_request_submitted: {
-    company_size: string
-  }
-
-  landing_demo_booked: Record<string, never>
-
-  landing_contact_submitted: {
-    topic: string
-  }
-
-  landing_prompt_submitted: Record<string, never>
 
   login_page_viewed: Record<string, never>
 

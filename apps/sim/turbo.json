@@ -28,7 +28,7 @@
         "!scripts/test-gitlab-csv-permissions-e2e.ts",
         "!scripts/test-docs-search-provider-e2e.ts",
         "!scripts/test-file-*-e2e.ts",
-        "!scripts/test-landing-seo-e2e.ts",
+        "!scripts/test-public-routes-e2e.ts",
         "!scripts/test-mcp-host-e2e.ts",
         "!scripts/test-mcp-publishing-e2e.ts",
         "!scripts/test-mobile-e2e.ts",
@@ -171,9 +171,9 @@
       "inputs": ["scripts/test-workflow-code-ui-e2e.ts"],
       "cache": false
     },
-    "ci:e2e-seo": {
+    "ci:e2e-public-routes": {
       "dependsOn": ["ci:server", "ci:ui"],
-      "inputs": ["scripts/test-landing-seo-e2e.ts"],
+      "inputs": ["scripts/test-public-routes-e2e.ts"],
       "cache": false
     },
     "ci:desktop-live": {
@@ -196,7 +196,7 @@
         "!scripts/test-gitlab-csv-permissions-e2e.ts",
         "!scripts/test-docs-search-provider-e2e.ts",
         "!scripts/test-file-*-e2e.ts",
-        "!scripts/test-landing-seo-e2e.ts",
+        "!scripts/test-public-routes-e2e.ts",
         "!scripts/test-mcp-host-e2e.ts",
         "!scripts/test-mobile-e2e.ts",
         "!scripts/test-markdown-viewer-e2e.ts",

@@ -13,11 +13,11 @@ import { MODEL_COMPARISONS } from '@/lib/model-catalog/comparisons'
  * its own service (`simstudioai/site`): plain GETs, no JavaScript, reading status codes and
  * redirect targets. On Sim Cloud the load balancer sends the website's paths to that service, so
  * the platform keeps only what it must answer: `/` (sign-in here, as CI runs self-hosted),
- * robots.txt for self-hosted deployments, the icons, newsletter artwork, the short links, the
- * demo request endpoint, and the old model and integration pages, which redirect to the docs.
+ * robots.txt for self-hosted deployments, the icons, newsletter artwork, the IndexNow key, the
+ * short links, the demo request endpoint, and the old model and integration pages, which redirect to the docs.
  * Website pages are not served here. CI points it at the production build (`next start`).
  *
- * Requires LANDING_SEO_E2E_BASE_URL and LANDING_SEO_E2E_REPORT_PATH.
+ * Requires PUBLIC_ROUTES_E2E_BASE_URL and PUBLIC_ROUTES_E2E_REPORT_PATH.
  */
 const logger = createLogger('PublicRoutesE2E')
 
@@ -27,8 +27,8 @@ function requiredEnvironment(name: string): string {
   return value
 }
 
-const baseUrl = new URL(requiredEnvironment('LANDING_SEO_E2E_BASE_URL'))
-const reportPath = resolve(requiredEnvironment('LANDING_SEO_E2E_REPORT_PATH'))
+const baseUrl = new URL(requiredEnvironment('PUBLIC_ROUTES_E2E_BASE_URL'))
+const reportPath = resolve(requiredEnvironment('PUBLIC_ROUTES_E2E_REPORT_PATH'))
 assert.equal(baseUrl.pathname, '/', 'The base URL must be an origin without a path')
 
 const checks: { name: string; status: 'passed' | 'failed'; durationMs: number; error?: string }[] =
@@ -111,6 +111,13 @@ async function run() {
       assert.match(headers.get('cache-control') ?? '', /immutable/)
     }
   )
+
+  await check('the IndexNow key the website pings with is served at the root', async () => {
+    const key = 'e300fec30f4d245dc5ad832693bbc144'
+    const { status, body } = await get(`/${key}.txt`)
+    assert.equal(status, 200)
+    assert.equal(body.trim(), key)
+  })
 
   await check('model pages redirect permanently to the docs in one hop', async () => {
     const [comparison] = MODEL_COMPARISONS

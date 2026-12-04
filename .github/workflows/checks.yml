@@ -292,16 +292,13 @@ jobs:
           name: next-build
           path: ${{ runner.temp }}
 
-      # A hosted build (NEXT_PUBLIC_APP_URL on sim.ai) prerenders every post; the build production
-      # images use prerenders none. The URL itself is no marker: next.config's redirects name
-      # www.sim.ai in every build.
+      # Fails fast on a truncated or wrong artifact: every production build writes this manifest.
       - &extract-e2e-build
         name: Extract the production build
         run: |
           tar -I zstd -xf "$RUNNER_TEMP/next-build.tar.zst" -C apps/sim
-          jq -e '[.routes[].srcRoute] | any(. == "/blog/[slug]" or . == "/library/[slug]") | not' \
-            apps/sim/.next/prerender-manifest.json > /dev/null ||
-            { echo "::error::The build prerendered posts (a hosted build) or has no prerender manifest."; exit 1; }
+          test -f apps/sim/.next/prerender-manifest.json ||
+            { echo "::error::The production build has no prerender manifest."; exit 1; }
 
       # JOBS=4 caps node-gyp parallelism as docker/app.Dockerfile does (laverdet/isolated-vm#428).
       - name: Build native isolate addon for Project file rendering

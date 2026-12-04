@@ -5,11 +5,12 @@ import type { ThemeProviderProps } from 'next-themes'
 import { ThemeProvider as NextThemesProvider } from 'next-themes'
 
 /**
- * First path segments whose pages pin the light
- * token layer in their own shell — `(auth)`, the chat interfaces, the public
- * file view, the pages reached from an email, and the `AuthShell` handoffs for
- * the CLI and credential groups. Segments, not prefixes: they are matched by
- * set membership, so `f` covers `/f/<token>` and needs no trailing slash.
+ * First path segments whose pages pin the light token layer in their own
+ * shell — `(auth)`, the chat interfaces, the public file view, the pages
+ * reached from an email, and the `AuthShell` handoffs for the CLI, credential
+ * groups, enterprise claims and GitHub knowledge setup. Segments, not
+ * prefixes: they are matched by set membership, so `f` covers `/f/<token>` and
+ * needs no trailing slash.
  */
 const LIGHT_SEGMENTS = [
   'login',
@@ -27,6 +28,8 @@ const LIGHT_SEGMENTS = [
   'cli',
   'credential-groups',
   'marketplace',
+  'enterprise',
+  'knowledge',
 ] as const
 
 /**

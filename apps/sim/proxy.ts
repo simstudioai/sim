@@ -489,6 +489,6 @@ export const config = {
     // snapshots or a workspace's source (each route caps its own body).
     '/api/((?!desktop/tool/(?:import|file)$|internal/file-doc/persist$|internal/project-file-doc/[^/]+/[^/]+/persist$|v2/workspaces/[^/]+/source(?:/plan)?$).*)',
     // Static public assets; Next's image optimizer fetches them without a User-Agent.
-    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|landing/|static/|social/|enterprise/|favicon/|twitter/|robots.txt).*)',
+    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|landing/|static/|favicon/|robots.txt).*)',
   ],
 }

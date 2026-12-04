@@ -44,7 +44,10 @@ interface FixtureState {
   state: WorkflowState
 }
 
-const LANDING_TEMPLATES_DIR = path.resolve(process.cwd(), 'public/landing-page-templates')
+const LANDING_TEMPLATES_DIR = path.resolve(
+  process.cwd(),
+  'lib/workflows/code/corpus/__fixtures__/templates'
+)
 
 /**
  * Reads exported workflow files (`{ version, exportedAt, state }` or a bare state) from a directory.
@@ -76,7 +79,7 @@ function toWorkflowState(parsed: unknown, file: string): WorkflowState {
   return { ...state, loops: state.loops ?? {}, parallels: state.parallels ?? {} }
 }
 
-/** The 11 landing-page templates in `public/landing-page-templates`. */
+/** The 11 templates the old landing page showcased, kept as fixtures in `__fixtures__/templates`. */
 function loadLandingTemplateStates(): FixtureState[] {
   return loadWorkflowStatesFromDirectory(LANDING_TEMPLATES_DIR, 'landing-template')
 }

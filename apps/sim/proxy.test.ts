@@ -240,6 +240,10 @@ describe('proxy matcher', () => {
     expect(matches('/api/v2/workspaces/ws-1/source/plan')).toBe(false)
   })
 
+  it('runs for the enterprise claim pages, so their CSP and indexing policy apply', () => {
+    expect(matches('/enterprise/claim/claim-token')).toBe(true)
+  })
+
   it('still runs for every other API route', () => {
     expect(matches('/api/desktop/tool/claim')).toBe(true)
     expect(matches('/api/desktop/tool/import/other')).toBe(true)

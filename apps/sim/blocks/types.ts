@@ -39,8 +39,8 @@ export enum IntegrationType {
 
 /**
  * Human-readable label for each canonical integration category. Used by every
- * UI surface that renders a category name — landing /integrations grid,
- * workspace integrations page, dropdowns, etc.
+ * UI surface that renders a category name — the workspace integrations page,
+ * dropdowns, etc.
  */
 export const INTEGRATION_TYPE_LABELS: Record<IntegrationType, string> = {
   [IntegrationType.AI]: 'AI',
