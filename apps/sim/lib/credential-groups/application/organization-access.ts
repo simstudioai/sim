@@ -57,14 +57,16 @@ async function requireGroup(organizationId: string) {
   return group
 }
 
-async function requireAccessPolicy(organizationId: string) {
+/** The organization's connected-accounts group and its Access policy; not found when either is missing. */
+export async function requireOrganizationAccountAccess(organizationId: string) {
   const group = await requireGroup(organizationId)
-  return requireResourcePolicy({
+  const policy = await requireResourcePolicy({
     organizationId,
     resourceType: 'credential_group',
     resourceId: group.credentialGroupId,
     codec: organizationAccountAccessPolicyCodec,
   })
+  return { group, policy }
 }
 
 const activeOrganizationWorkspace = (organizationId: string) =>
@@ -93,7 +95,7 @@ export async function listActiveGrantedWorkspaces(
 export const getOrganizationAccountWorkspaceAccess = defineOrganizationAccountsUseCase({
   operation: organizationAccountAccessOperations.read,
   async execute({ context }) {
-    const policy = await requireAccessPolicy(context.organizationId)
+    const { policy } = await requireOrganizationAccountAccess(context.organizationId)
     const workspaces = await listActiveGrantedWorkspaces(
       context.organizationId,
       listOrganizationAccountWorkspaceIds(policy.document)
@@ -120,7 +122,7 @@ export const searchOrganizationAccountWorkspaces = defineOrganizationAccountsUse
     input: { organizationId: string; search: string }
     context: OrganizationMembershipContext
   }) {
-    const policy = await requireAccessPolicy(context.organizationId)
+    const { policy } = await requireOrganizationAccountAccess(context.organizationId)
     const grantedIds = listOrganizationAccountWorkspaceIds(policy.document)
     const search = input.search.trim()
     const workspaces = await db

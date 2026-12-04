@@ -12,6 +12,9 @@ import { DEFAULT_POST_AUTH_ROUTE, POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(
 
 const logger = createLogger('useVerification')
 
+/** How long after a code is sent before another may be requested. */
+const RESEND_COOLDOWN_SECONDS = 30
+
 /**
  * Resolves the post-auth destination at the moment of redirect rather than
  * caching it in state.
@@ -54,8 +57,6 @@ interface UseVerificationParams {
   hasEmailService: boolean
   isProduction: boolean
   isEmailVerificationEnabled: boolean
-  /** Called when the page sends a code as it opens, so the resend countdown starts with it. */
-  onCodeSentOnOpen?: () => void
 }
 
 interface UseVerificationReturn {
@@ -63,6 +64,8 @@ interface UseVerificationReturn {
   email: string
   status: VerificationStatus
   isResending: boolean
+  /** Seconds until another code may be requested; 0 when it may be now. */
+  resendCountdown: number
   errorMessage: string
   isOtpComplete: boolean
   hasEmailService: boolean
@@ -77,7 +80,6 @@ export function useVerification({
   hasEmailService,
   isProduction,
   isEmailVerificationEnabled,
-  onCodeSentOnOpen,
 }: UseVerificationParams): UseVerificationReturn {
   const searchParams = useSearchParams()
   const { data: session, refetch: refetchSession } = useSession()
@@ -85,6 +87,7 @@ export function useVerification({
   const [storedEmail, setStoredEmail] = useState('')
   const [status, setStatus] = useState<VerificationStatus>('idle')
   const [isResending, setIsResending] = useState(false)
+  const [resendCountdown, setResendCountdown] = useState(0)
   const [errorMessage, setErrorMessage] = useState('')
 
   useEffect(() => {
@@ -181,6 +184,7 @@ export function useVerification({
       return
 
     setIsResending(true)
+    setResendCountdown(RESEND_COOLDOWN_SECONDS)
     setErrorMessage('')
 
     const normalizedEmail = normalizeEmail(email)
@@ -244,8 +248,13 @@ export function useVerification({
     if (!sendCodeOnOpen || !sessionEmail || sessionVerified || sentCodeOnOpen.current) return
     sentCodeOnOpen.current = true
     resendCode()
-    onCodeSentOnOpen?.()
   }, [sendCodeOnOpen, sessionEmail, sessionVerified])
+
+  useEffect(() => {
+    if (resendCountdown <= 0) return
+    const timer = setTimeout(() => setResendCountdown((seconds) => seconds - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [resendCountdown])
 
   useEffect(() => {
     if (isEmailVerificationEnabled) return
@@ -276,6 +285,7 @@ export function useVerification({
     email,
     status,
     isResending,
+    resendCountdown,
     errorMessage,
     isOtpComplete,
     hasEmailService,

@@ -7,6 +7,7 @@ import { startCredentialGroupConnect } from '@/lib/credential-groups/application
 import { parseConnectReturnDestination } from '@/lib/credential-groups/connect-return'
 import { resolveCredentialGroupConnectSession } from '@/lib/credential-groups/connect-session'
 import {
+  buildCredentialGroupConnectErrorPath,
   buildCredentialGroupConnectPath,
   buildCredentialGroupOAuthStartPath,
   type CredentialGroupConnectError,
@@ -31,7 +32,7 @@ export const POST = withRouteHandler(
       const { publicId } = await context.params
       const returnTo = parseConnectReturnDestination(request.nextUrl.searchParams.get('return'))
       return createNoStoreRedirect(
-        buildCredentialGroupConnectPath({ publicId, returnTo, error: 'unavailable' }),
+        buildCredentialGroupConnectErrorPath(publicId, 'unavailable', returnTo),
         303
       )
     }

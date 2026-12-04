@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
 import { AuthButton as Chip, AuthLinkButton as ChipLink, cn } from '@sim/auth-ui'
-import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { AuthHeader, AuthShell as LogoShell, SupportFooter } from '@/app/(auth)/components'
-import { getOAuthProviderStatus } from '@/app/(auth)/components/oauth-provider-checker'
+import type { EmailVerificationRoute } from '@/app/(auth)/components/oauth-provider-checker'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
 import { SwitchAccount } from '@/app/desktop/connect/switch-account'
 
@@ -73,7 +72,10 @@ interface UnavailableInvitationProps {
   /** The enrollment token, when the page was opened from one, so a desktop handoff can finish. */
   token?: string
   title?: string
+  /** Too many requests: the title and copy are fixed, and Try again goes to {@link retryHref}. */
   rateLimited?: boolean
+  /** The rate-limited link without its error, when it is well-formed enough to retry. */
+  retryHref?: string
   /** The line under the title; `null` when the title says it all. */
   message?: string | null
   /** A way forward (Try again, Verify email), shown as the primary action. */
@@ -87,10 +89,13 @@ export function UnavailableInvitation({
   token,
   title,
   rateLimited = false,
+  retryHref,
   message,
   recovery,
   slackHref,
 }: UnavailableInvitationProps) {
+  const action =
+    rateLimited && retryHref && !recovery ? { href: retryHref, label: 'Try again' } : recovery
   return (
     <CredentialGroupPageShell>
       {token && <SourceCompletion kind='enrollment' id={token} error='unavailable' />}
@@ -102,18 +107,18 @@ export function UnavailableInvitation({
               ? undefined
               : (message ??
                 (rateLimited
-                  ? 'This link has been opened too many times. Wait a few minutes and try again.'
+                  ? 'Wait a few minutes, then try again.'
                   : 'Sign in with the account this invitation was sent to. If the link has expired, ask an organization admin for a new invitation.'))
           }
         />
         <CredentialGroupLinkActions
           slackHref={slackHref}
-          slackPrimary={!recovery}
+          slackPrimary={!action}
           className='au:mt-6'
         >
-          {recovery ? (
-            <ChipLink href={recovery.href} variant='primary'>
-              {recovery.label}
+          {action ? (
+            <ChipLink href={action.href} variant='primary'>
+              {action.label}
             </ChipLink>
           ) : (
             !slackHref && <ChipLink href={APP_ENTRY_PATH}>Open Sim</ChipLink>
@@ -246,26 +251,6 @@ export function ConnectionRevoked({ token, organizationName, slackHref }: Connec
       slackHref={slackHref}
     />
   )
-}
-
-/**
- * How a signed-in person can verify their email here: with a code, by signing in again through
- * a provider that vouches for the address (Google or GitHub, which may link to an existing
- * account), or not at all. Microsoft is left out: it links only when Entra asserts the domain.
- */
-type EmailVerificationRoute =
-  | { kind: 'code' }
-  | { kind: 'sign_in'; providers: string[] }
-  | { kind: 'none' }
-
-/** Resolves on the server which {@link EmailVerificationRoute} this deployment offers. */
-export async function resolveEmailVerificationRoute(): Promise<EmailVerificationRoute> {
-  if (isEmailVerificationEffectivelyEnabled()) return { kind: 'code' }
-  const { googleAvailable, githubAvailable } = await getOAuthProviderStatus()
-  const providers = [googleAvailable && 'Google', githubAvailable && 'GitHub'].filter(
-    (provider): provider is string => typeof provider === 'string'
-  )
-  return providers.length > 0 ? { kind: 'sign_in', providers } : { kind: 'none' }
 }
 
 interface VerifyEmailProps {

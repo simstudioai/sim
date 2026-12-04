@@ -24,7 +24,7 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   getOrganizationAccountWorkspaceAccess,
   searchOrganizationAccountWorkspaces,
@@ -205,15 +205,25 @@ describe('Access tab for an organization with more workspaces than the grant cap
       input: { organizationId, revision: before.revision, grants: [...before.grants, ...added] },
     })
     await db.update(workspace).set({ archivedAt: new Date() }).where(eq(workspace.id, retiringId))
-    const [destination] = await db
-      .select({ projectId: workspace.projectId })
-      .from(workspace)
-      .where(eq(workspace.id, otherPayrollId))
-    if (!destination) throw new Error('Destination workspace was not found')
+    const projectOf = async (workspaceId: string) => {
+      const [row] = await db
+        .select({ projectId: workspace.projectId })
+        .from(workspace)
+        .where(eq(workspace.id, workspaceId))
+      if (!row) throw new Error('Workspace fixture was not found')
+      return row.projectId
+    }
+    const originalProjectId = await projectOf(movingId)
     await db
       .update(workspace)
-      .set({ organizationId: otherOrganizationId, projectId: destination.projectId })
+      .set({ organizationId: otherOrganizationId, projectId: await projectOf(otherPayrollId) })
       .where(eq(workspace.id, movingId))
+    onTestFinished(async () => {
+      await db
+        .update(workspace)
+        .set({ organizationId, projectId: originalProjectId })
+        .where(eq(workspace.id, movingId))
+    })
 
     const stale = await read()
     expect(stale.grants).toEqual(before.grants)

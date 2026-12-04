@@ -17,7 +17,7 @@ import { isOrganizationCredentialType } from '@/lib/credential-groups/credential
 import { ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH } from '@/lib/credential-groups/limits'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationAccountWorkspaceSearch } from '@/hooks/queries/organization-accounts'
-import { useDebounce } from '@/hooks/use-debounce'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 type Grant = OrganizationAccountWorkspaceAccess['grants'][number]
 type Workspace = OrganizationAccountWorkspaceAccess['workspaces'][number]
@@ -181,7 +181,7 @@ function WorkspaceSearchSelect({
 }: WorkspaceSearchSelectProps) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
-  const term = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
+  const term = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
   const query = useOrganizationAccountWorkspaceSearch(organizationId, term, { enabled: open })
   const waiting = search.trim() !== term || query.isPlaceholderData
   const matches = waiting || query.isRefetchError ? [] : (query.data?.workspaces ?? [])

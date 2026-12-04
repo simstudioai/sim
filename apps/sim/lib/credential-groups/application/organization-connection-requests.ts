@@ -1,11 +1,13 @@
 import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { listActiveGrantedWorkspaces } from '@/lib/credential-groups/application/organization-access'
+import {
+  listActiveGrantedWorkspaces,
+  requireOrganizationAccountAccess,
+} from '@/lib/credential-groups/application/organization-access'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
 import {
   listOrganizationAccountWorkspaceIds,
-  organizationAccountAccessPolicyCodec,
   organizationAccountPolicyAllowsProvider,
 } from '@/lib/credential-groups/application/workspace-access-policy'
 import type { ConnectionRequestPolicy } from '@/lib/credential-groups/connection-request-policy'
@@ -13,13 +15,11 @@ import {
   loadConnectionRequestPolicy,
   writeConnectionRequestPolicy,
 } from '@/lib/credential-groups/connection-requests'
-import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
 import {
-  activeOptionsForProviderId,
+  type CredentialGroupProvider,
   getCredentialGroupProviderId,
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
-import { requireResourcePolicy } from '@/lib/resource-policies/repository'
 
 export const organizationConnectionRequestOperations = {
   read: defineOrganizationOperation({
@@ -43,27 +43,19 @@ export const organizationConnectionRequestOperations = {
 } as const
 
 async function loadConnectionRequestState(organizationId: string) {
-  const group = await loadScopedAccountsCredentialListContext({
-    kind: 'organization',
-    organizationId,
-  })
-  if (!group)
-    throw new OrchestrationError('not_found', 'Organization connected accounts are not configured')
-  const access = await requireResourcePolicy({
-    organizationId,
-    resourceType: 'credential_group',
-    resourceId: group.credentialGroupId,
-    codec: organizationAccountAccessPolicyCodec,
-  })
+  const { group, policy: access } = await requireOrganizationAccountAccess(organizationId)
   const workspaces = await listActiveGrantedWorkspaces(
     organizationId,
     listOrganizationAccountWorkspaceIds(access.document)
   )
-  const providers = group.options.flatMap((option) =>
-    option.status === 'active' && isCredentialGroupProvider(option.provider)
-      ? [{ id: getCredentialGroupProviderId(option.provider), label: option.label }]
-      : []
-  )
+  const providerById = new Map<string, CredentialGroupProvider>()
+  const providers: { id: string; label: string }[] = []
+  for (const option of group.options) {
+    if (option.status !== 'active' || !isCredentialGroupProvider(option.provider)) continue
+    const id = getCredentialGroupProviderId(option.provider)
+    providers.push({ id, label: option.label })
+    if (!providerById.has(id)) providerById.set(id, option.provider)
+  }
   return {
     group,
     workspaces,
@@ -72,10 +64,10 @@ async function loadConnectionRequestState(organizationId: string) {
     providerIds: new Set(providers.map((provider) => provider.id)),
     /** Whether the Access tab lets a workspace use an integration, by provider ID. */
     accessAllows: (workspaceId: string, providerId: string) => {
-      const [option] = activeOptionsForProviderId(group.options, providerId)
+      const provider = providerById.get(providerId)
       return (
-        option !== undefined &&
-        organizationAccountPolicyAllowsProvider(access.document, workspaceId, option.provider)
+        provider !== undefined &&
+        organizationAccountPolicyAllowsProvider(access.document, workspaceId, provider)
       )
     },
   }

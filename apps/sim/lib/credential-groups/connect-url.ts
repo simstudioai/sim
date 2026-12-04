@@ -3,19 +3,23 @@ import type { ConnectReturnDestination } from '@/lib/credential-groups/connect-r
 import type { CredentialGroupLinkOAuthOrigin } from '@/lib/credential-groups/oauth-intent'
 
 /** Why the Connect button's start route sent the person back to the connect page. */
-export type CredentialGroupConnectError = 'unavailable' | 'rate_limited' | 'try_again'
+const CREDENTIAL_GROUP_CONNECT_ERRORS = ['unavailable', 'rate_limited', 'try_again'] as const
+export type CredentialGroupConnectError = (typeof CREDENTIAL_GROUP_CONNECT_ERRORS)[number]
 
-interface CredentialGroupConnectQueryInput {
-  provider?: string
+/** Reads the connect page's `error` param; anything else is no error. */
+export function parseCredentialGroupConnectError(
+  value: string | undefined
+): CredentialGroupConnectError | undefined {
+  return CREDENTIAL_GROUP_CONNECT_ERRORS.find((error) => error === value)
+}
+
+interface CredentialGroupConnectTarget {
+  publicId: string
+  provider: string
   optionId?: string
   returnTo?: ConnectReturnDestination
   /** The `for` request handle of a link built for one person's email. */
   requestHandle?: string
-  error?: CredentialGroupConnectError
-}
-
-interface CredentialGroupConnectPathInput extends CredentialGroupConnectQueryInput {
-  publicId: string
 }
 
 function connectQuery({
@@ -24,7 +28,9 @@ function connectQuery({
   returnTo,
   requestHandle,
   error,
-}: CredentialGroupConnectQueryInput): URLSearchParams {
+}: Partial<Omit<CredentialGroupConnectTarget, 'publicId'>> & {
+  error?: CredentialGroupConnectError
+}): URLSearchParams {
   const query = new URLSearchParams()
   if (provider) query.set('provider', provider)
   if (optionId) query.set('optionId', optionId)
@@ -34,22 +40,32 @@ function connectQuery({
   return query
 }
 
-/**
- * The connect page's path and query, relative to the app origin. A path without a provider only
- * ever carries an `error`, for a request too malformed to name one.
- */
+function connectPagePath(publicId: string, query: URLSearchParams): string {
+  return `/credential-groups/${encodeURIComponent(publicId)}/connect?${query}`
+}
+
+/** The connect page's path and query, relative to the app origin. */
 export function buildCredentialGroupConnectPath({
   publicId,
   ...query
-}: CredentialGroupConnectPathInput): string {
-  return `/credential-groups/${encodeURIComponent(publicId)}/connect?${connectQuery(query)}`
+}: CredentialGroupConnectTarget & { error?: CredentialGroupConnectError }): string {
+  return connectPagePath(publicId, connectQuery(query))
+}
+
+/** The connect page for a request too malformed to name a provider: it only shows the error. */
+export function buildCredentialGroupConnectErrorPath(
+  publicId: string,
+  error: CredentialGroupConnectError,
+  returnTo?: ConnectReturnDestination
+): string {
+  return connectPagePath(publicId, connectQuery({ returnTo, error }))
 }
 
 /** The start route the connect page's Connect button POSTs to, carrying the page's own query. */
 export function buildCredentialGroupConnectStartPath({
   publicId,
   ...query
-}: Omit<CredentialGroupConnectPathInput, 'error'> & { provider: string }): string {
+}: CredentialGroupConnectTarget): string {
   return `/api/credential-groups/connect/${encodeURIComponent(publicId)}?${connectQuery(query)}`
 }
 
@@ -58,7 +74,7 @@ export function buildCredentialGroupConnectStartPath({
  * Safe to show anywhere: the page it opens verifies who is signed in before minting anything.
  */
 export function buildCredentialGroupConnectUrl(
-  input: Omit<CredentialGroupConnectPathInput, 'optionId' | 'error'> & { provider: string }
+  input: Omit<CredentialGroupConnectTarget, 'optionId'>
 ): string {
   return `${getBaseUrl()}${buildCredentialGroupConnectPath(input)}`
 }

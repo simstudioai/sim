@@ -16,14 +16,11 @@ const mocks = {
   resend: authClientMockFns.mockClient.emailOtp.sendVerificationOtp,
 }
 
-const onCodeSentOnOpen = vi.fn()
-
 function useTestVerification() {
   return useVerification({
     hasEmailService: true,
     isProduction: true,
     isEmailVerificationEnabled: true,
-    onCodeSentOnOpen,
   })
 }
 
@@ -77,6 +74,17 @@ describe('verification after opening an enrollment in a new tab', () => {
       type: 'email-verification',
     })
   })
+
+  it('holds off another request for 30 seconds after a resend', async () => {
+    const result = renderVerification()
+    expect(result.current.resendCountdown).toBe(0)
+    await act(async () => result.current.resendCode())
+    expect(result.current.resendCountdown).toBe(30)
+    for (let second = 0; second < 30; second += 1) {
+      await act(async () => vi.advanceTimersByTime(1000))
+    }
+    expect(result.current.resendCountdown).toBe(0)
+  })
 })
 
 describe('verification opened for a signed-in account nothing sent a code to', () => {
@@ -84,14 +92,14 @@ describe('verification opened for a signed-in account nothing sent a code to', (
     nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
       new URLSearchParams({ sendCode: 'true', redirectAfter: '/credential-groups/g/connect' })
     )
-    renderVerification()
+    const result = renderVerification()
     await act(async () => {})
     expect(mocks.resend).toHaveBeenCalledTimes(1)
     expect(mocks.resend).toHaveBeenCalledWith({
       email: 'member@example.com',
       type: 'email-verification',
     })
-    expect(onCodeSentOnOpen).toHaveBeenCalledTimes(1)
+    expect(result.current.resendCountdown).toBe(30)
   })
 
   it('never sends the code to an address left in the tab by an earlier signup', async () => {
@@ -100,10 +108,10 @@ describe('verification opened for a signed-in account nothing sent a code to', (
     nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
       new URLSearchParams({ sendCode: 'true' })
     )
-    renderVerification()
+    const result = renderVerification()
     await act(async () => {})
     expect(mocks.resend).not.toHaveBeenCalled()
-    expect(onCodeSentOnOpen).not.toHaveBeenCalled()
+    expect(result.current.resendCountdown).toBe(0)
   })
 
   it('sends nothing when the account is already verified', async () => {
@@ -123,8 +131,9 @@ describe('verification opened for a signed-in account nothing sent a code to', (
     nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
       new URLSearchParams({ fromSignup: 'true' })
     )
-    renderVerification()
+    const result = renderVerification()
     await act(async () => {})
     expect(mocks.resend).not.toHaveBeenCalled()
+    expect(result.current.resendCountdown).toBe(0)
   })
 })

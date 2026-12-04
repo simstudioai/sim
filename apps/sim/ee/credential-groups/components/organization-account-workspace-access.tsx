@@ -125,6 +125,20 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
     }
   }
 
+  const addWorkspaceChip = (
+    <Chip
+      leftAdornment={<Plus className='size-[14px]' />}
+      disabled={update.isPending || atGrantLimit}
+      className={atGrantLimit ? 'pointer-events-none' : undefined}
+      onClick={() => {
+        update.reset()
+        setEditor({ mode: 'create', revision: access.revision })
+      }}
+    >
+      Add workspace
+    </Chip>
+  )
+
   return (
     <>
       <SettingsSection
@@ -133,31 +147,14 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
           atGrantLimit ? (
             <Tooltip.Root>
               <Tooltip.Trigger asChild tabIndex={0}>
-                <span className='inline-flex cursor-not-allowed'>
-                  <Chip
-                    leftAdornment={<Plus className='size-[14px]' />}
-                    disabled
-                    className='pointer-events-none'
-                  >
-                    Add workspace
-                  </Chip>
-                </span>
+                <span className='inline-flex cursor-not-allowed'>{addWorkspaceChip}</span>
               </Tooltip.Trigger>
               <Tooltip.Content>
                 {`Access is limited to ${ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT.toLocaleString('en-US')} workspaces. Remove one to add another.`}
               </Tooltip.Content>
             </Tooltip.Root>
           ) : (
-            <Chip
-              leftAdornment={<Plus className='size-[14px]' />}
-              disabled={update.isPending}
-              onClick={() => {
-                update.reset()
-                setEditor({ mode: 'create', revision: access.revision })
-              }}
-            >
-              Add workspace
-            </Chip>
+            addWorkspaceChip
           )
         }
       >

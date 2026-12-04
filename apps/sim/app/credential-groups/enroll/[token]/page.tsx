@@ -33,13 +33,13 @@ import { getCredentialGroupProviderService } from '@/lib/credential-groups/provi
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { AuthHeader } from '@/app/(auth)/components'
+import { resolveEmailVerificationRoute } from '@/app/(auth)/components/oauth-provider-checker'
 import { OAuthConnectLink } from '@/app/credential-groups/enroll/[token]/oauth-reconnect-link'
 import { CredentialGroupOAuthToast } from '@/app/credential-groups/enroll/[token]/oauth-toast'
 import {
   ConnectionRevoked,
   CredentialGroupLinkActions,
   CredentialGroupPageShell as PageShell,
-  resolveEmailVerificationRoute,
   UnavailableInvitation,
   VerifyEmail,
   WrongAccount,
