@@ -12,7 +12,7 @@ Run these checks after installation, an upgrade, or a restore. Use a test worksp
 For Compose or a source checkout, run from the directory holding your env files:
 
 ```bash
-bunx sim-setup doctor
+npx sim-setup doctor
 ```
 
 Doctor reports these groups:
@@ -99,7 +99,7 @@ docker compose -f docker-compose.prod.yml logs cron
 curl -fsS http://localhost:3000/api/health
 ```
 
-Expect `simstudio`, `realtime`, `db`, `redis`, and `cron` to be running, with `migrations` completed successfully. Without `CRON_SECRET`, the cron service exits instead of running schedules.
+Expect `simstudio`, `realtime`, `db`, `redis`, and `cron` to be running, with `migrations` and `uploads-init` completed successfully. Without `CRON_SECRET`, the cron service exits instead of running schedules.
 
 ## Read failures [#reading-the-failures]
 

@@ -102,7 +102,7 @@ export async function runDevMode(
   const copilotKey = await promptCopilotKey(simAfter.vars.get('COPILOT_API_KEY'))
   if (copilotKey) values.COPILOT_API_KEY = copilotKey
   Object.assign(values, chatFlagValues(copilotKey))
-  Object.assign(values, await promptLlmKeys(detection, !quick))
+  Object.assign(values, await promptLlmKeys(detection, !quick, 'development'))
 
   // Redis is required: quick adopts or starts one with no questions, custom
   // walks the where-should-it-live ladder.
@@ -114,7 +114,7 @@ export async function runDevMode(
 
   const stagedVars = new Map(simAfter.vars)
   for (const [key, value] of Object.entries(values)) stagedVars.set(key, value)
-  const embeddings = await promptKnowledgeEmbeddings(stagedVars, { containerized: false })
+  const embeddings = await promptKnowledgeEmbeddings(stagedVars, { deployment: 'development' })
   if (embeddings) {
     stageCapabilitySetupTransition(stagedVars, values, remove, embeddings)
   }
@@ -122,7 +122,7 @@ export async function runDevMode(
   if (!quick) {
     for (const setup of [JOBS_SETUP, STORAGE_SETUP, EMAIL_SETUP] as const) {
       const transition = await promptCapabilitySetup(setup, stagedVars, {
-        containerized: false,
+        deployment: 'development',
       })
       stageCapabilitySetupTransition(stagedVars, values, remove, transition)
     }

@@ -21,6 +21,9 @@ import {
   STORAGE_CAPABILITY,
 } from '@sim/deployment-config/env-capabilities'
 
+/** Where the configuration being written runs: a source checkout, Compose, or a cluster. */
+export type SetupDeployment = 'development' | 'compose' | 'kubernetes'
+
 export type SetupHint =
   | string
   | {
@@ -82,6 +85,8 @@ export interface ProviderSetupDefinition {
   env?: Readonly<Record<string, string>>
   prompts: readonly SetupPrompt[]
   currentWhen?: SetupCondition
+  /** Deployments that cannot run this provider, so setup does not offer it there. */
+  unavailableOn?: readonly SetupDeployment[]
 }
 
 type ProviderSetupMap<TDefinition extends CapabilityDefinition> = {
@@ -345,7 +350,8 @@ export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {
     hint: {
       development:
         'fine for local dev (external-fetch flows like Instagram publish need cloud storage)',
-      containerized: 'files live in the container — LOST on restart; evaluation only',
+      containerized:
+        'files persist in the sim_uploads volume on this host — not shared across hosts or replicas',
     },
   },
   providers: {
@@ -658,6 +664,8 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
     },
     kubernetes: {
       hint: 'sandbox pods in your own cluster, isolated by a RuntimeClass',
+      // A Compose stack has no in-cluster service account to create sandbox pods with.
+      unavailableOn: ['compose'],
       prompts: [
         {
           type: 'choice',

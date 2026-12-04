@@ -5,7 +5,7 @@ import {
 } from '@sim/deployment-config/enterprise-features'
 import { createEgressPolicy } from '@sim/security/egress'
 import { getErrorMessage } from '@sim/utils/errors'
-import { KNOWLEDGE_EMBEDDINGS_SETUP } from './capability-config'
+import { KNOWLEDGE_EMBEDDINGS_SETUP, type SetupDeployment } from './capability-config'
 import {
   type CapabilitySetupContext,
   type EnvCapabilitySetupTransition,
@@ -151,9 +151,19 @@ export function mothershipOverride(): Record<string, string> {
   return { SIM_AGENT_API_URL: agentUrl }
 }
 
+/**
+ * The `OLLAMA_URL` for an Ollama found on this host's :11434. Inside a Compose
+ * container `localhost` is the container itself, so Compose reaches the host
+ * through the `host.docker.internal` alias its app service declares.
+ */
+function ollamaUrlFor(deployment: SetupDeployment): string {
+  return deployment === 'compose' ? 'http://host.docker.internal:11434' : 'http://localhost:11434'
+}
+
 export async function promptLlmKeys(
   detection: Detection,
-  custom: boolean
+  custom: boolean,
+  deployment: SetupDeployment
 ): Promise<Record<string, string>> {
   const values: Record<string, string> = {}
   if (detection.shellLlmKeys.length > 0) {
@@ -173,7 +183,16 @@ export async function promptLlmKeys(
       message: 'Ollama is running on :11434 — wire it up for local models?',
       initialValue: true,
     })
-    if (useOllama) values.OLLAMA_URL = 'http://localhost:11434'
+    if (useOllama) {
+      values.OLLAMA_URL = ollamaUrlFor(deployment)
+      if (deployment === 'compose') {
+        p.log.info(
+          theme.muted(
+            'On Linux, bind Ollama to the Docker bridge address the app container reaches through host.docker.internal (usually OLLAMA_HOST=172.17.0.1:11434). Ollama has no authentication: listen on 0.0.0.0 only behind a firewall that blocks port 11434 from outside.'
+          )
+        )
+      }
+    }
   }
   if (custom && Object.keys(values).length === 0 && detection.shellLlmKeys.length === 0) {
     p.log.info(
