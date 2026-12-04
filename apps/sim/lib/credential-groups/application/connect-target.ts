@@ -152,7 +152,7 @@ async function canSelfEnroll(
   return hasOrganizationSetup(organizationId, credentialGroupId, tx)
 }
 
-/** Binding an invited person needs the organization's setup, as the invitation page does. */
+/** Whether the organization's Connected accounts setup is complete, read through `tx` when given. */
 async function hasOrganizationSetup(
   organizationId: string,
   credentialGroupId: string,

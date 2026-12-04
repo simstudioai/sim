@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/auth/client', () => authClientMock)
 vi.mock('next/navigation', () => nextNavigationMock)
 
+import { VERIFY_FROM_SIGNUP_ROUTE } from '@/app/(auth)/auth-redirect'
 import { useVerification } from '@/app/(auth)/verify/use-verification'
 
 const mocks = {
@@ -75,7 +76,7 @@ describe('verification after opening an enrollment in a new tab', () => {
     })
   })
 
-  it('holds off another request for 30 seconds after a resend', async () => {
+  it('counts the resend cooldown down from 30 to 0 after a resend', async () => {
     const result = renderVerification()
     expect(result.current.resendCountdown).toBe(0)
     await act(async () => result.current.resendCode())
@@ -127,9 +128,9 @@ describe('verification opened for a signed-in account nothing sent a code to', (
     expect(mocks.resend).not.toHaveBeenCalled()
   })
 
-  it('sends nothing when the page is opened after signup already sent the code', async () => {
+  it('sends nothing on the signup route, which carries no sendCode', async () => {
     nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
-      new URLSearchParams({ fromSignup: 'true' })
+      new URL(VERIFY_FROM_SIGNUP_ROUTE, 'http://localhost').searchParams
     )
     const result = renderVerification()
     await act(async () => {})

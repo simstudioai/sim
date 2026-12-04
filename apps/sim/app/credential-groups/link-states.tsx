@@ -72,7 +72,7 @@ interface UnavailableInvitationProps {
   /** The enrollment token, when the page was opened from one, so a desktop handoff can finish. */
   token?: string
   title?: string
-  /** Too many requests: the title and copy are fixed, and Try again goes to {@link retryHref}. */
+  /** Too many requests: defaults the title and copy, and offers Try again at {@link retryHref} unless {@link recovery} is given. */
   rateLimited?: boolean
   /** The rate-limited link without its error, when it is well-formed enough to retry. */
   retryHref?: string
@@ -228,7 +228,7 @@ export function RequestExpired({ organizationName, slackHref }: RequestExpiredPr
   return (
     <UnavailableInvitation
       title='Request expired'
-      message={`Ask an admin of ${organizationName} for a new one, or ask again where you got this link.`}
+      message={`Ask an admin of ${organizationName} for a new request, or ask again where you got this link.`}
       slackHref={slackHref}
     />
   )

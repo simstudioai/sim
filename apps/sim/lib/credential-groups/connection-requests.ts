@@ -350,9 +350,9 @@ export async function recordCredentialGroupConnectionRequest(input: {
  * An admin's "Send email" or "Send reminder" on a workflow's open request: emails the workflow's
  * request for the integration it asked for and renews the wait, keeping the workflow's attribution
  * (an admin invitation would take the enrollment over). The email reads as a reminder only once a
- * request email was sent. Returns null, writing nothing, when the
- * enrollment is no longer a workflow's open request or its integration is no longer active; the
- * admin's reminder is then an ordinary reinvitation.
+ * request email was sent. Returns null, writing nothing, when the enrollment is no longer a
+ * workflow's open request or its integration is no longer active; the admin's reminder is then an
+ * ordinary reinvitation.
  */
 export async function remindWorkflowConnectionRequest(input: {
   credentialGroupId: string

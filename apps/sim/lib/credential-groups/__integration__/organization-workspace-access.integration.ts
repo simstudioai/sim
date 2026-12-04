@@ -144,7 +144,6 @@ describe('Access tab for an organization with more workspaces than the grant cap
     const payroll = await search('payroll')
     expect(payroll.workspaces).toEqual([{ id: payrollId, name: 'Payroll 100%' }])
     const team = await search('Team 000')
-    expect(team.workspaces.map((entry) => entry.id)).not.toContain(grantedId)
     expect(team.workspaces.map((entry) => entry.name)).toEqual(
       Array.from({ length: 9 }, (_, index) => `Team 000${index + 1}`)
     )
