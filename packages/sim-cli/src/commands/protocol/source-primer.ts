@@ -90,7 +90,7 @@ const WORKSPACE_LOOP = `sim workspaces source check --dir . && sim workspaces so
 
 const EDIT_LOOP_LEAD = '**Edit loop**: write every file, then run one chained command'
 
-const APPLY_REWRITES = `\`check\` also type-checks (no \`tsc\`). Apply re-checks (\`apply --dry\` only plans) and rewrites \`${SOURCE_ENTRY_FILE}\`, printing its changed lines as \`rewrote\` (\`{}\`: none): no need to reread it.`
+const APPLY_REWRITES = `\`check\` also type-checks (no \`tsc\`). Apply re-checks (\`apply --dry\` only plans) and rewrites \`${SOURCE_ENTRY_FILE}\`, printing its changed lines as \`rewrote\` (\`{}\`: none): reread it only if that says to.`
 
 /**
  * The workflow edit loop of each surface. A coding agent chains the test run and the deploy onto
@@ -127,7 +127,7 @@ const WORKSPACE_PRIMER = `# Sim workspace source: primer
 
 A Sim workspace as files; nothing here runs. Commands here (table ones too) act on the workspace \`${SOURCE_BASE_FILE}\` names. Every \`.ts\` file starts with \`// @sim-sdk ${SDK_MAJOR}\`.
 
-**Edit loop**: write every file, then run one chained command; fix what it reports: \`${WORKSPACE_LOOP}\` dry-runs \`workflows/<key>/\`'s draft (one \`--run\` per workflow you changed; drop it when you changed none; several triggers: \`--run '<key>.<const>={…}'\` each) and deploys only if all complete and every draft it deploys was tested. \`check\` also type-checks (no \`tsc\`). Apply re-checks (\`apply --dry\` only plans) and rewrites files, printing their changed lines as \`rewrote\` (\`{}\`: none): no need to reread them.
+**Edit loop**: write every file, then run one chained command; fix what it reports: \`${WORKSPACE_LOOP}\` dry-runs \`workflows/<key>/\`'s draft (one \`--run\` per workflow you changed; drop it when you changed none; several triggers: \`--run '<key>.<const>={…}'\` each) and deploys only if all complete and every draft it deploys was tested. \`check\` also type-checks (no \`tsc\`). Apply re-checks (\`apply --dry\` only plans) and rewrites files, printing their changed lines as \`rewrote\` (\`{}\`: none): reread a file only if that says to.
 
 - **Deletes**: removing anything (file, column, block) needs \`apply --allow-delete\` and is permanent.
 - **Exit ${SOURCE_HELD_EXIT_CODE}**: partly written: what needs an unset secret or unbound credential waits; set it, reapply.

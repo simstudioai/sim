@@ -884,6 +884,33 @@ describe('sim workflows source apply', () => {
     )
   })
 
+  it('at a terminal, never repeats on the write a hint the preview printed for the same code', async () => {
+    setTerminal(true)
+    contextMockState.output = 'text'
+    const untyped = (line: number) => ({
+      code: 'W_JSON_REF_UNTYPED',
+      severity: 'warning',
+      message: `Nothing declares the type of <score.result.n${line}>.`,
+      file: 'workflow.ts',
+      line,
+      column: 7,
+      hint: 'Leave it bare when it holds a number.',
+    })
+    request.mockImplementation(async (_path: string, options: { query?: { dry?: boolean } }) =>
+      outcome({
+        dry: options.query?.dry === true,
+        diagnostics: options.query?.dry === true ? [untyped(4)] : [untyped(4), untyped(9)],
+      })
+    )
+    prompt.question.mockResolvedValue('y')
+
+    await apply(WORKFLOW_ID, '--dir', dir)
+
+    const printed = stderrLines().join('\n')
+    expect(printed).toContain('workflow.ts:9:7 warning W_JSON_REF_UNTYPED')
+    expect(printed.split('hint: Leave it bare when it holds a number.')).toHaveLength(2)
+  })
+
   it('at a terminal, prints a warning and a note the preview showed once, not again on the write', async () => {
     setTerminal(true)
     contextMockState.output = 'text'

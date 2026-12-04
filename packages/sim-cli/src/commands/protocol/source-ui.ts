@@ -121,15 +121,18 @@ function markedFrame(frame: string): string {
 
 /**
  * Prints a write's findings on stderr for a person: every error with its location, the marked
- * line of its frame and its hint, a hint printed above for the same code left out; the first
+ * line of its frame and its hint, a hint already printed for the same code (`hints`, shared by
+ * every print of one command) left out; the first
  * warning of each code the same way, and the rest of that code on one line listing where they
  * are, each with its own message when it differs from the first (one fix usually serves them
  * all, and twenty frames of the same warning buried the errors); each info code folded into one
  * line.
  */
-function printDiagnostics(diagnostics: readonly Diagnostic[]): void {
+function printDiagnostics(
+  diagnostics: readonly Diagnostic[],
+  hints: Set<string> = new Set()
+): void {
   const groups = new Map<string, Diagnostic[]>()
-  const hints = new Set<string>()
   const compact = (diagnostic: Diagnostic): Diagnostic => ({
     ...diagnostic,
     frame: diagnostic.frame === undefined ? undefined : markedFrame(diagnostic.frame),
@@ -310,6 +313,7 @@ export function findingsOutput(
   dir?: string
 ): FindingsOutput {
   const printed = new Set<string>()
+  const hints = new Set<string>()
   const machine = isMachineFormat(format)
   return {
     machine,
@@ -321,7 +325,7 @@ export function findingsOutput(
             fresh(printed, findingKey(diagnostic))
         )
         .map((diagnostic) => boundFindingText(withCliHint(diagnostic)))
-      if (!machine) printDiagnostics(unseen)
+      if (!machine) printDiagnostics(unseen, hints)
       printAnnotations(unseen.flatMap((diagnostic) => findingAnnotation(diagnostic, dir)))
     },
     result: (diagnostics) =>
