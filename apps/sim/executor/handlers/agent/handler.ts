@@ -200,9 +200,10 @@ function persistsMemory(ctx: ExecutionContext, inputs: AgentInputs): boolean {
 function appendToSystemMessage(messages: Message[], section: string): void {
   const systemIdx = messages.findIndex((m) => m.role === 'system')
   if (systemIdx >= 0) {
+    const existing = messages[systemIdx].content
     messages[systemIdx] = {
       ...messages[systemIdx],
-      content: messages[systemIdx].content + section,
+      content: existing ? existing + section : section.trim(),
     }
   } else {
     messages.unshift({ role: 'system', content: section.trim() })

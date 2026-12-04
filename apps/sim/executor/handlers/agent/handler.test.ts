@@ -593,6 +593,21 @@ describe('AgentBlockHandler', () => {
     expect(JSON.stringify(memoryWrites)).not.toContain('Current date')
   })
 
+  it('fills an empty system message with the date instead of the text "null"', async () => {
+    mockGetProviderFromModel.mockReturnValue('openai')
+
+    await handler.execute(mockContext, mockBlock, {
+      model: 'gpt-4o',
+      messages: [
+        { role: 'system', content: null },
+        { role: 'user', content: 'Summarize the news.' },
+      ],
+    })
+
+    const [, request] = mockExecuteProviderRequest.mock.calls[0]
+    expect(request.messages[0]).toEqual({ role: 'system', content: DATE_LINE })
+  })
+
   describe('conversation attachment replay', () => {
     beforeEach(() => {
       dbChainMockFns.returning.mockResolvedValue([{ id: 'memory-1' }])
