@@ -800,6 +800,51 @@ describe('sim workflows source apply', () => {
     ).toBe(true)
   })
 
+  it('lists the lines the reprint changed in the files it sent, so the next edit need not reread them', async () => {
+    setTerminal(false)
+    writeFileSync(join(dir, 'workflow.ts'), ENTRY.replace("'W'", '"W"'))
+    request.mockResolvedValue(outcome())
+
+    await apply(WORKFLOW_ID, '--dir', dir, '--yes')
+
+    expect(stdoutJson().rewrote).toEqual({
+      'workflow.ts': [
+        '@@ -2,1 +2,2 @@',
+        '-export default workflow("W", () => {})',
+        "+export default workflow('W', () => {})",
+        '+// stored',
+      ],
+    })
+  })
+
+  it('lists no rewritten file when the reprint is what the directory sent, and none on a dry run', async () => {
+    setTerminal(false)
+    writeFileSync(join(dir, 'workflow.ts'), `${ENTRY}// stored\n`)
+    request.mockResolvedValue(outcome())
+
+    await apply(WORKFLOW_ID, '--dir', dir, '--yes')
+    expect(stdoutJson().rewrote).toEqual({})
+
+    vi.mocked(console.log).mockClear()
+    request.mockResolvedValue(outcome({ dry: true }))
+    await apply(WORKFLOW_ID, '--dir', dir, '--dry')
+    expect(stdoutJson()).not.toHaveProperty('rewrote')
+  })
+
+  it('cuts a long rewrite and names the file to reread', async () => {
+    setTerminal(false)
+    const long = Array.from({ length: 100 }, (_, index) => `// line ${index}`).join('\n')
+    request.mockResolvedValue({
+      data: { ...outcome().data, files: { 'workflow.ts': `${ENTRY}${long}\n` } },
+    })
+
+    await apply(WORKFLOW_ID, '--dir', dir, '--yes')
+
+    const lines = (stdoutJson().rewrote as Record<string, string[]>)['workflow.ts']
+    expect(lines).toHaveLength(61)
+    expect(lines.at(-1)).toBe('… 41 more diff lines: reread workflow.ts')
+  })
+
   it('prints every note on a dry run, so a kept name or a dropped tool is never silent', async () => {
     setTerminal(false)
     contextMockState.output = 'text'
@@ -903,6 +948,39 @@ describe('sim workflows source apply', () => {
       line: 3,
       column: 3,
     }
+
+    it('in a display format, prints each error with only its marked lines and a hint once per code', async () => {
+      setTerminal(false)
+      contextMockState.output = 'text'
+      const unknown = (line: number) => ({
+        code: 'E_UNKNOWN_PARAM',
+        severity: 'error',
+        message: `Function has no param bogus${line}.`,
+        file: 'workflow.ts',
+        line,
+        column: 9,
+        frame: [
+          `  ${line - 1} |   const before = 1`,
+          `> ${line} |   bogus${line}: 1,`,
+          '    |   ^^^^^',
+          `  ${line + 1} |   const after = 2`,
+        ].join('\n'),
+        hint: 'Run `sim workflows source params fn` for its params.',
+      })
+      request.mockResolvedValue(outcome({ dry: true, diagnostics: [unknown(4), unknown(7)] }))
+
+      await apply(WORKFLOW_ID, '--dir', dir, '--dry').catch(() => {})
+
+      const printed = stderrLines().join('\n')
+      expect(printed).toContain(
+        'workflow.ts:4:9 error E_UNKNOWN_PARAM: Function has no param bogus4.\n> 4 |   bogus4: 1,\n    |   ^^^^^'
+      )
+      expect(printed).toContain(
+        'workflow.ts:7:9 error E_UNKNOWN_PARAM: Function has no param bogus7.\n> 7 |   bogus7: 1,'
+      )
+      expect(printed).not.toContain('const before')
+      expect(printed.split('hint: Run `sim workflows source params fn`')).toHaveLength(2)
+    })
 
     it('with --output json, prints findings only in the JSON on stdout, never as frames on stderr', async () => {
       setTerminal(false)
@@ -2366,6 +2444,24 @@ describe('sim workflows source create on a directory with no workflow.ts', () =>
       next: { command: expect.stringContaining('sim workflows source create --dir') },
     })
     expect(printed.files).toBeGreaterThan(0)
+    // The guide holds the primer; the JSON names it, as a get's does, unless --verbose.
+    expect(printed).not.toHaveProperty('primer')
+    expect(readFileSync(join(empty, '.sim/AGENTS.md'), 'utf8')).toContain('source: primer')
+  })
+
+  it("prints a starter's primer in the JSON result with --verbose", async () => {
+    setTerminal(false)
+    vi.stubEnv('SIM_CONFIG_DIR', join(dir, 'config'))
+    request.mockImplementation(async (path: string) => {
+      if (path.endsWith('/workflows/source/catalog')) return { data: CATALOG }
+      if (path.endsWith('/workflows/source/resources')) return MANIFEST
+      throw new Error(`unexpected request ${path}`)
+    })
+
+    await create('--dir', join(dir, 'new'), '--verbose')
+
+    const printed = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)?.join(' ') ?? '{}')
+    expect(printed.primer).toMatch(/^# Sim workflow source: primer/)
   })
 
   it("names a starter's create with the --name and --folder the caller chose", async () => {

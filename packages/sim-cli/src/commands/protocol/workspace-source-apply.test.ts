@@ -223,6 +223,30 @@ describe('workspaces source apply', () => {
     expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain('+ leads')
   })
 
+  it('lists the lines the reprint changed in the files it sent, and none on a dry run', async () => {
+    write('tables/leads.ts', LEADS.replace("'leads'", '"leads"'))
+    request.mockResolvedValue(answer({ dry: true }))
+    await apply('--dry')
+    expect(JSON.parse(vi.mocked(console.log).mock.calls[0].join(' '))).not.toHaveProperty('rewrote')
+
+    vi.mocked(console.log).mockClear()
+    request.mockResolvedValue(
+      answer({
+        applied: [{ kind: 'table', key: 'leads', action: 'update', id: 'tbl_1' }],
+        files: { 'tables/leads.ts': LEADS },
+      })
+    )
+    await apply('--yes')
+
+    expect(JSON.parse(vi.mocked(console.log).mock.calls[0].join(' ')).rewrote).toEqual({
+      'tables/leads.ts': [
+        '@@ -2,1 +2,1 @@',
+        '-export default defineTable({ name: "leads", columns: {} })',
+        "+export default defineTable({ name: 'leads', columns: {} })",
+      ],
+    })
+  })
+
   it('counts and lists a resource the server changed or deleted, never as unchanged, and keeps its warning in the JSON', async () => {
     const drift = (code: string, kind: string, key: string) => ({
       code,
