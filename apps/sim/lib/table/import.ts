@@ -512,7 +512,13 @@ export function coerceValue(
         return String(value)
       }
     }
+    case 'string':
+    case 'select':
+      return String(value)
     default:
+      // A new column type fails compilation here until it gets its own arm; a
+      // type outside the registry (legacy row) keeps its raw text.
+      colType satisfies never
       return String(value)
   }
 }
