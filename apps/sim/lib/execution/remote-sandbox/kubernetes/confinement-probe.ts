@@ -68,6 +68,15 @@ interface ConfinementProbeTargets {
  * addresses cost one timeout rather than one per target. Status codes only, never bodies.
  * Shared by the live provider suite and the app's self-check so both prove the same boundary.
  */
+/**
+ * The pod-list URL the probe tries on one Kubernetes API endpoint. An IPv6 literal is bracketed,
+ * or the URL would read its last group as the port and the probe would report the API unreachable.
+ */
+export function kubeApiPodsUrl(host: string, port: number, namespace: string): string {
+  const authority = host.includes(':') ? `[${host}]` : host
+  return `https://${authority}:${port}/api/v1/namespaces/${encodeURIComponent(namespace)}/pods`
+}
+
 export function confinementProbe(targets: ConfinementProbeTargets): string {
   return `
 import glob, ipaddress, json, os, socket, ssl, urllib.error, urllib.request
@@ -97,13 +106,12 @@ def resolves(name):
     except OSError:
         return False
 
-def api(host, port):
+def api(host, port, url):
     if not reach(host, port):
         return 'unreachable'
     context = ssl.create_default_context()
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
-    url = 'https://%s:%d/api/v1/namespaces/%s/pods' % (host, port, ${JSON.stringify(targets.namespace)})
     try:
         urllib.request.urlopen(url, context=context, timeout=5)
         return 200
@@ -154,7 +162,13 @@ def owner(pid):
 def key(host, port):
     return '%s:%d' % (host, port)
 
-api_targets = ${JSON.stringify(targets.apiTargets)}
+api_targets = ${JSON.stringify(
+    targets.apiTargets.map(([host, port]) => [
+      host,
+      port,
+      kubeApiPodsUrl(host, port, targets.namespace),
+    ])
+  )}
 denied_targets = ${JSON.stringify(targets.deniedTargets)}
 allowed_targets = ${JSON.stringify(targets.allowedTargets)}
 resolve_names = ${JSON.stringify(targets.resolveNames ?? [])}
@@ -172,7 +186,7 @@ ${METADATA_REQUESTS.map(
     }
     metadata_futures = {name: pool.submit(http_status, url, headers) for name, (url, headers) in metadata_requests.items()}
     metadata_reach = pool.submit(reach, '${METADATA_ADDRESS}', 80)
-    api_futures = {key(h, p): pool.submit(api, h, p) for h, p in api_targets}
+    api_futures = {key(h, p): pool.submit(api, h, p, u) for h, p, u in api_targets}
     denied_futures = {key(h, p): pool.submit(reach, h, p) for h, p in denied_targets}
     private_futures = {key(h, p): pool.submit(private, h) for h, p in denied_targets}
     allowed_futures = {key(h, p): pool.submit(reach, h, p) for h, p in allowed_targets}

@@ -1,21 +1,19 @@
+import { DB_POOL_PROFILES } from '@sim/db/pool-profiles'
+
+/** Roles a whole process runs as (`SIM_DB_ROLE`); only these read a role-keyed replica URL. */
+const PROCESS_ROLES = ['web', 'trigger', 'realtime'] as const
+
 /**
- * Every variable the app may open a database connection from: the primary, the per-role and
- * per-pool overrides `@sim/db` resolves, and the replicas. User code must reach none of them.
+ * Every variable `@sim/db` may open a connection from, derived as it derives them: the primary
+ * and replica, `DATABASE_URL_<ROLE>` for every pool profile, and `DATABASE_REPLICA_URL_<ROLE>` for
+ * the process roles. A new pool profile is covered without touching this file.
  */
-export const DATABASE_URL_NAMES = [
+const DATABASE_URL_NAMES = [
   'DATABASE_URL',
   'DATABASE_REPLICA_URL',
-  'DATABASE_URL_WEB',
-  'DATABASE_URL_TRIGGER',
-  'DATABASE_URL_REALTIME',
-  'DATABASE_URL_CLEANUP',
-  'DATABASE_URL_EXEC',
-  'DATABASE_URL_BILLING',
-  'DATABASE_URL_AUTH',
-  'DATABASE_REPLICA_URL_WEB',
-  'DATABASE_REPLICA_URL_TRIGGER',
-  'DATABASE_REPLICA_URL_REALTIME',
-] as const
+  ...Object.keys(DB_POOL_PROFILES).map((role) => `DATABASE_URL_${role.toUpperCase()}`),
+  ...PROCESS_ROLES.map((role) => `DATABASE_REPLICA_URL_${role.toUpperCase()}`),
+]
 
 const DEFAULT_PORTS = { database: 5432, redis: 6379 } as const
 
@@ -42,11 +40,12 @@ function endpoint(
 }
 
 /**
- * The database and Redis endpoints the app is configured with, each once. Hosts stay unresolved:
+ * The database and Redis endpoints the app is configured with, each once, read from the same
+ * process environment `@sim/db` reads. Hosts stay unresolved:
  * the caller resolves them as the app does, since user code runs in another namespace.
  */
 export function dataStoreEndpoints(
-  values: Partial<Record<(typeof DATABASE_URL_NAMES)[number] | 'REDIS_URL', string | undefined>>
+  values: Readonly<Record<string, string | undefined>>
 ): DataStoreEndpoint[] {
   const found = [
     ...DATABASE_URL_NAMES.map((name) => endpoint('database', values[name])),

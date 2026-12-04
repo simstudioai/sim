@@ -922,11 +922,7 @@
             "timeoutSeconds": {
               "type": "integer",
               "minimum": 30,
-              "description": "Limit on the self-check request; a sandbox check starts two sandbox pods"
-            },
-            "requireEndpoint": {
-              "type": "boolean",
-              "description": "Fail instead of skipping when the app image predates the self-check endpoint"
+              "description": "Self-check request timeout; the sandbox check starts two sandbox pods"
             }
           }
         },

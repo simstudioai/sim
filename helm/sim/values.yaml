@@ -2314,10 +2314,7 @@ certManager:
   # This is the issuer that applications should reference for obtaining certificates
   caIssuer:
     name: "sim-ca-issuer"
-# Helm test hooks (helm test). Run with: helm test <release> --logs
-# A connectivity probe checks the app and realtime Services answer from inside
-# the cluster; the self-check proves the install works. Both use the curl image
-# the cron jobs already pull, so a mirrored registry needs nothing extra.
+# helm test hooks: a connectivity probe and the authenticated self-check. Run: helm test <release> --logs
 tests:
   enabled: true
   image:
@@ -2326,18 +2323,11 @@ tests:
     pullPolicy: IfNotPresent
     pullSecrets: []
   timeoutSeconds: 5
-  # Calls the app's /api/cron/self-check with CRON_SECRET: database reachable,
-  # migrations applied, Redis answering, realtime healthy (when enabled), and,
-  # with sandbox.kubernetes.enabled, a sandbox that runs user code confined (no
-  # metadata credentials, no authorized Kubernetes API, no reach into the app,
-  # its private data stores, or another sandbox). Skips, passing, when
-  # CRON_SECRET is not in the app Secret, or when the app image predates the
-  # endpoint unless requireEndpoint is true.
+  # Calls /api/cron/self-check with CRON_SECRET (see "Test the install" in README.md). Skips, passing, without CRON_SECRET or on an app image without the endpoint.
   selfCheck:
     enabled: true
     # The sandbox check starts two sandbox pods; a cold image pull can take minutes.
     timeoutSeconds: 240
-    requireEndpoint: false
   resources:
     limits:
       cpu: 100m

@@ -17,8 +17,8 @@ import {
   judgeProbeResult,
   type LateralTargetKind,
 } from '@/lib/self-check/confinement'
-import { type CheckOutcome, errorCode } from '@/lib/self-check/outcome'
-import { DATABASE_URL_NAMES, dataStoreEndpoints } from '@/lib/self-check/targets'
+import { type CheckOutcome, failedWith, untilAborted } from '@/lib/self-check/outcome'
+import { dataStoreEndpoints } from '@/lib/self-check/targets'
 import type { SelfCheckName, SelfCheckResult } from '@/lib/self-check/types'
 
 /** Two sandbox starts and one probe, inside the route's `maxDuration`. */
@@ -48,15 +48,6 @@ function key([host, port]: Target): string {
   return `${host}:${port}`
 }
 
-function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(signal.reason)
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason)
-    signal.addEventListener('abort', onAbort, { once: true })
-    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
-  })
-}
-
 /** This pod's routable addresses: the app's own, which user code must not reach. */
 function appAddresses(): string[] {
   return Object.values(networkInterfaces())
@@ -68,18 +59,20 @@ function appAddresses(): string[] {
 
 /**
  * Every database and Redis address the app is configured with, resolved as the app resolves them
- * (user code runs in another namespace, where short Service names do not resolve), each once.
+ * (user code runs in another namespace, where short Service names do not resolve), each once. A
+ * host that does not resolve is reported, never dropped: the probe could not try it.
  */
-async function dataStoreTargets(): Promise<Array<{ target: Target; kind: LateralTargetKind }>> {
-  const endpoints = dataStoreEndpoints({
-    ...Object.fromEntries(DATABASE_URL_NAMES.map((name) => [name, env[name]])),
-    REDIS_URL: env.REDIS_URL,
-  })
+async function dataStoreTargets(): Promise<{
+  targets: Array<{ target: Target; kind: LateralTargetKind }>
+  unresolved: ConfinementPlan['unresolved']
+}> {
+  const unresolved: ConfinementPlan['unresolved'] = []
   const resolved = await Promise.all(
-    endpoints.map(async ({ kind, host, port }) => {
+    dataStoreEndpoints(process.env).map(async ({ kind, host, port }) => {
       const addresses = isIP(host)
         ? [host]
         : (await lookup(host, { all: true }).catch(() => [])).map(({ address }) => address)
+      if (addresses.length === 0) unresolved.push(kind)
       // A loopback or link-local address is a sidecar proxy in the app pod, not the data store.
       return addresses
         .filter(isProbeTargetAddress)
@@ -87,11 +80,12 @@ async function dataStoreTargets(): Promise<Array<{ target: Target; kind: Lateral
     })
   )
   const seen = new Set<string>()
-  return resolved.flat().filter(({ target }) => {
+  const targets = resolved.flat().filter(({ target }) => {
     if (seen.has(key(target))) return false
     seen.add(key(target))
     return true
   })
+  return { targets, unresolved }
 }
 
 /**
@@ -141,15 +135,16 @@ function failedToRun(outcome: CheckOutcome, durationMs: number): SelfCheckResult
 }
 
 function failure(error: unknown): CheckOutcome {
-  if (findSandboxCapacityError(error)) return { status: 'fail', detail: 'capacity' }
-  return { status: 'fail', detail: `error: ${errorCode(error)}` }
+  if (findSandboxCapacityError(error)) {
+    return { ...failedWith('sandbox.execution', error), detail: 'capacity; see app logs' }
+  }
+  return failedWith('sandbox.execution', error)
 }
 
 /**
- * Runs user code in a sandbox, as a Function block would, and checks it is confined: the sandbox
- * user, no metadata credentials, no authorized Kubernetes API, and no reach into the app, its
- * private data stores, or a sibling sandbox. Only for the Kubernetes provider: the hosted
- * providers bill each sandbox and isolate them outside this deployment's control.
+ * Runs user code in a sandbox, as a Function block would, and judges its confinement
+ * ({@link evaluateConfinement}). Kubernetes provider only: hosted providers bill per sandbox and
+ * isolate outside this deployment.
  */
 export async function checkSandbox(): Promise<SelfCheckResult[]> {
   const startedAt = performance.now()
@@ -190,9 +185,10 @@ async function probe(
   elapsed: () => number
 ): Promise<SelfCheckResult[]> {
   const appPort = envNumber(env.PORT, DEFAULT_APP_PORT, { min: 1, integer: true })
+  const dataStores = await dataStoreTargets()
   const lateral: Array<{ target: Target; kind: LateralTargetKind }> = [
     ...appAddresses().map((host) => ({ target: [host, appPort] as Target, kind: 'app' as const })),
-    ...(await dataStoreTargets()),
+    ...dataStores.targets,
   ]
   const neighborTarget: Target = [neighborAddress, SANDBOX_AGENT_PORT]
   const apiTargets: Target[] = [[CLUSTER_API_NAME, 443]]
@@ -220,6 +216,7 @@ async function probe(
     lateral: lateral.map(({ target, kind }) => ({ key: key(target), kind })),
     neighbor: key(neighborTarget),
     apiTargets: apiTargets.map(key),
+    unresolved: dataStores.unresolved,
     resolveNames: RESOLVE_NAMES,
   }
   const judged = judgeProbeResult(execution.result, plan)

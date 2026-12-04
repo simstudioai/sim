@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm'
 import { env } from '@/lib/core/config/env'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { getSocketServerUrl } from '@/lib/core/utils/urls'
-import { timed, withTimeout } from '@/lib/self-check/outcome'
+import { timed, untilAborted } from '@/lib/self-check/outcome'
 import type { SelfCheckResult } from '@/lib/self-check/types'
 
 const DATABASE_TIMEOUT_MS = 5_000
@@ -17,7 +17,7 @@ const PG_INSUFFICIENT_PRIVILEGE = '42501'
 
 export function checkDatabase(): Promise<SelfCheckResult> {
   return timed('database', async () => {
-    await withTimeout(db.execute(sql`select 1`), DATABASE_TIMEOUT_MS)
+    await untilAborted(db.execute(sql`select 1`), AbortSignal.timeout(DATABASE_TIMEOUT_MS))
     return { status: 'pass', detail: 'connected' }
   })
 }
@@ -31,11 +31,11 @@ export function checkMigrations(): Promise<SelfCheckResult> {
     const expected = Math.max(...journal.entries.map((entry) => entry.when))
     let applied: number
     try {
-      const [row] = await withTimeout(
+      const [row] = await untilAborted(
         db.execute<{ latest: string | number | null }>(
           sql`select max(created_at) as latest from drizzle.__drizzle_migrations`
         ),
-        DATABASE_TIMEOUT_MS
+        AbortSignal.timeout(DATABASE_TIMEOUT_MS)
       )
       applied = Number(row?.latest ?? 0)
     } catch (error) {
@@ -54,7 +54,7 @@ export function checkRedis(): Promise<SelfCheckResult> {
   return timed('redis', async () => {
     // Redis is required: the app refuses to start without it, so an unset URL is a failure.
     if (!env.REDIS_URL) return { status: 'fail', detail: 'REDIS_URL is not set' }
-    await withTimeout(getRedisClient().ping(), REDIS_TIMEOUT_MS)
+    await untilAborted(getRedisClient().ping(), AbortSignal.timeout(REDIS_TIMEOUT_MS))
     return { status: 'pass', detail: 'ping answered' }
   })
 }

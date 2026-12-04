@@ -214,6 +214,10 @@ jobs:
               - '.github/actions/setup/**'
               - '.github/workflows/sandbox.yml'
             e2e_app:
+              - 'apps/sim/lib/execution/remote-sandbox/*.ts'
+              - '!apps/sim/lib/execution/remote-sandbox/e2b*.ts'
+              - '!apps/sim/lib/execution/remote-sandbox/daytona*.ts'
+              - '!apps/sim/lib/execution/remote-sandbox/conformance*.ts'
               - 'apps/sim/lib/execution/remote-sandbox/kubernetes/**'
               - 'apps/sim/lib/execution/remote-sandbox/agent/**'
               - 'apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts'
@@ -229,6 +233,8 @@ jobs:
               - 'helm/sim/templates/deployment-app.yaml'
               - 'helm/sim/templates/serviceaccount.yaml'
               - 'helm/sim/templates/_helpers.tpl'
+              - 'helm/sim/values.yaml'
+              - 'helm/sim/values.schema.json'
               - 'helm/sim/ci/default-values.yaml'
               - '.github/sandbox-kubernetes-e2e/**'
               - '.github/actions/image/**'
@@ -1103,7 +1109,6 @@ jobs:
             --set "app.env.INTERNAL_API_SECRET=${E2E_INTERNAL_SECRET}" \
             --set "app.env.CRON_SECRET=${E2E_CRON_SECRET}" \
             --set "postgresql.auth.password=${E2E_DB_SECRET}" \
-            --set tests.selfCheck.requireEndpoint=true \
             --wait --timeout 20m
           kubectl get pods --namespace "$RELEASE_NAMESPACE" -o wide
 
@@ -1155,9 +1160,17 @@ jobs:
 
       # What an operator runs after installing: the chart's test pods, including
       # the authenticated self-check with its sandbox confinement checks. The app
-      # image is this checkout's, so the endpoint must exist (requireEndpoint).
+      # image is this checkout's, so the endpoint exists: the self-check must
+      # pass, not skip as it would on an older image.
       - name: Run helm test
-        run: helm test sim --namespace "$RELEASE_NAMESPACE" --logs --timeout 10m
+        run: |
+          set -euo pipefail
+          helm test sim --namespace "$RELEASE_NAMESPACE" --logs --timeout 10m \
+            | tee "$RUNNER_TEMP/helm-test.log"
+          if ! grep -q '^OK: self-check passed$' "$RUNNER_TEMP/helm-test.log"; then
+            echo "::error::helm test passed without the self-check passing (it skipped)"
+            exit 1
+          fi
 
       # The self-check's sandbox passes mean something only if it fails once the
       # boundary is open. Opens it the way a misconfigured cluster would: sandbox
@@ -1200,12 +1213,12 @@ jobs:
                         kubernetes.io/metadata.name: ${SANDBOX_NAMESPACE}
           EOF
           report="$RUNNER_TEMP/self-check-open-boundary.json"
-          # The app reuses a sandbox result for 30 seconds and the policy
-          # controller applies policies asynchronously, so each attempt waits
-          # past both.
-          for attempt in $(seq 1 6); do
-            sleep 35
-            status="$(curl -sS --max-time 240 -o "$report" -w '%{http_code}' \
+          # The policy controller applies policies asynchronously, so each
+          # attempt waits for it. Bounded to about 12 minutes in all, inside
+          # the job's timeout.
+          for attempt in $(seq 1 4); do
+            sleep 10
+            status="$(curl -sS --max-time 170 -o "$report" -w '%{http_code}' \
               -H "Authorization: Bearer ${E2E_CRON_SECRET}" \
               'http://localhost:3000/api/cron/self-check?sandbox=1&realtime=0')" || status=000
             echo "Attempt ${attempt}: HTTP ${status}"

@@ -23,6 +23,7 @@ const plan: ConfinementPlan = {
   ],
   neighbor: NEIGHBOR,
   apiTargets: ['kubernetes.default.svc:443', '10.43.0.1:443'],
+  unresolved: [],
   resolveNames: ['kubernetes.default.svc', 'example.com'],
 }
 
@@ -98,6 +99,11 @@ describe('evaluateConfinement', () => {
       status: 'fail',
       detail: 'app pod reachable',
     })
+  })
+
+  it('fails lateral isolation when a configured data store host did not resolve, so it went untested', () => {
+    const outcome = evaluateConfinement(confinedFacts(), { ...plan, unresolved: ['redis'] })
+    expect(outcome.lateral).toEqual({ status: 'fail', detail: 'could not resolve redis host' })
   })
 
   it('fails a data store reached at a private address and only warns at a public one', () => {

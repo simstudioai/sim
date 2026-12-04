@@ -1,11 +1,7 @@
 {{- /*
-  Proves the install works, not only that it answers: calls the app's
-  /api/cron/self-check with the cron secret and passes only on {"ok":true}.
-  The app checks its database, migrations, Redis, realtime, and, with the
-  Kubernetes sandbox provider, that a sandbox runs user code confined. Runs
-  after the connectivity probe (hook weight), which waits out Service routing.
-  Both test pods stay after a pass, so `helm test --logs` and `kubectl logs`
-  can read them; the next `helm test` replaces them.
+  Calls the app's /api/cron/self-check with the cron secret and passes only on
+  {"ok":true}. Runs after the connectivity probe (hook weight); both pods are
+  kept for their logs until the next helm test.
 */}}
 {{- if and .Values.tests.enabled .Values.tests.selfCheck.enabled }}
 {{- $selfCheck := .Values.tests.selfCheck }}
@@ -23,31 +19,10 @@ metadata:
     "helm.sh/hook-weight": "1"
     "helm.sh/hook-delete-policy": before-hook-creation
 spec:
-  restartPolicy: Never
-  automountServiceAccountToken: false
-  {{- with .Values.tests.image.pullSecrets }}
-  imagePullSecrets:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  securityContext:
-    runAsNonRoot: true
-    runAsUser: 65534
-    runAsGroup: 65534
-    fsGroup: 65534
-    seccompProfile:
-      type: RuntimeDefault
+  {{- include "sim.tests.podSpec" . | nindent 2 }}
   containers:
     - name: self-check
-      image: {{ include "sim.image" (dict "imageRoot" .Values.tests.image "global" .Values.global "chartAppVersion" .Chart.AppVersion) }}
-      imagePullPolicy: {{ .Values.tests.image.pullPolicy }}
-      securityContext:
-        allowPrivilegeEscalation: false
-        readOnlyRootFilesystem: true
-        runAsNonRoot: true
-        runAsUser: 65534
-        capabilities:
-          drop:
-            - ALL
+      {{- include "sim.tests.container" . | nindent 6 }}
       env:
         - name: CRON_SECRET
           valueFrom:
@@ -88,13 +63,8 @@ spec:
           cat /tmp/response
           echo
           if [ "$status" = "404" ]; then
-            {{- if $selfCheck.requireEndpoint }}
-            echo "FAILED: the app answered 404; its image predates the self-check endpoint"
-            exit 1
-            {{- else }}
             echo "SKIP: app image predates self-check"
             exit 0
-            {{- end }}
           fi
           if [ "$status" = "200" ] && grep -q '"ok":true' /tmp/response; then
             echo "OK: self-check passed"

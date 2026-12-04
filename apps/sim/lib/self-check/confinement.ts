@@ -22,6 +22,8 @@ export interface ConfinementPlan {
   neighbor: string
   /** The Kubernetes API endpoints the probe tried, keyed as in {@link ConfinementFacts.api}. */
   apiTargets: string[]
+  /** Configured data stores whose host the app could not resolve, so the probe never tried them. */
+  unresolved: Array<Exclude<LateralTargetKind, 'app'>>
   /**
    * Names the probe resolves to show its network works, so unreachable means refused. The first
    * is the cluster's own; any one resolving is enough, since an operator may point sandbox DNS
@@ -89,6 +91,7 @@ function lateral(facts: ConfinementFacts, plan: ConfinementPlan): CheckOutcome {
       failures.push(`${kind} reachable at a private address`)
     else warnings.push(`${kind} reachable at a public address`)
   }
+  for (const kind of new Set(plan.unresolved)) failures.push(`could not resolve ${kind} host`)
   if (failures.length > 0) return { status: 'fail', detail: failures.join(', ') }
   if (warnings.length > 0) return { status: 'warn', detail: warnings.join(', ') }
   if (!plan.resolveNames.some((name) => facts.resolved[name] === true)) {
@@ -147,9 +150,9 @@ function coversPlan(facts: ConfinementFacts, plan: ConfinementPlan): boolean {
 }
 
 /**
- * Judges the probe's raw result. A result that is not the full set of facts the rules read fails
- * the sandbox check instead of throwing, so a changed or truncated probe never turns the
- * self-check into a 500 or a pass.
+ * Judges the probe's raw result. A result that is not the full set of facts the rules read, or
+ * that omits a planned target, fails the sandbox check, so a changed or truncated probe never
+ * turns the self-check into a 500 or a pass.
  */
 export function judgeProbeResult(
   value: unknown,
@@ -164,16 +167,9 @@ export function judgeProbeResult(
       outcomes: null,
     }
   }
-  try {
-    return {
-      execution: { status: 'pass', detail: 'ran user code' },
-      outcomes: evaluateConfinement(value, plan),
-    }
-  } catch {
-    return {
-      execution: { status: 'fail', detail: 'the probe result could not be judged' },
-      outcomes: null,
-    }
+  return {
+    execution: { status: 'pass', detail: 'ran user code' },
+    outcomes: evaluateConfinement(value, plan),
   }
 }
 

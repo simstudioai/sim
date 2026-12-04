@@ -97,8 +97,9 @@ async function main() {
 
   /**
    * The inventory embeds appVersion in every first-party image tag, so it has to
-   * follow, and lists the sandbox images that release's app starts at run time. Spawned rather than imported because the generator writes on import
-   * of its own main and owns its formatting.
+   * follow, and lists the sandbox images that release's app starts at run time.
+   * Spawned rather than imported because the generator writes on import of its
+   * own main and owns its formatting.
    */
   const generated = spawnSync(
     'bun',

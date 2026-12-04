@@ -164,15 +164,13 @@ yq -r '.images[] | .source + " " + .mirror' images.yaml |
 
 `crane copy` keeps every architecture and the original digests. Then install
 with `global.imageRegistry=$REGISTRY` and `global.useRegistryForAllImages=true`,
-and pin each image's `digest` to what your mirror resolved. The published
-chart's `images.yaml` lists the sandbox images for its appVersion (the copy in
-this repository leaves them out, since their tags change with every sandbox
-image rebuild). Skip the `simstudioai/copilot*` images (enterprise) and the
-`simstudioai/sandbox-*` and `pause` images (the Kubernetes sandbox provider) if
-you do not use them. The
-Mothership's entries carry the placeholder tag `main-REPLACE`: substitute the
-`main-<commit>` tag from its release notes before copying; the header of
-`images.yaml` explains both, and the one image whose mirror path differs.
+and pin each image's `digest` to what your mirror resolved. Mirror from the
+published chart's `images.yaml`, which also lists the sandbox images its
+appVersion runs. Skip the `simstudioai/copilot*` images (enterprise) and the
+`simstudioai/sandbox-*` and `pause` images (Kubernetes sandbox provider) if you
+do not use them. The Mothership's entries carry the placeholder tag
+`main-REPLACE`: substitute the `main-<commit>` tag from its release notes. The
+header of `images.yaml` covers this and the one image whose mirror path differs.
 
 ### From the Helm repository
 
@@ -243,27 +241,19 @@ helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION"
 helm test sim --namespace sim --logs --timeout 10m
 ```
 
-Two test pods run, both from the `curlimages/curl` image the cron jobs already
-use. The first checks the app and realtime Services answer. The second calls
-the app's `/api/cron/self-check` with `CRON_SECRET` and passes only when every
-check does: the database answers, its migrations match the app image, Redis
-answers, realtime is healthy (when enabled), and, with
-`sandbox.kubernetes.enabled`, a sandbox runs user code confined. The sandbox
-check starts two sandbox pods and proves user code runs as the sandbox user,
-gets no cloud metadata credentials, gets no authorized Kubernetes API, and cannot
-reach the app pod, a private database or Redis address, or the other sandbox's
-agent (which the app itself just reached, so the refusal is the policy's). That
-last one fails on a cluster whose network plugin does not enforce
-NetworkPolicy. `--logs` prints the report: one line per check with `pass`,
-`fail`, `warn`, or `skip` and a short reason. The test pods stay until the next
-`helm test` replaces them, so `kubectl logs` reads them afterwards too.
+Two test pods run. One checks the app and realtime Services answer. The other
+calls the app's `/api/cron/self-check` with `CRON_SECRET` and passes only when
+the database answers and is migrated, Redis answers, realtime is healthy (when
+enabled), and, with `sandbox.kubernetes.enabled`, a sandbox runs user code
+confined: as the sandbox user, with no cloud metadata credentials or Kubernetes
+API, and no reach into the app, its data stores, or another sandbox. The reach
+checks fail where the network plugin does not enforce NetworkPolicy. `--logs`
+prints the JSON report (each check with pass, fail, warn, or skip); the pods stay
+until the next `helm test`.
 
-The self-check passes as skipped when `CRON_SECRET` is not in the app Secret,
-and when the app image predates the endpoint (`tests.selfCheck.requireEndpoint:
-true` fails instead). Disable it with `tests.selfCheck.enabled=false`, or all
-test pods with `tests.enabled=false`. With `networkPolicy.enabled`, the app and
-realtime policies admit the test pods (label
-`simstudio.ai/component-group: helm-test`) while `tests.enabled` is true.
+The self-check skips, and passes, when `CRON_SECRET` is not in the app Secret or
+the app image has no self-check endpoint. Disable it with
+`tests.selfCheck.enabled=false`, or all test pods with `tests.enabled=false`.
 
 ---
 

@@ -106,6 +106,25 @@ tests:
           path: 'metadata.annotations["helm.sh/hook-delete-policy"]'
           value: before-hook-creation
 
+  - it: mounts no service account token in either test pod
+    templates:
+      - tests/test-connection.yaml
+      - tests/test-self-check.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+
+  - it: rejects the removed requireEndpoint value
+    template: tests/test-self-check.yaml
+    set:
+      <<: *defaults
+      tests.selfCheck.requireEndpoint: true
+    asserts:
+      - failedTemplate: {}
+
   - it: reads CRON_SECRET from the app Secret, optional so a Secret without it skips instead of failing to start
     template: tests/test-self-check.yaml
     set:
@@ -156,19 +175,6 @@ tests:
           content:
             name: SELF_CHECK_URL
             value: http://t-sim-app:3000/api/cron/self-check?sandbox=1&realtime=0
-
-  - it: fails rather than skips on a 404 when the endpoint is required
-    template: tests/test-self-check.yaml
-    set:
-      <<: *defaults
-      tests.selfCheck.requireEndpoint: true
-    asserts:
-      - matchRegex:
-          path: spec.containers[0].command[2]
-          pattern: 'answered 404[^\n]*\n\s*exit 1'
-      - notMatchRegex:
-          path: spec.containers[0].command[2]
-          pattern: 'SKIP: app image predates self-check'
 
   - it: skips on a 404 by default, so an older app image does not fail helm test
     template: tests/test-self-check.yaml

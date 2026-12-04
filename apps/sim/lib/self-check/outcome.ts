@@ -1,5 +1,8 @@
-import { getPostgresErrorCode } from '@sim/utils/errors'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
 import type { SelfCheckName, SelfCheckResult, SelfCheckStatus } from '@/lib/self-check/types'
+
+const logger = createLogger('SelfCheck')
 
 const SAFE_CODE_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/
 
@@ -19,6 +22,15 @@ export interface CheckOutcome {
   detail: string
 }
 
+/**
+ * A failed check's outcome. The message goes to the app log only: the report is returned over
+ * HTTP, so it names the error's code and points there.
+ */
+export function failedWith(check: SelfCheckName, error: unknown): CheckOutcome {
+  logger.warn('Self-check failed', { check, error: getErrorMessage(error) })
+  return { status: 'fail', detail: `error: ${errorCode(error)}; see app logs` }
+}
+
 /** Runs one check, timing it and turning a throw into a failure that names only its code. */
 export async function timed(
   name: SelfCheckName,
@@ -29,20 +41,20 @@ export async function timed(
   try {
     outcome = await run()
   } catch (error) {
-    outcome = { status: 'fail', detail: `error: ${errorCode(error)}` }
+    outcome = failedWith(name, error)
   }
   return { name, ...outcome, durationMs: Math.round(performance.now() - startedAt) }
 }
 
-/** Rejects with a `TimeoutError` once `ms` pass; the work itself is left to settle on its own. */
-export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      const error = new Error('Timed out')
-      error.name = 'TimeoutError'
-      reject(error)
-    }, ms)
+/**
+ * Settles with `work`, or rejects with the signal's reason once it aborts (a `TimeoutError` for
+ * `AbortSignal.timeout`). The work itself is left to settle on its own.
+ */
+export function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(signal.reason)
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason)
+    signal.addEventListener('abort', onAbort, { once: true })
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
   })
-  return Promise.race([work, timeout]).finally(() => clearTimeout(timer))
 }
