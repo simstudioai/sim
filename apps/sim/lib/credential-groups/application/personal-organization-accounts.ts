@@ -13,7 +13,7 @@ import { defineOperation } from '@/lib/core/application'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { createCredentialGroupOAuthStartUrl } from '@/lib/credential-groups/enrollment-links'
+import { buildCredentialGroupOAuthStartUrl } from '@/lib/credential-groups/connect-url'
 import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
 import { revokeCredentialGroupEnrollmentLinks } from '@/lib/credential-groups/links'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
@@ -174,7 +174,7 @@ export const reconnectPersonalOrganizationAccount = defineAuthorizedCredentialUs
         throw new OrchestrationError('not_found', 'This account provider is no longer available')
       })
     }
-    const { invitationLink } = await createViewerCredentialGroupEnrollment({
+    const { invitationLink, invitationToken } = await createViewerCredentialGroupEnrollment({
       organizationId: account.organizationId,
       credentialGroupId: account.groupId,
       userId: principal.userId,
@@ -188,8 +188,8 @@ export const reconnectPersonalOrganizationAccount = defineAuthorizedCredentialUs
       invitationLink: url.toString(),
       ...(account.type === 'managed_oauth' && account.optionId
         ? {
-            authorizationUrl: createCredentialGroupOAuthStartUrl({
-              invitationLink,
+            authorizationUrl: buildCredentialGroupOAuthStartUrl({
+              invitationToken,
               optionId: account.optionId,
               origin: 'accounts',
             }),

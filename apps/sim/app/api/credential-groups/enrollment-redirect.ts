@@ -13,6 +13,9 @@ export function createNoStoreRedirect(location: string, status: 303 | 307 = 307)
   })
 }
 
+/** Why an enrollment OAuth or MCP start sent the person back to the enrollment page. */
+export type CredentialGroupEnrollmentStartRefusal = CredentialGroupOAuthFailure | 'other_option'
+
 export function createCredentialGroupEnrollmentRedirect(
   token: string,
   params: Record<string, string>

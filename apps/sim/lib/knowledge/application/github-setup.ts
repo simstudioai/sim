@@ -7,6 +7,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { completePublicCredentialGroupOAuth } from '@/lib/credential-groups/application/public-enrollment'
 import { getCredentialGroupOAuthContextForEnrollment } from '@/lib/credential-groups/enrollments'
+import { hashInvitationToken } from '@/lib/credential-groups/links'
 import { startCredentialGroupOAuth } from '@/lib/credential-groups/oauth'
 import {
   CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES,
@@ -225,13 +226,11 @@ async function authorizeReader(attempt: GitHubSetupAttempt) {
     userId: attempt.userId,
     connectorMeta: CONNECTOR_META_REGISTRY.github!,
   })
-  const { enrollment, invitationLink } = await createViewerCredentialGroupEnrollment({
+  const { enrollment, invitationToken } = await createViewerCredentialGroupEnrollment({
     organizationId: attempt.organizationId,
     userId: attempt.userId,
     credentialGroupId: binding.credentialGroupId,
   })
-  const token = new URL(invitationLink).pathname.split('/').at(-1)
-  if (!token) throw new Error('Account enrollment did not return an invitation token')
   const context = await getCredentialGroupOAuthContextForEnrollment(
     {
       organizationId: attempt.organizationId,
@@ -264,7 +263,7 @@ async function authorizeReader(attempt: GitHubSetupAttempt) {
       'Reconnect one of your GitHub accounts in Integrations, then try setup again.'
     )
   const [existing] = connected
-  const url = await startCredentialGroupOAuth(context, token, {
+  const url = await startCredentialGroupOAuth(context, invitationToken, {
     completionRedirect: true,
     completionId: attempt.setupId,
     origin: 'github-installation',
@@ -531,7 +530,7 @@ export const completeGitHubSetupReaderOAuth = defineAuthorizedKnowledgeUseCase({
         credentialGroupId: input.attempt.credentialGroupId,
         enrollmentId: input.attempt.enrollmentId,
         email: input.attempt.email,
-        invitationTokenHash: sha256Hex(input.attempt.invitationToken),
+        invitationTokenHash: hashInvitationToken(input.attempt.invitationToken),
       },
       input,
       request,

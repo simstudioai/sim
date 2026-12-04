@@ -4,7 +4,7 @@ An organization has at most one account pool. Owners and admins manage it in **O
 
 Credential Groups remains available whenever its organization feature is enabled, independently of Search. Search administrators use **Settings → Sources**; members use **Integrations**. The live Sources page has no credential-pool setup or People tabs. These surfaces reuse current grants without changing credential-group API access or stored workspace policies.
 
-**Credential Groups → People → Request connections** sends manual email invitations. Each person shows one status (Invited, Requested, Expired, Email failed, Not connected, Connected, Needs reconnect, or Revoked) and has **Send reminder** and **Revoke** in their actions menu; a revoked person has **Re-invite**, which is the ordinary invitation. **Send reminder** on a workflow's open request emails that workflow's request for its integration again and keeps it the workflow's; on anyone else it is the admin's invitation again. If no org credential group exists, the page offers **Set up Credential Groups** first. Search source creation does not replace required provider app configuration.
+**Credential Groups → People → Request connections** sends manual email invitations. Each person shows one status (Invited, Requested, Expired, Email failed, Not connected, Connected, Needs reconnect, or Revoked) and has **Revoke** in their actions menu, plus, while they still lack a connection, **Send email** (nothing was emailed yet) or **Send reminder**; a revoked person has **Re-invite**, which is the ordinary invitation. On a workflow's open request, either emails that workflow's request for its integration, as a reminder only once a request email went out, and keeps it the workflow's; on anyone else it is the admin's invitation again. If no org credential group exists, the page offers **Set up Credential Groups** first. Search source creation does not replace required provider app configuration.
 
 ## Permissions
 
@@ -64,7 +64,7 @@ For a targeted hosted Search rollout, add the organization to `knowledge-member-
 
 Workspace-scoped callers resolve their owning organization's entitlement; personal workspaces cannot enable connected accounts. This entitlement is separate from the organization's workspace access allowlist, which still controls which workflows may use the pool. Normal settings no longer prefetch the legacy workspace-owned account container.
 
-Current bounds: 100 entries per discovery page, 1,000 workspace allowlist entries, and 1,000 deployed event subscriptions per organization. Event delivery is synchronous after enrollment commits; a delivery failure surfaces as an error and does not roll back the saved connection. An outbox/retry mechanism is not included.
+Current bounds: 100 entries per discovery page, 1,000 workspace allowlist entries, and 1,000 deployed event subscriptions per organization. Trigger event delivery is synchronous after enrollment commits; a delivery failure surfaces as an error and does not roll back the saved connection, and it is not retried. Connection request emails, by contrast, go through the outbox and are retried.
 
 ## Invitation links
 
@@ -96,7 +96,7 @@ The daily request limit counts distinct addresses per group per day; below it, a
 
 ## Rollout
 
-OAuth attempt state is versioned (OAuth v6, managed MCP v5) and lives thirty minutes. An attempt of any other version is rejected before token exchange, with an instruction to reopen the invitation and connect again; saved credentials are unaffected.
+OAuth attempt state is versioned (OAuth v6, managed MCP v5); an OAuth attempt lives thirty minutes and a managed MCP attempt ten. An attempt of any other version is rejected before token exchange, with an instruction to reopen the invitation and connect again; saved credentials are unaffected.
 
 1. Apply `0328_organization_connected_accounts.sql` before deploying code that reads the new columns. It expands ownership columns and checks, adds stable enrollment identity and MCP configuration versions, and builds indexes concurrently. No grants, enrollments, or Search data are moved or deleted. Constraints are added `NOT VALID` to avoid scanning existing tables while holding the DDL lock; validate them separately after auditing existing rows.
 2. Inventory existing groups and their Search dependencies before enabling the feature. The queries below read IDs/counts only. Review archived/deleted sources too because a reset must account for retained documents and cleanup work.

@@ -15,7 +15,7 @@ import {
 } from '@/lib/credential-groups/application/organization-workspace-access'
 import {
   type OrganizationAccountAccessPolicy,
-  organizationAccountPolicyAllowsWorkspace,
+  organizationAccountPolicyAllowsProvider,
 } from '@/lib/credential-groups/application/workspace-access-policy'
 import { connectRequestHandle } from '@/lib/credential-groups/connect-request-handle'
 import type { ConnectReturnDestination } from '@/lib/credential-groups/connect-return'
@@ -32,13 +32,12 @@ import {
   recordCredentialGroupConnectionRequest,
 } from '@/lib/credential-groups/connection-requests'
 import {
+  activeOptionsForProviderId,
   findCredentialGroupProviderFromProviderId,
-  getCredentialGroupProviderId,
   getCredentialGroupProviderService,
-  isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 
-export interface OrganizationAccountConnectionInput {
+interface OrganizationAccountConnectionInput {
   workspaceId: string
   email: string
   /** Credential provider ID, as Find Organization Account takes it. */
@@ -47,7 +46,7 @@ export interface OrganizationAccountConnectionInput {
   returnTo?: ConnectReturnDestination
 }
 
-export interface OrganizationAccountConnectionStatusResult {
+interface OrganizationAccountConnectionStatusResult {
   status: OrganizationAccountConnectionStatus
   connected: boolean
   credentialId: string | null
@@ -98,32 +97,19 @@ function requireAllowedProviderOptions(
 ) {
   if (context.status !== 'active')
     throw new OrchestrationError('conflict', 'Credential group is disabled')
-  const options = context.options.flatMap((option) =>
-    option.status === 'active' &&
-    isCredentialGroupProvider(option.provider) &&
-    getCredentialGroupProviderId(option.provider) === providerId
-      ? [{ ...option, provider: option.provider }]
-      : []
-  )
+  const options = activeOptionsForProviderId(context.options, providerId)
   const [first] = options
   if (!first)
     throw new OrchestrationError(
       'validation',
       `The ${integrationLabel(providerId)} integration is not active in this credential group`
     )
-  const allowed = options.filter((option) =>
-    organizationAccountPolicyAllowsWorkspace(
-      policy,
-      context.workspaceId,
-      `oauth:${option.provider}`
-    )
-  )
-  if (!allowed.length)
+  if (!organizationAccountPolicyAllowsProvider(policy, context.workspaceId, first.provider))
     throw new OrchestrationError(
       'forbidden',
-      `This workspace is not allowed to use the ${integrationLabel(providerId)} integration`
+      `This workspace is not allowed to use the ${integrationLabel(providerId)} integration on the Access tab`
     )
-  return { options: allowed, label: first.label }
+  return { options, label: first.label }
 }
 
 /** The connect URL for one person: its `for` handle tells the page whom it was made for. */

@@ -12,9 +12,9 @@ import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, inArray, or } from 'drizzle-orm'
 import { LIVE_ENROLLMENT_STATUSES } from '@/lib/credential-groups/credentials'
 import {
-  INVITATION_TTL_MS,
   isEnrollmentRequestExpired,
   isEnrollmentRevoked,
+  requestExpiresAt,
 } from '@/lib/credential-groups/enrollment-lifecycle'
 import {
   findOrCreateUnissuedEnrollment,
@@ -276,7 +276,7 @@ async function issueConnectLinkInTransaction(
       .update(credentialGroupEnrollment)
       .set({
         userId: input.userId,
-        ...(renewed ? { invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS) } : {}),
+        ...(renewed ? { invitationExpiresAt: requestExpiresAt(now) } : {}),
         updatedAt: now,
       })
       .where(eq(credentialGroupEnrollment.id, enrollmentId))

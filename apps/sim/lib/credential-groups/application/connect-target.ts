@@ -105,10 +105,7 @@ interface AlreadyConnected {
 }
 
 /** What the connect page shows a signed-in person. */
-export type CredentialGroupConnectOutcome =
-  | CredentialGroupConnectRefusal
-  | ConnectOffer
-  | AlreadyConnected
+type CredentialGroupConnectOutcome = CredentialGroupConnectRefusal | ConnectOffer | AlreadyConnected
 
 type ConnectDecision =
   | CredentialGroupConnectRefusal
@@ -135,23 +132,25 @@ async function canSelfEnroll(
       { organizationId },
       tx ? { executor: tx, forShare: true } : {}
     )
-    await requireOrganizationAccountsSetup(organizationId, credentialGroupId, tx)
-    return true
   } catch (error) {
     if (
       error instanceof ForbiddenOperationError ||
-      error instanceof OrganizationMembershipNotFoundError ||
-      error instanceof OrganizationAccountsSetupRequiredError
+      error instanceof OrganizationMembershipNotFoundError
     )
       return false
     throw error
   }
+  return hasOrganizationSetup(organizationId, credentialGroupId, tx)
 }
 
 /** Binding an invited person needs the organization's setup, as the invitation page does. */
-async function hasOrganizationSetup(organizationId: string, credentialGroupId: string) {
+async function hasOrganizationSetup(
+  organizationId: string,
+  credentialGroupId: string,
+  tx?: DbTransaction
+): Promise<boolean> {
   try {
-    await requireOrganizationAccountsSetup(organizationId, credentialGroupId)
+    await requireOrganizationAccountsSetup(organizationId, credentialGroupId, tx)
     return true
   } catch (error) {
     if (error instanceof OrganizationAccountsSetupRequiredError) return false

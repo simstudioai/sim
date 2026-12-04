@@ -12,6 +12,7 @@ import {
   credentialGroupsSelfEnrollmentMock,
   credentialGroupsSelfEnrollmentMockFns,
 } from '@sim/testing/mocks/credential-groups-self-enrollment.mock'
+import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -64,6 +65,7 @@ describe('personal organization contributions', () => {
     mocks.available.mockResolvedValue(true)
     mocks.invite.mockResolvedValue({
       invitationLink: 'https://sim.test/credential-groups/enroll/fixture-token',
+      invitationToken: 'fixture-token',
     })
   })
 
@@ -85,6 +87,7 @@ describe('personal organization contributions', () => {
     queueTableRows(schemaMock.credential, [
       { ...row, type: 'managed_oauth', optionId: 'gmail-option' },
     ])
+    urlsMockFns.mockGetBaseUrl.mockReturnValueOnce('https://sim.test')
     const result = await reconnectPersonalOrganizationAccount.execute({ principal, input })
     const url = new URL(result.invitationLink)
     expect(url.searchParams.get('optionId')).toBe('gmail-option')

@@ -7,8 +7,9 @@ import { startCredentialGroupConnect } from '@/lib/credential-groups/application
 import { parseConnectReturnDestination } from '@/lib/credential-groups/connect-return'
 import { resolveCredentialGroupConnectSession } from '@/lib/credential-groups/connect-session'
 import {
-  buildCredentialGroupConnectOAuthStartPath,
   buildCredentialGroupConnectPath,
+  buildCredentialGroupOAuthStartPath,
+  type CredentialGroupConnectError,
 } from '@/lib/credential-groups/connect-url'
 import { checkCredentialGroupConnectUserRateLimit } from '@/lib/credential-groups/rate-limit'
 import { createNoStoreRedirect } from '@/app/api/credential-groups/enrollment-redirect'
@@ -28,26 +29,26 @@ export const POST = withRouteHandler(
     const parsed = await parseRequest(startCredentialGroupConnectContract, request, context)
     if (!parsed.success) {
       const { publicId } = await context.params
-      const query = new URLSearchParams({ error: 'unavailable' })
       const returnTo = parseConnectReturnDestination(request.nextUrl.searchParams.get('return'))
-      if (returnTo) query.set('return', returnTo)
       return createNoStoreRedirect(
-        `/credential-groups/${encodeURIComponent(publicId)}/connect?${query}`,
+        buildCredentialGroupConnectPath({ publicId, returnTo, error: 'unavailable' }),
         303
       )
     }
     const { publicId } = parsed.data.params
     const { provider, optionId, for: requestHandle, return: returnTo } = parsed.data.query
-    const backToConnect = (error?: 'rate_limited' | 'try_again') => {
-      const path = buildCredentialGroupConnectPath({
-        publicId,
-        provider,
-        optionId,
-        requestHandle,
-        returnTo,
-      })
-      return createNoStoreRedirect(error ? `${path}&error=${error}` : path, 303)
-    }
+    const backToConnect = (error?: CredentialGroupConnectError) =>
+      createNoStoreRedirect(
+        buildCredentialGroupConnectPath({
+          publicId,
+          provider,
+          optionId,
+          requestHandle,
+          returnTo,
+          error,
+        }),
+        303
+      )
     if (!isSameOriginSessionRequest(request)) return backToConnect('try_again')
 
     const session = await resolveCredentialGroupConnectSession()
@@ -68,7 +69,7 @@ export const POST = withRouteHandler(
     })
     if (started.kind !== 'started') return backToConnect()
     return createNoStoreRedirect(
-      buildCredentialGroupConnectOAuthStartPath({ ...started, returnTo }),
+      buildCredentialGroupOAuthStartPath({ ...started, origin: 'connect', returnTo }),
       303
     )
   }

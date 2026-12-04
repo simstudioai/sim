@@ -33,6 +33,7 @@ beforeEach(() => {
   m.enroll.mockResolvedValue({
     enrollment: { id: 'enrollment', email: 'person@example.test' },
     invitationLink: 'https://sim.test/credential-groups/enroll/token',
+    invitationToken: 'token',
   })
   m.context.mockResolvedValue({ credentialOwnerId: 'person' })
   m.start.mockResolvedValue('https://provider.test/oauth')

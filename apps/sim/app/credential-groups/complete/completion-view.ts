@@ -13,7 +13,7 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 
 type CompletionSearchParams = Record<string, string | string[] | undefined>
 
-export interface CredentialGroupCompletionView {
+interface CredentialGroupCompletionView {
   failure?: CredentialGroupOAuthFailure
   /** What the page says about {@link failure}. */
   error?: string

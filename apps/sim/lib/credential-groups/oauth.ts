@@ -1,7 +1,6 @@
 import { db } from '@sim/db'
 import { credential, credentialGroup, credentialGroupEnrollment } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, eq, ne } from 'drizzle-orm'
@@ -19,7 +18,7 @@ import {
   lockCredentialGroupEnrollmentLifecycle,
 } from '@/lib/credential-groups/enrollments'
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
-import { liveEnrollmentLinkCondition } from '@/lib/credential-groups/links'
+import { hashInvitationToken, liveEnrollmentLinkCondition } from '@/lib/credential-groups/links'
 import type { CredentialGroupConnectionIntent } from '@/lib/credential-groups/oauth-intent'
 import {
   type CredentialGroupOAuthAttempt,
@@ -404,7 +403,7 @@ export async function completeCredentialGroupOAuth(
     adapter,
     policy,
     grant,
-    sha256Hex(attempt.invitationToken),
+    hashInvitationToken(attempt.invitationToken),
     attempt.connectionIntent
   )
   /** Only Search cards and GitHub setup read a receipt; Integrations refreshes its inventory. */

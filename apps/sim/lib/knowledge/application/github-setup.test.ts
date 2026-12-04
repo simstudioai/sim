@@ -210,6 +210,7 @@ beforeEach(() => {
   m.enrollment.mockResolvedValue({
     enrollment: { id: 'enrollment', email: 'admin@example.test' },
     invitationLink: 'https://sim.example/credential-groups/enroll/fixture-invitation',
+    invitationToken: 'fixture-invitation',
   })
   m.oauthContext.mockResolvedValue({ fixture: 'oauth-context' })
   m.oauthStart.mockResolvedValue('https://github.com/login/oauth/authorize?state=cg_fixture')

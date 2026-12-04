@@ -8,7 +8,7 @@ import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/appli
 import {
   listOrganizationAccountWorkspaceIds,
   organizationAccountAccessPolicyCodec,
-  organizationAccountPolicyAllowsWorkspace,
+  organizationAccountPolicyAllowsProvider,
 } from '@/lib/credential-groups/application/workspace-access-policy'
 import type { ConnectionRequestPolicy } from '@/lib/credential-groups/connection-request-policy'
 import {
@@ -17,6 +17,7 @@ import {
 } from '@/lib/credential-groups/connection-requests'
 import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
 import {
+  activeOptionsForProviderId,
   getCredentialGroupProviderId,
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
@@ -70,29 +71,25 @@ async function loadConnectionRequestState(organizationId: string) {
         )
         .orderBy(asc(workspace.name), asc(workspace.id))
     : []
-  const activeProviders = group.options.flatMap((option) =>
+  const providers = group.options.flatMap((option) =>
     option.status === 'active' && isCredentialGroupProvider(option.provider)
-      ? [{ id: getCredentialGroupProviderId(option.provider), label: option.label, option }]
+      ? [{ id: getCredentialGroupProviderId(option.provider), label: option.label }]
       : []
   )
   return {
     group,
     workspaces,
-    providers: activeProviders.map(({ id, label }) => ({ id, label })),
+    providers,
     workspaceIds: new Set(workspaces.map((entry) => entry.id)),
-    providerIds: new Set(activeProviders.map((provider) => provider.id)),
+    providerIds: new Set(providers.map((provider) => provider.id)),
     /** Whether the Access tab lets a workspace use an integration, by provider ID. */
-    accessAllows: (workspaceId: string, providerId: string) =>
-      activeProviders.some(
-        ({ id, option }) =>
-          id === providerId &&
-          isCredentialGroupProvider(option.provider) &&
-          organizationAccountPolicyAllowsWorkspace(
-            access.document,
-            workspaceId,
-            `oauth:${option.provider}`
-          )
-      ),
+    accessAllows: (workspaceId: string, providerId: string) => {
+      const [option] = activeOptionsForProviderId(group.options, providerId)
+      return (
+        option !== undefined &&
+        organizationAccountPolicyAllowsProvider(access.document, workspaceId, option.provider)
+      )
+    },
   }
 }
 

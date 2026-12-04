@@ -1,5 +1,3 @@
-import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import { verifyCronAuth } from '@/lib/auth/internal'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -8,24 +6,21 @@ import { runCleanupCredentialGroupLinks } from '@/background/cleanup-credential-
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const logger = createLogger('CleanupCredentialGroupLinksAPI')
-
 /**
  * Retention sweep for the Credential Group connect flow: the workflow connection-request log
- * past the daily cap's window, and connect-page and self-enrollment links a day past expiry.
+ * past the daily cap's window, and connect-page and self-enrollment links a day past expiry. A
+ * table whose drain failed fails the run with a 500 once the other table has had its turn.
  */
 export const GET = withRouteHandler(async (request: NextRequest) => {
   const authError = verifyCronAuth(request, 'Credential group link cleanup')
   if (authError) return authError
 
-  try {
-    const result = await runCleanupCredentialGroupLinks()
-    return NextResponse.json({ success: true, ...result })
-  } catch (error) {
-    logger.error('Failed to clean up credential group links', { error })
+  const result = await runCleanupCredentialGroupLinks()
+  if (result.failedTables.length > 0) {
     return NextResponse.json(
-      { error: getErrorMessage(error, 'Failed to clean up credential group links') },
+      { error: 'Failed to clean up credential group links', ...result },
       { status: 500 }
     )
   }
+  return NextResponse.json({ success: true, ...result })
 })

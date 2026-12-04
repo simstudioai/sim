@@ -117,6 +117,7 @@ describe('personal connection launch', () => {
     mocks.startOAuth.mockResolvedValue('https://accounts.example.com/authorize?state=one-use')
     mocks.enroll.mockResolvedValue({
       invitationLink: 'https://sim.test/credential-groups/enroll/opaque-token',
+      invitationToken: 'opaque-token',
       enrollment: { id: 'enrollment', email: 'viewer@example.com' },
     })
   })

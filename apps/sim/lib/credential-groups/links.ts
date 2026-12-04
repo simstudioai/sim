@@ -35,8 +35,6 @@ import type { DbTransaction } from '@/lib/db/types'
 /** How long a `self` or `connect` link lives: it is opened in the sitting it was minted for. */
 const SESSION_LINK_TTL_MS = 60 * 60 * 1000
 
-type EnrollmentRow = typeof credentialGroupEnrollment.$inferSelect
-
 type EnrollmentLinkPurpose = (typeof credentialGroupEnrollmentLink.$inferInsert)['purpose']
 
 export function hashInvitationToken(token: string): string {
@@ -170,8 +168,6 @@ export function isCredentialGroupLinkFocusError(error: unknown): boolean {
 interface CredentialGroupEnrollmentLinkRecord {
   email: string
   userId: string | null
-  status: EnrollmentRow['status']
-  /** The link's purpose. */
   purpose: EnrollmentLinkPurpose
   /** Past its expiry under {@link unexpiredLinkCondition}. */
   expired: boolean
@@ -238,7 +234,6 @@ export async function findCredentialGroupEnrollmentLinkRecord(
   return {
     email: row.email,
     userId: row.userId,
-    status: row.status,
     purpose: row.linkPurpose,
     expired: row.expired,
     revoked: isEnrollmentRevoked(row),

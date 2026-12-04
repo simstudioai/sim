@@ -15,6 +15,11 @@ type EnrollmentRow = typeof credentialGroupEnrollment.$inferSelect
  */
 export const INVITATION_TTL_MS = 7 * DAY_MS
 
+/** When an unbound request issued or renewed at `now` stops waiting for its person. */
+export function requestExpiresAt(now: Date): Date {
+  return new Date(now.getTime() + INVITATION_TTL_MS)
+}
+
 /**
  * Insert values for an enrollment created without an emailed link (member self-enrollment, the
  * connect page, or a workflow's connection request). It waits for its person as long as an
@@ -30,7 +35,7 @@ export function unissuedEnrollmentValues(input: {
     credentialGroupId: input.credentialGroupId,
     email: input.email,
     status: 'invited',
-    invitationExpiresAt: new Date(input.now.getTime() + INVITATION_TTL_MS),
+    invitationExpiresAt: requestExpiresAt(input.now),
     invitedAt: input.now,
     createdBy: null,
     createdAt: input.now,

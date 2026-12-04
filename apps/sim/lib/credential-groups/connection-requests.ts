@@ -6,26 +6,17 @@ import {
   credentialGroupEnrollment,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import {
-  and,
-  countDistinct,
-  eq,
-  gt,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  type SQL,
-  sql,
-} from 'drizzle-orm'
+import { and, countDistinct, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent, processOutboxEventById } from '@/lib/core/outbox/service'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { runDetached } from '@/lib/core/utils/background'
+import { credentialGroupConnectionRequestOutboxHandlers } from '@/lib/credential-groups/connection-request-email'
 import {
   CONNECTION_REQUEST_EMAIL_EVENT,
   type ConnectionRequestEmailPayload,
+  pendingWorkflowRequestCondition,
 } from '@/lib/credential-groups/connection-request-event'
 import {
   type ConnectionRequestPolicy,
@@ -35,10 +26,7 @@ import {
   LIVE_ENROLLMENT_STATUSES,
   listCredentialGroupCredentialReferences,
 } from '@/lib/credential-groups/credentials'
-import {
-  INVITATION_TTL_MS,
-  isEnrollmentRevoked,
-} from '@/lib/credential-groups/enrollment-lifecycle'
+import { isEnrollmentRevoked, requestExpiresAt } from '@/lib/credential-groups/enrollment-lifecycle'
 import {
   findOrCreateUnissuedEnrollment,
   lockCredentialGroupEnrollmentLifecycle,
@@ -53,19 +41,6 @@ const CONNECTION_REQUEST_MAX_REMINDERS = 3
 const CONNECTION_REQUEST_REMINDER_WINDOW_MS = 30 * DAY_MS
 
 type EnrollmentRow = typeof credentialGroupEnrollment.$inferSelect
-
-/**
- * An enrollment that is still a workflow's open request: unbound, never revoked, and not taken
- * over by an admin's invitation (which clears `requestedByWorkflowId`).
- */
-export function pendingWorkflowRequestCondition(enrollmentId: string): SQL | undefined {
-  return and(
-    eq(credentialGroupEnrollment.id, enrollmentId),
-    inArray(credentialGroupEnrollment.status, ['invited', 'delivery_failed']),
-    isNull(credentialGroupEnrollment.userId),
-    isNotNull(credentialGroupEnrollment.requestedByWorkflowId)
-  )
-}
 
 /** What a workflow may learn about one person and integration. Nothing finer is exposed. */
 export type OrganizationAccountConnectionStatus = 'connected' | 'not_connected' | 'needs_reconnect'
@@ -219,7 +194,7 @@ async function renewEnrollmentRequest(
   await tx
     .update(credentialGroupEnrollment)
     .set({
-      invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS),
+      invitationExpiresAt: requestExpiresAt(now),
       ...(enrollment.requestedByWorkflowId !== null
         ? { requestedByWorkflowId: request.workflowId, requestedProviderId: request.providerId }
         : {}),
@@ -251,7 +226,7 @@ function enqueueConnectionRequestEmail(
  *
  * Only an absent enrollment is created. An existing one keeps its status: a revoked person stays
  * revoked, an admin's invitation stays the admin's, and a connected person stays connected. An
- * unbound one is renewed (it waits {@link INVITATION_TTL_MS} again), and a workflow's open request
+ * unbound one is renewed (its expiry moves out to {@link requestExpiresAt} again), and a workflow's open request
  * then records the latest workflow and integration asked for. A
  * reminder goes out only for an unbound, still-invited enrollment a workflow created (including one
  * whose last email failed): when nobody asked for this address in the last day, the enrollment was
@@ -369,9 +344,10 @@ export async function recordCredentialGroupConnectionRequest(input: {
 }
 
 /**
- * An admin's "Send reminder" on a workflow's open request: emails the workflow's request for the
- * integration it asked for again and renews the wait, keeping the workflow's attribution (an
- * admin invitation would take the enrollment over). Returns null, writing nothing, when the
+ * An admin's "Send email" or "Send reminder" on a workflow's open request: emails the workflow's
+ * request for the integration it asked for and renews the wait, keeping the workflow's attribution
+ * (an admin invitation would take the enrollment over). The email reads as a reminder only once a
+ * request email was sent. Returns null, writing nothing, when the
  * enrollment is no longer a workflow's open request or its integration is no longer active; the
  * admin's reminder is then an ordinary reinvitation.
  */
@@ -400,7 +376,7 @@ export async function remindWorkflowConnectionRequest(input: {
     if (!row || !workflowId || !providerId || !providerName) return null
     const [renewed] = await tx
       .update(credentialGroupEnrollment)
-      .set({ invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS), updatedAt: now })
+      .set({ invitationExpiresAt: requestExpiresAt(now), updatedAt: now })
       .where(eq(credentialGroupEnrollment.id, row.id))
       .returning()
     if (!renewed) throw new Error('Credential group enrollment update returned no row')
@@ -409,7 +385,7 @@ export async function remindWorkflowConnectionRequest(input: {
       workflowId,
       providerName,
       connectUrl: input.connectUrlFor({ providerId, email: row.email }),
-      reminder: true,
+      reminder: row.sentAt !== null,
     })
     return { enrollment: renewed, emailEventId }
   })
@@ -418,9 +394,6 @@ export async function remindWorkflowConnectionRequest(input: {
 /** Sends an enqueued request email now, off the request path; the outbox worker retries it otherwise. */
 export function deliverConnectionRequestEmailSoon(eventId: string): void {
   runDetached('credential-group-connection-request-email', async () => {
-    const { credentialGroupConnectionRequestOutboxHandlers } = await import(
-      '@/lib/credential-groups/connection-request-email'
-    )
     await processOutboxEventById(eventId, credentialGroupConnectionRequestOutboxHandlers)
   })
 }

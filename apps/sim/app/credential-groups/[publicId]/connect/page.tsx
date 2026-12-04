@@ -7,7 +7,10 @@ import {
   parseConnectReturnDestination,
 } from '@/lib/credential-groups/connect-return'
 import { resolveCredentialGroupConnectSession } from '@/lib/credential-groups/connect-session'
-import { buildCredentialGroupConnectPath } from '@/lib/credential-groups/connect-url'
+import {
+  buildCredentialGroupConnectPath,
+  buildCredentialGroupConnectStartPath,
+} from '@/lib/credential-groups/connect-url'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
 import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
@@ -142,14 +145,17 @@ export default async function CredentialGroupConnectPage({
   switch (outcome.kind) {
     case 'ready_to_connect':
     case 'confirm_self_enrollment': {
-      const startQuery = new URLSearchParams({ provider, optionId: outcome.optionId })
-      if (requestHandle) startQuery.set('for', requestHandle)
-      if (returnTo) startQuery.set('return', returnTo)
       return (
         <ConnectConfirm
           integration={getCredentialGroupProviderService(outcome.provider).name}
           organizationName={outcome.organizationName}
-          action={`/api/credential-groups/connect/${encodeURIComponent(publicId)}?${startQuery}`}
+          action={buildCredentialGroupConnectStartPath({
+            publicId,
+            provider,
+            optionId: outcome.optionId,
+            requestHandle,
+            returnTo,
+          })}
           slackHref={slackHref}
         />
       )

@@ -17,8 +17,8 @@ import type { OutboxHandler } from '@/lib/core/outbox/service'
 import {
   CONNECTION_REQUEST_EMAIL_EVENT,
   type ConnectionRequestEmailPayload,
+  pendingWorkflowRequestCondition,
 } from '@/lib/credential-groups/connection-request-event'
-import { pendingWorkflowRequestCondition } from '@/lib/credential-groups/connection-requests'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress } from '@/lib/messaging/email/utils'
 

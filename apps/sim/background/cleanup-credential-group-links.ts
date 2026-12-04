@@ -21,11 +21,16 @@ const CREDENTIAL_GROUP_PRUNE_BATCH_SIZE = 1_000
 /** Batches per table per run; a larger backlog drains over the next runs. */
 const MAX_BATCHES_PER_TABLE = 5
 
+interface DrainResult {
+  deleted: number
+  failed: boolean
+}
+
 /**
  * Runs a bounded batch delete until one comes up short or the batch cap is reached. A failure is
  * logged and ends only this drain, so one table's trouble never stops the other's retention.
  */
-async function drain(table: string, deleteBatch: () => Promise<number>): Promise<number> {
+async function drain(table: string, deleteBatch: () => Promise<number>): Promise<DrainResult> {
   let deleted = 0
   try {
     for (let batch = 0; batch < MAX_BATCHES_PER_TABLE; batch += 1) {
@@ -33,14 +38,15 @@ async function drain(table: string, deleteBatch: () => Promise<number>): Promise
       deleted += count
       if (count < CREDENTIAL_GROUP_PRUNE_BATCH_SIZE) break
     }
+    return { deleted, failed: false }
   } catch (error) {
     logger.error('Credential group retention drain failed', {
       table,
       deleted,
       error: getErrorMessage(error),
     })
+    return { deleted, failed: true }
   }
-  return deleted
 }
 
 /**
@@ -48,17 +54,17 @@ async function drain(table: string, deleteBatch: () => Promise<number>): Promise
  * links that expired a day or more ago. A row exactly at either cutoff is deleted, matching how
  * {@link unexpiredLinkCondition} treats a link at its expiry. Emailed links are kept: once bound,
  * they outlive their expiry. Each batch takes its rows oldest first, skipping rows another run has
- * locked.
+ * locked. `failedTables` names each table whose drain failed after the other still ran.
  */
 export async function runCleanupCredentialGroupLinks(
   now = new Date()
-): Promise<{ connectionRequests: number; sessionLinks: number }> {
+): Promise<{ connectionRequests: number; sessionLinks: number; failedTables: string[] }> {
   const requestCutoff = new Date(now.getTime() - CONNECTION_REQUEST_RETENTION_MS)
   const linkCutoff = new Date(now.getTime() - EXPIRED_SESSION_LINK_RETENTION_MS)
   const request = credentialGroupConnectionRequest
   const link = credentialGroupEnrollmentLink
 
-  const connectionRequests = await drain('connection_requests', async () => {
+  const connectionRequestDrain = await drain('connection_requests', async () => {
     const removed = await cleanupDb
       .delete(request)
       .where(
@@ -77,7 +83,7 @@ export async function runCleanupCredentialGroupLinks(
     return removed.length
   })
 
-  const sessionLinks = await drain('session_links', async () => {
+  const sessionLinkDrain = await drain('session_links', async () => {
     const removed = await cleanupDb
       .delete(link)
       .where(
@@ -105,7 +111,13 @@ export async function runCleanupCredentialGroupLinks(
     return removed.length
   })
 
+  const connectionRequests = connectionRequestDrain.deleted
+  const sessionLinks = sessionLinkDrain.deleted
+  const failedTables = [
+    ...(connectionRequestDrain.failed ? ['connection_requests'] : []),
+    ...(sessionLinkDrain.failed ? ['session_links'] : []),
+  ]
   if (connectionRequests > 0 || sessionLinks > 0)
     logger.info('Pruned credential group connect history', { connectionRequests, sessionLinks })
-  return { connectionRequests, sessionLinks }
+  return { connectionRequests, sessionLinks, failedTables }
 }

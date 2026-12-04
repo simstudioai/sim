@@ -13,6 +13,7 @@ import {
 } from '@/lib/credential-groups/rate-limit'
 import { makeTimedStep } from '@/lib/mcp/oauth'
 import {
+  type CredentialGroupEnrollmentStartRefusal,
   createCredentialGroupEnrollmentRedirect,
   createNoStoreRedirect,
 } from '@/app/api/credential-groups/enrollment-redirect'
@@ -38,7 +39,7 @@ export const GET = withRouteHandler(
       ...(origin ? { origin } : {}),
       ...(returnTo ? { return: returnTo } : {}),
     }
-    const backToEnrollment = (oauth: string) =>
+    const backToEnrollment = (oauth: CredentialGroupEnrollmentStartRefusal) =>
       createCredentialGroupEnrollmentRedirect(token, { ...focus, oauth })
     const principal = await authenticateCredentialGroupEnrollment(token)
     if (!principal) {

@@ -27,6 +27,7 @@ import { buildCredentialGroupConnectPath } from '@/lib/credential-groups/connect
 import { CredentialGroupEnrollmentError } from '@/lib/credential-groups/enrollments'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import { CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES } from '@/lib/credential-groups/oauth-completion'
+import { CREDENTIAL_GROUP_LINK_OAUTH_ORIGINS } from '@/lib/credential-groups/oauth-intent'
 import { CredentialGroupProviderConfigurationError } from '@/lib/credential-groups/provider-adapter'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
@@ -257,8 +258,7 @@ export default async function CredentialGroupEnrollmentPage({
   if (!principal) return explainLinkProblem()
   const origin = getSearchParam(resolvedSearchParams, 'origin')
   const originIsSearch = origin === 'search'
-  const requestedOrigin =
-    origin === 'search' || origin === 'accounts' || origin === 'connect' ? origin : undefined
+  const requestedOrigin = CREDENTIAL_GROUP_LINK_OAUTH_ORIGINS.find((value) => value === origin)
   const requestedOptionId = resolvedSearchParams.optionId
   const requestedFocusOptionId =
     typeof requestedOptionId === 'string' && requestedOptionId.length <= 128
