@@ -202,32 +202,6 @@ describe('proxy indexing policy', () => {
   const robotsTag = (pathname: string) =>
     proxy(new NextRequest(`https://self-hosted.example${pathname}`)).headers.get('X-Robots-Tag')
 
-  it('keeps the marketing pages of a self-hosted deployment out of search results', () => {
-    setEnvFlags({ isHosted: false })
-    expect(robotsTag('/comparisons/n8n')).toBe('noindex, nofollow')
-    expect(robotsTag('/pricing')).toBe('noindex, nofollow')
-  })
-
-  it('keeps the marketing documents of a self-hosted deployment out of search results', () => {
-    setEnvFlags({ isHosted: false })
-    expect(robotsTag('/index.md')).toBe('noindex, nofollow')
-    expect(robotsTag('/llms.txt')).toBe('noindex, nofollow')
-    expect(robotsTag('/llms-full.txt')).toBe('noindex, nofollow')
-    expect(robotsTag('/changelog.xml')).toBe('noindex, nofollow')
-    expect(robotsTag('/library.md/some-article')).toBe('noindex, nofollow')
-  })
-
-  it('leaves the marketing pages and documents of the hosted deployment indexable', () => {
-    setEnvFlags({ isHosted: true })
-    expect(robotsTag('/comparisons/n8n')).toBeNull()
-    expect(robotsTag('/pricing')).toBeNull()
-    expect(robotsTag('/index.md')).toBeNull()
-    expect(robotsTag('/llms.txt')).toBeNull()
-    expect(robotsTag('/llms-full.txt')).toBeNull()
-    expect(robotsTag('/changelog.xml')).toBeNull()
-    expect(robotsTag('/library.md/some-article')).toBeNull()
-  })
-
   it.each([
     '/login',
     '/signup',
@@ -266,14 +240,6 @@ describe('proxy matcher', () => {
     expect(matches('/api/v2/workspaces/ws-1/source/plan')).toBe(false)
   })
 
-  it('runs for the marketing documents, so the indexing policy reaches them', () => {
-    expect(matches('/index.md')).toBe(true)
-    expect(matches('/llms.txt')).toBe(true)
-    expect(matches('/llms-full.txt')).toBe(true)
-    expect(matches('/changelog.xml')).toBe(true)
-    expect(matches('/library.md/some-article')).toBe(true)
-  })
-
   it('still runs for every other API route', () => {
     expect(matches('/api/desktop/tool/claim')).toBe(true)
     expect(matches('/api/desktop/tool/import/other')).toBe(true)
@@ -309,5 +275,46 @@ describe('signed-in login with an OAuth authorize callback', () => {
       signedInLogin('/api/auth/oauth2/authorize?providerId=google-email&workspaceId=workspace-1')
     )
     expect(response.headers.get('location')).toBe('https://app.sim.test/home')
+  })
+})
+
+describe('root path routing', () => {
+  afterEach(resetEnvFlagsMock)
+
+  const SESSION_COOKIE = 'better-auth.session_token=session-token.signature'
+  const root = (search = '', cookie?: string) =>
+    proxy(
+      new NextRequest(`https://app.sim.test/${search}`, {
+        headers: cookie ? { cookie } : undefined,
+      })
+    )
+
+  it('sends a session cookie hint to the session-validating app entry, uncached', () => {
+    for (const isHosted of [false, true]) {
+      setEnvFlags({ isHosted })
+      const response = root('', SESSION_COOKIE)
+      expect(response.headers.get('location')).toBe('https://app.sim.test/home')
+      expect(response.headers.get('cache-control')).toBe('private, no-store')
+      expect(response.headers.get('vary')).toBe('Cookie')
+    }
+  })
+
+  it('sends an anonymous self-hosted visitor to sign-in, with or without ?home', () => {
+    setEnvFlags({ isHosted: false })
+    for (const search of ['', '?home']) {
+      const response = root(search)
+      expect(response.headers.get('location')).toBe('https://app.sim.test/login')
+      expect(response.headers.get('cache-control')).toBe('private, no-store')
+    }
+  })
+
+  it('lets an anonymous hosted visitor reach the homepage route', () => {
+    setEnvFlags({ isHosted: true })
+    expect(root().headers.get('location')).toBeNull()
+  })
+
+  it('lets a signed-in hosted visitor open the homepage with ?home', () => {
+    setEnvFlags({ isHosted: true })
+    expect(root('?home', SESSION_COOKIE).headers.get('location')).toBeNull()
   })
 })

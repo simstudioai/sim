@@ -1,4 +1,3 @@
-import { CHANGELOG_MEDIA_ORIGIN } from '../../changelog/media'
 import { CONSENT_BACKEND_URL } from '../../consent/constants'
 import { env, envBoolean, getEnv } from '../config/env'
 import { isDev, isHosted, isReactGrabEnabled } from '../config/env-flags'
@@ -97,8 +96,6 @@ const STATIC_SCRIPT_SRC = [
   'https://*.google.com',
   'https://apis.google.com',
   'https://challenges.cloudflare.com',
-  // Cal.com booking embed (landing /demo) — embed.js is served from app.cal.com
-  'https://app.cal.com',
   ...(isReactGrabEnabled ? ['https://unpkg.com'] : []),
   ...(isHosted
     ? [
@@ -109,9 +106,6 @@ const STATIC_SCRIPT_SRC = [
         'https://www.googleadservices.com',
         'https://googleads.g.doubleclick.net',
         'https://analytics.ahrefs.com',
-        // X (Twitter) conversion pixel (landing pages) — the base code injects
-        // uwt.js as a <script> tag from static.ads-twitter.com
-        'https://static.ads-twitter.com',
       ]
     : []),
 ] as const
@@ -120,7 +114,6 @@ const STATIC_IMG_SRC = ["'self'", 'data:', 'blob:', 'https:'] as const
 
 const STATIC_CONNECT_SRC = [
   "'self'",
-  CHANGELOG_MEDIA_ORIGIN,
   'https://api.browser-use.com',
   'https://api.elevenlabs.io',
   'wss://api.elevenlabs.io',
@@ -136,9 +129,6 @@ const STATIC_CONNECT_SRC = [
   'https://github.com/*',
   'https://status.sim.ai',
   'https://challenges.cloudflare.com',
-  // Cal.com booking embed (landing /demo) — embed XHR/availability calls
-  'https://app.cal.com',
-  'https://cal.com',
   ...(isReactGrabEnabled ? ['https://www.react-grab.com'] : []),
   ...(isDev ? ['ws://localhost:4722'] : []),
   ...(isHosted
@@ -155,10 +145,6 @@ const STATIC_CONNECT_SRC = [
         'https://*.g.doubleclick.net',
         // Google Ads conversion tag — conversion beacons
         'https://www.googleadservices.com',
-        // X (Twitter) conversion pixel — uwt.js sends conversion beacons here
-        // via fetch/sendBeacon. The t.co image-pixel fallback is already
-        // covered by the `https:` wildcard in img-src.
-        'https://analytics.twitter.com',
       ]
     : []),
 ] as const
@@ -167,9 +153,6 @@ const STATIC_FRAME_SRC = [
   "'self'",
   'blob:',
   'https://challenges.cloudflare.com',
-  // Cal.com booking embed (landing /demo) — the booking iframe
-  'https://app.cal.com',
-  'https://cal.com',
   'https://drive.google.com',
   'https://docs.google.com',
   'https://*.google.com',
@@ -210,7 +193,7 @@ const buildTimeCSPDirectives: CSPDirectives = {
 
   'img-src': [...STATIC_IMG_SRC],
 
-  'media-src': ["'self'", 'blob:', CHANGELOG_MEDIA_ORIGIN],
+  'media-src': ["'self'", 'blob:'],
   'worker-src': ["'self'", 'blob:'],
   'font-src': ["'self'", 'https://fonts.gstatic.com'],
 

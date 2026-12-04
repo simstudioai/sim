@@ -1,19 +1,37 @@
 import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
 
 /**
- * Docs integration pages are keyed by block type without its version suffix (`gmail_v2` →
- * `/integrations/gmail`), while landing pages use the hyphenated catalog slug, and the two differ
- * in more than spelling (`microsoft_ad` documents the `azure-ad` integration). Maps each docs slug
- * to its landing slug, so docs and landing links never guess one from the other.
+ * Slugs the previous website's integration pages once had, each with the catalog slug that
+ * replaced it when the block's display name was fixed. They stay indexed and linked, so each
+ * keeps its own redirect.
  */
-export const LANDING_SLUG_BY_DOCS_SLUG: ReadonlyMap<string, string> = new Map(
-  INTEGRATION_METADATA.map((integration) => [
-    integration.type.replace(/_v\d+$/, ''),
-    integration.slug,
-  ])
-)
+const RETIRED_INTEGRATION_SLUGS: Readonly<Record<string, string>> = {
+  incidentio: 'incident-io',
+  'sap-s-4hana': 'sap-s4hana',
+  calcom: 'cal-com',
+}
 
-/** Every landing integration slug, i.e. every `/integrations/<slug>` page on the landing site. */
-export const LANDING_INTEGRATION_SLUGS: ReadonlySet<string> = new Set(
-  INTEGRATION_METADATA.map((integration) => integration.slug)
-)
+/**
+ * Every `/integrations/<slug>` address the previous website answered, mapped to the docs page that
+ * now documents it, as a path under the docs origin (`/integrations/gmail`).
+ *
+ * Docs pages are keyed by block type without its version suffix (`gmail_v2` → `gmail`), while the
+ * website used the hyphenated catalog slug, and the two differ in more than spelling
+ * (`microsoft_ad` documents the `azure-ad` integration). Both spellings reach the page: the catalog
+ * slug from the website's own links, the docs slug from hand-written and search-indexed links.
+ */
+export const INTEGRATION_DOCS_PATHS: ReadonlyMap<string, string> = (() => {
+  const paths = new Map<string, string>()
+  for (const integration of INTEGRATION_METADATA) {
+    paths.set(integration.slug, `/integrations/${integration.type.replace(/_v\d+$/, '')}`)
+  }
+  for (const integration of INTEGRATION_METADATA) {
+    const docsSlug = integration.type.replace(/_v\d+$/, '')
+    if (!paths.has(docsSlug)) paths.set(docsSlug, `/integrations/${docsSlug}`)
+  }
+  for (const [retired, current] of Object.entries(RETIRED_INTEGRATION_SLUGS)) {
+    const docsPath = paths.get(current)
+    if (docsPath && !paths.has(retired)) paths.set(retired, docsPath)
+  }
+  return paths
+})()

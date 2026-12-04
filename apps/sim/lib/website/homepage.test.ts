@@ -1,0 +1,186 @@
+/**
+ * The homepage fetch against a real loopback HTTP server: nothing between the helper and the
+ * socket is mocked, so each refusal is the one a misbehaving website would trigger.
+ */
+import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  fetchWebsiteHomepage,
+  HOMEPAGE_DEFAULT_CSP,
+  type HomepageFetchLimits,
+} from '@/lib/website/homepage'
+
+const PAGE = '<!doctype html><title>Sim</title><h1>Agents for the work that runs itself</h1>'
+const LIMITS: HomepageFetchLimits = { timeoutMs: 300, maxBytes: 64 * 1024 }
+
+interface Upstream {
+  origin: string
+  requests: { url: string; headers: IncomingHttpHeaders }[]
+}
+
+const closers: (() => Promise<void>)[] = []
+
+async function startUpstream(respond: (response: ServerResponse) => void): Promise<Upstream> {
+  const requests: Upstream['requests'] = []
+  const server = createServer((request, response) => {
+    requests.push({ url: request.url ?? '', headers: request.headers })
+    respond(response)
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  closers.push(
+    () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections()
+        server.close(() => resolve())
+      })
+  )
+  return { origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, requests }
+}
+
+function html(response: ServerResponse, headers: Record<string, string> = {}) {
+  response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...headers })
+  response.end(PAGE)
+}
+
+beforeAll(() => {
+  // The unit setup stubs `fetch`; these tests use the real one against loopback servers.
+  vi.unstubAllGlobals()
+})
+
+afterEach(async () => {
+  await Promise.all(closers.splice(0).map((close) => close()))
+})
+
+describe('fetchWebsiteHomepage', () => {
+  it('returns the page and the website policy, requesting only the root with no visitor data', async () => {
+    const policy = "default-src 'none'; script-src 'self'"
+    const upstream = await startUpstream((response) =>
+      html(response, { 'Content-Security-Policy': policy })
+    )
+
+    const result = await fetchWebsiteHomepage(upstream.origin, LIMITS)
+
+    expect(result).toEqual({ ok: true, html: Buffer.from(PAGE), contentSecurityPolicy: policy })
+    expect(upstream.requests).toHaveLength(1)
+    expect(upstream.requests[0].url).toBe('/')
+    for (const header of ['cookie', 'authorization', 'x-forwarded-for', 'x-forwarded-host']) {
+      expect(upstream.requests[0].headers[header]).toBeUndefined()
+    }
+  })
+
+  it('applies the default page policy when the website sends none', async () => {
+    const upstream = await startUpstream((response) => html(response))
+    const result = await fetchWebsiteHomepage(upstream.origin, LIMITS)
+    expect(result).toMatchObject({ ok: true, contentSecurityPolicy: HOMEPAGE_DEFAULT_CSP })
+  })
+
+  it('refuses a website that is slow to answer', async () => {
+    const upstream = await startUpstream(() => {})
+    expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
+      ok: false,
+      reason: 'timeout',
+    })
+  })
+
+  it('refuses a body that stalls after the headers', async () => {
+    const upstream = await startUpstream((response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html' })
+      response.write('<!doctype html><title>Sim</title>')
+    })
+    expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
+      ok: false,
+      reason: 'timeout',
+    })
+  })
+
+  it('refuses an oversized page whether or not it declares its length', async () => {
+    const body = 'x'.repeat(LIMITS.maxBytes + 1)
+    const declared = await startUpstream((response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html', 'Content-Length': body.length })
+      response.end(body)
+    })
+    const chunked = await startUpstream((response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html' })
+      response.write(body.slice(0, LIMITS.maxBytes))
+      response.end(body.slice(LIMITS.maxBytes))
+    })
+    for (const upstream of [declared, chunked]) {
+      expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
+        ok: false,
+        reason: 'too_large',
+      })
+    }
+  })
+
+  it('refuses a response that is not HTML', async () => {
+    const upstream = await startUpstream((response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' })
+      response.end('{"html":false}')
+    })
+    expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
+      ok: false,
+      reason: 'not_html',
+    })
+  })
+
+  it('refuses a redirect without following it', async () => {
+    const upstream = await startUpstream((response) => {
+      response.writeHead(302, { Location: '/elsewhere' })
+      response.end()
+    })
+    expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
+      ok: false,
+      reason: 'redirect',
+    })
+    expect(upstream.requests.map((request) => request.url)).toEqual(['/'])
+  })
+
+  it('refuses a page that sets a cookie', async () => {
+    const upstream = await startUpstream((response) =>
+      html(response, { 'Set-Cookie': 'session=planted; Path=/' })
+    )
+    expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
+      ok: false,
+      reason: 'sets_cookie',
+    })
+  })
+
+  it('refuses an error status', async () => {
+    const upstream = await startUpstream((response) => {
+      response.writeHead(500, { 'Content-Type': 'text/html' })
+      response.end('<p>upstream failure</p>')
+    })
+    expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
+      ok: false,
+      reason: 'bad_status',
+    })
+  })
+
+  it('refuses an origin with a path, query, credentials or another scheme, without a request', async () => {
+    const upstream = await startUpstream((response) => html(response))
+    const { host } = new URL(upstream.origin)
+    for (const origin of [
+      `${upstream.origin}/landing`,
+      `${upstream.origin}/?preview=1`,
+      `http://user:secret@${host}`,
+      `ftp://${host}`,
+      'not a url',
+    ]) {
+      expect(await fetchWebsiteHomepage(origin, LIMITS)).toEqual({
+        ok: false,
+        reason: 'invalid_origin',
+      })
+    }
+    expect(upstream.requests).toHaveLength(0)
+  })
+
+  it('reports an origin nothing listens on as unreachable', async () => {
+    const upstream = await startUpstream((response) => html(response))
+    await Promise.all(closers.splice(0).map((close) => close()))
+    expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
+      ok: false,
+      reason: 'unreachable',
+    })
+  })
+})

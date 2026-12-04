@@ -1017,9 +1017,9 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
  * has a corresponding entry in `packages/deployment-config/src/integrations.json`. Blocks
  * absent from the catalog (core blocks like `agent`/`api`, superseded base
  * versions, and hidden tools) carry no meta because the only consumers are
- * integration surfaces: `getTemplatesForBlock` (the two integration detail
- * pages) and `getAllBlockMeta()` → `POPULAR_WORKFLOWS` (landing integrations
- * index). The toolbar and search modal read block *configs*, not metas.
+ * integration surfaces: `getTemplatesForBlock` (the integration detail pages)
+ * and `getAllBlockMeta()` (suggested actions). The toolbar and search modal
+ * read block *configs*, not metas.
  */
 export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   affinity: AffinityBlockMeta,

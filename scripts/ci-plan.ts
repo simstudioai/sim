@@ -25,8 +25,6 @@ interface QueryResult {
 }
 /** These audit-only inputs belong to lint and test:scripts, rather than application runtime. */
 const ROOT_AUDIT_INPUTS = new Set([
-  'scripts/check-library-content.ts',
-  'scripts/check-library-content.test.ts',
   'scripts/check-utils-enforcement.ts',
   'scripts/check-utils-enforcement.test.ts',
 ])

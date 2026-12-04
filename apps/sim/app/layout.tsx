@@ -48,7 +48,7 @@ const SUMMARY_SHORT = `Sim is the open-source AI workspace where teams build, de
 /**
  * Root metadata every route inherits. Deliberately sets no `alternates.canonical`
  * or `openGraph.url`: a fixed value would make each page claim the home page as
- * its canonical. Landing pages emit their own canonical URLs.
+ * its canonical.
  */
 export const metadata: Metadata = {
   title: {
