@@ -1662,6 +1662,17 @@ cronjobs:
       successfulJobsHistoryLimit: 3
       failedJobsHistoryLimit: 1
 
+    # Deletes the Credential Group connect flow's short-lived rows: the workflow connection
+    # request log past the daily cap's window, and session links a day past expiry.
+    cleanupCredentialGroupLinks:
+      enabled: true
+      name: cleanup-credential-group-links
+      schedule: "20 * * * *"
+      path: "/api/cron/cleanup-credential-group-links"
+      concurrencyPolicy: Forbid
+      successfulJobsHistoryLimit: 3
+      failedJobsHistoryLimit: 1
+
     # Deletes organization adoption history past its retention (daily member activity and
     # Search MCP call metadata after 400 days).
     cleanupActivityHistory:

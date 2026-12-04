@@ -9,6 +9,7 @@ import {
   CHAT_INLINE_IMAGE_CLEANUP_EVENT,
 } from '@/lib/cleanup/chat-backend-cleanup-event'
 import { getRedisClient } from '@/lib/core/config/redis'
+import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
 import {
   EMBEDDING_CHECKPOINT_CLEANUP_EVENT,
   OCR_CHECKPOINT_CLEANUP_OUTBOX_EVENT,
@@ -58,6 +59,7 @@ const PRUNABLE_OUTBOX_EVENT_TYPES = [
   MEMORY_CLEANUP_EVENT,
   CHAT_BACKEND_CLEANUP_EVENT,
   CHAT_INLINE_IMAGE_CLEANUP_EVENT,
+  CONNECTION_REQUEST_EMAIL_EVENT,
 ] as const
 
 /**

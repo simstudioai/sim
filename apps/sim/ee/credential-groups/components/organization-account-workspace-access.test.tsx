@@ -34,6 +34,7 @@ vi.mock('@sim/emcn', () => ({
     </button>
   ),
   ChipTag: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  Skeleton: () => <div />,
   toast: { error: hoisted.toastError, success: hoisted.toastSuccess },
 }))
 vi.mock('@sim/emcn/icons', () => emcnIconsMock)

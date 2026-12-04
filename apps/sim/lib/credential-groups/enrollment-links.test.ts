@@ -8,16 +8,16 @@ describe('credential group OAuth start links', () => {
     const optionId = 'option/with ?+%'
     const url = new URL(
       createCredentialGroupOAuthStartUrl({
-        invitationLink: `${origin}/credential-groups/enroll/${encodeURIComponent(token)}?optionId=old&returnTo=accounts#old`,
+        invitationLink: `${origin}/credential-groups/enroll/${encodeURIComponent(token)}?optionId=old&origin=accounts#old`,
         optionId,
-        returnTo: 'search',
+        origin: 'search',
       })
     )
     expect(url.origin).toBe(origin)
     expect(url.pathname).toBe(
       `/api/credential-groups/enroll/${encodeURIComponent(token)}/oauth/${encodeURIComponent(optionId)}`
     )
-    expect(url.search).toBe('?returnTo=search')
+    expect(url.search).toBe('?origin=search')
     expect(url.hash).toBe('')
   })
 
@@ -28,7 +28,7 @@ describe('credential group OAuth start links', () => {
         createCredentialGroupOAuthStartUrl({
           invitationLink: `https://sim.test${path}`,
           optionId: 'option-1',
-          returnTo: 'search',
+          origin: 'search',
         })
       ).toThrow('Invalid credential group enrollment link')
     }

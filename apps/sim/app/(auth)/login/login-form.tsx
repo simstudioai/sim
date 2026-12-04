@@ -13,7 +13,11 @@ import { client } from '@/lib/auth/client'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
-import { DEFAULT_POST_AUTH_ROUTE, POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(auth)/auth-redirect'
+import {
+  DEFAULT_POST_AUTH_ROUTE,
+  isCredentialGroupConnectCallback,
+  POST_AUTH_REDIRECT_STORAGE_KEY,
+} from '@/app/(auth)/auth-redirect'
 import {
   AuthDivider,
   AuthEmailInput,
@@ -118,6 +122,10 @@ export default function LoginPage({
     logger.warn('Invalid callback URL detected and blocked:', { url: callbackUrlParam })
   }
   const callbackUrl = isValidCallbackUrl ? callbackUrlParam! : DEFAULT_POST_AUTH_ROUTE
+  /** Invitees connecting accounts mostly arrive from a link; Google and Microsoft come first. */
+  const connectFlow =
+    isValidCallbackUrl &&
+    isCredentialGroupConnectCallback(callbackUrl, new URL(getBaseUrl()).origin)
 
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false)
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState('')
@@ -381,6 +389,18 @@ export default function LoginPage({
   const passwordFieldErrors = showValidationError && passwordErrors.length > 0 ? passwordErrors : []
   const canSubmit = email.trim().length > 0 && password.length > 0
 
+  const socialButtons = (
+    <SocialLoginButtons
+      view='login'
+      googleAvailable={googleAvailable}
+      githubAvailable={githubAvailable}
+      microsoftAvailable={microsoftAvailable}
+      callbackURL={callbackUrl}
+      ssoEnabled={ssoEnabled && !hasOnlySSO}
+      disabled={isLoading}
+    />
+  )
+
   if (!emailPasswordEnabled && !ssoEnabled && !hasSocial)
     return (
       <AuthHeader
@@ -443,7 +463,18 @@ export default function LoginPage({
   return (
     <>
       <div className='au:space-y-[var(--auth-group-gap)]'>
-        <AuthHeader title='Sign in' description='Welcome back to Sim.' />
+        {connectFlow ? (
+          <AuthHeader title='Sign in to connect your account' />
+        ) : (
+          <AuthHeader title='Sign in' description='Welcome back to Sim.' />
+        )}
+
+        {connectFlow && showBottomSection && socialButtons}
+        {connectFlow && showDivider && (
+          <AuthDivider
+            label={emailPasswordEnabled ? 'Or sign in with email' : 'Or continue with'}
+          />
+        )}
 
         {showTopSSO && (
           <SSOLoginButton callbackURL={callbackUrl} variant='primary' disabled={isLoading} />
@@ -514,19 +545,9 @@ export default function LoginPage({
           </form>
         )}
 
-        {showDivider && <AuthDivider label='Or continue with' />}
+        {!connectFlow && showDivider && <AuthDivider label='Or continue with' />}
 
-        {showBottomSection && (
-          <SocialLoginButtons
-            view='login'
-            googleAvailable={googleAvailable}
-            githubAvailable={githubAvailable}
-            microsoftAvailable={microsoftAvailable}
-            callbackURL={callbackUrl}
-            ssoEnabled={ssoEnabled && !hasOnlySSO}
-            disabled={isLoading}
-          />
-        )}
+        {!connectFlow && showBottomSection && socialButtons}
 
         <AuthLegalFooter action='signing in' />
       </div>

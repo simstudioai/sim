@@ -267,7 +267,7 @@ async function authorizeReader(attempt: GitHubSetupAttempt) {
   const url = await startCredentialGroupOAuth(context, token, {
     completionRedirect: true,
     completionId: attempt.setupId,
-    returnTo: 'github-installation',
+    origin: 'github-installation',
     connectionIntent: existing
       ? { kind: 'reconnect', credentialId: existing.id }
       : { kind: 'create' },
@@ -494,7 +494,7 @@ export const completeGitHubSetupReaderOAuth = defineAuthorizedKnowledgeUseCase({
     const { attempt } = input
     if (
       attempt.provider !== 'github-repositories' ||
-      attempt.returnTo !== 'github-installation' ||
+      attempt.origin !== 'github-installation' ||
       !attempt.organizationId ||
       !attempt.completionId ||
       attempt.userId !== principal.userId

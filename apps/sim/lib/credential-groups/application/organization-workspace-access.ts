@@ -13,6 +13,8 @@ import { requireResourcePolicy } from '@/lib/resource-policies/repository'
 
 export interface OrganizationAccountsWorkspaceContext extends CredentialGroupApplicationContext {
   organizationId: string
+  /** The group's public identity, for secret-free connect links. */
+  publicId: string
   workspaceAccessPolicy?: OrganizationAccountAccessPolicy
 }
 
