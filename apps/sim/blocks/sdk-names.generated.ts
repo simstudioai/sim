@@ -492,6 +492,7 @@ const BLOCKS: Record<string, string> = {
   vision: '{"namespace":"legacy.vision"}',
   vision_v2: '{"namespace":"legacy.visionV2"}',
   wait: '{"namespace":"wait"}',
+  watchlog: '{"namespace":"watchlog","methods":{"check_product":"checkPriceNow","get_price_history":"getPriceHistory","get_product":"getTrackedProduct","list_products":"listTrackedProducts","search_products":"searchProducts","track_product":"trackProduct","untrack_product":"stopTracking","update_product":"updateTrackedProduct"}}',
   wealthbox: '{"namespace":"wealthbox","methods":{"read_contact":"readContact","read_note":"readNote","read_task":"readTask","write_contact":"writeContact","write_note":"writeNote","write_task":"writeTask"},"paramAliases":{"action":{"oauthCredential":"credential"}}}',
   webflow: '{"namespace":"webflow","methods":{"create":"createItem","delete":"deleteItem","get":"getItem","list":"listItems","update":"updateItem"},"triggers":{"webflow_collection_item_changed":"collectionItemChanged","webflow_collection_item_created":"collectionItemCreated","webflow_collection_item_deleted":"collectionItemDeleted","webflow_form_submission":"formSubmission"},"paramAliases":{"action":{"oauthCredential":"credential"},"trigger":{"oauthCredential":"credential"}}}',
   webhook_request: '{"namespace":"webhookRequest"}',

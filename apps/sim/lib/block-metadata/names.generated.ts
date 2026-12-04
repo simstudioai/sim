@@ -312,6 +312,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   vision: 'Vision (Legacy)',
   vision_v2: 'Vision',
   wait: 'Wait',
+  watchlog: 'Watchlog',
   wealthbox: 'Wealthbox',
   webflow: 'Webflow',
   webhook_request: 'Webhook',

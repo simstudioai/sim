@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02",
+  "updatedAt": "2026-12-04",
   "integrations": [
     {
       "type": "onepassword",
@@ -30610,6 +30610,58 @@
       "integrationType": "devops",
       "tags": ["cloud", "ci-cd"],
       "updatedAt": "2026-11-10"
+    },
+    {
+      "type": "watchlog",
+      "slug": "watchlog",
+      "name": "Watchlog",
+      "description": "Track watch prices by reference with history and price alerts",
+      "longDescription": "Search watches and read the price history of any reference number, optionally narrowed to a condition and sellers' region, or of a single listing, then keep a watchlist checked on a schedule: track a watch with a target price, list and read tracked watches with their lowest, highest and first price, change alerts and check intervals, check a price now or stop tracking.",
+      "bgColor": "#0e3b2e",
+      "iconName": "WatchlogIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/watchlog",
+      "operations": [
+        {
+          "name": "Search Products",
+          "description": "Search watches by brand, model or reference and get matching models and listings with their reference number and lowest asking price."
+        },
+        {
+          "name": "Get Price History",
+          "description": "Get every price read for a watch over a period, oldest first, with its lowest, highest and average price. The product does not have to be tracked."
+        },
+        {
+          "name": "Track Product",
+          "description": "Add a watch to the Watchlog watchlist, checked on a schedule, with an optional target price for email alerts."
+        },
+        {
+          "name": "List Tracked Products",
+          "description": "List the products on the Watchlog watchlist with their latest, lowest and highest price, optionally narrowed to a watchlist filter."
+        },
+        {
+          "name": "Get Tracked Product",
+          "description": "Get a tracked watch with its latest price, alert settings and price history."
+        },
+        {
+          "name": "Update Tracked Product",
+          "description": "Change a tracked product's target price, check interval, drop alerts, or pause and resume its checks."
+        },
+        {
+          "name": "Check Price Now",
+          "description": "Check a tracked product's price right away (1 credit, at most once per 5 minutes)."
+        },
+        {
+          "name": "Stop Tracking",
+          "description": "Remove a product from the Watchlog watchlist."
+        }
+      ],
+      "operationCount": 8,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "api-key",
+      "category": "tools",
+      "integrationType": "commerce",
+      "tags": ["monitoring", "web-scraping", "data-analytics"],
+      "updatedAt": "2026-12-04"
     },
     {
       "type": "wealthbox",

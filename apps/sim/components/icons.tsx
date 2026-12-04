@@ -10549,3 +10549,23 @@ export function PlaneIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
+
+/** Watchlog logo, as used by the Watchlog block. */
+export function WatchlogIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg' {...props}>
+      <title>Watchlog</title>
+      <rect width='32' height='32' rx='8' fill='#0e3b2e' />
+      <circle cx='15.2' cy='16' r='8.6' fill='none' stroke='#d4af5a' strokeWidth='2.4' />
+      <rect x='24.6' y='14.4' width='2.6' height='3.2' rx='1' fill='#d4af5a' />
+      <path
+        d='M12.2 13.6 15.2 16l4.4-4'
+        fill='none'
+        stroke='#d4af5a'
+        strokeWidth='2.2'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      />
+    </svg>
+  )
+}
