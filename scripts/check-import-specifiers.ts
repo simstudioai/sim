@@ -9,7 +9,10 @@
  *
  * Running real resolution rather than matching that one mistake covers the whole
  * "Module not found" class: bad extensions, typo'd paths, stale importers of moved files,
- * dead `@/` aliases, and `@sim/*` subpaths a package does not export.
+ * dead `@/` aliases, and `@sim/*` subpaths a package does not export. That last case is also how
+ * a package keeps its internals private: `@sim/emcn` exports its barrel, `./icons`,
+ * `./syntax-theme` and the code stylesheet, and no wildcard, so a deep component import fails
+ * here (`.claude/rules/sim-styling.md`: never deep-import other component subpaths).
  *
  * Skipped: bare npm specifiers (node_modules' business, and flaky on install state),
  * type-only imports (erased before resolution), and tests, `vitest.config.ts`, plus
@@ -263,7 +266,7 @@ function resolveSpecifier(spec: string, importer: string): Outcome | null {
       return probe(exact) ? { ok: true } : { ok: false, reason: `${key} points at a missing file` }
     }
 
-    // Wildcard subpaths, e.g. `"./*": "./src/*"` on @sim/emcn.
+    // Wildcard subpaths, e.g. `"./*": "./src/*"`.
     for (const [pattern, target] of exports) {
       const star = pattern.indexOf('*')
       if (star === -1) continue
@@ -277,7 +280,11 @@ function resolveSpecifier(spec: string, importer: string): Outcome | null {
       return { ok: false, reason: `${pkg}'s '${pattern}' export has no file for '${key}'` }
     }
 
-    return { ok: false, reason: `${pkg} does not export '${key}'` }
+    const exported = [...exports.keys()].map((subpath) => `'${pkg}${subpath.slice(1)}'`)
+    return {
+      ok: false,
+      reason: `${pkg} does not export '${key}'; import from ${exported.join(', ')}`,
+    }
   }
 
   return null // bare npm specifier — not ours to verify
