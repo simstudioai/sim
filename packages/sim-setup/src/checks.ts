@@ -839,9 +839,34 @@ function hostOllamaUrls(ollamaUrl: string, compose: boolean): string[] {
   }
 }
 
+/**
+ * The Compose service a compose install's `OLLAMA_URL` names, such as `ollama`
+ * from the bundled overlay. A single-label host other than `localhost` resolves
+ * only on the Compose network, so the host cannot probe it.
+ */
+function composeServiceHost(ollamaUrl: string, compose: boolean): string | null {
+  if (!compose) return null
+  try {
+    const { hostname } = new URL(ollamaUrl)
+    return /^[a-z0-9_-]+$/i.test(hostname) && !isLoopbackHostname(hostname) ? hostname : null
+  } catch {
+    return null
+  }
+}
+
 async function checkOllama(sim: EnvFile, compose: boolean): Promise<Finding[]> {
   const ollamaUrl = sim.vars.get('OLLAMA_URL')
   if (!ollamaUrl) return []
+  const service = composeServiceHost(ollamaUrl, compose)
+  if (service) {
+    return [
+      {
+        group: 'live',
+        status: 'skip',
+        message: `ollama: OLLAMA_URL names the Compose service "${service}", reachable only inside the stack`,
+      },
+    ]
+  }
   let reachable = false
   for (const probeUrl of hostOllamaUrls(ollamaUrl, compose)) {
     if (await httpHealth(`${probeUrl.replace(/\/$/, '')}/api/tags`)) {

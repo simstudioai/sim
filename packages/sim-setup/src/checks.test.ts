@@ -197,6 +197,18 @@ describe("doctor probing a Compose install's host Ollama", () => {
     expect(await ollamaFinding()).toMatchObject({ status: 'pass' })
   })
 
+  it('does not probe a Compose-internal Ollama service from the host', async () => {
+    mockHttpHealth.mockImplementation(async () => false)
+    const ctx = { ...rootContext({ OLLAMA_URL: 'http://ollama:11434' }), live: true }
+
+    const findings = await runChecks(ctx, ['live'])
+
+    expect(findings.find((finding) => finding.message.includes('ollama'))).toMatchObject({
+      status: 'skip',
+    })
+    expect(mockHttpHealth).not.toHaveBeenCalledWith('http://ollama:11434/api/tags')
+  })
+
   it('warns when Ollama answers on neither loopback nor the bridge', async () => {
     mockHttpHealth.mockImplementation(async () => false)
 
