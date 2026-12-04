@@ -14,9 +14,11 @@
  * names nothing else uses are also matched in source, since tsc accepts them on an `any` receiver.
  *
  * Biome's noRestrictedImports covers the import-based bans it lists — today `nanoid` and
- * `uuid`. It does NOT cover named crypto imports; `import { randomBytes } from 'node:crypto'`
- * passes both gates, and deliberately so, since server code building cipher IVs and tokens
- * wants node's crypto rather than the cross-context wrapper in `@sim/utils/random`.
+ * `uuid`. It does NOT cover named crypto imports, so this script bans the one that replaces an
+ * id helper: `import { randomUUID } from 'node:crypto'` (or `'crypto'`) is the same call as
+ * `crypto.randomUUID()` under another name. `import { randomBytes } from 'node:crypto'` stays
+ * allowed, deliberately, since server code building cipher IVs and tokens wants node's crypto
+ * rather than the cross-context wrapper in `@sim/utils/random`.
  *
  * Patterns are matched against the whole file, not line by line: every idiom banned here is a
  * multi-token expression that the formatter wraps at 100 columns, and a line-scoped scan sees
@@ -94,6 +96,12 @@ const BANNED_PATTERNS: Array<{
   {
     pattern: /\bcrypto\.randomUUID\s*\(/g,
     description: 'crypto.randomUUID()',
+    suggestion: 'generateId() or generateShortId() from @sim/utils/id',
+    replacesHelper: true,
+  },
+  {
+    pattern: /\bimport\s*\{[^}]*\brandomUUID\b[^}]*\}\s*from\s*['"](?:node:)?crypto['"]/g,
+    description: "import { randomUUID } from 'node:crypto'",
     suggestion: 'generateId() or generateShortId() from @sim/utils/id',
     replacesHelper: true,
   },

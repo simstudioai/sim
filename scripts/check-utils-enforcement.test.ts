@@ -27,6 +27,28 @@ describe('helper-source exemptions', () => {
   })
 })
 
+describe('randomUUID imports', () => {
+  it('rejects a named randomUUID import from either crypto specifier, also wrapped or renamed', () => {
+    const source = [
+      "import { randomUUID } from 'node:crypto'",
+      'import { createHash, randomUUID as uuid } from "crypto"',
+      'import {',
+      '  randomBytes,',
+      '  randomUUID,',
+      "} from 'node:crypto'",
+    ].join('\n')
+    expect(descriptions('apps/sim/lib/example.ts', source)).toHaveLength(3)
+  })
+
+  it('leaves other crypto imports and other modules exporting the name alone', () => {
+    const source = [
+      "import { randomBytes } from 'node:crypto'",
+      "import { randomUUID } from '@/lib/testing/ids'",
+    ].join('\n')
+    expect(descriptions('apps/sim/lib/example.ts', source)).toEqual([])
+  })
+})
+
 describe('record coercion', () => {
   it('rejects the inline forms of toRecord and toRecordOrNull, including wrapped ones', () => {
     const source = [
