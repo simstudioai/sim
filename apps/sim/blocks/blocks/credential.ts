@@ -255,7 +255,7 @@ export const CredentialBlock: BlockConfig = {
     connectUrl: {
       type: 'string',
       description:
-        'Link the person opens to sign in and connect this integration. Safe to share; it carries no secret.',
+        'Link for this one person to sign in and connect the integration. It carries no secret; anyone with a different email who opens it is told so.',
       condition: { field: 'operation', value: CONNECTION_OPERATIONS },
     },
     requested: {

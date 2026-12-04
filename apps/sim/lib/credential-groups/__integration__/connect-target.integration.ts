@@ -347,12 +347,14 @@ describe('the connect URL', () => {
       organizationName: 'Acme',
       provider: 'google-drive',
       optionId: DRIVE.id,
+      reconnect: false,
     })
     await expect(openTarget(teammate.userId, { publicId: fixture.publicId })).resolves.toEqual({
       kind: 'confirm_self_enrollment',
       organizationName: 'Acme',
       provider: 'google-drive',
       optionId: DRIVE.id,
+      reconnect: false,
     })
     expect(await enrollmentsIn(fixture.groupId)).toEqual([before])
     expect(await connectLinksIn(fixture.groupId)).toHaveLength(0)
@@ -506,6 +508,7 @@ describe('the connect URL', () => {
       organizationName: 'Acme',
       provider: 'google-drive',
       optionId: DRIVE.id,
+      reconnect: false,
     })
     expect(await enrollmentsIn(fixture.groupId)).toEqual([before])
 
@@ -897,6 +900,7 @@ describe('a focused connect link', () => {
       organizationName: 'Acme',
       provider: 'google-drive',
       optionId: DRIVE.id,
+      reconnect: true,
     })
   })
 

@@ -123,7 +123,7 @@ export function OrganizationConnectionRequests({
         description={
           policy
             ? policy.enabled && !inEffect
-              ? `${summarize(policy)} · No chosen workspace can use a chosen integration on Access`
+              ? `${summarize(policy)} · No selected workspace has these integrations on Access`
               : summarize(policy)
             : undefined
         }
@@ -318,7 +318,7 @@ function ConnectionRequestPolicyModal({
           value={dailyLimit}
           onChange={setDailyLimit}
           inputMode='numeric'
-          hint='Counts every workflow request for a new person each day'
+          hint='Distinct people asked in any 24 hours'
           error={
             dailyLimit && !limitValid
               ? `Enter a number from 1 to ${CONNECTION_REQUEST_DAILY_LIMIT_MAX}`

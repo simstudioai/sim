@@ -37,6 +37,7 @@ import { AuthHeader } from '@/app/(auth)/components'
 import { OAuthConnectLink } from '@/app/credential-groups/enroll/[token]/oauth-reconnect-link'
 import { CredentialGroupOAuthToast } from '@/app/credential-groups/enroll/[token]/oauth-toast'
 import {
+  ConnectionRevoked,
   CredentialGroupLinkActions,
   CredentialGroupPageShell as PageShell,
   UnavailableInvitation,
@@ -98,10 +99,9 @@ function EnrollmentLinkProblem({
       )
     case 'revoked':
       return (
-        <UnavailableInvitation
+        <ConnectionRevoked
           token={token}
-          title='Connection no longer needed'
-          message={null}
+          organizationName={outcome.organizationName}
           slackHref={slackHref}
         />
       )

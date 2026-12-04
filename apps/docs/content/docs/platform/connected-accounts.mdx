@@ -69,7 +69,7 @@ Each person shows one status:
 | **Invited** | Sim emailed a request the person has not accepted yet |
 | **Requested** | A workflow asked, but Sim did not email the person |
 | **Expired** | The request went unaccepted for 7 days; send a reminder to renew it |
-| **Email failed** | Sim could not deliver the request email |
+| **Email failed** | Sim could not deliver the request email, and the person has not accepted it |
 | **Not connected** | The person accepted but has no connected account |
 | **Connected** | At least one account is connected |
 | **Needs reconnect** | An account stopped working and must be reconnected |
@@ -77,7 +77,7 @@ Each person shows one status:
 
 People asked by a workflow are also marked **Requested by workflow**.
 
-Use **Send reminder** in a person's menu while any integration they were asked for is not connected; it also renews an expired request. A reminder for a workflow's request stays attributed to the workflow. **Revoke** stops the organization from using their contributions. They cannot undo an administrator's revocation by reconnecting themselves; use **Re-invite** to ask them again.
+Use **Send email** in a person's menu, or **Send reminder** once Sim has emailed them, while any integration they were asked for is not connected; it also renews an expired request. A reminder for a workflow's request stays attributed to the workflow. **Revoke** stops the organization from using their contributions. They cannot undo an administrator's revocation by reconnecting themselves; use **Re-invite** to ask them again.
 
 ### 3. Grant workspace access
 
@@ -96,6 +96,10 @@ For example, allowing Gmail in the Support workspace lets its authorized workflo
 
 Changes apply to subsequent calls. Removing access cannot recall a provider request already in flight or erase data already received. Standalone Chat continues to use each person's own connections; the workspace grant does not give Chat other people's accounts.
 
+### Workflow connection requests
+
+Workflows cannot ask people to connect until an admin turns on **Allow workflow requests** under **Workflow connection requests** on **Access**, choosing workspaces, email domains, integrations, a daily limit, and whether to **Also email the person**. Once on, any run of a workflow in a chosen workspace can use **Request Connection** to ask people at those domains, and Sim emails them when that option is on. See [Connection status and requests](/workflows/blocks/credential#connection-requests).
+
 ## Use account references in workflows
 
 In an eligible workspace, use the Credential block's organization operations:
@@ -106,6 +110,8 @@ In an eligible workspace, use the Credential block's organization operations:
 | **List Organization Accounts** | A page of OAuth accounts, optionally filtered by email and providers |
 | **Find Organization MCP Connection** | One managed MCP connection matching the invitation email and MCP provider |
 | **List Organization MCP Connections** | A page of managed MCP connections, optionally filtered by email and provider |
+| **Get Connection Status** | Whether a person has a usable account for an integration, and their link to connect it |
+| **Request Connection** | Asks a person to connect an integration, when workflow connection requests allow it |
 
 The workflow's workspace determines the organization. You do not enter a credential group or organization ID.
 

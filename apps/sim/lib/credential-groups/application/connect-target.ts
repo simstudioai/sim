@@ -11,7 +11,7 @@ import { organizationAccountOperations } from '@/lib/credential-groups/applicati
 import { connectRequestHandleMatches } from '@/lib/credential-groups/connect-request-handle'
 import {
   type CredentialGroupConnectLinkTarget,
-  hasLiveConnectConnection,
+  findConnectConnectionStatus,
   issueCredentialGroupConnectLink,
   loadCredentialGroupConnectSubject,
 } from '@/lib/credential-groups/connect-subject'
@@ -105,7 +105,11 @@ interface AlreadyConnected {
 }
 
 /** What the connect page shows a signed-in person. */
-type CredentialGroupConnectOutcome = CredentialGroupConnectRefusal | ConnectOffer | AlreadyConnected
+type CredentialGroupConnectOutcome =
+  | CredentialGroupConnectRefusal
+  /** `reconnect`: the person's account for the option stopped working. */
+  | (ConnectOffer & { reconnect: boolean })
+  | AlreadyConnected
 
 type ConnectDecision =
   | CredentialGroupConnectRefusal
@@ -261,16 +265,16 @@ export const openCredentialGroupConnect = defineAuthorizedCredentialUserUseCase(
     const decision = await decideConnectTarget(principal, input)
     if (!isOffer(decision)) return decision
     const { kind, organizationName, provider, optionId, target } = decision
-    if (
-      target.kind === 'enrollment' &&
-      (await hasLiveConnectConnection({
-        enrollmentId: target.enrollmentId,
-        optionId,
-        userId: principal.userId,
-      }))
-    )
-      return { kind: 'already_connected', organizationName, provider }
-    return { kind, organizationName, provider, optionId }
+    const connection =
+      target.kind === 'enrollment'
+        ? await findConnectConnectionStatus({
+            enrollmentId: target.enrollmentId,
+            optionId,
+            userId: principal.userId,
+          })
+        : null
+    if (connection === 'active') return { kind: 'already_connected', organizationName, provider }
+    return { kind, organizationName, provider, optionId, reconnect: connection === 'needs_reauth' }
   },
 })
 

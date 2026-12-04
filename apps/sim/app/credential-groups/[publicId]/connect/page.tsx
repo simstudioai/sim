@@ -18,6 +18,7 @@ import {
   AlreadyConnected,
   ChooseConnectOption,
   ConnectConfirm,
+  ConnectionRevoked,
   DifferentEmail,
   NotInvited,
   RequestExpired,
@@ -54,6 +55,7 @@ function getSearchParam(
 const UNAVAILABLE_MESSAGE =
   'This link isn’t available. Ask whoever sent it to check it’s still set up.'
 const TRY_AGAIN_MESSAGE = 'Something went wrong. Try again in a moment.'
+const START_RATE_LIMITED_MESSAGE = 'Too many connection attempts. Wait a few minutes and try again.'
 
 /**
  * The secret-free link a workflow shows when someone has not connected an account yet. Signs the
@@ -130,7 +132,14 @@ export default async function CredentialGroupConnectPage({
       return verifyEmail
   }
   if (startError === 'rate_limited')
-    return <UnavailableInvitation rateLimited slackHref={slackHref} />
+    return (
+      <UnavailableInvitation
+        rateLimited
+        message={START_RATE_LIMITED_MESSAGE}
+        recovery={{ href: callbackUrl, label: 'Try again' }}
+        slackHref={slackHref}
+      />
+    )
   if (startError === 'try_again') return tryAgain
 
   const outcome = await openCredentialGroupConnect.execute({
@@ -149,6 +158,7 @@ export default async function CredentialGroupConnectPage({
         <ConnectConfirm
           integration={getCredentialGroupProviderService(outcome.provider).name}
           organizationName={outcome.organizationName}
+          reconnect={outcome.reconnect}
           action={buildCredentialGroupConnectStartPath({
             publicId,
             provider,
@@ -199,13 +209,7 @@ export default async function CredentialGroupConnectPage({
     case 'expired':
       return <RequestExpired organizationName={outcome.organizationName} slackHref={slackHref} />
     case 'revoked':
-      return (
-        <UnavailableInvitation
-          title='Connection no longer needed'
-          message={null}
-          slackHref={slackHref}
-        />
-      )
+      return <ConnectionRevoked organizationName={outcome.organizationName} slackHref={slackHref} />
     case 'choose_option':
       return (
         <ChooseConnectOption

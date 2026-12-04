@@ -178,7 +178,7 @@ export function DifferentEmail({ viewerEmail, callbackUrl, slackHref }: Differen
   return (
     <SwitchAccountState
       title='Different email'
-      description={`This link was sent to a different email address. You’re signed in as ${viewerEmail}.`}
+      description={`This link was sent to a different email address. You’re signed in as ${viewerEmail}. Sign in or create an account with the email it was sent to.`}
       callbackUrl={callbackUrl}
       slackHref={slackHref}
     />
@@ -221,7 +221,26 @@ export function RequestExpired({ organizationName, slackHref }: RequestExpiredPr
   return (
     <UnavailableInvitation
       title='Request expired'
-      message={`This request expired. Ask an admin of ${organizationName} for a new one.`}
+      message={`Ask an admin of ${organizationName} for a new one, or ask again where you got this link.`}
+      slackHref={slackHref}
+    />
+  )
+}
+
+interface ConnectionRevokedProps {
+  token?: string
+  /** Empty when the organization is unknown. */
+  organizationName: string
+  slackHref?: string
+}
+
+/** An admin revoked the person; only an admin can ask them again. */
+export function ConnectionRevoked({ token, organizationName, slackHref }: ConnectionRevokedProps) {
+  return (
+    <UnavailableInvitation
+      token={token}
+      title='Connection no longer needed'
+      message={`Ask an admin of ${organizationName || 'your organization'} if you still need to connect.`}
       slackHref={slackHref}
     />
   )
@@ -293,6 +312,8 @@ export function AlreadyConnected({
 interface ConnectConfirmProps {
   integration: string
   organizationName: string
+  /** The person's account stopped working and must be connected again. */
+  reconnect?: boolean
   /** The same-origin POST that starts the connection; the page itself never writes. */
   action: string
   slackHref?: string
@@ -305,19 +326,21 @@ interface ConnectConfirmProps {
 export function ConnectConfirm({
   integration,
   organizationName,
+  reconnect = false,
   action,
   slackHref,
 }: ConnectConfirmProps) {
+  const verb = reconnect ? 'Reconnect' : 'Connect'
   return (
     <CredentialGroupPageShell>
       <AuthHeader
-        title={`Connect your ${integration} account`}
+        title={`${verb} your ${integration} account`}
         description={`For ${organizationName}`}
       />
       <form action={action} method='post' className='au:mt-[var(--auth-group-gap)]'>
         <CredentialGroupLinkActions slackHref={slackHref}>
           <Chip type='submit' variant='primary'>
-            Connect {integration}
+            {verb} {integration}
           </Chip>
         </CredentialGroupLinkActions>
       </form>

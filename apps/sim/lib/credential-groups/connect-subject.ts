@@ -105,17 +105,17 @@ export async function loadCredentialGroupConnectSubject(input: {
 }
 
 /**
- * Whether the person's own enrollment already holds a live connection for the option: an active
- * managed account they connected, on an enrollment bound to them that is still live. An account
- * the provider stopped honoring is not live, so the person is offered a reconnect instead.
+ * The state of the person's own connection for the option, on an enrollment bound to them that
+ * is still live: `active` when it works, `needs_reauth` when the provider stopped honoring it and
+ * the person must reconnect, `null` when they have none.
  */
-export async function hasLiveConnectConnection(input: {
+export async function findConnectConnectionStatus(input: {
   enrollmentId: string
   optionId: string
   userId: string
-}): Promise<boolean> {
-  const [row] = await db
-    .select({ id: credential.id })
+}): Promise<'active' | 'needs_reauth' | null> {
+  const rows = await db
+    .select({ status: credential.managedOauthStatus })
     .from(credential)
     .innerJoin(
       credentialGroupEnrollment,
@@ -129,11 +129,11 @@ export async function hasLiveConnectConnection(input: {
         eq(credential.credentialGroupOptionId, input.optionId),
         eq(credential.createdBy, input.userId),
         eq(credential.type, 'managed_oauth'),
-        eq(credential.managedOauthStatus, 'active')
+        inArray(credential.managedOauthStatus, ['active', 'needs_reauth'])
       )
     )
-    .limit(1)
-  return row !== undefined
+  if (rows.some((row) => row.status === 'active')) return 'active'
+  return rows.length > 0 ? 'needs_reauth' : null
 }
 
 /**
