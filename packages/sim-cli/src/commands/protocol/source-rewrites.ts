@@ -39,7 +39,8 @@ export function rewrites(
   const result: Record<string, string[]> = { ...prior }
   let budget = REWRITE_LINES - listedLines(prior)
   for (const path of Object.keys(printed).sort(compareStrings)) {
-    if (sent[path] === printed[path]) continue
+    // A `.sim/` record (a workflow folder's lock and base) is the CLI's, never edited by hand.
+    if (sent[path] === printed[path] || path.split('/').includes('.sim')) continue
     const before = normalizeSourceText(sent[path] ?? '')
     const after = normalizeSourceText(printed[path])
     if (before === after) continue

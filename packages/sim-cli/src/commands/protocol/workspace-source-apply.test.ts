@@ -233,11 +233,15 @@ describe('workspaces source apply', () => {
     request.mockResolvedValue(
       answer({
         applied: [{ kind: 'table', key: 'leads', action: 'update', id: 'tbl_1' }],
-        files: { 'tables/leads.ts': LEADS },
+        files: {
+          'tables/leads.ts': LEADS,
+          'workflows/ingest/.sim/base.json': INGEST_BASE.replace('sf1:a', 'sf1:b'),
+        },
       })
     )
     await apply('--yes')
 
+    // A workflow folder's records are the CLI's: their reprint is never listed.
     expect(JSON.parse(vi.mocked(console.log).mock.calls[0].join(' ')).rewrote).toEqual({
       'tables/leads.ts': [
         '@@ -2,1 +2,1 @@',
