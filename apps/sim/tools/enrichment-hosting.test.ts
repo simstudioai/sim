@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ALL_ENRICHMENTS } from '@/enrichments/registry'
 import { findEmailFromNameTool } from '@/tools/findymail/find_email_from_name'
 import { findEmailsByDomainTool } from '@/tools/findymail/find_emails_by_domain'
 import { findPhoneTool } from '@/tools/findymail/find_phone'
 import { FINDYMAIL_CREDIT_USD } from '@/tools/findymail/hosting'
 import { reverseEmailLookupTool } from '@/tools/findymail/reverse_email_lookup'
 import { verifyEmailTool } from '@/tools/findymail/verify_email'
+import { getToolMetadata } from '@/tools/metadata'
 import { bulkEnrichPersonTool } from '@/tools/prospeo/bulk_enrich_person'
 import { enrichCompanyTool } from '@/tools/prospeo/enrich_company'
 import { enrichPersonTool } from '@/tools/prospeo/enrich_person'
@@ -16,6 +18,12 @@ import { WIZA_CREDIT_USD } from '@/tools/wiza/hosting'
 import { wizaIndividualRevealTool } from '@/tools/wiza/individual_reveal'
 import { wizaProspectSearchTool } from '@/tools/wiza/prospect_search'
 
+/** Reads each provider tool's real hosted-key support, which the global mock empties. */
+vi.unmock('@/tools/metadata')
+
+/** Vendors whose terms forbid calling them with a Sim-hosted key. */
+const HOSTED_UNSAFE_TOOL_PREFIXES = ['apollo_', 'linkedin_']
+
 afterEach(() => {
   vi.useRealTimers()
 })
@@ -26,6 +34,30 @@ function cost(tool: ToolConfig<any, any>, params: any, output: Record<string, un
   const result = pricing.getCost(params, output)
   return typeof result === 'number' ? { cost: result } : result
 }
+
+describe('Enrichment provider tools', () => {
+  /**
+   * The cascade bills only through a Sim-hosted key, so a provider tool without `hosting` leaves
+   * cells blank on hosted Sim unless the workspace brings its own key. Fix a failure by running
+   * `/add-hosted-key` on the tool, or by dropping the provider from the enrichment.
+   */
+  it('calls only registered, hosted-key, hosted-safe tools', () => {
+    const errors: string[] = []
+    for (const enrichment of ALL_ENRICHMENTS) {
+      for (const provider of enrichment.providers) {
+        const where = `${enrichment.id} → ${provider.id} (${provider.toolId})`
+        const tool = getToolMetadata(provider.toolId)
+        if (tool?.id !== provider.toolId) errors.push(`${where}: not a registered tool id`)
+        else if ((tool.hostedApiKey ?? 'none') === 'none')
+          errors.push(`${where}: no hosting config`)
+        if (HOSTED_UNSAFE_TOOL_PREFIXES.some((prefix) => provider.toolId.startsWith(prefix))) {
+          errors.push(`${where}: this vendor's terms forbid hosted-key calls`)
+        }
+      }
+    }
+    expect(errors).toEqual([])
+  })
+})
 
 describe('Findymail hosted key pricing', () => {
   it('charges one credit only when an email is found', () => {
