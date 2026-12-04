@@ -27,6 +27,20 @@
  *    Coercions belong in `tools.config.params`, which the executor runs on
  *    resolved inputs.
  *
+ * 4. **Tool wiring** — every `tools.access` id is a registered tool (model-provider
+ *    ids in `MODEL_PROVIDER_ACCESS_IDS` excepted), and for every option of an
+ *    `operation` dropdown, `tools.config.tool` returns an id inside `tools.access`.
+ *    The executor and the docs read `tools.access`; an id outside it runs a tool
+ *    the block never declared, and an unknown id fails at run time.
+ *
+ * 5. **Trigger wiring** — every `triggers.available` id on an integration block is a
+ *    registered trigger. Core trigger blocks (`category: 'triggers'`) list the
+ *    start-execution kinds `api`/`chat`/`manual` instead.
+ *
+ * 6. **Registry order** — `BLOCK_REGISTRY` and `BLOCK_META_REGISTRY` are sorted by
+ *    base type, then version (`dub`, `dub_v2`, `dub_v3`, `duckduckgo`), so a new
+ *    block has one place to go and merges don't collide.
+ *
  * Integration BlockMeta coverage, sunset `replacedBy` targets, and the
  * saved-credential contract of every block with a saved-credential picker are
  * checked too.
@@ -41,15 +55,20 @@
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { getErrorMessage } from '@sim/utils/errors'
 import ts from '@typescript/typescript6'
 import { SUBBLOCK_ID_MIGRATIONS } from '@/lib/workflows/migrations/subblock-migrations'
+import { MODEL_PROVIDER_ACCESS_IDS } from '@/blocks/model-provider-access'
 import { getAllBlocks, getBlock, getBlockMeta, getBlockRegistry } from '@/blocks/registry'
+import { BLOCK_META_REGISTRY, BLOCK_REGISTRY } from '@/blocks/registry-maps'
 import type { BlockConfig } from '@/blocks/types'
 import { readBlockRegistryAtRef } from '@/scripts/block-registry-snapshot'
 import { savedCredentialContractErrors } from '@/scripts/saved-credential-contract'
 import { getToolMetadata } from '@/tools/metadata'
+import { tools as TOOL_REGISTRY } from '@/tools/registry'
 import { credentialSuppliedParamsFor } from '@/tools/shared/saved-credentials'
 import { getTool } from '@/tools/utils'
+import { TRIGGER_REGISTRY } from '@/triggers/registry'
 
 const baseRef = process.argv[2] || 'HEAD~1'
 
@@ -207,6 +226,112 @@ function checkIntegrationMetaCoverage(): CheckResult {
 
   if (errors.length === 0) {
     return { kind: 'pass', message: 'Integration meta coverage check passed' }
+  }
+  return { kind: 'fail', errors }
+}
+
+const MODEL_PROVIDER_IDS = new Set(MODEL_PROVIDER_ACCESS_IDS)
+
+/** The dropdown options of a block's `operation` subBlock, resolving a function-valued list. */
+function operationOptionIds(block: BlockConfig): string[] {
+  const operation = block.subBlocks.find((sb) => sb.id === 'operation' && sb.type === 'dropdown')
+  const options =
+    typeof operation?.options === 'function' ? operation.options() : operation?.options
+  return Array.isArray(options) ? options.map((option) => option.id) : []
+}
+
+function checkToolWiring(): CheckResult {
+  const errors: string[] = []
+
+  for (const block of Object.values(BLOCK_REGISTRY)) {
+    const access: string[] = block.tools?.access ?? []
+    for (const toolId of access) {
+      if (MODEL_PROVIDER_IDS.has(toolId) || Object.hasOwn(TOOL_REGISTRY, toolId)) continue
+      errors.push(
+        `Block "${block.type}": tools.access lists "${toolId}", which is not a registered tool.\n` +
+          '  → Fix the id, or register the tool in apps/sim/tools/registry.ts.'
+      )
+    }
+
+    const selectTool = block.tools?.config?.tool
+    if (!selectTool) continue
+    for (const operation of operationOptionIds(block)) {
+      let toolId: unknown
+      try {
+        toolId = selectTool({ operation })
+      } catch (error) {
+        errors.push(
+          `Block "${block.type}": tools.config.tool throws for operation "${operation}": ${getErrorMessage(error)}`
+        )
+        continue
+      }
+      if (typeof toolId !== 'string' || !access.includes(toolId)) {
+        errors.push(
+          `Block "${block.type}": operation "${operation}" selects tool "${String(toolId)}", which is not in tools.access.\n` +
+            '  → Add the tool id to tools.access, or fix the tools.config.tool mapping.'
+        )
+      }
+    }
+  }
+
+  if (errors.length === 0) {
+    return { kind: 'pass', message: 'Tool wiring check passed' }
+  }
+  return { kind: 'fail', errors }
+}
+
+const START_EXECUTION_KINDS = new Set(['api', 'chat', 'manual'])
+
+function checkTriggerWiring(): CheckResult {
+  const errors: string[] = []
+
+  for (const block of Object.values(BLOCK_REGISTRY)) {
+    for (const triggerId of block.triggers?.available ?? []) {
+      if (Object.hasOwn(TRIGGER_REGISTRY, triggerId)) continue
+      if (block.category === 'triggers' && START_EXECUTION_KINDS.has(triggerId)) continue
+      errors.push(
+        `Block "${block.type}": triggers.available lists "${triggerId}", which is not a registered trigger.\n` +
+          '  → Fix the id, or register the trigger in apps/sim/triggers/registry.ts.'
+      )
+    }
+  }
+
+  if (errors.length === 0) {
+    return { kind: 'pass', message: 'Trigger wiring check passed' }
+  }
+  return { kind: 'fail', errors }
+}
+
+/** Sorts by base type, then by numeric version: `dub` < `dub_v2` < `dub_v10` < `duckduckgo`. */
+function compareRegistryKeys(a: string, b: string): number {
+  const parse = (key: string) => {
+    const match = /^(.*?)(?:_v(\d+))?$/.exec(key)
+    return { base: match?.[1] ?? key, version: Number(match?.[2] ?? 1) }
+  }
+  const left = parse(a)
+  const right = parse(b)
+  if (left.base !== right.base) return left.base < right.base ? -1 : 1
+  return left.version - right.version
+}
+
+function checkRegistryOrder(): CheckResult {
+  const errors: string[] = []
+  const registries = { BLOCK_REGISTRY, BLOCK_META_REGISTRY }
+
+  for (const [name, registry] of Object.entries(registries)) {
+    const keys = Object.keys(registry)
+    for (let i = 1; i < keys.length; i++) {
+      if (compareRegistryKeys(keys[i - 1], keys[i]) > 0) {
+        errors.push(
+          `${name}: "${keys[i]}" comes after "${keys[i - 1]}".\n` +
+            '  → Move it to its sorted place in apps/sim/blocks/registry-maps.ts (base type, then version).'
+        )
+      }
+    }
+  }
+
+  if (errors.length === 0) {
+    return { kind: 'pass', message: 'Registry order check passed' }
   }
   return { kind: 'fail', errors }
 }
@@ -427,6 +552,9 @@ const metaCoverageResult = checkIntegrationMetaCoverage()
 const sunsetResult = checkSunsetReplacedBy()
 const selectorCoercionResult = checkSelectorCoercions()
 const savedCredentialResult = checkSavedCredentialContract()
+const toolWiringResult = checkToolWiring()
+const triggerWiringResult = checkTriggerWiring()
+const registryOrderResult = checkRegistryOrder()
 
 const stabilityOk = reportResult(
   'Subblock ID stability check',
@@ -464,13 +592,34 @@ const savedCredentialOk = reportResult(
   savedCredentialResult
 )
 
+const toolWiringOk = reportResult(
+  'Tool wiring check',
+  'A block that selects a tool outside tools.access, or lists an unregistered one, fails that operation at run time.',
+  toolWiringResult
+)
+
+const triggerWiringOk = reportResult(
+  'Trigger wiring check',
+  'A block offering an unregistered trigger id has no trigger config to render, validate, or deploy.',
+  triggerWiringResult
+)
+
+const registryOrderOk = reportResult(
+  'Registry order check',
+  'Block registries stay sorted so each block has exactly one place to go.',
+  registryOrderResult
+)
+
 process.exit(
   stabilityOk &&
     canonicalOk &&
     metaCoverageOk &&
     sunsetOk &&
     selectorCoercionOk &&
-    savedCredentialOk
+    savedCredentialOk &&
+    toolWiringOk &&
+    triggerWiringOk &&
+    registryOrderOk
     ? 0
     : 1
 )
