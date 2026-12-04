@@ -31,6 +31,7 @@ function parsePayload(payload: unknown): ConnectionRequestEmailPayload {
     !isRecordLike(payload) ||
     typeof payload.enrollmentId !== 'string' ||
     typeof payload.workflowId !== 'string' ||
+    typeof payload.providerId !== 'string' ||
     typeof payload.providerName !== 'string' ||
     typeof payload.connectUrl !== 'string'
   )
@@ -38,6 +39,7 @@ function parsePayload(payload: unknown): ConnectionRequestEmailPayload {
   return {
     enrollmentId: payload.enrollmentId,
     workflowId: payload.workflowId,
+    providerId: payload.providerId,
     providerName: payload.providerName,
     connectUrl: payload.connectUrl,
     reminder: payload.reminder === true,
@@ -59,14 +61,21 @@ function connectionRequestWorkflowName(name: string | undefined): string {
 }
 
 /**
- * The enrollment as the request left it: still unbound, still the workflow's request (an
- * admin's invitation clears that), and not issued again since (a reinvitation moves `invitedAt`).
+ * The enrollment still carries this email's request: unbound, still a workflow request (an admin's
+ * invitation clears that), and the latest request is the one that enqueued the email (a later
+ * workflow's request replaces the workflow and integration).
  */
-function stillRequested(enrollmentId: string, invitedAt: Date): SQL | undefined {
+function currentRequest(payload: ConnectionRequestEmailPayload): SQL | undefined {
   return and(
-    pendingWorkflowRequestCondition(enrollmentId),
-    eq(credentialGroupEnrollment.invitedAt, invitedAt)
+    pendingWorkflowRequestCondition(payload.enrollmentId),
+    eq(credentialGroupEnrollment.requestedByWorkflowId, payload.workflowId),
+    eq(credentialGroupEnrollment.requestedProviderId, payload.providerId)
   )
+}
+
+/** {@link currentRequest}, and not issued again since it was read (a reinvitation moves `invitedAt`). */
+function stillRequested(payload: ConnectionRequestEmailPayload, invitedAt: Date): SQL | undefined {
+  return and(currentRequest(payload), eq(credentialGroupEnrollment.invitedAt, invitedAt))
 }
 
 /**
@@ -92,7 +101,7 @@ const sendConnectionRequestEmail: OutboxHandler = async (rawPayload) => {
     .from(credentialGroupEnrollment)
     .innerJoin(credentialGroup, eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId))
     .innerJoin(organization, eq(organization.id, credentialGroup.organizationId))
-    .where(pendingWorkflowRequestCondition(payload.enrollmentId))
+    .where(currentRequest(payload))
     .limit(1)
   if (!target) return
   const [requester] = await db
@@ -133,7 +142,7 @@ const sendConnectionRequestEmail: OutboxHandler = async (rawPayload) => {
         lastDeliveryError: truncate(result.message, 500),
         updatedAt: new Date(),
       })
-      .where(stillRequested(payload.enrollmentId, target.invitedAt))
+      .where(stillRequested(payload, target.invitedAt))
     logger.warn('Connection request email failed', { enrollmentId: payload.enrollmentId })
     throw new Error('Connection request email delivery failed')
   }
@@ -147,7 +156,7 @@ const sendConnectionRequestEmail: OutboxHandler = async (rawPayload) => {
         lastDeliveryError: null,
         updatedAt: new Date(),
       })
-      .where(stillRequested(payload.enrollmentId, target.invitedAt))
+      .where(stillRequested(payload, target.invitedAt))
   } catch (error) {
     logger.error('Failed to record a sent connection request email', {
       enrollmentId: payload.enrollmentId,

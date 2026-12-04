@@ -7580,9 +7580,10 @@ export const credentialGroupConnectionRequestPolicy = pgTable(
 )
 
 /**
- * One row per accepted workflow connection request, whatever the person's state, so the daily cap
- * counts every request and reminder alike. Rows are never read after the cap's 24-hour window and
- * are pruned two days after they were written.
+ * One row per person a workflow asked about each day, whatever the person's state: a repeat
+ * request for an address already logged in the last 24 hours writes nothing. The daily cap counts
+ * these rows, so it counts distinct people per day. Rows are never read after that 24-hour window
+ * and are pruned two days after they were written.
  */
 export const credentialGroupConnectionRequest = pgTable(
   'credential_group_connection_request',

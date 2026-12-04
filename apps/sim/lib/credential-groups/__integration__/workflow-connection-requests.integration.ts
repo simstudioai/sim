@@ -967,10 +967,10 @@ describe('connection request email delivery', () => {
     mail.failWith = null
   })
 
-  /** A request that enqueued no email, so the test delivers it explicitly. */
+  /** A request by the named workflow that enqueued no email, so the test delivers it explicitly. */
   async function requestedEnrollment(label: string) {
     const email = address(label)
-    await request(orgA, email)
+    await request(orgA, email, orgA.workspaceId, DRIVE_ID, namedWorkflowId)
     const [enrollment] = await enrollmentsFor(orgA, email)
     if (!enrollment) throw new Error('Request created no enrollment')
     return { email, enrollmentId: enrollment.id }
@@ -983,6 +983,7 @@ describe('connection request email delivery', () => {
       {
         enrollmentId,
         workflowId: namedWorkflowId,
+        providerId: DRIVE_ID,
         providerName: DRIVE.label,
         connectUrl: buildCredentialGroupConnectUrl({ publicId: orgA.publicId, provider: DRIVE_ID }),
         ...(reminder ? { reminder } : {}),
@@ -1045,6 +1046,23 @@ describe('connection request email delivery', () => {
       status: 'invited',
       lastDeliveryError: null,
       sentAt: expect.any(Date),
+    })
+  })
+
+  it('sends nothing, and records nothing, once a later workflow request has replaced this one', async () => {
+    const { email, enrollmentId } = await requestedEnrollment('superseded-request')
+    await request(orgA, email, orgA.workspaceId, DRIVE_ID, workflowId)
+    const replaced = await enrollmentRow(enrollmentId)
+    expect(replaced.requestedByWorkflowId).toBe(workflowId)
+
+    mail.failWith = 'Mailbox unavailable'
+    await deliver(enrollmentId)
+
+    expect(mail.sent).toEqual([])
+    expect(await enrollmentRow(enrollmentId)).toMatchObject({
+      status: replaced.status,
+      lastDeliveryError: replaced.lastDeliveryError,
+      sentAt: replaced.sentAt,
     })
   })
 
