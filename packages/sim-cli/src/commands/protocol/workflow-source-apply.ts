@@ -252,8 +252,6 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
       marker: summaryMarker(options.dir),
     })
     const details = summarize(data, creating, findings.machine)
-    // A stored write reprints the files it sent: the lines it changed, so a next edit rereads
-    // only those.
     const rewrote = stored(data) ? rewrites(args.body.files, data.files) : undefined
     const errors = countOf(data, 'error')
     const warnings = countOf(data, 'warning')
