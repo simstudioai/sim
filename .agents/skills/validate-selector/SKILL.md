@@ -6,95 +6,29 @@ argument-hint: <selector-key-or-service>
 
 # Validate Selector
 
-Validate the complete path, not only the provider adapter.
+Validate the complete path (declaration, manifest, context, attachment, provider primitive, shared executor), not only the provider adapter. `add-selector` holds the conventions. Search literal API paths as well as imports before declaring an old provider route or contract unused.
 
-## Gather the path
+## Declaration and manifest
 
-Read:
+- Allowed context is minimal; readiness matches the provider request; list, pagination, search, detail, scope and stale-time metadata match the actual UX.
+- `dependsOn` names the required source fields; canonical pairs contribute only their active member; action/trigger and connector surfaces build the same context.
 
-- Every block, trigger, and connector field using the selector key.
-- `apps/sim/lib/selectors/manifest.ts` and `types.ts`.
-- `apps/sim/lib/selectors/context.ts`.
-- The matching server attachment and any shared provider listing primitive.
-- `apps/sim/lib/selectors/server/registry.ts`.
-- The shared application executor, route contract, client transport, and focused tests when the
-  finding concerns shared behavior.
+## Server boundary
 
-Search literal API paths as well as TypeScript imports before deciding whether an old provider route
-or contract is unused.
+`selectors.execute` accepts session, personal API key, OAuth token and delegated Copilot principals (internal route and `v2/selectors`). Confirm the shared executor owns this order, and the attachment duplicates none of it:
 
-## Validate the declaration and manifest
-
-- The key has exactly one classification and one attachment (`local` keys use the local registry).
-- Allowed context is minimal and readiness matches the provider request.
-- List, pagination, search, detail, unknown-detail, scope, and stale-time metadata match actual UX.
-- `dependsOn` names the required source fields; canonical pairs contribute only their active member.
-- Action/trigger and connector surfaces build the same canonical context.
-- Exact `{{KEY}}` references remain unresolved in the browser; runtime references are omitted,
-  while embedded interpolation is forwarded unresolved and rejected by the server executor.
-- Query keys contain no context value, reference, credential ID, secret, or hash of one.
-
-## Validate the server boundary
-
-For provider and internal selectors, confirm the shared executor owns this order:
-
-1. Session authentication before request parsing.
-2. Canonical workflow/workspace loading and read authorization.
+1. Authenticate the principal before parsing.
+2. Load the canonical workflow/workspace and authorize read.
 3. Manifest capability and exact-context allowlisting.
 4. Exact environment-reference resolution on the server.
 5. Credential use, workspace, and trusted provider/service binding.
-6. Destination-policy enforcement before provider network access.
-7. Provider/internal execution followed by explicit option projection and sanitization.
+6. Destination policy before any provider network access (`assertSelectorIntegrationAllowed` included).
+7. Execution, then explicit option projection and sanitization.
 
-The attachment must not duplicate these shared checks. It must not accept a browser-provided module,
-provider, service, operation kind, origin, or scope list.
+Missing or unauthorized references and credentials must not be existence oracles; resolved secrets and raw upstream errors never reach responses, keys, caches, logs, audit or errors. Only projected `{ id, label, meta? }` options and bounded cursors cross. Browser-known literals and viewable values are not automatically protected, but context is never echoed wholesale.
 
-Review its destination classification:
+Check the destination classification is honest and that internal selectors delegate to authorized use cases rather than querying in the adapter.
 
-- `fixed` origins are code-defined.
-- `credential-bound` origins are derived from or checked against the authorized credential.
-- `user-controlled` destinations have an explicit policy for hidden use-only authentication and
-  network safety.
+## Report
 
-Missing and inaccessible references, and missing, unauthorized, or provider-mismatched credentials,
-must not become existence oracles. Hidden/server-only resolved plaintext, credentials, authentication
-material, and raw upstream errors must not enter responses, query/cache/rate keys, selector result
-caches, logs, audit metadata, redirects, or error messages. Browser-known literals and viewable
-personal/shared values are not automatically protected plaintext, but the executor must still never
-deliberately or wholesale echo selector context. Only intentionally projected, normalized
-`{ id, label, meta? }` options and bounded cursors may cross the boundary.
-
-Selector code adds no context, token, or result cache beyond the single accepted exception
-described in the `add-selector` skill ("Wire the UI declaration").
-
-## Validate provider reuse and browser boundaries
-
-- The attachment calls a server-only provider primitive, not a route handler or internal HTTP URL.
-- A surviving provider route has a proven non-selector caller and delegates to the same primitive.
-- There is no client provider selector module, selector-specific token request, or browser request to
-  a provider-specific selector route.
-- Internal selectors delegate to existing authorized use cases rather than querying protected data
-  in the route or adapter.
-
-## Tests and report
-
-Use existing Vitest/route/React Query patterns. Preserve valuable provider tests, but do not demand a
-per-selector authorization matrix. Shared executor tests should cover ordering, references,
-credential binding, sanitization, and safe errors; adapter tests should cover only special provider
-behavior.
-
-Report critical, warning, and suggestion findings. Treat browser secret resolution, missing scope or
-credential authorization, unsafe destination binding, provider payload passthrough, and plaintext
-egress as critical.
-
-Run the smallest relevant focused suites plus:
-
-```bash
-bun run --cwd apps/sim type-check
-bun run check:api-validation:strict
-bun run check:fork-dependent-coverage
-bun run check:client-boundary
-git diff --check
-```
-
-State which live-provider checks remain pending when disposable credentials are unavailable.
+Critical, warning and suggestion findings. Critical: browser secret resolution, missing scope or credential authorization, unsafe destination binding, provider payload passthrough, plaintext egress. State which live-provider checks remain pending when disposable credentials are unavailable.
