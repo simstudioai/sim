@@ -227,11 +227,12 @@ const lastRefreshFailure = new LRUCache<string, HomepageFetchFailure>({ max: 2 }
  * carries nothing from any of them. Freshness reads wall time on every check, so the window is
  * testable.
  */
-const homepageCache = new LRUCache<
-  string,
-  CachedHomepage,
-  { origin: string; format: HomepageFormat }
->({
+interface HomepageCacheContext {
+  origin: string
+  format: HomepageFormat
+}
+
+const homepageCache = new LRUCache<string, CachedHomepage, HomepageCacheContext>({
   max: 2,
   ttl: HOMEPAGE_FRESH_MS,
   perf: { now: () => Date.now() },
@@ -273,8 +274,8 @@ export async function getWebsiteHomepage(
   format: HomepageFormat
 ): Promise<HomepageResult> {
   const key = `${format} ${origin}`
-  const context = { origin, format }
-  const status: LRUCache.Status<CachedHomepage> = {}
+  const context: HomepageCacheContext = { origin, format }
+  const status: LRUCache.Status<string, CachedHomepage, HomepageCacheContext> = {}
   let cached: CachedHomepage | undefined
   try {
     cached = await homepageCache.fetch(key, { context, status })
