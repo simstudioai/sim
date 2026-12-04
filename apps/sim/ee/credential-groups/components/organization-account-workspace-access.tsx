@@ -93,12 +93,10 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
       }
     }
   }
-  const allowedWorkspaces = access.workspaces.filter((workspace) => grantsById.has(workspace.id))
   const normalizedSearch = searchTerm.trim().toLowerCase()
-  const visibleWorkspaces = allowedWorkspaces.filter((workspace) =>
+  const visibleWorkspaces = access.workspaces.filter((workspace) =>
     workspace.name.toLowerCase().includes(normalizedSearch)
   )
-  const availableWorkspaces = access.workspaces.filter((workspace) => !grantsById.has(workspace.id))
 
   const save = async (grants: WorkspaceAccess['grants'], revision: number) => {
     try {
@@ -111,7 +109,6 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
   }
   const saveGrant = (grant: Grant) => {
     if (!editor) throw new Error('Workspace access editor is not open')
-    if (!byId.has(grant.workspaceId)) throw new Error('Selected workspace is unavailable')
     if (editor.mode === 'create') {
       if (grantsById.has(grant.workspaceId)) throw new Error('Workspace already has access')
       if (access.grants.length >= ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT)
@@ -139,9 +136,7 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
           <Chip
             leftAdornment={<Plus className='size-[14px]' />}
             disabled={
-              update.isPending ||
-              !availableWorkspaces.length ||
-              access.grants.length >= ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT
+              update.isPending || access.grants.length >= ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT
             }
             onClick={() => {
               update.reset()
@@ -200,7 +195,7 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
       {editor && (
         <OrganizationWorkspaceGrantModal
           {...(editor.mode === 'create'
-            ? ({ mode: 'create', workspaces: availableWorkspaces } as const)
+            ? ({ mode: 'create', organizationId } as const)
             : ({
                 mode: 'edit',
                 grant: editor.grant,

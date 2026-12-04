@@ -2,19 +2,25 @@
 
 import { useState } from 'react'
 import {
+  ChipCombobox,
   ChipDropdown,
   ChipModal,
   ChipModalBody,
   ChipModalError,
   ChipModalField,
+  type ChipModalFieldAria,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
 } from '@sim/emcn'
 import type { OrganizationAccountWorkspaceAccess } from '@/lib/api/contracts/organization-accounts'
 import { isOrganizationCredentialType } from '@/lib/credential-groups/credential-types'
+import { ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH } from '@/lib/credential-groups/limits'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { useOrganizationAccountWorkspaceSearch } from '@/hooks/queries/organization-accounts'
+import { useDebounce } from '@/hooks/use-debounce'
 
 type Grant = OrganizationAccountWorkspaceAccess['grants'][number]
+type Workspace = OrganizationAccountWorkspaceAccess['workspaces'][number]
 const ALL_INTEGRATIONS = 'all'
 
 interface OrganizationWorkspaceGrantModalBaseProps {
@@ -28,7 +34,7 @@ interface OrganizationWorkspaceGrantModalBaseProps {
 interface CreateOrganizationWorkspaceGrantModalProps
   extends OrganizationWorkspaceGrantModalBaseProps {
   mode: 'create'
-  workspaces: OrganizationAccountWorkspaceAccess['workspaces']
+  organizationId: string
 }
 
 interface EditOrganizationWorkspaceGrantModalProps
@@ -46,20 +52,14 @@ type OrganizationWorkspaceGrantModalProps =
 /** All integrations is an explicit grant; an empty picker selection never grants access. */
 export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGrantModalProps) {
   const { credentialTypes, disabled, error, onSave, onClose } = props
-  const [workspaceId, setWorkspaceId] = useState(
-    props.mode === 'edit' ? props.grant.workspaceId : ''
-  )
+  const [workspace, setWorkspace] = useState<Workspace | null>(null)
+  const workspaceId = props.mode === 'edit' ? props.grant.workspaceId : (workspace?.id ?? '')
   const [access, setAccess] = useState<Grant['access']>(
     props.mode === 'edit' ? props.grant.access : { mode: 'selected', credentialTypes: [] }
   )
   const title = props.mode === 'create' ? 'Add workspace' : `Edit ${props.workspaceName} access`
   const save = () => {
     if (!workspaceId) throw new Error('Select a workspace before granting access')
-    if (
-      props.mode === 'create' &&
-      !props.workspaces.some((workspace) => workspace.id === workspaceId)
-    )
-      throw new Error('Selected workspace is unavailable')
     if (access.mode === 'selected' && !access.credentialTypes.length)
       throw new Error('Select at least one integration')
     onSave({ workspaceId, access })
@@ -80,22 +80,12 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
         {props.mode === 'create' && (
           <ChipModalField type='custom' title='Workspace' required submitOnEnter={false}>
             {(aria) => (
-              <ChipSelect
-                options={props.workspaces.map((workspace) => ({
-                  value: workspace.id,
-                  label: workspace.name,
-                }))}
-                value={workspaceId}
-                onChange={setWorkspaceId}
-                placeholder='Select workspace'
-                aria-label='Workspace'
-                searchable
-                searchPlaceholder='Search workspaces'
+              <WorkspaceSearchSelect
+                organizationId={props.organizationId}
+                selected={workspace}
+                onSelect={setWorkspace}
                 disabled={disabled}
-                fullWidth
-                dropdownWidth='trigger'
-                align='start'
-                {...aria}
+                aria={aria}
               />
             )}
           </ChipModalField>
@@ -165,5 +155,58 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
         }
       />
     </ChipModal>
+  )
+}
+
+interface WorkspaceSearchSelectProps {
+  organizationId: string
+  selected: Workspace | null
+  onSelect: (workspace: Workspace) => void
+  disabled: boolean
+  aria: ChipModalFieldAria
+}
+
+/** Searches the organization's workspaces without access on the server, however many it has. */
+function WorkspaceSearchSelect({
+  organizationId,
+  selected,
+  onSelect,
+  disabled,
+  aria,
+}: WorkspaceSearchSelectProps) {
+  const [search, setSearch] = useState('')
+  const term = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
+  const query = useOrganizationAccountWorkspaceSearch(organizationId, term)
+  const waiting = search.trim() !== term || query.isPlaceholderData
+  const matches = waiting ? [] : (query.data?.workspaces ?? [])
+  const options = (
+    selected && !matches.some((match) => match.id === selected.id)
+      ? [selected, ...matches]
+      : matches
+  ).map((match) => ({ value: match.id, label: match.name }))
+  return (
+    <ChipCombobox
+      {...aria}
+      options={options}
+      value={selected?.id ?? ''}
+      onChange={(value) => {
+        const match = matches.find((candidate) => candidate.id === value)
+        if (match) onSelect(match)
+      }}
+      placeholder='Select workspace'
+      aria-label='Workspace'
+      searchable
+      searchMode='server'
+      searchMaxLength={ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH}
+      onSearchChange={setSearch}
+      searchPlaceholder='Search workspaces'
+      isLoading={waiting || query.isPending}
+      error={query.error?.message}
+      emptyMessage={term ? 'No workspaces match' : 'Every workspace already has access'}
+      disabled={disabled}
+      dropdownWidth='trigger'
+      align='start'
+      className='w-full'
+    />
   )
 }

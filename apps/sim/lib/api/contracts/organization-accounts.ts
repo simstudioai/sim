@@ -27,6 +27,8 @@ import {
   ACCOUNT_SITE_NAME_MAX_LENGTH,
   ACCOUNT_SITE_URL_MAX_LENGTH,
   ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT,
+  ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_LIMIT,
+  ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH,
   ORGANIZATION_VIEWER_ACCOUNT_LIMIT,
 } from '@/lib/credential-groups/limits'
 import {
@@ -177,6 +179,10 @@ export type EnsureOrganizationAccountsBody = z.input<
 >
 export type UpdateOrganizationAccountsBody = z.input<typeof updateCredentialGroupBodySchema>
 
+const organizationAccountWorkspaceSchema = z.object({
+  id: workspaceIdSchema,
+  name: z.string().max(256),
+})
 export const organizationAccountWorkspaceAccessSchema = z.object({
   revision: z.number().int().positive(),
   grants: organizationAccountWorkspaceGrantsSchema,
@@ -193,9 +199,30 @@ export const getOrganizationAccountWorkspaceAccessContract = defineRouteContract
           z.object({ id: organizationCredentialTypeSchema, label: z.string().min(1).max(256) })
         )
         .max(ORGANIZATION_CREDENTIAL_TYPES.length),
+      /** The granted workspaces that are still active, with their names. */
       workspaces: z
-        .array(z.object({ id: workspaceIdSchema, name: z.string().max(256) }))
+        .array(organizationAccountWorkspaceSchema)
         .max(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT),
+    }),
+  },
+})
+export const searchOrganizationAccountWorkspacesQuerySchema = z
+  .object({
+    search: z.string().trim().max(ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH).default(''),
+  })
+  .strict()
+/** Active workspaces without access whose name matches, for adding one on the Access tab. */
+export const searchOrganizationAccountWorkspacesContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/connected-accounts/workspace-access/workspaces',
+  params: organizationAccountsParamsSchema,
+  query: searchOrganizationAccountWorkspacesQuerySchema,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      workspaces: z
+        .array(organizationAccountWorkspaceSchema)
+        .max(ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_LIMIT),
     }),
   },
 })
@@ -229,7 +256,7 @@ export const getOrganizationConnectionRequestPolicyContract = defineRouteContrac
       /** False when a turned-on policy allows nothing that still exists, so no request can pass. */
       inEffect: z.boolean(),
       workspaces: z
-        .array(z.object({ id: workspaceIdSchema, name: z.string().max(256) }))
+        .array(organizationAccountWorkspaceSchema)
         .max(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT),
       providers: z
         .array(z.object({ id: z.string().min(1).max(64), label: z.string().max(256) }))

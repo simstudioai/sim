@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { generateId } from '@sim/utils/id'
 import {
   isServer,
+  keepPreviousData,
   queryOptions,
   useInfiniteQuery,
   useMutation,
@@ -39,6 +40,7 @@ import {
   resendOrganizationAccountInvitationContract,
   revokeOrganizationAccountEnrollmentContract,
   type StartOrganizationAccountConnectionBody,
+  searchOrganizationAccountWorkspacesContract,
   startOrganizationAccountConnectionContract,
   type UpdateOrganizationAccountsBody,
   type UpdateOrganizationAccountWorkspaceAccessBody,
@@ -321,6 +323,25 @@ export function useOrganizationAccountWorkspaceAccess(
     queryFn: ({ signal }) =>
       requestJson(getOrganizationAccountWorkspaceAccessContract, {
         params: { id: organizationId },
+        signal,
+      }),
+  })
+}
+/** Active workspaces without access whose name matches `search`, for the Add workspace picker. */
+export function useOrganizationAccountWorkspaceSearch(
+  organizationId: string,
+  search: string,
+  options?: { enabled?: boolean }
+) {
+  return useQuery({
+    queryKey: organizationAccountsKeys.accessWorkspaceSearch(organizationId, search),
+    enabled: Boolean(organizationId) && (options?.enabled ?? true),
+    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) =>
+      requestJson(searchOrganizationAccountWorkspacesContract, {
+        params: { id: organizationId },
+        query: { search },
         signal,
       }),
   })

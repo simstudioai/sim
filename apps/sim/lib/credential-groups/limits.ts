@@ -1,7 +1,11 @@
 export const DAY_MS = 24 * 60 * 60 * 1000
 export const CREDENTIAL_GROUP_MCP_SERVER_LIMIT = 50
 export const ORGANIZATION_VIEWER_ACCOUNT_LIMIT = 100
+/** Workspaces one Access policy may grant; bounds the policy document, not the organization. */
 export const ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT = 1000
+/** Matches one Access workspace search returns; a longer query narrows it. */
+export const ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_LIMIT = 50
+export const ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH = 256
 export const CREDENTIAL_GROUP_WORKFLOW_ACCESS_LIMIT = 50
 export const CREDENTIAL_GROUP_WORKFLOW_CATALOG_LIMIT = 500
 export const CREDENTIAL_GROUP_WORKFLOW_NAME_MAX_LENGTH = 255

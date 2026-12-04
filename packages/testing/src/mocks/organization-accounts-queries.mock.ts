@@ -9,6 +9,7 @@ const mutationHook = () => vi.fn((..._args: unknown[]): unknown => createMutatio
  *
  * Query hooks (`useOrganizationAccounts`, `useOrganizationDatabricksSetup`,
  * `useWorkspaceOrganizationAccounts`, `useOrganizationAccountWorkspaceAccess`,
+ * `useOrganizationAccountWorkspaceSearch`,
  * `usePersonalOrganizationAccounts`, `useOrganizationConnectionRequestPolicy`,
  * `useOrganizationAccountPeople`) return a fresh {@link createQueryResultMock} (not-yet-fetched:
  * `data: undefined`, `isPending: true`). Every mutation hook returns a fresh
@@ -35,6 +36,7 @@ export const organizationAccountsQueriesMockFns = {
   mockUseConnectOrganizationAccount: mutationHook(),
   mockUseWorkspaceOrganizationAccounts: queryHook(),
   mockUseOrganizationAccountWorkspaceAccess: queryHook(),
+  mockUseOrganizationAccountWorkspaceSearch: queryHook(),
   mockUseUpdateOrganizationAccountWorkspaceAccess: mutationHook(),
   mockUseOrganizationConnectionRequestPolicy: queryHook(),
   mockUseUpdateOrganizationConnectionRequestPolicy: mutationHook(),
@@ -77,6 +79,8 @@ export const organizationAccountsQueriesMock = {
     organizationAccountsQueriesMockFns.mockUseWorkspaceOrganizationAccounts,
   useOrganizationAccountWorkspaceAccess:
     organizationAccountsQueriesMockFns.mockUseOrganizationAccountWorkspaceAccess,
+  useOrganizationAccountWorkspaceSearch:
+    organizationAccountsQueriesMockFns.mockUseOrganizationAccountWorkspaceSearch,
   useUpdateOrganizationAccountWorkspaceAccess:
     organizationAccountsQueriesMockFns.mockUseUpdateOrganizationAccountWorkspaceAccess,
   useOrganizationConnectionRequestPolicy:

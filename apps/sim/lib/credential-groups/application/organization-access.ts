@@ -1,7 +1,8 @@
 import { db } from '@sim/db'
 import { ORGANIZATION_ACCOUNT_POLICY_DOCUMENT_MAX_BYTES } from '@sim/db/credential-group-resource-policies'
 import { workspace } from '@sim/db/schema'
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
+import { escapeLikePattern } from '@sim/utils/string'
+import { and, asc, eq, ilike, inArray, isNull, notInArray } from 'drizzle-orm'
 import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -9,11 +10,12 @@ import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/appli
 import {
   buildOrganizationAccountAccessPolicy,
   listOrganizationAccountWorkspaceGrants,
+  listOrganizationAccountWorkspaceIds,
   organizationAccountAccessPolicyCodec,
 } from '@/lib/credential-groups/application/workspace-access-policy'
 import { getOrganizationCredentialTypeCatalog } from '@/lib/credential-groups/credential-types'
 import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
-import { ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT } from '@/lib/credential-groups/limits'
+import { ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_LIMIT } from '@/lib/credential-groups/limits'
 import {
   type OrganizationAccountWorkspaceGrant,
   organizationAccountWorkspaceGrantsSchema,
@@ -55,37 +57,75 @@ async function requireGroup(organizationId: string) {
   return group
 }
 
+async function requireAccessPolicy(organizationId: string) {
+  const group = await requireGroup(organizationId)
+  return requireResourcePolicy({
+    organizationId,
+    resourceType: 'credential_group',
+    resourceId: group.credentialGroupId,
+    codec: organizationAccountAccessPolicyCodec,
+  })
+}
+
+const activeOrganizationWorkspace = (organizationId: string) =>
+  and(eq(workspace.organizationId, organizationId), isNull(workspace.archivedAt))
+
+/**
+ * The Access grants with the names of the workspaces they cover. Reads only granted workspaces, so
+ * it is bounded by the grant cap however many workspaces the organization has.
+ */
 export const getOrganizationAccountWorkspaceAccess = defineOrganizationAccountsUseCase({
   operation: organizationAccountAccessOperations.read,
   async execute({ context }) {
-    const group = await requireGroup(context.organizationId)
-    const [policy, workspaces] = await Promise.all([
-      requireResourcePolicy({
-        organizationId: context.organizationId,
-        resourceType: 'credential_group',
-        resourceId: group.credentialGroupId,
-        codec: organizationAccountAccessPolicyCodec,
-      }),
-      db
-        .select({ id: workspace.id, name: workspace.name })
-        .from(workspace)
-        .where(
-          and(eq(workspace.organizationId, context.organizationId), isNull(workspace.archivedAt))
-        )
-        .orderBy(asc(workspace.name), asc(workspace.id))
-        .limit(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT + 1),
-    ])
-    if (workspaces.length > ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT)
-      throw new OrchestrationError(
-        'validation',
-        `Workspace access supports at most ${ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT} workspaces`
-      )
+    const policy = await requireAccessPolicy(context.organizationId)
+    const grantedIds = listOrganizationAccountWorkspaceIds(policy.document)
+    const workspaces = grantedIds.length
+      ? await db
+          .select({ id: workspace.id, name: workspace.name })
+          .from(workspace)
+          .where(
+            and(
+              activeOrganizationWorkspace(context.organizationId),
+              inArray(workspace.id, grantedIds)
+            )
+          )
+          .orderBy(asc(workspace.name), asc(workspace.id))
+      : []
     return {
       revision: policy.revision,
       grants: listOrganizationAccountWorkspaceGrants(policy.document),
       workspaces,
       credentialTypes: getOrganizationCredentialTypeCatalog(),
     }
+  },
+})
+
+/** Finds active workspaces of the organization that do not have access yet, by name. */
+export const searchOrganizationAccountWorkspaces = defineOrganizationAccountsUseCase({
+  operation: organizationAccountAccessOperations.read,
+  async execute({
+    input,
+    context,
+  }: {
+    input: { organizationId: string; search: string }
+    context: OrganizationMembershipContext
+  }) {
+    const policy = await requireAccessPolicy(context.organizationId)
+    const grantedIds = listOrganizationAccountWorkspaceIds(policy.document)
+    const search = input.search.trim()
+    const workspaces = await db
+      .select({ id: workspace.id, name: workspace.name })
+      .from(workspace)
+      .where(
+        and(
+          activeOrganizationWorkspace(context.organizationId),
+          grantedIds.length ? notInArray(workspace.id, grantedIds) : undefined,
+          search ? ilike(workspace.name, `%${escapeLikePattern(search)}%`) : undefined
+        )
+      )
+      .orderBy(asc(workspace.name), asc(workspace.id))
+      .limit(ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_LIMIT)
+    return { workspaces }
   },
 })
 
