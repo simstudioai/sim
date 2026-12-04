@@ -32,6 +32,7 @@ import { BitbucketBlock, BitbucketBlockMeta } from '@/blocks/blocks/bitbucket'
 import { BoxBlock, BoxBlockMeta, BoxV2Block } from '@/blocks/blocks/box'
 import { BrandfetchBlock, BrandfetchBlockMeta } from '@/blocks/blocks/brandfetch'
 import { BrexBlock, BrexBlockMeta, BrexV2Block } from '@/blocks/blocks/brex'
+import { BrickTrackBlock, BrickTrackBlockMeta } from '@/blocks/blocks/bricktrack'
 import { BrightDataBlock, BrightDataBlockMeta, BrightDataV2Block } from '@/blocks/blocks/brightdata'
 import {
   BrowserUseBlock,
@@ -534,6 +535,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   brandfetch: BrandfetchBlock,
   brex: BrexBlock,
   brex_v2: BrexV2Block,
+  bricktrack: BrickTrackBlock,
   brightdata: BrightDataBlock,
   brightdata_v2: BrightDataV2Block,
   browser_use: BrowserUseBlock,
@@ -1044,6 +1046,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   box: BoxBlockMeta,
   brandfetch: BrandfetchBlockMeta,
   brex: BrexBlockMeta,
+  bricktrack: BrickTrackBlockMeta,
   brightdata: BrightDataBlockMeta,
   browser_use: BrowserUseBlockMeta,
   buffer: BufferBlockMeta,

@@ -1,0 +1,13 @@
+{
+  "namespace": "bricktrack",
+  "methods": {
+    "check_product": "checkPriceNow",
+    "get_price_history": "getPriceHistory",
+    "get_product": "getTrackedProduct",
+    "list_products": "listTrackedProducts",
+    "search_products": "searchProducts",
+    "track_product": "trackProduct",
+    "untrack_product": "stopTracking",
+    "update_product": "updateTrackedProduct"
+  }
+}

@@ -28,6 +28,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   box_v2: 'Box',
   brandfetch: 'Brandfetch',
   brex_v2: 'Brex',
+  bricktrack: 'BrickTrack',
   brightdata_v2: 'Bright Data',
   browser_use_v2: 'Browser Use',
   buffer_v2: 'Buffer',
