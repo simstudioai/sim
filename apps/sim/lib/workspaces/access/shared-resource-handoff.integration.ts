@@ -33,11 +33,15 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
-import { lockProjectsForResourceDepartureTx } from '@/lib/projects/resource-handoff'
+import {
+  listSharedResourceProjectIdsForUser,
+  lockProjectsForResourceDepartureTx,
+} from '@/lib/projects/resource-handoff'
 import { deleteUserAccount, getAccountDeletionPlan } from '@/lib/users/account-deletion'
 import { buildNewWorkflowRow } from '@/lib/workflows/persistence/new-workflow-row'
 import { revokeWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
+import { listSharedResourceWorkspaceIdsForUser } from '@/lib/workspaces/resource-handoff'
 
 readTestDatabaseUrl()
 
@@ -517,6 +521,59 @@ describe('shared resource retention across workspace departure and account erasu
         .groupBy(workspaceFiles.userId)
     ).toEqual([{ userId: fixture.ownerId, files: bulkFileCount + 1 }])
     await assertTransferred(fixture)
+  })
+
+  it('scopes a departure’s ownership scan to the workspaces and Projects it leaves', async () => {
+    const fixture = await seedResources(false)
+    const elsewhereId = generateId()
+    workspaceIds.push(elsewhereId)
+    const [elsewhere] = await insertWorkspaceFixture(db, {
+      id: elsewhereId,
+      name: 'Elsewhere fixture',
+      ownerId: fixture.ownerId,
+      billedAccountUserId: fixture.ownerId,
+    })
+    const elsewhereFolderId = generateId()
+    const projectFolders = [fixture.projectId, elsewhere.projectId].map((projectId) => ({
+      id: generateId(),
+      resourceType: 'file' as const,
+      name: 'Project folder',
+      userId: fixture.departingId,
+      projectId,
+    }))
+    projectFolderIds.push(...projectFolders.map((row) => row.id))
+    await db.insert(folder).values([
+      {
+        id: elsewhereFolderId,
+        resourceType: 'workflow',
+        name: 'Elsewhere folder',
+        userId: fixture.departingId,
+        workspaceId: elsewhereId,
+      },
+      ...projectFolders,
+    ])
+
+    expect(await listSharedResourceWorkspaceIdsForUser(db, fixture.departingId)).toEqual(
+      [fixture.workspaceId, elsewhereId].sort()
+    )
+    expect(
+      await listSharedResourceWorkspaceIdsForUser(db, fixture.departingId, [fixture.workspaceId])
+    ).toEqual([fixture.workspaceId])
+    expect(await listSharedResourceWorkspaceIdsForUser(db, fixture.departingId, [])).toEqual([])
+    expect(
+      await listSharedResourceProjectIdsForUser(db, fixture.departingId, [fixture.projectId])
+    ).toEqual([fixture.projectId])
+
+    const result = await db.transaction((tx) =>
+      revokeWorkspaceAccessTx(tx, { workspaceId: fixture.workspaceId, userId: fixture.departingId })
+    )
+    expect(result.revoked).toBe(true)
+    await assertTransferred(fixture)
+    const [left] = await db
+      .select({ userId: folder.userId })
+      .from(folder)
+      .where(eq(folder.id, elsewhereFolderId))
+    expect(left.userId).toBe(fixture.departingId)
   })
 
   it('repairs references left by departures before the handoff fix', async () => {
