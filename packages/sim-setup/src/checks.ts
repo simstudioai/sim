@@ -387,7 +387,8 @@ function checkPostgresPassword(ctx: CheckContext): Finding[] {
  */
 function checkSocketUrl(vars: ReadonlyMap<string, string>): Finding[] {
   const appUrl = vars.get('NEXT_PUBLIC_APP_URL')
-  if (!appUrl || vars.get('NEXT_PUBLIC_SOCKET_URL')) return []
+  // The browser trims the override and ignores it when blank, as getSocketUrl does.
+  if (!appUrl || vars.get('NEXT_PUBLIC_SOCKET_URL')?.trim()) return []
   let origin: URL
   try {
     origin = new URL(appUrl)

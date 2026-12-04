@@ -160,6 +160,20 @@ describe('realtime reachability from the browser', () => {
     }
   )
 
+  it('treats a blank NEXT_PUBLIC_SOCKET_URL as unset, as the browser does', async () => {
+    const findings = await runChecks(
+      rootContext({
+        NEXT_PUBLIC_APP_URL: 'http://192.168.1.10:3000',
+        NEXT_PUBLIC_SOCKET_URL: '  ',
+      }),
+      ['coherence']
+    )
+
+    expect(
+      findings.filter((finding) => finding.message.includes('NEXT_PUBLIC_SOCKET_URL'))
+    ).toEqual([expect.objectContaining({ status: 'warn' })])
+  })
+
   it('points an app served directly on :3000 at realtime on :3002', async () => {
     expect(await socketFindings('http://192.168.1.10:3000')).toEqual([
       expect.objectContaining({
