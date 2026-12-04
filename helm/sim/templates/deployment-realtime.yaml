@@ -74,51 +74,8 @@ spec:
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: "service.name=sim-realtime,service.version={{ .Chart.AppVersion }},deployment.environment={{ $nodeEnv }}"
             {{- end }}
-            {{- /*
-              realtime.envDefaults, skipping any key a Secret-bound source supplies (see
-              sim.envDefaultsEntries). The app Secret is shared with the app pod, so a key set
-              in app.env masks the default here too.
-            */}}
-            {{- $rtEnv := .Values.realtime.env | default dict }}
-            {{- $appEnv := .Values.app.env | default dict }}
-            {{- with include "sim.envDefaultsEntries" (dict "root" . "component" "realtime") | trim }}
-            {{- . | nindent 12 }}
-            {{- end }}
-            {{- /*
-              In existingSecret mode the chart-managed Secret is not rendered, so
-              non-empty values in realtime.env / app.env would otherwise go nowhere
-              — inline them here so the user's overrides actually reach the pod.
-              realtime.env wins over app.env on collision (realtime-specific intent).
-              Skipped in ESO mode and inline mode for the same reasons as the app
-              deployment.
-            */}}
-            {{- if and .Values.app.secrets.existingSecret.enabled (not .Values.externalSecrets.enabled) }}
-            {{- $chartComputed := list "DATABASE_URL" "SOCKET_SERVER_URL" "OLLAMA_URL" "PII_URL" }}
-            {{- /*
-              Build the effective realtime env from app.env as the base, then
-              overlay non-empty realtime.env values. Sprig's `merge` keeps the
-              first source on collision and treats "" as a real value, which
-              would shadow non-empty app.env entries — so do the overlay
-              manually with an explicit empty-string check.
-            */}}
-            {{- $effective := deepCopy $appEnv }}
-            {{- range $key, $value := $rtEnv }}
-            {{- if and (ne (toString $value) "") (ne (toString $value) "<nil>") }}
-            {{- $_ := set $effective $key $value }}
-            {{- end }}
-            {{- end }}
-            {{- range $key, $value := $effective }}
-            {{- if and (ne (toString $value) "") (ne (toString $value) "<nil>") (not (has $key $chartComputed)) }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
-            {{- end }}
-            {{- end }}
-            {{- end }}
-            {{- with .Values.extraEnvVars }}
-            {{- toYaml . | nindent 12 }}
-            {{- end }}
-            {{- /* Last, so $(NEXT_PUBLIC_APP_URL) expands whichever entry above defines it. */}}
-            {{- with include "sim.betterAuthUrlEntry" (dict "root" . "component" "realtime") | trim }}
+            {{- /* Operator overrides last, so they win over the defaults above and over envFrom. */}}
+            {{- with include "sim.envOverrides" (dict "root" . "component" "realtime") | trim }}
             {{- . | nindent 12 }}
             {{- end }}
           envFrom:

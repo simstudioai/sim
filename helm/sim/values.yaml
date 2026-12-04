@@ -29,9 +29,9 @@ app:
   # Number of replicas
   replicaCount: 1
 
-  # Upload storage. With more than one replica (or autoscaling) and no object storage configured
-  # (see STORAGE_PROVIDER under app.env), the render fails, because each pod would keep its own
-  # uploads and lose them on restart. Set allowLocalWithReplicas=true only to accept exactly that.
+  # More than one replica (or autoscaling) needs object storage (STORAGE_PROVIDER) or a shared
+  # volume at /app/apps/sim/uploads, or the render fails. allowLocalWithReplicas=true accepts
+  # per-pod uploads that are lost on restart.
   storage:
     allowLocalWithReplicas: false
 
@@ -75,11 +75,9 @@ app:
 
   # Environment variables
   env:
-    # Application URLs — set NEXT_PUBLIC_APP_URL to your public origin (e.g. https://sim.example.com).
-    # It defaults to http://localhost:3000 via app.envDefaults for local installs; override here
-    # (or via --set) for production. BETTER_AUTH_URL follows NEXT_PUBLIC_APP_URL when left empty
-    # (set it in your Secret in app.secrets.existingSecret mode). Set values here go into the
-    # chart-managed Secret and take precedence over envDefaults at runtime.
+    # Public origin, e.g. https://sim.example.com (defaults to http://localhost:3000 via
+    # envDefaults). BETTER_AUTH_URL follows NEXT_PUBLIC_APP_URL when empty, except in
+    # app.secrets.existingSecret mode, where your Secret must hold it.
     NEXT_PUBLIC_APP_URL: ""
     BETTER_AUTH_URL: ""
     INTERNAL_API_BASE_URL: ""  # Optional server-side internal base URL for /api self-calls (include http:// or https://); falls back to NEXT_PUBLIC_APP_URL when empty
@@ -292,11 +290,7 @@ app:
 
     # Optional file storage override. One of: local, s3, azure, gcs.
     # Empty preserves legacy Azure → S3 → GCS → local precedence.
-    # Local storage writes uploads to the pod's own filesystem (lost on restart, not shared), so
-    # app.replicaCount > 1 or autoscaling.enabled fails to render without an object store: S3
-    # (AWS_REGION + S3_BUCKET_NAME), Azure Blob (AZURE_STORAGE_CONTAINER_NAME +
-    # AZURE_CONNECTION_STRING, or AZURE_ACCOUNT_NAME + AZURE_ACCOUNT_KEY), or GCS (GCS_BUCKET_NAME),
-    # unless a shared volume is mounted at /app/apps/sim/uploads or app.storage.allowLocalWithReplicas.
+    # Without an object store, more than one app replica fails to render (see app.storage).
     STORAGE_PROVIDER: ""
 
     # AWS S3 Cloud Storage Configuration (optional - for file storage)
@@ -349,10 +343,8 @@ app:
   # does NOT remove it: every key under `app.env` ships as a "" placeholder, so the templates
   # must read "" as "unspecified". See "Removing an inherited env key" in README.md.
   envDefaults:
-    # Application URL (override in app.env or app.envDefaults for production). BETTER_AUTH_URL is
-    # not preset: unless app.env, envDefaults, extraEnvVars, or externalSecrets.remoteRefs.app sets
-    # it, the chart sets it to $(NEXT_PUBLIC_APP_URL) (not in app.secrets.existingSecret mode,
-    # where the pre-created Secret must hold it).
+    # Application URL (override in app.env for production). BETTER_AUTH_URL is derived from it;
+    # see app.env.
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
 
     # Node environment
@@ -530,7 +522,6 @@ realtime:
   # Operational defaults shipped with the chart. Rendered as inline `env:` on the realtime
   # container (NOT written into the Secret, NOT required in externalSecrets.remoteRefs).
   # User-set values in `realtime.env` above take precedence.
-  # BETTER_AUTH_URL follows NEXT_PUBLIC_APP_URL unless set (same rule as app.envDefaults).
   envDefaults:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
     ALLOWED_ORIGINS: "http://localhost:3000"
@@ -1049,16 +1040,10 @@ ingress:
       - path: /
         pathType: Prefix
 
-  # Realtime service. An empty host serves it on ingress.app.host under /socket.io, which is where
-  # browsers connect when app.env.NEXT_PUBLIC_SOCKET_URL is empty. To use a separate hostname, set
-  # host (paths may then be /); unless NEXT_PUBLIC_SOCKET_URL is set (app.env, app.envDefaults,
-  # extraEnvVars, or externalSecrets.remoteRefs.app), the chart points the app at
-  # http(s)://<host>, https when ingress.tls.enabled or NEXT_PUBLIC_APP_URL is https (a URL only
-  # externalSecrets supplies can't be read: with TLS terminated in front of the ingress, set
-  # NEXT_PUBLIC_SOCKET_URL). In app.secrets.existingSecret mode the chart never derives it, so set
-  # NEXT_PUBLIC_SOCKET_URL in that Secret (or app.env). On the app host a "/" path fails the render:
-  # it would route every app request to realtime. The pre-1.20.0 placeholder host sim-ws.local
-  # counts as the app host, and its old "/" path as /socket.io.
+  # Realtime. An empty host serves it on ingress.app.host under /socket.io (a "/" path there fails
+  # the render). With a separate host the chart sets NEXT_PUBLIC_SOCKET_URL=http(s)://<host> unless
+  # you set it; set it yourself in existingSecret mode, or when TLS terminates before the ingress and
+  # NEXT_PUBLIC_APP_URL comes only from External Secrets.
   realtime:
     host: ""
     paths:

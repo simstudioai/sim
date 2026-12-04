@@ -21,12 +21,17 @@
 #      provider (for IRSA).
 #   2. RDS for PostgreSQL 17 and ElastiCache reachable from the cluster. The listing's
 #      CloudFormation template creates both in your VPC.
-#   3. An IAM role for the ServiceAccount below that allows license-manager:CheckoutLicense (the
-#      CloudFormation template creates it; AWS's managed AWSLicenseManagerConsumptionPolicy
-#      grants it too). License Manager must be set up in the account: open its console once, or run
+#   3. An IAM role for the ServiceAccount below that allows license-manager:CheckoutLicense and
+#      the S3 actions on the upload buckets listed under app.env (the CloudFormation template
+#      creates it; set its UploadBucketPrefix parameter, e.g. "sim", to grant the S3 actions on
+#      <prefix>-* buckets). License Manager must be set up in the account: open its console once,
+#      or run
 #        aws iam create-service-linked-role --aws-service-name license-manager.amazonaws.com
-#   4. An ACM certificate for the two hostnames below.
-#   5. Two Secrets in the install namespace (no secret ever goes in this file). The template's
+#   4. S3 buckets for uploads, in the region set below: one per name under app.env
+#      (S3_BUCKET_NAME and the S3_*_BUCKET_NAME purpose buckets), e.g.
+#        aws s3 mb s3://sim-workspace-files --region us-east-1
+#   5. An ACM certificate for the two hostnames below.
+#   6. Two Secrets in the install namespace (no secret ever goes in this file). The template's
 #      DatabasePasswordArn and CacheAuthTokenArn outputs are the ARNs of the Secrets Manager
 #      secrets holding the two passwords; read each password with:
 #        aws secretsmanager get-secret-value --secret-id <arn> --query SecretString --output text
@@ -56,10 +61,10 @@ app:
     # The listing's product ID, which the Marketplace chart sets; rendered from this repository,
     # set it to the product ID shown on the listing. Its presence turns on the License Manager check.
     AWS_MARKETPLACE_LICENSE_PRODUCT_SKU: "prod-xxxxxxxxxxxxx" # EDIT
-    # Object storage for uploads (REQUIRED with more than one app replica: local storage is per
-    # pod). The IRSA role below also needs s3:GetObject, s3:PutObject, s3:DeleteObject,
-    # s3:ListBucket, s3:AbortMultipartUpload and s3:ListMultipartUploadParts on every bucket (large
-    # uploads are multipart), or add AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY to sim-app-secrets.
+    # Object storage (required with more than one app replica; prerequisites 3 and 4). The IRSA
+    # role needs s3:ListBucket on each bucket and s3:GetObject, s3:PutObject, s3:DeleteObject,
+    # s3:AbortMultipartUpload and s3:ListMultipartUploadParts on its objects (large uploads are
+    # multipart), or add AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY to sim-app-secrets.
     STORAGE_PROVIDER: "s3"
     AWS_REGION: "us-east-1" # EDIT: the bucket's region
     S3_BUCKET_NAME: "sim-workspace-files" # EDIT

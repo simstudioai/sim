@@ -139,6 +139,19 @@ tests:
             name: NEXT_PUBLIC_SOCKET_URL
             value: http://ws.example.com
 
+  - it: keeps a realtime.env NEXT_PUBLIC_SOCKET_URL, which the shared Secret gives the app
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      ingress.realtime.host: ws.example.com
+      realtime.env.NEXT_PUBLIC_SOCKET_URL: wss://ws.example.com
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_SOCKET_URL
+          any: true
+
   - it: keeps an operator-set NEXT_PUBLIC_SOCKET_URL for a separate realtime host
     template: deployment-app.yaml
     set:
@@ -217,7 +230,7 @@ tests:
           pathType: Prefix
     asserts:
       - failedTemplate:
-          errorMessage: 'ingress.realtime.paths contains "/" while realtime shares the app host "sim.example.com": that rule would send every app request to the realtime service. Use the path /socket.io (the default), or set ingress.realtime.host to a separate hostname.'
+          errorMessage: 'ingress.realtime.paths has "/" on the app host "sim.example.com", which would send every app request to realtime. Use /socket.io (the default) or a separate ingress.realtime.host.'
 
   - it: refuses a "/" realtime path on the internal ingress app host
     template: ingress-internal.yaml
@@ -229,4 +242,4 @@ tests:
           pathType: Prefix
     asserts:
       - failedTemplate:
-          errorMessage: 'ingressInternal.realtime.paths contains "/" while realtime shares the app host "sim-internal.local": that rule would send every app request to the realtime service. Use the path /socket.io (the default), or set ingressInternal.realtime.host to a separate hostname.'
+          errorMessage: 'ingressInternal.realtime.paths has "/" on the app host "sim-internal.local", which would send every app request to realtime. Use /socket.io (the default) or a separate ingressInternal.realtime.host.'

@@ -8,10 +8,9 @@ Thank you for installing {{ .Chart.Name }} ({{ .Chart.Name }}-{{ .Chart.Version 
 Your release is named {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
 {{- if include "sim.localStorageInUse" . }}
 
-WARNING: no object storage is configured, so uploads are written to each app
-pod's own filesystem: they are lost when the pod restarts and are not shared
-between replicas. Configure S3 (AWS_REGION + S3_BUCKET_NAME), Azure Blob, or
-GCS (GCS_BUCKET_NAME) in app.env; see STORAGE_PROVIDER in values.yaml.
+WARNING: no object storage is configured, so uploads stay on each app pod and
+are lost when it restarts. Configure S3, Azure Blob, or GCS (see
+STORAGE_PROVIDER in values.yaml).
 {{- end }}
 
 1. Watch the rollout finish:
@@ -45,7 +44,10 @@ GCS (GCS_BUCKET_NAME) in app.env; see STORAGE_PROVIDER in values.yaml.
 
      kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "sim.fullname" . }}-app {{ .Values.app.service.port | default 3000 }}:{{ .Values.app.service.port | default 3000 }}
 {{- if .Values.realtime.enabled }}
-     kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "sim.fullname" . }}-realtime {{ .Values.realtime.service.port | default 3002 }}:{{ .Values.realtime.service.port | default 3002 }}
+
+   and, in a second terminal, realtime (the browser connects to localhost:3002):
+
+     kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "sim.fullname" . }}-realtime 3002:{{ .Values.realtime.service.port | default 3002 }}
 {{- end }}
 
    Then open http://localhost:{{ .Values.app.service.port | default 3000 }}
@@ -94,8 +96,8 @@ GCS (GCS_BUCKET_NAME) in app.env; see STORAGE_PROVIDER in values.yaml.
      # Upgrade after changing values
      helm upgrade {{ .Release.Name }} oci://ghcr.io/simstudioai/charts/sim --version <version> --namespace {{ .Release.Namespace }} -f your-values.yaml
 
-5. Upgrading: read the "Upgrading" section of helm/sim/README.md before moving
-   to a newer chart version.
+5. Before upgrading the chart, read the new version's upgrade notes:
+     helm show readme oci://ghcr.io/simstudioai/charts/sim --version <version>
 
 6. Where to go next:
 

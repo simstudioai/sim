@@ -196,7 +196,8 @@ jobs:
       # a label that moves with the chart version there breaks every upgrade of
       # the bundled Postgres while fresh installs keep passing. Install the newest
       # published chart in its own namespace, then upgrade it to this checkout
-      # with the same values.
+      # with the same values, so ci/default-values.yaml and ci/kind-overlay.yaml
+      # must stay valid for the previous published chart too.
       - name: Upgrade from the published chart
         run: |
           set -euo pipefail

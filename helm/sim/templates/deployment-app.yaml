@@ -68,7 +68,7 @@ spec:
             extraEnvVars), else the app Secret. Without a usable key the step stays pending.
           */}}
           env:
-            {{- $appOverrides := include "sim.appEnvOverrides" . | fromYamlArray }}
+            {{- $appOverrides := include "sim.envOverrides" (dict "root" . "component" "app") | fromYamlArray }}
             {{- range $key := list "ENCRYPTION_KEY" "ENCRYPT_ACCOUNT_TOKENS" }}
             {{- $override := dict }}
             {{- range $appOverrides }}
@@ -154,7 +154,7 @@ spec:
             {{- include "sim.sandbox.appEnv" . | nindent 12 }}
             {{- end }}
             {{- /* Operator overrides last, so they win over the defaults above and over envFrom. */}}
-            {{- include "sim.appEnvOverrides" . | trim | nindent 12 }}
+            {{- include "sim.envOverrides" (dict "root" . "component" "app") | trim | nindent 12 }}
           envFrom:
             # Bundled Redis URL. Listed FIRST so any operator-supplied REDIS_URL
             # in a later source overrides it — see templates/configmap-redis.yaml.

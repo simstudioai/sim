@@ -2,7 +2,8 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   Prerequisites for Sim from the AWS Marketplace container listing: Amazon RDS for PostgreSQL 17
   (pgvector), Amazon ElastiCache (Valkey) with TLS and an auth token, and the IAM role the Sim
-  ServiceAccount assumes (IRSA) to check the Marketplace license in AWS License Manager. Deploy it
+  ServiceAccount assumes (IRSA) to check the Marketplace license in AWS License Manager and, with
+  UploadBucketPrefix, to use your S3 upload buckets. Deploy it
   in the region and VPC of your EKS cluster, then use its outputs in values.yaml and the two
   Kubernetes Secrets described in the listing's usage instructions.
 
@@ -36,6 +37,17 @@ Parameters:
     Type: String
     Default: cache.m7g.large
     Description: ElastiCache node type.
+  UploadBucketPrefix:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9][a-z0-9.-]{0,40}$'
+    Description: >-
+      Name prefix of the S3 buckets you create for uploads (e.g. "sim" for sim-workspace-files,
+      sim-knowledge-base, ...). The license role is then granted read, write and multipart access
+      to <prefix>-* buckets. Empty grants no S3 access.
+
+Conditions:
+  GrantUploadBuckets: !Not [!Equals [!Ref UploadBucketPrefix, '']]
 
 Resources:
   DatabaseSecurityGroup:
@@ -132,7 +144,7 @@ Resources:
   LicenseRole:
     Type: AWS::IAM::Role
     Properties:
-      Description: Lets the Sim ServiceAccount check the AWS Marketplace license (IRSA)
+      Description: Lets the Sim ServiceAccount check the AWS Marketplace license and use its upload buckets (IRSA)
       # Substituted as a whole document: the condition keys embed the cluster's issuer.
       AssumeRolePolicyDocument: !Sub |
         {
@@ -164,6 +176,25 @@ Resources:
                 # resource-level permissions, so it cannot be scoped below '*'.
                 Action: license-manager:CheckoutLicense
                 Resource: '*'
+        - !If
+          - GrantUploadBuckets
+          - PolicyName: sim-upload-buckets
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action: s3:ListBucket
+                  Resource: !Sub 'arn:${AWS::Partition}:s3:::${UploadBucketPrefix}-*'
+                # Large uploads are multipart: Sim aborts and lists the parts of its own uploads.
+                - Effect: Allow
+                  Action:
+                    - s3:GetObject
+                    - s3:PutObject
+                    - s3:DeleteObject
+                    - s3:AbortMultipartUpload
+                    - s3:ListMultipartUploadParts
+                  Resource: !Sub 'arn:${AWS::Partition}:s3:::${UploadBucketPrefix}-*/*'
+          - !Ref AWS::NoValue
 
 Outputs:
   DatabaseEndpoint:

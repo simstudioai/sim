@@ -282,7 +282,7 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- $useExistingPostgresSecret := and .Values.postgresql.auth.existingSecret .Values.postgresql.auth.existingSecret.enabled }}
 {{- $useExistingExternalDbSecret := and .Values.externalDatabase.existingSecret .Values.externalDatabase.existingSecret.enabled }}
 {{- if and .Values.postgresql.enabled .Values.externalDatabase.enabled }}
-{{- fail "Both postgresql.enabled and externalDatabase.enabled are true. The chart currently uses the bundled database; set externalDatabase.enabled=false to keep it, or migrate your data and set postgresql.enabled=false." }}
+{{- fail "postgresql.enabled and externalDatabase.enabled are both true; the chart uses the bundled database. Set externalDatabase.enabled=false to keep it, or migrate your data and set postgresql.enabled=false." }}
 {{- end }}
 {{- if and $useExistingAppSecret (not .Values.app.secrets.existingSecret.name) }}
 {{- fail "app.secrets.existingSecret.enabled=true but app.secrets.existingSecret.name is empty. Set it to the name of your pre-created app Secret." }}
@@ -832,180 +832,124 @@ Validate Copilot configuration
 {{- end }}
 
 {{/*
-Inline env entries the app container applies over its Secret, in precedence order (a later entry
-for the same name wins): envDefaults (see sim.envDefaultsEntries), existingSecret-mode app.env
-values, then extraEnvVars. The derived NEXT_PUBLIC_SOCKET_URL and BETTER_AUTH_URL are emitted only
-when no other source sets them; BETTER_AUTH_URL comes last, so its $(NEXT_PUBLIC_APP_URL) expands
-whichever entry defines that. Shared with the migrations init container so both resolve a key alike.
+Inline env entries a container (dict "root" $ "component" "app"|"realtime") applies over its
+Secret, in precedence order (a later entry for the same name wins): envDefaults (see
+sim.envDefaultsEntries); in existingSecret mode, app.env (overlaid on realtime by non-empty
+realtime.env), since no chart Secret carries it; then extraEnvVars. The derived
+NEXT_PUBLIC_SOCKET_URL (app only) and BETTER_AUTH_URL are emitted only when nothing else sets them;
+BETTER_AUTH_URL comes last, so its $(NEXT_PUBLIC_APP_URL) expands whichever entry defines that.
+The migrations init container reads the app's entries so both resolve a key alike.
 */}}
-{{- define "sim.appEnvOverrides" -}}
-{{- include "sim.envDefaultsEntries" (dict "root" . "component" "app") }}
-{{- /*
-  In existingSecret mode the chart-managed Secret is not rendered, so
-  non-empty values in app.env would otherwise go nowhere — inline them
-  here so the user's overrides actually reach the pod. Skipped in ESO
-  mode (ESO is the source of truth; inlining would mask the synced value)
-  and in inline mode (values flow through the chart-managed Secret).
-*/}}
-{{- if and .Values.app.secrets.existingSecret.enabled (not .Values.externalSecrets.enabled) }}
+{{- define "sim.envOverrides" -}}
+{{- $root := .root -}}
+{{- $values := $root.Values -}}
+{{- include "sim.envDefaultsEntries" (dict "root" $root "component" .component) }}
+{{- if and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled) }}
 {{- $chartComputed := list "DATABASE_URL" "SOCKET_SERVER_URL" "OLLAMA_URL" "PII_URL" }}
-{{- range $key, $value := .Values.app.env | default dict }}
+{{- /* Overlay by hand: sprig merge keeps the first source and treats "" as a value. */}}
+{{- $effective := deepCopy ($values.app.env | default dict) }}
+{{- if eq .component "realtime" }}
+{{- range $key, $value := $values.realtime.env | default dict }}
+{{- if and (ne (toString $value) "") (ne (toString $value) "<nil>") }}
+{{- $_ := set $effective $key $value }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $key, $value := $effective }}
 {{- if and (ne (toString $value) "") (ne (toString $value) "<nil>") (not (has $key $chartComputed)) }}
 - name: {{ $key }}
   value: {{ $value | quote }}
 {{- end }}
 {{- end }}
 {{- end }}
-{{- include "sim.socketUrlEntry" . }}
-{{- with .Values.extraEnvVars }}
+{{- if eq .component "app" }}
+{{- include "sim.socketUrlEntry" $root }}
+{{- end }}
+{{- with $values.extraEnvVars }}
 {{ toYaml . }}
 {{- end }}
-{{- include "sim.betterAuthUrlEntry" (dict "root" . "component" "app") }}
+{{- include "sim.betterAuthUrlEntry" (dict "root" $root "component" .component) }}
 {{- end }}
 
 {{/*
-Every envDefaults value a released chart has shipped, per component ("app" or "realtime"), as YAML
-mapping each key to a list of values. In existingSecret mode a value on this list is not the
-operator's choice, even from a values file copied from an older chart (NEXT_PUBLIC_BRAND_NAME,
-BETTER_AUTH_URL, the free-tier limits), so it is never inlined over the Secret. Helm does not
-expose a chart's own values.yaml to templates (.Files leaves it out), so the values are listed
-here. Only ever add to a list: tests/env-defaults_test.yaml fails when today's values.yaml holds a
-value missing here, or when one from tests/values/historical-env-defaults.yaml is dropped.
+The app.env / realtime.env maps that reach a component's pod (dict "root" $ "component"
+"app"|"realtime"), as a YAML list, lowest precedence first. The chart-managed Secret, which both
+pods read, holds both maps with non-empty app.env winning; in existingSecret mode only realtime
+inlines realtime.env, over app.env.
 */}}
-{{- define "sim.shippedEnvDefaults" -}}
-{{- if eq . "realtime" }}
-ALLOWED_ORIGINS: ["http://localhost:3000"]
-BETTER_AUTH_URL: ["http://localhost:3000"]
-NEXT_PUBLIC_APP_URL: ["http://localhost:3000"]
-NODE_ENV: ["production"]
-{{- else }}
-ACCESS_CONTROL_ENABLED: ["false"]
-ADMISSION_GATE_MAX_INFLIGHT: ["500"]
-BETTER_AUTH_URL: ["http://localhost:3000"]
-BILLING_CONCURRENCY_LIMIT_ENTERPRISE: ["1000"]
-BILLING_CONCURRENCY_LIMIT_FREE: ["10"]
-BILLING_CONCURRENCY_LIMIT_PRO: ["50"]
-BILLING_CONCURRENCY_LIMIT_TEAM: ["200"]
-EMAIL_VERIFICATION_ENABLED: ["false"]
-ENTERPRISE_TABLE_ROWS_LIMIT: ["1000000"]
-ENTERPRISE_TABLES_LIMIT: ["10000"]
-EXECUTION_TIMEOUT_ASYNC_ENTERPRISE: ["5400"]
-EXECUTION_TIMEOUT_ASYNC_FREE: ["5400"]
-EXECUTION_TIMEOUT_ASYNC_PRO: ["5400"]
-EXECUTION_TIMEOUT_ASYNC_TEAM: ["5400"]
-EXECUTION_TIMEOUT_ENTERPRISE: ["3000"]
-EXECUTION_TIMEOUT_FREE: ["300"]
-EXECUTION_TIMEOUT_PRO: ["3000"]
-EXECUTION_TIMEOUT_TEAM: ["3000"]
-FREE_TABLE_ROWS_LIMIT: ["1000"]
-FREE_TABLES_LIMIT: ["3"]
-IVM_DISTRIBUTED_LEASE_MIN_TTL_MS: ["120000"]
-IVM_DISTRIBUTED_MAX_INFLIGHT_PER_OWNER: ["2200"]
-IVM_MAX_ACTIVE_PER_OWNER: ["200"]
-IVM_MAX_CONCURRENT: ["10000"]
-IVM_MAX_FETCH_OPTIONS_JSON_CHARS: ["262144"]
-IVM_MAX_FETCH_RESPONSE_BYTES: ["8388608"]
-IVM_MAX_FETCH_RESPONSE_CHARS: ["4000000"]
-IVM_MAX_FETCH_URL_LENGTH: ["8192"]
-IVM_MAX_OWNER_WEIGHT: ["5"]
-IVM_MAX_PER_WORKER: ["2500"]
-IVM_MAX_QUEUE_SIZE: ["10000"]
-IVM_MAX_QUEUED_PER_OWNER: ["2000"]
-IVM_MAX_STDOUT_CHARS: ["200000"]
-IVM_POOL_SIZE: ["4"]
-IVM_QUEUE_TIMEOUT_MS: ["300000"]
-IVM_WORKER_IDLE_TIMEOUT_MS: ["60000"]
-NEXT_PUBLIC_ACCESS_CONTROL_ENABLED: ["false"]
-NEXT_PUBLIC_APP_URL: ["http://localhost:3000"]
-NEXT_PUBLIC_BRAND_NAME: ["Sim"]
-NEXT_PUBLIC_ORGANIZATIONS_ENABLED: ["false"]
-NEXT_PUBLIC_SUPPORT_EMAIL: ["help@sim.ai"]
-NEXT_TELEMETRY_DISABLED: ["1"]
-NODE_ENV: ["production"]
-ORGANIZATIONS_ENABLED: ["false"]
-PRO_TABLE_ROWS_LIMIT: ["5000"]
-PRO_TABLES_LIMIT: ["25"]
-RATE_LIMIT_FREE_ASYNC: ["200"]
-RATE_LIMIT_FREE_SYNC: ["50"]
-RATE_LIMIT_WINDOW_MS: ["60000"]
-TEAM_TABLE_ROWS_LIMIT: ["10000"]
-TEAM_TABLES_LIMIT: ["100"]
-VERTEX_LOCATION: ["us-central1"]
-{{- end }}
-{{- end }}
-
-{{/*
-"true" when an extraEnvVars entry (first arg: the list) supplies the key (second arg), by a
-non-empty value or a valueFrom.
-*/}}
-{{- define "sim.extraEnvSets" -}}
-{{- $key := index . 1 -}}
-{{- range index . 0 | default list -}}
-{{- if and (eq (toString .name) $key) (or .valueFrom (and .value (ne (toString .value) ""))) -}}
-true
-{{- end -}}
-{{- end -}}
-{{- end }}
-
-{{/*
-"true" when the key (dict "root" $ "key" "<KEY>") is mapped in externalSecrets.remoteRefs.app and
-External Secrets is on, so the synced app Secret carries it.
-*/}}
-{{- define "sim.remoteRefMapsApp" -}}
+{{- define "sim.secretEnvs" -}}
 {{- $values := .root.Values -}}
-{{- if $values.externalSecrets.enabled -}}
-{{- $remoteRefs := default (dict) (default (dict) $values.externalSecrets.remoteRefs).app -}}
-{{- if index $remoteRefs .key -}}
-true
-{{- end -}}
+{{- $appEnv := $values.app.env | default dict -}}
+{{- $realtimeEnv := $values.realtime.env | default dict -}}
+{{- if not (and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled)) -}}
+{{- toYaml (list $realtimeEnv $appEnv) -}}
+{{- else if eq .component "realtime" -}}
+{{- toYaml (list $appEnv $realtimeEnv) -}}
+{{- else -}}
+{{- toYaml (list $appEnv) -}}
 {{- end -}}
 {{- end }}
 
 {{/*
-"true" when the operator supplies the key (dict "root" $ "key" "<KEY>" "component" "app"|"realtime")
-anywhere the chart can see on that component's pod: app.env (the shared Secret), the component's
-env and envDefaults, extraEnvVars, or remoteRefs.app under External Secrets.
+The value a key resolves to on a component's pod (dict "root" $ "key" "<KEY>" "component"
+"app"|"realtime"), in Kubernetes precedence: envDefaults (inlined except in existingSecret mode),
+then app.env and realtime.env (see sim.secretEnvs), then externalSecrets.remoteRefs.app, then
+extraEnvVars (the last entry wins). "" when unset; "?" when only a secret reference supplies it, so
+the chart cannot read it. A pre-created app Secret is unreadable and not considered.
 */}}
-{{- define "sim.keySupplied" -}}
+{{- define "sim.envValue" -}}
 {{- $values := .root.Values -}}
-{{- $component := index $values .component -}}
-{{- if or (include "sim.nonEmptyEnv" (list $values.app.env .key)) (include "sim.nonEmptyEnv" (list $component.env .key)) (include "sim.nonEmptyEnv" (list $component.envDefaults .key)) (include "sim.extraEnvSets" (list $values.extraEnvVars .key)) (include "sim.remoteRefMapsApp" (dict "root" .root "key" .key)) -}}
-true
+{{- $key := .key -}}
+{{- $value := "" -}}
+{{- if not (and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled)) -}}
+{{- $defaults := (index $values .component).envDefaults | default dict -}}
+{{- if include "sim.nonEmptyEnv" (list $defaults $key) -}}
+{{- $value = toString (index $defaults $key) -}}
 {{- end -}}
+{{- end -}}
+{{- $envs := include "sim.secretEnvs" . | fromYamlArray -}}
+{{- range $env := $envs -}}
+{{- if include "sim.nonEmptyEnv" (list $env $key) -}}
+{{- $value = toString (index $env $key) -}}
+{{- end -}}
+{{- end -}}
+{{- if and $values.externalSecrets.enabled (index (default (dict) (default (dict) $values.externalSecrets.remoteRefs).app) $key) -}}
+{{- $value = "?" -}}
+{{- end -}}
+{{- range $values.extraEnvVars | default list -}}
+{{- if eq (toString .name) $key -}}
+{{- $value = ternary "?" (toString (.value | default "")) (not (empty .valueFrom)) -}}
+{{- end -}}
+{{- end -}}
+{{- $value -}}
 {{- end }}
 
 {{/*
 Inline env entries for a component's envDefaults (dict "root" $ "component" "app"|"realtime").
-Kubernetes `env` beats `envFrom`, so a default is skipped wherever it would mask a value the
-operator supplied through the Secret:
-  - app.env (and, for realtime, realtime.env) sets the key: it reaches the pod via the Secret, or
-    inline in existingSecret mode
-  - External Secrets maps the key in remoteRefs.app: the synced Secret carries it
-  - existingSecret mode and the value is still the chart's shipped default: the pre-created Secret
-    is the source of truth, so only a value the operator changed in envDefaults is inlined
+Kubernetes `env` beats `envFrom`, so a default is skipped where it would mask a value the operator
+supplies through the Secret: app.env or realtime.env sets the key (see sim.secretEnvs), or External
+Secrets maps it in remoteRefs.app. None are inlined in existingSecret mode: the pre-created Secret
+is the source of truth there, and app.env (inlined in that mode) carries overrides.
 */}}
 {{- define "sim.envDefaultsEntries" -}}
-{{- $root := .root -}}
-{{- $values := $root.Values -}}
-{{- $useExistingSecret := and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled) -}}
-{{- $maskingEnvs := list $values.app.env -}}
-{{- if eq .component "realtime" -}}
-{{- $maskingEnvs = append $maskingEnvs $values.realtime.env -}}
+{{- $values := .root.Values -}}
+{{- if not (and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled)) -}}
+{{- $remoteRefs := dict -}}
+{{- if $values.externalSecrets.enabled -}}
+{{- $remoteRefs = default (dict) (default (dict) $values.externalSecrets.remoteRefs).app -}}
 {{- end -}}
-{{- $shipped := include "sim.shippedEnvDefaults" .component | fromYaml -}}
+{{- $maskingEnvs := include "sim.secretEnvs" . | fromYamlArray -}}
 {{- range $key, $value := (index $values .component).envDefaults | default dict -}}
-{{- $masked := include "sim.remoteRefMapsApp" (dict "root" $root "key" $key) -}}
+{{- $masked := index $remoteRefs $key -}}
 {{- range $env := $maskingEnvs -}}
 {{- if include "sim.nonEmptyEnv" (list $env $key) -}}
-{{- $masked = "true" -}}
+{{- $masked = true -}}
 {{- end -}}
-{{- end -}}
-{{- if and $useExistingSecret (has (toString $value) (index $shipped $key | default list)) -}}
-{{- $masked = "true" -}}
 {{- end -}}
 {{- if and (not $masked) (ne (toString $value) "") (ne (toString $value) "<nil>") }}
 - name: {{ $key }}
   value: {{ $value | quote }}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end }}
@@ -1020,7 +964,7 @@ mask it.
 {{- define "sim.betterAuthUrlEntry" -}}
 {{- $values := .root.Values -}}
 {{- $useExistingSecret := and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled) -}}
-{{- $explicit := include "sim.keySupplied" (dict "root" .root "key" "BETTER_AUTH_URL" "component" .component) -}}
+{{- $explicit := include "sim.envValue" (dict "root" .root "key" "BETTER_AUTH_URL" "component" .component) -}}
 {{- if not (or $useExistingSecret $explicit) }}
 - name: BETTER_AUTH_URL
   value: "$(NEXT_PUBLIC_APP_URL)"
@@ -1029,8 +973,8 @@ mask it.
 
 {{/*
 The host an ingress serves realtime on: realtime.host, or the app host when it is empty or
-sim-ws.local, the placeholder charts before 1.20.0 shipped (a values file copied from one still names
-it, and no browser connects there). Takes the ingress values (.Values.ingress or .Values.ingressInternal).
+sim-ws.local, the old default placeholder, which no browser connects to. Takes the ingress values
+(.Values.ingress or .Values.ingressInternal).
 */}}
 {{- define "sim.ingressRealtimeHost" -}}
 {{- if or (not .realtime.host) (eq (toString .realtime.host) "sim-ws.local") -}}
@@ -1041,8 +985,8 @@ it, and no browser connects there). Takes the ingress values (.Values.ingress or
 {{- end }}
 
 {{/*
-The realtime ingress paths, as a YAML list. Under the pre-1.20.0 placeholder host the old default
-paths ([/ Prefix]) become /socket.io, since that host now resolves to the app host. Takes the
+The realtime ingress paths, as a YAML list. Under sim-ws.local, the old default placeholder, the old
+default paths ([/ Prefix]) become /socket.io, since that host resolves to the app host. Takes the
 ingress values.
 */}}
 {{- define "sim.ingressRealtimePaths" -}}
@@ -1062,7 +1006,7 @@ would route every app request to realtime. Takes (list <ingress values> "<values
 {{- if eq (include "sim.ingressRealtimeHost" $ingress) (toString $ingress.app.host) -}}
 {{- range include "sim.ingressRealtimePaths" $ingress | fromYamlArray -}}
 {{- if eq (toString .path) "/" -}}
-{{- fail (printf "%s.realtime.paths contains \"/\" while realtime shares the app host %q: that rule would send every app request to the realtime service. Use the path /socket.io (the default), or set %s.realtime.host to a separate hostname." (index $ 1) (toString $ingress.app.host) (index $ 1)) -}}
+{{- fail (printf "%s.realtime.paths has \"/\" on the app host %q, which would send every app request to realtime. Use /socket.io (the default) or a separate %s.realtime.host." (index $ 1) (toString $ingress.app.host) (index $ 1)) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -1072,8 +1016,8 @@ would route every app request to realtime. Takes (list <ingress values> "<values
 NEXT_PUBLIC_SOCKET_URL for the app when the public ingress serves realtime on its own host and the
 operator set the URL nowhere the chart can see. Browsers otherwise connect to the page's origin,
 which that ingress does not route to realtime. The scheme is https when ingress.tls.enabled or the
-NEXT_PUBLIC_APP_URL the pod resolves (extraEnvVars, else app.env, else app.envDefaults) is https.
-A URL only External Secrets supplies is opaque, so it falls back to ingress.tls.enabled; with TLS
+NEXT_PUBLIC_APP_URL the pod resolves (sim.envValue) is https. A URL only a secret reference
+supplies is unreadable, so it falls back to ingress.tls.enabled; with TLS
 terminated in front of the ingress, set NEXT_PUBLIC_SOCKET_URL. Never in existingSecret mode (the
 pre-created Secret may hold it).
 */}}
@@ -1082,20 +1026,9 @@ pre-created Secret may hold it).
 {{- $useExistingSecret := and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled) -}}
 {{- if and $values.ingress.enabled $values.realtime.enabled (not $useExistingSecret) -}}
 {{- $realtimeHost := include "sim.ingressRealtimeHost" $values.ingress -}}
-{{- $explicit := include "sim.keySupplied" (dict "root" . "key" "NEXT_PUBLIC_SOCKET_URL" "component" "app") -}}
+{{- $explicit := include "sim.envValue" (dict "root" . "key" "NEXT_PUBLIC_SOCKET_URL" "component" "app") -}}
 {{- /* https when the ingress terminates TLS, or when the public app URL says a load balancer in front does. */ -}}
-{{- $appUrl := toString (index ($values.app.envDefaults | default dict) "NEXT_PUBLIC_APP_URL") -}}
-{{- if include "sim.nonEmptyEnv" (list $values.app.env "NEXT_PUBLIC_APP_URL") -}}
-{{- $appUrl = toString (index $values.app.env "NEXT_PUBLIC_APP_URL") -}}
-{{- end -}}
-{{- if include "sim.remoteRefMapsApp" (dict "root" . "key" "NEXT_PUBLIC_APP_URL") -}}
-{{- $appUrl = "" -}}
-{{- end -}}
-{{- range $values.extraEnvVars | default list -}}
-{{- if eq (toString .name) "NEXT_PUBLIC_APP_URL" -}}
-{{- $appUrl = ternary "" (toString .value) (empty .value) -}}
-{{- end -}}
-{{- end -}}
+{{- $appUrl := include "sim.envValue" (dict "root" . "key" "NEXT_PUBLIC_APP_URL" "component" "app") -}}
 {{- $scheme := "http" -}}
 {{- if or (and $values.ingress.tls $values.ingress.tls.enabled) (hasPrefix "https://" $appUrl) -}}
 {{- $scheme = "https" -}}
@@ -1112,9 +1045,8 @@ pre-created Secret may hold it).
 is unset and no object store has the keys the app needs to select it (packages/deployment-config
 STORAGE_CAPABILITY: azure = AZURE_STORAGE_CONTAINER_NAME + AZURE_CONNECTION_STRING or
 AZURE_ACCOUNT_NAME + AZURE_ACCOUNT_KEY, s3 = AWS_REGION + S3_BUCKET_NAME, gcs = GCS_BUCKET_NAME).
-A key counts when app.env, app.envDefaults, extraEnvVars, or (under External Secrets)
-remoteRefs.app supplies it. A pre-created app Secret cannot be read, so it is trusted, and a volume
-mounted at the uploads directory keeps the files.
+Keys resolve through sim.envValue. A pre-created app Secret cannot be read, so it is trusted, and a
+volume mounted at the uploads directory keeps the files.
 */}}
 {{- define "sim.localStorageInUse" -}}
 {{- $root := . -}}
@@ -1129,30 +1061,11 @@ mounted at the uploads directory keeps the files.
 {{- if and $values.app.enabled (not $useExistingSecret) (not $uploadsMounted) -}}
 {{- $present := dict -}}
 {{- range $key := list "AWS_REGION" "S3_BUCKET_NAME" "AZURE_STORAGE_CONTAINER_NAME" "AZURE_CONNECTION_STRING" "AZURE_ACCOUNT_NAME" "AZURE_ACCOUNT_KEY" "GCS_BUCKET_NAME" -}}
-{{- if include "sim.keySupplied" (dict "root" $root "key" $key "component" "app") -}}
+{{- if include "sim.envValue" (dict "root" $root "key" $key "component" "app") -}}
 {{- $_ := set $present $key true -}}
 {{- end -}}
 {{- end -}}
-{{- /* The provider the pod resolves, in env precedence order; "?" when a secret reference supplies it. */ -}}
-{{- $provider := "" -}}
-{{- if include "sim.nonEmptyEnv" (list $values.app.envDefaults "STORAGE_PROVIDER") -}}
-{{- $provider = toString (index $values.app.envDefaults "STORAGE_PROVIDER") -}}
-{{- end -}}
-{{- if include "sim.nonEmptyEnv" (list $values.app.env "STORAGE_PROVIDER") -}}
-{{- $provider = toString (index $values.app.env "STORAGE_PROVIDER") -}}
-{{- end -}}
-{{- if include "sim.remoteRefMapsApp" (dict "root" $root "key" "STORAGE_PROVIDER") -}}
-{{- $provider = "?" -}}
-{{- end -}}
-{{- range $values.extraEnvVars | default list -}}
-{{- if eq (toString .name) "STORAGE_PROVIDER" -}}
-{{- if .valueFrom -}}
-{{- $provider = "?" -}}
-{{- else if and .value (ne (toString .value) "") -}}
-{{- $provider = toString .value -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
+{{- $provider := include "sim.envValue" (dict "root" $root "key" "STORAGE_PROVIDER" "component" "app") -}}
 {{- $azureReady := and (hasKey $present "AZURE_STORAGE_CONTAINER_NAME") (or (hasKey $present "AZURE_CONNECTION_STRING") (and (hasKey $present "AZURE_ACCOUNT_NAME") (hasKey $present "AZURE_ACCOUNT_KEY"))) -}}
 {{- $s3Ready := and (hasKey $present "AWS_REGION") (hasKey $present "S3_BUCKET_NAME") -}}
 {{- $gcsReady := hasKey $present "GCS_BUCKET_NAME" -}}
@@ -1170,7 +1083,7 @@ with, always reports an install), unless app.storage.allowLocalWithReplicas acce
 {{- define "sim.validateStorage" -}}
 {{- $allowLocal := and .Values.app.storage .Values.app.storage.allowLocalWithReplicas -}}
 {{- if and (not $allowLocal) (or (gt (int .Values.app.replicaCount) 1) .Values.autoscaling.enabled) (include "sim.localStorageInUse" .) -}}
-{{- fail "More than one app replica (app.replicaCount > 1 or autoscaling.enabled) with uploads stored on each pod's own filesystem: no object storage is configured. Fix it one of three ways: (1) configure object storage in app.env, e.g. STORAGE_PROVIDER=s3 with AWS_REGION + S3_BUCKET_NAME, STORAGE_PROVIDER=azure with AZURE_STORAGE_CONTAINER_NAME + AZURE_CONNECTION_STRING (or AZURE_ACCOUNT_NAME + AZURE_ACCOUNT_KEY), or STORAGE_PROVIDER=gcs with GCS_BUCKET_NAME; (2) mount a shared (ReadWriteMany) volume at /app/apps/sim/uploads via app.extraVolumes and app.extraVolumeMounts; or (3) set app.storage.allowLocalWithReplicas=true to accept that uploads stay on the pod that received them and are lost when it restarts." -}}
+{{- fail "More than one app replica (app.replicaCount > 1 or autoscaling.enabled) needs object storage: uploads on each pod's filesystem are not shared and are lost on restart. Configure S3, Azure Blob, or GCS in app.env (see STORAGE_PROVIDER in values.yaml), mount a ReadWriteMany volume at /app/apps/sim/uploads, or set app.storage.allowLocalWithReplicas=true." -}}
 {{- end -}}
 {{- end }}
 
@@ -1178,8 +1091,8 @@ with, always reports an install), unless app.storage.allowLocalWithReplicas acce
 Volume claim template labels for a bundled database StatefulSet
 (dict "root" $ "name" "<StatefulSet name>" "claim" "<claim name>" "selectorLabels" "<include result>").
 Kubernetes rejects any change to volumeClaimTemplates, so these must never change across upgrades:
-an existing StatefulSet's labels are reused verbatim (releases made before 1.20.0 carry the chart
-version in them), and a new one gets only labels that never change.
+an existing StatefulSet's labels are reused verbatim, and a new one gets only labels that never
+change.
 */}}
 {{- define "sim.volumeClaimTemplateLabels" -}}
 {{- $root := .root -}}

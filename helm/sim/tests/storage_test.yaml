@@ -16,7 +16,7 @@ tests:
       app.replicaCount: 2
     asserts:
       - failedTemplate:
-          errorMessage: "More than one app replica (app.replicaCount > 1 or autoscaling.enabled) with uploads stored on each pod's own filesystem: no object storage is configured. Fix it one of three ways: (1) configure object storage in app.env, e.g. STORAGE_PROVIDER=s3 with AWS_REGION + S3_BUCKET_NAME, STORAGE_PROVIDER=azure with AZURE_STORAGE_CONTAINER_NAME + AZURE_CONNECTION_STRING (or AZURE_ACCOUNT_NAME + AZURE_ACCOUNT_KEY), or STORAGE_PROVIDER=gcs with GCS_BUCKET_NAME; (2) mount a shared (ReadWriteMany) volume at /app/apps/sim/uploads via app.extraVolumes and app.extraVolumeMounts; or (3) set app.storage.allowLocalWithReplicas=true to accept that uploads stay on the pod that received them and are lost when it restarts."
+          errorMessage: "More than one app replica (app.replicaCount > 1 or autoscaling.enabled) needs object storage: uploads on each pod's filesystem are not shared and are lost on restart. Configure S3, Azure Blob, or GCS in app.env (see STORAGE_PROVIDER in values.yaml), mount a ReadWriteMany volume at /app/apps/sim/uploads, or set app.storage.allowLocalWithReplicas=true."
 
   - it: refuses an autoscaled install that stores uploads on the pod
     template: deployment-app.yaml

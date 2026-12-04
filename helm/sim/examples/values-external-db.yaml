@@ -53,11 +53,9 @@ app:
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
     BETTER_AUTH_URL: "https://simstudio.acme.com"
-    # Realtime is served on the app host under /socket.io (ingress below), so
-    # NEXT_PUBLIC_SOCKET_URL stays unset and browsers use the page origin.
+    # Realtime is served on the app host under /socket.io; leave NEXT_PUBLIC_SOCKET_URL unset.
 
-    # Object storage (REQUIRED with more than one app replica: local storage is
-    # per pod). S3 shown; Azure Blob and GCS keys are listed in values.yaml.
+    # Object storage (required with more than one app replica).
     # Credentials: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY here, or a pod
     # identity (IRSA / EKS Pod Identity) via serviceAccount.annotations.
     STORAGE_PROVIDER: "s3"

@@ -171,4 +171,4 @@ tests:
       externalDatabase.password: xxxxxxxx
     asserts:
       - failedTemplate:
-          errorMessage: "Both postgresql.enabled and externalDatabase.enabled are true. The chart currently uses the bundled database; set externalDatabase.enabled=false to keep it, or migrate your data and set postgresql.enabled=false."
+          errorMessage: "postgresql.enabled and externalDatabase.enabled are both true; the chart uses the bundled database. Set externalDatabase.enabled=false to keep it, or migrate your data and set postgresql.enabled=false."

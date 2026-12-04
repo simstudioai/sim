@@ -160,34 +160,22 @@ tests:
             name: ALLOWED_ORIGINS
             value: http://localhost:3000
 
-  # existingSecret mode: an envDefaults value the operator changed reaches the pod; one still at the
-  # chart's default does not, so it cannot mask a key kept in the pre-created Secret.
-  - it: existingSecret mode inlines an app envDefault the operator changed
+  # existingSecret mode: the pre-created Secret is the source of truth, so no envDefaults value is
+  # inlined over it, even one the operator changed (overrides go in app.env, inlined in this mode).
+  - it: existingSecret mode inlines no app envDefaults, even changed ones
     template: deployment-app.yaml
     set:
       app.secrets.existingSecret.enabled: true
       app.secrets.existingSecret.name: my-secret
       postgresql.auth.password: xxxxxxxx
       app.envDefaults.IVM_POOL_SIZE: "8"
-      app.envDefaults.SOME_OPERATOR_KEY: "on"
+      app.envDefaults.NEXT_PUBLIC_BRAND_NAME: Sim
     asserts:
-      - contains:
+      - lengthEqual:
           path: spec.template.spec.containers[0].env
-          content:
-            name: IVM_POOL_SIZE
-            value: "8"
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: SOME_OPERATOR_KEY
-            value: "on"
-      - notContains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: IVM_MAX_CONCURRENT
-            value: "10000"
+          count: 4
 
-  - it: existingSecret mode inlines a realtime envDefault the operator changed
+  - it: existingSecret mode inlines no realtime envDefaults, even changed ones
     template: deployment-realtime.yaml
     set:
       app.secrets.existingSecret.enabled: true
@@ -195,88 +183,9 @@ tests:
       postgresql.auth.password: xxxxxxxx
       realtime.envDefaults.ALLOWED_ORIGINS: https://sim.example.com
     asserts:
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: ALLOWED_ORIGINS
-            value: https://sim.example.com
-      - notContains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: NODE_ENV
-            value: production
-
-  # Guards sim.shippedEnvDefaults against drift from values.yaml: a default missing from that list
-  # (or holding another value) would be inlined here, past the chart-computed entries.
-  - it: existingSecret mode with untouched defaults inlines only chart-computed app env
-    template: deployment-app.yaml
-    set:
-      app.secrets.existingSecret.enabled: true
-      app.secrets.existingSecret.name: my-secret
-      postgresql.auth.password: xxxxxxxx
-    asserts:
-      - lengthEqual:
-          path: spec.template.spec.containers[0].env
-          count: 4
-
-  - it: existingSecret mode with untouched defaults inlines only chart-computed realtime env
-    template: deployment-realtime.yaml
-    set:
-      app.secrets.existingSecret.enabled: true
-      app.secrets.existingSecret.name: my-secret
-      postgresql.auth.password: xxxxxxxx
-    asserts:
       - lengthEqual:
           path: spec.template.spec.containers[0].env
           count: 1
-
-  # A values file copied from any released chart carries that chart's defaults (1.11 shipped
-  # NEXT_PUBLIC_BRAND_NAME "Sim"); none of them may mask the white-label values in the Secret.
-  - it: existingSecret mode inlines no default any released chart shipped, on the app pod
-    template: deployment-app.yaml
-    values:
-      - values/historical-env-defaults.yaml
-    set:
-      app.secrets.existingSecret.enabled: true
-      app.secrets.existingSecret.name: my-secret
-      postgresql.auth.password: xxxxxxxx
-    asserts:
-      - lengthEqual:
-          path: spec.template.spec.containers[0].env
-          count: 4
-
-  - it: existingSecret mode inlines no default any released chart shipped, on the realtime pod
-    template: deployment-realtime.yaml
-    values:
-      - values/historical-env-defaults.yaml
-    set:
-      app.secrets.existingSecret.enabled: true
-      app.secrets.existingSecret.name: my-secret
-      postgresql.auth.password: xxxxxxxx
-    asserts:
-      - lengthEqual:
-          path: spec.template.spec.containers[0].env
-          count: 1
-
-  - it: existingSecret mode keeps the old NEXT_PUBLIC_BRAND_NAME default off the pod but inlines a changed one
-    template: deployment-app.yaml
-    set:
-      app.secrets.existingSecret.enabled: true
-      app.secrets.existingSecret.name: my-secret
-      postgresql.auth.password: xxxxxxxx
-      app.envDefaults.NEXT_PUBLIC_BRAND_NAME: Sim
-      app.envDefaults.NEXT_PUBLIC_SUPPORT_EMAIL: support@acme.example
-    asserts:
-      - notContains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: NEXT_PUBLIC_BRAND_NAME
-          any: true
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: NEXT_PUBLIC_SUPPORT_EMAIL
-            value: support@acme.example
 
   # BETTER_AUTH_URL follows NEXT_PUBLIC_APP_URL unless the operator sets it somewhere.
   - it: app BETTER_AUTH_URL defaults to NEXT_PUBLIC_APP_URL, after it
@@ -368,3 +277,29 @@ tests:
       - notContains:
           path: spec.template.spec.containers[0].env
           content: { name: BETTER_AUTH_URL, value: $(NEXT_PUBLIC_APP_URL) }
+
+  # In inline mode realtime.env is written into the app Secret both pods read, so it counts on the app
+  # pod too: nothing inline may override it there.
+  - it: a realtime.env BETTER_AUTH_URL also wins on the app pod
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      realtime.env.BETTER_AUTH_URL: https://auth.example.com
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: BETTER_AUTH_URL
+          any: true
+
+  - it: a realtime.env value masks the app envDefault for the same key
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      realtime.env.NEXT_PUBLIC_APP_URL: https://sim.example.com
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_APP_URL
+          any: true

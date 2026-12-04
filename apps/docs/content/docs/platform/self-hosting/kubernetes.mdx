@@ -88,7 +88,7 @@ Open [http://localhost:3000](http://localhost:3000). For public access, complete
 
 ## Public access [#key-configuration]
 
-Configure a public app origin, realtime routing, allowed origins, and TLS together. This same-host example belongs in `public-values.yaml`; replace the ingress class with your installed controller's class:
+Configure a public app origin and TLS together; realtime is served on the app host under `/socket.io` by default. This same-host example belongs in `public-values.yaml`; replace the ingress class with your installed controller's class:
 
 ```yaml
 app:
@@ -96,14 +96,10 @@ app:
     tag: "v0.9.72"
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.yourdomain.com"
-    BETTER_AUTH_URL: "https://sim.yourdomain.com"
-    NEXT_PUBLIC_SOCKET_URL: "https://sim.yourdomain.com"
 
 realtime:
   image:
     tag: "v0.9.72"
-  env:
-    ALLOWED_ORIGINS: "https://sim.yourdomain.com"
 
 migrations:
   image:
@@ -120,17 +116,12 @@ ingress:
     nginx.ingress.kubernetes.io/force-ssl-redirect: null
   app:
     host: sim.yourdomain.com
-  realtime:
-    host: sim.yourdomain.com
-    paths:
-      - path: /socket.io
-        pathType: Prefix
   tls:
     enabled: true
     secretName: sim-tls
 ```
 
-The app and realtime consume shared app env values; `ALLOWED_ORIGINS` explicitly admits the public app origin. Matching ingress hosts lets the chart route `/socket.io` before the app's `/` path. Keep app, realtime, and migrations on the same image release.
+The app and realtime consume shared app env values: `BETTER_AUTH_URL` follows `NEXT_PUBLIC_APP_URL`, and realtime always admits that origin (`realtime.env.ALLOWED_ORIGINS` is only for extra origins). With `ingress.realtime.host` empty, the chart routes `/socket.io` on the app host before the app's `/` path. Keep app, realtime, and migrations on the same image release.
 
 Create `sim-tls` in `simstudio` from your certificate and private key, or configure your certificate manager to populate that Secret:
 
@@ -141,12 +132,9 @@ kubectl create secret tls sim-tls -n simstudio \
 
 For a fresh public installation, create the namespace before creating the Secret. Configure DNS and the controller's own HTTPS redirect, upload-size, WebSocket, timeout, and streaming settings. The `null` above removes the chart's legacy nginx redirect annotation; it does not configure another controller.
 
-For a separate realtime hostname, change all three fields together:
+A separate realtime hostname is optional. Set it, and the chart points the app at it through `NEXT_PUBLIC_SOCKET_URL` (unless you set that yourself, which you must in `app.secrets.existingSecret` mode):
 
 ```yaml
-app:
-  env:
-    NEXT_PUBLIC_SOCKET_URL: "https://sim-ws.yourdomain.com"
 ingress:
   realtime:
     host: sim-ws.yourdomain.com
@@ -155,7 +143,7 @@ ingress:
         pathType: Prefix
 ```
 
-Keep `ALLOWED_ORIGINS` set to the app origin, and use a TLS certificate covering both hosts. App/auth URLs remain on `sim.yourdomain.com`.
+Use a TLS certificate covering both hosts. App/auth URLs remain on `sim.yourdomain.com`.
 
 Apply your complete values with `helm upgrade --install`, retaining the same secrets as installation. For inline mode, repeat the secret `--set` arguments from the install command and add `-f public-values.yaml`. For secret-store mode, use a complete values file defining that strategy.
 
@@ -238,8 +226,7 @@ Configure model provider keys, such as `OPENAI_API_KEY`, through the same select
 Use a cloud example as a starting file, not a complete install configuration. Fetch it from the release corresponding to the pinned chart example:
 
 ```bash
-SIM_RELEASE=v0.9.72
-curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/$SIM_RELEASE/helm/sim/examples/values-aws.yaml"
+curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-aws.yaml"
 ```
 
 Choose `values-aws.yaml` for EKS, `values-azure.yaml` for AKS, or `values-gcp.yaml` for GKE. Review and replace provider-specific fields before installation:

@@ -310,9 +310,8 @@ Pre-built values files for common scenarios live in [`helm/sim/examples/`](https
 Use one with:
 
 ```bash
-# The Sim release your chart version installs, so the example matches it
-SIM_RELEASE=$(helm show chart oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" | awk '/^appVersion:/ {print $2}' | tr -d '"')
-curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/$SIM_RELEASE/helm/sim/examples/values-production.yaml"
+# The example as of your chart version's release tag
+curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-production.yaml"
 
 helm install sim oci://ghcr.io/simstudioai/charts/sim \
   --version "$CHART_VERSION" \
@@ -358,7 +357,7 @@ or extract it from a pulled chart with `helm pull --untar`.
 
 Before installing in production, confirm each of the following:
 
-* **High availability** — scale `app.replicaCount > 1`. The chart auto-creates a `PodDisruptionBudget` with `maxUnavailable: "25%"`. Set `podDisruptionBudget.minAvailable` instead for a stricter policy.
+* **High availability** — scale `app.replicaCount > 1`, which needs object storage (S3, Azure Blob, or GCS; see `STORAGE_PROVIDER`) or the `app.storage.allowLocalWithReplicas` opt-out. The chart auto-creates a `PodDisruptionBudget` with `maxUnavailable: "25%"`. Set `podDisruptionBudget.minAvailable` instead for a stricter policy.
 * **Pinned images** — override `image.tag` (or `image.digest`) with an explicit version. Do not rely on the chart's default tag in production.
 * **Secrets management** — provide secrets via External Secrets Operator (ESO) or pre-created Kubernetes Secrets. Never commit secrets to `values.yaml`.
 * **TLS / Ingress** — set the `cert-manager.io/cluster-issuer` annotation on the ingress and tune `proxy-body-size` / `proxy-read-timeout` for your workload. See commented examples in `values.yaml`.
@@ -391,7 +390,7 @@ Before installing in production, confirm each of the following:
   ```
 * **Namespace hardening** — label the install namespace with Pod Security Standards `restricted` enforcement (`pod-security.kubernetes.io/enforce=restricted`). All workloads set `runAsNonRoot`, drop all Linux capabilities, disable privilege escalation, and set `seccompProfile: RuntimeDefault` — the four controls the Restricted profile requires. `readOnlyRootFilesystem` is defaulted on only for the bundled Redis (Postgres/Ollama genuinely need a writable root; the stateless services — `realtime`, `pii`, `copilot` — could tolerate it but aren't pre-wired with a `/tmp` `emptyDir`). If your policy requires it, set `<component>.securityContext.readOnlyRootFilesystem: true` and mount writable `emptyDir` volumes yourself via `extraVolumes`/`extraVolumeMounts`: `/tmp` for every component, plus `/app/apps/sim/.next/cache` and `/app/apps/sim/.next/server/route-cache` for `app`.
 * **Env validation** — keys under `app.env`, `realtime.env`, and `copilot.server.env` are passed through to the application and validated at startup. The JSON Schema intentionally does not enforce `additionalProperties: false` (would break custom user envs), so typos like `OPENA_API_KEY` (instead of `OPENAI_API_KEY`) surface as missing-key errors at runtime, not at `helm install` time. Review your env block carefully.
-* **Set public URLs** — `app.env.NEXT_PUBLIC_APP_URL` and `app.env.BETTER_AUTH_URL` must match your public origin (e.g. `https://sim.example.com`). Leaving them as `localhost` breaks sign-in.
+* **Set public URLs** — `app.env.NEXT_PUBLIC_APP_URL` must match your public origin (e.g. `https://sim.example.com`); `BETTER_AUTH_URL` follows it (in `app.secrets.existingSecret` mode set both in the Secret). Leaving it as `localhost` breaks sign-in.
 
 ---
 
@@ -500,7 +499,7 @@ User-supplied `securityContext` values are merged with the defaults — your val
 Other security features:
 
 * `automountServiceAccountToken: false` on the ServiceAccount **and** every pod.
-* Every value in `app.env` and `realtime.env` is written to a chart-managed Secret and mounted via `envFrom: secretRef` — no values are inlined on the container spec. This eliminates a sensitivity classifier (no static list of "secret" keys to maintain) and ensures new provider keys can never accidentally leak into pod manifests. Two categories are inlined on the container instead: chart-computed values (`DATABASE_URL`, `SOCKET_SERVER_URL`, `OLLAMA_URL`, `PII_URL`) and operational defaults under `app.envDefaults` / `realtime.envDefaults` (rate limits, timeouts, IVM tunables, feature-flag defaults, the `http://localhost:3000` `NEXT_PUBLIC_APP_URL` fallback). Operational defaults are non-sensitive by design — moving them out of `app.env` keeps the Secret small and means External Secrets Operator users only have to map the keys they actually set, not every chart default. A **non-empty** value placed in `app.env` wins over the same key in `app.envDefaults` (the template skips the inline default when an override exists). An **empty** value does not — to remove a key rather than change it, see [Removing an inherited env key](#removing-an-inherited-env-key). Likewise, under External Secrets a key mapped in `externalSecrets.remoteRefs.app` wins, and in `app.secrets.existingSecret` mode only the `envDefaults` values you changed from the chart's defaults are inlined.
+* Every value in `app.env` and `realtime.env` is written to a chart-managed Secret and mounted via `envFrom: secretRef` — no values are inlined on the container spec. This eliminates a sensitivity classifier (no static list of "secret" keys to maintain) and ensures new provider keys can never accidentally leak into pod manifests. Two categories are inlined on the container instead: chart-computed values (`DATABASE_URL`, `SOCKET_SERVER_URL`, `OLLAMA_URL`, `PII_URL`, `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL`, and `NEXT_PUBLIC_SOCKET_URL` for a separate realtime ingress host, each only when you have not set it) and operational defaults under `app.envDefaults` / `realtime.envDefaults` (rate limits, timeouts, IVM tunables, feature-flag defaults, the `http://localhost:3000` `NEXT_PUBLIC_APP_URL` fallback). Operational defaults are non-sensitive by design — moving them out of `app.env` keeps the Secret small and means External Secrets Operator users only have to map the keys they actually set, not every chart default. A **non-empty** value placed in `app.env` wins over the same key in `app.envDefaults` (the template skips the inline default when an override exists). An **empty** value does not — to remove a key rather than change it, see [Removing an inherited env key](#removing-an-inherited-env-key). Likewise, under External Secrets a key mapped in `externalSecrets.remoteRefs.app` wins, and in `app.secrets.existingSecret` mode no `envDefaults` are inlined (put overrides in `app.env`).
 * Optional `networkPolicy.enabled=true` enforces east-west isolation and blocks cloud metadata endpoints in egress.
 
 ---
@@ -646,28 +645,20 @@ kubectl --namespace sim logs deploy/sim-app -c migrations
 
 ## Upgrading to 1.20.0
 
-* **Bundled Postgres upgrades work again.** Kubernetes forbids any change to a StatefulSet's `volumeClaimTemplates`, and the chart used to put its version labels on them, so every chart or appVersion bump failed `helm upgrade` with `spec: Forbidden: updates to statefulset spec for fields other than ...`. The `postgresql` and `copilot-postgresql` StatefulSets now keep the claim template labels they already have (read with `lookup`) and give new installs only labels that never change. `helm upgrade` needs no action, including a release stuck on that error, and neither does Flux (its helm-controller runs a real install or upgrade, so `lookup` works). **Argo CD and `helm template | kubectl apply` users**, where `lookup` returns nothing, get the new labels on a StatefulSet that has the old ones, so once, before upgrading, delete the StatefulSets without touching their pods or volumes:
+Covers 1.19.0–1.20.0; 1.18.0 is the previous published chart. This release refuses some values earlier charts accepted; run `helm template` with your values before upgrading.
+
+* **Argo CD or `helm template | kubectl apply`: recreate the bundled Postgres StatefulSets once.** Their volume claim labels no longer carry the chart version (Kubernetes forbids changing them, which broke every upgrade). `helm upgrade` and Flux reuse the existing labels and need nothing; tools that render without `lookup` must orphan-delete first, which keeps the pods and PVCs:
 
   ```bash
   kubectl --namespace sim delete statefulset <release>-postgresql --cascade=orphan
   kubectl --namespace sim delete statefulset <release>-copilot-postgresql --cascade=orphan  # only with copilot.postgresql.enabled
   ```
-
-  The upgrade recreates them, and they adopt the running pods and existing PVCs.
-* **Realtime is routed on the app host by default.** `ingress.realtime.host` now defaults to `""`, meaning `ingress.app.host`, and `ingress.realtime.paths` to `/socket.io`, which is where browsers connect when `NEXT_PUBLIC_SOCKET_URL` is empty. The old default (`sim-ws.local` with `/`) left realtime unreachable unless you also set `NEXT_PUBLIC_SOCKET_URL`. If you set a separate `ingress.realtime.host`, it keeps working, and when `NEXT_PUBLIC_SOCKET_URL` is set nowhere (`app.env`, `app.envDefaults`, `extraEnvVars`, `externalSecrets.remoteRefs.app`) the app now gets `http(s)://<realtime host>` (https when `ingress.tls.enabled` or the `NEXT_PUBLIC_APP_URL` from `app.env`, `app.envDefaults` or `extraEnvVars` is https, as behind a TLS-terminating load balancer). If you relied on the old default paths while setting only the host, realtime on that host is now served under `/socket.io`, the only path the Socket.IO client uses. Sharing the app host with a realtime path of `/` now fails the render, because that rule sends every app request to realtime. A values file copied from an older chart that still names the old placeholder (`host: sim-ws.local`, path `/`) is treated as the new default: realtime on the app host under `/socket.io`. The derived URL can't read a `NEXT_PUBLIC_APP_URL` that only External Secrets supplies, so with TLS terminated in front of the ingress (and `ingress.tls.enabled=false`) set `NEXT_PUBLIC_SOCKET_URL` yourself; in `app.secrets.existingSecret` mode the chart never derives it, so keep it in the Secret.
-* **`BETTER_AUTH_URL` follows `NEXT_PUBLIC_APP_URL`.** It is no longer an `envDefaults` key fixed at `http://localhost:3000`; unless you set it (`app.env`, `realtime.env`, `envDefaults`, `extraEnvVars`, or `externalSecrets.remoteRefs.app`), the app and realtime pods get `$(NEXT_PUBLIC_APP_URL)`. In `app.secrets.existingSecret` mode the chart cannot see your Secret, so it sets nothing: keep `BETTER_AUTH_URL` in the Secret or in `app.env`.
-* **External Secrets: a synced key is no longer masked by an `envDefaults` value.** A key mapped in `externalSecrets.remoteRefs.app` (for example `NEXT_PUBLIC_APP_URL`) used to be overridden by the inline `envDefaults` value; the chart now skips that default.
-* **existingSecret mode applies the `envDefaults` you change.** Previously every `envDefaults` value was dropped in this mode, including ones you set. Now a value that differs from the chart's default is inlined; one still at the chart's default is not, so it never masks a key your Secret holds.
-* **Object storage is required for more than one app replica.** With no object store configured (S3: `AWS_REGION` + `S3_BUCKET_NAME`; Azure Blob: `AZURE_STORAGE_CONTAINER_NAME` + `AZURE_CONNECTION_STRING` or `AZURE_ACCOUNT_NAME` + `AZURE_ACCOUNT_KEY`; GCS: `GCS_BUCKET_NAME`; in `app.env`, `app.envDefaults`, `extraEnvVars`, or `externalSecrets.remoteRefs.app`), uploads go to each pod's own filesystem. With `app.replicaCount > 1` or `autoscaling.enabled`, the render now fails, on install and upgrade alike (Argo CD renders with `helm template`, which cannot tell them apart). Fix it by configuring object storage, by mounting a shared (ReadWriteMany) volume at `/app/apps/sim/uploads` (`app.extraVolumes` / `app.extraVolumeMounts`), or by setting `app.storage.allowLocalWithReplicas=true` to accept that uploads stay on the pod that received them and are lost when it restarts. A single replica on local storage only prints a warning. `app.secrets.existingSecret` mode is trusted, since the chart cannot read the Secret.
-* **New render-time checks.** An enabled `existingSecret` with an empty `name` (`app.secrets`, `postgresql.auth`, `externalDatabase`) now fails, as does enabling both `postgresql` and `externalDatabase`: the chart used the bundled database in that case, so set `externalDatabase.enabled=false` to keep it, or migrate your data and set `postgresql.enabled=false`.
-
-## Upgrading to 1.19.0
-
-* **New default-on CronJob `cronjobs.jobs.cleanupCredentialGroupLinks`** (hourly, `/api/cron/cleanup-credential-group-links`). Its route ships with the next app release, so with an older Sim image it fails until you upgrade the app; set `cronjobs.jobs.cleanupCredentialGroupLinks.enabled=false` until then if you want quiet job history.
-
-## Upgrading to 1.17.0 and 1.18.0
-
-* **Opt-in Kubernetes sandbox provider.** 1.17 adds `sandbox.kubernetes` (Function and workflow sandboxes as pods in a dedicated namespace, no third-party service) and 1.18 adds `sandbox.kubernetes.warmCapacity`. Both are off by default; installs that do not enable them need no action.
+* **More than one app replica needs object storage.** With `app.replicaCount > 1` or `autoscaling.enabled` and no S3, Azure Blob, or GCS configured, the render fails. Configure one in `app.env` (see `STORAGE_PROVIDER`), mount a ReadWriteMany volume at `/app/apps/sim/uploads`, or set `app.storage.allowLocalWithReplicas=true`.
+* **Realtime is served on the app host under `/socket.io`.** `ingress.realtime.host` defaults to `""` (the app host). A separate host keeps working, and the chart sets `NEXT_PUBLIC_SOCKET_URL` to it unless you do (set it yourself in `app.secrets.existingSecret` mode). A `/` realtime path on the app host now fails the render; a copied `sim-ws.local` block is read as the new default.
+* **`BETTER_AUTH_URL` defaults to `NEXT_PUBLIC_APP_URL`.** Delete a copied `app.envDefaults.BETTER_AUTH_URL: http://localhost:3000`. In `app.secrets.existingSecret` mode, keep `BETTER_AUTH_URL` in the Secret.
+* **External Secrets: synced keys win over `envDefaults`.** A key mapped in `externalSecrets.remoteRefs.app` is no longer masked by the chart default. No action.
+* **existingSecret mode applies no `envDefaults`.** Put overrides in `app.env`, which is inlined in that mode.
+* **New render checks.** An enabled `existingSecret` with an empty `name` (`app.secrets`, `postgresql.auth`, `externalDatabase`) fails, as does enabling both `postgresql` and `externalDatabase`.
 
 ## Upgrading to 1.16.0
 
