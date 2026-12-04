@@ -20,6 +20,10 @@
  *   with no fake timers in scope. Integration and `*.live.test.ts` files wait on real Postgres,
  *   Redis and external services, whose time is real, so the rule skips them; e2e scripts and
  *   Playwright specs are not `*.test.ts` files and are never scanned.
+ * - `snapshot`: a test asserts with `toMatchSnapshot` or `toMatchInlineSnapshot`. A snapshot
+ *   restates whatever the code produced when it was recorded, so it passes first time, breaks on
+ *   every refactor, and is re-recorded rather than read; assert the specific property the test
+ *   exists to prove instead (CLAUDE.md "Testing").
  *
  * A central mock, or a global mock in `apps/sim/vitest.setup.ts`, that `vi.mock`s an `@/…` module
  * id that no longer resolves fails outright: it mocks nothing, and a dead central `@example` id
@@ -451,6 +455,29 @@ function inEffect(timer: Site, target: Site): boolean {
   return !(other.kind === 'beforeEach' && earlierSibling)
 }
 
+const SNAPSHOT_MATCHERS = new Set(['toMatchSnapshot', 'toMatchInlineSnapshot'])
+
+/** `snapshot` violations in one test file: every snapshot matcher call, numbered per file. */
+export function findSnapshotViolations(
+  file: string,
+  program: ReturnType<typeof parseSource>
+): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'CallExpression' && node.type !== 'OptionalCallExpression') return
+    const callee = node.callee as Node
+    if (callee.type !== 'MemberExpression' && callee.type !== 'OptionalMemberExpression') return
+    const property = callee.property as { type: string; name?: string }
+    if (property.type !== 'Identifier' || !SNAPSHOT_MATCHERS.has(property.name ?? '')) return
+    violations.push({
+      file,
+      rule: 'snapshot',
+      detail: `${property.name} #${violations.length + 1}`,
+    })
+  })
+  return violations
+}
+
 /**
  * `real-wait` violations in one unit test file: a call that waits on the wall clock — `sleep` or
  * `interruptibleSleep` from `@sim/utils/helpers`, `setTimeout` from `node:timers/promises` (named
@@ -706,6 +733,7 @@ function collect(globals: Set<string>, declaredCentralIds: Set<string>): Violati
 
     violations.push(...findStubAndHookViolations(file, program))
     violations.push(...findRealWaitViolations(file, program))
+    violations.push(...findSnapshotViolations(file, program))
 
     walk(program, (node) => {
       const id = mockedId(node)
@@ -766,6 +794,8 @@ const FIX: Record<string, string> = {
   'module-scope-stub':
     'move the stub into a beforeEach or the test; the shared config undoes it before the first test',
   'test-dir': 'move the test next to its source file',
+  snapshot:
+    'assert the specific value or property the test exists to prove; a snapshot restates the output and is re-recorded, not read',
   'real-wait':
     'replace the wall-clock wait: vi.useFakeTimers() + await vi.advanceTimersByTimeAsync(ms) for ' +
     'time-based code, await vi.waitFor(() => …) for a condition, or flushMicrotasks()/flushMacrotask() ' +
