@@ -102,76 +102,131 @@ function SettingsPageContent({ section }: SettingsPageProps) {
 
   return (
     <SettingsSectionProvider section={effectiveSection} meta={meta ?? undefined}>
-      {effectiveSection === 'general' && <General />}
-      {effectiveSection === 'desktop' && <Desktop />}
-      {effectiveSection === 'browser' && <Browser />}
-      {effectiveSection === 'terminal' && <Terminal />}
-      {effectiveSection === 'secrets' && <Secrets />}
-      {effectiveSection === 'connected-accounts' && organizationId && (
+      <SettingsSectionBody
+        section={effectiveSection}
+        organizationId={organizationId}
+        workspaceId={hostContext.workspace.id}
+        isHostOrganizationAdmin={hostContext.viewer.isHostOrganizationAdmin}
+        billingEnabled={billingEnabled}
+      />
+    </SettingsSectionProvider>
+  )
+}
+
+interface SettingsSectionBodyProps {
+  section: SettingsSection
+  organizationId: string | null
+  workspaceId: string
+  isHostOrganizationAdmin: boolean
+  billingEnabled: boolean
+}
+
+/**
+ * The one place a section id becomes its page. Exhaustive over {@link SettingsSection}: a new
+ * section fails compilation here until it renders something.
+ */
+function SettingsSectionBody({
+  section,
+  organizationId,
+  workspaceId,
+  isHostOrganizationAdmin,
+  billingEnabled,
+}: SettingsSectionBodyProps) {
+  switch (section) {
+    case 'general':
+      return <General />
+    case 'desktop':
+      return <Desktop />
+    case 'browser':
+      return <Browser />
+    case 'terminal':
+      return <Terminal />
+    case 'secrets':
+      return <Secrets />
+    case 'connected-accounts':
+      return organizationId ? (
         <OrganizationConnectedAccounts organizationId={organizationId} />
-      )}
-      {effectiveSection === 'access-control' && organizationId && (
+      ) : null
+    case 'access-control':
+      return organizationId ? (
         <AccessControl
           organizationId={organizationId}
-          isOrganizationAdmin={hostContext.viewer.isHostOrganizationAdmin}
-          requestsHref={`/workspace/${hostContext.workspace.id}/settings/requests`}
+          isOrganizationAdmin={isHostOrganizationAdmin}
+          requestsHref={`/workspace/${workspaceId}/settings/requests`}
         />
-      )}
-      {effectiveSection === 'requests' && organizationId && (
+      ) : null
+    case 'requests':
+      return organizationId ? (
         <AccessRequestsSettings
-          scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}
-          reviewOrganizationId={
-            hostContext.viewer.isHostOrganizationAdmin ? organizationId : undefined
-          }
+          scope={{ kind: 'workspace', workspaceId }}
+          reviewOrganizationId={isHostOrganizationAdmin ? organizationId : undefined}
         />
-      )}
-      {effectiveSection === 'custom-blocks' && <CustomBlocks />}
-      {effectiveSection === 'audit-logs' && organizationId && (
-        <AuditLogs organizationId={organizationId} />
-      )}
-      {effectiveSection === 'usage' && organizationId && (
+      ) : null
+    case 'custom-blocks':
+      return <CustomBlocks />
+    case 'audit-logs':
+      return organizationId ? <AuditLogs organizationId={organizationId} /> : null
+    case 'usage':
+      return organizationId ? (
         <UsageMonitoring
           organizationId={organizationId}
-          eventsHref={`/workspace/${hostContext.workspace.id}/settings/usage/events`}
-          auditLogsHref={`/workspace/${hostContext.workspace.id}/settings/audit-logs`}
+          eventsHref={`/workspace/${workspaceId}/settings/usage/events`}
+          auditLogsHref={`/workspace/${workspaceId}/settings/audit-logs`}
         />
-      )}
-      {effectiveSection === 'apikeys' && <ApiKeys scope='combined' />}
-      {billingEnabled && effectiveSection === 'billing' && (
+      ) : null
+    case 'apikeys':
+      return <ApiKeys scope='combined' />
+    case 'billing':
+      return billingEnabled ? (
         <Billing
           scope={organizationId ? 'organization' : 'account'}
           organizationId={organizationId ?? undefined}
-          creditUsageHref={`/workspace/${hostContext.workspace.id}/settings/billing/credit-usage`}
+          creditUsageHref={`/workspace/${workspaceId}/settings/billing/credit-usage`}
         />
-      )}
-      {effectiveSection === 'teammates' && <Teammates />}
-      {effectiveSection === 'organization' && organizationId && (
+      ) : null
+    case 'teammates':
+      return <Teammates />
+    case 'organization':
+      return organizationId ? (
         <TeamManagement
           organizationId={organizationId}
-          billingHref={`/workspace/${hostContext.workspace.id}/settings/billing`}
+          billingHref={`/workspace/${workspaceId}/settings/billing`}
         />
-      )}
-      {effectiveSection === 'sso' && organizationId && <SSO organizationId={organizationId} />}
-      {effectiveSection === 'data-retention' && organizationId && (
-        <DataRetentionSettings organizationId={organizationId} />
-      )}
-      {effectiveSection === 'data-drains' && organizationId && (
-        <DataDrainsSettings organizationId={organizationId} />
-      )}
-      {effectiveSection === 'security' && organizationId && (
+      ) : null
+    case 'sso':
+      return organizationId ? <SSO organizationId={organizationId} /> : null
+    case 'data-retention':
+      return organizationId ? <DataRetentionSettings organizationId={organizationId} /> : null
+    case 'data-drains':
+      return organizationId ? <DataDrainsSettings organizationId={organizationId} /> : null
+    case 'security':
+      return organizationId ? (
         <OrganizationSecuritySettings organizationId={organizationId} />
-      )}
-      {effectiveSection === 'byok' && <BYOK />}
-      {effectiveSection === 'sandboxes' && <Sandboxes />}
-      {effectiveSection === 'mcp' && <MCP />}
-      {effectiveSection === 'forks' && <Forks />}
-      {effectiveSection === 'custom-tools' && <CustomTools />}
-      {effectiveSection === 'workflow-mcp-servers' && <WorkflowMcpServers />}
-      {effectiveSection === 'inbox' && <Inbox />}
-      {effectiveSection === 'recently-deleted' && <RecentlyDeleted />}
-      {effectiveSection === 'self-host' && <SelfHost />}
-      {effectiveSection === 'admin' && <Admin />}
-      {effectiveSection === 'mothership' && <Mothership />}
-    </SettingsSectionProvider>
-  )
+      ) : null
+    case 'byok':
+      return <BYOK />
+    case 'sandboxes':
+      return <Sandboxes />
+    case 'mcp':
+      return <MCP />
+    case 'forks':
+      return <Forks />
+    case 'custom-tools':
+      return <CustomTools />
+    case 'workflow-mcp-servers':
+      return <WorkflowMcpServers />
+    case 'inbox':
+      return <Inbox />
+    case 'recently-deleted':
+      return <RecentlyDeleted />
+    case 'self-host':
+      return <SelfHost />
+    case 'admin':
+      return <Admin />
+    case 'mothership':
+      return <Mothership />
+    default:
+      section satisfies never
+      return null
+  }
 }
