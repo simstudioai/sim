@@ -548,14 +548,16 @@ const UPLOADS_PATH = '/app/apps/sim/uploads'
  * Whether recreating the app container would discard uploads: it holds files
  * in its own filesystem at the uploads path, with no volume mounted there, as
  * on installs that predate the `sim_uploads` volume. `mountsJson` is the
- * container's `{{json .Mounts}}` and `uploadsListing` an `ls -A` of the path;
- * `null` means the query failed, which is not evidence of files.
+ * container's `{{json .Mounts}}`, and `filesystemChanges` its `docker diff`,
+ * which works on stopped containers and never lists files on a mounted volume.
+ * Unreadable mounts say nothing about the container; an unreadable diff on an
+ * unmounted path is treated as at risk, since the files cannot be ruled out.
  */
 export function uploadsLostOnRecreate(
   mountsJson: string | null,
-  uploadsListing: string | null
+  filesystemChanges: string | null
 ): boolean {
-  if (mountsJson === null || uploadsListing === null || !uploadsListing.trim()) return false
+  if (mountsJson === null) return false
   let mounts: unknown
   try {
     mounts = JSON.parse(mountsJson)
@@ -563,13 +565,18 @@ export function uploadsLostOnRecreate(
     return false
   }
   if (!Array.isArray(mounts)) return false
-  return !mounts.some((mount) => toRecordOrNull(mount)?.Destination === UPLOADS_PATH)
+  if (mounts.some((mount) => toRecordOrNull(mount)?.Destination === UPLOADS_PATH)) return false
+  if (filesystemChanges === null) return true
+  return filesystemChanges
+    .split('\n')
+    .some((line) => /^[AC] /.test(line) && line.slice(2).startsWith(`${UPLOADS_PATH}/`))
 }
 
-/** Inspects the running app container of `install` for uploads an update would discard. */
+/** Inspects the app container of `install`, running or stopped, for uploads an update would discard. */
 function inContainerUploadsAtRisk(install: ComposeInstall): boolean {
   const container = dockerText([
     'ps',
+    '-a',
     '-q',
     '--filter',
     `label=com.docker.compose.project=${install.project}`,
@@ -579,7 +586,7 @@ function inContainerUploadsAtRisk(install: ComposeInstall): boolean {
   if (!container) return false
   return uploadsLostOnRecreate(
     dockerText(['inspect', '--format', '{{json .Mounts}}', container]),
-    dockerText(['exec', container, 'ls', '-A', UPLOADS_PATH])
+    dockerText(['diff', container])
   )
 }
 

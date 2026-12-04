@@ -224,13 +224,22 @@ describe('uploads an update would discard', () => {
     { Type: 'volume', Name: 'sim_sim_uploads', Destination: '/app/apps/sim/uploads' },
   ])
 
+  const legacyFiles = [
+    'C /app',
+    'C /app/apps/sim',
+    'A /app/apps/sim/uploads',
+    'A /app/apps/sim/uploads/workspace/report.pdf',
+  ].join('\n')
+
   it.each([
-    ['files with no volume at the uploads path', '[]', 'workspace/\n', true],
-    ['files on the sim_uploads volume', uploadsMount, 'workspace/\n', false],
-    ['an empty uploads directory', '[]', '', false],
-    ['an uploads directory that could not be listed', '[]', null, false],
-    ['mounts that could not be read', null, 'workspace/\n', false],
-  ])('%s', (_, mounts, listing, atRisk) => {
-    expect(uploadsLostOnRecreate(mounts, listing)).toBe(atRisk)
+    ['files with no volume at the uploads path, running or stopped', '[]', legacyFiles, true],
+    ['files on the sim_uploads volume', uploadsMount, '', false],
+    ['only the empty uploads directory itself', '[]', 'A /app/apps/sim/uploads', false],
+    ['changes elsewhere in the container', '[]', 'A /tmp/scratch', false],
+    ['a container whose changes could not be read, with no volume', '[]', null, true],
+    ['a container whose changes could not be read, with the volume', uploadsMount, null, false],
+    ['mounts that could not be read', null, legacyFiles, false],
+  ])('%s', (_, mounts, changes, atRisk) => {
+    expect(uploadsLostOnRecreate(mounts, changes)).toBe(atRisk)
   })
 })
