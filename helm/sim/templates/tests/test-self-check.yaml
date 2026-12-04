@@ -1,0 +1,112 @@
+{{- /*
+  Proves the install works, not only that it answers: calls the app's
+  /api/cron/self-check with the cron secret and passes only on {"ok":true}.
+  The app checks its database, migrations, Redis, realtime, and, with the
+  Kubernetes sandbox provider, that a sandbox runs user code confined. Runs
+  after the connectivity probe (hook weight), which waits out Service routing.
+*/}}
+{{- if and .Values.tests.enabled .Values.tests.selfCheck.enabled }}
+{{- $selfCheck := .Values.tests.selfCheck }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "sim.fullname" . }}-test-self-check
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sim.labels" . | nindent 4 }}
+    app.kubernetes.io/component: test
+    simstudio.ai/component-group: helm-test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-weight": "1"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  {{- with .Values.tests.image.pullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    fsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: self-check
+      image: {{ include "sim.image" (dict "imageRoot" .Values.tests.image "global" .Values.global "chartAppVersion" .Chart.AppVersion) }}
+      imagePullPolicy: {{ .Values.tests.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        runAsUser: 65534
+        capabilities:
+          drop:
+            - ALL
+      env:
+        - name: CRON_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "sim.appSecretName" . }}
+              key: CRON_SECRET
+              optional: true
+        - name: SELF_CHECK_URL
+          value: "http://{{ include "sim.fullname" . }}-app:{{ .Values.app.service.port }}/api/cron/self-check?sandbox={{ ternary "1" "0" .Values.sandbox.kubernetes.enabled }}&realtime={{ ternary "1" "0" .Values.realtime.enabled }}"
+      command:
+        - sh
+        - -c
+        - |
+          set -eu
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "SKIP: CRON_SECRET is not in Secret {{ include "sim.appSecretName" . }}, so the self-check cannot authenticate"
+            exit 0
+          fi
+          # Only a refused connection (curl exit 7) is retried, for a minute:
+          # the app may still be joining its Service. Anything else, a timeout
+          # included, may have reached the app and started sandboxes, so it is
+          # never repeated.
+          deadline=$(($(date +%s) + 60))
+          while :; do
+            code=0
+            status=$(curl -sS --connect-timeout 5 --max-time {{ $selfCheck.timeoutSeconds }} \
+              -o /tmp/response -w '%{http_code}' \
+              -H "Authorization: Bearer ${CRON_SECRET}" "$SELF_CHECK_URL") || code=$?
+            if [ "$code" -ne 7 ]; then break; fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then break; fi
+            echo "The app did not answer (curl exit $code); retrying in 5s"
+            sleep 5
+          done
+          if [ "$code" -ne 0 ]; then
+            echo "FAILED: the self-check request failed (curl exit $code)"
+            exit 1
+          fi
+          cat /tmp/response
+          echo
+          if [ "$status" = "404" ]; then
+            {{- if $selfCheck.requireEndpoint }}
+            echo "FAILED: the app answered 404; its image predates the self-check endpoint"
+            exit 1
+            {{- else }}
+            echo "SKIP: app image predates self-check"
+            exit 0
+            {{- end }}
+          fi
+          if [ "$status" = "200" ] && grep -q '"ok":true' /tmp/response; then
+            echo "OK: self-check passed"
+            exit 0
+          fi
+          echo "FAILED: self-check returned HTTP $status; see the failed checks above"
+          exit 1
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      resources:
+        {{- toYaml .Values.tests.resources | nindent 8 }}
+  volumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 16Mi
+{{- end }}

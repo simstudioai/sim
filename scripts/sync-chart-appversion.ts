@@ -24,7 +24,9 @@
  * ```
  *
  * `--check` verifies both halves: that Chart.yaml names the version and that the
- * inventory generated from it is current.
+ * committed inventory generated from it is current. The sandbox images the
+ * release's app starts are written only by the publish run (without `--check`),
+ * so the committed inventory leaves them out and the check does too.
  */
 import { spawnSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -75,6 +77,8 @@ async function main() {
      * not mean the pair is consistent -- checking only half of what this script
      * writes would report success over a stale inventory.
      */
+    // Without --release: the sandbox images are added only to the published copy, so the
+    // committed inventory is what can be checked.
     const verified = spawnSync('bun', ['run', 'scripts/generate-image-manifest.ts', '--check'], {
       cwd: ROOT,
       stdio: 'inherit',
@@ -93,13 +97,14 @@ async function main() {
 
   /**
    * The inventory embeds appVersion in every first-party image tag, so it has to
-   * follow. Spawned rather than imported because the generator writes on import
+   * follow, and lists the sandbox images that release's app starts at run time. Spawned rather than imported because the generator writes on import
    * of its own main and owns its formatting.
    */
-  const generated = spawnSync('bun', ['run', 'scripts/generate-image-manifest.ts'], {
-    cwd: ROOT,
-    stdio: 'inherit',
-  })
+  const generated = spawnSync(
+    'bun',
+    ['run', 'scripts/generate-image-manifest.ts', '--release', version],
+    { cwd: ROOT, stdio: 'inherit' }
+  )
   if (generated.status !== 0) {
     throw new Error(`generate-image-manifest.ts exited with ${generated.status}`)
   }

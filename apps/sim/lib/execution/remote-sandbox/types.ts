@@ -271,6 +271,11 @@ export interface RunCommandOptions {
 export interface SandboxHandle {
   readonly sandboxId: string
   /**
+   * The sandbox pod's IP on the cluster network, for a provider that runs sandboxes as pods in
+   * this deployment's cluster (Kubernetes). The self-check probes it as another sandbox's peer.
+   */
+  readonly podAddress?: string
+  /**
    * Every command this session handle launches honors `verifyCli` inside its own owned process,
    * so a reused session needs no separate verification command.
    */

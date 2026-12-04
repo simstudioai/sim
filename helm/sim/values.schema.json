@@ -913,6 +913,23 @@
           }
         },
         "timeoutSeconds": { "type": "integer", "minimum": 1 },
+        "selfCheck": {
+          "type": "object",
+          "description": "Authenticated self-check: the test pod calls the app's /api/cron/self-check with the cron secret",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "timeoutSeconds": {
+              "type": "integer",
+              "minimum": 30,
+              "description": "Limit on the self-check request; a sandbox check starts two sandbox pods"
+            },
+            "requireEndpoint": {
+              "type": "boolean",
+              "description": "Fail instead of skipping when the app image predates the self-check endpoint"
+            }
+          }
+        },
         "resources": { "type": "object" }
       }
     },

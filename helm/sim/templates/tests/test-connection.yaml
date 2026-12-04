@@ -7,6 +7,7 @@ metadata:
   labels:
     {{- include "sim.labels" . | nindent 4 }}
     app.kubernetes.io/component: test
+    simstudio.ai/component-group: helm-test
   annotations:
     "helm.sh/hook": test
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
@@ -45,7 +46,7 @@ spec:
           # Each URL is retried until a minute has passed, then the test fails.
           probe() {
             deadline=$(($(date +%s) + 60))
-            while ! wget -q -T {{ .Values.tests.timeoutSeconds }} --spider "$1"; do
+            while ! curl -fsS -o /dev/null --max-time {{ .Values.tests.timeoutSeconds }} "$1"; do
               if [ "$(date +%s)" -ge "$deadline" ]; then
                 echo "FAILED: $1 did not answer within 60s"
                 return 1

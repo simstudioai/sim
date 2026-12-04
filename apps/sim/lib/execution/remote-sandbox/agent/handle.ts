@@ -80,6 +80,8 @@ export interface AgentSandboxConnection {
   beforeLifetimeExtended?(expiresAtMs: number): Promise<void>
   /** Provider teardown (for Kubernetes, deleting the pod). */
   kill(): Promise<void>
+  /** See {@link SandboxHandle.podAddress}. */
+  podAddress?: string
 }
 
 /**
@@ -93,6 +95,7 @@ function agentFilePath(path: string): string {
 
 class AgentSandboxHandle implements SandboxHandle {
   readonly sandboxId: string
+  readonly podAddress?: string
   readonly verifiesCliAtLaunch: boolean
   readonly extendLifetime?: (lifetimeMs: number) => Promise<void>
   readonly outlives?: (lifetimeMs: number, fromMs: number) => boolean
@@ -104,6 +107,7 @@ class AgentSandboxHandle implements SandboxHandle {
 
   constructor(private readonly connection: AgentSandboxConnection) {
     this.sandboxId = connection.sandboxId
+    if (connection.podAddress) this.podAddress = connection.podAddress
     this.client = new SandboxAgentClient(connection.baseUrl, connection.token)
     this.language = connection.language ?? CodeLanguage.Python
     this.sessionKey = connection.sessionKey

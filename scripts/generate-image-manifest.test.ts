@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { collectImages, pairSources } from './generate-image-manifest'
+import {
+  collectImages,
+  mergeImageEntries,
+  pairSources,
+  parseSandboxImageReferences,
+  sandboxImageEntries,
+} from './generate-image-manifest'
 
 describe('collectImages', () => {
   it('finds images across every container key a pod spec can use', () => {
@@ -68,5 +74,65 @@ describe('pairSources', () => {
         ['mirror.invalid/simstudioai/redis:7-alpine', 'mirror.invalid/redis:7-alpine']
       )
     ).toThrow(/share the name and tag/)
+  })
+})
+
+describe('sandboxImageEntries', () => {
+  it('mirrors a run-time sandbox image under its path without the registry host, as the app moves it', () => {
+    expect(
+      sandboxImageEntries([
+        'ghcr.io/simstudioai/sandbox-function:d605a15fb5b0a189',
+        'docker.io/simstudioai/copilot-sandbox-shell:main-REPLACE',
+      ])
+    ).toEqual([
+      {
+        source: 'ghcr.io/simstudioai/sandbox-function:d605a15fb5b0a189',
+        mirror: 'simstudioai/sandbox-function:d605a15fb5b0a189',
+      },
+      {
+        source: 'docker.io/simstudioai/copilot-sandbox-shell:main-REPLACE',
+        mirror: 'simstudioai/copilot-sandbox-shell:main-REPLACE',
+      },
+    ])
+  })
+
+  it('refuses a reference without a registry host rather than dropping its namespace', () => {
+    expect(() => sandboxImageEntries(['simstudioai/sandbox-agent:abc'])).toThrow(/registry host/)
+  })
+})
+
+describe('mergeImageEntries', () => {
+  it('sorts rendered and run-time images into one list by source', () => {
+    const merged = mergeImageEntries(
+      [{ source: 'redis:7-alpine', mirror: 'redis:7-alpine' }],
+      [{ source: 'ghcr.io/simstudioai/sandbox-pi:1', mirror: 'simstudioai/sandbox-pi:1' }]
+    )
+    expect(merged.map((entry) => entry.source)).toEqual([
+      'ghcr.io/simstudioai/sandbox-pi:1',
+      'redis:7-alpine',
+    ])
+  })
+
+  it('refuses an image listed by both the chart and the sandbox inventory', () => {
+    const entry = { source: 'ghcr.io/simstudioai/sandbox-pi:1', mirror: 'simstudioai/sandbox-pi:1' }
+    expect(() => mergeImageEntries([entry], [entry])).toThrow(/listed twice/)
+  })
+})
+
+describe('parseSandboxImageReferences', () => {
+  it('reads every reference the app pins', () => {
+    expect(
+      parseSandboxImageReferences(
+        '{"function": "ghcr.io/simstudioai/sandbox-function:a", "agent": "ghcr.io/simstudioai/sandbox-agent:b"}'
+      )
+    ).toEqual(['ghcr.io/simstudioai/sandbox-function:a', 'ghcr.io/simstudioai/sandbox-agent:b'])
+  })
+
+  it.each([
+    ['an empty map', '{}'],
+    ['a non-string reference', '{"function": 1}'],
+    ['an array', '["ghcr.io/simstudioai/sandbox-function:a"]'],
+  ])('refuses %s rather than publishing an inventory without the sandbox images', (_, json) => {
+    expect(() => parseSandboxImageReferences(json)).toThrow(/images.generated.json/)
   })
 })
