@@ -112,9 +112,9 @@ function IntegrationItem({
           <Lock className='size-[14px] text-[var(--text-icon)]' aria-hidden />
         ) : undefined
       }
-      href={onRequestAccess ? undefined : `/workspace/${workspaceId}/integrations/${slug}`}
-      onClick={onRequestAccess}
-      clickLabel={onRequestAccess ? `Request access to ${name}` : `Open ${name}`}
+      {...(onRequestAccess
+        ? { onClick: onRequestAccess, clickLabel: `Request access to ${name}` }
+        : { href: `/workspace/${workspaceId}/integrations/${slug}`, clickLabel: `Open ${name}` })}
       navigable={!unavailable && !restricted}
       disabled={unavailable}
     />
