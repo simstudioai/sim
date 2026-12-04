@@ -118,7 +118,7 @@ async function run() {
 
   await check('every integration page redirects permanently to its docs page', async () => {
     const failures = await permanentRedirectFailures(
-      integrationsJson.integrations.map((integration) => [
+      integrationsJson.integrations.map((integration): [string, string] => [
         `/integrations/${integration.slug}`,
         integration.docsUrl.replace(/\/$/, ''),
       ])

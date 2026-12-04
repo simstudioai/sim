@@ -629,7 +629,7 @@ function assertUniqueGeneratedRoutes(providers: CatalogProvider[]): void {
 
 assertUniqueGeneratedRoutes(rawProviders)
 
-export const MODEL_CATALOG_PROVIDERS: CatalogProvider[] = rawProviders
+const MODEL_CATALOG_PROVIDERS: CatalogProvider[] = rawProviders
 /** Every provider with a page: those with a model catalog, resellers included. */
 export const MODEL_PROVIDERS_WITH_MODELS = MODEL_CATALOG_PROVIDERS.filter(
   (provider) => provider.models.length > 0

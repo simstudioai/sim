@@ -7,9 +7,6 @@
 import type { IntegrationMetadata } from '@sim/deployment-config/integration-metadata'
 import type { BlockConfig, IntegrationTag } from '@/blocks/types'
 
-/** Normalized authentication mode surfaced in the catalog. */
-export type AuthType = IntegrationMetadata['authType']
-
 /** Trigger entry enriched from the trigger registry at generation time. */
 interface TriggerInfo {
   id: string

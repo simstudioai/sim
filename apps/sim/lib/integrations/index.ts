@@ -28,6 +28,6 @@ export {
   resolveOAuthServiceForIntegration,
   resolveOAuthServiceForSlug,
 } from '@/lib/integrations/oauth-service'
-export type { AuthType, Integration } from '@/lib/integrations/types'
+export type { Integration } from '@/lib/integrations/types'
 export type { BlockMeta, BlockTemplate } from '@/blocks/types'
 export { formatIntegrationType } from '@/blocks/types'

@@ -20,7 +20,7 @@ export interface HomepageFetchLimits {
   maxBytes: number
 }
 
-export const HOMEPAGE_FETCH_LIMITS: HomepageFetchLimits = {
+const HOMEPAGE_FETCH_LIMITS: HomepageFetchLimits = {
   timeoutMs: 5_000,
   maxBytes: 2 * 1024 * 1024,
 }
@@ -43,7 +43,7 @@ export const HOMEPAGE_DEFAULT_CSP = [
   "frame-ancestors 'none'",
 ].join('; ')
 
-export type HomepageFetchFailure =
+type HomepageFetchFailure =
   | 'invalid_origin'
   | 'unreachable'
   | 'timeout'

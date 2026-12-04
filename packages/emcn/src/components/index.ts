@@ -1,5 +1,5 @@
 export { Avatar, AvatarFallback, AvatarImage } from './avatar/avatar'
-export { Badge, type BadgeProps, badgeVariants } from './badge/badge'
+export { Badge, badgeVariants } from './badge/badge'
 export { Banner } from './banner/banner'
 export { BulkActionButton } from './bulk-action-button/bulk-action-button'
 export { Button } from './button/button'
@@ -8,15 +8,12 @@ export { ChipChevronDown } from './chip/chevron'
 export {
   Chip,
   ChipLink,
-  type ChipLinkProps,
   type ChipProps,
   chipVariants,
-  TRIGGER_BORDER_CLASS,
 } from './chip/chip'
 export {
   cellIconNodeClass,
   chipActiveSurfaceClass,
-  chipBorderShadowRing,
   chipContentGap,
   chipContentIconClass,
   chipContentLabelClass,
@@ -120,8 +117,6 @@ export {
   Modal,
   ModalClose,
   ModalContent,
-  ModalDescription,
-  ModalTitle,
   ModalTrigger,
   NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT,
   type NativeSurfaceOcclusionPrepareDetail,
@@ -157,10 +152,7 @@ export { Skeleton } from './skeleton/skeleton'
 export { Slider } from './slider/slider'
 export {
   LogoPage,
-  PAGE_CONTENT_WIDTH,
-  PAGE_GUTTER,
   StatusPageContent,
-  type StatusPageContentProps,
 } from './status-page/status-page'
 export { Switch } from './switch/switch'
 export { TabStripAction } from './tab-strip/action'

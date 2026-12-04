@@ -18,7 +18,7 @@ export const GOOGLE_ANALYTICS_ID = 'G-QB9D67TBHR' as const
  * visitor who accepts measurement but declines marketing gets a cookieless
  * ping rather than conversion tracking.
  */
-export const GOOGLE_ADS_ID = 'AW-17916292239' as const
+const GOOGLE_ADS_ID = 'AW-17916292239' as const
 
 const AHREFS_ANALYTICS_KEY = 'WJ9yWTBAiQKZAE/2TyU/yA' as const
 

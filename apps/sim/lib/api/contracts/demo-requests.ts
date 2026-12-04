@@ -14,7 +14,7 @@ export const DEMO_REQUEST_COMPANY_SIZE_VALUES = [
   '10000_plus',
 ] as const
 
-export const DEMO_REQUEST_COMPANY_SIZE_OPTIONS = [
+const DEMO_REQUEST_COMPANY_SIZE_OPTIONS = [
   { value: '1_10', label: '1–10' },
   { value: '11_50', label: '11–50' },
   { value: '51_200', label: '51–200' },
@@ -61,7 +61,6 @@ export const demoRequestSchema = z.object({
 })
 
 export type DemoRequestPayload = z.infer<typeof demoRequestSchema>
-export type DemoRequestBody = z.input<typeof demoRequestSchema>
 
 export function getDemoRequestCompanySizeLabel(value: DemoRequestPayload['companySize']): string {
   return DEMO_REQUEST_COMPANY_SIZE_OPTIONS.find((option) => option.value === value)?.label ?? value
@@ -71,8 +70,6 @@ export const demoRequestResponseSchema = z.object({
   success: z.literal(true),
   message: z.string(),
 })
-
-export type DemoRequestResult = z.output<typeof demoRequestResponseSchema>
 
 export const submitDemoRequestContract = defineRouteContract({
   method: 'POST',

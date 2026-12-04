@@ -8,7 +8,6 @@
  * <Modal>
  *   <ModalTrigger>Open</ModalTrigger>
  *   <ModalContent>
- *     <ModalTitle>Title</ModalTitle>
  *     Content here
  *   </ModalContent>
  * </Modal>
@@ -695,18 +694,6 @@ const ModalContent = React.forwardRef<
 ModalContent.displayName = 'ModalContent'
 
 /**
- * Modal title component.
- */
-const ModalTitle = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title ref={ref} className={className} {...props} />
-))
-
-ModalTitle.displayName = 'ModalTitle'
-
-/**
  * Modal description component.
  */
 const ModalDescription = React.forwardRef<
@@ -718,12 +705,4 @@ const ModalDescription = React.forwardRef<
 
 ModalDescription.displayName = 'ModalDescription'
 
-export {
-  InsideModalContext,
-  Modal,
-  ModalTrigger,
-  ModalContent,
-  ModalTitle,
-  ModalDescription,
-  ModalClose,
-}
+export { InsideModalContext, Modal, ModalTrigger, ModalContent, ModalDescription, ModalClose }
