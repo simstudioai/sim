@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Asserts two properties of tracked source text that no linter covers.
+ * Asserts three properties of tracked source text that no linter covers.
  *
  * No raw `U+0000`. Git classifies a file as binary the moment its contents hold
  * a NUL byte, so a single stray `U+0000` written as a literal turns the whole
@@ -21,6 +21,14 @@
  * that crawlers read. The docs JSON-LD shipped that way twice. Data belongs in a
  * native `<script type='application/ld+json'>` whose payload escapes `<`
  * (`serializeJsonLd`), as Next's JSON-LD guide prescribes.
+ *
+ * No retired styling forms in `apps/sim` or `packages/emcn` (`.claude/rules/sim-styling.md`):
+ * an arbitrary font weight (`font-[450]`) or a `--font-weight-*` variable, since weight is three
+ * stock steps and values between them do not read as hierarchy; `var(--divider)`, a retired token
+ * whose job `--border` now does; and a line hand-rolled as `shadow-[inset_0_-1px_0_…]`, which has
+ * its own width and renders at double weight beside every `border-*` that follows
+ * `--border-width`. React-email templates render without the app's CSS variables, so a file that
+ * imports `@react-email/` may use an off-scale weight.
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
@@ -103,6 +111,40 @@ function findDataNextScripts(source: string): number[] {
   return lines
 }
 
+/** Forms `sim-styling.md` retires, each with the fix its message gives. */
+const RETIRED_STYLES: Array<{ pattern: RegExp; fix: string; weight?: true }> = [
+  {
+    pattern: /(?<![\w-])font-\[\d+\]/g,
+    fix: 'use font-normal, font-medium or font-semibold (or no class: 400 is inherited)',
+    weight: true,
+  },
+  {
+    pattern: /--font-weight-[\w-]+/g,
+    fix: 'use font-normal, font-medium or font-semibold; weight has no variables',
+    weight: true,
+  },
+  { pattern: /var\(--divider\)/g, fix: 'use var(--border); --divider is retired' },
+  {
+    pattern: /shadow-\[inset_0_-1px_0/g,
+    fix: 'draw the line with a border-* utility so it follows --border-width',
+  },
+]
+const STYLED_SOURCE = /^(?:apps\/sim|packages\/emcn)\/.*\.(?:[jt]sx?|css|mdx)$/
+
+/** `file:line form → fix` for every retired styling form in one `apps/sim` or emcn source. */
+function findRetiredStyles(file: string, text: string): string[] {
+  const emailTemplate = text.includes('@react-email/')
+  const offenders: string[] = []
+  for (const { pattern, fix, weight } of RETIRED_STYLES) {
+    if (weight && emailTemplate) continue
+    for (const match of text.matchAll(pattern)) {
+      const line = text.slice(0, match.index).split('\n').length
+      offenders.push(`${file}:${line} ${match[0]} → ${fix}`)
+    }
+  }
+  return offenders
+}
+
 const listed = spawnSync('git', ['ls-files', '-z', '--', ...SOURCE_EXTENSIONS], {
   cwd: ROOT,
   encoding: 'buffer',
@@ -121,11 +163,15 @@ const files = listed.stdout
 
 const nulOffenders: string[] = []
 const dataScriptOffenders: string[] = []
+const styleOffenders: string[] = []
 for (const file of files) {
   const source = Bun.file(path.join(ROOT, file))
   if (!(await source.exists())) continue
   const bytes = await source.bytes()
   if (bytes.includes(0)) nulOffenders.push(file)
+  if (STYLED_SOURCE.test(file)) {
+    styleOffenders.push(...findRetiredStyles(file, new TextDecoder().decode(bytes)))
+  }
   if (file.startsWith('apps/') && /\.(?:[jt]sx|mdx)$/.test(file)) {
     const decoded = new TextDecoder().decode(bytes)
     const text = file.endsWith('.mdx')
@@ -155,8 +201,19 @@ if (dataScriptOffenders.length > 0) {
   )
 }
 
-if (nulOffenders.length > 0 || dataScriptOffenders.length > 0) process.exit(1)
+if (styleOffenders.length > 0) {
+  console.error(
+    `Source-text audit failed: ${styleOffenders.length} retired styling form(s) in apps/sim or emcn\n` +
+      '(.claude/rules/sim-styling.md "Font Weight", "Color Tokens", "Line weight").\n\n' +
+      styleOffenders.map((offender) => `  ${offender}`).join('\n') +
+      '\n'
+  )
+}
+
+if (nulOffenders.length > 0 || dataScriptOffenders.length > 0 || styleOffenders.length > 0) {
+  process.exit(1)
+}
 
 console.log(
-  `Source-text audit passed (${files.length} files, no raw NUL bytes, no data-typed next/script).`
+  `Source-text audit passed (${files.length} files, no raw NUL bytes, no data-typed next/script, no retired styling forms).`
 )
