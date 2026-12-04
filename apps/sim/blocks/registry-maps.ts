@@ -469,6 +469,7 @@ import {
 } from '@/blocks/blocks/video_generator'
 import { VisionBlock, VisionV2Block } from '@/blocks/blocks/vision'
 import { WaitBlock } from '@/blocks/blocks/wait'
+import { WatchlogBlock, WatchlogBlockMeta } from '@/blocks/blocks/watchlog'
 import { WealthboxBlock, WealthboxBlockMeta } from '@/blocks/blocks/wealthbox'
 import { WebflowBlock, WebflowBlockMeta } from '@/blocks/blocks/webflow'
 import { WebhookRequestBlock } from '@/blocks/blocks/webhook_request'
@@ -981,6 +982,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   vision: VisionBlock,
   vision_v2: VisionV2Block,
   wait: WaitBlock,
+  watchlog: WatchlogBlock,
   wealthbox: WealthboxBlock,
   webflow: WebflowBlock,
   webhook_request: WebhookRequestBlock,
@@ -1309,6 +1311,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   uptimerobot: UptimeRobotBlockMeta,
   vanta: VantaBlockMeta,
   vercel: VercelBlockMeta,
+  watchlog: WatchlogBlockMeta,
   wealthbox: WealthboxBlockMeta,
   webflow: WebflowBlockMeta,
   whatsapp: WhatsAppBlockMeta,

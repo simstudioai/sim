@@ -6513,6 +6513,16 @@ import {
 } from '@/tools/video'
 import { visionTool, visionToolV2 } from '@/tools/vision'
 import {
+  watchlogCheckProductTool,
+  watchlogGetPriceHistoryTool,
+  watchlogGetProductTool,
+  watchlogListProductsTool,
+  watchlogSearchProductsTool,
+  watchlogTrackProductTool,
+  watchlogUntrackProductTool,
+  watchlogUpdateProductTool,
+} from '@/tools/watchlog'
+import {
   wealthboxReadContactTool,
   wealthboxReadNoteTool,
   wealthboxReadTaskTool,
@@ -12028,6 +12038,14 @@ export const tools: Record<string, ExecutableToolConfig> = {
   google_forms_renew_watch: googleFormsRenewWatchTool,
   workflow_executor: workflowExecutorTool,
   deployed_block_executor: customBlockExecutorTool,
+  watchlog_search_products: watchlogSearchProductsTool,
+  watchlog_get_price_history: watchlogGetPriceHistoryTool,
+  watchlog_track_product: watchlogTrackProductTool,
+  watchlog_list_products: watchlogListProductsTool,
+  watchlog_get_product: watchlogGetProductTool,
+  watchlog_update_product: watchlogUpdateProductTool,
+  watchlog_check_product: watchlogCheckProductTool,
+  watchlog_untrack_product: watchlogUntrackProductTool,
   wealthbox_read_contact: wealthboxReadContactTool,
   wealthbox_write_contact: wealthboxWriteContactTool,
   wealthbox_read_task: wealthboxReadTaskTool,

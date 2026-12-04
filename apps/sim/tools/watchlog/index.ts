@@ -1,0 +1,8 @@
+export { watchlogCheckProductTool } from '@/tools/watchlog/check_product'
+export { watchlogGetPriceHistoryTool } from '@/tools/watchlog/get_price_history'
+export { watchlogGetProductTool } from '@/tools/watchlog/get_product'
+export { watchlogListProductsTool } from '@/tools/watchlog/list_products'
+export { watchlogSearchProductsTool } from '@/tools/watchlog/search_products'
+export { watchlogTrackProductTool } from '@/tools/watchlog/track_product'
+export { watchlogUntrackProductTool } from '@/tools/watchlog/untrack_product'
+export { watchlogUpdateProductTool } from '@/tools/watchlog/update_product'
