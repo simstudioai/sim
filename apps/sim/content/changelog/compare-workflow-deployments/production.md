@@ -42,3 +42,12 @@ These are drafts, not sent announcements.
 Revised October 12, 2026, to clarify supported behavior and include selected changes from the same technical release where useful. Every public sentence describes a capability, a meaningful change, or necessary access information. Original dates, release references, RSS identities, and reviewed media are preserved. The `updated` timestamp records the substantive revision. Browser and CI evidence belongs in the revision PR.
 
 Additional v0.9.10 coverage: [file diff rendering, #8543](https://github.com/simstudioai/sim/pull/8543) and [remembered resource-panel widths, #8531](https://github.com/simstudioai/sim/pull/8531). The technical release includes both; source and current documentation were reviewed.
+
+## Cover refresh — December 3, 2026
+
+- Replaced the article and share cover with `/changelog/deployment-terraces-v1.jpg` (JPEG, 1672 × 941).
+- Original AI-generated editorial illustration in the monochrome landscape and architectural style of the newer changelog covers. Alt text explicitly identifies it as an illustration. It contains no product UI and is not evidence of a product action or result.
+- Art direction: Two stone terraces overlooking the same valley.
+- Generated at the final dimensions and encoded as an optimized JPEG. Reviewed for composition, readable shapes at small sizes, and absence of fabricated controls, text, or logos.
+- Supersedes `/changelog/compare-workflow-deployments-v2.jpg` as the lead/share image. Historical capture evidence above remains a record of the earlier media; product claims and their source evidence are unchanged.
+- Publication and correction dates, release references, article wording, and canonical identity are unchanged.

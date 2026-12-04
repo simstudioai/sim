@@ -42,3 +42,12 @@ Final immutable asset: `/changelog/search-action-review-v1.jpg`. The shared medi
 Sim Search turns findings into reviewed actions. Connect multiple accounts, cite web sources, and share useful destinations with short team links. https://www.sim.ai/changelog/search-actions-and-browser
 
 Distribution remains manual and requires verification of the production article. Staging publication alone does not establish production publication.
+
+## Cover refresh — December 3, 2026
+
+- Replaced the article and share cover with `/changelog/search-threshold-v1.jpg` (JPEG, 1672 × 941).
+- Original AI-generated editorial illustration in the monochrome landscape and architectural style of the newer changelog covers. Alt text explicitly identifies it as an illustration. It contains no product UI and is not evidence of a product action or result.
+- Art direction: An open pavilion framing a path through the mountains.
+- Generated at the final dimensions and encoded as an optimized JPEG. Reviewed for composition, readable shapes at small sizes, and absence of fabricated controls, text, or logos.
+- Supersedes `/changelog/search-action-review-v1.jpg` as the lead/share image. Historical capture evidence above remains a record of the earlier media; product claims and their source evidence are unchanged.
+- Publication and correction dates, release references, article wording, and canonical identity are unchanged.
