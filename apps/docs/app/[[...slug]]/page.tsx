@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { ApiExamples, ApiReference } from '@/components/docs/api-reference'
 import { Article } from '@/components/docs/article'
-import { Faq } from '@/components/docs/faq'
 import { getMDXComponents } from '@/components/docs/mdx'
 import { DocsPageFrame } from '@/components/docs/page-frame'
 import { StructuredData } from '@/components/structured-data'
@@ -76,7 +75,8 @@ export default async function Page({ params }: PageProps) {
     >
       <StructuredData
         title={page.title}
-        description={page.description}
+        description={seo?.description ?? page.description}
+        faqs={seo?.faqs}
         url={`${DOCS_BASE_URL}${page.url}`}
         dateModified={page.lastModified}
         breadcrumb={breadcrumb}
@@ -90,7 +90,6 @@ export default async function Page({ params }: PageProps) {
         ) : MDX ? (
           <MDX components={getMDXComponents()} />
         ) : null}
-        {seo && <Faq faqs={seo.faqs} url={page.url} />}
       </Article>
     </DocsPageFrame>
   )

@@ -11,6 +11,7 @@ import { compileDocument } from '@/lib/content/compile'
 import { buildNavigation } from '@/lib/content/navigation'
 import { buildOperationPages } from '@/lib/content/openapi'
 import type { ContentCatalog, DocsPage, NavigationMeta } from '@/lib/content/types'
+import { getIntegrationSeo } from '@/lib/integrations/seo'
 import { writeFullMarkdown } from '@/lib/llms-build'
 import { OPENAPI_SPEC_FILES } from '@/lib/openapi-specs'
 import { DOCS_REDIRECTS } from '@/lib/redirects'
@@ -206,6 +207,11 @@ async function generate() {
     path.join(DOCS_ROOT, 'components/workflow-preview/examples.ts'),
     path.join(DOCS_ROOT, 'components/workflow-preview/block-display-workflows.ts'),
     path.join(DOCS_ROOT, 'package.json'),
+    /** Integration pages and their index expand catalog content and FAQs from these. */
+    path.join(DOCS_ROOT, 'lib/integrations/seo.ts'),
+    path.join(DOCS_ROOT, 'lib/integrations/seo-overrides.ts'),
+    path.join(DOCS_ROOT, '../../packages/deployment-config/src/integrations.json'),
+    path.join(DOCS_ROOT, '../../packages/deployment-config/src/integration-totals.ts'),
   ]
   const pipelineHash = hash(
     (await Promise.all(pipelineFiles.map((file) => readFile(file, 'utf8')))).join('\n')
@@ -254,7 +260,13 @@ async function generate() {
       .replace(/\.mdx$/, '')
       .replace(/(^|\/)index$/, '')
       .replace(/\/$/, '')}`
-    const result = await compileDocument(relative, parsed.content, frontmatter.data.description)
+    const faqs = getIntegrationSeo({ url, integration: frontmatter.data.integration })?.faqs ?? []
+    const result = await compileDocument(
+      relative,
+      parsed.content,
+      frontmatter.data.description,
+      faqs
+    )
     const section = url.startsWith('/api-reference/')
       ? 'api'
       : url === '/cli' || url.startsWith('/cli/')

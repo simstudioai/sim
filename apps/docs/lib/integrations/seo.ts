@@ -12,6 +12,7 @@ import { INTEGRATION_SEO_OVERRIDES } from '@/lib/integrations/seo-overrides'
  * integration in the catalog gets them, new ones included.
  */
 
+/** One question and answer of a page's FAQ, shown on the page and as FAQPage structured data. */
 export interface IntegrationFaq {
   question: string
   answer: string
@@ -199,7 +200,7 @@ const CATALOG_FAQS: readonly IntegrationFaq[] = [
 
 const INDEX_SEO: IntegrationSeo = {
   title: `Integrations for AI agents${DOCS_TITLE_SUFFIX}`,
-  description: `Connect ${formatLowerBound(INTEGRATION_COUNT)} apps and services to Sim's AI agents, with ${formatLowerBound(INTEGRATION_TOTALS.actions)} actions and triggers from ${INTEGRATION_TOTALS.integrationsWithTriggers} services. Choose an account and use it in a workflow.`,
+  description: `Connect ${formatLowerBound(INTEGRATION_COUNT)} apps and services to Sim's AI agents, with ${formatLowerBound(INTEGRATION_TOTALS.actions)} actions, and triggers from ${INTEGRATION_TOTALS.integrationsWithTriggers} of them. Choose an account and use it in a workflow.`,
   faqs: CATALOG_FAQS,
 }
 
@@ -223,6 +224,7 @@ const CATEGORY_LABELS: Readonly<Record<string, string>> = {
   support: 'Support',
 }
 
+/** The integrations index's catalog: the totals intro and every integration by category. */
 export interface IntegrationCatalogContent {
   intro: string
   categories: readonly {
@@ -261,7 +263,9 @@ export function getIntegrationCatalogContent(): IntegrationCatalogContent {
 }
 
 /** The search title, description and FAQ for an integration page or the integrations index. */
-export function getIntegrationSeo(page: DocsPage): IntegrationSeo | null {
+export function getIntegrationSeo(
+  page: Pick<DocsPage, 'url' | 'integration'>
+): IntegrationSeo | null {
   if (page.url === '/integrations') return INDEX_SEO
   const integration = page.integration ? BY_TYPE.get(page.integration.type) : undefined
   if (!integration) return null

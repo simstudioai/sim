@@ -321,10 +321,16 @@ describe('GET /', () => {
     expect((await visit('GET', 'text/markdown')).headers.get('x-robots-tag')).toBe('noindex')
   })
 
-  it('leaves an indexable website page indexable at /', async () => {
-    await hostedWebsite((response, request) => website(request, response))
-    expect((await visit()).headers.get('x-robots-tag')).toBeNull()
-    expect((await visit('GET', 'text/markdown')).headers.get('x-robots-tag')).toBeNull()
+  it('carries an allowlisted indexing directive the website sends, normalized', async () => {
+    await hostedWebsite((response) => {
+      response.writeHead(200, {
+        'Content-Type': 'text/html',
+        'Content-Security-Policy': POLICY,
+        'X-Robots-Tag': 'Index, Follow',
+      })
+      response.end(PAGE)
+    })
+    expect((await visit()).headers.get('x-robots-tag')).toBe('index, follow')
   })
 
   it('falls back to the HTML page when the website has no Markdown copy', async () => {
