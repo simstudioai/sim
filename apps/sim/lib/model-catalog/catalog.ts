@@ -851,10 +851,11 @@ export function buildModelCapabilityFacts(model: CatalogModel): CapabilityFact[]
   ]
 }
 
-/** The provider's current model with the lowest input price. */
+/** The provider's current prompt model with the lowest input price. */
 function getCheapestProviderModel(provider: CatalogProvider): CatalogModel | null {
-  if (provider.currentModels.length === 0) return null
-  return provider.currentModels.reduce((min, m) => (m.pricing.input < min.pricing.input ? m : min))
+  const candidates = provider.currentModels.filter(isPromptModel)
+  if (candidates.length === 0) return null
+  return candidates.reduce((min, m) => (m.pricing.input < min.pricing.input ? m : min))
 }
 
 /**
@@ -871,12 +872,14 @@ export function compareByContextWindow(a: CatalogModel, b: CatalogModel): number
 }
 
 /**
- * The provider's largest-context current model. Ties go to the first model in catalog
+ * The provider's largest-context current prompt model. Ties go to the first model in catalog
  * order, so the answer names the provider's headline model rather than a smaller sibling with the
  * same window.
  */
 export function getLargestContextProviderModel(provider: CatalogProvider): CatalogModel | null {
-  const candidates = provider.currentModels.filter((model) => model.contextWindow)
+  const candidates = provider.currentModels.filter(
+    (model) => isPromptModel(model) && model.contextWindow
+  )
   if (candidates.length === 0) return null
   return candidates.reduce((max, model) =>
     (model.contextWindow ?? 0) > (max.contextWindow ?? 0) ? model : max
