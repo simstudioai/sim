@@ -129,7 +129,7 @@ const HOW_TO_FIX: Record<Rule, string> = {
   'non-barrel-reexport':
     'Delete the re-export and import the symbol from the module that declares it; only a barrel index.ts re-exports (.claude/rules/sim-imports.md "No Re-exports").',
   'route-audit':
-    'Move `recordAudit` into the application use case the route calls, after the mutation it describes commits; routes never record semantic audit (CLAUDE.md "Application Operation Boundary").',
+    'Record the audit from the application use case the route calls: its `projectAudit` returns the entries from the committed result (`migrate-application-operation` skill). Surface adapters never record semantic audit (CLAUDE.md "Application Operation Boundary").',
 }
 
 const HTTP_VERBS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
