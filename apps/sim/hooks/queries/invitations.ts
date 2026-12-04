@@ -36,7 +36,7 @@ import { organizationKeys } from '@/hooks/queries/organization'
 import { refreshSessionQuery } from '@/hooks/queries/session'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
-import { workspaceKeys } from '@/hooks/queries/workspace'
+import { LEAVE_WORKSPACE_MUTATION_KEY, workspaceKeys } from '@/hooks/queries/workspace'
 
 export const invitationKeys = {
   all: ['invitations'] as const,
@@ -431,14 +431,29 @@ type LeaveWorkspaceParams = ContractBodyInput<typeof removeWorkspaceMemberContra
   userId: string
 }
 
+function withoutWorkspace(list: WorkspacesResponse | undefined, workspaceId: string) {
+  if (!list?.workspaces.some((ws) => ws.id === workspaceId)) return list
+  return {
+    ...list,
+    workspaces: list.workspaces.filter((ws) => ws.id !== workspaceId),
+    pinnedWorkspaceIds: list.pinnedWorkspaceIds.filter((id) => id !== workspaceId),
+  }
+}
+
 /**
  * Allows the current user to leave a workspace. The workspace drops out of every cached
  * workspace list at once and comes back only if the server refuses the leave.
+ *
+ * Leaving the open workspace moves to the next one, and the visit that records re-fetches the
+ * list, which can land before the leave commits and carry the workspace back.
+ * `useOrderedWorkspacesQuery` hides it while the leave is pending, success removes it again,
+ * and the leave stays pending until its own list re-fetch has settled.
  */
 export function useLeaveWorkspace() {
   const queryClient = useQueryClient()
 
   return useMutation({
+    mutationKey: LEAVE_WORKSPACE_MUTATION_KEY,
     mutationFn: async ({ userId, workspaceId }: LeaveWorkspaceParams) => {
       return requestJson(removeWorkspaceMemberContract, {
         params: { id: userId },
@@ -451,13 +466,7 @@ export function useLeaveWorkspace() {
         queryKey: workspaceKeys.lists(),
       })
       queryClient.setQueriesData<WorkspacesResponse>({ queryKey: workspaceKeys.lists() }, (old) =>
-        old
-          ? {
-              ...old,
-              workspaces: old.workspaces.filter((ws) => ws.id !== workspaceId),
-              pinnedWorkspaceIds: old.pinnedWorkspaceIds.filter((id) => id !== workspaceId),
-            }
-          : old
+        withoutWorkspace(old, workspaceId)
       )
       return { previousLists }
     },
@@ -466,16 +475,19 @@ export function useLeaveWorkspace() {
         queryClient.setQueryData(queryKey, data)
       }
     },
+    onSuccess: (_data, { workspaceId }) => {
+      queryClient.setQueriesData<WorkspacesResponse>({ queryKey: workspaceKeys.lists() }, (old) =>
+        withoutWorkspace(old, workspaceId)
+      )
+    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: workspaceKeys.permissions(variables.workspaceId),
       })
       queryClient.invalidateQueries({
-        queryKey: workspaceKeys.lists(),
-      })
-      queryClient.invalidateQueries({
         queryKey: workspaceKeys.detail(variables.workspaceId),
       })
+      return queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
     },
   })
 }
