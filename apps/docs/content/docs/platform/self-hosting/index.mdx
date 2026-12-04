@@ -19,10 +19,10 @@ Compose bundles PostgreSQL, Redis, and a scheduler. The Helm chart bundles Postg
 
 ## Quick start
 
-Install Bun, Node.js 20 or newer, Docker, and Docker Compose 2.24.0 or later, then run:
+Install Node.js 20 or newer, Docker, and Docker Compose 2.24.0 or later, then run:
 
 ```bash
-bunx sim-setup
+npx sim-setup
 ```
 
 The wizard creates a `./sim` directory with a production Compose file and generated `.env`, including `POSTGRES_PASSWORD`. It starts published container images. Open [http://localhost:3000](http://localhost:3000).
@@ -50,7 +50,7 @@ These are sizing suggestions, not enforced minimums or capacity guarantees. The 
 - Verify [background jobs](/platform/self-hosting/background-jobs), including the scheduler's `CRON_SECRET`.
 
 <Callout type="warn">
-  Recreating an app container with unmounted local uploads loses those files. Losing an encryption key makes the data encrypted with it unreadable. A database backup does not replace file storage or key backups.
+  Local uploads live on the Docker host (the `sim_uploads` volume on Compose) and are not shared across hosts; on Kubernetes without object storage, recreating an app pod loses them. Losing an encryption key makes the data encrypted with it unreadable. A database backup does not replace file storage or key backups.
 </Callout>
 
 Run [Verify your install](/platform/self-hosting/verify) before opening the deployment to your team and after upgrades or restores.

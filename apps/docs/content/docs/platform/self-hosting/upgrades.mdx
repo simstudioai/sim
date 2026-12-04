@@ -27,6 +27,8 @@ ghcr.io/simstudioai/migrations
   Keep `app`, `realtime`, and `migrations` on the same release. They share a schema; mismatched versions can expect missing columns or incompatible behavior. An application-only rollback needs verified compatibility with the migrated schema.
 </Callout>
 
+The production Compose file's app healthcheck calls `/api/health`, which images have served since v0.6.1. An install pinned to an older `SIM_VERSION` never reports healthy with it: upgrade, or keep the Compose file you already run.
+
 <Tabs items={['Kubernetes (Helm)', 'Docker Compose']}>
   <Tab value="Kubernetes (Helm)">
 
@@ -153,7 +155,7 @@ kubectl logs -n simstudio deploy/sim-app -c migrations --tail=100
   <Tab value="Docker Compose">
 
 ```bash
-bunx sim-setup update
+npx sim-setup update
 # The file that started your install. A stack running the Ollama overlay is a
 # docker-compose.prod.yml install — see below.
 COMPOSE_FILE=docker-compose.prod.yml
@@ -161,7 +163,7 @@ COMPOSE_FILE=docker-compose.prod.yml
 docker compose -f "$COMPOSE_FILE" logs migrations
 ```
 
-`bunx sim-setup update` obtains the new images, then brings the stack up with
+`npx sim-setup update` obtains the new images, then brings the stack up with
 `docker compose up -d`, keeping data volumes. What it runs depends on which Compose file the
 install uses:
 
@@ -170,7 +172,7 @@ install uses:
 | `docker-compose.prod.yml` | Refreshes its managed copy of the Compose file, writes `POSTGRES_PASSWORD` to `.env` if it is missing, then `docker compose pull` — the versions configured by `SIM_VERSION`, or `latest` when unset |
 | `docker-compose.local.yml` | `docker compose build --pull` — rebuilds from source against refreshed base images, no pull of published images |
 
-Inspect the result with `bunx sim-setup logs`, which targets whichever Compose file the install uses.
+Inspect the result with `npx sim-setup logs`, which targets whichever Compose file the install uses.
 
 `docker-compose.prod.yml` requires `POSTGRES_PASSWORD`. If you manage the file yourself and Compose stops with `required variable POSTGRES_PASSWORD is missing a value`, confirm which password initialized the existing database volume. If it was never set, the old default was `postgres`; restore that value first, then see [Postgres on Compose](/platform/self-hosting/security#postgres-on-compose) to rotate it.
 

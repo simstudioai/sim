@@ -261,6 +261,11 @@ RUN mkdir -p apps/sim/.next/cache apps/sim/.next/server/route-cache && \
     chmod 1777 /tmp
 VOLUME ["/tmp", "/app/apps/sim/.next/cache", "/app/apps/sim/.next/server/route-cache"]
 
+# Local file storage (UPLOAD_DIR_SERVER). Created here so a named volume mounted
+# on it starts out owned by the app user; it is not a VOLUME, so nothing is kept
+# unless the deployment mounts one.
+RUN mkdir -p apps/sim/uploads && chown nextjs:nodejs apps/sim/uploads
+
 # Switch to non-root user
 USER nextjs
 

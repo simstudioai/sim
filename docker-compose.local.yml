@@ -37,6 +37,10 @@ services:
     # resolve, which it does not on Linux by default.
     extra_hosts:
       - 'host.docker.internal:host-gateway'
+    # Local file storage. The image creates this directory for the app user, so
+    # a new volume starts out writable.
+    volumes:
+      - sim_uploads:/app/apps/sim/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -46,12 +50,14 @@ services:
         condition: service_completed_successfully
       realtime:
         condition: service_healthy
+    # The first probe runs one interval after start, so a long interval makes
+    # `up -d` look hung for minutes.
     healthcheck:
-      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000']
-      interval: 90s
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/api/health']
+      interval: 15s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 60s
 
   realtime:
     env_file:
@@ -84,10 +90,10 @@ services:
           memory: 1G
     healthcheck:
       test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3002/health']
-      interval: 90s
+      interval: 15s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 30s
 
   migrations:
     build:
@@ -142,3 +148,4 @@ services:
 
 volumes:
   postgres_data:
+  sim_uploads:

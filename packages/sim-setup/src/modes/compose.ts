@@ -10,7 +10,13 @@ import {
   postgresUser,
   reportPostgresPasswordChoice,
 } from '../compose-database'
-import { legacyComposeProjectName, standaloneComposeProjectName } from '../compose-project'
+import {
+  composeFileArgs,
+  composeFileSet,
+  legacyComposeProjectName,
+  parseRecordedComposeFiles,
+  standaloneComposeProjectName,
+} from '../compose-project'
 import { SETUP_CONTEXT } from '../context'
 import type { Detection } from '../detect'
 import { ensureDocker } from '../docker'
@@ -31,7 +37,7 @@ import {
   promptUnlocks,
 } from '../steps'
 import { glyph, theme } from '../theme'
-import { APP_SIGNUP_URL, APP_URL } from '../urls'
+import { APP_URL, configuredAppUrl, parsePublicUrl, signupUrl } from '../urls'
 
 const REQUIRED_PORTS = [3000, 3002] as const
 
@@ -40,8 +46,11 @@ interface ComposeProject {
   ConfigFiles: string
 }
 
-/** Returns the active Compose project already associated with this exact configuration file. */
-function activeComposeProject(composeFile: string): string | null {
+/**
+ * Returns the active Compose project already associated with this exact
+ * configuration file, with every file it was started with.
+ */
+function activeComposeProject(composeFile: string): { name: string; files: string[] } | null {
   const result = spawnSync('docker', ['compose', 'ls', '-a', '--format', 'json'], {
     encoding: 'utf8',
   })
@@ -54,25 +63,54 @@ function activeComposeProject(composeFile: string): string | null {
     return null
   }
   const target = path.resolve(composeFile)
-  return (
-    projects.find((project) =>
-      project.ConfigFiles.split(',').some((file) => path.resolve(file.trim()) === target)
-    )?.Name ?? null
-  )
+  for (const project of projects) {
+    const files = parseRecordedComposeFiles(project.ConfigFiles)
+    if (files.some((file) => path.resolve(file) === target)) return { name: project.Name, files }
+  }
+  return null
 }
 
 /** Builds a Compose command pinned to the selected standalone project when one is present. */
 function composeArgs(
-  composeFile: string,
+  composeFiles: readonly string[],
   project: string | undefined,
   ...args: string[]
 ): string[] {
-  return ['compose', ...(project ? ['-p', project] : []), '-f', composeFile, ...args]
+  return ['compose', ...(project ? ['-p', project] : []), ...composeFileArgs(composeFiles), ...args]
 }
 
 /** Formats the pinned Compose prefix used in copyable diagnostics. */
-function composeCommand(composeFile: string, project: string | undefined): string {
-  return `docker compose${project ? ` -p ${project}` : ''} -f ${composeFile}`
+function composeCommand(composeFiles: readonly string[], project: string | undefined): string {
+  return ['docker', ...composeArgs(composeFiles, project)].join(' ')
+}
+
+/**
+ * The public origin to write as `NEXT_PUBLIC_APP_URL`, or `null` to remove it
+ * so Compose falls back to http://localhost:3000. A `--url` flag wins; Custom
+ * setup asks; Quick keeps whatever is configured (`undefined`).
+ */
+async function resolvePublicUrl(
+  flagUrl: string | undefined,
+  quick: boolean,
+  existing: string | undefined
+): Promise<string | null | undefined> {
+  if (flagUrl) return flagUrl
+  if (quick) return undefined
+  const answer = await p.text({
+    message: `Public URL (blank = ${APP_URL})`,
+    placeholder: 'https://sim.example.com',
+    initialValue: existing ?? '',
+    defaultValue: '',
+    validate: (value) => {
+      if (!value?.trim()) return undefined
+      const parsed = parsePublicUrl(value)
+      return 'error' in parsed ? parsed.error : undefined
+    },
+  })
+  if (!answer.trim()) return null
+  const parsed = parsePublicUrl(answer)
+  if ('error' in parsed) throw new SetupError(parsed.error)
+  return parsed.url
 }
 
 /**
@@ -81,8 +119,11 @@ function composeCommand(composeFile: string, project: string | undefined): strin
  * now — a project with only db/redis up publishes neither app port, so those
  * still need the conflict check.
  */
-function composePublishedPorts(composeFile: string, project: string | undefined): Set<number> {
-  const ids = spawnSync('docker', composeArgs(composeFile, project, 'ps', '-q'), {
+function composePublishedPorts(
+  composeFiles: readonly string[],
+  project: string | undefined
+): Set<number> {
+  const ids = spawnSync('docker', composeArgs(composeFiles, project, 'ps', '-q'), {
     cwd: ROOT,
     encoding: 'utf8',
   })
@@ -114,7 +155,7 @@ function composePublishedPorts(composeFile: string, project: string | undefined)
  * is fatal here: compose can't come up while the ports are held.
  */
 async function ensureComposePortsFree(
-  composeFile: string,
+  composeFiles: readonly string[],
   project: string | undefined
 ): Promise<void> {
   // A port this stack already publishes is not a conflict — `docker compose up
@@ -123,7 +164,7 @@ async function ensureComposePortsFree(
   // Skip only the ports this project actually publishes: leftover db/redis
   // containers must not wave through a foreign process sitting on 3000, which
   // would otherwise surface as a raw compose bind error instead of the prompt.
-  const ours = composePublishedPorts(composeFile, project)
+  const ours = composePublishedPorts(composeFiles, project)
   const toCheck = REQUIRED_PORTS.filter((port) => !ours.has(port))
   if (toCheck.length < REQUIRED_PORTS.length) {
     const skipped = REQUIRED_PORTS.filter((port) => ours.has(port))
@@ -135,11 +176,16 @@ async function ensureComposePortsFree(
     `free the ports, then re-run: ${theme.command('npx sim-setup')}`,
     `see what holds them: ${theme.command('lsof -nP -iTCP:3000 -sTCP:LISTEN')}`,
     `stop a container publishing them: ${theme.command('docker ps')}`,
-    `compose file in play: ${composeFile}`,
+    `compose files in play: ${composeFiles.join(', ')}`,
   ])
 }
 
-export async function runComposeMode(detection: Detection, quick: boolean): Promise<void> {
+/** Runs the Compose wizard and returns the public origin the install is configured for. */
+export async function runComposeMode(
+  detection: Detection,
+  quick: boolean,
+  flagUrl?: string
+): Promise<string> {
   await ensureDocker(true)
   const variant =
     SETUP_CONTEXT.kind === 'standalone' || quick
@@ -167,18 +213,28 @@ export async function runComposeMode(detection: Detection, quick: boolean): Prom
   const values = collectSecrets(root)
   const remove = new Set<string>()
   const configuredComposeProject = root.vars.get('COMPOSE_PROJECT_NAME')
-  const activeProject =
-    SETUP_CONTEXT.kind === 'standalone' ? activeComposeProject(composeFile) : null
-  if (configuredComposeProject && activeProject && configuredComposeProject !== activeProject) {
+  const recordedProject = activeComposeProject(composeFile)
+  const activeProject = SETUP_CONTEXT.kind === 'standalone' ? recordedProject : null
+  const { files: composeFiles, warnings: composeFileWarnings } = composeFileSet({
+    baseFile: composeFile,
+    dir: ROOT,
+    recordedFiles: recordedProject?.files,
+  })
+  for (const warning of composeFileWarnings) p.log.warn(warning)
+  if (
+    configuredComposeProject &&
+    activeProject &&
+    configuredComposeProject !== activeProject.name
+  ) {
     throw new SetupError(
-      `COMPOSE_PROJECT_NAME is ${configuredComposeProject}, but ${composeFile} is running as project ${activeProject}.`,
+      `COMPOSE_PROJECT_NAME is ${configuredComposeProject}, but ${composeFile} is running as project ${activeProject.name}.`,
       ['stop the active project or restore its name in .env before running setup again']
     )
   }
   const composeProject =
     SETUP_CONTEXT.kind === 'standalone'
       ? (configuredComposeProject ??
-        activeProject ??
+        activeProject?.name ??
         (SETUP_CONTEXT.existing
           ? legacyComposeProjectName(ROOT)
           : standaloneComposeProjectName(ROOT)))
@@ -200,22 +256,25 @@ export async function runComposeMode(detection: Detection, quick: boolean): Prom
   const copilotKey = await promptCopilotKey(root.vars.get('COPILOT_API_KEY'))
   if (copilotKey) values.COPILOT_API_KEY = copilotKey
   Object.assign(values, chatFlagValues(copilotKey))
-  Object.assign(values, await promptLlmKeys(detection, !quick))
+  Object.assign(values, await promptLlmKeys(detection, !quick, 'compose'))
+  const publicUrl = await resolvePublicUrl(flagUrl, quick, root.vars.get('NEXT_PUBLIC_APP_URL'))
+  if (publicUrl) values.NEXT_PUBLIC_APP_URL = publicUrl
+  else if (publicUrl === null) remove.add('NEXT_PUBLIC_APP_URL')
+  const appUrl = publicUrl === undefined ? configuredAppUrl(root.vars) : (publicUrl ?? APP_URL)
   const stagedVars = new Map(root.vars)
   for (const [key, value] of Object.entries(values)) stagedVars.set(key, value)
-  const embeddings = await promptKnowledgeEmbeddings(stagedVars, { containerized: true })
+  const embeddings = await promptKnowledgeEmbeddings(stagedVars, { deployment: 'compose' })
   if (embeddings) {
     stageCapabilitySetupTransition(stagedVars, values, remove, embeddings)
   }
   if (!quick) {
     const storage = await promptCapabilitySetup(STORAGE_SETUP, stagedVars, {
-      containerized: true,
+      deployment: 'compose',
     })
     stageCapabilitySetupTransition(stagedVars, values, remove, storage)
-    const appUrl = root.vars.get('NEXT_PUBLIC_APP_URL') ?? APP_URL
     Object.assign(values, await promptSignInProviders(stagedVars, appUrl))
     const email = await promptCapabilitySetup(EMAIL_SETUP, stagedVars, {
-      containerized: true,
+      deployment: 'compose',
     })
     stageCapabilitySetupTransition(stagedVars, values, remove, email)
     const security = await promptSecurity(root.vars)
@@ -234,13 +293,13 @@ export async function runComposeMode(detection: Detection, quick: boolean): Prom
   p.log.step('Wrote .env (compose reads it for variable substitution)')
   if (postgresPassword) {
     reportPostgresPasswordChoice(postgresPassword, {
-      compose: composeCommand(composeFile, composeProject),
+      compose: composeCommand(composeFiles, composeProject),
       user: postgresUser(root.vars.get('POSTGRES_USER')),
       envPath: root.path,
     })
   }
 
-  const validation = spawnSync('docker', composeArgs(composeFile, composeProject, 'config'), {
+  const validation = spawnSync('docker', composeArgs(composeFiles, composeProject, 'config'), {
     cwd: ROOT,
     encoding: 'utf8',
   })
@@ -250,11 +309,11 @@ export async function runComposeMode(detection: Detection, quick: boolean): Prom
     )
   }
 
-  await ensureComposePortsFree(composeFile, composeProject)
+  await ensureComposePortsFree(composeFiles, composeProject)
 
-  const command = composeCommand(composeFile, composeProject)
+  const command = composeCommand(composeFiles, composeProject)
   p.log.step(`Running ${command} up -d`)
-  const result = spawnSync('docker', composeArgs(composeFile, composeProject, 'up', '-d'), {
+  const result = spawnSync('docker', composeArgs(composeFiles, composeProject, 'up', '-d'), {
     cwd: ROOT,
     stdio: 'inherit',
   })
@@ -277,9 +336,10 @@ export async function runComposeMode(detection: Detection, quick: boolean): Prom
       `${!appHealthy ? 'the app (:3000)' : 'realtime (:3002)'} never answered its health check.`,
       [
         `follow the logs: ${theme.command(`${command} logs -f`)}`,
-        `first boots on slow disks can exceed the wait — if containers are still starting, just wait and open ${APP_SIGNUP_URL}`,
+        `first boots on slow disks can exceed the wait — if containers are still starting, just wait and open ${signupUrl(appUrl)}`,
       ]
     )
   }
   spin.stop('App and realtime are healthy')
+  return appUrl
 }

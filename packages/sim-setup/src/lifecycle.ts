@@ -8,7 +8,12 @@ import {
   postgresUser,
   reportPostgresPasswordChoice,
 } from './compose-database'
-import { legacyComposeProjectName } from './compose-project'
+import {
+  composeFileArgs,
+  composeFileSet,
+  legacyComposeProjectName,
+  parseRecordedComposeFiles,
+} from './compose-project'
 import { directoryOverride, resolveSetupContextAtRoot, SETUP_CONTEXT } from './context'
 import { DB_CONTAINER, type Detection, REDIS_CONTAINER, runDetection } from './detect'
 import { archiveEnvFile, archiveFile, parseEnv, ROOT, upsertEnv, writeEnvFile } from './env-files'
@@ -18,7 +23,7 @@ import { forwardCommands, isLocalKubeContext } from './modes/k8s'
 import { httpHealth } from './probes'
 import * as p from './prompter'
 import { glyph, theme } from './theme'
-import { APP_SIGNUP_URL, APP_URL } from './urls'
+import { APP_URL, configuredAppUrl, signupUrl } from './urls'
 
 const REALTIME_HEALTH = 'http://localhost:3002/health'
 const POSTGRES_VOLUME = 'sim-postgres-data'
@@ -153,11 +158,13 @@ function dockerRun(args: string[], failMessage: string, cwd: string = ROOT): voi
 
 export interface ComposeInstall {
   kind: 'compose'
-  /** Absolute path to the compose file Docker recorded for the project. */
+  /** Absolute path to the Sim compose file Docker recorded for the project. */
   file: string
   /** Directory the stack was brought up from — every compose op runs here. */
   dir: string
   project: string
+  /** Every file Docker recorded for the project, overlays included, in `-f` order. */
+  recordedFiles?: string[]
 }
 interface DevInstall {
   kind: 'dev'
@@ -226,17 +233,15 @@ function composeInstalls(): ComposeInstall[] {
   }
   const installs: ComposeInstall[] = []
   for (const project of projects) {
-    // ConfigFiles is a comma-separated list when a stack was started with -f more than once.
-    const file = (project.ConfigFiles ?? '')
-      .split(',')
-      .map((entry) => entry.trim())
-      .find(isSimComposeFile)
+    const recordedFiles = parseRecordedComposeFiles(project.ConfigFiles)
+    const file = recordedFiles.find(isSimComposeFile)
     if (!file) continue
     installs.push({
       kind: 'compose',
       file,
       dir: path.dirname(file),
       project: project.Name,
+      recordedFiles,
     })
   }
   return installs
@@ -264,6 +269,23 @@ export function composeInstallFromDirectory(
   }
 }
 
+/** Installs whose file-set warnings were already shown, so each prints once per run. */
+const warnedInstalls = new WeakSet<ComposeInstall>()
+
+/** The Compose files an op on `install` applies, overlays included. */
+function installComposeFiles(install: ComposeInstall): string[] {
+  const { files, warnings } = composeFileSet({
+    baseFile: install.file,
+    dir: install.dir,
+    recordedFiles: install.recordedFiles,
+  })
+  if (!warnedInstalls.has(install)) {
+    warnedInstalls.add(install)
+    for (const warning of warnings) p.log.warn(warning)
+  }
+  return files
+}
+
 /**
  * Compose args for an op on a detected install. `-p` is not optional: without it
  * Compose re-derives the project from the working directory, and that name is
@@ -276,7 +298,13 @@ export function composeInstallFromDirectory(
  * the file's own relative paths (build contexts, env_file) resolve against it.
  */
 function composeArgs(install: ComposeInstall, ...verb: string[]): string[] {
-  return ['compose', '-p', install.project, '-f', install.file, ...verb]
+  return [
+    'compose',
+    '-p',
+    install.project,
+    ...composeFileArgs(installComposeFiles(install)),
+    ...verb,
+  ]
 }
 
 /**
@@ -292,7 +320,7 @@ function ensureComposePostgresPassword(install: ComposeInstall): void {
   if (!choice) return
   writeEnvFile(envPath, upsertEnv(content, 'POSTGRES_PASSWORD', choice.value))
   reportPostgresPasswordChoice(choice, {
-    compose: `docker compose -p ${install.project} -f ${install.file}`,
+    compose: ['docker', ...composeArgs(install)].join(' '),
     user: postgresUser(vars.get('POSTGRES_USER')),
     envPath,
   })
@@ -394,6 +422,15 @@ function k8sReachHints(context: string): string {
   ].join('\n')
 }
 
+/** Where an operator opens a Compose install: its configured public URL, not the probe origin. */
+function composeSignupUrl(install: ComposeInstall): string {
+  const envPath = path.join(install.dir, '.env')
+  const vars = existsSync(envPath)
+    ? parseEnv(readFileSync(envPath, 'utf8'))
+    : new Map<string, string>()
+  return signupUrl(configuredAppUrl(vars))
+}
+
 function start(install: Install): void {
   if (install.kind === 'compose') {
     ensureComposePostgresPassword(install)
@@ -403,7 +440,7 @@ function start(install: Install): void {
     spin.stop('Containers up')
     p.note(
       [
-        `open ${APP_SIGNUP_URL}`,
+        `open ${composeSignupUrl(install)}`,
         'follow logs:  npx sim-setup logs',
         'stop:         npx sim-setup stop',
       ].join('\n'),
@@ -466,7 +503,7 @@ function restart(install: Install): void {
     spin.start('Restarting containers…')
     dockerRun(composeArgs(install, 'restart'), 'docker compose restart failed', install.dir)
     spin.stop('Containers restarted')
-    p.note(`open ${APP_SIGNUP_URL}`, 'Running')
+    p.note(`open ${composeSignupUrl(install)}`, 'Running')
     return
   }
   if (install.kind === 'dev') {
@@ -508,8 +545,15 @@ function update(install: Install): void {
   }
 
   const mode = getComposeUpdateMode(install.file)
-  if (mode === 'pull') install.file = refreshComposeFileForUpdate(install.file, install.dir)
+  if (mode === 'pull') {
+    const previous = path.resolve(install.file)
+    install.file = refreshComposeFileForUpdate(install.file, install.dir)
+    install.recordedFiles = install.recordedFiles?.map((file) =>
+      path.resolve(file) === previous ? install.file : file
+    )
+  }
   ensureComposePostgresPassword(install)
+  p.log.step(`Applying ${installComposeFiles(install).join(', ')}`)
   const spin = p.spinner()
   if (mode === 'pull') {
     spin.start('Pulling configured Sim images…')
@@ -618,7 +662,13 @@ async function reset(install: Install | null): Promise<void> {
   // Tear down before archiving: Compose reads the required secrets from `.env`
   // even for `down`, and a failed teardown should leave the config in place.
   if (install?.kind === 'compose') {
-    dockerRun(composeArgs(install, 'down', '-v'), 'docker compose down -v failed', install.dir)
+    // Only the base file: an overlay's volumes (an Ollama model cache, say) are
+    // not Sim's data to wipe. Its containers go as orphans; its volumes stay.
+    dockerRun(
+      ['compose', '-p', install.project, '-f', install.file, 'down', '-v', '--remove-orphans'],
+      'docker compose down -v failed',
+      install.dir
+    )
     p.log.step('Containers and volumes removed')
   } else if (install?.kind === 'dev') {
     const names = managedNames(install)

@@ -1,3 +1,6 @@
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import {
   ASYNC_JOBS_CAPABILITY,
   CORE_CONFIGURATION_KEYS,
@@ -13,7 +16,11 @@ import {
   STORAGE_CAPABILITY,
 } from '@sim/deployment-config/env-capabilities'
 import { REGISTRATION_MODES, resolveRegistrationMode } from '@sim/deployment-config/registration'
+import { isLoopbackHostname } from '@sim/security/hostnames'
 import { getSetupCommand } from './capability-config'
+import { composeFileRequiresPostgresPassword } from './compose-database'
+import { parseRecordedComposeFiles } from './compose-project'
+import { SETUP_CONTEXT } from './context'
 import { portOpen } from './detect'
 import {
   type EnvFile,
@@ -23,6 +30,7 @@ import {
   isPlaceholder,
   isTruthy,
   isUsableSecret,
+  ROOT,
   readEnvFile,
   SECRET_KEYS,
   SHARED_KEYS,
@@ -86,6 +94,11 @@ export interface CheckContext {
   /** The file holding app configuration for this layout — what coherence reads. */
   primary: EnvFile
   live: boolean
+  /**
+   * The production Compose file, when this root-layout install runs it. Only
+   * that file requires `POSTGRES_PASSWORD` and runs the cron service.
+   */
+  composeFile?: string
 }
 
 /** Split wins when both exist: the per-app files are what a dev run actually loads. */
@@ -108,7 +121,48 @@ export function loadCheckContext(live: boolean): CheckContext {
     root: readEnvFile('root'),
   }
   const layout = detectLayout(env)
-  return { env, layout, primary: layout === 'root' ? env.root : env.sim, live }
+  const composeFile = layout === 'root' ? productionComposeFileInUse() : undefined
+  return {
+    env,
+    layout,
+    primary: layout === 'root' ? env.root : env.sim,
+    live,
+    ...(composeFile ? { composeFile } : {}),
+  }
+}
+
+/**
+ * The production Compose file when this install runs it. A standalone install
+ * only ever runs that file; a source checkout always has it on disk but may run
+ * `docker-compose.local.yml` instead, so there it counts only when Docker
+ * recorded it for a project.
+ */
+function productionComposeFileInUse(): string | undefined {
+  const file = path.join(ROOT, 'docker-compose.prod.yml')
+  if (!existsSync(file)) return undefined
+  if (SETUP_CONTEXT.kind === 'standalone') return file
+  const result = spawnSync('docker', ['compose', 'ls', '-a', '--format', 'json'], {
+    encoding: 'utf8',
+  })
+  if (result.status !== 0) return undefined
+  let projects: unknown
+  try {
+    projects = JSON.parse(result.stdout)
+  } catch {
+    return undefined
+  }
+  if (!Array.isArray(projects)) return undefined
+  const recorded = projects.some(
+    (project: unknown) =>
+      typeof project === 'object' &&
+      project !== null &&
+      'ConfigFiles' in project &&
+      typeof project.ConfigFiles === 'string' &&
+      parseRecordedComposeFiles(project.ConfigFiles).some(
+        (entry) => path.resolve(entry) === path.resolve(file)
+      )
+  )
+  return recorded ? file : undefined
 }
 
 export const REQUIRED_APP_KEYS = CORE_CONFIGURATION_KEYS
@@ -129,6 +183,21 @@ const REQUIRED_KEYS: Partial<Record<EnvTarget, readonly string[]>> = {
   // and NEXT_PUBLIC_APP_URL are supplied by `${VAR:-default}` there, so requiring
   // them here would fail a healthy compose install that never wrote them.
   root: ['BETTER_AUTH_SECRET', 'ENCRYPTION_KEY', 'INTERNAL_API_SECRET'],
+}
+
+/** Required keys for `target`, including those only the production Compose file needs. */
+function requiredKeys(ctx: CheckContext, target: EnvTarget): readonly string[] {
+  const keys = REQUIRED_KEYS[target] ?? []
+  return target === 'root' && ctx.composeFile ? [...keys, 'CRON_SECRET'] : keys
+}
+
+/** How to apply a missing key once doctor generates it, when recreating containers matters. */
+function missingKeyFollowUp(ctx: CheckContext, key: string): string | undefined {
+  if (key !== 'CRON_SECRET' || !ctx.composeFile) return undefined
+  const containers = /^ {2}cron:/m.test(readFileSync(ctx.composeFile, 'utf8'))
+    ? 'the app and cron containers'
+    : 'the app container'
+  return `doctor --fix generates it; then run npx sim-setup start to recreate ${containers}`
 }
 
 const MIN_32_KEYS = new Set<string>(SECRET_KEYS)
@@ -217,7 +286,7 @@ function checkSchema(ctx: CheckContext): Finding[] {
     const file = ctx.env[target]
     if (!file.exists) continue
     const missing: string[] = []
-    for (const key of REQUIRED_KEYS[target] ?? []) {
+    for (const key of requiredKeys(ctx, target)) {
       const value = file.vars.get(key)
       if (!value) {
         missing.push(key)
@@ -225,7 +294,9 @@ function checkSchema(ctx: CheckContext): Finding[] {
           group: 'schema',
           status: 'fail',
           message: `${rel(file)}: ${key} is missing or empty`,
-          fix: MIN_32_KEYS.has(key) ? 'doctor --fix generates it' : `set ${key} in ${rel(file)}`,
+          fix:
+            missingKeyFollowUp(ctx, key) ??
+            (MIN_32_KEYS.has(key) ? 'doctor --fix generates it' : `set ${key} in ${rel(file)}`),
           autofix: autofixForMissing(ctx, target, key),
         })
         continue
@@ -277,6 +348,7 @@ function checkSchema(ctx: CheckContext): Finding[] {
         }
       }
     }
+    if (target === 'root') findings.push(...checkPostgresPassword(ctx))
     if (missing.length === 0 && findings.every((f) => !f.message.startsWith(rel(file)))) {
       findings.push({
         group: 'schema',
@@ -286,6 +358,51 @@ function checkSchema(ctx: CheckContext): Finding[] {
     }
   }
   return findings
+}
+
+/**
+ * The production Compose file refuses to start without `POSTGRES_PASSWORD`. It
+ * must match the password the data volume was created with, so doctor never
+ * invents one: `sim-setup start` picks the right value for the volume.
+ */
+function checkPostgresPassword(ctx: CheckContext): Finding[] {
+  if (!ctx.composeFile || !composeFileRequiresPostgresPassword(ctx.composeFile)) return []
+  if (ctx.env.root.vars.get('POSTGRES_PASSWORD') || process.env.POSTGRES_PASSWORD) return []
+  return [
+    {
+      group: 'schema',
+      status: 'fail',
+      message: `.env: POSTGRES_PASSWORD is missing — ${path.basename(ctx.composeFile)} will not start without it`,
+      fix: 'run: npx sim-setup start (it writes the password matching your database volume)',
+    },
+  ]
+}
+
+/**
+ * The browser finds realtime from `NEXT_PUBLIC_SOCKET_URL`, else from the page
+ * origin when that origin is not loopback (`getSocketUrl` in the app). A page
+ * served straight from the app's :3000 then looks for realtime on :3000, where
+ * nothing answers; a proxied origin works when the proxy routes `/socket.io`.
+ */
+function checkSocketUrl(vars: ReadonlyMap<string, string>): Finding[] {
+  const appUrl = vars.get('NEXT_PUBLIC_APP_URL')
+  if (!appUrl || vars.get('NEXT_PUBLIC_SOCKET_URL')) return []
+  let origin: URL
+  try {
+    origin = new URL(appUrl)
+  } catch {
+    return []
+  }
+  if (isLoopbackHostname(origin.hostname) || origin.port !== '3000') return []
+  return [
+    {
+      group: 'coherence',
+      status: 'warn',
+      message:
+        'NEXT_PUBLIC_APP_URL serves the app directly on :3000 but NEXT_PUBLIC_SOCKET_URL is unset — the browser looks for the realtime server on :3000 instead of :3002',
+      fix: `set NEXT_PUBLIC_SOCKET_URL=${origin.protocol}//${origin.hostname}:3002, or serve Sim behind a reverse proxy that routes /socket.io to realtime :3002`,
+    },
+  ]
 }
 
 function checkConsistency(ctx: CheckContext): Finding[] {
@@ -526,21 +643,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
     }
   }
 
-  const appUrlValue = sim.vars.get('NEXT_PUBLIC_APP_URL')
-  if (
-    appUrlValue &&
-    !appUrlValue.includes('localhost') &&
-    !appUrlValue.includes('127.0.0.1') &&
-    !sim.vars.get('NEXT_PUBLIC_SOCKET_URL')
-  ) {
-    findings.push({
-      group: 'coherence',
-      status: 'warn',
-      message:
-        'NEXT_PUBLIC_APP_URL is not localhost but NEXT_PUBLIC_SOCKET_URL is unset — the browser cannot find the realtime server',
-      fix: 'set NEXT_PUBLIC_SOCKET_URL to the public URL of the realtime service (:3002)',
-    })
-  }
+  findings.push(...checkSocketUrl(sim.vars))
 
   if (findings.length === 0) {
     findings.push({
@@ -723,11 +826,28 @@ async function checkService(label: string, port: number, url: string): Promise<F
   ]
 }
 
-async function checkOllama(sim: EnvFile): Promise<Finding[]> {
+/**
+ * Where doctor, running on the host, probes the Ollama a Compose app reaches
+ * through `host.docker.internal` — a name the host itself usually cannot resolve.
+ */
+function hostOllamaUrl(ollamaUrl: string, compose: boolean): string {
+  if (!compose) return ollamaUrl
+  try {
+    const url = new URL(ollamaUrl)
+    if (url.hostname !== 'host.docker.internal') return ollamaUrl
+    url.hostname = 'localhost'
+    return url.toString()
+  } catch {
+    return ollamaUrl
+  }
+}
+
+async function checkOllama(sim: EnvFile, compose: boolean): Promise<Finding[]> {
   const ollamaUrl = sim.vars.get('OLLAMA_URL')
   if (!ollamaUrl) return []
+  const probeUrl = hostOllamaUrl(ollamaUrl, compose)
   return [
-    (await httpHealth(`${ollamaUrl.replace(/\/$/, '')}/api/tags`))
+    (await httpHealth(`${probeUrl.replace(/\/$/, '')}/api/tags`))
       ? { group: 'live', status: 'pass', message: 'ollama reachable' }
       : {
           group: 'live',
@@ -751,7 +871,7 @@ async function checkLive(ctx: CheckContext): Promise<Finding[]> {
     checkRedis(sim),
     checkService('app', 3000, 'http://localhost:3000/api/health'),
     checkService('realtime', 3002, 'http://localhost:3002/health'),
-    checkOllama(sim),
+    checkOllama(sim, ctx.layout === 'root'),
   ])
   return [...database, ...redis, ...app, ...realtime, ...ollama]
 }

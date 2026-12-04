@@ -181,3 +181,39 @@ describe('status service rows', () => {
     ])
   })
 })
+
+describe('Compose operations on a stack started with overlays', () => {
+  it('passes every recorded Compose file so the overlay services survive', async () => {
+    rmSync(path.join(fakeRoot, 'apps'), { recursive: true, force: true })
+    const stackDir = mkdtempSync(path.join(tmpdir(), 'sim-setup-overlay-'))
+    const base = path.join(stackDir, 'docker-compose.prod.yml')
+    const overlay = path.join(stackDir, 'docker-compose.ollama.yml')
+    writeFileSync(base, 'services:\n  simstudio:\n    image: ghcr.io/simstudioai/simstudio\n')
+    writeFileSync(overlay, 'services:\n  ollama:\n    image: ollama/ollama\n')
+    const composeCalls: string[][] = []
+    mockSpawnSync.mockImplementation((command: string, args: string[]) => {
+      if (command !== 'docker' || args[0] !== 'compose')
+        return { status: 1, stdout: '', stderr: '' }
+      if (args[1] === 'ls') {
+        const stack = {
+          Name: 'sim-overlay',
+          Status: 'running(6)',
+          ConfigFiles: `${base},${overlay}`,
+        }
+        return { status: 0, stdout: JSON.stringify([stack]), stderr: '' }
+      }
+      composeCalls.push(args)
+      return { status: 0, stdout: '', stderr: '' }
+    })
+
+    try {
+      await runLifecycle('stop')
+    } finally {
+      rmSync(stackDir, { recursive: true, force: true })
+    }
+
+    expect(composeCalls).toEqual([
+      ['compose', '-p', 'sim-overlay', '-f', base, '-f', overlay, 'stop'],
+    ])
+  })
+})

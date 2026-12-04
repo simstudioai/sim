@@ -74,7 +74,7 @@ The chart can also render the optional `copilot` service, its separate PostgreSQ
 | **Secrets** | `ENCRYPTION_KEY`, `API_ENCRYPTION_KEY`, `BETTER_AUTH_SECRET`, `INTERNAL_API_SECRET`, `CRON_SECRET` | Secret manager and separate recovery copies |
 
 <Callout type="error">
-  Neither the production Compose file nor the Helm chart mounts a volume for local uploads. Without configured cloud storage or your own volume, recreating the app container loses those files. Local files are also invisible to other replicas. Configure [object storage](/platform/self-hosting/object-storage) before storing durable files or scaling.
+  The production Compose file keeps local uploads in the `sim_uploads` volume on its host; the Helm chart mounts no volume for them, so without cloud storage or your own volume, recreating an app pod loses those files. Local files are also invisible to other replicas. Configure [object storage](/platform/self-hosting/object-storage) before storing durable files or scaling.
 </Callout>
 
 <Callout type="error">

@@ -10,7 +10,7 @@ const SETUP_FEATURES =
   'email | storage | sandbox | jobs | knowledge | knowledge-embeddings | chat | llm | integration <slug>'
 
 const USAGE = `Usage:
-  sim-setup [--quick] [--dir <path>] [--mode compose|dev|k8s]
+  sim-setup [--quick] [--dir <path>] [--mode compose|dev|k8s] [--url <public url>]
   sim-setup config                         show configured capabilities and integrations
   sim-setup add <feature>                  configure ${SETUP_FEATURES}
   sim-setup desktop [--url <url>]          install the macOS desktop app against this deployment
@@ -22,6 +22,7 @@ const USAGE = `Usage:
   sim-setup down                           remove containers (data kept)
   sim-setup reset                          archive .env + wipe managed data
 
+--url sets the public origin a Compose install is served at (default http://localhost:3000).
 Note: dev and k8s modes require a Sim source checkout.`
 
 async function main(): Promise<void> {
@@ -68,7 +69,7 @@ async function main(): Promise<void> {
 
   if (invocation.kind === 'wizard') {
     const { runWizard } = await import('./wizard')
-    await runWizard({ quick: invocation.quick, mode: invocation.mode })
+    await runWizard({ quick: invocation.quick, mode: invocation.mode, url: invocation.url })
     return
   }
 }

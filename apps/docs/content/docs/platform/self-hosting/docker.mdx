@@ -11,17 +11,17 @@ Use the production Compose stack for a single-node installation. It starts the a
 
 - Docker Engine or Docker Desktop, running.
 - Docker Compose 2.24.0 or later. The file uses optional `env_file` entries introduced in that version.
-- Bun for `bunx`, and Node.js 20 or later for the published `sim-setup` executable.
+- Node.js 20 or later, which provides `npx` for the `sim-setup` CLI.
 - Available host ports 3000 and 3002, with enough resources for your workload. See [resource examples](/platform/self-hosting#requirements).
 - A public domain and TLS proxy for remote access.
 
 ## Quick start
 
 ```bash
-bunx sim-setup
+npx sim-setup
 ```
 
-The wizard creates `./sim` with a generated `.env` and production Compose file, then starts published container images. Pass `--dir <path>` for another directory. Open [http://localhost:3000](http://localhost:3000).
+The wizard creates `./sim` with a generated `.env` and production Compose file, then starts published container images. Pass `--dir <path>` for another directory, and `--url https://sim.yourdomain.com` to set the public URL (Custom setup also asks for it). Open [http://localhost:3000](http://localhost:3000), or your public URL. `bunx sim-setup` works too if you use Bun.
 
 For a manual installation, obtain the Compose file from a source checkout:
 
@@ -69,11 +69,20 @@ Set `CRON_SECRET` for scheduled work. Without it, the cron service prints instru
 
 ### 2. Configure durable uploads
 
-<Callout type="warn">
-  The production Compose file persists PostgreSQL but does not mount `/app/apps/sim/uploads`. Recreating the app container loses uploads stored there. Configure object storage or a persistent mount before saving files you need to retain.
-</Callout>
+Without object storage, the app stores uploads in `/app/apps/sim/uploads`. The production Compose file mounts the `sim_uploads` volume there, so files survive container recreation and updates. The volume is still local to this host: it is not shared across hosts or app replicas, and it needs its own backup. A one-shot `uploads-init` service makes the volume writable by the app user before the app starts.
 
-Follow [Object storage](/platform/self-hosting/object-storage) for AWS S3, Azure Blob, Google Cloud Storage, or local-volume configuration. Local disk is not shared across app replicas.
+Follow [Object storage](/platform/self-hosting/object-storage) for AWS S3, Azure Blob, or Google Cloud Storage.
+
+#### Existing installs: keep uploads from before the volume
+
+Compose files from before `sim_uploads` stored local uploads inside the app container, and recreating it discards them. Copy them out before you switch to the new Compose file or run `npx sim-setup update`, then copy them into the volume:
+
+```bash
+docker compose -f docker-compose.prod.yml cp simstudio:/app/apps/sim/uploads ./uploads-backup
+# switch to the new docker-compose.prod.yml (or run npx sim-setup update), then:
+docker compose -f docker-compose.prod.yml cp ./uploads-backup/. simstudio:/app/apps/sim/uploads
+docker compose -f docker-compose.prod.yml exec -u 0 simstudio chown -R nextjs:nodejs /app/apps/sim/uploads
+```
 
 ### 3. Start and verify services
 
@@ -92,8 +101,9 @@ curl -fsS http://localhost:3000/api/health
 | `redis` | Not published | Required. Rate limits, shared coordination, pub/sub, and caches. |
 | `cron` | None | Calls background job endpoints. |
 | `migrations` | None | Applies migrations once, then exits. |
+| `uploads-init` | None | Hands the uploads volume to the app user once, then exits. |
 
-Expect five services running and `migrations` exited successfully. The migrator has no healthcheck because it is a one-shot job.
+Expect five services running, and `migrations` and `uploads-init` exited successfully. The migrator has no healthcheck because it is a one-shot job.
 
 ```bash
 docker compose -f docker-compose.prod.yml logs -f cron
@@ -122,6 +132,8 @@ sim.yourdomain.com {
 ```
 
 Route `/socket.io` to realtime on 3002 and other requests to the app on 3000. The 250 MB decimal Caddy limit clears the configured 220 MiB deployed-chat cap, but the app's current Next.js proxy buffer still limits matching requests to 10 MiB. See [Request size limits](/platform/self-hosting/networking#request-size-limits) before increasing payload sizes. `flush_interval -1` explicitly disables response buffering; Caddy already flushes SSE immediately. It also keeps the upstream request running if the client disconnects. See [Caddy streaming behavior](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming).
+
+When the proxy runs on the same host, set `SIM_APP_PUBLISH=127.0.0.1:3000` and `SIM_REALTIME_PUBLISH=127.0.0.1:3002` in `.env` so the app and realtime are reachable only through it. Change only the bind address, not the ports: `sim-setup` checks the app on 3000 and realtime on 3002.
 
 This example assumes Caddy runs on the Docker host. A containerized proxy needs reachable Compose service addresses instead of its own `localhost`. For Nginx, Traefik, cloud load balancers, or separate socket hosts, see [Networking](/platform/self-hosting/networking).
 
@@ -225,11 +237,11 @@ docker compose -f "$COMPOSE_FILE" up -d --force-recreate simstudio
 
 ## The `sim-setup` CLI
 
-Invoke commands as `bunx sim-setup <command>` unless the package is installed globally. Run `doctor`, `config`, and the wizard from the configuration directory. Lifecycle commands discover running production/local Compose stacks, source checkouts, and Helm releases. A stack started with the Ollama overlay is managed as a production install, through `docker-compose.prod.yml` alone: the CLI acts on the Sim services and leaves the Ollama container untouched.
+Invoke commands as `npx sim-setup <command>` unless the package is installed globally. Run `doctor`, `config`, and the wizard from the configuration directory. Lifecycle commands discover running production/local Compose stacks, source checkouts, and Helm releases. Compose commands apply every file the stack was started with, such as the Ollama overlay. For a stopped stack they use `COMPOSE_FILE` from its `.env`, else `docker-compose.prod.yml` plus `docker-compose.override.yml` when that file exists. `update` prints the files it applies. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` (for example `COMPOSE_PROFILES=cpu`) for a stack that uses them.
 
 | Command | Behavior |
 | --- | --- |
-| `sim-setup` | Wizard. `--quick` uses defaults and asks essential questions; `--mode compose\|dev\|k8s` chooses the target. Dev and Kubernetes modes require a source checkout. |
+| `sim-setup` | Wizard. `--quick` uses defaults and asks essential questions; `--mode compose\|dev\|k8s` chooses the target; `--url <origin>` sets a Compose install's public URL. Dev and Kubernetes modes require a source checkout. |
 | `status` | Reports detected installations and health. |
 | `logs` | Follows Compose logs or the Kubernetes app deployment. In dev mode, prints container log commands; the app runs in your terminal. |
 | `start` / `stop` / `restart` | Starts, stops, or restarts Compose services. In dev mode, manages only PostgreSQL and Redis; start/stop the dev server yourself. For Kubernetes, prints port-forward or scale commands without applying them. |
@@ -261,12 +273,12 @@ Restore only to the intended database:
 docker compose -f docker-compose.prod.yml exec -T db psql -U postgres simstudio < backup.sql
 ```
 
-Use your configured role/database if you changed `POSTGRES_*`. `-T` disables TTY allocation for redirected input/output. Compose stores database data in the `postgres_data` volume; file uploads and encryption keys need separate backups.
+Use your configured role/database if you changed `POSTGRES_*`. `-T` disables TTY allocation for redirected input/output. Compose stores database data in the `postgres_data` volume and local uploads in the `sim_uploads` volume; back up uploads and encryption keys separately.
 
 For an image update, change the pinned `SIM_VERSION` in `.env`, then:
 
 ```bash
-bunx sim-setup update
+npx sim-setup update
 ```
 
 Read [Upgrades](/platform/self-hosting/upgrades) before updating or restoring an existing installation.

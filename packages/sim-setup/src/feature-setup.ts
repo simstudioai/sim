@@ -7,6 +7,7 @@ import {
   getCapabilitySetup,
   getOAuthClientSetupFields,
   SETUP_FEATURES,
+  type SetupDeployment,
   type SetupFeatureId,
 } from './capability-config'
 import { promptCapabilitySetup } from './capability-setup'
@@ -137,7 +138,7 @@ export interface FeatureSetupDestination {
   source: ConfigurationSource
   target: Extract<EnvTarget, 'sim' | 'root'>
   vars: Map<string, string>
-  containerized: boolean
+  deployment: SetupDeployment
 }
 
 /** Resolves the one effective configuration this checkout can safely update. */
@@ -176,7 +177,7 @@ export function resolveFeatureSetupDestination(
     source,
     target: source.kind === 'compose' ? 'root' : 'sim',
     vars: source.values,
-    containerized: source.kind === 'compose',
+    deployment: source.kind === 'compose' ? 'compose' : 'development',
   }
 }
 
@@ -192,7 +193,7 @@ export async function runFeatureSetup(feature: string, args: readonly string[]):
 
   if (capabilitySetup) {
     const result = await promptCapabilitySetup(capabilitySetup, vars, {
-      containerized: destination.containerized,
+      deployment: destination.deployment,
     })
     values = result.values
     remove = result.remove
@@ -214,7 +215,7 @@ export async function runFeatureSetup(feature: string, args: readonly string[]):
   const label = SETUP_FEATURES.find((item) => item.id === feature)?.label
   p.outro(
     theme.accent(
-      destination.containerized
+      destination.deployment === 'compose'
         ? `${label} written to .env. Recreate the app container for it to take effect.`
         : `${label} configured.`
     )

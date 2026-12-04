@@ -10,9 +10,9 @@ Start with the checks for your deployment type, then follow the symptom below.
 On a production or local-development Compose install (including one running the Ollama overlay), or a source checkout, run the built-in checker first. It checks configuration and common dependency failures. It reads env files, so it is not a Kubernetes tool — on Helm, skip to the checks below.
 
 ```bash
-bunx sim-setup doctor
-bunx sim-setup doctor --fix     # repair what it safely can
-bunx sim-setup doctor --json    # machine-readable, for CI
+npx sim-setup doctor
+npx sim-setup doctor --fix     # repair what it safely can
+npx sim-setup doctor --json    # machine-readable, for CI
 ```
 
 On a standalone Compose install, run it from the directory holding your `.env` and Compose file. From a source checkout, run it there — it resolves the per-application env files itself and needs no root `.env`. It exits `1` when any check fails, so scripts can use the exit status. See [Verify Your Install](/platform/self-hosting/verify#sim-setup-doctor) for what each group of checks covers.

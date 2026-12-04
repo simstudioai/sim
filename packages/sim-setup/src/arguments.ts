@@ -1,3 +1,5 @@
+import { parsePublicUrl } from './urls'
+
 export type WizardMode = 'compose' | 'dev' | 'k8s'
 
 export const LIFECYCLE_COMMANDS = [
@@ -16,7 +18,7 @@ export type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number]
 export type SetupInvocation =
   | { kind: 'help' }
   | { kind: 'version' }
-  | { kind: 'wizard'; quick: boolean; mode?: WizardMode }
+  | { kind: 'wizard'; quick: boolean; mode?: WizardMode; url?: string }
   | { kind: 'config' }
   | { kind: 'add'; feature: string; args: string[] }
   | { kind: 'doctor'; fix: boolean; json: boolean }
@@ -121,9 +123,24 @@ function parseCore(
   if (!command || command.startsWith('-')) {
     const quick = oneFlag(args, '--quick')
     const withoutQuick = args.filter((arg) => arg !== '--quick')
-    const { mode, remaining } = parseMode(withoutQuick)
+    const { mode, remaining: withoutMode } = parseMode(withoutQuick)
+    const { value: rawUrl, remaining } = parseValueOption(
+      withoutMode,
+      '--url',
+      '--url requires the public URL Sim is served at'
+    )
     if (remaining.length > 0) fail(`Unknown setup option: ${remaining[0]}`)
-    return { kind: 'wizard', quick, ...(mode ? { mode } : {}) }
+    if (rawUrl !== undefined && mode && mode !== 'compose') {
+      fail('--url applies only to --mode compose')
+    }
+    const url = rawUrl === undefined ? undefined : parsePublicUrl(rawUrl)
+    if (url && 'error' in url) fail(`invalid --url: ${url.error}`)
+    return {
+      kind: 'wizard',
+      quick,
+      ...(mode ? { mode } : {}),
+      ...(url ? { url: url.url } : {}),
+    }
   }
 
   const commandArgs = args.slice(1)

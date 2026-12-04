@@ -15,7 +15,7 @@ import {
   promptKnowledgeEmbeddings,
 } from '../steps'
 import { glyph, theme } from '../theme'
-import { APP_SIGNUP_URL, APP_URL } from '../urls'
+import { APP_URL, signupUrl } from '../urls'
 
 const RELEASE = 'sim-dev'
 const NAMESPACE = 'sim-dev'
@@ -376,7 +376,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
     if (existing) appEnv[key] = existing
   }
   const remove = new Set<string>()
-  const embeddings = await promptKnowledgeEmbeddings(stagedVars, { containerized: true })
+  const embeddings = await promptKnowledgeEmbeddings(stagedVars, { deployment: 'kubernetes' })
   if (embeddings) {
     stageCapabilitySetupTransition(stagedVars, appEnv, remove, embeddings)
   }
@@ -434,7 +434,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
 
   p.note(
     [
-      `open ${APP_SIGNUP_URL} (needs both forwards below)`,
+      `open ${signupUrl()} (needs both forwards below)`,
       `pods:      kubectl --context ${shq(context)} -n ${NAMESPACE} get pods`,
       `app logs:  kubectl --context ${shq(context)} -n ${NAMESPACE} logs deploy/${RELEASE}-app --tail 50`,
       // Both, always: the app alone loads but the editor's socket has nothing to
@@ -472,7 +472,7 @@ export function forwardCommands(context: string): string[] {
  */
 async function offerPortForward(context: string): Promise<void> {
   const forward = await p.confirm({
-    message: `Port-forward now so you can open ${APP_SIGNUP_URL}?`,
+    message: `Port-forward now so you can open ${signupUrl()}?`,
     initialValue: true,
   })
   if (!forward) {

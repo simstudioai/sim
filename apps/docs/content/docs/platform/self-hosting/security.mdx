@@ -340,7 +340,7 @@ The Compose files do not publish `db` on a host port. `simstudio`, `realtime`, a
   - **You set `POSTGRES_PASSWORD` before the first start.** Nothing else to do — updating the file closes the port.
   - **You never set it.** Postgres applies `POSTGRES_PASSWORD` only when it creates the data volume, so the database still uses `postgres`. Set `POSTGRES_PASSWORD=postgres` in `.env` so the stack starts, then rotate it: run `docker compose -f docker-compose.prod.yml exec db psql -U postgres -c "ALTER ROLE CURRENT_USER PASSWORD '<new password>'"` (with your `POSTGRES_USER` in place of `postgres` if you set one), set `POSTGRES_PASSWORD` to the same value, and run `docker compose -f docker-compose.prod.yml up -d`. Setting a new value in `.env` alone does not change the database's password and locks the app out.
 
-  `bunx sim-setup start` and `bunx sim-setup update` write the right value for you and print the rotation steps.
+  `npx sim-setup start` and `npx sim-setup update` write the right value for you and print the rotation steps.
 </Callout>
 
 To reach the database from the host — `psql`, a desktop client, a backup job — use `docker compose -f docker-compose.prod.yml exec db psql -U postgres simstudio`, or pass a second Compose file that publishes it on loopback only and connect over an SSH tunnel:

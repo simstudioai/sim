@@ -1,12 +1,20 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { fakeRoot } = vi.hoisted(() => {
+const { fakeRoot, mockSpawnSync } = vi.hoisted(() => {
   const { mkdtempSync } = require('node:fs') as typeof import('node:fs')
   const { tmpdir } = require('node:os') as typeof import('node:os')
   const { join } = require('node:path') as typeof import('node:path')
-  return { fakeRoot: mkdtempSync(join(tmpdir(), 'sim-setup-checks-')) }
+  return {
+    fakeRoot: mkdtempSync(join(tmpdir(), 'sim-setup-checks-')),
+    mockSpawnSync: vi.fn(() => ({ status: 1, stdout: '', stderr: '' })),
+  }
+})
+
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>()
+  return { ...actual, spawnSync: mockSpawnSync }
 })
 
 vi.mock('./context', async (importOriginal) => {
@@ -130,6 +138,100 @@ describe('setup coherence checks', () => {
         fix: 'remove NEXT_PUBLIC_ENTERPRISE_ENABLED',
       })
     )
+  })
+})
+
+describe('realtime reachability from the browser', () => {
+  async function socketFindings(appUrl: string) {
+    const findings = await runChecks(rootContext({ NEXT_PUBLIC_APP_URL: appUrl }), ['coherence'])
+    return findings.filter((finding) => finding.message.includes('NEXT_PUBLIC_SOCKET_URL'))
+  }
+
+  it.each(['https://sim.example.com', 'http://sim.internal:8080', 'http://[::1]:3000'])(
+    'does not warn when %s is proxied or loopback',
+    async (appUrl) => {
+      expect(await socketFindings(appUrl)).toEqual([])
+    }
+  )
+
+  it('points an app served directly on :3000 at realtime on :3002', async () => {
+    expect(await socketFindings('http://192.168.1.10:3000')).toEqual([
+      expect.objectContaining({
+        status: 'warn',
+        fix: expect.stringContaining('NEXT_PUBLIC_SOCKET_URL=http://192.168.1.10:3002'),
+      }),
+    ])
+  })
+})
+
+describe('Compose root .env required keys', () => {
+  const secrets = [
+    `BETTER_AUTH_SECRET=${'a'.repeat(32)}`,
+    `ENCRYPTION_KEY=${'b'.repeat(64)}`,
+    `INTERNAL_API_SECRET=${'c'.repeat(32)}`,
+  ].join('\n')
+  const prodFile = path.join(fakeRoot, 'docker-compose.prod.yml')
+  const localFile = path.join(fakeRoot, 'docker-compose.local.yml')
+
+  /** A source checkout whose root .env holds `env` while Docker reports `runningFile` for it. */
+  async function schemaFindings(env: string, runningFile: string) {
+    rmSync(fakeRoot, { recursive: true, force: true })
+    mkdirSync(fakeRoot, { recursive: true })
+    writeFileSync(path.join(fakeRoot, '.env'), `${env}\n`)
+    writeFileSync(
+      prodFile,
+      `services:\n  cron:\n    image: cron\n  db:\n    environment:\n      - POSTGRES_PASSWORD=\${POSTGRES_PASSWORD:?is required}\n`
+    )
+    writeFileSync(localFile, 'services:\n  db:\n    image: pgvector\n')
+    mockSpawnSync.mockReturnValue({
+      status: 0,
+      stdout: JSON.stringify([{ Name: 'sim', Status: 'running(5)', ConfigFiles: runningFile }]),
+      stderr: '',
+    })
+    return runChecks(loadCheckContext(false), ['schema'])
+  }
+
+  const about = (key: string, findings: Awaited<ReturnType<typeof runChecks>>) =>
+    findings.filter((finding) => finding.message.includes(key))
+
+  beforeEach(() => vi.stubEnv('POSTGRES_PASSWORD', undefined))
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('generates a missing CRON_SECRET, without which the cron service never runs', async () => {
+    const findings = await schemaFindings(secrets, prodFile)
+
+    expect(about('CRON_SECRET', findings)).toEqual([
+      expect.objectContaining({
+        status: 'fail',
+        fix: expect.stringContaining('the app and cron containers'),
+        autofix: expect.any(Function),
+      }),
+    ])
+  })
+
+  it('reports a missing POSTGRES_PASSWORD the Compose file requires without inventing one', async () => {
+    const findings = await schemaFindings(`${secrets}\nCRON_SECRET=${'d'.repeat(32)}`, prodFile)
+
+    const postgres = about('POSTGRES_PASSWORD', findings)
+    expect(postgres).toEqual([
+      expect.objectContaining({ status: 'fail', fix: expect.stringContaining('sim-setup start') }),
+    ])
+    expect(postgres[0]?.autofix).toBeUndefined()
+  })
+
+  it('accepts a POSTGRES_PASSWORD exported in the shell, which Compose reads over .env', async () => {
+    vi.stubEnv('POSTGRES_PASSWORD', 'from-shell')
+
+    const findings = await schemaFindings(`${secrets}\nCRON_SECRET=${'d'.repeat(32)}`, prodFile)
+
+    expect(about('POSTGRES_PASSWORD', findings)).toEqual([])
+  })
+
+  it('holds a checkout running docker-compose.local.yml to neither production-only key', async () => {
+    const findings = await schemaFindings(secrets, localFile)
+
+    expect(about('POSTGRES_PASSWORD', findings)).toEqual([])
+    expect(about('CRON_SECRET', findings)).toEqual([])
   })
 })
 
