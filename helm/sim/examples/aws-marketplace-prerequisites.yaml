@@ -3,7 +3,7 @@ Description: >-
   Prerequisites for Sim from the AWS Marketplace container listing: Amazon RDS for PostgreSQL 17
   (pgvector), Amazon ElastiCache (Valkey) with TLS and an auth token, and the IAM role the Sim
   ServiceAccount assumes (IRSA) to check the Marketplace license in AWS License Manager and, with
-  UploadBucketPrefix, to use your S3 upload buckets. Deploy it
+  UploadBuckets, to use your S3 upload buckets. Deploy it
   in the region and VPC of your EKS cluster, then use its outputs in values.yaml and the two
   Kubernetes Secrets described in the listing's usage instructions.
 
@@ -37,17 +37,19 @@ Parameters:
     Type: String
     Default: cache.m7g.large
     Description: ElastiCache node type.
-  UploadBucketPrefix:
-    Type: String
+  UploadBuckets:
+    Type: CommaDelimitedList
     Default: ''
-    AllowedPattern: '^$|^[a-z0-9][a-z0-9.-]{0,40}$'
     Description: >-
-      Name prefix of the S3 buckets you create for uploads (e.g. "sim" for sim-workspace-files,
-      sim-knowledge-base, ...). The license role is then granted read, write and multipart access
-      to <prefix>-* buckets. Empty grants no S3 access.
+      Exact names of the S3 buckets you create for uploads, comma-separated without spaces
+      (S3_BUCKET_NAME and every S3_*_BUCKET_NAME in values.yaml). The license role is granted read,
+      write and multipart access to these buckets only. Empty grants no S3 access.
 
 Conditions:
-  GrantUploadBuckets: !Not [!Equals [!Ref UploadBucketPrefix, '']]
+  GrantUploadBuckets: !Not [!Equals [!Join ['', !Ref UploadBuckets], '']]
+  # Fn::Join takes only a literal delimiter, so each partition's ARN prefix is spelled out.
+  InChina: !Equals [!Ref AWS::Partition, aws-cn]
+  InGovCloud: !Equals [!Ref AWS::Partition, aws-us-gov]
 
 Resources:
   DatabaseSecurityGroup:
@@ -184,7 +186,17 @@ Resources:
               Statement:
                 - Effect: Allow
                   Action: s3:ListBucket
-                  Resource: !Sub 'arn:${AWS::Partition}:s3:::${UploadBucketPrefix}-*'
+                  Resource: !Split
+                    - ','
+                    - !Sub
+                      - 'arn:${AWS::Partition}:s3:::${Names}'
+                      - Names: !If
+                          - InChina
+                          - !Join [',arn:aws-cn:s3:::', !Ref UploadBuckets]
+                          - !If
+                            - InGovCloud
+                            - !Join [',arn:aws-us-gov:s3:::', !Ref UploadBuckets]
+                            - !Join [',arn:aws:s3:::', !Ref UploadBuckets]
                 # Large uploads are multipart: Sim aborts and lists the parts of its own uploads.
                 - Effect: Allow
                   Action:
@@ -193,7 +205,17 @@ Resources:
                     - s3:DeleteObject
                     - s3:AbortMultipartUpload
                     - s3:ListMultipartUploadParts
-                  Resource: !Sub 'arn:${AWS::Partition}:s3:::${UploadBucketPrefix}-*/*'
+                  Resource: !Split
+                    - ','
+                    - !Sub
+                      - 'arn:${AWS::Partition}:s3:::${Names}/*'
+                      - Names: !If
+                          - InChina
+                          - !Join ['/*,arn:aws-cn:s3:::', !Ref UploadBuckets]
+                          - !If
+                            - InGovCloud
+                            - !Join ['/*,arn:aws-us-gov:s3:::', !Ref UploadBuckets]
+                            - !Join ['/*,arn:aws:s3:::', !Ref UploadBuckets]
           - !Ref AWS::NoValue
 
 Outputs:

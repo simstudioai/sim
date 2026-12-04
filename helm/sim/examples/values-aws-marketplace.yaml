@@ -23,9 +23,9 @@
 #      CloudFormation template creates both in your VPC.
 #   3. An IAM role for the ServiceAccount below that allows license-manager:CheckoutLicense and
 #      the S3 actions on the upload buckets listed under app.env (the CloudFormation template
-#      creates it; set its UploadBucketPrefix parameter, e.g. "sim", to grant the S3 actions on
-#      <prefix>-* buckets). License Manager must be set up in the account: open its console once,
-#      or run
+#      creates it; list those exact bucket names, comma-separated, in its UploadBuckets parameter
+#      to grant the S3 actions on them). License Manager must be set up in the account: open its
+#      console once, or run
 #        aws iam create-service-linked-role --aws-service-name license-manager.amazonaws.com
 #   4. S3 buckets for uploads, in the region set below: one per name under app.env
 #      (S3_BUCKET_NAME and the S3_*_BUCKET_NAME purpose buckets), e.g.
