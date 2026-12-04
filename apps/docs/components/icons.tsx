@@ -10549,3 +10549,27 @@ export function PlaneIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
+
+/** ZalTrack logo, as used by the ZalTrack block. */
+export function ZalTrackIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg' {...props}>
+      <title>ZalTrack</title>
+      <rect width='32' height='32' rx='8' fill='#0a2624' />
+      <path
+        d='M16 14.4V13a2.6 2.6 0 1 0-2.6-2.6'
+        fill='none'
+        stroke='#ffffff'
+        strokeWidth='2.4'
+        strokeLinecap='round'
+      />
+      <path
+        d='M16 14.4 25.2 21.6c.9.7.4 2.6-.9 2.6H7.7c-1.3 0-1.8-1.9-.9-2.6Z'
+        fill='none'
+        stroke='#ffffff'
+        strokeWidth='2.4'
+        strokeLinejoin='round'
+      />
+    </svg>
+  )
+}

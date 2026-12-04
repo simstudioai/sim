@@ -483,6 +483,7 @@ import { WorkflowInputBlock } from '@/blocks/blocks/workflow_input'
 import { XBlock, XBlockMeta } from '@/blocks/blocks/x'
 import { YouComBlock, YouComBlockMeta, YouComV2Block } from '@/blocks/blocks/youcom'
 import { YouTubeBlock, YouTubeBlockMeta, YouTubeV2Block } from '@/blocks/blocks/youtube'
+import { ZalTrackBlock, ZalTrackBlockMeta } from '@/blocks/blocks/zaltrack'
 import { ZendeskBlock, ZendeskBlockMeta, ZendeskV2Block } from '@/blocks/blocks/zendesk'
 import { ZepBlock, ZepBlockMeta, ZepV2Block } from '@/blocks/blocks/zep'
 import { ZeroBounceBlock, ZeroBounceBlockMeta } from '@/blocks/blocks/zerobounce'
@@ -998,6 +999,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   youcom_v2: YouComV2Block,
   youtube: YouTubeBlock,
   youtube_v2: YouTubeV2Block,
+  zaltrack: ZalTrackBlock,
   zendesk: ZendeskBlock,
   zendesk_v2: ZendeskV2Block,
   zep: ZepBlock,
@@ -1320,6 +1322,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   x: XBlockMeta,
   youcom: YouComBlockMeta,
   youtube: YouTubeBlockMeta,
+  zaltrack: ZalTrackBlockMeta,
   zendesk: ZendeskBlockMeta,
   zep: ZepBlockMeta,
   zerobounce: ZeroBounceBlockMeta,
