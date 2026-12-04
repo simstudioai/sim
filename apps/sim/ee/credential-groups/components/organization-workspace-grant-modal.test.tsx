@@ -53,7 +53,7 @@ describe('workspace integration grant editor', () => {
                 workspaceName: 'Finance',
                 onRemove: remove,
               } as const)
-            : ({ mode: 'create', organizationId: 'org-1' } as const))}
+            : ({ mode: 'create', organizationId: 'org-1', hasGrants: true } as const))}
           credentialTypes={credentialTypes}
           disabled={disabled}
           onSave={save}
@@ -103,6 +103,28 @@ describe('workspace integration grant editor', () => {
       option?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
     )
   }
+
+  it('searches workspaces only once the picker is opened', async () => {
+    const search = organizationAccountsQueriesMockFns.mockUseOrganizationAccountWorkspaceSearch
+    await render(null)
+    expect(search).not.toHaveBeenCalledWith('org-1', '', { enabled: true })
+    await selectWorkspace()
+    expect(search).toHaveBeenCalledWith('org-1', '', { enabled: true })
+  })
+
+  it('hides earlier matches when a refetch fails', async () => {
+    organizationAccountsQueriesMockFns.mockUseOrganizationAccountWorkspaceSearch.mockReturnValue({
+      data: { workspaces: [{ id: 'finance', name: 'Finance' }] },
+      error: new Error('Search failed'),
+      isPending: false,
+      isPlaceholderData: false,
+      isRefetchError: true,
+    })
+    await render(null)
+    const trigger = document.querySelector<HTMLElement>('[role="combobox"][aria-label="Workspace"]')
+    await act(async () => trigger?.click())
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(0)
+  })
 
   it('allows explicitly granting all current and future integrations', async () => {
     await render(null)

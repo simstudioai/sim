@@ -22,12 +22,16 @@ function VerificationForm({
   isProduction: boolean
   isEmailVerificationEnabled: boolean
 }) {
+  const [countdown, setCountdown] = useState(0)
   const { otp, email, status, isResending, errorMessage, verifyCode, resendCode, handleOtpChange } =
-    useVerification({ hasEmailService, isProduction, isEmailVerificationEnabled })
+    useVerification({
+      hasEmailService,
+      isProduction,
+      isEmailVerificationEnabled,
+      onCodeSentOnOpen: () => setCountdown(30),
+    })
 
   const isVerified = status === 'verified'
-
-  const [countdown, setCountdown] = useState(0)
 
   useEffect(() => {
     if (countdown <= 0) return

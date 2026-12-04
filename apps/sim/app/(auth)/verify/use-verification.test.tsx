@@ -16,11 +16,14 @@ const mocks = {
   resend: authClientMockFns.mockClient.emailOtp.sendVerificationOtp,
 }
 
+const onCodeSentOnOpen = vi.fn()
+
 function useTestVerification() {
   return useVerification({
     hasEmailService: true,
     isProduction: true,
     isEmailVerificationEnabled: true,
+    onCodeSentOnOpen,
   })
 }
 
@@ -88,6 +91,32 @@ describe('verification opened for a signed-in account nothing sent a code to', (
       email: 'member@example.com',
       type: 'email-verification',
     })
+    expect(onCodeSentOnOpen).toHaveBeenCalledTimes(1)
+  })
+
+  it('never sends the code to an address left in the tab by an earlier signup', async () => {
+    sessionStorage.setItem('verificationEmail', 'previous@example.com')
+    authClientMockFns.mockUseSession.mockReturnValue({ data: null, refetch: vi.fn() })
+    nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
+      new URLSearchParams({ sendCode: 'true' })
+    )
+    renderVerification()
+    await act(async () => {})
+    expect(mocks.resend).not.toHaveBeenCalled()
+    expect(onCodeSentOnOpen).not.toHaveBeenCalled()
+  })
+
+  it('sends nothing when the account is already verified', async () => {
+    authClientMockFns.mockUseSession.mockReturnValue({
+      data: { user: { email: 'member@example.com', emailVerified: true } },
+      refetch: vi.fn(),
+    })
+    nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
+      new URLSearchParams({ sendCode: 'true' })
+    )
+    renderVerification()
+    await act(async () => {})
+    expect(mocks.resend).not.toHaveBeenCalled()
   })
 
   it('sends nothing when the page is opened after signup already sent the code', async () => {

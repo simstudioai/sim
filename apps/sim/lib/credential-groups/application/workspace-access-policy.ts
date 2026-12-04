@@ -175,7 +175,6 @@ export function listOrganizationAccountWorkspaceIds(
   ].sort()
 }
 
-/** Tests the resource policy with the canonical integration, or any registered integration for a catalog entry point. */
 /** Whether the Access tab lets a workspace use the accounts of one Credential Group provider. */
 export function organizationAccountPolicyAllowsProvider(
   document: OrganizationAccountAccessPolicy,
@@ -185,6 +184,7 @@ export function organizationAccountPolicyAllowsProvider(
   return organizationAccountPolicyAllowsWorkspace(document, workspaceId, `oauth:${provider}`)
 }
 
+/** Tests the resource policy with the canonical integration, or any registered integration for a catalog entry point. */
 export function organizationAccountPolicyAllowsWorkspace(
   document: OrganizationAccountAccessPolicy,
   workspaceId: string,

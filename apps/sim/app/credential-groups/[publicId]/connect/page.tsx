@@ -13,7 +13,6 @@ import {
 } from '@/lib/credential-groups/connect-url'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
-import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import {
   AlreadyConnected,
   ChooseConnectOption,
@@ -22,6 +21,7 @@ import {
   DifferentEmail,
   NotInvited,
   RequestExpired,
+  resolveEmailVerificationRoute,
   UnavailableInvitation,
   VerifyEmail,
   WrongAccount,
@@ -55,7 +55,7 @@ function getSearchParam(
 const UNAVAILABLE_MESSAGE =
   'This link isn’t available. Ask whoever sent it to check it’s still set up.'
 const TRY_AGAIN_MESSAGE = 'Something went wrong. Try again in a moment.'
-const START_RATE_LIMITED_MESSAGE = 'Too many connection attempts. Wait a few minutes and try again.'
+const START_RATE_LIMITED_MESSAGE = 'Wait a few minutes, then try again.'
 
 /**
  * The secret-free link a workflow shows when someone has not connected an account yet. Signs the
@@ -116,10 +116,10 @@ export default async function CredentialGroupConnectPage({
       slackHref={slackHref}
     />
   )
-  const verifyEmail = (
+  const verifyEmail = async () => (
     <VerifyEmail
       callbackUrl={callbackUrl}
-      canVerifyEmail={isEmailVerificationEffectivelyEnabled()}
+      verification={await resolveEmailVerificationRoute()}
       slackHref={slackHref}
     />
   )
@@ -129,7 +129,7 @@ export default async function CredentialGroupConnectPage({
     case 'sign_in':
       return redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
     case 'verify_email':
-      return verifyEmail
+      return verifyEmail()
   }
   if (startError === 'rate_limited')
     return (
@@ -179,7 +179,7 @@ export default async function CredentialGroupConnectPage({
         />
       )
     case 'verify_email':
-      return verifyEmail
+      return verifyEmail()
     case 'different_email':
       return (
         <DifferentEmail

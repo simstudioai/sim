@@ -54,6 +54,8 @@ interface UseVerificationParams {
   hasEmailService: boolean
   isProduction: boolean
   isEmailVerificationEnabled: boolean
+  /** Called when the page sends a code as it opens, so the resend countdown starts with it. */
+  onCodeSentOnOpen?: () => void
 }
 
 interface UseVerificationReturn {
@@ -75,6 +77,7 @@ export function useVerification({
   hasEmailService,
   isProduction,
   isEmailVerificationEnabled,
+  onCodeSentOnOpen,
 }: UseVerificationParams): UseVerificationReturn {
   const searchParams = useSearchParams()
   const { data: session, refetch: refetchSession } = useSession()
@@ -230,15 +233,19 @@ export function useVerification({
 
   /**
    * Signup and sign-in arrive with a code already on its way. A page that sends a signed-in,
-   * unverified person here asks for one with `sendCode`, sent once per visit.
+   * unverified person here asks for one with `sendCode`, sent once per visit to the session's
+   * own address: a signup address left in this tab's storage may belong to someone else.
    */
   const sendCodeOnOpen = searchParams.get('sendCode') === 'true'
+  const sessionEmail = session?.user?.email
+  const sessionVerified = session?.user?.emailVerified === true
   const sentCodeOnOpen = useRef(false)
   useEffect(() => {
-    if (!sendCodeOnOpen || !email || sentCodeOnOpen.current) return
+    if (!sendCodeOnOpen || !sessionEmail || sessionVerified || sentCodeOnOpen.current) return
     sentCodeOnOpen.current = true
     resendCode()
-  }, [sendCodeOnOpen, email])
+    onCodeSentOnOpen?.()
+  }, [sendCodeOnOpen, sessionEmail, sessionVerified])
 
   useEffect(() => {
     if (isEmailVerificationEnabled) return

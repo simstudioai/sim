@@ -35,6 +35,8 @@ interface CreateOrganizationWorkspaceGrantModalProps
   extends OrganizationWorkspaceGrantModalBaseProps {
   mode: 'create'
   organizationId: string
+  /** Whether any workspace has access, which tells an empty search what it means. */
+  hasGrants: boolean
 }
 
 interface EditOrganizationWorkspaceGrantModalProps
@@ -82,6 +84,7 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
             {(aria) => (
               <WorkspaceSearchSelect
                 organizationId={props.organizationId}
+                hasGrants={props.hasGrants}
                 selected={workspace}
                 onSelect={setWorkspace}
                 disabled={disabled}
@@ -160,6 +163,7 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
 
 interface WorkspaceSearchSelectProps {
   organizationId: string
+  hasGrants: boolean
   selected: Workspace | null
   onSelect: (workspace: Workspace) => void
   disabled: boolean
@@ -169,16 +173,18 @@ interface WorkspaceSearchSelectProps {
 /** Searches the organization's workspaces without access on the server, however many it has. */
 function WorkspaceSearchSelect({
   organizationId,
+  hasGrants,
   selected,
   onSelect,
   disabled,
   aria,
 }: WorkspaceSearchSelectProps) {
   const [search, setSearch] = useState('')
+  const [open, setOpen] = useState(false)
   const term = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
-  const query = useOrganizationAccountWorkspaceSearch(organizationId, term)
+  const query = useOrganizationAccountWorkspaceSearch(organizationId, term, { enabled: open })
   const waiting = search.trim() !== term || query.isPlaceholderData
-  const matches = waiting ? [] : (query.data?.workspaces ?? [])
+  const matches = waiting || query.isRefetchError ? [] : (query.data?.workspaces ?? [])
   const options = (
     selected && !matches.some((match) => match.id === selected.id)
       ? [selected, ...matches]
@@ -199,10 +205,17 @@ function WorkspaceSearchSelect({
       searchMode='server'
       searchMaxLength={ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH}
       onSearchChange={setSearch}
+      onOpenChange={setOpen}
       searchPlaceholder='Search workspaces'
       isLoading={waiting || query.isPending}
       error={query.error?.message}
-      emptyMessage={term ? 'No workspaces match' : 'Every workspace already has access'}
+      emptyMessage={
+        term
+          ? 'No workspaces match'
+          : hasGrants
+            ? 'Every workspace already has access'
+            : 'This organization has no workspaces'
+      }
       disabled={disabled}
       dropdownWidth='trigger'
       align='start'

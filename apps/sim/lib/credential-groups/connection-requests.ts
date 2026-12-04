@@ -226,12 +226,13 @@ function enqueueConnectionRequestEmail(
  *
  * Only an absent enrollment is created. An existing one keeps its status: a revoked person stays
  * revoked, an admin's invitation stays the admin's, and a connected person stays connected. An
- * unbound one is renewed (its expiry moves out to {@link requestExpiresAt} again), and a workflow's open request
- * then records the latest workflow and integration asked for. A
- * reminder goes out only for an unbound, still-invited enrollment a workflow created (including one
- * whose last email failed): when nobody asked for this address in the last day, the enrollment was
+ * unbound one is renewed (its expiry moves out to {@link requestExpiresAt} again), and a
+ * workflow's open request then records the latest workflow and integration asked for. A reminder
+ * goes out only for an unbound, still-invited enrollment a workflow created (including one whose
+ * last email failed): when nobody asked for this address in the last day, the enrollment was
  * requested within {@link CONNECTION_REQUEST_REMINDER_WINDOW_MS}, and it has had fewer than
- * {@link CONNECTION_REQUEST_MAX_REMINDERS} reminders.
+ * {@link CONNECTION_REQUEST_MAX_REMINDERS} reminders. It reads as a reminder only once a request
+ * email was sent.
  *
  * Emails are enqueued on the outbox in the same transaction, so nothing here waits on rendering
  * or delivery. Log rows are only read inside the cap's one-day window and are pruned after two
@@ -338,7 +339,9 @@ export async function recordCredentialGroupConnectionRequest(input: {
     return {
       enrollmentId: row.id,
       created,
-      emailEventId: reminded ? await enqueueConnectionRequestEmail(tx, email(true)) : null,
+      emailEventId: reminded
+        ? await enqueueConnectionRequestEmail(tx, email(row.sentAt !== null))
+        : null,
     }
   })
 }

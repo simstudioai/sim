@@ -7,7 +7,9 @@
  * more workspaces than the grant cap; the read naming workspaces that have no access; the search
  * offering a workspace that already has access, an archived one, or another organization's; a
  * `%` or `_` in the search matching every name; the search returning an unbounded list; a
- * workspace found by search failing to save; a member who is not an admin reading the search.
+ * workspace found by search failing to save; a member who is not an admin reading the search; a
+ * granted workspace later archived or moved to another organization still reading as granted,
+ * which breaks the tab and blocks every save of the remaining grants.
  */
 import { db } from '@sim/db'
 import {
@@ -53,6 +55,8 @@ const grantedId = bulkWorkspaceIds[0]
 const payrollId = generateId()
 const archivedPayrollId = generateId()
 const otherPayrollId = generateId()
+const retiringId = generateId()
+const movingId = generateId()
 
 const admin = () => createSessionPrincipal({ userId: adminId, sessionId: generateId() })
 const search = (term: string, principal = admin()) =>
@@ -101,6 +105,8 @@ beforeAll(async () => {
     row(payrollId, 'Payroll 100%', organizationId),
     { ...row(archivedPayrollId, 'Payroll archive', organizationId), archivedAt: now },
     row(otherPayrollId, 'Payroll elsewhere', otherOrganizationId),
+    row(retiringId, 'Zeta retiring', organizationId),
+    row(movingId, 'Zeta moving', organizationId),
   ])
   await db.insert(credentialGroup).values({
     id: groupId,
@@ -186,5 +192,49 @@ describe('Access tab for an organization with more workspaces than the grant cap
       .from(resourcePolicy)
       .where(eq(resourcePolicy.resourceId, groupId))
     expect(policy?.revision).toBe(after.revision)
+  })
+
+  it('leaves out a granted workspace once it is archived or moved, and saves the remaining grants', async () => {
+    const before = await read()
+    const added = [retiringId, movingId].map((workspaceId) => ({
+      workspaceId,
+      access: { mode: 'all' as const },
+    }))
+    await updateOrganizationAccountWorkspaceAccess.execute({
+      principal: admin(),
+      input: { organizationId, revision: before.revision, grants: [...before.grants, ...added] },
+    })
+    await db.update(workspace).set({ archivedAt: new Date() }).where(eq(workspace.id, retiringId))
+    const [destination] = await db
+      .select({ projectId: workspace.projectId })
+      .from(workspace)
+      .where(eq(workspace.id, otherPayrollId))
+    if (!destination) throw new Error('Destination workspace was not found')
+    await db
+      .update(workspace)
+      .set({ organizationId: otherOrganizationId, projectId: destination.projectId })
+      .where(eq(workspace.id, movingId))
+
+    const stale = await read()
+    expect(stale.grants).toEqual(before.grants)
+    expect(stale.workspaces).toEqual(before.workspaces)
+
+    await updateOrganizationAccountWorkspaceAccess.execute({
+      principal: admin(),
+      input: { organizationId, revision: stale.revision, grants: stale.grants },
+    })
+    const after = await read()
+    expect(after.revision).toBe(stale.revision + 1)
+    expect(after.grants).toEqual(before.grants)
+    await expect(
+      updateOrganizationAccountWorkspaceAccess.execute({
+        principal: admin(),
+        input: {
+          organizationId,
+          revision: after.revision,
+          grants: [...after.grants, { workspaceId: retiringId, access: { mode: 'all' } }],
+        },
+      })
+    ).rejects.toMatchObject({ code: 'validation' })
   })
 })

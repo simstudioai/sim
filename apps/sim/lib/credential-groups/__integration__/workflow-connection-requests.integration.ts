@@ -807,6 +807,20 @@ describe('connection request emails', () => {
     expect((await emailEvents(enrollment.id)).filter((event) => event.reminder)).toHaveLength(3)
   })
 
+  it('sends the first email of a request created while emails were off as a request, not a reminder', async () => {
+    await setRequestPolicy(orgA, OPEN_POLICY)
+    const email = address('emailed-later')
+    await request(orgA, email)
+    const [enrollment] = await enrollmentsFor(orgA, email)
+    if (!enrollment) throw new Error('Request created no enrollment')
+    expect(await emailEvents(enrollment.id)).toEqual([])
+
+    await setRequestPolicy(orgA, { ...OPEN_POLICY, sendEmail: true })
+    await ageRequests(orgA, email)
+    await request(orgA, email)
+    expect(await emailEvents(enrollment.id)).toEqual([{ reminder: null }])
+  })
+
   it('sends no reminder once the enrollment was requested more than 30 days ago', async () => {
     const email = address('long-ago')
     await request(orgA, email)

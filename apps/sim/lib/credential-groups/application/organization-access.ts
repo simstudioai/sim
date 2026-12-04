@@ -71,29 +71,39 @@ const activeOrganizationWorkspace = (organizationId: string) =>
   and(eq(workspace.organizationId, organizationId), isNull(workspace.archivedAt))
 
 /**
- * The Access grants with the names of the workspaces they cover. Reads only granted workspaces, so
- * it is bounded by the grant cap however many workspaces the organization has.
+ * The granted workspaces still active in the organization, by name. A grant whose workspace was
+ * archived or moved away since is left out; the next save drops it from the policy.
+ */
+export async function listActiveGrantedWorkspaces(
+  organizationId: string,
+  grantedIds: string[]
+): Promise<{ id: string; name: string }[]> {
+  if (!grantedIds.length) return []
+  return db
+    .select({ id: workspace.id, name: workspace.name })
+    .from(workspace)
+    .where(and(activeOrganizationWorkspace(organizationId), inArray(workspace.id, grantedIds)))
+    .orderBy(asc(workspace.name), asc(workspace.id))
+}
+
+/**
+ * The Access grants of active workspaces, with their names. Reads only granted workspaces, so it
+ * is bounded by the grant cap however many workspaces the organization has.
  */
 export const getOrganizationAccountWorkspaceAccess = defineOrganizationAccountsUseCase({
   operation: organizationAccountAccessOperations.read,
   async execute({ context }) {
     const policy = await requireAccessPolicy(context.organizationId)
-    const grantedIds = listOrganizationAccountWorkspaceIds(policy.document)
-    const workspaces = grantedIds.length
-      ? await db
-          .select({ id: workspace.id, name: workspace.name })
-          .from(workspace)
-          .where(
-            and(
-              activeOrganizationWorkspace(context.organizationId),
-              inArray(workspace.id, grantedIds)
-            )
-          )
-          .orderBy(asc(workspace.name), asc(workspace.id))
-      : []
+    const workspaces = await listActiveGrantedWorkspaces(
+      context.organizationId,
+      listOrganizationAccountWorkspaceIds(policy.document)
+    )
+    const activeIds = new Set(workspaces.map((entry) => entry.id))
     return {
       revision: policy.revision,
-      grants: listOrganizationAccountWorkspaceGrants(policy.document),
+      grants: listOrganizationAccountWorkspaceGrants(policy.document).filter((grant) =>
+        activeIds.has(grant.workspaceId)
+      ),
       workspaces,
       credentialTypes: getOrganizationCredentialTypeCatalog(),
     }
@@ -151,12 +161,11 @@ export const updateOrganizationAccountWorkspaceAccess = defineOrganizationAccoun
         .from(workspace)
         .where(
           and(
-            eq(workspace.organizationId, context.organizationId),
+            activeOrganizationWorkspace(context.organizationId),
             inArray(
               workspace.id,
               parsed.data.map((grant) => grant.workspaceId)
-            ),
-            isNull(workspace.archivedAt)
+            )
           )
         )
       if (rows.length !== parsed.data.length)

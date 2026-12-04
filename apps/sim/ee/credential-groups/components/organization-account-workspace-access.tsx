@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, toast } from '@sim/emcn'
+import { Chip, Tooltip, toast } from '@sim/emcn'
 import { Plus, Workspaces } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
@@ -93,6 +93,7 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
       }
     }
   }
+  const atGrantLimit = access.grants.length >= ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT
   const normalizedSearch = searchTerm.trim().toLowerCase()
   const visibleWorkspaces = access.workspaces.filter((workspace) =>
     workspace.name.toLowerCase().includes(normalizedSearch)
@@ -111,10 +112,6 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
     if (!editor) throw new Error('Workspace access editor is not open')
     if (editor.mode === 'create') {
       if (grantsById.has(grant.workspaceId)) throw new Error('Workspace already has access')
-      if (access.grants.length >= ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT)
-        throw new Error(
-          `Workspace access cannot exceed ${ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT} workspaces`
-        )
       void save([...access.grants, grant], editor.revision)
     } else {
       if (grant.workspaceId !== editor.grant.workspaceId)
@@ -133,18 +130,35 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
       <SettingsSection
         label='Workspaces'
         action={
-          <Chip
-            leftAdornment={<Plus className='size-[14px]' />}
-            disabled={
-              update.isPending || access.grants.length >= ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT
-            }
-            onClick={() => {
-              update.reset()
-              setEditor({ mode: 'create', revision: access.revision })
-            }}
-          >
-            Add workspace
-          </Chip>
+          atGrantLimit ? (
+            <Tooltip.Root>
+              <Tooltip.Trigger asChild tabIndex={0}>
+                <span className='inline-flex cursor-not-allowed'>
+                  <Chip
+                    leftAdornment={<Plus className='size-[14px]' />}
+                    disabled
+                    className='pointer-events-none'
+                  >
+                    Add workspace
+                  </Chip>
+                </span>
+              </Tooltip.Trigger>
+              <Tooltip.Content>
+                {`Access is limited to ${ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT.toLocaleString('en-US')} workspaces. Remove one to add another.`}
+              </Tooltip.Content>
+            </Tooltip.Root>
+          ) : (
+            <Chip
+              leftAdornment={<Plus className='size-[14px]' />}
+              disabled={update.isPending}
+              onClick={() => {
+                update.reset()
+                setEditor({ mode: 'create', revision: access.revision })
+              }}
+            >
+              Add workspace
+            </Chip>
+          )
         }
       >
         {update.error && (
@@ -195,7 +209,7 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
       {editor && (
         <OrganizationWorkspaceGrantModal
           {...(editor.mode === 'create'
-            ? ({ mode: 'create', organizationId } as const)
+            ? ({ mode: 'create', organizationId, hasGrants: access.grants.length > 0 } as const)
             : ({
                 mode: 'edit',
                 grant: editor.grant,

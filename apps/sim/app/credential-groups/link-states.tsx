@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
 import { AuthButton as Chip, AuthLinkButton as ChipLink, cn } from '@sim/auth-ui'
+import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { AuthHeader, AuthShell as LogoShell, SupportFooter } from '@/app/(auth)/components'
+import { getOAuthProviderStatus } from '@/app/(auth)/components/oauth-provider-checker'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
 import { SwitchAccount } from '@/app/desktop/connect/switch-account'
 
@@ -246,40 +248,71 @@ export function ConnectionRevoked({ token, organizationName, slackHref }: Connec
   )
 }
 
+/**
+ * How a signed-in person can verify their email here: with a code, by signing in again through
+ * a provider that vouches for the address (Google or GitHub, which may link to an existing
+ * account), or not at all. Microsoft is left out: it links only when Entra asserts the domain.
+ */
+type EmailVerificationRoute =
+  | { kind: 'code' }
+  | { kind: 'sign_in'; providers: string[] }
+  | { kind: 'none' }
+
+/** Resolves on the server which {@link EmailVerificationRoute} this deployment offers. */
+export async function resolveEmailVerificationRoute(): Promise<EmailVerificationRoute> {
+  if (isEmailVerificationEffectivelyEnabled()) return { kind: 'code' }
+  const { googleAvailable, githubAvailable } = await getOAuthProviderStatus()
+  const providers = [googleAvailable && 'Google', githubAvailable && 'GitHub'].filter(
+    (provider): provider is string => typeof provider === 'string'
+  )
+  return providers.length > 0 ? { kind: 'sign_in', providers } : { kind: 'none' }
+}
+
 interface VerifyEmailProps {
   token?: string
   /** The page to come back to once the email is verified. */
   callbackUrl: string
-  /** Whether this deployment can send a verification code at all. */
-  canVerifyEmail: boolean
+  verification: EmailVerificationRoute
   slackHref?: string
 }
 
 /**
  * The signed-in person's email is unverified, so they cannot claim a request made for that
  * address. Where no code can be sent, only signing in through a provider that vouches for the
- * address can verify it.
+ * address can verify it; with none configured, nothing on this deployment can.
  */
-export function VerifyEmail({ token, callbackUrl, canVerifyEmail, slackHref }: VerifyEmailProps) {
-  if (!canVerifyEmail)
-    return (
-      <SwitchAccountState
-        token={token}
-        title='Verify your email'
-        description='Sign in with Google or Microsoft to confirm your email address.'
-        callbackUrl={callbackUrl}
-        slackHref={slackHref}
-      />
-    )
-  return (
-    <UnavailableInvitation
-      token={token}
-      title='Verify your email'
-      message='Verify your Sim email address before connecting your account.'
-      recovery={{ href: buildVerifyEmailPath(callbackUrl), label: 'Verify email' }}
-      slackHref={slackHref}
-    />
-  )
+export function VerifyEmail({ token, callbackUrl, verification, slackHref }: VerifyEmailProps) {
+  switch (verification.kind) {
+    case 'sign_in':
+      return (
+        <SwitchAccountState
+          token={token}
+          title='Verify your email'
+          description={`Sign in with ${verification.providers.join(' or ')} to confirm your email address.`}
+          callbackUrl={callbackUrl}
+          slackHref={slackHref}
+        />
+      )
+    case 'none':
+      return (
+        <UnavailableInvitation
+          token={token}
+          title='Email not verified'
+          message='Your email address can’t be confirmed here. Ask an admin of your organization for help.'
+          slackHref={slackHref}
+        />
+      )
+    case 'code':
+      return (
+        <UnavailableInvitation
+          token={token}
+          title='Verify your email'
+          message='Verify your Sim email address before connecting your account.'
+          recovery={{ href: buildVerifyEmailPath(callbackUrl), label: 'Verify email' }}
+          slackHref={slackHref}
+        />
+      )
+  }
 }
 
 interface AlreadyConnectedProps {

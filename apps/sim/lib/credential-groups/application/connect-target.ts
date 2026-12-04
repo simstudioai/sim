@@ -104,11 +104,16 @@ interface AlreadyConnected {
   provider: CredentialGroupProvider
 }
 
+/** A connection the page offers to start. */
+interface ConnectConfirmOffer extends ConnectOffer {
+  /** The person's account for the option stopped working. */
+  reconnect: boolean
+}
+
 /** What the connect page shows a signed-in person. */
 type CredentialGroupConnectOutcome =
   | CredentialGroupConnectRefusal
-  /** `reconnect`: the person's account for the option stopped working. */
-  | (ConnectOffer & { reconnect: boolean })
+  | ConnectConfirmOffer
   | AlreadyConnected
 
 type ConnectDecision =

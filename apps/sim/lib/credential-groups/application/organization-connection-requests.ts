@@ -1,9 +1,7 @@
-import { db } from '@sim/db'
-import { workspace } from '@sim/db/schema'
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { listActiveGrantedWorkspaces } from '@/lib/credential-groups/application/organization-access'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
 import {
   listOrganizationAccountWorkspaceIds,
@@ -57,20 +55,10 @@ async function loadConnectionRequestState(organizationId: string) {
     resourceId: group.credentialGroupId,
     codec: organizationAccountAccessPolicyCodec,
   })
-  const accessWorkspaceIds = listOrganizationAccountWorkspaceIds(access.document)
-  const workspaces = accessWorkspaceIds.length
-    ? await db
-        .select({ id: workspace.id, name: workspace.name })
-        .from(workspace)
-        .where(
-          and(
-            eq(workspace.organizationId, organizationId),
-            inArray(workspace.id, accessWorkspaceIds),
-            isNull(workspace.archivedAt)
-          )
-        )
-        .orderBy(asc(workspace.name), asc(workspace.id))
-    : []
+  const workspaces = await listActiveGrantedWorkspaces(
+    organizationId,
+    listOrganizationAccountWorkspaceIds(access.document)
+  )
   const providers = group.options.flatMap((option) =>
     option.status === 'active' && isCredentialGroupProvider(option.provider)
       ? [{ id: getCredentialGroupProviderId(option.provider), label: option.label }]

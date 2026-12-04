@@ -31,7 +31,6 @@ import { CREDENTIAL_GROUP_LINK_OAUTH_ORIGINS } from '@/lib/credential-groups/oau
 import { CredentialGroupProviderConfigurationError } from '@/lib/credential-groups/provider-adapter'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
-import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { AuthHeader } from '@/app/(auth)/components'
 import { OAuthConnectLink } from '@/app/credential-groups/enroll/[token]/oauth-reconnect-link'
@@ -40,6 +39,7 @@ import {
   ConnectionRevoked,
   CredentialGroupLinkActions,
   CredentialGroupPageShell as PageShell,
+  resolveEmailVerificationRoute,
   UnavailableInvitation,
   VerifyEmail,
   WrongAccount,
@@ -73,7 +73,7 @@ function needsNewLinkCopy(
 ): string {
   const asker =
     outcome.inviterName ??
-    (outcome.organizationName ? `an admin at ${outcome.organizationName}` : 'an admin')
+    (outcome.organizationName ? `an admin of ${outcome.organizationName}` : 'an admin')
   return `Ask ${asker} for a new link.`
 }
 
@@ -235,7 +235,7 @@ export default async function CredentialGroupEnrollmentPage({
       <VerifyEmail
         token={token}
         callbackUrl={callbackUrl}
-        canVerifyEmail={isEmailVerificationEffectivelyEnabled()}
+        verification={await resolveEmailVerificationRoute()}
         slackHref={slackHref}
       />
     )

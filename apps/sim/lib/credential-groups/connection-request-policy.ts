@@ -126,7 +126,7 @@ export function connectionRequestRefusal(
     policy.workspaces.mode === 'selected' &&
     !policy.workspaces.workspaceIds.includes(request.workspaceId)
   )
-    return 'This workspace is not allowed to request connections in Workflow connection requests'
+    return 'Workflow connection requests don’t include this workspace'
   const domain = request.email.slice(request.email.lastIndexOf('@') + 1)
   if (!policy.emailDomains.includes(domain))
     return `Connection requests are not allowed for ${domain} addresses`
