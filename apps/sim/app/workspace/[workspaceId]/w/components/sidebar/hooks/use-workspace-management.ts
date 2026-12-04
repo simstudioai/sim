@@ -210,6 +210,7 @@ export function useWorkspaceManagement({
       const nextWorkspace = isLeavingCurrentWorkspace
         ? workspacesRef.current.find((w) => w.id !== workspaceToLeave.id)
         : undefined
+      const returnHref = pathname
 
       try {
         const leave = leaveWorkspaceMutation.mutateAsync({
@@ -222,10 +223,23 @@ export function useWorkspaceManagement({
         logger.info('Left workspace successfully:', workspaceToLeave.id)
       } catch (error) {
         logger.error('Error leaving workspace:', error)
+        /**
+         * A refused leave returns the user to where they were, unless they have moved on
+         * since. It pushes the path itself: the navigation away may still be in flight, and
+         * the rollback makes the left workspace active again, so `switchWorkspace` would no-op.
+         */
+        const currentId = workspaceIdRef.current
+        if (
+          nextWorkspace &&
+          (currentId === workspaceToLeave.id || currentId === nextWorkspace.id)
+        ) {
+          switchToWorkspace(workspaceToLeave.id)
+          routerRef.current.push(returnHref)
+        }
         throw error
       }
     },
-    [switchWorkspace, sessionUserId]
+    [switchWorkspace, switchToWorkspace, sessionUserId, pathname]
   )
 
   return {
