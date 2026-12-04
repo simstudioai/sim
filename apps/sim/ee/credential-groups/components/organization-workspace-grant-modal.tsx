@@ -11,6 +11,7 @@ import {
   type ChipModalFieldAria,
   ChipModalFooter,
   ChipModalHeader,
+  type ComboboxOption,
 } from '@sim/emcn'
 import type { OrganizationAccountWorkspaceAccess } from '@/lib/api/contracts/organization-accounts'
 import { isOrganizationCredentialType } from '@/lib/credential-groups/credential-types'
@@ -185,11 +186,9 @@ function WorkspaceSearchSelect({
   const query = useOrganizationAccountWorkspaceSearch(organizationId, term, { enabled: open })
   const waiting = search.trim() !== term || query.isPlaceholderData
   const matches = waiting || query.isRefetchError ? [] : (query.data?.workspaces ?? [])
-  const options = (
-    selected && !matches.some((match) => match.id === selected.id)
-      ? [selected, ...matches]
-      : matches
-  ).map((match) => ({ value: match.id, label: match.name }))
+  const options: ComboboxOption[] = matches.map((match) => ({ value: match.id, label: match.name }))
+  if (selected && !matches.some((match) => match.id === selected.id))
+    options.unshift({ value: selected.id, label: selected.name, hidden: true })
   return (
     <ChipCombobox
       {...aria}

@@ -319,7 +319,10 @@ export async function recordCredentialGroupConnectionRequest(input: {
     const [reminded] = await tx
       .update(credentialGroupEnrollment)
       .set({
-        connectionRequestReminders: sql`${credentialGroupEnrollment.connectionRequestReminders} + 1`,
+        connectionRequestReminders:
+          row.sentAt === null
+            ? credentialGroupEnrollment.connectionRequestReminders
+            : sql`${credentialGroupEnrollment.connectionRequestReminders} + 1`,
         updatedAt: now,
       })
       .where(

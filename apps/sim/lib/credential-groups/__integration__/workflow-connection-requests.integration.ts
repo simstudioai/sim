@@ -819,6 +819,8 @@ describe('connection request emails', () => {
     await ageRequests(orgA, email)
     await request(orgA, email)
     expect(await emailEvents(enrollment.id)).toEqual([{ reminder: null }])
+    const [after] = await enrollmentsFor(orgA, email)
+    expect(after?.connectionRequestReminders).toBe(0)
   })
 
   it('sends no reminder once the enrollment was requested more than 30 days ago', async () => {
@@ -996,7 +998,11 @@ describe('connection request email delivery', () => {
     return { email, enrollmentId: enrollment.id }
   }
 
-  async function deliver(enrollmentId: string, reminder?: boolean) {
+  /** Queues a request email for {@link enrollmentId} in the given fixture's group, then processes it as the outbox would. */
+  async function deliver(
+    enrollmentId: string,
+    { reminder, fixture = orgA }: { reminder?: boolean; fixture?: OrgFixture } = {}
+  ) {
     const eventId = await enqueueOutboxEvent<ConnectionRequestEmailPayload>(
       db,
       CONNECTION_REQUEST_EMAIL_EVENT,
@@ -1004,7 +1010,10 @@ describe('connection request email delivery', () => {
         enrollmentId,
         workflowId: namedWorkflowId,
         providerName: DRIVE.label,
-        connectUrl: buildCredentialGroupConnectUrl({ publicId: orgA.publicId, provider: DRIVE_ID }),
+        connectUrl: buildCredentialGroupConnectUrl({
+          publicId: fixture.publicId,
+          provider: DRIVE_ID,
+        }),
         ...(reminder ? { reminder } : {}),
       }
     )
@@ -1037,7 +1046,7 @@ describe('connection request email delivery', () => {
   it('marks a reminder as one in the subject, still naming only the organization and integration', async () => {
     const { email, enrollmentId } = await requestedEnrollment('reminder-subject')
 
-    await deliver(enrollmentId, true)
+    await deliver(enrollmentId, { reminder: true })
 
     expect(mail.sent).toEqual([
       {
@@ -1076,7 +1085,7 @@ describe('connection request email delivery', () => {
     if (!enrollment) throw new Error('Request created no enrollment')
     await request(fixture, email, fixture.workspaceId, calendarId, generateId())
 
-    await deliver(enrollment.id)
+    await deliver(enrollment.id, { fixture })
 
     expect(mail.sent).toEqual([
       { to: email, subject: 'Connection requests fixture asked you to connect Google Drive' },
