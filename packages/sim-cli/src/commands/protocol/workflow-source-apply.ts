@@ -55,6 +55,7 @@ import {
 } from './source-dir'
 import { sourceExitCodesHelp } from './source-exit-codes'
 import { primerSurface } from './source-primer'
+import { printRewrites, rewrites, rewritesText } from './source-rewrites'
 import { cachedCatalogByHash, printTreeResult, refreshWorkflowWorkspaceTypes } from './source-tree'
 import {
   type CreatedResource,
@@ -251,6 +252,7 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
       marker: summaryMarker(options.dir),
     })
     const details = summarize(data, creating, findings.machine)
+    const rewrote = stored(data) ? rewrites(args.body.files, data.files) : undefined
     const errors = countOf(data, 'error')
     const warnings = countOf(data, 'warning')
     // `deployed.version` is the version the deploy admitted, which may not be live yet: a person
@@ -261,6 +263,7 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
       // One run keeps the `run` field a single `--run` always had; several are listed in order.
       ...(runs.length === 1 ? { run: runs[0] } : runs.length > 1 ? { runs } : {}),
       ...(deployed && findings.machine ? { deployed } : {}),
+      ...(rewrote ? { rewrote } : {}),
       ...outcome,
       ...findings.result(data.diagnostics),
       errors,
@@ -272,8 +275,10 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
     for (const run of findings.machine ? [] : runs) {
       if (run.sideEffects) printSideEffects(run.sideEffects, undefined, data.workflowId)
     }
+    if (rewrote && !findings.machine) printRewrites(rewrote)
     printProtocolResult(args.output, result, {
       ...(details.created ? { created: createdText(details.created) } : {}),
+      ...(rewrote ? { rewrote: rewritesText(rewrote) } : {}),
       ...(outcome.urls?.length ? { urls: deployedUrlsText(outcome.urls) } : {}),
     })
   }
@@ -848,7 +853,7 @@ export function attachWorkflowSourceCreate(source: Command): void {
   command
     .requiredOption(
       '--dir <dir>',
-      'Source directory: workflow.ts and functions/*. Without workflow.ts, writes a starter and the types instead (an error with --dry or --yes)'
+      "Source directory: workflow.ts and functions/*. Without workflow.ts, writes a starter, the types and the guide instead (an error with --dry or --yes; --verbose also prints the guide's primer in a JSON result)"
     )
     .option('--dry', 'Check the source and show the outcome without creating anything')
     .option('--name <name>', "The workflow name (default: the source's)")
@@ -889,12 +894,11 @@ export function attachWorkflowSourceCreate(source: Command): void {
               }
               const machine = isMachineFormat(profile.output)
               if (!machine) printError(`${next.reason} Next: ${next.command}`)
-              printTreeResult(profile.output, {
-                created: false,
-                scaffolded: true,
-                ...tree,
-                ...(machine ? { next } : {}),
-              })
+              printTreeResult(
+                profile.output,
+                { created: false, scaffolded: true, ...tree, ...(machine ? { next } : {}) },
+                { verbose: options.verbose }
+              )
               return
             }
             const { client, profile } = connectCreate()

@@ -338,7 +338,7 @@ export function textDiff(
 }
 
 /** Colors one patch line the way `git diff` does: headers bold, hunks cyan, `-` red, `+` green. */
-function colorLine(line: string): string {
+export function colorLine(line: string): string {
   const s = styles()
   if (line.startsWith('---') || line.startsWith('+++')) return s.bold(line)
   if (line.startsWith('@@')) return s.cyan(line)
