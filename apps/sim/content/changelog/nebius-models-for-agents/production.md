@@ -51,3 +51,12 @@ These are drafts. Distribute only after the production article and media are ver
 ## Editorial revision
 
 Revised October 12, 2026, to clarify supported behavior and include selected changes from the same technical release where useful. Every public sentence describes a capability, a meaningful change, or necessary access information. Original dates, release references, RSS identities, and reviewed media are preserved. The `updated` timestamp records the substantive revision. Browser and CI evidence belongs in the revision PR.
+
+## Cover refresh — December 3, 2026
+
+- Replaced the article and share cover with `/changelog/nebius-cloud-valley-v1.jpg` (JPEG, 1672 × 941).
+- Original AI-generated editorial illustration in the monochrome landscape and architectural style of the newer changelog covers. Alt text explicitly identifies it as an illustration. It contains no product UI and is not evidence of a product action or result.
+- Art direction: A stone terrace above a cloud-filled mountain valley.
+- Generated at the final dimensions and encoded as an optimized JPEG. Reviewed for composition, readable shapes at small sizes, and absence of fabricated controls, text, or logos.
+- Supersedes `/changelog/nebius-model-picker-v1.jpg` as the lead/share image. Historical capture evidence above remains a record of the earlier media; product claims and their source evidence are unchanged.
+- Publication and correction dates, release references, article wording, and canonical identity are unchanged.

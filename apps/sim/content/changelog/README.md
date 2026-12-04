@@ -18,7 +18,7 @@ Release versions identify the software release, not a sequence of changelog post
 
 Always make consequential breaking changes, migrations, deprecations, and changes requiring action easy to find, including the affected version, availability, and next step. For a change with no useful product screen, a clearly labeled, accurate explanatory diagram can serve as the image. Do not delay an urgent notice to produce a polished video.
 
-The initial deployment-comparison, fork-comparison, and Power BI stories use current captures from the running app with sample data. Their production records identify the source changes, capture environment, and demonstration limits. The separate reliability candidate remains a draft until it has feature-specific evidence and media. Do not remove `draft: true` just to populate the page.
+Published entries use original monochrome landscape and architectural illustrations as their lead and share images. The fork-comparison story also retains its real product walkthrough as a supporting demo. Production records preserve source evidence and historical capture details; conceptual artwork does not establish product behavior. The separate reliability candidate remains a draft until it has feature-specific evidence and media. Do not remove `draft: true` just to populate the page.
 
 ## Production workflow
 

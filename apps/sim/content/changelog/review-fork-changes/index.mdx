@@ -6,14 +6,27 @@ date: '2026-10-03T04:32:55Z'
 updated: '2026-10-12T21:00:16Z'
 authors: [waleed]
 tags: [Workspaces, Enterprise]
-ogImage: /changelog/review-fork-changes-v1.jpg
-ogAlt: 'Last Sync to Now comparison showing a changed renewal-reminder setting in Sim'
+ogImage: /changelog/fork-river-paths-v1.jpg
+ogAlt: 'Monochrome illustration of a river branching around a rocky island and joining again'
 technical: false
 draft: false
 release:
   versions: [v0.9.12]
   url: https://github.com/simstudioai/sim/releases/tag/v0.9.12
 ---
+
+<ChangelogImage
+  src="/changelog/fork-river-paths-v1.jpg"
+  alt="Monochrome illustration of a river branching around a rocky island and joining again"
+  width="1672"
+  height="941"
+/>
+
+Review source workflow changes before syncing them into a workspace fork. **Last Sync → Now** compares the source at the last successful sync with its current deployment, showing prompt, setting, and workflow changes. Each fork and sync direction keeps its own baseline.
+
+Choose **Compare** from a deployed workflow’s menu in the fork’s mapping settings. A successful sync must establish the baseline first.
+
+Available with Forks enabled on Sim Cloud Enterprise or self-hosted deployments. Managing a sync requires admin access to both workspaces. [Learn more about workspace forks](https://docs.sim.ai/platform/enterprise/forks).
 
 <ChangelogVideo
   src="/changelog/review-fork-changes-v1.mp4"
@@ -22,9 +35,3 @@ release:
   height="900"
   caption="Review source workflow changes before syncing a fork"
 />
-
-Review source workflow changes before syncing them into a workspace fork. **Last Sync → Now** compares the source at the last successful sync with its current deployment, showing prompt, setting, and workflow changes. Each fork and sync direction keeps its own baseline.
-
-Choose **Compare** from a deployed workflow’s menu in the fork’s mapping settings. A successful sync must establish the baseline first.
-
-Available with Forks enabled on Sim Cloud Enterprise or self-hosted deployments. Managing a sync requires admin access to both workspaces. [Learn more about workspace forks](https://docs.sim.ai/platform/enterprise/forks).
