@@ -112,10 +112,9 @@ const CARET_LINE = /^\s*\|\s*\^/
  */
 function markedFrame(frame: string): string {
   const lines = frame.split('\n')
+  const marked = (line: string | undefined) => line?.trimStart().startsWith('>') ?? false
   const kept = lines.filter(
-    (line, index) =>
-      line.trimStart().startsWith('>') ||
-      (CARET_LINE.test(line) && lines[index - 1]?.trimStart().startsWith('>') === true)
+    (line, index) => marked(line) || (CARET_LINE.test(line) && marked(lines[index - 1]))
   )
   return kept.length > 0 ? kept.join('\n') : frame
 }

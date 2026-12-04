@@ -1000,7 +1000,7 @@ export function attachWorkspaceSourceApply(source: Command): void {
                   ? await workflowFolderRecords(client, workspaceId, workspaceCatalog, answer.files)
                   : { records: [], unrecorded: [] }
                 await saveApplied(options.dir, answer, commit, held, records)
-                rewrote = { ...rewrote, ...rewrites(commit.files, answer.files) }
+                rewrote = rewrites(commit.files, answer.files, rewrote)
                 const unrecordedWarning = unrecordedFoldersWarning(unrecorded)
                 if (unrecordedWarning) printError(unrecordedWarning)
               },

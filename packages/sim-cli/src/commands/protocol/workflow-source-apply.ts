@@ -896,17 +896,11 @@ export function attachWorkflowSourceCreate(source: Command): void {
               }
               const machine = isMachineFormat(profile.output)
               if (!machine) printError(`${next.reason} Next: ${next.command}`)
-              // A machine result names the guide the primer opens, as a get's does: an agent reads
-              // that file (or holds the primer already, in Mothership), so printing it too is read
-              // twice. --verbose keeps it.
-              const { primer, ...written } = tree
-              printTreeResult(profile.output, {
-                created: false,
-                scaffolded: true,
-                ...written,
-                ...(!machine || options.verbose ? { primer } : {}),
-                ...(machine ? { next } : {}),
-              })
+              printTreeResult(
+                profile.output,
+                { created: false, scaffolded: true, ...tree, ...(machine ? { next } : {}) },
+                { verbose: options.verbose }
+              )
               return
             }
             const { client, profile } = connectCreate()
