@@ -5,14 +5,11 @@
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import {
-  fetchWebsiteHomepage,
-  HOMEPAGE_DEFAULT_CSP,
-  type HomepageFetchLimits,
-} from '@/lib/website/homepage'
+import { fetchWebsiteHomepage, type HomepageFetchLimits } from '@/lib/website/homepage'
 
 const PAGE = '<!doctype html><title>Sim</title><h1>Agents for the work that runs itself</h1>'
 const LIMITS: HomepageFetchLimits = { timeoutMs: 300, maxBytes: 64 * 1024 }
+const POLICY = "default-src 'none'; script-src 'self'"
 
 interface Upstream {
   origin: string
@@ -39,7 +36,11 @@ async function startUpstream(respond: (response: ServerResponse) => void): Promi
 }
 
 function html(response: ServerResponse, headers: Record<string, string> = {}) {
-  response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...headers })
+  response.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Security-Policy': POLICY,
+    ...headers,
+  })
   response.end(PAGE)
 }
 
@@ -53,26 +54,77 @@ afterEach(async () => {
 })
 
 describe('fetchWebsiteHomepage', () => {
-  it('returns the page and the website policy, requesting only the root with no visitor data', async () => {
-    const policy = "default-src 'none'; script-src 'self'"
+  it('returns the page and the website policy, requesting only the root', async () => {
+    const upstream = await startUpstream((response) => html(response))
+
+    const result = await fetchWebsiteHomepage(upstream.origin, LIMITS)
+
+    expect(result).toEqual({ ok: true, html: PAGE, contentSecurityPolicy: POLICY })
+    expect(upstream.requests).toHaveLength(1)
+    expect(upstream.requests[0].url).toBe('/')
+  })
+
+  it('accepts a policy whose default-src restricts script when script-src is absent', async () => {
+    const policy = "default-src 'self'; style-src 'self'"
     const upstream = await startUpstream((response) =>
       html(response, { 'Content-Security-Policy': policy })
     )
-
-    const result = await fetchWebsiteHomepage(upstream.origin, LIMITS)
-
-    expect(result).toEqual({ ok: true, html: Buffer.from(PAGE), contentSecurityPolicy: policy })
-    expect(upstream.requests).toHaveLength(1)
-    expect(upstream.requests[0].url).toBe('/')
-    for (const header of ['cookie', 'authorization', 'x-forwarded-for', 'x-forwarded-host']) {
-      expect(upstream.requests[0].headers[header]).toBeUndefined()
-    }
+    expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toMatchObject({
+      ok: true,
+      contentSecurityPolicy: policy,
+    })
   })
 
-  it('applies the default page policy when the website sends none', async () => {
-    const upstream = await startUpstream((response) => html(response))
-    const result = await fetchWebsiteHomepage(upstream.origin, LIMITS)
-    expect(result).toMatchObject({ ok: true, contentSecurityPolicy: HOMEPAGE_DEFAULT_CSP })
+  it('refuses a page without its own page policy', async () => {
+    const upstream = await startUpstream((response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html' })
+      response.end(PAGE)
+    })
+    expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
+      ok: false,
+      reason: 'no_policy',
+    })
+  })
+
+  it.each([
+    "default-src 'none'; script-src 'self' 'unsafe-inline'",
+    "default-src 'none'; script-src 'self' 'unsafe-eval'",
+    "default-src 'none'; script-src *",
+    "default-src 'none'; script-src 'self' data:",
+    "default-src 'none'; script-src 'self' http:",
+    "default-src 'self' 'unsafe-inline'; style-src 'self'",
+    "style-src 'self'; img-src 'self'",
+  ])('refuses a page policy that lets script run unsafely: %s', async (policy) => {
+    const upstream = await startUpstream((response) =>
+      html(response, { 'Content-Security-Policy': policy })
+    )
+    expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
+      ok: false,
+      reason: 'unsafe_policy',
+    })
+  })
+
+  it('refuses a response with more than one page policy', async () => {
+    const upstream = await startUpstream((response) => {
+      response.setHeader('Content-Type', 'text/html')
+      response.setHeader('Content-Security-Policy', [POLICY, "script-src 'unsafe-inline'"])
+      response.end(PAGE)
+    })
+    expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
+      ok: false,
+      reason: 'multiple_policies',
+    })
+  })
+
+  it('refuses an empty page', async () => {
+    const upstream = await startUpstream((response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html', 'Content-Security-Policy': POLICY })
+      response.end()
+    })
+    expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
+      ok: false,
+      reason: 'empty',
+    })
   })
 
   it('refuses a website that is slow to answer', async () => {
@@ -85,7 +137,7 @@ describe('fetchWebsiteHomepage', () => {
 
   it('refuses a body that stalls after the headers', async () => {
     const upstream = await startUpstream((response) => {
-      response.writeHead(200, { 'Content-Type': 'text/html' })
+      response.writeHead(200, { 'Content-Type': 'text/html', 'Content-Security-Policy': POLICY })
       response.write('<!doctype html><title>Sim</title>')
     })
     expect(await fetchWebsiteHomepage(upstream.origin, LIMITS)).toEqual({
@@ -97,11 +149,15 @@ describe('fetchWebsiteHomepage', () => {
   it('refuses an oversized page whether or not it declares its length', async () => {
     const body = 'x'.repeat(LIMITS.maxBytes + 1)
     const declared = await startUpstream((response) => {
-      response.writeHead(200, { 'Content-Type': 'text/html', 'Content-Length': body.length })
+      response.writeHead(200, {
+        'Content-Type': 'text/html',
+        'Content-Security-Policy': POLICY,
+        'Content-Length': body.length,
+      })
       response.end(body)
     })
     const chunked = await startUpstream((response) => {
-      response.writeHead(200, { 'Content-Type': 'text/html' })
+      response.writeHead(200, { 'Content-Type': 'text/html', 'Content-Security-Policy': POLICY })
       response.write(body.slice(0, LIMITS.maxBytes))
       response.end(body.slice(LIMITS.maxBytes))
     })

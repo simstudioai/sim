@@ -1,4 +1,4 @@
-import { CONSENT_BACKEND_URL } from '@/lib/consent/constants'
+import { LRUCache } from 'lru-cache'
 import {
   isPayloadSizeLimitError,
   readResponseToBufferWithLimit,
@@ -8,8 +8,8 @@ import {
  * The public website (`simstudioai/site`) is a separately deployed static service. The platform
  * keeps `/`, and answers an anonymous visitor there with the website's homepage, fetched privately
  * from `LANDING_INTERNAL_ORIGIN`. The fetch forwards nothing from the visitor's request and accepts
- * only a small, prompt, cookie-free HTML page: anything else is refused, and the caller serves its
- * fallback instead.
+ * only a small, prompt, cookie-free HTML page whose own page policy keeps script execution tight:
+ * anything else is refused, and the caller serves its fallback instead.
  */
 
 /** Bounds on the homepage fetch; the website's homepage is a few hundred kilobytes. */
@@ -25,23 +25,10 @@ const HOMEPAGE_FETCH_LIMITS: HomepageFetchLimits = {
   maxBytes: 2 * 1024 * 1024,
 }
 
-/**
- * The website's default page policy (its `deploy/nginx.conf`), used when the upstream response
- * carries none: same-origin script, style, images and fonts, and the consent service the cookie
- * banner calls.
- */
-export const HOMEPAGE_DEFAULT_CSP = [
-  "default-src 'none'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self' data:",
-  "media-src 'self'",
-  "font-src 'self'",
-  `connect-src ${CONSENT_BACKEND_URL}`,
-  "form-action 'none'",
-  "base-uri 'none'",
-  "frame-ancestors 'none'",
-].join('; ')
+/** How long a fetched homepage is served before the next request refetches it. */
+const HOMEPAGE_FRESH_MS = 60_000
+/** How long a fetched homepage may still be served while the website keeps failing. */
+const HOMEPAGE_STALE_LIMIT_MS = 60 * 60_000
 
 type HomepageFetchFailure =
   | 'invalid_origin'
@@ -51,10 +38,19 @@ type HomepageFetchFailure =
   | 'bad_status'
   | 'not_html'
   | 'sets_cookie'
+  | 'no_policy'
+  | 'multiple_policies'
+  | 'unsafe_policy'
+  | 'empty'
   | 'too_large'
 
-export type HomepageFetchResult =
-  | { ok: true; html: Buffer; contentSecurityPolicy: string }
+interface WebsiteHomepage {
+  html: string
+  contentSecurityPolicy: string
+}
+
+type HomepageFetchResult =
+  | ({ ok: true } & WebsiteHomepage)
   | { ok: false; reason: HomepageFetchFailure }
 
 /**
@@ -76,6 +72,26 @@ function parseOrigin(configured: string): URL | null {
 
 function isTimeout(error: unknown): boolean {
   return error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
+}
+
+/** Script sources that would let a bad website change widen script execution at the app root. */
+const UNSAFE_SCRIPT_SOURCES = new Set(["'unsafe-inline'", "'unsafe-eval'", '*', 'data:', 'http:'])
+
+/**
+ * Whether a page policy restricts script to safe sources: `script-src`, or `default-src` when it is
+ * absent, must exist and allow none of {@link UNSAFE_SCRIPT_SOURCES}.
+ */
+function isSafePolicy(policy: string): boolean {
+  const directives = new Map<string, string[]>()
+  for (const directive of policy.split(';')) {
+    const [name, ...sources] = directive.trim().split(/\s+/)
+    if (name && !directives.has(name.toLowerCase())) {
+      directives.set(name.toLowerCase(), sources)
+    }
+  }
+  const scriptSources = directives.get('script-src') ?? directives.get('default-src')
+  if (!scriptSources) return false
+  return !scriptSources.some((source) => UNSAFE_SCRIPT_SOURCES.has(source.toLowerCase()))
 }
 
 /**
@@ -114,6 +130,14 @@ export async function fetchWebsiteHomepage(
   const mediaType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
   if (mediaType !== 'text/html') return refuse('not_html')
   if (response.headers.has('set-cookie')) return refuse('sets_cookie')
+  /**
+   * The website owns its page policy, so it is carried over rather than copied here, where it
+   * would drift. Headers joins repeated fields with a comma, which a single policy never contains.
+   */
+  const contentSecurityPolicy = response.headers.get('content-security-policy')
+  if (!contentSecurityPolicy) return refuse('no_policy')
+  if (contentSecurityPolicy.includes(',')) return refuse('multiple_policies')
+  if (!isSafePolicy(contentSecurityPolicy)) return refuse('unsafe_policy')
 
   let html: Buffer
   try {
@@ -127,10 +151,68 @@ export async function fetchWebsiteHomepage(
     // The request's deadline also aborts its body stream, so a stalled body ends here.
     return { ok: false, reason: isTimeout(error) || signal.aborted ? 'timeout' : 'unreachable' }
   }
+  if (html.byteLength === 0) return { ok: false, reason: 'empty' }
 
+  return { ok: true, html: html.toString('utf8'), contentSecurityPolicy }
+}
+
+class HomepageFetchError extends Error {
+  constructor(readonly reason: HomepageFetchFailure) {
+    super(`Website homepage refused: ${reason}`)
+  }
+}
+
+interface CachedHomepage extends WebsiteHomepage {
+  fetchedAt: number
+}
+
+/**
+ * The last good homepage. One entry (one configured origin); concurrent misses share one fetch,
+ * and a failed refresh keeps serving the previous page. Safe to share across visitors because the
+ * request carries nothing from any of them. Freshness reads wall time on every check, so the
+ * window is testable.
+ */
+const homepageCache = new LRUCache<string, CachedHomepage>({
+  max: 1,
+  ttl: HOMEPAGE_FRESH_MS,
+  perf: { now: () => Date.now() },
+  ttlResolution: 0,
+  allowStaleOnFetchRejection: true,
+  noDeleteOnFetchRejection: true,
+  fetchMethod: async (origin) => {
+    const result = await fetchWebsiteHomepage(origin)
+    if (!result.ok) throw new HomepageFetchError(result.reason)
+    return {
+      html: result.html,
+      contentSecurityPolicy: result.contentSecurityPolicy,
+      fetchedAt: Date.now(),
+    }
+  },
+})
+
+type HomepageResult =
+  | ({ ok: true; stale: boolean } & WebsiteHomepage)
+  | { ok: false; reason: HomepageFetchFailure | 'stale_expired' }
+
+/**
+ * The website's homepage for `/`: fresh for a minute, then refetched by the next request; while
+ * the website keeps failing, the last good page is served for up to an hour. Not tied to any
+ * visitor's request signal, since one fetch serves every waiting visitor.
+ */
+export async function getWebsiteHomepage(origin: string): Promise<HomepageResult> {
+  let cached: CachedHomepage | undefined
+  try {
+    cached = await homepageCache.fetch(origin)
+  } catch (error) {
+    return { ok: false, reason: error instanceof HomepageFetchError ? error.reason : 'unreachable' }
+  }
+  if (!cached) return { ok: false, reason: 'unreachable' }
+  const age = Date.now() - cached.fetchedAt
+  if (age > HOMEPAGE_STALE_LIMIT_MS) return { ok: false, reason: 'stale_expired' }
   return {
     ok: true,
-    html,
-    contentSecurityPolicy: response.headers.get('content-security-policy') || HOMEPAGE_DEFAULT_CSP,
+    stale: age > HOMEPAGE_FRESH_MS,
+    html: cached.html,
+    contentSecurityPolicy: cached.contentSecurityPolicy,
   }
 }

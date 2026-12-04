@@ -2,7 +2,7 @@ import { createLogger } from '@sim/logger'
 import { env } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { fetchWebsiteHomepage } from '@/lib/website/homepage'
+import { getWebsiteHomepage } from '@/lib/website/homepage'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,41 +24,57 @@ const HOMEPAGE_HEADERS = {
 const FALLBACK_HTML =
   '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sim</title><p>Sim is temporarily unavailable. Please try again shortly.</p><p><a href="/login">Sign in</a></p></html>'
 
+/** Website failures are logged at most this often; every visitor meanwhile gets the same answer. */
+const FAILURE_LOG_INTERVAL_MS = 60_000
+let lastFailureLoggedAt = 0
+
+function logFailureThrottled(message: string, reason: string): void {
+  const now = Date.now()
+  if (now - lastFailureLoggedAt < FAILURE_LOG_INTERVAL_MS) return
+  lastFailureLoggedAt = now
+  logger.warn(message, { reason })
+}
+
 /**
  * The anonymous homepage on Sim Cloud: the public website's static root, fetched privately from
- * `LANDING_INTERNAL_ORIGIN`. Without a website to show (self-hosted, or the origin unset), `/` is
- * sign-in. When the website cannot be fetched, a minimal page offers sign-in rather than an error.
+ * `LANDING_INTERNAL_ORIGIN` and cached briefly. Without a website to show (self-hosted, or the
+ * origin unset or empty while the website is disabled), `/` is sign-in. When the website cannot be
+ * fetched and no recent copy remains, a minimal page offers sign-in rather than an error.
  */
-export const GET = withRouteHandler(async () => {
-  const origin = isHosted ? env.LANDING_INTERNAL_ORIGIN : undefined
-  if (!origin) {
-    return new Response(null, {
-      status: 307,
-      headers: { ...HOMEPAGE_HEADERS, Location: '/login' },
-    })
-  }
+export const GET = withRouteHandler(
+  async () => {
+    const origin = isHosted ? env.LANDING_INTERNAL_ORIGIN : undefined
+    if (!origin) {
+      return new Response(null, {
+        status: 307,
+        headers: { ...HOMEPAGE_HEADERS, Location: '/login' },
+      })
+    }
 
-  const homepage = await fetchWebsiteHomepage(origin)
-  if (!homepage.ok) {
-    logger.warn('Website homepage unavailable', { reason: homepage.reason })
-    return new Response(FALLBACK_HTML, {
-      status: 503,
+    const homepage = await getWebsiteHomepage(origin)
+    if (!homepage.ok) {
+      logFailureThrottled('Website homepage unavailable', homepage.reason)
+      return new Response(FALLBACK_HTML, {
+        status: 503,
+        headers: {
+          ...HOMEPAGE_HEADERS,
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Security-Policy':
+            "default-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+          'Retry-After': '60',
+          'X-Robots-Tag': 'noindex',
+        },
+      })
+    }
+    if (homepage.stale) logFailureThrottled('Serving a stale website homepage', 'refresh_failed')
+
+    return new Response(homepage.html, {
       headers: {
         ...HOMEPAGE_HEADERS,
         'Content-Type': 'text/html; charset=utf-8',
-        'Content-Security-Policy':
-          "default-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
-        'Retry-After': '60',
-        'X-Robots-Tag': 'noindex',
+        'Content-Security-Policy': homepage.contentSecurityPolicy,
       },
     })
-  }
-
-  return new Response(new Uint8Array(homepage.html), {
-    headers: {
-      ...HOMEPAGE_HEADERS,
-      'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': homepage.contentSecurityPolicy,
-    },
-  })
-})
+  },
+  { degradedStatuses: [503] }
+)

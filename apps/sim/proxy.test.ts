@@ -313,6 +313,14 @@ describe('root path routing', () => {
     expect(root().headers.get('location')).toBeNull()
   })
 
+  it('refuses a scanner at the homepage before the website is fetched', () => {
+    setEnvFlags({ isHosted: true })
+    const response = proxy(
+      new NextRequest('https://app.sim.test/', { headers: { 'user-agent': 'sqlmap/1.7' } })
+    )
+    expect(response.status).toBe(403)
+  })
+
   it('lets a signed-in hosted visitor open the homepage with ?home', () => {
     setEnvFlags({ isHosted: true })
     expect(root('?home', SESSION_COOKIE).headers.get('location')).toBeNull()

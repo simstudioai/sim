@@ -12,10 +12,10 @@ import { MODEL_COMPARISONS } from '@/lib/model-catalog/comparisons'
  * Crawls a running platform the way a search or AI crawler does, now that the public website is
  * its own service (`simstudioai/site`): plain GETs, no JavaScript, reading status codes and
  * redirect targets. On Sim Cloud the load balancer sends the website's paths to that service, so
- * the platform keeps only what it must answer: `/` (sign-in here, as CI runs self-hosted), the
- * icons, the short links, the demo request endpoint, and the old model and integration pages,
- * which redirect to the docs. Website pages are not served here. CI points it at the
- * production build (`next start`).
+ * the platform keeps only what it must answer: `/` (sign-in here, as CI runs self-hosted),
+ * robots.txt for self-hosted deployments, the icons, newsletter artwork, the short links, the
+ * demo request endpoint, and the old model and integration pages, which redirect to the docs.
+ * Website pages are not served here. CI points it at the production build (`next start`).
  *
  * Requires LANDING_SEO_E2E_BASE_URL and LANDING_SEO_E2E_REPORT_PATH.
  */
@@ -95,6 +95,23 @@ async function run() {
     }
   })
 
+  await check('robots.txt allows crawling except the API and lists no sitemap', async () => {
+    const { status, body } = await get('/robots.txt')
+    assert.equal(status, 200)
+    assert.match(body, /^Allow: \/$/m)
+    assert.match(body, /^Disallow: \/api\/$/m)
+    assert.doesNotMatch(body, /^Sitemap:/im)
+  })
+
+  await check(
+    'artwork that delivered newsletters load is still served, cached immutably',
+    async () => {
+      const { status, headers } = await get('/landing/hero-artwork/painting-1200-04e474a8546d.webp')
+      assert.equal(status, 200)
+      assert.match(headers.get('cache-control') ?? '', /immutable/)
+    }
+  )
+
   await check('model pages redirect permanently to the docs in one hop', async () => {
     const [comparison] = MODEL_COMPARISONS
     const anthropic = MODEL_PROVIDERS_WITH_MODELS.find((provider) => provider.id === 'anthropic')
@@ -165,7 +182,6 @@ async function run() {
       '/library',
       '/changelog',
       '/comparisons/n8n',
-      '/robots.txt',
       '/sitemap.xml',
       '/index.md',
       '/llms.txt',

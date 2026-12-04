@@ -377,7 +377,9 @@ export function proxy(request: NextRequest) {
   }
 
   /** The root route handler sets its own headers for the website's HTML or its fallback. */
-  if (url.pathname === '/') return applyIndexingPolicy(request, NextResponse.next())
+  if (url.pathname === '/') {
+    return applyIndexingPolicy(request, handleSecurityFiltering(request) ?? NextResponse.next())
+  }
 
   if (url.pathname === '/login' || url.pathname === '/signup') {
     const { rawCallbackUrl } = resolveAuthRedirect({
@@ -451,7 +453,9 @@ export function proxy(request: NextRequest) {
  * `noindex` rather than a robots.txt `Disallow` is deliberate: a disallowed URL
  * can still be indexed when linked externally, and blocking the crawl stops
  * search engines from ever seeing the directive that removes pages already in
- * the index. On Sim Cloud the public website answers `/robots.txt`.
+ * the index. robots.txt is excluded from this proxy's matcher so it keeps
+ * serving the crawlable rules this header depends on (on Sim Cloud the public
+ * website answers it).
  */
 function applyIndexingPolicy(request: NextRequest, response: NextResponse): NextResponse {
   const host =
@@ -485,6 +489,6 @@ export const config = {
     // snapshots or a workspace's source (each route caps its own body).
     '/api/((?!desktop/tool/(?:import|file)$|internal/file-doc/persist$|internal/project-file-doc/[^/]+/[^/]+/persist$|v2/workspaces/[^/]+/source(?:/plan)?$).*)',
     // Static public assets; Next's image optimizer fetches them without a User-Agent.
-    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|static/|social/|enterprise/|favicon/|twitter/).*)',
+    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|landing/|static/|social/|enterprise/|favicon/|twitter/|robots.txt).*)',
   ],
 }
