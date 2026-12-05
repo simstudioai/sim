@@ -7,34 +7,15 @@ metadata:
   labels:
     {{- include "sim.labels" . | nindent 4 }}
     app.kubernetes.io/component: test
+    simstudio.ai/component-group: helm-test
   annotations:
     "helm.sh/hook": test
-    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+    "helm.sh/hook-delete-policy": before-hook-creation
 spec:
-  restartPolicy: Never
-  {{- with .Values.tests.image.pullSecrets }}
-  imagePullSecrets:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  securityContext:
-    runAsNonRoot: true
-    runAsUser: 65534
-    runAsGroup: 65534
-    fsGroup: 65534
-    seccompProfile:
-      type: RuntimeDefault
+  {{- include "sim.tests.podSpec" . | nindent 2 }}
   containers:
     - name: probe
-      image: {{ include "sim.image" (dict "imageRoot" .Values.tests.image "global" .Values.global "chartAppVersion" .Chart.AppVersion) }}
-      imagePullPolicy: {{ .Values.tests.image.pullPolicy }}
-      securityContext:
-        allowPrivilegeEscalation: false
-        readOnlyRootFilesystem: true
-        runAsNonRoot: true
-        runAsUser: 65534
-        capabilities:
-          drop:
-            - ALL
+      {{- include "sim.tests.container" . | nindent 6 }}
       command:
         - sh
         - -c
@@ -45,7 +26,7 @@ spec:
           # Each URL is retried until a minute has passed, then the test fails.
           probe() {
             deadline=$(($(date +%s) + 60))
-            while ! wget -q -T {{ .Values.tests.timeoutSeconds }} --spider "$1"; do
+            while ! curl -fsS -o /dev/null --max-time {{ .Values.tests.timeoutSeconds }} "$1"; do
               if [ "$(date +%s)" -ge "$deadline" ]; then
                 echo "FAILED: $1 did not answer within 60s"
                 return 1

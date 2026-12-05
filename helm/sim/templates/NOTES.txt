@@ -90,6 +90,9 @@ STORAGE_PROVIDER in values.yaml).
      # Tail app logs
      kubectl --namespace {{ .Release.Namespace }} logs -f deployment/{{ include "sim.fullname" . }}-app
 
+     # Prove the install works (connectivity, database, migrations, Redis, sandboxes)
+     helm test {{ .Release.Name }} --namespace {{ .Release.Namespace }} --logs{{ if .Values.sandbox.kubernetes.enabled }} --timeout 10m{{ end }}
+
      # Show the rendered values
      helm get values {{ .Release.Name }} --namespace {{ .Release.Namespace }}
 

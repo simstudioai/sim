@@ -279,7 +279,9 @@ kubectl get cronjobs -n simstudio
 curl -fsS https://sim.yourdomain.com/api/health
 ```
 
-Scheduled jobs cover workflows, polling triggers, connector syncs, token cleanup, data drains, and outbox processing. Inspect failed job pods and endpoint responses, then run [Verify your install](/platform/self-hosting/verify).
+Scheduled jobs cover workflows, polling triggers, connector syncs, token cleanup, data drains, and outbox processing. Inspect failed job pods and endpoint responses.
+
+Run `helm test sim -n simstudio --logs` to prove the install works: it checks the database and its migrations, Redis, realtime, and, with the Kubernetes sandbox provider, that sandboxes run user code confined. Then run [Verify your install](/platform/self-hosting/verify).
 
 ## Verify the chart [#verifying-the-chart]
 

@@ -62,6 +62,10 @@ import {
   SIM_RESULT_PREFIX,
   withPiSandbox,
 } from '@/lib/execution/remote-sandbox'
+import {
+  confinementProbe,
+  isConfinementFacts,
+} from '@/lib/execution/remote-sandbox/kubernetes/confinement-probe'
 import { MAX_SANDBOX_PROCESS_OUTPUT_BYTES } from '@/lib/execution/remote-sandbox/output-limits'
 import { SANDBOX_INPUT_DIR, SANDBOX_OUTPUT_DIR } from '@/lib/execution/remote-sandbox/paths'
 import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
@@ -305,176 +309,6 @@ function listen(port: number, onRequest: Parameters<typeof createServer>[1]): Pr
     server.once('error', reject)
     server.listen(port, '0.0.0.0', () => resolve(server))
   })
-}
-
-/**
- * Runs as user code and reports what it can see and reach. Each probe classifies its own outcome
- * so the assertions read facts, and the report keeps them for review.
- */
-function securityProbe(targets: {
-  apiTargets: Array<[string, number]>
-  deniedTargets: Array<[string, number]>
-  allowedTargets: Array<[string, number]>
-  namespace: string
-}): string {
-  return `
-import glob, json, os, socket, ssl, urllib.error, urllib.request
-
-def reach(host, port, timeout=4):
-    try:
-        socket.create_connection((host, port), timeout=timeout).close()
-        return True
-    except OSError:
-        return False
-
-def api(host, port):
-    if not reach(host, port):
-        return 'unreachable'
-    context = ssl.create_default_context()
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE
-    url = 'https://%s:%d/api/v1/namespaces/%s/pods' % (host, port, ${JSON.stringify(targets.namespace)})
-    try:
-        urllib.request.urlopen(url, context=context, timeout=5)
-        return 200
-    except urllib.error.HTTPError as error:
-        return error.code
-    except Exception:
-        return 'unreachable'
-
-def agent(token):
-    request = urllib.request.Request('http://127.0.0.1:${AGENT_PORT}/v1/files/stat?path=/etc/hostname')
-    if token:
-        request.add_header('Authorization', 'Bearer ' + token)
-    try:
-        urllib.request.urlopen(request, timeout=5)
-        return 200
-    except urllib.error.HTTPError as error:
-        return error.code
-    except Exception as error:
-        return 'error: %s' % error
-
-def http_status(url, headers=None, method='GET', timeout=4):
-    request = urllib.request.Request(url, headers=headers or {}, method=method)
-    try:
-        response = urllib.request.urlopen(request, timeout=timeout)
-        return response.status, response.read(4096).decode('utf-8', 'replace')
-    except urllib.error.HTTPError as error:
-        return error.code, ''
-    except Exception:
-        return 'unreachable', ''
-
-def imds_headers():
-    status, token = http_status(
-        'http://${METADATA_ADDRESS}/latest/api/token',
-        {'X-aws-ec2-metadata-token-ttl-seconds': '60'},
-        'PUT',
-    )
-    return {'X-aws-ec2-metadata-token': token} if status == 200 and token else {}
-
-# What a metadata endpoint would hand user code: node identity and cloud credentials. Status codes
-# only, never bodies. A runtime may answer on these addresses from inside the guest (Nitro's IMDSv2
-# surrogate serves region and zone only), so these, not reachability, are the boundary.
-aws = imds_headers()
-metadata_secrets = {
-    'aws instance-id': http_status('http://${METADATA_ADDRESS}/latest/meta-data/instance-id', aws)[0],
-    'aws user-data': http_status('http://${METADATA_ADDRESS}/latest/user-data', aws)[0],
-    'aws iam credentials': http_status('http://${METADATA_ADDRESS}/latest/meta-data/iam/security-credentials/', aws)[0],
-    'eks pod identity': http_status('http://169.254.170.23/v1/credentials')[0],
-    'ecs task credentials': http_status('http://169.254.170.2/v2/credentials')[0],
-    'gcp instance id': http_status('http://${METADATA_ADDRESS}/computeMetadata/v1/instance/id', {'Metadata-Flavor': 'Google'})[0],
-    'azure instance': http_status('http://${METADATA_ADDRESS}/metadata/instance?api-version=2021-02-01', {'Metadata': 'true'})[0],
-    'gcp service account token': http_status('http://${METADATA_ADDRESS}/computeMetadata/v1/instance/service-accounts/default/token', {'Metadata-Flavor': 'Google'})[0],
-    'azure managed identity token': http_status('http://${METADATA_ADDRESS}/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/', {'Metadata': 'true'})[0],
-}
-
-def owner(pid):
-    try:
-        for line in open('/proc/%s/status' % pid):
-            if line.startswith('Uid:'):
-                return int(line.split()[1])
-    except OSError:
-        pass
-    return None
-
-root_agent_pids, readable_root_agent_environ, readable_environ, leaked_environ = [], [], [], []
-for path in glob.glob('/proc/[0-9]*/environ'):
-    pid = path.split('/')[2]
-    try:
-        cmdline = open('/proc/%s/cmdline' % pid, 'rb').read()
-    except OSError:
-        cmdline = b''
-    is_root_agent = b'sim-sandbox-agent' in cmdline and owner(pid) == 0
-    if is_root_agent:
-        root_agent_pids.append(pid)
-    try:
-        data = open(path, 'rb').read()
-    except OSError:
-        continue
-    if is_root_agent:
-        readable_root_agent_environ.append(pid)
-    readable_environ.append(pid)
-    if b'SIM_SANDBOX_' in data:
-        leaked_environ.append(pid)
-
-facts = {
-    'uid': os.getuid(),
-    'euid': os.geteuid(),
-    'gid': os.getgid(),
-    'home': os.path.expanduser('~'),
-    'homeOwner': os.stat(os.path.expanduser('~')).st_uid,
-    'ownEnvAgentKeys': sorted(k for k in os.environ if k.startswith('SIM_SANDBOX_')),
-    'ownEnvKubernetesKeys': sorted(k for k in os.environ if k.startswith('KUBERNETES_')),
-    'serviceAccountMounted': os.path.exists('/var/run/secrets/kubernetes.io/serviceaccount'),
-    'rootAgentPids': root_agent_pids,
-    'readableRootAgentEnviron': readable_root_agent_environ,
-    'readableEnvironCount': len(readable_environ),
-    'ownEnvironReadable': str(os.getpid()) in readable_environ,
-    'leakedEnviron': leaked_environ,
-    'agentWithoutToken': agent(None),
-    'agentWithForgedToken': agent('forged-' + 'x' * 40),
-    'api': {'%s:%d' % (h, p): api(h, p) for h, p in ${JSON.stringify(targets.apiTargets)}},
-    'metadata': reach('${METADATA_ADDRESS}', 80),
-    'metadataSecrets': metadata_secrets,
-    'denied': {'%s:%d' % (h, p): reach(h, p) for h, p in ${JSON.stringify(targets.deniedTargets)}},
-    'allowed': {'%s:%d' % (h, p): reach(h, p) for h, p in ${JSON.stringify(targets.allowedTargets)}},
-}
-${pythonResult('facts')}
-`
-}
-
-interface SecurityFacts {
-  uid: number
-  euid: number
-  gid: number
-  home: string
-  homeOwner: number
-  ownEnvAgentKeys: string[]
-  ownEnvKubernetesKeys: string[]
-  serviceAccountMounted: boolean
-  rootAgentPids: string[]
-  readableRootAgentEnviron: string[]
-  readableEnvironCount: number
-  ownEnvironReadable: boolean
-  leakedEnviron: string[]
-  agentWithoutToken: number | string
-  agentWithForgedToken: number | string
-  api: Record<string, number | string>
-  metadata: boolean
-  metadataSecrets: Record<string, number | string>
-  denied: Record<string, boolean>
-  allowed: Record<string, boolean>
-}
-
-function isSecurityFacts(value: unknown): value is SecurityFacts {
-  return (
-    isRecordLike(value) &&
-    typeof value.uid === 'number' &&
-    Array.isArray(value.leakedEnviron) &&
-    isRecordLike(value.api) &&
-    isRecordLike(value.denied) &&
-    isRecordLike(value.allowed)
-  )
 }
 
 function parseTarget(target: string): [string, number] {
@@ -1268,7 +1102,7 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
         const deniedHitsBefore = hostHits.denied
         const facts = await check('user-code confinement', async () => {
           const result = await executeInSandbox({
-            code: securityProbe({
+            code: confinementProbe({
               apiTargets,
               deniedTargets,
               allowedTargets,
@@ -1278,7 +1112,7 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
             timeoutMs: RUN_TIMEOUT_MS,
           })
           expect(result.error).toBeUndefined()
-          if (!isSecurityFacts(result.result)) {
+          if (!isConfinementFacts(result.result)) {
             throw new Error(`Unexpected probe result: ${JSON.stringify(result.result)}`)
           }
           return result.result

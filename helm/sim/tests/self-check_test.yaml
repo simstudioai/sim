@@ -1,0 +1,216 @@
+suite: helm test self-check pod and the helm test NetworkPolicy peer
+release:
+  name: t
+  namespace: sim
+defaults: &defaults
+  app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.INTERNAL_API_SECRET: x
+  app.env.CRON_SECRET: x
+  postgresql.auth.password: xxxxxxxx
+# The NetworkPolicy case the helm test pods used to be refused in: no ingress
+# controller rule, whose default any-source peer would have admitted them.
+policy: &policy
+  <<: *defaults
+  networkPolicy.enabled: true
+  ingress.enabled: false
+helmTestPeer: &helmTestPeer
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: sim
+      app.kubernetes.io/instance: t
+      simstudio.ai/component-group: helm-test
+
+tests:
+  - it: admits the helm test pods to the app when tests are enabled
+    template: networkpolicy.yaml
+    set:
+      <<: *policy
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - *helmTestPeer
+            ports:
+              - protocol: TCP
+                port: 3000
+
+  - it: admits the helm test pods to realtime when tests are enabled
+    template: networkpolicy.yaml
+    set:
+      <<: *policy
+    documentIndex: 1
+    asserts:
+      - isSubset:
+          path: metadata
+          content:
+            name: t-sim-realtime
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - *helmTestPeer
+            ports:
+              - protocol: TCP
+                port: 3002
+
+  - it: admits no helm test peer when tests are disabled
+    template: networkpolicy.yaml
+    set:
+      <<: *policy
+      tests.enabled: false
+    asserts:
+      - notContains:
+          path: spec.ingress
+          content:
+            from:
+              - *helmTestPeer
+            ports:
+              - protocol: TCP
+                port: 3000
+        documentIndex: 0
+      - notContains:
+          path: spec.ingress
+          content:
+            from:
+              - *helmTestPeer
+            ports:
+              - protocol: TCP
+                port: 3002
+        documentIndex: 1
+
+  - it: labels both test pods so the NetworkPolicy peer selects them
+    templates:
+      - tests/test-connection.yaml
+      - tests/test-self-check.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - isSubset:
+          path: metadata.labels
+          content:
+            app.kubernetes.io/name: sim
+            app.kubernetes.io/instance: t
+            simstudio.ai/component-group: helm-test
+
+  - it: keeps both test pods after a pass so helm test --logs can read them, replacing them on the next run
+    templates:
+      - tests/test-connection.yaml
+      - tests/test-self-check.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - equal:
+          path: 'metadata.annotations["helm.sh/hook-delete-policy"]'
+          value: before-hook-creation
+
+  - it: mounts no service account token in either test pod
+    templates:
+      - tests/test-connection.yaml
+      - tests/test-self-check.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+
+  - it: rejects the removed requireEndpoint value
+    template: tests/test-self-check.yaml
+    set:
+      <<: *defaults
+      tests.selfCheck.requireEndpoint: true
+    asserts:
+      - failedTemplate: {}
+
+  - it: reads CRON_SECRET from the app Secret, optional so a Secret without it skips instead of failing to start
+    template: tests/test-self-check.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - contains:
+          path: spec.containers[0].env
+          content:
+            name: CRON_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: t-sim-app-secrets
+                key: CRON_SECRET
+                optional: true
+
+  - it: reads CRON_SECRET from the existing Secret when one is configured
+    template: tests/test-self-check.yaml
+    set:
+      <<: *defaults
+      app.secrets.existingSecret.enabled: true
+      app.secrets.existingSecret.name: operator-app-secrets
+    asserts:
+      - equal:
+          path: spec.containers[0].env[0].valueFrom.secretKeyRef.name
+          value: operator-app-secrets
+
+  - it: asks for the realtime check, not the sandbox check, by default
+    template: tests/test-self-check.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - contains:
+          path: spec.containers[0].env
+          content:
+            name: SELF_CHECK_URL
+            value: http://t-sim-app:3000/api/cron/self-check?sandbox=0&realtime=1
+
+  - it: asks for the sandbox check when the Kubernetes sandbox provider is on, and no realtime check without realtime
+    template: tests/test-self-check.yaml
+    set:
+      <<: *defaults
+      sandbox.kubernetes.enabled: true
+      sandbox.kubernetes.runtimeClass.preset: gvisor
+      realtime.enabled: false
+    asserts:
+      - contains:
+          path: spec.containers[0].env
+          content:
+            name: SELF_CHECK_URL
+            value: http://t-sim-app:3000/api/cron/self-check?sandbox=1&realtime=0
+
+  - it: skips on a 404 by default, so an older app image does not fail helm test
+    template: tests/test-self-check.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - matchRegex:
+          path: spec.containers[0].command[2]
+          pattern: 'SKIP: app image predates self-check"\s*\n\s*exit 0'
+
+  - it: retries only a refused connection, never a timeout that may have started sandboxes
+    template: tests/test-self-check.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - matchRegex:
+          path: spec.containers[0].command[2]
+          pattern: 'if \[ "\$code" -ne 7 \]; then break; fi'
+      - notMatchRegex:
+          path: spec.containers[0].command[2]
+          pattern: '-ne 28'
+
+  - it: renders no self-check pod when selfCheck is disabled
+    template: tests/test-self-check.yaml
+    set:
+      <<: *defaults
+      tests.selfCheck.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no self-check pod when tests are disabled
+    template: tests/test-self-check.yaml
+    set:
+      <<: *defaults
+      tests.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

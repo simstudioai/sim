@@ -149,6 +149,7 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
       beforeLifetimeExtended: (expiresAtMs) => cluster.extendExpiresAt(name, expiresAtMs),
       ...(options.sessionKey !== undefined ? { sessionKey: options.sessionKey } : {}),
       ...(options.language ? { language: options.language } : {}),
+      ...(pod.status?.podIP ? { podAddress: pod.status.podIP } : {}),
       kill: () => cluster.deletePod(name),
     })
   }
