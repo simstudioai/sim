@@ -57,9 +57,9 @@ export async function runSelfCheck(options: SelfCheckOptions): Promise<SelfCheck
   ])
   const checks = groups.flat()
   const report = { ok: checks.every((check) => check.status !== 'fail'), checks }
-  logger.info('Self-check completed', {
-    ok: report.ok,
-    failed: checks.filter((check) => check.status === 'fail').map((check) => check.name),
-  })
+  // At error, so a failure reaches the app log under production's default LOG_LEVEL.
+  const failed = checks.filter((check) => check.status === 'fail').map((check) => check.name)
+  if (report.ok) logger.info('Self-check completed', { ok: true })
+  else logger.error('Self-check found failures', { failed })
   return report
 }

@@ -1193,13 +1193,87 @@ tests:
           value: gvisor
       - equal:
           path: spec.template.spec.nodeSelector
-          value: { pool: sandboxes }
+          value: { pool: sandboxes, sandbox.gke.io/runtime: gvisor }
       - equal:
           path: spec.template.spec.containers[0].image
           value: ghcr.io/simstudioai/sandbox-function:abc123
       - equal:
           path: spec.template.spec.automountServiceAccountToken
           value: false
+
+  - it: schedules pre-pull pods only where a chart-created RuntimeClass schedules, with the operator's selector winning
+    template: daemonset-sandbox-prepull.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.prePull.enabled: true
+      sandbox.kubernetes.images.function.tag: abc123
+      sandbox.kubernetes.runtimeClass.create: true
+      sandbox.kubernetes.runtimeClass.scheduling:
+        nodeSelector: { runtime: gvisor, pool: default }
+        tolerations:
+          - { key: runtime, operator: Exists, effect: NoSchedule }
+      sandbox.kubernetes.nodeSelector:
+        pool: sandboxes
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value: { runtime: gvisor, pool: sandboxes }
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - { key: runtime, operator: Exists, effect: NoSchedule }
+
+  - it: schedules pre-pull pods only on EKS Nitro Sandbox nodes for the isolated-sandbox preset
+    template: daemonset-sandbox-prepull.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: isolated-sandbox
+      sandbox.kubernetes.prePull.enabled: true
+      sandbox.kubernetes.images.function.tag: abc123
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value: { eks.amazonaws.com/nitro-sandbox: "true" }
+
+  - it: schedules pre-pull pods only on AKS Kata nodes for the kata preset
+    template: daemonset-sandbox-prepull.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: kata
+      sandbox.kubernetes.prePull.enabled: true
+      sandbox.kubernetes.images.function.tag: abc123
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value: { kubernetes.azure.com/kata-vm-isolation: "true" }
+
+  - it: schedules pre-pull pods onto GKE Sandbox nodes, tolerating their taint, for the gvisor preset
+    template: daemonset-sandbox-prepull.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.prePull.enabled: true
+      sandbox.kubernetes.images.function.tag: abc123
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value: { sandbox.gke.io/runtime: gvisor }
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - { key: sandbox.gke.io/runtime, operator: Equal, value: gvisor, effect: NoSchedule }
+
+  - it: refuses pre-pull on a custom RuntimeClass it does not create without a node selector
+    template: daemonset-sandbox-prepull.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: custom
+      sandbox.kubernetes.runtimeClass.name: my-runtime
+      sandbox.kubernetes.runtimeClass.handler: kata
+      sandbox.kubernetes.prePull.enabled: true
+      sandbox.kubernetes.images.function.tag: abc123
+    asserts:
+      - failedTemplate:
+          errorPattern: "prePull needs sandbox.kubernetes.nodeSelector with a RuntimeClass the chart neither creates nor knows"
 
   - it: renders no admission policy when the provider is disabled
     template: sandbox-admission-policy.yaml

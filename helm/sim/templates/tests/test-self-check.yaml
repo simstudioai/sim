@@ -18,6 +18,7 @@ metadata:
     "helm.sh/hook": test
     "helm.sh/hook-weight": "1"
     "helm.sh/hook-delete-policy": before-hook-creation
+    karpenter.sh/do-not-disrupt: "true"
 spec:
   {{- include "sim.tests.podSpec" . | nindent 2 }}
   containers:

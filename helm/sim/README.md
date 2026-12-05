@@ -137,7 +137,9 @@ API, and no reach into the app, its data stores, or another sandbox. The reach
 checks fail where the network plugin does not enforce NetworkPolicy. `--logs`
 prints the JSON report (each check with pass, fail, warn, or skip); the pods stay
 until the next `helm test`. Keep `--timeout 10m`: the self-check retries for up
-to a minute and its request can take four, past helm's 5-minute default.
+to a minute and its request can take five and a half (`tests.selfCheck.timeoutSeconds`,
+330), past helm's 5-minute default. On a cold cluster where each sandbox needs a
+new node, such as EKS Auto Mode with Nitro Sandboxes, expect several minutes.
 
 The self-check skips, and passes, when `CRON_SECRET` is not in the app Secret or
 the app image has no self-check endpoint. Disable it with
@@ -336,13 +338,16 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ---
 
-## Upgrading to 1.22.2
+## Upgrading to 1.22.3
 
-Covers 1.22.0–1.22.2; 1.21.0 is the previous published chart.
+Covers 1.22.0–1.22.3; 1.21.0 is the previous published chart.
 
 * **`helm test` runs the authenticated self-check, and `tests.image` is now `curlimages/curl:8.5.0`.** Drop a `busybox` override of `tests.image`, and always run `helm test` with `--timeout 10m`: the self-check can outlast helm's 5-minute default. See [Test the install](#test-the-install).
 * **Air-gapped mirrors: `images.yaml` adds `pause` and the `copilot-sandbox-*` images, and `busybox` is gone.** Mirror from the published chart's copy, which also lists the sandbox images its appVersion runs.
 * **Each scheduled job has a `description` in `values.yaml`.** No action.
+* **`tests.selfCheck.timeoutSeconds` defaults to 330 (was 240)**, to cover two cold sandbox starts. Raise a lower override; keep `helm test --timeout 10m`.
+* **The `prePull` DaemonSet now selects the nodes its RuntimeClass schedules onto** (a chart-created class's `runtimeClass.scheduling`, or the platform label for the `isolated-sandbox`, `gvisor`, and `kata` presets), so its pods no longer sit Pending on other nodes and block `helm --wait`. A `custom` class the chart does not create needs `sandbox.kubernetes.nodeSelector`. On VM runtimes each pre-pull pod occupies one sandbox slot per node.
+* **Both `helm test` pods carry `karpenter.sh/do-not-disrupt: "true"`**, as sandbox pods now do, so Karpenter and EKS Auto Mode consolidation does not evict them mid-run. No action.
 
 ## Upgrading to 1.21.0
 

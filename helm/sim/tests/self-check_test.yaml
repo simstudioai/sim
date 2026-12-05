@@ -214,3 +214,12 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  - it: waits longer for the self-check than the app's 270s sandbox budget
+    template: tests/test-self-check.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - matchRegex:
+          path: spec.containers[0].command[2]
+          pattern: "--max-time 330 "

@@ -1140,6 +1140,50 @@ Kubernetes sandbox provider: the handler of a chart-created RuntimeClass.
 {{- end }}
 
 {{/*
+Kubernetes sandbox provider: node selection for the pre-pull DaemonSet. A RuntimeClass's
+scheduling is merged into each pod at admission, after the DaemonSet controller has already
+placed one pod per node it selects, so a pod on a node the class excludes stays Pending (and
+blocks helm --wait). The DaemonSet therefore selects the class's nodes itself: a chart-created
+class's runtimeClass.scheduling, or the label the platform's class selects (AKS documents
+kubernetes.azure.com/kata-vm-isolation, GKE Sandbox labels and taints its nodes
+sandbox.gke.io/runtime=gvisor, and EKS Auto Mode labels Nitro Sandbox nodes
+eks.amazonaws.com/nitro-sandbox). sandbox.kubernetes.nodeSelector wins on a shared key, and its
+tolerations are added. A custom class the chart does not create has no known selector, so
+nodeSelector is required.
+*/}}
+{{- define "sim.sandbox.prePullScheduling" -}}
+{{- $sbx := .Values.sandbox.kubernetes -}}
+{{- $rc := $sbx.runtimeClass -}}
+{{- $preset := toString $rc.preset -}}
+{{- $selector := dict -}}
+{{- $tolerations := list -}}
+{{- if $rc.create -}}
+{{- $scheduling := default (dict) $rc.scheduling -}}
+{{- $selector = deepCopy (default (dict) $scheduling.nodeSelector) -}}
+{{- $tolerations = default (list) $scheduling.tolerations -}}
+{{- else if eq $preset "isolated-sandbox" -}}
+{{- $selector = dict "eks.amazonaws.com/nitro-sandbox" "true" -}}
+{{- else if eq $preset "gvisor" -}}
+{{- $selector = dict "sandbox.gke.io/runtime" "gvisor" -}}
+{{- $tolerations = list (dict "key" "sandbox.gke.io/runtime" "operator" "Equal" "value" "gvisor" "effect" "NoSchedule") -}}
+{{- else if eq $preset "kata" -}}
+{{- $selector = dict "kubernetes.azure.com/kata-vm-isolation" "true" -}}
+{{- else if and (include "sim.sandbox.runtimeClassName" .) (not $sbx.nodeSelector) -}}
+{{- fail "sandbox.kubernetes.prePull needs sandbox.kubernetes.nodeSelector with a RuntimeClass the chart neither creates nor knows: set it to the nodes the RuntimeClass schedules onto (kubectl get runtimeclass <name> -o jsonpath='{.scheduling}'), or the pre-pull pods on other nodes stay Pending" -}}
+{{- end -}}
+{{- $selector = mergeOverwrite $selector (default (dict) $sbx.nodeSelector) -}}
+{{- $tolerations = concat $tolerations (default (list) $sbx.tolerations) -}}
+{{- with $selector }}
+nodeSelector:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with $tolerations }}
+tolerations:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+
+{{/*
 Kubernetes sandbox provider: one sandbox image reference, or empty when neither
 tag nor digest is set (the app then uses the image built for its release, from
 the registry sim.sandbox.defaultImageRegistry names).

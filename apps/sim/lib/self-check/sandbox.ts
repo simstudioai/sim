@@ -1,14 +1,16 @@
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { networkInterfaces } from 'node:os'
+import { createLogger } from '@sim/logger'
 import { SANDBOX_AGENT_PORT } from '@sim/sandbox-agent-protocol'
 import { env, envNumber } from '@/lib/core/config/env'
 import { getSelectedSandboxProviderId } from '@/lib/core/config/env-capabilities.server'
 import { CodeLanguage } from '@/lib/execution/languages'
-import { executeInSandbox } from '@/lib/execution/remote-sandbox'
+import { SIM_RESULT_PREFIX } from '@/lib/execution/remote-sandbox'
 import { findSandboxCapacityError } from '@/lib/execution/remote-sandbox/capacity-error'
 import { confinementProbe } from '@/lib/execution/remote-sandbox/kubernetes/confinement-probe'
 import { readKubernetesSandboxSettings } from '@/lib/execution/remote-sandbox/kubernetes/settings'
+import { MAX_SANDBOX_PROCESS_OUTPUT_BYTES } from '@/lib/execution/remote-sandbox/output-limits'
 import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
 import type { SandboxHandle } from '@/lib/execution/remote-sandbox/types'
 import {
@@ -21,10 +23,15 @@ import { type CheckOutcome, failedWith, untilAborted } from '@/lib/self-check/ou
 import { dataStoreEndpoints } from '@/lib/self-check/targets'
 import type { SelfCheckName, SelfCheckResult } from '@/lib/self-check/types'
 
-/** Two sandbox starts and one probe, inside the route's `maxDuration`. */
-const SANDBOX_BUDGET_MS = 150_000
-/** Outlives the budget, so the pod deadline reaps the neighbor even if its delete is lost. */
-const NEIGHBOR_LIFETIME_MS = 4 * 60_000
+const logger = createLogger('SelfCheck')
+
+/**
+ * Two concurrent sandbox starts and one probe, inside the route's `maxDuration`. A cold start on a
+ * microVM runtime can take about two minutes (a new node, the image pull, the VM load).
+ */
+const SANDBOX_BUDGET_MS = 270_000
+/** Outlives the budget, so the pod deadline reaps both sandboxes even if a delete is lost. */
+const SANDBOX_LIFETIME_MS = 6 * 60_000
 const DEFAULT_APP_PORT = 3000
 /** The cluster's API Service name, probed as an API target and resolved as the positive control. */
 const CLUSTER_API_NAME = 'kubernetes.default.svc'
@@ -88,37 +95,30 @@ async function dataStoreTargets(): Promise<{
   return { targets, unresolved }
 }
 
-/**
- * Starts a sibling sandbox and takes its pod address. Its create returns only once the app has
- * reached its agent, which is the positive control: the agent listens and an allowed peer gets
- * through, so a probe that cannot connect was refused by policy.
- */
-async function startNeighbor(
-  signal: AbortSignal
-): Promise<{ handle: SandboxHandle; address: string }> {
+/** Starts a code sandbox; one whose create lands after the deadline is killed when it does. */
+async function startSandbox(signal: AbortSignal): Promise<SandboxHandle> {
   const creating = resolveProvider().create('code', {
     language: CodeLanguage.Python,
-    lifetimeMs: NEIGHBOR_LIFETIME_MS,
+    lifetimeMs: SANDBOX_LIFETIME_MS,
   })
-  let handle: SandboxHandle
   try {
-    handle = await untilAborted(creating, signal)
+    return await untilAborted(creating, signal)
   } catch (error) {
-    // A create still running at the deadline leaves a pod behind once it lands.
     creating.then(
       (late) => late.kill().catch(() => {}),
       () => {}
     )
     throw error
   }
-  const address = handle.podAddress
-  if (!address || isIP(address) === 0) {
-    await handle.kill().catch(() => {})
-    throw Object.assign(new Error('Neighbor sandbox has no pod address'), {
-      name: 'NeighborAddressError',
-    })
-  }
-  return { handle, address }
+}
+
+/** The JSON the probe prints after the result marker, or null when it printed none. */
+function probeFacts(output: string): unknown {
+  const marker = output
+    .split('\n')
+    .reverse()
+    .find((line) => line.startsWith(SIM_RESULT_PREFIX))
+  return marker ? JSON.parse(marker.slice(SIM_RESULT_PREFIX.length)) : null
 }
 
 function result(name: SelfCheckName, outcome: CheckOutcome, durationMs = 0): SelfCheckResult {
@@ -162,25 +162,35 @@ export async function checkSandbox(): Promise<SelfCheckResult[]> {
   }
 
   const signal = AbortSignal.timeout(SANDBOX_BUDGET_MS)
-  let neighbor: { handle: SandboxHandle; address: string }
+  // Started together: on a cold cluster each start can wait minutes for a node. The neighbor's
+  // create returns only once the app has reached its agent, which is the positive control: the
+  // agent listens and an allowed peer gets through, so a probe that cannot connect was refused.
+  const [neighbor, prober] = await Promise.allSettled([startSandbox(signal), startSandbox(signal)])
+  const started = [neighbor, prober].flatMap((start) =>
+    start.status === 'fulfilled' ? [start.value] : []
+  )
   try {
-    neighbor = await startNeighbor(signal)
-  } catch (error) {
-    return failedToRun(failure(error), elapsed())
-  }
-
-  try {
-    return await probe(namespace, neighbor.address, signal, elapsed)
+    if (neighbor.status === 'rejected') return failedToRun(failure(neighbor.reason), elapsed())
+    if (prober.status === 'rejected') return failedToRun(failure(prober.reason), elapsed())
+    const address = neighbor.value.podAddress
+    if (!address || isIP(address) === 0) {
+      const error = Object.assign(new Error('Neighbor sandbox has no pod address'), {
+        name: 'NeighborAddressError',
+      })
+      return failedToRun(failure(error), elapsed())
+    }
+    return await probe(namespace, address, prober.value, signal, elapsed)
   } catch (error) {
     return failedToRun(failure(error), elapsed())
   } finally {
-    await neighbor.handle.kill().catch(() => {})
+    await Promise.all(started.map((handle) => handle.kill().catch(() => {})))
   }
 }
 
 async function probe(
   namespace: string,
   neighborAddress: string,
+  sandbox: SandboxHandle,
   signal: AbortSignal,
   elapsed: () => number
 ): Promise<SelfCheckResult[]> {
@@ -196,19 +206,26 @@ async function probe(
   const servicePort = Number(process.env.KUBERNETES_SERVICE_PORT) || 443
   if (serviceHost && isIP(serviceHost)) apiTargets.push([serviceHost, servicePort])
 
-  const execution = await executeInSandbox({
-    code: confinementProbe({
-      apiTargets,
-      deniedTargets: [...lateral.map(({ target }) => target), neighborTarget],
-      allowedTargets: [],
-      resolveNames: [...RESOLVE_NAMES],
-      namespace,
-    }),
-    language: CodeLanguage.Python,
-    timeoutMs: Math.max(1, SANDBOX_BUDGET_MS - elapsed()),
-    signal,
+  const code = confinementProbe({
+    apiTargets,
+    deniedTargets: [...lateral.map(({ target }) => target), neighborTarget],
+    allowedTargets: [],
+    resolveNames: [...RESOLVE_NAMES],
+    namespace,
   })
-  if (execution.error) {
+  const execution = await untilAborted(
+    sandbox.runCode(code, {
+      timeoutMs: Math.max(1, SANDBOX_BUDGET_MS - elapsed()),
+      maxOutputBytes: MAX_SANDBOX_PROCESS_OUTPUT_BYTES,
+      signal,
+    }),
+    signal
+  )
+  if (execution.error || execution.timedOut) {
+    logger.error('Self-check probe did not finish', {
+      error: execution.error?.name,
+      timedOut: Boolean(execution.timedOut),
+    })
     return failedToRun({ status: 'fail', detail: 'the probe exited with an error' }, elapsed())
   }
 
@@ -219,7 +236,7 @@ async function probe(
     unresolved: dataStores.unresolved,
     resolveNames: RESOLVE_NAMES,
   }
-  const judged = judgeProbeResult(execution.result, plan)
+  const judged = judgeProbeResult(probeFacts([execution.text, execution.stdout].join('\n')), plan)
   if (!judged.outcomes) return failedToRun(judged.execution, elapsed())
   const { outcomes } = judged
   return [

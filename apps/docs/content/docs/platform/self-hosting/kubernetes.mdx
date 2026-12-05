@@ -14,6 +14,22 @@ The Helm chart deploys the app, realtime, migrations (as an init container on th
 - An ingress controller and a TLS certificate for public access.
 - `metrics-server` for autoscaling, and the External Secrets Operator if you use it.
 
+EKS Auto Mode has no default StorageClass, so the bundled PostgreSQL's volume stays Pending. Create one with Auto Mode's EBS provisioner (the name `gp3` is the one `values-aws.yaml` selects), or set `postgresql.persistence.storageClass` to a class you have:
+
+```yaml
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: ebs.csi.eks.amazonaws.com
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  type: gp3
+  encrypted: "true"
+```
+
 ## 1. Pin the chart
 
 Each chart version installs one Sim release, its `appVersion`. Resolve the newest chart once and reuse the version for every later command:
