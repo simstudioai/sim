@@ -322,6 +322,7 @@ describe('closeElapsedBillingPeriod', () => {
 
   it('applies organization credits before invoicing and skips Stripe when covered', async () => {
     queueOrgCloseReads({ orgRow: { creditBalance: '100' } })
+    queueTableRows(schemaMock.organization, [{ balance: '100' }])
 
     const result = await closeElapsedBillingPeriod(subRow())
 

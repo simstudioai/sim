@@ -18,6 +18,7 @@ import {
   COPILOT_USAGE_SOURCES,
   getStampedPeriodRangeUsageCostByUser,
 } from '@/lib/billing/core/usage-log'
+import { debitOrganizationCredits } from '@/lib/billing/credits/attribution'
 import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
 import {
@@ -627,12 +628,7 @@ export async function closeElapsedBillingPeriod(
           if (creditBalance > 0) {
             creditsApplied = Math.min(creditBalance, remaining)
             if (orgScoped) {
-              await tx
-                .update(organization)
-                .set({
-                  creditBalance: sql`GREATEST(0, ${organization.creditBalance} - ${creditsApplied})`,
-                })
-                .where(eq(organization.id, sub.referenceId))
+              await debitOrganizationCredits(tx, sub.referenceId, creditsApplied, 'cycle_close')
             } else {
               await tx
                 .update(userStats)
