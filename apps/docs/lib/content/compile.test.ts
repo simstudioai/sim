@@ -9,6 +9,9 @@ import type { DocsPage } from '@/lib/content/types'
 import { getIntegrationSeo } from '@/lib/integrations/seo'
 import { pageSearchChunks } from '@/lib/search/chunks'
 
+/** The first compile loads MDX and builds the whole catalog, which exceeds the default 5s on a busy runner. */
+const COMPILE_TIMEOUT_MS = 30_000
+
 async function compilePage(url: string, body: string, integration?: DocsPage['integration']) {
   const faqs = getIntegrationSeo({ url, integration })?.faqs ?? []
   const result = await compileDocument(`${url.slice(1)}.mdx`, body, '', faqs)
@@ -39,7 +42,7 @@ Reconnect a revoked connection.
 <IntegrationCatalog />
 `
 
-describe('integrations index catalog', () => {
+describe('integrations index catalog', { timeout: COMPILE_TIMEOUT_MS }, () => {
   it('is in the headings, the Markdown copy and the link checks', async () => {
     const { result } = await compilePage('/integrations', INDEX_BODY)
 
@@ -62,7 +65,7 @@ describe('integrations index catalog', () => {
   })
 })
 
-describe('integration page FAQ', () => {
+describe('integration page FAQ', { timeout: COMPILE_TIMEOUT_MS }, () => {
   it('reaches the Markdown copy and search as its own section', async () => {
     const { result, page } = await compilePage('/integrations/slack', 'Send Slack messages.\n', {
       type: 'slack_v2',
