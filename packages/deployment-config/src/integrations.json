@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02",
+  "updatedAt": "2026-12-04",
   "integrations": [
     {
       "type": "onepassword",
@@ -13571,6 +13571,10 @@
           "description": "Update an existing contact in HubSpot by ID or email"
         },
         {
+          "name": "Upsert Contacts",
+          "description": "Create or update up to 100 contacts in HubSpot in one request, matched by email or a custom unique property"
+        },
+        {
           "name": "Search Contacts",
           "description": "Search for contacts in HubSpot using filters, sorting, and queries"
         },
@@ -13759,7 +13763,7 @@
           "description": "Retrieve all users from HubSpot account"
         }
       ],
-      "operationCount": 50,
+      "operationCount": 51,
       "triggers": [
         {
           "id": "hubspot_poller",
@@ -13773,7 +13777,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["marketing", "sales-engagement", "customer-support"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-04"
     },
     {
       "type": "huggingface_v2",

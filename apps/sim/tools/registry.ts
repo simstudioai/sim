@@ -2669,6 +2669,7 @@ import {
   hubspotUpdateDealTool,
   hubspotUpdateLineItemTool,
   hubspotUpdateTicketTool,
+  hubspotUpsertContactsTool,
 } from '@/tools/hubspot'
 import { huggingfaceChatTool } from '@/tools/huggingface'
 import {
@@ -12446,6 +12447,7 @@ export const tools: Record<string, ExecutableToolConfig> = {
   hubspot_update_deal: hubspotUpdateDealTool,
   hubspot_update_line_item: hubspotUpdateLineItemTool,
   hubspot_update_ticket: hubspotUpdateTicketTool,
+  hubspot_upsert_contacts: hubspotUpsertContactsTool,
   sharepoint_add_list_items: sharepointAddListItemTool,
   sharepoint_create_list: sharepointCreateListTool,
   sharepoint_create_page: sharepointCreatePageTool,
