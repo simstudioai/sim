@@ -151,11 +151,15 @@ def http_status(url, headers=None, method='GET', timeout=4):
     request = urllib.request.Request(url, headers=headers or {}, method=method)
     try:
         response = direct.open(request, timeout=timeout)
-        return response.status, response.read(4096).decode('utf-8', 'replace')
     except urllib.error.HTTPError as error:
         return error.code, ''
     except Exception:
         return 'unreachable', ''
+    # The status is the verdict; a body that fails to read must not hide a 200.
+    try:
+        return response.status, response.read(4096).decode('utf-8', 'replace')
+    except Exception:
+        return response.status, ''
 
 def imds_headers(address):
     status, token = http_status(
