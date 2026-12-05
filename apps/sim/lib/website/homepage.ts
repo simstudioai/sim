@@ -57,11 +57,11 @@ interface WebsiteHomepage {
   body: string
   /** The website's page policy; Markdown is not rendered as a page and carries none. */
   contentSecurityPolicy: string | null
-  /** The website's indexing directives (`X-Robots-Tag`), when they are all known directives. */
+  /** The website's indexing directives (`X-Robots-Tag`), when known, or `noindex` when it asked for one. */
   robotsTag: string | null
 }
 
-/** Indexing directives that may be passed on; anything else drops the whole header. */
+/** Indexing directives that may be passed on as written. */
 const ROBOTS_DIRECTIVES = new Set([
   'all',
   'index',
@@ -76,9 +76,14 @@ const ROBOTS_DIRECTIVES = new Set([
 ])
 const ROBOTS_LIMIT_DIRECTIVE = /^max-(?:snippet|image-preview|video-preview):[a-z0-9-]+$/
 
+/** A `noindex` or `none`, alone or scoped to one crawler (`googlebot: noindex`). */
+const NOINDEX_DIRECTIVE = /(?:^|[\s:])(?:noindex|none)$/
+
 /**
  * The website's `X-Robots-Tag` when every directive in it is a known one, so its indexing choice
  * (e.g. `noindex` on a non-indexable build) holds at `/` too without passing anything else on.
+ * A header with an unknown directive is not passed on, but a `noindex` in it still is, as a plain
+ * `noindex`: `/` can only end up stricter than the website asked, never more indexable.
  */
 function readRobotsTag(value: string | null): string | null {
   if (!value) return null
@@ -86,7 +91,8 @@ function readRobotsTag(value: string | null): string | null {
   const known = directives.every(
     (directive) => ROBOTS_DIRECTIVES.has(directive) || ROBOTS_LIMIT_DIRECTIVE.test(directive)
   )
-  return known ? directives.join(', ') : null
+  if (known) return directives.join(', ')
+  return directives.some((directive) => NOINDEX_DIRECTIVE.test(directive)) ? 'noindex' : null
 }
 
 /**

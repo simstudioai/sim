@@ -92,11 +92,13 @@ describe('fetchWebsiteHomepage', () => {
     ['noindex', 'noindex'],
     ['noindex, nofollow', 'noindex, nofollow'],
     ['NoIndex,max-snippet:-1', 'noindex, max-snippet:-1'],
-    ['noindex, unavailable_after: 2027-01-01', null],
-    ['googlebot: noindex', null],
+    ['noindex, unavailable_after: 2027-01-01', 'noindex'],
+    ['googlebot: noindex', 'noindex'],
+    ['googlebot: none', 'noindex'],
+    ['index, unavailable_after: 2027-01-01', null],
     ['noindex\nSet-Cookie: x=1', null],
   ])(
-    'passes on the website indexing directives only when all are known: %j',
+    'passes on the website indexing directives when all are known, and a noindex in any case: %j',
     async (tag, expected) => {
       const upstream = await startUpstream((response) => {
         response.writeHead(200, {
