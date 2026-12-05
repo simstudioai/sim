@@ -3,6 +3,7 @@ import { assertNoCustomModelSettings, parseCustomModelId } from '@/lib/media/cus
 import { HIGGSFIELD_API_BASE } from '@/lib/media/higgsfield'
 import {
   getImageModel,
+  getImageModelVariant,
   imageModelDefaults,
   imageModels,
   imageOptionFields,
@@ -44,6 +45,11 @@ function resolveImageModel(input: ImageGenerationInput): ImageModel {
     throw new Error(`${input.model} is a ${ownerLabel} model. Select ${ownerLabel} as the provider`)
   }
   const customId = parseCustomModelId(input.model, IMAGE_PROVIDER_LABELS[provider])
+  if (input.referenceImages?.length) {
+    throw new Error(
+      `Reference images need a listed model: ${customId} is not one, so it takes the prompt only`
+    )
+  }
   if (provider === 'falai') {
     if (!customId.includes('/')) throw retiredError
     if (input.useHostedCostTracking)
@@ -66,9 +72,41 @@ function resolveImageModel(input: ImageGenerationInput): ImageModel {
   }
 }
 
-/** Builds only supported settings for the selected image model before a paid request is sent. */
-export function buildImageGenerationRequest(input: ImageGenerationInput) {
+/** The model as this request calls it: with reference images, its image-input variant. */
+function resolveRequestModel(input: ImageGenerationInput): ImageModel {
   const model = resolveImageModel(input)
+  const referenceCount = input.referenceImages?.length ?? 0
+  if (referenceCount === 0) return model
+  const variant = getImageModelVariant(model, true)
+  if (!variant?.image) throw new Error(`${model.label} does not accept reference images`)
+  const { maxImages } = variant.image
+  if (referenceCount > maxImages) {
+    throw new Error(
+      `${model.label} accepts at most ${maxImages} reference image${maxImages === 1 ? '' : 's'}`
+    )
+  }
+  return variant
+}
+
+/** A reference image's bytes, base64 encoded, with the MIME type read from those bytes. */
+export interface ReferenceImageData {
+  mimeType: string
+  base64: string
+}
+
+/**
+ * Builds only supported settings for the selected image model before a paid request is sent.
+ * Without `referenceImages` it still checks that the model takes the input's reference images,
+ * so a request can be rejected before any file is read.
+ */
+export function buildImageGenerationRequest(
+  input: ImageGenerationInput,
+  referenceImages: readonly ReferenceImageData[] = []
+) {
+  const model = resolveRequestModel(input)
+  if (referenceImages.length > 0 && referenceImages.length !== input.referenceImages?.length) {
+    throw new Error('Reference image data does not match the requested reference images')
+  }
   if (input.numImages !== undefined && input.numImages !== 1) {
     throw new Error('Image generation returns one image per tool execution; numImages must be 1')
   }
@@ -107,15 +145,23 @@ export function buildImageGenerationRequest(input: ImageGenerationInput) {
     settings.seed = input.seed
   }
 
+  const dataUris = referenceImages.map(
+    ({ mimeType, base64 }) => `data:${mimeType};base64,${base64}`
+  )
   let endpoint: string
   let body: Record<string, unknown>
   if (model.provider === 'openai') {
-    endpoint = 'https://api.openai.com/v1/images/generations'
+    const edits = Boolean(input.referenceImages?.length)
+    endpoint = `https://api.openai.com/v1/images/${edits ? 'edits' : 'generations'}`
     body = { model: model.id, prompt: input.prompt, ...settings }
+    if (dataUris.length) body.images = dataUris.map((imageUrl) => ({ image_url: imageUrl }))
   } else if (model.provider === 'gemini') {
     endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model.id}:generateContent`
+    const imageParts = referenceImages.map(({ mimeType, base64 }) => ({
+      inlineData: { mimeType, data: base64 },
+    }))
     body = {
-      contents: [{ parts: [{ text: input.prompt }] }],
+      contents: [{ parts: [{ text: input.prompt }, ...imageParts] }],
       generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: settings },
     }
   } else if (model.provider === 'higgsfield') {
@@ -123,7 +169,21 @@ export function buildImageGenerationRequest(input: ImageGenerationInput) {
     body = { prompt: input.prompt, ...settings }
   } else {
     endpoint = `https://queue.fal.run/${model.endpoint}`
-    body = { prompt: input.prompt, ...settings }
+    body = { prompt: input.prompt, ...settings, ...falReferenceFields(model, dataUris) }
   }
   return { model, endpoint, body }
+}
+
+/**
+ * Places reference images in a fal endpoint's fields: a `*_urls` field takes a list, any other
+ * takes the first image, with the rest in `referenceField` when the endpoint has one.
+ */
+function falReferenceFields(model: ImageModel, dataUris: string[]): Record<string, unknown> {
+  const { imageField, referenceField } = model.image ?? {}
+  if (!imageField || dataUris.length === 0) return {}
+  if (imageField.endsWith('_urls')) return { [imageField]: dataUris }
+  const [first, ...rest] = dataUris
+  return referenceField && rest.length > 0
+    ? { [imageField]: first, [referenceField]: rest }
+    : { [imageField]: first }
 }

@@ -41,3 +41,120 @@ describe('image generation request', () => {
     )
   })
 })
+
+const PNG = { mimeType: 'image/png', base64: 'cG5n' }
+const JPEG = { mimeType: 'image/jpeg', base64: 'anBlZw==' }
+
+function referenceFiles(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    name: `reference-${index}.png`,
+    size: 3,
+    type: 'image/png',
+    key: `execution/workspace/reference-${index}.png`,
+  }))
+}
+
+function buildWithReferences(
+  input: Record<string, unknown>,
+  images: { mimeType: string; base64: string }[]
+) {
+  return buildImageGenerationRequest(
+    imageGenerationInputSchema.parse({
+      apiKey: 'key',
+      prompt: 'draw a lighthouse',
+      referenceImages: referenceFiles(images.length),
+      ...input,
+    }),
+    images
+  )
+}
+
+describe('image generation request with reference images', () => {
+  it.each([
+    {
+      name: 'a model without image input',
+      input: { provider: 'higgsfield', model: 'higgsfield-ai/soul/standard' },
+      count: 1,
+      error: /SOUL does not accept reference images/,
+    },
+    {
+      name: 'more images than a Gemini model takes',
+      input: { provider: 'gemini', model: 'gemini-2.5-flash-image' },
+      count: 4,
+      error: /accepts at most 3 reference images/,
+    },
+    {
+      name: 'a second image for a fal endpoint that takes one',
+      input: { provider: 'falai', model: 'fal-ai/flux/dev' },
+      count: 2,
+      error: /accepts at most 1 reference image$/,
+    },
+    {
+      name: 'a typed model, which sends the prompt only',
+      input: { provider: 'openai', model: 'typed-model' },
+      count: 1,
+      error: /need a listed model/,
+    },
+  ])('rejects $name before any file is read', ({ input, count, error }) => {
+    expect(() =>
+      buildImageGenerationRequest(
+        imageGenerationInputSchema.parse({
+          apiKey: 'key',
+          prompt: 'draw a lighthouse',
+          referenceImages: referenceFiles(count),
+          ...input,
+        })
+      )
+    ).toThrow(error)
+  })
+
+  it('sends OpenAI references to image edits as data URLs, keeping the settings', () => {
+    const request = buildWithReferences(
+      { provider: 'openai', model: 'gpt-image-2', quality: 'high' },
+      [PNG, JPEG]
+    )
+
+    expect(request.endpoint).toBe('https://api.openai.com/v1/images/edits')
+    expect(request.body).toEqual({
+      model: 'gpt-image-2',
+      prompt: 'draw a lighthouse',
+      n: 1,
+      size: 'auto',
+      quality: 'high',
+      images: [
+        { image_url: 'data:image/png;base64,cG5n' },
+        { image_url: 'data:image/jpeg;base64,anBlZw==' },
+      ],
+    })
+  })
+
+  it('sends Gemini references as inline parts after the prompt', () => {
+    const request = buildWithReferences({ provider: 'gemini', model: 'gemini-3.1-flash-image' }, [
+      PNG,
+      JPEG,
+    ])
+
+    expect(request.body.contents).toEqual([
+      {
+        parts: [
+          { text: 'draw a lighthouse' },
+          { inlineData: { mimeType: 'image/png', data: 'cG5n' } },
+          { inlineData: { mimeType: 'image/jpeg', data: 'anBlZw==' } },
+        ],
+      },
+    ])
+  })
+
+  it('sends the first image to edit and the rest as references to a fal edit endpoint', () => {
+    const request = buildWithReferences(
+      { provider: 'falai', model: 'luma/agent/uni-1/v1/text-to-image' },
+      [PNG, JPEG, PNG]
+    )
+
+    expect(request.endpoint).toBe('https://queue.fal.run/luma/agent/uni-1/v1/edit')
+    expect(request.body).toMatchObject({
+      image_url: 'data:image/png;base64,cG5n',
+      reference_image_urls: ['data:image/jpeg;base64,anBlZw==', 'data:image/png;base64,cG5n'],
+    })
+  })
+})

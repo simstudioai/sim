@@ -37,6 +37,7 @@ export const executeImageTool: InternalToolOperationHandler = async (request) =>
   }
 
   return executeImageGeneration(parsed.data, {
+    headers: request.headers,
     userId: request.context.userId,
     workspaceId: request.context.workspaceId,
     workflowId: request.context.workflowId,
