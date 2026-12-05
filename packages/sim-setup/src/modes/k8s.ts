@@ -298,13 +298,16 @@ interface ReleaseValues {
 /**
  * `--set` flags pinning the app, realtime, and migrations images. A checkout's chart carries a
  * deliberately stale appVersion, so without them the release would run old images; a tag
- * the existing release already pins is kept.
+ * the existing release already pins is kept. `latest` is pulled on every start, or nodes would
+ * keep the image they cached and never see a newer build.
  */
 function imageTagArgs(values: ReleaseValues | null): string[] {
-  return (['app', 'realtime', 'migrations'] as const).flatMap((component) => [
-    '--set',
-    `${component}.image.tag=${values?.[component]?.image?.tag || 'latest'}`,
-  ])
+  return (['app', 'realtime', 'migrations'] as const).flatMap((component) => {
+    const pinned = values?.[component]?.image?.tag
+    const tag = pinned && pinned !== 'latest' ? pinned : 'latest'
+    const args = ['--set', `${component}.image.tag=${tag}`]
+    return tag === 'latest' ? [...args, '--set', `${component}.image.pullPolicy=Always`] : args
+  })
 }
 
 function existingReleaseValues(context: string): ReleaseValues | null {

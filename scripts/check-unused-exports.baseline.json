@@ -5738,7 +5738,6 @@
   "packages/sim-setup/src/lifecycle.ts#LIFECYCLE_COMMANDS",
   "packages/sim-setup/src/lifecycle.ts#getComposeUpdateMode",
   "packages/sim-setup/src/lifecycle.ts#isLifecycleCommand",
-  "packages/sim-setup/src/lifecycle.ts#refreshComposeFileForUpdate",
   "packages/sim-setup/src/setup-status.ts#SetupStatusSource",
   "packages/sim-setup/src/twins.ts#getConfiguredMailProvider",
   "packages/sim-setup/src/wizard.ts#WizardMode",
