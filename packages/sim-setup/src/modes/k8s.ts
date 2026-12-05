@@ -299,19 +299,22 @@ interface ReleaseValues {
  * `--set` flags pinning the app, realtime, and migrations images. A checkout's chart carries a
  * deliberately stale appVersion, so without them the release would run old images. A digest or
  * tag the existing release already pins is kept (a digest overrides any tag in the chart).
- * `latest` is pulled on every start, or nodes would keep the image they cached and never see a
- * newer build.
+ * An unpinned realtime or migrations image follows the app's pinned tag, so the three stay on one
+ * release. `latest` is pulled on every start, or nodes would keep the image they cached and never
+ * see a newer build. Tags go through `--set-string` so a numeric-looking tag stays a string.
  */
 export function imageTagArgs(values: ReleaseValues | null): string[] {
+  const appTag = values?.app?.image?.tag
+  const releaseTag = appTag && appTag !== 'latest' ? appTag : 'latest'
   return (['app', 'realtime', 'migrations'] as const).flatMap((component) => {
     const image = values?.[component]?.image
     if (image?.digest) {
-      const args = ['--set', `${component}.image.digest=${image.digest}`]
-      return image.tag ? [...args, '--set', `${component}.image.tag=${image.tag}`] : args
+      const args = ['--set-string', `${component}.image.digest=${image.digest}`]
+      return image.tag ? [...args, '--set-string', `${component}.image.tag=${image.tag}`] : args
     }
     const pinned = image?.tag
-    const tag = pinned && pinned !== 'latest' ? pinned : 'latest'
-    const args = ['--set', `${component}.image.tag=${tag}`]
+    const tag = pinned && pinned !== 'latest' ? pinned : releaseTag
+    const args = ['--set-string', `${component}.image.tag=${tag}`]
     return tag === 'latest' ? [...args, '--set', `${component}.image.pullPolicy=Always`] : args
   })
 }
