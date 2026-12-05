@@ -1201,7 +1201,7 @@ tests:
           path: spec.template.spec.automountServiceAccountToken
           value: false
 
-  - it: schedules pre-pull pods only where a chart-created RuntimeClass schedules, with the operator's selector winning
+  - it: schedules pre-pull pods only where a chart-created RuntimeClass schedules, adding the operator's keys
     template: daemonset-sandbox-prepull.yaml
     set:
       <<: *enabled
@@ -1209,10 +1209,11 @@ tests:
       sandbox.kubernetes.images.function.tag: abc123
       sandbox.kubernetes.runtimeClass.create: true
       sandbox.kubernetes.runtimeClass.scheduling:
-        nodeSelector: { runtime: gvisor, pool: default }
+        nodeSelector: { runtime: gvisor }
         tolerations:
           - { key: runtime, operator: Exists, effect: NoSchedule }
       sandbox.kubernetes.nodeSelector:
+        runtime: gvisor
         pool: sandboxes
     asserts:
       - equal:
@@ -1261,6 +1262,46 @@ tests:
           path: spec.template.spec.tolerations
           value:
             - { key: sandbox.gke.io/runtime, operator: Equal, value: gvisor, effect: NoSchedule }
+
+  - it: refuses a node selector that contradicts the RuntimeClass's, which Kubernetes would reject
+    template: daemonset-sandbox-prepull.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.prePull.enabled: true
+      sandbox.kubernetes.images.function.tag: abc123
+      sandbox.kubernetes.runtimeClass.create: true
+      sandbox.kubernetes.runtimeClass.scheduling:
+        nodeSelector: { pool: gvisor-nodes }
+      sandbox.kubernetes.nodeSelector:
+        pool: sandboxes
+    asserts:
+      - failedTemplate:
+          errorPattern: "nodeSelector sets pool=sandboxes, but the sandbox RuntimeClass schedules onto pool=gvisor-nodes"
+
+  - it: refuses pre-pull on a preset whose RuntimeClass name is overridden without a node selector
+    template: daemonset-sandbox-prepull.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: kata
+      sandbox.kubernetes.runtimeClass.name: my-kata
+      sandbox.kubernetes.prePull.enabled: true
+      sandbox.kubernetes.images.function.tag: abc123
+    asserts:
+      - failedTemplate:
+          errorPattern: "prePull needs sandbox.kubernetes.nodeSelector with a RuntimeClass the chart neither creates nor knows"
+
+  - it: keeps the preset's node label when runtimeClass.name repeats the preset's own class name
+    template: daemonset-sandbox-prepull.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: kata
+      sandbox.kubernetes.runtimeClass.name: kata-vm-isolation
+      sandbox.kubernetes.prePull.enabled: true
+      sandbox.kubernetes.images.function.tag: abc123
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value: { kubernetes.azure.com/kata-vm-isolation: "true" }
 
   - it: refuses pre-pull on a custom RuntimeClass it does not create without a node selector
     template: daemonset-sandbox-prepull.yaml

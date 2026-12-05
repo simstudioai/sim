@@ -1147,9 +1147,10 @@ blocks helm --wait). The DaemonSet therefore selects the class's nodes itself: a
 class's runtimeClass.scheduling, or the label the platform's class selects (AKS documents
 kubernetes.azure.com/kata-vm-isolation, GKE Sandbox labels and taints its nodes
 sandbox.gke.io/runtime=gvisor, and EKS Auto Mode labels Nitro Sandbox nodes
-eks.amazonaws.com/nitro-sandbox). sandbox.kubernetes.nodeSelector wins on a shared key, and its
-tolerations are added. A custom class the chart does not create has no known selector, so
-nodeSelector is required.
+eks.amazonaws.com/nitro-sandbox). sandbox.kubernetes.nodeSelector adds keys, but may not give a
+shared key another value, since Kubernetes rejects a pod whose nodeSelector conflicts with its
+RuntimeClass's; its tolerations are added. A custom class the chart does not create, or a preset
+whose class name is overridden, has no known selector, so nodeSelector is required.
 */}}
 {{- define "sim.sandbox.prePullScheduling" -}}
 {{- $sbx := .Values.sandbox.kubernetes -}}
@@ -1157,21 +1158,28 @@ nodeSelector is required.
 {{- $preset := toString $rc.preset -}}
 {{- $selector := dict -}}
 {{- $tolerations := list -}}
+{{- $presetNames := dict "isolated-sandbox" "isolated-sandbox" "gvisor" "gvisor" "kata" "kata-vm-isolation" -}}
+{{- $knownPreset := and (hasKey $presetNames $preset) (or (not $rc.name) (eq (toString $rc.name) (get $presetNames $preset))) -}}
 {{- if $rc.create -}}
 {{- $scheduling := default (dict) $rc.scheduling -}}
 {{- $selector = deepCopy (default (dict) $scheduling.nodeSelector) -}}
 {{- $tolerations = default (list) $scheduling.tolerations -}}
-{{- else if eq $preset "isolated-sandbox" -}}
+{{- else if and $knownPreset (eq $preset "isolated-sandbox") -}}
 {{- $selector = dict "eks.amazonaws.com/nitro-sandbox" "true" -}}
-{{- else if eq $preset "gvisor" -}}
+{{- else if and $knownPreset (eq $preset "gvisor") -}}
 {{- $selector = dict "sandbox.gke.io/runtime" "gvisor" -}}
 {{- $tolerations = list (dict "key" "sandbox.gke.io/runtime" "operator" "Equal" "value" "gvisor" "effect" "NoSchedule") -}}
-{{- else if eq $preset "kata" -}}
+{{- else if and $knownPreset (eq $preset "kata") -}}
 {{- $selector = dict "kubernetes.azure.com/kata-vm-isolation" "true" -}}
 {{- else if and (include "sim.sandbox.runtimeClassName" .) (not $sbx.nodeSelector) -}}
 {{- fail "sandbox.kubernetes.prePull needs sandbox.kubernetes.nodeSelector with a RuntimeClass the chart neither creates nor knows: set it to the nodes the RuntimeClass schedules onto (kubectl get runtimeclass <name> -o jsonpath='{.scheduling}'), or the pre-pull pods on other nodes stay Pending" -}}
 {{- end -}}
-{{- $selector = mergeOverwrite $selector (default (dict) $sbx.nodeSelector) -}}
+{{- range $key, $value := default (dict) $sbx.nodeSelector -}}
+{{- if and (hasKey $selector $key) (ne (toString (get $selector $key)) (toString $value)) -}}
+{{- fail (printf "sandbox.kubernetes.nodeSelector sets %s=%s, but the sandbox RuntimeClass schedules onto %s=%s: Kubernetes rejects a pod whose nodeSelector conflicts with its RuntimeClass's. Drop the key or use the RuntimeClass's value." $key (toString $value) $key (toString (get $selector $key))) -}}
+{{- end -}}
+{{- $_ := set $selector $key $value -}}
+{{- end -}}
 {{- $tolerations = concat $tolerations (default (list) $sbx.tolerations) -}}
 {{- with $selector }}
 nodeSelector:

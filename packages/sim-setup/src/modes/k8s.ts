@@ -285,7 +285,7 @@ async function helmInstall(
 }
 
 interface ImageValues {
-  image?: { tag?: string }
+  image?: { tag?: string; digest?: string }
 }
 
 interface ReleaseValues {
@@ -297,13 +297,19 @@ interface ReleaseValues {
 
 /**
  * `--set` flags pinning the app, realtime, and migrations images. A checkout's chart carries a
- * deliberately stale appVersion, so without them the release would run old images; a tag
- * the existing release already pins is kept. `latest` is pulled on every start, or nodes would
- * keep the image they cached and never see a newer build.
+ * deliberately stale appVersion, so without them the release would run old images. A digest or
+ * tag the existing release already pins is kept (a digest overrides any tag in the chart).
+ * `latest` is pulled on every start, or nodes would keep the image they cached and never see a
+ * newer build.
  */
-function imageTagArgs(values: ReleaseValues | null): string[] {
+export function imageTagArgs(values: ReleaseValues | null): string[] {
   return (['app', 'realtime', 'migrations'] as const).flatMap((component) => {
-    const pinned = values?.[component]?.image?.tag
+    const image = values?.[component]?.image
+    if (image?.digest) {
+      const args = ['--set', `${component}.image.digest=${image.digest}`]
+      return image.tag ? [...args, '--set', `${component}.image.tag=${image.tag}`] : args
+    }
+    const pinned = image?.tag
     const tag = pinned && pinned !== 'latest' ? pinned : 'latest'
     const args = ['--set', `${component}.image.tag=${tag}`]
     return tag === 'latest' ? [...args, '--set', `${component}.image.pullPolicy=Always`] : args

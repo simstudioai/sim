@@ -346,7 +346,7 @@ Covers 1.22.0–1.22.3; 1.21.0 is the previous published chart.
 * **Air-gapped mirrors: `images.yaml` adds `pause` and the `copilot-sandbox-*` images, and `busybox` is gone.** Mirror from the published chart's copy, which also lists the sandbox images its appVersion runs.
 * **Each scheduled job has a `description` in `values.yaml`.** No action.
 * **`tests.selfCheck.timeoutSeconds` defaults to 330 (was 240)**, to cover two cold sandbox starts. Raise a lower override; keep `helm test --timeout 10m`.
-* **The `prePull` DaemonSet now selects the nodes its RuntimeClass schedules onto** (a chart-created class's `runtimeClass.scheduling`, or the platform label for the `isolated-sandbox`, `gvisor`, and `kata` presets), so its pods no longer sit Pending on other nodes and block `helm --wait`. A `custom` class the chart does not create needs `sandbox.kubernetes.nodeSelector`. On VM runtimes each pre-pull pod occupies one sandbox slot per node.
+* **The `prePull` DaemonSet now selects the nodes its RuntimeClass schedules onto** (a chart-created class's `runtimeClass.scheduling`, or the platform label for the `isolated-sandbox`, `gvisor`, and `kata` presets), so its pods no longer sit Pending on other nodes and block `helm --wait`. A `custom` class the chart does not create, or a preset with an overridden `runtimeClass.name`, needs `sandbox.kubernetes.nodeSelector`, and a `nodeSelector` key that conflicts with the RuntimeClass's is refused. On VM runtimes each pre-pull pod occupies one sandbox slot per node.
 * **Both `helm test` pods carry `karpenter.sh/do-not-disrupt: "true"`**, as sandbox pods now do, so Karpenter and EKS Auto Mode consolidation does not evict them mid-run. No action.
 
 ## Upgrading to 1.21.0

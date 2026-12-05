@@ -922,7 +922,7 @@
             "timeoutSeconds": {
               "type": "integer",
               "minimum": 30,
-              "description": "Self-check request timeout; keep it above the app's 270s sandbox budget (the check starts two sandbox pods)"
+              "description": "Self-check request timeout; should exceed the app's 270 s sandbox budget when sandbox.kubernetes.enabled"
             }
           }
         },

@@ -1421,7 +1421,8 @@ sandbox:
     # pulls where sandboxes do.
     # Pre-pull: a DaemonSet holding the Function image on every node the sandbox RuntimeClass
     # schedules onto (its chart-created scheduling, or the platform's label for a preset; a custom
-    # class needs nodeSelector). On a VM runtime each holder pod is a small VM that occupies one
+    # or renamed class needs nodeSelector, which may add keys but not contradict the class's).
+    # On a VM runtime each holder pod is a small VM that occupies one
     # sandbox slot on its node (EKS Nitro Sandboxes cap sandboxes per node).
     prePull:
       enabled: false
