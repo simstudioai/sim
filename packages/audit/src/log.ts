@@ -148,11 +148,15 @@ export async function insertDeferredAuditEntry(
  * operation is reported as recovered, while the primary-key conflict turns a
  * retry into an authoritative no-op instead of a duplicate audit row.
  */
-export async function recordAuditOnce(id: string, params: AuditLogParams): Promise<void> {
+export async function recordAuditOnce(
+  id: string,
+  params: AuditLogParams,
+  executor: Pick<typeof db, 'insert' | 'select'> = db
+): Promise<void> {
   if (!id.trim()) throw new Error('Idempotent audit ID must not be empty')
 
-  const actor = await resolveAuditActor(params)
-  await db
+  const actor = await resolveAuditActor(params, executor)
+  await executor
     .insert(auditLog)
     .values(buildAuditRow(params, actor, ambientSurface(), id))
     .onConflictDoNothing({ target: auditLog.id })
@@ -184,7 +188,10 @@ async function insertAuditLog(params: AuditLogParams): Promise<void> {
   await db.insert(auditLog).values(buildAuditRow(params, actor, ambientSurface()))
 }
 
-async function resolveAuditActor(params: AuditLogParams): Promise<{
+async function resolveAuditActor(
+  params: AuditLogParams,
+  executor: Pick<typeof db, 'select'> = db
+): Promise<{
   actorId: string | null
   actorName?: string | null
   actorEmail?: string | null
@@ -201,7 +208,7 @@ async function resolveAuditActor(params: AuditLogParams): Promise<{
 
   if (actorName === undefined && actorEmail === undefined && actorId) {
     try {
-      const [row] = await db
+      const [row] = await executor
         .select({ name: user.name, email: user.email })
         .from(user)
         .where(eq(user.id, actorId))

@@ -314,6 +314,7 @@ async function executeCopilotRun(params: {
   describeRefusal?: (error: RunFromBlockValidationError) => string
 }): Promise<ExecutionResult> {
   if (
+    params.principal.kind === 'admin' ||
     params.principal.kind === 'resource_delegated' ||
     params.principal.kind === 'organization_delegated' ||
     params.principal.kind === 'slack_app' ||

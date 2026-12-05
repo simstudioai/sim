@@ -82,7 +82,7 @@ export const GET = withRouteHandler(
 
       // Canonical current-period usage (attributed usage_log, refresh-adjusted)
       // comes from the same helper users see.
-      const usage = await getUserUsageData(userId)
+      const usage = await getUserUsageData(userId, db, { initializeStats: false })
 
       const memberOrgs = await db
         .select({
@@ -196,7 +196,7 @@ export const PATCH = withRouteHandler(
         if (currentUsageLimit === null) {
           updateData.currentUsageLimit = null
         } else {
-          const { currentUsage } = await getUserUsageData(userId)
+          const { currentUsage } = await getUserUsageData(userId, db, { initializeStats: false })
           if (currentUsageLimit < currentUsage) {
             warnings.push(
               `New limit ($${currentUsageLimit.toFixed(2)}) is below current usage ($${currentUsage.toFixed(2)}). User may be immediately blocked.`

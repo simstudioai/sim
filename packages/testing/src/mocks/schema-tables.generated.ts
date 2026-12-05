@@ -2458,6 +2458,16 @@ export const GENERATED_SCHEMA_TABLES = {
     'deliveredAt',
     'lastError',
   ],
+  adminServiceCredential: [
+    'id',
+    'name',
+    'audience',
+    'tokenHash',
+    'access',
+    'expiresAt',
+    'revokedAt',
+    'createdAt',
+  ],
 } as const
 
 /** Every `pgEnum` export mapped to its values. */
