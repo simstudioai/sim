@@ -136,7 +136,8 @@ confined: as the sandbox user, with no cloud metadata credentials or Kubernetes
 API, and no reach into the app, its data stores, or another sandbox. The reach
 checks fail where the network plugin does not enforce NetworkPolicy. `--logs`
 prints the JSON report (each check with pass, fail, warn, or skip); the pods stay
-until the next `helm test`.
+until the next `helm test`. Keep `--timeout 10m`: the self-check retries for up
+to a minute and its request can take four, past helm's 5-minute default.
 
 The self-check skips, and passes, when `CRON_SECRET` is not in the app Secret or
 the app image has no self-check endpoint. Disable it with
@@ -335,11 +336,11 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ---
 
-## Upgrading to 1.22.1
+## Upgrading to 1.22.2
 
-Covers 1.22.0–1.22.1; 1.21.0 is the previous published chart.
+Covers 1.22.0–1.22.2; 1.21.0 is the previous published chart.
 
-* **`helm test` runs the authenticated self-check, and `tests.image` is now `curlimages/curl:8.5.0`.** Drop a `busybox` override of `tests.image`; with Kubernetes sandboxes run `helm test` with `--timeout 10m`. See [Test the install](#test-the-install).
+* **`helm test` runs the authenticated self-check, and `tests.image` is now `curlimages/curl:8.5.0`.** Drop a `busybox` override of `tests.image`, and always run `helm test` with `--timeout 10m`: the self-check can outlast helm's 5-minute default. See [Test the install](#test-the-install).
 * **Air-gapped mirrors: `images.yaml` adds `pause` and the `copilot-sandbox-*` images, and `busybox` is gone.** Mirror from the published chart's copy, which also lists the sandbox images its appVersion runs.
 * **Each scheduled job has a `description` in `values.yaml`.** No action.
 

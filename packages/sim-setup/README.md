@@ -199,7 +199,11 @@ npx sim-setup status
 
 The update command keeps Docker volumes, applies the current managed Compose
 file, pulls the version selected by `SIM_VERSION`, and runs migrations. If
-`SIM_VERSION` is unset, the deployment tracks `latest`.
+`SIM_VERSION` is unset, the deployment tracks `latest`. It also updates a
+manually installed `docker-compose.prod.yml`: after you confirm (or with
+`--yes`), it moves that file to a timestamped backup beside it and installs the
+current one. It refuses to overwrite a file you edited after `sim-setup`
+installed it; keep customizations in a Compose overlay.
 
 For production, pin an explicit version, back up the database first, and read
 the [upgrade guide](https://docs.sim.ai/platform/self-hosting/upgrades). Docker
@@ -216,7 +220,8 @@ data. In particular, `ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` protect stored
 credentials and API keys. A database backup restored without the matching keys
 contains data that Sim cannot decrypt.
 
-PostgreSQL data lives in a Docker volume. These commands preserve it:
+PostgreSQL data and, without object storage, uploaded files live in Docker
+volumes. These commands preserve them:
 
 - `start`
 - `stop`
@@ -228,10 +233,13 @@ PostgreSQL data lives in a Docker volume. These commands preserve it:
 installation. If Docker is not running, `reset` stops without changing anything.
 The local archive is not a substitute for an off-machine backup.
 
-The default local file-storage fallback is different: uploaded files live inside
-the application container, not in a managed volume. They can be lost when the
-container is removed or recreated, including during `down` or `update`.
-Configure object storage before keeping files you care about.
+Without object storage, uploaded files live in the `<project>_sim_uploads`
+volume, where `<project>` is the installation's Compose project name. Back it
+up with the database (the
+[upgrade guide](https://docs.sim.ai/platform/self-hosting/upgrades) has the
+commands), or configure object storage. Installations from before that volume
+kept uploads inside the application container; `update` warns and asks before
+recreating such a container.
 
 ## Production deployments
 

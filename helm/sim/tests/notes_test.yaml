@@ -27,18 +27,9 @@ tests:
       - notMatchRegexRaw:
           pattern: "\\./helm/sim"
 
-  - it: gives helm test room for the sandbox check's two sandbox pods when Kubernetes sandboxes are on
-    set:
-      <<: *defaults
-      sandbox.kubernetes.enabled: true
-      sandbox.kubernetes.runtimeClass.preset: gvisor
-    asserts:
-      - matchRegexRaw:
-          pattern: "helm test t --namespace sim --logs --timeout 10m"
-
-  - it: prints the plain helm test command without Kubernetes sandboxes
+  - it: gives helm test room beyond helm's 5m default, since the self-check can take over 5 minutes
     set:
       <<: *defaults
     asserts:
       - matchRegexRaw:
-          pattern: "helm test t --namespace sim --logs\\n"
+          pattern: "helm test t --namespace sim --logs --timeout 10m\\n"

@@ -2,7 +2,12 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { toRecordOrNull } from '@sim/utils/object'
-import { ensureProductionComposeFile } from './compose-asset'
+import {
+  adoptUnmanagedComposeFile,
+  ensureProductionComposeFile,
+  hasUnmanagedComposeFile,
+  OVERLAY_DOCS,
+} from './compose-asset'
 import {
   choosePostgresPassword,
   composeFileRequiresPostgresPassword,
@@ -535,10 +540,43 @@ export function getComposeUpdateMode(file: string): ComposeUpdateMode {
   throw new Error(`Unsupported Sim Compose file: ${file}`)
 }
 
-/** Refreshes a published install's managed Compose file before applying an update. */
-export function refreshComposeFileForUpdate(file: string, dir: string): string {
+/**
+ * Refreshes a published install's managed Compose file before applying an update. A manually
+ * installed file is backed up and replaced, after confirmation (`yes` confirms up front); returns
+ * null when the operator declines.
+ */
+export async function refreshComposeFileForUpdate(
+  file: string,
+  dir: string,
+  yes: boolean
+): Promise<string | null> {
   if (getComposeUpdateMode(file) === 'build') return file
-  return ensureProductionComposeFile(resolveSetupContextAtRoot(dir))
+  const context = resolveSetupContextAtRoot(dir)
+  if (hasUnmanagedComposeFile(context)) {
+    p.note(
+      [
+        `${file} was not installed by sim-setup and differs from this version.`,
+        'Updating moves it to a timestamped backup beside it and installs the current file.',
+        `Re-apply any edits of your own as a Compose overlay: ${OVERLAY_DOCS}`,
+      ].join('\n'),
+      'Manually installed Compose file'
+    )
+    if (!yes) {
+      if (!process.stdin.isTTY) {
+        throw new SetupError(`${file} was not installed by sim-setup.`, [
+          `re-run ${theme.command('npx sim-setup update --yes')} to back it up and replace it`,
+        ])
+      }
+      const confirmed = await p.confirm({
+        message: 'Back up and replace this Compose file?',
+        initialValue: false,
+      })
+      if (!confirmed) return null
+    }
+    const backup = adoptUnmanagedComposeFile(context)
+    p.log.step(`Backed up your Compose file to ${backup}`)
+  }
+  return ensureProductionComposeFile(context)
 }
 
 /** Where the app keeps local uploads inside its container. */
@@ -639,7 +677,12 @@ async function update(install: Install, yes: boolean): Promise<void> {
   const mode = getComposeUpdateMode(install.file)
   if (mode === 'pull') {
     const previous = path.resolve(install.file)
-    install.file = refreshComposeFileForUpdate(install.file, install.dir)
+    const refreshed = await refreshComposeFileForUpdate(install.file, install.dir, yes)
+    if (!refreshed) {
+      p.log.info('Update cancelled.')
+      return
+    }
+    install.file = refreshed
     install.recordedFiles = install.recordedFiles?.map((file) =>
       path.resolve(file) === previous ? install.file : file
     )

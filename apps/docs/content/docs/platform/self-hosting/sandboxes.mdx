@@ -208,7 +208,7 @@ sandbox:
   </Tab>
 </Tabs>
 
-Then [verify your install](#verify-your-install). Without a preset, the chart refuses to render and names the preset for each platform. The sections below cover what the chart creates and every knob past these defaults.
+Then run `helm test <release> --logs --timeout 10m`: it starts a real sandbox and checks it is confined (see [Verify your install](#verify-your-install)). Without a preset, the chart refuses to render and names the preset for each platform. The sections below cover what the chart creates and every knob past these defaults.
 
 ### How it works
 
@@ -415,7 +415,15 @@ What Sim's sandboxes need on EKS Auto Mode with Nitro Sandboxes (`runtimeClass.p
 
 ### Verify your install
 
-Run the live suite against your cluster from a checkout with dependencies installed (`bun install`). It starts real sandboxes through the provider, as the app's ServiceAccount, and checks isolation, network policy, and cleanup. It makes no cloud calls; it uses whatever your kubectl context grants and writes a JSON report:
+Run the chart's test after every install or upgrade:
+
+```bash
+helm test <release> -n <namespace> --logs --timeout 10m
+```
+
+Its self-check starts a real sandbox through the provider and passes only when user code runs as the sandbox user, with no cloud metadata credentials or Kubernetes API, and cannot reach the app, its data stores, or another sandbox. The reach checks fail where the network plugin does not enforce NetworkPolicy. `--logs` prints each check's result.
+
+For a deeper, optional check, run the live suite against your cluster from a checkout with dependencies installed (`bun install`). It starts real sandboxes through the provider, as the app's ServiceAccount, and checks isolation, network policy, and cleanup. It makes no cloud calls; it uses whatever your kubectl context grants and writes a JSON report:
 
 ```bash
 kubectl config use-context <context>

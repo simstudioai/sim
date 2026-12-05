@@ -15,13 +15,13 @@ The app, realtime, and migrations images must run the same release; they share t
 <Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
-Set `SIM_VERSION` in `.env` to a tag from the [releases page](https://github.com/simstudioai/sim/releases). One variable drives all three images; without it they track `latest`.
+Set `SIM_VERSION` in `.env` to a `vX.Y.Z` release tag from the [releases page](https://github.com/simstudioai/sim/releases) (e.g. the release marked Latest), not a `helm-chart-*` tag. One variable drives all three images; without it they track `latest`.
 
 ```bash
 SIM_VERSION=<release-tag>
 ```
 
-The `cron` image shares no schema and follows `SIM_CRON_VERSION`, or `latest`.
+The `cron` image shares no schema and follows `latest` unless `SIM_CRON_VERSION` is set. When you pin an older `SIM_VERSION`, pin `SIM_CRON_VERSION` to the same release so the scheduler calls only job endpoints that release has.
 
   </Tab>
   <Tab value="Kubernetes (Helm)">
@@ -46,7 +46,7 @@ Read every entry between your current release and the target. Chart-only value c
 
 ```bash
 docker compose -f docker-compose.prod.yml cp simstudio:/app/apps/sim/uploads ./uploads-backup
-# switch to the new docker-compose.prod.yml, or run npx sim-setup update, then:
+# run npx sim-setup update, or switch to the new docker-compose.prod.yml, then:
 docker compose -f docker-compose.prod.yml cp ./uploads-backup/. simstudio:/app/apps/sim/uploads
 docker compose -f docker-compose.prod.yml exec -u 0 simstudio chown -R nextjs:nodejs /app/apps/sim/uploads
 ```
@@ -103,7 +103,29 @@ npx sim-setup update
 docker compose -f docker-compose.prod.yml logs migrations
 ```
 
-`update` refreshes its managed copy of the Compose file, pulls the images for `SIM_VERSION`, and recreates the stack, keeping the data volumes. It applies every Compose file the stack uses, as recorded in `COMPOSE_FILE`. It refuses to overwrite a Compose file you edited; keep customizations in an overlay. Compose has no rolling updates, so plan a short maintenance window.
+`update` works for installs made with `sim-setup` and for manual installs. It refreshes the Compose file, pulls the images for `SIM_VERSION`, and recreates the stack, keeping the data volumes. It applies every Compose file the stack uses, as recorded in `COMPOSE_FILE`. A manually downloaded Compose file is first moved to a timestamped backup beside it (`docker-compose.prod.yml.bak-<time>`), after you confirm; pass `--yes` to run without prompting. It refuses to overwrite a Compose file you edited after `sim-setup` installed it; keep customizations in an overlay. Compose has no rolling updates, so plan a short maintenance window.
+
+To upgrade without `sim-setup`, download the Compose file from the target release and pull its images:
+
+```bash
+SIM_VERSION=<release-tag>
+curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/${SIM_VERSION}/docker-compose.prod.yml"
+# set SIM_VERSION in .env to the same tag, then:
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+```
+
+Without object storage, also back up the uploads volume, named `<project>_sim_uploads`. `<project>` is the Compose project name: the one `sim-setup` wrote to `.env`, or else the directory name (`sim` for a manual install in `./sim`); `docker volume ls` lists it:
+
+```bash
+docker run --rm -v <project>_sim_uploads:/data -v "$PWD":/backup alpine tar czf /backup/sim-uploads.tgz -C /data .
+```
+
+Restore it into the volume with the stack stopped:
+
+```bash
+docker run --rm -v <project>_sim_uploads:/data -v "$PWD":/backup alpine tar xzf /backup/sim-uploads.tgz -C /data
+```
 
   </Tab>
   <Tab value="Kubernetes (Helm)">

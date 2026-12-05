@@ -284,9 +284,27 @@ async function helmInstall(
   }
 }
 
+interface ImageValues {
+  image?: { tag?: string }
+}
+
 interface ReleaseValues {
-  app?: { env?: Record<string, string> }
+  app?: ImageValues & { env?: Record<string, string> }
+  realtime?: ImageValues
+  migrations?: ImageValues
   postgresql?: { auth?: { password?: string } }
+}
+
+/**
+ * `--set` flags pinning the app, realtime, and migrations images. A checkout's chart carries a
+ * deliberately stale appVersion, so without them the release would run old images; a tag
+ * the existing release already pins is kept.
+ */
+function imageTagArgs(values: ReleaseValues | null): string[] {
+  return (['app', 'realtime', 'migrations'] as const).flatMap((component) => [
+    '--set',
+    `${component}.image.tag=${values?.[component]?.image?.tag || 'latest'}`,
+  ])
 }
 
 function existingReleaseValues(context: string): ReleaseValues | null {
@@ -399,6 +417,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
         './helm/sim/examples/values-development.yaml',
         '--values',
         '-',
+        ...imageTagArgs(releaseValues),
         '--wait',
         '--timeout',
         '15m',
@@ -412,17 +431,21 @@ export async function runK8sMode(detection: Detection): Promise<void> {
     throw new SetupError(getErrorMessage(error), [
       `pod status: ${theme.command(`kubectl --context ${shq(context)} -n ${NAMESPACE} get pods`)}`,
       `stuck pods: ${theme.command(`kubectl --context ${shq(context)} -n ${NAMESPACE} describe pod <name> | tail -20`)}`,
-      'ImagePullBackOff on ghcr.io/simstudioai/* usually means the chart appVersion tag was never published — check Chart.yaml against ghcr',
+      'ImagePullBackOff on ghcr.io/simstudioai/* usually means the image tag was never published — check app.image.tag against ghcr',
     ])
   }
   spin.stop('Release deployed, all pods ready')
 
   const testSpin = p.spinner()
   testSpin.start('Running helm test…')
-  const test = spawnSync('helm', ['test', RELEASE, '--kube-context', context, '-n', NAMESPACE], {
-    encoding: 'utf8',
-    cwd: ROOT,
-  })
+  const test = spawnSync(
+    'helm',
+    ['test', RELEASE, '--kube-context', context, '-n', NAMESPACE, '--timeout', '10m'],
+    {
+      encoding: 'utf8',
+      cwd: ROOT,
+    }
+  )
   if (test.status !== 0) {
     testSpin.stop(`${glyph.fail} helm test failed`)
     throw new SetupError(`helm test failed:\n${test.stdout}${test.stderr}`, [
