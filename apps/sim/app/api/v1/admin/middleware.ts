@@ -1,6 +1,11 @@
 import type { NextRequest, NextResponse } from 'next/server'
+import { setAdminRequestPrincipal } from '@/lib/admin/credentials/request-principal'
 import { authenticateAdminRequest } from '@/app/api/v1/admin/auth'
-import { adminNotConfiguredResponse, adminUnauthorizedResponse } from '@/app/api/v1/admin/responses'
+import {
+  adminForbiddenResponse,
+  adminNotConfiguredResponse,
+  adminUnauthorizedResponse,
+} from '@/app/api/v1/admin/responses'
 
 export type AdminRouteHandler = (request: NextRequest) => Promise<NextResponse>
 
@@ -15,7 +20,7 @@ export type AdminRouteHandlerWithParams<TParams> = (
  */
 export function withAdminAuth(handler: AdminRouteHandler): AdminRouteHandler {
   return async (request: NextRequest) => {
-    const auth = authenticateAdminRequest(request)
+    const auth = await authenticateAdminRequest(request)
 
     if (!auth.authenticated) {
       if (auth.notConfigured) {
@@ -24,6 +29,11 @@ export function withAdminAuth(handler: AdminRouteHandler): AdminRouteHandler {
       return adminUnauthorizedResponse(auth.error)
     }
 
+    if (!['GET', 'HEAD'].includes(request.method) && auth.principal.access !== 'write') {
+      return adminForbiddenResponse('Full Admin access required')
+    }
+
+    setAdminRequestPrincipal(request, auth.principal)
     return handler(request)
   }
 }
@@ -36,7 +46,7 @@ export function withAdminAuthParams<TParams>(
   handler: AdminRouteHandlerWithParams<TParams>
 ): AdminRouteHandlerWithParams<TParams> {
   return async (request: NextRequest, context: { params: Promise<TParams> }) => {
-    const auth = authenticateAdminRequest(request)
+    const auth = await authenticateAdminRequest(request)
 
     if (!auth.authenticated) {
       if (auth.notConfigured) {
@@ -45,6 +55,11 @@ export function withAdminAuthParams<TParams>(
       return adminUnauthorizedResponse(auth.error)
     }
 
+    if (!['GET', 'HEAD'].includes(request.method) && auth.principal.access !== 'write') {
+      return adminForbiddenResponse('Full Admin access required')
+    }
+
+    setAdminRequestPrincipal(request, auth.principal)
     return handler(request, context)
   }
 }

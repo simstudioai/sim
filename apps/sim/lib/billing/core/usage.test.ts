@@ -67,6 +67,7 @@ vi.mock('@/lib/users/gmail-alias', () => ({
 
 import {
   ensureUserStatsExists,
+  getUserUsageData,
   getUserUsageLimit,
   handleNewSignInAccount,
   handleNewUser,
@@ -484,5 +485,18 @@ describe('withholding the free allowance from a returning deleted identity', () 
     dbChainMockFns.transaction.mockRejectedValueOnce(new Error('db unavailable'))
 
     await expect(ensureUserStatsExists('user-1')).resolves.toBeUndefined()
+  })
+})
+
+describe('Admin usage read without initialization', () => {
+  it('does not create or repair stats when the row is missing', async () => {
+    resetDbChainMock()
+    mockGetHighestPrioritySubscription.mockResolvedValue(null)
+    queueTableRows(schemaMock.userStats, [])
+    await expect(
+      getUserUsageData('missing-user', undefined, { initializeStats: false })
+    ).rejects.toThrow('User stats not found')
+    expect(dbChainMockFns.insert).not.toHaveBeenCalled()
+    expect(dbChainMockFns.update).not.toHaveBeenCalled()
   })
 })
