@@ -286,7 +286,7 @@ export function unquoteYamlScalar(raw: string): string {
 
 /** Text safe inside a Markdown table cell. */
 export function escapeTableCell(text: string): string {
-  return text.replace(/\|/g, '\\|')
+  return text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|')
 }
 
 export function renderCronTable(jobs: readonly CronJob[]): string {
