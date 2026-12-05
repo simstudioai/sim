@@ -11,6 +11,7 @@ on:
       # The image inventory is generated from the chart and checked here, so a
       # change to its generator has to run this workflow too.
       - 'scripts/generate-image-manifest.ts'
+      - 'scripts/write-chart-sandbox-images.ts'
       - 'package.json'
   pull_request:
     branches: [main, staging, dev]
@@ -22,6 +23,7 @@ on:
       # The image inventory is generated from the chart and checked here, so a
       # change to its generator has to run this workflow too.
       - 'scripts/generate-image-manifest.ts'
+      - 'scripts/write-chart-sandbox-images.ts'
       - 'package.json'
 
 # Pull requests cancel a superseded run; pushes never do, so a newer push cannot cut off a chart
@@ -341,6 +343,16 @@ jobs:
           APP_VERSION: ${{ needs.release-version.outputs.version }}
         run: bun run scripts/sync-chart-appversion.ts --version "${APP_VERSION}"
 
+      # The published chart pre-pulls the Function sandbox image its appVersion runs,
+      # read from the release tag; the file is gitignored, so only published charts
+      # carry it. --verify renders the chart and checks the DaemonSet holds that image.
+      - name: Bundle the release's sandbox Function image
+        env:
+          APP_VERSION: ${{ needs.release-version.outputs.version }}
+        # The script fetches the tag itself, and reads HEAD when this is the release commit
+        # whose tag the release job has not cut yet.
+        run: bun run scripts/write-chart-sandbox-images.ts --version "${APP_VERSION}" --verify
+
       - name: Package chart
         id: package
         run: |
@@ -536,6 +548,19 @@ jobs:
         env:
           APP_VERSION: ${{ needs.release-version.outputs.version }}
         run: bun run scripts/sync-chart-appversion.ts --version "${APP_VERSION}"
+
+      - name: Set up Helm
+        if: steps.pages.outputs.exists == 'true'
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.16.4
+
+      # Same bundled sandbox image as the OCI publish, so both repos ship the same chart.
+      - name: Bundle the release's sandbox Function image
+        if: steps.pages.outputs.exists == 'true'
+        env:
+          APP_VERSION: ${{ needs.release-version.outputs.version }}
+        run: bun run scripts/write-chart-sandbox-images.ts --version "${APP_VERSION}" --verify
 
       - name: Configure Git
         if: steps.pages.outputs.exists == 'true'

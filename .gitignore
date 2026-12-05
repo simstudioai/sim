@@ -110,3 +110,6 @@ __pycache__/
 # `apps/sim/lib/uploads/` — 61 files of tracked source — and silently ignore
 # anything added there later.
 /uploads
+
+# Written at chart publish by scripts/write-chart-sandbox-images.ts; never committed.
+/helm/sim/files/sandbox-images.json

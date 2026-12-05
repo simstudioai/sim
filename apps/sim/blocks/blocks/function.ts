@@ -36,7 +36,7 @@ export const FunctionBlock: BlockConfig = {
       options: () => [
         { label: getLanguageDisplayName(CodeLanguage.JavaScript), id: CodeLanguage.JavaScript },
         { label: getLanguageDisplayName(CodeLanguage.Python), id: CodeLanguage.Python },
-        ...(getDeploymentShape().features.sandboxes
+        ...(getDeploymentShape().remoteCodeEnabled
           ? [{ label: getLanguageDisplayName(CodeLanguage.Shell), id: CodeLanguage.Shell }]
           : []),
       ],

@@ -105,3 +105,12 @@ STORAGE_PROVIDER in values.yaml).
    * Troubleshooting:       helm/sim/README.md (search "Troubleshooting")
    * Docs:                  https://docs.sim.ai
    * Issues:                https://github.com/simstudioai/sim/issues
+{{- if .Values.sandbox.kubernetes.enabled }}
+{{- $cleanup := .Values.cronjobs.jobs.cleanupSessionSandboxes | default dict }}
+{{- if not (and .Values.cronjobs.enabled $cleanup.enabled) }}
+
+WARNING: the cleanup-session-sandboxes cron job is off, so idle session sandbox
+pods run to their 24-hour cap and hold quota. Turn on cronjobs.enabled and
+cronjobs.jobs.cleanupSessionSandboxes.enabled.
+{{- end }}
+{{- end }}

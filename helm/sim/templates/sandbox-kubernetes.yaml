@@ -150,8 +150,10 @@ spec:
   {{- /*
     DNS goes to egress.dns when it names resolvers. Otherwise internet allows port
     53 to any address, because node-local and Service-IP resolvers sit in ranges
-    that profile blocks; restricted allows only the cluster DNS pods, so port 53
-    never reaches an outside server.
+    that profile blocks; restricted allows only the cluster DNS pods and the
+    well-known node-local cache addresses (GKE NodeLocal DNSCache 169.254.20.10,
+    the default on Autopilot; AKS LocalDNS 169.254.10.10 and 169.254.10.11), so
+    port 53 never reaches an outside server.
   */}}
   - ports:
     - protocol: UDP
@@ -169,6 +171,12 @@ spec:
       podSelector:
         matchLabels:
           k8s-app: kube-dns
+    - ipBlock:
+        cidr: 169.254.20.10/32
+    - ipBlock:
+        cidr: 169.254.10.10/32
+    - ipBlock:
+        cidr: 169.254.10.11/32
     {{- end }}
   {{- if eq $sbx.egress.profile "internet" }}
   {{- $blocked := concat $sbx.egress.blockedCidrs $sbx.egress.clusterCidrs }}
@@ -224,9 +232,9 @@ metadata:
 spec:
   hard:
     pods: {{ $sbx.quota.pods | toString | quote }}
-    limits.cpu: {{ $sbx.quota.cpu | toString | quote }}
-    limits.memory: {{ $sbx.quota.memory | toString | quote }}
-    limits.ephemeral-storage: {{ $sbx.quota.ephemeralStorage | toString | quote }}
+    limits.cpu: {{ include "sim.sandbox.quota" (dict "root" . "field" "cpu") | quote }}
+    limits.memory: {{ include "sim.sandbox.quota" (dict "root" . "field" "memory") | quote }}
+    limits.ephemeral-storage: {{ include "sim.sandbox.quota" (dict "root" . "field" "ephemeralStorage") | quote }}
 {{- end }}
 {{- if $sbx.limitRange.enabled }}
 ---

@@ -259,7 +259,7 @@ Each feature is one server variable. Permission groups also turn on organization
 
 ### Sandbox readiness
 
-A Sandbox entitlement also requires a remote execution provider with credentials and an immutable Function base image. Until the server verifies readiness, the Function block offers no **Shell** language, and **Settings → Sandboxes** shows an upgrade notice instead of a sandbox list.
+Shell needs only a ready remote execution provider (credentials and an immutable Function base image), not the Sandbox entitlement: the Function block offers it once the server verifies that provider. Custom sandboxes need both the entitlement and the ready provider; until then **Settings → Sandboxes** shows an upgrade notice instead of a sandbox list.
 
 JavaScript without `import`, `require`, a selected sandbox, or a sandbox file-path reference runs in local Node child workers in the app container when Sandbox flags are off. Python, Shell, JavaScript with external imports, and selected custom Sandboxes require the remote Function base and fail with a configuration error until it is ready. See [Sandboxes](/platform/self-hosting/sandboxes).
 

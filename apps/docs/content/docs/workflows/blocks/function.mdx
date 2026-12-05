@@ -68,8 +68,9 @@ the configured Debian repositories.
 
 JavaScript is the default. The language field is part of the saved workflow and is
 never removed when Sandbox configuration changes. Python remains available as a
-language choice; Shell and custom Sandbox controls appear when a remote Function
-sandbox provider is enabled. Reference an earlier output directly, with no quotes
+language choice; Shell appears when a remote Function sandbox provider is ready.
+The custom **Sandbox** selector also needs sandbox access (see
+[Sandboxes](#sandboxes)). Reference an earlier output directly, with no quotes
 around the tag, and read an environment variable with `{{VAR}}`:
 
 <Tabs items={['JavaScript', 'Python', 'Shell']}>

@@ -1221,8 +1221,9 @@ refuse or that would weaken isolation.
 {{- end -}}
 {{- end -}}
 {{- if $sbx.limitRange.enabled -}}
-{{- /* The agent init container's limits (pod.ts agentInstallerContainer); the LimitRange max applies to it too. */ -}}
-{{- range $field, $floor := dict "cpu" "100m" "memory" "128Mi" "ephemeralStorage" "32Mi" -}}
+{{- /* The LimitRange max applies to the agent init container too. */ -}}
+{{- range $field := list "cpu" "memory" "ephemeralStorage" -}}
+{{- $floor := include "sim.sandbox.agentInitLimit" $field -}}
 {{- $value := toString (index $sbx.resources $field) -}}
 {{- if lt (float64 (include "sim.quantity" $value)) (float64 (include "sim.quantity" $floor)) -}}
 {{- fail (printf "sandbox.kubernetes.resources.%s %q is below %s, the agent init container's limit: the sandbox LimitRange would refuse every sandbox pod" $field $value $floor) -}}
@@ -1236,11 +1237,131 @@ refuse or that would weaken isolation.
 {{- fail "sandbox.kubernetes.enabled=true binds pod-management RBAC to the app ServiceAccount, which resolves to \"default\". Set serviceAccount.create=true or serviceAccount.name to a dedicated ServiceAccount" -}}
 {{- end -}}
 {{- if and $sbx.prePull.enabled (not (include "sim.sandbox.image" (dict "root" . "kind" "function"))) -}}
-{{- fail "sandbox.kubernetes.prePull.enabled=true needs sandbox.kubernetes.images.function.tag or .digest, so the DaemonSet holds the exact image the app runs" -}}
+{{- $appImage := .Values.app.image -}}
+{{- if or $appImage.digest (and $appImage.tag (ne (toString $appImage.tag) (toString .Chart.AppVersion))) -}}
+{{- fail (printf "sandbox.kubernetes.prePull needs images.function.tag or .digest when app.image.tag or .digest is overridden: the bundled function image is the one appVersion %s runs." (toString .Chart.AppVersion)) -}}
+{{- end -}}
+{{- if not (include "sim.sandbox.bundledFunctionImage" .) -}}
+{{- fail "sandbox.kubernetes.prePull needs images.function.tag or .digest: a chart from a git checkout carries no default function image." -}}
+{{- end -}}
+{{- end -}}
+{{- /* "?" is a secret reference the chart cannot read, so it does not fail. */ -}}
+{{- $trigger := include "sim.envValue" (dict "root" . "key" "TRIGGER_DEV_ENABLED" "component" "app") -}}
+{{- if has (lower $trigger) (list "true" "1") -}}
+{{- fail "sandbox.kubernetes.enabled=true with TRIGGER_DEV_ENABLED set: executions would run on Trigger.dev workers, which cannot reach sandbox pods in this cluster, and the app reports the Kubernetes provider misconfigured. Unset TRIGGER_DEV_ENABLED in app.env, app.envDefaults, and extraEnvVars so executions run on the database-backed job queue" -}}
+{{- end -}}
+{{- if $sbx.quota.enabled -}}
+{{- range $field := list "cpu" "memory" "ephemeralStorage" -}}
+{{- $explicit := toString (index $sbx.quota $field | default "") -}}
+{{- if $explicit -}}
+{{- $needed := include "sim.sandbox.quotaFloor" (dict "root" $ "field" $field) -}}
+{{- if lt (float64 (include "sim.quantity" $explicit)) (float64 (include "sim.quantity" $needed)) -}}
+{{- fail (printf "sandbox.kubernetes.quota.%s %q is below %s, what quota.pods (%d) sandboxes need (resources.%s plus RuntimeClass overhead). Raise it, or leave it empty to derive it." $field $explicit $needed (int $sbx.quota.pods) $field) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- if and $sbx.quota.enabled (gt (int $sbx.warmCapacity.sandboxes) (int $sbx.quota.pods)) -}}
 {{- fail (printf "sandbox.kubernetes.warmCapacity.sandboxes (%d) is above quota.pods (%d): room for more sandboxes than the quota admits is never used" (int $sbx.warmCapacity.sandboxes) (int $sbx.quota.pods)) -}}
 {{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the overhead one sandbox pod carries for a resource,
+as a quantity ("0" when none): overhead.podFixed of a RuntimeClass the chart
+creates. The overhead of one the platform provides is unknown here, so explicit
+quotas cover it. ResourceQuota counts a pod's overhead on top of its containers.
+Usage: {{ include "sim.sandbox.podOverhead" (dict "root" . "field" "memory") }}
+*/}}
+{{- define "sim.sandbox.podOverhead" -}}
+{{- $sbx := .root.Values.sandbox.kubernetes -}}
+{{- $podFixedKeys := dict "cpu" "cpu" "memory" "memory" "ephemeralStorage" "ephemeral-storage" -}}
+{{- $value := "" -}}
+{{- if $sbx.runtimeClass.create -}}
+{{- $podFixed := (($sbx.runtimeClass.overhead | default dict).podFixed) | default dict -}}
+{{- $value = index $podFixed (get $podFixedKeys .field) | default "" -}}
+{{- end -}}
+{{- toString (default "0" $value) -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the agent init container's limit for a resource
+(agentInstallerContainer in kubernetes/pod.ts), as a quantity.
+Usage: {{ include "sim.sandbox.agentInitLimit" "memory" }}
+*/}}
+{{- define "sim.sandbox.agentInitLimit" -}}
+{{- get (dict "cpu" "100m" "memory" "128Mi" "ephemeralStorage" "32Mi") . -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the least quota for a resource that admits
+quota.pods sandboxes, as a quantity: pods x (pod limit + pod overhead). The
+quota caps limits (limits.*), and a pod's limit is the larger of its one
+sandbox container's (resources.<field>) and its agent init container's.
+CPU renders in whole cores or millicores, memory and storage in Gi, Mi, or bytes.
+Usage: {{ include "sim.sandbox.quotaFloor" (dict "root" . "field" "memory") }}
+*/}}
+{{- define "sim.sandbox.quotaFloor" -}}
+{{- $sbx := .root.Values.sandbox.kubernetes -}}
+{{- $podLimit := float64 (include "sim.quantity" (toString (index $sbx.resources .field))) -}}
+{{- $initLimit := float64 (include "sim.quantity" (include "sim.sandbox.agentInitLimit" .field)) -}}
+{{- if lt $podLimit $initLimit -}}{{- $podLimit = $initLimit -}}{{- end -}}
+{{- $perPod := addf $podLimit (include "sim.quantity" (include "sim.sandbox.podOverhead" .)) -}}
+{{- if eq .field "cpu" -}}
+{{- /* Rounded up per pod, as Kubernetes rounds a sub-millicore or fractional-byte quantity; the small tolerance keeps float error from bumping an exact value. */ -}}
+{{- $millis := mul (int64 $sbx.quota.pods) (int64 (ceil (subf (mulf $perPod 1000) 0.000001))) -}}
+{{- if eq (mod $millis 1000) 0 -}}{{ div $millis 1000 }}{{- else -}}{{ $millis }}m{{- end -}}
+{{- else -}}
+{{- $bytes := mul (int64 $sbx.quota.pods) (int64 (ceil (subf $perPod 0.001))) -}}
+{{- if eq (mod $bytes 1073741824) 0 -}}{{ div $bytes 1073741824 }}Gi
+{{- else if eq (mod $bytes 1048576) 0 -}}{{ div $bytes 1048576 }}Mi
+{{- else -}}{{ $bytes }}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the ResourceQuota hard limit for a resource: the
+explicit quota.<field>, or the derived sim.sandbox.quotaFloor when it is empty.
+*/}}
+{{- define "sim.sandbox.quota" -}}
+{{- $explicit := toString (index .root.Values.sandbox.kubernetes.quota .field | default "") -}}
+{{- if $explicit -}}{{ $explicit }}{{- else -}}{{ include "sim.sandbox.quotaFloor" . }}{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the function image the app of this chart's
+appVersion runs by default, moved onto global.imageRegistry the way the app
+moves it (publishedImage in kubernetes/settings.ts); empty when the chart
+carries no files/sandbox-images.json. The publish jobs write that file from
+the release's images.generated.json (scripts/write-chart-sandbox-images.ts); a
+git checkout has none.
+*/}}
+{{- define "sim.sandbox.bundledFunctionImage" -}}
+{{- $raw := .Files.Get "files/sandbox-images.json" -}}
+{{- if $raw -}}
+{{- $published := toString (get ($raw | fromJson) "function") -}}
+{{- $registry := trimSuffix "/" (include "sim.sandbox.defaultImageRegistry" .) -}}
+{{- if and $published $registry -}}
+{{- printf "%s/%s" $registry (regexReplaceAll "^[^/]+/" $published "") -}}
+{{- else -}}
+{{- $published -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the function image the pre-pull DaemonSet holds:
+an explicit images.function tag or digest, or else sim.sandbox.bundledFunctionImage.
+Only the explicit one is exported to the app as SANDBOX_K8S_FUNCTION_IMAGE.
+*/}}
+{{- define "sim.sandbox.prePullImage" -}}
+{{- $explicit := include "sim.sandbox.image" (dict "root" . "kind" "function") -}}
+{{- if $explicit -}}
+{{- $explicit -}}
+{{- else -}}
+{{- include "sim.sandbox.bundledFunctionImage" . -}}
 {{- end -}}
 {{- end }}
 

@@ -28,6 +28,7 @@ vi.hoisted(() => {
       cohereConfigured: false,
       registrationMode: 'closed-no-email',
       e2bEnabled: true,
+      remoteCodeEnabled: true,
       slackExtendedScopes: true,
       invitationsDisabled: true,
       features: {
@@ -55,6 +56,7 @@ import {
   isOrganizationsEnabled,
   isPiCloudEnabled,
   isPublicApiDisabled,
+  isRemoteSandboxEnabled,
   isSandboxesEnabled,
   isSelfServeRegistrationClosed,
   isSessionPoliciesEnabled,
@@ -89,6 +91,7 @@ describe('browser registration flags', () => {
 describe('browser deployment switches', () => {
   it('take the projected server answer over the browser environment', () => {
     expect(isPiCloudEnabled).toBe(true)
+    expect(isRemoteSandboxEnabled).toBe(true)
     expect(isSlackExtendedScopesEnabled).toBe(true)
     expect(isInvitationsDisabled).toBe(true)
   })
