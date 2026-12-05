@@ -76,8 +76,11 @@ const ROBOTS_DIRECTIVES = new Set([
 ])
 const ROBOTS_LIMIT_DIRECTIVE = /^max-(?:snippet|image-preview|video-preview):[a-z0-9-]+$/
 
-/** A `noindex` or `none`, alone or scoped to one crawler (`googlebot: noindex`). */
-const NOINDEX_DIRECTIVE = /(?:^|[\s:])(?:noindex|none)$/
+/**
+ * A `noindex` or `none`, alone or scoped to one crawler (`googlebot: noindex`); the value of a
+ * `max-*:` limit (`max-image-preview:none`) is not one.
+ */
+const NOINDEX_DIRECTIVE = /^(?:(?!max-)[\w-]+:\s*)?(?:noindex|none)$/
 
 /**
  * The website's `X-Robots-Tag` when every directive in it is a known one, so its indexing choice

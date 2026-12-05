@@ -96,6 +96,7 @@ describe('fetchWebsiteHomepage', () => {
     ['googlebot: noindex', 'noindex'],
     ['googlebot: none', 'noindex'],
     ['index, unavailable_after: 2027-01-01', null],
+    ['max-image-preview:none, unavailable_after: 2027-01-01', null],
     ['noindex\nSet-Cookie: x=1', null],
   ])(
     'passes on the website indexing directives when all are known, and a noindex in any case: %j',
