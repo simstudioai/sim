@@ -1,7 +1,7 @@
 import { SpotifyIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { normalizeFileInput } from '@/blocks/utils'
+import { blockFieldOrToolArg, mapperOperation, normalizeFileInput } from '@/blocks/utils'
 
 /**
  * Canonical basic/advanced pair for the playlist cover art, shared by the card
@@ -1009,8 +1009,15 @@ export const SpotifyBlock: BlockConfig = {
         if (params.playUris) params.uris = params.playUris
         return params.operation || 'spotify_search'
       },
-      params: (params) => {
+      params: (params, context) => {
         const result: Record<string, unknown> = {}
+        const operation = mapperOperation(params, context)
+        if (operation === 'spotify_transfer_playback') {
+          result.device_id = blockFieldOrToolArg(context, params.target_device_id, params.device_id)
+        }
+        if (operation === 'spotify_set_shuffle') {
+          result.state = blockFieldOrToolArg(context, params.shuffle_state, params.state)
+        }
         if (params.limit) result.limit = Number(params.limit)
         if (params.volume_percent) result.volume_percent = Number(params.volume_percent)
         if (params.range_start) result.range_start = Number(params.range_start)
