@@ -54,7 +54,6 @@ beforeAll(() => {
 })
 
 afterEach(async () => {
-  vi.restoreAllMocks()
   await Promise.all(closers.splice(0).map((close) => close()))
 })
 
