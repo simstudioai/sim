@@ -18,7 +18,7 @@ import { WIZA_CREDIT_USD } from '@/tools/wiza/hosting'
 import { wizaIndividualRevealTool } from '@/tools/wiza/individual_reveal'
 import { wizaProspectSearchTool } from '@/tools/wiza/prospect_search'
 
-/** Reads each provider tool's real hosted-key support, which the global mock empties. */
+// Reads each provider tool's real hosted-key support, which the global mock empties.
 vi.unmock('@/tools/metadata')
 
 afterEach(() => {

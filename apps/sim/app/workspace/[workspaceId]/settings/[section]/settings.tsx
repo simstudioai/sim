@@ -107,7 +107,6 @@ function SettingsPageContent({ section }: SettingsPageProps) {
         organizationId={organizationId}
         workspaceId={hostContext.workspace.id}
         isHostOrganizationAdmin={hostContext.viewer.isHostOrganizationAdmin}
-        billingEnabled={billingEnabled}
       />
     </SettingsSectionProvider>
   )
@@ -118,7 +117,6 @@ interface SettingsSectionBodyProps {
   organizationId: string | null
   workspaceId: string
   isHostOrganizationAdmin: boolean
-  billingEnabled: boolean
 }
 
 /**
@@ -130,7 +128,6 @@ function SettingsSectionBody({
   organizationId,
   workspaceId,
   isHostOrganizationAdmin,
-  billingEnabled,
 }: SettingsSectionBodyProps) {
   switch (section) {
     case 'general':
@@ -177,13 +174,13 @@ function SettingsSectionBody({
     case 'apikeys':
       return <ApiKeys scope='combined' />
     case 'billing':
-      return billingEnabled ? (
+      return (
         <Billing
           scope={organizationId ? 'organization' : 'account'}
           organizationId={organizationId ?? undefined}
           creditUsageHref={`/workspace/${workspaceId}/settings/billing/credit-usage`}
         />
-      ) : null
+      )
     case 'teammates':
       return <Teammates />
     case 'organization':

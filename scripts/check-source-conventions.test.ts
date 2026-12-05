@@ -492,7 +492,6 @@ describe('lru-cache-ceiling', () => {
       'const a = new LRUCache({ max: 500, ttl: 1000 })',
       'const b = new LRUCache({ ...shared, maxSize: 1024, sizeCalculation: (v) => v.length })',
       "const c = new LRUCache({ 'max': 10 } as Options)",
-      'const d = new Map()',
     ].join('\n')
     expect(hits(MODULE, source, 'lru-cache-ceiling')).toEqual([])
     expect(

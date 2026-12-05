@@ -827,7 +827,7 @@ function findLogMessageTags(file: string, source: string, program: Node): Violat
   return violations
 }
 
-/** The options object of a `new LRUCache(…)` sets `max` or `maxSize` as one of its own keys. */
+/** Every `new LRUCache(…)` whose options object does not set `max` or `maxSize` as its own key. */
 function findUnboundedLruCaches(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {

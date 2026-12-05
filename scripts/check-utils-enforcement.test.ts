@@ -37,7 +37,9 @@ describe('randomUUID imports', () => {
       '  randomUUID,',
       "} from 'node:crypto'",
     ].join('\n')
-    expect(descriptions('apps/sim/lib/example.ts', source)).toHaveLength(3)
+    expect(descriptions('apps/sim/lib/example.ts', source)).toEqual(
+      Array(3).fill("import { randomUUID } from 'node:crypto'")
+    )
   })
 
   it('leaves other crypto imports and other modules exporting the name alone', () => {
