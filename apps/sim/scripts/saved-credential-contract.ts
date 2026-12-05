@@ -213,7 +213,8 @@ export interface SavedCredentialToolLookup {
   executable: (toolId: string) => ExecutableToolConfig | undefined
 }
 
-function operationIds(block: BlockConfig): (string | undefined)[] {
+/** The `operation` option ids of a block, or `[undefined]` when it has none. */
+export function operationIds(block: BlockConfig): (string | undefined)[] {
   const operation = block.subBlocks.find((subBlock) => subBlock.id === 'operation')
   const options =
     typeof operation?.options === 'function' ? operation.options() : operation?.options

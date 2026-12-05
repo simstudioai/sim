@@ -40,7 +40,7 @@ export type ValidatableBlockConfig = Pick<
 >
 
 export interface SentenceFailure {
-  /** `default`, or `byOperation.<operationId>`. */
+  /** `default`, `byOperation.<operationId>`, or `subBlocks.<subBlockId>`. */
   location: string
   message: string
 }
@@ -735,6 +735,18 @@ export function validateBlockSentences(config: ValidatableBlockConfig): Sentence
     : undefined
   const optionIds = getOptionIds(operationSubBlock)
   const sentences = config.canvasPresentation?.sentences
+
+  /* The panel dropdown seeds its default from `value` alone, while block creation falls back
+     to `defaultValue`, so a `defaultValue`-only operation can land on a different operation
+     (and a different sentence) depending on where the block was made. */
+  if (operationSubBlock?.defaultValue !== undefined && operationSubBlock.value === undefined) {
+    failures.push({
+      location: `subBlocks.${operationSubBlock.id}`,
+      message:
+        'seeds its operation with `defaultValue`, which the panel dropdown ignores. ' +
+        `Use \`value: () => ${JSON.stringify(operationSubBlock.defaultValue)}\` instead.`,
+    })
+  }
 
   const index = buildBlockIndex(config)
 
