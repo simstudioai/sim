@@ -24,6 +24,26 @@ const SYNTAX_THEME_FILE = path.resolve(
   DOCS_ROOT,
   '../../packages/emcn/src/components/code/syntax-theme.ts'
 )
+/**
+ * Files whose change can alter every page's output: their content keys the compile cache, and
+ * `--watch` rebuilds when any of them changes.
+ */
+const PIPELINE_FILES = [
+  import.meta.filename,
+  path.join(DOCS_ROOT, 'lib/content/compile.ts'),
+  path.join(DOCS_ROOT, 'lib/content/markdown.ts'),
+  path.join(DOCS_ROOT, 'lib/content/output.ts'),
+  path.join(DOCS_ROOT, 'lib/shiki-theme.ts'),
+  SYNTAX_THEME_FILE,
+  path.join(DOCS_ROOT, 'components/workflow-preview/examples.ts'),
+  path.join(DOCS_ROOT, 'components/workflow-preview/block-display-workflows.ts'),
+  path.join(DOCS_ROOT, 'package.json'),
+  // Integration pages and their index expand catalog content and FAQs from these.
+  path.join(DOCS_ROOT, 'lib/integrations/seo.ts'),
+  path.join(DOCS_ROOT, 'lib/integrations/seo-overrides.ts'),
+  path.join(DOCS_ROOT, '../../packages/deployment-config/src/integrations.json'),
+  path.join(DOCS_ROOT, '../../packages/deployment-config/src/integration-totals.ts'),
+]
 const CONTENT_ROOT = path.join(DOCS_ROOT, 'content/docs')
 const OUTPUT_ROOT = path.join(DOCS_ROOT, '.content')
 const MAX_CONTENT_BYTES = 64 * 1024 * 1024
@@ -197,24 +217,8 @@ function validateMedia(relative: string, mediaPaths: string[]) {
 
 async function generate() {
   await mkdir(path.join(OUTPUT_ROOT, 'pages'), { recursive: true })
-  const pipelineFiles = [
-    import.meta.filename,
-    path.join(DOCS_ROOT, 'lib/content/compile.ts'),
-    path.join(DOCS_ROOT, 'lib/content/markdown.ts'),
-    path.join(DOCS_ROOT, 'lib/content/output.ts'),
-    path.join(DOCS_ROOT, 'lib/shiki-theme.ts'),
-    SYNTAX_THEME_FILE,
-    path.join(DOCS_ROOT, 'components/workflow-preview/examples.ts'),
-    path.join(DOCS_ROOT, 'components/workflow-preview/block-display-workflows.ts'),
-    path.join(DOCS_ROOT, 'package.json'),
-    /** Integration pages and their index expand catalog content and FAQs from these. */
-    path.join(DOCS_ROOT, 'lib/integrations/seo.ts'),
-    path.join(DOCS_ROOT, 'lib/integrations/seo-overrides.ts'),
-    path.join(DOCS_ROOT, '../../packages/deployment-config/src/integrations.json'),
-    path.join(DOCS_ROOT, '../../packages/deployment-config/src/integration-totals.ts'),
-  ]
   const pipelineHash = hash(
-    (await Promise.all(pipelineFiles.map((file) => readFile(file, 'utf8')))).join('\n')
+    (await Promise.all(PIPELINE_FILES.map((file) => readFile(file, 'utf8')))).join('\n')
   )
   const previous = await readCache()
   const cache: CompiledCache = { pipeline: pipelineHash, files: {} }
@@ -473,6 +477,8 @@ if (process.argv.includes('--watch')) {
       void refresh()
     }, 150)
   }
+  const pipelineFiles = new Set(PIPELINE_FILES)
+  const openApiSpecs = new Set<string>(OPENAPI_SPEC_FILES)
   watch(DOCS_ROOT, { recursive: true }, (_, filename) => {
     const changed = filename?.toString().replaceAll('\\', '/') ?? ''
     if (
@@ -480,15 +486,21 @@ if (process.argv.includes('--watch')) {
       !changed.startsWith('lib/content/') &&
       !changed.startsWith('lib/search/') &&
       !changed.startsWith('components/workflow-preview/') &&
-      !['scripts/compile-content.ts', 'lib/shiki-theme.ts', ...OPENAPI_SPEC_FILES].includes(changed)
+      !openApiSpecs.has(changed) &&
+      !pipelineFiles.has(path.join(DOCS_ROOT, changed))
     )
       return
     scheduleRefresh()
   })
-  /* Editors save by replacing the file, which ends a watch on the file itself; watch its folder. */
-  watch(path.dirname(SYNTAX_THEME_FILE), (_, filename) => {
-    if (filename?.toString() === path.basename(SYNTAX_THEME_FILE)) scheduleRefresh()
-  })
+  // Pipeline files outside the docs tree: editors save by replacing a file, which ends a watch on
+  // the file itself, so each one's folder is watched instead.
+  const outsideDocs = (folder: string) => path.relative(DOCS_ROOT, folder).startsWith('..')
+  for (const folder of new Set(PIPELINE_FILES.map((file) => path.dirname(file)))) {
+    if (!outsideDocs(folder)) continue
+    watch(folder, (_, filename) => {
+      if (filename && pipelineFiles.has(path.join(folder, filename.toString()))) scheduleRefresh()
+    })
+  }
   logger.info('Watching documentation source')
   await refresh()
 } else await generate()
