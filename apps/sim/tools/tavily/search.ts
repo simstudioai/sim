@@ -219,6 +219,7 @@ export const searchTool: ToolConfig<TavilySearchParams, TavilySearchResponse> = 
           content: result.content,
           ...(result.score !== undefined && { score: result.score }),
           ...(result.raw_content && { raw_content: result.raw_content }),
+          ...(result.published_date && { published_date: result.published_date }),
           ...(result.favicon && { favicon: result.favicon }),
         })),
         ...(data.answer && { answer: data.answer }),
