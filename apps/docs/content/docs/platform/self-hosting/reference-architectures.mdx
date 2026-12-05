@@ -1,203 +1,109 @@
 ---
 title: Reference architectures
-description: What you provision and what the chart provisions, per cloud, before you run helm install
+description: What you provision on AWS, Azure, or GCP before installing the Helm chart
 ---
 
 import { Tab, Tabs } from '@/components/ui/tabs'
 import { Callout } from '@/components/ui/callout'
 
-Provision a Kubernetes cluster, durable database storage, object storage, networking, and secrets before installing Sim. The Helm chart installs application workloads on that infrastructure; it does not provision cloud resources.
+The Helm chart installs Sim's workloads; it does not create cloud resources. Provision the cluster, database, object storage, networking, and secrets first, then follow [Kubernetes](/platform/self-hosting/kubernetes). There is no official Terraform module: call the chart from your infrastructure code, for example with Terraform's `helm_release` and a pinned `version`.
 
-There is no official Terraform module or CloudFormation template. Call the chart from your infrastructure as code (IaC), for example with Terraform's `helm_release` or a Helm pipeline task.
-
-## The boundary
-
-The chart bundles PostgreSQL and Redis for evaluation. For production, decide how each stateful dependency is backed up, restored, and made available.
+## What the chart provides
 
 | Component | Chart default | Production |
-|---|---|---|
-| App, realtime, migrations | Deployed | Deployed by the chart |
-| Scheduled jobs (CronJobs) | Deployed | Deployed by the chart |
-| PostgreSQL | Deployed in-cluster | **Replace** with managed Postgres — set `externalDatabase.*` and `postgresql.enabled: false` |
-| Redis | Deployed in-cluster | Replace with a managed cache, or keep the bundled one — it holds no committed data |
-| Object storage | None — local disk | **Required.** S3, Azure Blob, or GCS. Local disk is lost when a container is recreated and is not shared across replicas |
-| Ingress | Off | You install the controller; the chart renders the Ingress |
-| TLS certificates | Off | You provision them |
-| Remote sandbox | Off | Required for Python, Shell, and imported JavaScript — a provider **and** an immutable Function image. See [Sandboxes](/platform/self-hosting/sandboxes) |
-| Pi execution | Off | A separate image from the Function one, set with `E2B_PI_TEMPLATE_ID` (a template name, an alias, or an immutable `<template>:<build-id>` ref) or `DAYTONA_PI_SNAPSHOT_ID`. Unlike the Function base these are not format-validated, but execution still fails closed when unset |
-| PII redaction, Ollama, telemetry collector | Off | Optional, off unless you enable them |
-
-The bundled Postgres uses a 10 Gi `ReadWriteOnce` volume and is intended for evaluation. Moving to managed Postgres is the single most important production change.
+| --- | --- | --- |
+| App, realtime, migrations, scheduled jobs | Deployed | Deployed by the chart |
+| PostgreSQL | One in-cluster pod on a 10 GiB volume | Managed PostgreSQL with `vector`: `postgresql.enabled: false` and `externalDatabase.*` |
+| Redis | One in-cluster pod | A managed cache, or keep the bundled one; it holds no committed data |
+| Object storage | None (pod filesystem) | Required: S3, Azure Blob, or GCS. See [Object storage](/platform/self-hosting/object-storage) |
+| Ingress controller and TLS | None | You install the controller and provide the certificate |
+| Remote sandbox | Off | A provider and its images, for Python, Shell, imported JavaScript, and Pi. See [Sandboxes](/platform/self-hosting/sandboxes) |
 
 <Callout type="warn">
-  The AWS and GCP example values set `networkPolicy.enabled: true`, and the chart's default egress allows the bundled pods, DNS, and TCP 443 (minus the cloud metadata CIDRs). Moving Postgres or Redis outside the cluster without opening a path leaves them unreachable — add the rules to `networkPolicy.egress`, or set `networkPolicy.allowExternalEgress: true`, in the same change that points the app at the managed instance.
+  The AWS and GCP examples enable `networkPolicy`, whose egress allows only the bundled pods, DNS, and port 443. When you move PostgreSQL or Redis out of the cluster, add their ports to `networkPolicy.egress` (or set `networkPolicy.allowExternalEgress: true`) in the same change. See [NetworkPolicy](/platform/self-hosting/security#networkpolicy).
 </Callout>
 
 ## Per-cloud requirements
 
+Each tab names the chart's example values file. Fetch it at your chart's `helm-chart-<version>` tag as shown in [Cloud example values](/platform/self-hosting/kubernetes#cloud-example-values).
+
 <Tabs items={['AWS (EKS)', 'Azure (AKS)', 'GCP (GKE)']}>
   <Tab value="AWS (EKS)">
 
-Use `helm/sim/examples/values-aws.yaml` as a starting point. It configures EBS GP3 storage, ALB ingress with AWS Certificate Manager, IRSA-style ServiceAccount annotations, and GPU tolerations for Ollama. Ollama itself ships disabled, and its node selectors are present but commented out.
+`values-aws.yaml` configures gp3 storage, ALB ingress with ACM, IRSA ServiceAccount annotations, and GPU tolerations for the optional Ollama.
 
-**You provision**
+| You provision | Notes |
+| --- | --- |
+| EKS cluster | Kubernetes 1.25 or later |
+| EBS CSI driver and a `gp3` StorageClass | The example selects `gp3`; confirm it exists with the installed provisioner |
+| AWS Load Balancer Controller | ALB ingress |
+| ACM certificate | ALB discovers it from the ingress hosts, or pin it with `alb.ingress.kubernetes.io/certificate-arn`. ALB cannot use a Kubernetes TLS Secret |
+| RDS or Aurora PostgreSQL | Reachable from the cluster subnets |
+| S3 buckets | One per file purpose |
+| ElastiCache | Optional; the bundled Redis also works |
 
-| Resource | Notes |
-|---|---|
-| EKS cluster | A supported cloud-provider Kubernetes release compatible with the chart's `>=1.25` minimum |
-| EBS CSI driver add-on | For a standard EKS cluster using the EBS CSI provisioner, install `aws-ebs-csi-driver` with the cluster name and region. Match the StorageClass provisioner to the cluster's storage mode |
-| gp3 StorageClass | The example selects `gp3`. Confirm that StorageClass exists and uses the provisioner installed in your cluster; create it or select an existing class before installing |
-| AWS Load Balancer Controller | Required for ALB ingress |
-| ACM certificate | ALB discovers it from the ingress hosts, or pin it with `alb.ingress.kubernetes.io/certificate-arn` |
-| RDS PostgreSQL | With the `vector` extension available. Reachable from the cluster subnets |
-| S3 buckets | One per file purpose — see [Object storage](/platform/self-hosting/object-storage) |
-| ElastiCache | Recommended for production; Sim requires Redis, and the bundled one is a supported alternative |
-
-<Callout type="warn">
-  ALB does not consume a Kubernetes TLS Secret directly. Supply an ACM certificate or a supported certificate-discovery configuration. A cert-manager-created Secret alone is not sufficient.
-</Callout>
-
-**Identity.** Bind an IAM role to the ServiceAccount with IRSA rather than issuing static keys. The role needs S3 access to the buckets you configured; grant nothing else unless you have enabled a feature that needs it.
-
-**Timeouts.** ALB's default idle timeout will cut long-running executions and websockets. See [Networking](/platform/self-hosting/networking) before you go live.
+**Identity.** Bind an IAM role to the ServiceAccount with IRSA. Grant it access to your buckets and to anything else you enable, such as Bedrock or SES. **Timeouts.** Raise the ALB idle timeout; see [Networking](/platform/self-hosting/networking#aws-alb-ingress). **Sandboxes.** EKS sandboxes run under Nitro Sandboxes; see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party).
 
 #### AWS GovCloud (US)
 
-Sim runs in `us-gov-west-1` and `us-gov-east-1` with the same chart. The differences from a commercial Region:
+The same chart runs in `us-gov-west-1` and `us-gov-east-1`. What changes:
 
-| Area | What changes |
-|---|---|
-| ARNs | Use the `aws-us-gov` partition in IAM policies, the IRSA role annotation, and `alb.ingress.kubernetes.io/certificate-arn`, for example `arn:aws-us-gov:s3:::myorg-sim-workspace-files/*` |
-| Region | Set `AWS_REGION`, `AWS_SES_REGION` (email), and `AWS_BEDROCK_REGION` (Agent blocks on Bedrock) to your GovCloud Region |
-| FIPS endpoints | Set `AWS_USE_FIPS_ENDPOINT=true` on the app. Every AWS SDK client in Sim then uses the Region's FIPS endpoint, including S3, SES, Bedrock, and the AWS integration blocks; a call to a service with no FIPS endpoint in its Region fails. A custom `S3_ENDPOINT` replaces the FIPS endpoint, so leave it unset |
-| Images | The chart pulls from GHCR and Docker Hub. To keep pulls inside GovCloud, mirror the images to ECR under the same repository paths and point the chart at it with `global.imageRegistry` and `global.useRegistryForAllImages: true` |
-| Telemetry | The chart leaves Sim's anonymous telemetry off. Keep `NEXT_TELEMETRY_DISABLED=1` if you override `app.env` |
-| Background jobs | Use the chart's CronJobs. Trigger.dev cloud and AWS Marketplace metering are not available in GovCloud; leave `TRIGGER_DEV_ENABLED` and `AWS_MARKETPLACE_PRODUCTS` unset |
+| Area | Change |
+| --- | --- |
+| ARNs | Use the `aws-us-gov` partition in IAM policies, the IRSA role annotation, and the ACM certificate ARN |
+| Region | Set `AWS_REGION`, `AWS_SES_REGION`, and `AWS_BEDROCK_REGION` to your GovCloud Region |
+| FIPS | Set `AWS_USE_FIPS_ENDPOINT=true`; every AWS client in Sim then uses FIPS endpoints, and a service without one in the Region fails. Leave `S3_ENDPOINT` unset, since it replaces the FIPS endpoint |
+| Images | Mirror them to ECR and set `global.imageRegistry` with `global.useRegistryForAllImages: true`; see [Air-gapped installs](/platform/self-hosting/kubernetes#air-gapped-installs) |
+| Not available | AWS Marketplace metering; leave `AWS_MARKETPLACE_PRODUCTS` unset |
 
-**Agent blocks on Bedrock.** With IRSA, give the role `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` (which also cover the Converse API) on the `us-gov` inference profiles and the models they route to. An Agent block that leaves **AWS Region** empty calls Bedrock in `AWS_BEDROCK_REGION`. Claude models resolve to their `us-gov.` inference profiles, the only profiles GovCloud serves. Enable access to each Claude model first in the commercial account linked to your GovCloud account (in `us-east-1` or `us-west-2`), then on the **Model access** page of the Bedrock console in the GovCloud account's `us-gov-west-1` Region.
+**Bedrock.** Give the IRSA role `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on the `us-gov` inference profiles and the models they route to. Claude models resolve to their `us-gov.` profiles. Enable model access in the linked commercial account first, then on the Bedrock **Model access** page in `us-gov-west-1`.
 
-**Chat.** Run the mothership in the cluster with the chart's `copilot` values and route its models to Bedrock in the same Region. Its runtime license still needs outbound HTTPS to `www.license.copilot.sim.ai`; model inference stays in GovCloud. The mothership installation guide ships with its release bundle.
+**Chat.** Run the Mothership in the cluster with the chart's `copilot` values and route its models to Bedrock in the same Region. Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; see [Chat service](/platform/self-hosting/chat).
 
   </Tab>
   <Tab value="Azure (AKS)">
 
-The Azure example provides `managed-csi` / `managed-csi-premium` storage, node targeting, and GPU tolerations. Its ingress-nginx configuration is legacy: that community controller [retired in March 2026](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/). For a new deployment, configure a maintained ingress controller supported by your AKS environment; [Networking](/platform/self-hosting/networking) describes the required behavior.
+`values-azure.yaml` configures `managed-csi` storage, node targeting, and GPU tolerations. Its ingress-nginx settings are legacy; use a maintained controller and its own settings.
 
-**You provision**
+| You provision | Notes |
+| --- | --- |
+| AKS cluster | Kubernetes 1.25 or later |
+| Ingress controller and certificates | For a controller that reads TLS Secrets, cert-manager with a ClusterIssuer can issue them |
+| Azure Database for PostgreSQL Flexible Server | Allow `vector` in `azure.extensions` |
+| Blob Storage containers | One per file purpose |
+| Azure Managed Redis | Optional; choose a non-clustered or proxy configuration. Azure Cache for Redis is [retiring](https://learn.microsoft.com/en-us/azure/azure-cache-for-redis/retirement-faq) |
+| GPU node pool | Only for Ollama; taint it `sku=gpu:NoSchedule` to match the example |
 
-| Resource | Notes |
-|---|---|
-| AKS cluster | A supported cloud-provider Kubernetes release compatible with the chart's `>=1.25` minimum |
-| Ingress controller | A maintained controller supported by your cluster; adapt the legacy example's annotations |
-| TLS certificate mechanism | Match your selected ingress controller. For one that consumes TLS Secrets, cert-manager with a ClusterIssuer can issue the Secret |
-| Azure Database for PostgreSQL | With `pgvector` enabled |
-| Azure Blob Storage containers | One per file purpose |
-| Managed Redis | Recommended for production (Sim requires Redis; the bundled one is a supported alternative); select a configuration compatible with Sim's single-endpoint clients. Existing Azure Cache for Redis deployments need [retirement/migration planning](https://learn.microsoft.com/en-us/azure/azure-cache-for-redis/retirement-faq) |
-| GPU node pool | Only for Ollama. Taint it `sku=gpu:NoSchedule` to match the example tolerations |
-
-**Identity.** Azure Blob authenticates with a storage account key or connection string — Sim has no Azure workload-identity path for Blob. Keep the key out of `app.env` by supplying `AZURE_ACCOUNT_KEY` or `AZURE_CONNECTION_STRING` through `app.secrets.existingSecret` or External Secrets.
+**Identity.** Blob authenticates with an account key or connection string; Sim has no workload-identity path for Blob. Supply `AZURE_ACCOUNT_KEY` or `AZURE_CONNECTION_STRING` through an existing Secret or External Secrets. **Sandboxes.** AKS sandboxes run under Pod Sandboxing; see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party).
 
   </Tab>
   <Tab value="GCP (GKE)">
 
-Use `helm/sim/examples/values-gcp.yaml` as a starting point. It configures Persistent Disk storage, Google Cloud Load Balancer with managed certificates, Workload Identity annotations, and GPU tolerations for Ollama. Ollama itself ships disabled, and the T4 node selectors are present but commented out.
+`values-gcp.yaml` configures Persistent Disk storage, the Google Cloud load balancer with a managed certificate, Workload Identity annotations, and GPU tolerations.
 
-**You provision**
+| You provision | Notes |
+| --- | --- |
+| GKE cluster | Kubernetes 1.25 or later, with Workload Identity enabled |
+| Global static IP | The example references `simstudio-ip`; the chart does not create it |
+| ManagedCertificate | The example references `simstudio-ssl-cert`; create it before the first deploy and keep `ingress.tls.enabled: false` |
+| Cloud SQL for PostgreSQL | Enable `vector` |
+| GCS buckets | One per file purpose; each falls back to the general bucket |
+| Memorystore | Optional; the bundled Redis also works |
 
-| Resource | Notes |
-|---|---|
-| GKE cluster | A supported cloud-provider Kubernetes release compatible with the chart's `>=1.25` minimum |
-| Workload Identity | Must be enabled for the IAM-bound ServiceAccount |
-| Global static IP | Reserved before install. The example annotates `kubernetes.io/ingress.global-static-ip-name: simstudio-ip`; nothing in the chart creates it |
-| ManagedCertificate | Created before the first deploy — nothing in the chart creates it. The example values reference `simstudio-ssl-cert`; match whatever name your ingress annotation uses |
-| Cloud SQL for PostgreSQL | With `pgvector` |
-| GCS buckets | One per file purpose. Every purpose-specific bucket falls back to the general one |
-| Memorystore | Recommended for production; Sim requires Redis, and the bundled one is a supported alternative |
-
-<Callout type="warn">
-  When using only a ManagedCertificate, keep `ingress.tls.enabled: false` so the chart does not reference a missing Secret. GCE Ingress also supports provisioned TLS Secrets and can retain self-managed certificates while a managed certificate becomes active. If you enable chart TLS, create the referenced Secret. See [Google's certificate setup and migration guide](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/secure-traffic-management).
-</Callout>
-
-**Identity.** Workload Identity binds the ServiceAccount to a Google service account. Grant it object access to your buckets — and, because there is no private key in that mode, `roles/iam.serviceAccountTokenCreator` **on itself**, or signed upload and download URLs cannot be generated. Setting `GCS_CREDENTIALS_JSON` instead signs locally and needs no extra role. See [Object storage](/platform/self-hosting/object-storage).
-
-**Timeouts.** GCLB's default backend timeout closes websockets every 30 seconds. See [Networking](/platform/self-hosting/networking) for the `BackendConfig` fix.
+**Identity.** Grant the Google service account object access to the buckets and `roles/iam.serviceAccountTokenCreator` on itself, or signed upload URLs fail; see [Object storage](/platform/self-hosting/object-storage#set-up-google-cloud-storage). **Timeouts.** The load balancer closes WebSockets after 30 seconds by default; see [GKE](/platform/self-hosting/networking#gke-gce-ingress). **Sandboxes.** GKE sandboxes run under GKE Sandbox (gVisor); see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party).
 
   </Tab>
 </Tabs>
 
-## Secrets
+## Managed PostgreSQL
 
-The chart offers three strategies. Pick one before you write any IaC, because it decides what your pipeline has to create.
+The database must have the `vector` extension available and let the migration user create it. A provider supporting pgvector does not mean it is enabled in your database.
 
-| Strategy | What your IaC creates | When |
-|---|---|---|
-| Inline (`app.env`, or `--set`) | Nothing | Evaluation. Values land in your values file, your shell history, and `helm get values` |
-| `app.secrets.existingSecret.enabled` + `.name` | A Kubernetes Secret carrying **every** key the app needs, under the standard key names — it is consumed wholesale via `envFrom`, so key remapping is not supported | You already manage secrets out of band |
-| External Secrets Operator | The operator itself, a `ClusterSecretStore` or `SecretStore` named in `externalSecrets.secretStoreRef.name`, entries in your cloud's secret manager, and `externalSecrets.remoteRefs.app.<KEY>` mappings | Most production deployments |
+| Service | Setup |
+| --- | --- |
+| AWS RDS / Aurora PostgreSQL | Choose an engine version with pgvector and enable `vector` |
+| GCP Cloud SQL for PostgreSQL | Enable the [supported `vector` extension](https://docs.cloud.google.com/sql/docs/postgres/extensions) |
+| Azure Database for PostgreSQL Flexible Server | [Allow `vector`](https://learn.microsoft.com/en-us/azure/postgresql/extensions/how-to-allow-extensions) in `azure.extensions`, then enable it |
+| Supabase / Neon | Enable [`vector`](https://neon.com/docs/extensions/pgvector) in the database Sim uses |
 
-Non-inline modes handle missing keys differently:
-
-- **`existingSecret` fails quietly.** The chart renders no Secret of its own, so a key absent from yours and from `app.env` is simply empty at runtime. A key you also set in `app.env` is inlined onto the pod spec, where it shadows the Secret — so the Secret is not always the source of truth.
-- **External Secrets fails loudly.** The chart refuses to render when a key is set in `app.env` but not mapped, on the grounds that a silently empty secret is worse than a failed install.
-
-See [Security](/platform/self-hosting/security) for the full secret inventory, which keys are unrecoverable if lost, and what to back up.
-
-## Sizing
-
-| Component | Requests | Limits |
-|---|---|---|
-| app | 4 Gi / 1000m | 8 Gi / 2000m |
-| realtime | 512 Mi / 250m | 1 Gi / 500m |
-| PostgreSQL (bundled) | 1 Gi / 500m | 2 Gi (no CPU limit) |
-
-These are chart defaults, not capacity benchmarks. Measure memory, CPU, execution concurrency, and database connections with representative workloads. See [Scaling](/platform/self-hosting/scaling) for pool budgets and sizing estimates. A node must fit an app pod plus system overhead.
-
-## Calling the chart from Terraform
-
-If you already run Terraform, the chart is the resource to wrap — not something to reimplement. Point `repository` at the OCI registry and pin `version`; there is no need to vendor the repo.
-
-```hcl
-resource "helm_release" "sim" {
-  name             = "sim"
-  namespace        = "sim"
-  create_namespace = true
-
-  # Always pin `version`. Without it Terraform resolves the newest published
-  # chart at apply time, which is how an unplanned apply moves Sim to a new
-  # release with new migrations.
-  repository = "oci://ghcr.io/simstudioai/charts"
-  chart      = "sim"
-  version    = "<chart-version>"  # see the note below the example
-
-  # Or the classic repository, if your tooling does not speak OCI:
-  #   repository = "https://charts.sim.ai"
-
-  # Your own values file. The examples under helm/sim/examples/ carry
-  # placeholder secrets and are starting points, not deployable as-is.
-  values = [file("${path.module}/values-aws.yaml")]
-
-  # helm provider v3 syntax. On v2 each of these is a set_sensitive { } block.
-  set_sensitive = [
-    { name = "app.env.BETTER_AUTH_SECRET", value = var.better_auth_secret },
-    { name = "app.env.ENCRYPTION_KEY", value = var.encryption_key },
-    { name = "app.env.API_ENCRYPTION_KEY", value = var.api_encryption_key },
-    { name = "app.env.INTERNAL_API_SECRET", value = var.internal_api_secret },
-    { name = "app.env.CRON_SECRET", value = var.cron_secret },
-    # Only when the bundled Postgres is in use. With managed Postgres, set
-    # externalDatabase.* and postgresql.enabled=false instead.
-    { name = "postgresql.auth.password", value = var.postgres_password },
-  ]
-}
-```
-
-<Callout type="warn">
-  The example values files leave every secret empty, and the chart refuses to install while a required secret is empty or still holds a placeholder such as `your-...` or `CHANGE-ME-...`. Examples from chart versions before `1.11.20` shipped literal placeholders that passed this check, so if you installed from one of them, rotate any secret you did not override.
-</Callout>
-
-Pin `version` above. Empty image tags use the selected chart's `appVersion`, so a pinned chart also selects that default app version. Explicit image tags or digests override it; pin them separately when you need that control, and keep app, realtime, and migrations aligned. To choose the version, `helm show chart oci://ghcr.io/simstudioai/charts/sim | grep -E '^(version|appVersion):'` prints the newest published chart and the app version it defaults to, and `crane ls ghcr.io/simstudioai/charts/sim` lists every published version. See [Upgrades](/platform/self-hosting/upgrades).
-
-## Related docs
-
-- [Install with Kubernetes](/platform/self-hosting/kubernetes)
-- [Pre-launch checklist](/platform/self-hosting/security#pre-launch-checklist)
-- [Verify your install](/platform/self-hosting/verify)
+Point Helm at it with [`externalDatabase`](/platform/self-hosting/kubernetes#external-database), or Compose with an [overlay](/platform/self-hosting/docker#external-postgresql-and-redis). Behind a transaction pooler such as PgBouncer, give migrations a direct URL; see [Migration environment](/platform/self-hosting/upgrades#migration-environment).

@@ -1,290 +1,169 @@
 ---
 title: Docker
-description: Deploy Sim with Docker Compose and verify its services
+description: Run Sim on one host with Docker Compose
 ---
 
 import { Callout } from '@/components/ui/callout'
 
-Use the production Compose stack for a single-node installation. It starts the app, realtime, PostgreSQL with pgvector, Redis, migrations, and the scheduler.
+The production Compose stack runs the app, realtime, PostgreSQL with pgvector, Redis, migrations, and the scheduler on one host.
 
 ## Prerequisites
 
-- Docker Engine or Docker Desktop, running.
-- Docker Compose 2.24.0 or later. The file uses optional `env_file` entries introduced in that version.
-- Node.js 20 or later, which provides `npx` for the `sim-setup` CLI.
-- Available host ports 3000 and 3002, with enough resources for your workload. See [resource examples](/platform/self-hosting#requirements).
-- A public domain and TLS proxy for remote access.
+- Docker Engine or Docker Desktop with Compose 2.24.0 or later.
+- Node.js 20 or later, for `npx sim-setup`.
+- Free host ports 3000 and 3002, and the [resources](/platform/self-hosting#requirements) for your workload.
+- A domain and a TLS proxy for access from other machines.
 
 ## Quick start
 
 ```bash
-npx sim-setup
+npx sim-setup --url https://sim.yourdomain.com
 ```
 
-The wizard creates `./sim` with a generated `.env` and production Compose file, then starts published container images. Pass `--dir <path>` for another directory, and `--url https://sim.yourdomain.com` to set the public URL (Custom setup also asks for it). Open [http://localhost:3000](http://localhost:3000), or your public URL. `bunx sim-setup` works too if you use Bun.
+The wizard writes `docker-compose.prod.yml` and a generated `.env` to `./sim`, and starts the published images. Leave out `--url` to serve [http://localhost:3000](http://localhost:3000) only. `--dir <path>` picks another directory, and `bunx sim-setup` works too.
 
-For a manual installation, obtain the Compose file from a source checkout:
+## Manual install [#production-setup]
+
+Fetch the Compose file from the [release](https://github.com/simstudioai/sim/releases) you want to run:
 
 ```bash
-git clone https://github.com/simstudioai/sim.git
-cd sim
+mkdir sim && cd sim
+SIM_VERSION=<release-tag>
+curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/${SIM_VERSION}/docker-compose.prod.yml"
 ```
 
-Then follow the configuration steps below.
-
-## Production setup
-
-### 1. Configure the environment
-
-For a new installation, create `.env` next to `docker-compose.prod.yml`:
+Create `.env` beside it. Run this once, for a new installation only: it generates new secrets, and an existing database cannot be read with them.
 
 ```bash
 umask 077
 cat > .env << EOF
+SIM_VERSION=${SIM_VERSION}
+NEXT_PUBLIC_APP_URL=https://sim.yourdomain.com
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 ENCRYPTION_KEY=$(openssl rand -hex 32)
-INTERNAL_API_SECRET=$(openssl rand -hex 32)
 API_ENCRYPTION_KEY=$(openssl rand -hex 32)
+INTERNAL_API_SECRET=$(openssl rand -hex 32)
 CRON_SECRET=$(openssl rand -hex 32)
-NEXT_PUBLIC_APP_URL=https://sim.yourdomain.com
-POSTGRES_USER=postgres
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
-POSTGRES_DB=simstudio
+LOG_LEVEL=INFO
+# Chat: set COPILOT_API_KEY, or keep Chat hidden
+NEXT_PUBLIC_CHAT_DISABLED=true
 EOF
 ```
 
-If you already ran the wizard or have an existing installation, edit that `.env` and retain its keys and database credentials. Do not rerun this creation command over it.
+- Compose derives `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL` and `DATABASE_URL` from `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`; setting either derived variable in `.env` has no effect.
+- Compose refuses to start without `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, or `POSTGRES_PASSWORD`. Keep the `POSTGRES_*` values URL-safe (letters, digits, `.`, `_`, `~`, `-`), because they are inserted into the database URL unescaped.
+- PostgreSQL applies its credentials only when it creates the volume; changing `.env` later does not change the password. See [Postgres on Compose](/platform/self-hosting/security#postgres-on-compose).
+- Without `CRON_SECRET` the scheduler prints what to set and exits; everything else runs. See [Background jobs](/platform/self-hosting/background-jobs).
+- Back up `.env` now. The encryption keys cannot be recovered; see [Secrets](/platform/self-hosting/security#secrets).
+- [Chat](/platform/self-hosting/chat) needs `COPILOT_API_KEY`; set it and remove `NEXT_PUBLIC_CHAT_DISABLED` to show Chat.
 
-Compose derives `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL` and `DATABASE_URL` from `POSTGRES_*`. Setting either derived variable in `.env` does not override the service definition. To use an external database, maintain a Compose configuration that supplies the same external DSN to the app, realtime, and migrations and adjusts their bundled-database dependencies.
-
-Keep `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` URL-safe: letters, digits, `.`, `_`, `~`, or `-`. Compose inserts them into the DSN without escaping; values containing `@`, `/`, `?`, `#`, `%`, or spaces can initialize PostgreSQL but prevent app connections. Hex output from `openssl` is safe.
-
-<Callout type="error">
-  Back up `ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` separately from the server. Restoring the database with different keys leaves encrypted values unreadable. `ENCRYPTION_KEY` protects environment variables, provider keys, MCP OAuth credentials, and deployment/Chat secrets. `API_ENCRYPTION_KEY` protects stored Sim API-key material; when absent, legacy API keys can be stored in plain text.
-</Callout>
-
-Compose refuses startup without `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, or `POSTGRES_PASSWORD`. PostgreSQL applies its credentials only when initializing a new volume; changing `.env` does not change an existing database password. See [Postgres on Compose](/platform/self-hosting/security#postgres-on-compose) before rotating it.
-
-Set `CRON_SECRET` for scheduled work. Without it, the cron service prints instructions and exits; the other services can still run. Images use `latest` unless you set `SIM_VERSION`; the separate scheduler image uses `SIM_CRON_VERSION`. Pin and upgrade deliberately using [Upgrades](/platform/self-hosting/upgrades).
-
-### 2. Configure durable uploads
-
-Without object storage, the app stores uploads in the `sim_uploads` volume, so they survive container recreation and updates. It stays on this host and needs its own backup. A one-shot `uploads-init` service makes it writable by the app user.
-
-Follow [Object storage](/platform/self-hosting/object-storage) for AWS S3, Azure Blob, or Google Cloud Storage.
-
-#### Existing installs: keep uploads from before the volume
-
-If your install predates the `sim_uploads` volume, uploads live inside the app container and recreating it discards them. Copy them out before switching to the new Compose file or running `npx sim-setup update`, then copy them in:
-
-```bash
-docker compose -f docker-compose.prod.yml cp simstudio:/app/apps/sim/uploads ./uploads-backup
-# switch to the new docker-compose.prod.yml (or run npx sim-setup update), then:
-docker compose -f docker-compose.prod.yml cp ./uploads-backup/. simstudio:/app/apps/sim/uploads
-docker compose -f docker-compose.prod.yml exec -u 0 simstudio chown -R nextjs:nodejs /app/apps/sim/uploads
-```
-
-### 3. Start and verify services
+## Start and check
 
 ```bash
 docker compose -f docker-compose.prod.yml up -d
 docker compose -f docker-compose.prod.yml ps -a
-docker compose -f docker-compose.prod.yml logs migrations
 curl -fsS http://localhost:3000/api/health
 ```
 
 | Service | Host port | Purpose |
 | --- | --- | --- |
-| `simstudio` | 3000 | App; 8G memory limit. |
-| `realtime` | 3002 | WebSocket service; 1G memory limit. |
-| `db` | Not published | PostgreSQL 17 with pgvector. |
-| `redis` | Not published | Required. Rate limits, shared coordination, pub/sub, and caches. |
-| `cron` | None | Calls background job endpoints. |
-| `migrations` | None | Applies migrations once, then exits. |
-| `uploads-init` | None | Hands the uploads volume to the app user once, then exits. |
+| `simstudio` | 3000 | App; 8 GB memory limit |
+| `realtime` | 3002 | WebSocket server; 1 GB memory limit |
+| `db` | None | PostgreSQL 17 with pgvector |
+| `redis` | None | Required: rate limits, coordination, and live events |
+| `cron` | None | Calls the background job endpoints |
+| `migrations` | None | Applies migrations, then exits |
+| `uploads-init` | None | Makes the uploads volume writable, then exits |
 
-Expect five services running, and `migrations` and `uploads-init` exited successfully. The migrator has no healthcheck because it is a one-shot job.
+Then run [Verify your install](/platform/self-hosting/verify).
 
-```bash
-docker compose -f docker-compose.prod.yml logs -f cron
-```
+Without object storage, uploads go to the `sim_uploads` volume on this host. Back it up, or configure [object storage](/platform/self-hosting/object-storage).
 
-Confirm the scheduler calls succeed, then run [Verify your install](/platform/self-hosting/verify).
+## Serve your domain over TLS
 
-### 4. Serve the public origin over TLS
+Put a TLS proxy in front of the stack. Route `/socket.io` to realtime on port 3002 and everything else to the app on port 3000, with WebSocket upgrades and response streaming enabled. [Networking](/platform/self-hosting/networking#reverse-proxy-configuration) has Caddy, Nginx, and Traefik configurations.
 
-A host-installed Caddy proxy can obtain and renew certificates for your domain. For example:
-
-```text
-sim.yourdomain.com {
-    request_body {
-        max_size 250MB
-    }
-
-    handle /socket.io/* {
-        reverse_proxy localhost:3002
-    }
-
-    reverse_proxy localhost:3000 {
-        flush_interval -1
-    }
-}
-```
-
-Route `/socket.io` to realtime on 3002 and other requests to the app on 3000. The 250 MB decimal Caddy limit clears the configured 220 MiB deployed-chat cap, but the app's current Next.js proxy buffer still limits matching requests to 10 MiB. See [Request size limits](/platform/self-hosting/networking#request-size-limits) before increasing payload sizes. `flush_interval -1` explicitly disables response buffering; Caddy already flushes SSE immediately. It also keeps the upstream request running if the client disconnects. See [Caddy streaming behavior](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming).
-
-When the proxy runs on the same host, set `SIM_APP_PUBLISH=127.0.0.1:3000` and `SIM_REALTIME_PUBLISH=127.0.0.1:3002` in `.env` so the app and realtime are reachable only through it. Keep the ports; `sim-setup` checks 3000 and 3002.
-
-This example assumes Caddy runs on the Docker host. A containerized proxy needs reachable Compose service addresses instead of its own `localhost`. For Nginx, Traefik, cloud load balancers, or separate socket hosts, see [Networking](/platform/self-hosting/networking).
-
-## Ollama
-
-### External Ollama
-
-For production, keep this Compose stack and point `OLLAMA_URL` at an Ollama server. If it runs on the Docker host, save the address in `.env` so later recreations retain it:
+When the proxy runs on the same host, publish the app and realtime on loopback only. Keep the ports, which `sim-setup` checks:
 
 ```bash
-OLLAMA_URL=http://host.docker.internal:11434
+SIM_APP_PUBLISH=127.0.0.1:3000
+SIM_REALTIME_PUBLISH=127.0.0.1:3002
 ```
 
-Production Compose maps `host.docker.internal` to the host gateway, including on Linux. You can instead use a reachable host IP. The Ollama server must listen on an interface reachable from the container. On Linux, bind it to the Docker bridge address that `host.docker.internal` resolves to, usually `OLLAMA_HOST=172.17.0.1:11434` (check with `ip -4 addr show docker0`). Ollama's API has no authentication, so listen on `0.0.0.0` only behind a firewall that blocks port 11434 from outside the host.
+## External PostgreSQL and Redis
+
+To use your own Redis, set `REDIS_URL` in `.env` and recreate the stack; the app and realtime both read it.
+
+For your own PostgreSQL (with the `vector` extension available; see [Managed PostgreSQL](/platform/self-hosting/reference-architectures#managed-postgresql)), add an overlay that points the app, realtime, and migrations at it and stops starting the bundled database. Save it as `external-db.yml`:
+
+```yaml
+services:
+  simstudio:
+    environment:
+      DATABASE_URL: ${EXTERNAL_DATABASE_URL:?set EXTERNAL_DATABASE_URL in .env}
+    depends_on: !override
+      uploads-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+      realtime:
+        condition: service_healthy
+  realtime:
+    environment:
+      DATABASE_URL: ${EXTERNAL_DATABASE_URL:?set EXTERNAL_DATABASE_URL in .env}
+    depends_on: !override
+      redis:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+  migrations:
+    environment:
+      DATABASE_URL: ${EXTERNAL_DATABASE_URL:?set EXTERNAL_DATABASE_URL in .env}
+    depends_on: !reset {}
+  db:
+    profiles: [bundled-db]
+```
+
+Then add to `.env`:
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d
+EXTERNAL_DATABASE_URL=postgresql://<user>:<password>@<host>:5432/simstudio?sslmode=require
+COMPOSE_FILE=docker-compose.prod.yml:external-db.yml
 ```
 
-<Callout type="warn">
-  Container `localhost` is the container itself. The default `http://localhost:11434` does not reach an Ollama server on the host.
-</Callout>
+`!override` needs Compose 2.24.4 or later. Keep `POSTGRES_PASSWORD` set to any value: the base file still requires it. With `COMPOSE_FILE` in `.env`, plain `docker compose` commands and `npx sim-setup update` apply both files.
 
-### Bundled Ollama
+## Local models [#ollama]
 
-`docker-compose.ollama.yml` is an overlay on `docker-compose.prod.yml`: it adds an Ollama server to the production stack and points the app at it, so the stack keeps the published images, the required secrets, Redis, and cron. Ollama is reachable only inside the Compose network, as `ollama:11434`.
-
-Add the address to `.env` first. The overlay refuses to start without it, and keeping it in `.env` means a later run of `docker-compose.prod.yml` alone still reaches Ollama:
-
-```bash
-OLLAMA_URL=http://ollama:11434
-```
-
-Start the stack with exactly one server profile:
-
-```bash
-# NVIDIA GPU (requires the NVIDIA Container Toolkit)
-docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile gpu up -d
-
-# CPU only
-docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile cpu up -d
-```
-
-Pull the starter model, `gemma3:4b`, once the server is running:
-
-```bash
-docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile setup run --rm model-setup
-```
-
-To pull another model, exec into the server for your profile:
-
-```bash
-# GPU profile
-docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile gpu exec ollama ollama pull llama3.2
-
-# CPU profile
-docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile cpu exec ollama-cpu ollama pull llama3.2
-```
-
-#### Migrating from the previous Ollama stack
-
-The previous `docker-compose.ollama.yml` was a standalone stack with the fixed project name `sim-with-ollama`, so its database and models live in the `sim-with-ollama_postgres_data` and `sim-with-ollama_ollama_data` volumes. The overlay takes its project name from `docker-compose.prod.yml`, and started as-is it creates empty volumes instead. To keep your data:
-
-1. From the repository directory, stop the old stack without `-v`, so its volumes are kept. The old file is gone, so name the project instead:
-
-   ```bash
-   docker compose -p sim-with-ollama down
-   ```
-
-2. Add the old project name and database password to `.env`, so the overlay and the `sim-setup` CLI both resolve the same project and volumes. The old stack's password defaulted to `postgres` unless you set one:
-
-   ```bash
-   COMPOSE_PROJECT_NAME=sim-with-ollama
-   POSTGRES_PASSWORD=postgres
-   OLLAMA_URL=http://ollama:11434
-   ```
-
-3. Start the stack with the overlay and your profile, as above.
-
-Ollama is no longer published on host port `11434`. Reach it with `docker compose exec`, as in the model pull commands above.
-
-## LM Studio
-
-Start [LM Studio's local server](https://lmstudio.ai/docs/developer/core/server), load a model, enable **Serve on Local Network**, and [configure API authentication](https://lmstudio.ai/docs/developer/core/authentication). Save these values beside your Compose file:
-
-```bash
-VLLM_BASE_URL=http://host.docker.internal:1234
-VLLM_API_KEY=your_lm_studio_api_token
-```
-
-Use a reachable host IP when needed. Sim accepts the server root or a `/v1` URL. Models appear with a `vllm/` prefix, which Sim removes before sending the model ID to LM Studio.
-
-Recreate the app using the file that started your installation:
-
-```bash
-COMPOSE_FILE=docker-compose.prod.yml
-# For a source-built stack, use docker-compose.local.yml. A stack running the
-# Ollama overlay is a docker-compose.prod.yml install.
-docker compose -f "$COMPOSE_FILE" up -d --force-recreate simstudio
-```
+To run Ollama, LM Studio, or vLLM with this stack, see [Local models](/platform/self-hosting/local-models).
 
 ## The `sim-setup` CLI
 
-Invoke commands as `npx sim-setup <command>` unless the package is installed globally. Run `doctor`, `config`, and the wizard from the configuration directory. Lifecycle commands discover running production/local Compose stacks, source checkouts, and Helm releases. Compose commands apply every file the stack was started with, such as the Ollama overlay. For a stopped stack they use `COMPOSE_FILE` from its `.env`, else `docker-compose.prod.yml` plus `docker-compose.override.yml` when that file exists. `update` prints the files it applies. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` (for example `COMPOSE_PROFILES=cpu`) for a stack that uses them.
+Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the configuration directory. Lifecycle commands find running Compose stacks, source checkouts, and Helm releases, and apply every Compose file a stack was started with. A stopped stack uses `COMPOSE_FILE` from its `.env`. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` for a stack that uses them.
 
 | Command | Behavior |
 | --- | --- |
-| `sim-setup` | Wizard. `--quick` uses defaults and asks essential questions; `--mode compose\|dev\|k8s` chooses the target; `--url <origin>` sets a Compose install's public URL. Dev and Kubernetes modes require a source checkout. |
-| `status` | Reports detected installations and health. |
-| `logs` | Follows Compose logs or the Kubernetes app deployment. In dev mode, prints container log commands; the app runs in your terminal. |
-| `start` / `stop` / `restart` | Starts, stops, or restarts Compose services. In dev mode, manages only PostgreSQL and Redis; start/stop the dev server yourself. For Kubernetes, prints port-forward or scale commands without applying them. |
-| `update` | Pulls or rebuilds Compose images and applies them. Refuses dev and Kubernetes installs, which use git and `helm upgrade`. |
-| `down` | Confirms before removing managed containers or uninstalling the Helm release. Compose/dev data volumes remain. |
-| `reset` | Confirms before archiving env files and removing managed Compose/dev data. On Helm it uninstalls the release; PostgreSQL StatefulSet PVCs remain and must be deleted separately to erase data. |
+| `sim-setup` | Wizard. `--quick` uses defaults; `--mode compose\|dev\|k8s` picks the target (dev and k8s need a source checkout: run `bun run sim-setup` from the repo root); `--url <origin>` sets a Compose install's public URL. |
+| `status` | Reports detected installations and their health. |
+| `logs` | Follows Compose logs or the Kubernetes app Deployment. |
+| `start` / `stop` / `restart` | Manages Compose services. For Kubernetes, prints the commands instead of running them. `restart` does not apply changed environment; recreate the containers. |
+| `update` | Pulls the images for `SIM_VERSION` (or rebuilds a source stack) and recreates the services. `--yes` skips the prompt about uploads still inside an old app container. Refuses dev and Kubernetes installs. |
+| `down` | Removes managed containers, or uninstalls the Helm release, after confirming. Data volumes remain. |
+| `reset` | Archives env files and removes managed Compose data after confirming. On Helm it uninstalls the release; PostgreSQL PVCs remain. |
 | `config` | Reports configured capabilities and integrations. |
-| `doctor` | Checks env files and reachable services. `--fix` writes supported repairs; `--json` emits structured findings. |
-| `add <feature>` | Configures `email`, `storage`, `sandbox`, `jobs`, `knowledge`, `knowledge-embeddings`, `chat`, `llm`, or `integration <slug>`. Requires one writable configuration; refuses ambiguous destinations and Helm releases. |
-| `desktop` | Prints this deployment's installer/server links. `--url <url>` skips discovery; `--no-open` skips the browser-opening prompt. |
+| `doctor` | Checks env files and reachable services. `--fix` writes supported repairs; `--json` prints structured findings. |
+| `add <feature>` | Configures `email`, `storage`, `sandbox`, `jobs`, `knowledge`, `knowledge-embeddings`, `chat`, `llm`, or `integration <slug>` in a writable `.env`. Refuses Helm releases. |
+| `desktop` | Prints this deployment's desktop installer links. `--url <url>` skips discovery. |
 
-`--dir <path>` works with every command and scopes standalone lifecycle commands to that installation.
+`--dir <path>` works with every command and scopes it to that installation.
 
-For Compose, `reset` archives `.env` beside the Compose file. For dev, Kubernetes, or no detected install, it archives `apps/sim/.env`, `apps/realtime/.env`, `packages/db/.env`, and root `.env`. Preserve any backups before intentionally removing volumes.
+<Callout type="warn">
+  `add` and `doctor --fix` write `.env`; recreate the affected containers with `docker compose -f docker-compose.prod.yml up -d` to apply the change.
+</Callout>
 
-`add` writes beside the Compose file or to `apps/sim/.env` on a source checkout. Recreate containers that read the change. To point both app and realtime at a different Redis, set `REDIS_URL` in `.env` and recreate both containers. For a source checkout, mirror shared values into `apps/realtime/.env`. `restart` alone does not apply changed container environment. Desktop discovery refuses configurations naming different origins; pass `--url` to choose.
+## Back up and upgrade [#commands]
 
-## Back up and update [#commands]
-
-For the default database role/name:
-
-```bash
-docker compose -f docker-compose.prod.yml exec -T db pg_dump -U postgres simstudio > backup.sql
-```
-
-Restore only to the intended database:
-
-```bash
-docker compose -f docker-compose.prod.yml exec -T db psql -U postgres simstudio < backup.sql
-```
-
-Use your configured role/database if you changed `POSTGRES_*`. `-T` disables TTY allocation for redirected input/output. Compose stores database data in the `postgres_data` volume and local uploads in the `sim_uploads` volume; back up uploads and encryption keys separately.
-
-For an image update, change the pinned `SIM_VERSION` in `.env`, then:
-
-```bash
-npx sim-setup update
-```
-
-Read [Upgrades](/platform/self-hosting/upgrades) before updating or restoring an existing installation.
-
-## Related docs
-
-- [Environment variables](/platform/self-hosting/environment-variables)
-- [Background jobs](/platform/self-hosting/background-jobs)
-- [Security](/platform/self-hosting/security)
+Back up the database, the `sim_uploads` volume, and `.env`. [Upgrades](/platform/self-hosting/upgrades) has the backup, update, and rollback commands.

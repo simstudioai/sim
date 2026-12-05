@@ -5,73 +5,60 @@ description: Check authentication, collaboration, execution, storage, and schedu
 
 import { Callout } from '@/components/ui/callout'
 
-Run these checks after installation, an upgrade, or a restore. Use a test workspace and the providers you configured. Also test optional features you enabled, such as SSO, SCIM, data drains, and remote sandboxes.
+Run these checks after installing, upgrading, or restoring. Use a test workspace, and also test the optional features you enabled, such as SSO, SCIM, data drains, and remote sandboxes.
 
 ## Run doctor [#sim-setup-doctor]
 
-For Compose or a source checkout, run from the directory holding your env files:
+On Compose, run from the directory holding `.env`:
 
 ```bash
 npx sim-setup doctor
 ```
 
-Doctor reports these groups:
-
-| Group | Checks and limits |
+| Group | Checks |
 | --- | --- |
-| Env files | Required env files exist. `--fix` seeds missing files from examples and values already in `apps/sim/.env`. |
-| Schema | Required keys are present, no longer placeholders, and have usable formats. `ENCRYPTION_KEY` is checked as 64 hex characters; other required secrets have minimum lengths. Optional secrets are not shape-checked, so an invalid `API_ENCRYPTION_KEY` can pass this group. |
-| Consistency | Shared secrets agree between app and realtime; the app and migrator point to the same database. `--fix` mirrors the app's value across split files. |
-| Coherence | Feature flags agree with dependencies, storage configuration is complete, and server flags agree with their UI counterparts. |
-| Live | Checks database reachability, pgvector, applied migrations, Redis, and HTTP health when their configuration is available. |
+| Env files | Required files exist. `--fix` creates missing ones. |
+| Schema | Required keys are set, not placeholders, and well-formed. `ENCRYPTION_KEY` must be 64 hex characters. Optional secrets, including `API_ENCRYPTION_KEY`, are not shape-checked. |
+| Consistency | Shared secrets agree between app and realtime, and the app and migrations use the same database. |
+| Coherence | Feature flags agree with their dependencies, and storage configuration is complete. |
+| Live | Database reachability, pgvector, applied migrations, Redis, and HTTP health, where configured. |
 
-Doctor reads env files, not live container configuration. Production Compose derives `DATABASE_URL` and Redis settings in the service definition, so those probes can be skipped when the keys are absent from `.env`. A standalone published package has no migration journal: it can report applied migrations, but cannot establish that they match a current checkout. Read the skipped findings and continue with the checks below.
-
-`--json` prints structured findings; the command exits `1` when a check fails. `--fix` writes env-file repairs and reruns the checks. Review those changes and recreate the affected services to apply them; retain existing encryption secrets on upgrades and restores.
+Doctor reads env files, not running containers. Compose sets `DATABASE_URL` and `REDIS_URL` on the services, so those probes can be skipped; read the skipped findings. `--json` prints structured findings, the command exits `1` when a check fails, and `--fix` writes repairs you then apply by recreating the containers. Doctor does not inspect Helm releases.
 
 <Callout type="warn">
-  Use your own domain. A `NEXT_PUBLIC_APP_URL` on `sim.ai` or a subdomain identifies the instance as Sim Cloud and disables self-hosted overrides. Doctor flags this configuration.
+  Use your own domain. A `NEXT_PUBLIC_APP_URL` on `sim.ai` or a subdomain identifies the instance as Sim Cloud and disables self-hosted behavior. Doctor flags it.
 </Callout>
-
-Doctor is not a Helm runtime diagnostic. For Kubernetes, use the infrastructure commands below. See [Setup commands](/platform/self-hosting/docker#the-sim-setup-cli) for the supported layouts and commands.
 
 ## Core checks [#checklist]
 
 | # | Action | Expected result | If it fails |
 | --- | --- | --- | --- |
-| 1 | Open the public URL and create an account. If registration is disabled, use a provisioned account. | App, database, TLS, and migrations work. | Read app and migrations logs. |
-| 2 | Sign out and sign back in. | Session handling works at the configured origin. | Compare `NEXT_PUBLIC_APP_URL`, `BETTER_AUTH_URL`, and the browser origin. |
-| 3 | Open a workflow, add blocks, and confirm the browser establishes its socket connection. | Realtime is reachable. | Check browser socket errors and proxy routing. |
-| 4 | Open that workflow in a second browser window and edit it. | Edits propagate between clients. | Check realtime and Redis configuration. |
-| 5 | Save a model API key in settings and run a two-block workflow. | Credential encryption, execution, and provider egress work. | Check app logs, `ENCRYPTION_KEY`, and outbound connectivity. |
-| 6 | Upload and download a small file in Files. | Storage works end to end. | Check signed-URL/CORS settings for cloud storage, or app/proxy logs for local storage. |
-| 7 | Upload a file larger than 50 MiB and confirm completion. | Multipart upload works on cloud or local storage. | Read part-upload and completion errors in app logs. |
+| 1 | Open the public URL and create an account, or use a provisioned one. | App, database, TLS, and migrations work. | Read the app and migrations logs. |
+| 2 | Sign out and sign back in. | Sessions work at the public origin. | Compare `NEXT_PUBLIC_APP_URL`, `BETTER_AUTH_URL`, and the browser's address. |
+| 3 | Open a workflow in two browser windows and edit it. | Edits appear in both. | Check `/socket.io` routing, realtime, and Redis. |
+| 4 | Save a model API key and run a two-block workflow. | Encryption, execution, and provider egress work. | Check app logs, `ENCRYPTION_KEY`, and outbound access. |
+| 5 | Upload and download a small file in Files. | Storage works. | Check bucket CORS for cloud storage, or app and proxy logs for local storage. |
+| 6 | Upload a file larger than 50 MiB. | Multipart upload completes. | Read part-upload and completion errors in app logs. |
 
-Two windows verify collaboration between clients. To establish cross-replica operation, also confirm their socket connections reach different realtime pods. A load balancer can send both windows to one process. Every replica of the app and realtime services must reach the same Redis through `REDIS_URL`.
-
-Cloud uploads use multipart above 50 MiB; local uploads use it above 8 MiB. Local parts pass through Sim, while cloud parts use signed provider URLs. See [Object storage](/platform/self-hosting/object-storage).
+Two windows can land on the same realtime pod. To prove cross-replica delivery, confirm the sockets reach different pods; every app and realtime replica must use the same `REDIS_URL`.
 
 ## Feature checks
 
-Run the checks for each feature you intend to use:
-
-| # | Action | Expected result | Prerequisite or diagnosis |
+| # | Action | Expected result | Prerequisite |
 | --- | --- | --- | --- |
-| 8 | Create a knowledge base and upload a PDF. | Parsing, embeddings, and vector storage complete. | Configure an embedding provider and enable pgvector. |
-| 9 | Invite a teammate from workspace settings. | The invitation arrives and can be accepted. | Configure and verify email delivery. |
-| 10 | Connect an OAuth integration account. | The provider returns to Sim and the account is listed. | Match registered callbacks to the public origin. |
-| 11 | Deploy a workflow with a Schedule trigger set to every minute, then wait two minutes. | The workflow runs on schedule. | Confirm the scheduler is running and its `CRON_SECRET` matches the app. |
-| 12 | Use a Sim API key to trigger a workflow through the public API. | API-key authentication and execution work. | Enable the public API and use the intended key scope. |
+| 7 | Create a knowledge base and upload a PDF. | Parsing and embedding complete. | An [embedding provider](/platform/self-hosting/environment-variables#knowledge-bases) and pgvector. |
+| 8 | Invite a teammate. | The invitation arrives and can be accepted. | [Email](/platform/self-hosting/email) delivery. |
+| 9 | Connect an OAuth integration. | The provider returns to Sim and the account is listed. | Callbacks registered for the public origin. |
+| 10 | Deploy a workflow with an every-minute Schedule trigger and wait two minutes. | It runs on schedule. | The scheduler running with the app's `CRON_SECRET`. |
+| 11 | Trigger a workflow through the public API with a Sim API key. | The run succeeds. | The public API enabled. |
 
 <Callout type="warn">
-  A healthy app does not prove scheduled work is running. Scheduled workflows and polling triggers depend on the scheduler; verify an actual run and inspect scheduler responses.
+  A healthy app does not prove scheduled work runs. Confirm an actual scheduled run and the scheduler's responses.
 </Callout>
-
-Knowledge bases can use OpenAI, Azure OpenAI, OpenRouter, or Gemini embeddings, or an Ollama model selected by `KB_EMBEDDING_MODEL=ollama/<model>` with `OLLAMA_URL`. See [Environment variables](/platform/self-hosting/environment-variables#knowledge-bases).
 
 ## Infrastructure checks
 
-For the Helm example release `sim` in namespace `simstudio`:
+For the Helm release `sim` in namespace `simstudio`:
 
 ```bash
 kubectl get pods -n simstudio
@@ -84,53 +71,34 @@ The migrations init container must complete before the app starts. Inspect faile
 
 Then run `helm test sim -n simstudio --logs`. One test pod checks the app and realtime Services answer; the other calls the app's authenticated self-check, which passes only when the database answers and is migrated, Redis answers, realtime is healthy, and, with the Kubernetes sandbox provider, a sandbox runs user code confined (sandbox user, no cloud metadata credentials or Kubernetes API, no reach into the app, its data stores, or another sandbox). `--logs` prints each check's result. It skips, passing, when `CRON_SECRET` is not in the app Secret.
 
-To check whether Redis is configured without printing the connection string:
-
-```bash
-kubectl exec -n simstudio deploy/sim-app -- sh -c 'test -n "$REDIS_URL"'
-```
-
-A zero exit status only confirms a non-empty variable. It does not prove Redis answers or that cross-pod events propagate; use the collaboration check above.
-
 For Compose:
 
 ```bash
 docker compose -f docker-compose.prod.yml ps -a
-docker compose -f docker-compose.prod.yml logs migrations
-docker compose -f docker-compose.prod.yml logs cron
+docker compose -f docker-compose.prod.yml logs migrations cron
 curl -fsS http://localhost:3000/api/health
 ```
 
-Expect `simstudio`, `realtime`, `db`, `redis`, and `cron` to be running, with `migrations` and `uploads-init` completed successfully. Without `CRON_SECRET`, the cron service exits instead of running schedules.
+Expect `simstudio`, `realtime`, `db`, `redis`, and `cron` running, and `migrations` and `uploads-init` exited with status 0.
 
 ## Read failures [#reading-the-failures]
 
 | Failure | Check |
 | --- | --- |
-| App does not load | Database connectivity and migration logs. On Helm, failed migrations block the app init sequence. On Compose, the app waits for successful migrations. |
-| Sign-in loops or is rejected | Public app/auth origins, scheme, and trusted origins. Confirm the app and realtime use the same `BETTER_AUTH_SECRET`. |
-| Socket is unavailable | WebSocket upgrades and `/socket.io` routing. Realtime defaults to the app host; for a separate realtime host, `NEXT_PUBLIC_SOCKET_URL` must point at it (the Helm chart sets it from `ingress.realtime.host` unless you do). `ALLOWED_ORIGINS` is only for origins beyond `NEXT_PUBLIC_APP_URL`. |
-| Edits do not propagate | Realtime connectivity and Redis on every replica; verify which pods hold the connections. |
-| Workflow execution fails | Provider egress, saved credentials, and app logs. A decryption error can mean the current `ENCRYPTION_KEY` differs from the key that encrypted the credential. |
-| Cloud upload fails | Bucket CORS for the Sim origin and signed headers; server permissions to complete multipart uploads. S3 completion needs `s3:ListMultipartUploadParts`. |
-| Local upload fails | App logs, writable persistent upload storage, and proxy/body limits. Bucket CORS does not apply. |
-| Knowledge upload fails | Embedding credentials/model/width, parsing errors, and `vector` availability. |
-| Email never arrives | Provider configuration and delivery dashboard. Without a provider, Sim reports success without delivery; it logs only recipient, subject, and sender at INFO. |
-| OAuth connection fails | Exact callback URI, client credentials, requested scopes, and provider approval. |
-| Schedule does not run | Cron service or CronJob pod logs. `401` means scheduler authentication failed; compare `CRON_SECRET`. |
+| App does not load | Database connectivity and migrations logs. Failed migrations keep the app from starting. |
+| Sign-in loops or is rejected | The public origin and scheme, `TRUSTED_ORIGINS`, and the same `BETTER_AUTH_SECRET` on app and realtime. |
+| Socket unavailable | WebSocket upgrades and `/socket.io` routing. A separate realtime host needs `NEXT_PUBLIC_SOCKET_URL`. |
+| Edits do not propagate | Realtime reachability and the same Redis on every replica. |
+| Workflow fails on a saved credential | A decryption error means the current `ENCRYPTION_KEY` is not the one that encrypted it. |
+| Cloud upload fails | Bucket CORS for the Sim origin; for S3, `s3:ListMultipartUploadParts` on the server's identity. |
+| Local upload fails | Writable upload storage and proxy body limits. |
+| Knowledge upload fails | Embedding credentials, model and width, and `vector` availability. |
+| Email never arrives | Provider configuration. Without one, Sim reports success and sends nothing; set `LOG_LEVEL=INFO` to see the skipped sends. |
+| OAuth connection fails | Exact callback URI, client credentials, scopes, and provider approval. |
+| Schedule does not run | Scheduler logs. `401` means `CRON_SECRET` differs between the scheduler and the app. |
 
-Set `LOG_LEVEL=INFO` and restart/recreate the app to see email no-op logs. Log-level values are uppercase; the production default is `ERROR`, which hides those INFO messages. Message bodies are not logged and cannot be recovered from that no-op entry.
+More symptoms are in [Troubleshooting](/platform/self-hosting/troubleshooting).
 
-## After an upgrade
+## After an upgrade or restore
 
-Repeat app sign-in, realtime collaboration, workflow execution, file upload/download, and scheduled-run checks at minimum. Also test each optional feature affected by the release.
-
-## After a restore
-
-Run all applicable checks. Run a workflow using a previously saved provider key and an OAuth-backed integration to confirm the restored database and `ENCRYPTION_KEY` still match. An app can load and sign in while stored credentials remain unreadable.
-
-## Related docs
-
-- [Background jobs](/platform/self-hosting/background-jobs)
-- [Networking](/platform/self-hosting/networking)
-- [Troubleshooting](/platform/self-hosting/troubleshooting)
+After an upgrade, repeat sign-in, collaboration, a workflow run, a file upload, and a scheduled run, plus any feature the release changed. After a restore, also run a workflow that uses a previously saved provider key and an OAuth integration: the app can load and sign in while stored credentials are unreadable under the wrong `ENCRYPTION_KEY`.

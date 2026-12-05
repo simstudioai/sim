@@ -4,45 +4,25 @@ description: Configure provider apps, callbacks, and credentials for your deploy
 ---
 
 import { Step, Steps } from '@/components/ui/steps'
-import { Tabs, Tab } from '@/components/ui/tabs'
 
-Register provider apps for the OAuth integrations your team uses. API-key blocks take member-supplied keys; service-account connections have their own configuration. Sim login providers are separate from integration connections, even when they share client credentials.
-
-## Prerequisites
-
-- Serve Sim at a stable public origin and set `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` to match.
-- Have permission to register an app and grant the required provider permissions.
-- Use the deployment's secret store or env files for client secrets.
-- For webhook triggers, make Sim reachable from the provider's servers. Polling triggers instead require the scheduler.
-
-Each OAuth connector has a provider ID. Its callback is:
-
-```text
-https://<your-sim-domain>/api/auth/oauth2/callback/<provider-id>
-```
-
-Register the exact scheme, hostname, port, and path. Use no trailing slash. A provider that permits several callbacks can share one app across connectors or environments; GitHub Search's installation setup requires a separate app per deployment origin.
+Register a provider app for each OAuth integration your team uses. API-key integrations take keys members enter in Sim and need no deployment configuration. Sign-in providers are configured separately in [Authentication](/platform/self-hosting/authentication#social-login), even when they share client credentials.
 
 ## Set up an OAuth client [#setup]
 
-1. Set your public origin:
+1. Serve Sim at its public origin with `NEXT_PUBLIC_APP_URL` set to it.
+2. Register an app with the provider and add the redirect URI for each provider ID you use. Unless a section below says otherwise, it is:
 
-   ```bash
-   NEXT_PUBLIC_APP_URL=https://sim.yourdomain.com
-   BETTER_AUTH_URL=https://sim.yourdomain.com
+   ```text
+   https://<your-sim-domain>/api/auth/oauth2/callback/<provider-id>
    ```
 
-2. Register the provider app and each connector callback you need. Configure provider-side APIs, permissions, consent, and distribution using the sections below.
-3. Store the matching client ID/secret and restart the app. With Compose, recreate the app container after editing `.env`; a running process does not reread credentials.
-4. Connect an account from the integration and confirm it returns to Sim with the account listed. Test an operation using that connection.
+   Match the scheme, host, port, and path exactly, with no trailing slash.
+3. Store the client ID and secret through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) or `.env`, and recreate the app.
+4. Connect an account from the integration, confirm it returns to Sim, and run an operation with it.
 
-For Kubernetes, use the configured [secret strategy](/platform/self-hosting/kubernetes#secret-stores): inline `app.env` becomes a chart-managed Secret; an existing Secret must contain the standard env keys; ESO requires `externalSecrets.remoteRefs.app` mappings and suppresses the inline Secret. Do not commit credentials to a values file. Explicit `app.env` credentials in existing-Secret mode are inlined into pod specs.
-
-When changing an organization's saved OAuth provider configuration or scopes, an organization admin updates that configuration and affected members reconnect. Changing server variables alone does not replace an organization's saved provider settings.
+Each integration page lists the scopes Sim requests under **OAuth scopes**. After you change a client or its scopes, an organization admin updates the saved provider configuration under **Settings → Credential Groups → Integrations**, and affected members reconnect.
 
 ## Provider reference
-
-Every provider ID below uses the callback format above unless its section specifies another flow. Integration references contain operation-specific requirements and their **OAuth Scopes** sections.
 
 ### Google
 
@@ -58,73 +38,7 @@ Use one web OAuth client for the enabled Google services. The same client variab
 4. Open **Google Auth platform → Clients → Create client**, select **Web application**, and add each enabled connector's callback under **Authorized redirect URIs**. Add callbacks to an existing client if the deployment already uses one. See [Google web credentials](https://developers.google.com/workspace/guides/create-credentials#web-application).
 5. Store `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, restart Sim, and connect each service separately. Workspace administrators may need to approve the app.
 
-For example, Gmail and Drive require both callbacks:
-
-```text
-https://sim.yourdomain.com/api/auth/oauth2/callback/google-email
-https://sim.yourdomain.com/api/auth/oauth2/callback/google-drive
-```
-
-#### Member-account scopes
-
-These are the full Google member scope sets for the Search services below. Their connections also support workflow actions, so requested scopes can be broader than Search's read-only operations. The same Google identity does not imply the same grant for another service.
-
-<Tabs items={['Gmail', 'Drive', 'Calendar', 'Meet']}>
-<Tab value="Gmail">
-
-Callback: `/api/auth/oauth2/callback/google-email`.
-
-```text
-openid
-https://www.googleapis.com/auth/userinfo.email
-https://www.googleapis.com/auth/userinfo.profile
-https://www.googleapis.com/auth/gmail.send
-https://www.googleapis.com/auth/gmail.modify
-https://www.googleapis.com/auth/gmail.labels
-```
-
-</Tab>
-<Tab value="Drive">
-
-Callback: `/api/auth/oauth2/callback/google-drive`.
-
-```text
-openid
-https://www.googleapis.com/auth/userinfo.email
-https://www.googleapis.com/auth/userinfo.profile
-https://www.googleapis.com/auth/drive.file
-https://www.googleapis.com/auth/drive
-```
-
-</Tab>
-<Tab value="Calendar">
-
-Callback: `/api/auth/oauth2/callback/google-calendar`.
-
-```text
-openid
-https://www.googleapis.com/auth/userinfo.email
-https://www.googleapis.com/auth/userinfo.profile
-https://www.googleapis.com/auth/calendar
-```
-
-</Tab>
-<Tab value="Meet">
-
-Callback: `/api/auth/oauth2/callback/google-meet`.
-
-```text
-openid
-https://www.googleapis.com/auth/userinfo.email
-https://www.googleapis.com/auth/userinfo.profile
-https://www.googleapis.com/auth/meetings.space.created
-https://www.googleapis.com/auth/meetings.space.readonly
-```
-
-</Tab>
-</Tabs>
-
-Other Google connectors declare their current scopes in their integration reference. Google Search service-account sources use separate domain-wide delegation scopes; those do not replace each member's OAuth connection. Configure delegation using the [Gmail](/search/gmail), [Drive](/search/google-drive), and [Calendar](/search/google-calendar) source guides. Meet member Search does not require a service account.
+Google Search's service-account sources use separate domain-wide delegation; see the [Gmail](/search/gmail), [Drive](/search/google-drive), and [Calendar](/search/google-calendar) source guides. Scopes per service: [Gmail](/integrations/gmail#oauth-scopes), [Drive](/integrations/google_drive#oauth-scopes), [Calendar](/integrations/google_calendar#oauth-scopes), [Meet](/integrations/google_meet#oauth-scopes).
 
 ### Microsoft
 
@@ -139,25 +53,7 @@ Use one [Entra app registration](https://learn.microsoft.com/en-us/entra/identit
 3. Under **API permissions → Add a permission**, select the resource API and its **Delegated permissions**. Configure the scopes below; grant tenant admin consent when the permission requires it. These are member connections, not application/service-principal permissions. See [Microsoft API permissions](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-configure-app-access-web-apis).
 4. Create a client secret, store its value as `MICROSOFT_CLIENT_SECRET`, and store the application client ID as `MICROSOFT_CLIENT_ID`. Restart Sim and connect each service.
 
-Every connector below requests `openid`, `profile`, `email`, and `offline_access`, plus its resource scopes:
-
-| Provider ID | Additional delegated scopes |
-| --- | --- |
-| `outlook` | `Mail.ReadWrite`, `Mail.ReadBasic`, `Mail.Read`, `Mail.Send`, `Calendars.ReadWrite` |
-| `onedrive` | `Files.Read`, `Files.ReadWrite` |
-| `sharepoint` | `Sites.Read.All`, `Sites.ReadWrite.All`, `Sites.Manage.All` |
-| `microsoft-teams` | `User.Read`, `Chat.Read`, `Chat.ReadWrite`, `Chat.ReadBasic`, `ChatMessage.Send`, `Channel.ReadBasic.All`, `ChannelMessage.Send`, `ChannelMessage.Read.All`, `ChannelMessage.ReadWrite`, `ChannelMember.Read.All`, `Group.Read.All`, `Group.ReadWrite.All`, `Team.ReadBasic.All`, `TeamMember.Read.All`, `Files.Read`, `Sites.Read.All` |
-| `microsoft-excel` | `Files.Read`, `Files.ReadWrite` |
-| `microsoft-word` | `Files.Read`, `Files.ReadWrite`, `Files.Read.All`, `Files.ReadWrite.All` |
-| `microsoft-planner` | `Group.ReadWrite.All`, `Group.Read.All`, `Tasks.ReadWrite` |
-| `microsoft-powerbi` | `https://analysis.windows.net/powerbi/api/Workspace.Read.All`, `https://analysis.windows.net/powerbi/api/Report.Read.All`, `https://analysis.windows.net/powerbi/api/Dataset.ReadWrite.All` |
-| `microsoft-dataverse` | `https://dynamics.microsoft.com/user_impersonation` |
-| `microsoft-ad` | `User.ReadWrite.All`, `Group.ReadWrite.All`, `GroupMember.ReadWrite.All`, `LicenseAssignment.Read.All`, `LicenseAssignment.ReadWrite.All`, `UserAuthenticationMethod.ReadWrite.All`, `AuditLog.Read.All`, `Application.Read.All`, `AppRoleAssignment.ReadWrite.All`, `RoleManagement.ReadWrite.Directory`, `Device.Read.All`, `Policy.Read.All` |
-| `microsoft-intune` | `DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All`, `DeviceManagementManagedDevices.PrivilegedOperations.All` |
-
-For Power BI, use its Web callback and organizational account from the home tenant. The `https://analysis.windows.net/powerbi/api/` prefix is part of the requested resource scopes. Power BI uses a separate connection from Microsoft Graph; Credential Groups and service-principal authentication are unsupported in this version. See [Power BI](/integrations/powerbi).
-
-For Dataverse/Dynamics 365, add **Dynamics CRM → Delegated permissions → user_impersonation**. The table shows the legacy Dynamics resource scope; environment-specific Dataverse connections request that environment's resource scope. Azure AD, Intune, Teams, and Planner permissions can require tenant-admin consent. Reconnect existing accounts after adding scopes.
+Each integration page lists its delegated permissions, for example [Outlook](/integrations/outlook#oauth-scopes), [Teams](/integrations/microsoft_teams#oauth-scopes), and [SharePoint](/integrations/sharepoint#oauth-scopes). Azure AD, Intune, Teams, and Planner permissions need tenant admin consent. Power BI uses its own connection, with the `https://analysis.windows.net/powerbi/api/` resource prefix. For Dataverse and Dynamics 365, add **Dynamics CRM → Delegated permissions → user_impersonation**.
 
 ### Atlassian
 
@@ -174,103 +70,9 @@ Configure Confluence and Jira with their respective OAuth credentials and callba
 4. Enable sharing under **Distribution** so members other than the app owner can connect.
 5. Store the service's client ID/secret from **Settings**, restart Sim, and connect from **Integrations**, selecting the intended site. After changing client/scopes, update the organization's provider configuration and reconnect affected accounts.
 
-These are the full member connection scope sets. They include workflow writes; Search itself uses read operations. Jira's list includes Service Management and Assets permissions. Service-account read scopes from Search do not replace this app configuration. See [Confluence OAuth](https://developer.atlassian.com/cloud/confluence/oauth-2-3lo-apps/) and [Jira OAuth](https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/).
-
-<Tabs items={['Confluence', 'Jira']}>
-<Tab value="Confluence">
-
-```text
-read:confluence-content.all
-read:confluence-space.summary
-read:space:confluence
-write:confluence-content
-write:confluence-space
-write:confluence-file
-read:page:confluence
-write:page:confluence
-read:comment:confluence
-write:comment:confluence
-delete:comment:confluence
-delete:attachment:confluence
-delete:page:confluence
-read:label:confluence
-write:label:confluence
-read:attachment:confluence
-write:attachment:confluence
-search:confluence
-read:me
-offline_access
-read:hierarchical-content:confluence
-read:content.metadata:confluence
-read:user:confluence
-read:confluence-user
-read:group:confluence
-read:task:confluence
-write:task:confluence
-write:space:confluence
-delete:space:confluence
-read:blogpost:confluence
-write:blogpost:confluence
-delete:blogpost:confluence
-read:content.property:confluence
-write:content.property:confluence
-read:space.property:confluence
-write:space.property:confluence
-read:space.permission:confluence
-```
-
-</Tab>
-<Tab value="Jira">
-
-```text
-read:jira-user
-read:jira-work
-write:jira-work
-read:me
-offline_access
-read:issue.vote:jira
-read:user:jira
-delete:issue:jira
-delete:comment:jira
-delete:attachment:jira
-delete:issue-worklog:jira
-delete:issue-link:jira
-read:servicedesk-request
-write:servicedesk-request
-manage:servicedesk-customer
-read:servicedesk:jira-service-management
-read:requesttype:jira-service-management
-read:request:jira-service-management
-write:request:jira-service-management
-read:request.comment:jira-service-management
-write:request.comment:jira-service-management
-read:servicedesk.customer:jira-service-management
-write:servicedesk.customer:jira-service-management
-read:organization:jira-service-management
-write:organization:jira-service-management
-read:servicedesk.organization:jira-service-management
-write:servicedesk.organization:jira-service-management
-read:queue:jira-service-management
-read:request.sla:jira-service-management
-read:request.status:jira-service-management
-write:request.status:jira-service-management
-read:request.participant:jira-service-management
-write:request.participant:jira-service-management
-read:request.approval:jira-service-management
-write:request.approval:jira-service-management
-read:cmdb-object:jira
-write:cmdb-object:jira
-delete:cmdb-object:jira
-read:cmdb-schema:jira
-read:cmdb-type:jira
-read:cmdb-attribute:jira
-```
-
-</Tab>
-</Tabs>
+Add the scopes listed for [Confluence](/integrations/confluence#oauth-scopes) and [Jira](/integrations/jira#oauth-scopes). A service-account credential for Search is configured separately.
 
 ### GitHub Search
-
 
 Self-hosted GitHub Search uses a GitHub App for personal account connections and optional organization repository boundaries. Register your own App and configure the server variables below. Sim Cloud users use the [GitHub Search setup flow](/search/github#add-a-repository) directly.
 
@@ -360,7 +162,7 @@ Keep the private key and client secret in the deployment's server configuration;
 
 Configure all five variables on the app. If a separate worker indexes GitHub knowledge bases, configure its matching environment too; app secret changes do not update a separate worker. Live Search does not use an indexing worker.
 
-The **Client ID** is different from the numeric **App ID**. Use credentials from **Developer settings → GitHub Apps**. `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` belong to the separate GitHub sign-in integration and remain unchanged. Search does not read `GITHUB_REPO_CLIENT_ID` or `GITHUB_REPO_CLIENT_SECRET`.
+The **Client ID** is different from the numeric **App ID**. Use credentials from **Developer settings → GitHub Apps**. `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` belong to the separate GitHub sign-in integration and remain unchanged.
 
 Keep **Expire user authorization tokens** enabled so Sim receives the refresh token it needs to [renew personal connections](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/refreshing-user-access-tokens).
 
@@ -377,100 +179,74 @@ GitHub workflow blocks and knowledge-base token connections continue to use pers
 
 ### Other providers [#everything-else]
 
+Every OAuth client a deployment can configure that has no section above. Each service links to its scope list.
 
-| Service | Environment variables | Provider ID |
-|---|---|---|
-| Slack | `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` | `slack` |
-| Notion | `NOTION_CLIENT_ID` / `NOTION_CLIENT_SECRET` | `notion` |
-| Jira | `JIRA_CLIENT_ID` / `JIRA_CLIENT_SECRET` | `jira` |
-| Confluence | `CONFLUENCE_CLIENT_ID` / `CONFLUENCE_CLIENT_SECRET` | `confluence` |
-| Linear | `LINEAR_CLIENT_ID` / `LINEAR_CLIENT_SECRET` | `linear` |
-| Asana | `ASANA_CLIENT_ID` / `ASANA_CLIENT_SECRET` | `asana` |
-| ClickUp | `CLICKUP_CLIENT_ID` / `CLICKUP_CLIENT_SECRET` | `clickup` |
-| Monday | `MONDAY_CLIENT_ID` / `MONDAY_CLIENT_SECRET` | `monday` |
-| Airtable | `AIRTABLE_CLIENT_ID` / `AIRTABLE_CLIENT_SECRET` | `airtable` |
-| Bitbucket | `BITBUCKET_CLIENT_ID` / `BITBUCKET_CLIENT_SECRET` | `bitbucket` |
-| Help Scout | `HELPSCOUT_CLIENT_ID` / `HELPSCOUT_CLIENT_SECRET` | `helpscout` |
-| HubSpot | `HUBSPOT_CLIENT_ID` / `HUBSPOT_CLIENT_SECRET` | `hubspot` |
-| Salesforce | `SALESFORCE_CLIENT_ID` / `SALESFORCE_CLIENT_SECRET` | `salesforce` |
-| Apollo | `APOLLO_CLIENT_ID` / `APOLLO_CLIENT_SECRET` | `apollo` |
-| Pipedrive | `PIPEDRIVE_CLIENT_ID` / `PIPEDRIVE_CLIENT_SECRET` | `pipedrive` |
-| Attio | `ATTIO_CLIENT_ID` / `ATTIO_CLIENT_SECRET` | `attio` |
-| Zoho Desk | `ZOHO_CLIENT_ID` / `ZOHO_CLIENT_SECRET` | `zoho-desk` |
-| Wealthbox | `WEALTHBOX_CLIENT_ID` / `WEALTHBOX_CLIENT_SECRET` | `wealthbox` |
-| Box | `BOX_CLIENT_ID` / `BOX_CLIENT_SECRET` | `box` |
-| Dropbox | `DROPBOX_CLIENT_ID` / `DROPBOX_CLIENT_SECRET` | `dropbox` |
-| DocuSign | `DOCUSIGN_CLIENT_ID` / `DOCUSIGN_CLIENT_SECRET` | `docusign` |
-| Zoom | `ZOOM_CLIENT_ID` / `ZOOM_CLIENT_SECRET` | `zoom` |
-| Cal.com | `CALCOM_CLIENT_ID` only — PKCE public client, no secret | `calcom` |
-| Webflow | `WEBFLOW_CLIENT_ID` / `WEBFLOW_CLIENT_SECRET` | `webflow` |
-| WordPress | `WORDPRESS_CLIENT_ID` / `WORDPRESS_CLIENT_SECRET` | `wordpress` |
-| LinkedIn | `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | `linkedin` |
-| X | `X_CLIENT_ID` / `X_CLIENT_SECRET` | `x` |
-| Ramp | `RAMP_CLIENT_ID` / `RAMP_CLIENT_SECRET` | `ramp` |
-| Reddit | `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` | `reddit` |
-| Spotify | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | `spotify` |
-| TikTok | `TIKTOK_CLIENT_ID` / `TIKTOK_CLIENT_SECRET` | `tiktok` |
+{/* self-hosting-oauth-clients:begin — generated by `bun run generate:self-hosting-docs`; do not edit between markers */}
 
-For Help Scout, create an app under **Your Profile > My Apps** and set its redirection URL to
-`https://<your-domain>/api/auth/oauth2/callback/helpscout`. The App ID and App Secret are the client
-ID and secret. Help Scout has no OAuth scopes: a connection acts with the permissions of the user who
-authorizes it.
+| Service | Environment variables | Redirect URI |
+| --- | --- | --- |
+| [Airtable](/integrations/airtable#oauth-scopes) | `AIRTABLE_CLIENT_ID`, `AIRTABLE_CLIENT_SECRET` | `/api/auth/oauth2/callback/airtable` |
+| [Apollo](/integrations/apollo#oauth-scopes) | `APOLLO_CLIENT_ID`, `APOLLO_CLIENT_SECRET` | `/api/auth/oauth2/callback/apollo` |
+| [Asana](/integrations/asana#oauth-scopes) | `ASANA_CLIENT_ID`, `ASANA_CLIENT_SECRET` | `/api/auth/oauth2/callback/asana` |
+| [Attio](/integrations/attio#oauth-scopes) | `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET` | `/api/auth/oauth2/callback/attio` |
+| [Bitbucket](/integrations/bitbucket#oauth-scopes) | `BITBUCKET_CLIENT_ID`, `BITBUCKET_CLIENT_SECRET` | `/api/auth/oauth2/callback/bitbucket` |
+| [Box](/integrations/box#oauth-scopes) | `BOX_CLIENT_ID`, `BOX_CLIENT_SECRET` | `/api/auth/oauth2/callback/box` |
+| [Cal.com](/integrations/calcom#oauth-scopes) | `CALCOM_CLIENT_ID` | `/api/auth/oauth2/callback/calcom` |
+| [ClickUp](/integrations/clickup#oauth-scopes) | `CLICKUP_CLIENT_ID`, `CLICKUP_CLIENT_SECRET` | `/api/auth/oauth2/callback/clickup` |
+| [DocuSign](/integrations/docusign#oauth-scopes) | `DOCUSIGN_CLIENT_ID`, `DOCUSIGN_CLIENT_SECRET` | `/api/auth/oauth2/callback/docusign` |
+| [Dropbox](/integrations/dropbox#oauth-scopes) | `DROPBOX_CLIENT_ID`, `DROPBOX_CLIENT_SECRET` | `/api/auth/oauth2/callback/dropbox` |
+| [Greenhouse](/integrations/greenhouse#oauth-scopes) | `GREENHOUSE_CLIENT_ID`, `GREENHOUSE_CLIENT_SECRET` | `/api/auth/oauth2/callback/greenhouse` |
+| [Help Scout](/integrations/helpscout#oauth-scopes) | `HELPSCOUT_CLIENT_ID`, `HELPSCOUT_CLIENT_SECRET` | `/api/auth/oauth2/callback/helpscout` |
+| [HubSpot](/integrations/hubspot#oauth-scopes) | `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET` | `/api/auth/oauth2/callback/hubspot` |
+| [HubSpot Search](/search/hubspot) | `HUBSPOT_MCP_CLIENT_ID`, `HUBSPOT_MCP_CLIENT_SECRET` | `/api/mcp/oauth/callback` |
+| Instagram | `INSTAGRAM_CLIENT_ID`, `INSTAGRAM_CLIENT_SECRET` | `/api/auth/oauth2/callback/instagram` |
+| [Linear](/integrations/linear#oauth-scopes) | `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET` | `/api/auth/oauth2/callback/linear` |
+| [LinkedIn](/integrations/linkedin#oauth-scopes) | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | `/api/auth/oauth2/callback/linkedin` |
+| [ManageEngine ServiceDesk Plus](/integrations/manageengine_sdp#oauth-scopes), [Zoho Desk](/integrations/zoho_desk#oauth-scopes) | `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET` | `/api/auth/oauth2/callback/manageengine-sdp`<br />`/api/auth/oauth2/callback/zoho-desk` |
+| [Monday.com](/integrations/monday#oauth-scopes) | `MONDAY_CLIENT_ID`, `MONDAY_CLIENT_SECRET` | `/api/auth/oauth2/callback/monday` |
+| [Notion](/integrations/notion#oauth-scopes) | `NOTION_CLIENT_ID`, `NOTION_CLIENT_SECRET` | `/api/auth/oauth2/callback/notion` |
+| [Pipedrive](/integrations/pipedrive#oauth-scopes) | `PIPEDRIVE_CLIENT_ID`, `PIPEDRIVE_CLIENT_SECRET` | `/api/auth/oauth2/callback/pipedrive` |
+| [Ramp](/integrations/ramp#oauth-scopes) | `RAMP_CLIENT_ID`, `RAMP_CLIENT_SECRET` | `/api/auth/oauth2/callback/ramp` |
+| [Reddit](/integrations/reddit#oauth-scopes) | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | `/api/auth/oauth2/callback/reddit` |
+| [Salesforce](/integrations/salesforce#oauth-scopes) | `SALESFORCE_CLIENT_ID`, `SALESFORCE_CLIENT_SECRET` | `/api/auth/oauth2/callback/salesforce`<br />`/api/auth/oauth2/callback/salesforce-sandbox` |
+| [Shopify](/integrations/shopify#oauth-scopes) | `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET` | `/api/auth/oauth2/callback/shopify` |
+| [Slack](/integrations/slack#oauth-scopes) | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | `/api/auth/oauth2/callback/slack` |
+| Spotify | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | `/api/auth/oauth2/callback/spotify` |
+| [TikTok](/integrations/tiktok#oauth-scopes) | `TIKTOK_CLIENT_ID`, `TIKTOK_CLIENT_SECRET` | `/api/auth/oauth2/callback/tiktok` |
+| Trello | `TRELLO_API_KEY` | `/api/auth/trello/callback` |
+| [Wealthbox](/integrations/wealthbox#oauth-scopes) | `WEALTHBOX_CLIENT_ID`, `WEALTHBOX_CLIENT_SECRET` | `/api/auth/oauth2/callback/wealthbox` |
+| [Webflow](/integrations/webflow#oauth-scopes) | `WEBFLOW_CLIENT_ID`, `WEBFLOW_CLIENT_SECRET` | `/api/auth/oauth2/callback/webflow` |
+| [WordPress](/integrations/wordpress#oauth-scopes) | `WORDPRESS_CLIENT_ID`, `WORDPRESS_CLIENT_SECRET` | `/api/auth/oauth2/callback/wordpress` |
+| [X](/integrations/x#oauth-scopes) | `X_CLIENT_ID`, `X_CLIENT_SECRET` | `/api/auth/oauth2/callback/x` |
+| [Zoom](/integrations/zoom#oauth-scopes) | `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET` | `/api/auth/oauth2/callback/zoom` |
+| [Zoom Search](/search/zoom) | `ZOOM_MCP_CLIENT_ID`, `ZOOM_MCP_CLIENT_SECRET` | `/api/mcp/oauth/callback` |
 
-For Bitbucket, create an OAuth consumer and register
-`https://<your-domain>/api/auth/oauth2/callback/bitbucket` as its callback URL. Bitbucket fixes
-permissions on the consumer instead of narrowing them per authorization request. Enable exactly
-Account read, Repositories read/write, Pull requests read/write, Pipelines read/write, and Webhooks
-read/write (`account`, `repository`, `repository:write`, `pullrequest`, `pullrequest:write`,
-`pipeline`, `pipeline:write`, and `webhook`). The webhook permission is required for automatic
-trigger subscription management.
+{/* self-hosting-oauth-clients:end */}
+
+`SLACK_SEARCH_*` variables configure Sim Cloud's shared Slack Search app and have no effect on a self-hosted deployment.
 
 Some providers need more setup than a client ID, secret, and redirect URI:
 
 | Service | Extra setup |
 |---|---|
+| Bitbucket | Permissions are fixed on the OAuth consumer. Enable Account read, Repositories, Pull requests, Pipelines, and Webhooks read/write; webhooks let triggers manage their subscriptions. |
+| Help Scout | Create the app under **Your Profile → My Apps**; its App ID and App Secret are the client ID and secret. Help Scout has no scopes. |
+| Instagram | Use the Instagram App ID and secret from the Meta App Dashboard (Instagram API setup with Instagram login). Publishing needs [object storage](/platform/self-hosting/object-storage): Meta fetches media from a public HTTPS URL. |
+| QuickBooks | No deployment variables: the client ID, secret, and environment are entered in Sim for each connection. Register `/api/auth/oauth2/callback/quickbooks`. |
+| Shopify | Each shop installs the app. |
+| Trello | Uses an API key, not OAuth 2.0. Add your Sim origin to the key's allowed origins, or Trello does not redirect back. |
 | Asana | Sim requests the `default` scope. Enable **Full permissions** under the app's OAuth settings, or Asana rejects the authorization. |
 | Attio | Enable the scopes listed on the [Attio page](/integrations/attio#oauth-scopes) in the app's Developer console; Attio grants scopes from the app, not the authorization request. |
 | Cal.com | Sim does not send a `scope` parameter, so connecting works only with a legacy Cal.com OAuth client: one with no scopes configured, or only `READ_BOOKING` and `READ_PROFILE`. Cal.com requires at least one scope on new clients and rejects their authorization without a `scope` parameter. |
 | DocuSign | `DOCUSIGN_AUTH_HOST` defaults to the demo host `account-d.docusign.com`. Set it to `account.docusign.com` for production accounts. |
-| Microsoft | Azure AD, Teams, and Planner request permissions that need tenant admin consent. For Dataverse and Dynamics 365, add the **Dynamics CRM** API's delegated `user_impersonation` permission. |
 | Notion | Enable the integration's **Read content**, **Update content**, **Insert content**, **Read comments**, **Insert comments**, and **User information with email addresses** capabilities. |
 | Zoho Desk and ManageEngine | Both use one Zoho client. Register both `zoho-desk` and `manageengine-sdp` redirect URIs on it if you use both. |
 
-### Services with a different flow
+## API-key integrations
 
-| Service | Configuration | Notes |
-|---|---|---|
-| **Instagram** | `INSTAGRAM_CLIENT_ID` / `INSTAGRAM_CLIENT_SECRET` | Instagram App ID/Secret from the Meta App Dashboard (Instagram → API setup with Instagram login). Redirect URI: `/api/auth/oauth2/callback/instagram`. **Publishing requires cloud object storage** — Meta fetches a public HTTPS URL, so local-disk storage will not work. |
-| **QuickBooks** | Configure client ID, client secret, environment, and optional webhook verifier token on the connection/provider configuration | Callback: `/api/auth/oauth2/callback/quickbooks`. This uses per-connection app configuration rather than deployment-wide client env variables. |
-| **Shopify** | `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` | Redirect URI: `/api/auth/oauth2/callback/shopify`. Per-shop install flow. |
-| **Trello** | `TRELLO_API_KEY` | API-key based, not OAuth 2.0. Callback: `/api/auth/trello/callback`. Add your Sim origin (`NEXT_PUBLIC_APP_URL`) to the API key's allowed origins, or Trello will not redirect back. |
-
-## Non-OAuth integration credentials
-
-
-Many blocks authenticate with an API key the user pastes into the block, and need nothing from you.
-
-Sim also has a "hosted key" mechanism, configured with the `{PREFIX}_API_KEY_COUNT` + `{PREFIX}_API_KEY_1..N` variables below, that lets the platform supply a key so users do not have to. **The injection path is gated on the deployment being Sim's hosted platform** (`isHosted`, derived from the app hostname), so on a self-hosted instance these variables do not remove the need for users to bring their own key. Treat these as hosted-platform configuration; they do not enable platform-supplied integration keys on a standard production self-hosted instance.
-
-The variables, for reference:
-
-| Variable | Service |
-|---|---|
-| `EXA_API_KEY` (or `EXA_API_KEY_COUNT` + `EXA_API_KEY_1..N`) | Exa search |
-| `SERPER_API_KEY` | Serper search |
-| `BROWSERBASE_API_KEY` / `BROWSERBASE_PROJECT_ID` | Browserbase |
-| `HUNTER_API_KEY_COUNT` + `HUNTER_API_KEY_1..N` | Hunter.io |
-| `PEOPLEDATALABS_API_KEY_COUNT` + `PEOPLEDATALABS_API_KEY_1..N` | People Data Labs |
-| `CONTEXT_DEV_API_KEY_COUNT` + `CONTEXT_DEV_API_KEY_1..N` | Context.dev |
-| `FALAI_API_KEY` | fal.ai |
-| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_PHONE_NUMBER` | Twilio |
-| `AGENTMAIL_API_KEY` / `AGENTMAIL_DOMAIN` | AgentMail |
-
-Providers that take a `_COUNT` plus numbered keys distribute requests round-robin across them.
+Integrations that authenticate with an API key take the key a member enters in Sim. Variables such as `EXA_API_KEY` or `SERPER_API_KEY` supply platform keys only on Sim Cloud and have no effect on a self-hosted deployment.
 
 ## Triggers that need extra configuration
-
 
 Webhook triggers receive callbacks from the provider and must be able to verify them:
 
@@ -481,7 +257,7 @@ Webhook triggers receive callbacks from the provider and must be able to verify 
 
 When enabling the native Sim Slack trigger, configure both variables together. Enable `SLACK_EXTENDED_SCOPES` only after Slack approves the app for `assistant:write`, `app_mentions:read`, and `im:history`; otherwise Slack rejects OAuth authorization. Slack OAuth actions can use `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET` without enabling the native trigger or supplying a signing secret.
 
-Your deployment must also be reachable from the provider's servers for webhook triggers to fire — a Sim instance on a private network can use polling triggers but not webhook triggers. Polling triggers additionally require the scheduler; see [Background Jobs](/platform/self-hosting/background-jobs).
+Your deployment must also be reachable from the provider's servers for webhook triggers to fire — a Sim instance on a private network can use polling triggers but not webhook triggers. Polling triggers need the [scheduler](/platform/self-hosting/background-jobs).
 
 ## Troubleshooting
 
@@ -490,7 +266,6 @@ Your deployment must also be reachable from the provider's servers for webhook t
 | Callback/redirect URI mismatch | Compare scheme, hostname, port, and path with the callback derived from `NEXT_PUBLIC_APP_URL`. |
 | Only the provider app owner can connect | Check audience/test users, app distribution, and provider approval. |
 | A new scope is missing | Configure the provider permission, update saved organization provider configuration where applicable, then reconnect the account. |
-| Instagram publishing cannot fetch media | Configure cloud object storage with a publicly reachable HTTPS media URL. This is a publishing requirement; Gmail attachments do not have the same constraint. |
 | Polling trigger stays idle | Verify the scheduler and `CRON_SECRET`; a connected OAuth account does not prove scheduling works. |
 
 ## Related docs
