@@ -120,7 +120,12 @@ export interface OptionsItemData {
 
 export type OptionsTagData = Record<string, OptionsItemData>
 
-export const USAGE_UPGRADE_ACTIONS = ['upgrade_plan', 'increase_limit'] as const
+export const USAGE_UPGRADE_ACTIONS = [
+  'upgrade_plan',
+  'increase_limit',
+  'manage_organization_billing',
+  'contact_organization_owner',
+] as const
 
 export type UsageUpgradeAction = (typeof USAGE_UPGRADE_ACTIONS)[number]
 
@@ -131,6 +136,7 @@ export type UsageUpgradeAction = (typeof USAGE_UPGRADE_ACTIONS)[number]
 export interface UsageUpgradeTagData {
   reason: string
   action: UsageUpgradeAction
+  organizationId?: string
   message: string
 }
 
@@ -524,7 +530,11 @@ function isUsageUpgradeTagData(value: unknown): value is UsageUpgradeTagData {
     typeof value.reason === 'string' &&
     typeof value.message === 'string' &&
     typeof value.action === 'string' &&
-    (USAGE_UPGRADE_ACTIONS as readonly string[]).includes(value.action)
+    (USAGE_UPGRADE_ACTIONS as readonly string[]).includes(value.action) &&
+    (value.organizationId === undefined ||
+      (typeof value.organizationId === 'string' && value.organizationId.length > 0)) &&
+    (!['manage_organization_billing', 'contact_organization_owner'].includes(value.action) ||
+      typeof value.organizationId === 'string')
   )
 }
 
@@ -3510,7 +3520,11 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
             aria-hidden
             className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
           />
-          {planRequired ? 'Paid Plan Required' : 'Usage Limit Reached'}
+          {data.reason.startsWith('sponsorship_')
+            ? 'Organization Access Paused'
+            : planRequired
+              ? 'Paid Plan Required'
+              : 'Usage Limit Reached'}
         </span>
       }
     >

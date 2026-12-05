@@ -22,6 +22,12 @@ import {
 import type { BillingContext, BillingEntity } from '@/lib/billing/core/usage-log'
 import { parseWorkflowExecutionTimeoutSeconds } from '@/lib/billing/execution-timeout-defaults'
 import { isEnterprise } from '@/lib/billing/plan-helpers'
+import { readSponsoredUsageStatus } from '@/lib/billing/sponsorships/accounting'
+import { getSponsoredAllowanceContext } from '@/lib/billing/sponsorships/allowance'
+import {
+  getEffectiveOrganizationAccess,
+  readSponsorshipAdmission,
+} from '@/lib/billing/sponsorships/records'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import type { DbOrTx } from '@/lib/db/types'
@@ -82,6 +88,7 @@ export interface BillingAttributionSnapshot {
   readonly billingEntity: Readonly<BillingEntity>
   readonly billingPeriod: Readonly<BillingPeriodSnapshot>
   readonly payerSubscription: Readonly<PayerSubscriptionSnapshot> | null
+  readonly sponsorship?: Readonly<{ id: string; tier: string; seats: number; anchor: string }>
 }
 
 export interface AttributedBillingRequestEnvelope {
@@ -132,7 +139,7 @@ export interface AttributedUsageLimitsResult {
    * Why an `isExceeded` refusal is not a spent limit: the account is blocked (payment failed,
    * dispute), or the payer's usage could not be read and the gate failed closed.
    */
-  reason?: 'billing_blocked' | 'usage_unavailable'
+  reason?: 'billing_blocked' | 'usage_unavailable' | 'sponsorship_unavailable'
   payerUsage?: {
     currentUsage: number
     limit: number
@@ -229,6 +236,7 @@ function freezeBillingAttribution(
   Object.freeze(attribution.billingEntity)
   Object.freeze(attribution.billingPeriod)
   if (attribution.payerSubscription) Object.freeze(attribution.payerSubscription)
+  if (attribution.sponsorship) Object.freeze(attribution.sponsorship)
   return Object.freeze(attribution)
 }
 
@@ -291,7 +299,8 @@ export function assertBillingAttributionSnapshot(value: unknown): BillingAttribu
     periodSource !== undefined &&
     periodSource !== 'reporting' &&
     periodSource !== 'stripe' &&
-    periodSource !== 'default'
+    periodSource !== 'default' &&
+    periodSource !== 'sponsorship'
   ) {
     throw new Error('Billing attribution billing period source is invalid')
   }
@@ -387,6 +396,36 @@ export function assertBillingAttributionSnapshot(value: unknown): BillingAttribu
     }
   }
 
+  let sponsorship: BillingAttributionSnapshot['sponsorship']
+  if (raw.sponsorship !== undefined) {
+    const value = raw.sponsorship
+    if (
+      !organizationId ||
+      payerSubscription ||
+      periodSource !== 'sponsorship' ||
+      !isRecordLike(value) ||
+      !isNonEmptyString(value.id) ||
+      !isNonEmptyString(value.tier) ||
+      !value.tier.startsWith('team_') ||
+      typeof value.seats !== 'number' ||
+      !Number.isInteger(value.seats) ||
+      value.seats <= 0
+    ) {
+      throw new Error('Billing attribution sponsorship is invalid')
+    }
+    const anchor = parseSnapshotDate(value.anchor, 'sponsorship.anchor')
+    if (anchor > periodStart) throw new Error('Sponsorship period precedes its anchor')
+    sponsorship = {
+      id: value.id,
+      tier: value.tier,
+      seats: value.seats,
+      anchor: anchor.toISOString(),
+    }
+  }
+
+  if (periodSource === 'sponsorship' && !sponsorship)
+    throw new Error('Sponsorship period requires its accounting terms')
+
   return freezeBillingAttribution({
     actorUserId: raw.actorUserId,
     workspaceId: raw.workspaceId,
@@ -399,6 +438,7 @@ export function assertBillingAttributionSnapshot(value: unknown): BillingAttribu
       ...(periodSource !== undefined ? { source: periodSource } : {}),
     },
     payerSubscription,
+    ...(sponsorship ? { sponsorship } : {}),
   })
 }
 
@@ -572,7 +612,8 @@ function assertAccountBillingDecision(value: unknown): AccountBillingDecision {
     source !== undefined &&
     source !== 'reporting' &&
     source !== 'stripe' &&
-    source !== 'default'
+    source !== 'default' &&
+    source !== 'sponsorship'
   ) {
     throw new Error('Account billing decision must contain a valid billing period source')
   }
@@ -738,19 +779,25 @@ export async function resolveWorkspaceBillingPayer(
   }
 }
 
-function buildBillingAttributionSnapshot(params: {
+async function buildBillingAttributionSnapshot(params: {
   actorUserId: string
   workspaceId: string | null
   billedAccountUserId: string
   organizationId: string | null
   payerSubscription: ResolvedPayerSubscription
-}): BillingAttributionSnapshot {
+}): Promise<BillingAttributionSnapshot> {
   const { actorUserId, workspaceId, billedAccountUserId, organizationId, payerSubscription } =
     params
-  const period = resolveSubscriptionUsagePeriod(payerSubscription) ?? {
-    ...defaultBillingPeriod(),
-    source: 'default' as const,
-  }
+  const effective = organizationId ? await getEffectiveOrganizationAccess(organizationId) : null
+  const allowance =
+    organizationId && (effective?.kind === 'sponsored' || effective?.kind === 'unavailable')
+      ? await getSponsoredAllowanceContext(organizationId)
+      : null
+  const period = allowance?.period ??
+    resolveSubscriptionUsagePeriod(payerSubscription) ?? {
+      ...defaultBillingPeriod(),
+      source: 'default' as const,
+    }
   const billingEntity: BillingEntity = organizationId
     ? { type: 'organization', id: organizationId }
     : { type: 'user', id: billedAccountUserId }
@@ -766,7 +813,17 @@ function buildBillingAttributionSnapshot(params: {
       end: period.end.toISOString(),
       source: period.source,
     },
-    payerSubscription: serializeSubscription(payerSubscription),
+    payerSubscription: allowance ? null : serializeSubscription(payerSubscription),
+    ...(allowance
+      ? {
+          sponsorship: {
+            id: allowance.sponsorshipId,
+            tier: allowance.tier,
+            seats: allowance.seats,
+            anchor: allowance.anchor.toISOString(),
+          },
+        }
+      : {}),
   })
 }
 
@@ -1007,6 +1064,18 @@ export async function checkAttributedUsageLimits(
     return { isExceeded: false }
   }
 
+  const sponsored = await readSponsorshipAdmission(
+    validatedAttribution.organizationId,
+    validatedAttribution.actorUserId
+  )
+  if (!sponsored.allowed)
+    return {
+      isExceeded: true,
+      reason: 'sponsorship_unavailable',
+      scope: 'payer',
+      message: sponsored.usageUpgrade.message,
+    }
+
   const billingBlock = await checkAttributedBillingBlocks(validatedAttribution)
   if (billingBlock.blocked) {
     return {
@@ -1017,10 +1086,19 @@ export async function checkAttributedUsageLimits(
     }
   }
 
-  const payerUsage = await checkUsageStatus(
-    validatedAttribution.billedAccountUserId,
-    toUsageLimitSubscription(validatedAttribution)
-  )
+  const effectiveAccess = validatedAttribution.organizationId
+    ? await getEffectiveOrganizationAccess(validatedAttribution.organizationId)
+    : null
+  const sponsoredUsage =
+    effectiveAccess?.kind === 'sponsored' && validatedAttribution.organizationId
+      ? await readSponsoredUsageStatus(validatedAttribution.organizationId)
+      : null
+  const payerUsage =
+    sponsoredUsage ??
+    (await checkUsageStatus(
+      validatedAttribution.billedAccountUserId,
+      toUsageLimitSubscription(validatedAttribution)
+    ))
   const payerSnapshot = {
     currentUsage: payerUsage.currentUsage,
     limit: payerUsage.limit,
@@ -1029,7 +1107,8 @@ export async function checkAttributedUsageLimits(
   if (payerUsage.isExceeded) {
     const formattedUsage = payerUsage.currentUsage.toFixed(2)
     const formattedLimit = payerUsage.limit.toFixed(2)
-    const message = payerUsage.unavailable
+    const unavailable = 'unavailable' in payerUsage && payerUsage.unavailable
+    const message = unavailable
       ? USAGE_UNAVAILABLE_MESSAGE
       : validatedAttribution.billingEntity.type === 'organization'
         ? `Organization usage limit exceeded: $${formattedUsage} pooled of $${formattedLimit} organization limit. Ask a team admin to raise the organization usage limit to continue.`
@@ -1040,7 +1119,7 @@ export async function checkAttributedUsageLimits(
       message,
       scope: 'payer',
       payerUsage: payerSnapshot,
-      ...(payerUsage.unavailable ? { reason: 'usage_unavailable' as const } : {}),
+      ...(unavailable ? { reason: 'usage_unavailable' as const } : {}),
     }
   }
 
@@ -1048,7 +1127,7 @@ export async function checkAttributedUsageLimits(
     const memberUsage = await checkOrganizationMemberUsageLimit(
       validatedAttribution.actorUserId,
       validatedAttribution.organizationId,
-      {
+      sponsoredUsage?.period ?? {
         start: new Date(validatedAttribution.billingPeriod.start),
         end: new Date(validatedAttribution.billingPeriod.end),
         ...(validatedAttribution.billingPeriod.source

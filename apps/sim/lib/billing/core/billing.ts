@@ -32,7 +32,7 @@ import {
   resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
 import { Decimal, toDecimal, toNumber } from '@/lib/billing/utils/decimal'
-import type { DbClient, DbOrTx } from '@/lib/db/types'
+import type { DbClient, DbOrTx, DbTransaction } from '@/lib/db/types'
 
 const logger = createLogger('Billing')
 
@@ -131,6 +131,7 @@ export async function computeOrgOverageAmount(params: {
   pooledLedgerUsage: number
   /** The period's included usage when it differs from the subscription's current one. */
   includedUsage?: number
+  transaction?: DbTransaction
 }): Promise<{
   effectiveUsage: number
   baseSubscriptionAmount: number
@@ -149,6 +150,7 @@ export async function computeOrgOverageAmount(params: {
       periodEnd: params.periodEnd ?? null,
       weeklyRefreshDollars,
       seats: seats || 1,
+      transaction: params.transaction,
     })
   }
 

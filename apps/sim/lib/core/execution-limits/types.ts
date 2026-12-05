@@ -104,7 +104,7 @@ export function getAsyncExecutionTimeoutForBillingAttribution(
 ): number {
   const payerSubscription = billingAttribution.payerSubscription
   return getExecutionTimeout(
-    payerSubscription?.plan,
+    billingAttribution.sponsorship?.tier ?? payerSubscription?.plan,
     'async',
     payerSubscription?.enterpriseWorkflowExecutionTimeoutSeconds
   )

@@ -6,7 +6,7 @@ export const ENTERPRISE_REPORTING_PERIOD_ANCHOR_METADATA_KEY = 'reportingPeriodA
 export const ENTERPRISE_REPORTING_PERIOD_INTERVAL_METADATA_KEY = 'reportingPeriodInterval'
 
 export type BillingInterval = 'month' | 'year'
-export type UsagePeriodSource = 'reporting' | 'stripe' | 'default'
+export type UsagePeriodSource = 'reporting' | 'stripe' | 'default' | 'sponsorship'
 
 export interface ResolvedUsagePeriod {
   start: Date

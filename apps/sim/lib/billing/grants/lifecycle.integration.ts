@@ -18,6 +18,9 @@ import { eq, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { issueAdminCredential } from '@/lib/admin/credentials/application'
+import { settleOrganizationCreditPeriod } from '@/lib/billing/accounting/period-settlement'
+import { recordOriginalPeriodProducerUsage } from '@/lib/billing/accounting/producer-observations'
+import { recordUsage } from '@/lib/billing/core/usage-log'
 import { debitOrganizationCredits } from '@/lib/billing/credits/attribution'
 import {
   bulkIssueCreditGrants,
@@ -133,12 +136,154 @@ async function accountingFixture() {
     operationId: generateId(),
     expectedRevision: claimed.grant.revision,
     action: 'revoke' as const,
-    reason: 'Withdraw unused grant funds',
+    reason: 'Reconcile then withdraw',
   }
   return { ...f, grant, input, start, end }
 }
 
 describe('email credit grants', () => {
+  it('uses original producer weeks for late receipts instead of collapsing refresh allowances into delivery week', async () => {
+    const f = await accountingFixture()
+    const dates = [new Date('2026-12-03T00:00:00Z'), new Date('2026-12-12T00:00:00Z')]
+    const observations: { id: string; cost: number; occurredAt: string }[] = []
+    for (const date of dates) {
+      const id = generateId()
+      observations.push({ id, cost: 60, occurredAt: date.toISOString() })
+    }
+    await db.transaction((tx) =>
+      recordOriginalPeriodProducerUsage(tx, {
+        organizationId: f.orgId,
+        userId: f.principal.userId,
+        source: 'copilot',
+        model: 'test',
+        observations,
+        resolvePeriod: () => ({
+          organizationId: f.orgId,
+          accountingIdentity: `sponsorship:${f.orgId}`,
+          period: { start: f.start, end: f.end },
+          includedUsageDollars: '80',
+          weeklyRefreshDollars: '20',
+          seats: 1,
+        }),
+      })
+    )
+    expect((await read(f.grant.id, f.orgId)).balance).toBe(600)
+    const rows = await db.select().from(usageLog).where(eq(usageLog.billingEntityId, f.orgId))
+    expect(rows.map((row) => row.createdAt.toISOString()).sort()).toEqual(
+      dates.map((date) => date.toISOString())
+    )
+  })
+
+  it('allocates delayed worker observations to their original months and rejects changed receipt costs', async () => {
+    const f = await accountingFixture()
+    const first = generateId()
+    const second = generateId()
+    const identity = `sponsorship:${generateId()}`
+    const nextEnd = new Date('2027-02-01T00:00:00Z')
+    await db
+      .update(subscription)
+      .set({ status: 'canceled' })
+      .where(eq(subscription.referenceId, f.orgId))
+    const observations = [
+      { id: first, cost: 81, occurredAt: '2026-12-03T00:00:00.000Z' },
+      { id: second, cost: 81, occurredAt: '2027-01-03T00:00:00.000Z' },
+    ]
+    const record = (items = observations) =>
+      db.transaction((tx) =>
+        recordOriginalPeriodProducerUsage(tx, {
+          organizationId: f.orgId,
+          userId: f.principal.userId,
+          source: 'copilot',
+          model: 'test',
+          observations: items,
+          resolvePeriod: (at) => ({
+            organizationId: f.orgId,
+            accountingIdentity: identity,
+            period: at < f.end ? { start: f.start, end: f.end } : { start: f.end, end: nextEnd },
+            includedUsageDollars: '80',
+            weeklyRefreshDollars: '0',
+            seats: 2,
+          }),
+        })
+      )
+    expect(await record()).toEqual({ recorded: 2, periods: 2 })
+    expect((await read(f.grant.id, f.orgId)).balance).toBe(598)
+    expect(await record()).toEqual({ recorded: 0, periods: 0 })
+    await expect(record([{ ...observations[0], cost: 82 }])).rejects.toThrow(
+      'Producer observation changed after settlement'
+    )
+    const rows = await db.select().from(usageLog).where(eq(usageLog.billingEntityId, f.orgId))
+    expect(rows.map((row) => row.billingPeriodStart?.toISOString()).sort()).toEqual([
+      f.start.toISOString(),
+      f.end.toISOString(),
+    ])
+    expect((await read(f.grant.id, f.orgId)).balance).toBe(598)
+  })
+
+  it('settles immutable original periods and never charges previously absorbed overshoot to a later grant', async () => {
+    const f = await accountingFixture()
+    const context = {
+      organizationId: f.orgId,
+      accountingIdentity: `sponsorship:${generateId()}`,
+      period: { start: f.start, end: f.end },
+      includedUsageDollars: '80',
+      weeklyRefreshDollars: '0',
+      seats: 2,
+    }
+    await recordUsage({
+      userId: f.principal.userId,
+      billingEntity: { type: 'organization', id: f.orgId },
+      billingPeriod: { ...context.period, source: 'sponsorship' },
+      sponsoredAccounting: context,
+      entries: [
+        { category: 'model', source: 'workflow', description: 'Original period cost', cost: 730 },
+      ],
+    })
+    const settle = () => db.transaction((tx) => settleOrganizationCreditPeriod(tx, context))
+    const receipts = await Promise.all([settle(), settle()])
+    for (const receipt of receipts)
+      expect(receipt).toMatchObject({
+        creditsApplied: '600',
+        absorbedOverage: '50',
+        overageOwed: '650',
+      })
+    expect((await read(f.grant.id, f.orgId)).balance).toBe(0)
+    const later = await issue(f.email)
+    await claimCreditGrant.execute({
+      principal: f.principal,
+      input: { grantId: later.grant.id, organizationId: f.orgId },
+    })
+    await settle()
+    expect((await read(later.grant.id, f.orgId)).balance).toBe(500)
+    await expect(
+      db.transaction((tx) =>
+        settleOrganizationCreditPeriod(tx, { ...context, includedUsageDollars: '90' })
+      )
+    ).rejects.toThrow('Original accounting period terms changed')
+    const next = { ...context, period: { start: f.end, end: new Date('2027-02-01T00:00:00Z') } }
+    await recordUsage({
+      userId: f.principal.userId,
+      billingEntity: { type: 'organization', id: f.orgId },
+      billingPeriod: { ...next.period, source: 'sponsorship' },
+      sponsoredAccounting: next,
+      entries: [
+        { category: 'model', source: 'workflow', description: 'Next period cost', cost: 81 },
+      ],
+    })
+    expect(await db.transaction((tx) => settleOrganizationCreditPeriod(tx, next))).toMatchObject({
+      creditsApplied: '1',
+      absorbedOverage: '0',
+      overageOwed: '1',
+    })
+    // Original terms remain valid after access expires; no subscription/access read participates.
+    await db
+      .update(subscription)
+      .set({ status: 'canceled' })
+      .where(eq(subscription.referenceId, f.orgId))
+    await settle()
+    expect((await read(later.grant.id, f.orgId)).balance).toBe(499)
+  })
+
   it('refuses a grant that would turn a finite usage cap into the unlimited sentinel', async () => {
     const { email, orgId, principal } = await fixture()
     const { grant } = await issue(email)

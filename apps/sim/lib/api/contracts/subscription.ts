@@ -326,6 +326,7 @@ export const usageUpgradePayloadSchema = z.object({
   /** `job_run_budget`: a scheduled job's run reached its own spend cap, not the payer's plan. */
   reason: UsageUpgrade.shape.reason,
   action: UsageUpgrade.shape.action,
+  organizationId: UsageUpgrade.shape.organizationId,
   message: z.string(),
 })
 export type UsageUpgradePayload = z.infer<typeof usageUpgradePayloadSchema>

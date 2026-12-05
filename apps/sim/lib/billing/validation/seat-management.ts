@@ -5,6 +5,7 @@ import { and, count, eq, gt, ne, sql } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { resolveEnterpriseMetadataIntent } from '@/lib/billing/enterprise-outbox'
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
+import { getEffectiveOrganizationAccess } from '@/lib/billing/sponsorships/records'
 import { getEffectiveSeats } from '@/lib/billing/subscriptions/utils'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
@@ -173,6 +174,33 @@ export async function validateSeatAvailability(
       }
     }
 
+    const sponsored = await getEffectiveOrganizationAccess(organizationId, executor)
+    if (sponsored.kind === 'unavailable')
+      return {
+        canInvite: false,
+        reason: 'Organization sponsorship is unavailable',
+        currentSeats: 0,
+        maxSeats: 0,
+        availableSeats: 0,
+      }
+    if (sponsored.kind === 'sponsored') {
+      const [members] = await executor
+        .select({ count: count() })
+        .from(member)
+        .where(eq(member.organizationId, organizationId))
+      const currentSeats = members?.count ?? 0
+      const maxSeats = sponsored.seatCap
+      const availableSeats = Math.max(0, maxSeats - currentSeats)
+      return {
+        canInvite: availableSeats >= additionalSeats,
+        currentSeats,
+        maxSeats,
+        availableSeats,
+        ...(availableSeats < additionalSeats
+          ? { reason: 'No available sponsored organization seats' }
+          : {}),
+      }
+    }
     const subscription = await getOrganizationSubscription(organizationId, { executor })
 
     if (!subscription) {

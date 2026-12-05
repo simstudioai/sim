@@ -1128,6 +1128,22 @@ export async function executeScheduleJob(
             }
 
             case 402: {
+              if (preprocessingError.code === 'SPONSORSHIP_UNAVAILABLE') {
+                const nextRunAt =
+                  (await calculateNextRunFromDeployment(payload, requestId)) ??
+                  new Date(now.getTime() + 60 * 60 * 1000)
+                await updateClaimedSchedule(
+                  {
+                    nextRunAt,
+                    lastQueuedAt: null,
+                    updatedAt: now,
+                    ...resetScheduleInfraRetryCount(),
+                  },
+                  `Error advancing sponsored schedule ${payload.scheduleId}`
+                )
+                return
+              }
+
               /**
                * Usage limits are a billing state, not a broken workflow, but they only
                * clear on billing-period rollover or upgrade. Keep retrying at the normal

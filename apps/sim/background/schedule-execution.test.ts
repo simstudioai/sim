@@ -4,12 +4,23 @@
  * guarded UPDATE, so asserting on it also pins the behavior of the trigger.dev
  * call sites that go through the same helper.
  */
-import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
+import { dbChainMockFns, loggingSessionMock, resetDbChainMock } from '@sim/testing'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { notifyMock } = vi.hoisted(() => ({
+const { notifyMock, preprocessMock, executeMock, loadDeploymentMock } = vi.hoisted(() => ({
+  preprocessMock: vi.fn(),
+  executeMock: vi.fn(),
+  loadDeploymentMock: vi.fn(),
   notifyMock: vi.fn(() => Promise.resolve()),
 }))
+
+vi.mock('@/lib/execution/preprocessing', () => ({ preprocessExecution: preprocessMock }))
+vi.mock('@/lib/workflows/executor/execution-core', () => ({ executeWorkflowCore: executeMock }))
+vi.mock('@/lib/workflows/persistence/utils', () => ({
+  loadDeployedWorkflowState: loadDeploymentMock,
+  resolveDeployedRunVariables: vi.fn(),
+}))
+vi.mock('@/lib/logs/execution/logging-session', () => loggingSessionMock)
 
 vi.mock('@/lib/workflows/schedules/disable-notifications', () => ({
   notifyScheduleAutoDisabled: notifyMock,
@@ -23,6 +34,7 @@ import {
   buildScheduleCancellationUpdate,
   buildScheduleSuccessUpdate,
   classifyScheduleExecutionResult,
+  executeScheduleJob,
   releaseScheduleLock,
 } from '@/background/schedule-execution'
 
@@ -150,4 +162,59 @@ describe('schedule cancellation accounting', () => {
     expect(buildScheduleSuccessUpdate(now, nextRunAt)).not.toHaveProperty('lastFailedAt')
     expect(buildScheduleSuccessUpdate(now, nextRunAt)).not.toHaveProperty('status')
   })
+})
+
+it('skips an expired sponsored schedule without dispatch, failure increments, disablement or catch-up', async () => {
+  resetDbChainMock()
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-12-04T12:00:30Z'))
+  try {
+    dbChainMockFns.limit.mockResolvedValueOnce([
+      {
+        status: 'active',
+        archivedAt: null,
+        lastQueuedAt: new Date('2026-12-04T12:00:00Z'),
+        deploymentVersionId: null,
+      },
+    ])
+    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'schedule', status: 'active' }])
+    preprocessMock.mockResolvedValue({
+      success: false,
+      error: { statusCode: 402, code: 'SPONSORSHIP_UNAVAILABLE', message: 'Expired sponsorship' },
+    })
+    loadDeploymentMock.mockResolvedValue({
+      blocks: { starter: { type: 'schedule', subBlocks: {} } },
+    })
+    executeMock.mockClear()
+    await executeScheduleJob({
+      scheduleId: 'schedule',
+      workflowId: 'workflow',
+      workspaceId: 'workspace',
+      now: '2026-12-04T12:00:00Z',
+      cronExpression: '* * * * *',
+      failedCount: 99,
+      billingAttribution: {
+        actorUserId: 'owner',
+        billedAccountUserId: 'owner',
+        organizationId: 'org',
+        workspaceId: 'workspace',
+        billingEntity: { type: 'organization', id: 'org' },
+        billingPeriod: { start: '2026-12-01T00:00:00Z', end: '2027-01-01T00:00:00Z' },
+        payerSubscription: null,
+      },
+    })
+    expect(executeMock).not.toHaveBeenCalled()
+    const updates = dbChainMockFns.set.mock.calls.map(([value]) => value)
+    expect(updates).toHaveLength(1)
+    expect(updates[0]).toMatchObject({
+      lastQueuedAt: null,
+      nextRunAt: new Date('2026-12-04T12:01:00Z'),
+    })
+    expect(updates[0]).not.toHaveProperty('failedCount')
+    expect(updates[0]).not.toHaveProperty('status')
+    expect(updates[0]).not.toHaveProperty('lastRanAt')
+    expect(updates[0]).not.toHaveProperty('cronExpression')
+  } finally {
+    vi.useRealTimers()
+  }
 })

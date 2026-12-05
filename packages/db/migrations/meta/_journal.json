@@ -3445,6 +3445,13 @@
       "when": 1796459832479,
       "tag": "0492_email_usage_credit_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 493,
+      "version": "7",
+      "when": 1796460101608,
+      "tag": "0493_sponsored_access_periods",
+      "breakpoints": true
     }
   ]
 }

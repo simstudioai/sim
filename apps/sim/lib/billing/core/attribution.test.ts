@@ -624,3 +624,54 @@ describe('Search billing ownership', () => {
     ).toThrow()
   })
 })
+
+describe('sponsored attribution wire identity', () => {
+  const snapshot = {
+    actorUserId: 'actor',
+    workspaceId: 'workspace',
+    billedAccountUserId: 'owner',
+    organizationId: 'org',
+    billingEntity: { type: 'organization', id: 'org' },
+    billingPeriod: {
+      start: '2026-01-31T12:34:56.789Z',
+      end: '2026-02-28T12:34:56.789Z',
+      source: 'sponsorship',
+    },
+    payerSubscription: null,
+    sponsorship: { id: 'sponsor', tier: 'team_6000', seats: 3, anchor: '2026-01-31T12:34:56.789Z' },
+  }
+  it('preserves sponsored period and allowance terms without inventing a paid subscription', () => {
+    const validated = assertBillingAttributionSnapshot(snapshot)
+    expect(JSON.parse(decodeURIComponent(serializeBillingAttributionHeader(validated)))).toEqual(
+      snapshot
+    )
+    expect(toBillingContext(validated).billingPeriod).toMatchObject({
+      source: 'sponsorship',
+      start: new Date(snapshot.billingPeriod.start),
+      end: new Date(snapshot.billingPeriod.end),
+    })
+  })
+  it('refuses missing terms, personal scope and mixed subscription authority', () => {
+    expect(() =>
+      assertBillingAttributionSnapshot({ ...snapshot, sponsorship: undefined })
+    ).toThrow()
+    expect(() =>
+      assertBillingAttributionSnapshot({
+        ...snapshot,
+        organizationId: null,
+        billingEntity: { type: 'user', id: 'owner' },
+      })
+    ).toThrow()
+    expect(() =>
+      assertBillingAttributionSnapshot({
+        ...snapshot,
+        payerSubscription: {
+          ...ORG_SUBSCRIPTION,
+          referenceId: 'org',
+          periodStart: snapshot.billingPeriod.start,
+          periodEnd: snapshot.billingPeriod.end,
+        },
+      })
+    ).toThrow()
+  })
+})

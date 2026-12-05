@@ -2,6 +2,9 @@
  * All auditable actions in the platform, grouped by resource type.
  */
 export const AuditAction = {
+  SPONSORSHIP_ISSUED: 'sponsorship.issued',
+  SPONSORSHIP_EXTENDED: 'sponsorship.extended',
+  SPONSORSHIP_CLAIMED: 'sponsorship.claimed',
   ACCOUNT_DELETED: 'account.deleted',
   AUTH_LOGIN_SUCCEEDED: 'auth.login_succeeded',
   AUTH_LOGIN_FAILED: 'auth.login_failed',
@@ -304,6 +307,7 @@ export type AuditActionType = (typeof AuditAction)[keyof typeof AuditAction]
  * All resource types that can appear in audit log entries.
  */
 export const AuditResourceType = {
+  TEAM_SPONSORSHIP: 'team_sponsorship',
   ACCOUNT: 'account',
   API_KEY: 'api_key',
   AWS_MARKETPLACE_LICENSE: 'aws_marketplace_license',

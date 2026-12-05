@@ -80,6 +80,7 @@ describe('service receipts in SQL', () => {
       toolCallId: base.toolCallId,
       service: 'exa',
       costUsd: 0.5,
+      occurredAt: '2026-08-03T00:00:00.000Z',
     }
     await saveServiceUsage(receipt, base.workerOrigin)
     await saveServiceUsage(receipt, base.workerOrigin)
@@ -97,7 +98,8 @@ describe('service receipts in SQL', () => {
     await Promise.all([replayServiceUsage(), replayServiceUsage()])
     expect(fetcher).toHaveBeenCalledOnce()
     const [row] =
-      await client`SELECT delivered_at, cost_usd, worker_origin FROM copilot_service_usage WHERE id=${receipt.id}`
+      await client`SELECT delivered_at, cost_usd, worker_origin, created_at FROM copilot_service_usage WHERE id=${receipt.id}`
+    expect(new Date(row.created_at).toISOString()).toBe(receipt.occurredAt)
     expect(row.delivered_at).not.toBeNull()
     expect(Number(row.cost_usd)).toBe(0.5)
     expect(row.worker_origin).toBe(base.workerOrigin)

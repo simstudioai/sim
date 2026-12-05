@@ -35,6 +35,10 @@ import {
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { isPro, isTeam } from '@/lib/billing/plan-helpers'
 import {
+  getEffectiveOrganizationAccess,
+  getSponsoredContext,
+} from '@/lib/billing/sponsorships/records'
+import {
   hasUsableSubscriptionStatus,
   isTrialingSubscription,
 } from '@/lib/billing/subscriptions/utils'
@@ -520,8 +524,12 @@ export async function getInvitationJoinPreview(
    */
   if (isBillingEnabled) {
     if (workspaceOrganizationId) {
-      const orgSub = await getOrganizationSubscription(workspaceOrganizationId)
-      if (!orgSub || !hasUsableSubscriptionStatus(orgSub.status)) return withOutcome('blocked')
+      const access = await getEffectiveOrganizationAccess(workspaceOrganizationId)
+      if (access.kind === 'unavailable') return withOutcome('blocked')
+      if (access.kind !== 'sponsored') {
+        const orgSub = await getOrganizationSubscription(workspaceOrganizationId)
+        if (!orgSub || !hasUsableSubscriptionStatus(orgSub.status)) return withOutcome('blocked')
+      }
     } else {
       const payerUserId = billedAccountUserId ?? inv.inviterId
       const personalSub = await getHighestPriorityPersonalSubscription(payerUserId)
@@ -552,11 +560,14 @@ export async function getInvitationJoinPreview(
     targetOrganizationName = targetOrg?.name ?? null
   }
 
+  const preservePersonalWorkspaces =
+    workspaceOrganizationId &&
+    (await getSponsoredContext(workspaceOrganizationId)).kind !== 'unaffected'
   return {
     outcome: 'will-join',
     organizationName: targetOrganizationName,
-    workspacesToMove: ownedWorkspaces.map((row) => row.name),
-    workspaceIdsToMove: ownedWorkspaces.map((row) => row.id),
+    workspacesToMove: preservePersonalWorkspaces ? [] : ownedWorkspaces.map((row) => row.name),
+    workspaceIdsToMove: preservePersonalWorkspaces ? [] : ownedWorkspaces.map((row) => row.id),
   }
 }
 
@@ -1204,7 +1215,9 @@ async function acceptLockedInvitation(
        * rolled back (retry succeeds with the fresh set) instead of committing
        * a member whose workspace dodged the sweep.
        */
-      if (joinedDuringThisAcceptance) {
+      const preservePersonalWorkspaces =
+        (await getSponsoredContext(targetOrganizationId, tx)).kind !== 'unaffected'
+      if (joinedDuringThisAcceptance && !preservePersonalWorkspaces) {
         const currentOwnedIds = (
           await tx
             .select({ id: workspace.id })

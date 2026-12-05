@@ -51,6 +51,8 @@ export type MidRunUsageVerdict =
   | { status: 'unknown' }
 
 interface MidRunUsageReadOptions {
+  /** Admission after a balance mutation must re-read even a paid payer. */
+  uncached?: boolean
   /**
    * Reads a capped payer's standing from the ledger rather than a cached admission, for a caller
    * that has just recorded a charge: a capped payer is always near its limit, and a cached
@@ -259,7 +261,9 @@ export async function readMidRunAccountUsageVerdict(
       subscription?.status ?? '',
       subscription?.seats ?? '',
     ].join(':')
-    const uncached = options.uncachedForCappedPayer === true && isCappedRunPayer(decision)
+    const uncached =
+      options.uncached === true ||
+      (options.uncachedForCappedPayer === true && isCappedRunPayer(decision))
     const cached = uncached ? undefined : accountVerdictCache.get(key)
     if (cached) return cached
     const block = await checkAccountBillingBlocks(decision)

@@ -894,3 +894,19 @@ describe('usage card written to a worker log', () => {
     ])
   })
 })
+
+it('preserves the sponsored organization and owner recovery action across chat replay', () => {
+  const card = {
+    reason: 'sponsorship_expired',
+    action: 'manage_organization_billing',
+    organizationId: 'sponsored-org',
+    message: 'Restore this organization’s access.',
+  } as const
+  expect(parseSpecialTags(formatUsageUpgradeTag(card), false).segments).toEqual([
+    { type: 'usage_upgrade', data: card },
+  ])
+  const unscoped = `<usage_upgrade>${JSON.stringify({ ...card, organizationId: undefined })}</usage_upgrade>`
+  expect(
+    parseSpecialTags(unscoped, false).segments.some((segment) => segment.type === 'usage_upgrade')
+  ).toBe(false)
+})

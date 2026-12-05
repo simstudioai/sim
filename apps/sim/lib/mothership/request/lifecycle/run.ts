@@ -15,6 +15,7 @@ import {
   createAttributedBillingRequestEnvelope,
 } from '@/lib/billing/core/attribution'
 import { payerHasChatAccess } from '@/lib/billing/core/chat-access'
+import { readSponsorshipAdmission } from '@/lib/billing/sponsorships/records'
 import { env } from '@/lib/core/config/env'
 import { isCopilotToolPermissionsEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { withFileOwnerContext } from '@/lib/mothership/application/file-owner-context'
@@ -588,8 +589,16 @@ export async function runCopilotLifecycle(
           : undefined
       // The free plan does not include Chat, on any surface that starts a run: such a payer's
       // turn ends here with the upgrade card, before usage is read or the backend dispatched.
+      const sponsorshipAdmission = execContext.billingAttribution
+        ? await readSponsorshipAdmission(
+            execContext.billingAttribution.organizationId,
+            execContext.userId
+          )
+        : { allowed: true as const }
       const chatPlanRequired =
-        admittedAttribution !== undefined && !(await payerHasChatAccess(admittedAttribution))
+        sponsorshipAdmission.allowed &&
+        admittedAttribution !== undefined &&
+        !(await payerHasChatAccess(admittedAttribution))
       const admission =
         admittedAttribution && !chatPlanRequired
           ? await checkAttributedUsageLimits(admittedAttribution)
@@ -597,6 +606,8 @@ export async function runCopilotLifecycle(
       if (options.recovery && context.completionStatus) {
         // The worker terminal was already delivered before the relay died.
         // Rebuild persistence from that receipt without charging its usage twice.
+      } else if (!sponsorshipAdmission.allowed) {
+        await handleBillingLimitResponse(execContext.userId, context, execContext, lifecycleOptions)
       } else if (chatPlanRequired) {
         await handleChatPlanRequiredResponse(context, execContext, lifecycleOptions)
       } else if (admission.isExceeded) {

@@ -1,4 +1,5 @@
 import type { Span } from '@opentelemetry/api'
+import { db } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName, getPostgresErrorCode, toError } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
@@ -8,6 +9,7 @@ import {
   billingUpdateCostContract,
 } from '@/lib/api/contracts/subscription'
 import { parseRequest } from '@/lib/api/server'
+import { recordOriginalPeriodProducerUsage } from '@/lib/billing/accounting/producer-observations'
 import {
   type AccountBillingDecision,
   BILLING_ACCOUNT_DECISION_HEADER,
@@ -35,6 +37,10 @@ import {
   CumulativeUsagePeriodClosedError,
   recordCumulativeUsage,
 } from '@/lib/billing/core/usage-log'
+import {
+  getSponsoredAllowanceContext,
+  sponsorshipUsagePeriod,
+} from '@/lib/billing/sponsorships/allowance'
 import {
   checkAndBillOverageThreshold,
   checkAndBillPayerOverageThreshold,
@@ -390,6 +396,7 @@ async function updateCostInner(req: NextRequest, span: Span): Promise<NextRespon
       }
     }
 
+    const accountingPayer = billingAttribution?.billingEntity ?? accountDecision?.billingEntity
     const resolvedWorkspaceId = isDirectProtocol
       ? undefined
       : (billingAttribution?.workspaceId ?? undefined)
@@ -415,6 +422,51 @@ async function updateCostInner(req: NextRequest, span: Span): Promise<NextRespon
       billingPayer: billingContext?.billingEntity ?? { type: 'user', id: userId },
       workspaceId: resolvedWorkspaceId,
     })
+
+    if (billingAttribution?.sponsorship) {
+      const sponsor = billingAttribution.sponsorship
+      const observations = parsed.data.body.producerCompletions
+      if (!observations?.length || accountingPayer?.type !== 'organization')
+        return invalidBillingProtocolResponse(requestId, span)
+      const ids = new Set(observations.map((item) => item.id))
+      if (ids.size !== observations.length) return invalidBillingProtocolResponse(requestId, span)
+      const original = await getSponsoredAllowanceContext(
+        accountingPayer.id,
+        new Date(sponsor.anchor)
+      )
+      if (
+        !original ||
+        original.sponsorshipId !== sponsor.id ||
+        original.tier !== sponsor.tier ||
+        original.seats !== sponsor.seats ||
+        original.anchor.toISOString() !== sponsor.anchor
+      )
+        return invalidBillingProtocolResponse(requestId, span)
+      await db.transaction((tx) =>
+        recordOriginalPeriodProducerUsage(tx, {
+          organizationId: accountingPayer.id,
+          userId,
+          workspaceId: resolvedWorkspaceId,
+          source,
+          model,
+          observations,
+          resolvePeriod: (at) => ({
+            ...original,
+            period: sponsorshipUsagePeriod(original.anchor, at),
+          }),
+        })
+      )
+      const verdict = await withJobRunBudget(
+        await readUsageStanding(userId, billingAttribution, accountDecision),
+        billingRequestId,
+        cost
+      )
+      return NextResponse.json<BillingUpdateCostResponse>({
+        success: true,
+        ...verdict,
+        data: { userId, cost, processedAt: new Date().toISOString(), requestId },
+      })
+    }
 
     /**
      * The worker sends cumulative cost across partial, terminal, and retry flushes.

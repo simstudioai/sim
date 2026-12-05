@@ -30,6 +30,7 @@ export async function replayServiceUsage(): Promise<void> {
           toolCallId: row.toolCallId,
           service: row.service,
           costUsd: Number(row.costUsd),
+          occurredAt: row.createdAt.toISOString(),
         })
         const response = await fetch(`${row.workerOrigin}/api/billing/services`, {
           method: 'POST',

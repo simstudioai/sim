@@ -28841,7 +28841,7 @@
               },
               "source": {
                 "type": "string",
-                "enum": ["reporting", "stripe", "default", "range"],
+                "enum": ["reporting", "stripe", "default", "sponsorship", "range"],
                 "description": "How the reporting window was resolved."
               }
             },

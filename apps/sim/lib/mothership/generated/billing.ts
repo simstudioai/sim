@@ -23,6 +23,17 @@ export const BillingCallbackBody = z
   .object({
     userId: z.string().min(1, "User ID is required"),
     cost: z.number().min(0, "Cost must be a non-negative number"),
+    producerCompletions: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(200),
+          cost: z.number().finite().nonnegative(),
+          occurredAt: z.iso.datetime(),
+        }),
+      )
+      .min(1)
+      .max(1000)
+      .optional(),
     model: z.string().min(1, "Model is required"),
     inputTokens: z.number().min(0).default(0),
     outputTokens: z.number().min(0).default(0),
@@ -74,9 +85,21 @@ export const BillingCallbackHeaders = z
 /** Sim's plan-aware usage card: the JSON body of the `<usage_upgrade>` tag its chat renders.
  * `job_run_budget`: a scheduled job's run reached its own spend cap, not the payer's plan (D94). */
 export const UsageUpgrade = z.object({
-  reason: z.enum(["usage_limit", "job_run_budget"]),
-  action: z.enum(["upgrade_plan", "increase_limit"]),
+  reason: z.enum([
+    "usage_limit",
+    "job_run_budget",
+    "sponsorship_expired",
+    "sponsorship_revoked",
+    "sponsorship_not_started",
+  ]),
+  action: z.enum([
+    "upgrade_plan",
+    "increase_limit",
+    "manage_organization_billing",
+    "contact_organization_owner",
+  ]),
   message: z.string().min(1).max(1_000),
+  organizationId: z.string().min(1).max(200).optional(),
 });
 export type UsageUpgrade = z.infer<typeof UsageUpgrade>;
 
@@ -94,7 +117,7 @@ export const BillingCallbackResult = z.object({
  * The code decides; a malformed card falls back to the default one.
  */
 export const UsageLimitRefusal = z.object({
-  code: z.literal("USAGE_LIMIT_EXCEEDED"),
+  code: z.enum(["USAGE_LIMIT_EXCEEDED", "SPONSORSHIP_UNAVAILABLE"]),
   usageUpgrade: UsageUpgrade.optional().catch(undefined),
 });
 export const BillingDuplicateCode = "DUPLICATE_BILLING_EVENT";
@@ -108,7 +131,17 @@ export const ServiceUsageReceipt = z.strictObject({
   toolCallId: z.string().min(1).max(500),
   service: z.string().min(1).max(100),
   costUsd: z.number().finite().nonnegative(),
+  occurredAt: z.iso.datetime().optional(),
 });
 export type ServiceUsageReceipt = z.infer<typeof ServiceUsageReceipt>;
 export const ServiceUsageBatch = z.strictObject({ receipts: z.array(ServiceUsageReceipt).min(1).max(100) });
 export const ServiceUsageAcknowledgment = z.strictObject({ accepted: z.array(z.uuid()).max(100) });
+
+/** A current-time access deadline; it is not billing attribution or settlement evidence. */
+export const SponsorshipAccess = z.object({
+  organizationId: z.string().min(1).max(200),
+  sponsorshipId: z.string().min(1).max(200),
+  revision: z.number().int().positive(),
+  validUntil: z.iso.datetime(),
+});
+export type SponsorshipAccess = z.infer<typeof SponsorshipAccess>;

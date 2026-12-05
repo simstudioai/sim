@@ -17,12 +17,17 @@ import {
   textKey,
   timestampKey,
 } from '@/lib/api/list-query'
+import {
+  type OrganizationCreditPeriodContext,
+  settleOrganizationCreditPeriod,
+} from '@/lib/billing/accounting/period-settlement'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import {
   isLedgerReadOverBudget,
   readLedgerBounded,
   WORKFLOW_RUN_COUNT_BUDGET_MS,
 } from '@/lib/billing/core/ledger-read'
+import { billingSourcePredicate } from '@/lib/billing/core/ledger-source'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import {
   resolveSubscriptionUsagePeriod,
@@ -30,6 +35,7 @@ import {
 } from '@/lib/billing/core/reporting-period'
 import { invalidatePayerPrefixesForTopUp } from '@/lib/billing/core/reporting-usage-epoch'
 import { apportionCredits } from '@/lib/billing/credits/conversion'
+import { getSponsoredAllowanceContext } from '@/lib/billing/sponsorships/allowance'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
 import type { InternalUsageLogSource } from '@/lib/billing/usage-sources'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
@@ -116,9 +122,13 @@ interface UsageEntry {
   eventKey?: string
   sourceReference?: string
   metadata?: UsageLogMetadata
+  /** Trusted producer time for late original-period observations and weekly allowance buckets. */
+  occurredAt?: Date
 }
 
 interface RecordUsageBaseParams {
+  /** Original immutable sponsored terms supplied by the authoritative receipt producer. */
+  sponsoredAccounting?: OrganizationCreditPeriodContext
   /** Actor recorded in usage_log.userId. */
   userId: string
   /** One or more usage_log entries to record. Total cost is derived from these. */
@@ -149,14 +159,14 @@ export type RecordUsageParams = RecordUsageBaseParams &
         /** Billing entity scope, resolved before the transaction opened. */
         billingEntity: BillingEntity
         /** Billing period bounds, resolved before the transaction opened. */
-        billingPeriod: { start: Date; end: Date }
+        billingPeriod: UsageQueryPeriod
       }
     | {
         tx?: undefined
         /** Billing entity scope, resolved by caller when already known. */
         billingEntity?: BillingEntity
         /** Billing period bounds, resolved by caller when already known. */
-        billingPeriod?: { start: Date; end: Date }
+        billingPeriod?: UsageQueryPeriod
       }
   )
 
@@ -234,6 +244,7 @@ export async function getBillingPeriodUsageCost(
   const conditions = [
     eq(usageLog.billingEntityType, billingEntity.type),
     eq(usageLog.billingEntityId, billingEntity.id),
+    billingSourcePredicate(billingPeriod.source),
     ...(billingPeriod.source === 'reporting'
       ? [gte(usageLog.createdAt, billingPeriod.start), lt(usageLog.createdAt, billingPeriod.end)]
       : [
@@ -477,6 +488,38 @@ export async function getStampedPeriodRangeUsageCostByUser(
  * but usage writes no longer contend on the user_stats row.
  */
 export async function recordUsage(params: RecordUsageParams): Promise<void> {
+  if (
+    params.billingEntity?.type === 'organization' &&
+    params.billingPeriod?.source === 'sponsorship'
+  ) {
+    const organizationId = params.billingEntity.id
+    const period = params.billingPeriod
+    await (params.tx ?? dbFor('billing')).transaction(async (tx) => {
+      const context =
+        params.sponsoredAccounting ??
+        (await getSponsoredAllowanceContext(organizationId, period.start, tx))
+      if (
+        !context ||
+        context.organizationId !== organizationId ||
+        context.period.start.getTime() !== period.start.getTime() ||
+        context.period.end.getTime() !== period.end.getTime()
+      )
+        throw new Error('Original sponsorship accounting does not match usage')
+      await writeUsage({
+        ...params,
+        tx,
+        billingEntity: { type: 'organization', id: organizationId },
+        billingPeriod: period,
+        sponsoredAccounting: context,
+      })
+      await settleOrganizationCreditPeriod(tx, context)
+    })
+    return
+  }
+  await writeUsage(params)
+}
+
+async function writeUsage(params: RecordUsageParams): Promise<void> {
   // The usage ledger is written regardless of BILLING_ENABLED so it is the
   // single, universal source of truth for cost (including self-hosted, where
   // it powers the logs-page cost display). Billing *enforcement* (Stripe /
@@ -538,8 +581,18 @@ export async function recordUsage(params: RecordUsageParams): Promise<void> {
           category: entry.category,
           source: entry.source,
           description: entry.description,
-          metadata: entry.metadata ?? null,
+          metadata:
+            params.sponsoredAccounting || entry.metadata
+              ? {
+                  ...entry.metadata,
+                  billingPeriodSource: context.billingPeriod.source ?? null,
+                  ...(params.sponsoredAccounting
+                    ? { accountingIdentity: params.sponsoredAccounting.accountingIdentity }
+                    : {}),
+                }
+              : null,
           cost: entry.cost.toString(),
+          createdAt: entry.occurredAt,
           eventKey,
           billingEntityType: context.billingEntity.type,
           billingEntityId: context.billingEntity.id,

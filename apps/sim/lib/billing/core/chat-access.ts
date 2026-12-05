@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { getCreditBalanceForEntity } from '@/lib/billing/credits/balance'
 import { isFree } from '@/lib/billing/plan-helpers'
+import { getEffectiveOrganizationAccess } from '@/lib/billing/sponsorships/records'
 import type { UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 
@@ -32,6 +33,11 @@ export async function payerHasPaidAccess(
   options: PaidAccessOptions
 ): Promise<boolean> {
   if (!isHosted || !isBillingEnabled) return true
+  if (payer.billingEntity.type === 'organization') {
+    const sponsored = await getEffectiveOrganizationAccess(payer.billingEntity.id)
+    if (sponsored.kind === 'unavailable') return false
+    if (sponsored.kind === 'sponsored') return true
+  }
   if (!isFree(payer.payerSubscription?.plan)) return true
   try {
     const balance = await getCreditBalanceForEntity(
