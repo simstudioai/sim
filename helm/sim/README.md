@@ -667,14 +667,7 @@ kubectl --namespace sim logs deploy/sim-app -c migrations
 
 ## Upgrading to 1.22.0
 
-* **`helm test` now proves the install works.** A second test pod calls the app's authenticated `/api/cron/self-check` (see [Test the install](#test-the-install)). Run `helm test` with `--timeout 10m` when the Kubernetes sandbox provider is on: the sandbox check starts two sandbox pods.
-* **`tests.image` defaults to `curlimages/curl:8.5.0`**, the image the cron jobs use, instead of `busybox:1.36`. If you pinned `tests.image` to busybox, either drop the override or set it to an image that has `curl`.
-* **With `networkPolicy.enabled` and the ingress disabled, `helm test` no longer times out.** The app and realtime policies admit the test pods while `tests.enabled` is true; before, nothing did.
-* **`images.yaml` covers the Kubernetes sandbox provider.** It now lists the warm-capacity `pause` image and the Mothership's `copilot-sandbox-shell` and `copilot-sandbox-doc` (with the `main-REPLACE` placeholder), and the published chart's copy also lists the `simstudioai/sandbox-*` images at the tags its appVersion pins.
-
-## Upgrading to 1.21.0
-
-Covers 1.19.0–1.21.0; 1.18.0 is the previous published chart. This release refuses some values earlier charts accepted; run `helm template` with your values before upgrading.
+Covers 1.19.0–1.22.0; 1.18.0 is the previous published chart. This release refuses some values earlier charts accepted; run `helm template` with your values before upgrading.
 
 * **Argo CD or `helm template | kubectl apply`: recreate the bundled Postgres StatefulSets once.** Their volume claim labels no longer carry the chart version (Kubernetes forbids changing them, which broke every upgrade). `helm upgrade` and Flux reuse the existing labels and need nothing; tools that render without `lookup` must orphan-delete first, which keeps the pods and PVCs:
 
@@ -688,6 +681,8 @@ Covers 1.19.0–1.21.0; 1.18.0 is the previous published chart. This release ref
 * **External Secrets: synced keys win over `envDefaults`.** A key mapped in `externalSecrets.remoteRefs.app` is no longer masked by the chart default. No action.
 * **existingSecret mode applies no `envDefaults`.** Put overrides in `app.env`, which is inlined in that mode.
 * **New render checks.** An enabled `existingSecret` with an empty `name` (`app.secrets`, `postgresql.auth`, `externalDatabase`) fails, as does enabling both `postgresql` and `externalDatabase`, and `TRIGGER_DEV_ENABLED=true` with `sandbox.kubernetes.enabled` (unset it; Trigger.dev workers cannot reach sandbox pods).
+* **`helm test` runs the authenticated self-check, and `tests.image` is now `curlimages/curl:8.5.0`.** Drop a `busybox` override of `tests.image`; with Kubernetes sandboxes run `helm test` with `--timeout 10m`. See [Test the install](#test-the-install).
+* **Air-gapped mirrors: `images.yaml` adds `pause` and the `copilot-sandbox-*` images, and `busybox` is gone.** Mirror from the published chart's copy, which also lists the sandbox images its appVersion runs.
 * **Kubernetes sandboxes only:**
   * **The quota is derived.** Empty `sandbox.kubernetes.quota.cpu`/`memory`/`ephemeralStorage` (the new default) become `quota.pods` x (resources + RuntimeClass overhead); an explicit value below that floor fails. With a RuntimeClass the chart does not create, add its `overhead.podFixed` when you set quotas.
   * **`prePull` no longer needs `images.function.tag` on a published chart.** It defaults to the image the chart's appVersion runs; unset `images.function.tag` if you set it only for `prePull`.

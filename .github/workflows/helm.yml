@@ -12,6 +12,7 @@ on:
       # change to its generator has to run this workflow too.
       - 'scripts/generate-image-manifest.ts'
       - 'scripts/write-chart-sandbox-images.ts'
+      - 'scripts/release-image-list.ts'
       # The publish jobs run it to stamp appVersion and the release's sandbox images.
       - 'scripts/sync-chart-appversion.ts'
       - 'package.json'
@@ -26,6 +27,7 @@ on:
       # change to its generator has to run this workflow too.
       - 'scripts/generate-image-manifest.ts'
       - 'scripts/write-chart-sandbox-images.ts'
+      - 'scripts/release-image-list.ts'
       # The publish jobs run it to stamp appVersion and the release's sandbox images.
       - 'scripts/sync-chart-appversion.ts'
       - 'package.json'
@@ -248,9 +250,9 @@ jobs:
           kubectl -n sim logs deploy/sim-app --tail=80 || true
           kubectl -n sim logs deploy/sim-realtime --tail=80 || true
           kubectl -n sim logs sim-test-connection || true
+          kubectl -n sim logs sim-test-self-check || true
           kubectl -n sim-upgrade get pods -o wide || true
           kubectl -n sim-upgrade get events --sort-by=.lastTimestamp | tail -20 || true
-          kubectl -n sim logs sim-test-self-check || true
 
   # Resolved once and shared, so the two publish paths cannot package the same
   # immutable chart version with different appVersions -- they run in parallel,

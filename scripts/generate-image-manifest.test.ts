@@ -3,7 +3,6 @@ import {
   collectImages,
   mergeImageEntries,
   pairSources,
-  parseSandboxImageReferences,
   sandboxImageEntries,
 } from './generate-image-manifest'
 
@@ -150,23 +149,5 @@ describe('mergeImageEntries', () => {
   it('refuses an image listed by both the chart and the sandbox inventory', () => {
     const entry = { source: 'ghcr.io/simstudioai/sandbox-pi:1', mirror: 'simstudioai/sandbox-pi:1' }
     expect(() => mergeImageEntries([entry], [entry])).toThrow(/listed twice/)
-  })
-})
-
-describe('parseSandboxImageReferences', () => {
-  it('reads every reference the app pins', () => {
-    expect(
-      parseSandboxImageReferences(
-        '{"function": "ghcr.io/simstudioai/sandbox-function:a", "agent": "ghcr.io/simstudioai/sandbox-agent:b"}'
-      )
-    ).toEqual(['ghcr.io/simstudioai/sandbox-function:a', 'ghcr.io/simstudioai/sandbox-agent:b'])
-  })
-
-  it.each([
-    ['an empty map', '{}'],
-    ['a non-string reference', '{"function": 1}'],
-    ['an array', '["ghcr.io/simstudioai/sandbox-function:a"]'],
-  ])('refuses %s rather than publishing an inventory without the sandbox images', (_, json) => {
-    expect(() => parseSandboxImageReferences(json)).toThrow(/images.generated.json/)
   })
 })

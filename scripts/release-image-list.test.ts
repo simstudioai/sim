@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { releaseRevision } from './write-chart-sandbox-images'
+import { parseImageList, releaseRevision } from './release-image-list'
 
 describe('releaseRevision', () => {
   it('reads the release tag when it exists', () => {
@@ -26,5 +26,27 @@ describe('releaseRevision', () => {
         fetchError: "fatal: couldn't find remote ref\n",
       })
     ).toThrow(/not present and HEAD .* is not its release commit; fetching the tag failed: fatal/)
+  })
+})
+
+describe('parseImageList', () => {
+  it('reads every reference the release pins, by kind', () => {
+    expect(
+      parseImageList(
+        '{"function": "ghcr.io/simstudioai/sandbox-function:a", "agent": "ghcr.io/simstudioai/sandbox-agent:b"}',
+        'v1.2.3'
+      )
+    ).toEqual({
+      function: 'ghcr.io/simstudioai/sandbox-function:a',
+      agent: 'ghcr.io/simstudioai/sandbox-agent:b',
+    })
+  })
+
+  it.each([
+    ['an empty map', '{}'],
+    ['a non-string reference', '{"function": 1}'],
+    ['an array', '["ghcr.io/simstudioai/sandbox-function:a"]'],
+  ])('refuses %s rather than publishing a chart without the sandbox images', (_, json) => {
+    expect(() => parseImageList(json, 'v1.2.3')).toThrow(/images.generated.json at v1.2.3/)
   })
 })

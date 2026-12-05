@@ -26,10 +26,10 @@
  * committed file leaves them out, since their content-addressed tags change with
  * every sandbox image rebuild and would otherwise force a chart version bump.
  */
-import { spawnSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { IMAGE_LIST_PATH, readReleaseImageList } from './release-image-list'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
@@ -73,15 +73,6 @@ const RENDER_ARGS = [
   '--set',
   'sandbox.kubernetes.images.doc.tag=main-REPLACE',
 ] as const
-
-/**
- * The sandbox images the app starts at run time, which no rendered pod names.
- * The app's defaults are the references this file pins, read at the release tag.
- */
-const SANDBOX_IMAGES_PATH = 'apps/sim/lib/execution/remote-sandbox/kubernetes/images.generated.json'
-
-/** A release tag as this repository cuts them: `v1.2.3`. */
-const RELEASE_TAG = /^v\d+\.\d+\.\d+$/
 
 /**
  * Sentinel registry used for the second render.
@@ -293,57 +284,17 @@ function renderChart(args: readonly string[] = RENDER_ARGS): unknown[] {
   return Array.isArray(documents) ? documents : [documents]
 }
 
-function git(args: readonly string[]): { ok: boolean; stdout: string } {
-  const result = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
-  return { ok: result.status === 0, stdout: result.stdout ?? '' }
-}
-
 /**
- * The sandbox image references the app at `release` defaults to. Publish jobs
- * check out shallow, so the tag is fetched when absent. On the release merge
- * itself the tag does not exist yet (that commit cuts it), so HEAD is read when
- * its subject names the release, the same rule helm.yml resolves the version by.
+ * The sandbox images the app at `release` starts at run time, which no rendered pod names: the
+ * references `images.generated.json` pins at the release tag. None for a release before the list.
  */
 function releaseSandboxImages(release: string): string[] {
-  if (!RELEASE_TAG.test(release)) {
-    throw new Error(`--release must be a release tag like v1.2.3, got "${release}"`)
-  }
-  const tagRef = `refs/tags/${release}`
-  if (!git(['rev-parse', '--verify', '--quiet', tagRef]).ok) {
-    git(['fetch', '--quiet', '--no-tags', '--depth', '1', 'origin', `+${tagRef}:${tagRef}`])
-  }
-  let ref = tagRef
-  if (!git(['rev-parse', '--verify', '--quiet', tagRef]).ok) {
-    const subject = git(['log', '-1', '--format=%s', 'HEAD']).stdout.trim()
-    if (!subject.startsWith(`${release}:`)) {
-      throw new Error(`Release ${release} has no tag and HEAD is not its release commit`)
-    }
-    ref = 'HEAD'
-  }
-  // A release from before the Kubernetes sandbox provider starts no sandbox images.
-  if (!git(['cat-file', '-e', `${ref}:${SANDBOX_IMAGES_PATH}`]).ok) {
-    console.log(`${release} has no ${SANDBOX_IMAGES_PATH}; listing no sandbox images.`)
+  const list = readReleaseImageList(release)
+  if (!list) {
+    console.log(`${release} has no ${IMAGE_LIST_PATH}; listing no sandbox images.`)
     return []
   }
-  const shown = git(['show', `${ref}:${SANDBOX_IMAGES_PATH}`])
-  if (!shown.ok) throw new Error(`Could not read ${SANDBOX_IMAGES_PATH} at ${ref}`)
-  return parseSandboxImageReferences(shown.stdout)
-}
-
-/** The references in `images.generated.json`, refusing anything that is not a string map. */
-export function parseSandboxImageReferences(json: string): string[] {
-  const parsed: unknown = JSON.parse(json)
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`${SANDBOX_IMAGES_PATH} is not an object of image references`)
-  }
-  const references = Object.values(parsed)
-  if (
-    references.length > 0 &&
-    references.every((value): value is string => typeof value === 'string')
-  ) {
-    return references
-  }
-  throw new Error(`${SANDBOX_IMAGES_PATH} holds a non-string or no image reference`)
+  return Object.values(list)
 }
 
 async function main(): Promise<void> {
