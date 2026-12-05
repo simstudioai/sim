@@ -1419,6 +1419,11 @@ sandbox:
     # images.function.tag or digest. Runs in the release namespace (pulls with
     # global.imagePullSecrets) under the sandbox RuntimeClass, so it schedules and
     # pulls where sandboxes do.
+    # Pre-pull: a DaemonSet holding the Function image on every node the sandbox RuntimeClass
+    # schedules onto (its chart-created scheduling, or the platform's label for a preset; a custom
+    # or renamed class needs nodeSelector, which may add keys but not contradict the class's).
+    # On a VM runtime each holder pod is a small VM that occupies one
+    # sandbox slot on its node (EKS Nitro Sandboxes cap sandboxes per node).
     prePull:
       enabled: false
       priorityClassName: ""
@@ -2361,8 +2366,10 @@ tests:
   # Calls /api/cron/self-check with CRON_SECRET (see "Test the install" in README.md). Skips, passing, without CRON_SECRET or on an app image without the endpoint.
   selfCheck:
     enabled: true
-    # The sandbox check starts two sandbox pods; a cold image pull can take minutes.
-    timeoutSeconds: 240
+    # Above the app's 270s sandbox budget: the check starts two sandbox pods, and a cold start on a
+    # microVM runtime (a new node, the image pull, the VM load) takes about two minutes. Run helm
+    # test with --timeout 10m, which covers this plus the 60s connection retry.
+    timeoutSeconds: 330
   resources:
     limits:
       cpu: 100m

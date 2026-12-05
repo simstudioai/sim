@@ -24,7 +24,7 @@ The wizard writes `docker-compose.prod.yml` and a generated `.env` to `./sim`, a
 
 ## Manual install [#production-setup]
 
-Fetch the Compose file from the [release](https://github.com/simstudioai/sim/releases) you want to run:
+Fetch the Compose file from the [release](https://github.com/simstudioai/sim/releases) you want to run. Use a `vX.Y.Z` release tag (e.g. the release marked Latest), not a `helm-chart-*` tag:
 
 ```bash
 mkdir sim && cd sim
@@ -78,11 +78,11 @@ curl -fsS http://localhost:3000/api/health
 
 Then run [Verify your install](/platform/self-hosting/verify).
 
-Without object storage, uploads go to the `sim_uploads` volume on this host. Back it up, or configure [object storage](/platform/self-hosting/object-storage).
+Without object storage, uploads go to the `sim_uploads` volume on this host (Docker names it `<project>_sim_uploads`, after the Compose project name). Back it up with the commands in [Upgrades](/platform/self-hosting/upgrades#upgrade-procedure), or configure [object storage](/platform/self-hosting/object-storage).
 
 ## Serve your domain over TLS
 
-Put a TLS proxy in front of the stack. Route `/socket.io` to realtime on port 3002 and everything else to the app on port 3000, with WebSocket upgrades and response streaming enabled. [Networking](/platform/self-hosting/networking#reverse-proxy-configuration) has Caddy, Nginx, and Traefik configurations.
+Put a TLS proxy in front of the stack. Route `/socket.io` to realtime on port 3002 and everything else to the app on port 3000, with WebSocket upgrades and response streaming enabled. [Networking](/platform/self-hosting/networking#reverse-proxy-configuration) has Caddy and Nginx configurations.
 
 When the proxy runs on the same host, publish the app and realtime on loopback only. Keep the ports, which `sim-setup` checks:
 
@@ -142,17 +142,17 @@ To run Ollama, LM Studio, or vLLM with this stack, see [Local models](/platform/
 
 ## The `sim-setup` CLI
 
-Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the configuration directory. Lifecycle commands find running Compose stacks, source checkouts, and Helm releases, and apply every Compose file a stack was started with. A stopped stack uses `COMPOSE_FILE` from its `.env`. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` for a stack that uses them.
+Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the configuration directory. Lifecycle commands find running Compose stacks, source checkouts, and the `sim-dev` Helm release that `--mode k8s` creates (not other Helm releases), and apply every Compose file a stack was started with. A stopped stack uses `COMPOSE_FILE` from its `.env`. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` for a stack that uses them.
 
 | Command | Behavior |
 | --- | --- |
 | `sim-setup` | Wizard. `--quick` uses defaults; `--mode compose\|dev\|k8s` picks the target (dev and k8s need a source checkout: run `bun run sim-setup` from the repo root); `--url <origin>` sets a Compose install's public URL. |
 | `status` | Reports detected installations and their health. |
-| `logs` | Follows Compose logs or the Kubernetes app Deployment. |
+| `logs` | Follows Compose logs or the `sim-dev` release's app Deployment. |
 | `start` / `stop` / `restart` | Manages Compose services. For Kubernetes, prints the commands instead of running them. `restart` does not apply changed environment; recreate the containers. |
-| `update` | Pulls the images for `SIM_VERSION` (or rebuilds a source stack) and recreates the services. `--yes` skips the prompt about uploads still inside an old app container. Refuses dev and Kubernetes installs. |
-| `down` | Removes managed containers, or uninstalls the Helm release, after confirming. Data volumes remain. |
-| `reset` | Archives env files and removes managed Compose data after confirming. On Helm it uninstalls the release; PostgreSQL PVCs remain. |
+| `update` | Refreshes the Compose file, pulls the images for `SIM_VERSION` (or rebuilds a source stack), and recreates the services. Works for `sim-setup` and manual installs; a manually downloaded Compose file is backed up beside itself before it is replaced. `--yes` skips the prompts for that and for uploads still inside an old app container. Refuses dev and Kubernetes installs. |
+| `down` | Removes managed containers, or uninstalls the `sim-dev` Helm release, after confirming. Data volumes remain. |
+| `reset` | Archives env files and removes managed Compose data after confirming. On Kubernetes it uninstalls the `sim-dev` release; PostgreSQL PVCs remain. |
 | `config` | Reports configured capabilities and integrations. |
 | `doctor` | Checks env files and reachable services. `--fix` writes supported repairs; `--json` prints structured findings. |
 | `add <feature>` | Configures `email`, `storage`, `sandbox`, `jobs`, `knowledge`, `knowledge-embeddings`, `chat`, `llm`, or `integration <slug>` in a writable `.env`. Refuses Helm releases. |
@@ -166,4 +166,6 @@ Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the c
 
 ## Back up and upgrade [#commands]
 
-Back up the database, the `sim_uploads` volume, and `.env`. [Upgrades](/platform/self-hosting/upgrades) has the backup, update, and rollback commands.
+Back up the database, the `<project>_sim_uploads` volume, and `.env`. [Upgrades](/platform/self-hosting/upgrades) has the backup, update, and rollback commands.
+
+To upgrade, set `SIM_VERSION` in `.env` and run `npx sim-setup update`, for a `sim-setup` or a manual install; it backs up a manually downloaded Compose file first, and `--yes` runs it without prompting. Without `sim-setup`, download `docker-compose.prod.yml` from the new `vX.Y.Z` tag as in [Manual install](#production-setup), set `SIM_VERSION` to that tag, and run `docker compose pull && docker compose up -d` (with `-f docker-compose.prod.yml` unless `COMPOSE_FILE` is set).

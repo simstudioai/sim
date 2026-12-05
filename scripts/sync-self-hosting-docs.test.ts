@@ -64,6 +64,11 @@ describe('cron values', () => {
     expect(job.description).toBe("Retries the outbox | it's idempotent")
     expect(renderCronTable([job])).toContain("Retries the outbox \\| it's idempotent |")
   })
+
+  it('keeps a pipe escaped when the text already holds a backslash before it', () => {
+    const job = { ...parseCronJobs(VALUES)[1], description: 'Splits on a\\|b' }
+    expect(renderCronTable([job])).toContain('Splits on a\\\\\\|b |')
+  })
 })
 
 describe('replaceBetweenMarkers', () => {

@@ -52,3 +52,14 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  - it: keeps Karpenter and EKS Auto Mode from consolidating either test pod away mid-run
+    templates:
+      - tests/test-connection.yaml
+      - tests/test-self-check.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - equal:
+          path: 'metadata.annotations["karpenter.sh/do-not-disrupt"]'
+          value: "true"

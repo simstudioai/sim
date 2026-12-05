@@ -27,7 +27,7 @@ export interface CheckOutcome {
  * HTTP, so it names the error's code and points there.
  */
 export function failedWith(check: SelfCheckName, error: unknown): CheckOutcome {
-  logger.warn('Self-check failed', { check, error: getErrorMessage(error) })
+  logger.error('Self-check failed', { check, error: getErrorMessage(error) })
   return { status: 'fail', detail: `error: ${errorCode(error)}; see app logs` }
 }
 

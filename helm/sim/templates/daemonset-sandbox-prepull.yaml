@@ -2,9 +2,8 @@
   Holds the sandbox function image on every node sandbox pods can land on, so a
   sandbox start does not wait for the pull. The idle container keeps the image in
   use, which also keeps kubelet image garbage collection from removing it. It runs
-  under the sandbox RuntimeClass, not the default runtime: the RuntimeClass carries
-  the scheduling that puts pods on sandbox nodes (GKE Sandbox's, or runtimeClass.scheduling),
-  and the pull then takes the same path a sandbox's does, whether the runtime reads
+  under the sandbox RuntimeClass, not the default runtime, on the nodes that class
+  schedules onto (sim.sandbox.prePullScheduling), and the pull then takes the same path a sandbox's does, whether the runtime reads
   the node's containerd store (gVisor) or hands layers to a guest that runs its own
   containerd (EKS Nitro Sandboxes). Lives in the release namespace so it never counts
   against the sandbox quota.
@@ -46,8 +45,9 @@ spec:
       priorityClassName: {{ . }}
       {{- end }}
       {{- include "sim.podSecurityContext" (dict) | nindent 6 }}
-      {{- include "sim.nodeSelector" $sbx | nindent 6 }}
-      {{- include "sim.tolerations" $sbx | nindent 6 }}
+      {{- with include "sim.sandbox.prePullScheduling" . | trim }}
+      {{- . | nindent 6 }}
+      {{- end }}
       terminationGracePeriodSeconds: 0
       containers:
         - name: hold-function-image

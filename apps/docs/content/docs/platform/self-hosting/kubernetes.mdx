@@ -14,6 +14,22 @@ The Helm chart deploys the app, realtime, migrations (as an init container on th
 - An ingress controller and a TLS certificate for public access.
 - `metrics-server` for autoscaling, and the External Secrets Operator if you use it.
 
+EKS Auto Mode has no default StorageClass, so the bundled PostgreSQL's volume stays Pending. Create one with Auto Mode's EBS provisioner (the name `gp3` is the one `values-aws.yaml` selects), or set `postgresql.persistence.storageClass` to a class you have:
+
+```yaml
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: ebs.csi.eks.amazonaws.com
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  type: gp3
+  encrypted: "true"
+```
+
 ## 1. Pin the chart
 
 Each chart version installs one Sim release, its `appVersion`. Resolve the newest chart once and reuse the version for every later command:
@@ -95,6 +111,7 @@ postgresql:
     size: 50Gi
 ```
 
+- With External Secrets, move `NEXT_PUBLIC_APP_URL` from `app.env` to `app.envDefaults` and `realtime.envDefaults`: the chart refuses an `app.env` key that `externalSecrets.remoteRefs.app` does not map. See the [External Secrets example](#secret-store-examples).
 - `BETTER_AUTH_URL` follows `NEXT_PUBLIC_APP_URL`, and realtime always admits that origin. In existing-Secret mode the chart derives neither: set `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` in the Secret or `app.env`.
 - Realtime is served on the app host under `/socket.io`. For a separate realtime host, set `ingress.realtime.host`; the chart points the app at it with `NEXT_PUBLIC_SOCKET_URL` (in existing-Secret mode, set that yourself). Cover both hosts with the certificate.
 - The `null` removes the chart's default ingress-nginx annotation. Configure your controller's own HTTPS redirect, body size, WebSocket, timeout, and streaming settings; see [Networking](/platform/self-hosting/networking).
@@ -122,7 +139,7 @@ helm install sim oci://ghcr.io/simstudioai/charts/sim \
   --set postgresql.auth.password="$POSTGRES_PASSWORD"
 ```
 
-With an existing Secret or External Secrets, drop the `--set` lines. Render first with `helm template` and the same arguments to review what will be applied.
+With an existing Secret or External Secrets, drop the `--set` lines; with External Secrets, `NEXT_PUBLIC_APP_URL` must be in `app.envDefaults` and `realtime.envDefaults`, not `app.env` (step 5). Render first with `helm template` and the same arguments to review what will be applied.
 
 For a trial without ingress, install with `app.env.NEXT_PUBLIC_APP_URL=http://localhost:3000` and `ingress.enabled=false` in place of the public values, then forward both services and open [http://localhost:3000](http://localhost:3000):
 
@@ -140,7 +157,7 @@ kubectl get cronjobs -n simstudio
 curl -fsS https://sim.yourdomain.com/api/health
 ```
 
-Run `helm test sim -n simstudio --logs`, then [Verify your install](/platform/self-hosting/verify).
+Run `helm test sim -n simstudio --logs --timeout 10m`, then [Verify your install](/platform/self-hosting/verify).
 
 ## Secret store examples [#secret-store-examples]
 
@@ -159,7 +176,7 @@ postgresql:
       name: sim-postgresql-secret
 ```
 
-**External Secrets Operator.** Create the store and remote keys first. Non-secret values go in `envDefaults`:
+**External Secrets Operator.** Create the store and remote keys first. Non-secret values go in `envDefaults`, including `NEXT_PUBLIC_APP_URL` from step 5: the chart refuses any `app.env` key not mapped in `remoteRefs.app`:
 
 ```yaml
 app:

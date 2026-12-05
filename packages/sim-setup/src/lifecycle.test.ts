@@ -1,7 +1,15 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
 const { fakeRoot, mockSpawnSync, mockConfirm } = vi.hoisted(() => {
   const { mkdtempSync } = require('node:fs') as typeof import('node:fs')
@@ -36,6 +44,7 @@ import {
   composeServiceQuery,
   composeServiceState,
   type Install,
+  refreshComposeFileForUpdate,
   runLifecycle,
   serviceStatusRows,
   uploadsLostOnRecreate,
@@ -241,5 +250,78 @@ describe('uploads an update would discard', () => {
     ['mounts that could not be read', null, legacyFiles, false],
   ])('%s', (_, mounts, changes, atRisk) => {
     expect(uploadsLostOnRecreate(mounts, changes)).toBe(atRisk)
+  })
+})
+
+describe('update of a manually installed Compose file', () => {
+  const roots: string[] = []
+  const stdinIsTTY = process.stdin.isTTY
+
+  afterEach(() => {
+    process.stdin.isTTY = stdinIsTTY
+    mockConfirm.mockReset()
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+  })
+
+  /** A directory holding an older Compose file fetched by hand, with no sim-setup state. */
+  function manualInstall(): { root: string; file: string; manual: string; packaged: string } {
+    const root = mkdtempSync(path.join(tmpdir(), 'sim-setup-manual-'))
+    roots.push(root)
+    const file = ensureProductionComposeFile({ kind: 'standalone', root, existing: false })
+    const packaged = readFileSync(file, 'utf8')
+    rmSync(path.join(root, '.sim-setup.json'))
+    const manual = packaged.replace(/\n {2}uploads-init:[\s\S]*$/, '\n')
+    writeFileSync(file, manual)
+    return { root, file, manual, packaged }
+  }
+
+  it('backs up and replaces the file with --yes, then treats it as managed', async () => {
+    const { root, file, manual, packaged } = manualInstall()
+
+    await expect(refreshComposeFileForUpdate(file, root, true)).resolves.toBe(file)
+
+    expect(readFileSync(file, 'utf8')).toBe(packaged)
+    const backups = readdirSync(root).filter((name) =>
+      name.startsWith('docker-compose.prod.yml.bak-')
+    )
+    expect(backups).toHaveLength(1)
+    expect(readFileSync(path.join(root, backups[0]), 'utf8')).toBe(manual)
+    expect(mockConfirm).not.toHaveBeenCalled()
+    await expect(refreshComposeFileForUpdate(file, root, false)).resolves.toBe(file)
+  })
+
+  it('refuses without --yes when no one can confirm, leaving the file alone', async () => {
+    const { root, file, manual } = manualInstall()
+    process.stdin.isTTY = false
+
+    await expect(refreshComposeFileForUpdate(file, root, false)).rejects.toThrow(
+      'was not installed by sim-setup'
+    )
+
+    expect(readFileSync(file, 'utf8')).toBe(manual)
+    expect(readdirSync(root).some((name) => name.includes('.bak-'))).toBe(false)
+  })
+
+  it('leaves the file alone when the operator declines', async () => {
+    const { root, file, manual } = manualInstall()
+    process.stdin.isTTY = true
+    mockConfirm.mockResolvedValue(false)
+
+    await expect(refreshComposeFileForUpdate(file, root, false)).resolves.toBeNull()
+
+    expect(readFileSync(file, 'utf8')).toBe(manual)
+    expect(readdirSync(root).some((name) => name.includes('.bak-'))).toBe(false)
+  })
+
+  it('updates a file identical to the packaged copy without a backup or prompt', async () => {
+    const { root, file, packaged } = manualInstall()
+    writeFileSync(file, packaged)
+    process.stdin.isTTY = false
+
+    await expect(refreshComposeFileForUpdate(file, root, false)).resolves.toBe(file)
+
+    expect(readFileSync(file, 'utf8')).toBe(packaged)
+    expect(readdirSync(root).some((name) => name.includes('.bak-'))).toBe(false)
+    expect(mockConfirm).not.toHaveBeenCalled()
   })
 })

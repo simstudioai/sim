@@ -151,7 +151,7 @@ Two values turn it on: `sandbox.kubernetes.enabled` and the `runtimeClass.preset
 <Tabs items={['EKS Auto Mode', 'GKE', 'AKS', 'Self-managed gVisor']}>
   <Tab value="EKS Auto Mode">
 
-Kubernetes 1.36 or later. Turn on NetworkPolicy enforcement first ([Amazon EKS Auto Mode](#amazon-eks-auto-mode)).
+Kubernetes 1.36 or later. Turn on NetworkPolicy enforcement first, and create a default StorageClass for the bundled PostgreSQL ([Amazon EKS Auto Mode](#amazon-eks-auto-mode)). A cold sandbox takes about 2 minutes (a new node, the image pull, the microVM load), so keep one or two warm:
 
 ```yaml
 sandbox:
@@ -159,7 +159,11 @@ sandbox:
     enabled: true
     runtimeClass:
       preset: isolated-sandbox
+    warmCapacity:
+      sandboxes: 1
 ```
+
+On a cold cluster `helm test` can take several minutes, since each of its two sandboxes may wait for a node.
 
   </Tab>
   <Tab value="GKE">
@@ -208,7 +212,7 @@ sandbox:
   </Tab>
 </Tabs>
 
-Then [verify your install](#verify-your-install). Without a preset, the chart refuses to render and names the preset for each platform. The sections below cover what the chart creates and every knob past these defaults.
+Then run `helm test <release> --logs --timeout 10m`: it starts a real sandbox and checks it is confined (see [Verify your install](#verify-your-install)). Without a preset, the chart refuses to render and names the preset for each platform. The sections below cover what the chart creates and every knob past these defaults.
 
 ### How it works
 
@@ -373,7 +377,7 @@ Sim records no sandbox cost for this provider: you pay for the nodes. Set the ku
 
 ### Cold start and pre-pull
 
-A sandbox's start time is dominated by the first image pull on its node. `sandbox.kubernetes.prePull.enabled: true` renders a DaemonSet that keeps the Function image on every node a sandbox can land on, under the same RuntimeClass, node selector, and tolerations. The RuntimeClass is deliberate: it carries the scheduling that places pods on sandbox nodes (GKE Sandbox's, or `runtimeClass.scheduling`), and the holder then pulls the image the way a sandbox does. With `images.function` tag and digest empty, a published chart holds the image its appVersion runs. From a git checkout, or with `app.image.tag` or `digest` overridden, set `images.function.tag` or `digest`. Each node then runs one idle pod; under a VM runtime that pod is a small VM, which counts against the node's sandbox density.
+A sandbox's start time is dominated by the first image pull on its node. `sandbox.kubernetes.prePull.enabled: true` renders a DaemonSet that keeps the Function image on every node a sandbox can land on, under the same RuntimeClass, so the holder pulls the image the way a sandbox does. A DaemonSet places a pod on every node it selects before the RuntimeClass's scheduling applies, so the chart selects the RuntimeClass's nodes itself: a chart-created class's `runtimeClass.scheduling`, or the platform's node label for the `isolated-sandbox` (EKS), `gvisor` (GKE Sandbox, with its taint tolerated), and `kata` (AKS) presets, merged with your `nodeSelector` and `tolerations`. Your `nodeSelector` may add keys but not change one the RuntimeClass sets, which Kubernetes would reject; the chart refuses that. A `custom` class the chart does not create, or a preset whose `runtimeClass.name` you override, needs `nodeSelector`. With `images.function` tag and digest empty, a published chart holds the image its appVersion runs. From a git checkout, or with `app.image.tag` or `digest` overridden, set `images.function.tag` or `digest`. Each node then runs one idle pod; under a VM runtime that pod is a small VM that occupies one sandbox slot on the node (EKS Nitro Sandboxes cap sandboxes per node).
 
 On VM runtimes the image is loaded into each pod's VM at start (an EKS Nitro Sandbox runs its own containerd inside the guest), so measure how much pre-pulling helps on your platform before relying on it.
 
@@ -406,16 +410,27 @@ What Sim's sandboxes need on EKS Auto Mode with Nitro Sandboxes (`runtimeClass.p
   ```
 
   Then confirm enforcement before running untrusted code, as above.
+- **Storage.** Auto Mode has no default StorageClass, so the bundled PostgreSQL's volume stays Pending until you create one; see [Kubernetes prerequisites](/platform/self-hosting/kubernetes#prerequisites).
+- **Warm capacity.** Set `warmCapacity.sandboxes` to 1 or 2. A sandbox that needs a new node takes about 2 minutes (the node, the image pull, and the microVM load), which is close to its 3-minute start deadline; a warm slot starts it in seconds. `helm test` on a cold cluster can take several minutes for the same reason.
+- **Consolidation.** Sandbox pods and the `helm test` pods carry `karpenter.sh/do-not-disrupt: "true"`, so Auto Mode does not consolidate a node away under a running sandbox.
 - **DNS.** Auto Mode runs CoreDNS on each node at the `.10` address of the cluster's Service CIDR (`10.100.0.10` or `172.20.0.10` with EKS's default Service CIDRs) and creates no `kube-dns` Service or pods. The `internet` profile's default `egress.dns` already allows it. Under `restricted`, the default `kube-dns` selector matches nothing here, so set `egress.dns` to an `ipBlock` for that address, for example `- ipBlock: {cidr: 172.20.0.10/32}`.
 - **Ephemeral storage.** Nitro Sandboxes report emptyDir and writable-layer usage as zero, so the kubelet cannot enforce `resources.ephemeralStorage` there: a sandbox that fills its disk is not evicted. Size the nodes' disks for it.
 - **Policy at pod start.** The VPC CNI programs a new pod's policies while the pod starts, and until they are in place the pod's traffic is allowed: user code that runs in those first seconds may reach what the policy would deny. On the self-managed VPC CNI, strict mode (`NETWORK_POLICY_ENFORCING_MODE=strict`) starts pods denied instead ([AWS: network policy at pod startup](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html)). AWS does not document that setting for Auto Mode, so treat the window as present there.
-- **Instance metadata.** A Nitro Sandbox serves its own IMDSv2-only metadata at `169.254.169.254` from inside the guest, where NetworkPolicy does not apply. It answers only region, Availability Zone, and partition paths; instance ID, user data, and IAM credentials return 404 ([AWS: Pod Identity and credentials](https://docs.aws.amazon.com/eks/latest/userguide/sandboxing-metadata-credentials.html)). EKS Pod Identity's endpoint is also served in the guest; sandbox pods mount no service account token, so it gives them no credentials as long as you do not inject one (for example with a Pod Identity association on the sandbox namespace). AWS lets a pod turn the metadata surrogate off with a Cedar policy generated with `eks-nitro-sandbox-genpolicy --deny-imds` and attached as the `sandbox.amazonaws.com/policy` annotation; Sim does not set pod annotations yet, so sandboxes keep the surrogate.
+- **Instance metadata.** A Nitro Sandbox serves its own IMDSv2-only metadata at `169.254.169.254` from inside the guest, where NetworkPolicy does not apply. It answers only region, Availability Zone, and partition paths; instance ID, user data, and IAM credentials return 404 ([AWS: Pod Identity and credentials](https://docs.aws.amazon.com/eks/latest/userguide/sandboxing-metadata-credentials.html)). EKS Pod Identity's endpoint is also served in the guest; sandbox pods mount no service account token, so it gives them no credentials as long as you do not inject one (for example with a Pod Identity association on the sandbox namespace). AWS lets a pod turn the metadata surrogate off with a Cedar policy generated with `eks-nitro-sandbox-genpolicy --deny-imds` and attached as the `sandbox.amazonaws.com/policy` annotation; Sim does not set that annotation, so sandboxes keep the surrogate.
 - **Capacity.** The scheduler counts each sandbox's requests plus the RuntimeClass overhead (check yours with `kubectl get runtimeclass isolated-sandbox -o yaml`; it was 256Mi on our test cluster). With `resources.memory: 1Gi` (a 512Mi request), a `c8a.large` node (about 2.3 GiB allocatable) fits three sandboxes.
 - **Start times.** Measured on Kubernetes 1.37 with `c8a.large` nodes: about 6 seconds from create to first command on a node that already has the image, and about 2 minutes when Auto Mode must launch a node first. Pre-pulling helps less than on gVisor: after a 31-second pull, loading the 840 MB Function image into the microVM took another 53 seconds.
 
 ### Verify your install
 
-Run the live suite against your cluster from a checkout with dependencies installed (`bun install`). It starts real sandboxes through the provider, as the app's ServiceAccount, and checks isolation, network policy, and cleanup. It makes no cloud calls; it uses whatever your kubectl context grants and writes a JSON report:
+Run the chart's test after every install or upgrade:
+
+```bash
+helm test <release> -n <namespace> --logs --timeout 10m
+```
+
+Its self-check starts a real sandbox through the provider and passes only when user code runs as the sandbox user, with no cloud metadata credentials or Kubernetes API, and cannot reach the app, its data stores, or another sandbox. The reach checks fail where the network plugin does not enforce NetworkPolicy. `--logs` prints each check's result.
+
+For a deeper, optional check, run the live suite against your cluster from a checkout with dependencies installed (`bun install`). It starts real sandboxes through the provider, as the app's ServiceAccount, and checks isolation, network policy, and cleanup. It makes no cloud calls; it uses whatever your kubectl context grants and writes a JSON report:
 
 ```bash
 kubectl config use-context <context>

@@ -7,7 +7,7 @@ import { runSelfCheck } from '@/lib/self-check/run'
 
 export const dynamic = 'force-dynamic'
 /** Above the sandbox check's own budget, so a slow sandbox start still reports. */
-export const maxDuration = 180
+export const maxDuration = 300
 
 /**
  * Post-install self-check for self-hosted deployments, called by the Helm chart's `helm test`
