@@ -56,7 +56,6 @@ import type { Root } from 'mdast'
 import remarkGfm from 'remark-gfm'
 import { visit } from 'unist-util-visit'
 import { OPENAPI_SPEC_FILES } from '../apps/docs/lib/openapi-specs'
-import { MODEL_PROVIDERS_WITH_MODELS } from '../apps/sim/app/(landing)/models/utils'
 import { isChangelogMediaSource } from '../apps/sim/lib/changelog/media'
 import { AuthorSchema, ContentFrontmatterSchema } from '../apps/sim/lib/content/schema'
 import { CUSTOMER_STORIES } from '../apps/sim/lib/customers/data'
@@ -64,6 +63,7 @@ import {
   LIBRARY_MERGED_SLUGS,
   LIBRARY_MOVED_BLOG_SLUGS,
 } from '../apps/sim/lib/library/retired-slugs'
+import { MODEL_PROVIDERS_WITH_MODELS } from '../apps/sim/lib/model-catalog/catalog'
 import { foldDocsIndexPath } from '../apps/sim/lib/mothership/docs/path'
 
 export const SECTIONS = ['blog', 'library', 'customers', 'changelog'] as const

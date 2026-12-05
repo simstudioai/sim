@@ -113,6 +113,8 @@
     "check:sandbox-dockerfiles": "bun run apps/sim/scripts/generate-sandbox-dockerfiles.ts --check",
     "generate:docs": "bun run scripts/generate-docs.ts",
     "check:docs": "bun run scripts/generate-docs.ts --check",
+    "generate:model-docs": "bun run scripts/generate-model-docs.ts",
+    "check:model-docs": "bun run scripts/generate-model-docs.ts --check",
     "generate:deployment-config": "bun run scripts/generate-deployment-config.ts",
     "check:deployment-config": "bun run scripts/generate-deployment-config.ts --check",
     "images:generate": "bun run scripts/generate-image-manifest.ts",
