@@ -16,6 +16,7 @@ import imageCompression from 'browser-image-compression'
 import Image from 'next/image'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { resourceParam } from '@/app/workspace/[workspaceId]/home/search-params'
 
 const logger = createLogger('HelpModal')
 
@@ -88,6 +89,13 @@ async function compressImage(file: File): Promise<File> {
   }
 }
 
+/** The path the form was sent from, plus the open chat tab, so a report names the screen it is about. */
+function currentPage(): string {
+  const { pathname, search } = window.location
+  const resource = new URLSearchParams(search).get(resourceParam.key)
+  return resource ? `${pathname}?${resourceParam.key}=${encodeURIComponent(resource)}` : pathname
+}
+
 async function submitHelpRequest({ data, images, workflowId, workspaceId }: SubmitHelpVariables) {
   const formData = new FormData()
   formData.append('subject', data.subject)
@@ -95,6 +103,7 @@ async function submitHelpRequest({ data, images, workflowId, workspaceId }: Subm
   formData.append('type', data.type)
   if (workspaceId) formData.append('workspaceId', workspaceId)
   formData.append('userAgent', navigator.userAgent)
+  formData.append('page', currentPage())
   if (workflowId) {
     formData.append('workflowId', workflowId)
   }
