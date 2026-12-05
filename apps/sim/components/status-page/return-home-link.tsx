@@ -2,7 +2,7 @@
 
 import { ChipLink } from '@sim/emcn'
 
-/** A document navigation initializes the landing theme when leaving an app status page. */
+/** A document navigation: `/` is served outside the app router, by the proxy or the public website. */
 export function ReturnHomeLink() {
   return (
     <ChipLink

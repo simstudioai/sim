@@ -13,8 +13,8 @@
  *
  * Generated-artifact checks follow the same rule: name the pair `generate:<x>` / `check:<x>`
  * and the check runs here. The suffix form `<x>:check` is reserved for checks this job cannot
- * run: the mothership tool catalog (`mship-tools:check`) needs the sibling copilot repo, `images:check` renders the Helm chart (it runs in
- * `.github/workflows/helm.yml`), and `library:covers:check` is only deterministic per machine.
+ * run: the mothership tool catalog (`mship-tools:check`) needs the sibling copilot repo, and `images:check` renders the Helm chart (it runs in
+ * `.github/workflows/helm.yml`).
  */
 import path from 'node:path'
 

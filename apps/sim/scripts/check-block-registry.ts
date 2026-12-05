@@ -173,8 +173,8 @@ function checkCanonicalIdContract(): CheckResult {
 /**
  * Every catalog-visible integration block must expose a `BlockMeta` entry in
  * `BLOCK_META_REGISTRY`. The integration detail pages
- * (`getTemplatesForBlock`/`getSuggestedSkillsForBlock`) and the landing catalog
- * read metas by block type; a `tools`-category block that ships in the toolbar
+ * (`getTemplatesForBlock`/`getSuggestedSkillsForBlock`) read metas by block
+ * type; a `tools`-category block that ships in the toolbar
  * without a meta renders an empty detail page (no templates, no skills).
  *
  * "Catalog-visible integration" mirrors the `isIntegrationBlock` predicate in

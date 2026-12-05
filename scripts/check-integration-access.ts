@@ -44,8 +44,6 @@ const RAW_CATALOGS: Readonly<Record<string, readonly string[]>> = {
 
 /** Modules, or directories ending in `/`, allowed every integration, relative to `apps/sim`. */
 const EXEMPT: Readonly<Record<string, string>> = {
-  'app/(landing)/': 'public marketing site: lists the catalog to visitors, who have no policy',
-  'app/sitemap.ts': 'public sitemap of the marketing integration pages',
   'app/workspace/[workspaceId]/integrations/[block]/page.tsx':
     'resolves the route slug to one integration; IntegrationBlockDetail gates it',
   'app/workspace/[workspaceId]/home/components/suggested-actions/suggested-actions.tsx':
