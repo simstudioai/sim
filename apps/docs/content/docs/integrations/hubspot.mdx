@@ -304,14 +304,14 @@ Create or update up to 100 contacts in HubSpot in one request, matched by email 
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `contacts` | array | Yes | JSON array of 1 to 100 contacts, each with "id" \(the value of the unique property, unique within the batch\) and "properties" \(e.g., \[\{"id": "jane@example.com", "properties": \{"firstname": "Jane"\}\}\]\). Optionally give every contact a distinct "objectWriteTraceId" so HubSpot saves the valid contacts and reports the rest in errors; without it, one invalid contact rejects the whole batch |
+| `contacts` | array | Yes | JSON array of 1 to 100 contacts, each with "id" \(the value of the unique property, unique within the batch\) and "properties" \(e.g., \[\{"id": "jane@example.com", "properties": \{"firstname": "Jane"\}\}\]\). Optionally give every contact a distinct "objectWriteTraceId" so HubSpot saves the valid contacts and reports the rest in errors. This needs a custom unique identifier as idProperty: with email \(the default\), HubSpot does not support partial upserts, and one invalid contact rejects the whole batch |
 | `idProperty` | string | No | Unique property that identifies each contact: "email" \(default\) or a custom unique identifier property |
 
 #### Output
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `contacts` | array | Contacts that were created or updated |
+| `contacts` | array | Contacts that were created or updated. HubSpot does not document their order \(observed not to follow the input\): match them by email or objectWriteTraceId |
 |   ↳ `id` | string | Unique record ID \(hs_object_id\) |
 |   ↳ `createdAt` | string | Record creation timestamp \(ISO 8601\) |
 |   ↳ `updatedAt` | string | Record last updated timestamp \(ISO 8601\) |
@@ -342,7 +342,7 @@ Create or update up to 100 contacts in HubSpot in one request, matched by email 
 | `errors` | array | Contacts HubSpot rejected in a partial failure |
 |   ↳ `category` | string | Error category |
 |   ↳ `message` | string | Error message |
-|   ↳ `context` | json | Error details, including the objectWriteTraceId |
+|   ↳ `context` | json | Additional error context; with trace IDs, the objectWriteTraceId of the rejected contact |
 | `numErrors` | number | Number of errors |
 | `success` | boolean | Whether every contact was created or updated |
 

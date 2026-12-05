@@ -658,13 +658,12 @@ export const HubSpotBlock: BlockConfig = {
       id: 'idProperty',
       title: 'ID Property',
       type: 'short-input',
-      placeholder: 'Required if using email/domain (e.g., "email" or "domain"); upsert uses email',
+      placeholder: 'Required if using email/domain (e.g., "email" or "domain")',
       condition: {
         field: 'operation',
         value: [
           'get_contacts',
           'update_contact',
-          'upsert_contacts',
           'get_companies',
           'update_company',
           'get_deals',
@@ -678,6 +677,13 @@ export const HubSpotBlock: BlockConfig = {
           'update_appointment',
         ],
       },
+    },
+    {
+      id: 'idProperty',
+      title: 'ID Property',
+      type: 'short-input',
+      placeholder: 'Defaults to "email"; or a unique property such as "customer_id"',
+      condition: { field: 'operation', value: 'upsert_contacts' },
     },
     {
       id: 'propertiesToSet',
@@ -847,11 +853,12 @@ Return ONLY the JSON object with properties - no explanations, no markdown, no e
 Return ONLY the JSON array. Do not include any explanations, markdown formatting, comments, or additional text.
 
 ### STRUCTURE
-Each item has "id", the value of the unique property (the email unless another ID Property is set), and "properties", a flat object of HubSpot property names and values. Use at most 100 items with distinct ids. Add a distinct "objectWriteTraceId" to every item only if the user wants valid contacts saved when others are invalid.
+Each item has "id", the value of the unique property (the email unless another ID Property is set), and "properties", a flat object of HubSpot property names and values. Use at most 100 items with distinct ids. Add a distinct "objectWriteTraceId" to every item only if the user wants valid contacts saved when others are invalid AND an ID Property other than email is set; with email, HubSpot rejects the whole batch if one contact is invalid.
 
 ### EXAMPLE
 [{"id": "jane@example.com", "properties": {"firstname": "Jane", "lastname": "Doe"}}]`,
         placeholder: 'Describe the contacts to create or update...',
+        generationType: 'json-array',
       },
     },
     {
@@ -1858,7 +1865,8 @@ Return ONLY the JSON array of property names - no explanations, no markdown, no 
     users: { type: 'json', description: 'Array of user objects' },
     contacts: {
       type: 'json',
-      description: 'Array of contact objects (upsert adds new, objectWriteTraceId)',
+      description:
+        'Array of contact objects (upsert results also include new and objectWriteTraceId)',
     },
     contact: { type: 'json', description: 'Single contact object' },
     companies: { type: 'json', description: 'Array of company objects' },

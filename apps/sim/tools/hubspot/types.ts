@@ -248,7 +248,8 @@ export const CONTACTS_ARRAY_OUTPUT: OutputProperty = {
  */
 export const UPSERTED_CONTACTS_ARRAY_OUTPUT: OutputProperty = {
   type: 'array',
-  description: 'Contacts that were created or updated',
+  description:
+    'Contacts that were created or updated. HubSpot does not document their order (observed not to follow the input): match them by email or objectWriteTraceId',
   items: {
     type: 'object',
     properties: {
