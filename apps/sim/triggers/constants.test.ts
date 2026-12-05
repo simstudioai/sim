@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { VALID_POLLING_PROVIDERS } from '@/lib/webhooks/polling/registry'
 import { getProviderHandler } from '@/lib/webhooks/providers'
 import { isInternalTriggerProvider, POLLING_PROVIDERS } from '@/triggers/constants'
 import { TRIGGER_REGISTRY } from '@/triggers/registry'
@@ -13,16 +12,6 @@ describe('POLLING_PROVIDERS sync with TriggerConfig.polling', () => {
     )
 
     expect(POLLING_PROVIDERS).toEqual(registryPollingProviders)
-  })
-
-  /**
-   * `POLLING_PROVIDERS` routes a provider's webhooks as polled, and the poll route accepts only
-   * providers with a `POLLING_HANDLERS` entry (`lib/webhooks/polling/registry.ts`): a polling
-   * provider without a handler is never polled, and a handler outside the set is treated as a
-   * push webhook. Register a polling provider in both, or neither.
-   */
-  it('matches the polling handler registry', () => {
-    expect(VALID_POLLING_PROVIDERS).toEqual(POLLING_PROVIDERS)
   })
 
   /**

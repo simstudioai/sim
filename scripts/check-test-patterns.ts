@@ -701,7 +701,10 @@ function readCentralMocks(): { declared: Set<string>; unresolved: string[] } {
 
 function collect(globals: Set<string>, declaredCentralIds: Set<string>): Violation[] {
   const files = testFiles()
-  const parsed = files.map((file) => ({ file, program: parseFile(file) }))
+  const parsed = files.map((file) => {
+    const source = readFileSync(path.join(ROOT, file), 'utf8')
+    return { file, source, program: parseSource(file, source) }
+  })
 
   const testingImportsByFile = new Map<string, Set<string>>()
   const centralIds = new Set<string>([...globals, ...declaredCentralIds])
@@ -723,7 +726,7 @@ function collect(globals: Set<string>, declaredCentralIds: Set<string>): Violati
   }
 
   const violations: Violation[] = []
-  for (const { file, program } of parsed) {
+  for (const { file, source, program } of parsed) {
     const realBoundary = file.endsWith('.integration.ts') || file.endsWith('.live.test.ts')
     const imports = testingImportsByFile.get(file) ?? new Set<string>()
 
@@ -733,7 +736,7 @@ function collect(globals: Set<string>, declaredCentralIds: Set<string>): Violati
 
     violations.push(...findStubAndHookViolations(file, program))
     violations.push(...findRealWaitViolations(file, program))
-    violations.push(...findSnapshotViolations(file, program))
+    if (source.includes('Snapshot')) violations.push(...findSnapshotViolations(file, program))
 
     walk(program, (node) => {
       const id = mockedId(node)

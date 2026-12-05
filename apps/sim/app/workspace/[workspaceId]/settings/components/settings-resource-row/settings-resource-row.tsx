@@ -82,37 +82,13 @@ interface SettingsResourceRowBaseProps {
 }
 
 /**
- * How the row activates. An activatable row (`onClick` or `href`) must name its
- * control with `clickLabel`.
+ * How the row activates: `href` renders a real link (prefer it over `onClick` + `router.push`),
+ * `onClick` a button; either stretches its hit area under `trailing`, so never wrap the row in
+ * a `<button>`. An activatable row names its control with `clickLabel`.
  */
 type SettingsResourceRowActivation =
-  | {
-      /**
-       * Makes the whole row activatable via a control with a stretched hit area. `trailing`
-       * stacks above it, so interactive trailing controls (menus, chips) keep
-       * working — never nest an interactive `trailing` inside a caller-supplied
-       * wrapper `<button>`, which is invalid HTML.
-       *
-       * Passing the prop at all — even a conditionally `undefined` handler — requires
-       * `clickLabel`.
-       */
-      onClick: (() => void) | undefined
-      href?: undefined
-      /** Accessible name for the activatable cluster. */
-      clickLabel: string
-    }
-  | {
-      /**
-       * Navigates on activation instead of calling `onClick`. Prefer this over
-       * `onClick` + `router.push` so the row keeps real link semantics — prefetch,
-       * middle-click, open-in-new-tab.
-       */
-      href: string | undefined
-      onClick?: undefined
-      /** Accessible name for the activatable cluster. */
-      clickLabel: string
-    }
-  | { onClick?: undefined; href?: undefined; clickLabel?: undefined }
+  | { clickLabel: string; onClick?: () => void; href?: string }
+  | { clickLabel?: undefined; onClick?: undefined; href?: undefined }
 
 type SettingsResourceRowProps = SettingsResourceRowBaseProps & SettingsResourceRowActivation
 

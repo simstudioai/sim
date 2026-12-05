@@ -56,19 +56,25 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getErrorMessage } from '@sim/utils/errors'
+import { compareStrings, stripVersionSuffix } from '@sim/utils/string'
 import ts from '@typescript/typescript6'
 import { SUBBLOCK_ID_MIGRATIONS } from '@/lib/workflows/migrations/subblock-migrations'
 import { MODEL_PROVIDER_ACCESS_IDS } from '@/blocks/model-provider-access'
-import { getAllBlocks, getBlock, getBlockMeta, getBlockRegistry } from '@/blocks/registry'
-import { BLOCK_META_REGISTRY, BLOCK_REGISTRY } from '@/blocks/registry-maps'
+import {
+  getAllBlockMeta,
+  getAllBlocks,
+  getBlock,
+  getBlockMeta,
+  getBlockRegistry,
+} from '@/blocks/registry'
 import type { BlockConfig } from '@/blocks/types'
 import { readBlockRegistryAtRef } from '@/scripts/block-registry-snapshot'
-import { savedCredentialContractErrors } from '@/scripts/saved-credential-contract'
+import { operationIds, savedCredentialContractErrors } from '@/scripts/saved-credential-contract'
 import { getToolMetadata } from '@/tools/metadata'
 import { tools as TOOL_REGISTRY } from '@/tools/registry'
 import { credentialSuppliedParamsFor } from '@/tools/shared/saved-credentials'
 import { getTool } from '@/tools/utils'
-import { TRIGGER_REGISTRY } from '@/triggers/registry'
+import { isTriggerValid } from '@/triggers'
 
 const baseRef = process.argv[2] || 'HEAD~1'
 
@@ -232,18 +238,10 @@ function checkIntegrationMetaCoverage(): CheckResult {
 
 const MODEL_PROVIDER_IDS = new Set(MODEL_PROVIDER_ACCESS_IDS)
 
-/** The dropdown options of a block's `operation` subBlock, resolving a function-valued list. */
-function operationOptionIds(block: BlockConfig): string[] {
-  const operation = block.subBlocks.find((sb) => sb.id === 'operation' && sb.type === 'dropdown')
-  const options =
-    typeof operation?.options === 'function' ? operation.options() : operation?.options
-  return Array.isArray(options) ? options.map((option) => option.id) : []
-}
-
 function checkToolWiring(): CheckResult {
   const errors: string[] = []
 
-  for (const block of Object.values(BLOCK_REGISTRY)) {
+  for (const block of Object.values(getBlockRegistry())) {
     const access: string[] = block.tools?.access ?? []
     for (const toolId of access) {
       if (MODEL_PROVIDER_IDS.has(toolId) || Object.hasOwn(TOOL_REGISTRY, toolId)) continue
@@ -255,7 +253,8 @@ function checkToolWiring(): CheckResult {
 
     const selectTool = block.tools?.config?.tool
     if (!selectTool) continue
-    for (const operation of operationOptionIds(block)) {
+    for (const operation of operationIds(block)) {
+      if (operation === undefined) continue
       let toolId: unknown
       try {
         toolId = selectTool({ operation })
@@ -285,9 +284,9 @@ const START_EXECUTION_KINDS = new Set(['api', 'chat', 'manual'])
 function checkTriggerWiring(): CheckResult {
   const errors: string[] = []
 
-  for (const block of Object.values(BLOCK_REGISTRY)) {
+  for (const block of Object.values(getBlockRegistry())) {
     for (const triggerId of block.triggers?.available ?? []) {
-      if (Object.hasOwn(TRIGGER_REGISTRY, triggerId)) continue
+      if (isTriggerValid(triggerId)) continue
       if (block.category === 'triggers' && START_EXECUTION_KINDS.has(triggerId)) continue
       errors.push(
         `Block "${block.type}": triggers.available lists "${triggerId}", which is not a registered trigger.\n` +
@@ -304,19 +303,13 @@ function checkTriggerWiring(): CheckResult {
 
 /** Sorts by base type, then by numeric version: `dub` < `dub_v2` < `dub_v10` < `duckduckgo`. */
 function compareRegistryKeys(a: string, b: string): number {
-  const parse = (key: string) => {
-    const match = /^(.*?)(?:_v(\d+))?$/.exec(key)
-    return { base: match?.[1] ?? key, version: Number(match?.[2] ?? 1) }
-  }
-  const left = parse(a)
-  const right = parse(b)
-  if (left.base !== right.base) return left.base < right.base ? -1 : 1
-  return left.version - right.version
+  const version = (key: string) => Number(/_v(\d+)$/.exec(key)?.[1] ?? 1)
+  return compareStrings(stripVersionSuffix(a), stripVersionSuffix(b)) || version(a) - version(b)
 }
 
 function checkRegistryOrder(): CheckResult {
   const errors: string[] = []
-  const registries = { BLOCK_REGISTRY, BLOCK_META_REGISTRY }
+  const registries = { BLOCK_REGISTRY: getBlockRegistry(), BLOCK_META_REGISTRY: getAllBlockMeta() }
 
   for (const [name, registry] of Object.entries(registries)) {
     const keys = Object.keys(registry)

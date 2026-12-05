@@ -111,20 +111,30 @@ function findDataNextScripts(source: string): number[] {
   return lines
 }
 
-/** Forms `sim-styling.md` retires, each with the fix its message gives. */
-const RETIRED_STYLES: Array<{ pattern: RegExp; fix: string; weight?: true }> = [
+/**
+ * Forms `sim-styling.md` retires, each with the fix its message gives. `needle` is a literal every
+ * match contains, so a file without it skips the regex.
+ */
+const RETIRED_STYLES: Array<{ needle: string; pattern: RegExp; fix: string; weight?: true }> = [
   {
+    needle: 'font-[',
     pattern: /(?<![\w-])font-\[\d+\]/g,
     fix: 'use font-normal, font-medium or font-semibold (or no class: 400 is inherited)',
     weight: true,
   },
   {
+    needle: '--font-weight-',
     pattern: /--font-weight-[\w-]+/g,
     fix: 'use font-normal, font-medium or font-semibold; weight has no variables',
     weight: true,
   },
-  { pattern: /var\(--divider\)/g, fix: 'use var(--border); --divider is retired' },
   {
+    needle: 'var(--divider)',
+    pattern: /var\(--divider\)/g,
+    fix: 'use var(--border); --divider is retired',
+  },
+  {
+    needle: 'shadow-[inset_0_-1px_0',
     pattern: /shadow-\[inset_0_-1px_0/g,
     fix: 'draw the line with a border-* utility so it follows --border-width',
   },
@@ -133,9 +143,11 @@ const STYLED_SOURCE = /^(?:apps\/sim|packages\/emcn)\/.*\.(?:[jt]sx?|css|mdx)$/
 
 /** `file:line form → fix` for every retired styling form in one `apps/sim` or emcn source. */
 function findRetiredStyles(file: string, text: string): string[] {
+  const present = RETIRED_STYLES.filter(({ needle }) => text.includes(needle))
+  if (present.length === 0) return []
   const emailTemplate = text.includes('@react-email/')
   const offenders: string[] = []
-  for (const { pattern, fix, weight } of RETIRED_STYLES) {
+  for (const { pattern, fix, weight } of present) {
     if (weight && emailTemplate) continue
     for (const match of text.matchAll(pattern)) {
       const line = text.slice(0, match.index).split('\n').length
@@ -164,16 +176,17 @@ const files = listed.stdout
 const nulOffenders: string[] = []
 const dataScriptOffenders: string[] = []
 const styleOffenders: string[] = []
+const decoder = new TextDecoder()
 for (const file of files) {
   const source = Bun.file(path.join(ROOT, file))
   if (!(await source.exists())) continue
   const bytes = await source.bytes()
   if (bytes.includes(0)) nulOffenders.push(file)
-  if (STYLED_SOURCE.test(file)) {
-    styleOffenders.push(...findRetiredStyles(file, new TextDecoder().decode(bytes)))
-  }
+  let decodedText: string | undefined
+  const decode = () => (decodedText ??= decoder.decode(bytes))
+  if (STYLED_SOURCE.test(file)) styleOffenders.push(...findRetiredStyles(file, decode()))
   if (file.startsWith('apps/') && /\.(?:[jt]sx|mdx)$/.test(file)) {
-    const decoded = new TextDecoder().decode(bytes)
+    const decoded = decode()
     const text = file.endsWith('.mdx')
       ? decoded.replace(MDX_CODE, (code) => code.replace(/[^\n]/g, ' '))
       : decoded

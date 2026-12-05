@@ -833,8 +833,7 @@ function findUnboundedLruCaches(file: string, program: Node): Violation[] {
   walk(program, (node) => {
     if (node.type !== 'NewExpression') return
     const callee = node.callee as Node
-    const name = callee.type === 'Identifier' ? callee.name : boundName(callee)
-    if (name !== 'LRUCache') return
+    if (boundName(callee) !== 'LRUCache') return
     const options = unwrap((node.arguments as Node[])[0])
     const bounded =
       options?.type === 'ObjectExpression' &&
@@ -996,10 +995,9 @@ export function compareToBaseline(
 export function nextBaseline(
   baseline: Baseline,
   current: CurrentCounts,
-  initRules: string | readonly string[] = []
+  initRules: readonly string[] = []
 ): { baseline: Baseline } | { errors: string[] } {
-  const admitted = typeof initRules === 'string' ? [initRules] : initRules
-  for (const initRule of admitted) {
+  for (const initRule of initRules) {
     if (!(RULES as readonly string[]).includes(initRule)) {
       return {
         errors: [`--init-rule ${initRule}: not a rule in this script (${RULES.join(', ')})`],
@@ -1016,7 +1014,7 @@ export function nextBaseline(
   const errors: string[] = []
   const next: Baseline = {}
   for (const rule of RULES) {
-    const before = admitted.includes(rule) ? current[rule] : baseline[rule]
+    const before = initRules.includes(rule) ? current[rule] : baseline[rule]
     if (before === undefined) {
       if (Object.keys(current[rule]).length) {
         errors.push(

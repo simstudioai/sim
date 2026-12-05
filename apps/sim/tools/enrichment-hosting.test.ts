@@ -21,9 +21,6 @@ import { wizaProspectSearchTool } from '@/tools/wiza/prospect_search'
 /** Reads each provider tool's real hosted-key support, which the global mock empties. */
 vi.unmock('@/tools/metadata')
 
-/** Vendors whose terms forbid calling them with a Sim-hosted key. */
-const HOSTED_UNSAFE_TOOL_PREFIXES = ['apollo_', 'linkedin_']
-
 afterEach(() => {
   vi.useRealTimers()
 })
@@ -39,9 +36,10 @@ describe('Enrichment provider tools', () => {
   /**
    * The cascade bills only through a Sim-hosted key, so a provider tool without `hosting` leaves
    * cells blank on hosted Sim unless the workspace brings its own key. Fix a failure by running
-   * `/add-hosted-key` on the tool, or by dropping the provider from the enrichment.
+   * `/add-hosted-key` on the tool, or by dropping the provider from the enrichment. Vendors whose
+   * terms forbid a Sim-hosted key (Apollo, LinkedIn) have no `hosting`, so this keeps them out too.
    */
-  it('calls only registered, hosted-key, hosted-safe tools', () => {
+  it('calls only registered, hosted-key tools', () => {
     const errors: string[] = []
     for (const enrichment of ALL_ENRICHMENTS) {
       for (const provider of enrichment.providers) {
@@ -50,9 +48,6 @@ describe('Enrichment provider tools', () => {
         if (tool?.id !== provider.toolId) errors.push(`${where}: not a registered tool id`)
         else if ((tool.hostedApiKey ?? 'none') === 'none')
           errors.push(`${where}: no hosting config`)
-        if (HOSTED_UNSAFE_TOOL_PREFIXES.some((prefix) => provider.toolId.startsWith(prefix))) {
-          errors.push(`${where}: this vendor's terms forbid hosted-key calls`)
-        }
       }
     }
     expect(errors).toEqual([])

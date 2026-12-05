@@ -633,21 +633,21 @@ describe('baseline ratchet', () => {
       'relative-import': { 'a.ts': 3 },
       'bare-route-handler': { 'route.ts': 2 },
     })
-    expect(nextBaseline(untracked, current, 'bare-route-handler')).toEqual({
+    expect(nextBaseline(untracked, current, ['bare-route-handler'])).toEqual({
       errors: ['refused to raise relative-import a.ts: 3 (baseline 2); fix it instead'],
     })
     const clean = counts({
       'relative-import': BASELINE['relative-import'],
       'bare-route-handler': { 'route.ts': 2 },
     })
-    expect(nextBaseline(untracked, clean, 'bare-route-handler')).toEqual({
+    expect(nextBaseline(untracked, clean, ['bare-route-handler'])).toEqual({
       baseline: { ...BASELINE, 'bare-route-handler': { 'route.ts': 2 } },
     })
   })
 
   it('refuses --init-rule for a rule the baseline already tracks, even when its debt is zero', () => {
     const current = counts({ 'bare-route-handler': { 'route.ts': 1 } })
-    expect(nextBaseline(BASELINE, current, 'bare-route-handler')).toEqual({
+    expect(nextBaseline(BASELINE, current, ['bare-route-handler'])).toEqual({
       errors: [
         '--init-rule bare-route-handler: the baseline already tracks this rule, so its debt can only shrink. Fix the new hits instead.',
       ],
@@ -686,7 +686,7 @@ describe('baseline ratchet', () => {
   })
 
   it('rejects an --init-rule that names no rule', () => {
-    expect(nextBaseline(BASELINE, EMPTY, 'no-such-rule')).toEqual({
+    expect(nextBaseline(BASELINE, EMPTY, ['no-such-rule'])).toEqual({
       errors: [
         '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit)',
       ],
