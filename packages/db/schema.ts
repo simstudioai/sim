@@ -10018,3 +10018,60 @@ export const organizationCreditPeriod = pgTable(
     ),
   })
 )
+
+export const sponsorshipPaidContinuation = pgTable(
+  'sponsorship_paid_continuation',
+  {
+    id: text('id').primaryKey(),
+    sponsorshipId: text('sponsorship_id')
+      .notNull()
+      .unique()
+      .references(() => teamSponsorship.id, { onDelete: 'restrict' }),
+    organizationId: text('organization_id').notNull().unique(),
+    revision: integer('revision').notNull().default(1),
+    state: text('state', {
+      enum: ['quoted', 'setup_ready', 'scheduled', 'awaiting_payment', 'active', 'cancelled'],
+    })
+      .notNull()
+      .default('quoted'),
+    plan: text('plan').notNull(),
+    priceId: text('price_id').notNull(),
+    unitAmount: integer('unit_amount').notNull(),
+    currency: text('currency').notNull(),
+    seats: integer('seats').notNull(),
+    sponsorshipRevision: integer('sponsorship_revision').notNull(),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    quoteExpiresAt: timestamp('quote_expires_at', { withTimezone: true }).notNull(),
+    consentedBy: text('consented_by'),
+    consentedAt: timestamp('consented_at', { withTimezone: true }),
+    customerId: text('customer_id').unique(),
+    setupIntentId: text('setup_intent_id').unique(),
+    paymentMethodId: text('payment_method_id'),
+    scheduleId: text('schedule_id').unique(),
+    stripeSubscriptionId: text('stripe_subscription_id').unique(),
+    invoiceId: text('invoice_id'),
+    paidPeriodStart: timestamp('paid_period_start', { withTimezone: true }),
+    paidPeriodEnd: timestamp('paid_period_end', { withTimezone: true }),
+    pendingOperationId: text('pending_operation_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    termsCheck: check(
+      'sponsorship_paid_terms_check',
+      sql`${table.seats} > 0 AND ${table.unitAmount} > 0 AND ${table.revision} > 0 AND ${table.sponsorshipRevision} > 0`
+    ),
+    consentCheck: check(
+      'sponsorship_paid_consent_check',
+      sql`(${table.consentedAt} IS NULL) = (${table.consentedBy} IS NULL)`
+    ),
+    activeCheck: check(
+      'sponsorship_paid_active_check',
+      sql`${table.state} <> 'active' OR (${table.consentedAt} IS NOT NULL AND ${table.stripeSubscriptionId} IS NOT NULL AND ${table.invoiceId} IS NOT NULL AND ${table.paidPeriodStart} IS NOT NULL AND ${table.paidPeriodEnd} > ${table.paidPeriodStart})`
+    ),
+    stateCheck: check(
+      'sponsorship_paid_state_check',
+      sql`${table.state} IN ('quoted', 'setup_ready', 'scheduled', 'awaiting_payment', 'active', 'cancelled')`
+    ),
+  })
+)

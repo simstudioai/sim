@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { member, teamSponsorship } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
+import { getPaidContinuationContext } from '@/lib/billing/paid-continuation/records'
 import { resolveSponsoredContext } from '@/lib/billing/sponsorships/context'
 import type { DbOrTx } from '@/lib/db/types'
 
@@ -30,6 +31,8 @@ export async function getEffectiveOrganizationAccess(
     .where(eq(teamSponsorship.organizationId, organizationId))
     .limit(1)
   if (!sponsorship) return { kind: 'unaffected' as const }
+  const paid = await getPaidContinuationContext(organizationId, executor, now)
+  if (paid.kind === 'paid') return paid
   return resolveSponsoredContext({ organizationId, sponsorship, now })
 }
 

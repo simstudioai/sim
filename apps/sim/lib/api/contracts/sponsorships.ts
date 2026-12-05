@@ -33,7 +33,15 @@ export const getSponsorshipContract = defineRouteContract({
   params: z.object({ sponsorshipId: z.string().min(1).max(200) }),
   response: {
     mode: 'json',
-    schema: sponsorship,
+    schema: sponsorship.extend({
+      paidContinuation: z
+        .object({
+          revision: z.number().int().positive(),
+          state: z.string(),
+          pendingOperationId: z.string().nullable(),
+        })
+        .nullable(),
+    }),
   },
 })
 export const setupSponsorshipContract = defineRouteContract({
@@ -62,6 +70,9 @@ export const extendSponsorshipContract = defineRouteContract({
   body: extendSponsorshipInput.omit({ sponsorshipId: true }),
   response: {
     mode: 'json',
-    schema: receipt,
+    schema: receipt.extend({
+      status: z.enum(['applied', 'pending']),
+      pendingOperationId: z.string().nullable(),
+    }),
   },
 })

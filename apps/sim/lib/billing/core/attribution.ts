@@ -1097,7 +1097,9 @@ export async function checkAttributedUsageLimits(
     sponsoredUsage ??
     (await checkUsageStatus(
       validatedAttribution.billedAccountUserId,
-      toUsageLimitSubscription(validatedAttribution)
+      effectiveAccess?.kind === 'paid'
+        ? effectiveAccess.subscription
+        : toUsageLimitSubscription(validatedAttribution)
     ))
   const payerSnapshot = {
     currentUsage: payerUsage.currentUsage,

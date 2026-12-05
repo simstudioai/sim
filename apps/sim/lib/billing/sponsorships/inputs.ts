@@ -31,6 +31,7 @@ export const extendSponsorshipInput = z
   .object({
     sponsorshipId: z.string().min(1).max(200),
     expectedRevision: z.number().int().positive(),
+    expectedPaidContinuationRevision: z.number().int().positive().optional(),
     operationId: z.string().min(1).max(200),
     endsAt: z.iso.datetime(),
   })

@@ -40,6 +40,7 @@ import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/iden
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
 import { reassignOrganizationSharedResourcesTx } from '@/lib/billing/organizations/resource-handoff'
+import { getPaidContinuationSeatCap } from '@/lib/billing/paid-continuation/records'
 import { isPaid, sqlIsPro } from '@/lib/billing/plan-helpers'
 import { changeOrganizationWorkspaceBilledAccountsInTx } from '@/lib/billing/storage/payer-transfer'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
@@ -748,12 +749,16 @@ export async function ensureUserInOrganizationTx(
         billingActions: emptyBillingActions,
       }
     }
-    if (access.kind === 'sponsored') {
+    if (access.kind === 'sponsored' || (access.kind === 'paid' && !skipSeatValidation)) {
       const [members] = await tx
         .select({ value: count() })
         .from(member)
         .where(eq(member.organizationId, organizationId))
-      const cap = access.seatCap
+      const consentedCap = await getPaidContinuationSeatCap(organizationId, tx)
+      const cap =
+        access.kind === 'sponsored'
+          ? Math.min(access.seatCap, consentedCap ?? access.seatCap)
+          : (await resolveSeatCap(access.subscription, tx)).seats
       if ((members?.value ?? 0) >= cap) {
         return {
           success: false,
