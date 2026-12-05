@@ -130,8 +130,7 @@ spec:
   volumeClaimTemplates:
     - metadata:
         name: data
-        labels:
-          {{- include "sim.copilotPostgresql.labels" . | nindent 10 }}
+        {{- include "sim.volumeClaimTemplateLabels" (dict "root" . "name" (printf "%s-copilot-postgresql" (include "sim.fullname" .)) "claim" "data" "selectorLabels" (include "sim.copilotPostgresql.selectorLabels" .)) | nindent 8 }}
       spec:
         accessModes:
           {{- range .Values.copilot.postgresql.persistence.accessModes }}

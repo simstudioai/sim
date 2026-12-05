@@ -29,6 +29,12 @@ app:
   # Number of replicas
   replicaCount: 1
 
+  # More than one replica (or autoscaling) needs object storage (STORAGE_PROVIDER) or a shared
+  # volume at /app/apps/sim/uploads, or the render fails. allowLocalWithReplicas=true accepts
+  # per-pod uploads that are lost on restart.
+  storage:
+    allowLocalWithReplicas: false
+
   # Resource limits and requests
   resources:
     limits:
@@ -69,10 +75,9 @@ app:
 
   # Environment variables
   env:
-    # Application URLs — set NEXT_PUBLIC_APP_URL / BETTER_AUTH_URL to your public origin
-    # (e.g. https://sim.example.com). Defaults to http://localhost:3000 via app.envDefaults
-    # for local installs; override here (or via --set) for production. Set values here go
-    # into the chart-managed Secret and take precedence over envDefaults at runtime.
+    # Public origin, e.g. https://sim.example.com (defaults to http://localhost:3000 via
+    # envDefaults). BETTER_AUTH_URL follows NEXT_PUBLIC_APP_URL when empty, except in
+    # app.secrets.existingSecret mode, where your Secret must hold it.
     NEXT_PUBLIC_APP_URL: ""
     BETTER_AUTH_URL: ""
     INTERNAL_API_BASE_URL: ""  # Optional server-side internal base URL for /api self-calls (include http:// or https://); falls back to NEXT_PUBLIC_APP_URL when empty
@@ -285,6 +290,7 @@ app:
 
     # Optional file storage override. One of: local, s3, azure, gcs.
     # Empty preserves legacy Azure → S3 → GCS → local precedence.
+    # Without an object store, more than one app replica fails to render (see app.storage).
     STORAGE_PROVIDER: ""
 
     # AWS S3 Cloud Storage Configuration (optional - for file storage)
@@ -337,9 +343,9 @@ app:
   # does NOT remove it: every key under `app.env` ships as a "" placeholder, so the templates
   # must read "" as "unspecified". See "Removing an inherited env key" in README.md.
   envDefaults:
-    # Application URLs (override in app.env or app.envDefaults for production)
+    # Application URL (override in app.env for production). BETTER_AUTH_URL is derived from it;
+    # see app.env.
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    BETTER_AUTH_URL: "http://localhost:3000"
 
     # Node environment
     NODE_ENV: "production"
@@ -498,7 +504,8 @@ realtime:
   # Environment variables — Secret-bound. See `envDefaults` below for chart-shipped defaults.
   env:
     # Application URLs — must mirror the public origin used by the main app.
-    # Defaults to http://localhost:3000 via envDefaults; override here for production.
+    # NEXT_PUBLIC_APP_URL defaults to http://localhost:3000 via envDefaults (override here or in
+    # app.env for production); BETTER_AUTH_URL follows NEXT_PUBLIC_APP_URL when left empty.
     NEXT_PUBLIC_APP_URL: ""
     BETTER_AUTH_URL: ""
 
@@ -517,7 +524,6 @@ realtime:
   # User-set values in `realtime.env` above take precedence.
   envDefaults:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    BETTER_AUTH_URL: "http://localhost:3000"
     ALLOWED_ORIGINS: "http://localhost:3000"
     NODE_ENV: "production"
 
@@ -1034,11 +1040,14 @@ ingress:
       - path: /
         pathType: Prefix
 
-  # Realtime service (use /socket.io when sharing host with app)
+  # Realtime. An empty host serves it on ingress.app.host under /socket.io (a "/" path there fails
+  # the render). With a separate host the chart sets NEXT_PUBLIC_SOCKET_URL=http(s)://<host> unless
+  # you set it; set it yourself in existingSecret mode, or when TLS terminates before the ingress and
+  # NEXT_PUBLIC_APP_URL comes only from External Secrets.
   realtime:
-    host: sim-ws.local
+    host: ""
     paths:
-      - path: /
+      - path: /socket.io
         pathType: Prefix
 
   # Copilot service (optional, use /copilot when sharing host)

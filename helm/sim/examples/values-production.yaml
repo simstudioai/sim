@@ -12,9 +12,11 @@
 #   - (recommended) External Secrets Operator — see values-external-secrets.yaml
 #
 # Install:
-#   helm install sim ./helm/sim \
+#   # Examples are not in the chart package: fetch them at the chart's release tag.
+#   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-production.yaml"
+#   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
 #     --namespace sim --create-namespace \
-#     --values ./helm/sim/examples/values-production.yaml \
+#     --values values-production.yaml \
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
 #     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
 #     --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
@@ -46,7 +48,21 @@ app:
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.acme.ai"
     BETTER_AUTH_URL: "https://sim.acme.ai"
-    NEXT_PUBLIC_SOCKET_URL: "https://sim-ws.acme.ai"
+    # Realtime is served on the app host under /socket.io; leave NEXT_PUBLIC_SOCKET_URL unset.
+
+    # Object storage (required with more than one app replica).
+    # Credentials: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY here, or a pod
+    # identity (IRSA / EKS Pod Identity) via serviceAccount.annotations.
+    STORAGE_PROVIDER: "s3"
+    AWS_REGION: "us-east-1"                  # EDIT
+    S3_BUCKET_NAME: "acme-sim-workspace-files"  # EDIT
+    # EDIT: these purposes do not fall back to S3_BUCKET_NAME, so each needs a
+    # bucket (OG images and workspace logos do fall back).
+    S3_KB_BUCKET_NAME: "acme-sim-knowledge-base"
+    S3_EXECUTION_FILES_BUCKET_NAME: "acme-sim-execution-files"
+    S3_CHAT_BUCKET_NAME: "acme-sim-chat-files"
+    S3_COPILOT_BUCKET_NAME: "acme-sim-copilot-files"
+    S3_PROFILE_PICTURES_BUCKET_NAME: "acme-sim-profile-pictures"
     
     # Security settings (REQUIRED - pass with --set or an external secret manager;
     # the install fails while any is empty). Generate using: openssl rand -hex 32
@@ -154,16 +170,10 @@ ingress:
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
   
-  # Main application
+  # Main application. Realtime is routed on this host under /socket.io
+  # (ingress.realtime defaults).
   app:
     host: sim.acme.ai
-    paths:
-      - path: /
-        pathType: Prefix
-  
-  # Realtime service
-  realtime:
-    host: sim-ws.acme.ai
     paths:
       - path: /
         pathType: Prefix

@@ -93,7 +93,7 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: BETTER_AUTH_URL
+            name: NEXT_PUBLIC_APP_URL
             value: http://localhost:3000
       - contains:
           path: spec.template.spec.containers[0].env

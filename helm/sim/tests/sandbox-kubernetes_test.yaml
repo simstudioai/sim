@@ -467,6 +467,8 @@ tests:
     template: deployment-app.yaml
     set:
       <<: *enabled
+      # Set, so the chart derives no BETTER_AUTH_URL after extraEnvVars and env[-1] is the operator's.
+      app.env.BETTER_AUTH_URL: https://sim.example.com
       extraEnvVars:
         - name: SANDBOX_K8S_CPU
           value: "2"
