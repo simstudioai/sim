@@ -125,6 +125,12 @@ const PATH_REDIRECTS: DocsRedirect[] = [
     destination: '/platform/enterprise',
     permanent: true,
   },
+  // the cloud-platforms page merged into reference architectures
+  {
+    source: '/platform/self-hosting/platforms',
+    destination: '/platform/self-hosting/reference-architectures',
+    permanent: true,
+  },
   // mothership/* renamed to chat/* — the surface is "Chat", the agent is "Sim"
   { source: '/mothership', destination: '/chat', permanent: true },
   { source: '/mothership/:path*', destination: '/chat/:path*', permanent: true },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   findRealWaitViolations,
+  findSnapshotViolations,
   findStubAndHookViolations,
   parseSource,
 } from './check-test-patterns'
@@ -384,4 +385,36 @@ describe('real-wait', () => {
       expect(waits([HELPERS, 'await sleep(10)'].join('\n'), file)).toEqual([])
     }
   )
+})
+
+describe('snapshot', () => {
+  function snapshots(source: string, file = 'apps/sim/lib/example.test.ts') {
+    return findSnapshotViolations(file, parseSource(file, source)).map(({ detail }) => detail)
+  }
+
+  it('flags every snapshot matcher, negated, awaited or chained through resolves', () => {
+    const source = [
+      'expect(render()).toMatchSnapshot()',
+      "expect(value).toMatchInlineSnapshot(`'a'`)",
+      'expect(value).not.toMatchSnapshot()',
+      'await expect(promise).resolves.toMatchInlineSnapshot()',
+      'expect(value)?.toMatchSnapshot()',
+    ].join('\n')
+    expect(snapshots(source)).toEqual([
+      'toMatchSnapshot #1',
+      'toMatchInlineSnapshot #2',
+      'toMatchSnapshot #3',
+      'toMatchInlineSnapshot #4',
+      'toMatchSnapshot #5',
+    ])
+  })
+
+  it('leaves specific assertions and the word in strings alone', () => {
+    const source = [
+      "expect(value).toEqual({ id: 'a' })",
+      "expect(value).toMatchObject({ id: 'a' })",
+      "const name = 'toMatchSnapshot'",
+    ].join('\n')
+    expect(snapshots(source)).toEqual([])
+  })
 })

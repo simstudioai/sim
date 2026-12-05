@@ -1,349 +1,197 @@
 ---
 title: Upgrades
-description: Pinning versions, running migrations safely, and rolling back
+description: Pin a release, back up, migrate, and roll back
 ---
 
 import { Tab, Tabs } from '@/components/ui/tabs'
 import { Callout } from '@/components/ui/callout'
-import { Step, Steps } from '@/components/ui/steps'
 
-Choose and pin a release, back up the database, and rehearse the migration before upgrading. Schema migrations are forward-only, so some rollbacks require a database restore and lose writes made after the backup.
+Migrations are forward-only. Back up before every upgrade: rolling back across a schema change means restoring that backup and losing writes made since.
 
 ## Pin your version
 
-<Callout type="warn">
-  Pin a release tag or digest for production. `latest` can change between pulls; restarting with a pull policy that refreshes it can introduce an unplanned version and migration.
-</Callout>
+The app, realtime, and migrations images must run the same release; they share the schema.
 
-Sim publishes images to GHCR, tagged by release alongside `latest`:
-
-```
-ghcr.io/simstudioai/simstudio
-ghcr.io/simstudioai/realtime
-ghcr.io/simstudioai/migrations
-```
-
-<Callout type="error">
-  Keep `app`, `realtime`, and `migrations` on the same release. They share a schema; mismatched versions can expect missing columns or incompatible behavior. An application-only rollback needs verified compatibility with the migrated schema.
-</Callout>
-
-<Tabs items={['Kubernetes (Helm)', 'Docker Compose']}>
-  <Tab value="Kubernetes (Helm)">
-
-```yaml
-app:
-  image:
-    tag: "v0.9.72"  # a tag from the releases page
-realtime:
-  image:
-    tag: "v0.9.72"  # a tag from the releases page
-migrations:
-  image:
-    tag: "v0.9.72"  # a tag from the releases page
-```
-
-When `image.tag` is unset it uses the selected chart's `appVersion`; `helm show chart oci://ghcr.io/simstudioai/charts/sim --version <chart-version>` prints it, and local checkout metadata can differ. Setting tags explicitly decouples image selection from chart upgrades. For maximum determinism, pin `image.digest` instead:
-
-```yaml
-app:
-  image:
-    digest: "sha256:..."
-```
-
-  </Tab>
+<Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
-Images track `latest` by default. To pin, set `SIM_VERSION` in `.env` to a tag from the [releases page](https://github.com/simstudioai/sim/releases):
+Set `SIM_VERSION` in `.env` to a `vX.Y.Z` release tag from the [releases page](https://github.com/simstudioai/sim/releases) (e.g. the release marked Latest), not a `helm-chart-*` tag. One variable drives all three images; without it they track `latest`.
 
 ```bash
-# .env
-SIM_VERSION=v0.9.72
+SIM_VERSION=<release-tag>
 ```
 
-One variable drives all three schema-coupled images, so they cannot drift apart. The `cron` service is deliberately excluded — it only makes HTTP calls and shares no schema, so it tracks `latest` unless you pin `SIM_CRON_VERSION`.
+The `cron` image shares no schema and follows `latest` unless `SIM_CRON_VERSION` is set. When you pin an older `SIM_VERSION`, pin `SIM_CRON_VERSION` to the same release so the scheduler calls only job endpoints that release has.
+
+  </Tab>
+  <Tab value="Kubernetes (Helm)">
+
+Pin the chart with `--version`. Each chart version installs its `appVersion` release on all three images. Leave the `image.tag` of app, realtime, and migrations unset unless you need a digest (`image.digest`), and then set the same release on app, realtime, and migrations.
 
   </Tab>
 </Tabs>
 
 ## Configuration changes by release [#configuration-changes]
 
-Check the changes for every release between your current version and the target before upgrading. Each entry names the setting and what to do about it.
+Read every entry between your current release and the target. Chart-only value changes are listed in the chart's [upgrade notes](https://github.com/simstudioai/sim/blob/main/helm/sim/README.md); read those for every chart version you cross.
 
-### Helm chart 1.15
+### v0.9.74
 
 | Change | What to do |
-|---|---|
-| **Redis is required.** Sim refuses to start without `REDIS_URL`; there is no PostgreSQL or in-memory fallback. | Keep the bundled Redis, or point `REDIS_URL` at a managed instance before upgrading. App and realtime must reach the same Redis. See [Redis](/platform/self-hosting/redis). |
-| **`REGISTRATION_MODE` replaces `DISABLE_REGISTRATION`, `DISABLE_EMAIL_SIGNUP`, and `EMAIL_PASSWORD_SIGNUP_ENABLED`** (and its `NEXT_PUBLIC_` twin). The old variables are still honored as deprecated aliases, and the most restrictive setting wins. `NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED=false` now also disables email/password sign-in on the server. | Move to `REGISTRATION_MODE`. See [Control registration and sign-in](/platform/self-hosting/authentication#controlling-who-can-sign-up). |
-| **Enterprise `NEXT_PUBLIC_*` flags and `NEXT_PUBLIC_SANDBOXES_ENABLED` are no longer read, nor are `NEXT_PUBLIC_BILLING_ENABLED`, `NEXT_PUBLIC_E2B_ENABLED`, `NEXT_PUBLIC_SLACK_EXTENDED_SCOPES`, `NEXT_PUBLIC_DISABLE_INVITATIONS`, and `NEXT_PUBLIC_DISABLE_PUBLIC_API`.** The browser reads the server's resolved settings. | Set the server variable of the same name without the `NEXT_PUBLIC_` prefix (`BILLING_ENABLED`, `E2B_ENABLED`, `DISABLE_INVITATIONS`, …). The enterprise flags are listed in the [feature flag reference](/platform/enterprise/self-hosted#feature-flag-reference). |
-| **`ALLOW_PRIVATE_DATABASE_HOSTS` was removed.** The app logs an error at startup if it is still set. | Name your database, cache, and mail hosts in the egress allowlists. See [Upgrading from an earlier release](/platform/self-hosting/security#upgrading-from-an-earlier-release). |
-| **White-labeling was removed.** `NEXT_PUBLIC_BRAND_*`, `NEXT_PUBLIC_CUSTOM_CSS_URL`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `NEXT_PUBLIC_DOCUMENTATION_URL`, `NEXT_PUBLIC_TERMS_URL`, `NEXT_PUBLIC_PRIVACY_URL`, `WHITELABELING_ENABLED`, and `NEXT_PUBLIC_WHITELABELING_ENABLED` are ignored. | Remove them at your convenience; leaving them set is harmless. |
-| **`docker-compose.ollama.yml` is now an overlay on `docker-compose.prod.yml`.** | A stack started from the previous standalone file needs its project name carried over, or it starts on an empty database. See [Migrating from the previous Ollama stack](/platform/self-hosting/docker#migrating-from-the-previous-ollama-stack). |
-| **Helm chart 1.12 to 1.15 removed values.** `branding` (1.12), `monitoring.serviceMonitor` and `sharedStorage` (1.13), and the enterprise `NEXT_PUBLIC_*` keys (1.14) are gone; `sharedStorage.enabled: true` with volumes fails the render. | Read the chart's [upgrade notes](https://github.com/simstudioai/sim/blob/main/helm/sim/README.md#upgrading-to-1150) for each version you cross. |
+| --- | --- |
+| Compose stores local uploads in the `sim_uploads` volume. Earlier files kept them inside the app container, where recreating it discards them. | Before switching to the new Compose file, [copy the uploads out](#keep-uploads-from-before-the-volume). `sim-setup update` asks before recreating a container that still holds uploads. |
+| Helm chart 1.21.0 serves realtime on the app host under `/socket.io`, derives `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL`, and requires object storage for more than one app replica. | Read the chart's "Upgrading to 1.21.0" notes, and remove a copied `BETTER_AUTH_URL: http://localhost:3000`. |
+
+#### Keep uploads from before the volume
+
+```bash
+docker compose -f docker-compose.prod.yml cp simstudio:/app/apps/sim/uploads ./uploads-backup
+# run npx sim-setup update, or switch to the new docker-compose.prod.yml, then:
+docker compose -f docker-compose.prod.yml cp ./uploads-backup/. simstudio:/app/apps/sim/uploads
+docker compose -f docker-compose.prod.yml exec -u 0 simstudio chown -R nextjs:nodejs /app/apps/sim/uploads
+```
+
+### v0.9.65
+
+| Change | What to do |
+| --- | --- |
+| Redis is required; there is no fallback. | Keep the bundled Redis, or point `REDIS_URL` at yours before upgrading. See [Redis](/platform/self-hosting/redis). |
+| `REGISTRATION_MODE` replaces `DISABLE_REGISTRATION`, `DISABLE_EMAIL_SIGNUP`, and `EMAIL_PASSWORD_SIGNUP_ENABLED`, which still work as aliases; the most restrictive setting wins. | Move to `REGISTRATION_MODE`. See [Control registration](/platform/self-hosting/authentication#controlling-who-can-sign-up). |
+| Enterprise `NEXT_PUBLIC_*` flags and `NEXT_PUBLIC_BILLING_ENABLED`, `NEXT_PUBLIC_E2B_ENABLED`, `NEXT_PUBLIC_SANDBOXES_ENABLED`, `NEXT_PUBLIC_SLACK_EXTENDED_SCOPES`, `NEXT_PUBLIC_DISABLE_INVITATIONS`, and `NEXT_PUBLIC_DISABLE_PUBLIC_API` are no longer read. | Set the server variable without the prefix, such as `BILLING_ENABLED`. `npx sim-setup doctor` reports leftovers. |
+| `ALLOW_PRIVATE_DATABASE_HOSTS` was removed; the app logs an error while it is set. | Name each database, cache, and mail host in `EGRESS_ALLOWED_HOSTS`, or a single address in `EGRESS_ALLOWED_IP_RANGES` (`10.0.0.5/32`). Do not allowlist whole private ranges or `localhost`. See [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary). |
+| White-labeling was removed; its variables are ignored. | Remove them at your convenience. |
+| `docker-compose.ollama.yml` became an overlay on `docker-compose.prod.yml`. | [Carry over the old stack's project](#migrating-from-the-previous-ollama-stack), or it starts on an empty database. |
+
+#### Migrate from the standalone Ollama stack [#migrating-from-the-previous-ollama-stack]
+
+The old standalone file used the project name `sim-with-ollama`, so its data lives in `sim-with-ollama_postgres_data` and `sim-with-ollama_ollama_data`. Stop it without removing volumes, keep its project name and database password in `.env`, then start the overlay as in [Local models](/platform/self-hosting/local-models#ollama-in-the-compose-stack):
+
+```bash
+docker compose -p sim-with-ollama down
+cat >> .env << EOF
+COMPOSE_PROJECT_NAME=sim-with-ollama
+POSTGRES_PASSWORD=postgres
+OLLAMA_URL=http://ollama:11434
+EOF
+```
+
+Use the old password if you set one; it defaulted to `postgres`. Ollama is no longer published on host port 11434.
+
+### v0.9.33
+
+Connected-account tokens are sealed with `ENCRYPTION_KEY` once a release at or after v0.9.33 runs. Releases before it cannot read them, so never roll back below v0.9.33 afterwards. A rolling upgrade from an earlier release leaves old pods unable to read tokens the new ones seal; upgrade to v0.9.33 first, stop old pods before starting new ones, or set `ENCRYPT_ACCOUNT_TOKENS=false` until every pod runs the new release. See [Account token sealing](/platform/self-hosting/security#account-token-sealing).
 
 ## Upgrade procedure
 
-Before applying an upgrade, configure a direct, non-pooled `MIGRATION_DATABASE_URL` on the migrator if the app uses a pooler. Session advisory locks do not survive transaction pooling. Pass the URL through the migrator's database Secret on Helm or its explicit environment on Compose; `app.env` or `.env` alone does not reach it. See [Migration environment](#migration-environment) for the exact setup.
+1. **Read the release notes** on the [releases page](https://github.com/simstudioai/sim/releases), and the entries above.
+2. **Back up the database** immediately before upgrading, with the uploads and secrets it depends on.
+3. **Rehearse** against a copy of production data. Migration problems are usually data-shaped.
+4. **Apply** the new version.
+5. **Verify** with [Verify your install](/platform/self-hosting/verify).
 
-<Steps>
+If a pooler such as PgBouncer sits in front of the database, give migrations a direct URL first; see [Migration environment](#migration-environment).
 
-<Step>
-
-### Read the release notes
-
-Check the [releases page](https://github.com/simstudioai/sim/releases) for new required environment variables and breaking changes. When the chart's minor version moves, also read its `README.md` upgrade notes — chart upgrades occasionally rename or remove values keys.
-
-</Step>
-
-<Step>
-
-### Take a backup
-
-Snapshot the database immediately before upgrading. Because migrations are forward-only, this snapshot is your only rollback path for schema changes.
-
-```bash
-# Managed Postgres — take a manual snapshot
-aws rds create-db-snapshot --db-instance-identifier sim-db \
-  --db-snapshot-identifier "sim-pre-upgrade-$(date +%Y%m%d)"
-
-# Bundled Postgres — the Helm chart's database is named `sim` by default
-# (Docker Compose uses `simstudio`; the cloud example values files override to `simstudio`)
-kubectl exec -n simstudio statefulset/sim-postgresql -- \
-  pg_dump -U postgres -Fc sim > "pre-upgrade-$(date +%F).dump"
-```
-
-</Step>
-
-<Step>
-
-### Rehearse against real data
-
-Migration surprises are usually data-shaped rather than schema-shaped, so a staging run against a copy of production data catches far more than a run against an empty database.
-
-</Step>
-
-<Step>
-
-### Apply
-
-<Tabs items={['Kubernetes (Helm)', 'Docker Compose']}>
-  <Tab value="Kubernetes (Helm)">
-
-```bash
-helm upgrade sim oci://ghcr.io/simstudioai/charts/sim \
-  --version <chart-version> \
-  --namespace simstudio \
-  --values my-values.yaml
-```
-
-Preview changed chart values before applying. The following command requires the `helm-diff` plugin:
-
-```bash
-helm diff upgrade sim oci://ghcr.io/simstudioai/charts/sim --version <chart-version> -n simstudio --values my-values.yaml
-```
-
-Then watch the rollout:
-
-```bash
-kubectl rollout status -n simstudio deploy/sim-app --timeout=10m
-kubectl logs -n simstudio deploy/sim-app -c migrations --tail=100
-```
-
-  </Tab>
+<Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
 ```bash
+# Back up (use your POSTGRES_USER and POSTGRES_DB if you changed them)
+docker compose -f docker-compose.prod.yml exec -T db pg_dump -U postgres simstudio > "pre-upgrade-$(date +%F).sql"
+
+# Set SIM_VERSION in .env to the target release, then:
 npx sim-setup update
-# The file that started your install. A stack running the Ollama overlay is a
-# docker-compose.prod.yml install — see below.
-COMPOSE_FILE=docker-compose.prod.yml
-# COMPOSE_FILE=docker-compose.local.yml
-docker compose -f "$COMPOSE_FILE" logs migrations
+docker compose -f docker-compose.prod.yml logs migrations
 ```
 
-`npx sim-setup update` obtains the new images, then brings the stack up with
-`docker compose up -d`, keeping data volumes. What it runs depends on which Compose file the
-install uses:
+`update` works for installs made with `sim-setup` and for manual installs. It refreshes the Compose file, pulls the images for `SIM_VERSION`, and recreates the stack, keeping the data volumes. It applies every Compose file the stack uses, as recorded in `COMPOSE_FILE`. A manually downloaded Compose file is first moved to a timestamped backup beside it (`docker-compose.prod.yml.bak-<time>`), after you confirm; pass `--yes` to run without prompting. It refuses to overwrite a Compose file you edited after `sim-setup` installed it; keep customizations in an overlay. Compose has no rolling updates, so plan a short maintenance window.
 
-| Install | What it runs |
-|---|---|
-| `docker-compose.prod.yml` | Refreshes its managed copy of the Compose file, writes `POSTGRES_PASSWORD` to `.env` if it is missing, then `docker compose pull` — the versions configured by `SIM_VERSION`, or `latest` when unset |
-| `docker-compose.local.yml` | `docker compose build --pull` — rebuilds from source against refreshed base images, no pull of published images |
-
-Inspect the result with `npx sim-setup logs`, which targets whichever Compose file the install uses.
-
-If your install predates the `sim_uploads` volume, copy its uploads out first: see [keep uploads from before the volume](/platform/self-hosting/docker#existing-installs-keep-uploads-from-before-the-volume). `sim-setup update` stops and asks before recreating an app container that still holds uploads.
-
-`docker-compose.prod.yml` requires `POSTGRES_PASSWORD`. If you manage the file yourself and Compose stops with `required variable POSTGRES_PASSWORD is missing a value`, confirm which password initialized the existing database volume. If it was never set, the old default was `postgres`; restore that value first, then see [Postgres on Compose](/platform/self-hosting/security#postgres-on-compose) to rotate it.
-
-Before updating a pinned production install, replace `SIM_VERSION` in `.env` with the chosen release tag. The update command pulls that configured tag; it does not automatically advance a pin.
-
-The CLI detects installs by those two files. For a stack started with more files, such as the `docker-compose.ollama.yml` overlay, `update` applies every file the stack was started with and saves the set as `COMPOSE_FILE` in `.env`, so it still applies after `docker compose down`. Compose does not record profiles, so the profile-scoped Ollama service is updated only when `.env` sets `COMPOSE_PROFILES` (for example `COMPOSE_PROFILES=gpu`). Otherwise refresh it by hand:
+To upgrade without `sim-setup`, download the Compose file from the target release and pull its images:
 
 ```bash
-# The Ollama service is profile-scoped, so pass the profile you installed
-# with or Compose silently skips it.
-PROFILE=gpu  # or cpu
-docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile "$PROFILE" pull
-docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile "$PROFILE" up -d
+SIM_VERSION=<release-tag>
+curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/${SIM_VERSION}/docker-compose.prod.yml"
+# set SIM_VERSION in .env to the same tag, then:
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
 ```
 
-Upgrading from the previous, standalone `docker-compose.ollama.yml`? Follow [Migrating from the previous Ollama stack](/platform/self-hosting/docker#migrating-from-the-previous-ollama-stack) first, or Sim starts on an empty database.
+Without object storage, also back up the uploads volume, named `<project>_sim_uploads`. `<project>` is the Compose project name: the one `sim-setup` wrote to `.env`, or else the directory name (`sim` for a manual install in `./sim`); `docker volume ls` lists it:
 
-<Callout type="warn">
-  `sim-setup update` refuses two install kinds outright rather than doing something surprising:
+```bash
+docker run --rm -v <project>_sim_uploads:/data -v "$PWD":/backup alpine tar czf /backup/sim-uploads.tgz -C /data .
+```
 
-  - **Kubernetes** — it does not upgrade Helm releases. Use `helm upgrade` after reading the chart and release notes.
-  - **Source / dev** — the `dev` mode that manages only Postgres and Redis. Update the checkout with git, run `bun install`, and restart `bun run dev:full`. A source checkout running `docker-compose.local.yml` is a Compose install and does update, by rebuilding.
+Restore it into the volume with the stack stopped:
 
-  On a standalone `docker-compose.prod.yml` install it also refuses to overwrite its managed Compose file if you have edited it by hand, comparing the file against the hash it recorded in `.sim-setup.json`: preserve or remove your customizations first.
-</Callout>
+```bash
+docker run --rm -v <project>_sim_uploads:/data -v "$PWD":/backup alpine tar xzf /backup/sim-uploads.tgz -C /data
+```
 
-Compose does not provide rolling updates. Plan a maintenance window while containers restart. Kubernetes supports rolling deployments, but database compatibility and in-flight execution behavior still need a rehearsal.
+  </Tab>
+  <Tab value="Kubernetes (Helm)">
+
+```bash
+# Back up the bundled database (the chart's database is named sim unless you changed it)
+kubectl exec -n simstudio statefulset/sim-postgresql -- pg_dump -U postgres -Fc sim > "pre-upgrade-$(date +%F).dump"
+
+helm diff upgrade sim oci://ghcr.io/simstudioai/charts/sim --version <chart-version> -n simstudio --values my-values.yaml
+helm upgrade sim oci://ghcr.io/simstudioai/charts/sim --version <chart-version> -n simstudio --values my-values.yaml
+kubectl rollout status -n simstudio deploy/sim-app --timeout=10m
+```
+
+For a managed database, take a provider snapshot instead. `helm diff` needs the helm-diff plugin. Pass your full values each time; `--reuse-values` does not pick up new chart defaults.
+
+Realtime pods do not wait for migrations. A new realtime pod that starts before they finish fails editor writes that touch new columns until they do; to avoid that window, run the migrations image yourself before `helm upgrade`.
 
   </Tab>
 </Tabs>
 
-</Step>
+### Convert an existing generic release
 
-<Step>
-
-### Verify
-
-Run the [verification checklist](/platform/self-hosting/verify). At minimum: sign in, open a workflow, execute it, upload a file, and confirm the [background jobs](/platform/self-hosting/background-jobs) are still firing.
-
-</Step>
-
-</Steps>
+Moving an existing Helm release onto a cloud example values file keeps its data only if you keep its secrets and database name. Reuse the original encryption keys, and add `--set postgresql.auth.database=sim`: the chart's default database is `sim`, the cloud examples use `simstudio`, and changing the value does not rename an existing database.
 
 ## Rolling back
 
-**Application-only rollback** is possible when no migrations ran, or when you have verified the previous app is compatible with the migrated schema. Additive migrations alone do not prove compatibility:
+**Application only**, when no migrations ran or the previous release is verified compatible with the migrated schema: `helm rollback sim -n simstudio`, or set the previous `SIM_VERSION` in `.env` and run `docker compose -f docker-compose.prod.yml up -d`.
+
+**Across a schema change**, restore the pre-upgrade backup; writes since the backup are lost:
+
+1. Stop everything that writes to the database: app, realtime, and scheduler.
+2. Restore the backup, with the encryption keys it was taken with.
+3. Deploy the previous release on app, realtime, and migrations, then start the scheduler again.
+4. Run [Verify your install](/platform/self-hosting/verify) before reopening traffic.
 
 ```bash
-helm rollback sim -n simstudio
+# Compose restore into the bundled database
+docker compose -f docker-compose.prod.yml exec -T db psql -U postgres simstudio < pre-upgrade-<date>.sql
 ```
-
-```bash
-# Production Compose — set SIM_VERSION in .env so the pin persists, replacing
-# any existing line rather than appending a second one. Substitute the previous
-# release tag from the releases page.
-docker compose -f docker-compose.prod.yml up -d
-```
-
-A stack running the Ollama overlay rolls back the same way: it reads `SIM_VERSION` from `.env` like any production install. Pass both files and your profile so Compose manages the Ollama service in the same run:
-
-```bash
-PROFILE=gpu  # or cpu
-docker compose -f docker-compose.prod.yml -f docker-compose.ollama.yml --profile "$PROFILE" up -d
-```
-
-The local stack builds the app from source and ignores `SIM_VERSION`, so roll it back by checking out the previous tag and rebuilding:
-
-```bash
-git checkout "<previous-release-tag>"
-docker compose -f docker-compose.local.yml up -d --build
-```
-
-Never roll back below v0.9.33 once account tokens are sealed: those releases cannot read them, and every connected account would have to be reconnected. See [Account token sealing](/platform/self-hosting/security#account-token-sealing).
-
-**Rollback after an incompatible schema change** requires restoring the pre-upgrade database backup. This loses writes made since the snapshot. Stop all writers before restoring:
-
-1. Stop traffic and all processes that can write to the database, including the app, realtime service, scheduled jobs, and any background workers.
-2. Restore the pre-upgrade database snapshot.
-3. Redeploy the previous image tag on the app, realtime, and migrations services, then resume the matching background workers and scheduler.
-4. Verify.
-
-Run the verification checklist before reopening traffic. Preserve the original encryption secrets with the restored database.
 
 ## When a migration fails
 
-The app pods will not become ready — this is by design.
+The app does not start while migrations fail. Read the logs:
 
 ```bash
 kubectl logs -n simstudio deploy/sim-app -c migrations --tail=200
-```
-
-```bash
-# Or the file that started your install.
 docker compose -f docker-compose.prod.yml logs migrations
 ```
 
-Common causes:
-
 | Symptom | Cause |
-|---|---|
-| `permission denied to create extension "vector"` | The database user lacks superuser rights. Create the pgvector extension manually as an admin, then re-run. |
-| Connection refused / timeout | `DATABASE_URL` wrong, or the database is not reachable from the pod. Check network policy and credentials. |
-| `Timed out ... waiting for the migration advisory lock` | Another replica's migrator is wedged holding the lock. This replica waited 30 minutes and gave up. Find the runner that is actually stuck and read its logs. |
-| SQLSTATE `55P03` — lock timeout on a large table | A long-running query is holding a lock the DDL needs. The migrator sets `lock_timeout = 5s` on DDL rather than queueing every other query on that table behind it. Drain traffic and retry during a quiet window. |
-| Constraint violation | Pre-existing data conflicts with a new constraint. Capture the error, restore the pre-upgrade backup, and open an issue with the exact message. |
+| --- | --- |
+| `permission denied to create extension "vector"` | Create the extension as an administrator, then rerun. |
+| Connection refused or timeout | The database URL or network path is wrong; check NetworkPolicy and credentials. |
+| `Timed out ... waiting for the migration advisory lock` | Another runner is stuck holding the lock. Read the earliest migrations container's logs. |
+| SQLSTATE `55P03` (lock timeout) | A long query holds a lock the migration needs. Drain traffic and retry in a quiet window. |
+| Constraint violation | Existing data conflicts with a new constraint. Restore the backup and open an issue with the message. |
 
-Do not manually edit the migrations table to skip a failed migration — the schema and Sim's expectations will diverge in ways that surface much later.
+Never edit the migrations table to skip a migration.
 
-## Migration reference
+## Migration reference [#migration-environment]
 
-Migrations are Drizzle SQL files plus registered script (data) migrations, applied by a dedicated image in one locked session. A failure in either stage fails the migration container.
+Every app pod on Helm, and the one-shot `migrations` service on Compose, runs the migrator. Runners take a PostgreSQL session advisory lock in turn, retrying every 5 seconds for up to 30 minutes; the first applies pending migrations and the rest find nothing to do. DDL runs with a 5-second `lock_timeout` and is retried for up to 20 minutes, so a migration fails rather than stalling every query on a busy table. Data migrations run once with no timeout, so one blocked on a lock looks like a hung container.
 
-- **Kubernetes** — an **init container on the app Deployment**. Every app pod waits for migrations to complete before it starts, so a failed migration blocks the rollout instead of starting an app against a mismatched schema.
-- **Docker Compose** — a one-shot `migrations` service with `restart: no` that runs before the app.
+| Variable | Set on the migrator |
+| --- | --- |
+| `MIGRATION_DATABASE_URL` | A direct, non-pooled database URL. Falls back to `DATABASE_URL`. Required behind a transaction pooler, where session advisory locks do not hold |
+| `ENCRYPTION_KEY`, `ENCRYPT_ACCOUNT_TOKENS` | Let the migrator seal tokens stored before sealing was on. Both deployments pass the app's values |
 
-<Callout type="warn">
-  On Kubernetes only the app waits for migrations: realtime pods have no migrations init container. A realtime pod of the new release that starts before its migrations finish fails the editor writes that read a new table or column, such as deleting a block or a variable, until they do. Run the migration image yourself before `helm upgrade` (see [Migration environment](#migration-environment)). On Docker Compose, `realtime` also waits for the `migrations` service to exit successfully.
-</Callout>
-
-Migrations are **forward-only**. Take the backup described in the upgrade procedure before applying them; there are no down-migrations.
-
-<Callout type="warn">
-  Upgrading from a release older than v0.9.33 with a rolling deploy leaves old pods running next to new ones for a while. Old pods cannot read sealed account tokens, so integrations can fail on them until the rollout finishes. The `migrate` backfill waits an hour after such an upgrade before it seals stored tokens, but tokens the new pods write are sealed straight away. To avoid that window, upgrade to v0.9.33 first, stop the old pods before starting the new ones, or set `ENCRYPT_ACCOUNT_TOKENS=false` for the upgrade and remove it once every pod runs the new release.
-</Callout>
-
-Migrations apply in sequence, so skipping several releases at once generally works mechanically. It is riskier — those combinations get less testing, and you take several releases' worth of behavior changes in one step. Upgrade in smaller increments where you can.
-
-### How concurrent replicas are handled
-
-Every app replica runs the full migrator — there is no leader. They are serialized by a **Postgres session advisory lock**, taken with a bounded try-lock loop rather than a blocking wait:
-
-1. One runner takes the lock and applies the pending files. The rest retry every 5 seconds.
-2. The applied files are journaled, so the runners that follow find nothing to do and exit.
-3. A runner that cannot get the lock within **30 minutes** fails with a message naming the deadline.
-
-A stuck runner holds up later replicas until their 30-minute lock-acquisition deadline. Inspect the earliest migration container's logs to find the holder; a later timeout may come from a runner that was only waiting.
-
-### Migration environment
-
-These control the migrator and are set on the `migrations` container, not the app.
-
-| Variable | Purpose |
-|---|---|
-| `MIGRATION_DATABASE_URL` | A **direct, non-pooled** database connection URL (DSN). Falls back to `DATABASE_URL`. Setting it also arms the backend-pid check that aborts the run if the session — and with it the advisory lock — is silently recycled mid-migration; with only `DATABASE_URL` set, that check is skipped |
-| `ENCRYPTION_KEY`, `ENCRYPT_ACCOUNT_TOKENS` | Let the migrator seal account tokens stored before [account token sealing](/platform/self-hosting/security#account-token-sealing) was on. The Helm init container reads both from the app Secret, and the Compose `migrations` services pass the `.env` values. Without a usable key the step stays pending and does nothing |
-
-<Callout type="warn">
-  Set `MIGRATION_DATABASE_URL` if anything sits between Sim and Postgres. Session advisory locks and session-level `SET`s do not survive PgBouncer transaction pooling — the lock silently does not hold, and consecutive statements can land on different backends. Point it at the database directly, bypassing the pooler.
-
-</Callout>
-
-Supply the migration URL separately from the app URL:
-
-| Deployment | How to pass `MIGRATION_DATABASE_URL` |
-|---|---|
-| Helm | The init container reads the database Secret, plus only `ENCRYPTION_KEY` and `ENCRYPT_ACCOUNT_TOKENS` from the app Secret. Include the key in a Secret supplied through `postgresql.auth.existingSecret` or `externalDatabase.existingSecret`; `app.env` does not reach it. The chart-managed database Secret carries only the password, and there is no dedicated values key for the migration URL |
-| Compose | Add the variable to the `migrations` service's explicit `environment:` list. Setting it in `.env` alone does not pass it to that service |
-| Separate migration run | Run the migration image yourself with a direct DSN before upgrading |
-
-Behavior that is fixed in the migrator and not configurable, but that explains what you see in the logs:
-
-| Behavior | Value |
-|---|---|
-| Advisory-lock acquire deadline | 30 minutes, retried every 5s |
-| `lock_timeout` on the migration session | 5 seconds for ordinary DDL — a statement that waits longer fails with SQLSTATE `55P03`. An individual migration can set it to `0` for statements that must not be interrupted, such as `CREATE INDEX CONCURRENTLY`. `statement_timeout` is `0` on the same session by default, so a long migration is not cut off once it holds its locks — though a migration can narrow it for its own statements, as `0076_damp_vector.sql` does with a 180-second local setting |
-| SQL migration retry budget | 20 minutes, with exponential backoff and jitter, and only for a lock timeout (`55P03`). Script (data) migrations run once — a failure there exits immediately. They also run with `lock_timeout = 0` and `statement_timeout = 0`, so one blocked on an app-held lock waits indefinitely: a stuck script migration looks like a hung migration container, not a `55P03` |
-| Connection attempts at startup | 10, for transient failures — `53300` (`too_many_connections`), `53400`, the `08xxx` connection-exception class, and socket-level errors such as `ECONNREFUSED`, `ECONNRESET`, `ETIMEDOUT`, `EHOSTUNREACH`, and `ENOTFOUND`. A database that is simply down is retried with backoff, not failed immediately |
-
-The `lock_timeout` deliberately trades a table-wide stall for a failed migration: without it, DDL waiting on an `AccessExclusiveLock` queues every other query on that table behind it for the whole wait.
-
-## Related docs
-
-- [Verify your install](/platform/self-hosting/verify)
-- [Security and hardening](/platform/self-hosting/security)
+`app.env` and `.env` do not reach the migrator. On Helm, put `MIGRATION_DATABASE_URL` in the database Secret you supply through `postgresql.auth.existingSecret` or `externalDatabase.existingSecret`. On Compose, add it to the `migrations` service's `environment:` in an overlay.

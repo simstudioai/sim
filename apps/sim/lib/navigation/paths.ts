@@ -12,7 +12,11 @@
  */
 export const APP_ENTRY_PATH = '/home'
 
-/** Keeps the landing page visible even when the viewer is signed in. */
+/**
+ * The public homepage, even for a signed-in viewer (Sim Cloud serves the website there;
+ * self-hosted has none and sends the viewer to the app). `/` is answered outside the app
+ * router, so navigate to it with a document navigation, never `router.push`.
+ */
 export const LANDING_HREF = '/?home'
 
 /**

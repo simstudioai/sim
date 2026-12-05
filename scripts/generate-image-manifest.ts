@@ -19,24 +19,36 @@
  * Usage:
  *   bun run scripts/generate-image-manifest.ts
  *   bun run scripts/generate-image-manifest.ts --check
+ *   bun run scripts/generate-image-manifest.ts --release v0.8.26
+ *
+ * `--release` is for the publish jobs only (via `sync-chart-appversion.ts`): it
+ * also lists the sandbox images the app at that release starts at run time. The
+ * committed file leaves them out, since their content-addressed tags change with
+ * every sandbox image rebuild and would otherwise force a chart version bump.
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { IMAGE_LIST_PATH, readReleaseImageList } from './release-image-list'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
 const CHART_DIR = resolve(ROOT, 'helm/sim')
 const OUTPUT_PATH = resolve(CHART_DIR, 'images.yaml')
 const CHECK_MODE = process.argv.includes('--check')
+const RELEASE_FLAG_INDEX = process.argv.indexOf('--release')
+const RELEASE = RELEASE_FLAG_INDEX === -1 ? null : (process.argv[RELEASE_FLAG_INDEX + 1] ?? '')
 
 /**
  * Render arguments.
  *
  * `ci/full-values.yaml` is the chart's own "every optional component enabled"
  * profile, but it leaves `ollama.gpu.enabled` off, and the device plugin renders
- * only under that key. Enabling it here is what makes this an inventory of every
- * image the chart can pull rather than of one popular configuration.
+ * only under that key; the Kubernetes sandbox provider is off there too, and its
+ * warm-capacity placeholders (the `pause` image) render only with it on and a
+ * nonzero `warmCapacity.sandboxes`. Enabling them here is what makes this an
+ * inventory of every image the chart can pull rather than of one popular
+ * configuration.
  */
 const RENDER_ARGS = [
   'template',
@@ -48,6 +60,18 @@ const RENDER_ARGS = [
   resolve(CHART_DIR, 'ci/full-values.yaml'),
   '--set',
   'ollama.gpu.enabled=true',
+  '--set',
+  'sandbox.kubernetes.enabled=true',
+  '--set',
+  'sandbox.kubernetes.runtimeClass.preset=gvisor',
+  '--set',
+  'sandbox.kubernetes.warmCapacity.sandboxes=1',
+  // The Mothership's sandbox images have no default; a tag makes the chart render them, at the
+  // registry it resolves them to, under the Mothership's placeholder tag.
+  '--set',
+  'sandbox.kubernetes.images.mothership.tag=main-REPLACE',
+  '--set',
+  'sandbox.kubernetes.images.doc.tag=main-REPLACE',
 ] as const
 
 /**
@@ -76,6 +100,12 @@ const MIRROR_RENDER_ARGS = [
 const CONTAINER_KEYS = new Set(['containers', 'initContainers', 'ephemeralContainers'])
 
 /**
+ * Container env vars through which the chart hands the app a sandbox image it starts at run
+ * time (`SANDBOX_K8S_<KIND>_IMAGE`); not `SANDBOX_K8S_IMAGE_REGISTRY`, which is a registry.
+ */
+const SANDBOX_IMAGE_ENV = /^SANDBOX_K8S_[A-Z]+_IMAGE$/
+
+/**
  * Collects every image reference in a set of rendered Kubernetes documents.
  *
  * Walks for container arrays by key rather than matching on workload kind, so a
@@ -96,8 +126,16 @@ export function collectImages(documents: readonly unknown[]): string[] {
       if (CONTAINER_KEYS.has(key) && Array.isArray(value)) {
         for (const container of value) {
           if (container === null || typeof container !== 'object') continue
-          const image = (container as { image?: unknown }).image
+          const { image, env } = container as { image?: unknown; env?: unknown }
           if (typeof image === 'string' && image.length > 0) images.add(image)
+          if (Array.isArray(env)) {
+            for (const variable of env) {
+              const { name, value } = (variable ?? {}) as { name?: unknown; value?: unknown }
+              if (typeof name === 'string' && SANDBOX_IMAGE_ENV.test(name)) {
+                if (typeof value === 'string' && value.length > 0) images.add(value)
+              }
+            }
+          }
         }
       }
       visit(value)
@@ -154,6 +192,36 @@ export function pairSources(sources: readonly string[], mirrored: readonly strin
   })
 }
 
+/**
+ * Pairs each run-time sandbox reference with its mirror path. The app moves a
+ * published reference to `SANDBOX_K8S_IMAGE_REGISTRY` (which the chart sets from
+ * `global.imageRegistry`) by replacing its first path segment, the registry
+ * host, so the mirror path is the reference without it.
+ */
+export function sandboxImageEntries(references: readonly string[]): ImageEntry[] {
+  return references.map((source) => {
+    const separator = source.indexOf('/')
+    if (separator <= 0 || !source.slice(0, separator).includes('.')) {
+      throw new Error(`Sandbox image ${source} does not start with a registry host`)
+    }
+    return { source, mirror: source.slice(separator + 1) }
+  })
+}
+
+/** Joins the rendered and run-time entries into one list sorted by source, refusing duplicates. */
+export function mergeImageEntries(...groups: ReadonlyArray<readonly ImageEntry[]>): ImageEntry[] {
+  const bySource = new Map<string, ImageEntry>()
+  for (const entry of groups.flat()) {
+    if (bySource.has(entry.source)) {
+      throw new Error(`${entry.source} is listed twice`)
+    }
+    bySource.set(entry.source, entry)
+  }
+  return [...bySource.values()].sort((a, b) =>
+    a.source < b.source ? -1 : a.source > b.source ? 1 : 0
+  )
+}
+
 export function renderManifest(input: {
   appVersion: string
   images: readonly ImageEntry[]
@@ -164,14 +232,12 @@ export function renderManifest(input: {
 
   return `# Generated by \`bun run images:generate\`. Do not edit this file directly.
 #
-# Every container image this chart can render with all optional components
-# enabled — mirror them into a disconnected registry before installing. Two
-# entries are not part of an ordinary install: \`busybox\` renders only from the
-# \`helm test\` hook, and \`simstudioai/copilot\` (the Mothership) requires
-# enterprise registry access. Skip either if you do not use it. The Mothership is
-# versioned apart from this chart: replace \`main-REPLACE\` with the
-# \`main-<commit>\` tag from its release notes, and pull it from Docker Hub with
-# the registry token Sim issues.
+# Every container image this chart can render with all optional components enabled; mirror them
+# before installing. The published chart's copy also lists the sandbox images its appVersion starts.
+# Skip the \`simstudioai/copilot*\` images (enterprise registry access) and the \`simstudioai/sandbox-*\`
+# and \`pause\` images (Kubernetes sandbox provider) if you do not use them. Replace \`main-REPLACE\`
+# with the Mothership's \`main-<commit>\` tag from its release notes, and pull \`simstudioai/copilot\`
+# from Docker Hub with the registry token Sim issues.
 #
 # To redirect them, set \`global.imageRegistry\` to your registry AND
 # \`global.useRegistryForAllImages: true\` — on its own, \`imageRegistry\` only
@@ -218,13 +284,27 @@ function renderChart(args: readonly string[] = RENDER_ARGS): unknown[] {
   return Array.isArray(documents) ? documents : [documents]
 }
 
+/**
+ * The sandbox images the app at `release` starts at run time, which no rendered pod names: the
+ * references `images.generated.json` pins at the release tag. None for a release before the list.
+ */
+function releaseSandboxImages(release: string): string[] {
+  const list = readReleaseImageList(release)
+  if (!list) {
+    console.log(`${release} has no ${IMAGE_LIST_PATH}; listing no sandbox images.`)
+    return []
+  }
+  return Object.values(list)
+}
+
 async function main(): Promise<void> {
   const chart = await readFile(resolve(CHART_DIR, 'Chart.yaml'), 'utf8')
+  const runtimeImages = RELEASE === null ? [] : releaseSandboxImages(RELEASE)
   const manifest = renderManifest({
     appVersion: readChartField(chart, 'appVersion'),
-    images: pairSources(
-      collectImages(renderChart()),
-      collectImages(renderChart(MIRROR_RENDER_ARGS))
+    images: mergeImageEntries(
+      pairSources(collectImages(renderChart()), collectImages(renderChart(MIRROR_RENDER_ARGS))),
+      sandboxImageEntries(runtimeImages)
     ),
   })
 

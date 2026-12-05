@@ -56,6 +56,17 @@ spec:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
   {{- end }}
+  # Allow ingress from the helm test pods (connectivity probe and self-check)
+  {{- if .Values.tests.enabled }}
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "sim.selectorLabels" . | nindent 10 }}
+          simstudio.ai/component-group: helm-test
+    ports:
+    - protocol: TCP
+      port: {{ .Values.app.service.targetPort }}
+  {{- end }}
   # Allow custom ingress rules
   {{- with .Values.networkPolicy.ingress }}
   {{- toYaml . | nindent 2 }}
@@ -230,6 +241,17 @@ spec:
   {{- if .Values.ingress.enabled }}
   - from:
       {{- toYaml (default (list (dict)) .Values.networkPolicy.ingressFrom) | nindent 6 }}
+    ports:
+    - protocol: TCP
+      port: {{ .Values.realtime.service.targetPort }}
+  {{- end }}
+  # Allow ingress from the helm test pods (connectivity probe)
+  {{- if .Values.tests.enabled }}
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "sim.selectorLabels" . | nindent 10 }}
+          simstudio.ai/component-group: helm-test
     ports:
     - protocol: TCP
       port: {{ .Values.realtime.service.targetPort }}

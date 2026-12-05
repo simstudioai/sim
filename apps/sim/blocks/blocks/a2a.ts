@@ -51,7 +51,7 @@ export const A2ABlock: BlockConfig = {
         { label: 'Cancel Task', id: 'a2a_cancel_task' },
         { label: 'Get Agent Card', id: 'a2a_get_agent_card' },
       ],
-      defaultValue: 'a2a_send_message',
+      value: () => 'a2a_send_message',
     },
     {
       id: 'agentUrl',

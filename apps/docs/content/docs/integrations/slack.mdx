@@ -12,6 +12,19 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 {/* MANUAL-CONTENT-START:intro */}
 Use [Slack](https://www.slack.com/) to send and manage messages, work with canvases, and inspect channels and users. Custom bots also support Agent Sessions and streamed trigger responses.
 
+## Add Sim to your Slack workspace [#install]
+
+Sim connects to Slack through Slack’s official OAuth flow. The **Add to Slack** button lives inside your Sim account, after sign-in. Connect from there and the Sim bot is installed in your Slack workspace:
+
+1. **Create your free Sim account.** Sign up at [sim.ai](https://www.sim.ai/signup). No credit card required.
+2. **Add a Slack block.** Open a workflow, drag in a Slack block, and open its credential dropdown.
+3. **Connect Slack.** Click **Connect Slack**, choose your workspace, and approve the requested permissions. This installs the Sim bot in your Slack workspace.
+4. **Invite the bot and build.** Invite the Sim bot to the channels it should act in, pick a Slack action, wire it into your agent, and run.
+
+## Privacy [#privacy]
+
+Sim requests only the Slack permissions its actions and triggers need, and never shows private channel names or messages to people who are not members of those channels in Slack. See the [Privacy Policy](https://www.sim.ai/privacy).
+
 ## Credentials and workflow actions
 
 Select an operation in the **Slack** block. Custom bots support the expanded channel, file, bookmark, pin, user-group, profile, workspace, List, and Canvas actions. The custom-app manifest selects all available capabilities by default. Existing apps need the updated manifest and a reinstall to grant newly added scopes.
@@ -44,7 +57,7 @@ Testing a block with sample input verifies its logic. To verify a Slack integrat
 
 ## Review generated content [#ai-generated-content]
 
-Review model-generated Slack messages where your communication process requires approval; model output can contain errors.
+A paid Slack plan is required to use Sim's AI agent in Slack's app container. Other Sim features continue to work on free Slack plans. Sim agents use AI models to generate messages and responses sent to Slack. AI-generated content can be inaccurate or incomplete, so review automated outputs before relying on them, especially for important communications.
 
 For help with the Slack integration, contact [help@sim.ai](mailto:help@sim.ai).
 {/* MANUAL-CONTENT-END */}

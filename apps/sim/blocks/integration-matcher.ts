@@ -120,8 +120,7 @@ export function mentionifyIntegrations(text: string): string {
  * This is the single seam every curated-prompt producer that hands off via
  * {@link LandingPromptStorage} must use — it pairs the rewrite with the store so
  * a new producer cannot forget the rewrite (the regression class this guards
- * against). User-typed prose (e.g. the landing preview panel) intentionally
- * bypasses this and calls {@link LandingPromptStorage.store} directly, since
+ * against). User-typed prose intentionally bypasses this and calls {@link LandingPromptStorage.store} directly, since
  * bare integration names in prose must never be auto-chipped (the scunthorpe
  * problem).
  */
@@ -154,10 +153,9 @@ export function listIntegrations(): readonly IntegrationDescriptor[] {
  * the entry would stop matching and the integration would drop out of the preview
  * with nothing failing.
  *
- * Hand-curated, not derived. The landing page's `POPULAR_WORKFLOWS` is the other
- * popularity signal in the app, but it is built from `getAllBlockMeta()` at module
- * scope and so drags the entire block registry into whatever imports it — which is
- * exactly what a client chat surface must not do.
+ * Hand-curated, not derived: a list built from `getAllBlockMeta()` would drag the
+ * entire block registry into whatever imports it, which is exactly what a client
+ * chat surface must not do.
  */
 export const POPULAR_INTEGRATION_NAMES: readonly string[] = [
   'Slack',

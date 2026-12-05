@@ -284,9 +284,39 @@ async function helmInstall(
   }
 }
 
+interface ImageValues {
+  image?: { tag?: string; digest?: string }
+}
+
 interface ReleaseValues {
-  app?: { env?: Record<string, string> }
+  app?: ImageValues & { env?: Record<string, string> }
+  realtime?: ImageValues
+  migrations?: ImageValues
   postgresql?: { auth?: { password?: string } }
+}
+
+/**
+ * `--set` flags pinning the app, realtime, and migrations images. A checkout's chart carries a
+ * deliberately stale appVersion, so without them the release would run old images. A digest or
+ * tag the existing release already pins is kept (a digest overrides any tag in the chart).
+ * An unpinned realtime or migrations image follows the app's pinned tag, so the three stay on one
+ * release. `latest` is pulled on every start, or nodes would keep the image they cached and never
+ * see a newer build. Tags go through `--set-string` so a numeric-looking tag stays a string.
+ */
+export function imageTagArgs(values: ReleaseValues | null): string[] {
+  const appTag = values?.app?.image?.tag
+  const releaseTag = appTag && appTag !== 'latest' ? appTag : 'latest'
+  return (['app', 'realtime', 'migrations'] as const).flatMap((component) => {
+    const image = values?.[component]?.image
+    if (image?.digest) {
+      const args = ['--set-string', `${component}.image.digest=${image.digest}`]
+      return image.tag ? [...args, '--set-string', `${component}.image.tag=${image.tag}`] : args
+    }
+    const pinned = image?.tag
+    const tag = pinned && pinned !== 'latest' ? pinned : releaseTag
+    const args = ['--set-string', `${component}.image.tag=${tag}`]
+    return tag === 'latest' ? [...args, '--set', `${component}.image.pullPolicy=Always`] : args
+  })
 }
 
 function existingReleaseValues(context: string): ReleaseValues | null {
@@ -399,6 +429,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
         './helm/sim/examples/values-development.yaml',
         '--values',
         '-',
+        ...imageTagArgs(releaseValues),
         '--wait',
         '--timeout',
         '15m',
@@ -412,17 +443,21 @@ export async function runK8sMode(detection: Detection): Promise<void> {
     throw new SetupError(getErrorMessage(error), [
       `pod status: ${theme.command(`kubectl --context ${shq(context)} -n ${NAMESPACE} get pods`)}`,
       `stuck pods: ${theme.command(`kubectl --context ${shq(context)} -n ${NAMESPACE} describe pod <name> | tail -20`)}`,
-      'ImagePullBackOff on ghcr.io/simstudioai/* usually means the chart appVersion tag was never published — check Chart.yaml against ghcr',
+      'ImagePullBackOff on ghcr.io/simstudioai/* usually means the image tag was never published — check app.image.tag against ghcr',
     ])
   }
   spin.stop('Release deployed, all pods ready')
 
   const testSpin = p.spinner()
   testSpin.start('Running helm test…')
-  const test = spawnSync('helm', ['test', RELEASE, '--kube-context', context, '-n', NAMESPACE], {
-    encoding: 'utf8',
-    cwd: ROOT,
-  })
+  const test = spawnSync(
+    'helm',
+    ['test', RELEASE, '--kube-context', context, '-n', NAMESPACE, '--timeout', '10m'],
+    {
+      encoding: 'utf8',
+      cwd: ROOT,
+    }
+  )
   if (test.status !== 0) {
     testSpin.stop(`${glyph.fail} helm test failed`)
     throw new SetupError(`helm test failed:\n${test.stdout}${test.stderr}`, [

@@ -1419,6 +1419,11 @@ sandbox:
     # images.function.tag or digest. Runs in the release namespace (pulls with
     # global.imagePullSecrets) under the sandbox RuntimeClass, so it schedules and
     # pulls where sandboxes do.
+    # Pre-pull: a DaemonSet holding the Function image on every node the sandbox RuntimeClass
+    # schedules onto (its chart-created scheduling, or the platform's label for a preset; a custom
+    # or renamed class needs nodeSelector, which may add keys but not contradict the class's).
+    # On a VM runtime each holder pod is a small VM that occupies one
+    # sandbox slot on its node (EKS Nitro Sandboxes cap sandboxes per node).
     prePull:
       enabled: false
       priorityClassName: ""
@@ -1460,6 +1465,7 @@ cronjobs:
     scheduleExecution:
       enabled: true
       name: schedule-execution
+      description: "Runs scheduled workflows"
       schedule: "*/1 * * * *"
       path: "/api/schedules/execute"
       concurrencyPolicy: Forbid
@@ -1469,6 +1475,7 @@ cronjobs:
     gmailWebhookPoll:
       enabled: true
       name: gmail-webhook-poll
+      description: "Polls Gmail for the Gmail trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/gmail"
       concurrencyPolicy: Forbid
@@ -1478,6 +1485,7 @@ cronjobs:
     outlookWebhookPoll:
       enabled: true
       name: outlook-webhook-poll
+      description: "Polls Outlook for the Outlook trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/outlook"
       concurrencyPolicy: Forbid
@@ -1487,6 +1495,7 @@ cronjobs:
     rssWebhookPoll:
       enabled: true
       name: rss-webhook-poll
+      description: "Polls feeds for the RSS trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/rss"
       concurrencyPolicy: Forbid
@@ -1496,6 +1505,7 @@ cronjobs:
     imapWebhookPoll:
       enabled: true
       name: imap-webhook-poll
+      description: "Polls mailboxes for the IMAP trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/imap"
       concurrencyPolicy: Forbid
@@ -1505,6 +1515,7 @@ cronjobs:
     googleSheetsWebhookPoll:
       enabled: true
       name: google-sheets-webhook-poll
+      description: "Polls Google Sheets for the Sheets trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/google-sheets"
       concurrencyPolicy: Forbid
@@ -1514,6 +1525,7 @@ cronjobs:
     googleDriveWebhookPoll:
       enabled: true
       name: google-drive-webhook-poll
+      description: "Polls Google Drive for the Drive trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/google-drive"
       concurrencyPolicy: Forbid
@@ -1523,6 +1535,7 @@ cronjobs:
     googleCalendarWebhookPoll:
       enabled: true
       name: google-calendar-webhook-poll
+      description: "Polls Google Calendar for the Calendar trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/google-calendar"
       concurrencyPolicy: Forbid
@@ -1532,6 +1545,7 @@ cronjobs:
     hubspotWebhookPoll:
       enabled: true
       name: hubspot-webhook-poll
+      description: "Polls HubSpot for the HubSpot trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/hubspot"
       concurrencyPolicy: Forbid
@@ -1541,6 +1555,7 @@ cronjobs:
     renewSubscriptions:
       enabled: true
       name: renew-subscriptions
+      description: "Renews Microsoft Teams chat subscriptions, which Microsoft Graph expires after about three days"
       schedule: "0 */12 * * *"
       path: "/api/cron/renew-subscriptions"
       concurrencyPolicy: Forbid
@@ -1550,6 +1565,7 @@ cronjobs:
     billingCycleClose:
       enabled: true
       name: billing-cycle-close
+      description: "Billing only: collects final overage and resets per-period usage trackers"
       schedule: "0 */6 * * *"
       path: "/api/cron/billing-cycle-close"
       concurrencyPolicy: Forbid
@@ -1559,6 +1575,7 @@ cronjobs:
     reconcileBillingSeats:
       enabled: true
       name: reconcile-billing-seats
+      description: "Billing only: reconciles subscription seats; safe to disable without billing"
       schedule: "0 * * * *"
       path: "/api/cron/reconcile-billing-seats"
       concurrencyPolicy: Forbid
@@ -1571,6 +1588,7 @@ cronjobs:
     reconcileInboxEntitlement:
       enabled: true
       name: reconcile-inbox-entitlement
+      description: "Releases Sim Mailer inboxes for workspaces whose plan lapsed"
       schedule: "0 3 * * *"
       path: "/api/cron/reconcile-inbox-entitlement"
       concurrencyPolicy: Forbid
@@ -1580,6 +1598,7 @@ cronjobs:
     workspaceEventsPoll:
       enabled: true
       name: workspace-events-poll
+      description: "Fires workspace event triggers"
       schedule: "*/15 * * * *"
       path: "/api/workspace-events/poll"
       concurrencyPolicy: Forbid
@@ -1589,6 +1608,7 @@ cronjobs:
     timePauseResumePoll:
       enabled: true
       name: time-pause-resume-poll
+      description: "Resumes workflows paused on a timer"
       schedule: "*/1 * * * *"
       path: "/api/resume/poll"
       concurrencyPolicy: Forbid
@@ -1598,6 +1618,7 @@ cronjobs:
     connectorSync:
       enabled: true
       name: connector-sync
+      description: "Syncs knowledge base connectors"
       schedule: "*/5 * * * *"
       path: "/api/knowledge/connectors/sync"
       concurrencyPolicy: Forbid
@@ -1607,6 +1628,7 @@ cronjobs:
     connectorMemberSync:
       enabled: true
       name: connector-member-sync
+      description: "Syncs per-member content and access for indexed connectors"
       schedule: "*/5 * * * *"
       path: "/api/knowledge/connectors/member-sync"
       concurrencyPolicy: Forbid
@@ -1616,6 +1638,7 @@ cronjobs:
     connectorDirectorySync:
       enabled: true
       name: connector-directory-sync
+      description: "Refreshes stored groups for indexed administrator-mode connectors"
       schedule: "*/5 * * * *"
       path: "/api/knowledge/connectors/directory-sync"
       concurrencyPolicy: Forbid
@@ -1625,6 +1648,7 @@ cronjobs:
     runDataDrains:
       enabled: true
       name: run-data-drains
+      description: "Runs the enterprise data drains that are due"
       # Must tick at least every 15 minutes for the "Every 15 minutes" drain cadence;
       # a slower schedule makes those drains run at the slower rate.
       schedule: "*/15 * * * *"
@@ -1636,6 +1660,7 @@ cronjobs:
     peopleDirectorySync:
       enabled: true
       name: people-directory-sync
+      description: "Refreshes connected People directories and delivers pending SCIM changes"
       schedule: "*/5 * * * *"
       path: "/api/cron/people-directory-sync"
       requestTimeoutSeconds: 300
@@ -1650,6 +1675,7 @@ cronjobs:
     scimReconcile:
       enabled: true
       name: scim-reconcile
+      description: "Re-applies SCIM directory group mappings"
       schedule: "17 * * * *"
       path: "/api/cron/scim-reconcile"
       concurrencyPolicy: Forbid
@@ -1660,6 +1686,7 @@ cronjobs:
     cleanupTableRowTtl:
       enabled: true
       name: cleanup-table-row-ttl
+      description: "Deletes table rows whose TTL column has expired"
       schedule: "*/15 * * * *"
       path: "/api/cron/cleanup-table-row-ttl"
       concurrencyPolicy: Forbid
@@ -1671,6 +1698,7 @@ cronjobs:
     cleanupOAuthTokens:
       enabled: true
       name: cleanup-oauth-tokens
+      description: "Deletes OAuth access and refresh tokens after their retention tail"
       schedule: "0 * * * *"
       path: "/api/cron/cleanup-oauth-tokens"
       concurrencyPolicy: Forbid
@@ -1682,6 +1710,7 @@ cronjobs:
     cleanupCredentialGroupLinks:
       enabled: true
       name: cleanup-credential-group-links
+      description: "Deletes Credential Group connection-request logs and expired connect links"
       schedule: "20 * * * *"
       path: "/api/cron/cleanup-credential-group-links"
       concurrencyPolicy: Forbid
@@ -1693,6 +1722,7 @@ cronjobs:
     cleanupActivityHistory:
       enabled: true
       name: cleanup-activity-history
+      description: "Deletes organization activity history past its 400-day retention"
       schedule: "45 4 * * *"
       path: "/api/cron/cleanup-activity-history"
       concurrencyPolicy: Forbid
@@ -1703,6 +1733,7 @@ cronjobs:
     cleanupSourceStaging:
       enabled: true
       name: cleanup-source-staging
+      description: "Deletes files staged for a workspace source apply a day after last use"
       schedule: "30 * * * *"
       path: "/api/cron/cleanup-source-staging"
       concurrencyPolicy: Forbid
@@ -1715,6 +1746,7 @@ cronjobs:
     cleanupSandboxImages:
       enabled: true
       name: cleanup-sandbox-images
+      description: "Deletes unused prebuilt sandbox images past their retention window"
       schedule: "30 4 * * *"
       path: "/api/cron/cleanup-sandbox-images"
       concurrencyPolicy: Forbid
@@ -1729,6 +1761,7 @@ cronjobs:
     cleanupSessionSandboxes:
       enabled: true
       name: cleanup-session-sandboxes
+      description: "Stops idle chat workbenches and removes finished Kubernetes sandbox pods"
       schedule: "*/5 * * * *"
       path: "/api/cron/cleanup-session-sandboxes"
       concurrencyPolicy: Forbid
@@ -1741,6 +1774,7 @@ cronjobs:
     outboxProcess:
       enabled: true
       name: outbox-process
+      description: "Retries transactional-outbox side effects for billing, membership, and deployments"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/outbox/process"
       requestTimeoutSeconds: 810
@@ -1752,6 +1786,7 @@ cronjobs:
     workspaceFileSearchDispatch:
       enabled: true
       name: workspace-file-search-dispatch
+      description: "Dispatches indexing work for workspace file search"
       schedule: "*/1 * * * *"
       path: "/api/cron/workspace-file-search-dispatch"
       concurrencyPolicy: Forbid
@@ -1763,6 +1798,7 @@ cronjobs:
     knowledgeProjection:
       enabled: true
       name: knowledge-projection
+      description: "Brings knowledge base search up to date with document, permission, and chunk changes"
       schedule: "*/1 * * * *"
       path: "/api/cron/knowledge-projection"
       concurrencyPolicy: Forbid
@@ -1774,6 +1810,7 @@ cronjobs:
     activityRollup:
       enabled: true
       name: activity-rollup
+      description: "Maintains the hourly workflow activity rollup; idle unless ACTIVITY_ROLLUP_MAINTENANCE is on"
       schedule: "*/2 * * * *"
       path: "/api/cron/activity-rollup"
       concurrencyPolicy: Forbid
@@ -1784,6 +1821,7 @@ cronjobs:
     foldTableRowChanges:
       enabled: true
       name: fold-table-row-changes
+      description: "Folds the table row-change log into each table's row count and version"
       schedule: "*/1 * * * *"
       path: "/api/cron/fold-table-row-changes"
       concurrencyPolicy: Forbid
@@ -1796,6 +1834,7 @@ cronjobs:
     cleanupStaleExecutions:
       enabled: true
       name: cleanup-stale-executions
+      description: "Fails runs whose worker died without finishing, and prunes old run bookkeeping"
       schedule: "*/30 * * * *"
       path: "/api/cron/cleanup-stale-executions"
       concurrencyPolicy: Forbid
@@ -1807,6 +1846,7 @@ cronjobs:
     idempotencyCleanup:
       enabled: true
       name: idempotency-cleanup
+      description: "Deletes deduplication records older than seven days"
       schedule: "0 5 * * *"
       path: "/api/webhooks/cleanup/idempotency"
       requestTimeoutSeconds: 300
@@ -2314,17 +2354,22 @@ certManager:
   # This is the issuer that applications should reference for obtaining certificates
   caIssuer:
     name: "sim-ca-issuer"
-# Helm test hook (helm test) connectivity probes.
-# Renders a Pod with helm.sh/hook=test that checks the app and realtime
-# Services are reachable from inside the cluster. Run with: helm test <release>
+# helm test hooks: a connectivity probe and the authenticated self-check. Run: helm test <release> --logs
 tests:
   enabled: true
   image:
-    repository: busybox
-    tag: "1.36"
+    repository: curlimages/curl
+    tag: "8.5.0"
     pullPolicy: IfNotPresent
     pullSecrets: []
   timeoutSeconds: 5
+  # Calls /api/cron/self-check with CRON_SECRET (see "Test the install" in README.md). Skips, passing, without CRON_SECRET or on an app image without the endpoint.
+  selfCheck:
+    enabled: true
+    # Above the app's 270s sandbox budget: the check starts two sandbox pods, and a cold start on a
+    # microVM runtime (a new node, the image pull, the VM load) takes about two minutes. Run helm
+    # test with --timeout 10m, which covers this plus the 60s connection retry.
+    timeoutSeconds: 330
   resources:
     limits:
       cpu: 100m

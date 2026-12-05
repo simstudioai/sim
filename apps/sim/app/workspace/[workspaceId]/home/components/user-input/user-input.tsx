@@ -351,8 +351,8 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
    * paste / draft restore flows.
    *
    * Deliberately does NOT run `mentionifyIntegrations` here: `defaultValue` is
-   * seeded from `LandingPromptStorage`, whose producers include the free-form
-   * landing prompt panel as well as curated CTAs. Curated producers opt their
+   * seeded from `LandingPromptStorage`, whose producers may store free-form
+   * prose as well as curated prompts. Curated producers opt their
    * bare names in at the store seam (`storeCuratedPrompt`), so prose seeded here
    * is never bare-chipped (the scunthorpe constraint).
    * An empty seed must not erase a queued message loaded for editing.

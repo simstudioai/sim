@@ -312,7 +312,7 @@ function indexPage() {
     'AI Models Directory',
     `Compare ${total} AI models across ${providerCount} providers: API pricing per 1M tokens, context windows, and capabilities. Use any of them in Sim's AI agents.`,
     [
-      `Every model you can select in a Sim [Agent block](${AGENT_BLOCK}), with its API price per 1M tokens, context window, and capabilities. This reference is generated from the same catalog as the model picker. Prices were last updated ${updated}.`,
+      `Every model in the catalog behind the Sim [Agent block](${AGENT_BLOCK}) model picker, with its API price per 1M tokens, context window, and capabilities. Current models are selectable; retired models stay listed for reference and are marked on their pages. Prices were last updated ${updated}.`,
       [
         '- [LLM API pricing](/models/pricing): prices for every current model, and how a call is billed.',
         '- [LLM context window comparison](/models/context-windows): context windows and max output, largest first.',

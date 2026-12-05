@@ -123,6 +123,10 @@ describe('sandbox pod isolation', () => {
     expect(build().spec?.shareProcessNamespace).toBe(true)
   })
 
+  it('asks Karpenter not to consolidate its node away while it runs', () => {
+    expect(build().metadata?.annotations?.['karpenter.sh/do-not-disrupt']).toBe('true')
+  })
+
   it('never restarts and is ended by Kubernetes at the 24-hour cap', () => {
     const spec = build().spec
     expect(spec?.restartPolicy).toBe('Never')

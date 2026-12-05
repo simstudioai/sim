@@ -5,9 +5,9 @@ description: Deployment configuration, feature prerequisites, and limits
 
 import { Callout } from '@/components/ui/callout'
 
-Configure variables in the env files or secret strategy for your deployment. Restart source processes or recreate containers/pods after changes; a running process does not reread credentials.
+Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL` and `BETTER_AUTH_URL`, and Helm derives the database URL, `BETTER_AUTH_URL`, and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation.
 
-Production Compose derives `DATABASE_URL` and `BETTER_AUTH_URL` on its service definitions, overriding values in `.env`. Use `POSTGRES_*` and `NEXT_PUBLIC_APP_URL` there. Helm constructs the database URL from its database values. See [Docker](/platform/self-hosting/docker) and [Kubernetes secret strategies](/platform/self-hosting/kubernetes#secret-stores).
+Trigger.dev is a hosted-only job backend; leave the `TRIGGER_*` variables unset.
 
 ## Required
 
@@ -19,29 +19,29 @@ Production Compose derives `DATABASE_URL` and `BETTER_AUTH_URL` on its service d
 | `ENCRYPTION_KEY` | Encryption key, exactly 64 hex characters (32 bytes): `openssl rand -hex 32`. A key in any other format leaves [account token sealing](/platform/self-hosting/security#account-token-sealing) off |
 | `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters: `openssl rand -hex 32` |
 | `NEXT_PUBLIC_APP_URL` | Public app URL |
-| `REDIS_URL` | Redis connection string (`redis://` or `rediss://`), shared by the app and realtime services. The app refuses to start without it; there is no PostgreSQL or in-memory fallback. See [Redis](/platform/self-hosting/redis) |
+| `REDIS_URL` | `redis://` or `rediss://` URL, the same for the app and realtime. [Required](/platform/self-hosting/redis) |
 
-`openssl rand -hex 32` prints 64 hex characters. Encryption keys require that format. The app skips its env schema validation; individual consumers can reject invalid values when first used. Realtime validates `BETTER_AUTH_SECRET` and `INTERNAL_API_SECRET` at boot and rejects values shorter than 32 characters.
-
-<Callout type="error">
-  Retain `ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` across upgrades and restores. There is no supported in-place key rotation procedure; losing a key makes values encrypted with it unreadable — workspace and personal environment variables, stored provider API keys, MCP OAuth credentials, connected-account OAuth tokens, and deployment/chat secrets in the first case, user-generated Sim API keys in the second. Back them up separately from the database.
-</Callout>
+The app does not validate its environment at startup; a malformed value fails where it is first used. Realtime rejects a `BETTER_AUTH_SECRET` or `INTERNAL_API_SECRET` shorter than 32 characters at boot. Keep the encryption keys for the life of the database; see [Secrets](/platform/self-hosting/security#secrets).
 
 ## Feature prerequisites and coordination [#strongly-recommended]
 
 | Variable | Description |
 |----------|-------------|
 | `API_ENCRYPTION_KEY` | Encrypts stored Sim API-key material; use exactly 64 hex characters (`openssl rand -hex 32`). When unset, legacy API keys can be stored in plain text; the key getter logs a warning when called |
-| `CRON_SECRET` | Bearer token for the background job endpoints: `openssl rand -hex 32`. **Required whenever background jobs are enabled** — the Helm chart's default, and the chart will not render without it, unless it comes from `app.secrets.existingSecret` or External Secrets. See [Background jobs](/platform/self-hosting/background-jobs) |
+| `CRON_SECRET` | Bearer token the scheduler sends to the job endpoints: `openssl rand -hex 32`. Required for [background jobs](/platform/self-hosting/background-jobs) |
 | `REDIS_TLS_SERVERNAME` | TLS SNI override. Required when `REDIS_URL` uses `rediss://` with a bare IP, or the app refuses to start |
 | `NEXT_PUBLIC_SOCKET_URL` | Public WebSocket URL. Proxied deployments default to the page origin; a localhost page uses port 3002. Set it for a separate realtime host. |
 | `TRUSTED_ORIGINS` | Comma-separated additional origins to trust for auth (apex + `www`, alias domains) |
 | `AUTH_TRUSTED_PROXIES` | Comma-separated reverse-proxy IPs/CIDRs so the client IP cannot be forged through `X-Forwarded-For` |
-| `INTERNAL_API_BASE_URL` | Internal URL for server-side self-calls, e.g. `http://sim-app.simstudio.svc.cluster.local:3000`. Defaults to the public base URL. The Trigger.dev worker ignores it and uses the public app URL. |
+| `INTERNAL_API_BASE_URL` | Internal URL for server-side self-calls, e.g. `http://sim-app.simstudio.svc.cluster.local:3000`. Defaults to the public base URL |
+| `SOCKET_SERVER_URL` | Internal URL the app uses to reach realtime. Compose sets `http://realtime:3002` and Helm sets the realtime Service |
+| `INTERNAL_JWT_SECRET` | Separate signing key for the app's internal tokens, at least 32 characters. Falls back to `INTERNAL_API_SECRET` |
+| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARN`, or `ERROR`. Production defaults to `ERROR`; `sim-setup` writes `INFO` |
 | `SIM_MCP_URL` | Public URL of the [Sim MCP server](/mcp/overview) when you serve it on its own host, e.g. `https://mcp.example.com/mcp`. Point that host at the app; Sim serves only the MCP endpoint and its OAuth metadata there, and stops serving `/api/mcp` on the app host so clients use one URL. Optional — defaults to `<NEXT_PUBLIC_APP_URL>/api/mcp` |
 | `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` | Set to `true` so Sim identifies itself to MCP OAuth servers that support it with a client ID metadata document, instead of registering a new client at each server. The server reads `<NEXT_PUBLIC_APP_URL>/api/mcp/oauth/client-metadata`, so turn it on only when that HTTPS URL is reachable from the internet. Off by default on self-hosted deployments, and has no effect while the app URL is not HTTPS. See [MCP client registration](/agents/mcp#oauth-client-registration) |
 | `ENCRYPT_ACCOUNT_TOKENS` | Set to `false` to stop sealing connected-account OAuth tokens on write and during `migrate`. Sealing is on by default with a 64-hex `ENCRYPTION_KEY`; see [Account token sealing](/platform/self-hosting/security#account-token-sealing) |
 | `DATABASE_REPLICA_URL` | Read-replica connection string for log listing, audit logs, and dashboard aggregations. Falls back to the primary when unset |
+| `DATABASE_URL_<ROLE>` | Separate connection string, and connection pool, for one workload: `CLEANUP`, `EXEC`, `SEARCH`, `BILLING`, or `AUTH` inside the app, and `REALTIME` for the realtime server. Each falls back to `DATABASE_URL`. See [Connections](/platform/self-hosting/scaling#connections) |
 
 ## AI providers
 
@@ -64,9 +64,7 @@ Production Compose derives `DATABASE_URL` and `BETTER_AUTH_URL` on its service d
 
 Knowledge bases use an embedding model independent of the chat model. See [Knowledge bases](#knowledge-bases) for supported providers, local Ollama, and vector widths.
 
-For provider-key rotation, configure `_1`, `_2`, and `_3` keys, such as `OPENAI_API_KEY_1` and `OPENAI_API_KEY_2`. OpenAI, Anthropic, Gemini, xAI, Kimi, Z.ai, Cohere, and Fireworks support numbered keys.
-
-For Ollama on the Docker host, use `OLLAMA_URL=http://host.docker.internal:11434` and ensure its server is reachable from the container.
+For provider-key rotation, configure `_1`, `_2`, and `_3` keys, such as `OPENAI_API_KEY_1` and `OPENAI_API_KEY_2`. OpenAI, Anthropic, Gemini, xAI, Kimi, Z.ai, Cohere, and Fireworks support numbered keys. For Ollama, see [Local models](/platform/self-hosting/local-models).
 
 <Callout type="warn">
   **Agent tool-call depth.** An Agent block keeps calling tools until the model answers, with no round-trip limit by default. With billing disabled there is also no execution timeout unless `EXECUTION_TIMEOUT_FREE` (sync) or `EXECUTION_TIMEOUT_ASYNC_FREE` (async) is set, so a looping agent keeps making paid model calls. Set `MAX_TOOL_ITERATIONS` (for example `MAX_TOOL_ITERATIONS=50`) to cap the model round trips per block, or set those timeouts to bound the whole run.
@@ -115,12 +113,7 @@ For Ollama on the Docker host, use `OLLAMA_URL=http://host.docker.internal:11434
 
 ### Self-hosted OpenAI-compatible endpoints
 
-| Variable | Description |
-|----------|-------------|
-| `VLLM_BASE_URL` | OpenAI-compatible vLLM or LM Studio URL. Both the server root (`http://localhost:8000`) and versioned API URL (`http://localhost:8000/v1`) are accepted |
-| `VLLM_API_KEY` | Optional bearer token for the vLLM or LM Studio endpoint |
-| `LITELLM_BASE_URL` | LiteLLM proxy base URL |
-| `LITELLM_API_KEY` | Optional bearer token for LiteLLM |
+`VLLM_BASE_URL` and `VLLM_API_KEY` connect vLLM or LM Studio; `LITELLM_BASE_URL` and `LITELLM_API_KEY` connect a LiteLLM proxy. See [Local models](/platform/self-hosting/local-models).
 
 ## Knowledge bases
 
@@ -146,13 +139,7 @@ For hosted models, Sim checks catalog-supported widths and falls back to the mod
 | `1536` | `text-embedding-3-small`, `text-embedding-3-large`, `gemini-embedding-001` |
 | `3072` | `text-embedding-3-large`, `gemini-embedding-001` |
 
-For Compose or a source checkout, run `npx sim-setup add knowledge-embeddings` to choose OpenAI, Azure OpenAI, OpenRouter, Gemini, or Ollama and write its configuration. The three OpenAI-family transports share model/width choices. `npx sim-setup config` reports the family selected by `KB_EMBEDDING_MODEL`. For Helm, set the variables through chart values or your secret strategy. Run Ollama yourself; the setup command configures a connection, not an Ollama installation.
-
-The Embeddings block reads the same `OLLAMA_URL`. It lists the models on that server that report an
-embedding capability, with the width each one emits where Ollama reports it, so a workflow can embed
-locally without an API key. Ollama only began reporting capabilities in 0.5 — against an older
-server nothing can be filtered, so the list includes chat models and labels none of them with a
-width. Check what you pick there, or upgrade Ollama.
+On Compose, `npx sim-setup add knowledge-embeddings` chooses a provider and writes its configuration. The Embeddings block lists the embedding models on `OLLAMA_URL`; servers older than Ollama 0.5 report no capabilities, so their list also includes chat models.
 
 ## Login providers
 
@@ -188,7 +175,7 @@ Who may sign up and sign in — the allowlists, blocklists, `REGISTRATION_MODE`,
 | `E2B_FUNCTION_TEMPLATE_ID` | Immutable `<template>:<build-id>` ref for the Function base image. Required for E2B; a mutable tag is refused |
 | `E2B_FUNCTION_TEMPLATE_GENERATION` | Monotonic release generation printed by the same build. Required for E2B |
 | `DAYTONA_FUNCTION_SNAPSHOT_ID` | Immutable snapshot **ID** (not a name) for the Function base image. Required for Daytona |
-| `SANDBOX_K8S_NAMESPACE` | Namespace for sandbox pods when `SANDBOX_PROVIDER=kubernetes` (default `sim-sandboxes`). The Helm chart sets this and the other `SANDBOX_K8S_*` variables from `sandbox.kubernetes.*`. The provider runs only in the app, so leave `TRIGGER_DEV_ENABLED` unset: with it set, the provider is reported misconfigured and sandbox features stay off |
+| `SANDBOX_K8S_NAMESPACE` | Namespace for sandbox pods when `SANDBOX_PROVIDER=kubernetes` (default `sim-sandboxes`). The Helm chart sets this and the other `SANDBOX_K8S_*` variables from `sandbox.kubernetes.*`. |
 | `SANDBOX_K8S_RUNTIME_CLASS` | RuntimeClass for sandbox pods, e.g. `isolated-sandbox` (EKS), `gvisor` (GKE), `kata-vm-isolation` (AKS). Required unless `SANDBOX_K8S_ALLOW_UNISOLATED=true`; a RuntimeClass whose handler is `runc`, `crun`, or empty is refused |
 | `SANDBOX_K8S_ALLOW_UNISOLATED` | `true` runs sandboxes on the node's shared kernel. Only for fully trusted workflow authors |
 | `SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS` | Comma-separated RuntimeClass handlers to accept as isolating, for a VM or user-space-kernel runtime Sim does not recognise. The Helm chart sets it to `sandbox.kubernetes.runtimeClass.handler`, or to the handler of a RuntimeClass it creates |
@@ -200,6 +187,7 @@ Who may sign up and sign in — the allowlists, blocklists, `REGISTRATION_MODE`,
 | `SANDBOX_K8S_NODE_SELECTOR` / `SANDBOX_K8S_TOLERATIONS` | JSON node selector object and tolerations array for sandbox pods |
 | `E2B_PI_TEMPLATE_ID` / `DAYTONA_PI_SNAPSHOT_ID` | The image Pi runs on. Separate from the Function base — configuring the provider and Function image alone leaves Pi failing closed |
 | `SANDBOXES_ENABLED` | Enable custom sandbox entitlement through deployment configuration where supported; see the [enterprise guide](/platform/enterprise/self-hosted) for billing-mode requirements. Not sufficient on its own — a provider key **and** an immutable Function base must also be configured. The Function block's Sandbox selector appears once the server confirms both |
+| `IVM_POOL_SIZE` | Isolated-vm worker processes in the app container (default `4`) |
 | `IVM_MAX_EXECUTIONS_PER_WORKER` | Executions before an isolated-vm worker is recycled |
 | `IVM_MAX_BROKERS_PER_EXECUTION` | Host-call brokers per execution |
 | `IVM_MAX_BROKER_ARGS_JSON_CHARS` | Max argument payload size |
@@ -262,17 +250,12 @@ Configure at least one. Every configured provider stays active and is tried in o
 | `API_MAX_JSON_BODY_BYTES` | 50 MiB | Configured JSON body cap; contract-validated routes clamp it to 10 MiB, or a lower route cap |
 | `CHAT_MAX_REQUEST_BYTES` | 220 MiB | Configured body cap on the public deployed-chat endpoint; the Next.js proxy buffer also applies |
 | `WEBHOOK_MAX_REQUEST_BYTES` | 10 MiB | Max body on public webhook receiver endpoints |
-| `WORKFLOW_EXECUTION_CONCURRENCY_LIMIT` | `75` | Trigger.dev workflow task concurrency |
-| `WEBHOOK_EXECUTION_CONCURRENCY_LIMIT` | `75` | Trigger.dev webhook task concurrency |
-| `SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` | `30` | Deployment-wide active scheduled executions in the default database-backed mode; Trigger.dev uses a separate task queue |
-| `RESUME_EXECUTION_CONCURRENCY_LIMIT` | `50` | Trigger.dev resume task concurrency |
+| `SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` | `30` | Scheduled executions in flight across the deployment. Adding replicas does not raise it |
 | `EGRESS_ALLOWED_HOSTS` | unset | Comma-separated hostnames outbound requests may reach on a private network. Leading wildcard allowed, e.g. `host.docker.internal,*.svc.cluster.local`. Not honored for URLs harvested from content or a third-party response, nor for an HTTP block's `proxyUrl` |
 | `EGRESS_ALLOWED_IP_RANGES` | unset | Comma-separated CIDRs or IPs outbound requests may reach on a private network, e.g. `10.0.0.0/8`. Same exclusions |
 | `DOMAIN_VERIFICATION_NAMESERVERS` | `1.1.1.1,8.8.8.8` | Comma-separated nameserver IPs that SSO domain verification sends its TXT lookup to. Set it when the network only allows DNS to an internal resolver. Entries that are not IP addresses are ignored |
 
-A malformed entry in either allowlist stops the app at startup with a message naming the setting. See [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary) for the accepted syntax and for what the allowlist does and does not reach.
-
-Most `/api` routes also pass through Next.js Proxy, which buffers only the first 10 MiB with the current app configuration. Raising these variables or an external proxy limit does not raise that buffer. See [Request size limits](/platform/self-hosting/networking#request-size-limits) for the layers to configure.
+A malformed allowlist entry stops the app at startup; see [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary) for the syntax. Body caps interact with the Next.js proxy buffer and your reverse proxy; see [Request size limits](/platform/self-hosting/networking#request-size-limits).
 
 ## Outbound request limits
 
@@ -303,28 +286,9 @@ Retention cleanup is separately opt-in through `DATA_RETENTION_ENABLED` or the e
 
 Without billing, accounts resolve to the free tier for these counters. Each explicit free-tier variable enables only its corresponding limit.
 
-Current stock Compose and Helm configuration do not preset these free-tier caps. Charts before 1.5.0 did; inherited values can still reach upgraded pods.
-
 ### Remove an inherited limit [#removing-a-limit-you-already-inherited]
 
-If a limit remains after upgrading, inspect the pod's configuration for inherited values, such as `FREE_TABLES_LIMIT` or `FREE_TABLE_ROWS_LIMIT` from a chart older than 1.5.0 or your own values file. On Helm, remove the key by overriding it with `null`:
-
-```yaml
-app:
-  envDefaults:
-    FREE_TABLES_LIMIT: null
-    FREE_TABLE_ROWS_LIMIT: null
-```
-
-Setting the variable to an empty string does **not** remove it: the chart reads an empty value as "not specified", so the inherited value still applies.
-
-Null the variable in every layer that sets it. If it appears in both `app.env` and `app.envDefaults`, nulling only the `app.env` entry lets the `envDefaults` value apply again and the limit stays in force. With External Secrets, also drop the key from `externalSecrets.remoteRefs.app`, which keeps syncing it independently. Confirm what the pod will actually receive before rolling out:
-
-```bash
-helm template sim oci://ghcr.io/simstudioai/charts/sim --version <chart-version> -f values.yaml | grep -A1 FREE_TABLE   # expect no output
-```
-
-`null` deletion has no effect under `helm upgrade --reuse-values` — pass your full values with `-f`, or use `--reset-then-reuse-values` (Helm 3.14+). If you deploy with Argo CD, put the `null` in `valueFiles` or the `values` string rather than `valuesObject`, which strips nulls. On Docker Compose, delete the line from your `.env` file.
+Stock Compose and Helm set none of these caps. A limit that persists after an upgrade comes from your own values or an old chart default. On Compose, delete the line from `.env`. On Helm, set the key to `null` (an empty string does not remove it) in every layer that sets it, and drop it from `externalSecrets.remoteRefs.app`; the chart's [Removing an inherited env key](https://github.com/simstudioai/sim/blob/main/helm/sim/README.md#removing-an-inherited-env-key) notes cover `--reuse-values` and Argo CD.
 
 ## Observability
 
@@ -340,38 +304,6 @@ helm template sim oci://ghcr.io/simstudioai/charts/sim --version <chart-version>
 | `GRAFANA_OTLP_ENDPOINT` / `GRAFANA_OTLP_HEADERS` / `GRAFANA_DEPLOYMENT_ENVIRONMENT` | Grafana Cloud OTLP export |
 
 See [Observability](/platform/self-hosting/observability).
-
-## Example .env
-
-```text
-# App/source-checkout example: replace placeholders before use.
-# Production Compose derives its DSN from POSTGRES_* instead.
-DATABASE_URL=postgresql://<user>:<password>@<host>:5432/simstudio?sslmode=require
-NEXT_PUBLIC_APP_URL=https://sim.yourdomain.com
-BETTER_AUTH_URL=https://sim.yourdomain.com
-
-# Secrets — generate each with `openssl rand -hex 32`
-BETTER_AUTH_SECRET=<openssl rand -hex 32>
-ENCRYPTION_KEY=<openssl rand -hex 32>
-INTERNAL_API_SECRET=<openssl rand -hex 32>
-API_ENCRYPTION_KEY=<openssl rand -hex 32>
-CRON_SECRET=<openssl rand -hex 32>
-
-# Redis (required)
-REDIS_URL=redis://redis:6379
-
-# Models — OPENAI_API_KEY also powers knowledge base embeddings
-OPENAI_API_KEY=sk-...
-
-# Email
-RESEND_API_KEY=re_...
-FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
-
-# Access control
-ALLOWED_LOGIN_DOMAINS=yourdomain.com
-```
-
-This is an app/source-checkout example, not a replacement for the [Compose setup](/platform/self-hosting/docker#production-setup) or [Helm values](/platform/self-hosting/kubernetes). See `apps/sim/.env.example` for additional options.
 
 ## Related docs
 

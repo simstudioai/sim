@@ -37,7 +37,9 @@ name: sandbox
 #   e2e-app       The real app image installed by the chart, executing Function
 #                 blocks through the public API
 #                 (apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts), with the
-#                 chart's admission policy active.
+#                 chart's admission policy active; then `helm test`, whose
+#                 self-check must pass, and must fail once the sandbox network
+#                 boundary is opened.
 #   app-image     The app and migrations images, built as ci.yml builds them (runner
 #                 class, image action, layer cache budget) on their own cache key.
 #                 PR CI otherwise never builds the app image, so a dependency that
@@ -71,6 +73,11 @@ on:
       - 'apps/sim/app/api/cron/cleanup-session-sandboxes/**'
       - 'apps/sim/scripts/test-sandbox-kubernetes-e2e.ts'
       - 'apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts'
+      # The self-check e2e-app runs through `helm test`, and its test pods.
+      - 'apps/sim/lib/self-check/**'
+      - 'apps/sim/lib/api/contracts/self-check.ts'
+      - 'apps/sim/app/api/cron/self-check/**'
+      - 'helm/sim/templates/tests/**'
       # The sandbox images' recipes, content-addressed tags, and verification.
       - 'apps/sim/scripts/generate-sandbox-dockerfiles.ts'
       - 'apps/sim/scripts/function-sandbox-packages.ts'
@@ -207,9 +214,17 @@ jobs:
               - '.github/actions/setup/**'
               - '.github/workflows/sandbox.yml'
             e2e_app:
+              - 'apps/sim/lib/execution/remote-sandbox/*.ts'
+              - '!apps/sim/lib/execution/remote-sandbox/e2b*.ts'
+              - '!apps/sim/lib/execution/remote-sandbox/daytona*.ts'
+              - '!apps/sim/lib/execution/remote-sandbox/conformance*.ts'
               - 'apps/sim/lib/execution/remote-sandbox/kubernetes/**'
               - 'apps/sim/lib/execution/remote-sandbox/agent/**'
               - 'apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts'
+              - 'apps/sim/lib/self-check/**'
+              - 'apps/sim/lib/api/contracts/self-check.ts'
+              - 'apps/sim/app/api/cron/self-check/**'
+              - 'helm/sim/templates/tests/**'
               - 'apps/sandbox-agent/**'
               - 'packages/sandbox-agent-protocol/**'
               - 'helm/sim/templates/sandbox-kubernetes.yaml'
@@ -218,6 +233,8 @@ jobs:
               - 'helm/sim/templates/deployment-app.yaml'
               - 'helm/sim/templates/serviceaccount.yaml'
               - 'helm/sim/templates/_helpers.tpl'
+              - 'helm/sim/values.yaml'
+              - 'helm/sim/values.schema.json'
               - 'helm/sim/ci/default-values.yaml'
               - '.github/sandbox-kubernetes-e2e/**'
               - '.github/actions/image/**'
@@ -1033,7 +1050,7 @@ jobs:
       (needs.image.result == 'success' || needs.image.result == 'skipped')
     # GitHub-hosted: nested gVisor needs a plain VM, not a microVM runner.
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
@@ -1140,6 +1157,91 @@ jobs:
           SANDBOX_K8S_NAMESPACE: ${{ env.SANDBOX_NAMESPACE }}
           SANDBOX_K8S_RUNTIME_CLASS: gvisor
         run: SANDBOX_K8S_APP_E2E_CRON_SECRET="$E2E_CRON_SECRET" bun run scripts/test-sandbox-kubernetes-app-e2e.ts
+
+      # What an operator runs after installing: the chart's test pods, including
+      # the authenticated self-check with its sandbox confinement checks. The app
+      # image is this checkout's, so the endpoint exists: the self-check must
+      # pass, not skip as it would on an older image.
+      - name: Run helm test
+        run: |
+          set -euo pipefail
+          helm test sim --namespace "$RELEASE_NAMESPACE" --logs --timeout 10m \
+            | tee "$RUNNER_TEMP/helm-test.log"
+          if ! grep -q '^OK: self-check passed$' "$RUNNER_TEMP/helm-test.log"; then
+            echo "::error::helm test passed without the self-check passing (it skipped)"
+            exit 1
+          fi
+
+      # The self-check's sandbox passes mean something only if it fails once the
+      # boundary is open. Opens it the way a misconfigured cluster would: sandbox
+      # pods may send and receive anything, and the app pod accepts the sandbox
+      # namespace. Both lateral reach (the app pod) and a sibling sandbox's agent
+      # must then fail.
+      - name: Self-check fails with the sandbox network boundary open
+        run: |
+          set -euo pipefail
+          trap 'kubectl delete networkpolicy self-check-open-sandboxes --namespace "$SANDBOX_NAMESPACE" --ignore-not-found
+            kubectl delete networkpolicy self-check-open-app --namespace "$RELEASE_NAMESPACE" --ignore-not-found' EXIT
+          kubectl apply -f - <<EOF
+          apiVersion: networking.k8s.io/v1
+          kind: NetworkPolicy
+          metadata:
+            name: self-check-open-sandboxes
+            namespace: ${SANDBOX_NAMESPACE}
+          spec:
+            podSelector: {}
+            policyTypes: [Ingress, Egress]
+            ingress: [{}]
+            egress: [{}]
+          ---
+          apiVersion: networking.k8s.io/v1
+          kind: NetworkPolicy
+          metadata:
+            name: self-check-open-app
+            namespace: ${RELEASE_NAMESPACE}
+          spec:
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: sim
+                app.kubernetes.io/instance: sim
+                app.kubernetes.io/component: app
+            policyTypes: [Ingress]
+            ingress:
+              - from:
+                  - namespaceSelector:
+                      matchLabels:
+                        kubernetes.io/metadata.name: ${SANDBOX_NAMESPACE}
+          EOF
+          report="$RUNNER_TEMP/self-check-open-boundary.json"
+          # The policy controller applies policies asynchronously, so each
+          # attempt waits for it. Bounded to about 12 minutes in all, inside
+          # the job's timeout.
+          for attempt in $(seq 1 4); do
+            sleep 10
+            status="$(curl -sS --max-time 170 -o "$report" -w '%{http_code}' \
+              -H "Authorization: Bearer ${E2E_CRON_SECRET}" \
+              'http://localhost:3000/api/cron/self-check?sandbox=1&realtime=0')" || status=000
+            echo "Attempt ${attempt}: HTTP ${status}"
+            if [ "$status" = 000 ]; then
+              if ! curl -fsS --max-time 5 http://localhost:3000/api/health > /dev/null; then
+                cat "$RUNNER_TEMP/port-forward.log" || true
+                echo "::error::The port-forward to the app is down, so the self-check could not be called"
+                exit 1
+              fi
+              continue
+            fi
+            jq . "$report" || cat "$report"
+            if [ "$status" = 503 ] && jq -e '
+              .ok == false and
+              ([.checks[] | select(.name == "sandbox.lateral") | .status] == ["fail"]) and
+              ([.checks[] | select(.name == "sandbox.neighbor") | .status] == ["fail"])
+            ' "$report" > /dev/null; then
+              echo "The self-check failed lateral and sibling-sandbox reach with the boundary open."
+              exit 0
+            fi
+          done
+          echo "::error::The self-check still passed sandbox.lateral or sandbox.neighbor with the sandbox network boundary open"
+          exit 1
 
       - name: Collect diagnostics
         if: failure()

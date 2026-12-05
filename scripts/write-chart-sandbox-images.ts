@@ -15,12 +15,9 @@
  *
  * Imports only node builtins and logs with console, so it runs on a CI job with no install.
  *
- * The release tag is fetched when the checkout lacks it (publish jobs check out shallow). On
- * the release commit itself the tag may not exist yet, since publishing does not wait for the
- * job that cuts it, so HEAD is read when its subject names the release (`v1.2.3: ...`, the rule
- * helm.yml resolves the version by). A release that predates the list gets a notice and
- * no file, so its chart behaves like a checkout: pre-pull needs an explicit
- * function image.
+ * Which revision a release reads, and how a missing tag is fetched, is
+ * `release-image-list.ts`'s. A release that predates the list gets a notice and no file, so its
+ * chart behaves like a checkout: pre-pull needs an explicit function image.
  *
  * @example
  * ```
@@ -31,14 +28,11 @@ import { spawnSync } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { IMAGE_LIST_PATH, RELEASE_TAG, readReleaseImageList } from './release-image-list'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CHART_DIR = resolve(ROOT, 'helm/sim')
 const OUTPUT_PATH = resolve(CHART_DIR, 'files/sandbox-images.json')
-const IMAGE_LIST_PATH = 'apps/sim/lib/execution/remote-sandbox/kubernetes/images.generated.json'
-
-/** A release tag as this repository cuts them: `v1.2.3`. */
-const RELEASE_TAG = /^v\d+\.\d+\.\d+$/
 
 /** The content-addressed reference `generate-sandbox-dockerfiles.ts` writes for the Function image. */
 const FUNCTION_IMAGE = /^ghcr\.io\/simstudioai\/sandbox-function:[0-9a-f]{16}$/
@@ -62,57 +56,8 @@ function run(command: string, args: string[]): string {
   return result.stdout
 }
 
-function git(args: readonly string[]): { ok: boolean; stdout: string; stderr: string } {
-  const result = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
-  return { ok: result.status === 0, stdout: result.stdout ?? '', stderr: result.stderr ?? '' }
-}
-
-/**
- * The git revision to read `version`'s image list from: its tag when present, else HEAD when
- * HEAD is the release commit that will be tagged `version`. Throws otherwise, naming why.
- */
-export function releaseRevision(input: {
-  version: string
-  tagPresent: boolean
-  headSubject: string
-  fetchError?: string
-}): string {
-  if (input.tagPresent) return `refs/tags/${input.version}`
-  if (input.headSubject.startsWith(`${input.version}:`)) return 'HEAD'
-  throw new Error(
-    `Release tag ${input.version} is not present and HEAD ("${input.headSubject}") is not its release commit${input.fetchError ? `; fetching the tag failed: ${input.fetchError.trim()}` : ''}`
-  )
-}
-
-/** Resolves {@link releaseRevision} against the repository, fetching the tag when absent. */
-function resolveReleaseRevision(version: string): string {
-  const tagRef = `refs/tags/${version}`
-  const hasTag = () => git(['rev-parse', '--verify', '--quiet', `${tagRef}^{commit}`]).ok
-  let fetchError: string | undefined
-  if (!hasTag()) {
-    const fetched = git([
-      'fetch',
-      '--quiet',
-      '--no-tags',
-      '--depth',
-      '1',
-      'origin',
-      `+${tagRef}:${tagRef}`,
-    ])
-    if (!fetched.ok) fetchError = fetched.stderr
-  }
-  return releaseRevision({
-    version,
-    tagPresent: hasTag(),
-    headSubject: git(['log', '-1', '--format=%s', 'HEAD']).stdout.trim(),
-    fetchError,
-  })
-}
-
-function releaseFunctionImage(version: string, revision: string): string {
-  const list: unknown = JSON.parse(run('git', ['show', `${revision}:${IMAGE_LIST_PATH}`]))
-  const image =
-    typeof list === 'object' && list !== null && 'function' in list ? list.function : undefined
+function releaseFunctionImage(version: string, list: Record<string, string>): string {
+  const image = list.function
   if (typeof image !== 'string' || !FUNCTION_IMAGE.test(image)) {
     throw new Error(`${IMAGE_LIST_PATH} at ${version} names no Function image: ${String(image)}`)
   }
@@ -148,14 +93,14 @@ function renderedPrePullImage(): string {
 
 async function main() {
   const { version, verify } = parseArgs(process.argv.slice(2))
-  const revision = resolveReleaseRevision(version)
-  if (!git(['cat-file', '-e', `${revision}:${IMAGE_LIST_PATH}`]).ok) {
+  const list = readReleaseImageList(version)
+  if (!list) {
     console.log(
       `Notice: ${version} has no ${IMAGE_LIST_PATH}, so the chart carries no default sandbox Function image; sandbox.kubernetes.prePull needs images.function.tag or digest with it.`
     )
     return
   }
-  const image = releaseFunctionImage(version, revision)
+  const image = releaseFunctionImage(version, list)
   await mkdir(dirname(OUTPUT_PATH), { recursive: true })
   await writeFile(OUTPUT_PATH, `${JSON.stringify({ function: image }, null, 2)}\n`)
   console.log(`Wrote ${image} to helm/sim/files/sandbox-images.json.`)

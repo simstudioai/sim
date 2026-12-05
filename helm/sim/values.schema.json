@@ -913,6 +913,19 @@
           }
         },
         "timeoutSeconds": { "type": "integer", "minimum": 1 },
+        "selfCheck": {
+          "type": "object",
+          "description": "Authenticated self-check: the test pod calls the app's /api/cron/self-check with the cron secret",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "timeoutSeconds": {
+              "type": "integer",
+              "minimum": 30,
+              "description": "Self-check request timeout; should exceed the app's 270 s sandbox budget when sandbox.kubernetes.enabled"
+            }
+          }
+        },
         "resources": { "type": "object" }
       }
     },

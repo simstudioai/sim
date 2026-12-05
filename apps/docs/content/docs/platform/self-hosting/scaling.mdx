@@ -9,11 +9,7 @@ Configure shared storage and database capacity, and size Redis, before adding re
 
 ## Prerequisites before scaling past one replica
 
-<Callout type="error">
-  Every replica must reach the same Redis. Redis is required at any replica count, and it is what carries rate limits and live events across pods. If you disable or remove bundled Redis, supply a working `REDIS_URL` for app and realtime; see [Redis](/platform/self-hosting/redis).
-</Callout>
-
-You also need shared object storage — local-disk storage is per-pod, so a file uploaded through one replica is invisible to the others. See [Object Storage](/platform/self-hosting/object-storage).
+Every replica must reach the same [Redis](/platform/self-hosting/redis), and uploads need shared [object storage](/platform/self-hosting/object-storage): local storage is per pod, and the chart refuses more than one app replica without it.
 
 ## What scales how
 
@@ -84,7 +80,6 @@ Each process can open more than one database pool. Budget the sum of active pool
 |---|---|---|---|
 | `web` | 10 | 4 | Main app pool |
 | `realtime` | 5 | 3 | Realtime process |
-| `trigger` | 5 | 2 | Trigger.dev worker process |
 | `exec` | 10 | 4 | Execution subpool profile; current `dbFor` client opens a primary pool |
 | `cleanup` | 5 | 2 | Cleanup subpool profile; current `dbFor` client opens a primary pool |
 | `search` | 5 | 0 | File-search subpool |
@@ -110,7 +105,6 @@ Reads fall back to the primary when unset. Per-role overrides exist if different
 | `DATABASE_REPLICA_URL` | Default for all roles |
 | `DATABASE_REPLICA_URL_WEB` | The web app |
 | `DATABASE_REPLICA_URL_REALTIME` | The realtime service |
-| `DATABASE_REPLICA_URL_TRIGGER` | Trigger.dev workers |
 
 Read replicas can lag. Recently written logs may briefly be absent from reads routed to a replica. Monitor replication lag and use the primary where immediate visibility is required.
 
@@ -128,7 +122,7 @@ Embeddings, logs, and table data grow with usage and retention, not just member 
 
 ## Execution concurrency
 
-`SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` (default `30`) bounds scheduled executions across the default database-backed queue. The other three `*_EXECUTION_CONCURRENCY_LIMIT` variables apply only to Trigger.dev and are inert on a default self-host — see [Background Jobs](/platform/self-hosting/background-jobs#concurrency).
+`SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` (default `30`) bounds scheduled executions across the deployment; see [Environment variables](/platform/self-hosting/environment-variables#networking--limits).
 
 Adding replicas does not multiply this shared cap. If the queue is full, consider raising it only with memory and database headroom. If memory is exhausted, reduce concurrency or add capacity before raising the limit.
 
