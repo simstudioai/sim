@@ -244,6 +244,35 @@ export const CONTACTS_ARRAY_OUTPUT: OutputProperty = {
 }
 
 /**
+ * Contacts returned by a batch upsert.
+ */
+export const UPSERTED_CONTACTS_ARRAY_OUTPUT: OutputProperty = {
+  type: 'array',
+  description: 'Contacts that were created or updated',
+  items: {
+    type: 'object',
+    properties: {
+      ...CRM_RECORD_BASE_OUTPUT_PROPERTIES,
+      properties: {
+        type: 'object',
+        description: 'Contact properties',
+        properties: CONTACT_PROPERTIES_OUTPUT,
+      },
+      new: {
+        type: 'boolean',
+        description: 'Whether the contact was created by this request',
+        optional: true,
+      },
+      objectWriteTraceId: {
+        type: 'string',
+        description: 'The trace ID sent with this contact',
+        optional: true,
+      },
+    },
+  },
+}
+
+/**
  * Companies array output definition for list endpoints.
  */
 export const COMPANIES_ARRAY_OUTPUT: OutputProperty = {
@@ -999,6 +1028,22 @@ export interface HubSpotUpdateContactParams {
   contactId: string
   idProperty?: string
   properties: Record<string, any>
+}
+
+// Upsert Contacts
+export interface HubSpotUpsertContactsResponse extends ToolResponse {
+  output: {
+    contacts: Array<HubSpotContact & { new?: boolean; objectWriteTraceId?: string }>
+    errors: Array<{ category?: string; message?: string; context?: Record<string, string[]> }>
+    numErrors: number
+    success: boolean
+  }
+}
+
+export interface HubSpotUpsertContactsParams {
+  accessToken: string
+  contacts: unknown
+  idProperty?: string
 }
 
 // Search Contacts
