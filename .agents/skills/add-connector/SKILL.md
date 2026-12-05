@@ -30,7 +30,7 @@ A `type: 'selector'` field uses a key from `apps/sim/lib/selectors/manifest.ts` 
 
 ## Documents
 
-- **Defer content** (`contentDeferred: true`) whenever content needs a per-document call: `listDocuments` returns metadata stubs and the engine calls `getDocument` only for new or changed documents. Downloading during listing can exhaust the sync's time budget before anything is saved. Inline-content APIs (Slack messages, HubSpot notes) don't defer.
+- **Defer content** (`contentDeferred: true`) whenever content needs a per-document call: `listDocuments` returns metadata stubs and the engine calls `getDocument` only for new or changed documents. Downloading during listing can exhaust the sync's time budget before anything is saved. Inline-content APIs (HubSpot notes) don't defer.
 - A deferred connector's `contentHash` comes from list metadata alone, as `{service}:{id}:{changeIndicator}` (modified time, blob SHA, provider content hash, version number). Build stubs in one function used by both `listDocuments` and `getDocument`, so the hash is identical in both. Inline-content connectors may use `computeContentHash`.
 - `getDocument` returns `null` for a missing or trashed document and handles every document type `listDocuments` can produce.
 - Convert HTML with `htmlToPlainText` before indexing (never raw HTML). In `mapTags`, return keys equal to the `tagDefinitions` ids, using `parseTagDate`, `joinTagArray`, and `parseMultiValue` from `@/connectors/utils`.

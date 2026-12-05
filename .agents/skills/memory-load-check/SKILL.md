@@ -22,7 +22,7 @@ Apply the size pattern in `apps/sim/connectors/utils.ts` by risk, not by connect
 - Stream via `readBodyWithLimit(resp, CONNECTOR_MAX_FILE_BYTES)`, never raw `response.text()`/`arrayBuffer()`.
 - Skip oversize at listing (`stubOrSkipBySize`) and again at fetch (`markSkipped`), since listing sizes can be missing or under-reported. Never drop or truncate silently: a skipped file stays visible as a failed row with `skippedReason`.
 - Connectors that already budget the body (google-docs, google-sheets, notion) keep their approach; don't add a cap to every `response.json()`.
-- Litmus: can a user make one fetch arbitrarily large with nothing upstream stopping it? A self-hosted endpoint with no platform cap (Obsidian) is bounded only if content is genuinely unbounded.
+- Litmus: can a user make one fetch arbitrarily large with nothing upstream stopping it? Yes: use the pattern. Borderline, a self-hosted endpoint with no platform cap (Obsidian): bound it when its content is genuinely unbounded.
 
 ## Review workflow
 

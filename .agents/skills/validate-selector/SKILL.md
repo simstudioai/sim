@@ -12,6 +12,7 @@ Validate the complete path (declaration, manifest, context, attachment, provider
 
 - Allowed context is minimal; readiness matches the provider request; list, pagination, search, detail, scope and stale-time metadata match the actual UX.
 - `dependsOn` names the required source fields; canonical pairs contribute only their active member; action/trigger and connector surfaces build the same context.
+- Exact `{{KEY}}` references stay unresolved in the browser and runtime references are omitted; embedded interpolation is forwarded unresolved and rejected by the server executor.
 
 ## Server boundary
 

@@ -18,7 +18,7 @@ paths:
 
 Content derived from a provenance-bearing store (workspace files and versions, run files, knowledge documents and chunks, table rows) reaches Chat's model only after each item it came from is admitted by the gate of the surface it leaves through. "Derived" covers bytes, text, excerpts, chunks, cells, previews, base64, archives, rendered or compiled output, error text quoting content, and public links. Counts, ordering, and match locations are ordinary metadata: the boundary protects literal secret values, not inference. Intentional human uploads aren't scanned.
 
-Only Copilot principals (`delegated`/`organization_delegated` with `serviceId: 'copilot'`) are classified; every other caller (UI, API keys, MCP, executor) sees byte-identical results. The primitive and its gates are documented in `lib/core/application/content-delivery.ts`.
+Only Copilot principals (`delegated`/`organization_delegated`/`resource_delegated` with `serviceId: 'copilot'`) are classified; every other caller (UI, API keys, MCP, executor) sees byte-identical results. The primitive and its gates are documented in `lib/core/application/content-delivery.ts`.
 
 ## Rules
 

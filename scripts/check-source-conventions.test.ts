@@ -508,13 +508,19 @@ describe('v2-raw-response', () => {
       'return NextResponse.json({ data })',
       'return Response.json({ error })',
       'return new NextResponse(null, { status: 204 })',
+      'return new Response(JSON.stringify({ data }), { status: 200 })',
+      "return new Response('gone', { status: 410 })",
+      'return new Response(null, { status: 204 })',
     ].join('\n')
     expect(hits(ROUTE, source, 'v2-raw-response')).toEqual([
       'NextResponse.json',
       'Response.json',
       'new NextResponse',
+      'new Response',
+      'new Response',
+      'new Response',
     ])
-    expect(hits('apps/sim/app/api/v2/things/helpers.ts', source, 'v2-raw-response')).toHaveLength(3)
+    expect(hits('apps/sim/app/api/v2/things/helpers.ts', source, 'v2-raw-response')).toHaveLength(6)
   })
 
   it('exempts the v2 response helpers, streams, tests, and routes outside v2', () => {

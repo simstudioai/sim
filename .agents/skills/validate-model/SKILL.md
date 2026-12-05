@@ -19,7 +19,7 @@ Audit entries in `apps/sim/providers/models.ts` against the provider's live docs
    - `contextWindow` and `maxOutputTokens`.
    - Every capability is both documented as supported **and** read by the provider code. `reasoningEffort` must be omitted on a model whose API rejects it (grok-4.3), but kept on always-reasoning models that accept it (OpenAI o-series): verify per model. `thinking.streamed` per add-model.
    - At most one or two `recommended`; `speedOptimized` only on the smallest tier.
-   - A model under a provider `getHostedModels()` expands is billed with Sim's key: confirm that is intended (a BYOK-only model there is a billing bug).
+   - A model under a provider `getHostedModels()` expands is billed with Sim's key: confirm that is intended (a BYOK-only model there is a billing bug), and note that hosted runs need the deployment's `{PREFIX}_COUNT` / `{PREFIX}_1..N` key pool set; a validation pass can't see that.
 
 ## Report
 

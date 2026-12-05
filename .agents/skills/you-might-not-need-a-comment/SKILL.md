@@ -12,10 +12,10 @@ Arguments:
 
 User arguments: $ARGUMENTS
 
-Apply root `CLAUDE.md` → Comments to the scope: delete comments that restate the code, its names, or its signature, and history that belongs in the commit message. Also:
+Apply the comment rule in root `CLAUDE.md` → "Working here" to the scope: delete comments that restate the code, its names, or its signature, and history that belongs in the commit message. Also:
 
 - Convert genuine documentation written as stacked `//` lines on a declaration into a `/** ... */` TSDoc block.
-- Never touch a `<kebab-tag>: <reason>` annotation that a script under `scripts/` greps for (`// boundary-raw-fetch:`, `// double-cast-allowed:`, `-- migration-safe:`, `/** svg-path-precision-exception: ... */`, …), or `// biome-ignore` and `// @ts-expect-error`.
+- Never touch a `<kebab-tag>: <reason>` annotation that a script under `scripts/` greps for (`// boundary-raw-fetch:`, `// double-cast-allowed:`, `-- migration-safe:`, `/** svg-path-precision-exception: ... */`, …), or tooling directives (`// biome-ignore`, `// @ts-expect-error`, `/** @vitest-environment jsdom */`).
 - Keep `// TODO` / `// FIXME` that point at real, still-open work.
 - Prefer deletion over rewriting and never add comments in this pass. When unsure whether a comment encodes a real *why*, keep it.
 

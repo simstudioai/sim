@@ -19,17 +19,17 @@ Exemplars:
 `triggers/{service}/utils.ts` holds the trigger options, setup instructions, extra fields, and output builder; each event is a file built with `buildTriggerSubBlocks`. Provider logic lives in one handler, `lib/webhooks/providers/{service}.ts`, registered in `PROVIDER_HANDLERS`. Without one, the default handler applies bearer-token auth. Implement only what the service needs:
 
 - `verifyAuth` (`createHmacVerifier`, `verifyTokenAuth`), `matchEvent`, `extractIdempotencyId`, `formatInput` (return `{ input }`, or `skip` to drop the delivery), `handleChallenge`, `formatSuccessResponse`.
-- `createSubscription` / `deleteSubscription` when the API can register webhooks. The orchestration layer calls them; touch no `route.ts`, `provider-subscriptions.ts`, or `deploy.ts`. Call the provider with `outboundFetch` (`@/lib/core/network/outbound-fetch.server`). Throw from `createSubscription` (orchestration rolls back the webhook row) and return `{ providerConfigUpdates: { externalId } }`; never throw from `deleteSubscription`, log instead. Collect the API key as an extra field with `password: true`.
+- `createSubscription` / `deleteSubscription` when the API can register webhooks. The orchestration layer calls them; touch no `route.ts`, `provider-subscriptions.ts`, or `deploy.ts`. Call the provider with `outboundFetch` (`@/lib/core/network/outbound-fetch.server`). Throw from `createSubscription` (orchestration rolls back the webhook row) and return `{ providerConfigUpdates: { externalId } }`; `deleteSubscription` logs and returns on failure, but throws when `ctx.strict` is set so cleanup can retry. Collect the API key as an extra field with `password: true`.
 
 ## Polling triggers
 
-Polling triggers declare their subBlocks by hand (a credential `oauth-input` with `canonicalParamId: 'oauthCredential'`, config fields, instructions) and set `polling: true`. The handler in `lib/webhooks/polling/{service}.ts`:
+Polling triggers declare their subBlocks by hand (for OAuth services a credential `oauth-input` with `canonicalParamId: 'oauthCredential'`; RSS has none and IMAP takes manual fields; then config fields and instructions) and set `polling: true`. The handler in `lib/webhooks/polling/{service}.ts`:
 
 - Seeds state on the first poll and emits nothing, so existing data doesn't flood the workflow.
 - Dedupes with `pollingIdempotency.executeWithIdempotency` and fires with `processPolledWebhookEvent`.
 - On a failed event, calls `throwIfAdmissionRefused(result)`. On an admission refusal it stops, leaves the remaining items unseen so they deliver later, and returns `'skipped'`.
 - On a source failure (fetch, auth) calls `recordPollSourceFailure`, which backs off; `markWebhookFailed` only when every item failed, `markWebhookSuccess` otherwise.
-- Saves state with `updateWebhookProviderConfig` (read-merge-write), and advances cursors by the server's timestamps, not the wall clock.
+- Saves state with `updateWebhookProviderConfig` (read-merge-write), and advances by the provider's cursor or server timestamps when it has them. Without them (RSS), checkpoint the poll time and dedupe the overlap by seen ids.
 
 Register the handler in `POLLING_HANDLERS` and add a `{service}WebhookPoll` cron job to `helm/sim/values.yaml` beside `rssWebhookPoll`, with the matching `docker/crontab` line.
 

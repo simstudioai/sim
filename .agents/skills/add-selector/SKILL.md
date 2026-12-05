@@ -22,7 +22,7 @@ Declare `dependsOn` on the consuming field; the shared builder sends only declar
 
 ## Attachment
 
-- **Credentials**: stored credentials declare the exact context field and trusted `serviceIds`, and pass actor-use, workspace and provider binding checks. Trust no provider, service, operation kind, origin or module name supplied by the browser.
+- **Credentials**: stored credentials declare the exact context field and trusted `serviceIds`, and pass actor-use, workspace and provider binding checks. Raw-connection selectors instead validate the connection material projected from their allowed context and bind it to a deliberate destination policy. Trust no provider, service, operation kind, origin or module name supplied by the browser.
 - **Destination policy**, chosen deliberately: `fixed` (origin in code), `credential-bound` (origin derived from or verified against the authorized credential), `user-controlled` (the user picks it; hidden use-only authentication then needs an explicit security policy, never by default).
 - **Provider reuse**: call a server-only provider listing primitive. Never import a route handler or make an internal HTTP request. A provider route survives only with a proven non-selector caller, as a thin caller of the same primitive; no selector-only routes or contracts.
 - **Output**: return only explicitly projected `{ id, label, meta? }` options; never echo context or credential material. The shared executor owns authorization, reference resolution, error projection and sanitization; pass its abort signal through.

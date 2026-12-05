@@ -19,6 +19,7 @@ Read the vendor's pricing and rate-limit docs: billing unit (request, credit, to
 ## 3. Add `hosting` to the tool
 
 - `envKeyPrefix` names `{PREFIX}_COUNT` plus `{PREFIX}_1..N`; adding keys is bumping the count.
+- Set `byokProviderId` to the step 1 id. It is optional in the type, but without it a workspace's own key is never used and rate limits key by tool id.
 - **Prefer API-reported cost** (`creditsUsed`, `costDollars`): it captures tiers, modifiers and plan discounts. Pass the field through `output` in `transformResponse` (or `postProcess` for async jobs) so `getCost` can read it; never name it `cost`. Otherwise compute from params per the docs, validating what you depend on. A flat price per call is `pricing: { type: 'per_request', cost }`.
 - **`getCost` throws when it cannot determine cost.** Never fall back to a default: it hides billing errors.
 - Hosting only some calls (one provider of several): `enabled: hostedKeyEnabledWhen(...)` from `@/tools/hosting`.

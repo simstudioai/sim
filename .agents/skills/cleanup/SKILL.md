@@ -24,7 +24,7 @@ Spawn the passes concurrently as subagents in a **single message**. Each analyze
 4. `/you-might-not-need-url-state <scope> fix=false`
 5. `/emcn-design-review <scope> fix=false`
 6. `/you-might-not-need-a-comment <scope> fix=false`
-7. `/test-audit audit <test paths>`, only when the scope adds or changes test files (`*.test.ts(x)`, `*.integration.ts`, `**/e2e/**`, `apps/sim/scripts/test-*-e2e.ts`). Resolve the scope to concrete paths first (`git diff --name-only` against its base).
+7. `/test-audit audit <test paths>`, only when the scope adds or changes test files (`*.test.ts(x)`, `*.integration.ts`, `**/e2e/**`, `apps/sim/scripts/test-*-e2e.ts`). Resolve the scope to concrete paths first (`git diff --name-only` against its base). It applies the authoring gate to every new or changed test and proposes deleting the ones that fail it.
 
 ## Step 2 — Converge
 

@@ -112,7 +112,7 @@ For a whole subsystem or the whole repo:
 Never edit source or tests while Vitest is running in the same checkout.
 
 1. Run the touched and sibling test files (`.claude/rules/sim-testing.md` → Running), then the
-   root gate in `CLAUDE.md` → "How your work is checked" (some audits list test files by path).
+   root gate in `CLAUDE.md` → "Before calling a change done" (some audits list test files by path).
 2. Report `git diff --shortstat` with production and test changes counted separately.
 
 ## Handoff

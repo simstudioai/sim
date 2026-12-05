@@ -2,7 +2,8 @@
 description: React Query patterns and server prefetching for the Sim application
 paths:
   - "apps/sim/hooks/queries/**/*.ts"
-  - "apps/sim/**/prefetch*.ts"
+  - "apps/sim/**/*prefetch*.ts"
+  - "apps/sim/lib/workspaces/seed-*.ts"
 ---
 
 # React Query Patterns

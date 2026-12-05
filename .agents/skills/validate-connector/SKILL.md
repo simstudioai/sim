@@ -30,7 +30,7 @@ The rules are in `/add-connector`; this skill is the audit procedure. Read every
 
 **`getDocument`.** Returns `null` on 404, handles every type `listDocuments` emits (pages *and* blogposts), forwards `syncContext` when it needs cached state, and doesn't re-fetch data the first response already held.
 
-**Efficiency and isolation.** Field selection (`$select`, `fields`) in both list and get; per-item calls batched with a concurrency of 3–5, never an unbounded `Promise.all`; one document's failure is logged without aborting the sync; error messages carry status codes.
+**Efficiency and isolation.** Where the API supports field selection (`$select`, `fields`), it is used in both list and get; per-item calls batched with a concurrency of 3–5, never an unbounded `Promise.all`; one document's failure is logged without aborting the sync; error messages carry status codes.
 
 ## Report and fix
 

@@ -35,5 +35,5 @@ The `-- migration-safe: <reason>` comment goes on the line above the statement a
 
 1. Edit `schema.ts`, run `cd packages/db && bunx drizzle-kit generate`, then hand-edit the SQL where the lint requires (`CONCURRENTLY` with a `COMMIT;` breakpoint for indexes on existing tables, `NOT VALID` constraints, batched backfills). Operations on a table created in the same migration are safe.
 2. `bun run check:migrations`; rewrite hard errors into expand/contract rather than annotating.
-3. `bun run generate` (schema mock), and re-run `drizzle-kit generate`: it must produce no new file.
+3. `bun run generate:schema-mock`, and re-run `cd packages/db && bunx drizzle-kit generate`: it must produce no new file.
 4. `cd packages/db && bun run db:migrate` against a dev DB.

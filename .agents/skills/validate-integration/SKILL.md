@@ -10,7 +10,7 @@ The rules live in the authoring guidance; this skill is the audit procedure. Mea
 
 ## 1. Read everything
 
-Every file in `apps/sim/tools/{service}/`, the block `apps/sim/blocks/blocks/{service}.ts`, its registry entries, its icon, the OAuth service in `apps/sim/lib/oauth/oauth.ts`, and, for OAuth or service-account integrations, `packages/deployment-config/src/env-capabilities.ts` and `packages/deployment-config/src/service-account-metadata.ts`. If anything uses a `selectorKey`, also run the `validate-selector` skill.
+Every file in `apps/sim/tools/{service}/`, the block `apps/sim/blocks/blocks/{service}.ts`, its registry entries, its icon, the OAuth service in `apps/sim/lib/oauth/oauth.ts`, and, for OAuth or service-account integrations, `packages/deployment-config/src/env-capabilities.ts` `packages/deployment-config/src/service-account-metadata.ts`, `apps/sim/lib/oauth/utils.ts` (scopes), `apps/sim/lib/auth/connectors/providers.ts`, `apps/sim/lib/core/config/env.ts`, and `packages/sim-setup/src/capability-config.ts`. If anything uses a `selectorKey`, also run the `validate-selector` skill; if the service has triggers, run `validate-trigger`.
 
 ## 2. Pull the API docs
 

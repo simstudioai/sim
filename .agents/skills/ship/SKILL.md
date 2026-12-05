@@ -11,14 +11,14 @@ Don't ask the user to confirm the commit message or PR description before execut
 1. **Sync check**: `git fetch origin staging && git log --oneline origin/staging..HEAD`. Every listed commit must be one you can attribute to this session; a branch cut from a stale local `staging` silently drags in unrelated commits. If you see any you don't recognize, fix it before committing new work:
    - Commit WIP as a temp commit before rebasing and drop it after (never `git stash`: the stash list is shared across every worktree of the repo, so another session can pop your entry or you theirs).
    - Try `git rebase origin/staging`, then re-run the log: a rebase can replay stray commits onto the new base without any conflict.
-   - Else: note your SHAs, `git checkout -B <branch> origin/staging && git cherry-pick <shas>`, re-check the log.
+   - If the rebase conflicts, `git rebase --abort` first. Then note your SHAs, `git checkout -B <branch> origin/staging && git cherry-pick <shas>`, re-check the log.
 2. **Commit message**: `type(scope): description`. Types in use: `fix`, `feat`, `improvement`, `chore`, `docs`, `perf`, `refactor`, `test`, `ci`. Scope is a short identifier (`undo-redo`, `api`, `ui`).
 3. **Cleanup and tests**
-   - If the diff touches UI code (any non-test `.tsx`, or `apps/sim/components/`, `hooks/`, `stores/`), run `/cleanup` so its fixes land in this commit.
+   - If the diff touches UI code (any non-test `.tsx`, or `apps/sim/components/`, `apps/sim/hooks/`, `apps/sim/stores/`), run `/cleanup` so its fixes land in this commit.
    - Otherwise, if it adds or changes tests, run `/test-audit audit <changed test files>`; delete tests that fail the authoring gate rather than shipping them.
    - Run the changed tests plus the tests beside changed source with `bun run --cwd <workspace> test <paths>`. A failure aborts ship.
 4. **Migrations**: only if the diff touches `packages/db/migrations/**` or `packages/db/schema.ts`, run `/db-migrate`.
-5. **Local gate**: run the commands in root `CLAUDE.md` → "How your work is checked", each block as written and never wrapped in a backgrounded loop (a bare `wait` swallows exit codes). Also run `bun run check:sdk-names-frozen origin/staging`; `check:audits` skips it because it diffs against a base ref. Stage whatever `bun run generate` rewrote. Fix the cause of any failure; never silence it.
+5. **Local gate**: run the commands in root `CLAUDE.md` → "Before calling a change done", each block as written and never wrapped in a backgrounded loop (a bare `wait` swallows exit codes). Also run `bun run check:sdk-names-frozen origin/staging`; `check:audits` skips it because it diffs against a base ref. Stage whatever `bun run generate` rewrote. Fix the cause of any failure; never silence it.
    - Domain generators outside `bun run generate` (`mship-tools:generate`, `generate:pi-model-catalog`, `scripts/generate-docs.ts`) read sources most worktrees lack; run one and its `:check` only when this diff touches its inputs.
 6. **Commit and push.** Use `--force-with-lease` if step 1 rewrote history on an already-pushed branch.
 7. **PR**: `gh pr create --base staging --title "<commit message>" --body "<body>"`, filling in `.github/PULL_REQUEST_TEMPLATE.md`. Then re-fetch and confirm `git log --oneline --reverse origin/staging..HEAD` and `gh pr view <n> --json commits -q '.commits[].messageHeadline'` list the same commits in the same order; if not, redo step 1 and force-push.

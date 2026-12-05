@@ -13,6 +13,7 @@ An enrichment (`apps/sim/enrichments/{id}/`) runs per table row: an ordered casc
 - **Check the real tool shape.** Read each tool's `params` and `outputs`/`transformResponse` to confirm it accepts what table columns can supply and exposes the field you need.
 - **Order by accuracy first, then price per hit.** Order decides which answer wins when providers disagree, so never move a more accurate provider behind a cheaper one without benchmark evidence. Among similarly accurate ones, put free-on-miss and cheaper providers before those that bill on a miss or charge more per hit (check vendor billing docs and `hosting.pricing`).
 - **Verified hits.** Prefer a vendor's verified-only option (Prospeo `only_verified_email`) when it turns an unverified result into a free miss. Otherwise a provider that can return an unconfirmed hit (catch-all guess, `risky` status) declares `isVerified(output)`: the hit is held while later providers look for a confirmed one. `isVerified: false` marks a provider that never confirms (a database record); it runs only while nothing is held.
+- **Never Apollo or LinkedIn APIs.** Their terms forbid hosted use, so they are never providers.
 - **Hosted keys.** Every provider tool needs a `hosting` block; if one lacks it, run `/add-hosted-key` first (without it the cell stays blank on hosted Sim unless the workspace brings a key). The deployment also needs the tool's `{PREFIX}_COUNT` / `{PREFIX}_1..N` env set.
 
 ## Definition

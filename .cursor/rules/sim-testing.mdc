@@ -12,7 +12,7 @@ A unit test is justified only for a failure type-check, audits, and integration/
 ## Running
 
 - Run with `bun run --cwd <workspace> test <paths>`; add `--mode integration` for `*.integration.ts`, or `bun run test:integration` for the Docker-backed run. Never `bunx vitest` (it fetches a different Vitest), and never pipe the runner through `grep`/`tail` where the pipe hides its exit code.
-- `*.live.test.ts` (provider APIs, hosted sandboxes, local runtimes) never runs in CI: `bun run --cwd apps/sim test --mode live <file>`.
+- `*.live.test.ts` (provider APIs, hosted sandboxes, local runtimes) stays out of the CI test run (the sandbox workflow runs `kubernetes.live.test.ts` through `test-sandbox-kubernetes-e2e.ts`). Locally: `bun run --cwd apps/sim test --mode live <file>`.
 - Integration mode installs no global mocks; declare fixtures with `vi.mock` in the file. Files run serially against one shared database, so isolate with a unique schema or generated ids and clean up in `afterAll`.
 - Never exclude a failing suite in `apps/sim/vitest.config.ts`: fix it or delete it.
 - Name `describe`/`it` for the behavior and condition (`it('rejects a token issued for another workspace')`), never the implementation (`it('calls verifyToken')`).

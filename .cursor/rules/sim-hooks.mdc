@@ -21,7 +21,7 @@ globs: ["apps/sim/**/use-*.ts","apps/sim/**/hooks/**/*.ts"]
   }
   ```
 
-  The guard is mandatory (an unguarded set in render loops forever), set the tracker inside it, and set only this component's state. Hold the tracker in `useState`, not a ref: reading or writing `ref.current` during render is forbidden and not concurrent-safe. The initial value decides mount behavior: seed a sentinel (`useState<T | null>(null)`) when the replaced effect acted on mount, or that action is silently dropped. Place it before any early return.
+  The guard is mandatory (an unguarded set in render loops forever), set the tracker inside it, and set only this component's state. Hold the tracker in `useState`, not a ref: reading or writing `ref.current` during render is forbidden and not concurrent-safe. The initial value decides mount behavior: seed a sentinel the live value can't equal (`useState<T | null>(null)` when `T` excludes `null`) when the replaced effect acted on mount, or that action is silently dropped. Place it before any early return.
 - Convert `useState` to `useRef` only when the value is never read in render and never a hook dependency; a ref that feeds render goes stale.
 - Model mutually exclusive flags as one `status` enum (`'idle' | 'verifying' | 'verified' | 'error'`) and derive booleans.
 - Read `mutation.isPending`/`isSuccess` directly and reset with `mutation.reset()`; never copy them into state. A phase the mutation doesn't cover (a captcha gate before `mutate()`) is not a duplicate.

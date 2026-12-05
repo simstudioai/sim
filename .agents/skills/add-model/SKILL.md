@@ -12,7 +12,7 @@ Add one entry to `PROVIDER_DEFINITIONS[<provider>].models` in `apps/sim/provider
 
 1. **Live-fetch or refuse.** WebFetch the provider's models and pricing pages before writing. A field you cannot source is omitted from the entry and listed as UNVERIFIED; ask the user before guessing.
 2. **Two sources for pricing.** Cross-check input/cached/output against one secondary source (`openrouter.ai/<provider>/<model>`, `artificialanalysis.ai/models/<model>`, `cloudprice.net`). The provider's own docs win; flag the disagreement.
-3. **A capability flag is dead unless the provider's code reads it.** Grep before setting one.
+3. **A capability flag is dead unless some code reads it.** Grep all of `apps/sim` before setting one: the provider folder, plus shared routing (`providers/utils.ts`), UI and docs generators.
 4. **Cite every fact** by URL in the report.
 
 ## Step 1: Sources

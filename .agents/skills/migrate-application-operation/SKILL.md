@@ -13,7 +13,7 @@ Never infer authoritative identity, workspace, audience or scope from untrusted 
 
 Read completely: `packages/auth/src/principal.ts`; `apps/sim/lib/core/application/{operation,workspace-operation,workspace-authorization,authorized-workspace-use-case}.ts`; `apps/sim/lib/api/server/routes/{definition,internal-json-route,v2-json-route}.ts`; `apps/sim/lib/auth/internal-delegation.ts`; `apps/sim/lib/mothership/application/adapter.ts`; `apps/sim/lib/mothership/auth/application-delegation.ts`.
 
-**Golden slice** (copy its shape, not invented field names): `lib/workspace-files/application/operations.ts` (registry), `authorized-workspace-file-use-case.ts` (domain binding), `rename-workspace-file.ts` (use case), `app/api/workspaces/[id]/files/[fileId]/route.ts` and `app/api/v2/files/[fileId]/` (surfaces), `lib/mothership/application/execute-file-use-case.ts` + `lib/mothership/auth/file-delegation.ts` (Copilot).
+**Golden slice** (copy its shape, not invented field names): `apps/sim/lib/workspace-files/application/operations.ts` (registry), `apps/sim/lib/workspace-files/application/authorized-workspace-file-use-case.ts` (domain binding), `apps/sim/lib/workspace-files/application/rename-workspace-file.ts` (use case), `apps/sim/app/api/workspaces/[id]/files/[fileId]/route.ts` and `apps/sim/app/api/v2/files/[fileId]/` (surfaces), `apps/sim/lib/mothership/application/execute-file-use-case.ts` + `apps/sim/lib/mothership/auth/file-delegation.ts` (Copilot).
 
 Then read the target domain's registry, application code, repositories, contracts, adapters, aliases, resume paths and tests. If the shared foundation is absent, fail: never recreate it inside the domain.
 
@@ -47,14 +47,14 @@ If the baseline can't be established from code, tests or an explicit product dec
 
 ## Define the operation once
 
-One registry entry via `defineWorkspaceOperation`. No internal-, public- or Copilot-specific variants of one semantic operation; if two callers have materially different business or transactional semantics, define two operations and explain why.
+One registry entry via the builder for the operation's authorization scope: `defineWorkspaceOperation`, `defineOrganizationOperation`, or the domain's own `define*Operation` (principal-scoped registries build on `defineOperation`). No internal-, public- or Copilot-specific variants of one semantic operation; if two callers have materially different business or transactional semantics, define two operations and explain why.
 
 - Choose principal kinds from actual behavior, not "the use case is shared so accept everything". Capability and OAuth scope rules: see `add-permission-group-item`.
 - Routes, tool adapters and use cases use the same literal operation object. Runtime selection only from a trusted code-defined registry; never take an operation id or permission tag from a body, model argument or other untrusted input. `selectors.execute` is the deliberate instance: one operation, with selector attachments as trusted adapters under it (see `add-selector`).
 
 ## Implement the use case
 
-Use `defineAuthorizedWorkspaceUseCase` or a thin domain binding (like `authorized-workspace-file-use-case.ts`). The wrapper owns the lifecycle: reject disallowed principal kinds before loading, load canonical context and conceal asserted-scope mismatches, authorize against current policy, execute, project audit from authoritative results, await shared effects.
+Use the matching authorized builder (`defineAuthorizedWorkspaceUseCase`, `defineAuthorizedOrganizationUseCase`) or a thin domain binding (like `authorized-workspace-file-use-case.ts`). The wrapper owns the lifecycle: reject disallowed principal kinds before loading, load canonical context and conceal asserted-scope mismatches, authorize against current policy, execute, project audit from authoritative results, await shared effects.
 
 - No manual authorization, audit attribution or `recordAudit` in the body. Return no audit entries for an authoritative no-op. Product analytics (`captureServerEvent`) stay surface-specific in the adapter's success hook.
 - Inspect legacy orchestration before reusing it: if it already authorizes, audits, notifies or captures analytics, call a lower-level primitive or remove the duplicate for migrated callers.

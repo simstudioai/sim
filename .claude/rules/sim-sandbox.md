@@ -24,8 +24,8 @@ The isolated-vm worker (`apps/sim/lib/execution/isolated-vm-worker.cjs`) runs un
 
 ## Remote workers
 
-With `IVM_REMOTE_WORKER_URL` set, the pool connects to `isolated-vm-host.cjs`, which runs the same worker in a service with no platform credentials. Every rule applies in both modes.
+With `IVM_REMOTE_WORKER_URL` set and the `isolated-vm-local-workers` kill switch off, the pool connects to `isolated-vm-host.cjs`, which runs the same worker in a service with no platform credentials. Every rule applies in both modes.
 
 - `fetch()` and brokers always run in the app; the host only relays, so it needs no network access and never gets a broker implementation.
-- A remote target never falls back to a local child process: an unreachable host fails executions with a system error.
+- A remote target never falls back to a local child process: an unreachable host, or a missing or too-short `IVM_REMOTE_WORKER_TOKEN`, fails executions with a system error.
 - The worker message protocol stays compatible with the previous release: host and clients roll out independently.

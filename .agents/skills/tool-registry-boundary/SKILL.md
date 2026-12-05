@@ -17,11 +17,15 @@ Keep the 5,000+-tool executable registry out of module graphs that don't execute
 | a tool's declared outputs | `getToolOutputsMetadata` from `@/tools/metadata-outputs` | ~8 MB, separate on purpose |
 | to **execute** a tool | `getTool` (`@/tools/utils`) or `getToolAsync` (`@/tools/utils.server`) | the whole registry; server paths only |
 
-The three metadata modules each resolve ids through `@/tools/tool-ids` and stay independent of each other: never re-export one from another, or every caller pays for all three.
+`@/tools/metadata` and `@/tools/metadata-outputs` both resolve ids through `@/tools/tool-ids`, which keeps them independent of each other: never re-export one from another, or every caller pays for all three.
 
 A caller that reads `params`, `outputs`, `name` or `description`, or only checks existence, uses metadata, **even on a path you believe is server-only**: a future client import would silently re-attach the registry. Only code that builds a request, transforms a response, or dispatches an internal operation uses `getTool`, and that file stays off client-reachable paths.
 
 The generated artifacts under `apps/sim/tools/generated/` come from `bun run generate`; never hand-edit them.
+
+## Generated data
+
+The metadata modules hold the tool data as one JSON string parsed at runtime. A `.json` import (or an object literal) makes `tsc` infer a literal type for every entry, about 38x slower; an ambient `declare module` doesn't help. Don't "clean it up" into a `.json` import.
 
 ## Tests
 

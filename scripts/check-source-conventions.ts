@@ -852,6 +852,24 @@ function findUnboundedLruCaches(file: string, program: Node): Violation[] {
 const V2_RESPONSE_HELPERS = 'apps/sim/app/api/v2/lib/response.ts'
 
 /** `NextResponse.json(…)`, `Response.json(…)` and `new NextResponse(…)`. */
+/**
+ * A `new Response(…)` body that is no body, a string, or `JSON.stringify(…)`: a hand-built JSON or
+ * empty reply. Anything else (a stream, a buffer) is a binary body the v2 helpers don't cover.
+ */
+function isLiteralBody(body: Node | undefined): boolean {
+  const node = body ? unwrap(body) : undefined
+  if (!node || node.type === 'NullLiteral' || node.type === 'StringLiteral') return true
+  if (node.type === 'TemplateLiteral') return true
+  if (!isCallExpression(node)) return false
+  const callee = node.callee as Node
+  return (
+    isMemberExpression(callee) &&
+    unwrap(callee.object as Node)?.type === 'Identifier' &&
+    (unwrap(callee.object as Node) as Node).name === 'JSON' &&
+    boundName(callee) === 'stringify'
+  )
+}
+
 function findV2RawResponses(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
@@ -860,6 +878,8 @@ function findV2RawResponses(file: string, program: Node): Violation[] {
     let detail: string | undefined
     if (node.type === 'NewExpression' && callee.type === 'Identifier') {
       if (callee.name === 'NextResponse') detail = 'new NextResponse'
+      else if (callee.name === 'Response' && isLiteralBody((node.arguments as Node[])[0]))
+        detail = 'new Response'
     } else if (isCallExpression(node) && isMemberExpression(callee) && !callee.computed) {
       const object = unwrap(callee.object as Node)
       const objectName = object?.type === 'Identifier' ? (object.name as string) : undefined

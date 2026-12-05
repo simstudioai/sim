@@ -9,7 +9,7 @@ description: Add a new Sim settings page, or audit existing settings pages for d
 
 ## Mode A: Add a page
 
-1. Register the section in `apps/sim/components/settings/navigation.ts` (description verb-first, ~40–55 chars, product voice), then wire it in `SECTION_MODULES` (`settings/section-warmers.ts`) and the `effectiveSection` switch in `settings/[section]/settings.tsx`. Copy a neighbouring section.
+1. Register the section in `apps/sim/components/settings/navigation.ts`: the id in `UnifiedSettingsSection` and a `SETTINGS_SECTION_REGISTRY` entry (description verb-first, ~40–55 chars, product voice). Set its gating flags (`requiresHosted`, `requiresEnterprise`, …) on `unified`, or the page shows to users who shouldn't see it; add `planes` only if it also exists on a standalone plane. Then wire it in `SECTION_MODULES` (`settings/section-warmers.ts`) and the `effectiveSection` switch in `settings/[section]/settings.tsx`. Copy a neighbouring section.
 2. Build the body inside `SettingsPanel` per the rule file; editable state uses the shared save/discard stack.
 3. Run the local gate.
 

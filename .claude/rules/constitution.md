@@ -16,7 +16,7 @@ paths:
 
 For user-facing copy: landing pages, docs, metadata, marketing.
 
-Sim is the open-source **AI workspace** where teams build, deploy, and manage AI agents. Not a workflow tool, agent framework, or automation platform. Full definition: "…Connect 280+ integrations and every major LLM to create agents that automate real work — visually, conversationally, or with code." In code, the count comes from `INTEGRATION_COUNT_LABEL` (`@sim/deployment-config/integration-claims`), never a literal.
+Sim is the open-source **AI workspace** where teams build, deploy, and manage AI agents. Not a workflow tool, agent framework, or automation platform. Full definition: "Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Connect 280+ integrations and every major LLM to create agents that automate real work — visually, conversationally, or with code." In code, the count comes from `INTEGRATION_COUNT_LABEL` (`@sim/deployment-config/integration-claims`), never a literal.
 
 Primary audience: teams building agents for their organization (IT, operations, technical teams) who need governance, security, lifecycle management, and collaboration. Secondary: individual builders who care about speed, flexibility, and open source.
 

@@ -21,7 +21,9 @@ interface AstNode {
 
 function parseSource(fileName: string): AstNode {
   const source = readFileSync(join(__dirname, fileName), 'utf8')
-  return parse(source, { sourceType: 'script', errorRecovery: false }).program as AstNode
+  const program: unknown = parse(source, { sourceType: 'script', errorRecovery: false }).program
+  if (!isNode(program)) throw new Error(`${fileName} did not parse to a program`)
+  return program
 }
 
 function isNode(value: unknown): value is AstNode {

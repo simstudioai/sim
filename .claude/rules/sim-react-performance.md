@@ -11,7 +11,7 @@ paths:
 
 Effect, state, memo and callback refactors change render timing: verify them in the running UI, never mass-apply.
 
-- Lazy-init refs holding objects: `useRef<Map | null>(null)` then `ref.current ??= new Map()`, not `useRef({...})`. Refs never go in dependency arrays; primitives need no lazy init.
+- Lazy-init refs holding objects: `useRef<Map<string, Item> | null>(null)` then `ref.current ??= new Map()`, not `useRef({...})`. Refs never go in dependency arrays; primitives need no lazy init.
 - Hoist values and functions that capture nothing from component scope to module scope when it removes a real per-render allocation or unblocks child memoization; hoisting a one-line handler is churn.
 - In loops and hot renders over non-trivial lists, build a `Map`/`Set` once instead of repeated `.find`/`.includes`. `new Map(arr.map(...))` keeps the last duplicate, so guard `if (!map.has(k))` to keep `.find()`'s first-match.
 - Never `sort()`/`reverse()` an array you don't own (a React Query cache array is shared state); copy first with `[...items].sort()`.

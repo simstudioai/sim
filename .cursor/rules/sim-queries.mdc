@@ -1,6 +1,6 @@
 ---
 description: "React Query patterns and server prefetching for the Sim application"
-globs: ["apps/sim/hooks/queries/**/*.ts","apps/sim/**/prefetch*.ts"]
+globs: ["apps/sim/hooks/queries/**/*.ts","apps/sim/**/*prefetch*.ts","apps/sim/lib/workspaces/seed-*.ts"]
 ---
 
 <!-- Generated from .claude/rules/sim-queries.md by `bun run skills:sync`. Edit the source, not this file. -->

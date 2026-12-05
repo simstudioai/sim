@@ -115,18 +115,23 @@ function findDataNextScripts(source: string): number[] {
  * Forms `sim-styling.md` retires, each with the fix its message gives. `needle` is a literal every
  * match contains, so a file without it skips the regex.
  */
-const RETIRED_STYLES: Array<{ needle: string; pattern: RegExp; fix: string; weight?: true }> = [
+/** `emailExempt`: React Email templates can't use the emcn weight classes, so arbitrary weights stay. */
+const RETIRED_STYLES: Array<{
+  needle: string
+  pattern: RegExp
+  fix: string
+  emailExempt?: true
+}> = [
   {
     needle: 'font-[',
-    pattern: /(?<![\w-])font-\[\d+\]/g,
+    pattern: /(?<![\w-])font-\[\d+(?:\.\d+)?\]/g,
     fix: 'use font-normal, font-medium or font-semibold (or no class: 400 is inherited)',
-    weight: true,
+    emailExempt: true,
   },
   {
     needle: '--font-weight-',
     pattern: /--font-weight-[\w-]+/g,
     fix: 'use font-normal, font-medium or font-semibold; weight has no variables',
-    weight: true,
   },
   {
     needle: 'var(--divider)',
@@ -147,8 +152,8 @@ function findRetiredStyles(file: string, text: string): string[] {
   if (present.length === 0) return []
   const emailTemplate = text.includes('@react-email/')
   const offenders: string[] = []
-  for (const { pattern, fix, weight } of present) {
-    if (weight && emailTemplate) continue
+  for (const { pattern, fix, emailExempt } of present) {
+    if (emailExempt && emailTemplate) continue
     for (const match of text.matchAll(pattern)) {
       const line = text.slice(0, match.index).split('\n').length
       offenders.push(`${file}:${line} ${match[0]} → ${fix}`)

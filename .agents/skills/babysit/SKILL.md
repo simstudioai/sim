@@ -17,15 +17,16 @@ Greptile (`greptile-apps`) and cubic (`cubic-dev-ai`) both review on PR open and
 
 ## Clean
 
-All three, checked fresh after every push (an open thread from an earlier round still counts):
+All four, checked fresh after every push (an open thread from an earlier round still counts):
 
-1. Greptile's latest summary reports 5/5.
-2. No `reviewThreads` with `isResolved: false` from either bot, across every page (`first: 50` is one page; follow `pageInfo.hasNextPage`). A `ReviewThread` has no author field; read `comments.nodes[0].author.login`.
-3. `gh pr checks <n>` shows nothing `fail` and nothing `pending`. A pending check has not reported, so it is not clean yet.
+1. `gh pr view <n> --json mergeable` is not `CONFLICTING` (a conflicting PR gets no new CI, so green checks can be stale).
+2. Greptile's latest summary reports 5/5.
+3. No `reviewThreads` with `isResolved: false` from either bot, across every page (`first: 50` is one page; follow `pageInfo.hasNextPage`). A `ReviewThread` has no author field; read `comments.nodes[0].author.login`.
+4. `gh pr checks <n>` shows nothing `fail` and nothing `pending`. A pending check has not reported, so it is not clean yet.
 
 ## Each round
 
-- **Conflict** (`gh pr view <n> --json mergeable` is `CONFLICTING`): `git rebase origin/staging`, never a merge commit.
+- **Conflict** (`gh pr view <n> --json mergeable` is `CONFLICTING`): `git fetch origin staging && git rebase origin/staging`, never a merge commit.
 - **Failing check**: treat it as a finding.
 - **Triage every open thread on its merits:**
   - Real bug: fix the cause, matching the pattern a sibling in the codebase already uses for the same problem (grep for it first). Never a workaround, broad try/catch, or suppression.

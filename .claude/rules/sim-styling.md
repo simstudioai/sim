@@ -14,7 +14,7 @@ paths:
 - Store-synced sizes: the store action sets `--x` on `document.documentElement`; components read `var(--x)`.
 - Icons default to `size-[14px]`.
 - Three weights: `font-normal`, `font-medium`, `font-semibold`. 400 is the default, so body text, chip labels, and headings (preflight resets `h1`–`h6` to inherit) carry no weight class; add one only to step up.
-- Colors: value text `--text-body`; muted, placeholder, labels `--text-muted`; icons `--text-icon`; progress and completion `--brand-blue` (`--selection` stays the interactive highlight); borders `--border`; surfaces `--surface-5` light / `--surface-4` dark; active row `--surface-active`; error `--text-error`. An undefined CSS var resolves to `currentColor` and draws black borders, so verify a var exists.
+- Colors: value text `--text-body`; muted, placeholder, labels `--text-muted`; icons `--text-icon`; progress and completion `--brand-blue` (`--selection` stays the interactive highlight); borders `--border`; surfaces `--surface-5` light / `--surface-4` dark; active row `--surface-active`; error `--text-error`. An undefined CSS var invalidates the declaration (a border falls back to `currentColor`), so verify a var exists.
 - Tune line weight via `--border` color, never `--border-width`: browsers floor sub-pixel borders to one device pixel, so width has one usable position. Use an explicit numeric width, `ring`, or `outline` only for deliberately emphasized lines (focus, selection).
 - Keep styling local to the component; never edit global styles.
 

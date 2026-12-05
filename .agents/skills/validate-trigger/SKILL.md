@@ -6,7 +6,7 @@ argument-hint: <service-name> [api-docs-url]
 
 # Validate Trigger
 
-The rules are in `/add-trigger` and `apps/sim/triggers/AGENTS.md`; this skill is the audit procedure. Read every file in `apps/sim/triggers/{service}/`, the handler `apps/sim/lib/webhooks/providers/{service}.ts` and its registry entry, and the block's trigger wiring. If a trigger subblock uses a `selectorKey`, also run the `validate-selector` skill.
+The rules are in `/add-trigger` and `apps/sim/triggers/AGENTS.md`; this skill is the audit procedure. Read every file in `apps/sim/triggers/{service}/`, the handler `apps/sim/lib/webhooks/providers/<handler-basename>.ts` (kebab-case: `azure-devops.ts` for `azure_devops`) and its registry entry, and the block's trigger wiring. If a trigger subblock uses a `selectorKey`, also run the `validate-selector` skill.
 
 The service's webhook docs are the source of truth for event types and payloads, the signature method (algorithm, header, secret format), any challenge handshake, the subscription API, and retry behaviour. Report payload fields the docs don't show instead of guessing them.
 
@@ -18,7 +18,8 @@ The service's webhook docs are the source of truth for event types and payloads,
 - **`formatInput`.** Matches `outputs` exactly per `apps/sim/triggers/AGENTS.md`, nested at the right depth, returned as `{ input }`.
 - **Idempotency.** `extractIdempotencyId` uses the provider's delivery id (`Linear-Delivery`, `svix-id`) when there is one, otherwise a content id like `${type}:${id}`, never a timestamp (that breaks dedup on retries).
 - **Challenge.** `handleChallenge` returns exactly the documented response; env-backed secrets resolve through `resolveEnvVarsInObject`.
-- **Subscriptions.** `createSubscription` calls the right endpoint with the right events and `getNotificationUrl(ctx.webhook)`, maps 401 and similar to friendly messages, and returns the external id. `deleteSubscription` treats 404 as done and skips quietly when the key or external id is missing. No provider logic in the shared orchestration (`route.ts`, `provider-subscriptions.ts`, `deploy.ts`).
+- **Subscriptions.** `createSubscription` calls the right endpoint with the right events and `getNotificationUrl(ctx.webhook)`, maps 401 and similar to friendly messages, and returns the external id. `deleteSubscription` treats 404 as done and skips quietly when the key or external id is missing, unless `ctx.strict` is set, when it throws. No provider logic in the shared orchestration (`route.ts`, `provider-subscriptions.ts`, `deploy.ts`).
+- **Registration.** Every trigger file has an `apps/sim/triggers/registry.ts` entry keyed by its exact id.
 - **Block wiring.** `triggers.available` and the spread `getTrigger(...).subBlocks` name the same triggers.
 
 ## Report and fix

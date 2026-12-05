@@ -280,7 +280,9 @@ function resolveSpecifier(spec: string, importer: string): Outcome | null {
       return { ok: false, reason: `${pkg}'s '${pattern}' export has no file for '${key}'` }
     }
 
-    const exported = [...exports.keys()].map((subpath) => `'${pkg}${subpath.slice(1)}'`)
+    const exported = [...exports.keys()].map(
+      (subpath) => `'${pkg}${subpath.slice(1).replaceAll('*', '<name>')}'`
+    )
     return {
       ok: false,
       reason: `${pkg} does not export '${key}'; import from ${exported.join(', ')}`,
