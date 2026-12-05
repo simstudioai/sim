@@ -61,8 +61,8 @@ const MCP_CLIENT_LABELS: Record<string, { name: string; href: string }> = {
 
 /**
  * Backticked names the declaration sources cannot see but the guide names on purpose: other
- * software's settings (Compose, Node, the AWS SDK, electron-builder, the EKS CNI), an error code,
- * provider scope names, and names Sim reads through a constant.
+ * software's settings (Compose, Node, the AWS SDK, electron-builder, the EKS CNI, the Mothership), an
+ * error code, a Linux capability, provider scope names, and names Sim reads through a constant.
  */
 const ENV_TOKEN_ALLOWLIST = new Set([
   'COMPOSE_FILE',
@@ -85,6 +85,9 @@ const ENV_TOKEN_ALLOWLIST = new Set([
   'UNABLE_TO_GET_ISSUER_CERT',
   'READ_BOOKING',
   'READ_PROFILE',
+  // A Linux capability the sandbox docs name, and a setting of the separately shipped Mothership.
+  'DAC_OVERRIDE',
+  'COPILOT_SHUTDOWN_HANDOFF_MS',
   // Read through a named constant rather than `process.env.NAME`.
   'OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT',
   'SIM_DESKTOP_ORIGIN',
@@ -302,9 +305,50 @@ export function zodEnvNames(source: string): Set<string> {
   return new Set([...source.matchAll(/^\s+([A-Z][A-Z0-9_]+)\s*:\s*z\./gm)].map((m) => m[1]))
 }
 
-/** Every UPPER_SNAKE word in a config file, for files whose keys and comments name env vars. */
-export function upperSnakeWords(source: string): Set<string> {
-  return new Set(source.match(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g) ?? [])
+const ENV_NAME = '[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+'
+
+/** A YAML or shell line with its comment removed: a full-line `#` comment, or ` # …` after code. */
+function withoutComment(line: string): string {
+  if (/^\s*#/.test(line)) return ''
+  return line.replace(/\s+#.*$/, '')
+}
+
+/**
+ * Env names a chart file declares: mapping keys (`  NAME: value`, `- NAME: value`) and
+ * `name: NAME` / `"key" "NAME"` references, ignoring comments.
+ */
+export function yamlEnvNames(source: string): Set<string> {
+  const names = new Set<string>()
+  const key = new RegExp(`^\\s*(?:-\\s+)?(${ENV_NAME})\\s*:`)
+  const reference = new RegExp(`(?:\\bname:\\s*|"key"\\s+)["']?(${ENV_NAME})\\b`, 'g')
+  for (const raw of source.split('\n')) {
+    const line = withoutComment(raw)
+    const match = key.exec(line)
+    if (match) names.add(match[1])
+    for (const ref of line.matchAll(reference)) names.add(ref[1])
+  }
+  return names
+}
+
+/** Env names a Compose file or crontab sets or reads (`NAME=`, `${NAME`, `$NAME`), ignoring comments. */
+export function shellEnvNames(source: string): Set<string> {
+  const names = new Set<string>()
+  const patterns = [
+    new RegExp(`(?:^|[\\s'"-])(${ENV_NAME})=`, 'g'),
+    new RegExp(`\\$\\{?(${ENV_NAME})`, 'g'),
+  ]
+  for (const raw of source.split('\n')) {
+    const line = withoutComment(raw)
+    for (const pattern of patterns) for (const m of line.matchAll(pattern)) names.add(m[1])
+  }
+  return names
+}
+
+/** Env names a TypeScript module spells as string literals (`'NAME'`). */
+export function quotedEnvNames(source: string): Set<string> {
+  return new Set(
+    [...source.matchAll(new RegExp(`['"\`](${ENV_NAME})['"\`]`, 'g'))].map((m) => m[1])
+  )
 }
 
 /**
@@ -346,21 +390,21 @@ function declaredEnvNames(): Set<string> {
   const names = new Set<string>([
     ...zodEnvNames(read('apps/sim/lib/core/config/env.ts')),
     ...zodEnvNames(read('apps/realtime/src/env.ts')),
-    ...upperSnakeWords(read('helm/sim/values.yaml')),
-    ...upperSnakeWords(read('docker/crontab')),
+    ...yamlEnvNames(read('helm/sim/values.yaml')),
+    ...shellEnvNames(read('docker/crontab')),
   ])
   for (const file of readdirSync(ROOT).filter((f) => /^docker-compose.*\.ya?ml$/.test(f))) {
-    for (const name of upperSnakeWords(read(file))) names.add(name)
+    for (const name of shellEnvNames(read(file))) names.add(name)
   }
   const templatesDir = path.join(ROOT, 'helm/sim/templates')
   for (const file of readdirSync(templatesDir, { recursive: true, encoding: 'utf8' })) {
     if (!/\.(ya?ml|tpl|txt)$/.test(file)) continue
-    for (const name of upperSnakeWords(read(`helm/sim/templates/${file}`))) names.add(name)
+    for (const name of yamlEnvNames(read(`helm/sim/templates/${file}`))) names.add(name)
   }
   for (const file of sourceFilesReadingEnv()) {
     for (const name of envReads(read(file))) names.add(name)
   }
-  for (const name of upperSnakeWords(read('packages/deployment-config/src/registration.ts'))) {
+  for (const name of quotedEnvNames(read('packages/deployment-config/src/registration.ts'))) {
     names.add(name)
   }
   const poolProfiles = read('packages/db/pool-profiles.ts')

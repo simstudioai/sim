@@ -8,6 +8,8 @@ import {
   pickIntegrationPages,
   renderCronTable,
   replaceBetweenMarkers,
+  shellEnvNames,
+  yamlEnvNames,
 } from './sync-self-hosting-docs'
 
 const VALUES = `app:
@@ -166,5 +168,32 @@ describe('buildOAuthClientRows', () => {
 
   it('fails on a client that configures no registered service, so it cannot drop out of the docs', () => {
     expect(() => build({ 'new-client': ['NEW_CLIENT_ID'] }, [])).toThrow('new-client')
+  })
+})
+
+describe('env declaration sources', () => {
+  it('declares chart keys and references but not names that only appear in comments', () => {
+    const values = [
+      'app:',
+      '  env:',
+      '    REDIS_URL: ""  # name: OTHER_COMMENT_NAME',
+      '    # COMMENT_ONLY_NAME: "75000"',
+      'extraEnvVars:',
+      '  - name: EXTRA_SECRET',
+    ].join('\n')
+    expect([...yamlEnvNames(values)].sort()).toEqual(['EXTRA_SECRET', 'REDIS_URL'])
+  })
+
+  it('declares Compose assignments and references but not names in comments', () => {
+    const compose = [
+      '    # Set COMMENT_ONLY_NAME=1 in .env to change it',
+      "      - 'DATABASE_URL=postgresql://\u0024{POSTGRES_USER:-postgres}@db'",
+      '      - LOG_LEVEL=\u0024{LOG_LEVEL:-} # not \u0024{OTHER_COMMENT_NAME}',
+    ].join('\n')
+    expect([...shellEnvNames(compose)].sort()).toEqual([
+      'DATABASE_URL',
+      'LOG_LEVEL',
+      'POSTGRES_USER',
+    ])
   })
 })
