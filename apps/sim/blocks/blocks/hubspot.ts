@@ -46,6 +46,10 @@ export const HubSpotBlock: BlockConfig = {
           { text: 'Update contact', field: 'contactId', core: true },
           { text: ', setting', field: 'propertiesToSet' },
         ],
+        upsert_contacts: [
+          { text: 'Create or update', field: 'contacts', core: true },
+          { text: ', matched by', field: 'idProperty' },
+        ],
         search_contacts: [
           'Search contacts',
           { text: ', matching', field: 'query' },
@@ -264,6 +268,7 @@ export const HubSpotBlock: BlockConfig = {
         { label: 'Get Contacts', id: 'get_contacts' },
         { label: 'Create Contact', id: 'create_contact' },
         { label: 'Update Contact', id: 'update_contact' },
+        { label: 'Upsert Contacts', id: 'upsert_contacts' },
         { label: 'Search Contacts', id: 'search_contacts' },
         { label: 'Delete Contact', id: 'delete_contact' },
         { label: 'Get Companies', id: 'get_companies' },
@@ -674,6 +679,13 @@ export const HubSpotBlock: BlockConfig = {
       },
     },
     {
+      id: 'idProperty',
+      title: 'ID Property',
+      type: 'short-input',
+      placeholder: 'Defaults to "email"; or a unique property such as "customer_id"',
+      condition: { field: 'operation', value: 'upsert_contacts' },
+    },
+    {
       id: 'propertiesToSet',
       title: 'Properties',
       type: 'long-input',
@@ -819,6 +831,34 @@ HubSpot properties are defined as a flat JSON object with property names as keys
 Return ONLY the JSON object with properties - no explanations, no markdown, no extra text.`,
         placeholder: 'Describe the properties you want to set...',
         generationType: 'json-object',
+      },
+    },
+    {
+      id: 'contacts',
+      title: 'Contacts',
+      type: 'long-input',
+      required: true,
+      placeholder:
+        'JSON array of up to 100 contacts (e.g., [{"id": "jane@example.com", "properties": {"firstname": "Jane"}}])',
+      condition: { field: 'operation', value: 'upsert_contacts' },
+      wandConfig: {
+        enabled: true,
+        maintainHistory: true,
+        prompt: `You are an expert HubSpot CRM developer. Generate a JSON array of contacts to create or update based on the user's request.
+
+### CONTEXT
+{context}
+
+### CRITICAL INSTRUCTION
+Return ONLY the JSON array. Do not include any explanations, markdown formatting, comments, or additional text.
+
+### STRUCTURE
+Each item has "id", the value of the unique property (the email unless another ID Property is set), and "properties", a flat object of HubSpot property names and values. Use at most 100 items with distinct ids. Add a distinct "objectWriteTraceId" to every item only if the user wants valid contacts saved when others are invalid AND an ID Property other than email is set; with email, HubSpot rejects the whole batch if one contact is invalid.
+
+### EXAMPLE
+[{"id": "jane@example.com", "properties": {"firstname": "Jane", "lastname": "Doe"}}]`,
+        placeholder: 'Describe the contacts to create or update...',
+        generationType: 'json-array',
       },
     },
     {
@@ -1467,6 +1507,7 @@ Return ONLY the JSON array of property names - no explanations, no markdown, no 
       'hubspot_get_contact',
       'hubspot_create_contact',
       'hubspot_update_contact',
+      'hubspot_upsert_contacts',
       'hubspot_search_contacts',
       'hubspot_list_companies',
       'hubspot_get_company',
@@ -1536,6 +1577,8 @@ Return ONLY the JSON array of property names - no explanations, no markdown, no 
             return 'hubspot_create_contact'
           case 'update_contact':
             return 'hubspot_update_contact'
+          case 'upsert_contacts':
+            return 'hubspot_upsert_contacts'
           case 'search_contacts':
             return 'hubspot_search_contacts'
           case 'delete_contact':
@@ -1798,6 +1841,7 @@ Return ONLY the JSON array of property names - no explanations, no markdown, no 
     associationTypeId: { type: 'number', description: 'Association type ID for a labeled link' },
     idProperty: { type: 'string', description: 'Property name to use as unique identifier' },
     propertiesToSet: { type: 'json', description: 'Properties to create/update (JSON object)' },
+    contacts: { type: 'json', description: 'Contacts to upsert (JSON array of id and properties)' },
     properties: {
       type: 'string',
       description: 'Comma-separated properties to return (for list/get)',
@@ -1819,7 +1863,11 @@ Return ONLY the JSON array of property names - no explanations, no markdown, no 
   },
   outputs: {
     users: { type: 'json', description: 'Array of user objects' },
-    contacts: { type: 'json', description: 'Array of contact objects' },
+    contacts: {
+      type: 'json',
+      description:
+        'Array of contact objects (upsert results also include new and objectWriteTraceId)',
+    },
     contact: { type: 'json', description: 'Single contact object' },
     companies: { type: 'json', description: 'Array of company objects' },
     company: { type: 'json', description: 'Single company object' },
@@ -1852,6 +1900,11 @@ Return ONLY the JSON array of property names - no explanations, no markdown, no 
       type: 'json',
       description: 'Array of associated records (toObjectId, associationTypes)',
     },
+    errors: {
+      type: 'json',
+      description: 'Contacts rejected by an upsert ([{category, message, context}])',
+    },
+    numErrors: { type: 'number', description: 'Number of upsert errors' },
     fromObjectId: { type: 'string', description: 'Source record ID (for create association)' },
     toObjectId: {
       type: 'string',
