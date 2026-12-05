@@ -351,7 +351,7 @@ const nextConfig: NextConfig = {
         ],
       },
       // Apply security headers to routes not handled by middleware runtime CSP
-      // Middleware handles: /, /login, /signup, /workspace/*
+      // Middleware handles /login, /signup and /workspace/*; the root route sets its own headers
       // Exclude chat routes which have their own permissive embed headers
       {
         source: '/((?!workspace|chat|extension(?:/|$)|login|signup|$).*)',

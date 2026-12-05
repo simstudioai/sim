@@ -1,7 +1,7 @@
 import { INTEGRATION_TOTALS } from '@sim/deployment-config/integration-totals'
 import integrationsJson from '@sim/deployment-config/integrations.json'
 import { formatLowerBound } from '@sim/utils/formatting'
-import { compareStrings } from '@sim/utils/string'
+import { compareStrings, stripVersionSuffix } from '@sim/utils/string'
 import type { DocsPage } from '@/lib/content/types'
 import { INTEGRATION_SEO_OVERRIDES } from '@/lib/integrations/seo-overrides'
 
@@ -255,7 +255,7 @@ export function getIntegrationCatalogContent(): IntegrationCatalogContent {
         label: label(id),
         integrations: members.map((integration) => ({
           name: integration.name,
-          path: `/integrations/${integration.type.replace(/_v\d+$/, '')}`,
+          path: `/integrations/${stripVersionSuffix(integration.type)}`,
           description: integration.description,
         })),
       })),

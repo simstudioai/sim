@@ -43,6 +43,8 @@ const PIPELINE_FILES = [
   path.join(DOCS_ROOT, 'lib/integrations/seo-overrides.ts'),
   path.join(DOCS_ROOT, '../../packages/deployment-config/src/integrations.json'),
   path.join(DOCS_ROOT, '../../packages/deployment-config/src/integration-totals.ts'),
+  path.join(DOCS_ROOT, '../../packages/utils/src/formatting.ts'),
+  path.join(DOCS_ROOT, '../../packages/utils/src/string.ts'),
 ]
 const CONTENT_ROOT = path.join(DOCS_ROOT, 'content/docs')
 const OUTPUT_ROOT = path.join(DOCS_ROOT, '.content')
