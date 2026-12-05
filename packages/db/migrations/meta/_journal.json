@@ -3431,6 +3431,13 @@
       "when": 1796334996916,
       "tag": "0490_credential_group_connect",
       "breakpoints": true
+    },
+    {
+      "idx": 491,
+      "version": "7",
+      "when": 1796459539675,
+      "tag": "0491_admin_service_credentials",
+      "breakpoints": true
     }
   ]
 }

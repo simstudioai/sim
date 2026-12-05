@@ -363,11 +363,12 @@ interface ResolvedUserUsageData {
 /** Resolves comprehensive usage and the subscription that determined its billing scope. */
 async function getResolvedUserUsageData(
   userId: string,
-  executor: DbClient = db
+  executor: DbClient = db,
+  options: { initializeStats?: boolean } = {}
 ): Promise<ResolvedUserUsageData> {
   try {
     // Write — always on the primary regardless of executor routing.
-    await ensureUserStatsExists(userId)
+    if (options.initializeStats !== false) await ensureUserStatsExists(userId)
 
     const [userStatsData, subscription] = await Promise.all([
       // Read-your-write: must see the row ensureUserStatsExists may have just
@@ -474,9 +475,10 @@ async function getResolvedUserUsageData(
 /** Get comprehensive usage data for a user. */
 export async function getUserUsageData(
   userId: string,
-  executor: DbClient = db
+  executor: DbClient = db,
+  options: { initializeStats?: boolean } = {}
 ): Promise<UsageData> {
-  return (await getResolvedUserUsageData(userId, executor)).usage
+  return (await getResolvedUserUsageData(userId, executor, options)).usage
 }
 
 /**
