@@ -3452,6 +3452,13 @@
       "when": 1796460101608,
       "tag": "0493_sponsored_access_periods",
       "breakpoints": true
+    },
+    {
+      "idx": 494,
+      "version": "7",
+      "when": 1796460756135,
+      "tag": "0494_sponsorship_paid_continuation",
+      "breakpoints": true
     }
   ]
 }

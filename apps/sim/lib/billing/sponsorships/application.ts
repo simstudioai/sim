@@ -2,7 +2,13 @@ import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { toPrincipalActor } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { member, subscription, teamSponsorship, user } from '@sim/db/schema'
+import {
+  member,
+  sponsorshipPaidContinuation,
+  subscription,
+  teamSponsorship,
+  user,
+} from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, asc, eq, gt, notInArray } from 'drizzle-orm'
@@ -12,6 +18,8 @@ import { claimCreditGrantTx } from '@/lib/billing/grants/application/use-cases'
 import { createOrganizationWithOwnerTx } from '@/lib/billing/organizations/create-organization'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { preparePaidSponsorshipExtension } from '@/lib/billing/paid-continuation/application'
+import { assertNoPaidContinuationIntent } from '@/lib/billing/paid-continuation/records'
 import {
   extendSponsorshipInput,
   issueSponsorshipInput,
@@ -205,7 +213,7 @@ export const setupSponsorship: OperationUseCase<
 export const extendSponsorship: OperationUseCase<
   typeof sponsorshipOperations.extend,
   z.input<typeof extendSponsorshipInput>,
-  ReturnType<typeof receipt>
+  ReturnType<typeof receipt> & { status: 'applied' | 'pending'; pendingOperationId: string | null }
 > = {
   operation: sponsorshipOperations.extend,
   async execute({ principal, input: raw }) {
@@ -246,6 +254,21 @@ export const extendSponsorship: OperationUseCase<
               'Extension requires the current revision and a later future end'
             )
           }
+          if (input.expectedPaidContinuationRevision !== undefined) {
+            const pending = await preparePaidSponsorshipExtension(tx, principal, {
+              sponsorshipId: award.id,
+              expectedRevision: input.expectedPaidContinuationRevision,
+              expectedSponsorshipRevision: input.expectedRevision,
+              operationId: input.operationId,
+              endsAt: input.endsAt,
+            })
+            return {
+              ...receipt(award),
+              status: 'pending' as const,
+              pendingOperationId: pending.pendingOperationId,
+            }
+          }
+          await assertNoPaidContinuationIntent(tx, award.id)
           const [paid] = await tx
             .select({ id: subscription.id })
             .from(subscription)
@@ -283,7 +306,7 @@ export const extendSponsorship: OperationUseCase<
             },
             tx
           )
-          return receipt(extended)
+          return { ...receipt(extended), status: 'applied' as const, pendingOperationId: null }
         },
       })
       return outcome.result
@@ -307,7 +330,9 @@ function sponsorshipValue(row: SponsorshipRecord) {
 export const getSponsorship: OperationUseCase<
   typeof sponsorshipOperations.get,
   { sponsorshipId: string },
-  ReturnType<typeof sponsorshipValue>
+  ReturnType<typeof sponsorshipValue> & {
+    paidContinuation: { revision: number; state: string; pendingOperationId: string | null } | null
+  }
 > = {
   operation: sponsorshipOperations.get,
   async execute({ principal, input }) {
@@ -318,7 +343,16 @@ export const getSponsorship: OperationUseCase<
       .where(eq(teamSponsorship.id, input.sponsorshipId))
       .limit(1)
     if (!award) throw new OrchestrationError('not_found', 'Sponsorship not found')
-    return sponsorshipValue(award)
+    const [paidContinuation] = await db
+      .select({
+        revision: sponsorshipPaidContinuation.revision,
+        state: sponsorshipPaidContinuation.state,
+        pendingOperationId: sponsorshipPaidContinuation.pendingOperationId,
+      })
+      .from(sponsorshipPaidContinuation)
+      .where(eq(sponsorshipPaidContinuation.sponsorshipId, award.id))
+      .limit(1)
+    return { ...sponsorshipValue(award), paidContinuation: paidContinuation ?? null }
   },
 }
 

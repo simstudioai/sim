@@ -111,6 +111,7 @@ import {
   syncSubscriptionUsageLimits,
 } from '@/lib/billing/organization'
 import { pauseProSubscriptionForOrgCoverage } from '@/lib/billing/organizations/membership'
+import { handlePaidContinuationEvent } from '@/lib/billing/paid-continuation/webhooks'
 import { isEnterprise, isLegacyPlan, isPro, isTeam } from '@/lib/billing/plan-helpers'
 import {
   didSubscriptionPriceChange,
@@ -1679,6 +1680,7 @@ export const auth = betterAuth({
                 stripeSubscription: Stripe.Subscription
                 subscription: any
               }) => {
+                if (stripeSubscription.metadata?.simPaidContinuationId) return
                 const { priceId, planFromStripe, isAnnual } =
                   resolvePlanFromStripeSubscription(stripeSubscription)
 
@@ -1794,6 +1796,7 @@ export const auth = betterAuth({
                 subscription: any
               }) => {
                 const stripeSubscription = event.data.object as Stripe.Subscription
+                if (stripeSubscription.metadata?.simPaidContinuationId) return
                 const { priceId, planFromStripe, isTeamPlan, isAnnual } =
                   resolvePlanFromStripeSubscription(stripeSubscription)
 
@@ -1912,6 +1915,8 @@ export const auth = betterAuth({
                 stripeSubscription: Stripe.Subscription
                 subscription: any
               }) => {
+                if ((event.data.object as Stripe.Subscription).metadata?.simPaidContinuationId)
+                  return
                 logger.info('[onSubscriptionDeleted] Subscription deleted', {
                   eventId: event.id,
                   subscriptionId: subscription.id,
@@ -1941,6 +1946,7 @@ export const auth = betterAuth({
               })
 
               try {
+                if (await handlePaidContinuationEvent(event)) return
                 switch (event.type) {
                   case 'invoice.payment_succeeded': {
                     await handleInvoicePaymentSucceeded(event)

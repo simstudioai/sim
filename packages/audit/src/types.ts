@@ -2,6 +2,8 @@
  * All auditable actions in the platform, grouped by resource type.
  */
 export const AuditAction = {
+  SPONSORSHIP_PAID_INTENT: 'sponsorship.paid_intent',
+  SPONSORSHIP_PAID_RECONCILED: 'sponsorship.paid_reconciled',
   SPONSORSHIP_ISSUED: 'sponsorship.issued',
   SPONSORSHIP_EXTENDED: 'sponsorship.extended',
   SPONSORSHIP_CLAIMED: 'sponsorship.claimed',

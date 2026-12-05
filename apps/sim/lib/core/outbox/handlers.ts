@@ -16,6 +16,7 @@ import {
   ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
 } from '@/lib/billing/enterprise-owner-claim-events'
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
+import { PAID_CONTINUATION_EVENT } from '@/lib/billing/paid-continuation/events'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   CHAT_BACKEND_CLEANUP_EVENT,
@@ -85,6 +86,15 @@ import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/cont
  * export of the module as used.
  */
 export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
+  {
+    events: [PAID_CONTINUATION_EVENT],
+    load: async () => {
+      const { paidContinuationOutboxHandlers } = await import(
+        '@/lib/billing/paid-continuation/outbox'
+      )
+      return paidContinuationOutboxHandlers
+    },
+  },
   {
     events: [FALAI_RECONCILIATION_EVENT],
     load: async () => {

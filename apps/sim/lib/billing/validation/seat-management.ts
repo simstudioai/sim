@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { and, count, eq, gt, ne, sql } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { resolveEnterpriseMetadataIntent } from '@/lib/billing/enterprise-outbox'
+import { getPaidContinuationSeatCap } from '@/lib/billing/paid-continuation/records'
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
 import { getEffectiveOrganizationAccess } from '@/lib/billing/sponsorships/records'
 import { getEffectiveSeats } from '@/lib/billing/subscriptions/utils'
@@ -189,7 +190,8 @@ export async function validateSeatAvailability(
         .from(member)
         .where(eq(member.organizationId, organizationId))
       const currentSeats = members?.count ?? 0
-      const maxSeats = sponsored.seatCap
+      const consentedCap = await getPaidContinuationSeatCap(organizationId, executor)
+      const maxSeats = Math.min(sponsored.seatCap, consentedCap ?? sponsored.seatCap)
       const availableSeats = Math.max(0, maxSeats - currentSeats)
       return {
         canInvite: availableSeats >= additionalSeats,
