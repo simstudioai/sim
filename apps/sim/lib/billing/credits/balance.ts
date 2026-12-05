@@ -70,6 +70,9 @@ export async function addCredits(
   entityId: string,
   amount: number
 ): Promise<void> {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error('Credit additions must be positive; use attributed removal for grants')
+  }
   if (entityType === 'organization') {
     await db
       .update(organization)

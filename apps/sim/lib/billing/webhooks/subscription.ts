@@ -2,10 +2,11 @@ import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { member, organization, subscription, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne } from 'drizzle-orm'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
 import { calculateSubscriptionOverage, isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
+import { debitOrganizationCredits } from '@/lib/billing/credits/attribution'
 import {
   claimTerminalPeriod,
   closeElapsedPeriodBeforeDeletion,
@@ -290,10 +291,7 @@ async function spendFinalPrepaidCredit(
       toNumber(toDecimal(org?.creditBalance))
     )
     if (credit <= 0 || !tracker) return collected
-    await tx
-      .update(organization)
-      .set({ creditBalance: sql`GREATEST(0, ${organization.creditBalance} - ${credit})` })
-      .where(eq(organization.id, organizationId))
+    await debitOrganizationCredits(tx, organizationId, credit, 'final_settlement')
     await tx
       .update(userStats)
       .set({ billedOverageThisPeriod: String(collected + credit) })

@@ -14,6 +14,7 @@ import {
   getOrganizationSubscriptionUsable,
 } from '@/lib/billing/core/subscription'
 import { type BillingEntity, getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
+import { debitOrganizationCredits } from '@/lib/billing/credits/attribution'
 import { isSubscriptionCycleCloseCurrent } from '@/lib/billing/cycle-close'
 import {
   hasUsableSubscriptionAccess,
@@ -807,12 +808,7 @@ async function checkAndBillOrganizationOverageThreshold(
 
         if (orgCreditBalance > 0) {
           creditsApplied = Math.min(orgCreditBalance, amountToBill)
-          await tx
-            .update(organization)
-            .set({
-              creditBalance: sql`GREATEST(0, ${organization.creditBalance} - ${creditsApplied})`,
-            })
-            .where(eq(organization.id, organizationId))
+          await debitOrganizationCredits(tx, organizationId, creditsApplied, 'threshold')
           amountToBill = amountToBill - creditsApplied
 
           logger.info('Applied org credits to reduce threshold overage', {

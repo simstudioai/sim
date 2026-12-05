@@ -9829,3 +9829,88 @@ export const adminServiceCredential = pgTable(
     ),
   })
 )
+
+export const emailCreditGrant = pgTable(
+  'email_credit_grant',
+  {
+    id: text('id').primaryKey(),
+    recipientEmail: text('recipient_email').notNull(),
+    issuanceKey: text('issuance_key').notNull(),
+    issuanceFingerprint: text('issuance_fingerprint').notNull(),
+    amount: decimal('amount').notNull(),
+    remaining: decimal('remaining').notNull().default('0'),
+    spent: decimal('spent').notNull().default('0'),
+    removed: decimal('removed').notNull().default('0'),
+    status: text('status', { enum: ['pending', 'claimed', 'revoked'] })
+      .notNull()
+      .default('pending'),
+    revision: integer('revision').notNull().default(1),
+    reason: text('reason'),
+    issuer: jsonb('issuer').$type<Record<string, unknown>>().notNull(),
+    organizationId: text('organization_id').references(() => organization.id, {
+      onDelete: 'set null',
+    }),
+    claimantUserId: text('claimant_user_id').references(() => user.id, { onDelete: 'set null' }),
+    /** Retained receipt identities; deletion of a live target never permits a second claim. */
+    claimedOrganizationId: text('claimed_organization_id'),
+    claimedUserId: text('claimed_user_id'),
+    claimedAt: timestamp('claimed_at'),
+    revokedAt: timestamp('revoked_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('email_credit_grant_issuance_key_unique').on(table.issuanceKey),
+    index('email_credit_grant_recipient_idx').on(table.recipientEmail, table.id),
+    index('email_credit_grant_org_remaining_idx')
+      .on(table.organizationId, table.claimedAt, table.id)
+      .where(sql`${table.remaining} > 0`),
+    check(
+      'email_credit_grant_recipient_normalized',
+      sql`${table.recipientEmail} = lower(btrim(${table.recipientEmail})) AND length(${table.recipientEmail}) > 0`
+    ),
+    check(
+      'email_credit_grant_amounts_valid',
+      sql`${table.amount} > 0 AND ${table.amount} <= 1000000 AND ${table.amount} = round(${table.amount}, 2) AND ${table.remaining} >= 0 AND ${table.spent} >= 0 AND ${table.removed} >= 0 AND ${table.revision} > 0`
+    ),
+    check(
+      'email_credit_grant_state_valid',
+      sql`${table.status} IN ('pending', 'claimed', 'revoked') AND ((${table.status} = 'revoked') = (${table.revokedAt} IS NOT NULL)) AND (${table.status} <> 'pending' OR ${table.claimedAt} IS NULL) AND (${table.status} <> 'claimed' OR ${table.claimedAt} IS NOT NULL) AND (${table.status} <> 'revoked' OR ${table.remaining} = 0)`
+    ),
+    check(
+      'email_credit_grant_claim_valid',
+      sql`CASE WHEN ${table.claimedAt} IS NULL THEN ${table.organizationId} IS NULL AND ${table.claimantUserId} IS NULL AND ${table.claimedOrganizationId} IS NULL AND ${table.claimedUserId} IS NULL AND ${table.remaining} = 0 AND ${table.spent} = 0 AND ${table.removed} = 0 ELSE ${table.claimedOrganizationId} IS NOT NULL AND ${table.claimedUserId} IS NOT NULL AND (${table.organizationId} IS NULL OR ${table.organizationId} = ${table.claimedOrganizationId}) AND (${table.claimantUserId} IS NULL OR ${table.claimantUserId} = ${table.claimedUserId}) AND ${table.amount} = ${table.remaining} + ${table.spent} + ${table.removed} END`
+    ),
+  ]
+)
+
+export const usageCreditEntry = pgTable(
+  'usage_credit_entry',
+  {
+    id: text('id').primaryKey(),
+    grantId: text('grant_id')
+      .notNull()
+      .references(() => emailCreditGrant.id, { onDelete: 'restrict' }),
+    operationId: text('operation_id').notNull(),
+    kind: text('kind', {
+      enum: ['issued', 'edited', 'claimed', 'consumed', 'removed', 'revoked'],
+    }).notNull(),
+    amount: decimal('amount').notNull(),
+    actor: jsonb('actor').$type<Record<string, unknown>>().notNull(),
+    details: jsonb('details').$type<Record<string, unknown>>().notNull().default({}),
+    reason: text('reason'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('usage_credit_entry_operation_unique').on(table.grantId, table.operationId),
+    index('usage_credit_entry_grant_idx').on(table.grantId, table.id),
+    check(
+      'usage_credit_entry_amount_valid',
+      sql`${table.amount} >= 0 AND ${table.amount} <> 'NaN'::numeric`
+    ),
+    check(
+      'usage_credit_entry_kind_valid',
+      sql`${table.kind} IN ('issued', 'edited', 'claimed', 'consumed', 'removed', 'revoked')`
+    ),
+  ]
+)
