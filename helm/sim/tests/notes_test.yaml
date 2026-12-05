@@ -26,3 +26,10 @@ tests:
           pattern: "helm upgrade t oci://ghcr.io/simstudioai/charts/sim --version"
       - notMatchRegexRaw:
           pattern: "\\./helm/sim"
+
+  - it: gives helm test room beyond helm's 5m default, since the self-check can take over 5 minutes
+    set:
+      <<: *defaults
+    asserts:
+      - matchRegexRaw:
+          pattern: "helm test t --namespace sim --logs --timeout 10m\\n"

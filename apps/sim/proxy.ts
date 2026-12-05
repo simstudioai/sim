@@ -1,19 +1,14 @@
-import {
-  LANDING_INTEGRATION_SLUGS,
-  LANDING_SLUG_BY_DOCS_SLUG,
-} from '@sim/deployment-config/integration-docs'
 import { createLogger } from '@sim/logger'
 import { getSessionCookie } from 'better-auth/cookies'
 import { type NextRequest, NextResponse } from 'next/server'
 import { resolveSimMcpHostPath } from '@/lib/api/mcp/host-routing'
 import { SIM_MCP_ROUTE_PATH } from '@/lib/api/mcp/urls'
 import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
-import { isMarketingPath } from '@/lib/landing/routes'
 import { isAuthSurfacePath } from '@/lib/navigation/auth-surfaces'
 import { APP_ENTRY_PATH, isAppSurfacePath, isNoindexPath } from '@/lib/navigation/paths'
 import { isOAuthAuthorizationCallback, resolveAuthRedirect } from '@/app/(auth)/auth-redirect'
 import { getEnv } from './lib/core/config/env'
-import { isAuthDisabled, isDev, isHosted } from './lib/core/config/env-flags'
+import { isAuthDisabled, isHosted } from './lib/core/config/env-flags'
 import { generateRuntimeCSP } from './lib/core/security/csp'
 import { getClientIp } from './lib/core/utils/request'
 import { isNonCanonicalSimHost } from './lib/core/utils/urls'
@@ -233,7 +228,11 @@ const SUSPICIOUS_UA_PATTERNS = [
 ] as const
 
 /**
- * Resolves legacy homepage aliases and authentication-based root redirects.
+ * Resolves legacy homepage aliases and authentication-based root redirects. A session cookie is
+ * only a hint, so a signed-in visitor goes to the app entry, which validates the session. Hosted
+ * deployments answer an anonymous `/` (and `/?home`, the homepage for signed-in visitors) from the
+ * public website through the root route handler; self-hosted deployments have no website and go
+ * straight to sign-in.
  */
 function handleRootPathRedirects(
   request: NextRequest,
@@ -247,16 +246,14 @@ function handleRootPathRedirects(
     return NextResponse.redirect(destination, 308)
   }
 
-  if (url.pathname !== '/' || url.searchParams.has('home')) {
-    return null
+  if (url.pathname !== '/') return null
+
+  if (!isHosted) {
+    return NextResponse.redirect(new URL(hasActiveSession ? APP_ENTRY_PATH : '/login', request.url))
   }
 
-  if (hasActiveSession) {
+  if (hasActiveSession && !url.searchParams.has('home')) {
     return NextResponse.redirect(new URL(APP_ENTRY_PATH, request.url))
-  }
-
-  if (!isHosted && !isDev) {
-    return NextResponse.redirect(new URL('/login', request.url))
   }
 
   return null
@@ -342,21 +339,6 @@ function handleSecurityFiltering(request: NextRequest): NextResponse | null {
   return null
 }
 
-/**
- * Docs integration slugs (`google_drive`, `microsoft_ad`) are not landing slugs (`google-drive`,
- * `azure-ad`), yet reach the landing site through hand-written and search-indexed links. Redirect a
- * known docs slug to its landing page through the catalog mapping instead of serving a 404.
- */
-function handleIntegrationSlugRedirect(request: NextRequest): NextResponse | null {
-  const slug = /^\/integrations\/([^/]+)\/?$/.exec(request.nextUrl.pathname)?.[1]
-  if (!slug || LANDING_INTEGRATION_SLUGS.has(slug)) return null
-  const landingSlug = LANDING_SLUG_BY_DOCS_SLUG.get(slug)
-  if (!landingSlug) return null
-  const url = request.nextUrl.clone()
-  url.pathname = `/integrations/${landingSlug}`
-  return NextResponse.redirect(url, 308)
-}
-
 export function proxy(request: NextRequest) {
   const url = request.nextUrl
 
@@ -386,7 +368,18 @@ export function proxy(request: NextRequest) {
   const hasActiveSession = isAuthDisabled || !!sessionCookie
 
   const redirect = handleRootPathRedirects(request, hasActiveSession)
-  if (redirect) return applyIndexingPolicy(request, redirect)
+  if (redirect) {
+    if (url.pathname === '/') {
+      redirect.headers.set('Cache-Control', 'private, no-store')
+      redirect.headers.set('Vary', 'Cookie')
+    }
+    return applyIndexingPolicy(request, redirect)
+  }
+
+  /** The root route handler sets its own headers for the website's HTML or its fallback. */
+  if (url.pathname === '/') {
+    return applyIndexingPolicy(request, handleSecurityFiltering(request) ?? NextResponse.next())
+  }
 
   if (url.pathname === '/login' || url.pathname === '/signup') {
     const { rawCallbackUrl } = resolveAuthRedirect({
@@ -438,9 +431,6 @@ export function proxy(request: NextRequest) {
     return applyIndexingPolicy(request, response)
   }
 
-  const integrationSlugRedirect = handleIntegrationSlugRedirect(request)
-  if (integrationSlugRedirect) return applyIndexingPolicy(request, integrationSlugRedirect)
-
   const invitationRedirect = handleInvitationRedirects(request, hasActiveSession)
   if (invitationRedirect) return applyIndexingPolicy(request, invitationRedirect)
 
@@ -456,18 +446,16 @@ export function proxy(request: NextRequest) {
 }
 
 /**
- * Keeps non-production sim.ai deployments, the marketing pages of self-hosted
- * deployments, and app and utility surfaces on every deployment, out of search
- * results. A self-hosted copy of the marketing site carries whatever facts its
- * build shipped with, so only sim.ai may be indexed for them. Applies to
- * redirects too, so a signed-out crawler bounced from `/workspace/*` to `/login`
- * sees the directive.
+ * Keeps non-production sim.ai deployments, and app and utility surfaces on
+ * every deployment, out of search results. Applies to redirects too, so a
+ * signed-out crawler bounced from `/workspace/*` to `/login` sees the directive.
  *
  * `noindex` rather than a robots.txt `Disallow` is deliberate: a disallowed URL
  * can still be indexed when linked externally, and blocking the crawl stops
  * search engines from ever seeing the directive that removes pages already in
  * the index. robots.txt is excluded from this proxy's matcher so it keeps
- * serving the crawlable rules this header depends on.
+ * serving the crawlable rules this header depends on (on Sim Cloud the public
+ * website answers it).
  */
 function applyIndexingPolicy(request: NextRequest, response: NextResponse): NextResponse {
   const host =
@@ -476,12 +464,7 @@ function applyIndexingPolicy(request: NextRequest, response: NextResponse): Next
     request.nextUrl.host
 
   const { pathname } = request.nextUrl
-  if (
-    isNonCanonicalSimHost(host) ||
-    isNoindexPath(pathname) ||
-    isAuthSurfacePath(pathname) ||
-    (!isHosted && isMarketingPath(pathname))
-  ) {
+  if (isNonCanonicalSimHost(host) || isNoindexPath(pathname) || isAuthSurfacePath(pathname)) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow')
   }
 
@@ -490,7 +473,7 @@ function applyIndexingPolicy(request: NextRequest, response: NextResponse): Next
 
 export const config = {
   matcher: [
-    '/', // Root path for self-hosted redirect logic
+    '/', // Session hint and self-hosted sign-in redirects; the root route serves the rest
     '/w', // Legacy /w redirect
     '/w/:path*', // Legacy /w/* redirects
     '/workspace/:path*', // New workspace routes
@@ -505,7 +488,7 @@ export const config = {
     // cutting it off at its 10 MB proxy limit, and those bodies are whole files, document
     // snapshots or a workspace's source (each route caps its own body).
     '/api/((?!desktop/tool/(?:import|file)$|internal/file-doc/persist$|internal/project-file-doc/[^/]+/[^/]+/persist$|v2/workspaces/[^/]+/source(?:/plan)?$).*)',
-    // Next's image optimizer fetches public editorial images without a User-Agent.
-    '/((?!api/|api$|_next/static|_next/image|(?:blog|changelog)/.*\\.(?:avif|gif|jpe?g|png|svg|webp)$|ingest|favicon.ico|logo/|landing/|static/|footer/|social/|enterprise/|favicon/|twitter/|robots.txt|sitemap.xml).*)',
+    // Static public assets; Next's image optimizer fetches them without a User-Agent.
+    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|landing/|static/|favicon/|robots.txt).*)',
   ],
 }

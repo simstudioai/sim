@@ -3,88 +3,57 @@ title: Self-hosting
 description: Deploy and operate Sim on your own infrastructure
 ---
 
-import { Callout } from '@/components/ui/callout'
-
-Run Sim on your own infrastructure with Docker Compose or Kubernetes. Both run the same app, realtime service, database migrations, and background job endpoints.
+Sim runs on your infrastructure as an app, a realtime server, PostgreSQL with pgvector, Redis, and a scheduler. [Architecture](/platform/self-hosting/architecture) shows how they connect and where state lives.
 
 ## Choose a deployment
 
-| Deployment | Use it for |
-| --- | --- |
-| [Docker](/platform/self-hosting/docker) | A single-node installation with published containers |
-| [Kubernetes](/platform/self-hosting/kubernetes) | A Helm installation on a cluster you operate |
-| [Cloud platforms](/platform/self-hosting/platforms) | Provider-specific setup for Railway, a VPS, or managed Kubernetes |
+| Deployment | Use it for | Bundled for you |
+| --- | --- | --- |
+| [Docker Compose](/platform/self-hosting/docker) | One host | PostgreSQL, Redis, and the scheduler |
+| [Kubernetes](/platform/self-hosting/kubernetes) | A cluster you operate, with replicas and autoscaling | PostgreSQL and Redis for evaluation, and the scheduled jobs |
 
-Compose bundles PostgreSQL, Redis, and a scheduler. The Helm chart bundles PostgreSQL and Redis and enables scheduled jobs by default. Kubernetes also exposes replica, autoscaling, disruption-budget, secret-store, and network-policy settings; configure these for your cluster before relying on high availability. See [Reference architectures](/platform/self-hosting/reference-architectures).
+Railway has a community template that this repository does not maintain. Confirm it provides pgvector, the same secrets on app and realtime, Redis, and the scheduler; Railway Cron runs at most every five minutes, so it cannot run the every-minute jobs.
 
-## Quick start
-
-Install Node.js 20 or newer, Docker, and Docker Compose 2.24.0 or later, then run:
+On a single host, one command installs and starts Sim:
 
 ```bash
 npx sim-setup
 ```
 
-The wizard creates a `./sim` directory with a production Compose file and generated `.env`, including `POSTGRES_PASSWORD`. It starts published container images. Open [http://localhost:3000](http://localhost:3000).
-
-See [Docker](/platform/self-hosting/docker) for runtime prerequisites, manual setup, and production configuration. For a cluster, use [Kubernetes](/platform/self-hosting/kubernetes).
+On EKS, AKS, or GKE, plan managed databases, storage, and identity with [Reference architectures](/platform/self-hosting/reference-architectures).
 
 ## Requirements
 
-Use these as starting resource examples, then size the deployment for concurrent executions, file processing, vector queries, and database growth. User counts alone do not predict capacity.
+Start from these examples, then size for concurrent executions, file processing, vector queries, and database growth. User count alone does not predict capacity.
 
-| Resource | Evaluation example | Team example | Larger workload example |
+| Resource | Evaluation | Team | Larger workloads |
 | --- | --- | --- | --- |
 | CPU | 2 cores | 4 cores | 8+ cores |
 | RAM | 12 GiB | 16 GiB | 32+ GiB |
 | Storage | 20 GiB SSD | 50 GiB SSD | 100+ GiB SSD |
 
-These are sizing suggestions, not enforced minimums or capacity guarantees. The Helm chart requests 4 GiB and limits the app to 8 GiB by default. Production Compose sets an 8G app memory limit with no reservation. Memory-intensive executions and parsing can require more; see [Scaling](/platform/self-hosting/scaling).
-
-## Before production use
-
-- Set your public origin and route `/socket.io` to the realtime service. Configure TLS before remote sign-in.
-- Retain and back up `ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` with the database. Generate keys only for a new installation.
-- Configure durable [object storage](/platform/self-hosting/object-storage) or a persistent local-storage layout. The production Compose file does not mount the app's upload directory.
-- Configure [email](/platform/self-hosting/email) for invitations, verification, and password resets.
-- Verify [background jobs](/platform/self-hosting/background-jobs), including the scheduler's `CRON_SECRET`.
-
-<Callout type="warn">
-  A database backup does not cover local uploads or encryption keys; back them up separately. Losing an encryption key makes the data encrypted with it unreadable.
-</Callout>
-
-Run [Verify your install](/platform/self-hosting/verify) before opening the deployment to your team and after upgrades or restores.
+The Helm chart requests 4 GiB for the app and limits it to 8 GiB; Compose limits it to 8 GB. Memory-heavy executions and document parsing can need more. See [Scaling](/platform/self-hosting/scaling).
 
 ## External dependencies
 
-The editor and execution engine run within your deployment. Configure these dependencies for the features you use:
+The editor and execution engine run inside your deployment. These features need a provider you configure:
 
 | Feature | Dependency |
 | --- | --- |
-| Knowledge bases | An OpenAI, Azure OpenAI, OpenRouter, or Gemini embedding key, or your own Ollama server. `KB_EMBEDDING_MODEL` selects the model (`text-embedding-3-small` by default); `EMBEDDING_OUTPUT_DIMS` selects the stored vector width. Use `ollama/<model>` and `OLLAMA_URL` for local embeddings. |
-| Agent blocks | A model provider key or a self-hosted compatible endpoint such as Ollama, vLLM, LM Studio, or LiteLLM. |
-| Chat | `COPILOT_API_KEY` for the Sim-hosted Chat service, or your own Mothership; see [Chat service](/platform/self-hosting/chat). Set `NEXT_PUBLIC_CHAT_DISABLED=true` to hide Chat when it is not configured. |
-| OAuth integrations | Your provider app and credentials for each OAuth service you use. API-key integrations take keys in their blocks. |
-| Remote Function or Pi execution | An E2B or Daytona provider key and the appropriate immutable image. Function and Pi use separate images. |
+| Agent blocks | A model provider key, or a self-hosted endpoint such as Ollama, vLLM, LM Studio, or LiteLLM. See [Local models](/platform/self-hosting/local-models). |
+| Knowledge bases | An embedding provider: OpenAI, Azure OpenAI, OpenRouter, Gemini, or your own Ollama. See [Knowledge bases](/platform/self-hosting/environment-variables#knowledge-bases). |
+| Chat | `COPILOT_API_KEY` for the Sim-hosted Chat service, or your own Mothership. See [Chat service](/platform/self-hosting/chat). |
+| OAuth integrations | A provider app and its client credentials for each service. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth). |
+| Enterprise features (SSO, SCIM, audit logs, permission groups) | `ENTERPRISE_ENABLED` and an organization. See [Self-hosted enterprise](/platform/enterprise/self-hosted). |
+| Python, Shell, imported JavaScript, and Pi | A remote sandbox: E2B, Daytona, or Kubernetes. Plain JavaScript runs locally. See [Sandboxes](/platform/self-hosting/sandboxes). |
 
-Plain JavaScript without `import` or `require` runs in isolated-vm within Node child workers in the app container. Python, Shell, imported JavaScript, custom Function Sandboxes, and file-path or sandbox execution require remote sandbox configuration. See [Sandboxes](/platform/self-hosting/sandboxes).
+## Production checklist
 
-## Enterprise features
-
-In a standard billing-disabled self-hosted deployment, enterprise features are enabled through configuration:
-
-```bash
-ENTERPRISE_ENABLED=true
-```
-
-Organizations, SSO, permission groups, audit logs, session policies, retention, and data drains also need their feature-specific configuration. Most read settings from the organization that owns a workspace. Enabling the suite can enable retention processing; review the configured policy before turning it on.
-
-See [Self-hosted enterprise features](/platform/enterprise/self-hosted) for organization setup, per-feature flags, and billing-enabled differences.
-
-## Related docs
-
-- [Environment variables](/platform/self-hosting/environment-variables)
-- [Authentication](/platform/self-hosting/authentication)
-- [Integrations and OAuth](/platform/self-hosting/integrations-oauth)
-- [Security](/platform/self-hosting/security)
-- [Upgrades](/platform/self-hosting/upgrades)
+1. Serve one public HTTPS origin and route `/socket.io` to realtime. See [Networking](/platform/self-hosting/networking).
+2. Store the generated secrets and back up the encryption keys separately from the database. See [Secrets](/platform/self-hosting/security#secrets).
+3. Configure [object storage](/platform/self-hosting/object-storage) for uploads.
+4. Configure [email](/platform/self-hosting/email) for invitations, verification, and password resets.
+5. Confirm the scheduler runs with `CRON_SECRET`. See [Background jobs](/platform/self-hosting/background-jobs).
+6. Restrict who can sign up. See [Authentication](/platform/self-hosting/authentication#controlling-who-can-sign-up).
+7. Pin a release and back up the database before every upgrade. See [Upgrades](/platform/self-hosting/upgrades).
+8. Work through [Verify your install](/platform/self-hosting/verify) and the [pre-launch checklist](/platform/self-hosting/security#pre-launch-checklist).

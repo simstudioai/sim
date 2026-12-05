@@ -185,12 +185,12 @@ export function formatTokenCount(value?: number | null): string {
     return 'Unknown'
   }
 
-  if (value >= 1000000) {
-    return `${trimTrailingZeros((value / 1000000).toFixed(2))}M`
-  }
-
   if (value >= 1000) {
-    return `${trimTrailingZeros((value / 1000).toFixed(0))}k`
+    // Values that round to 1000k read as 1M.
+    const thousands = Math.round(value / 1000)
+    return thousands < 1000
+      ? `${thousands}k`
+      : `${trimTrailingZeros((value / 1000000).toFixed(2))}M`
   }
 
   return value.toLocaleString('en-US')
@@ -465,7 +465,9 @@ function buildModelSummary(
   const parts = [
     `${displayName} is ${/^[aeiouAEIOU]|^x[A-Z]/.test(providerName) ? 'an' : 'a'} ${providerName} model tracked in Sim.`,
     contextWindow ? `It supports a ${formatTokenCount(contextWindow)} token context window.` : null,
-    `Pricing starts at ${formatPrice(pricing.input)}/1M input tokens and ${formatPrice(pricing.output)}/1M output tokens.`,
+    hasPublishedPricing(pricing)
+      ? `Pricing starts at ${formatPrice(pricing.input)}/1M input tokens and ${formatPrice(pricing.output)}/1M output tokens.`
+      : 'Its API pricing is not published.',
     capabilityTags.length > 0
       ? `Key capabilities include ${capabilityTags.slice(0, 3).join(', ')}.`
       : null,
@@ -629,7 +631,7 @@ function assertUniqueGeneratedRoutes(providers: CatalogProvider[]): void {
 
 assertUniqueGeneratedRoutes(rawProviders)
 
-export const MODEL_CATALOG_PROVIDERS: CatalogProvider[] = rawProviders
+const MODEL_CATALOG_PROVIDERS: CatalogProvider[] = rawProviders
 /** Every provider with a page: those with a model catalog, resellers included. */
 export const MODEL_PROVIDERS_WITH_MODELS = MODEL_CATALOG_PROVIDERS.filter(
   (provider) => provider.models.length > 0
@@ -764,9 +766,11 @@ export function buildModelFaqs(model: CatalogModel): CatalogFaq[] {
     },
     {
       question: `How much does ${model.displayName} cost?`,
-      answer: `${model.displayName} starts at ${formatPrice(model.pricing.input)}/1M input tokens${model.pricing.cachedInput !== undefined ? `, ${formatPrice(model.pricing.cachedInput)}/1M cached input tokens` : ''}, and ${formatPrice(model.pricing.output)}/1M output tokens.${pricingTiers
-        .map((tier) => ` ${formatPricingTier(tier)}.`)
-        .join('')}`,
+      answer: hasPublishedPricing(model.pricing)
+        ? `${model.displayName} starts at ${formatPrice(model.pricing.input)}/1M input tokens${model.pricing.cachedInput !== undefined ? `, ${formatPrice(model.pricing.cachedInput)}/1M cached input tokens` : ''}, and ${formatPrice(model.pricing.output)}/1M output tokens.${pricingTiers
+            .map((tier) => ` ${formatPricingTier(tier)}.`)
+            .join('')}`
+        : `${model.displayName}'s API pricing is not published, so Sim lists no per-token rate for it.`,
     },
     {
       question: `What is the context window for ${model.displayName}?`,
@@ -851,10 +855,13 @@ export function buildModelCapabilityFacts(model: CatalogModel): CapabilityFact[]
   ]
 }
 
-/** The provider's current model with the lowest input price. */
+/** The provider's current priced prompt model with the lowest input price. */
 function getCheapestProviderModel(provider: CatalogProvider): CatalogModel | null {
-  if (provider.currentModels.length === 0) return null
-  return provider.currentModels.reduce((min, m) => (m.pricing.input < min.pricing.input ? m : min))
+  const candidates = provider.currentModels.filter(
+    (model) => isPromptModel(model) && hasPublishedPricing(model.pricing)
+  )
+  if (candidates.length === 0) return null
+  return candidates.reduce((min, m) => (m.pricing.input < min.pricing.input ? m : min))
 }
 
 /**
@@ -871,12 +878,14 @@ export function compareByContextWindow(a: CatalogModel, b: CatalogModel): number
 }
 
 /**
- * The provider's largest-context current model. Ties go to the first model in catalog
+ * The provider's largest-context current prompt model. Ties go to the first model in catalog
  * order, so the answer names the provider's headline model rather than a smaller sibling with the
  * same window.
  */
 export function getLargestContextProviderModel(provider: CatalogProvider): CatalogModel | null {
-  const candidates = provider.currentModels.filter((model) => model.contextWindow)
+  const candidates = provider.currentModels.filter(
+    (model) => isPromptModel(model) && model.contextWindow
+  )
   if (candidates.length === 0) return null
   return candidates.reduce((max, model) =>
     (model.contextWindow ?? 0) > (max.contextWindow ?? 0) ? model : max
@@ -950,7 +959,7 @@ export function getModelPageTitle(provider: CatalogProvider, model: CatalogModel
 /** Model meta description; long model names drop the trailing Sim sentence. */
 export function getModelPageDescription(provider: CatalogProvider, model: CatalogModel): string {
   const lead = hasPublishedPricing(model.pricing)
-    ? `${model.displayName} by ${provider.name}: API pricing per 1M tokens, cached input cost, context window, and capabilities.`
+    ? `${model.displayName} by ${provider.name}: API pricing per 1M tokens, ${model.pricing.cachedInput !== undefined ? 'cached input cost, ' : ''}context window, and capabilities.`
     : `${model.displayName} by ${provider.name}: context window, max output, and capabilities.`
   return fitWithinLength([`${lead} Use it in Sim's AI agents.`, lead], 155)
 }

@@ -1,0 +1,9 @@
+.loaderOuter {
+  --thinking-loader-outer: var(--text-body);
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  .loaderOuter {
+    --thinking-loader-outer: color-mix(in srgb, var(--text-body) 76%, var(--white));
+  }
+}

@@ -6,21 +6,13 @@ import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
 import { usePostHog } from 'posthog-js/react'
-import { requestJson } from '@/lib/api/client/request'
-import { createWorkflowContract } from '@/lib/api/contracts'
-import {
-  LandingPromptStorage,
-  type LandingWorkflowSeed,
-  LandingWorkflowSeedStorage,
-  MothershipHandoffStorage,
-} from '@/lib/core/utils/browser-storage'
+import { LandingPromptStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
   addMothershipContexts,
   MOTHERSHIP_SEND_MESSAGE_EVENT,
   type MothershipSendMessageDetail,
 } from '@/lib/mothership/events'
 import { captureEvent } from '@/lib/posthog/client'
-import { persistImportedWorkflow } from '@/lib/workflows/operations/import-export'
 import { ChatPlanNotice } from '@/app/workspace/[workspaceId]/home/components/chat-plan-notice'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
 import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
@@ -92,59 +84,16 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
 
   const [isInputEntering, setIsInputEntering] = useState(false)
 
-  const createWorkflowFromLandingSeed = useCallback(
-    async (seed: LandingWorkflowSeed) => {
-      try {
-        const result = await persistImportedWorkflow({
-          content: seed.workflowJson,
-          filename: `${seed.workflowName}.json`,
-          workspaceId,
-          nameOverride: seed.workflowName,
-          descriptionOverride: seed.workflowDescription || undefined,
-          createWorkflow: async ({ name, description, workspaceId }) => {
-            return requestJson(createWorkflowContract, {
-              body: {
-                name,
-                description,
-                workspaceId,
-                deduplicate: true,
-              },
-            })
-          },
-        })
-
-        if (result?.workflowId) {
-          window.location.href = `/workspace/${workspaceId}/w/${result.workflowId}`
-          return
-        }
-
-        logger.warn('Landing workflow seed did not produce a workflow', {
-          templateId: seed.templateId,
-        })
-      } catch (error) {
-        logger.error('Error creating workflow from landing workflow seed:', error)
-      }
-    },
-    [workspaceId]
-  )
-
   useEffect(() => {
     if (hasCheckedLandingStorageRef.current) return
     hasCheckedLandingStorageRef.current = true
-
-    const workflowSeed = LandingWorkflowSeedStorage.consume()
-    if (workflowSeed) {
-      logger.info('Retrieved landing page workflow seed, creating workflow in workspace')
-      void createWorkflowFromLandingSeed(workflowSeed)
-      return
-    }
 
     const prompt = LandingPromptStorage.consume()
     if (prompt) {
       logger.info('Retrieved landing page prompt, populating home input')
       setInitialPrompt(prompt)
     }
-  }, [createWorkflowFromLandingSeed])
+  }, [])
 
   const wasSendingRef = useRef(false)
 

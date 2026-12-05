@@ -171937,41 +171937,6 @@
           "depth": 2
         },
         {
-          "title": "App",
-          "url": "#app",
-          "depth": 3
-        },
-        {
-          "title": "Realtime",
-          "url": "#realtime",
-          "depth": 3
-        },
-        {
-          "title": "Migrations",
-          "url": "#migrations",
-          "depth": 3
-        },
-        {
-          "title": "PostgreSQL",
-          "url": "#postgresql",
-          "depth": 3
-        },
-        {
-          "title": "Redis",
-          "url": "#redis",
-          "depth": 3
-        },
-        {
-          "title": "Scheduler",
-          "url": "#scheduler",
-          "depth": 3
-        },
-        {
-          "title": "Optional Chat service",
-          "url": "#optional-chat-service",
-          "depth": 3
-        },
-        {
           "title": "Where state lives",
           "url": "#where-state-lives",
           "depth": 2
@@ -171979,16 +171944,6 @@
         {
           "title": "Request paths",
           "url": "#request-paths",
-          "depth": 2
-        },
-        {
-          "title": "Network boundaries",
-          "url": "#network-boundaries",
-          "depth": 2
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
           "depth": 2
         }
       ],
@@ -172272,26 +172227,6 @@
           "title": "Schedule upload-session cleanup",
           "url": "#schedule-upload-session-cleanup",
           "depth": 2
-        },
-        {
-          "title": "Verifying",
-          "url": "#verifying",
-          "depth": 2
-        },
-        {
-          "title": "Shipped job reference",
-          "url": "#shipped-job-reference",
-          "depth": 2
-        },
-        {
-          "title": "Concurrency",
-          "url": "#concurrency",
-          "depth": 2
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
-          "depth": 2
         }
       ],
       "explicitIds": [],
@@ -172327,93 +172262,51 @@
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "8ce735aac44b2574c5feafcd5e0ab5fba3f118fdb4aefa2ff357b46fa7c07074",
-          "bytes": 124,
-          "line": 12
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "7d97a6b426ef74cb32e0ffa6e79ca0077d52c7310571598a2c5afd90294fdb8c",
-          "bytes": 20,
-          "line": 20
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "1d98bef29c85a244d009716ad4ef46640168e1ca67469885ec18852af9521187",
-          "bytes": 25,
-          "line": 34
+          "sha256": "3219aa4a21768511924e33a152be600a99455b2b4c489c44367b22048bdb6123",
+          "bytes": 93,
+          "line": 10
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "07643f4f1db20caf6395caee255f0a7a006a1aa935882830d69e5413cf370317",
           "bytes": 65,
-          "line": 54
+          "line": 22
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "57383a26f776f5f7c1f2cddcdf00bd3706a9c9598dbb6fcdf510389824e7dd3a",
           "bytes": 151,
-          "line": 65
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "7d97a6b426ef74cb32e0ffa6e79ca0077d52c7310571598a2c5afd90294fdb8c",
-          "bytes": 20,
-          "line": 77
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "3428ca92c1894f3f15ac85ae0637c969c0c004b29b60bc9fe1393b2c397d245f",
-          "bytes": 47,
-          "line": 83
+          "line": 31
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "9a9a03e2cc32aa7b9e9e7b7f44c93923586a33c987a8eac7bd82d393295dafd1",
           "bytes": 54,
-          "line": 93
-        },
-        {
-          "lang": null,
-          "meta": null,
-          "sha256": "1ea583586a1dfd8e2ed984de420605f00a73cadcb1455437888e8b487965a98c",
-          "bytes": 105,
-          "line": 99
+          "line": 43
         },
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "022a5166874f149083d16c2812d3ff932bbfc8717104c7eed2dc2be323f95937",
-          "bytes": 90,
-          "line": 106
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "22b5dd669569de3cf5d364beb92f1730bcdd0c7ce6696f5548bcddee1d1ff981",
-          "bytes": 71,
-          "line": 114
+          "sha256": "df8f33d36a40a1661da5f1b6d95f826d2d6a45dd40532b0aa71241767d0b666a",
+          "bytes": 166,
+          "line": 49
         },
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "7cee28c09287666792af49b7136a91ebdb0885adc6f6c6f1114895a72b0bf9ed",
-          "bytes": 260,
-          "line": 126
+          "sha256": "893f5b30064646ab35b6e47c8e34a98385b4f2a1034f37128049f613b07107d3",
+          "bytes": 228,
+          "line": 70
         },
         {
           "lang": "text",
           "meta": null,
           "sha256": "0730564a1577a056eea1af5ac0b6c7b92e4a0c6bc295a4a60e65de530714e8ea",
           "bytes": 113,
-          "line": 141
+          "line": 84
         }
       ],
       "links": [
@@ -172634,48 +172527,8 @@
           "depth": 2
         },
         {
-          "title": "1. Configure the environment",
-          "url": "#1-configure-the-environment",
-          "depth": 3
-        },
-        {
-          "title": "2. Configure durable uploads",
-          "url": "#2-configure-durable-uploads",
-          "depth": 3
-        },
-        {
-          "title": "3. Start and verify services",
-          "url": "#3-start-and-verify-services",
-          "depth": 3
-        },
-        {
-          "title": "4. Serve the public origin over TLS",
-          "url": "#4-serve-the-public-origin-over-tls",
-          "depth": 3
-        },
-        {
           "title": "Ollama",
           "url": "#ollama",
-          "depth": 2
-        },
-        {
-          "title": "External Ollama",
-          "url": "#external-ollama",
-          "depth": 3
-        },
-        {
-          "title": "Bundled Ollama",
-          "url": "#bundled-ollama",
-          "depth": 3
-        },
-        {
-          "title": "Migrating from the previous Ollama stack",
-          "url": "#migrating-from-the-previous-ollama-stack",
-          "depth": 4
-        },
-        {
-          "title": "LM Studio",
-          "url": "#lm-studio",
           "depth": 2
         },
         {
@@ -172686,11 +172539,6 @@
         {
           "title": "Back up and update",
           "url": "#commands",
-          "depth": 2
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
           "depth": 2
         }
       ],
@@ -172734,142 +172582,51 @@
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "115d390d2a2ce355d6ecfe6a662b9e2f6e73f285ec4186638f676cb9eb9007c6",
-          "bytes": 13,
-          "line": 20
+          "sha256": "808b782b3c44c576b4b7025f6e2d1cfb84f83370a74086ff7f4440d0198cc9d6",
+          "bytes": 46,
+          "line": 15
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "fc4c41bd42c49d3d1e01e1c5b3bea596499a608d6e8b477667c20c94e6392569",
-          "bytes": 55,
-          "line": 28
+          "sha256": "377360e134dc5bd6a33825e33c29f03958f643b3d7772e57481c2e276fe75ea3",
+          "bytes": 148,
+          "line": 25
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "8458fd352d5aa0c3bd2d0e4d4e362b72556f9a812206a9b1b311a17df776cffb",
-          "bytes": 370,
-          "line": 41
+          "sha256": "3ce95f4a776bb82c89f63f8dc4bc16304061e6569207d7b305b3e62044f98b8f",
+          "bytes": 447,
+          "line": 33
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "ac53018b6ccf14d539980fc8206ce97fadc6a32220a60333cf7a8bef91f27f77",
-          "bytes": 377,
-          "line": 80
+          "sha256": "21de33c96c81932ec92580a055aa726a8b9205fa2c4839a889eda2319f64dc8f",
+          "bytes": 138,
+          "line": 59
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "895e38a2340e9bc60c742d7b2950ffadbe99a44f47bdb55f94e9c32363f4b126",
-          "bytes": 196,
-          "line": 80
+          "sha256": "974a28519efe7c2798b3c29d961c7964e3b6a22b0afbcb2f406eebf275466dcb",
+          "bytes": 66,
+          "line": 85
+        },
+        {
+          "lang": "yaml",
+          "meta": null,
+          "sha256": "1e6a7bab26620dbb590a1d8866c8c30e6d3d54c27504f8b26fdcd4cd2c01776b",
+          "bytes": 803,
+          "line": 96
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "9a9a03e2cc32aa7b9e9e7b7f44c93923586a33c987a8eac7bd82d393295dafd1",
-          "bytes": 54,
-          "line": 98
-        },
-        {
-          "lang": "text",
-          "meta": null,
-          "sha256": "57272f564e9f8df27666b97601aa83289d7ca6df712285cf1170be56c945b7c4",
-          "bytes": 208,
-          "line": 108
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "6c7c578d5d5d42812a8dd29e3fde30d7282e4f02890c4fffd2055e2086982252",
-          "bytes": 44,
-          "line": 134
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "3428ca92c1894f3f15ac85ae0637c969c0c004b29b60bc9fe1393b2c397d245f",
-          "bytes": 47,
-          "line": 140
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "c04933e97d11eb1d70a6dc9bc4dd84de6567b91a5df4028d29f1fb0c7f9248d0",
-          "bytes": 30,
-          "line": 154
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "55ae5c7b92a538490f5b42e5be4f11dfd7fd43e6b60dc23c24a14adf9228457f",
-          "bytes": 246,
-          "line": 160
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "e3bbbc664b20d8e444548efdc9528e1156c0d4da50868bb87f01d2797894d785",
-          "bytes": 107,
-          "line": 170
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "0f620ad171fa8f8a7e4ee5e12a860c218ab48598886e69486f7562d983874f1e",
-          "bytes": 268,
-          "line": 176
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "7e1c423747795ea24732770b89f38ddeb4f942ebdf25770f23887c66266f0a32",
-          "bytes": 38,
-          "line": 190
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "894aecda7cae7ed3cd0bf0de86f635db75dd378b32f60e2e496b85b81c78c92a",
-          "bytes": 94,
-          "line": 196
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "83e50e313f3b2f086dc8a52ee3716a6a9e5ed6b44cd94b9a6e10e1f65f48bf9e",
-          "bytes": 84,
-          "line": 210
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "cb42a5b8df8ca9d83b1b48868d129703a019f530c9efc041eedd7fcce06de357",
-          "bytes": 236,
-          "line": 219
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "d5bd2d83b2af1f760af5560bb09c66eefc40e39cf52352e1001cfad9a3c4eac4",
-          "bytes": 95,
-          "line": 254
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "2f058f5665db6f9b709c6d84e196109453b1be9f9af60eee056f98d1a90fc076",
-          "bytes": 92,
-          "line": 260
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "fed433dfd89f812c99e9b905b5040307b08f5f828e78a6f6aa9322b7302b2264",
-          "bytes": 20,
-          "line": 280
+          "sha256": "d0270034d1a4030bd51ab97a898797a3ed4f74bf4b77ecc7f4dc28285d85df41",
+          "bytes": 143,
+          "line": 128
         }
       ],
       "links": [
@@ -173254,11 +173011,6 @@
           "depth": 2
         },
         {
-          "title": "Example .env",
-          "url": "#example-env",
-          "depth": 2
-        },
-        {
           "title": "Related docs",
           "url": "#related-docs",
           "depth": 2
@@ -173293,29 +173045,7 @@
         }
       ],
       "expressions": [],
-      "codeFences": [
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "8212e97007004681330f0d78618939abbc4d7a29283580552542a576245c0826",
-          "bytes": 79,
-          "line": 294
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "fe9b36f2be8e8d7bf8f8af70f6b4e6209d6dfe0941b6cf2efeedc649566912f4",
-          "bytes": 129,
-          "line": 305
-        },
-        {
-          "lang": "text",
-          "meta": null,
-          "sha256": "673549d971c13b6c90e7b362eff976c647ad34aa6282346e3b66b738d479478c",
-          "bytes": 828,
-          "line": 328
-        }
-      ],
+      "codeFences": [],
       "links": [
         "/platform/self-hosting/docker",
         "/platform/self-hosting/kubernetes#secret-stores",
@@ -173367,33 +173097,13 @@
           "depth": 2
         },
         {
-          "title": "Quick start",
-          "url": "#quick-start",
-          "depth": 2
-        },
-        {
           "title": "Requirements",
           "url": "#requirements",
           "depth": 2
         },
         {
-          "title": "Before production use",
-          "url": "#before-production-use",
-          "depth": 2
-        },
-        {
           "title": "External dependencies",
           "url": "#external-dependencies",
-          "depth": 2
-        },
-        {
-          "title": "Enterprise features",
-          "url": "#enterprise-features",
-          "depth": 2
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
           "depth": 2
         }
       ],
@@ -173425,14 +173135,7 @@
           "meta": null,
           "sha256": "115d390d2a2ce355d6ecfe6a662b9e2f6e73f285ec4186638f676cb9eb9007c6",
           "bytes": 13,
-          "line": 24
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "c9ec4341bddca160d4c16be81aa710e6e4265299d72b66529e53d280fef31416",
-          "bytes": 23,
-          "line": 76
+          "line": 13
         }
       ],
       "links": [
@@ -173469,11 +173172,6 @@
       },
       "headings": [
         {
-          "title": "Prerequisites",
-          "url": "#prerequisites",
-          "depth": 2
-        },
-        {
           "title": "Set up an OAuth client",
           "url": "#setup",
           "depth": 2
@@ -173487,11 +173185,6 @@
           "title": "Google",
           "url": "#google",
           "depth": 3
-        },
-        {
-          "title": "Member-account scopes",
-          "url": "#member-account-scopes",
-          "depth": 4
         },
         {
           "title": "Microsoft",
@@ -173527,16 +173220,6 @@
           "title": "Other providers",
           "url": "#everything-else",
           "depth": 3
-        },
-        {
-          "title": "Services with a different flow",
-          "url": "#services-with-a-different-flow",
-          "depth": 3
-        },
-        {
-          "title": "Non-OAuth integration credentials",
-          "url": "#non-oauth-integration-credentials",
-          "depth": 2
         },
         {
           "title": "Triggers that need extra configuration",
@@ -173672,77 +173355,21 @@
           "meta": null,
           "sha256": "9b08ca529580f85816ba6d76bd5ff290b459a4f9f8f64aa7a0d62a72a2e73122",
           "bytes": 64,
-          "line": 16
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "509537bd4971dcf99cf1d0105180ee6c4bf8aaede5bc09244ad1a3acb1a47f99",
-          "bytes": 89,
-          "line": 26
-        },
-        {
-          "lang": "text",
-          "meta": null,
-          "sha256": "f151a38cdacac4da8ff263887b24828c2fffff9fcff3361532d0f6ca7965fe9a",
-          "bytes": 129,
-          "line": 59
-        },
-        {
-          "lang": "text",
-          "meta": null,
-          "sha256": "734b39f8116b7c10d9184c32282ba4b30dcb919d9e4b998d77bd0881a4d6f35e",
-          "bytes": 235,
-          "line": 73
-        },
-        {
-          "lang": "text",
-          "meta": null,
-          "sha256": "ca20a495083a895fdd1d32b23f9d044e548faf25ca186081a2bde2397c3dc275",
-          "bytes": 183,
-          "line": 87
-        },
-        {
-          "lang": "text",
-          "meta": null,
-          "sha256": "6549ad0ff1800e9ac55106bb4160c1a836f7b387fa27cd0b617dce19e98b189e",
-          "bytes": 143,
-          "line": 100
-        },
-        {
-          "lang": "text",
-          "meta": null,
-          "sha256": "f465118d691a65dd15231becee88541c225de708d7c6ae786514df582468b4c4",
-          "bytes": 213,
-          "line": 112
-        },
-        {
-          "lang": "text",
-          "meta": null,
-          "sha256": "cba0be9f70280acb431564ae32d2cdf1b61a66391affb22fcfcb2b45033ed3c2",
-          "bytes": 925,
-          "line": 178
-        },
-        {
-          "lang": "text",
-          "meta": null,
-          "sha256": "1be601d98e2c32e5875bc8539807023b0e31d3c26c993d90764cbb150a03adc1",
-          "bytes": 1329,
-          "line": 221
+          "line": 11
         },
         {
           "lang": "text",
           "meta": null,
           "sha256": "de6ebe076fde243adfdbac0e03b9fd3ec1d73752092e47df1fb8b9b0c3f1826f",
           "bytes": 66,
-          "line": 284
+          "line": 86
         },
         {
           "lang": "text",
           "meta": null,
           "sha256": "8c26e06087ee8ea0ae352d8de5c953711f021888816f40ccee07fab4d7c35613",
           "bytes": 185,
-          "line": 345
+          "line": 147
         }
       ],
       "links": [
@@ -173793,33 +173420,8 @@
           "depth": 2
         },
         {
-          "title": "Installation",
-          "url": "#installation",
-          "depth": 2
-        },
-        {
-          "title": "1. Choose the secret strategy",
-          "url": "#1-choose-the-secret-strategy",
-          "depth": 3
-        },
-        {
-          "title": "2. Prepare new-install secrets",
-          "url": "#2-prepare-new-install-secrets",
-          "depth": 3
-        },
-        {
-          "title": "3. Install the pinned chart",
-          "url": "#3-install-the-pinned-chart",
-          "depth": 3
-        },
-        {
           "title": "Public access",
           "url": "#key-configuration",
-          "depth": 2
-        },
-        {
-          "title": "Ingress and TLS",
-          "url": "#ingress-and-tls",
           "depth": 2
         },
         {
@@ -173828,28 +173430,8 @@
           "depth": 2
         },
         {
-          "title": "Existing Secret",
-          "url": "#existing-secret",
-          "depth": 3
-        },
-        {
-          "title": "External Secrets Operator",
-          "url": "#external-secrets-operator",
-          "depth": 3
-        },
-        {
-          "title": "Cloud-specific values",
-          "url": "#cloud-specific-values",
-          "depth": 2
-        },
-        {
           "title": "Verify the release",
           "url": "#verify-the-release",
-          "depth": 2
-        },
-        {
-          "title": "Verify the chart",
-          "url": "#verifying-the-chart",
           "depth": 2
         },
         {
@@ -173865,11 +173447,6 @@
         {
           "title": "Operator commands",
           "url": "#commands",
-          "depth": 2
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
           "depth": 2
         }
       ],
@@ -173904,137 +173481,95 @@
       "expressions": [],
       "codeFences": [
         {
-          "lang": "bash",
+          "lang": "yaml",
           "meta": null,
-          "sha256": "5f858f0089e9071159249d85d783547754a1b16757a6acea29a342d603334371",
-          "bytes": 230,
-          "line": 8
+          "sha256": "5332014ec1087e70604503756fcd9554d2974bf71fe0da7bc59be3013dd9c6ab",
+          "bytes": 264,
+          "line": 19
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "236b1b8015cc924ecda730d93ea0ce41b44ae5c5b0e50e035b959c3f44c8082d",
-          "bytes": 439,
-          "line": 42
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "1207989a26fa955c4393c00573ddef43c081589c29f31ac59e33c21ec5cbcd24",
-          "bytes": 460,
-          "line": 57
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "ebd6f30ec1291421eb6a701952e95b5e95d26c11da036967e1f8763ae3e53cb5",
-          "bytes": 62,
-          "line": 71
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "ef408cf27c701be6e6a5f6d18e697faaee73fa7c45fc9f10c73d2f27f3ced278",
-          "bytes": 67,
-          "line": 75
+          "sha256": "806e619ce818db9614b5c2889dd946a12430466bf12ab05b3e016a1d0513adc5",
+          "bytes": 283,
+          "line": 17
         },
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "ca65367d373ed281d6a04c4677304bffbbc0c590d97d958f02404d65476790bd",
-          "bytes": 701,
-          "line": 85
+          "sha256": "84405c74a75c67ed1bc625e4e34d7b0b9478d45813f33123140b798558b77c1d",
+          "bytes": 246,
+          "line": 39
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "2c02be05f3177ceb5daa6aa1598f3b56d79d929eadb8d3c64463697fc68cbfb4",
-          "bytes": 89,
-          "line": 129
+          "sha256": "0c90920382a178af3212ac2d26018c4f0aecb3f9217a14ed5d8488b9bc5e211e",
+          "bytes": 246,
+          "line": 58
         },
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "b9ce9aab8d379f8e9173ab0d3fff2feaee5253bd26c6db477e96e984e9925970",
-          "bytes": 176,
-          "line": 138
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "ed8c55ae5557bb7dbe7bf3c4e6fea6d0a1afaab691bfaf5452bd19707cf5df59",
-          "bytes": 193,
-          "line": 160
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "49ba0eabaea74095c7bf5b0d0a73d16eb74cc1eba7a112fa2c98311345dd750e",
-          "bytes": 214,
-          "line": 176
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "a1f59ab8940c1e0727969aa6e93265c859abb5faadabf08c4cc9a4a4c0b42dfe",
-          "bytes": 821,
-          "line": 196
+          "sha256": "f59ec3275ed7c68f6344730b88ef298e1ce783bbbcd44c3b9739bd41f35f66e8",
+          "bytes": 327,
+          "line": 73
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "c970c43eea56151320bf4b5baa8118312be6dbfcf47eff7caf2210731151e359",
-          "bytes": 130,
-          "line": 232
+          "sha256": "5be90d7d7543c70516f4484c8b28763e82fba5f7daa109ea1a4b844be44df315",
+          "bytes": 120,
+          "line": 101
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "435f49c9e945d503a636fddd938177b9ad0a636c84beb105497ae112e8eec8a0",
-          "bytes": 864,
-          "line": 247
+          "sha256": "48c99b9c742f1bc6ae99c9012f6b8802b3744d55ac8a7b2d04f0167ca620a501",
+          "bytes": 469,
+          "line": 108
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "60db81cc5f0caa33c94f16c9b46e61c6a7828eba7476ea1b8a1b5462cd6540c2",
+          "bytes": 132,
+          "line": 125
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "1dfa426d61e4433a888e565f694495f8448d610d39b8ca1155a8618ff6fed976",
           "bytes": 183,
-          "line": 276
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "cd0ac7ab8f17cb150bab5af98e3f9e9cec28e9380e7ffe50de20b484545befa2",
-          "bytes": 288,
-          "line": 289
+          "line": 132
         },
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "7829d9f42845f3c88229a162bca612db3a9e1dc7c09c70e530de7daf539c97a7",
-          "bytes": 194,
-          "line": 303
+          "sha256": "207088e025099f04bf89601a4f6aad7b26c573440c9069b2109a5e872fb35d3f",
+          "bytes": 177,
+          "line": 145
+        },
+        {
+          "lang": "yaml",
+          "meta": null,
+          "sha256": "306ec6bde91579a1af788025c03f1820346885fb17ef0e830924594486142d3e",
+          "bytes": 595,
+          "line": 160
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "5c09247e6bc794856c1f448ef7995291c75ad497932c62ba34b939954f5fa008",
-          "bytes": 56,
-          "line": 322
+          "sha256": "c970c43eea56151320bf4b5baa8118312be6dbfcf47eff7caf2210731151e359",
+          "bytes": 125,
+          "line": 189
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "c5ced9ed370a89467beea58fd96e856c138a2c9e92835ba5a94e7ddaf2030a36",
-          "bytes": 117,
-          "line": 333
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "486ac558c4262f2f4cf319ccb39b6883911bb16cd173cabf47980a246bd1b32b",
-          "bytes": 40,
-          "line": 342
+          "sha256": "2b6415fa7efbc8b975a436aca07bccba951ff6829ac2972dca3bd792f25ab804",
+          "bytes": 381,
+          "line": 203
         }
       ],
       "links": [
@@ -174816,11 +174351,6 @@
           "depth": 2
         },
         {
-          "title": "Trigger.dev task telemetry",
-          "url": "#triggerdev-task-telemetry",
-          "depth": 3
-        },
-        {
           "title": "Related docs",
           "url": "#related-docs",
           "depth": 2
@@ -174912,95 +174442,6 @@
         "/platform/enterprise/data-retention",
         "/platform/self-hosting/background-jobs",
         "/platform/self-hosting/verify"
-      ],
-      "media": []
-    },
-    {
-      "source": "platform/self-hosting/platforms.mdx",
-      "url": "/platform/self-hosting/platforms",
-      "sha256": "367d318c30685039d01073d8242050b4e1de5671bd8a3bbed2d2de5b276faa7f",
-      "bytes": 4693,
-      "frontmatter": {
-        "title": "Cloud platforms",
-        "description": "Provider-specific requirements for Railway, a VPS, or managed Kubernetes"
-      },
-      "headings": [
-        {
-          "title": "Railway",
-          "url": "#railway",
-          "depth": 2
-        },
-        {
-          "title": "VPS",
-          "url": "#vps",
-          "depth": 2
-        },
-        {
-          "title": "Managed Kubernetes",
-          "url": "#managed-kubernetes",
-          "depth": 2
-        },
-        {
-          "title": "Managed PostgreSQL",
-          "url": "#managed-postgresql",
-          "depth": 2
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
-          "depth": 2
-        }
-      ],
-      "explicitIds": [],
-      "imports": [
-        {
-          "source": "fumadocs-ui/components/callout",
-          "names": [
-            {
-              "local": "Callout",
-              "imported": "Callout"
-            }
-          ]
-        }
-      ],
-      "components": [
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 17
-        }
-      ],
-      "expressions": [],
-      "codeFences": [
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "20ef913ead74628437378a3f1b6bfa0974ef419c43f8fd0ce6242e4c5477688b",
-          "bytes": 83,
-          "line": 54
-        }
-      ],
-      "links": [
-        "/platform/self-hosting/docker",
-        "/platform/self-hosting/kubernetes",
-        "https://railway.com/new/template/sim-studio",
-        "/platform/self-hosting/background-jobs",
-        "https://docs.railway.com/cron-jobs",
-        "/platform/self-hosting#requirements",
-        "https://docs.docker.com/engine/install/",
-        "/platform/self-hosting/docker",
-        "/platform/self-hosting/kubernetes",
-        "/platform/self-hosting/networking",
-        "https://docs.cloud.google.com/sql/docs/postgres/extensions",
-        "https://learn.microsoft.com/en-us/azure/postgresql/extensions/how-to-allow-extensions",
-        "https://neon.com/docs/extensions/pgvector",
-        "/platform/self-hosting/kubernetes#external-database",
-        "/platform/self-hosting/docker#production-setup",
-        "/platform/self-hosting/reference-architectures",
-        "/platform/self-hosting/verify",
-        "/platform/self-hosting/upgrades"
       ],
       "media": []
     },
@@ -175156,33 +174597,8 @@
       },
       "headings": [
         {
-          "title": "The boundary",
-          "url": "#the-boundary",
-          "depth": 2
-        },
-        {
           "title": "Per-cloud requirements",
           "url": "#per-cloud-requirements",
-          "depth": 2
-        },
-        {
-          "title": "Secrets",
-          "url": "#secrets",
-          "depth": 2
-        },
-        {
-          "title": "Sizing",
-          "url": "#sizing",
-          "depth": 2
-        },
-        {
-          "title": "Calling the chart from Terraform",
-          "url": "#calling-the-chart-from-terraform",
-          "depth": 2
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
           "depth": 2
         }
       ],
@@ -175272,15 +174688,7 @@
         }
       ],
       "expressions": [],
-      "codeFences": [
-        {
-          "lang": "hcl",
-          "meta": null,
-          "sha256": "354db2a0e5b33298a44cfe1ea9639369ba91f42bc2f6038a16a87c5da3bb53ae",
-          "bytes": 1381,
-          "line": 142
-        }
-      ],
+      "codeFences": [],
       "links": [
         "/platform/self-hosting/sandboxes",
         "/platform/self-hosting/object-storage",
@@ -175487,8 +174895,8 @@
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "bdac8bd2b3fd1b79fff8cfc0d0eae5b903d64cd870472fcb924dd8363edb2b69",
-          "bytes": 89,
+          "sha256": "7e0b03f45c173041b7369dce7ee04146a198c1e851b3797f43310f5f2f70e403",
+          "bytes": 126,
           "line": 156
         },
         {
@@ -175546,6 +174954,13 @@
           "sha256": "c8fccc74417a28695a4990b88256a65c3c8f5d4de604399274316894f6978e2d",
           "bytes": 137,
           "line": 380
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "ff167fa2e294ffcc39ee7cbc155f7dfe5cc879fdf5c8d519cafdafe407d7ac4e",
+          "bytes": 55,
+          "line": 420
         },
         {
           "lang": "bash",
@@ -175732,16 +175147,6 @@
           "depth": 2
         },
         {
-          "title": "Restricting who can use the instance",
-          "url": "#restricting-who-can-use-the-instance",
-          "depth": 2
-        },
-        {
-          "title": "Client IP and forwarded headers",
-          "url": "#client-ip-and-forwarded-headers",
-          "depth": 2
-        },
-        {
           "title": "Secrets",
           "url": "#secrets",
           "depth": 2
@@ -175749,11 +175154,6 @@
         {
           "title": "Account token sealing",
           "url": "#account-token-sealing",
-          "depth": 3
-        },
-        {
-          "title": "Storing them",
-          "url": "#storing-them",
           "depth": 3
         },
         {
@@ -175795,11 +175195,6 @@
           "title": "The SSRF boundary",
           "url": "#the-ssrf-boundary",
           "depth": 2
-        },
-        {
-          "title": "Upgrading from an earlier release",
-          "url": "#upgrading-from-an-earlier-release",
-          "depth": 3
         },
         {
           "title": "Response size cap",
@@ -175895,74 +175290,81 @@
       "expressions": [],
       "codeFences": [
         {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "d6c1bc7d7a1d0ac8476e5b0c0819755beb9d67564e8c0aae8ad0e49a88cc56b2",
+          "bytes": 307,
+          "line": 64
+        },
+        {
           "lang": "yaml",
           "meta": null,
           "sha256": "d2548fced54a0f26df513f23562741d37cf411569e6070c0e5e83af42dea923f",
           "bytes": 30,
-          "line": 98
+          "line": 85
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "4b119b9923af4a285af84dfe3ff39b5a42278ddbda2d450a0b9da7afeb27fbfd",
           "bytes": 129,
-          "line": 106
+          "line": 93
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "1286f5b957d8aae8c5e5ba37b8deaa088e40642bd303c6ba0a4a4e6ef1a8c658",
           "bytes": 295,
-          "line": 119
+          "line": 106
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "1d6790fb0ffae5ee4bde0dfe5b5fe40f091c241a4936378b37cd299aa107ff7c",
           "bytes": 58,
-          "line": 139
+          "line": 126
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "5380d663506380272ec502d0cceaef927d173f2836daec02c78c0fc892769919",
           "bytes": 79,
-          "line": 166
+          "line": 153
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "4fd1ce391cf85e5093c6348b4d57dac12c1302939037c308314bd8e12c260b38",
           "bytes": 117,
-          "line": 241
+          "line": 218
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "68d150e3ac8a0f2ab0a0a8e7b7f000dd0b4eeb533f074057fc3f0272e314b060",
           "bytes": 41,
-          "line": 259
+          "line": 236
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "97a9e97bd237a84b46a8dd55ddde2685442b763d4b00279d9b4d6db05883cfae",
           "bytes": 110,
-          "line": 293
+          "line": 261
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "dd2274ef28334de3fd41b204f57e8af3c3fba12c3af4457c44234c72da35b56c",
           "bytes": 551,
-          "line": 306
+          "line": 274
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "a6efcc859a8531bfec1e7434aded7fbbacd567afe8875f4bdee025f428f267d2",
           "bytes": 137,
-          "line": 350
+          "line": 318
         }
       ],
       "links": [
@@ -175987,128 +175389,13 @@
       },
       "headings": [
         {
-          "title": "Run sim-setup doctor",
-          "url": "#run-sim-setup-doctor",
-          "depth": 2
-        },
-        {
-          "title": "502 Bad Gateway",
-          "url": "#502-bad-gateway",
-          "depth": 2
-        },
-        {
-          "title": "Database connection failed",
-          "url": "#database-connection-failed",
-          "depth": 2
-        },
-        {
-          "title": "Migration errors",
-          "url": "#migration-errors",
-          "depth": 2
-        },
-        {
-          "title": "pgvector not found",
-          "url": "#pgvector-not-found",
-          "depth": 2
-        },
-        {
-          "title": "Kubernetes app pods never become ready",
-          "url": "#kubernetes-app-pods-never-become-ready",
-          "depth": 2
-        },
-        {
-          "title": "Kubernetes ImagePullBackOff",
-          "url": "#kubernetes-imagepullbackoff",
-          "depth": 2
-        },
-        {
-          "title": "Kubernetes PostgreSQL pod pending",
-          "url": "#kubernetes-postgresql-pod-pending",
-          "depth": 2
-        },
-        {
-          "title": "Blank page after login",
-          "url": "#blank-page-after-login",
-          "depth": 2
-        },
-        {
-          "title": "WebSocket and realtime not working",
-          "url": "#websocket-and-realtime-not-working",
-          "depth": 2
-        },
-        {
-          "title": "WebSockets disconnect every 30 seconds",
-          "url": "#websockets-disconnect-every-30-seconds",
-          "depth": 2
-        },
-        {
-          "title": "Agent output arrives all at once",
-          "url": "#agent-output-arrives-all-at-once",
-          "depth": 2
-        },
-        {
-          "title": "Collaboration breaks with multiple replicas",
-          "url": "#collaboration-breaks-with-multiple-replicas",
-          "depth": 2
-        },
-        {
-          "title": "App refuses to start: REDIS_URL is required",
-          "url": "#app-refuses-to-start-redis_url-is-required",
-          "depth": 2
-        },
-        {
-          "title": "App crashes at startup with a REDIS_TLS_SERVERNAME error",
-          "url": "#app-crashes-at-startup-with-a-redis_tls_servername-error",
-          "depth": 2
-        },
-        {
-          "title": "Certificate errors (CERT_HAS_EXPIRED)",
-          "url": "#certificate-errors-cert_has_expired",
-          "depth": 2
-        },
-        {
           "title": "A workflow cannot reach a service on your network",
           "url": "#a-workflow-cannot-reach-a-service-on-your-network",
           "depth": 2
         },
         {
-          "title": "Ollama models not showing",
-          "url": "#ollama-models-not-showing",
-          "depth": 2
-        },
-        {
-          "title": "LM Studio requests route to Ollama",
-          "url": "#lm-studio-requests-route-to-ollama",
-          "depth": 2
-        },
-        {
-          "title": "File uploads fail with a CORS error",
-          "url": "#file-uploads-fail-with-a-cors-error",
-          "depth": 2
-        },
-        {
-          "title": "Knowledge base upload fails",
-          "url": "#knowledge-base-upload-fails",
-          "depth": 2
-        },
-        {
-          "title": "Scheduled workflows never run",
-          "url": "#scheduled-workflows-never-run",
-          "depth": 2
-        },
-        {
-          "title": "Gmail, Drive, and Outlook triggers never fire",
-          "url": "#gmail-drive-and-outlook-triggers-never-fire",
-          "depth": 2
-        },
-        {
           "title": "Credentials unreadable after a restore",
           "url": "#credentials-unreadable-after-a-restore",
-          "depth": 2
-        },
-        {
-          "title": "Windows-specific issues",
-          "url": "#windows-specific-issues",
           "depth": 2
         },
         {
@@ -176123,137 +175410,25 @@
       "expressions": [],
       "codeFences": [
         {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "28b55f7fe8f07a34e08d95fd5517b6d6bbbb21984c824825fdeaf8e008a8158f",
-          "bytes": 137,
-          "line": 12
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "f53db8ab234bd8bc5fcc3d58410b791feda6c3ee388860a2cfe3af51534c2ae3",
-          "bytes": 229,
-          "line": 22
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "fa72373581093369f53d01fe1fb8c39b3d718591d0ee29ee6e3e7bb14752cca0",
-          "bytes": 318,
-          "line": 32
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "3cecb71d565f222bc89348c8063e2a7bf072a97fda47d8f28777dd03ffdfe02f",
-          "bytes": 167,
-          "line": 50
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "689d5e0f169abc2f9a9fd1c5ef618ca9aa8257cc3fae3f15c70ec3e81e387f5a",
-          "bytes": 65,
-          "line": 60
-        },
-        {
           "lang": "yaml",
           "meta": null,
-          "sha256": "d376cd2a53779eeac8931cbad3f40e5ebb4f8ef1ca1e8b232f86beee2b5ba471",
-          "bytes": 48,
-          "line": 67
+          "sha256": "21df0c57e29055cd2455403c6a29266db4f624e393e227cd6f5c4839af495ce4",
+          "bytes": 277,
+          "line": 42
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "0297fdeeaaad204b960ec9384c842991c7e6ef5a6fa46a3c0c37c512cd95b6b0",
-          "bytes": 107,
-          "line": 75
+          "sha256": "ddfa27bacdd33c18adb1372b067bbef95434cbafd9924ae646fc55cc17dd78d2",
+          "bytes": 105,
+          "line": 63
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "b8210a5f0b455614cd2657e2a4fc4e7d77a0c02524b56b77722f69c559391507",
-          "bytes": 33,
-          "line": 88
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "236c9446662bbb3595b6501e5d963453498a6064c7a66078dd437baadf3713b8",
-          "bytes": 204,
-          "line": 119
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "c54df79de3f702f739f9fe5c288c3a9fcc348197d33272df3187cf74b5ad8117",
-          "bytes": 197,
-          "line": 142
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "7b4b8ea041d0669f220e56eeabcd0c5c906738646a647de5bb1a548983ffc2d3",
-          "bytes": 280,
-          "line": 152
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "4fd1ce391cf85e5093c6348b4d57dac12c1302939037c308314bd8e12c260b38",
-          "bytes": 117,
-          "line": 175
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "7a9aac79c13c638a232f991fc97e9076d7080ec7ac75d80c60eb780b42e1d4bd",
-          "bytes": 76,
-          "line": 191
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "ce7ef86fc4fbeab2fdae583b7e60a64259680ac3374b92e8c7641601ca35af93",
-          "bytes": 207,
-          "line": 204
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "8560a7167d89cfcd9241ccda8ad1ed21f36e8dc5f108714518fe306aadbd5222",
-          "bytes": 61,
-          "line": 235
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "a69235481ad1a0208b7ab7a563c83664dce5cc1ca5ec486ae08b9c10c194ca94",
-          "bytes": 108,
-          "line": 243
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "341e83bdf0029a50800e322164b960fd942b1344aa38b563aea95a5640ca103b",
-          "bytes": 190,
-          "line": 250
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "62bb3e351950d9f5d7f8ed10bfae6fa61dddb02dcfbaa1a5a27f805d3c861df9",
-          "bytes": 13,
-          "line": 277
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "7b2c4142afb1d9e4d4609bd3746ddf70d89307eda5cc804cf471c5527dbc3f3d",
-          "bytes": 65,
-          "line": 282
+          "sha256": "21bd4d10594243bfa2344276a6663e32b1072bf7531cece78e9174e0223cc4bb",
+          "bytes": 180,
+          "line": 84
         }
       ],
       "links": [
@@ -176293,39 +175468,9 @@
           "depth": 2
         },
         {
-          "title": "Helm chart 1.15",
-          "url": "#helm-chart-115",
-          "depth": 3
-        },
-        {
           "title": "Upgrade procedure",
           "url": "#upgrade-procedure",
           "depth": 2
-        },
-        {
-          "title": "Read the release notes",
-          "url": "#read-the-release-notes",
-          "depth": 3
-        },
-        {
-          "title": "Take a backup",
-          "url": "#take-a-backup",
-          "depth": 3
-        },
-        {
-          "title": "Rehearse against real data",
-          "url": "#rehearse-against-real-data",
-          "depth": 3
-        },
-        {
-          "title": "Apply",
-          "url": "#apply",
-          "depth": 3
-        },
-        {
-          "title": "Verify",
-          "url": "#verify",
-          "depth": 3
         },
         {
           "title": "Rolling back",
@@ -176338,24 +175483,9 @@
           "depth": 2
         },
         {
-          "title": "Migration reference",
-          "url": "#migration-reference",
-          "depth": 2
-        },
-        {
-          "title": "How concurrent replicas are handled",
-          "url": "#how-concurrent-replicas-are-handled",
-          "depth": 3
-        },
-        {
           "title": "Migration environment",
           "url": "#migration-environment",
           "depth": 3
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
-          "depth": 2
         }
       ],
       "explicitIds": [],
@@ -176512,116 +175642,74 @@
       "expressions": [],
       "codeFences": [
         {
-          "lang": null,
+          "lang": "bash",
           "meta": null,
-          "sha256": "f93d9b9699d57eef6c5baedda45e01aca67135784f44f13492672284f604eebb",
-          "bytes": 89,
-          "line": 20
+          "sha256": "fdc9382fa13eeae01d99353655f8fe09c23a59e44f3bc979ca09a95e9fdad180",
+          "bytes": 25,
+          "line": 16
         },
         {
-          "lang": "yaml",
+          "lang": "bash",
           "meta": null,
-          "sha256": "33a7cb1f79416a3b078f4c2d3953ea8ecb51233ef385ded05fcff7c2de625747",
-          "bytes": 206,
-          "line": 33
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "5f0525543906c1d87f4f437be4b0e00016854267457f750a26617e34128ea749",
-          "bytes": 38,
+          "sha256": "3303961098245a66cb9e784f3c477a0694cca631e5f21ca73c22e11d9fedce55",
+          "bytes": 376,
           "line": 47
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "604c9a7af00b436c8d715cd69060e20f2463e53e238cc37af9fd95b7e68941c1",
-          "bytes": 26,
-          "line": 58
+          "sha256": "feb3e18b75486b7c394f03202d9d0c9988cb9b5414b871bb1e1c9e714290b36f",
+          "bytes": 156,
+          "line": 65
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "2b11cb46a00678505e7f39b61358c1196e726b0096f84acb6944ffcdb9b4ff33",
-          "bytes": 456,
-          "line": 104
+          "sha256": "e370616b78b0be7bde1ac989f2223a62480aaa0d4fe261bf58e0d6a8163ee501",
+          "bytes": 320,
+          "line": 93
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "da6e6850a0e511be2f67ab172459517c51f2f4af3d9bb6252d5085937a6b3a92",
-          "bytes": 128,
-          "line": 132
+          "sha256": "c5a65043e9f6e56cc008680976a8f175be94e52290ad74f51dbd3a837425c544",
+          "bytes": 272,
+          "line": 110
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "c69cdeb2601d8c877245e94419c469259ed6978937626b1d81bf93a952a0e1b0",
+          "sha256": "62b5bbf5c8dfa8f5e9fa0a8deadd465ba2329845914ab9a6f482ed8c5a50fb04",
+          "bytes": 114,
+          "line": 120
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "16eedc8fd9f8c687ea53d7bb41cdf432d360f8af5aacc79bb1d68c5a5b4c8ed6",
           "bytes": 112,
-          "line": 141
+          "line": 126
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "e91ed481dfd9e3b64d81b10df809bdd9b40543ff74d2d5cc32858912ffc85555",
-          "bytes": 130,
+          "sha256": "02d668fc71ca114a5011b0ed94aa52605b6ea8f14acd9c8b19625ca7fb4ca224",
+          "bytes": 510,
+          "line": 107
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "ab96ca8a7a2eec88c77420d9ef147117afca58e122788dc051b295727bd1e1d8",
+          "bytes": 148,
+          "line": 138
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "d26f485bd0d3d8f97660a88a62633bbe790d3041d12fd037594b86c77a4be76e",
+          "bytes": 123,
           "line": 147
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "8b1b7dd0aa41d3378e82618677b50ff44a7b9cbbe71038d2c1d30b5480c070bc",
-          "bytes": 274,
-          "line": 157
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "ff1bd014f6d6327ed60b482b030a73278e8d7829940aa009687b6005698f5917",
-          "bytes": 327,
-          "line": 181
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "f06da1c6caa3599e7e0498042c61dad4cb65c3fd390f1ca66f08d2d5d58f6b6a",
-          "bytes": 30,
-          "line": 221
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "2eeb472e1b9a01898d9b9f49f52fa6176917f9eb9e5ead4240b36a8061a47d26",
-          "bytes": 245,
-          "line": 225
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "8446fa16e456c1c785b8888bcfc62395fc23e75a40795178bd70a276e26bcd36",
-          "bytes": 119,
-          "line": 234
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "eaa8f9247177aab7ff05a6ee64cc60f48e8a6905fd3b4773b52568fc14e14ed0",
-          "bytes": 94,
-          "line": 241
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "689d5e0f169abc2f9a9fd1c5ef618ca9aa8257cc3fae3f15c70ec3e81e387f5a",
-          "bytes": 65,
-          "line": 261
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "e25438beeab6ee8d89c44a1d2e8c5b1d0f48973c6167530dc7b2ec0e7057a9c7",
-          "bytes": 98,
-          "line": 265
         }
       ],
       "links": [
@@ -176672,21 +175760,6 @@
           "title": "Read failures",
           "url": "#reading-the-failures",
           "depth": 2
-        },
-        {
-          "title": "After an upgrade",
-          "url": "#after-an-upgrade",
-          "depth": 2
-        },
-        {
-          "title": "After a restore",
-          "url": "#after-a-restore",
-          "depth": 2
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
-          "depth": 2
         }
       ],
       "explicitIds": [],
@@ -176724,28 +175797,21 @@
           "meta": null,
           "sha256": "76422de41fcefba9fc85682b50cf9b41f5990ec1b095efb82638f80ac1d0bdc7",
           "bytes": 20,
-          "line": 14
+          "line": 10
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "2b429e9ae7f9db3458cc7454832e8efc7e3fc1b5488341a6550232366ee37b8a",
           "bytes": 176,
-          "line": 76
+          "line": 59
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "972a14b714c62cc21bd264c9989fce138554e02c0ed15fa8b1e88186cc9e4524",
-          "bytes": 72,
-          "line": 87
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "0ffd89002366f16afaeeda3a0f16f7b1a19c043b1ff893a2e48ee3f8aac6689d",
-          "bytes": 200,
-          "line": 95
+          "sha256": "cc57f42eda5615eb970b3186a04e5980abddc594f8ec674656f588cc53cf0232",
+          "bytes": 153,
+          "line": 70
         }
       ],
       "links": [

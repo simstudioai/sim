@@ -7,6 +7,7 @@ import { imapPollingHandler } from '@/lib/webhooks/polling/imap'
 import { outlookPollingHandler } from '@/lib/webhooks/polling/outlook'
 import { rssPollingHandler } from '@/lib/webhooks/polling/rss'
 import type { PollingProviderHandler } from '@/lib/webhooks/polling/types'
+import type { PollingProvider } from '@/triggers/constants'
 
 const POLLING_HANDLERS: Record<string, PollingProviderHandler> = {
   gmail: gmailPollingHandler,
@@ -17,7 +18,7 @@ const POLLING_HANDLERS: Record<string, PollingProviderHandler> = {
   imap: imapPollingHandler,
   outlook: outlookPollingHandler,
   rss: rssPollingHandler,
-}
+} satisfies Record<PollingProvider, PollingProviderHandler>
 
 export const VALID_POLLING_PROVIDERS = new Set(Object.keys(POLLING_HANDLERS))
 

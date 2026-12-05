@@ -26,6 +26,11 @@ export const EXPIRES_AT_ANNOTATION = 'sim.ai/expires-at'
  * lease. Session lookups skip it; its deadline and the reaper treat it like any other pod.
  */
 export const RETIRED_ANNOTATION = 'sim.ai/retired'
+/**
+ * Keeps Karpenter (and EKS Auto Mode) from consolidating a node out from under a running sandbox,
+ * which would end the user's code mid-run. The pod's own deadline still bounds how long it holds a node.
+ */
+const DO_NOT_DISRUPT_ANNOTATION = 'karpenter.sh/do-not-disrupt'
 
 /** Pod label selector for every sandbox pod Sim manages. */
 export const MANAGED_SELECTOR = `${MANAGED_BY_LABEL}=${MANAGED_BY_VALUE}`
@@ -142,7 +147,10 @@ export function buildSandboxPod(input: SandboxPodInput): V1Pod {
         [SANDBOX_KIND_LABEL]: input.kind,
         ...(input.sessionLabel ? { [SESSION_LABEL]: input.sessionLabel } : {}),
       },
-      annotations: { [EXPIRES_AT_ANNOTATION]: String(input.expiresAtMs) },
+      annotations: {
+        [EXPIRES_AT_ANNOTATION]: String(input.expiresAtMs),
+        [DO_NOT_DISRUPT_ANNOTATION]: 'true',
+      },
     },
     spec: {
       ...(settings.runtimeClassName ? { runtimeClassName: settings.runtimeClassName } : {}),

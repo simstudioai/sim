@@ -41,8 +41,8 @@
       "task": "ci:e2e-browser-extension"
     },
     {
-      "group": "seo",
-      "task": "ci:e2e-seo"
+      "group": "public-routes",
+      "task": "ci:e2e-public-routes"
     },
     {
       "group": "project-files",

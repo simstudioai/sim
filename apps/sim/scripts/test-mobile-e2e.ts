@@ -1139,7 +1139,8 @@ async function exerciseViewport(
         await expect(navigation).toBeVisible()
         await capture(page, `${browserName}-phone-standalone-settings`)
         await navigation.getByRole('button', { name: 'Sim home', exact: true }).tap()
-        await page.waitForURL((url) => url.pathname === '/' && url.searchParams.has('home'), {
+        // Self-hosted has no public homepage, so a signed-in viewer lands back in the app.
+        await page.waitForURL((url) => url.pathname.startsWith('/workspace/'), {
           waitUntil: 'load',
           timeout: 120_000,
         })

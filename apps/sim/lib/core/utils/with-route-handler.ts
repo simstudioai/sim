@@ -41,6 +41,11 @@ interface RouteHandlerTypedErrorContext {
 }
 
 interface RouteHandlerOptions {
+  /**
+   * 5xx statuses the route returns on purpose as a degraded answer (with its own throttled
+   * logging), so each one is logged at info rather than as a server error.
+   */
+  degradedStatuses?: readonly number[]
   clientAbortResponse?: (context: RouteHandlerErrorContext) => NextResponse | Response
   typedErrorResponse?: (context: RouteHandlerTypedErrorContext) => NextResponse | Response
   unhandledErrorResponse?: (context: RouteHandlerErrorContext) => NextResponse | Response
@@ -274,7 +279,9 @@ export function withRouteHandler<T>(
       const status = response?.status ?? 0
       const duration = Date.now() - startTime
 
-      if (status >= 500) {
+      if (status >= 500 && options.degradedStatuses?.includes(status)) {
+        logger.info('Degraded response', { status, duration })
+      } else if (status >= 500) {
         logger.error('Server error response', { status, duration, ...readResponseError(response) })
       } else if (status >= 400) {
         logger.warn('Client error response', { status, duration, ...readResponseError(response) })

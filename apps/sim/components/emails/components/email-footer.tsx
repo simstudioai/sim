@@ -1,5 +1,5 @@
 import { Container, Img, Link, Section } from '@react-email/components'
-import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
+import { SIM_SITE_URL, SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { baseStyles, colors, spacing } from '@/components/emails/_styles'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -159,7 +159,7 @@ export function EmailFooter({ baseUrl = getBaseUrl(), showUnsubscribe = true }: 
               </td>
               <td style={baseStyles.footerText}>
                 <Link
-                  href={`${baseUrl}/privacy`}
+                  href={`${SIM_SITE_URL}/privacy`}
                   style={baseStyles.footerLink}
                   rel='noopener noreferrer'
                 >
@@ -167,7 +167,7 @@ export function EmailFooter({ baseUrl = getBaseUrl(), showUnsubscribe = true }: 
                 </Link>{' '}
                 •{' '}
                 <Link
-                  href={`${baseUrl}/terms`}
+                  href={`${SIM_SITE_URL}/terms`}
                   style={baseStyles.footerLink}
                   rel='noopener noreferrer'
                 >

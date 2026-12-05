@@ -28,7 +28,7 @@ function resolveLandingHref(): string {
 
 /**
  * Records the landing touch for this document once measurement consent is
- * granted. Mounted only by the marketing and sign-in layouts, so app pages,
+ * granted. Mounted only by the sign-in layouts, so app pages,
  * customers' deployed chats, and token-bearing utility links are never
  * recorded as landing pages.
  */

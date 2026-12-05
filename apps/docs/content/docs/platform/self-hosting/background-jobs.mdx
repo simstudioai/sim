@@ -1,59 +1,27 @@
 ---
 title: Background jobs
-description: Scheduled workflows, polling triggers, and the cron endpoints that drive them
+description: The scheduler that drives scheduled workflows, polling triggers, syncs, and cleanup
 ---
 
 import { Callout } from '@/components/ui/callout'
 
-Scheduled workflows, polling triggers, connector syncs, and maintenance jobs depend on authenticated HTTP endpoints called by an external scheduler.
-
-Helm enables CronJobs by default; Docker Compose includes a `cron` service. Both use `CRON_SECRET` and the same shipped schedules. Upload-session cleanup needs an additional operator-configured job, described below.
+Scheduled workflows, polling triggers, connector syncs, and maintenance run when a scheduler calls authenticated app endpoints. Helm deploys one CronJob per job and Compose runs a `cron` service; both run the [same jobs on the same schedules](#shipped-jobs).
 
 ## Authentication
 
-Every endpoint is protected by `CRON_SECRET` and expects it as a bearer token:
+Every endpoint expects `CRON_SECRET` as a bearer token, and the app and scheduler must hold the same value:
 
 ```bash
-curl -f -s -S --max-time 60 \
-  -H "Authorization: Bearer $CRON_SECRET" \
-  https://sim.yourdomain.com/api/schedules/execute
+curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/schedules/execute
 ```
 
-Generate it like the other secrets:
-
-```bash
-openssl rand -hex 32
-```
-
-<Callout type="warn">
-  Background jobs require `CRON_SECRET`. Helm rejects a missing inline value when CronJobs are enabled. With a pre-created Secret or External Secrets, supply the key in that Secret; otherwise cron pods cannot start. Endpoints reject calls without the matching secret.
-</Callout>
-
-Point cron at an **internal** address where possible (the in-cluster Service, or `localhost` on a single node). These endpoints should not be reachable from the internet; if they are, `CRON_SECRET` is the only thing protecting them.
+Generate it with `openssl rand -hex 32`. The shipped schedulers call the app's internal address; keep these endpoints off the public internet, where `CRON_SECRET` would be their only protection.
 
 ## Kubernetes
 
-CronJobs are enabled by default. Supply `CRON_SECRET` through the app Secret and ensure cron pods can reach the internal app Service.
+CronJobs are on by default (`cronjobs.enabled`); with inline secrets, the chart refuses to render without `CRON_SECRET`. Each Job runs `curl` against the app Service with three attempts, each with curl retries, a 60-second request timeout (longer for a few slow jobs), and a 300-second Job deadline. Kubernetes keeps three successful and one failed Job for 600 seconds; collect logs before they go.
 
-```yaml
-cronjobs:
-  enabled: true
-```
-
-Each `curlimages/curl` pod calls the internal app Service, which routes the request to one replica. `concurrencyPolicy: Forbid` prevents overlapping Jobs for that CronJob; the app also handles overlap for detached work.
-
-| Setting | Shipped behavior |
-|---|---|
-| Completed/failed Job history | Three successful and one failed Job |
-| Finished-Job TTL | 600 seconds; collect logs before deletion |
-| Job deadline | 300 seconds by default; outbox uses 900, idempotency cleanup 360 |
-| Kubernetes retry limit | No chart `backoffLimit` key; Kubernetes defaults to six retries after the initial failure |
-| Request retries | Three shell attempts, ten seconds apart; each uses `curl --retry 2 --retry-delay 5` |
-| Request timeout | 60 seconds by default, with per-job overrides; outbox uses 810 seconds |
-
-The Job deadline includes attempts and controller backoff. It can end a Job before the retry limit is reached and also stops a hung request.
-
-Disable individual jobs you do not need — billing reconciliation is the obvious one on a self-hosted install:
+Turn off a job you do not need, such as billing reconciliation without billing:
 
 ```yaml
 cronjobs:
@@ -62,9 +30,7 @@ cronjobs:
       enabled: false
 ```
 
-Do not disable schedule execution, outbox processing, or subscription renewal unless you know you do not use the features behind them.
-
-Check they are running:
+Keep schedule execution, outbox processing, and subscription renewal on unless you use none of their features.
 
 ```bash
 kubectl get cronjobs -n simstudio
@@ -72,60 +38,38 @@ kubectl get jobs -n simstudio --sort-by=.metadata.creationTimestamp | tail
 kubectl logs -n simstudio 'job/<job-name>'
 ```
 
-Inspect stale schedules and failed Jobs. A stale `LAST SCHEDULE` points to controller, suspension, or deadline settings; a 401 in Job logs points to authentication. `Forbid` can skip a tick while an earlier Job remains active. Alert on successful completion as described in [Observability](/platform/self-hosting/observability).
+A stale `LAST SCHEDULE` points to suspension, controller, or deadline settings; `concurrencyPolicy: Forbid` skips a tick while the previous Job runs.
 
 ## Docker Compose
 
-Generate a secret, then save it as `CRON_SECRET` in the `.env` file next to your Compose file. Replace an existing value rather than adding a duplicate. The app and scheduler must receive the same value.
-
-```bash
-openssl rand -hex 32
-```
-
-Recreate the services after updating `.env`:
-
-```bash
-docker compose -f docker-compose.prod.yml up -d
-```
-
-Without it the `cron` service logs exactly what to set — including a freshly generated value — and exits, leaving the rest of the stack running. Schedules live in `docker/crontab` and mirror `helm/sim/values.yaml` `cronjobs.jobs` one-for-one.
-
-An older install may lack `CRON_SECRET`; add it to `.env` and run `up -d` to enable the scheduler.
-
-The service runs [supercronic](https://github.com/aptible/supercronic) rather than the app image: it logs each job's output to the container log, forwards `SIGTERM` so `docker compose stop` is graceful, and will not start an iteration while the previous one is still running.
+The `cron` service runs [supercronic](https://github.com/aptible/supercronic) with the schedules in `docker/crontab`. Without `CRON_SECRET` in `.env` it prints what to set and exits; add the value and run `docker compose -f docker-compose.prod.yml up -d`.
 
 ```bash
 docker compose -f docker-compose.prod.yml logs -f cron
 ```
 
-A healthy log line looks like:
-
-```
-level=info msg=starting iteration=0 job.schedule="*/1 * * * *"
-level=info msg="job succeeded" iteration=0
-```
-
-The published cron image contains its crontab. Editing the repository copy and restarting that image does not change its jobs. To customize them, copy `docker/crontab` to an operator-owned file, edit it, and mount it with a Compose override:
+Healthy output shows `msg="job succeeded"` for each run. The crontab is baked into the cron image; to change it, copy `docker/crontab` from your release, edit it, and mount it with an overlay:
 
 ```yaml
-# cron-custom.yml
+# cron-custom.yml — docker compose -f docker-compose.prod.yml -f cron-custom.yml up -d cron
 services:
   cron:
     volumes:
       - ./sim-crontab:/etc/sim/crontab:ro
 ```
 
-```bash
-docker compose -f docker-compose.prod.yml -f cron-custom.yml up -d cron
-```
+## Jobs you schedule yourself [#schedule-upload-session-cleanup]
 
-Alternatively, build a custom image from `docker/cron.Dockerfile` with your crontab and configure Compose to use it.
+The shipped schedules leave these out. Add them as operator-owned jobs with the same `CRON_SECRET`:
 
-## Schedule upload-session cleanup
+| Endpoint | When | Does |
+| --- | --- | --- |
+| `/api/cron/cleanup-tasks` | Every deployment, hourly | Expires abandoned upload sessions and their partial uploads. With retention on, it also applies Chat-task retention |
+| `/api/logs/cleanup` | With `DATA_RETENTION_ENABLED`, daily | Log retention |
+| `/api/cron/cleanup-soft-deletes` | With `DATA_RETENTION_ENABLED`, daily | Purges soft-deleted resources past retention |
+| `/api/cron/cleanup-file-versions` | With `DATA_RETENTION_ENABLED`, daily | Deletes previous file versions past retention |
 
-The cleanup endpoint exists, but neither shipped scheduler calls it. Configure your own authenticated schedule for `/api/cron/cleanup-tasks` to expire upload sessions and reclaim abandoned upload state. It also dispatches task-retention cleanup according to configured policy.
-
-For Helm, add an operator-owned job to your values file. This example runs hourly; choose a cadence and timeout for your workload:
+On Helm, add each to your values:
 
 ```yaml
 cronjobs:
@@ -137,81 +81,62 @@ cronjobs:
       path: /api/cron/cleanup-tasks
       requestTimeoutSeconds: 300
       activeDeadlineSeconds: 360
-      concurrencyPolicy: Forbid
 ```
 
-For Compose, add this line to the mounted or custom-image crontab described above:
+On Compose, add a line per endpoint to your mounted crontab:
 
 ```text
 0 * * * * curl -fsS -m 300 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-tasks"
 ```
 
-Use the internal app address and the same `CRON_SECRET`. Check job logs for a successful response. Provider lifecycle rules remain a second layer for incomplete multipart state; see [Object storage](/platform/self-hosting/object-storage#configure-incomplete-multipart-cleanup).
+Retention windows themselves are set per organization; see [Data retention](/platform/enterprise/data-retention).
 
-## Verifying
+## Verify
 
-Create a workflow with a Schedule trigger set to every minute, deploy it, and watch the Logs view. An execution should appear within ~2 minutes. If nothing appears:
+Deploy a workflow with an every-minute Schedule trigger and watch its logs. A run should appear within two minutes. If not, read the scheduler logs: `401` means `CRON_SECRET` differs, and `202` means the endpoint accepted the call, not that a schedule was due.
 
-1. Check the scheduler's own logs — `docker compose -f docker-compose.prod.yml logs cron`, or `kubectl get cronjobs -n simstudio` for a recent `LAST SCHEDULE`.
-2. Confirm the app and the scheduler share the same `CRON_SECRET`. A mismatch shows up as `401` in the scheduler log.
-3. A `202` means the endpoint accepted the run; it does not confirm a schedule was due, so check the Logs view.
+## Shipped jobs
 
-## Shipped job reference
+Generated from `cronjobs.jobs` in the chart's `values.yaml`, which `docker/crontab` mirrors.
 
-| Job | Endpoint | Schedule | Drives |
-|---|---|---|---|
-| Schedule execution | `/api/schedules/execute` | `*/1 * * * *` | **Scheduled workflows** |
-| Gmail poll | `/api/webhooks/poll/gmail` | `*/1 * * * *` | Gmail trigger |
-| Outlook poll | `/api/webhooks/poll/outlook` | `*/1 * * * *` | Outlook trigger |
-| IMAP poll | `/api/webhooks/poll/imap` | `*/1 * * * *` | IMAP trigger |
-| RSS poll | `/api/webhooks/poll/rss` | `*/1 * * * *` | RSS trigger |
-| Google Sheets poll | `/api/webhooks/poll/google-sheets` | `*/1 * * * *` | Sheets trigger |
-| Google Drive poll | `/api/webhooks/poll/google-drive` | `*/1 * * * *` | Drive trigger |
-| Google Calendar poll | `/api/webhooks/poll/google-calendar` | `*/1 * * * *` | Calendar trigger |
-| HubSpot poll | `/api/webhooks/poll/hubspot` | `*/1 * * * *` | HubSpot trigger |
-| Time pause/resume | `/api/resume/poll` | `*/1 * * * *` | Workflows paused on a timer |
-| Outbox processing | `/api/webhooks/outbox/process` | `*/1 * * * *` | Transactional-outbox retries for billing, membership, enterprise issuance, and workflow-deployment side effects |
-| Workspace file search dispatch | `/api/cron/workspace-file-search-dispatch` | `*/1 * * * *` | Dispatches indexing work for workspace file search |
-| Knowledge projection | `/api/cron/knowledge-projection` | `*/1 * * * *` | Brings knowledge base search up to date with document, permission, and chunk changes |
-| Activity rollup | `/api/cron/activity-rollup` | `*/2 * * * *` | Maintains the hourly workflow activity rollup that serves organization activity; idle unless `ACTIVITY_ROLLUP_MAINTENANCE` is set |
-| Table row-change fold | `/api/cron/fold-table-row-changes` | `*/1 * * * *` | Folds the table row-change log into each table's stored row count and version |
-| Connector sync | `/api/knowledge/connectors/sync` | `*/5 * * * *` | Knowledge base connector syncs |
-| Connector member sync | `/api/knowledge/connectors/member-sync` | `*/5 * * * *` | Per-member content/access sync for indexed connectors; live Search sources are skipped |
-| Connector directory sync | `/api/knowledge/connectors/directory-sync` | `*/5 * * * *` | Refreshes stored groups for indexed administrator-mode connectors; live Search sources are skipped |
-| Workspace events poll | `/api/workspace-events/poll` | `*/15 * * * *` | Workspace event triggers |
-| Table row TTL cleanup | `/api/cron/cleanup-table-row-ttl` | `*/15 * * * *` | Deletes table rows whose TTL column has expired |
-| Stale execution cleanup | `/api/cron/cleanup-stale-executions` | `*/30 * * * *` | Fails runs whose worker died without finishing — workflow executions, background jobs, table jobs and table runs — so they stop showing as running |
-| OAuth token cleanup | `/api/cron/cleanup-oauth-tokens` | `0 * * * *` | Deletes access and refresh tokens after the retention tail |
-| Credential Group link cleanup | `/api/cron/cleanup-credential-group-links` | `20 * * * *` | Deletes workflow connection-request log rows after two days and connect or self-enrollment links a day after they expire |
-| Activity history cleanup | `/api/cron/cleanup-activity-history` | `45 4 * * *` | Deletes organization adoption history past its retention: daily member activity, daily Search integration counts and Search MCP call metadata after 400 days |
-| Workspace source staging cleanup | `/api/cron/cleanup-source-staging` | `30 * * * *` | Deletes binary files staged for a workspace source apply a day after they were last staged |
-| SCIM reconciliation | `/api/cron/scim-reconcile` | `17 * * * *` | Re-applies directory group mappings |
-| Data drains | `/api/cron/run-data-drains` | `*/15 * * * *` | Enterprise data drains; each drain runs only when its own cadence is due |
-| Renew subscriptions | `/api/cron/renew-subscriptions` | `0 */12 * * *` | Renews Microsoft Teams chat subscriptions (Graph caps them at ~3 days) |
-| Billing cycle close | `/api/cron/billing-cycle-close` | `0 */6 * * *` | Billing only — final overage collection and per-period tracker reset |
-| Reconcile billing seats | `/api/cron/reconcile-billing-seats` | `0 * * * *` | Billing only — safe to disable when self-hosted |
-| Reconcile inbox entitlement | `/api/cron/reconcile-inbox-entitlement` | `0 3 * * *` | Inbox access reconciliation |
-| Cleanup sandbox images | `/api/cron/cleanup-sandbox-images` | `30 4 * * *` | Reclaims sandbox images |
-| Cleanup session sandboxes | `/api/cron/cleanup-session-sandboxes` | `*/5 * * * *` | Kills chat workbenches paused past their retention window |
-| Idempotency key cleanup | `/api/webhooks/cleanup/idempotency` | `0 5 * * *` | Deletes deduplication records older than seven days |
+{/* self-hosting-cron-jobs:begin — generated by `bun run generate:self-hosting-docs`; do not edit between markers */}
 
-Subscription renewal covers Microsoft Teams chat triggers. Their Graph subscriptions last at most three days; rich notifications have a shorter limit. Gmail, Outlook, Drive, Calendar, and Sheets use the per-minute polling jobs instead. See [Microsoft Graph subscription lifetimes](https://learn.microsoft.com/en-us/graph/change-notifications-overview). SCIM reconciliation calls its authenticated endpoint directly each hour; it does not require Trigger.dev.
+| Job | Endpoint | Schedule | Does |
+| --- | --- | --- | --- |
+| `schedule-execution` | `/api/schedules/execute` | `*/1 * * * *` | Runs scheduled workflows |
+| `gmail-webhook-poll` | `/api/webhooks/poll/gmail` | `*/1 * * * *` | Polls Gmail for the Gmail trigger |
+| `outlook-webhook-poll` | `/api/webhooks/poll/outlook` | `*/1 * * * *` | Polls Outlook for the Outlook trigger |
+| `rss-webhook-poll` | `/api/webhooks/poll/rss` | `*/1 * * * *` | Polls feeds for the RSS trigger |
+| `imap-webhook-poll` | `/api/webhooks/poll/imap` | `*/1 * * * *` | Polls mailboxes for the IMAP trigger |
+| `google-sheets-webhook-poll` | `/api/webhooks/poll/google-sheets` | `*/1 * * * *` | Polls Google Sheets for the Sheets trigger |
+| `google-drive-webhook-poll` | `/api/webhooks/poll/google-drive` | `*/1 * * * *` | Polls Google Drive for the Drive trigger |
+| `google-calendar-webhook-poll` | `/api/webhooks/poll/google-calendar` | `*/1 * * * *` | Polls Google Calendar for the Calendar trigger |
+| `hubspot-webhook-poll` | `/api/webhooks/poll/hubspot` | `*/1 * * * *` | Polls HubSpot for the HubSpot trigger |
+| `renew-subscriptions` | `/api/cron/renew-subscriptions` | `0 */12 * * *` | Renews Microsoft Teams chat subscriptions, which Microsoft Graph expires after about three days |
+| `billing-cycle-close` | `/api/cron/billing-cycle-close` | `0 */6 * * *` | Billing only: collects final overage and resets per-period usage trackers |
+| `reconcile-billing-seats` | `/api/cron/reconcile-billing-seats` | `0 * * * *` | Billing only: reconciles subscription seats; safe to disable without billing |
+| `reconcile-inbox-entitlement` | `/api/cron/reconcile-inbox-entitlement` | `0 3 * * *` | Releases Sim Mailer inboxes for workspaces whose plan lapsed |
+| `workspace-events-poll` | `/api/workspace-events/poll` | `*/15 * * * *` | Fires workspace event triggers |
+| `time-pause-resume-poll` | `/api/resume/poll` | `*/1 * * * *` | Resumes workflows paused on a timer |
+| `connector-sync` | `/api/knowledge/connectors/sync` | `*/5 * * * *` | Syncs knowledge base connectors |
+| `connector-member-sync` | `/api/knowledge/connectors/member-sync` | `*/5 * * * *` | Syncs per-member content and access for indexed connectors |
+| `connector-directory-sync` | `/api/knowledge/connectors/directory-sync` | `*/5 * * * *` | Refreshes stored groups for indexed administrator-mode connectors |
+| `run-data-drains` | `/api/cron/run-data-drains` | `*/15 * * * *` | Runs the enterprise data drains that are due |
+| `people-directory-sync` | `/api/cron/people-directory-sync` | `*/5 * * * *` | Refreshes connected People directories and delivers pending SCIM changes |
+| `scim-reconcile` | `/api/cron/scim-reconcile` | `17 * * * *` | Re-applies SCIM directory group mappings |
+| `cleanup-table-row-ttl` | `/api/cron/cleanup-table-row-ttl` | `*/15 * * * *` | Deletes table rows whose TTL column has expired |
+| `cleanup-oauth-tokens` | `/api/cron/cleanup-oauth-tokens` | `0 * * * *` | Deletes OAuth access and refresh tokens after their retention tail |
+| `cleanup-credential-group-links` | `/api/cron/cleanup-credential-group-links` | `20 * * * *` | Deletes Credential Group connection-request logs and expired connect links |
+| `cleanup-activity-history` | `/api/cron/cleanup-activity-history` | `45 4 * * *` | Deletes organization activity history past its 400-day retention |
+| `cleanup-source-staging` | `/api/cron/cleanup-source-staging` | `30 * * * *` | Deletes files staged for a workspace source apply a day after last use |
+| `cleanup-sandbox-images` | `/api/cron/cleanup-sandbox-images` | `30 4 * * *` | Deletes unused prebuilt sandbox images past their retention window |
+| `cleanup-session-sandboxes` | `/api/cron/cleanup-session-sandboxes` | `*/5 * * * *` | Stops idle chat workbenches and removes finished Kubernetes sandbox pods |
+| `outbox-process` | `/api/webhooks/outbox/process` | `*/1 * * * *` | Retries transactional-outbox side effects for billing, membership, and deployments |
+| `workspace-file-search-dispatch` | `/api/cron/workspace-file-search-dispatch` | `*/1 * * * *` | Dispatches indexing work for workspace file search |
+| `knowledge-projection` | `/api/cron/knowledge-projection` | `*/1 * * * *` | Brings knowledge base search up to date with document, permission, and chunk changes |
+| `activity-rollup` | `/api/cron/activity-rollup` | `*/2 * * * *` | Maintains the hourly workflow activity rollup; idle unless ACTIVITY_ROLLUP_MAINTENANCE is on |
+| `fold-table-row-changes` | `/api/cron/fold-table-row-changes` | `*/1 * * * *` | Folds the table row-change log into each table's row count and version |
+| `cleanup-stale-executions` | `/api/cron/cleanup-stale-executions` | `*/30 * * * *` | Fails runs whose worker died without finishing, and prunes old run bookkeeping |
+| `idempotency-cleanup` | `/api/webhooks/cleanup/idempotency` | `0 5 * * *` | Deletes deduplication records older than seven days |
 
-## Concurrency
-
-On the default database-backed queue, scheduled execution capacity is shared across the deployment:
-
-| Variable | Default | Applies to |
-|---|---|---|
-| `SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` | `30` | Scheduled workflows in flight across the database-backed queue; also the schedule task limit on Trigger.dev |
-
-<Callout type="info">
-  `WORKFLOW_EXECUTION_CONCURRENCY_LIMIT`, `WEBHOOK_EXECUTION_CONCURRENCY_LIMIT`, and `RESUME_EXECUTION_CONCURRENCY_LIMIT` are `concurrencyLimit` settings on Trigger.dev task definitions. They have **no effect** unless `TRIGGER_DEV_ENABLED` is set, and neither the Helm chart nor Docker Compose configures Trigger.dev — so on a default self-host they are inert.
-</Callout>
-
-Adding replicas does not multiply the database queue's schedule cap. Raise it only after measuring memory and database headroom. The app orchestrates runs; local JavaScript uses Node child workers inside its container.
-
-## Related docs
-
-- [Observability](/platform/self-hosting/observability)
-- [Upgrades](/platform/self-hosting/upgrades)
+{/* self-hosting-cron-jobs:end */}

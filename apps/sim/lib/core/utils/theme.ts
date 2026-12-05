@@ -5,8 +5,7 @@
 /**
  * Updates the theme in next-themes by dispatching a storage event.
  * This works by updating localStorage and notifying next-themes of the change.
- * The active provider owns document classes, including forced themes and the
- * landing surface's independent preference.
+ * The active provider owns document classes, including forced themes.
  * @param theme - The desired theme ('system', 'light', or 'dark')
  */
 export function syncThemeToNextThemes(theme: 'system' | 'light' | 'dark') {

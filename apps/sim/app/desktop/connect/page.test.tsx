@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/client', () => authClientMock)
 
-/** Keeps the landing-page barrel the real shell pulls in out of this graph. */
+/** Keeps the auth shell the real component pulls in out of this graph. */
 vi.mock('@/app/desktop/components/desktop-handoff-shell', () => ({
   DesktopHandoffShell: () => null,
 }))

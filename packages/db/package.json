@@ -33,6 +33,7 @@
       "types": "./sso-primary-provider.ts",
       "default": "./sso-primary-provider.ts"
     },
+    "./migrations/meta/_journal.json": "./migrations/meta/_journal.json",
     "./testing/explain": {
       "types": "./testing/explain.ts",
       "default": "./testing/explain.ts"
