@@ -1,6 +1,5 @@
 export { AgentMomentum } from './agent-momentum'
 export { BackLink } from './back-link'
-export { ChevronArrow } from './chevron-arrow'
 export { ContentAuthorPage } from './content-author-page'
 export { ContentImage } from './content-image'
 export { ContentIndexLoading, ContentIndexPage } from './content-index-page'

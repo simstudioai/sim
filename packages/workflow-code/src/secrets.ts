@@ -12,6 +12,8 @@
  */
 import { isRecordLike } from '@sim/utils/object'
 import { findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
+import { isCredentialIdTwin } from './catalog/surface'
+import type { CatalogSubBlock, CatalogValueKind } from './catalog/types'
 import type { ResourceKind, Value } from './model'
 
 /** `text` with every reference and `{{ENV}}` token blanked to one space. */
@@ -204,15 +206,42 @@ export function holdsSecret(field: { password?: boolean } | undefined, value: Va
 }
 
 /** The traits of the field a `W_LITERAL_SECRET` finding is about. */
-interface SecretField {
+export interface SecretField {
   password?: boolean
   /** Set on a resource selector; a `credential` one takes `credential('<key>')`. */
   resourceKind?: ResourceKind
+  /** `code` on a code body (a Function's code, among others), which `stored()` hides whole. */
+  valueKind?: CatalogValueKind
+}
+
+/** What {@link secretFieldOf} reads of a subBlock. */
+type SecretFieldSource = Partial<
+  Pick<CatalogSubBlock, 'password' | 'valueKind' | 'canonicalParamId' | 'resourceKind'>
+>
+
+/**
+ * The traits a `W_LITERAL_SECRET` finding reads for a value stored in `sub`, one of `siblings` (its
+ * block's subBlocks, or at least the members of its pair). Print and compile both derive them
+ * here, so one field gets one finding: a member of a pair whose picker takes a saved credential is
+ * a credential (`credential: 'xoxb-…'` lands in `manualCredential`, but the fix is
+ * `credential('<key>')`). An agent tool keys a pair's value by its canonical id, which names no
+ * subBlock: pass that id as `param` when `sub` is undefined.
+ */
+export function secretFieldOf(
+  sub: SecretFieldSource | undefined,
+  siblings: ReadonlyArray<SecretFieldSource>,
+  param?: string
+): SecretField {
+  if (isCredentialIdTwin(sub ?? { canonicalParamId: param }, siblings)) {
+    return { password: sub?.password, resourceKind: 'credential' }
+  }
+  return { password: sub?.password, resourceKind: sub?.resourceKind, valueKind: sub?.valueKind }
 }
 
 /**
  * The message and hint of `W_LITERAL_SECRET` for the param written as `name`: a password field's,
- * a credential selector holding a literal token, or a credential detected in another field.
+ * a credential selector holding a literal token, a code body (hidden whole, so the hint says how
+ * to make it editable), or a credential detected in another field.
  */
 export function literalSecretFinding(
   name: string,
@@ -228,6 +257,12 @@ export function literalSecretFinding(
     return {
       message: `${name} holds what looks like a literal token instead of a saved credential; get prints it as stored() so it never lands in a file.`,
       hint: `Save the token as a workspace credential and write ${name}: credential('<key>'), so the token never sits in the workflow.`,
+    }
+  }
+  if (field.valueKind === 'code') {
+    return {
+      message: `${name} holds what looks like a literal credential, so get prints the whole code as stored(): source can neither show nor edit it.`,
+      hint: 'Store the key as a workspace secret and read it in the code as {{NAME}} ($env.NAME in a JavaScript code file), then get again and the code prints. Code printed as stored() is changed where it can be seen, by someone who can open the block: code written in its place replaces code you cannot see.',
     }
   }
   return {

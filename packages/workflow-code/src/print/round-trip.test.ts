@@ -101,6 +101,72 @@ describe('printWorkflow round trip', () => {
   })
 })
 
+describe('a Function whose code holds a detected credential', () => {
+  it('prints the code as stored() with a finding naming the secret reference that makes it editable', () => {
+    const key = ['sk', 'proj', 'a1b2c3d4e5f6a7b8c9d0e1f2'].join('-')
+    const code = `const res = await fetch('https://api.x.co', { headers: { Authorization: 'Bearer ${key}' } })\nreturn res.json()`
+    const output = printed(
+      compiled(`  const scrape = fn('Scrape', { code: ${JSON.stringify(code)} })`)
+    )
+    expect(output.files[0]?.text).toContain('code: stored()')
+    expect(JSON.stringify(output)).not.toContain(key)
+    const finding = output.diagnostics.find((d) => d.code === 'W_LITERAL_SECRET')
+    expect(finding).toMatchObject({ blockKey: 'scrape', param: 'code' })
+    expect(finding?.message).toContain('whole code')
+    expect(finding?.hint).toContain('{{NAME}}')
+    expect(finding?.hint).toContain('$env.NAME')
+  })
+})
+
+describe('a credential pair holding a literal token', () => {
+  const token = ['xoxb', '1234567890', 'abcdefghijklmnop'].join('-')
+
+  function finding(
+    diagnostics: ReadonlyArray<{ code: string; param?: string; message: string; hint?: string }>
+  ) {
+    const found = diagnostics.find((d) => d.code === 'W_LITERAL_SECRET')
+    return found && { param: found.param, message: found.message, hint: found.hint }
+  }
+
+  /** Compiles `line`, prints the result, and checks both name credential() and hide the token. */
+  function roundTrip(line: string) {
+    const written = compile(
+      "// @sim-sdk 1\nimport { agent, mail, workflow } from '@sim/workflow-sdk'\n\n" +
+        `export default workflow('Test', {}, () => {\n  ${line}\n})\n`
+    )
+    const workflow = written.workflow
+    if (!workflow) throw new Error('expected a workflow')
+    const compiledFinding = finding(written.diagnostics)
+    expect(compiledFinding?.param).toBe('credential')
+    expect(compiledFinding?.hint).toContain("credential: credential('<key>')")
+    const output = printed(workflow)
+    expect(JSON.stringify(output)).not.toContain(token)
+    expect(output.files[0]?.text).toContain('credential: stored()')
+    expect(finding(output.diagnostics)).toEqual(compiledFinding)
+    return { workflow, entry: output.files[0]?.text ?? '', compiledFinding }
+  }
+
+  it('gives a block param the same finding in print, compile and a compile of stored()', () => {
+    const { workflow, entry, compiledFinding } = roundTrip(
+      `const m = mail.send('M', { credential: '${token}', to: 'a@b.co' })`
+    )
+    const again = compileWorkflow({
+      entry: { path: 'workflow.ts', text: entry },
+      files: new Map(),
+      catalog: TEST_CATALOG,
+      sdkMajor: 1,
+      stored: workflow,
+    })
+    expect(finding(again.diagnostics)).toEqual(compiledFinding)
+  })
+
+  it('gives an agent tool param, keyed by its canonical id, the same finding in print and compile', () => {
+    roundTrip(
+      `agent('A', { model: 'm', tools: [mail.tool.send({ credential: '${token}', to: 'a@b.co' })] })`
+    )
+  })
+})
+
 describe('a container param holding a detected credential', () => {
   it('prints as stored() under meta.extra and compiles back to the stored value', () => {
     const token = ['Bearer', 'abcdef0123456789abcdef'].join(' ')

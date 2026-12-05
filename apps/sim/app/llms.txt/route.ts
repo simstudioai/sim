@@ -8,11 +8,10 @@ import { toSiteUrl } from '@/lib/core/utils/urls'
 import { getAllCustomerStoryMeta } from '@/lib/customers/registry'
 import { DOCS_URL, SLACK_COMMUNITY_URL } from '@/lib/help-links'
 import { getAllPostMeta as getAllLibraryPostMeta } from '@/lib/library/registry'
+import { MODEL_PROVIDERS_WITH_CATALOGS } from '@/lib/model-catalog/catalog'
+import { MODEL_COMPARISONS } from '@/lib/model-catalog/comparisons'
 import { ALL_COMPETITORS } from '@/app/(landing)/comparisons/utils'
 import { PLATFORM_MENU } from '@/app/(landing)/components/navbar/components/nav-menu-chip'
-import { MODEL_COMPARISONS } from '@/app/(landing)/models/comparisons'
-import { MODEL_TOOLS } from '@/app/(landing)/models/tools'
-import { MODEL_PROVIDERS_WITH_CATALOGS } from '@/app/(landing)/models/utils'
 import {
   DOCS_LINE,
   GITHUB_LINE,
@@ -94,19 +93,21 @@ export async function GET() {
         ),
         linkLine(
           'Models',
-          '/models',
+          `${DOCS_URL}/models`,
           'Every supported model with pricing, context window, and capabilities'
         ),
-        ...Object.values(MODEL_TOOLS).map((tool) =>
-          linkLine(tool.name, tool.href, tool.description)
+        linkLine(
+          'LLM API pricing',
+          `${DOCS_URL}/models/pricing`,
+          'API prices per 1M tokens for every current model, and how a call is billed'
         ),
         linkLine(
           'LLM context window comparison',
-          '/models/context-windows',
+          `${DOCS_URL}/models/context-windows`,
           'Context windows, max output tokens, and API prices for every tracked model'
         ),
         ...MODEL_PROVIDERS_WITH_CATALOGS.map((provider) =>
-          linkLine(`${provider.name} models`, provider.href, provider.description)
+          linkLine(`${provider.name} models`, `${DOCS_URL}${provider.href}`, provider.description)
         ),
       ]),
       section(
@@ -114,7 +115,7 @@ export async function GET() {
         MODEL_COMPARISONS.map((comparison) =>
           linkLine(
             comparison.title,
-            comparison.href,
+            `${DOCS_URL}${comparison.href}`,
             'API pricing, context window, max output, and capabilities side by side'
           )
         )

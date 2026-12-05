@@ -147,7 +147,7 @@ class Sim:
             })
             delay = min(2 ** attempt, 30)
             try:
-                with self.opener.open(request, timeout=120) as response:
+                with self.opener.open(request, timeout=360) as response:
                     raw = response.read(65537)
                 if len(raw) > 65536:
                     raise UploadError("Sim returned an oversized response.")

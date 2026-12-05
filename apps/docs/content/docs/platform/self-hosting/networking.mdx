@@ -22,33 +22,28 @@ sim.yourdomain.com/           → app:3000
 sim.yourdomain.com/socket.io  → realtime:3002
 ```
 
-`NEXT_PUBLIC_SOCKET_URL` can be left unset — the client defaults to the page origin.
+`NEXT_PUBLIC_SOCKET_URL` can be left unset — the client defaults to the page origin. This is the Helm chart's default: with `ingress.realtime.host` empty, it routes `/socket.io` on the app host.
 
   </Tab>
   <Tab value="Two hostnames">
 
-Use separate hostnames when your ingress setup cannot split paths across backends. GKE's example values use this layout.
+Optionally, use separate hostnames when your ingress setup cannot split paths across backends. GKE's example values use this layout.
 
 ```
 sim.yourdomain.com     → app:3000
 sim-ws.yourdomain.com  → realtime:3002
 ```
 
-Then tell the client where realtime lives, and tell realtime which origins to accept:
+Then tell the client where realtime lives:
 
 ```yaml
 app:
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.yourdomain.com"
-    BETTER_AUTH_URL: "https://sim.yourdomain.com"
     NEXT_PUBLIC_SOCKET_URL: "https://sim-ws.yourdomain.com"
-
-realtime:
-  env:
-    ALLOWED_ORIGINS: "https://sim.yourdomain.com"
 ```
 
-`ALLOWED_ORIGINS` is the CORS allowlist realtime enforces on socket connections; it must contain the app's origin. The URL keys only need to be set once under `app.env` — the chart writes them into a Secret both Deployments consume.
+With the Helm chart, setting `ingress.realtime.host` is enough: the chart sets `NEXT_PUBLIC_SOCKET_URL` to that host unless you do (set it yourself in `app.secrets.existingSecret` mode). Realtime always accepts the `NEXT_PUBLIC_APP_URL` origin; `ALLOWED_ORIGINS` is only for extra origins. The URL keys only need to be set once under `app.env` — the chart writes them into a Secret both Deployments consume.
 
 Both hostnames need DNS records and TLS certificates.
 

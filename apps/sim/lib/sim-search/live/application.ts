@@ -1153,7 +1153,7 @@ function liveReadFailure(error: unknown, provider: string, deadline?: AbortSigna
         'unauthorized',
         `Reconnect ${name} to read this document. ${error.message}`
       )
-    if (error.status === 'rate_limited')
+    if (error.status === 'rate_limited' || error.diagnosticCode === 'outbound_admission')
       return new LiveReadError(error.message, true, error.retryAfterSeconds)
     if (error.status === 'timeout' || error.httpStatus === 408)
       return new LiveReadError(`${name} timed out reading this document. Try again.`, true)

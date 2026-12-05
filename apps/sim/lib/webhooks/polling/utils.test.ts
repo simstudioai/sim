@@ -1,5 +1,5 @@
-import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
-import { authOAuthUtilsMock } from '@sim/testing/mocks/auth-oauth-utils.mock'
+import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
+import { authOAuthUtilsMock, authOAuthUtilsMockFns } from '@sim/testing/mocks/auth-oauth-utils.mock'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/oauth/credential-service', () => authOAuthUtilsMock)
@@ -7,12 +7,17 @@ vi.mock('@/triggers/constants', () => ({ MAX_CONSECUTIVE_FAILURES: 5 }))
 
 import { sql } from 'drizzle-orm'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
+import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import {
+  holdsCursorPastCompletedItems,
   isPollBackedOff,
+  PollAdmissionRefusedError,
   PollFetchError,
   readPollRetryAfterMs,
   recordPollSourceFailure,
+  resolveOAuthCredential,
   skipUncountedPollFailure,
+  throwIfAdmissionRefused,
   updateWebhookProviderConfig,
 } from '@/lib/webhooks/polling/utils'
 
@@ -164,5 +169,78 @@ describe('skipUncountedPollFailure', () => {
 
   it('leaves any other failure to be counted', () => {
     expect(skipUncountedPollFailure(new Error('invalid_grant'), logger, 'wh-1')).toBeNull()
+  })
+})
+
+describe('throwIfAdmissionRefused', () => {
+  it.each([
+    {
+      refusal: 'admission capacity',
+      result: { statusCode: 429, code: 'EXECUTION_CONCURRENCY_LIMIT', retryable: true },
+      clearsOnItsOwn: true,
+    },
+    {
+      refusal: 'an unreadable usage ledger',
+      result: { statusCode: 402, retryable: true },
+      clearsOnItsOwn: true,
+    },
+    {
+      refusal: 'headroom held by runs in flight',
+      result: { statusCode: 402, code: 'EXECUTION_PAYER_HEADROOM_EXHAUSTED', retryable: false },
+      clearsOnItsOwn: true,
+    },
+    {
+      refusal: 'a spent usage limit',
+      result: { statusCode: 402, code: 'USAGE_LIMIT_EXCEEDED' },
+      clearsOnItsOwn: false,
+    },
+  ])('stops the batch on $refusal', ({ result, clearsOnItsOwn }) => {
+    let refusal: unknown
+    try {
+      throwIfAdmissionRefused({ success: false, error: 'refused', ...result })
+    } catch (error) {
+      refusal = error
+    }
+
+    expect(refusal).toBeInstanceOf(PollAdmissionRefusedError)
+    expect(holdsCursorPastCompletedItems(refusal)).toBe(clearsOnItsOwn)
+  })
+
+  it.each([
+    { failure: 'a missing trigger block', statusCode: 404 },
+    { failure: 'an enqueue error', statusCode: 500 },
+  ])('leaves $failure to the poller as an item failure', ({ failure: _failure, ...result }) => {
+    expect(() =>
+      throwIfAdmissionRefused({ success: false, error: 'failed', ...result })
+    ).not.toThrow()
+  })
+})
+
+describe('resolveOAuthCredential', () => {
+  const revoked = new CredentialRevokedError('The google credential was revoked by the provider')
+
+  it('surfaces a revoked credential to the poll instead of a generic token failure', async () => {
+    authOAuthUtilsMockFns.mockResolveOAuthAccountId.mockResolvedValue({
+      accountId: 'account-1',
+      credentialType: 'oauth',
+    })
+    queueTableRows(schemaMock.account, [{ id: 'account-1', userId: 'owner-1' }])
+    authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded.mockRejectedValue(revoked)
+
+    await expect(
+      resolveOAuthCredential(
+        { id: 'wh-1', providerConfig: { credentialId: 'credential-1' } } as never,
+        'google-email',
+        'request-1'
+      )
+    ).rejects.toBe(revoked)
+    expect(authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded).toHaveBeenCalledWith(
+      'account-1',
+      'owner-1',
+      'request-1',
+      undefined,
+      undefined,
+      { throwIfRevoked: true }
+    )
   })
 })

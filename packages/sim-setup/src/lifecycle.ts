@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { toRecordOrNull } from '@sim/utils/object'
 import { ensureProductionComposeFile } from './compose-asset'
 import {
   choosePostgresPassword,
@@ -8,7 +9,13 @@ import {
   postgresUser,
   reportPostgresPasswordChoice,
 } from './compose-database'
-import { legacyComposeProjectName } from './compose-project'
+import {
+  composeFileArgs,
+  composeFileEnvValue,
+  composeFileSet,
+  legacyComposeProjectName,
+  listComposeProjects,
+} from './compose-project'
 import { directoryOverride, resolveSetupContextAtRoot, SETUP_CONTEXT } from './context'
 import { DB_CONTAINER, type Detection, REDIS_CONTAINER, runDetection } from './detect'
 import { archiveEnvFile, archiveFile, parseEnv, ROOT, upsertEnv, writeEnvFile } from './env-files'
@@ -18,7 +25,7 @@ import { forwardCommands, isLocalKubeContext } from './modes/k8s'
 import { httpHealth } from './probes'
 import * as p from './prompter'
 import { glyph, theme } from './theme'
-import { APP_SIGNUP_URL, APP_URL } from './urls'
+import { APP_URL, configuredAppUrl, signupUrl } from './urls'
 
 const REALTIME_HEALTH = 'http://localhost:3002/health'
 const POSTGRES_VOLUME = 'sim-postgres-data'
@@ -153,11 +160,13 @@ function dockerRun(args: string[], failMessage: string, cwd: string = ROOT): voi
 
 export interface ComposeInstall {
   kind: 'compose'
-  /** Absolute path to the compose file Docker recorded for the project. */
+  /** Absolute path to the Sim compose file Docker recorded for the project. */
   file: string
   /** Directory the stack was brought up from — every compose op runs here. */
   dir: string
   project: string
+  /** Every file Docker recorded for the project, overlays included, in `-f` order. */
+  recordedFiles?: string[]
 }
 interface DevInstall {
   kind: 'dev'
@@ -171,12 +180,6 @@ interface K8sInstall {
   local: boolean
 }
 export type Install = ComposeInstall | DevInstall | K8sInstall
-
-interface ComposeProject {
-  Name: string
-  Status: string
-  ConfigFiles: string
-}
 
 /**
  * Markers that a compose file is actually Sim's: the published app image
@@ -216,27 +219,16 @@ function isSimComposeFile(file: string): boolean {
  * wherever it was started from.
  */
 function composeInstalls(): ComposeInstall[] {
-  const raw = dockerText(['compose', 'ls', '-a', '--format', 'json'])
-  if (!raw) return []
-  let projects: ComposeProject[]
-  try {
-    projects = JSON.parse(raw)
-  } catch {
-    return []
-  }
   const installs: ComposeInstall[] = []
-  for (const project of projects) {
-    // ConfigFiles is a comma-separated list when a stack was started with -f more than once.
-    const file = (project.ConfigFiles ?? '')
-      .split(',')
-      .map((entry) => entry.trim())
-      .find(isSimComposeFile)
+  for (const project of listComposeProjects()) {
+    const file = project.files.find(isSimComposeFile)
     if (!file) continue
     installs.push({
       kind: 'compose',
       file,
       dir: path.dirname(file),
-      project: project.Name,
+      project: project.name,
+      recordedFiles: project.files,
     })
   }
   return installs
@@ -264,6 +256,44 @@ export function composeInstallFromDirectory(
   }
 }
 
+/** Installs whose file-set warnings were already shown, so each prints once per run. */
+const warnedInstalls = new WeakSet<ComposeInstall>()
+
+/** The Compose files an op on `install` applies, overlays included. */
+function installComposeFiles(install: ComposeInstall): string[] {
+  const { files, warnings } = composeFileSet({
+    baseFile: install.file,
+    dir: install.dir,
+    recordedFiles: install.recordedFiles,
+  })
+  if (!warnedInstalls.has(install)) {
+    warnedInstalls.add(install)
+    for (const warning of warnings) p.log.warn(warning)
+  }
+  return files
+}
+
+/**
+ * `docker compose down` removes the project, and with it the record of which
+ * overlays it ran with, so the next `start` would rebuild from the base file
+ * alone. Saving a multi-file set as `COMPOSE_FILE` in the install's `.env`
+ * keeps it; a `COMPOSE_FILE` the operator already set is left alone.
+ */
+function persistComposeFiles(install: ComposeInstall, files: readonly string[]): void {
+  if (files.length <= 1) return
+  const envPath = path.join(install.dir, '.env')
+  const content = existsSync(envPath) ? readFileSync(envPath, 'utf8') : ''
+  const vars = parseEnv(content)
+  if (vars.get('COMPOSE_FILE')) return
+  const value = composeFileEnvValue(
+    files,
+    install.dir,
+    vars.get('COMPOSE_PATH_SEPARATOR') || undefined
+  )
+  writeEnvFile(envPath, upsertEnv(content, 'COMPOSE_FILE', value))
+  p.log.step(`Saved COMPOSE_FILE=${value} in ${envPath} so these files apply after down`)
+}
+
 /**
  * Compose args for an op on a detected install. `-p` is not optional: without it
  * Compose re-derives the project from the working directory, and that name is
@@ -276,7 +306,13 @@ export function composeInstallFromDirectory(
  * the file's own relative paths (build contexts, env_file) resolve against it.
  */
 function composeArgs(install: ComposeInstall, ...verb: string[]): string[] {
-  return ['compose', '-p', install.project, '-f', install.file, ...verb]
+  return [
+    'compose',
+    '-p',
+    install.project,
+    ...composeFileArgs(installComposeFiles(install)),
+    ...verb,
+  ]
 }
 
 /**
@@ -292,7 +328,7 @@ function ensureComposePostgresPassword(install: ComposeInstall): void {
   if (!choice) return
   writeEnvFile(envPath, upsertEnv(content, 'POSTGRES_PASSWORD', choice.value))
   reportPostgresPasswordChoice(choice, {
-    compose: `docker compose -p ${install.project} -f ${install.file}`,
+    compose: ['docker', ...composeArgs(install)].join(' '),
     user: postgresUser(vars.get('POSTGRES_USER')),
     envPath,
   })
@@ -394,16 +430,26 @@ function k8sReachHints(context: string): string {
   ].join('\n')
 }
 
+/** Where an operator opens a Compose install: its configured public URL, not the probe origin. */
+function composeSignupUrl(install: ComposeInstall): string {
+  const envPath = path.join(install.dir, '.env')
+  const vars = existsSync(envPath)
+    ? parseEnv(readFileSync(envPath, 'utf8'))
+    : new Map<string, string>()
+  return signupUrl(configuredAppUrl(vars))
+}
+
 function start(install: Install): void {
   if (install.kind === 'compose') {
     ensureComposePostgresPassword(install)
+    persistComposeFiles(install, installComposeFiles(install))
     const spin = p.spinner()
     spin.start('Starting containers…')
     dockerRun(composeArgs(install, 'up', '-d'), 'docker compose up failed', install.dir)
     spin.stop('Containers up')
     p.note(
       [
-        `open ${APP_SIGNUP_URL}`,
+        `open ${composeSignupUrl(install)}`,
         'follow logs:  npx sim-setup logs',
         'stop:         npx sim-setup stop',
       ].join('\n'),
@@ -466,7 +512,7 @@ function restart(install: Install): void {
     spin.start('Restarting containers…')
     dockerRun(composeArgs(install, 'restart'), 'docker compose restart failed', install.dir)
     spin.stop('Containers restarted')
-    p.note(`open ${APP_SIGNUP_URL}`, 'Running')
+    p.note(`open ${composeSignupUrl(install)}`, 'Running')
     return
   }
   if (install.kind === 'dev') {
@@ -495,7 +541,86 @@ export function refreshComposeFileForUpdate(file: string, dir: string): string {
   return ensureProductionComposeFile(resolveSetupContextAtRoot(dir))
 }
 
-function update(install: Install): void {
+/** Where the app keeps local uploads inside its container. */
+const UPLOADS_PATH = '/app/apps/sim/uploads'
+
+/**
+ * Whether recreating the app container would discard uploads: it holds files
+ * in its own filesystem at the uploads path, with no volume mounted there, as
+ * on installs that predate the `sim_uploads` volume. `mountsJson` is the
+ * container's `{{json .Mounts}}`, and `filesystemChanges` its `docker diff`,
+ * which works on stopped containers and never lists files on a mounted volume.
+ * Unreadable mounts say nothing about the container; an unreadable diff on an
+ * unmounted path is treated as at risk, since the files cannot be ruled out.
+ */
+export function uploadsLostOnRecreate(
+  mountsJson: string | null,
+  filesystemChanges: string | null
+): boolean {
+  if (mountsJson === null) return false
+  let mounts: unknown
+  try {
+    mounts = JSON.parse(mountsJson)
+  } catch {
+    return false
+  }
+  if (!Array.isArray(mounts)) return false
+  if (mounts.some((mount) => toRecordOrNull(mount)?.Destination === UPLOADS_PATH)) return false
+  if (filesystemChanges === null) return true
+  return filesystemChanges
+    .split('\n')
+    .some((line) => /^[AC] /.test(line) && line.slice(2).startsWith(`${UPLOADS_PATH}/`))
+}
+
+/** Inspects the app container of `install`, running or stopped, for uploads an update would discard. */
+function inContainerUploadsAtRisk(install: ComposeInstall): boolean {
+  const container = dockerText([
+    'ps',
+    '-a',
+    '-q',
+    '--filter',
+    `label=com.docker.compose.project=${install.project}`,
+    '--filter',
+    'label=com.docker.compose.service=simstudio',
+  ])?.split('\n')[0]
+  if (!container) return false
+  return uploadsLostOnRecreate(
+    dockerText(['inspect', '--format', '{{json .Mounts}}', container]),
+    dockerText(['diff', container])
+  )
+}
+
+/**
+ * Stops an update that would discard in-container uploads until the operator
+ * has copied them out, printing the copy commands. Returns whether to continue.
+ */
+async function confirmUploadsCopied(install: ComposeInstall, yes: boolean): Promise<boolean> {
+  if (!inContainerUploadsAtRisk(install)) return true
+  const compose = ['docker', ...composeArgs(install)].join(' ')
+  p.note(
+    [
+      'This app container stores uploads in its own filesystem. Updating recreates it',
+      'and mounts the sim_uploads volume, so those files would be lost. Copy them out first:',
+      `  ${compose} cp simstudio:${UPLOADS_PATH} ./uploads-backup`,
+      'then, after the update:',
+      `  ${compose} cp ./uploads-backup/. simstudio:${UPLOADS_PATH}`,
+      `  ${compose} exec -u 0 simstudio chown -R nextjs:nodejs ${UPLOADS_PATH}`,
+    ].join('\n'),
+    'Uploads inside the app container'
+  )
+  if (yes) return true
+  if (!process.stdin.isTTY) {
+    throw new SetupError('update would discard uploads stored inside the app container.', [
+      `copy them out as shown above, then re-run ${theme.command('npx sim-setup update --yes')}`,
+    ])
+  }
+  return p.confirm({
+    message: 'Have you copied the uploads out? Continuing discards the ones in the container.',
+    initialValue: false,
+  })
+}
+
+async function update(install: Install, yes: boolean): Promise<void> {
   if (install.kind === 'dev') {
     throw new SetupError('update is only available for Docker Compose installs.', [
       'update the source checkout with git, run bun install, then restart bun run dev:full',
@@ -507,9 +632,22 @@ function update(install: Install): void {
     ])
   }
 
+  if (!(await confirmUploadsCopied(install, yes))) {
+    p.log.info('Update cancelled.')
+    return
+  }
   const mode = getComposeUpdateMode(install.file)
-  if (mode === 'pull') install.file = refreshComposeFileForUpdate(install.file, install.dir)
+  if (mode === 'pull') {
+    const previous = path.resolve(install.file)
+    install.file = refreshComposeFileForUpdate(install.file, install.dir)
+    install.recordedFiles = install.recordedFiles?.map((file) =>
+      path.resolve(file) === previous ? install.file : file
+    )
+  }
   ensureComposePostgresPassword(install)
+  const files = installComposeFiles(install)
+  p.log.step(`Applying ${files.join(', ')}`)
+  persistComposeFiles(install, files)
   const spin = p.spinner()
   if (mode === 'pull') {
     spin.start('Pulling configured Sim images…')
@@ -564,6 +702,7 @@ async function down(install: Install): Promise<void> {
     return
   }
   if (install.kind === 'compose') {
+    persistComposeFiles(install, installComposeFiles(install))
     dockerRun(composeArgs(install, 'down'), 'docker compose down failed', install.dir)
     p.log.step('Containers removed (volumes kept)')
     return
@@ -618,7 +757,13 @@ async function reset(install: Install | null): Promise<void> {
   // Tear down before archiving: Compose reads the required secrets from `.env`
   // even for `down`, and a failed teardown should leave the config in place.
   if (install?.kind === 'compose') {
-    dockerRun(composeArgs(install, 'down', '-v'), 'docker compose down -v failed', install.dir)
+    // Only the base file: an overlay's volumes (an Ollama model cache, say) are
+    // not Sim's data to wipe. Its containers go as orphans; its volumes stay.
+    dockerRun(
+      ['compose', '-p', install.project, '-f', install.file, 'down', '-v', '--remove-orphans'],
+      'docker compose down -v failed',
+      install.dir
+    )
     p.log.step('Containers and volumes removed')
   } else if (install?.kind === 'dev') {
     const names = managedNames(install)
@@ -709,7 +854,10 @@ async function status(): Promise<void> {
   console.log(` realtime (:3002)  ${realtime ? glyph.pass : glyph.fail}`)
 }
 
-export async function runLifecycle(command: LifecycleCommand): Promise<void> {
+export async function runLifecycle(
+  command: LifecycleCommand,
+  { yes = false }: { yes?: boolean } = {}
+): Promise<void> {
   if (command === 'status') return status()
 
   const installs = scopeInstallsToInvocation(detectInstalls(await runDetection()))
@@ -730,7 +878,7 @@ export async function runLifecycle(command: LifecycleCommand): Promise<void> {
     case 'restart':
       return restart(install)
     case 'update':
-      return update(install)
+      return update(install, yes)
     case 'logs':
       return showLogs(install)
     case 'down':

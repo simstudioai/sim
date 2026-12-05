@@ -19,7 +19,7 @@ Set the server flag, then restart the application:
 ENTERPRISE_ENABLED=true
 ```
 
-The server flag controls access and everything the browser shows, including SSO on the login page and the Function block's **Sandbox** selector: the browser reads the server's resolved settings, so there is no `NEXT_PUBLIC_` variable to set. Browser variables left over from older releases do nothing; on a Compose install or source checkout, `bunx sim-setup doctor` reports them. See [Verify your install](/platform/self-hosting/verify).
+The server flag controls access and everything the browser shows, including SSO on the login page and the Function block's **Sandbox** selector: the browser reads the server's resolved settings, so there is no `NEXT_PUBLIC_` variable to set. Browser variables left over from older releases do nothing; on a Compose install or source checkout, `npx sim-setup doctor` reports them. See [Verify your install](/platform/self-hosting/verify).
 
 Individual flags override the master switch. For example, to enable the suite with data drains disabled:
 
@@ -214,6 +214,7 @@ Persist the same value as `CRON_SECRET` on the application and its scheduler. Ea
 | Retention: Chat tasks | `GET /api/cron/cleanup-tasks` | Daily | No |
 | Retention: file versions | `GET /api/cron/cleanup-file-versions` | Daily | No |
 | OAuth token cleanup | `GET /api/cron/cleanup-oauth-tokens` | Hourly | Yes |
+| Credential Group link cleanup | `GET /api/cron/cleanup-credential-group-links` | Hourly | Yes |
 | Workspace source staging cleanup | `GET /api/cron/cleanup-source-staging` | Hourly | Yes |
 | Retention: activity history | `GET /api/cron/cleanup-activity-history` | Daily | Yes |
 
@@ -258,7 +259,7 @@ Each feature is one server variable. Permission groups also turn on organization
 
 ### Sandbox readiness
 
-A Sandbox entitlement also requires a remote execution provider with credentials and an immutable Function base image. Until the server verifies readiness, the Function block offers no **Shell** language, and **Settings → Sandboxes** shows an upgrade notice instead of a sandbox list.
+Shell needs only a ready remote execution provider (credentials and an immutable Function base image), not the Sandbox entitlement: the Function block offers it once the server verifies that provider. Custom sandboxes need both the entitlement and the ready provider; until then **Settings → Sandboxes** shows an upgrade notice instead of a sandbox list.
 
 JavaScript without `import`, `require`, a selected sandbox, or a sandbox file-path reference runs in local Node child workers in the app container when Sandbox flags are off. Python, Shell, JavaScript with external imports, and selected custom Sandboxes require the remote Function base and fail with a configuration error until it is ready. See [Sandboxes](/platform/self-hosting/sandboxes).
 
@@ -267,7 +268,7 @@ JavaScript without `import`, `require`, a selected sandbox, or a sandbox file-pa
 | Symptom | Check |
 | --- | --- |
 | A settings section is missing | Check its server flag and restart the app after changing environment variables. These values load at boot; a rebuild is not needed. |
-| The login page has no SSO option, or Function has no Sandbox selector | Check `SSO_ENABLED` (or `ENTERPRISE_ENABLED`) and Sandbox readiness, then restart the app. Run `bunx sim-setup doctor` to check Sandbox readiness. |
+| The login page has no SSO option, or Function has no Sandbox selector | Check `SSO_ENABLED` (or `ENTERPRISE_ENABLED`) and Sandbox readiness, then restart the app. Run `npx sim-setup doctor` to check Sandbox readiness. |
 | **Settings → Sandboxes** shows an upgrade notice | Check Sandbox entitlement, provider credentials, and the immutable Function base. |
 | An enabled feature has no effect in a workspace | Confirm that the workspace belongs to an organization. Use the backfill or workspace move procedure if needed. |
 | Retention deletes nothing | Check `DATA_RETENTION_ENABLED`, explicit windows, scheduler requests, and `CRON_SECRET`. |

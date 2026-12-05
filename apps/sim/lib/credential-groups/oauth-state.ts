@@ -4,9 +4,14 @@ import { generateId, isValidUuid } from '@sim/utils/id'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import {
+  type ConnectReturnDestination,
+  parseConnectReturnDestination,
+} from '@/lib/credential-groups/connect-return'
 import { assertCredentialGroupOAuthAttemptVersion } from '@/lib/credential-groups/oauth-attempt-version'
 import {
   type CredentialGroupConnectionIntent,
+  type CredentialGroupLinkOAuthOrigin,
   credentialGroupConnectionIntentSchema,
 } from '@/lib/credential-groups/oauth-intent'
 import {
@@ -14,8 +19,20 @@ import {
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 
-const OAUTH_ATTEMPT_TTL_MS = 10 * 60 * 1000
-const OAUTH_ATTEMPT_VERSION = 5 as const
+/** Where a managed-enrollment OAuth attempt lands once the provider sends the person back. */
+export type CredentialGroupOAuthOrigin =
+  | CredentialGroupLinkOAuthOrigin
+  | 'integrations'
+  | 'github-installation'
+
+/** How long a person has at the provider before the attempt expires. */
+const OAUTH_ATTEMPT_TTL_MS = 30 * 60 * 1000
+/**
+ * How long an expired attempt is kept, only so its callback can still say where the person came
+ * from (and offer Return to Slack) instead of a bare "expired".
+ */
+const EXPIRED_OAUTH_ATTEMPT_RETENTION_MS = 30 * 60 * 1000
+const OAUTH_ATTEMPT_VERSION = 6 as const
 const OAUTH_ATTEMPT_STATE_PREFIX = 'cg_'
 
 const CONSUME_SCRIPT = `
@@ -44,7 +61,8 @@ interface StoredCredentialGroupOAuthAttempt {
   completionRedirect?: boolean
   connectionIntent?: CredentialGroupConnectionIntent
   completionId?: string
-  returnTo?: 'search' | 'accounts' | 'integrations' | 'github-installation'
+  origin?: CredentialGroupOAuthOrigin
+  returnTo?: ConnectReturnDestination
   nonceHash: string
   encryptedCodeVerifier?: string
   encryptedInvitationToken: string
@@ -69,7 +87,8 @@ export interface CredentialGroupOAuthAttempt {
   completionRedirect?: boolean
   connectionIntent?: CredentialGroupConnectionIntent
   completionId?: string
-  returnTo?: 'search' | 'accounts' | 'integrations' | 'github-installation'
+  origin?: CredentialGroupOAuthOrigin
+  returnTo?: ConnectReturnDestination
   codeVerifier?: string
   invitationToken: string
   createdAt: number
@@ -91,7 +110,8 @@ interface CreateCredentialGroupOAuthAttemptParams {
   completionRedirect?: boolean
   connectionIntent?: CredentialGroupConnectionIntent
   completionId?: string
-  returnTo?: 'search' | 'accounts' | 'integrations' | 'github-installation'
+  origin?: CredentialGroupOAuthOrigin
+  returnTo?: ConnectReturnDestination
   codeVerifier?: string
   invitationToken: string
 }
@@ -137,14 +157,17 @@ function isStoredAttempt(value: unknown): value is StoredCredentialGroupOAuthAtt
         isValidUuid(candidate.completionId))) &&
     (candidate.connectionIntent === undefined ||
       credentialGroupConnectionIntentSchema.safeParse(candidate.connectionIntent).success) &&
-    (candidate.returnTo === undefined ||
-      candidate.returnTo === 'search' ||
-      candidate.returnTo === 'accounts' ||
-      candidate.returnTo === 'integrations' ||
-      (candidate.returnTo === 'github-installation' &&
+    (candidate.origin === undefined ||
+      candidate.origin === 'search' ||
+      candidate.origin === 'accounts' ||
+      candidate.origin === 'connect' ||
+      candidate.origin === 'integrations' ||
+      (candidate.origin === 'github-installation' &&
         candidate.provider === 'github-repositories' &&
         typeof candidate.organizationId === 'string' &&
         typeof candidate.completionId === 'string')) &&
+    (candidate.returnTo === undefined ||
+      parseConnectReturnDestination(candidate.returnTo) !== undefined) &&
     typeof candidate.nonceHash === 'string' &&
     (candidate.encryptedCodeVerifier === undefined ||
       typeof candidate.encryptedCodeVerifier === 'string') &&
@@ -164,7 +187,7 @@ export async function createCredentialGroupOAuthAttempt(
     throw new Error('OAuth completion requires a valid correlation ID and completion redirect')
   }
   if (
-    params.returnTo === 'github-installation' &&
+    params.origin === 'github-installation' &&
     (params.provider !== 'github-repositories' || !params.organizationId || !params.completionId)
   ) {
     throw new Error('GitHub installation OAuth requires an organization-bound setup attempt')
@@ -193,6 +216,7 @@ export async function createCredentialGroupOAuthAttempt(
     ...(params.completionRedirect ? { completionRedirect: true } : {}),
     ...(params.connectionIntent ? { connectionIntent: params.connectionIntent } : {}),
     ...(params.completionId ? { completionId: params.completionId } : {}),
+    ...(params.origin ? { origin: params.origin } : {}),
     ...(params.returnTo ? { returnTo: params.returnTo } : {}),
     nonceHash: sha256Hex(nonce),
     ...(encryptedCodeVerifier ? { encryptedCodeVerifier: encryptedCodeVerifier.encrypted } : {}),
@@ -203,7 +227,7 @@ export async function createCredentialGroupOAuthAttempt(
     attemptKey(state),
     JSON.stringify(attempt),
     'PX',
-    OAUTH_ATTEMPT_TTL_MS,
+    OAUTH_ATTEMPT_TTL_MS + EXPIRED_OAUTH_ATTEMPT_RETENTION_MS,
     'NX'
   )
   if (stored !== 'OK') throw new Error('Credential group OAuth state collision')
@@ -215,10 +239,19 @@ export function isCredentialGroupOAuthState(state: string): boolean {
   return state.startsWith(OAUTH_ATTEMPT_STATE_PREFIX)
 }
 
-/** Atomically burns state before the single-use authorization code is exchanged. */
+/** An attempt the person took too long to finish; only where they came from is kept. */
+interface ExpiredCredentialGroupOAuthAttempt {
+  expired: true
+  returnTo?: ConnectReturnDestination
+}
+
+/**
+ * Atomically burns state before the single-use authorization code is exchanged. Null for state
+ * that never existed or is long gone.
+ */
 export async function consumeCredentialGroupOAuthAttempt(
   state: string
-): Promise<CredentialGroupOAuthAttempt | null> {
+): Promise<CredentialGroupOAuthAttempt | ExpiredCredentialGroupOAuthAttempt | null> {
   const redis = getRedisClient()
   const raw = await redis.eval(CONSUME_SCRIPT, 1, attemptKey(state))
   if (raw === null) return null
@@ -227,7 +260,8 @@ export async function consumeCredentialGroupOAuthAttempt(
   const parsed: unknown = JSON.parse(raw)
   assertCredentialGroupOAuthAttemptVersion(parsed, OAUTH_ATTEMPT_VERSION)
   if (!isStoredAttempt(parsed)) throw new Error('Credential group OAuth state is malformed')
-  if (Date.now() - parsed.createdAt > OAUTH_ATTEMPT_TTL_MS) return null
+  if (Date.now() - parsed.createdAt > OAUTH_ATTEMPT_TTL_MS)
+    return { expired: true, ...(parsed.returnTo ? { returnTo: parsed.returnTo } : {}) }
 
   const [codeVerifier, invitationToken] = await Promise.all([
     parsed.encryptedCodeVerifier ? decryptSecret(parsed.encryptedCodeVerifier) : undefined,
@@ -250,6 +284,7 @@ export async function consumeCredentialGroupOAuthAttempt(
     ...(parsed.completionRedirect ? { completionRedirect: true } : {}),
     ...(parsed.connectionIntent ? { connectionIntent: parsed.connectionIntent } : {}),
     ...(parsed.completionId ? { completionId: parsed.completionId } : {}),
+    ...(parsed.origin ? { origin: parsed.origin } : {}),
     ...(parsed.returnTo ? { returnTo: parsed.returnTo } : {}),
     ...(codeVerifier ? { codeVerifier: codeVerifier.decrypted } : {}),
     invitationToken: invitationToken.decrypted,

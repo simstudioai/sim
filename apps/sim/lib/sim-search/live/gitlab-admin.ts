@@ -66,11 +66,7 @@ import {
   gitLabCsvGroupToken,
   setGitLabCsvContext,
 } from '@/connectors/gitlab/permission-config/types'
-import {
-  getGitLabDocumentAcls,
-  openGitLabDirectory,
-  validateGitLabCsvToken,
-} from '@/connectors/gitlab/permissions'
+import { getGitLabDocumentAcls, openGitLabDirectory } from '@/connectors/gitlab/permissions'
 import { normalizeGitLabHost } from '@/tools/gitlab/utils'
 
 const logger = createLogger('SimSearchGitLabSources')
@@ -301,18 +297,26 @@ async function createProjectSession(
         'unavailable',
         'This GitLab source is not available to your account.'
       )
-    const current = await validateGitLabCsvToken(token, config, signal)
+    const viewer = object(await client.json('/api/v4/user', { memo: true }))
+    if (viewer.state !== 'active' || viewer.locked === true || !Number.isSafeInteger(viewer.id))
+      throw new NativeSearchError(
+        'reconnect',
+        'An active GitLab identity with read_api access is required'
+      )
+    const record = object(
+      await client.json(gitLabProjectPath(string(config.project)), { memo: true })
+    )
     if (
-      current.host !== csv.host ||
-      current.projectId !== csv.projectId ||
-      current.projectPath !== csv.projectPath
+      normalizeGitLabHost(config.host) !== csv.host ||
+      record.id !== csv.projectId ||
+      record.path_with_namespace !== csv.projectPath
     )
       throw new NativeSearchError(
         'unavailable',
         'An admin must update permissions for this GitLab source.'
       )
-    project = String(current.projectId)
-    projectPath = current.projectPath
+    project = String(csv.projectId)
+    projectPath = csv.projectPath
     tokens.add(gitLabCsvGroupToken(source.id))
   } else {
     const directory = await openGitLabDirectory(token, config, context, signal)
@@ -549,6 +553,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   if (!metadata || !('group' in metadata) || !gitLabGroupMatchesConfig(metadata, source.config))
     throw new NativeSearchError('unavailable', 'An admin must update this GitLab group connection.')
   const projects = metadata.projects
+  const projectsById = new Map(projects.map((project) => [String(project.id), project]))
+  const projectsByPath = new Map(projects.map((project) => [project.path, project]))
   let projectGrants: Promise<Set<string> | null> | undefined
   const fallbackProjects = async () => {
     projectGrants ??=
@@ -699,7 +705,10 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
             person,
           })
           const byId = new Set(result.documents.map((document) => document.container))
-          const candidates = projects.filter((project) => byId.has(String(project.id)))
+          const candidates = [...byId].flatMap((id) => {
+            const project = id && projectsById.get(id)
+            return project ? [project] : []
+          })
           const allowed = new Map(
             (await permittedProjects(candidates)).map((project) => [String(project.id), project])
           )
@@ -789,9 +798,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     }
   }
   const referencedProject = async (container?: string) => {
-    const project = projects.find(
-      (project) => container === String(project.id) || container === project.path
-    )
+    const project = container
+      ? (projectsById.get(container) ?? projectsByPath.get(container))
+      : undefined
     return project ? (await permittedProjects([project]))[0] : undefined
   }
   return {

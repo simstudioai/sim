@@ -1,9 +1,9 @@
 import type { CredentialGroupEnrollmentPrincipal } from '@sim/auth/principal'
-import { sha256Hex } from '@sim/security/hash'
 import { getSession } from '@/lib/auth'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { authenticatePublicCredentialGroupEnrollment } from '@/lib/credential-groups/enrollments'
+import { hashInvitationToken } from '@/lib/credential-groups/links'
 import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
 
 /** Exchanges a valid invitation bearer for its bounded external enrollment principal. */
@@ -27,7 +27,7 @@ export async function authenticateCredentialGroupEnrollment(
   })
 }
 
-/** A consumed one-time attempt retains only its original enrollment authority, never a rotated invitation. */
+/** A consumed one-time attempt keeps only the authority of the link it started from, while that link stays live. */
 export async function credentialGroupOAuthAttemptPrincipal(
   attempt: Pick<
     CredentialGroupOAuthAttempt,
@@ -41,7 +41,12 @@ export async function credentialGroupOAuthAttemptPrincipal(
   >
 ): Promise<CredentialGroupEnrollmentPrincipal> {
   const session = await getSession()
-  if (!attempt.userId || !session?.user?.emailVerified || session.user.id !== attempt.userId) {
+  if (
+    !attempt.userId ||
+    !session?.user ||
+    !session.user.emailVerified ||
+    session.user.id !== attempt.userId
+  ) {
     throw new OrchestrationError(
       'forbidden',
       'Complete authorization using the same signed-in account that started it'
@@ -54,6 +59,6 @@ export async function credentialGroupOAuthAttemptPrincipal(
     credentialGroupId: attempt.credentialGroupId,
     enrollmentId: attempt.enrollmentId,
     email: attempt.email,
-    invitationTokenHash: sha256Hex(attempt.invitationToken),
+    invitationTokenHash: hashInvitationToken(attempt.invitationToken),
   })
 }

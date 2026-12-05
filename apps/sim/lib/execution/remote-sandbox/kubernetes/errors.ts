@@ -2,13 +2,12 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import { SandboxCapacityError } from '@/lib/execution/remote-sandbox/capacity-error'
+import { SELF_HOSTED_SANDBOX_DOCS_URL } from '@/lib/execution/remote-sandbox/docs'
 
 /** Kubernetes sandbox provider docs, named in every configuration error. */
-const KUBERNETES_SANDBOX_DOCS_URL =
-  'https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party'
+const KUBERNETES_SANDBOX_DOCS_URL = `${SELF_HOSTED_SANDBOX_DOCS_URL}#kubernetes-no-third-party`
 /** How sandbox concurrency is sized, named when the namespace's quota is spent. */
-const KUBERNETES_SANDBOX_CAPACITY_DOCS_URL =
-  'https://docs.sim.ai/platform/self-hosting/sandboxes#capacity-and-cost'
+const KUBERNETES_SANDBOX_CAPACITY_DOCS_URL = `${SELF_HOSTED_SANDBOX_DOCS_URL}#capacity-and-cost`
 
 /**
  * The deployment is configured in a way no retry can fix: an unset or non-isolating RuntimeClass,
@@ -88,6 +87,14 @@ export function credentialsRejectedError(options?: ErrorOptions): KubernetesSand
   )
 }
 
+/**
+ * A ValidatingAdmissionPolicy refusal. The API server phrases it as
+ * `ValidatingAdmissionPolicy '<policy>' with binding '<binding>' denied request: <message>`
+ * (kubernetes `staging/src/k8s.io/apiserver/pkg/admission/plugin/policy/validating/dispatcher.go`),
+ * under a 422 Invalid by default or a 403 when the policy sets `reason: Forbidden`.
+ */
+const ADMISSION_POLICY_DENIAL = /ValidatingAdmissionPolicy '([^']*)'.*denied request/
+
 /** Throttled or server-side failures; an unanswered request (no status) is retryable too. */
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504])
 
@@ -110,6 +117,12 @@ export function toPodCreateError(failure: KubernetesApiFailure, namespace: strin
   if (failure.status === 429) {
     return new KubernetesSandboxCapacityError(
       'The Kubernetes API server is throttling sandbox creation; retry shortly.'
+    )
+  }
+  const policy = ADMISSION_POLICY_DENIAL.exec(failure.message)?.[1]
+  if (policy !== undefined && (failure.status === 403 || failure.status === 422)) {
+    return new KubernetesSandboxConfigError(
+      `ValidatingAdmissionPolicy "${policy}" refused the sandbox pod. If it is the chart's sandbox admission policy, upgrade the Helm chart and app image together. Cluster detail: ${failure.message}`
     )
   }
   if (failure.status === 403 && /violates PodSecurity/i.test(failure.message)) {

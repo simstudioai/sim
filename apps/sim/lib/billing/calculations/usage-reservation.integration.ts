@@ -99,7 +99,7 @@ describe('pooled usage reservations with Redis', () => {
     expect(await refreshExecutionSlotExpiry(request.reservationId, Date.now() + 60_000)).toBe(false)
     expect(await reserveExecutionSlot({ ...params(), currentUsage: 0.05 })).toEqual({
       reserved: false,
-      reason: 'payer_headroom',
+      reason: 'payer_limit_reached',
     })
   })
 })

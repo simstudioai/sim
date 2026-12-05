@@ -20,7 +20,6 @@ const mocks = vi.hoisted(() => ({
   seed: vi.fn(),
   directory: vi.fn(),
   acl: vi.fn(),
-  csv: vi.fn(),
   search: vi.fn(),
   read: vi.fn(),
   grant: vi.fn(),
@@ -41,7 +40,6 @@ vi.mock('@/connectors/gitlab/permissions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/connectors/gitlab/permissions')>()),
   openGitLabDirectory: mocks.directory,
   getGitLabDocumentAcls: mocks.acl,
-  validateGitLabCsvToken: mocks.csv,
 }))
 vi.mock('@/lib/sim-search/live/gitlab', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/sim-search/live/gitlab')>()),
@@ -54,6 +52,7 @@ const source = {
   config: { host: 'gitlab.example.com:8443', project: 'team/repo', contentTypes: 'all' },
 }
 const project = { id: 42, path_with_namespace: 'team/repo' }
+const tokenUser = { id: 7, state: 'active', locked: false }
 const own = 'u:reader@example.com'
 const grant = groupToken({
   providerId: 'gitlab',
@@ -87,7 +86,9 @@ beforeEach(() => {
   mocks.acl.mockImplementation(async (_token, _config, docs) =>
     Object.fromEntries(docs.map((doc: { externalId: string }) => [doc.externalId, [grant]]))
   )
-  client.json.mockResolvedValue(project)
+  client.json.mockImplementation(async (path: string) =>
+    path === '/api/v4/user' ? tokenUser : project
+  )
   mocks.search.mockResolvedValue({ documents: [] })
 })
 
@@ -315,11 +316,6 @@ describe('non-admin token and CSV permissions', () => {
         projectPath: 'team/repo',
       })
     )
-    mocks.csv.mockResolvedValue({
-      host: 'gitlab.example.com:8443',
-      projectId: 42,
-      projectPath: 'team/repo',
-    })
     mocks.access.mockResolvedValue({
       kind: 'user',
       userId: 'reader',
@@ -330,7 +326,6 @@ describe('non-admin token and CSV permissions', () => {
   it('uses the current connector-local grant without requiring a personal account or an admin token', async () => {
     expect(await (await session()).verify(file)).toBe(true)
     expect(mocks.directory).not.toHaveBeenCalled()
-    expect(mocks.csv).toHaveBeenCalledWith('admin-token', source.config, expect.any(AbortSignal))
   })
   it('uses current CSV grants while a legacy indexed ACL rewrite remains pending', async () => {
     mocks.access.mockResolvedValue({ kind: 'user', userId: 'reader', tokens: [own] })
@@ -347,14 +342,12 @@ describe('non-admin token and CSV permissions', () => {
       tokens: [own, gitLabCsvGroupToken('source-b')],
     })
     await expect(session()).rejects.toThrow('not available')
-    expect(mocks.csv).not.toHaveBeenCalled()
+    expect(client.json).not.toHaveBeenCalled()
   })
   it('fails closed when the configured project identity changes after the CSV was uploaded', async () => {
-    mocks.csv.mockResolvedValue({
-      host: 'gitlab.example.com:8443',
-      projectId: 99,
-      projectPath: 'team/repo',
-    })
+    client.json.mockImplementation(async (path: string) =>
+      path === '/api/v4/user' ? tokenUser : { ...project, id: 99 }
+    )
     await expect(session()).rejects.toThrow('update permissions')
   })
   it('observes CSV revocation on the next operation', async () => {
@@ -390,13 +383,12 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     ])
     mocks.grants.mockResolvedValue(new Set(['project:42']))
     mocks.grant.mockResolvedValue(true)
-    mocks.csv.mockResolvedValue({
-      host: 'gitlab.example.com:8443',
-      projectId: 42,
-      projectPath: 'team/repo',
-    })
     client.json.mockImplementation(async (path: string) =>
-      path === '/api/v4/groups/7' ? { id: 7, full_path: 'team' } : project
+      path === '/api/v4/groups/7'
+        ? { id: 7, full_path: 'team' }
+        : path === '/api/v4/user'
+          ? tokenUser
+          : project
     )
   })
   it('searches the commits of a source limited to a branch project by project, never across the group', async () => {

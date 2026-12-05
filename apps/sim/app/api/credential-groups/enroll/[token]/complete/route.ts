@@ -5,6 +5,7 @@ import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { authenticateCredentialGroupEnrollment } from '@/lib/credential-groups/application/enrollment-auth'
 import { completePublicCredentialGroupEnrollment } from '@/lib/credential-groups/application/public-enrollment'
+import { isCredentialGroupLinkFocusError } from '@/lib/credential-groups/links'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
 import {
   createCredentialGroupCompletionRedirect,
@@ -22,23 +23,23 @@ export const POST = withRouteHandler(
     const parsed = await parseRequest(completeCredentialGroupEnrollmentContract, request, context)
     if (!parsed.success) return parsed.response
     const { token } = parsed.data.params
+    const { return: returnTo } = parsed.data.query
+    const backToEnrollment = (oauth: 'unavailable' | 'other_option') =>
+      createCredentialGroupEnrollmentRedirect(token, {
+        oauth,
+        ...(returnTo ? { return: returnTo } : {}),
+      })
     const principal = await authenticateCredentialGroupEnrollment(token)
-    if (!principal) {
-      return createCredentialGroupEnrollmentRedirect(token, { oauth: 'unavailable' })
-    }
+    if (!principal) return backToEnrollment('unavailable')
     const completion = await completePublicCredentialGroupEnrollment
       .execute({ principal, input: {}, request })
       .catch((error: unknown) => {
+        if (isCredentialGroupLinkFocusError(error)) return 'focused' as const
         if (asOrchestrationError(error)?.code === 'not_found') return null
         throw error
       })
-    if (!completion) {
-      return createCredentialGroupEnrollmentRedirect(token, { oauth: 'unavailable' })
-    }
-    const { completed } = completion
-    if (completed === null) {
-      return createCredentialGroupEnrollmentRedirect(token, { oauth: 'unavailable' })
-    }
-    return createCredentialGroupCompletionRedirect()
+    if (completion === 'focused') return backToEnrollment('other_option')
+    if (!completion || completion.completed === null) return backToEnrollment('unavailable')
+    return createCredentialGroupCompletionRedirect({ returnTo })
   }
 )

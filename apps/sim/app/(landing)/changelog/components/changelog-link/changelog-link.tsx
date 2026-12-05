@@ -1,15 +1,17 @@
 import type { ComponentPropsWithoutRef } from 'react'
 import { cn } from '@sim/emcn'
+import { SIM_DOCS_URL } from '@sim/utils/site'
 import Link from 'next/link'
 import { SITE_URL } from '@/lib/core/utils/urls'
 import { blockTypeToIconMap, INTEGRATIONS } from '@/lib/integrations'
+import { getProviderBySlug } from '@/lib/model-catalog/catalog'
 import { IntegrationIcon } from '@/app/(landing)/integrations/components/integration-icon'
-import { getProviderBySlug } from '@/app/(landing)/models/utils'
 
 interface ChangelogLinkProps extends ComponentPropsWithoutRef<'a'> {}
 
 const SITE_HOST = new URL(SITE_URL).hostname
 const SITE_APEX = SITE_HOST.replace(/^www\./, '')
+const DOCS_HOST = new URL(SIM_DOCS_URL).hostname
 const INTEGRATIONS_BY_PATH = new Map(
   INTEGRATIONS.map((integration) => [`/integrations/${integration.slug}`, integration])
 )
@@ -30,7 +32,11 @@ export function ChangelogLink({ href, children, className, ...props }: Changelog
   const integration = isSite
     ? INTEGRATIONS_BY_PATH.get(pathname ?? '')
     : url && INTEGRATIONS_BY_DOCS.get(`${url.origin}${pathname}`)
-  const providerSlug = isSite ? pathname?.match(/^\/models\/([^/]+)(?:\/[^/]+)?$/)?.[1] : undefined
+  // Model pages live in the docs; older entries still link their former site paths.
+  const providerSlug =
+    isSite || url?.hostname === DOCS_HOST
+      ? pathname?.match(/^\/models\/([^/]+)(?:\/[^/]+)?$/)?.[1]
+      : undefined
   const ProviderIcon = providerSlug ? getProviderBySlug(providerSlug)?.icon : undefined
   const isHeadingAnchor = className?.split(' ').includes('anchor')
   const icon = !isHeadingAnchor && (integration || ProviderIcon)

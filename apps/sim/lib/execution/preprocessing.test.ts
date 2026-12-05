@@ -927,6 +927,22 @@ describe('preprocessExecution billing attribution', () => {
       retryAfterMs: undefined,
       message: 'organization member usage limit has no guaranteed base-charge headroom',
     },
+    {
+      reason: 'payer_limit_reached' as const,
+      statusCode: 402,
+      code: ADMISSION_REJECTION_CODE.USAGE_LIMIT_EXCEEDED,
+      retryable: false,
+      retryAfterMs: undefined,
+      message: 'Usage limit reached',
+    },
+    {
+      reason: 'member_limit_reached' as const,
+      statusCode: 402,
+      code: ADMISSION_REJECTION_CODE.USAGE_LIMIT_EXCEEDED,
+      retryable: false,
+      retryAfterMs: undefined,
+      message: 'organization member usage limit is reached',
+    },
   ])(
     'maps $reason to stable admission metadata while retaining local wording',
     async ({ reason, statusCode, code, retryable, retryAfterMs, message }) => {

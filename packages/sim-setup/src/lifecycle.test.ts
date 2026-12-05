@@ -38,6 +38,7 @@ import {
   type Install,
   runLifecycle,
   serviceStatusRows,
+  uploadsLostOnRecreate,
 } from './lifecycle'
 
 afterAll(() => {
@@ -179,5 +180,66 @@ describe('status service rows', () => {
       ['sim-b postgres (compose db)', null],
       ['sim-b redis (compose redis)', null],
     ])
+  })
+})
+
+describe('Compose operations on a stack started with overlays', () => {
+  it('passes every recorded Compose file so the overlay services survive', async () => {
+    rmSync(path.join(fakeRoot, 'apps'), { recursive: true, force: true })
+    const stackDir = mkdtempSync(path.join(tmpdir(), 'sim-setup-overlay-'))
+    const base = path.join(stackDir, 'docker-compose.prod.yml')
+    const overlay = path.join(stackDir, 'docker-compose.ollama.yml')
+    writeFileSync(base, 'services:\n  simstudio:\n    image: ghcr.io/simstudioai/simstudio\n')
+    writeFileSync(overlay, 'services:\n  ollama:\n    image: ollama/ollama\n')
+    const composeCalls: string[][] = []
+    mockSpawnSync.mockImplementation((command: string, args: string[]) => {
+      if (command !== 'docker' || args[0] !== 'compose')
+        return { status: 1, stdout: '', stderr: '' }
+      if (args[1] === 'ls') {
+        const stack = {
+          Name: 'sim-overlay',
+          Status: 'running(6)',
+          ConfigFiles: `${base},${overlay}`,
+        }
+        return { status: 0, stdout: JSON.stringify([stack]), stderr: '' }
+      }
+      composeCalls.push(args)
+      return { status: 0, stdout: '', stderr: '' }
+    })
+
+    try {
+      await runLifecycle('stop')
+    } finally {
+      rmSync(stackDir, { recursive: true, force: true })
+    }
+
+    expect(composeCalls).toEqual([
+      ['compose', '-p', 'sim-overlay', '-f', base, '-f', overlay, 'stop'],
+    ])
+  })
+})
+
+describe('uploads an update would discard', () => {
+  const uploadsMount = JSON.stringify([
+    { Type: 'volume', Name: 'sim_sim_uploads', Destination: '/app/apps/sim/uploads' },
+  ])
+
+  const legacyFiles = [
+    'C /app',
+    'C /app/apps/sim',
+    'A /app/apps/sim/uploads',
+    'A /app/apps/sim/uploads/workspace/report.pdf',
+  ].join('\n')
+
+  it.each([
+    ['files with no volume at the uploads path, running or stopped', '[]', legacyFiles, true],
+    ['files on the sim_uploads volume', uploadsMount, '', false],
+    ['only the empty uploads directory itself', '[]', 'A /app/apps/sim/uploads', false],
+    ['changes elsewhere in the container', '[]', 'A /tmp/scratch', false],
+    ['a container whose changes could not be read, with no volume', '[]', null, true],
+    ['a container whose changes could not be read, with the volume', uploadsMount, null, false],
+    ['mounts that could not be read', null, legacyFiles, false],
+  ])('%s', (_, mounts, changes, atRisk) => {
+    expect(uploadsLostOnRecreate(mounts, changes)).toBe(atRisk)
   })
 })

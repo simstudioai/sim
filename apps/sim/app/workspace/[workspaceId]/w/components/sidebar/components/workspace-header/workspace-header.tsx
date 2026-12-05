@@ -112,8 +112,6 @@ interface WorkspaceHeaderProps {
   onUploadLogo: (workspaceId: string) => void
   /** Callback to leave the workspace */
   onLeaveWorkspace: (workspaceId: string) => Promise<void>
-  /** Whether workspace leave is in progress */
-  isLeavingWorkspace: boolean
   /** Current user's session ID for owner check */
   sessionUserId?: string
   /** Whether the sidebar is collapsed */
@@ -144,7 +142,6 @@ function WorkspaceHeaderImpl({
   isDeletingWorkspace,
   onUploadLogo,
   onLeaveWorkspace,
-  isLeavingWorkspace,
   sessionUserId,
   isCollapsed = false,
   onExpandSidebar,
@@ -412,10 +409,10 @@ function WorkspaceHeaderImpl({
   const handleLeaveWorkspace = async () => {
     if (!leaveTarget) return
 
+    setIsLeaveModalOpen(false)
+    setLeaveTarget(null)
     try {
       await onLeaveWorkspace(leaveTarget.id)
-      setIsLeaveModalOpen(false)
-      setLeaveTarget(null)
     } catch (error) {
       logger.error('Error leaving workspace:', error)
       /**
@@ -877,8 +874,6 @@ function WorkspaceHeaderImpl({
         confirm={{
           label: 'Leave workspace',
           onClick: handleLeaveWorkspace,
-          pending: isLeavingWorkspace,
-          pendingLabel: 'Leaving...',
         }}
       />
     </div>

@@ -103,18 +103,47 @@ function locationOf(diagnostic: Diagnostic): string {
     .trim()
 }
 
+/** Whether a code frame line is the caret line under a marked one: `    |    ^^^^`. */
+const CARET_LINE = /^\s*\|\s*\^/
+
 /**
- * Prints a write's findings on stderr for a person: every error with its location, frame and
- * hint; the first warning of each code the same way, and the rest of that code on one line
- * listing where they are, each with its own message when it differs from the first (one fix
- * usually serves them all, and twenty frames of the same warning buried the errors); each info
- * code folded into one line.
+ * A code frame cut to the lines it marks (`>`) and their carets: the lines around them are in the
+ * file the location names, and each finding's frame repeated them.
  */
-function printDiagnostics(diagnostics: readonly Diagnostic[]): void {
+function markedFrame(frame: string): string {
+  const lines = frame.split('\n')
+  const marked = (line: string | undefined) => line?.trimStart().startsWith('>') ?? false
+  const kept = lines.filter(
+    (line, index) => marked(line) || (CARET_LINE.test(line) && marked(lines[index - 1]))
+  )
+  return kept.length > 0 ? kept.join('\n') : frame
+}
+
+/**
+ * Prints a write's findings on stderr for a person: every error with its location, the marked
+ * line of its frame and its hint, a hint already printed for the same code (`hints`, shared by
+ * every print of one command) left out; the first
+ * warning of each code the same way, and the rest of that code on one line listing where they
+ * are, each with its own message when it differs from the first (one fix usually serves them
+ * all, and twenty frames of the same warning buried the errors); each info code folded into one
+ * line.
+ */
+function printDiagnostics(
+  diagnostics: readonly Diagnostic[],
+  hints: Set<string> = new Set()
+): void {
   const groups = new Map<string, Diagnostic[]>()
+  const compact = (diagnostic: Diagnostic): Diagnostic => ({
+    ...diagnostic,
+    frame: diagnostic.frame === undefined ? undefined : markedFrame(diagnostic.frame),
+    hint:
+      diagnostic.hint !== undefined && fresh(hints, `${diagnostic.code}\0${diagnostic.hint}`)
+        ? diagnostic.hint
+        : undefined,
+  })
   for (const diagnostic of diagnostics) {
     if (diagnostic.severity === 'error') {
-      printError(formatDiagnostic(diagnostic))
+      printError(formatDiagnostic(compact(diagnostic)))
       continue
     }
     const key = `${diagnostic.severity}:${diagnostic.code}`
@@ -131,7 +160,7 @@ function printDiagnostics(diagnostics: readonly Diagnostic[]): void {
       )
       continue
     }
-    printError(formatDiagnostic(first))
+    printError(formatDiagnostic(compact(first)))
     if (rest.length === 0) continue
     // A collapsed finding saying something else than the first keeps its words beside its place.
     const listed = rest
@@ -243,18 +272,30 @@ const QUIET_INFO_CODES: ReadonlySet<Diagnostic['code']> = new Set(['I_MAT_NEEDS_
 /** The compiler's message on a password field holding a literal secret, naming the param. */
 const LITERAL_PASSWORD = /^(\S+) holds a literal secret instead of an env reference/
 
+/** The compiler's message on code holding a detected credential, which get hides whole. */
+const LITERAL_IN_CODE = /prints the whole code as stored\(\)/
+
+const SECRETS_SET =
+  '`sim secrets set NAME --scope workspace --value @-` with the value piped from a file or variable, never typed into the command'
+
 /**
  * A finding with the CLI's own next step in its hint: a literal secret in a password field (a
- * webhook token, an API key) names the commands that store it and the reference that reads it,
- * so the fix is one command and one edit, not a lookup.
+ * webhook token, an API key) or in code names the commands that store it and the reference that
+ * reads it, so the fix is one command and one edit, not a lookup.
  */
 function withCliHint(diagnostic: Diagnostic): Diagnostic {
   if (diagnostic.code !== 'W_LITERAL_SECRET') return diagnostic
+  if (LITERAL_IN_CODE.test(diagnostic.message)) {
+    return {
+      ...diagnostic,
+      hint: `${diagnostic.hint ?? ''} Store it with ${SECRETS_SET}.`.trim(),
+    }
+  }
   const param = LITERAL_PASSWORD.exec(diagnostic.message)?.[1]
   if (param === undefined) return diagnostic
   return {
     ...diagnostic,
-    hint: `Store the value as a secret, never in the file: \`sim secrets set NAME --scope workspace --value @-\` with the value piped from a file or variable, never typed into the command, then write ${param}: env.NAME (import env from '@sim/workflow-sdk'). A check passes a name set since the get; the apply checks it against the workspace.`,
+    hint: `Store the value as a secret, never in the file: ${SECRETS_SET}, then write ${param}: env.NAME (import env from '@sim/workflow-sdk'). A check passes a name set since the get; the apply checks it against the workspace.`,
   }
 }
 
@@ -272,6 +313,7 @@ export function findingsOutput(
   dir?: string
 ): FindingsOutput {
   const printed = new Set<string>()
+  const hints = new Set<string>()
   const machine = isMachineFormat(format)
   return {
     machine,
@@ -283,7 +325,7 @@ export function findingsOutput(
             fresh(printed, findingKey(diagnostic))
         )
         .map((diagnostic) => boundFindingText(withCliHint(diagnostic)))
-      if (!machine) printDiagnostics(unseen)
+      if (!machine) printDiagnostics(unseen, hints)
       printAnnotations(unseen.flatMap((diagnostic) => findingAnnotation(diagnostic, dir)))
     },
     result: (diagnostics) =>

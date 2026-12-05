@@ -29,6 +29,7 @@ const {
   mockUpdateWebhookProviderConfig: mockUpdateConfig,
   mockResolveOAuthCredential,
   mockMarkWebhookFailed,
+  mockRecordPollSourceFailure,
 } = webhooksPollingUtilsMockFns
 const mockProcessEvent = webhooksProcessorMockFns.mockProcessPolledWebhookEvent
 
@@ -318,5 +319,71 @@ describe('gmailPollingHandler egress outage', () => {
 
     expect(mockProcessEvent).not.toHaveBeenCalled()
     expect(mockUpdateConfig).not.toHaveBeenCalled()
+  })
+})
+
+describe('gmailPollingHandler admission refusal', () => {
+  beforeEach(() => {
+    mockResolveOAuthCredential.mockResolvedValue('access-token')
+    mailboxWithExpiredHistory({
+      profileHistoryId: '40100',
+      inboxMessages: [
+        { id: 'm-first', historyId: '40040' },
+        { id: 'm-second', historyId: '40050' },
+      ],
+    })
+  })
+
+  it('keeps the cursor when admission capacity refuses mail after earlier mail in the batch succeeded', async () => {
+    mockProcessEvent.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({
+      success: false,
+      statusCode: 429,
+      code: 'EXECUTION_CONCURRENCY_LIMIT',
+      retryable: true,
+      error: 'Too many concurrent executions are in progress for this billing account.',
+    })
+
+    await expect(gmailPollingHandler.pollWebhook(context({}))).resolves.toBe('skipped')
+
+    expect(mockProcessEvent).toHaveBeenCalledTimes(2)
+    expect(mockMarkWebhookFailed).not.toHaveBeenCalled()
+    expect(mockUpdateConfig).not.toHaveBeenCalled()
+  })
+
+  it('moves past a usage-limit refusal after earlier mail succeeded, so that mail cannot run twice once its duplicate check lapses', async () => {
+    mockProcessEvent.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({
+      success: false,
+      statusCode: 402,
+      code: 'USAGE_LIMIT_EXCEEDED',
+      error: 'Usage limit reached.',
+    })
+
+    await expect(gmailPollingHandler.pollWebhook(context({}))).resolves.toBe('success')
+
+    expect(mockUpdateConfig).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('gmailPollingHandler source failure', () => {
+  it('backs off a poll Gmail could not answer instead of counting every tick toward the auto-disable', async () => {
+    const outage = new Error('Gmail API error: 503 Service Unavailable')
+    mockResolveOAuthCredential.mockResolvedValue('access-token')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw outage
+      })
+    )
+
+    await expect(gmailPollingHandler.pollWebhook(context({}))).resolves.toBe('failure')
+
+    expect(mockRecordPollSourceFailure).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'gmail-webhook' }),
+      expect.any(Number),
+      outage,
+      expect.any(String),
+      expect.anything()
+    )
+    expect(mockMarkWebhookFailed).not.toHaveBeenCalled()
   })
 })

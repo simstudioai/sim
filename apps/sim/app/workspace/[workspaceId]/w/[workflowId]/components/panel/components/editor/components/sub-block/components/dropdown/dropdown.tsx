@@ -16,6 +16,7 @@ import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w
 import { useFetchedOptions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-fetched-options'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
+import { ORGANIZATION_OPERATIONS } from '@/blocks/blocks/credential'
 import { getBlock } from '@/blocks/registry'
 import type { SubBlockConfig } from '@/blocks/types'
 import { ResponseBlockHandler } from '@/executor/handlers/response/handler'
@@ -313,13 +314,7 @@ export const Dropdown = memo(function Dropdown({
           opt.hidden ||
           hiddenCredentialOptions.has(opt.id) ||
           deniedOperationIds.has(opt.id) ||
-          (hideOrganizationOperations &&
-            [
-              'find_organization_account',
-              'list_organization_accounts',
-              'find_organization_mcp_connection',
-              'list_organization_mcp_connections',
-            ].includes(opt.id)),
+          (hideOrganizationOperations && ORGANIZATION_OPERATIONS.includes(opt.id)),
       }
     })
   }, [

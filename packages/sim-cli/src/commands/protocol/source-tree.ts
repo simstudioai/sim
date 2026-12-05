@@ -606,19 +606,21 @@ export function finishTree(
 }
 
 /**
- * Prints a tree write's result: the fields, then the primer as text when the result carries one
- * (in JSON or YAML it is the document's `primer` field). Only a new directory's starter prints
- * it; a get leaves it at the top of `.sim/AGENTS.md`.
+ * Prints a tree write's result: the fields, then the primer as text when the result carries one.
+ * Only a new directory's starter carries it, and a get leaves it at the top of `.sim/AGENTS.md`.
+ * A machine result names that guide instead (an agent reads it, or holds the primer already, as
+ * Mothership does), so it is not read twice; `verbose` keeps it as the document's `primer` field.
  */
 export function printTreeResult(
   format: OutputFormat,
-  result: Record<string, unknown> & { primer?: string }
+  result: Record<string, unknown> & { primer?: string },
+  { verbose = false }: { verbose?: boolean } = {}
 ): void {
+  const { primer, ...fields } = result
   if (isMachineFormat(format)) {
-    printProtocolResult(format, result)
+    printProtocolResult(format, verbose ? result : fields)
     return
   }
-  const { primer, ...fields } = result
   printProtocolResult(format, fields)
   if (primer !== undefined) printLine(`\n${primer}`)
 }

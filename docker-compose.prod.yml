@@ -7,8 +7,9 @@ services:
     # so one variable drives all three. Set SIM_VERSION in .env to upgrade.
     image: ghcr.io/simstudioai/simstudio:${SIM_VERSION:-latest}
     restart: unless-stopped
+    # Set SIM_APP_PUBLISH=127.0.0.1:3000 in .env to expose the app only to a proxy on this host. Keep port 3000; sim-setup probes it.
     ports:
-      - '3000:3000'
+      - '${SIM_APP_PUBLISH:-3000}:3000'
     deploy:
       resources:
         limits:
@@ -58,7 +59,12 @@ services:
     # resolve, which it does not on Linux by default.
     extra_hosts:
       - 'host.docker.internal:host-gateway'
+    # Local file storage when no cloud storage is configured; kept on this host.
+    volumes:
+      - sim_uploads:/app/apps/sim/uploads
     depends_on:
+      uploads-init:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
       redis:
@@ -68,11 +74,11 @@ services:
       realtime:
         condition: service_healthy
     healthcheck:
-      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000']
-      interval: 90s
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/api/health']
+      interval: 15s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 60s
 
   realtime:
     env_file:
@@ -80,8 +86,9 @@ services:
         required: false
     image: ghcr.io/simstudioai/realtime:${SIM_VERSION:-latest}
     restart: unless-stopped
+    # SIM_REALTIME_PUBLISH works like SIM_APP_PUBLISH; keep port 3002.
     ports:
-      - '3002:3002'
+      - '${SIM_REALTIME_PUBLISH:-3002}:3002'
     deploy:
       resources:
         limits:
@@ -105,10 +112,19 @@ services:
         condition: service_completed_successfully
     healthcheck:
       test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3002/health']
-      interval: 90s
+      interval: 15s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 30s
+
+  # Makes the uploads volume writable by the app's non-root user, for images that do not create the directory themselves.
+  uploads-init:
+    image: ghcr.io/simstudioai/simstudio:${SIM_VERSION:-latest}
+    user: '0:0'
+    entrypoint: ['chown', 'nextjs:nodejs', '/app/apps/sim/uploads']
+    volumes:
+      - sim_uploads:/app/apps/sim/uploads
+    restart: 'no'
 
   migrations:
     image: ghcr.io/simstudioai/migrations:${SIM_VERSION:-latest}
@@ -187,3 +203,4 @@ services:
 
 volumes:
   postgres_data:
+  sim_uploads:

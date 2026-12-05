@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { credential, credentialMember, skill } from '@sim/db/schema'
 import { compareStrings } from '@sim/utils/string'
-import type { Json, ResourceKeyResolver, ResourceKind } from '@sim/workflow-code'
+import type { ResourceKeyResolver, ResourceKind } from '@sim/workflow-code'
 import { and, asc, eq, inArray, notInArray } from 'drizzle-orm'
 import { SHARED_CREDENTIAL_TYPES } from '@/lib/credentials/access'
 import { credentialAccessClause, credentialMembershipJoin } from '@/lib/credentials/queries'
@@ -12,7 +12,7 @@ import {
   queryWorkspaceFiles,
   type WorkspaceFileRecord,
 } from '@/lib/uploads/contexts/workspace/file-manager'
-import { isBuiltinSkillId } from '@/lib/workflows/skills/builtin-skills'
+import { resourceKeyResolver } from '@/lib/workflows/code/resource-resolver'
 import { workspaceFileSourcePath } from '@/lib/workspace-files/folder-display-path'
 import { checkWorkspaceAccess, type WorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 import {
@@ -140,15 +140,14 @@ const credentialIdsOf = (refs: ResourceIdRef[]) =>
 
 /**
  * The live workspace files `references` name: by the id or storage key a stored file-upload
- * object carries (`stored`) and by source path (`paths`), each file under its source path.
+ * object carries (`stored`) and by source path (`paths`).
  */
 async function loadReferencedFiles(
   workspaceId: string,
   stored: string[],
   paths: string[]
-): Promise<Map<string, WorkspaceFileRecord>> {
-  const byPath = new Map<string, WorkspaceFileRecord>()
-  if (stored.length === 0 && paths.length === 0) return byPath
+): Promise<WorkspaceFileRecord[]> {
+  if (stored.length === 0 && paths.length === 0) return []
   // A path is matched as written, never read as a VFS path: `docs/content` names a file
   // called `content`, not the folder `docs`.
   const { files } = await lookupActiveWorkspaceFiles(workspaceId, {
@@ -157,24 +156,7 @@ async function loadReferencedFiles(
     names: paths.flatMap((path) => path.split('/').at(-1) || []),
     references: [],
   })
-  for (const file of files) {
-    const path = workspaceFileSourcePath(file)
-    if (path !== null) byPath.set(path, file)
-  }
-  return byPath
-}
-
-/** What a file-upload field stores for a workspace file, as the editor's workspace file picker writes it. */
-function uploadedFile(file: WorkspaceFileRecord): Json {
-  return {
-    name: file.name,
-    path: file.path,
-    key: file.key,
-    size: file.size,
-    type: file.type,
-    id: file.id,
-    ...(file.folderPath ? { folderPath: file.folderPath } : {}),
-  }
+  return files
 }
 
 /** The `(kind, id)` and `(kind, key)` pairs a canonicalize pass asks a resolver about. */
@@ -211,17 +193,11 @@ export async function loadResourceKeyResolver(
   const keyRefs = (references.keys ?? []).filter((ref) => ref.kind !== 'file')
   const storedFiles = (references.ids ?? []).flatMap((ref) => (ref.kind === 'file' ? [ref.id] : []))
   const filePaths = (references.keys ?? []).flatMap((ref) => (ref.kind === 'file' ? [ref.key] : []))
-  const [hiddenRefIds, boundIdsByKey, filesByPath] = await Promise.all([
+  const [hiddenRefIds, boundIdsByKey, files] = await Promise.all([
     hiddenCredentialIds(workspaceId, actorUserId, credentialIdsOf(idRefs)),
     resolveIds(workspaceId, keyRefs),
     loadReferencedFiles(workspaceId, storedFiles, filePaths),
   ])
-  const filePathByStored = new Map(
-    [...filesByPath].flatMap(([path, file]) => [
-      [file.id, path],
-      [file.key, path],
-    ])
-  )
   const [keysById, idsByKey] = await Promise.all([
     resolveKeys(
       workspaceId,
@@ -241,22 +217,12 @@ export async function loadResourceKeyResolver(
   const skillNames = await loadSkillNames(workspaceId, [...skillIds])
   const lookup = (map: ResourceKeyMap, kind: ResourceKind, value: string) =>
     map.get(kind)?.get(value) ?? null
-  return {
-    toKey: (kind, id) =>
-      kind === 'file'
-        ? (filePathByStored.get(id) ?? null)
-        : (lookup(keysById, kind, id) ?? lookup(keysByIdFromKeys, kind, id)),
-    toId: (kind, key) =>
-      kind === 'file'
-        ? (filesByPath.get(key)?.id ?? null)
-        : (lookup(idsByKey, kind, key) ?? lookup(idsByKeyFromIds, kind, key)),
-    nameOf: (kind, id) => (kind === 'skill' ? (skillNames.get(id) ?? null) : null),
-    isBuiltin: (kind, id) => kind === 'skill' && isBuiltinSkillId(id),
-    uploadOf: (path) => {
-      const file = filesByPath.get(path)
-      return file ? uploadedFile(file) : null
-    },
-  }
+  return resourceKeyResolver({
+    keyOf: (kind, id) => lookup(keysById, kind, id) ?? lookup(keysByIdFromKeys, kind, id),
+    idOf: (kind, key) => lookup(idsByKey, kind, key) ?? lookup(idsByKeyFromIds, kind, key),
+    skillName: (id) => skillNames.get(id) ?? null,
+    files,
+  })
 }
 
 /** How many keys of one kind an unknown-key finding lists. */

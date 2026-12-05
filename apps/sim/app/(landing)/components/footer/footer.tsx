@@ -1,11 +1,12 @@
 import { cn, SimWordmark } from '@sim/emcn'
+import { SIM_DOCS_URL } from '@sim/utils/site'
 import Link from 'next/link'
+import { MODEL_PROVIDERS_WITH_CATALOGS } from '@/lib/model-catalog/catalog'
 import { ConsentPreferencesTrigger } from '@/app/_shell/consent/consent-preferences-trigger'
 import { ALL_COMPETITORS } from '@/app/(landing)/comparisons/utils'
 import { FooterWordmarkLoop } from '@/app/(landing)/components/footer/components/footer-wordmark-loop'
 import { ThemeToggle } from '@/app/(landing)/components/footer/components/theme-toggle'
 import { LANDING_CONTENT_WIDTH, LANDING_GUTTER } from '@/app/(landing)/components/landing-layout'
-import { MODEL_PROVIDERS_WITH_CATALOGS } from '@/app/(landing)/models/utils'
 
 /**
  * Landing footer - the site link directory. Re-authored from the prior landing
@@ -86,10 +87,11 @@ const RESOURCES_LINKS: FooterItem[] = [
 
 /** Top model providers, sourced from the catalog so labels/hrefs never drift. */
 const MODEL_LINKS: FooterItem[] = [
-  { label: 'All Models', href: '/models' },
+  { label: 'All Models', href: `${SIM_DOCS_URL}/models`, external: true },
   ...MODEL_PROVIDERS_WITH_CATALOGS.slice(0, 7).map((provider) => ({
     label: provider.name,
-    href: provider.href,
+    href: `${SIM_DOCS_URL}${provider.href}`,
+    external: true,
   })),
 ]
 

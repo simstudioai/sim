@@ -78,7 +78,7 @@ import {
 } from '../model'
 import { getOwn, setOwn } from '../records'
 import { BLOCK_META_KEYS, RESPONSE_BODY_KEYS, SDK_RESOURCE_CALLS } from '../sdk'
-import { holdsSecret, literalSecretFinding } from '../secrets'
+import { holdsSecret, literalSecretFinding, type SecretField, secretFieldOf } from '../secrets'
 import { structuredCodec } from '../structured'
 import { checkStorableText } from './characters'
 import {
@@ -581,7 +581,7 @@ function reportLiteralSecret(
   ctx: CompileContext,
   blockKey: BlockKey,
   entry: Pick<WrittenParam, 'property' | 'param'>,
-  field: Pick<CatalogSubBlock, 'password' | 'resourceKind'>
+  field: SecretField
 ): void {
   const { message, hint } = literalSecretFinding(entry.param, field)
   ctx.reporter.report('W_LITERAL_SECRET', message, rangeOf(ctx, entry.property), {
@@ -807,7 +807,8 @@ function pairMode(field: Extract<CatalogField, { kind: 'pair' }>, value: Compile
 type StoredMember = Pick<
   CatalogSubBlock,
   'id' | 'password' | 'hidden' | 'readOnly' | 'valueDefault'
->
+> &
+  Partial<Pick<CatalogSubBlock, 'valueKind' | 'canonicalParamId' | 'resourceKind'>>
 
 /**
  * `stored()`: the param keeps what the stored block holds (`CompileInput.stored`), a pair its
@@ -856,7 +857,7 @@ function keepStored(
     if (param) setOwn(params, member.id, param)
     else state.unset.add(member.id)
     if (param?.kind === 'value' && !mintsFreshValue(member) && holdsSecret(member, param.value)) {
-      reportLiteralSecret(ctx, decl.key, { property, param: name }, member)
+      reportLiteralSecret(ctx, decl.key, { property, param: name }, secretFieldOf(member, members))
     }
   }
   const mode = field && isModalPair(field) ? getOwn(stored.modes, field.param) : undefined
@@ -1635,22 +1636,6 @@ function checkOption(
   )
 }
 
-/**
- * The traits a literal-secret finding reads for a written param: the subBlock the value landed in,
- * marked a credential when it is the manual member of a pair whose picker takes a saved credential
- * (`credential: 'xoxb-…'` lands in `manualCredential`, but the fix is `credential('<key>')`).
- */
-function secretFieldOf(
-  index: FieldIndex,
-  param: string,
-  sub: CatalogSubBlock
-): Pick<CatalogSubBlock, 'password' | 'resourceKind'> {
-  const field = index.fields.get(param) ?? index.aliased.get(param)
-  const credentialPair =
-    field?.kind === 'pair' && field.members.some((member) => member.resourceKind === 'credential')
-  return credentialPair ? { password: sub.password, resourceKind: 'credential' } : sub
-}
-
 /** How far a value may sit off a slider step and still count as on it (floating-point error). */
 const STEP_TOLERANCE = 1e-9
 
@@ -1769,7 +1754,7 @@ function checkFields(ctx: CompileContext, index: FieldIndex, state: BlockState):
       })
     }
     if (holdsSecret(sub, entry.value)) {
-      reportLiteralSecret(ctx, decl.key, entry, secretFieldOf(index, entry.param, sub))
+      reportLiteralSecret(ctx, decl.key, entry, secretFieldOf(sub, [...index.subBlocks.values()]))
     }
     if (entry.checked) checkOption(ctx, state, sub, entry)
     if (entry.checked && !valueKindMatches(sub, entry.value)) {

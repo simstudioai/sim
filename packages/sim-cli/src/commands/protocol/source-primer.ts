@@ -41,9 +41,9 @@ export function primerSurface(): PrimerSurface {
 
 /**
  * The primer without its builder snippets stays within this many bytes: about one screen, room for
- * the rules agents otherwise spend a lookup on (renames, failures, test runs).
+ * the rules agents otherwise spend a lookup on (new workflows, renames, failures, test runs).
  */
-export const PRIMER_MAX_BYTES = 4096
+export const PRIMER_MAX_BYTES = 4352
 
 /** At most this many snippets, and this many bytes of them; the rest are named for `params`. */
 const MAX_SNIPPETS = 12
@@ -90,7 +90,7 @@ const WORKSPACE_LOOP = `sim workspaces source check --dir . && sim workspaces so
 
 const EDIT_LOOP_LEAD = '**Edit loop**: write every file, then run one chained command'
 
-const APPLY_REWRITES = `\`check\` also type-checks (no \`tsc\`). Apply re-checks (\`apply --dry\` only plans) and rewrites \`${SOURCE_ENTRY_FILE}\`: reread it before editing.`
+const APPLY_REWRITES = `\`check\` also type-checks (no \`tsc\`). Apply re-checks (\`apply --dry\` only plans) and rewrites \`${SOURCE_ENTRY_FILE}\`, printing its changed lines as \`rewrote\` (\`{}\`: none): reread it only if that says to.`
 
 /**
  * The workflow edit loop of each surface. A coding agent chains the test run and the deploy onto
@@ -105,7 +105,7 @@ const WORKFLOW_EDIT_LOOP: Record<PrimerSurface, string> = {
 function workflowPrimer(surface: PrimerSurface): string {
   return `# Sim workflow source: primer
 
-\`${SOURCE_ENTRY_FILE}\` is a Sim workflow as TypeScript; the server compiles it; nothing in it runs. Commands here (table ones too) act on the workflow \`${SOURCE_BASE_FILE}\` names and its workspace (a starter's \`${SOURCE_STARTER_FILE}\` names the workspace; its loop runs \`create\`, not \`apply\`).
+\`${SOURCE_ENTRY_FILE}\` is a Sim workflow as TypeScript; the server compiles it; nothing in it runs. Commands here (table ones too) act on the workflow \`${SOURCE_BASE_FILE}\` names and its workspace. A new workflow: \`sim workflows source create --dir <dir> --workspace <workspaceId>\` writes a starter \`${SOURCE_ENTRY_FILE}\` (\`${SOURCE_STARTER_FILE}\` records its workspace); until \`${SOURCE_BASE_FILE}\` exists, its loop ends in \`sim workflows source create --dir . --yes\` in place of \`apply\`.
 
 ${WORKFLOW_EDIT_LOOP[surface]}
 
@@ -127,7 +127,7 @@ const WORKSPACE_PRIMER = `# Sim workspace source: primer
 
 A Sim workspace as files; nothing here runs. Commands here (table ones too) act on the workspace \`${SOURCE_BASE_FILE}\` names. Every \`.ts\` file starts with \`// @sim-sdk ${SDK_MAJOR}\`.
 
-**Edit loop**: write every file, then run one chained command; fix what it reports: \`${WORKSPACE_LOOP}\` dry-runs \`workflows/<key>/\`'s draft (one \`--run\` per workflow you changed; drop it when you changed none; several triggers: \`--run '<key>.<const>={…}'\` each) and deploys only if all complete and every draft it deploys was tested. \`check\` also type-checks (no \`tsc\`). Apply re-checks (\`apply --dry\` only plans) and rewrites files: reread before editing.
+**Edit loop**: write every file, then run one chained command; fix what it reports: \`${WORKSPACE_LOOP}\` dry-runs \`workflows/<key>/\`'s draft (one \`--run\` per workflow you changed; drop it when you changed none; several triggers: \`--run '<key>.<const>={…}'\` each) and deploys only if all complete and every draft it deploys was tested. \`check\` also type-checks (no \`tsc\`). Apply re-checks (\`apply --dry\` only plans) and rewrites files, printing their changed lines as \`rewrote\` (\`{}\`: none): reread a file only if that says to.
 
 - **Deletes**: removing anything (file, column, block) needs \`apply --allow-delete\` and is permanent.
 - **Exit ${SOURCE_HELD_EXIT_CODE}**: partly written: what needs an unset secret or unbound credential waits; set it, reapply.

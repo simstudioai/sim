@@ -40,7 +40,7 @@ import { CODE_FILE_EXTENSIONS, isCodeFilePath, SOURCE_CODE_DIR } from '../limits
 import type { AnchorKey, CanonicalBlock, ParamMode, Value } from '../model'
 import { getOwn, setOwn } from '../records'
 import type { TemplateTag } from '../sdk'
-import { holdsSecret } from '../secrets'
+import { holdsSecret, secretFieldOf } from '../secrets'
 import { structuredCodec } from '../structured'
 import { anchors } from './comments'
 import { foldCodePath, type PrintContext } from './context'
@@ -122,15 +122,17 @@ export function fieldContext(
 }
 
 /**
- * One param's printed value. `typed`: written as a builder param, where a code field may print as
- * a code file (`meta.extra` takes neither form). `jsonLiteral`: a JSON code field's text may print
- * as the object or array literal compile turns back into it.
+ * One param's printed value, `name` what source writes it as. `typed`: written as a builder
+ * param, where a code field may print as a code file (`meta.extra` takes neither form).
+ * `jsonLiteral`: a JSON code field's text may print as the object or array literal compile turns
+ * back into it.
  */
 function printParamValue(
   ctx: PrintContext,
   block: CanonicalBlock,
   declared: CatalogBlock | undefined,
   id: string,
+  name: string,
   sb: CatalogSubBlock | undefined,
   typed: boolean,
   jsonLiteral = false
@@ -141,7 +143,7 @@ function printParamValue(
   if (holdsSecret(sb, param.value)) {
     // A value creation minted (a webhook token) stays out of the file, but source never wrote it.
     if (sb && mintsFreshValue(sb)) return ctx.values.call('stored', [])
-    return storedSecret(ctx, block, sb?.id ?? id, sb?.password === true)
+    return storedSecret(ctx, block, name, secretFieldOf(sb, declared?.subBlocks ?? []))
   }
   if (
     jsonLiteral &&
@@ -367,11 +369,17 @@ export function collectParams(
         if (hasValue(block, effective.id)) {
           if (inactiveIds.has(effective.id)) continue
           if (mode === 'basic' && member === field.basic && isDefault(effective.id)) continue
-          const printed = printParamValue(ctx, block, declared, effective.id, effective, typed)
-          if (printed) {
-            if (typed) push(params, field.name, printed)
-            else push(extra, effective.id, printed)
-          }
+          const name = typed ? field.name : effective.id
+          const printed = printParamValue(
+            ctx,
+            block,
+            declared,
+            effective.id,
+            name,
+            effective,
+            typed
+          )
+          if (printed) push(typed ? params : extra, name, printed)
         } else if (
           typed &&
           needsTodo(block, declared, effective, declarations, pinnedValues, values)
@@ -402,11 +410,9 @@ export function collectParams(
       if (inactiveIds.has(sb.id) || isDefault(sb.id)) continue
       // Under `meta.extra`, which compile reads verbatim, a code field is never a code file and a
       // JSON code field's text stays text.
-      const printed = printParamValue(ctx, block, declared, sb.id, sb, typed, typed)
-      if (printed) {
-        if (typed) push(params, field.name, printed)
-        else push(extra, sb.id, printed)
-      }
+      const name = typed ? field.name : sb.id
+      const printed = printParamValue(ctx, block, declared, sb.id, name, sb, typed, typed)
+      if (printed) push(typed ? params : extra, name, printed)
     }
   }
 
@@ -414,7 +420,7 @@ export function collectParams(
     .filter((id) => !handled.has(id) && !inactiveIds.has(id))
     .sort(compareStrings)
   for (const id of rest) {
-    const printed = printParamValue(ctx, block, declared, id, undefined, false)
+    const printed = printParamValue(ctx, block, declared, id, id, undefined, false)
     if (printed) push(declared ? extra : params, id, printed)
   }
   return { params, extra }

@@ -4,6 +4,7 @@ const AUTH_SURFACE_ROOTS = [
   '/login',
   '/signup',
   '/verify',
+  '/two-factor',
   '/reset-password',
   '/sso',
   '/oauth',

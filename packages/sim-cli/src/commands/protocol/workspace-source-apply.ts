@@ -64,6 +64,7 @@ import {
   writtenRecord,
 } from './source-dir'
 import { sourceExitCodesHelp } from './source-exit-codes'
+import { printRewrites, rewrites, rewritesText } from './source-rewrites'
 import { destructiveChanges } from './source-status'
 import { cachedCatalog } from './source-tree'
 import {
@@ -900,6 +901,8 @@ export function attachWorkspaceSourceApply(source: Command): void {
           const findings = findingsOutput(profile.output, options.verbose, options.dir)
           const notSent = notSentFindings(submission.ignored)
           findings.print(notSent)
+          /** The lines each saved write's reprint changed in the files it sent (`rewrites`). */
+          let rewrote: Record<string, string[]> | undefined
           /** Prints `data` as the result, with the findings about files the CLI did not send. */
           const report = (
             data: ApplyData,
@@ -928,8 +931,10 @@ export function attachWorkspaceSourceApply(source: Command): void {
               ...(workflows.length > 0 ? { workflows } : {}),
               ...(urls.length > 0 ? { urls } : {}),
               ...(tested.length > 0 ? { runs: tested } : {}),
+              ...(rewrote ? { rewrote } : {}),
               ...(next ? { next } : {}),
             }
+            if (rewrote && !findings.machine) printRewrites(rewrote)
             printProtocolResult(
               profile.output,
               { ...result, ...findings.result(diagnostics) },
@@ -938,6 +943,7 @@ export function attachWorkspaceSourceApply(source: Command): void {
                 ...(workflows.length > 0 ? { workflows: writtenWorkflowsText(workflows) } : {}),
                 ...(urls.length > 0 ? { urls: workflowUrlsText(urls) } : {}),
                 ...(tested.length > 0 ? { runs: testRunsText(tested) } : {}),
+                ...(rewrote ? { rewrote: rewritesText(rewrote) } : {}),
               }
             )
           }
@@ -994,6 +1000,7 @@ export function attachWorkspaceSourceApply(source: Command): void {
                   ? await workflowFolderRecords(client, workspaceId, workspaceCatalog, answer.files)
                   : { records: [], unrecorded: [] }
                 await saveApplied(options.dir, answer, commit, held, records)
+                rewrote = rewrites(commit.files, answer.files, rewrote)
                 const unrecordedWarning = unrecordedFoldersWarning(unrecorded)
                 if (unrecordedWarning) printError(unrecordedWarning)
               },

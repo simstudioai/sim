@@ -2,7 +2,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isPlainRecord } from '@sim/utils/object'
 import { decryptApiKey } from '@/lib/api-key/crypto'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { gitLabGroupMatchesConfig, gitLabProjectIdentitiesMatch } from '@/connectors/gitlab/group'
 import { readGitLabPermissionMetadata } from '@/connectors/gitlab/permission-config/repository'
 import { discoverGitLabGroup } from '@/connectors/gitlab/permissions'
@@ -33,6 +33,8 @@ export async function prepareGitLabPermissionScope(
     const { decrypted } = await decryptApiKey(source.encryptedApiKey)
     const discovered = await discoverGitLabGroup(decrypted, source.sourceConfig, 'csv').catch(
       (error: unknown) => {
+        const classified = asOrchestrationError(error)
+        if (classified) throw classified
         if (error instanceof OutboundRoutingError) throw error
         throw new OrchestrationError(
           'validation',

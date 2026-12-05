@@ -3,6 +3,12 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
 import { validateCredentialGroupInvitationEmails } from '@/lib/credential-groups/application/validation'
+import { connectRequestHandle } from '@/lib/credential-groups/connect-request-handle'
+import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
+import {
+  deliverConnectionRequestEmailSoon,
+  remindWorkflowConnectionRequest,
+} from '@/lib/credential-groups/connection-requests'
 import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
 import {
   inviteCredentialGroupEnrollments,
@@ -10,6 +16,7 @@ import {
   loadCredentialGroupInviterIdentity,
   resendCredentialGroupEnrollment,
   revokeCredentialGroupEnrollment,
+  toCredentialGroupEnrollment,
 } from '@/lib/credential-groups/enrollments'
 import { getCredentialGroupIndexingConnector } from '@/lib/credential-groups/indexing'
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
@@ -19,7 +26,10 @@ import {
   deleteManagedMcpConnector,
 } from '@/lib/credential-groups/managed-mcp-service'
 import { clearCredentialGroupMcpOAuthAttempts } from '@/lib/credential-groups/mcp-oauth-state'
-import { isCredentialGroupProvider } from '@/lib/credential-groups/providers'
+import {
+  activeOptionsForProviderId,
+  isCredentialGroupProvider,
+} from '@/lib/credential-groups/providers'
 import { evictMcpServerConnections } from '@/lib/mcp/connection-pool'
 
 export const organizationAccountManagementOperations = {
@@ -187,6 +197,11 @@ export const inviteOrganizationAccountPeople = defineOrganizationAccountsUseCase
   projectAudit: groupAudit,
 })
 
+/**
+ * "Send reminder" on a person. A workflow's open request is reminded as the workflow's request
+ * for the integration it asked for, keeping its attribution; anyone else gets the admin's
+ * invitation again.
+ */
 export const resendOrganizationAccountInvitation = defineOrganizationAccountsUseCase({
   operation: organizationAccountManagementOperations.resend,
   async execute({
@@ -194,6 +209,26 @@ export const resendOrganizationAccountInvitation = defineOrganizationAccountsUse
     context,
   }: OrganizationExecution<OrganizationInput & { enrollmentId: string; optionId?: string }>) {
     const { scope, group } = await requireGroup(context.organizationId)
+    const reminded = await remindWorkflowConnectionRequest({
+      credentialGroupId: group.credentialGroupId,
+      enrollmentId: input.enrollmentId,
+      providerNameFor: (providerId) =>
+        activeOptionsForProviderId(group.options, providerId)[0]?.label ?? null,
+      connectUrlFor: ({ providerId, email }) =>
+        buildCredentialGroupConnectUrl({
+          publicId: group.publicId,
+          provider: providerId,
+          requestHandle: connectRequestHandle(group.credentialGroupId, email),
+        }),
+    })
+    if (reminded) {
+      deliverConnectionRequestEmailSoon(reminded.emailEventId)
+      return {
+        credentialGroupEnrollment: toCredentialGroupEnrollment(reminded.enrollment),
+        credentialGroupId: group.credentialGroupId,
+        description: 'Reminded a person of a workflow connection request',
+      }
+    }
     const enrollment = await resendCredentialGroupEnrollment(
       scope,
       group.credentialGroupId,

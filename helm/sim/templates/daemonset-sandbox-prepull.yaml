@@ -51,7 +51,7 @@ spec:
       terminationGracePeriodSeconds: 0
       containers:
         - name: hold-function-image
-          image: {{ include "sim.sandbox.image" (dict "root" . "kind" "function") }}
+          image: {{ include "sim.sandbox.prePullImage" . }}
           imagePullPolicy: IfNotPresent
           command: ["sleep", "infinity"]
           {{- include "sim.resources" $sbx.prePull | nindent 10 }}

@@ -31,7 +31,7 @@ Search the web using Exa AI. Returns relevant search results with titles, URLs, 
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `query` | string | Yes | The search query to execute |
+| `query` | string | Yes | The search query in plain words. Leave out any year or date unless the user asked about a specific time; to limit results by date, set startPublishedDate/endPublishedDate instead. |
 | `numResults` | number | No | Number of results to return \(1-100\). Default: 10 |
 | `type` | string | No | Search type: "auto", "lite", "deep-lite", or "deep" \("instant", "fast", and "deep-reasoning" are legacy\). Default: "auto" |
 | `includeDomains` | string | No | Comma-separated list of domains to include in results \(e.g., "github.com, stackoverflow.com"\) |
@@ -51,8 +51,8 @@ Search the web using Exa AI. Returns relevant search results with titles, URLs, 
 | `maxAgeHours` | number | No | Cache freshness in hours \(-1 to 720\). 0 always crawls live, -1 uses cache only. Cannot be combined with livecrawl. |
 | `livecrawlTimeout` | number | No | Live crawl timeout in milliseconds \(max 90000\). Default: 10000 |
 | `livecrawl` | string | No | Deprecated: use maxAgeHours instead. Live crawling mode: never, fallback, always, or preferred |
-| `startPublishedDate` | string | No | Only include results published on or after this ISO 8601 date \(e.g., "2024-01-01" or "2024-01-01T00:00:00.000Z"\) |
-| `endPublishedDate` | string | No | Only include results published on or before this ISO 8601 date |
+| `startPublishedDate` | string | No | Only include results published on or after this date, formatted YYYY-MM-DD \(or a full ISO 8601 timestamp\) |
+| `endPublishedDate` | string | No | Only include results published on or before this date, formatted YYYY-MM-DD \(or a full ISO 8601 timestamp\) |
 | `startCrawlDate` | string | No | Deprecated: use startPublishedDate. Only include results crawled on or after this ISO 8601 date |
 | `endCrawlDate` | string | No | Deprecated: use endPublishedDate. Only include results crawled on or before this ISO 8601 date |
 | `apiKey` | string | Yes | Exa AI API Key |

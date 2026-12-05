@@ -12,7 +12,7 @@ Run these checks after installation, an upgrade, or a restore. Use a test worksp
 For Compose or a source checkout, run from the directory holding your env files:
 
 ```bash
-bunx sim-setup doctor
+npx sim-setup doctor
 ```
 
 Doctor reports these groups:
@@ -99,7 +99,7 @@ docker compose -f docker-compose.prod.yml logs cron
 curl -fsS http://localhost:3000/api/health
 ```
 
-Expect `simstudio`, `realtime`, `db`, `redis`, and `cron` to be running, with `migrations` completed successfully. Without `CRON_SECRET`, the cron service exits instead of running schedules.
+Expect `simstudio`, `realtime`, `db`, `redis`, and `cron` to be running, with `migrations` and `uploads-init` completed successfully. Without `CRON_SECRET`, the cron service exits instead of running schedules.
 
 ## Read failures [#reading-the-failures]
 
@@ -107,7 +107,7 @@ Expect `simstudio`, `realtime`, `db`, `redis`, and `cron` to be running, with `m
 | --- | --- |
 | App does not load | Database connectivity and migration logs. On Helm, failed migrations block the app init sequence. On Compose, the app waits for successful migrations. |
 | Sign-in loops or is rejected | Public app/auth origins, scheme, and trusted origins. Confirm the app and realtime use the same `BETTER_AUTH_SECRET`. |
-| Socket is unavailable | WebSocket upgrades and `/socket.io` routing. For a separate realtime host, set `NEXT_PUBLIC_SOCKET_URL` and include the app origin in realtime's `ALLOWED_ORIGINS`. |
+| Socket is unavailable | WebSocket upgrades and `/socket.io` routing. Realtime defaults to the app host; for a separate realtime host, `NEXT_PUBLIC_SOCKET_URL` must point at it (the Helm chart sets it from `ingress.realtime.host` unless you do). `ALLOWED_ORIGINS` is only for origins beyond `NEXT_PUBLIC_APP_URL`. |
 | Edits do not propagate | Realtime connectivity and Redis on every replica; verify which pods hold the connections. |
 | Workflow execution fails | Provider egress, saved credentials, and app logs. A decryption error can mean the current `ENCRYPTION_KEY` differs from the key that encrypted the credential. |
 | Cloud upload fails | Bucket CORS for the Sim origin and signed headers; server permissions to complete multipart uploads. S3 completion needs `s3:ListMultipartUploadParts`. |

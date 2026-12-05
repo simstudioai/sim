@@ -907,6 +907,27 @@ describe('OAuth access-token refresh headroom', () => {
     )
   })
 
+  it('names a revoked credential to a caller that asks, and stays null for every other caller', async () => {
+    vi.mocked(isTerminalRefreshError).mockReturnValue(true)
+    vi.mocked(isCredentialRevocationError).mockReturnValue(true)
+    mocks.refreshOAuthToken.mockResolvedValue({ ok: false, errorCode: 'invalid_grant' })
+    const row = createOAuthAccount(100_000)
+    queueCredentialAccount(row)
+    queueTableRows(account, [row])
+
+    await expect(
+      resolveCredentialTokenBundle(RAW_CREDENTIAL_ID, RAW_USER_ID, 'test', undefined, undefined, {
+        throwIfRevoked: true,
+      })
+    ).rejects.toBeInstanceOf(CredentialRevokedError)
+
+    queueCredentialAccount(row)
+    queueTableRows(account, [row])
+    await expect(
+      resolveCredentialTokenBundle(RAW_CREDENTIAL_ID, RAW_USER_ID, 'test')
+    ).resolves.toBeNull()
+  })
+
   it.each(readers)(
     '$name rethrows an unavailable egress route instead of a missing, revoked or failed token',
     async ({ read }) => {

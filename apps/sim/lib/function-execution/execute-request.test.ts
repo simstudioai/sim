@@ -406,6 +406,37 @@ describe('Function execution request', () => {
     })
 
     it.each([
+      { language: 'python', code: 'return 42' },
+      { language: 'shell', code: 'echo ready' },
+      { language: 'javascript', code: "import _ from 'lodash'\nreturn 1" },
+    ])(
+      'points a $language run without a remote provider to the sandbox setup guide',
+      async ({ language, code }) => {
+        const response = await POST(createMockRequest('POST', { language, code }))
+        const data = await response.json()
+
+        expect(data.success).toBe(false)
+        expect(data.error).toContain('https://docs.sim.ai/platform/self-hosting/sandboxes')
+        expect(mockExecuteInSandbox).not.toHaveBeenCalled()
+        expect(mockExecuteShellInSandbox).not.toHaveBeenCalled()
+      }
+    )
+
+    it('keeps the self-hosting guide out of the error on Sim Cloud', async () => {
+      envFlagsMock.isHosted = true
+      try {
+        const response = await POST(createMockRequest('POST', { language: 'python', code: 'x' }))
+        const data = await response.json()
+
+        expect(data.success).toBe(false)
+        expect(data.error).toContain('requires a remote code sandbox')
+        expect(data.error).not.toContain('self-hosting')
+      } finally {
+        envFlagsMock.isHosted = false
+      }
+    })
+
+    it.each([
       { language: 'python', code: 'return 42', kind: 'code' },
       { language: 'shell', code: 'echo ready', kind: 'shell' },
     ])(

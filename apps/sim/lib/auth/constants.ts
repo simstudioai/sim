@@ -108,6 +108,36 @@ export const SSO_REQUIRED_MESSAGE =
   'Your organization requires single sign-on. Sign in through your identity provider.'
 
 /**
+ * How a session refused for skipping two-factor authentication identifies itself. Here rather than
+ * beside the guard so the sign-in screens can recognize it without the guard's server modules.
+ */
+export const TWO_FACTOR_REQUIRED_ERROR_CODE = 'TWO_FACTOR_REQUIRED'
+
+export const TWO_FACTOR_REQUIRED_MESSAGE =
+  'This account uses two-factor authentication. Sign in again to enter your code.'
+
+/** A session refused because the member's organization requires two-factor they have not set up. */
+export const TWO_FACTOR_SETUP_REQUIRED_ERROR_CODE = 'TWO_FACTOR_SETUP_REQUIRED'
+
+export const TWO_FACTOR_SETUP_REQUIRED_MESSAGE =
+  'Your organization requires two-factor authentication. Sign in again to set it up.'
+
+/** Turning two-factor off, refused because the member's organization requires it. */
+export const TWO_FACTOR_REQUIRED_BY_ORGANIZATION_ERROR_CODE = 'TWO_FACTOR_REQUIRED_BY_ORGANIZATION'
+
+export const TWO_FACTOR_REQUIRED_BY_ORGANIZATION_MESSAGE =
+  'Your organization requires two-factor authentication.'
+
+/** A backup code offered before a required enrollment proved the authenticator app. */
+export const TWO_FACTOR_SETUP_INCOMPLETE_ERROR_CODE = 'TWO_FACTOR_SETUP_INCOMPLETE'
+
+/** Where a sign-in that needs a second factor continues, in the browser. */
+export const TWO_FACTOR_PAGE_PATH = '/two-factor'
+
+/** The issuer authenticator apps show beside the account. */
+export const TWO_FACTOR_ISSUER = 'Sim'
+
+/**
  * How an SSO sign-in refused before any session exists identifies itself in the callback's error
  * redirect, which the SSO sign-in page explains.
  */

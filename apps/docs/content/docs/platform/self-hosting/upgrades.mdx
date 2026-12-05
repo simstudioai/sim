@@ -153,7 +153,7 @@ kubectl logs -n simstudio deploy/sim-app -c migrations --tail=100
   <Tab value="Docker Compose">
 
 ```bash
-bunx sim-setup update
+npx sim-setup update
 # The file that started your install. A stack running the Ollama overlay is a
 # docker-compose.prod.yml install — see below.
 COMPOSE_FILE=docker-compose.prod.yml
@@ -161,7 +161,7 @@ COMPOSE_FILE=docker-compose.prod.yml
 docker compose -f "$COMPOSE_FILE" logs migrations
 ```
 
-`bunx sim-setup update` obtains the new images, then brings the stack up with
+`npx sim-setup update` obtains the new images, then brings the stack up with
 `docker compose up -d`, keeping data volumes. What it runs depends on which Compose file the
 install uses:
 
@@ -170,13 +170,15 @@ install uses:
 | `docker-compose.prod.yml` | Refreshes its managed copy of the Compose file, writes `POSTGRES_PASSWORD` to `.env` if it is missing, then `docker compose pull` — the versions configured by `SIM_VERSION`, or `latest` when unset |
 | `docker-compose.local.yml` | `docker compose build --pull` — rebuilds from source against refreshed base images, no pull of published images |
 
-Inspect the result with `bunx sim-setup logs`, which targets whichever Compose file the install uses.
+Inspect the result with `npx sim-setup logs`, which targets whichever Compose file the install uses.
+
+If your install predates the `sim_uploads` volume, copy its uploads out first: see [keep uploads from before the volume](/platform/self-hosting/docker#existing-installs-keep-uploads-from-before-the-volume). `sim-setup update` stops and asks before recreating an app container that still holds uploads.
 
 `docker-compose.prod.yml` requires `POSTGRES_PASSWORD`. If you manage the file yourself and Compose stops with `required variable POSTGRES_PASSWORD is missing a value`, confirm which password initialized the existing database volume. If it was never set, the old default was `postgres`; restore that value first, then see [Postgres on Compose](/platform/self-hosting/security#postgres-on-compose) to rotate it.
 
 Before updating a pinned production install, replace `SIM_VERSION` in `.env` with the chosen release tag. The update command pulls that configured tag; it does not automatically advance a pin.
 
-The CLI detects only those two files. A stack started with the `docker-compose.ollama.yml` overlay is detected as a `docker-compose.prod.yml` install, and `update` upgrades its Sim services through that file alone, keeping `OLLAMA_URL` from `.env`. It does not touch the Ollama container. To refresh the Ollama image as well, run the update with both files:
+The CLI detects installs by those two files. For a stack started with more files, such as the `docker-compose.ollama.yml` overlay, `update` applies every file the stack was started with and saves the set as `COMPOSE_FILE` in `.env`, so it still applies after `docker compose down`. Compose does not record profiles, so the profile-scoped Ollama service is updated only when `.env` sets `COMPOSE_PROFILES` (for example `COMPOSE_PROFILES=gpu`). Otherwise refresh it by hand:
 
 ```bash
 # The Ollama service is profile-scoped, so pass the profile you installed

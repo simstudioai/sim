@@ -6,7 +6,8 @@
  *
  * Reservation headroom denials are deliberately absent: they clear as in-flight
  * runs settle, so a retry can succeed. So is a usage ledger that could not be
- * read, which fails closed without saying anything about the payer.
+ * read, which fails closed without saying anything about the payer. A reservation
+ * with not one base charge left under the limit is `USAGE_LIMIT_EXCEEDED`.
  */
 export const ADMISSION_REJECTION_CODE = {
   USAGE_LIMIT_EXCEEDED: 'USAGE_LIMIT_EXCEEDED',

@@ -467,6 +467,8 @@ tests:
     template: deployment-app.yaml
     set:
       <<: *enabled
+      # Set, so the chart derives no BETTER_AUTH_URL after extraEnvVars and env[-1] is the operator's.
+      app.env.BETTER_AUTH_URL: https://sim.example.com
       extraEnvVars:
         - name: SANDBOX_K8S_CPU
           value: "2"
@@ -566,6 +568,12 @@ tests:
                 podSelector:
                   matchLabels:
                     k8s-app: kube-dns
+              - ipBlock:
+                  cidr: 169.254.20.10/32
+              - ipBlock:
+                  cidr: 169.254.10.10/32
+              - ipBlock:
+                  cidr: 169.254.10.11/32
       - equal:
           path: spec.egress[1]
           value:
@@ -586,7 +594,7 @@ tests:
           path: spec.egress
           count: 1
 
-  - it: sends restricted DNS only to the cluster DNS pods by default, never to an outside server
+  - it: sends restricted DNS only to the cluster DNS pods and the GKE and AKS node-local caches by default, never to an outside server
     template: sandbox-kubernetes.yaml
     set:
       <<: *enabled
@@ -604,6 +612,12 @@ tests:
               podSelector:
                 matchLabels:
                   k8s-app: kube-dns
+            - ipBlock:
+                cidr: 169.254.20.10/32
+            - ipBlock:
+                cidr: 169.254.10.10/32
+            - ipBlock:
+                cidr: 169.254.10.11/32
 
   - it: sends internet DNS to any address by default, since node-local and Service-IP resolvers sit in blocked ranges
     template: sandbox-kubernetes.yaml
@@ -805,6 +819,153 @@ tests:
             limits.memory: 40Gi
             limits.ephemeral-storage: 80Gi
 
+  - it: derives the quota from pods and non-default sandbox resources
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.quota.pods: 7
+      sandbox.kubernetes.resources.cpu: 500m
+      sandbox.kubernetes.resources.memory: 1536Mi
+      sandbox.kubernetes.resources.ephemeralStorage: 3G
+    documentSelector:
+      path: kind
+      value: ResourceQuota
+    asserts:
+      - equal:
+          path: spec.hard
+          value:
+            pods: "7"
+            limits.cpu: 3500m
+            limits.memory: 10752Mi
+            limits.ephemeral-storage: "21000000000"
+
+  - it: adds the overhead of a RuntimeClass the chart creates to each sandbox's share of the quota
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.create: true
+      sandbox.kubernetes.runtimeClass.overhead:
+        podFixed:
+          cpu: 250m
+          memory: 512Mi
+    documentSelector:
+      path: kind
+      value: ResourceQuota
+    asserts:
+      - equal:
+          path: spec.hard
+          value:
+            pods: "20"
+            limits.cpu: "25"
+            limits.memory: 50Gi
+            limits.ephemeral-storage: 80Gi
+
+  - it: counts no overhead for a RuntimeClass the chart does not create, whose overhead it cannot see
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.overhead:
+        podFixed:
+          cpu: 250m
+    documentSelector:
+      path: kind
+      value: ResourceQuota
+    asserts:
+      - equal:
+          path: spec.hard["limits.cpu"]
+          value: "20"
+
+  - it: rejects the removed quota.overheadPerPod, whose overhead an explicit quota now carries
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.quota.overheadPerPod.cpu: 100m
+    asserts:
+      - failedTemplate:
+          errorPattern: "overheadPerPod"
+
+  - it: rounds each sandbox's sub-millicore and fractional-byte share up, as Kubernetes does
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.create: true
+      sandbox.kubernetes.runtimeClass.overhead:
+        podFixed:
+          cpu: "0.0004"
+          memory: "0.4"
+    documentSelector:
+      path: kind
+      value: ResourceQuota
+    asserts:
+      - equal:
+          path: spec.hard["limits.cpu"]
+          value: 20020m
+      - equal:
+          path: spec.hard["limits.memory"]
+          value: "42949672980"
+
+  - it: sizes each sandbox's share by its agent init container when that is larger, without a LimitRange
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.limitRange.enabled: false
+      sandbox.kubernetes.resources.cpu: 50m
+      sandbox.kubernetes.resources.memory: 64Mi
+      sandbox.kubernetes.resources.ephemeralStorage: 16Mi
+    documentSelector:
+      path: kind
+      value: ResourceQuota
+    asserts:
+      - equal:
+          path: spec.hard
+          value:
+            pods: "20"
+            limits.cpu: "2"
+            limits.memory: 2560Mi
+            limits.ephemeral-storage: 640Mi
+
+  - it: keeps an explicit quota at or above what the sandboxes need
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.quota.cpu: "32"
+      sandbox.kubernetes.quota.memory: 64Gi
+    documentSelector:
+      path: kind
+      value: ResourceQuota
+    asserts:
+      - equal:
+          path: spec.hard["limits.cpu"]
+          value: "32"
+      - equal:
+          path: spec.hard["limits.memory"]
+          value: 64Gi
+      - equal:
+          path: spec.hard["limits.ephemeral-storage"]
+          value: 80Gi
+
+  - it: refuses an explicit quota below pods x resources, which would refuse sandboxes before quota.pods run
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.quota.memory: 39Gi
+    asserts:
+      - failedTemplate:
+          errorPattern: "quota.memory \"39Gi\" is below 40Gi"
+
+  - it: counts RuntimeClass overhead in the floor an explicit quota must meet
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.quota.cpu: "20"
+      sandbox.kubernetes.runtimeClass.create: true
+      sandbox.kubernetes.runtimeClass.overhead:
+        podFixed:
+          cpu: 250m
+    asserts:
+      - failedTemplate:
+          errorPattern: "quota.cpu \"20\" is below 25"
+
   - it: caps any container at the configured sandbox size and sets no defaults
     template: sandbox-kubernetes.yaml
     set:
@@ -863,14 +1024,155 @@ tests:
       - failedTemplate:
           errorPattern: "apiServerEgress.ports"
 
-  - it: refuses pre-pull without a pinned function image
+  - it: refuses pre-pull without a pinned function image when the chart carries no default, as from a checkout
     template: sandbox-kubernetes.yaml
     set:
       <<: *enabled
       sandbox.kubernetes.prePull.enabled: true
     asserts:
       - failedTemplate:
-          errorPattern: "needs sandbox.kubernetes.images.function.tag or .digest"
+          errorPattern: "prePull needs images.function.tag or .digest: a chart from a git checkout carries no default function image"
+
+  - it: refuses the bundled pre-pull image when the app image is pinned to another release
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.prePull.enabled: true
+      app.image.tag: v0.0.1-other
+    asserts:
+      - failedTemplate:
+          errorPattern: "prePull needs images.function.tag or .digest when app.image.tag or .digest is overridden"
+
+  - it: refuses the bundled pre-pull image when the app image is pinned by digest
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.prePull.enabled: true
+      app.image.digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    asserts:
+      - failedTemplate:
+          errorPattern: "when app.image.tag or .digest is overridden"
+
+  - it: pre-pulls a pinned function image for an app pinned to another release
+    template: daemonset-sandbox-prepull.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.prePull.enabled: true
+      app.image.tag: v0.0.1-other
+      sandbox.kubernetes.images.function.tag: abc123
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/simstudioai/sandbox-function:abc123
+
+  - it: refuses TRIGGER_DEV_ENABLED in app.env, since Trigger.dev workers cannot reach sandbox pods
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      app.env.TRIGGER_DEV_ENABLED: "true"
+    asserts:
+      - failedTemplate:
+          errorPattern: "TRIGGER_DEV_ENABLED set: executions would run on Trigger.dev workers"
+
+  - it: refuses TRIGGER_DEV_ENABLED=1 from app.envDefaults
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      app.envDefaults.TRIGGER_DEV_ENABLED: "1"
+    asserts:
+      - failedTemplate:
+          errorPattern: "TRIGGER_DEV_ENABLED set"
+
+  - it: refuses a TRIGGER_DEV_ENABLED default that an empty app.env entry leaves in force
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      app.envDefaults.TRIGGER_DEV_ENABLED: "true"
+      app.env.TRIGGER_DEV_ENABLED: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "TRIGGER_DEV_ENABLED set"
+
+  - it: refuses TRIGGER_DEV_ENABLED set through extraEnvVars
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      extraEnvVars:
+        - name: TRIGGER_DEV_ENABLED
+          value: "true"
+    asserts:
+      - failedTemplate:
+          errorPattern: "TRIGGER_DEV_ENABLED set"
+
+  - it: lets the last extraEnvVars entry turn off TRIGGER_DEV_ENABLED from app.env
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      app.env.TRIGGER_DEV_ENABLED: "true"
+      extraEnvVars:
+        - name: TRIGGER_DEV_ENABLED
+          value: "true"
+        - name: TRIGGER_DEV_ENABLED
+          value: "false"
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: does not guess at a TRIGGER_DEV_ENABLED it cannot read from a secret reference
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      app.envDefaults.TRIGGER_DEV_ENABLED: "true"
+      extraEnvVars:
+        - name: TRIGGER_DEV_ENABLED
+          valueFrom:
+            secretKeyRef:
+              name: trigger
+              key: enabled
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: lets app.env turn off a TRIGGER_DEV_ENABLED default
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      app.envDefaults.TRIGGER_DEV_ENABLED: "true"
+      app.env.TRIGGER_DEV_ENABLED: "false"
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: warns, without refusing to render, when cron jobs are off, since idle session sandbox pods would never be cleaned up
+    template: NOTES.txt
+    set:
+      <<: *enabled
+      cronjobs.enabled: false
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: the cleanup-session-sandboxes cron job is off"
+
+  - it: warns when the session sandbox cleanup job alone is off
+    template: NOTES.txt
+    set:
+      <<: *enabled
+      cronjobs.jobs.cleanupSessionSandboxes.enabled: false
+    asserts:
+      - matchRegexRaw:
+          pattern: "cronjobs.jobs.cleanupSessionSandboxes.enabled"
+
+  - it: renders the sandbox objects with the cleanup job off
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      cronjobs.jobs.cleanupSessionSandboxes.enabled: false
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: does not warn about session cleanup when the job runs
+    template: NOTES.txt
+    set:
+      <<: *enabled
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "cleanup-session-sandboxes"
 
   - it: pre-pulls the pinned function image on sandbox nodes under the sandbox runtime
     template: daemonset-sandbox-prepull.yaml

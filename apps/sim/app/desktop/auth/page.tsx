@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { auth } from '@/lib/auth'
+import { auth, enforceTwoFactorRequirement } from '@/lib/auth'
 import { isSsoEnabled } from '@/lib/core/config/env-flags'
 import { getOAuthProviderStatus } from '@/app/(auth)/components/oauth-provider-checker'
 import { AuthorizeHandoff } from '@/app/desktop/auth/authorize-handoff'
@@ -57,7 +57,9 @@ export default async function DesktopAuthPage({ searchParams }: DesktopAuthPageP
   // sends the user to re-login instead of rendering a confirm screen whose
   // token mint is doomed to fail.
   const hdrs = await headers()
-  const session = await auth.api.getSession({ headers: hdrs, query: { disableCookieCache: true } })
+  const session = await enforceTwoFactorRequirement(
+    await auth.api.getSession({ headers: hdrs, query: { disableCookieCache: true } })
+  )
   if (!session?.user) {
     const callbackUrl = buildDesktopAuthPath(state, port)
     // The app passes along the sign-in method the user already picked there,

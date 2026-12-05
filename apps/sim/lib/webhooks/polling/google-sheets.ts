@@ -13,6 +13,9 @@ import {
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
+  PollFetchError,
+  readPollRetryAfterMs,
+  recordPollSourceFailure,
   resolveOAuthCredential,
   skipUncountedPollFailure,
   throwIfAdmissionRefused,
@@ -59,6 +62,7 @@ export const googleSheetsPollingHandler: PollingProviderHandler = {
   async pollWebhook(ctx: PollWebhookContext): Promise<PollOutcome> {
     const { webhookData, workflowData, requestId, logger } = ctx
     const webhookId = webhookData.id
+    const pollStartedAt = Date.now()
 
     try {
       const accessToken = await resolveOAuthCredential(webhookData, 'google-sheets', requestId)
@@ -229,8 +233,13 @@ export const googleSheetsPollingHandler: PollingProviderHandler = {
     } catch (error) {
       const skipped = skipUncountedPollFailure(error, logger, webhookId)
       if (skipped) return skipped
-      logger.error(`Error processing Google Sheets webhook ${webhookId}:`, error)
-      await markWebhookFailed(webhookId, logger)
+      await recordPollSourceFailure(
+        webhookData,
+        pollStartedAt,
+        error,
+        `Error processing Google Sheets webhook ${webhookId}:`,
+        logger
+      )
       return 'failure'
     }
   },
@@ -304,8 +313,10 @@ async function fetchSheetState(
     const status = response.status
     const errorData = await response.json().catch(() => ({}))
     if (status === 403 || status === 429) {
-      throw new Error(
-        `Sheets API rate limit (${status}) — skipping to retry next poll cycle: ${JSON.stringify(errorData)}`
+      throw new PollFetchError(
+        `Sheets API error ${status}: ${JSON.stringify(errorData)}`,
+        status,
+        readPollRetryAfterMs(response.headers.get('retry-after'), '')
       )
     }
     throw new Error(
@@ -356,8 +367,10 @@ async function fetchRowRange(
     const status = response.status
     const errorData = await response.json().catch(() => ({}))
     if (status === 403 || status === 429) {
-      throw new Error(
-        `Sheets API rate limit (${status}) — skipping to retry next poll cycle: ${JSON.stringify(errorData)}`
+      throw new PollFetchError(
+        `Sheets API error ${status}: ${JSON.stringify(errorData)}`,
+        status,
+        readPollRetryAfterMs(response.headers.get('retry-after'), '')
       )
     }
     throw new Error(

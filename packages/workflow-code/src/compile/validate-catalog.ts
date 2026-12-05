@@ -7,7 +7,7 @@ import {
 } from '../catalog/conditions'
 import type { CatalogField, FieldIndex } from '../catalog/surface'
 import type { CatalogSubBlock } from '../catalog/types'
-import { isPlainRecord, type SubBlockId, type Value } from '../model'
+import { isPlainRecord, isResource, type SubBlockId, type Value } from '../model'
 import { getOwn } from '../records'
 
 /** The field a written param name targets: its written name or, when aliased, its own name. */
@@ -123,6 +123,11 @@ function isRequired(sub: CatalogSubBlock, values: ReadonlyMap<string, Value>): b
   return evaluateClause(sub.required, paramLookup(values)) === true
 }
 
+/** One file of an upload value: a workspace file (`file('docs/a.pdf')`) or a stored file object. */
+function isUploadedFile(value: Value): boolean {
+  return isResource(value, 'file') || isPlainRecord(value)
+}
+
 /**
  * Whether a literal value has the JSON type its field expects (`valueKind`; a free-text input
  * also takes a number). Never coerced: a mismatch is `W_VALUE_KIND` and the exact value is kept.
@@ -148,7 +153,7 @@ export function valueKindMatches(
     case 'resource':
       return typeof value === 'object' && value !== null && '$sim' in value
     case 'upload':
-      return Array.isArray(value) ? value.every(isPlainRecord) : isPlainRecord(value)
+      return Array.isArray(value) ? value.every(isUploadedFile) : isUploadedFile(value)
     case 'json':
     case 'branches':
     case 'tools':

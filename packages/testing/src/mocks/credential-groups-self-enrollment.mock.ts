@@ -8,7 +8,8 @@ import { vi } from 'vitest'
  * import { credentialGroupsSelfEnrollmentMockFns } from '@sim/testing/mocks/credential-groups-self-enrollment.mock'
  *
  * credentialGroupsSelfEnrollmentMockFns.mockCreateViewerCredentialGroupEnrollment.mockResolvedValue({
- *   invitationLink: 'https://example.test/enroll', enrollment: { id: 'enrollment-1', email: 'a@b.test' },
+ *   invitationLink: 'https://example.test/enroll/token-1', invitationToken: 'token-1',
+ *   enrollment: { id: 'enrollment-1', email: 'a@b.test' },
  * })
  * ```
  */

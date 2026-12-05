@@ -11,6 +11,7 @@ on:
       # The image inventory is generated from the chart and checked here, so a
       # change to its generator has to run this workflow too.
       - 'scripts/generate-image-manifest.ts'
+      - 'scripts/write-chart-sandbox-images.ts'
       - 'package.json'
   pull_request:
     branches: [main, staging, dev]
@@ -22,6 +23,7 @@ on:
       # The image inventory is generated from the chart and checked here, so a
       # change to its generator has to run this workflow too.
       - 'scripts/generate-image-manifest.ts'
+      - 'scripts/write-chart-sandbox-images.ts'
       - 'package.json'
 
 # Pull requests cancel a superseded run; pushes never do, so a newer push cannot cut off a chart
@@ -165,7 +167,7 @@ jobs:
     name: install
     needs: chart
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 25
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -192,6 +194,43 @@ jobs:
       - name: Run helm test
         run: helm test sim --namespace sim --timeout 5m
 
+      # Kubernetes refuses any change to a StatefulSet's volumeClaimTemplates, so
+      # a label that moves with the chart version there breaks every upgrade of
+      # the bundled Postgres while fresh installs keep passing. Install the newest
+      # published chart in its own namespace, then upgrade it to this checkout
+      # with the same values, so ci/default-values.yaml and ci/kind-overlay.yaml
+      # must stay valid for the previous published chart too.
+      - name: Upgrade from the published chart
+        run: |
+          set -euo pipefail
+          chart=oci://ghcr.io/simstudioai/charts/sim
+          # The newest published version strictly below this checkout's, so a rerun after this
+          # version is published still tests an upgrade rather than same to same. Helm cannot list
+          # OCI tags, so read them from the registry API with an anonymous pull token.
+          current=$(awk '/^version:/ {print $2}' helm/sim/Chart.yaml)
+          token=$(curl -fsS "https://ghcr.io/token?scope=repository:simstudioai/charts/sim:pull" | jq -r .token)
+          previous=$(curl -fsS -H "Authorization: Bearer ${token}" \
+              "https://ghcr.io/v2/simstudioai/charts/sim/tags/list?n=1000" \
+            | jq -r '.tags[]' \
+            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+            | { cat; echo "$current"; } | sort -uV \
+            | awk -v current="$current" '$0 == current {print prev; exit} {prev = $0}')
+          if [ -z "$previous" ]; then
+            echo "::error::No published chart version below ${current} to upgrade from."
+            exit 1
+          fi
+          echo "Installing published chart ${previous}, then upgrading to this checkout (${current})"
+          helm install sim-upgrade "$chart" --version "$previous" \
+            --namespace sim-upgrade --create-namespace \
+            --values helm/sim/ci/default-values.yaml \
+            --values helm/sim/ci/kind-overlay.yaml \
+            --wait --timeout 10m
+          helm upgrade sim-upgrade helm/sim \
+            --namespace sim-upgrade \
+            --values helm/sim/ci/default-values.yaml \
+            --values helm/sim/ci/kind-overlay.yaml \
+            --wait --timeout 10m
+
       # After the test, so it also explains a failed probe, not only a failed
       # install. A failed test pod is kept (the hook deletes it only on success),
       # so its log says which URL refused.
@@ -205,6 +244,8 @@ jobs:
           kubectl -n sim logs deploy/sim-app --tail=80 || true
           kubectl -n sim logs deploy/sim-realtime --tail=80 || true
           kubectl -n sim logs sim-test-connection || true
+          kubectl -n sim-upgrade get pods -o wide || true
+          kubectl -n sim-upgrade get events --sort-by=.lastTimestamp | tail -20 || true
 
   # Resolved once and shared, so the two publish paths cannot package the same
   # immutable chart version with different appVersions -- they run in parallel,
@@ -296,11 +337,21 @@ jobs:
 
       # Derives appVersion rather than checking it, so the published chart cannot
       # be pinned to an older Sim than the release it ships with. The committed
-      # value is kept current too, but nothing depends on a human remembering.
+      # value is not kept current; only this step sets the one that ships.
       - name: Sync chart appVersion to the release
         env:
           APP_VERSION: ${{ needs.release-version.outputs.version }}
         run: bun run scripts/sync-chart-appversion.ts --version "${APP_VERSION}"
+
+      # The published chart pre-pulls the Function sandbox image its appVersion runs,
+      # read from the release tag; the file is gitignored, so only published charts
+      # carry it. --verify renders the chart and checks the DaemonSet holds that image.
+      - name: Bundle the release's sandbox Function image
+        env:
+          APP_VERSION: ${{ needs.release-version.outputs.version }}
+        # The script fetches the tag itself, and reads HEAD when this is the release commit
+        # whose tag the release job has not cut yet.
+        run: bun run scripts/write-chart-sandbox-images.ts --version "${APP_VERSION}" --verify
 
       - name: Package chart
         id: package
@@ -491,12 +542,25 @@ jobs:
 
       # Derives appVersion rather than checking it, so the published chart cannot
       # be pinned to an older Sim than the release it ships with. The committed
-      # value is kept current too, but nothing depends on a human remembering.
+      # value is not kept current; only this step sets the one that ships.
       - name: Sync chart appVersion to the release
         if: steps.pages.outputs.exists == 'true'
         env:
           APP_VERSION: ${{ needs.release-version.outputs.version }}
         run: bun run scripts/sync-chart-appversion.ts --version "${APP_VERSION}"
+
+      - name: Set up Helm
+        if: steps.pages.outputs.exists == 'true'
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.16.4
+
+      # Same bundled sandbox image as the OCI publish, so both repos ship the same chart.
+      - name: Bundle the release's sandbox Function image
+        if: steps.pages.outputs.exists == 'true'
+        env:
+          APP_VERSION: ${{ needs.release-version.outputs.version }}
+        run: bun run scripts/write-chart-sandbox-images.ts --version "${APP_VERSION}" --verify
 
       - name: Configure Git
         if: steps.pages.outputs.exists == 'true'

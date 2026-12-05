@@ -1122,7 +1122,7 @@
     "TS2739": 1
   },
   "apps/sim/lib/credential-groups/oauth.test.ts": {
-    "TS2345": 9
+    "TS2345": 8
   },
   "apps/sim/lib/credential-groups/organization-account-options.test.ts": {
     "TS18048": 1

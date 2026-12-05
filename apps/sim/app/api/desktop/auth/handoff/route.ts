@@ -2,7 +2,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { headers } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
+import { auth, enforceTwoFactorRequirement } from '@/lib/auth'
 import { getBetterAuthClientErrorStatus } from '@/lib/auth/better-auth-error'
 import { createDesktopHandoffToken } from '@/lib/auth/desktop-handoff'
 import { enforceIpRateLimit } from '@/lib/core/rate-limiter'
@@ -32,16 +32,21 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
   // Force a database-backed read. A cookie-cached session can outlive its row
   // after a sign-out or revoke, and minting against one would hand the desktop
   // a token that can never be redeemed.
-  const session = await auth.api.getSession({
-    headers: hdrs,
-    query: { disableCookieCache: true },
-  })
+  const session = await enforceTwoFactorRequirement(
+    await auth.api.getSession({
+      headers: hdrs,
+      query: { disableCookieCache: true },
+    })
+  )
   if (!session?.user) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
   }
 
   try {
-    const token = await createDesktopHandoffToken(session.user.id)
+    const token = await createDesktopHandoffToken({
+      userId: session.user.id,
+      createdAt: new Date(session.session.createdAt),
+    })
     return NextResponse.json({ token })
   } catch (error) {
     /**

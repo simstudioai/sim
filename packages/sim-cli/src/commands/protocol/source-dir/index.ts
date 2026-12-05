@@ -27,6 +27,7 @@ export {
   FILE_CONCURRENCY,
   isMissing,
   listSourceFiles,
+  normalizeSourceText,
   readPreviousLock,
   readSourceJson,
   readSourceText,

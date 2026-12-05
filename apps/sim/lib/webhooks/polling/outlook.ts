@@ -12,9 +12,13 @@ import {
   type PollWebhookContext,
 } from '@/lib/webhooks/polling/types'
 import {
+  holdsCursorPastCompletedItems,
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
+  PollFetchError,
+  readPollRetryAfterMs,
+  recordPollSourceFailure,
   resolveOAuthCredential,
   skipUncountedPollFailure,
   throwIfAdmissionRefused,
@@ -145,6 +149,7 @@ export const outlookPollingHandler: PollingProviderHandler = {
   async pollWebhook(ctx: PollWebhookContext): Promise<PollOutcome> {
     const { webhookData, workflowData, requestId, logger } = ctx
     const webhookId = webhookData.id
+    const pollStartedAt = Date.now()
 
     try {
       logger.info(`Processing Outlook webhook: ${webhookId}`)
@@ -198,8 +203,13 @@ export const outlookPollingHandler: PollingProviderHandler = {
     } catch (error) {
       const skipped = skipUncountedPollFailure(error, logger, webhookId)
       if (skipped) return skipped
-      logger.error(`Error processing Outlook webhook ${webhookId}:`, error)
-      await markWebhookFailed(webhookId, logger)
+      await recordPollSourceFailure(
+        webhookData,
+        pollStartedAt,
+        error,
+        `Error processing Outlook webhook ${webhookId}:`,
+        logger
+      )
       return 'failure'
     }
   },
@@ -253,8 +263,10 @@ async function fetchNewOutlookEmails(
           statusText: response.statusText,
           error: errorData,
         })
-        throw new Error(
-          `Microsoft Graph API error: ${response.status} ${response.statusText} - ${JSON.stringify(errorData)}`
+        throw new PollFetchError(
+          `Microsoft Graph API error: ${response.status} ${response.statusText} - ${JSON.stringify(errorData)}`,
+          response.status,
+          readPollRetryAfterMs(response.headers.get('retry-after'), '')
         )
       }
 
@@ -516,9 +528,7 @@ async function processOutlookEmails(
       logger.info(`Successfully processed email ${email.id} for webhook ${webhookData.id}`)
       processedCount++
     } catch (error) {
-      // An outage leaves the cursor where it is even after earlier emails succeeded; those
-      // emails already saved their duplicate checks, so the next poll skips them.
-      if (isUnavailableFailure(error)) throw error
+      if (holdsCursorPastCompletedItems(error)) throw error
       if (isUncountedPollFailure(error) && processedCount === 0) throw error
       logger.error(`Error processing email ${email.id}:`, error)
       failedCount++

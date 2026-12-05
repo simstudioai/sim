@@ -17,13 +17,14 @@ import {
   type CapabilitySetupDefinition,
   matchesSetupCondition,
   type SetupCondition,
+  type SetupDeployment,
   type SetupHint,
   type SetupPrompt,
 } from './capability-config'
 import * as p from './prompter'
 
 export interface CapabilitySetupContext {
-  containerized: boolean
+  deployment: SetupDeployment
 }
 
 export interface EnvCapabilitySetupTransition {
@@ -37,6 +38,7 @@ interface ResolvedSetupOption {
   hint?: SetupHint
   kind: 'provider' | 'default' | 'action'
   providerId?: string
+  unavailableOn?: readonly SetupDeployment[]
   env: Readonly<Record<string, string>>
   prompts: readonly SetupPrompt[]
   currentWhen?: SetupCondition
@@ -75,7 +77,7 @@ function resolveHint(
   context: CapabilitySetupContext
 ): string | undefined {
   if (!hint || typeof hint === 'string') return hint
-  return context.containerized ? hint.containerized : hint.development
+  return context.deployment === 'development' ? hint.development : hint.containerized
 }
 
 /** Adds the standard status marker without discarding an option's explanatory hint. */
@@ -144,6 +146,7 @@ export function getCapabilitySetupOptions(
       env: providerSetup.env ?? {},
       prompts: providerSetup.prompts,
       currentWhen: providerSetup.currentWhen,
+      unavailableOn: providerSetup.unavailableOn,
     }
   })
 
@@ -176,6 +179,21 @@ export function getCapabilitySetupOptions(
     if (!option) throw new Error(`Setup ${definition.id} option order references ${String(id)}`)
     return option
   })
+}
+
+/**
+ * The options to offer for `context`: every option except a provider the
+ * deployment cannot run, which stays listed only while it is the current
+ * configuration so the operator can still see and replace it.
+ */
+function getAvailableCapabilitySetupOptions(
+  setup: CapabilitySetupDefinition,
+  context: CapabilitySetupContext,
+  currentOptionId: string | undefined
+): readonly ResolvedSetupOption[] {
+  return getCapabilitySetupOptions(setup).filter(
+    (option) => option.id === currentOptionId || !option.unavailableOn?.includes(context.deployment)
+  )
 }
 
 /** Resolves the setup option representing the effective current configuration, if one exists. */
@@ -482,8 +500,8 @@ export async function promptCapabilitySetup(
   currentValues: ReadonlyMap<string, string>,
   context: CapabilitySetupContext
 ): Promise<EnvCapabilitySetupTransition> {
-  const options = getCapabilitySetupOptions(setup)
   const currentOptionId = resolveCurrentCapabilitySetupOptionId(setup, currentValues)
+  const options = getAvailableCapabilitySetupOptions(setup, context, currentOptionId)
   const selectedOptionId = await p.select({
     message: setup.message,
     options: options.map((option) => ({
@@ -510,11 +528,11 @@ export async function promptOptionalCapabilitySetup(
   context: CapabilitySetupContext,
   skipHint: string
 ): Promise<EnvCapabilitySetupTransition | null> {
-  const options = getCapabilitySetupOptions(setup)
+  const currentOptionId = resolveCurrentCapabilitySetupOptionId(setup, currentValues)
+  const options = getAvailableCapabilitySetupOptions(setup, context, currentOptionId)
   if (options.some((option) => option.id === SKIP_OPTION_ID)) {
     throw new Error(`Capability ${setup.definition.id} uses reserved option ${SKIP_OPTION_ID}`)
   }
-  const currentOptionId = resolveCurrentCapabilitySetupOptionId(setup, currentValues)
   const selectedOptionId = await p.select({
     message: setup.message,
     options: [

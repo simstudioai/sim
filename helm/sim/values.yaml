@@ -29,6 +29,12 @@ app:
   # Number of replicas
   replicaCount: 1
 
+  # More than one replica (or autoscaling) needs object storage (STORAGE_PROVIDER) or a shared
+  # volume at /app/apps/sim/uploads, or the render fails. allowLocalWithReplicas=true accepts
+  # per-pod uploads that are lost on restart.
+  storage:
+    allowLocalWithReplicas: false
+
   # Resource limits and requests
   resources:
     limits:
@@ -69,10 +75,9 @@ app:
 
   # Environment variables
   env:
-    # Application URLs — set NEXT_PUBLIC_APP_URL / BETTER_AUTH_URL to your public origin
-    # (e.g. https://sim.example.com). Defaults to http://localhost:3000 via app.envDefaults
-    # for local installs; override here (or via --set) for production. Set values here go
-    # into the chart-managed Secret and take precedence over envDefaults at runtime.
+    # Public origin, e.g. https://sim.example.com (defaults to http://localhost:3000 via
+    # envDefaults). BETTER_AUTH_URL follows NEXT_PUBLIC_APP_URL when empty, except in
+    # app.secrets.existingSecret mode, where your Secret must hold it.
     NEXT_PUBLIC_APP_URL: ""
     BETTER_AUTH_URL: ""
     INTERNAL_API_BASE_URL: ""  # Optional server-side internal base URL for /api self-calls (include http:// or https://); falls back to NEXT_PUBLIC_APP_URL when empty
@@ -285,6 +290,7 @@ app:
 
     # Optional file storage override. One of: local, s3, azure, gcs.
     # Empty preserves legacy Azure → S3 → GCS → local precedence.
+    # Without an object store, more than one app replica fails to render (see app.storage).
     STORAGE_PROVIDER: ""
 
     # AWS S3 Cloud Storage Configuration (optional - for file storage)
@@ -337,9 +343,9 @@ app:
   # does NOT remove it: every key under `app.env` ships as a "" placeholder, so the templates
   # must read "" as "unspecified". See "Removing an inherited env key" in README.md.
   envDefaults:
-    # Application URLs (override in app.env or app.envDefaults for production)
+    # Application URL (override in app.env for production). BETTER_AUTH_URL is derived from it;
+    # see app.env.
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    BETTER_AUTH_URL: "http://localhost:3000"
 
     # Node environment
     NODE_ENV: "production"
@@ -498,7 +504,8 @@ realtime:
   # Environment variables — Secret-bound. See `envDefaults` below for chart-shipped defaults.
   env:
     # Application URLs — must mirror the public origin used by the main app.
-    # Defaults to http://localhost:3000 via envDefaults; override here for production.
+    # NEXT_PUBLIC_APP_URL defaults to http://localhost:3000 via envDefaults (override here or in
+    # app.env for production); BETTER_AUTH_URL follows NEXT_PUBLIC_APP_URL when left empty.
     NEXT_PUBLIC_APP_URL: ""
     BETTER_AUTH_URL: ""
 
@@ -517,7 +524,6 @@ realtime:
   # User-set values in `realtime.env` above take precedence.
   envDefaults:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    BETTER_AUTH_URL: "http://localhost:3000"
     ALLOWED_ORIGINS: "http://localhost:3000"
     NODE_ENV: "production"
 
@@ -1034,11 +1040,14 @@ ingress:
       - path: /
         pathType: Prefix
 
-  # Realtime service (use /socket.io when sharing host with app)
+  # Realtime. An empty host serves it on ingress.app.host under /socket.io (a "/" path there fails
+  # the render). With a separate host the chart sets NEXT_PUBLIC_SOCKET_URL=http(s)://<host> unless
+  # you set it; set it yourself in existingSecret mode, or when TLS terminates before the ingress and
+  # NEXT_PUBLIC_APP_URL comes only from External Secrets.
   realtime:
-    host: sim-ws.local
+    host: ""
     paths:
-      - path: /
+      - path: /socket.io
         pathType: Prefix
 
   # Copilot service (optional, use /copilot when sharing host)
@@ -1212,9 +1221,9 @@ sandbox:
     # runtimeClass.preset for your platform; everything else has a safe default.
     # Enabling sets SANDBOX_PROVIDER=kubernetes on the app, so do not also set it
     # in app.env.
-    # The app creates and reaches the pods itself, so leave TRIGGER_DEV_ENABLED
-    # unset: Trigger.dev workers cannot reach them, and Sim reports the provider
-    # misconfigured while it is set.
+    # Leave TRIGGER_DEV_ENABLED unset (Trigger.dev workers cannot reach sandbox
+    # pods; the chart refuses it), and keep cronjobs.jobs.cleanupSessionSandboxes
+    # on: it deletes idle session pods.
     enabled: false
 
     # Namespace that holds sandbox pods. It must differ from the release namespace:
@@ -1303,14 +1312,17 @@ sandbox:
     nodeSelector: {}
     tolerations: []
 
-    # Namespace-wide ceiling on concurrent sandboxes. Past it, new sandboxes fail
-    # with a quota error instead of queueing. Keep pods x resources within it.
+    # Namespace-wide ceiling on concurrent sandboxes; past it, new sandboxes fail
+    # with a quota error. Empty cpu/memory/ephemeralStorage derive
+    # pods x (resources + RuntimeClass overhead); a lower explicit value fails
+    # the render. With a RuntimeClass the chart does not create, add its
+    # overhead.podFixed to these when you set them.
     quota:
       enabled: true
       pods: 20
-      cpu: "20"
-      memory: 40Gi
-      ephemeralStorage: 80Gi
+      cpu: ""
+      memory: ""
+      ephemeralStorage: ""
 
     limitRange:
       enabled: true
@@ -1342,13 +1354,15 @@ sandbox:
       #               node-local address no pod selector matches) and adds only
       #               port 53 on private and cluster addresses.
       #   restricted  port 53 to the kube-system pods labeled k8s-app=kube-dns
-      #               only, so it cannot reach an outside server. Where the
-      #               resolver is node-local (EKS Auto Mode, NodeLocal DNSCache),
-      #               DNS then fails: set this to an ipBlock for the nameserver in
-      #               a sandbox pod's /etc/resolv.conf (169.254.20.10 for
-      #               NodeLocal DNSCache; the Service CIDR's .10 on Auto Mode):
+      #               and to the well-known node-local caches: 169.254.20.10
+      #               (GKE NodeLocal DNSCache, on by default on Autopilot) and
+      #               169.254.10.10 and 169.254.10.11 (AKS LocalDNS). It cannot
+      #               reach an outside server. Where the resolver is elsewhere
+      #               (EKS Auto Mode uses the Service CIDR's .10), DNS fails: set
+      #               this to an ipBlock for the nameserver in a sandbox pod's
+      #               /etc/resolv.conf, which replaces the defaults:
       #   - ipBlock:
-      #       cidr: 169.254.20.10/32
+      #       cidr: 172.20.0.10/32
       dns: []
       # Excluded from the internet profile: RFC 1918, CGNAT, link-local, Azure's
       # WireServer (168.63.129.16), IPv6 unique-local and link-local, and the
@@ -1400,10 +1414,11 @@ sandbox:
         digest: ""
 
     # Keeps the function image on every sandbox node so a sandbox does not pull it
-    # on first use. Needs images.function.tag or digest, so it holds exactly the
-    # image the app runs. It runs in the release namespace, so it pulls with
-    # global.imagePullSecrets, not imagePullSecret. Each node runs one idle pod under the sandbox RuntimeClass,
-    # so it schedules where sandboxes do and pulls the way they do.
+    # on first use. A published chart defaults to the image its appVersion runs;
+    # from a git checkout, or with app.image.tag/digest overridden, set
+    # images.function.tag or digest. Runs in the release namespace (pulls with
+    # global.imagePullSecrets) under the sandbox RuntimeClass, so it schedules and
+    # pulls where sandboxes do.
     prePull:
       enabled: false
       priorityClassName: ""
@@ -1658,6 +1673,17 @@ cronjobs:
       name: cleanup-oauth-tokens
       schedule: "0 * * * *"
       path: "/api/cron/cleanup-oauth-tokens"
+      concurrencyPolicy: Forbid
+      successfulJobsHistoryLimit: 3
+      failedJobsHistoryLimit: 1
+
+    # Deletes the Credential Group connect flow's short-lived rows: the workflow connection
+    # request log past the daily cap's window, and session links a day past expiry.
+    cleanupCredentialGroupLinks:
+      enabled: true
+      name: cleanup-credential-group-links
+      schedule: "20 * * * *"
+      path: "/api/cron/cleanup-credential-group-links"
       concurrencyPolicy: Forbid
       successfulJobsHistoryLimit: 3
       failedJobsHistoryLimit: 1

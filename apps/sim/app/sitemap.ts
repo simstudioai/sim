@@ -12,14 +12,6 @@ import {
   getLatestVerifiedDate,
   SIM_LATEST_VERIFIED,
 } from '@/app/(landing)/comparisons/utils'
-import { getComparisonUpdatedAt, MODEL_COMPARISONS } from '@/app/(landing)/models/comparisons'
-import { CONTEXT_WINDOW_MODELS } from '@/app/(landing)/models/context-windows'
-import { MODEL_TOOLS } from '@/app/(landing)/models/tools'
-import {
-  ALL_CATALOG_MODELS,
-  getLatestModelUpdate,
-  MODEL_PROVIDERS_WITH_MODELS,
-} from '@/app/(landing)/models/utils'
 
 /** One sitemap entry per author, timestamped by their most recently updated post. */
 function buildAuthorPages(posts: ContentMeta[], basePath: string): MetadataRoute.Sitemap {
@@ -42,7 +34,7 @@ function buildAuthorPages(posts: ContentMeta[], basePath: string): MetadataRoute
 /**
  * Generate the public sitemap by composing static landing pages with the
  * dynamic catalogs (blog posts, library posts, published customer stories,
- * authors, integrations, model providers, individual models, and curated model comparisons).
+ * authors, and integrations). Model pages live in the docs, which publish their own sitemap.
  * Per-integration entries are emitted
  * under `/integrations/{slug}` to match the landing route at
  * `app/(landing)/integrations/[slug]`; slugs are guaranteed unique
@@ -59,8 +51,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const latestPostDateValue = latestModified(posts)
   const latestLibraryPostDate = latestModified(libraryPosts)
-
-  const latestModelDate = getLatestModelUpdate(ALL_CATALOG_MODELS)
 
   const integrationsUpdatedAt = new Date(`${INTEGRATIONS_UPDATED_AT}T00:00:00Z`)
 
@@ -148,18 +138,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: integrationsUpdatedAt,
     },
     {
-      url: `${baseUrl}/models`,
-      lastModified: latestModelDate,
-    },
-    ...Object.values(MODEL_TOOLS).map((tool) => ({
-      url: `${baseUrl}${tool.href}`,
-      lastModified: latestModelDate,
-    })),
-    {
-      url: `${baseUrl}/models/context-windows`,
-      lastModified: getLatestModelUpdate(CONTEXT_WINDOW_MODELS),
-    },
-    {
       url: `${baseUrl}/terms`,
       lastModified: new Date('2024-10-14'),
     },
@@ -204,30 +182,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: new Date(`${integration.updatedAt}T00:00:00Z`),
   }))
 
-  // Reseller pages (Bedrock, Vertex, Azure, ...) list reseller-specific prices and model IDs, so
-  // they are indexed alongside the first-party pages rather than folded into them.
-  const providerPages: MetadataRoute.Sitemap = MODEL_PROVIDERS_WITH_MODELS.flatMap((provider) => {
-    if (provider.models.length === 0) return []
-    return [
-      {
-        url: `${baseUrl}${provider.href}`,
-        lastModified: getLatestModelUpdate(provider.models),
-      },
-    ]
-  })
-
-  const modelEntries: MetadataRoute.Sitemap = MODEL_PROVIDERS_WITH_MODELS.flatMap(
-    (provider) => provider.models
-  ).map((model) => ({
-    url: `${baseUrl}${model.href}`,
-    lastModified: new Date(model.pricing.updatedAt),
-  }))
-
-  const modelComparisonPages: MetadataRoute.Sitemap = MODEL_COMPARISONS.map((comparison) => ({
-    url: `${baseUrl}${comparison.href}`,
-    lastModified: getComparisonUpdatedAt(comparison),
-  }))
-
   // Matches the max(Sim, competitor) verified-date logic each detail page's own
   // JSON-LD `dateModified` uses, so the sitemap timestamp never lags behind it.
   const competitorLastModified = (competitor: (typeof ALL_COMPETITORS)[number]) =>
@@ -258,9 +212,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...libraryAuthorPages,
     ...customerPages,
     ...integrationPages,
-    ...providerPages,
-    ...modelEntries,
-    ...modelComparisonPages,
     ...comparisonPages,
   ]
 

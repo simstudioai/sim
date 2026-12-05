@@ -249,7 +249,7 @@ A production record should also capture the supported runtime, migration notes, 
 
 [LangGraph is the better fit](https://docs.langchain.com/oss/python/langgraph/overview) when a Python team needs custom graph state and runtime behavior. [OpenAI Agents SDK is a strong fit](https://openai.github.io/openai-agents-python/) when a lightweight code-first SDK is enough. [CrewAI is clearer](https://docs.crewai.com/en/introduction) for role-based agent teams. [Microsoft Agent Framework is the current Microsoft choice](https://learn.microsoft.com/en-us/agent-framework/overview/). [n8n is strongest](https://docs.n8n.io/) when the central problem is SaaS automation and integration breadth rather than agent-native orchestration.
 
-## 1. Sim
+## Sim
 
 ### What is Sim best for?
 
@@ -295,7 +295,7 @@ According to the [Sim cost documentation](https://docs.sim.ai/platform/costs), o
 
 **Sim hosted usage is credit-metered, while BYOK avoids Sim's model usage charge because the model provider bills the customer directly.** The self-hosting documentation covers Ollama, vLLM, LM Studio, and LiteLLM connections, which do not require Enterprise.
 
-## 2. LangGraph
+## LangGraph
 
 ### What is LangGraph best for?
 
@@ -338,7 +338,7 @@ The open-source LangGraph framework uses the [MIT License](https://github.com/la
 
 As of December 2026, [LangSmith Plus includes one free small serverless deployment](https://www.langchain.com/pricing), and additional deployment usage is metered. The [LangSmith deployment documentation](https://docs.langchain.com/langsmith/deployment) states that managed cloud deployment requires Plus or above. The MIT-licensed LangGraph framework itself carries no license fee.
 
-## 3. OpenAI Agents SDK
+## OpenAI Agents SDK
 
 ### What is OpenAI Agents SDK best for?
 
@@ -374,7 +374,7 @@ The official project [supports Python](https://openai.github.io/openai-agents-py
 
 **As of December 2026, the [OpenAI Agents SDK](https://github.com/openai/openai-agents-python) is distributed under the MIT License without a separate framework fee.** Model API usage and infrastructure costs are separate from the SDK. Teams should price the model providers, hosting, storage, tracing retention, and other services used by their implementation rather than treating the SDK itself as a hosted plan.
 
-## 4. CrewAI
+## CrewAI
 
 ### What is CrewAI best for?
 
@@ -415,7 +415,7 @@ CrewAI's open-source framework uses the [MIT License](https://github.com/crewAII
 
 As of December 2026, [CrewAI does not publish a self-service mid-tier](https://crewai.com/pricing) on its official pricing page. The open-source MIT-licensed framework has no software license fee, while model usage, infrastructure, and any commercial platform agreement remain separate costs.
 
-## 5. Microsoft Agent Framework
+## Microsoft Agent Framework
 
 ### What is Microsoft Agent Framework best for?
 
@@ -451,7 +451,7 @@ The framework [supports Python, .NET, and Go development](https://learn.microsof
 
 **As of December 2026, [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) is distributed under the MIT License without a separate framework fee.** Model providers, Microsoft cloud services, infrastructure, and other dependencies are billed separately according to the services selected by the implementation. Teams should not treat the absence of a framework license fee as the absence of production operating costs.
 
-## 6. AutoGen
+## AutoGen
 
 ### What is AutoGen best for?
 
@@ -487,7 +487,7 @@ That status changes AutoGen's production fit. A team with a working AutoGen appl
 
 **As of December 2026, AutoGen's Python framework packages use the [MIT License](https://github.com/microsoft/autogen/blob/HEAD/LICENSE-CODE) without a separate framework fee.** The `autogen-agentchat` and `autogen-ext` package manifests for version 0.7.5 identify that code license directly. Model usage, deployment infrastructure, storage, and observability services remain separate operating costs.
 
-## 7. n8n
+## n8n
 
 ### What is n8n best for?
 

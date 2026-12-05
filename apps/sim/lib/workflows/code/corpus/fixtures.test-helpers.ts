@@ -34,7 +34,8 @@ import {
   generateRegistryCorpus,
 } from '@/lib/workflows/code/corpus'
 import { workflowStateArbitrary } from '@/lib/workflows/code/corpus/proof'
-import { CORPUS_SKILL } from '@/lib/workflows/code/corpus/values'
+import { CORPUS_SKILL, CORPUS_WORKSPACE_UPLOAD } from '@/lib/workflows/code/corpus/values'
+import { resourceKeyResolver } from '@/lib/workflows/code/resource-resolver'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 interface FixtureState {
@@ -116,17 +117,20 @@ function inCorpusWorkspace(value: string): boolean {
 }
 
 /**
- * The workspace the round-trip harness resolves resources in: every resource the corpus stores
- * (`corpus-*`: credentials, tables, knowledge bases, workflows, skills…) under a key equal to its
- * id, so selector fields print as `credential('…')`, `table('…')` and the like and write back
- * through the resolver. A deleted resource (`*-deleted`) and any id from outside the corpus stay
- * unresolved, as they would in a workspace that lacks them.
+ * The workspace the round-trip harness resolves resources in, through the server's own
+ * `resourceKeyResolver`: every resource the corpus stores (`corpus-*`: credentials, tables,
+ * knowledge bases, workflows, skills…) under a key equal to its id, so selector fields print as
+ * `credential('…')`, `table('…')` and the like and write back through the resolver, and the one
+ * workspace file corpus uploads pick ({@link CORPUS_WORKSPACE_UPLOAD}), named by its path. A deleted
+ * resource (`*-deleted`) and any id from outside the corpus stay unresolved, as they would in a
+ * workspace that lacks them.
  */
-export const CORPUS_RESOURCES: ResourceKeyResolver = {
-  toKey: (_kind, id) => (inCorpusWorkspace(id) ? id : null),
-  toId: (_kind, key) => (inCorpusWorkspace(key) ? key : null),
-  nameOf: (kind, id) => (kind === 'skill' && id === CORPUS_SKILL.id ? CORPUS_SKILL.name : null),
-}
+export const CORPUS_RESOURCES: ResourceKeyResolver = resourceKeyResolver({
+  keyOf: (_kind, id) => (inCorpusWorkspace(id) ? id : null),
+  idOf: (_kind, key) => (inCorpusWorkspace(key) ? key : null),
+  skillName: (id) => (id === CORPUS_SKILL.id ? CORPUS_SKILL.name : null),
+  files: [CORPUS_WORKSPACE_UPLOAD],
+})
 
 export interface ProofSubject {
   id: string
@@ -217,8 +221,7 @@ export function caseSubject(corpusCase: CorpusCase): ProofSubject {
  * states from `ROUNDTRIP_CORPUS_EXTRA_DIR`, and fast-check workflows, each in the shape the
  * normalized tables store.
  */
-export function corpusSubjects(): ProofSubject[] {
-  const generated = generateRegistryCorpus()
+export function corpusSubjects(generated = generateRegistryCorpus()): ProofSubject[] {
   const extraDir = process.env.ROUNDTRIP_CORPUS_EXTRA_DIR
   const corpus: ProofSubject[] = (
     process.env.ROUNDTRIP_CORPUS_FULL === '1'

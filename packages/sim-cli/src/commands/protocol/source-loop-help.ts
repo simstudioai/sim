@@ -46,8 +46,23 @@ const GET_LINE = `  sim workflows source get <workflow> --dir ./wf && cat ./wf/$
 const WORKFLOW_LOOP =
   'sim workflows source check --dir ./wf && sim workflows source apply --dir ./wf --yes'
 
+/** What an apply prints about the files it rewrote, so an agent need not reread them. */
+const REWROTE = 'listing the lines it changed under rewrote'
+
 const CHAIN_STOPS =
   'A non-zero exit stops the chain at the first failure; fix what it reported and run it again.'
+
+/**
+ * How `sim workflows source --help` starts a new workflow on each surface: a coding agent reads the
+ * starter's guide in the same shell call, as it does after a get; the chat has the primer already.
+ */
+const NEW_WORKFLOW_LINES: Record<PrimerSurface, string> = {
+  cli: `A new workflow: \`sim workflows source create --dir ./new --workspace <workspaceId> && cat
+./new/${SOURCE_AGENTS_FILE}\` writes a starter and its guide; edit and check it, then
+\`create --dir ./new --yes --run '{…}' --deploy\`.`,
+  chat: `A new workflow: \`sim workflows source create --dir ./new --workspace <workspaceId>\` writes a
+starter; edit and check it, then \`create --dir ./new --yes\`.`,
+}
 
 /**
  * The loop lines of `sim workflows source --help` on each surface: a coding agent chains the test
@@ -60,9 +75,9 @@ ${GET_LINE}
   edit every file, then: ${WORKFLOW_LOOP} --run '{…}' --deploy
 ${CHAIN_STOPS} check
 compiles and type-checks (TypeScript installs on first run; --no-types skips it); apply re-checks,
-saves the draft and rewrites the files; --run dry-runs that input on the saved draft (writes
-stubbed, listed under run.sideEffects); --deploy deploys only if that run completed (without it the
-draft stays undeployed).`,
+saves the draft and rewrites the files, ${REWROTE}; --run dry-runs
+that input on the saved draft (writes stubbed, listed under run.sideEffects); --deploy deploys only
+if that run completed (without it the draft stays undeployed).`,
   chat: `The loop, two calls in run_code's shell (<workflow>: its id or exact name):
 ${GET_LINE}
   edit every file, then: ${WORKFLOW_LOOP}
@@ -72,7 +87,7 @@ and once it completes, deploy that draft with sim_cli:
   workflows deploy <workflowId> --expected-draft-fingerprint <fingerprint in ./wf/.sim/base.json>
 ${CHAIN_STOPS} check
 compiles and type-checks (--no-types skips it); apply re-checks, saves the draft and rewrites the
-files.`,
+files, ${REWROTE}.`,
 }
 
 /**
@@ -86,8 +101,7 @@ prints the plan; get --force replaces unapplied edits or another workflow's sour
 A large workflow: chain \`&& sim workflows source find '<Block>' '<Block>' --dir ./wf\` onto the
 get, naming every block the change touches: it prints only those (lines, function file, wiring,
 readers), not the whole workflow.ts.
-A new workflow: \`sim workflows source create --dir ./new --workspace <workspaceId>\` writes a
-starter; edit and check it, then \`create --dir ./new --yes${surface === 'chat' ? '' : " --run '{…}' --deploy"}\`.
+${NEW_WORKFLOW_LINES[surface]}
 ${WORKSPACE_LINE}
 ${RUN_LOGS_LINE}
 ${statusLine('sim workflows source', './wf')}`
@@ -101,14 +115,14 @@ The loop, two shell calls:
   sim workspaces source check --dir ./ws && sim workspaces source apply --dir ./ws --yes --run <key>='{…}'
 ${CHAIN_STOPS} check
 compiles and type-checks (TypeScript installs on first run; --no-types skips it); apply re-checks
-and writes the workspace; --run <key>='{…}' (one per workflow, <key> its workflows/<key>/ folder)
-dry-runs that input on the saved draft: code runs and GET fetches are sent (point them at test
-resources); writes are stubbed and listed under runs[].sideEffects, whose .unchecked lists
-sandboxed code that really ran, network requests included, and .omitted counts entries left
-out. A workflow with several triggers takes one --run '<key>.<trigger>={…}' per trigger (its
-const, block key or id). Use --run when the apply changes a workflow. A workflow deploys on
-apply when deployments/<key>.ts declares it; with --run, deployments/ is applied only after
-every run completed, and only when every draft it publishes was test-run.
+and writes the workspace, ${REWROTE}; --run <key>='{…}' (one per workflow, <key> its
+workflows/<key>/ folder) dry-runs that input on the saved draft: code runs and GET fetches are
+sent (point them at test resources); writes are stubbed and listed under runs[].sideEffects, whose
+.unchecked lists sandboxed code that really ran, network requests included, and .omitted counts
+entries left out. A workflow with several triggers takes one --run '<key>.<trigger>={…}' per
+trigger (its const, block key or id). Use --run when the apply changes a workflow. A workflow
+deploys on apply when deployments/<key>.ts declares it; with --run, deployments/ is applied only
+after every run completed, and only when every draft it publishes was test-run.
 --allow-delete lets an edit remove a resource, column, rows, document, or a workflow's block or
 variable; apply --dry only prints the plan; get --force replaces edits no apply has saved.
 Promote dev to prod: \`sim workspaces source apply --dir ./ws --to <workspaceId> --dry\`, then --yes.

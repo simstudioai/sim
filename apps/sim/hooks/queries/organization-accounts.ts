@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { generateId } from '@sim/utils/id'
 import {
   isServer,
+  keepPreviousData,
   queryOptions,
   useInfiniteQuery,
   useMutation,
@@ -24,6 +25,7 @@ import {
   ensureOrganizationAccountsContract,
   getOrganizationAccountsContract,
   getOrganizationAccountWorkspaceAccessContract,
+  getOrganizationConnectionRequestPolicyContract,
   getOrganizationDatabricksSetupContract,
   getWorkspaceOrganizationAccountsContract,
   type InviteOrganizationAccountPeopleBody,
@@ -38,11 +40,14 @@ import {
   resendOrganizationAccountInvitationContract,
   revokeOrganizationAccountEnrollmentContract,
   type StartOrganizationAccountConnectionBody,
+  searchOrganizationAccountWorkspacesContract,
   startOrganizationAccountConnectionContract,
   type UpdateOrganizationAccountsBody,
   type UpdateOrganizationAccountWorkspaceAccessBody,
+  type UpdateOrganizationConnectionRequestPolicyBody,
   updateOrganizationAccountsContract,
   updateOrganizationAccountWorkspaceAccessContract,
+  updateOrganizationConnectionRequestPolicyContract,
 } from '@/lib/api/contracts/organization-accounts'
 import { connectCredentialGroupInPopup } from '@/lib/credential-groups/oauth-popup'
 import { isDesktopApp } from '@/lib/desktop'
@@ -307,17 +312,36 @@ export function useWorkspaceOrganizationAccounts(workspaceId?: string, enabled =
     },
   })
 }
-export function useOrganizationAccountWorkspaceAccess(
-  organizationId: string,
-  options?: { enabled?: boolean }
-) {
+export function useOrganizationAccountWorkspaceAccess(organizationId: string) {
   return useQuery({
     queryKey: organizationAccountsKeys.access(organizationId),
-    enabled: Boolean(organizationId) && (options?.enabled ?? true),
+    enabled: Boolean(organizationId),
     staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
     queryFn: ({ signal }) =>
       requestJson(getOrganizationAccountWorkspaceAccessContract, {
         params: { id: organizationId },
+        signal,
+      }),
+  })
+}
+/**
+ * Active workspaces without access whose name matches `search`, for the Add workspace picker.
+ * Pass `enabled: false` while the picker is closed so it searches only once opened.
+ */
+export function useOrganizationAccountWorkspaceSearch(
+  organizationId: string,
+  search: string,
+  { enabled }: { enabled: boolean }
+) {
+  return useQuery({
+    queryKey: organizationAccountsKeys.accessWorkspaceSearch(organizationId, search),
+    enabled: Boolean(organizationId) && enabled,
+    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) =>
+      requestJson(searchOrganizationAccountWorkspacesContract, {
+        params: { id: organizationId },
+        query: { search },
         signal,
       }),
   })
@@ -343,6 +367,36 @@ export function useUpdateOrganizationAccountWorkspaceAccess() {
         queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
         invalidateSelectorQueries(queryClient),
       ]),
+  })
+}
+export function useOrganizationConnectionRequestPolicy(organizationId: string) {
+  return useQuery({
+    queryKey: organizationAccountsKeys.connectionRequests(organizationId),
+    enabled: Boolean(organizationId),
+    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
+    queryFn: ({ signal }) =>
+      requestJson(getOrganizationConnectionRequestPolicyContract, {
+        params: { id: organizationId },
+        signal,
+      }),
+  })
+}
+export function useUpdateOrganizationConnectionRequestPolicy() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      organizationId,
+      ...body
+    }: { organizationId: string } & UpdateOrganizationConnectionRequestPolicyBody) =>
+      requestJson(updateOrganizationConnectionRequestPolicyContract, {
+        params: { id: organizationId },
+        body,
+      }),
+    /** Also after a refused save, so a stale-revision conflict picks up the current revision. */
+    onSettled: (_data, _error, { organizationId }) =>
+      queryClient.invalidateQueries({
+        queryKey: organizationAccountsKeys.connectionRequests(organizationId),
+      }),
   })
 }
 export function useOrganizationAccountPeople(

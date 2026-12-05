@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { SIM_SITE_URL } from '@sim/utils/site'
+import { SIM_DOCS_URL, SIM_SITE_URL } from '@sim/utils/site'
 import type { NextConfig } from 'next'
 import { env, isTruthy } from './lib/core/config/env'
 import { isDev } from './lib/core/config/env-flags'
@@ -523,13 +523,42 @@ const nextConfig: NextConfig = {
       permanent: true,
     })
 
-    // claude-sonnet-4-5 was retired by its provider, so its comparison page moved
-    // to the nearest current Sonnet. Preserve the previously indexed URL.
-    redirects.push({
-      source: '/models/compare/gpt-5-vs-claude-sonnet-4-5',
-      destination: '/models/compare/gpt-5-vs-claude-sonnet-4-6',
-      permanent: true,
-    })
+    /**
+     * Model pages moved to the docs at the same paths, generated from the
+     * catalog by `scripts/generate-model-docs.ts`. Pages that changed on the
+     * way get their own rules ahead of the wildcard (first match wins), so
+     * every indexed URL lands on its page in one hop: the interactive pricing
+     * calculator and token counter became reference pages, and
+     * claude-sonnet-4-5's comparison moved to the nearest current Sonnet when
+     * the model was retired.
+     */
+    redirects.push(
+      {
+        source: '/models/pricing-calculator',
+        destination: `${SIM_DOCS_URL}/models/pricing`,
+        permanent: true,
+      },
+      {
+        source: '/models/token-counter',
+        destination: `${SIM_DOCS_URL}/models/tokens`,
+        permanent: true,
+      },
+      {
+        source: '/models/compare/gpt-5-vs-claude-sonnet-4-5',
+        destination: `${SIM_DOCS_URL}/models/compare/gpt-5-vs-claude-sonnet-4-6`,
+        permanent: true,
+      },
+      {
+        source: '/models',
+        destination: `${SIM_DOCS_URL}/models`,
+        permanent: true,
+      },
+      {
+        source: '/models/:path*',
+        destination: `${SIM_DOCS_URL}/models/:path*`,
+        permanent: true,
+      }
+    )
 
     // Legacy integration slug: the incident.io block's display name was fixed
     // from `incidentio` to `incident.io`, which moved its catalog slug.
