@@ -144,7 +144,8 @@ const RETIRED_STYLES: Array<{
     fix: 'draw the line with a border-* utility so it follows --border-width',
   },
 ]
-const STYLED_SOURCE = /^(?:apps\/sim|packages\/emcn)\/.*\.(?:[jt]sx?|css|mdx)$/
+const STYLED_SOURCE =
+  /^(?:apps\/sim|packages\/emcn|packages\/workflow-renderer)\/.*\.(?:[jt]sx?|css|mdx)$/
 
 /** `file:line form → fix` for every retired styling form in one `apps/sim` or emcn source. */
 function findRetiredStyles(file: string, text: string): string[] {

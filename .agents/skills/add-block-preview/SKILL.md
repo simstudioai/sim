@@ -4,24 +4,58 @@ description: Gate a block's visibility — ship an unreleased block as a preview
 argument-hint: <block-type>
 ---
 
-# Add Block Preview
+# Add Block Preview Skill
 
-Block visibility gating hides a block from every discovery surface (toolbar, search, Copilot, agent tool picker, Mothership, Access Control, docs) while **never** gating execution of placed instances. Levers, evaluated in `apps/sim/lib/core/config/block-visibility.ts`: `preview: true` on the `BlockConfig` (hidden everywhere until revealed, fail-closed), a per-block rule in the hosted `block-visibility` AppConfig document (`enabled`, `orgIds`, `userIds`, `adminEnabled`), and the `PREVIEW_BLOCKS` env list for self-hosters and local dev.
+You manage **block visibility gating** in Sim — hiding blocks from every discovery surface (toolbar, cmd+K search, copilot @-mentions, agent tool picker, mothership VFS/metadata/tools, Access Control list, public docs/catalog) while **never** gating execution of already-placed instances.
 
-## Lifecycle
+## The model
 
-1. Author the block and set `preview: true`. Ship no `BlockMeta` and no docs until GA.
-2. Local dev: `PREVIEW_BLOCKS=<block-type>`. Merging ships it live everywhere but visible nowhere.
-3. Hosted preview: add a rule and start a `sim-<env>-fast` AppConfig deployment (no code deploy), e.g. `{ "enabled": false, "adminEnabled": true }` for admins or `{ "enabled": false, "orgIds": [...] }` for a design partner. `{ "enabled": true }` is GA via config; the " (Preview)" suffix disappears within ~30s.
-4. GA cleanup: remove `preview: true` (self-hosters see it on their next upgrade), add `BlockMeta`, regenerate docs, drop the AppConfig entry. For a v2 upgrade, give v1 `hideFromToolbar: true` and `sunset: { status: 'legacy', replacedBy: '<v2-type>' }` in the **same commit**, and move its `BLOCK_DISPLAY_WORKFLOWS` entry (`apps/docs/components/workflow-preview/block-display-workflows.ts`), or `BlockPreview` silently renders nothing.
+Three levers, evaluated in `apps/sim/lib/core/config/block-visibility.ts` and folded into the registry accessors (`apps/sim/blocks/registry.ts`):
 
-**Kill switch** for a shipped block: `{ "<block-type>": { "enabled": false } }` (allowlist clauses carve out exceptions). It stops new placement and discovery only; running workflows keep executing.
+1. **`preview: true`** on the `BlockConfig` (static, in code) — the block is default-hidden EVERYWHERE (hosted, self-hosted, dev, SSR) until revealed. Fail-closed.
+2. **The hosted `block-visibility` AppConfig document** — per-block rule keyed by the existing block type:
 
-## Invariants
+   ```jsonc
+   {
+     "<block-type>": {
+       "enabled": false,        // required. true = GA (visible to everyone)
+       "orgIds": ["org_..."],   // optional allowlist clauses (any match reveals)
+       "userIds": ["user_..."],
+       "adminEnabled": true     // platform admins (user.role === 'admin')
+     }
+   }
+   ```
 
-- **Execution is never gated.** The executor, serializer and access-control exemptions resolve via pure `getBlock`; add no visibility checks there.
-- **Clone, don't remove**: gated blocks stay in `getAllBlocks()` as `hideFromToolbar` clones, because `.find`-by-type consumers rely on them.
-- Rule keys are registry block types, never `custom_block_*` (custom blocks have their own lifecycle).
-- Hide through `isHiddenUnder` (`apps/sim/blocks/visibility/context.ts`); never restate the rule at a new consumer.
-- Process-global caches (`getExposedIntegrationTools`) build the ungated universe; filter per viewer at the consumer.
-- Gating is **surface hiding, not secrecy**: the full config ships in the client bundle, so anything truly secret cannot be a registered block.
+3. **`PREVIEW_BLOCKS` env** (comma-separated block types) — the off-AppConfig reveal path for self-hosters and local dev.
+
+A revealed block that is not globally GA (`enabled !== true`, or env-revealed) renders with a **" (Preview)"** name suffix on discovery surfaces. `getBlock()` stays pure, so placed instances keep their canonical name and always execute.
+
+## Lifecycle of a preview block
+
+1. **Author** the block normally (`/add-block` etc.) and set `preview: true` on its `BlockConfig`. **Ship no `BlockMeta` and no docs until GA** — `check-block-registry` deliberately skips preview blocks in meta coverage, and `generate-docs` skips them at every gate.
+2. **Local dev:** set `PREVIEW_BLOCKS=<block-type>` in your env to see it (with the suffix).
+3. **Merge/deploy.** The block's code is live everywhere but visible nowhere — no AppConfig rule exists and self-hosters have no env entry.
+4. **Hosted preview:** add a rule to the `block-visibility` AppConfig document and start a deployment (no code deploy):
+   - Admins only: `{ "enabled": false, "adminEnabled": true }`
+   - Design-partner org: `{ "enabled": false, "orgIds": ["org_123"] }`
+   - GA via config (code cleanup pending): `{ "enabled": true }` — suffix disappears everywhere within ~30s (AppConfig TTL) + client refetch.
+
+   Same runbook as `feature-flags`: edit the hosted document, `aws appconfig start-deployment` with the `sim-<env>-fast` strategy (see the infra README).
+5. **GA cleanup:** delete `preview: true` from the block (now visible to self-hosters on their next upgrade), add its `BlockMeta` + regen docs, and drop the AppConfig entry. For a v2 upgrade, this is also when v1 gets `hideFromToolbar: true` **and** `sunset: { status: 'legacy', replacedBy: '<v2-type>' }` (the superseded-version paradigm). Both edits must land in the **same commit** as the `preview: true` removal — `check-block-registry` fails a sunset block whose `replacedBy` is still `preview`, so splitting them breaks the build in between. Also move the block's `BLOCK_DISPLAY_WORKFLOWS` entry (`apps/docs/components/workflow-preview/block-display-workflows.ts`) to the new type, or `BlockPreview` silently renders nothing on the docs page.
+
+## Kill switch (shipped blocks)
+
+To pull an already-GA block from discovery surfaces on hosted (incident, deprecation): add `{ "<block-type>": { "enabled": false } }` to the document. Allowlist clauses can carve out exceptions. **Execution is NOT stopped** — workflows already using the block keep running; the kill switch only prevents new placement/discovery.
+
+## Invariants (do not violate)
+
+- **Execution is never gated.** The executor, serializer, drop-naming, and `isBlockTypeAccessControlExempt` resolve via pure `getBlock`. Do not add visibility checks to execution paths.
+- **Clone-not-remove:** gated blocks stay in `getAllBlocks()` output as clones with `hideFromToolbar: true` — `.find`-by-type consumers rely on this. Never filter them out.
+- **Keys are registry block types.** Never `custom_block_*` (parse drops them — custom blocks have their own enabled/disabled lifecycle).
+- **The shared hidden-predicate is `isHiddenUnder`** (`apps/sim/blocks/visibility/context.ts`). Never restate the preview/disabled rule inline at a new consumer.
+- **Process-global caches stay ungated.** Shared builders such as `getExposedIntegrationTools` (`apps/sim/lib/integrations/tool-catalog.ts`) build the ungated universe; per-viewer filtering happens at consumer time via `isHiddenUnder`. Never move gating into a shared builder.
+- Gating is **surface hiding, not secrecy** — the full config ships in the client JS bundle. Anything truly secret cannot be a registered block.
+
+## Tests
+
+Evaluation semantics: `apps/sim/lib/core/config/block-visibility.test.ts`. Registry projection: `apps/sim/blocks/visibility/visibility.test.ts`. When gating behavior changes, extend those — mock `isPlatformAdmin` for the admin clause; use the local `withAppConfig` harness.

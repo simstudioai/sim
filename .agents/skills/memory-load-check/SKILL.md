@@ -5,39 +5,162 @@ description: Review PRs and diffs for unbounded memory loading, concurrency expl
 
 # Memory Load Check
 
-Prove each changed path has explicit bounds on rows held, bytes held, concurrency (promises, queries, HTTP calls, storage operations, jobs), and pages/batches/retries/retained intermediates. A bound that rests on current production size or "probably small" data is a finding.
+Use this skill when a PR or diff could load unbounded data into a Node/Bun process, especially in cron routes, background tasks, API routes, workflow execution, file parsing, cleanup jobs, migrations, import/export flows, and external API integrations.
 
-## Sim helpers to prefer
+## Review Goal
 
-- `apps/sim/lib/cleanup/batch-delete.ts`: `chunkedBatchDelete` (bounded SELECT → side effect → DELETE loop), `batchDeleteByWorkspaceAndTimestamp`, `selectRowsByIdChunks` (chunks an id set under an overall cap). `chunkArray` (`@sim/utils/helpers`) only after the source itself is bounded.
-- `apps/sim/lib/core/utils/stream-limits.ts`: `assertContentLengthWithinLimit`, `readResponseToBufferWithLimit`, `readResponseTextWithLimit`, `readStreamToBufferWithLimit`, `PayloadSizeLimitError`.
-- `apps/sim/lib/billing/cleanup-dispatcher.ts`: keyset-page workspaces (`id > afterId ORDER BY id LIMIT N`), dispatch concrete chunks rather than one giant scope, prefer queue concurrency keys, run inline fallback chunks sequentially.
-- File parsing (`lib/internal/file/parser.ts`, `lib/uploads/utils/fetch-external-url.server.ts`): cap download and parsed output separately, keep partial results when a later item exceeds the cap.
-- Large workflow values: durable refs/manifests, materialized only behind an explicit byte budget.
+Prove each changed path has explicit bounds for:
+- rows held in memory
+- bytes held in memory
+- concurrent promises, DB queries, HTTP calls, storage operations, and jobs
+- number of pages, batches, chunks, retries, and retained intermediate objects
 
-## KB connector downloads
+If any bound depends only on current production size or "probably small" data, treat it as a finding.
 
-Apply the size pattern in `apps/sim/connectors/utils.ts` by risk, not by connector name: connectors that download user-controlled file bytes (storage services, any `download_url` such as Zoom transcripts) must use it; API/structured-data connectors and platform-capped native documents use pagination bounds instead.
+## References
 
-- Stream via `readBodyWithLimit(resp, CONNECTOR_MAX_FILE_BYTES)`, never raw `response.text()`/`arrayBuffer()`.
-- Skip oversize at listing (`stubOrSkipBySize`) and again at fetch (`markSkipped`), since listing sizes can be missing or under-reported. Never drop or truncate silently: a skipped file stays visible as a failed row with `skippedReason`.
-- Connectors that already budget the body (google-docs, google-sheets, notion) keep their approach; don't add a cap to every `response.json()`.
-- Litmus: can a user make one fetch arbitrarily large with nothing upstream stopping it? Yes: use the pattern. Borderline, a self-hosted endpoint with no platform cap (Obsidian): bound it when its content is genuinely unbounded.
+Read these when doing a deeper pass:
+- Node.js streams/backpressure: https://nodejs.org/learn/modules/backpressuring-in-streams
+- Node.js stream usage: https://nodejs.org/en/learn/modules/how-to-use-streams
+- Keyset/cursor pagination over offset scans: https://blog.sequinstream.com/keyset-cursors-not-offsets-for-postgres-pagination/
+- Postgres pagination tradeoffs: https://www.citusdata.com/blog/2016/03/30/five-ways-to-paginate/
 
-## Review workflow
+## Sim Helpers To Prefer
 
-1. List every changed source: queries, storage lists/downloads, external pagination, file reads and responses, workflow logs/snapshots/payloads, queues, crons, background jobs.
-2. Write down each source's maximum cardinality and bytes. Not enforced in code means unbounded.
-3. Trace accumulation: arrays from `select`/`findMany`/`Promise.all`/`flatMap`, maps or sets over a platform-wide scope, `Buffer.concat`/`arrayBuffer`/`text`/`JSON.parse`, promise queues or job payloads built before dispatch.
-4. Concurrency separately from memory: no `Promise.all(items.map(...))` over an unbounded set; align concurrency with the DB pool, provider limits and queue semantics.
-5. SQL: every bulk query has `LIMIT`; large pagination is keyset, not deep `OFFSET`; `IN (...)` lists are chunked; rows selected before a delete have per-batch and per-run caps.
-6. Bytes: check `Content-Length`, stream with cumulative accounting, cap both input and expanded output, reject or reference oversized values before serializing.
-7. Failure: exceeding a cap stops before loading more; partial work survives where the contract expects it; retries don't duplicate huge state; cleanup jobs make progress across runs instead of widening one run.
+- `apps/sim/lib/cleanup/batch-delete.ts`
+  - `chunkedBatchDelete`: bounded SELECT -> optional side effect -> DELETE loop.
+  - `batchDeleteByWorkspaceAndTimestamp`: common workspace/timestamp cleanup wrapper.
+  - `selectRowsByIdChunks`: chunks large ID sets and enforces an overall row cap.
+- `chunkArray` from `@sim/utils/helpers`: use only after the input set itself is already bounded.
+- `apps/sim/lib/core/utils/stream-limits.ts`
+  - `PayloadSizeLimitError`
+  - `assertKnownSizeWithinLimit`
+  - `assertContentLengthWithinLimit`
+  - `readStreamToBufferWithLimit`
+  - `readNodeStreamToBufferWithLimit`
+  - `readResponseToBufferWithLimit`
+  - `readResponseTextWithLimit`
+- Cleanup dispatcher pattern in `apps/sim/lib/billing/cleanup-dispatcher.ts`
+  - page active workspaces with `WHERE id > afterId ORDER BY id LIMIT N`
+  - dispatch concrete chunks (`workspaceIds`, retention, label) instead of one giant scope
+  - prefer Trigger.dev queue/concurrency keys when available
+  - execute inline fallback chunks sequentially, not with unbounded `Promise.all`
+- File parse pattern in `apps/sim/lib/internal/file/parser.ts` and `apps/sim/lib/uploads/utils/fetch-external-url.server.ts`
+  - cap downloads and parsed output separately
+  - preserve partial results when a later item exceeds the cap
+  - never read untrusted response bodies without a byte cap
+- KB connector file downloads in `apps/sim/connectors/utils.ts`
+  - `CONNECTOR_MAX_FILE_BYTES`: shared per-file cap (aligned with the manual KB upload limit)
+  - `readBodyWithLimit`: stream a download body to a Buffer with a hard byte cap (null on overflow)
+  - `stubOrSkipBySize`: listing-time skip when the reported size exceeds the cap
+  - `markSkipped` / `sizeLimitSkipReason`: surface oversized files as failed (skipped) KB rows
+  - `ConnectorFileTooLargeError`: thrown mid-download when the listing under-reported size
+- Large workflow value payloads
+  - prefer durable references/manifests over inlining large arrays or files
+  - materialize refs only behind an explicit byte budget
 
-Red flags beyond those: fetching all pages before processing, checking size only after materializing, chunking only after loading everything, one queue job per row with no batching or concurrency key, unbounded per-row error/result accumulation.
+## KB Connector File Size Handling
 
-Fixes should come with a test proving the cap stops work early and that partial results or progress are preserved.
+The connector size pattern in `apps/sim/connectors/utils.ts` (`CONNECTOR_MAX_FILE_BYTES` + `readBodyWithLimit` + `stubOrSkipBySize`/`markSkipped`) exists for one risk: a knowledge-base connector downloading **arbitrary, user-controlled file bytes** that the source does not hard-cap. Apply it by that risk, not by the connector's name.
 
-## Findings format
+Use the pattern when the connector downloads file content via a stream/`download_url` where the user controls the size:
+- file-storage connectors: Dropbox, OneDrive, SharePoint, Google Drive, S3, GitHub, GitLab, Azure DevOps
+- any connector that fetches a file via a download URL even if it is not a "storage" service (e.g. the Zoom transcript `.vtt`)
 
-Lead with concrete findings ordered by risk (**P1 title** (`path`) + what scales with what, and the bounded alternative), then good signals, then residual risk. Say "good to go" only when every changed source has explicit row, byte and concurrency bounds, or boundedness is proven by a stable invariant.
+For those, require all three:
+- stream the body with `readBodyWithLimit(resp, CONNECTOR_MAX_FILE_BYTES)` — never raw `response.text()`/`response.arrayBuffer()`
+- skip oversize at listing (`stubOrSkipBySize` with the reported size) and again at fetch time (overflow -> `markSkipped`), since the listing size can be missing or under-reported
+- never drop/truncate silently — oversized files become content-less failed rows carrying `skippedReason`, so they stay visible in the KB UI instead of vanishing from the index
+
+Skip the pattern when the source already bounds the payload:
+- pure API/structured-data connectors (Jira, Linear, Sentry, Slack, Zendesk, Gmail, ...) — paginated JSON/text; apply normal pagination + concurrency bounds instead of a per-file byte cap
+- native-document connectors whose platform caps each document — a 100 MB cap can never fire there
+
+Some connectors also budget the response body (google-docs `MAX_DOCS_RESPONSE_BYTES`, google-sheets `MAX_CONTENT_BYTES`, a remaining-bytes budget in notion); Confluence attachments use the full file pattern. Follow the connector's existing approach rather than adding a cap to every `response.json()`.
+
+Litmus test: "Can a user make this one fetch arbitrarily large, with nothing upstream stopping it?" Yes -> use the pattern. No (platform hard-cap, or already paginated) -> a per-file byte cap adds noise, not safety. Borderline: a user-configured/self-hosted endpoint with no platform cap (e.g. Obsidian) — bound it only if the content is genuinely unbounded.
+
+## Review Workflow
+
+1. Identify every changed data source:
+   - database queries
+   - storage lists/downloads/uploads
+   - external API pagination
+   - file reads and HTTP responses
+   - workflow logs, snapshots, payloads, arrays, and manifests
+   - queues, cron routes, and background jobs
+2. For each source, write down the maximum cardinality and maximum bytes. If the code does not enforce one, it is unbounded.
+3. Trace whether data is processed incrementally or accumulated:
+   - arrays from `select`, `findMany`, `Promise.all`, `map`, `filter`, `flatMap`
+   - maps/sets keyed by all users, workspaces, executions, files, or rows
+   - `Buffer.concat`, `response.arrayBuffer()`, `response.text()`, `JSON.stringify`, `JSON.parse`
+   - queues of promises or job payloads built before dispatch
+4. Check concurrency separately from memory:
+   - no `Promise.all(items.map(...))` unless `items` is already small and bounded
+   - use chunks, sequential loops, queue concurrency, or a concurrency limiter
+   - align concurrency with DB pool size, storage/API limits, and task queue semantics
+5. Verify SQL shape:
+   - every bulk query has `LIMIT`
+   - large pagination uses cursor/keyset style (`id > afterId`, timestamps plus unique ID), not deep `OFFSET`
+   - `IN (...)` lists are chunked
+   - side-effect rows selected before delete have per-batch and per-run caps
+6. Verify byte safety:
+   - check `Content-Length` when available
+   - stream with cumulative byte accounting
+   - cap both input bytes and expanded output bytes
+   - reject or reference oversized values before serializing large JSON responses
+7. Confirm failure behavior:
+   - exceeding a cap should stop before loading more data
+   - partial successful work should be preserved when the API contract expects it
+   - retries should not duplicate huge in-memory state
+   - cleanup jobs should make progress over future runs instead of widening one run
+
+## Red Flags
+
+- loads all active workspaces, users, executions, logs, files, messages, or subscriptions before filtering
+- builds a full `Map` or `Set` for a platform-wide scope
+- uses `Promise.all` over rows from an unbounded query
+- fetches all pages from an external API before processing
+- reads an entire file, HTTP response, or stream without a max byte budget
+- checks size only after `Buffer.concat`, `arrayBuffer`, `text`, `JSON.parse`, or parse expansion
+- a KB connector silently drops or truncates an oversized file instead of recording it as a failed (skipped) row
+- chunks only after loading the complete dataset
+- paginates with unbounded/deep `OFFSET` on a mutable or large table
+- creates one queue job per row without batching or a queue-level concurrency key
+- accumulates per-row errors/results with no maximum
+- adds a cache, singleton, or module-level collection without eviction or size limits
+
+## Preferred Fixes
+
+- Move filters into SQL/API requests and select only needed columns.
+- Replace full-table loads with cursor/keyset pagination and a deterministic order.
+- Process one page/batch at a time; do not keep previous pages unless needed.
+- Add per-batch and per-run row caps so long backlogs drain across repeated jobs.
+- Split large ID lists with `selectRowsByIdChunks` or `chunkArray` after bounding the source.
+- Use `chunkedBatchDelete` for cleanup loops with row side effects.
+- Use stream-limit helpers for file/HTTP/body reads.
+- Store large workflow values as refs/manifests and materialize only within a caller budget.
+- Replace unbounded `Promise.all` with sequential chunk loops, queue concurrency, or a small limiter.
+- Include tests that prove caps stop work early and partial results or progress are preserved.
+
+## Findings Format
+
+Lead with concrete findings, ordered by risk:
+
+```markdown
+## Findings
+
+- **P1 Unbounded workspace load in cleanup dispatch** (`path/to/file.ts`)
+  The new path calls `select().from(workspace)` without a limit, then builds maps for every row before dispatch. In production this scales with all active workspaces and can exhaust the app process. Page by `workspace.id` with a fixed limit and dispatch bounded chunks.
+
+## Good Signals
+
+- Uses `readResponseToBufferWithLimit` for external downloads.
+- Inline fallback processes chunks sequentially.
+
+## Residual Risk
+
+- The row cap is explicit, but no test currently proves the loop stops at the cap.
+```
+
+Only say "good to go" when every changed source has explicit row, byte, and concurrency bounds or the boundedness is proven by a stable invariant.

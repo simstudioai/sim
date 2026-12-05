@@ -15,6 +15,12 @@ but a test that cannot name the bug it catches is cost, not coverage.
 Read `.claude/rules/sim-testing.md` first: it defines the test layers, file naming, and the
 mechanics (global mocks, `@sim/testing`, performance rules).
 
+## The three rules
+
+CLAUDE.md → Testing sets them: no unit tests after the code; prefer E2E at the real boundary,
+ending in a verifiable artifact; list failure modes before testing in isolation. A mode you cannot
+list is not a test you should write. This skill enforces them.
+
 ## Authoring gate
 
 Before adding any test, answer all four. A missing answer means do not add it.
@@ -32,16 +38,22 @@ Then check it against every junk pattern below. A match fails the gate unless th
 names the contract it independently guards. A test that would break under behavior-preserving
 refactoring asserts implementation, not behavior.
 
-**Regression tests**: one at the owner boundary covers the bug; do not replay it at every layer
-it crosses.
+**Regression tests** must fail on the pre-fix code for the intended reason. Revert each guard of
+the fix separately and watch the test named for that guard go red, then restore. A regression
+test that never demonstrably failed proves the mock, not the fix. One regression at the owner
+boundary covers the bug; do not replay it at every layer it crosses.
 
 ## Junk patterns
 
 - assertion-free or `toBeDefined()`-only tests; "renders without crashing";
-- re-asserting a mock's canned return;
+- restating declarations: block/tool/trigger/provider config (subBlock ids, params, outputs, URL
+  templates, header maps), constant tables, registries, enums, export lists — type-check and
+  `check:audits` own these;
+- route/handler tests that mock every collaborator and assert `toHaveBeenCalledWith` on the mocks,
+  or re-assert a mock's canned return;
 - mocks that implement the asserted behavior, or one mock standing in for different APIs;
 - Zod contract tests proving a schema accepts a valid object or rejects an obviously invalid one;
-- React tests of aria presence or "calls onClick";
+- React tests of text, class names, aria presence, snapshots, "calls onClick";
 - hook tests asserting query keys or fetch URLs; store tests of trivial setters;
 - tests of test infrastructure (mocks, factories, builders testing themselves);
 - source-text or import greps (`readFileSync(src)` + `toContain`);
@@ -51,6 +63,8 @@ it crosses.
 - negative controls that pass for an unrelated reason (a different guard short-circuits first);
 - names or fixtures that promise more than the input exercises;
 - dead production code or exports whose only callers are tests.
+- a hand-rolled `vi.mock` factory for a module `vitest.setup.ts` or `@sim/testing` already mocks, or a
+  local copy of a `@sim/testing` helper (`bun run check:test-patterns` fails on these).
 
 ## Retention bar
 
@@ -111,9 +125,11 @@ For a whole subsystem or the whole repo:
 
 Never edit source or tests while Vitest is running in the same checkout.
 
-1. Run the touched and sibling test files (`.claude/rules/sim-testing.md` → Running), then the
-   root gate in `CLAUDE.md` → "Before calling a change done" (some audits list test files by path).
-2. Report `git diff --shortstat` with production and test changes counted separately.
+1. Run the touched and sibling test files (`.claude/rules/sim-testing.md` → Running).
+2. If production code changed: `bun run type-check` in that workspace.
+3. `bun run check:audits` from the repo root (some audits list test files by path).
+4. `bun run lint`, then `git diff --check`.
+5. Report `git diff --shortstat` with production and test changes counted separately.
 
 ## Handoff
 
