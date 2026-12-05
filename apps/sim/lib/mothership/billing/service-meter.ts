@@ -25,6 +25,7 @@ export async function withToolServiceMeter<T>(
   const workerOrigin = context.mothershipBaseURL
   if (!streamId || !toolCallId || !workerOrigin) throw new Error('Tool billing scope is missing')
   const id = generateId()
+  const occurredAt = new Date().toISOString()
   await beginServiceMeter({ id, streamId, toolCallId, workerOrigin })
   let failed = false
   const markFailure = async (error: string) => {
@@ -40,6 +41,7 @@ export async function withToolServiceMeter<T>(
           toolCallId,
           service,
           costUsd,
+          occurredAt,
         })
         try {
           await saveServiceUsage(receipt, workerOrigin)
@@ -60,6 +62,8 @@ export async function withToolServiceMeter<T>(
     if (!failed) await markFailure(getErrorMessage(error))
     throw error
   } finally {
-    if (!failed) await finishServiceUsage(id)
+    if (!failed) {
+      await finishServiceUsage(id)
+    }
   }
 }

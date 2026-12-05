@@ -6,6 +6,7 @@ import type { AttributedUsageLimitsResult } from '@/lib/billing/core/attribution
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import type { BillingEntity } from '@/lib/billing/core/usage-log'
 import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
+import { readSponsorshipAdmission } from '@/lib/billing/sponsorships/records'
 import { isOrgScopedSubscription, isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
 
 const logger = createLogger('UsageUpgrade')
@@ -42,6 +43,10 @@ export async function resolveUsageUpgradePayload(
   payer?: UsageUpgradePayer,
   scope?: AttributedUsageLimitsResult['scope']
 ): Promise<UsageUpgradePayload> {
+  if (payer?.billingEntity.type === 'organization') {
+    const sponsored = await readSponsorshipAdmission(payer.billingEntity.id, userId)
+    if (!sponsored.allowed) return sponsored.usageUpgrade
+  }
   if (scope === 'member') {
     return { reason: 'usage_limit', action: 'increase_limit', message: MEMBER_CAP_MESSAGE }
   }

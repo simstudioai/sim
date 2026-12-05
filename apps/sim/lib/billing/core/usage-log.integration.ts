@@ -499,12 +499,20 @@ describe('Cumulative billing with PostgreSQL', () => {
         metadata: { inputTokens: 25, outputTokens: 12 },
       })
 
-      const rows = await connection<{ event_key: string; metadata: Record<string, number> }[]>`
+      const rows = await connection<
+        { event_key: string; metadata: Record<string, number | null> }[]
+      >`
         select event_key, metadata from usage_log order by event_key
       `
       expect(rows.map((row) => [row.event_key, row.metadata])).toEqual([
-        ['update-cost:shared-request', { inputTokens: 10, outputTokens: 5 }],
-        ['update-cost:shared-request@1', { inputTokens: 15, outputTokens: 7 }],
+        [
+          'update-cost:shared-request',
+          { inputTokens: 10, outputTokens: 5, billingPeriodSource: null },
+        ],
+        [
+          'update-cost:shared-request@1',
+          { inputTokens: 15, outputTokens: 7, billingPeriodSource: null },
+        ],
       ])
     })
 

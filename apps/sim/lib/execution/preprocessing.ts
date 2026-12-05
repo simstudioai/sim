@@ -15,6 +15,7 @@ import {
 import type { HighestPrioritySubscription } from '@/lib/billing/core/plan'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
 import { checkExecutionUsageLimits } from '@/lib/billing/core/usage-gate-cache'
+import { readSponsorshipAdmission } from '@/lib/billing/sponsorships/records'
 import { ADMISSION_REJECTION_CODE } from '@/lib/core/admission/rejection'
 import {
   type AdmissionErrorDescriptor,
@@ -679,7 +680,22 @@ export async function preprocessExecution(
     return { success: false, error: failure }
   }
 
-  const plan = billingAttribution.payerSubscription?.plan as SubscriptionPlan | undefined
+  const sponsorshipAdmission = await readSponsorshipAdmission(
+    billingAttribution.organizationId,
+    actorUserId
+  )
+  if (!sponsorshipAdmission.allowed)
+    return {
+      success: false,
+      error: {
+        statusCode: 402,
+        code: 'SPONSORSHIP_UNAVAILABLE',
+        message: sponsorshipAdmission.usageUpgrade.message,
+      },
+    }
+
+  const plan = (billingAttribution.sponsorship?.tier ??
+    billingAttribution.payerSubscription?.plan) as SubscriptionPlan | undefined
   const policyAsyncTimeout = getExecutionTimeout(
     plan,
     'async',

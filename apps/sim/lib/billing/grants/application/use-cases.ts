@@ -13,7 +13,7 @@ import {
   issueCreditGrantBodySchema,
   type RemoveCreditGrantInput,
 } from '@/lib/api/contracts/credit-grants'
-import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
+import { CREDITS_PER_DOLLAR, ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
 import { creditGrantOperations } from '@/lib/billing/grants/application/operations'
 import {
   appendGrantEntry,
@@ -22,7 +22,8 @@ import {
   requireGrantRevision,
 } from '@/lib/billing/grants/records'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
-import { isOrgPlan } from '@/lib/billing/plan-helpers'
+import { getPlanTierCredits, isOrgPlan } from '@/lib/billing/plan-helpers'
+import { getEffectiveOrganizationAccess } from '@/lib/billing/sponsorships/records'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getOrgIncludedUsageDollars,
@@ -276,7 +277,8 @@ export const claimCreditGrant: OperationUseCase<
   },
 }
 
-async function claimCreditGrantTx(
+/** Enlists grant claim in the same atomic transaction as fresh sponsored setup. */
+export async function claimCreditGrantTx(
   tx: DbTransaction,
   principal: Principal,
   input: { grantId: string; organizationId: string }
@@ -326,12 +328,18 @@ async function claimCreditGrantTx(
     )
     .orderBy(desc(subscription.id))
     .limit(1)
-  if (!sub || !isOrgPlan(sub.plan))
+  const sponsored = await getEffectiveOrganizationAccess(input.organizationId, tx)
+  if (sponsored.kind !== 'sponsored' && (!sub || !isOrgPlan(sub.plan)))
     throw new OrchestrationError(
       'conflict',
       'An eligible Team or Enterprise organization is required'
     )
-  const included = getOrgIncludedUsageDollars(sub)
+  const included =
+    sponsored.kind === 'sponsored'
+      ? (getPlanTierCredits(sponsored.tier) / CREDITS_PER_DOLLAR) * sponsored.seatCap
+      : sub
+        ? getOrgIncludedUsageDollars(sub)
+        : 0
   const floor = toDecimal(included).plus(org.creditBalance)
   const wasUnlimited = toDecimal(org.orgUsageLimit).gte(ON_DEMAND_UNLIMITED)
   const limit = wasUnlimited

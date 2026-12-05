@@ -796,7 +796,7 @@ async function checkAndBillOrganizationOverageThreshold(
           threshold,
         })
 
-        if (unbilledOverage < threshold) {
+        if (unbilledOverage <= 0 || unbilledOverage < threshold) {
           return {
             status: 'no-op',
             reason: unbilledOverage <= USAGE_TOTAL_EPSILON ? 'already-settled' : 'below-threshold',

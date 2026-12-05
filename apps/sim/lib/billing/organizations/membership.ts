@@ -1,3 +1,7 @@
+import {
+  getEffectiveOrganizationAccess,
+  getSponsoredContext,
+} from '@/lib/billing/sponsorships/records'
 /**
  * Organization Membership Management
  *
@@ -731,7 +735,38 @@ export async function ensureUserInOrganizationTx(
     }
   }
 
-  if (isBillingEnabled && !skipSeatValidation) {
+  const sponsorship = await getSponsoredContext(organizationId, tx)
+  const sponsoredOrganization = sponsorship.kind !== 'unaffected'
+  if (sponsoredOrganization) {
+    const access = await getEffectiveOrganizationAccess(organizationId, tx)
+    if (access.kind === 'unavailable') {
+      return {
+        success: false,
+        alreadyMember: false,
+        failureCode: 'no-seats-available',
+        error: 'Organization sponsorship is unavailable',
+        billingActions: emptyBillingActions,
+      }
+    }
+    if (access.kind === 'sponsored') {
+      const [members] = await tx
+        .select({ value: count() })
+        .from(member)
+        .where(eq(member.organizationId, organizationId))
+      const cap = access.seatCap
+      if ((members?.value ?? 0) >= cap) {
+        return {
+          success: false,
+          alreadyMember: false,
+          failureCode: 'no-seats-available',
+          error: 'No available sponsored organization seats',
+          billingActions: emptyBillingActions,
+        }
+      }
+    }
+  }
+
+  if (isBillingEnabled && !skipSeatValidation && !sponsoredOrganization) {
     const [organizationSubscription] = await tx
       .select()
       .from(subscriptionTable)
@@ -783,27 +818,28 @@ export async function ensureUserInOrganizationTx(
     createdAt: new Date(),
   })
 
-  const billingActions = skipBillingLogic
-    ? emptyBillingActions
-    : await (async () => {
-        const [organizationSubscription] = await tx
-          .select({ plan: subscriptionTable.plan })
-          .from(subscriptionTable)
-          .where(
-            and(
-              eq(subscriptionTable.referenceId, organizationId),
-              inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES),
-              organizationSubscriptionId
-                ? eq(subscriptionTable.id, organizationSubscriptionId)
-                : undefined
+  const billingActions =
+    skipBillingLogic || sponsoredOrganization
+      ? emptyBillingActions
+      : await (async () => {
+          const [organizationSubscription] = await tx
+            .select({ plan: subscriptionTable.plan })
+            .from(subscriptionTable)
+            .where(
+              and(
+                eq(subscriptionTable.referenceId, organizationId),
+                inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES),
+                organizationSubscriptionId
+                  ? eq(subscriptionTable.id, organizationSubscriptionId)
+                  : undefined
+              )
             )
-          )
-          .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
-          .limit(1)
-        return organizationSubscription && isPaid(organizationSubscription.plan)
-          ? applyPaidOrgJoinBillingTx(tx, userId, organizationId)
-          : emptyBillingActions
-      })()
+            .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
+            .limit(1)
+          return organizationSubscription && isPaid(organizationSubscription.plan)
+            ? applyPaidOrgJoinBillingTx(tx, userId, organizationId)
+            : emptyBillingActions
+        })()
 
   return {
     success: true,
@@ -1370,6 +1406,8 @@ export async function removeUserFromOrganization(
       }
     }
 
+    const preservePersonalBilling =
+      (await getSponsoredContext(organizationId)).kind !== 'unaffected'
     const result = await withInvitationSafeOrganizationAccessMutation(
       { userId, organizationId, scope: 'all' },
       async (tx, { workspaceIds, invitationIds }) => {
@@ -1409,7 +1447,7 @@ export async function removeUserFromOrganization(
         }
         await enqueueMemoryCleanup(tx, [{ kind: 'organization_member', organizationId, userId }])
 
-        if (!skipBillingLogic) {
+        if (!skipBillingLogic && !preservePersonalBilling) {
           await enqueueOutboxEvent(tx, MEMBER_BILLING_RECONCILIATION_EVENT_TYPE, {
             userId,
             organizationId,
@@ -1560,7 +1598,7 @@ export async function removeUserFromOrganization(
       pendingInvitationsCancelled: result.pendingInvitationsCancelled,
     })
 
-    if (!skipBillingLogic) {
+    if (!skipBillingLogic && !preservePersonalBilling) {
       try {
         const remainingPaidTeams = await db
           .select({ orgId: member.organizationId })
@@ -2187,6 +2225,9 @@ export async function ensureUserInOrganization(
  * - Usage limit sync
  */
 export async function addUserToOrganization(params: AddMemberParams): Promise<AddMemberResult> {
+  if ((await getSponsoredContext(params.organizationId)).kind !== 'unaffected') {
+    return db.transaction((tx) => ensureUserInOrganizationTx(tx, params))
+  }
   const {
     userId,
     organizationId,

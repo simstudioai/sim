@@ -186,7 +186,7 @@ export const organizationUsageSummaryResponseSchema = z.object({
       start: z.string().describe('Inclusive reporting-window start as an ISO 8601 UTC timestamp.'),
       end: z.string().describe('Exclusive reporting-window end as an ISO 8601 UTC timestamp.'),
       source: z
-        .enum(['reporting', 'stripe', 'default', 'range'])
+        .enum(['reporting', 'stripe', 'default', 'sponsorship', 'range'])
         .describe('How the reporting window was resolved.'),
     })
     .describe('Resolved reporting window.'),

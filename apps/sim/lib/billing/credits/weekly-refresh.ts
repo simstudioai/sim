@@ -1,3 +1,4 @@
+import { billingSourcePredicate } from '@/lib/billing/core/ledger-source'
 /**
  * Weekly Refresh Credits
  *
@@ -26,7 +27,7 @@ import { createLogger } from '@sim/logger'
 import { and, eq, gte, lt, or, sql, sum } from 'drizzle-orm'
 import { readLedgerBounded } from '@/lib/billing/core/ledger-read'
 import type { BillingEntity, UsageQueryPeriod } from '@/lib/billing/core/usage-log'
-import type { DbClient } from '@/lib/db/types'
+import type { DbClient, DbTransaction } from '@/lib/db/types'
 
 const logger = createLogger('WeeklyRefresh')
 
@@ -109,6 +110,7 @@ export async function computeBillingPeriodUsageWithWeeklyRefresh(
         and(
           eq(usageLog.billingEntityType, billingEntity.type),
           eq(usageLog.billingEntityId, billingEntity.id),
+          billingSourcePredicate(billingPeriod.source),
           scanFilter
         )
       )
@@ -146,6 +148,8 @@ export async function computeWeeklyRefreshConsumed(
     periodEnd?: Date | null
     weeklyRefreshDollars: number
     seats?: number
+    /** Join the caller-owned settlement transaction instead of opening a ledger read. */
+    transaction?: DbTransaction
   },
   executor: DbClient = db
 ): Promise<number> {
@@ -172,7 +176,7 @@ export async function computeWeeklyRefreshConsumed(
   // refresh in the period's final week rather than fall out of the deduction.
   const startEpoch = Math.floor(periodStart.getTime() / 1000)
   const capEpoch = Math.floor(cap.getTime() / 1000)
-  const rows = await readLedgerBounded(executor, (tx) =>
+  const read = (tx: DbTransaction) =>
     tx
       .select({
         weekIndex:
@@ -186,11 +190,14 @@ export async function computeWeeklyRefreshConsumed(
         and(
           eq(usageLog.billingEntityType, billingEntity.type),
           eq(usageLog.billingEntityId, billingEntity.id),
+          billingSourcePredicate(),
           eq(usageLog.billingPeriodStart, periodStart)
         )
       )
       .groupBy(sql`week_index`)
-  )
+  const rows = params.transaction
+    ? await read(params.transaction)
+    : await readLedgerBounded(executor, read)
 
   let totalConsumed = 0
   for (const row of rows) {

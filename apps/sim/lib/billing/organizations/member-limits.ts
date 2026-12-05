@@ -12,6 +12,7 @@ import { and, eq, gte, isNull, lt, or, sql } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { readLedgerBounded } from '@/lib/billing/core/ledger-read'
+import { billingSourcePredicate } from '@/lib/billing/core/ledger-source'
 import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
 import type { UsageQueryPeriod } from '@/lib/billing/core/usage-log'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
@@ -152,6 +153,7 @@ export async function getOrgMemberUsageForBillingPeriod(
       .where(
         and(
           eq(usageLog.userId, userId),
+          billingSourcePredicate(billingPeriod.source),
           ...(billingPeriod.source === 'reporting'
             ? [
                 eq(usageLog.billingEntityType, 'organization'),

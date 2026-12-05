@@ -11,6 +11,7 @@ import {
   acquireOrganizationUserMutationLocks,
   getUserOrganization,
 } from '@/lib/billing/organizations/membership'
+import { getEffectiveOrganizationAccess } from '@/lib/billing/sponsorships/records'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import {
@@ -46,9 +47,12 @@ export async function prepareOrganizationInvitationContext(
     })
   }
   await validateInvitationsAllowed(context.inviterId, { organizationId: context.organizationId })
+  const access = await getEffectiveOrganizationAccess(context.organizationId)
   if (
     isBillingEnabled &&
-    !(await resolveOrganizationPlan(context.organizationId, { onError: 'throw' }))
+    (access.kind === 'unavailable' ||
+      (access.kind !== 'sponsored' &&
+        !(await resolveOrganizationPlan(context.organizationId, { onError: 'throw' }))))
   ) {
     throw new WorkspaceInvitationError({
       message: 'Your organization needs an active paid plan to invite members.',

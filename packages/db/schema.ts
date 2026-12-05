@@ -9914,3 +9914,107 @@ export const usageCreditEntry = pgTable(
     ),
   ]
 )
+
+export const teamSponsorship = pgTable(
+  'team_sponsorship',
+  {
+    id: text('id').primaryKey(),
+    recipientEmail: text('recipient_email').notNull(),
+    issuanceKey: text('issuance_key').notNull().unique(),
+    issuanceFingerprint: text('issuance_fingerprint').notNull(),
+    tier: text('tier').notNull(),
+    durationSeconds: integer('duration_seconds').notNull(),
+    seatCap: integer('seat_cap').notNull(),
+    status: text('status', { enum: ['offered', 'active', 'revoked'] })
+      .notNull()
+      .default('offered'),
+    revision: integer('revision').notNull().default(1),
+    organizationId: text('organization_id').references(() => organization.id, {
+      onDelete: 'set null',
+    }),
+    claimantUserId: text('claimant_user_id').references(() => user.id, { onDelete: 'set null' }),
+    claimedOrganizationId: text('claimed_organization_id'),
+    claimedUserId: text('claimed_user_id'),
+    claimedWorkspaceId: text('claimed_workspace_id'),
+    setupFingerprint: text('setup_fingerprint'),
+    startsAt: timestamp('starts_at', { withTimezone: true }),
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    issuer: jsonb('issuer').$type<Record<string, unknown>>().notNull(),
+    reason: text('reason').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    recipientIdx: index('team_sponsorship_recipient_idx').on(table.recipientEmail, table.id),
+    organizationUnique: uniqueIndex('team_sponsorship_organization_unique').on(
+      table.organizationId
+    ),
+    termsCheck: check(
+      'team_sponsorship_terms_check',
+      sql`${table.durationSeconds} > 0 AND ${table.seatCap} > 0 AND ${table.revision} > 0`
+    ),
+    statusCheck: check(
+      'team_sponsorship_status_check',
+      sql`${table.status} IN ('offered', 'active', 'revoked')`
+    ),
+    claimCheck: check(
+      'team_sponsorship_claim_check',
+      sql`
+      (${table.startsAt} IS NULL AND ${table.endsAt} IS NULL AND ${table.claimedOrganizationId} IS NULL
+        AND ${table.claimedUserId} IS NULL AND ${table.claimedWorkspaceId} IS NULL
+        AND ${table.setupFingerprint} IS NULL AND ${table.organizationId} IS NULL AND ${table.claimantUserId} IS NULL
+        AND ${table.status} IN ('offered', 'revoked'))
+      OR (${table.startsAt} IS NOT NULL AND ${table.endsAt} IS NOT NULL AND ${table.endsAt} > ${table.startsAt}
+        AND ${table.claimedOrganizationId} IS NOT NULL AND ${table.claimedUserId} IS NOT NULL
+        AND ${table.claimedWorkspaceId} IS NOT NULL AND ${table.setupFingerprint} IS NOT NULL
+        AND ${table.status} IN ('active', 'revoked'))`
+    ),
+    identityCheck: check(
+      'team_sponsorship_identity_check',
+      sql`
+      (${table.organizationId} IS NULL OR ${table.organizationId} = ${table.claimedOrganizationId})
+      AND (${table.claimantUserId} IS NULL OR ${table.claimantUserId} = ${table.claimedUserId})`
+    ),
+    revokedCheck: check(
+      'team_sponsorship_revoked_check',
+      sql`(${table.status} = 'revoked') = (${table.revokedAt} IS NOT NULL)`
+    ),
+  })
+)
+
+export const organizationCreditPeriod = pgTable(
+  'organization_credit_period',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id').references(() => organization.id, {
+      onDelete: 'set null',
+    }),
+    claimedOrganizationId: text('claimed_organization_id').notNull(),
+    accountingIdentity: text('accounting_identity').notNull(),
+    periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
+    periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
+    includedUsage: decimal('included_usage').notNull(),
+    weeklyRefresh: decimal('weekly_refresh').notNull(),
+    seats: integer('seats').notNull(),
+    creditsApplied: decimal('credits_applied').notNull().default('0'),
+    absorbedOverage: decimal('absorbed_overage').notNull().default('0'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    organizationIdx: index('organization_credit_period_org_idx').on(table.organizationId),
+    identityUnique: uniqueIndex('organization_credit_period_identity_unique').on(
+      table.claimedOrganizationId,
+      table.accountingIdentity,
+      table.periodStart
+    ),
+    validPeriod: check(
+      'organization_credit_period_bounds',
+      sql`${table.periodEnd} > ${table.periodStart}`
+    ),
+    validAmounts: check(
+      'organization_credit_period_amounts',
+      sql`${table.includedUsage} >= 0 AND ${table.weeklyRefresh} >= 0 AND ${table.seats} > 0 AND ${table.creditsApplied} >= 0 AND ${table.absorbedOverage} >= 0`
+    ),
+  })
+)

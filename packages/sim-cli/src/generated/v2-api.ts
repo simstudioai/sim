@@ -8522,7 +8522,7 @@ type GetOrganizationUsageSummaryResponseRef0 = {
   window: {
     start: string
     end: string
-    source: 'reporting' | 'stripe' | 'default' | 'range'
+    source: 'reporting' | 'stripe' | 'default' | 'sponsorship' | 'range'
   }
   bucket: 'day' | 'week' | 'month'
   totals: {

@@ -50,7 +50,7 @@ const adminDashboardReportingPeriodSchema = z.object({
   interval: adminDashboardBillingIntervalSchema.nullable(),
   currentStart: z.string(),
   currentEnd: z.string(),
-  source: z.enum(['reporting', 'stripe', 'default']),
+  source: z.enum(['reporting', 'stripe', 'default', 'sponsorship']),
 })
 const adminDashboardUsageSchema = z.object({
   usedDollars: dollarAmountSchema,

@@ -27,10 +27,14 @@ import { ADMISSION_ERROR_CODE } from '@/lib/core/admission/transient-failure'
 import { DatabaseReadDeadlineError } from '@/lib/db/read-retry'
 import type { LoggingSession } from '@/lib/logs/execution/logging-session'
 
-const { mockCheckRateLimit } = vi.hoisted(() => ({
+const { mockCheckRateLimit, sponsorshipAdmission } = vi.hoisted(() => ({
+  sponsorshipAdmission: vi.fn(),
   mockCheckRateLimit: vi.fn(),
 }))
 
+vi.mock('@/lib/billing/sponsorships/records', () => ({
+  readSponsorshipAdmission: sponsorshipAdmission,
+}))
 vi.mock('@sim/utils/helpers', () => utilsHelpersMock)
 vi.mock('@/lib/auth/ban', () => authBanMock)
 vi.mock('@/lib/billing/calculations/usage-monitor', () => billingUsageMonitorMock)
@@ -81,6 +85,7 @@ afterAll(() => {
 })
 
 beforeEach(() => {
+  sponsorshipAdmission.mockReset().mockResolvedValue({ allowed: true })
   workflowAuthzMockFns.mockGetActiveWorkflowRecord.mockResolvedValue({
     id: 'workflow-1',
     userId: 'creator-1',
@@ -1276,4 +1281,35 @@ describe('preprocessExecution usage gate retry classification for resumes', () =
     })
     expect(result.success === false && result.error.retryable).not.toBe(true)
   })
+})
+
+describe('sponsorship re-admission', () => {
+  it.each([false, true])(
+    'refuses current org expiry even when skipUsageLimits is %s',
+    async (skipUsageLimits) => {
+      sponsorshipAdmission.mockResolvedValue({
+        allowed: false,
+        code: 'SPONSORSHIP_UNAVAILABLE',
+        usageUpgrade: {
+          reason: 'sponsorship_expired',
+          action: 'contact_organization_owner',
+          organizationId: 'org-1',
+          message: 'Organization access has expired',
+        },
+      })
+      const result = await preprocessExecution({
+        workflowId: 'workflow-1',
+        userId: 'actor-1',
+        triggerType: 'api',
+        executionId: 'sponsor-execution',
+        requestId: 'sponsor-request',
+        skipUsageLimits,
+      })
+      expect(result).toMatchObject({
+        success: false,
+        error: { statusCode: 402, code: 'SPONSORSHIP_UNAVAILABLE' },
+      })
+      expect(sponsorshipAdmission).toHaveBeenCalledWith('org-1', 'billed-account-1')
+    }
+  )
 })

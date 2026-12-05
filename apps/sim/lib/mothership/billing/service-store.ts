@@ -10,7 +10,12 @@ export async function saveServiceUsage(
 ): Promise<void> {
   await db
     .insert(copilotServiceUsage)
-    .values({ ...receipt, workerOrigin, costUsd: receipt.costUsd.toFixed(8) })
+    .values({
+      ...receipt,
+      workerOrigin,
+      costUsd: receipt.costUsd.toFixed(8),
+      ...(receipt.occurredAt ? { createdAt: new Date(receipt.occurredAt) } : {}),
+    })
     .onConflictDoNothing()
 }
 

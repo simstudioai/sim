@@ -13,7 +13,7 @@ export async function debitOrganizationCredits(
   tx: DbTransaction,
   organizationId: string,
   requested: string | number,
-  source: 'threshold' | 'cycle_close' | 'final_settlement'
+  source: 'threshold' | 'cycle_close' | 'final_settlement' | 'sponsored_period'
 ): Promise<string> {
   const request = toDecimal(requested)
   if (!request.isFinite() || request.isNegative()) throw new Error('Invalid credit debit')

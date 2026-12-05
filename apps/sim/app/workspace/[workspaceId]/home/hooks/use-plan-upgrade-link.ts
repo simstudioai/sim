@@ -19,6 +19,7 @@ import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 interface PlanUpgradeLinkInput {
   reason: string
   action: UsageUpgradeTagPayload['action']
+  organizationId?: string
 }
 
 interface PlanUpgradeLink {
@@ -70,6 +71,19 @@ export function usePlanUpgradeLink(data: PlanUpgradeLinkInput): PlanUpgradeLink 
     : hostContext?.hostOrganizationId
       ? `Contact an organization admin to ${action}.`
       : `Only the workspace owner can ${action}.`
+
+  if (
+    data.organizationId &&
+    (data.action === 'manage_organization_billing' || data.action === 'contact_organization_owner')
+  ) {
+    return {
+      href: getOrganizationSettingsHref(data.organizationId, 'billing'),
+      opensInNewTab: navigationTarget === '_blank',
+      buttonLabel: 'Manage Organization Billing',
+      canManageBilling: data.action === 'manage_organization_billing' && canManageBilling,
+      unavailableMessage: 'Contact this organization’s owner to restore access.',
+    }
+  }
 
   return {
     href,

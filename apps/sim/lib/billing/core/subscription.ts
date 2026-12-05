@@ -18,6 +18,7 @@ import {
   isTeam as isPlanTeam,
   sqlIsPaid,
 } from '@/lib/billing/plan-helpers'
+import { getEffectiveOrganizationAccess } from '@/lib/billing/sponsorships/records'
 import {
   checkEnterprisePlan,
   checkOrgPlan,
@@ -509,7 +510,7 @@ export async function resolveOrganizationPlan(
      * second serial round trip is per-block latency. A blocked organization
      * pays for one subscription read it does not use, which is the rare case.
      */
-    const [blocked, orgSub] = await Promise.all([
+    const [blocked, orgSub, sponsored] = await Promise.all([
       isOrganizationBillingBlocked(organizationId),
       /**
        * The subscription read soft-fails to `null` by default, which would
@@ -522,12 +523,15 @@ export async function resolveOrganizationPlan(
         organizationId,
         options.onError === 'throw' ? { onError: 'throw' } : {}
       ),
+      getEffectiveOrganizationAccess(organizationId),
     ])
 
     if (blocked) {
       return false
     }
 
+    if (sponsored.kind === 'sponsored') return true
+    if (sponsored.kind === 'unavailable') return false
     return !!orgSub && checkOrgPlan(orgSub)
   } catch (error) {
     logger.error('Error checking organization plan status', { error, organizationId })

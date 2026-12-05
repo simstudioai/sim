@@ -12,6 +12,7 @@ import {
 } from '@/lib/billing/organizations/membership'
 import type { PlanCategory } from '@/lib/billing/plan-helpers'
 import { getPlanType, isEnterprise, isMaxTier, isPro, isTeam } from '@/lib/billing/plan-helpers'
+import { getEffectiveOrganizationAccess } from '@/lib/billing/sponsorships/records'
 import {
   hasUsableSubscriptionStatus,
   isTrialingSubscription,
@@ -264,13 +265,15 @@ export async function lockWorkspaceCreationContext(
         onError: 'throw',
         forUpdate: true,
       })
+      const sponsored = await getEffectiveOrganizationAccess(organizationId, tx)
       if (
-        !currentSubscription ||
-        !hasUsableSubscriptionStatus(currentSubscription.status) ||
-        (!isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan))
-      ) {
+        sponsored.kind === 'unavailable' ||
+        (sponsored.kind !== 'sponsored' &&
+          (!currentSubscription ||
+            !hasUsableSubscriptionStatus(currentSubscription.status) ||
+            (!isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan))))
+      )
         throw new WorkspaceCreationContextChangedError()
-      }
     }
 
     const currentOwnerId = await getOrganizationOwnerId(organizationId, tx)
@@ -439,6 +442,9 @@ export async function getInvitePlanCategoryForOrganization(
   executor: DbOrTx = db
 ): Promise<PlanCategory> {
   try {
+    const sponsorship = await getEffectiveOrganizationAccess(organizationId, executor)
+    if (sponsorship.kind === 'sponsored') return 'team'
+    if (sponsorship.kind === 'unavailable') return 'free'
     const orgSub = await getOrganizationSubscription(organizationId, { executor })
     if (!orgSub || !hasUsableSubscriptionStatus(orgSub.status)) return 'free'
     return getPlanType(orgSub.plan)

@@ -51,6 +51,7 @@ import {
   PROJECT_FILE_PREFIX_CLEANUP_EVENT,
   PROJECT_STORAGE_RECONCILE_EVENT,
 } from '@/lib/projects/files/outbox-events'
+import { FALAI_RECONCILIATION_EVENT } from '@/lib/tools/falai-settlement-event'
 import {
   WORKSPACE_FILE_LIVE_DOC_OUTBOX_EVENT,
   WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT,
@@ -84,6 +85,14 @@ import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/cont
  * export of the module as used.
  */
 export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
+  {
+    events: [FALAI_RECONCILIATION_EVENT],
+    load: async () => {
+      const { falReconciliationOutboxHandlers } = await import('@/lib/tools/falai-settlement')
+      return falReconciliationOutboxHandlers
+    },
+  },
+
   {
     events: [MEMORY_CLEANUP_EVENT],
     load: async () => {

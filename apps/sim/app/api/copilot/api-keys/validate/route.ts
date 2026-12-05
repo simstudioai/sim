@@ -35,6 +35,7 @@ import {
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import { isEnterprisePlan } from '@/lib/billing/core/subscription'
 import { deriveBillingContext } from '@/lib/billing/core/usage-log'
+import { readSponsorshipAdmission } from '@/lib/billing/sponsorships/records'
 import { billsOverage } from '@/lib/billing/subscriptions/utils'
 import { resolveUsageUpgradePayload, type UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
@@ -423,6 +424,12 @@ export const POST = withRouteHandler((req: NextRequest) =>
               delegationId: req.headers.get(BILLING_REQUEST_ID_HEADER) ?? generateId(),
             })
           }
+          const sponsorshipAdmission =
+            billing?.kind === 'attributed'
+              ? await readSponsorshipAdmission(billing.attribution.organizationId, userId)
+              : { allowed: true as const }
+          if (!sponsorshipAdmission.allowed)
+            return NextResponse.json(sponsorshipAdmission, { status: 402 })
           const blocked = billing ? await checkCopilotContinuationBilling(billing) : null
           logger.info('[API VALIDATION] Lifecycle authorization validated', {
             userId,
@@ -500,7 +507,12 @@ export const POST = withRouteHandler((req: NextRequest) =>
               : await isEnterprisePlan(userId)
           span.setAttribute(TraceAttr.CopilotValidateOutcome, CopilotValidateOutcome.Ok)
           span.setAttribute(TraceAttr.HttpStatusCode, 200)
-          return NextResponse.json({ isEnterprise })
+          return NextResponse.json({
+            isEnterprise,
+            ...('sponsorship' in sponsorshipAdmission
+              ? { sponsorship: sponsorshipAdmission.sponsorship }
+              : {}),
+          })
         }
 
         logger.info('[API VALIDATION] Validating usage limit', { userId, purpose })
@@ -517,6 +529,12 @@ export const POST = withRouteHandler((req: NextRequest) =>
           span.setAttribute(TraceAttr.HttpStatusCode, admission.status)
           return admission
         }
+        const sponsorshipAdmission =
+          admission.kind === 'attributed' || admission.kind === 'legacy-scoped'
+            ? await readSponsorshipAdmission(admission.attribution.organizationId, userId)
+            : { allowed: true as const }
+        if (!sponsorshipAdmission.allowed)
+          return NextResponse.json(sponsorshipAdmission, { status: 402 })
         const usage = await checkAdmissionUsage(admission)
         const { currentUsage, limit } = usage
         span.setAttributes({
@@ -588,7 +606,15 @@ export const POST = withRouteHandler((req: NextRequest) =>
 
         span.setAttribute(TraceAttr.CopilotValidateOutcome, CopilotValidateOutcome.Ok)
         span.setAttribute(TraceAttr.HttpStatusCode, 200)
-        return NextResponse.json({ isEnterprise }, { status: 200, headers: responseHeaders })
+        return NextResponse.json(
+          {
+            isEnterprise,
+            ...('sponsorship' in sponsorshipAdmission
+              ? { sponsorship: sponsorshipAdmission.sponsorship }
+              : {}),
+          },
+          { status: 200, headers: responseHeaders }
+        )
       } catch (error) {
         const code = asOrchestrationError(error)?.code
         if (code === 'not_found' || code === 'forbidden')

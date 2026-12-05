@@ -2,6 +2,7 @@ import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isTeam } from '@/lib/billing/plan-helpers'
+import { getEffectiveOrganizationAccess } from '@/lib/billing/sponsorships/records'
 import { hasUsableSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -79,11 +80,14 @@ export async function lockInvitationResendPolicy(
     !workspaces.length &&
     invitation.organizationId
   ) {
+    const access = await getEffectiveOrganizationAccess(invitation.organizationId, tx)
+    if (access.kind === 'sponsored') return
     const subscription = await getOrganizationSubscription(invitation.organizationId, {
       executor: tx,
       onError: 'throw',
     })
     if (
+      access.kind === 'unavailable' ||
       !subscription ||
       !hasUsableSubscriptionStatus(subscription.status) ||
       (!isTeam(subscription.plan) && !isEnterprise(subscription.plan))

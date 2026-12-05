@@ -5,6 +5,7 @@ import {
   type BillingAttributionSnapshot,
   checkAttributedUsageLimits,
 } from '@/lib/billing/core/attribution'
+import { readSponsorshipAdmission } from '@/lib/billing/sponsorships/records'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
 
 /**
@@ -124,6 +125,17 @@ async function checkUsageLimitsThroughCache(
   attribution: BillingAttributionSnapshot,
   cacheRefusals: boolean
 ): Promise<AttributedUsageLimitsResult> {
+  const sponsored = await readSponsorshipAdmission(
+    attribution.organizationId,
+    attribution.actorUserId
+  )
+  if (!sponsored.allowed)
+    return {
+      isExceeded: true,
+      reason: 'sponsorship_unavailable',
+      scope: 'payer',
+      message: sponsored.usageUpgrade.message,
+    }
   const key = gateKey(attribution)
   const cached = gateCache.get(key)
   if (cached !== undefined && (cacheRefusals || !cached.isExceeded)) return cached

@@ -15,6 +15,7 @@ import {
   isTeam,
 } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
+import { getEffectiveOrganizationAccess } from '@/lib/billing/sponsorships/records'
 import {
   hasUsableSubscriptionStatus,
   isTrialingSubscription,
@@ -124,6 +125,9 @@ async function ensureOrganizationOnTeamPlan(
   executor: DbTransaction
 ): Promise<EnsureTeamOrganizationResult> {
   await acquireOrganizationMutationLock(executor, organizationId)
+  const sponsorship = await getEffectiveOrganizationAccess(organizationId, executor)
+  if (sponsorship.kind === 'sponsored') return { success: true, organizationId, fixedSeats: true }
+  if (sponsorship.kind === 'unavailable') return { success: false, failureCode: 'upgrade-required' }
   await assertNoUnresolvedEnterpriseIssuance(executor, organizationId)
 
   const orgSub = await getOrganizationSubscription(organizationId, {

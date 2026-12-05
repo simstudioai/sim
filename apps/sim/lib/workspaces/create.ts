@@ -72,6 +72,8 @@ export function emitWorkspaceCreatedPlatformEvent(params: {
 
 /** {@link CreateWorkspaceParams} plus the pre-transaction entitlement answer. */
 export interface TransactionalCreateWorkspaceParams extends CreateWorkspaceParams {
+  /** Reserved by a compound setup transaction before creating its linked workspace. */
+  workspaceId?: string
   /**
    * The organization whose permission-group regime governs this creation, from
    * {@link resolveGoverningPermissionGroupOrganization} (`null` for none).
@@ -96,6 +98,7 @@ export async function createWorkspaceWithProjectInTransaction(
   tx: DbTransaction,
   {
     projectName,
+    workspaceId: reservedWorkspaceId,
     userId,
     observedOrganizationId,
     name,
@@ -106,7 +109,7 @@ export async function createWorkspaceWithProjectInTransaction(
     governingPermissionGroupOrganizationId,
   }: TransactionalCreateWorkspaceParams & { projectName?: string }
 ): Promise<{ projectId: string; workspace: CreatedWorkspace }> {
-  const workspaceId = generateId()
+  const workspaceId = reservedWorkspaceId ?? generateId()
   const workflowId = generateId()
   const now = new Date()
   /** Built before the locks: it takes no arguments, so nothing makes it wait for them. */
