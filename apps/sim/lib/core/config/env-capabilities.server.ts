@@ -47,12 +47,16 @@ export function getSelectedSandboxProviderId() {
  * is configured.
  */
 export function reportSandboxConfiguration(): void {
-  const { error } = inspectCapability(SANDBOX_CAPABILITY, env)
+  const { error, providerId } = inspectCapability(SANDBOX_CAPABILITY, env)
   if (!error) return
-  logger.warn('Remote sandbox is configured but cannot run; remote code execution is disabled', {
-    error: error.message,
-    docs: SELF_HOSTED_SANDBOX_DOCS_URL,
-  })
+  logger.warn(
+    'Selected sandbox provider is misconfigured; the sandbox kinds it cannot serve will fail',
+    {
+      provider: providerId,
+      error: error.message,
+      docs: SELF_HOSTED_SANDBOX_DOCS_URL,
+    }
+  )
 }
 
 export function getConfiguredAsyncJobsProvider() {

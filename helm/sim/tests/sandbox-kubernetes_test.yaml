@@ -904,6 +904,26 @@ tests:
           path: spec.hard["limits.memory"]
           value: "42949672980"
 
+  - it: sizes each sandbox's share by its agent init container when that is larger, without a LimitRange
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.limitRange.enabled: false
+      sandbox.kubernetes.resources.cpu: 50m
+      sandbox.kubernetes.resources.memory: 64Mi
+      sandbox.kubernetes.resources.ephemeralStorage: 16Mi
+    documentSelector:
+      path: kind
+      value: ResourceQuota
+    asserts:
+      - equal:
+          path: spec.hard
+          value:
+            pods: "20"
+            limits.cpu: "2"
+            limits.memory: 2560Mi
+            limits.ephemeral-storage: 640Mi
+
   - it: keeps an explicit quota at or above what the sandboxes need
     template: sandbox-kubernetes.yaml
     set:

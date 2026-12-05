@@ -1221,8 +1221,9 @@ refuse or that would weaken isolation.
 {{- end -}}
 {{- end -}}
 {{- if $sbx.limitRange.enabled -}}
-{{- /* The agent init container's limits (pod.ts agentInstallerContainer); the LimitRange max applies to it too. */ -}}
-{{- range $field, $floor := dict "cpu" "100m" "memory" "128Mi" "ephemeralStorage" "32Mi" -}}
+{{- /* The LimitRange max applies to the agent init container too. */ -}}
+{{- range $field := list "cpu" "memory" "ephemeralStorage" -}}
+{{- $floor := include "sim.sandbox.agentInitLimit" $field -}}
 {{- $value := toString (index $sbx.resources $field) -}}
 {{- if lt (float64 (include "sim.quantity" $value)) (float64 (include "sim.quantity" $floor)) -}}
 {{- fail (printf "sandbox.kubernetes.resources.%s %q is below %s, the agent init container's limit: the sandbox LimitRange would refuse every sandbox pod" $field $value $floor) -}}
@@ -1285,16 +1286,28 @@ Usage: {{ include "sim.sandbox.podOverhead" (dict "root" . "field" "memory") }}
 {{- end }}
 
 {{/*
+Kubernetes sandbox provider: the agent init container's limit for a resource
+(agentInstallerContainer in kubernetes/pod.ts), as a quantity.
+Usage: {{ include "sim.sandbox.agentInitLimit" "memory" }}
+*/}}
+{{- define "sim.sandbox.agentInitLimit" -}}
+{{- get (dict "cpu" "100m" "memory" "128Mi" "ephemeralStorage" "32Mi") . -}}
+{{- end }}
+
+{{/*
 Kubernetes sandbox provider: the least quota for a resource that admits
-quota.pods sandboxes, as a quantity: pods x (resources.<field> + pod overhead).
-Every sandbox container's request is at most its limit, which the quota caps
-(limits.*), and the agent init container is smaller than the sandbox container.
+quota.pods sandboxes, as a quantity: pods x (pod limit + pod overhead). The
+quota caps limits (limits.*), and a pod's limit is the larger of its one
+sandbox container's (resources.<field>) and its agent init container's.
 CPU renders in whole cores or millicores, memory and storage in Gi, Mi, or bytes.
 Usage: {{ include "sim.sandbox.quotaFloor" (dict "root" . "field" "memory") }}
 */}}
 {{- define "sim.sandbox.quotaFloor" -}}
 {{- $sbx := .root.Values.sandbox.kubernetes -}}
-{{- $perPod := addf (include "sim.quantity" (toString (index $sbx.resources .field))) (include "sim.quantity" (include "sim.sandbox.podOverhead" .)) -}}
+{{- $podLimit := float64 (include "sim.quantity" (toString (index $sbx.resources .field))) -}}
+{{- $initLimit := float64 (include "sim.quantity" (include "sim.sandbox.agentInitLimit" .field)) -}}
+{{- if lt $podLimit $initLimit -}}{{- $podLimit = $initLimit -}}{{- end -}}
+{{- $perPod := addf $podLimit (include "sim.quantity" (include "sim.sandbox.podOverhead" .)) -}}
 {{- if eq .field "cpu" -}}
 {{- /* Rounded up per pod, as Kubernetes rounds a sub-millicore or fractional-byte quantity; the small tolerance keeps float error from bumping an exact value. */ -}}
 {{- $millis := mul (int64 $sbx.quota.pods) (int64 (ceil (subf (mulf $perPod 1000) 0.000001))) -}}

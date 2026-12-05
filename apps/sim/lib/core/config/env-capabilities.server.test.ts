@@ -112,6 +112,7 @@ describe('server environment capabilities', () => {
       reportSandboxConfiguration()
 
       expect(capabilityLogger.warn).toHaveBeenCalledTimes(1)
+      expect(capabilityLogger.warn.mock.calls[0]?.[0]).toContain('provider is misconfigured')
       expect(capabilityLogger.warn.mock.calls[0]?.[1]).toMatchObject({
         error: expect.stringContaining('TRIGGER_DEV_ENABLED'),
       })
