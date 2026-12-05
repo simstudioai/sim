@@ -5,7 +5,11 @@
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { fetchWebsiteHomepage, type HomepageFetchLimits } from '@/lib/website/homepage'
+import {
+  fetchWebsiteHomepage,
+  getWebsiteHomepage,
+  type HomepageFetchLimits,
+} from '@/lib/website/homepage'
 
 const PAGE = '<!doctype html><title>Sim</title><h1>Agents for the work that runs itself</h1>'
 const LIMITS: HomepageFetchLimits = { timeoutMs: 300, maxBytes: 64 * 1024 }
@@ -152,6 +156,31 @@ describe('fetchWebsiteHomepage', () => {
     })
   })
 
+  it.each([
+    "default-src 'none'; script-src 'self'; frame-ancestors *",
+    "default-src 'none'; script-src 'self'; frame-ancestors https://example.com",
+    "default-src 'none'; script-src 'self'; frame-ancestors 'self' https:",
+  ])('refuses a page policy that lets other sites frame the page: %s', async (policy) => {
+    const upstream = await startUpstream((response) =>
+      html(response, { 'Content-Security-Policy': policy })
+    )
+    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+      ok: false,
+      reason: 'unsafe_policy',
+    })
+  })
+
+  it('accepts a page policy that lets only this origin frame the page', async () => {
+    const policy = "default-src 'none'; script-src 'self'; frame-ancestors 'self'"
+    const upstream = await startUpstream((response) =>
+      html(response, { 'Content-Security-Policy': policy })
+    )
+    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toMatchObject({
+      ok: true,
+      contentSecurityPolicy: policy,
+    })
+  })
+
   it('refuses a response with more than one page policy', async () => {
     const upstream = await startUpstream((response) => {
       response.setHeader('Content-Type', 'text/html')
@@ -286,5 +315,23 @@ describe('fetchWebsiteHomepage', () => {
       ok: false,
       reason: 'unreachable',
     })
+  })
+})
+
+describe('getWebsiteHomepage', () => {
+  it('answers from a recent failure, without asking the website again, while it has no copy', async () => {
+    const upstream = await startUpstream((response) => {
+      response.writeHead(500, { 'Content-Type': 'text/html' })
+      response.end('<p>upstream failure</p>')
+    })
+    const failure = { ok: false, reason: 'bad_status' }
+    expect(await getWebsiteHomepage(upstream.origin, 'html')).toEqual(failure)
+    expect(await getWebsiteHomepage(upstream.origin, 'html')).toEqual(failure)
+    expect(upstream.requests).toHaveLength(1)
+
+    const later = Date.now() + 11_000
+    vi.spyOn(Date, 'now').mockReturnValue(later)
+    expect(await getWebsiteHomepage(upstream.origin, 'html')).toEqual(failure)
+    expect(upstream.requests).toHaveLength(2)
   })
 })

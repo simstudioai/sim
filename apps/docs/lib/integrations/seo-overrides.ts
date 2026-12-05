@@ -1,8 +1,7 @@
 /**
  * Hand-authored search titles, descriptions and FAQs for integrations whose pages the previous
- * website (`apps/sim/app/(landing)/integrations/data/seo-content.ts`, removed when the website moved
- * to simstudioai/site) had tuned. Keyed by catalog slug; any integration absent here, or any field
- * left out, uses the generated default in `@/lib/integrations/seo`.
+ * website had tuned. Keyed by catalog slug; any integration absent here, or any field left out,
+ * uses the generated default in `@/lib/integrations/seo`.
  */
 
 interface IntegrationSeoOverride {

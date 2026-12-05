@@ -30,6 +30,11 @@ const HOMEPAGE_FETCH_LIMITS: HomepageFetchLimits = {
 const HOMEPAGE_FRESH_MS = 60_000
 /** How long a fetched homepage may still be served while the website keeps failing. */
 const HOMEPAGE_STALE_LIMIT_MS = 60 * 60_000
+/**
+ * How long a failed fetch answers for itself while there is no copy to serve, so a website that is
+ * down does not hold each visitor for the full timeout before the fallback page.
+ */
+const HOMEPAGE_FAILURE_HOLD_MS = 10_000
 
 type HomepageFetchFailure =
   | 'invalid_origin'
@@ -156,10 +161,14 @@ function isSafeScriptSource(source: string): boolean {
 /** Script directives that override `script-src` for elements and attributes when present. */
 const ELEMENT_SCRIPT_DIRECTIVES = ['script-src-elem', 'script-src-attr'] as const
 
+/** Who may frame the page, if the policy says: it overrides the route's `X-Frame-Options: DENY`. */
+const SAFE_FRAME_ANCESTORS = new Set(["'none'", "'self'"])
+
 /**
  * Whether a page policy restricts script to safe sources: `script-src`, or `default-src` when it
  * is absent, must exist, and it and every `script-src-elem` / `script-src-attr` present may name
- * no unsafe keyword, bare scheme or wildcard host.
+ * no unsafe keyword, bare scheme or wildcard host. A `frame-ancestors` it names may allow only
+ * this origin, or none.
  */
 function isSafePolicy(policy: string): boolean {
   const directives = new Map<string, string[]>()
@@ -168,6 +177,10 @@ function isSafePolicy(policy: string): boolean {
     if (name && !directives.has(name.toLowerCase())) {
       directives.set(name.toLowerCase(), sources)
     }
+  }
+  const frameAncestors = directives.get('frame-ancestors')
+  if (frameAncestors?.some((source) => !SAFE_FRAME_ANCESTORS.has(source.toLowerCase()))) {
+    return false
   }
   const scriptSources = directives.get('script-src') ?? directives.get('default-src')
   if (!scriptSources) return false
@@ -260,8 +273,10 @@ interface CachedHomepage extends WebsiteHomepage {
   fetchedAt: number
 }
 
-/** Why the last refresh of each cached format failed, until one succeeds. */
-const lastRefreshFailure = new LRUCache<string, HomepageFetchFailure>({ max: 2 })
+/** Why and when the last refresh of each cached format failed, until one succeeds. */
+const lastRefreshFailure = new LRUCache<string, { reason: HomepageFetchFailure; at: number }>({
+  max: 2,
+})
 
 /**
  * The last good homepage, one entry per format of the one configured origin. Concurrent misses
@@ -287,7 +302,7 @@ const homepageCache = new LRUCache<string, CachedHomepage, HomepageCacheContext>
   fetchMethod: async (key, _stale, { context }) => {
     const result = await fetchWebsiteHomepage(context.origin, context.format)
     if (!result.ok) {
-      lastRefreshFailure.set(key, result.reason)
+      lastRefreshFailure.set(key, { reason: result.reason, at: Date.now() })
       throw new HomepageFetchError(result.reason)
     }
     lastRefreshFailure.delete(key)
@@ -312,13 +327,21 @@ function failureReason(error: unknown): HomepageFetchFailure {
  * The website's homepage for `/` in the requested format: fresh for a minute, then served while
  * the next refresh runs in the background. While the website keeps failing, the last good copy is
  * served for up to an hour (with the failed refresh's reason); past that, the visitor waits for a
- * refresh. Not tied to any visitor's request signal, since one fetch serves every waiting visitor.
+ * refresh. With no copy to serve, a failure from the last ten seconds is the answer without
+ * another fetch. Not tied to any visitor's request signal, since one fetch serves every waiting
+ * visitor.
  */
 export async function getWebsiteHomepage(
   origin: string,
   format: HomepageFormat
 ): Promise<HomepageResult> {
   const key = `${format} ${origin}`
+  const failure = lastRefreshFailure.get(key)
+  const copy = homepageCache.peek(key, { allowStale: true })
+  const usable = copy !== undefined && Date.now() - copy.fetchedAt <= HOMEPAGE_STALE_LIMIT_MS
+  if (!usable && failure && Date.now() - failure.at < HOMEPAGE_FAILURE_HOLD_MS) {
+    return { ok: false, reason: failure.reason }
+  }
   const context: HomepageCacheContext = { origin, format }
   const status: LRUCache.Status<string, CachedHomepage, HomepageCacheContext> = {}
   let cached: CachedHomepage | undefined
@@ -332,9 +355,9 @@ export async function getWebsiteHomepage(
   }
   if (!cached) return { ok: false, reason: failureReason(status.fetchError) }
   if (Date.now() - cached.fetchedAt > HOMEPAGE_STALE_LIMIT_MS) {
-    return { ok: false, reason: lastRefreshFailure.get(key) ?? 'stale_expired' }
+    return { ok: false, reason: lastRefreshFailure.get(key)?.reason ?? 'stale_expired' }
   }
-  const refreshFailure = lastRefreshFailure.get(key)
+  const refreshFailure = lastRefreshFailure.get(key)?.reason
   return {
     ok: true,
     ...(refreshFailure ? { refreshFailure } : {}),

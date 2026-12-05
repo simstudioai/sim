@@ -1,4 +1,5 @@
 import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
+import { stripVersionSuffix } from '@sim/utils/string'
 
 /**
  * Slugs the previous website's integration pages once had, each with the catalog slug that
@@ -23,10 +24,10 @@ const RETIRED_INTEGRATION_SLUGS: Readonly<Record<string, string>> = {
 export const INTEGRATION_DOCS_PATHS: ReadonlyMap<string, string> = (() => {
   const paths = new Map<string, string>()
   for (const integration of INTEGRATION_METADATA) {
-    paths.set(integration.slug, `/integrations/${integration.type.replace(/_v\d+$/, '')}`)
+    paths.set(integration.slug, `/integrations/${stripVersionSuffix(integration.type)}`)
   }
   for (const integration of INTEGRATION_METADATA) {
-    const docsSlug = integration.type.replace(/_v\d+$/, '')
+    const docsSlug = stripVersionSuffix(integration.type)
     if (!paths.has(docsSlug)) paths.set(docsSlug, `/integrations/${docsSlug}`)
   }
   for (const [retired, current] of Object.entries(RETIRED_INTEGRATION_SLUGS)) {
