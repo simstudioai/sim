@@ -220,14 +220,26 @@ describe('judgeProbeResult fails closed', () => {
 })
 
 describe('isProbeTargetAddress', () => {
-  it.each(['127.0.0.1', '::1', '169.254.169.254', 'fe80::1', '::ffff:127.0.0.1', '0.0.0.0'])(
-    'drops %s, which reaches the app pod itself or its sidecar rather than a peer',
+  it.each([
+    '127.0.0.1',
+    '::1',
+    '169.254.169.254',
+    'fe80::1',
+    '::ffff:127.0.0.1',
+    '0.0.0.0',
+    '0:0:0:0:0:0:0:1',
+    '::',
+    'FE80:0:0:0:0:0:0:1',
+    '::ffff:7f00:1',
+    '0:0:0:0:0:ffff:a9fe:a9fe',
+  ])('drops %s, which reaches the app pod itself or its sidecar rather than a peer', (address) => {
+    expect(isProbeTargetAddress(address)).toBe(false)
+  })
+
+  it.each(['10.43.0.12', 'fd00::12', '34.1.2.3', '::ffff:10.43.0.12', 'fe00::1'])(
+    'keeps %s',
     (address) => {
-      expect(isProbeTargetAddress(address)).toBe(false)
+      expect(isProbeTargetAddress(address)).toBe(true)
     }
   )
-
-  it.each(['10.43.0.12', 'fd00::12', '34.1.2.3'])('keeps %s', (address) => {
-    expect(isProbeTargetAddress(address)).toBe(true)
-  })
 })

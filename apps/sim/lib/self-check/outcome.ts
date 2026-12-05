@@ -10,7 +10,7 @@ const SAFE_CODE_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/
  * A short, non-sensitive identifier for a failure: the PostgreSQL or Node error code, else the
  * error's class name. Never the message, which can carry hosts, URLs, or credentials.
  */
-export function errorCode(error: unknown): string {
+function errorCode(error: unknown): string {
   const code = getPostgresErrorCode(error)
   if (code && SAFE_CODE_PATTERN.test(code)) return code
   if (error instanceof Error && SAFE_CODE_PATTERN.test(error.name)) return error.name

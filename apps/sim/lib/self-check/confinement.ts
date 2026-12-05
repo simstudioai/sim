@@ -1,4 +1,4 @@
-import { isIP } from 'node:net'
+import { BlockList, isIP } from 'node:net'
 import {
   type ConfinementFacts,
   isConfinementFacts,
@@ -7,6 +7,21 @@ import {
 import type { CheckOutcome } from '@/lib/self-check/outcome'
 
 const SANDBOX_USER_ID = 1000
+
+/**
+ * Loopback, unspecified, and link-local ranges, matched numerically so every spelling of an
+ * address (expanded IPv6, IPv4-mapped IPv6) is classified the same.
+ */
+const SELF_OR_NODE_LOCAL = new BlockList()
+SELF_OR_NODE_LOCAL.addSubnet('127.0.0.0', 8, 'ipv4')
+SELF_OR_NODE_LOCAL.addSubnet('169.254.0.0', 16, 'ipv4')
+SELF_OR_NODE_LOCAL.addSubnet('0.0.0.0', 8, 'ipv4')
+SELF_OR_NODE_LOCAL.addSubnet('::1', 128, 'ipv6')
+SELF_OR_NODE_LOCAL.addSubnet('::', 128, 'ipv6')
+SELF_OR_NODE_LOCAL.addSubnet('fe80::', 10, 'ipv6')
+SELF_OR_NODE_LOCAL.addSubnet('::ffff:127.0.0.0', 104, 'ipv6')
+SELF_OR_NODE_LOCAL.addSubnet('::ffff:169.254.0.0', 112, 'ipv6')
+SELF_OR_NODE_LOCAL.addSubnet('::ffff:0.0.0.0', 104, 'ipv6')
 /** What the sandbox agent answers a request without a valid token. */
 const AGENT_UNAUTHORIZED = 401
 
@@ -179,14 +194,7 @@ export function judgeProbeResult(
  * endpoint), not the app or its data stores, so they prove nothing either way.
  */
 export function isProbeTargetAddress(address: string): boolean {
-  const normalized = address.toLowerCase().replace(/^::ffff:/, '')
-  if (isIP(normalized) === 0) return false
-  return !(
-    normalized === '::1' ||
-    normalized === '::' ||
-    normalized.startsWith('127.') ||
-    normalized.startsWith('0.') ||
-    normalized.startsWith('169.254.') ||
-    /^fe[89ab][0-9a-f]:/.test(normalized)
-  )
+  const family = isIP(address)
+  if (family === 0) return false
+  return !SELF_OR_NODE_LOCAL.check(address, family === 4 ? 'ipv4' : 'ipv6')
 }

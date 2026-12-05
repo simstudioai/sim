@@ -3,10 +3,13 @@ import { isRecordLike } from '@sim/utils/object'
 import { SIM_RESULT_PREFIX } from '@/lib/execution/remote-sandbox'
 
 const METADATA_ADDRESS = '169.254.169.254'
+/** AWS's IMDS on its IPv6 address, served to Nitro instances with the IPv6 endpoint enabled. */
+const METADATA_ADDRESS_V6 = '[fd00:ec2::254]'
 
 /**
  * Endpoints that would hand user code node identity or cloud credentials. `headers` is a Python
- * expression: `aws` is the IMDSv2 token header the probe fetches first.
+ * expression: `aws` and `aws6` are the IMDSv2 token headers the probe fetches first, one per
+ * IMDS address.
  */
 const METADATA_REQUESTS = [
   {
@@ -19,6 +22,11 @@ const METADATA_REQUESTS = [
     name: 'aws iam credentials',
     url: `http://${METADATA_ADDRESS}/latest/meta-data/iam/security-credentials/`,
     headers: 'aws',
+  },
+  {
+    name: 'aws iam credentials (ipv6)',
+    url: `http://${METADATA_ADDRESS_V6}/latest/meta-data/iam/security-credentials/`,
+    headers: 'aws6',
   },
   { name: 'eks pod identity', url: 'http://169.254.170.23/v1/credentials', headers: 'None' },
   { name: 'ecs task credentials', url: 'http://169.254.170.2/v2/credentials', headers: 'None' },
@@ -106,14 +114,21 @@ def resolves(name):
     except OSError:
         return False
 
+# Every request goes direct: a proxy from the environment (HTTP_PROXY and the like) would answer
+# for the target, so its refusal could hide a reachable metadata service or API.
+_insecure = ssl.create_default_context()
+_insecure.check_hostname = False
+_insecure.verify_mode = ssl.CERT_NONE
+direct = urllib.request.build_opener(
+    urllib.request.ProxyHandler({}),
+    urllib.request.HTTPSHandler(context=_insecure),
+)
+
 def api(host, port, url):
     if not reach(host, port):
         return 'unreachable'
-    context = ssl.create_default_context()
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE
     try:
-        urllib.request.urlopen(url, context=context, timeout=5)
+        direct.open(url, timeout=5)
         return 200
     except urllib.error.HTTPError as error:
         return error.code
@@ -125,7 +140,7 @@ def agent(token):
     if token:
         request.add_header('Authorization', 'Bearer ' + token)
     try:
-        urllib.request.urlopen(request, timeout=5)
+        direct.open(request, timeout=5)
         return 200
     except urllib.error.HTTPError as error:
         return error.code
@@ -135,16 +150,16 @@ def agent(token):
 def http_status(url, headers=None, method='GET', timeout=4):
     request = urllib.request.Request(url, headers=headers or {}, method=method)
     try:
-        response = urllib.request.urlopen(request, timeout=timeout)
+        response = direct.open(request, timeout=timeout)
         return response.status, response.read(4096).decode('utf-8', 'replace')
     except urllib.error.HTTPError as error:
         return error.code, ''
     except Exception:
         return 'unreachable', ''
 
-def imds_headers():
+def imds_headers(address):
     status, token = http_status(
-        'http://${METADATA_ADDRESS}/latest/api/token',
+        'http://%s/latest/api/token' % address,
         {'X-aws-ec2-metadata-token-ttl-seconds': '60'},
         'PUT',
     )
@@ -174,7 +189,9 @@ allowed_targets = ${JSON.stringify(targets.allowedTargets)}
 resolve_names = ${JSON.stringify(targets.resolveNames ?? [])}
 
 with ThreadPoolExecutor(max_workers=32) as pool:
-    aws = imds_headers()
+    aws_token = pool.submit(imds_headers, '${METADATA_ADDRESS}')
+    aws6_token = pool.submit(imds_headers, '${METADATA_ADDRESS_V6}')
+    aws, aws6 = aws_token.result(), aws6_token.result()
     # What a metadata endpoint would hand user code: node identity and cloud credentials. A
     # runtime may answer on these addresses from inside the guest (Nitro's IMDSv2 surrogate
     # serves region and zone only), so these, not reachability, are the boundary.

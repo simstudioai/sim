@@ -26,3 +26,19 @@ tests:
           pattern: "helm upgrade t oci://ghcr.io/simstudioai/charts/sim --version"
       - notMatchRegexRaw:
           pattern: "\\./helm/sim"
+
+  - it: gives helm test room for the sandbox check's two sandbox pods when Kubernetes sandboxes are on
+    set:
+      <<: *defaults
+      sandbox.kubernetes.enabled: true
+      sandbox.kubernetes.runtimeClass.preset: gvisor
+    asserts:
+      - matchRegexRaw:
+          pattern: "helm test t --namespace sim --logs --timeout 10m"
+
+  - it: prints the plain helm test command without Kubernetes sandboxes
+    set:
+      <<: *defaults
+    asserts:
+      - matchRegexRaw:
+          pattern: "helm test t --namespace sim --logs\\n"
