@@ -103,7 +103,7 @@ import type {
 } from '@/executor/types'
 import { collectBlockData } from '@/executor/utils/block-data'
 import { noticeDeprecatedModel } from '@/executor/utils/deprecated-model-notice'
-import { stringifyJSON } from '@/executor/utils/json'
+import { parseJSON, stringifyJSON } from '@/executor/utils/json'
 import {
   BLOCK_MODEL_CREDENTIAL_FIELDS,
   type BlockModelCredentials,
@@ -1945,7 +1945,10 @@ export class AgentBlockHandler implements BlockHandler {
     )
   }
 
-  private processMemories(memories: any): Message[] {
+  /** A `memories` reference resolves to JSON text; already-structured values pass through. */
+  private processMemories(input: any): Message[] {
+    const memories =
+      typeof input === 'string' ? parseJSON<AgentInputs['memories']>(input, null) : input
     if (!memories) return []
 
     let memoryArray: any[] = []
@@ -1955,6 +1958,10 @@ export class AgentBlockHandler implements BlockHandler {
       memoryArray = memories
     }
 
+    /** Memory rows can hold structured content, which providers reject in a message. */
+    const toContent = (content: unknown): string =>
+      typeof content === 'string' ? content : JSON.stringify(content)
+
     const messages: Message[] = []
     memoryArray.forEach((memory: any) => {
       if (memory.data && Array.isArray(memory.data)) {
@@ -1962,7 +1969,7 @@ export class AgentBlockHandler implements BlockHandler {
           if (msg.role && msg.content && ['system', 'user', 'assistant'].includes(msg.role)) {
             messages.push({
               role: msg.role as 'system' | 'user' | 'assistant',
-              content: msg.content,
+              content: toContent(msg.content),
             })
           }
         })
@@ -1973,7 +1980,7 @@ export class AgentBlockHandler implements BlockHandler {
       ) {
         messages.push({
           role: memory.role as 'system' | 'user' | 'assistant',
-          content: memory.content,
+          content: toContent(memory.content),
         })
       }
     })
@@ -2599,6 +2606,7 @@ export class AgentBlockHandler implements BlockHandler {
     }
 
     const memories = inputs.memories
+    if (typeof memories === 'string') paths.push(['memories'])
     const memoryArray = Array.isArray(memories)
       ? memories
       : Array.isArray(memories?.memories)

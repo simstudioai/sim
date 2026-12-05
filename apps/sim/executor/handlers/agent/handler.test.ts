@@ -3095,6 +3095,54 @@ describe('AgentBlockHandler', () => {
       expect(systemMessages[0].content).toBe(`You are a helpful assistant.\n\n${DATE_LINE}`)
     })
 
+    it('replays a legacy memories reference, which the resolver delivers as JSON text', async () => {
+      mockGetProviderFromModel.mockReturnValue('openai')
+
+      await handler.execute(mockContext, mockBlock, {
+        model: 'gpt-4o',
+        messages: [{ role: 'user', content: 'What is my name?' }],
+        memories: JSON.stringify([
+          {
+            conversationId: '1',
+            data: [
+              { role: 'user', content: 'My name is John' },
+              { role: 'assistant', content: { greeting: 'Hi John' } },
+            ],
+          },
+        ]),
+        apiKey: 'test-api-key',
+      })
+
+      expect(mockExecuteProviderRequest.mock.calls[0][1].messages).toEqual([
+        { role: 'user', content: 'My name is John' },
+        { role: 'assistant', content: '{"greeting":"Hi John"}' },
+        { role: 'user', content: 'What is my name?' },
+      ])
+    })
+
+    it('keeps a secret resolved into legacy memories text out of the model request', async () => {
+      mockGetProviderFromModel.mockReturnValue('openai')
+      const registry = new ResolvedSecretTraceRegistry([
+        { name: 'TOKEN', plaintext: 'memory-secret', encryptedValue: 'encrypted-token' },
+      ])
+      const template = '[{"role":"user","content":"Use {{TOKEN}}"}]'
+      const resolved = template.replace('{{TOKEN}}', 'memory-secret')
+      registry.recordResolvedAtInputPath('TOKEN', 'memory-secret', ['memories'])
+      registry.recordResolvedInputProjection(['memories'], resolved, template)
+
+      await handler.execute({ ...mockContext, resolvedSecretTraceRegistry: registry }, mockBlock, {
+        model: 'gpt-4o',
+        messages: [{ role: 'user', content: 'Continue' }],
+        memories: resolved,
+        apiKey: 'test-api-key',
+      })
+
+      expect(mockExecuteProviderRequest.mock.calls[0][1].messages).toEqual([
+        { role: 'user', content: 'Use {{TOKEN}}' },
+        { role: 'user', content: 'Continue' },
+      ])
+    })
+
     it('should prefix agent system message before legacy memories', async () => {
       const inputs = {
         model: 'gpt-4o',
