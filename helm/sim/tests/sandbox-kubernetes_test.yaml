@@ -1097,6 +1097,20 @@ tests:
     asserts:
       - notFailedTemplate: {}
 
+  - it: does not guess at a TRIGGER_DEV_ENABLED it cannot read from a secret reference
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      app.envDefaults.TRIGGER_DEV_ENABLED: "true"
+      extraEnvVars:
+        - name: TRIGGER_DEV_ENABLED
+          valueFrom:
+            secretKeyRef:
+              name: trigger
+              key: enabled
+    asserts:
+      - notFailedTemplate: {}
+
   - it: lets app.env turn off a TRIGGER_DEV_ENABLED default
     template: sandbox-kubernetes.yaml
     set:
