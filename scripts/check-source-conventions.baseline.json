@@ -605,8 +605,6 @@
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tool-input/types.ts": 1,
     "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/search-modal.tsx": 1,
     "apps/sim/blocks/types.ts": 1,
-    "apps/sim/content/blog/agent-as-yjs-peer/components.tsx": 1,
-    "apps/sim/content/blog/v0-5/components.tsx": 1,
     "apps/sim/ee/access-control/utils/permission-check.ts": 1,
     "apps/sim/executor/utils/resolved-secret-content-projection.ts": 1,
     "apps/sim/hooks/queries/workflows.ts": 1,
