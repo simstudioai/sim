@@ -1,116 +1,52 @@
 ---
 title: Architecture
-description: Services, dependencies, request paths, and durable state in a self-hosted deployment
+description: Services, request paths, and durable state in a self-hosted deployment
 ---
 
-import { Callout } from '@/components/ui/callout'
-
-Sim runs an app, a realtime server, PostgreSQL, Redis, and a scheduler. This page shows their dependencies and the state you need to preserve.
+Sim runs an app, a realtime server, PostgreSQL, Redis, and a scheduler. This page shows how they connect and what you must preserve.
 
 ## Services
 
-| Service | Image | Port | State | Required |
-|---|---|---|---|---|
-| **app** | `ghcr.io/simstudioai/simstudio` | 3000 | Local uploads unless shared storage is configured | Yes |
-| **realtime** | `ghcr.io/simstudioai/realtime` | 3002 | In-flight collaboration state | Yes |
-| **migrations** | `ghcr.io/simstudioai/migrations` | — | One-shot schema and data migrations | Yes |
-| **postgresql** | `pgvector/pgvector:pg17` | 5432 | Durable application data | Yes |
-| **redis** | `redis:7-alpine` | 6379 | Rate limits, coordination, and live events | Yes (bundled by default) |
-| **cron** | `ghcr.io/simstudioai/cron` (Compose) / `curlimages/curl` (Kubernetes) | — | None | Required for scheduled work |
-| **pii** | `ghcr.io/simstudioai/pii` | 5001 | None | Optional |
-| **ollama** | `ollama/ollama` | 11434 | Model cache | Optional |
-| **telemetry** | `otel/opentelemetry-collector-contrib` | 4317/4318 | None | Optional |
+| Service | Image | Port | Required |
+| --- | --- | --- | --- |
+| **app** | `ghcr.io/simstudioai/simstudio` | 3000 | Yes |
+| **realtime** | `ghcr.io/simstudioai/realtime` | 3002 | Yes |
+| **migrations** | `ghcr.io/simstudioai/migrations` | None | Yes, once per release |
+| **postgresql** | `pgvector/pgvector:pg17` | 5432 | Yes |
+| **redis** | `redis:7-alpine` | 6379 | Yes |
+| **scheduler** | `ghcr.io/simstudioai/cron` (Compose), `curlimages/curl` CronJobs (Helm) | None | For scheduled work |
+| **pii** | `ghcr.io/simstudioai/pii` | 5001 | Optional |
+| **ollama** | `ollama/ollama` | 11434 | Optional |
+| **copilot** | Private Mothership image | 8080 | Optional; see [Chat service](/platform/self-hosting/chat) |
 
-### App
+**App.** The Next.js app serves the editor, the API, and workflow execution. Plain JavaScript runs in isolated-vm workers inside the app container and shares its memory; other code runs in a [remote sandbox](/platform/self-hosting/sandboxes). Background jobs run in the app on a database-backed queue.
 
-The Next.js app serves the workflow builder, API routes, and workflow orchestration. Local JavaScript runs in Node child workers using isolated-vm inside the app container. The app and those workers share the container's memory budget. The Helm chart requests 4 GiB and limits the app to 8 GiB; `docker-compose.prod.yml` sets an 8 GB memory limit without a reservation.
+**Realtime.** A Bun Socket.IO server for collaborative editing and live execution updates, served at `/socket.io`. It shares PostgreSQL, `BETTER_AUTH_SECRET`, and Redis with the app, so users sign in once. In Helm, `realtime.enabled: false` is only for pointing `SOCKET_SERVER_URL` at a realtime server you run elsewhere.
 
-E2B or Daytona moves supported code execution to a remote sandbox. `TRIGGER_DEV_ENABLED` routes asynchronous jobs to Trigger.dev; the default deployment uses database-backed jobs. See [Sandboxes](/platform/self-hosting/sandboxes) for the provider and image requirements.
+**Migrations.** Apply schema and data migrations, then exit. Compose runs them before the app starts; Helm runs them as an init container on every app pod, and already-applied migrations are skipped. They are forward-only; see [Upgrades](/platform/self-hosting/upgrades).
 
-Any replica can serve files once shared object storage is configured. Before adding replicas, configure storage, Redis, and database connection capacity as described in [Scaling and high availability](/platform/self-hosting/scaling).
-
-### Realtime
-
-The Bun Socket.IO server carries collaborative editing, live execution updates, and collaborative documents. Clients connect at `/socket.io`.
-
-Realtime shares PostgreSQL and `BETTER_AUTH_SECRET` with the app, using Better Auth's shared-database-session pattern. It authenticates the same accounts without a separate login.
-
-<Callout type="warn">
-  Realtime requires `REDIS_URL`, pointing at the same Redis as the app. The Socket.IO Redis adapter carries events between replicas, so members connected to different pods see each other's edits.
-</Callout>
-
-A realtime server must exist for editing and live updates. Set `realtime.enabled: false` in Helm only when `app.env.SOCKET_SERVER_URL` points to a realtime instance you run separately.
-
-### Migrations
-
-The migrator applies Drizzle SQL and registered data migrations, then exits. Compose runs it as a one-shot service. Helm runs it as an app init container, so migrations complete before that app pod starts. Later pods and rollouts run the migrator again; already-applied migrations are skipped.
-
-Migrations are forward-only. See [Upgrades](/platform/self-hosting/upgrades) for backup and rollback procedures.
-
-### PostgreSQL
-
-Sim requires PostgreSQL with the pgvector extension for knowledge base embeddings. The bundled image uses PostgreSQL 17 and includes pgvector. On managed PostgreSQL, make the extension available; migrations issue `CREATE EXTENSION` where permissions allow.
-
-PostgreSQL holds workflows, runs, logs, accounts, organizations, credentials, knowledge base chunks and embeddings, table data, and upload-session state.
-
-### Redis
-
-Redis is required, even with one replica. It holds rate-limit buckets, one-time passcodes, and shared coordination state, and carries live events between processes. There is no PostgreSQL or process-local fallback, and the app refuses to start without `REDIS_URL`. See [Redis](/platform/self-hosting/redis) for everything it backs.
-
-### Scheduler
-
-Scheduled workflows, polling triggers, connector syncs, subscription renewal, and maintenance jobs call authenticated app endpoints. Helm provides CronJobs; Compose provides a supercronic service. See [Background jobs](/platform/self-hosting/background-jobs) for the shipped inventory and the additional upload-session cleanup schedule operators must configure.
-
-### Optional Chat service
-
-The chart can also render the optional `copilot` service, its separate PostgreSQL database, and its migration job. These are separate from the app and workflow database. Enabling them requires the service's image, license, credentials, and database configuration; see [Chat service](/platform/self-hosting/chat).
-
-## Where state lives
-
-| Store | Contents | Backup |
-|---|---|---|
-| **PostgreSQL** | Application data, including any separately enabled Chat-service database | `pg_dump`, managed snapshots, and point-in-time recovery |
-| **Object storage** | Files, knowledge base documents, execution outputs, avatars, and logos | Bucket versioning and lifecycle policies |
-| **Secrets** | `ENCRYPTION_KEY`, `API_ENCRYPTION_KEY`, `BETTER_AUTH_SECRET`, `INTERNAL_API_SECRET`, `CRON_SECRET` | Secret manager and separate recovery copies |
-
-<Callout type="error">
-  Without object storage, uploads are local: Compose keeps them in the `sim_uploads` volume on one host, and the Helm chart keeps them on each pod, lost when it is recreated. Configure [object storage](/platform/self-hosting/object-storage) before storing durable files or scaling.
-</Callout>
-
-<Callout type="error">
-  Back up `ENCRYPTION_KEY` separately from PostgreSQL. A database restore with a different key cannot decrypt workspace and personal environment variables, stored provider keys, MCP OAuth credentials, or deployment/chat secrets. Recovery requires the original key or re-encryption before rotation.
-</Callout>
-
-Redis is a cache and message bus, not the owner of committed application data. Losing it interrupts in-flight coordination and live updates; completed data remains in PostgreSQL and object storage.
+**PostgreSQL** needs the pgvector extension. **Redis** is required at any replica count; see [Redis](/platform/self-hosting/redis). **The scheduler** calls authenticated app endpoints; see [Background jobs](/platform/self-hosting/background-jobs).
 
 ## Request paths
 
 | Traffic | Path |
-|---|---|
-| Editor / API | Browser → ingress or reverse proxy → app:3000 → PostgreSQL, Redis, storage |
-| Collaboration | Browser → ingress → realtime:3002 (`/socket.io`, WebSocket upgrade) → Redis → other realtime pods |
-| Cloud upload | Browser → app opens upload session → signed transfer instructions → browser uploads directly to storage → app verifies completion and records metadata |
-| Local upload | Browser → app opens upload session → bytes stream through `/api/v2/uploads/...` to local disk |
-| Workflow execution | Manual, API, webhook, or schedule trigger → app enqueues or orchestrates run → local code workers or remote sandbox → results/logs to PostgreSQL, progress markers to Redis |
-| Background work | Scheduler → `Authorization: Bearer $CRON_SECRET` → internal app endpoint |
+| --- | --- |
+| Editor and API | Browser → proxy or ingress → app:3000 → PostgreSQL, Redis, object storage |
+| Collaboration | Browser → proxy or ingress → realtime:3002 (`/socket.io`, WebSocket) → Redis → other realtime pods |
+| File upload | Browser → app opens an upload session. With object storage, the browser uploads to the bucket with signed URLs; on local storage, bytes stream through the app. Downloads always go through the app. |
+| Workflow execution | Trigger → app → local workers or remote sandbox → results in PostgreSQL, progress in Redis |
+| Scheduled work | Scheduler → internal app:3000 with `Authorization: Bearer $CRON_SECRET` |
+| Outbound | App → model providers, integrations, email, object storage, telemetry |
 
-Cloud uploads use a single `PUT` through 50 MiB and multipart above that. Local uploads use a single `PUT` through 8 MiB and multipart above that. Cloud buckets need CORS for the Sim origin and must be reachable from browsers; downloads are proxied through the app. Local uploads need no bucket CORS configuration.
+Expose only the app and realtime. PostgreSQL, Redis, PII, and the job endpoints stay internal. Cloud buckets must accept CORS requests from the Sim origin and be reachable from browsers. Uploads use multipart above 50 MiB on cloud storage and above 8 MiB on local storage.
 
-## Network boundaries
+## Where state lives
 
-| From | To | Purpose |
-|---|---|---|
-| Internet | app:3000, realtime:3002 | Browser/API traffic |
-| App, realtime | PostgreSQL:5432, Redis:6379 | Data and coordination |
-| App | Object-storage endpoint | Storage operations and proxied downloads |
-| Browser | Object-storage endpoint | Signed uploads |
-| App | Model/integration APIs and email provider | Outbound calls |
-| Scheduler | Internal app:3000 | Scheduled work |
+| Store | Holds | Back up with |
+| --- | --- | --- |
+| PostgreSQL | Workflows, runs, logs, accounts, credentials, knowledge base embeddings, tables | `pg_dump`, snapshots, point-in-time recovery |
+| Object storage | Files, knowledge base documents, execution outputs, avatars | Bucket versioning, or volume backups for local storage |
+| Secrets | `ENCRYPTION_KEY`, `API_ENCRYPTION_KEY`, `BETTER_AUTH_SECRET`, `INTERNAL_API_SECRET`, `CRON_SECRET` | A secret manager, plus a separate recovery copy |
+| Redis | Rate limits, locks, one-time codes, live events | Nothing; losing it interrupts in-flight work only |
 
-The proxy must support WebSocket upgrades, streams, and long-lived connections. The chart's optional NetworkPolicy excludes cloud metadata addresses from broad egress, but its default ingress peer is broad. Configure the actual peers and managed-datastore paths before enabling it.
-
-## Related docs
-
-- [Reference architectures](/platform/self-hosting/reference-architectures)
-- [Networking](/platform/self-hosting/networking)
-- [Security and hardening](/platform/self-hosting/security)
+A database backup is unreadable without its `ENCRYPTION_KEY`; see [Secrets](/platform/self-hosting/security#secrets). Local uploads are not shared across replicas; see [Object storage](/platform/self-hosting/object-storage).

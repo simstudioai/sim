@@ -1,6 +1,6 @@
 # Sim Helm Chart
 
-Deploy [Sim](https://sim.ai) — the open-source AI workspace where teams build, deploy, and manage AI agents — on Kubernetes.
+Deploy [Sim](https://sim.ai) — the open-source AI workspace where teams build, deploy, and manage AI agents — on Kubernetes. The full installation guide is at [docs.sim.ai](https://docs.sim.ai/platform/self-hosting/kubernetes).
 
 * **Registry:** `oci://ghcr.io/simstudioai/charts/sim`
 * **Helm repository:** `https://charts.sim.ai`
@@ -17,9 +17,10 @@ Deploy [Sim](https://sim.ai) — the open-source AI workspace where teams build,
 # Generate required secrets
 export BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 export ENCRYPTION_KEY=$(openssl rand -hex 32)
+export API_ENCRYPTION_KEY=$(openssl rand -hex 32)
 export INTERNAL_API_SECRET=$(openssl rand -hex 32)
 export CRON_SECRET=$(openssl rand -hex 32)
-export POSTGRES_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
+export POSTGRES_PASSWORD=$(openssl rand -hex 24)
 
 # Pin the newest published chart version; record it for upgrades
 export CHART_VERSION=$(helm show chart oci://ghcr.io/simstudioai/charts/sim | awk '/^version:/ {print $2}')
@@ -30,12 +31,13 @@ helm install sim oci://ghcr.io/simstudioai/charts/sim \
   --namespace sim --create-namespace \
   --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
   --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
+  --set app.env.API_ENCRYPTION_KEY="$API_ENCRYPTION_KEY" \
   --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
   --set app.env.CRON_SECRET="$CRON_SECRET" \
   --set postgresql.auth.password="$POSTGRES_PASSWORD"
 ```
 
-After install, follow the on-screen `NOTES.txt` to reach the app.
+After install, follow the on-screen `NOTES.txt` to reach the app. Store the secrets durably: the encryption keys cannot be recovered, and a new install with new keys cannot read an existing database.
 
 ---
 
@@ -47,14 +49,14 @@ This chart deploys the Sim platform on a Kubernetes cluster using the Helm packa
 * **`realtime`** — the WebSocket service for live workflow updates (Deployment).
 * **`postgresql`** — an in-cluster `pgvector/pgvector` Postgres (StatefulSet, with a headless Service for stable per-pod DNS).
 * **`migrations`** — an init container on the app Deployment that applies database migrations before each app pod starts.
-* **`cronjobs`** — scheduled jobs for workflow schedule execution, inbox/calendar/drive polling (Gmail, Outlook, Calendar, Drive, Sheets, IMAP, RSS), workspace event and HubSpot webhook polling, outbox processing, subscription renewal, billing-seat and inbox-entitlement reconciliation, time-pause/resume polling, data drains, and connector syncs.
+* **`cronjobs`** — the scheduled jobs: workflow schedules, polling triggers, connector syncs, outbox processing, and cleanup. Each job's purpose is its `description` in `values.yaml`; see [Background jobs](https://docs.sim.ai/platform/self-hosting/background-jobs).
 * **`serviceaccount`** — a dedicated ServiceAccount with `automountServiceAccountToken: false`.
 
 Optional components (off by default):
 
 * **`copilot`** — the Sim Copilot service plus its own Postgres StatefulSet.
 * **`ollama`** — local LLM inference, with optional NVIDIA GPU support.
-* **`pii`** — Presidio PII redaction service (analyzer + anonymizer) for the Guardrails PII block and log redaction. See [PII redaction](#pii-redaction).
+* **`pii`** — Presidio PII redaction service (analyzer + anonymizer) for the Guardrails PII block and log redaction. See [PII redaction](#pii-redaction-and-troubleshooting).
 * **`telemetry`** — OpenTelemetry Collector wired to Jaeger / Prometheus / OTLP backends.
 * **`ingress`** — NGINX-style Ingress for the app and realtime services.
 * **`networkPolicy`** — east-west and egress isolation (blocks cloud metadata endpoints by default).
@@ -79,26 +81,6 @@ Optional components (off by default):
 
 ---
 
-## Generate required secrets
-
-Sim will not start without these. Generate them once and feed them via `--set`, an existing Kubernetes Secret, or External Secrets Operator.
-
-```bash
-# Application secrets (32 bytes hex each)
-openssl rand -hex 32   # BETTER_AUTH_SECRET    - signs auth JWTs
-openssl rand -hex 32   # ENCRYPTION_KEY        - encrypts sensitive env vars
-openssl rand -hex 32   # INTERNAL_API_SECRET   - service-to-service auth
-openssl rand -hex 32   # CRON_SECRET           - required if cronjobs.enabled (default true)
-openssl rand -hex 32   # API_ENCRYPTION_KEY    - optional; encrypts user API keys at rest
-
-# Postgres password
-openssl rand -base64 24 | tr -d '/+='
-```
-
-If you set `app.secrets.existingSecret.enabled=true` and point at a pre-created Secret, you do **not** also pass these via `--set` — pick one path.
-
----
-
 ## Installing the chart
 
 ### From the registry
@@ -113,16 +95,6 @@ helm show chart oci://ghcr.io/simstudioai/charts/sim | grep -E '^(version|appVer
 
 # Every published version (or `helm search repo sim/sim --versions` after adding the Helm repository below)
 crane ls ghcr.io/simstudioai/charts/sim
-
-# $CHART_VERSION is set in the TL;DR; to pin another version, export it as one listed above
-helm install sim oci://ghcr.io/simstudioai/charts/sim \
-  --version "$CHART_VERSION" \
-  --namespace sim --create-namespace \
-  --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
-  --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
-  --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
-  --set app.env.CRON_SECRET="$CRON_SECRET" \
-  --set postgresql.auth.password="$POSTGRES_PASSWORD"
 ```
 
 Always pass `--version`. Without it Helm resolves to the newest published
@@ -132,96 +104,11 @@ deployments on different days. Every example in this README uses the
 
 ### Air-gapped installs
 
-To mirror the chart into an internal registry — the usual requirement for an
-air-gapped or internal-only cluster:
+Every image a chart version can render is listed in its packaged `images.yaml` (also attached to its [`helm-chart-<version>`](https://github.com/simstudioai/sim/releases?q=helm-chart&expanded=true) GitHub release). See [Air-gapped installs](https://docs.sim.ai/platform/self-hosting/kubernetes#air-gapped-installs) for the mirror commands.
 
-```bash
-helm pull oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION"
-helm push "sim-${CHART_VERSION}.tgz" oci://registry.internal.example.com/charts
-```
+### From the Helm repository or a checkout
 
-Every container image that version can render is listed in its `images.yaml`,
-packaged inside the chart. It is also attached to the chart's GitHub release
-([`helm-chart-<version>`](https://github.com/simstudioai/sim/releases?q=helm-chart&expanded=true))
-for review without Helm; charts published before that asset existed carry it
-only in the package. Use the copy from the version you install: the publish job
-regenerates it with that chart's `appVersion`, so the first-party tags in the
-checked-in [`images.yaml`](./images.yaml) may name an older release than any
-published chart.
-
-Each entry pairs the reference to pull from (`source`) with the path the chart
-pulls once redirected (`mirror`). With [crane](https://github.com/google/go-containerregistry/blob/main/cmd/crane/README.md)
-and [yq](https://github.com/mikefarah/yq):
-
-```bash
-REGISTRY=registry.internal.example.com
-tar -xzOf "sim-${CHART_VERSION}.tgz" sim/images.yaml > images.yaml
-yq -r '.images[] | .source + " " + .mirror' images.yaml |
-  while read -r source mirror; do
-    crane copy "$source" "${REGISTRY}/${mirror}"
-  done
-```
-
-`crane copy` keeps every architecture and the original digests. Then install
-with `global.imageRegistry=$REGISTRY` and `global.useRegistryForAllImages=true`,
-and pin each image's `digest` to what your mirror resolved. Mirror from the
-published chart's `images.yaml`, which also lists the sandbox images its
-appVersion runs. Skip the `simstudioai/copilot*` images (enterprise) and the
-`simstudioai/sandbox-*` and `pause` images (Kubernetes sandbox provider) if you
-do not use them. The Mothership's entries carry the placeholder tag
-`main-REPLACE`: substitute the `main-<commit>` tag from its release notes. The
-header of `images.yaml` covers this and the one image whose mirror path differs.
-
-### From the Helm repository
-
-The chart is also published to a classic Helm repository, for clusters and
-tooling that consume `helm repo add` rather than OCI.
-
-```bash
-helm repo add sim https://charts.sim.ai
-helm repo update
-
-helm install sim sim/sim \
-  --version "$CHART_VERSION" \
-  --namespace sim --create-namespace \
-  --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
-  --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
-  --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
-  --set app.env.CRON_SECRET="$CRON_SECRET" \
-  --set postgresql.auth.password="$POSTGRES_PASSWORD"
-```
-
-Both paths serve the same chart. Prefer OCI where you can: the signature and
-provenance described in [Verifying the chart](#verifying-the-chart) are attached
-to the OCI artifact, and `helm repo add` has no equivalent.
-
-### From a checkout
-
-```bash
-helm install sim ./helm/sim \
-  --namespace sim --create-namespace \
-  --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
-  --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
-  --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
-  --set app.env.CRON_SECRET="$CRON_SECRET" \
-  --set postgresql.auth.password="$POSTGRES_PASSWORD"
-```
-
-The remaining examples in this README use the OCI reference. If you are working
-from a checkout, substitute `./helm/sim` and drop `--version` — the commands are
-otherwise identical.
-
-### With a values file
-
-```bash
-helm install sim oci://ghcr.io/simstudioai/charts/sim \
-  --version "$CHART_VERSION" \
-  --namespace sim --create-namespace \
-  --values my-values.yaml
-```
-
-Run `helm template oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" --values my-values.yaml | less` first to
-see what will be applied.
+`helm repo add sim https://charts.sim.ai` and install `sim/sim` with the same `--version` and values; chart signatures are attached to the OCI artifact only. From a checkout, install `./helm/sim` without `--version`. Run `helm template` with your values first to review what will be applied.
 
 ### Validate the install
 
@@ -259,25 +146,7 @@ the app image has no self-check endpoint. Disable it with
 
 ## Verifying the chart
 
-Every published version is signed with [Sigstore](https://www.sigstore.dev/)
-keyless signing and carries a SLSA build-provenance attestation, both stored in
-the registry next to the chart so they survive a mirror.
-
-```bash
-# The signature: proves this chart was signed by a GitHub Actions run in this repo
-cosign verify "ghcr.io/simstudioai/charts/sim:$CHART_VERSION" \
-  --certificate-identity-regexp '^https://github.com/simstudioai/sim/' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-
-# The provenance: proves which workflow, commit, and runner produced it
-gh attestation verify "oci://ghcr.io/simstudioai/charts/sim:$CHART_VERSION" --repo simstudioai/sim
-```
-
-There is no GPG `.prov` file — signing is Sigstore-only, so there is no
-long-lived private key to hold or rotate. `helm install --verify` expects the
-GPG provenance format and will not work; use `cosign verify` above.
-
-> **Requires cosign v3.0 or newer.** Signatures use the Sigstore protobuf bundle format, which cosign v3 writes by default and cosign v2 cannot read. cosign v3.1+ auto-detects both formats.
+Published charts carry Sigstore keyless signatures and SLSA build-provenance attestations; verify them with cosign 3.0 or later as described in [Verify the chart](https://docs.sim.ai/platform/self-hosting/security#verify-the-chart).
 
 ## Upgrading
 
@@ -375,121 +244,9 @@ or extract it from a pulled chart with `helm pull --untar`.
 
 ---
 
-## Production checklist
+## Production checklist and secrets
 
-Before installing in production, confirm each of the following:
-
-* **High availability** — scale `app.replicaCount > 1`, which needs object storage (S3, Azure Blob, or GCS; see `STORAGE_PROVIDER`) or the `app.storage.allowLocalWithReplicas` opt-out. The chart auto-creates a `PodDisruptionBudget` with `maxUnavailable: "25%"`. Set `podDisruptionBudget.minAvailable` instead for a stricter policy.
-* **Pinned images** — override `image.tag` (or `image.digest`) with an explicit version. Do not rely on the chart's default tag in production.
-* **Secrets management** — provide secrets via External Secrets Operator (ESO) or pre-created Kubernetes Secrets. Never commit secrets to `values.yaml`.
-* **TLS / Ingress** — set the `cert-manager.io/cluster-issuer` annotation on the ingress and tune `proxy-body-size` / `proxy-read-timeout` for your workload. See commented examples in `values.yaml`.
-* **Network policy egress** — review `networkPolicy.egressExceptCidrs`. Defaults block cloud metadata endpoints (`169.254.169.254/32`, `169.254.170.2/32`); add your cluster's API server CIDR for stronger isolation. Custom egress rules go in `networkPolicy.egress` (a list).
-
-  **Every datastore you run outside the chart needs its own egress rule.** The default policy allows HTTPS (443) plus the bundled Postgres and Redis by pod selector — nothing else on a non-443 port. So a managed Postgres, a managed Redis, or any `REDIS_URL` you supply through a Secret is reachable only if you add a rule for it. This bites hardest when the URL comes from a Secret, because the chart cannot see the host and cannot generate the rule for you:
-
-  ```yaml
-  networkPolicy:
-    enabled: true
-    egress:
-      - to:
-          - ipBlock:
-              cidr: 10.0.0.0/16   # your VPC / managed-service subnet
-        ports:
-          - protocol: TCP
-            port: 6379           # managed Redis
-          - protocol: TCP
-            port: 5432           # managed Postgres
-  ```
-
-  If you would rather not maintain CIDR lists, `networkPolicy.allowExternalEgress: true` drops the port restriction entirely while still blocking the cloud metadata endpoints. It defaults to `false` — this chart is deliberately stricter than the common chart default of unrestricted egress.
-* **Network policy ingress** — `networkPolicy.ingressFrom` defaults to `[{}]` (an empty peer selector), which allows ingress traffic from **any pod in the cluster**, not just your ingress controller. This is a deliberate simple default, not a locked-down one. On a shared or multi-tenant cluster, scope it down, e.g. to the ingress-nginx namespace:
-  ```yaml
-  networkPolicy:
-    ingressFrom:
-      - namespaceSelector:
-          matchLabels:
-            kubernetes.io/metadata.name: ingress-nginx
-  ```
-* **Namespace hardening** — label the install namespace with Pod Security Standards `restricted` enforcement (`pod-security.kubernetes.io/enforce=restricted`). All workloads set `runAsNonRoot`, drop all Linux capabilities, disable privilege escalation, and set `seccompProfile: RuntimeDefault` — the four controls the Restricted profile requires. `readOnlyRootFilesystem` is defaulted on only for the bundled Redis (Postgres/Ollama genuinely need a writable root; the stateless services — `realtime`, `pii`, `copilot` — could tolerate it but aren't pre-wired with a `/tmp` `emptyDir`). If your policy requires it, set `<component>.securityContext.readOnlyRootFilesystem: true` and mount writable `emptyDir` volumes yourself via `extraVolumes`/`extraVolumeMounts`: `/tmp` for every component, plus `/app/apps/sim/.next/cache` and `/app/apps/sim/.next/server/route-cache` for `app`.
-* **Env validation** — keys under `app.env`, `realtime.env`, and `copilot.server.env` are passed through to the application and validated at startup. The JSON Schema intentionally does not enforce `additionalProperties: false` (would break custom user envs), so typos like `OPENA_API_KEY` (instead of `OPENAI_API_KEY`) surface as missing-key errors at runtime, not at `helm install` time. Review your env block carefully.
-* **Set public URLs** — `app.env.NEXT_PUBLIC_APP_URL` must match your public origin (e.g. `https://sim.example.com`); `BETTER_AUTH_URL` follows it (in `app.secrets.existingSecret` mode set both in the Secret). Leaving it as `localhost` breaks sign-in.
-
----
-
-## Secrets
-
-The chart supports three ways to provide secrets, in increasing order of production-readiness:
-
-### 1. Inline `--set` (dev / dry-run only)
-
-```bash
-helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" --set app.env.BETTER_AUTH_SECRET=...
-```
-
-Discouraged for production — values land in `helm get values` output.
-
-### 2. Pre-existing Kubernetes Secret
-
-Create the Secret first, then reference it:
-
-```bash
-kubectl create secret generic sim-app-secrets --namespace sim \
-  --from-literal=BETTER_AUTH_SECRET=$(openssl rand -hex 32) \
-  --from-literal=ENCRYPTION_KEY=$(openssl rand -hex 32) \
-  --from-literal=INTERNAL_API_SECRET=$(openssl rand -hex 32) \
-  --from-literal=CRON_SECRET=$(openssl rand -hex 32)
-
-kubectl create secret generic sim-postgres-secret --namespace sim \
-  --from-literal=POSTGRES_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
-```
-
-```yaml
-app:
-  secrets:
-    existingSecret:
-      enabled: true
-      name: sim-app-secrets
-
-postgresql:
-  auth:
-    existingSecret:
-      enabled: true
-      name: sim-postgres-secret   # must contain the password under the key POSTGRES_PASSWORD
-```
-
-See `examples/values-existing-secret.yaml`.
-
-### 3. External Secrets Operator (recommended)
-
-Sync from Azure Key Vault, AWS Secrets Manager, HashiCorp Vault, or GCP Secret Manager. Install ESO once, create a `ClusterSecretStore`, then:
-
-```yaml
-externalSecrets:
-  enabled: true
-  refreshInterval: 1h
-  secretStoreRef:
-    name: my-secret-store
-    kind: ClusterSecretStore
-  remoteRefs:
-    app:
-      BETTER_AUTH_SECRET: sim/app/better-auth-secret
-      ENCRYPTION_KEY: sim/app/encryption-key
-      INTERNAL_API_SECRET: sim/app/internal-api-secret
-    postgresql:
-      password: sim/postgresql/password
-    # Only needed when copilot.enabled=true and copilot.server.secret.create=true.
-    # Every non-empty copilot.server.env key must have a matching entry here —
-    # template rendering fails with a clear message naming the missing key otherwise.
-    copilot:
-      INTERNAL_API_SECRET: sim/copilot/internal-api-secret
-      LICENSE_KEY: sim/copilot/license-key
-      COPILOT_INBOUND_API_KEY: sim/copilot/inbound-api-key
-      SIM_ENDPOINT: sim/copilot/sim-endpoint
-      REDIS_URL: sim/copilot/redis-url
-      OPENAI_API_KEY: sim/copilot/openai-api-key
-```
-
-See `examples/values-external-secrets.yaml`.
+Before production, work through the [pre-launch checklist](https://docs.sim.ai/platform/self-hosting/security#pre-launch-checklist) and choose a [secret strategy](https://docs.sim.ai/platform/self-hosting/kubernetes#secret-stores): an existing Kubernetes Secret or the External Secrets Operator. See `examples/values-existing-secret.yaml` and `examples/values-external-secrets.yaml`.
 
 ---
 
@@ -572,102 +329,23 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ---
 
-## PII redaction
+## PII redaction and troubleshooting
 
-Sim can redact personally identifiable information using a [Presidio](https://microsoft.github.io/presidio/) service (analyzer + anonymizer combined into one image listening on port 5001). Enable it with:
-
-```yaml
-pii:
-  enabled: true
-```
-
-When enabled, the chart deploys it as a standalone `<release>-pii` Deployment + Service and **auto-wires** `PII_URL` on the app to the in-cluster service. The service bundles five large spaCy models (en/es/it/pl/fi, ~2.2GB), so the first start takes ~3 minutes while models load — the `startupProbe` allows for this. Size the `pii.resources` for at least ~4Gi memory.
-
-This powers the **Guardrails PII block**, on-demand masking, and PII policies configured under **Settings → Enterprise → Data Retention**. Automatic redaction also requires the app to reach its own masking endpoint:
-
-```yaml
-app:
-  env:
-    # The log-redaction path calls the app's own /api/guardrails/mask-batch,
-    # which must be reachable from inside the cluster. Set this to the in-cluster
-    # app Service URL (NOT the public ingress, which usually isn't hairpin-reachable).
-    INTERNAL_API_BASE_URL: "http://<release>-app.<namespace>.svc.cluster.local:3000"
-```
-
-Without a cluster-reachable `INTERNAL_API_BASE_URL` (it falls back to `NEXT_PUBLIC_APP_URL`), the redaction path fails closed — it scrubs affected fields to `[REDACTION_FAILED]` rather than leaking, but redaction won't actually run.
-
-> The PII image is published at `ghcr.io/simstudioai/pii` (multi-arch). If you mirror images into a private registry, retag it alongside the app/realtime/migrations images.
+`pii.enabled: true` deploys the Presidio service and wires `PII_URL`; automatic redaction also needs an in-cluster `INTERNAL_API_BASE_URL`. See [PII redaction](https://docs.sim.ai/platform/self-hosting/security#pii-redaction) and [Troubleshooting](https://docs.sim.ai/platform/self-hosting/troubleshooting).
 
 ---
 
-## Troubleshooting
+## Upgrading to 1.22.1
 
-### `Error: execution error at (sim/templates/...): app.env.BETTER_AUTH_SECRET is required for production deployment`
+Covers 1.22.0–1.22.1; 1.21.0 is the previous published chart.
 
-You ran `helm install` without setting required secrets. Generate them and pass with `--set`:
+* **`helm test` runs the authenticated self-check, and `tests.image` is now `curlimages/curl:8.5.0`.** Drop a `busybox` override of `tests.image`; with Kubernetes sandboxes run `helm test` with `--timeout 10m`. See [Test the install](#test-the-install).
+* **Air-gapped mirrors: `images.yaml` adds `pause` and the `copilot-sandbox-*` images, and `busybox` is gone.** Mirror from the published chart's copy, which also lists the sandbox images its appVersion runs.
+* **Each scheduled job has a `description` in `values.yaml`.** No action.
 
-```bash
-helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
-  --set app.env.BETTER_AUTH_SECRET=$(openssl rand -hex 32) \
-  --set app.env.ENCRYPTION_KEY=$(openssl rand -hex 32) \
-  --set app.env.INTERNAL_API_SECRET=$(openssl rand -hex 32) \
-  --set postgresql.auth.password=$(openssl rand -base64 24 | tr -d '/+=')
-```
+## Upgrading to 1.21.0
 
-### App pods stuck in `CrashLoopBackOff`
-
-```bash
-kubectl logs --namespace sim deploy/sim-app --tail 200
-```
-
-Common causes:
-
-* `NEXT_PUBLIC_APP_URL` still set to `http://localhost:3000` in a clustered deploy → set it to your public origin.
-* `DATABASE_URL` not reachable → check the Postgres pod is running and `postgresql.auth.password` matches.
-* Missing migration → check `kubectl logs deploy/sim-app -c migrations` (migrations run as an init container on the app pod).
-
-### Image pull errors (`ErrImagePull` / `ImagePullBackOff`)
-
-* You pushed Sim to a private registry but haven't configured pull secrets. Set `global.imagePullSecrets` and `global.imageRegistry`.
-* You overrode `image.tag` to a tag that doesn't exist in the registry. `helm get values sim` and verify.
-
-### Postgres pod `Pending`
-
-```bash
-kubectl describe pvc --namespace sim
-```
-
-Almost always one of:
-
-* No default `StorageClass` → set `global.storageClass`.
-* No PV provisioner → install one (e.g. EBS CSI on EKS, `local-path-provisioner` for dev).
-* StorageClass exists but doesn't support `ReadWriteOnce` → pick another class.
-
-### Ingress not routing
-
-```bash
-kubectl get ingress --namespace sim
-kubectl describe ingress --namespace sim
-```
-
-* Ingress controller not installed → install `ingress-nginx` or similar.
-* `ingress.className` doesn't match your controller → set it to your installed class.
-* DNS not pointed at the ingress's external IP / LoadBalancer.
-
-### Get logs from each component
-
-```bash
-kubectl --namespace sim logs -f deployment/sim-app
-kubectl --namespace sim logs -f deployment/sim-realtime
-kubectl --namespace sim logs -f statefulset/sim-postgresql
-kubectl --namespace sim logs deploy/sim-app -c migrations
-```
-
----
-
-## Upgrading to 1.22.0
-
-Covers 1.19.0–1.22.0; 1.18.0 is the previous published chart. This release refuses some values earlier charts accepted; run `helm template` with your values before upgrading.
+Covers 1.19.0–1.21.0; 1.18.0 is the previous published chart. This release refuses some values earlier charts accepted; run `helm template` with your values before upgrading.
 
 * **Argo CD or `helm template | kubectl apply`: recreate the bundled Postgres StatefulSets once.** Their volume claim labels no longer carry the chart version (Kubernetes forbids changing them, which broke every upgrade). `helm upgrade` and Flux reuse the existing labels and need nothing; tools that render without `lookup` must orphan-delete first, which keeps the pods and PVCs:
 
@@ -681,8 +359,6 @@ Covers 1.19.0–1.22.0; 1.18.0 is the previous published chart. This release ref
 * **External Secrets: synced keys win over `envDefaults`.** A key mapped in `externalSecrets.remoteRefs.app` is no longer masked by the chart default. No action.
 * **existingSecret mode applies no `envDefaults`.** Put overrides in `app.env`, which is inlined in that mode.
 * **New render checks.** An enabled `existingSecret` with an empty `name` (`app.secrets`, `postgresql.auth`, `externalDatabase`) fails, as does enabling both `postgresql` and `externalDatabase`, and `TRIGGER_DEV_ENABLED=true` with `sandbox.kubernetes.enabled` (unset it; Trigger.dev workers cannot reach sandbox pods).
-* **`helm test` runs the authenticated self-check, and `tests.image` is now `curlimages/curl:8.5.0`.** Drop a `busybox` override of `tests.image`; with Kubernetes sandboxes run `helm test` with `--timeout 10m`. See [Test the install](#test-the-install).
-* **Air-gapped mirrors: `images.yaml` adds `pause` and the `copilot-sandbox-*` images, and `busybox` is gone.** Mirror from the published chart's copy, which also lists the sandbox images its appVersion runs.
 * **Kubernetes sandboxes only:**
   * **The quota is derived.** Empty `sandbox.kubernetes.quota.cpu`/`memory`/`ephemeralStorage` (the new default) become `quota.pods` x (resources + RuntimeClass overhead); an explicit value below that floor fails. With a RuntimeClass the chart does not create, add its `overhead.podFixed` when you set quotas.
   * **`prePull` no longer needs `images.function.tag` on a published chart.** It defaults to the image the chart's appVersion runs; unset `images.function.tag` if you set it only for `prePull`.

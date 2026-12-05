@@ -146,7 +146,7 @@ On a Helm install, Sim can run sandboxes as pods in your own cluster. User code 
 
 ### Quick start
 
-Two values turn it on: `sandbox.kubernetes.enabled` and the `runtimeClass.preset` for your platform. Everything else has a safe default. Leave `SANDBOX_PROVIDER`, the `E2B_*` and `DAYTONA_*` variables, and `TRIGGER_DEV_ENABLED` unset in `app.env`.
+Two values turn it on: `sandbox.kubernetes.enabled` and the `runtimeClass.preset` for your platform. Everything else has a safe default. Leave `SANDBOX_PROVIDER` and the `E2B_*` and `DAYTONA_*` variables unset in `app.env`.
 
 <Tabs items={['EKS Auto Mode', 'GKE', 'AKS', 'Self-managed gVisor']}>
   <Tab value="EKS Auto Mode">
@@ -258,7 +258,7 @@ sandbox:
         effect: NoSchedule
 ```
 
-Leave `SANDBOX_PROVIDER`, `E2B_*`, `DAYTONA_*`, and `TRIGGER_DEV_ENABLED` unset in `app.env`: the chart sets `SANDBOX_PROVIDER=kubernetes`, and refuses `TRIGGER_DEV_ENABLED` because Trigger.dev workers cannot reach sandbox pods. Keep `cronjobs.enabled` and `cronjobs.jobs.cleanupSessionSandboxes.enabled` on, or idle session pods run until their 24-hour limit. For custom sandboxes on a billing-disabled deployment, also set `SANDBOXES_ENABLED=true` ([Enable sandbox access and controls](#enable-sandbox-access-and-controls)).
+Leave `SANDBOX_PROVIDER`, `E2B_*`, and `DAYTONA_*` unset in `app.env`: the chart sets `SANDBOX_PROVIDER=kubernetes`. Keep `cronjobs.enabled` and `cronjobs.jobs.cleanupSessionSandboxes.enabled` on, or idle session pods run until their 24-hour limit. For custom sandboxes on a billing-disabled deployment, also set `SANDBOXES_ENABLED=true` ([Enable sandbox access and controls](#enable-sandbox-access-and-controls)).
 
 Installing needs cluster-scoped rights as well as rights in the release namespace: the chart creates a ClusterRole and ClusterRoleBinding, the sandbox Namespace (with `namespace.create: true`) and a RuntimeClass (with `runtimeClass.create: true`), the ValidatingAdmissionPolicy and its binding, and, with `warmCapacity.sandboxes` above 0, a PriorityClass.
 
@@ -332,7 +332,7 @@ What the policies cannot do:
 
 Leave `sandbox.kubernetes.images.*` empty to use the images your Sim version names. `global.imageRegistry` applies to them as it does to the app images, and the chart passes it to the app as `SANDBOX_K8S_IMAGE_REGISTRY`. Set a `tag` or `digest` to pin an image; an image's own `registry` and `repository` apply once it has one, as for the app images.
 
-The agent, Function, and Pi images are public on GHCR, so pulling them needs no credentials. The exact tags your version runs are in `apps/sim/lib/execution/remote-sandbox/kubernetes/images.generated.json` at its release tag: `https://github.com/simstudioai/sim/blob/<release-tag>/apps/sim/lib/execution/remote-sandbox/kubernetes/images.generated.json`, for example `v0.9.73`, the first release that includes them. The chart's `images.yaml` does not list them, because the app, not the chart, creates sandbox pods. For an air-gapped install, mirror each of those three references under the same path (`ghcr.io/simstudioai/sandbox-agent:<tag>` to `<registry>/simstudioai/sandbox-agent:<tag>`), and mirror again on every upgrade: a new Sim version may name new tags.
+The agent, Function, and Pi images are public on GHCR, so pulling them needs no credentials. The exact tags your version runs are in `apps/sim/lib/execution/remote-sandbox/kubernetes/images.generated.json` at its release tag: `https://github.com/simstudioai/sim/blob/<release-tag>/apps/sim/lib/execution/remote-sandbox/kubernetes/images.generated.json`, for example `v0.9.73`, the first release that includes them. The `images.yaml` packaged in each published chart lists them too. For an air-gapped install, mirror them under the same path (`ghcr.io/simstudioai/sandbox-agent:<tag>` to `<registry>/simstudioai/sandbox-agent:<tag>`), as in [Air-gapped installs](/platform/self-hosting/kubernetes#air-gapped-installs), and mirror again on every upgrade: a new Sim version may name new tags.
 
 Each image is signed with Sigstore keyless signing and carries a build-provenance attestation (and an SBOM per architecture), from a `staging` or `main` run of the `sandbox` workflow. Verify one before you mirror or run it:
 

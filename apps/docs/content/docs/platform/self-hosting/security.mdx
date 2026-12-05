@@ -9,9 +9,9 @@ Review access, secrets, networking, and code execution before exposing a self-ho
 
 ## Pre-launch checklist
 
-- All five secrets generated fresh, stored in a secret manager, and **`ENCRYPTION_KEY` backed up separately**
-- `BETTER_AUTH_SECRET` identical on app and realtime
-- Images pinned to an explicit tag or digest on app, realtime, and migrations
+- Every secret generated fresh, stored in a secret manager, and the encryption keys backed up separately
+- Installed from a chart example older than 1.11.20? Those shipped literal placeholder secrets that passed validation; rotate any you did not override
+- A pinned chart version or `SIM_VERSION`, so app, realtime, and migrations run one release
 - TLS terminating at the ingress; HTTP redirected or disabled
 - `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` set to the real public origin
 - `AUTH_TRUSTED_PROXIES` set if behind a load balancer
@@ -27,31 +27,27 @@ Review access, secrets, networking, and code execution before exposing a self-ho
 - Sandbox strategy and required immutable images configured for user code
 - Stored PII policy and internal masking path verified if redaction is required
 
-## Restricting who can use the instance
+## Access and client IPs
 
-Signup allowlists and blocklists, social-login toggles, SSO, and the `DISABLE_AUTH` escape hatch are all covered in [Authentication](/platform/self-hosting/authentication). Restrict signup before exposing the instance, and never set `DISABLE_AUTH=true` behind an internet-facing ingress.
-
-## Client IP and forwarded headers
-
-Behind a load balancer, `X-Forwarded-For` is client-controllable. Set `AUTH_TRUSTED_PROXIES` to your proxies' actual addresses so Better Auth resolves the real client IP, and `TRUSTED_ORIGINS` if users reach Sim from more than one origin. Both are covered in [Authentication](/platform/self-hosting/authentication#behind-a-load-balancer).
+Restrict sign-up before exposing the instance, and never set `DISABLE_AUTH=true` behind a public ingress; see [Authentication](/platform/self-hosting/authentication). Behind a load balancer, set `AUTH_TRUSTED_PROXIES` to your proxies so a client cannot forge its IP through `X-Forwarded-For`; see [Behind a load balancer](/platform/self-hosting/authentication#behind-a-load-balancer).
 
 ## Secrets
 
-Five secrets drive the security of a deployment. Generate each with `openssl rand -hex 32`.
+Generate each secret with `openssl rand -hex 32` and keep it in a secret manager, with a recovery copy stored apart from database backups.
 
-| Secret | Protects | Rotatable |
+| Secret | Protects | Rotate |
 |---|---|---|
-| `BETTER_AUTH_SECRET` | Session tokens | Yes — invalidates all sessions |
-| `ENCRYPTION_KEY` | Workspace env vars, stored provider keys, MCP OAuth credentials, connected-account OAuth tokens, deployment/chat secrets | **No** — see below |
-| `API_ENCRYPTION_KEY` | Encrypted stored API-key material when configured | Rotation needs re-encryption; existing hash-based authentication continues, but old encrypted material cannot be decrypted with a new key |
-| `INTERNAL_API_SECRET` | Service-to-service calls | Yes — roll app and realtime together |
-| `CRON_SECRET` | Background job endpoints | Yes — roll app and cron together |
+| `ENCRYPTION_KEY` | Workspace and personal environment variables, stored provider keys, MCP OAuth credentials, connected-account tokens, deployment and Chat secrets. Must be 64 hex characters | **Never.** There is no re-encryption procedure |
+| `API_ENCRYPTION_KEY` | Stored Sim API-key material. Without it, legacy API keys can be stored in plain text. Must be 64 hex characters | Not without re-encryption; stored material becomes unreadable |
+| `BETTER_AUTH_SECRET` | Sessions. Must be identical on the app and realtime | Signs everyone out |
+| `INTERNAL_API_SECRET` | Calls between the app, realtime, and a self-run Mothership | Roll all of them together |
+| `CRON_SECRET` | The background job endpoints | Roll the app and scheduler together |
 
 <Callout type="error">
-  Changing `ENCRYPTION_KEY` without re-encrypting existing data makes that data unreadable until the original key is restored. Losing the original key makes the data unrecoverable. Back it up independently of the database.
+  A database backup is only readable with the `ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` that encrypted it. Lose or change a key and every value it protected is unrecoverable: integrations and saved keys fail even though the app still loads and signs in. Back the keys up separately from the database, and never generate new ones for an existing installation.
 </Callout>
 
-`BETTER_AUTH_SECRET` must be **identical** on the app and realtime services — they share sessions through the database, and a mismatch means realtime rejects every authenticated socket.
+On Helm, choose how secrets reach pods with the [secret strategy](/platform/self-hosting/kubernetes#secret-stores). A secret committed to a values file stays in Git history.
 
 ### Account token sealing
 
@@ -66,23 +62,18 @@ Sim seals the OAuth access and refresh tokens of connected accounts at rest with
   Once tokens are sealed, do not roll back to a release older than v0.9.33. Those releases cannot read sealed tokens, so every connected account would have to be reconnected. Opting out does not unseal stored tokens.
 </Callout>
 
-### Storing them
+## Verify the chart [#verify-the-chart]
 
-Choose how to supply secrets:
+Published charts carry Sigstore keyless signatures and build-provenance attestations in the registry. With cosign 3.0 or later:
 
-1. **`--set` on the command line** — dev only. Values appear in `helm get values` output and shell history.
-2. **A pre-created Kubernetes Secret** — set `app.secrets.existingSecret.enabled: true` and the secret name. Works with Sealed Secrets and SOPS. The secret is consumed wholesale and must use the standard key names.
-3. **External Secrets Operator** — sync from Vault, AWS Secrets Manager, Azure Key Vault, or GCP Secret Manager. Recommended.
+```bash
+cosign verify "ghcr.io/simstudioai/charts/sim:$CHART_VERSION" \
+  --certificate-identity-regexp '^https://github.com/simstudioai/sim/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify "oci://ghcr.io/simstudioai/charts/sim:$CHART_VERSION" --repo simstudioai/sim
+```
 
-The delivery mode changes how values reach pods:
-
-| Mode | Behavior |
-|---|---|
-| Default | `app.env` and `realtime.env` keys go into a chart-managed Secret consumed through `envFrom` |
-| External Secrets | The operator populates the app Secret from `externalSecrets.remoteRefs.app`; an unmapped non-empty `app.env` key fails rendering |
-| `existingSecret` | The pre-created Secret supplies values. Non-empty `app.env` overrides are inlined on the pod and shadow Secret values; supply secrets through the Secret in this mode |
-
-A secret committed to `values.yaml` remains in Git history.
+There is no GPG `.prov` file, so `helm install --verify` does not apply. When you mirror a chart, copy its signature and attestation too.
 
 ## Network boundaries
 
@@ -205,14 +196,7 @@ The Function block's Sandbox selector, Shell, and **Settings → Sandboxes** fol
   With the default local sandbox, treat everyone who can author a workflow as someone running code in your app container's security context. If your Sim instance is open to a wide or partly-trusted audience, use a remote sandbox provider and enable the NetworkPolicy egress restrictions.
 </Callout>
 
-Resource ceilings for the local-worker path:
-
-| Variable | Controls |
-|---|---|
-| `IVM_MAX_EXECUTIONS_PER_WORKER` | Executions before a worker is recycled |
-| `IVM_MAX_BROKERS_PER_EXECUTION` | Host-call brokers per execution |
-| `IVM_MAX_BROKER_ARGS_JSON_CHARS` | Max argument payload size |
-| `IVM_MAX_BROKER_RESULT_JSON_CHARS` | Max result payload size |
+Worker limits for local JavaScript (`IVM_*`) are in [Code execution](/platform/self-hosting/environment-variables#code-execution).
 
 ## The SSRF boundary
 
@@ -262,19 +246,10 @@ EGRESS_ALLOWED_HOSTS=host.docker.internal
   An allowlist widens what every workflow author on the instance can reach. Name specific hosts and narrow ranges rather than whole private networks, and pair it with a NetworkPolicy that constrains what the app can actually reach. When `networkPolicy.enabled` is true the chart permits broad egress on port 443 only, so an allowlisted in-cluster target on another port also needs a `networkPolicy.egress` rule — or `networkPolicy.allowExternalEgress: true` for unrestricted egress.
 </Callout>
 
-### Upgrading from an earlier release
+### Content fetches and redirects
 
-Review these compatibility cases when upgrading:
-
-- **`ALLOW_PRIVATE_DATABASE_HOSTS`** has been removed and no longer has any effect; the app logs an error at startup if it is still set. Name the specific database, cache, and mail hosts you use in `EGRESS_ALLOWED_HOSTS`. A host you reach by IP address needs a single-address entry in `EGRESS_ALLOWED_IP_RANGES` instead (for example `10.0.0.5/32`, or `fd00::5/128`); IPv6 literals in particular must go there, since `EGRESS_ALLOWED_HOSTS` rejects them. Do not allowlist whole private ranges in its place, since the allowlist also applies to workflow HTTP blocks and that would widen what every workflow author can reach, and do not allowlist `localhost`, where Sim's own database and Redis listen.
-- **1Password Connect** on a private, non-loopback address, and an **MCP server** on a private address or reached through a DNS name that points at loopback, are no longer reachable implicitly. Name them.
-- **`ALLOWED_MCP_DOMAINS`** governs which domains may be used; it no longer disables the address check, so an MCP server on a private address needs the allowlist too.
-- **Content fetches** — an image URL, a file imported by URL, an MCP OAuth endpoint on a different origin than the MCP server itself — never use the allowlist. Those destinations have to be publicly routable. (An SSO OIDC *discovery* URL is a configured endpoint and does use the allowlist; the endpoints named *inside* the discovery document are validated as content when Sim registers the provider, so an internal IdP endpoint is refused there and cannot be allowlisted — provide the endpoints explicitly to have them validated as configured endpoints instead.)
-- **Redirects** are re-judged at every hop under the request's own provenance. Four rules follow from that:
-  - A hop landing on a blocked port is refused, and one downgrading to plain HTTP is refused for every provenance except the self-hosted-service and proxy classes, which expect it by design.
-  - Only 301, 302, 303, 307 and 308 are followed. 300, 305 and 306 are not.
-  - A cross-origin hop drops every header when the caller supplied no redirect policy, so no credential — `Authorization`, `Cookie`, or a custom one like `PRIVATE-TOKEN` — reaches the new origin. A caller that supplies a policy keeps its non-credential headers and drops the ones it marked sensitive.
-  - A cross-origin hop that would carry a request body is refused rather than replayed. A body-preserving hop (307, 308, or any hop in a legacy-replay workflow) fails with a message saying so; a 301, 302 or 303 drops the body to a GET and continues.
+- **Content fetches** (an image URL, a file imported by URL, an MCP OAuth endpoint on another origin than its MCP server) never use the allowlist and must be publicly routable. An SSO OIDC discovery URL is a configured endpoint, but the endpoints inside the discovery document are validated as content; supply them explicitly to reach an internal identity provider.
+- **Redirects** are judged again at every hop. A hop to a blocked port is refused, and a downgrade to plain HTTP is refused except for self-hosted services and the proxy. Only 301, 302, 303, 307, and 308 are followed. A cross-origin hop drops credential headers, and a cross-origin hop that would replay a request body is refused.
 
 ### Response size cap
 

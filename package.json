@@ -117,6 +117,8 @@
     "check:model-docs": "bun run scripts/generate-model-docs.ts --check",
     "generate:deployment-config": "bun run scripts/generate-deployment-config.ts",
     "check:deployment-config": "bun run scripts/generate-deployment-config.ts --check",
+    "generate:self-hosting-docs": "bun run scripts/sync-self-hosting-docs.ts",
+    "check:self-hosting-docs": "bun run scripts/sync-self-hosting-docs.ts --check",
     "images:generate": "bun run scripts/generate-image-manifest.ts",
     "images:check": "bun run scripts/generate-image-manifest.ts --check",
     "check:integration-catalog": "bun run scripts/check-integration-catalog.ts",

@@ -120,7 +120,7 @@ Log records at or above `LOG_LEVEL` carry structured metadata, error messages, a
 
 `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` is **off by default**. Setting it to `true`, `1`, or `yes` enables Chat message capture, including prompts, assistant text, tool arguments, and previews. Treat it as an explicit content-sharing decision before enabling it.
 
-`NEXT_TELEMETRY_DISABLED=1` stops the server's OpenTelemetry SDK and disables browser collection on newly loaded pages. It does not affect Trigger.dev task telemetry, configured separately below. The **Settings → General → Privacy → Allow browser telemetry** toggle stops optional browser performance and error diagnostics, discards queued events, and remembers the choice. It does not stop server spans.
+`NEXT_TELEMETRY_DISABLED=1` stops the server's OpenTelemetry SDK and disables browser collection on newly loaded pages. The **Settings → General → Privacy → Allow browser telemetry** toggle stops optional browser performance and error diagnostics, discards queued events, and remembers the choice. It does not stop server spans.
 
 ## Tracing
 
@@ -154,20 +154,6 @@ The endpoint is resolved by precedence, first match wins: `OTEL_EXPORTER_OTLP_EN
 The app does not read `OTEL_SERVICE_NAME`: server spans use the literal service name `mothership`, even when Helm sets `sim-app`. Use `mothership` in collector filters.
 
 If you enable the chart's Jaeger export, point `telemetry.jaeger.endpoint` at Jaeger's **OTLP gRPC port (4317)** — the collector exports over OTLP.
-
-### Trigger.dev task telemetry
-
-`GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_HEADERS`, and `GRAFANA_DEPLOYMENT_ENVIRONMENT` are read only by `apps/sim/trigger.config.ts`. They route **Trigger.dev background-task** telemetry to Grafana Cloud and have no effect on the app's own OTLP export — for that, use `OTEL_EXPORTER_OTLP_ENDPOINT` above.
-
-| Variable | Purpose |
-|---|---|
-| `GRAFANA_OTLP_ENDPOINT` | Grafana OTLP gateway base URL |
-| `GRAFANA_OTLP_HEADERS` | e.g. `Authorization=Basic <base64(instanceId:token)>` |
-| `GRAFANA_DEPLOYMENT_ENVIRONMENT` | Deployment tier label |
-
-<Callout type="warn">
-  All three or none. Setting one or two throws at startup with a message naming them, so a partially configured worker will not boot.
-</Callout>
 
 ## Related docs
 
