@@ -627,7 +627,7 @@ Use `wandConfig` on fields that are hard to fill by hand — timestamps (`genera
 `tools.access`, never through constants (`id: SEARCH`, `access: [SEARCH]`). `scripts/generate-docs.ts`
 reads them from source with regexes, so a constant parses as empty: the docs page loses its whole
 Actions section and the integration catalog ships blank operation descriptions. `generate:docs` now
-fails on an id it can't read (a same-file `const` string array spread is resolved).
+fails on an id it can't read (in `tools.access` only, a spread of a same-file `const` string array is resolved).
 
 **Preferred:** Use tool names directly as dropdown option IDs to avoid switch cases:
 ```typescript

@@ -134,8 +134,8 @@ const RETIRED_STYLES: Array<{
     fix: 'use font-normal, font-medium or font-semibold; weight has no variables',
   },
   {
-    needle: 'var(--divider)',
-    pattern: /var\(--divider\)/g,
+    needle: '--divider',
+    pattern: /var\(\s*--divider\s*[,)]/g,
     fix: 'use var(--border); --divider is retired',
   },
   {
