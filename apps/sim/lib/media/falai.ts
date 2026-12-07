@@ -15,7 +15,11 @@ import {
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
 import { hostedKeyMetrics } from '@/lib/monitoring/metrics'
-import { type FalAICostMetadata, getFalAICostMetadata } from '@/lib/tools/falai-pricing'
+import {
+  type FalAICostMetadata,
+  type FalAIMediaKind,
+  getFalAICostMetadata,
+} from '@/lib/tools/falai-pricing'
 
 const logger = createLogger('FalMediaClient')
 
@@ -298,10 +302,16 @@ export type FalCostRecorder = (
 export async function recordFalCost(
   hostedKey: { apiKey: string; envVarName: string },
   endpointId: string,
+  mediaKind: FalAIMediaKind,
   requestId: string,
   onCost: FalCostRecorder
 ): Promise<FalAICostMetadata> {
-  const cost = await getFalAICostMetadata({ apiKey: hostedKey.apiKey, endpointId, requestId })
+  const cost = await getFalAICostMetadata({
+    apiKey: hostedKey.apiKey,
+    endpointId,
+    mediaKind,
+    requestId,
+  })
   await onCost(cost, { envVarName: hostedKey.envVarName })
   return cost
 }

@@ -87,35 +87,13 @@ function getNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
-function getFalAIFallbackProviderCostDollars(endpointId: string): number {
-  const normalizedEndpointId = endpointId.toLowerCase()
+/** What a fal request produced, which sets the floor billed when no receipt or estimate arrives. */
+export type FalAIMediaKind = 'image' | 'video' | 'audio'
 
-  // Checked before the image match below, which every image-to-video endpoint id also contains.
-  const segments = normalizedEndpointId.split('/')
-  if (segments.includes('text-to-video') || segments.includes('image-to-video')) {
-    return FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS
-  }
-
-  const isImageEndpoint =
-    normalizedEndpointId.includes('image') ||
-    normalizedEndpointId.includes('nano-banana') ||
-    normalizedEndpointId.includes('seedream') ||
-    normalizedEndpointId.includes('flux') ||
-    normalizedEndpointId.includes('grok-imagine')
-  if (isImageEndpoint) return FALAI_IMAGE_FALLBACK_PROVIDER_COST_DOLLARS
-
-  // Audio (TTS/voice clone, music, sound effects) is far cheaper than video, so it
-  // must not fall through to the video floor — that would over-bill a short clip.
-  const isAudioEndpoint =
-    normalizedEndpointId.includes('tts') ||
-    normalizedEndpointId.includes('speech') ||
-    normalizedEndpointId.includes('music') ||
-    normalizedEndpointId.includes('sound-effect') ||
-    normalizedEndpointId.includes('audio') ||
-    normalizedEndpointId.includes('elevenlabs')
-  if (isAudioEndpoint) return FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS
-
-  return FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS
+const FALAI_FALLBACK_PROVIDER_COST_DOLLARS: Record<FalAIMediaKind, number> = {
+  image: FALAI_IMAGE_FALLBACK_PROVIDER_COST_DOLLARS,
+  video: FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS,
+  audio: FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS,
 }
 
 function parseBillingEvent(value: unknown): FalAIBillingEvent | undefined {
@@ -271,13 +249,18 @@ async function getHistoricalEstimate(apiKey: string, endpointId: string, signal?
   return estimate
 }
 
-interface FalAICostLookup {
+interface FalAIReceiptLookup {
   apiKey: string
   endpointId: string
   requestId: string
   /** Ends the lookup with an error. Without one, only {@link FALAI_COST_LOOKUP_TIMEOUT_MS} ends it. */
   signal?: AbortSignal
   deadlineAt?: number
+}
+
+interface FalAICostLookup extends FalAIReceiptLookup {
+  /** Chooses the fallback floor; endpoint ids do not reliably say what they generate. */
+  mediaKind: FalAIMediaKind
 }
 
 /**
@@ -315,19 +298,18 @@ async function withCostDeadline(
       endpointId,
       requestId,
     })
-    return fallbackFloorCost(endpointId, requestId, error.message)
+    return fallbackFloorCost(lookup, error.message)
   }
 }
 
 function fallbackFloorCost(
-  endpointId: string,
-  requestId: string,
+  { endpointId, requestId, mediaKind }: FalAICostLookup,
   error: string | undefined
 ): FalAICostMetadata {
   return {
     endpointId,
     requestId,
-    costDollars: getFalAIFallbackProviderCostDollars(endpointId),
+    costDollars: FALAI_FALLBACK_PROVIDER_COST_DOLLARS[mediaKind],
     source: 'fallback_floor',
     currency: 'USD',
     error,
@@ -336,7 +318,7 @@ function fallbackFloorCost(
 
 /** Reads only an exact receipt, without inventing a charge for a failed result. */
 export async function getFalAIBillingReceipt(
-  lookup: FalAICostLookup
+  lookup: FalAIReceiptLookup
 ): Promise<FalAICostMetadata | undefined> {
   try {
     return await withinDeadline(
@@ -358,7 +340,7 @@ async function lookUpBillingReceipt({
   apiKey,
   requestId,
   signal,
-}: FalAICostLookup): Promise<FalAICostMetadata | undefined> {
+}: FalAIReceiptLookup): Promise<FalAICostMetadata | undefined> {
   for (let attempt = 0; attempt < FALAI_BILLING_EVENT_ATTEMPTS; attempt++) {
     const { event, retry } = await fetchFalAIBillingEvent(apiKey, requestId, signal)
     if (event) {
@@ -406,5 +388,5 @@ async function lookUpEstimatedCost(lookup: FalAICostLookup): Promise<FalAICostMe
     error: estimate.error,
   })
 
-  return fallbackFloorCost(endpointId, requestId, estimate.error)
+  return fallbackFloorCost(lookup, estimate.error)
 }

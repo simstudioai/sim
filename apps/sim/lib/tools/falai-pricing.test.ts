@@ -21,25 +21,29 @@ describe('getFalAICostMetadata fallback floor', () => {
   })
 
   it.each([
-    ['fal-ai/f5-tts', FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS],
-    ['fal-ai/gemini-3.1-flash-tts', FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS],
-    ['fal-ai/minimax-music/v2.6', FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS],
-    ['fal-ai/elevenlabs/sound-effects/v2', FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS],
-    ['fal-ai/nano-banana', FALAI_IMAGE_FALLBACK_PROVIDER_COST_DOLLARS],
-    ['fal-ai/veo-3.1', FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS],
-    ['fal-ai/seedance-2.0', FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS],
-    ['fal-ai/kling-video/v3/pro/image-to-video', FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS],
-    ['blackforestlabs/flux-3/image-to-video', FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS],
-  ])('uses the correct provider-cost floor for %s', async (endpointId, expected) => {
-    const result = await getFalAICostMetadata({
-      apiKey: 'test-key',
-      endpointId,
-      requestId: 'req_123',
-    })
+    // The endpoint id is not a reliable signal: these image ids name no image keyword.
+    ['ideogram/v4.5/edit', 'image', FALAI_IMAGE_FALLBACK_PROVIDER_COST_DOLLARS],
+    ['fal-ai/krea/v1', 'image', FALAI_IMAGE_FALLBACK_PROVIDER_COST_DOLLARS],
+    ['fal-ai/f5-tts', 'audio', FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS],
+    [
+      'fal-ai/kling-video/v3/pro/image-to-video',
+      'video',
+      FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS,
+    ],
+  ] as const)(
+    'bills the %s floor by its declared %s kind',
+    async (endpointId, mediaKind, expected) => {
+      const result = await getFalAICostMetadata({
+        apiKey: 'test-key',
+        endpointId,
+        mediaKind,
+        requestId: 'req_123',
+      })
 
-    expect(result.source).toBe('fallback_floor')
-    expect(result.costDollars).toBe(expected)
-  })
+      expect(result.source).toBe('fallback_floor')
+      expect(result.costDollars).toBe(expected)
+    }
+  )
 
   it('bills the floor when the pricing estimate answers with an unreadable body', async () => {
     vi.stubGlobal(
@@ -54,6 +58,7 @@ describe('getFalAICostMetadata fallback floor', () => {
     const result = await getFalAICostMetadata({
       apiKey: 'test-key',
       endpointId: 'fal-ai/veo-3.1',
+      mediaKind: 'video',
       requestId: 'req_123',
     })
 
@@ -100,7 +105,7 @@ describe('Fal pricing bursts', () => {
       return jsonResponse({ total_cost: key === 'Key account-a' ? accountCost : 0.3 })
     })
     const request = (requestId: string, apiKey = 'account-a', endpointId = 'fal-ai/flux') =>
-      lookup({ apiKey, endpointId, requestId })
+      lookup({ apiKey, endpointId, mediaKind: 'image', requestId })
     const burst = await Promise.all(Array.from({ length: 20 }, (_, i) => request(`job-${i}`)))
     expect(
       burst.every((cost) => cost.source === 'historical_estimate' && cost.costDollars === 0)
@@ -139,7 +144,7 @@ describe('Fal pricing bursts', () => {
         : jsonResponse({ total_cost: 0.12 })
     })
     const request = (endpointId: string, apiKey = 'limited-key') =>
-      lookup({ apiKey, endpointId, requestId: endpointId })
+      lookup({ apiKey, endpointId, mediaKind: 'image', requestId: endpointId })
     const limited = await request('fal-ai/flux')
     expect(limited.source).toBe('fallback_floor')
     expect(limited.error).not.toContain('sensitive provider body')
@@ -173,7 +178,7 @@ describe('Fal pricing bursts', () => {
       return jsonResponse({ total_cost: 0.2 })
     })
     const request = (endpointId: string) =>
-      lookup({ apiKey: 'shared-account', endpointId, requestId: endpointId })
+      lookup({ apiKey: 'shared-account', endpointId, mediaKind: 'image', requestId: endpointId })
     const firstLookup = request('fal-ai/flux')
     const secondLookup = request('fal-ai/nano-banana')
     await started.promise
@@ -201,7 +206,12 @@ describe('Fal pricing bursts', () => {
     })
     for (const requestId of ['one', 'two']) {
       expect(
-        await lookup({ apiKey: 'limited-scope', endpointId: 'fal-ai/flux', requestId })
+        await lookup({
+          apiKey: 'limited-scope',
+          endpointId: 'fal-ai/flux',
+          mediaKind: 'image',
+          requestId,
+        })
       ).toMatchObject({ costDollars: 0.2 })
     }
     expect(reads).toBe(1)
@@ -222,7 +232,12 @@ describe('Fal pricing bursts', () => {
         : jsonResponse({ total_cost: 0.1 })
     )
     expect(
-      await lookup({ apiKey: 'key', endpointId: 'fal-ai/flux', requestId: 'mine' })
+      await lookup({
+        apiKey: 'key',
+        endpointId: 'fal-ai/flux',
+        mediaKind: 'image',
+        requestId: 'mine',
+      })
     ).toMatchObject({ requestId: 'mine', source: 'historical_estimate', costDollars: 0.1 })
   })
 
@@ -237,7 +252,11 @@ describe('Fal pricing bursts', () => {
       return estimates === 1 ? response.promise : jsonResponse({ total_cost: 0.9 })
     })
     const controller = new AbortController()
-    const args = { apiKey: 'stopped-account', endpointId: 'fal-ai/flux' }
+    const args = {
+      apiKey: 'stopped-account',
+      endpointId: 'fal-ai/flux',
+      mediaKind: 'image' as const,
+    }
     const stopped = lookup({ ...args, requestId: 'stopped', signal: controller.signal })
     const rejected = expect(stopped).rejects.toThrow('Stopped')
     await started.promise
@@ -263,7 +282,7 @@ describe('Fal pricing bursts', () => {
       return pending.promise
     })
     const controller = new AbortController()
-    const args = { apiKey: 'key', endpointId: 'fal-ai/flux' }
+    const args = { apiKey: 'key', endpointId: 'fal-ai/flux', mediaKind: 'image' as const }
     const cancelled = lookup({ ...args, requestId: 'cancelled', signal: controller.signal })
     const rejected = expect(cancelled).rejects.toThrow('Stopped')
     const survivor = lookup({ ...args, requestId: 'survivor' })
