@@ -46,6 +46,21 @@ describe('image generation request', () => {
     )
   })
 
+  it.each([
+    ['fal-ai/gpt-image-1.5', false],
+    ['fal-ai/gpt-image-1.5', true],
+    ['fal-ai/gpt-image-1-mini', false],
+    ['fal-ai/gpt-image-1-mini', true],
+    ['gpt-image-1.5', false],
+  ])(
+    'refuses %s, which Fal.ai shut down, before a request is sent (hosted key: %s)',
+    (model, useHostedCostTracking) => {
+      expect(() => build({ provider: 'falai', model, useHostedCostTracking })).toThrow(
+        `Unknown or retired falai image model: ${model}`
+      )
+    }
+  )
+
   it.each(['openai', 'gemini', 'falai', 'higgsfield'])(
     'builds a request for the %s default model',
     (provider) => {
