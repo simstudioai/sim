@@ -421,7 +421,7 @@
       "get": {
         "operationId": "listWorkspaceMembers",
         "summary": "List workspace members",
-        "description": "List effective workspace members, ordered by email, including explicit grants and inherited organization Admin access. Use each member’s `userId` for member administration. Requires workspace read access.\n\nOAuth scope: `api:read`.",
+        "description": "List effective workspace members, ordered by email, including explicit grants and inherited organization Admin access. When the organization withholds its member directory, only organization Admins see members whose access is inherited. Use each member’s `userId` for member administration. Requires workspace read access.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "workspaces.members.list_public",
         "x-oauth-scope": "api:read",
         "tags": ["Workspaces"],
