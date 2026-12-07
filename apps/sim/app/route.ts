@@ -3,7 +3,12 @@ import { SIM_SITE_URL } from '@sim/utils/site'
 import { env } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { acceptsMarkdown, getWebsiteHomepage } from '@/lib/website/homepage'
+import {
+  acceptsMarkdown,
+  type ContentCoding,
+  getWebsiteHomepage,
+  negotiateContentCoding,
+} from '@/lib/website/homepage'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,12 +17,12 @@ const logger = createLogger('WebsiteHomepage')
 /**
  * Who reaches this handler is decided in the proxy: a session cookie hint goes to the app entry,
  * and a self-hosted deployment goes to sign-in. Whether `/` redirects depends on the visitor's
- * cookies, and its format on their `Accept`, so no response here may be stored and replayed to
- * someone else.
+ * cookies, its format on their `Accept` and its compression on their `Accept-Encoding`, so no
+ * response here may be stored and replayed to someone else.
  */
 const HOMEPAGE_HEADERS = {
   'Cache-Control': 'private, no-store',
-  Vary: 'Accept, Cookie',
+  Vary: 'Accept, Accept-Encoding, Cookie',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -40,6 +45,22 @@ function throttledWarning(message: string): (details: Record<string, string>) =>
     if (now - lastLoggedAt < FAILURE_LOG_INTERVAL_MS) return
     lastLoggedAt = now
     logger.warn(message, details)
+  }
+}
+
+/**
+ * Next.js never compresses a route handler's response and drops a `Content-Encoding` it sets, so
+ * the homepage is sent in a coding cached with its copy, and the patched `sendResponse` keeps the
+ * `Content-Encoding` of a body marked as encoded here (`patches/next@*.patch`).
+ */
+function encodedBody(
+  copy: { body: string; encodedBodies: Record<ContentCoding, Uint8Array<ArrayBuffer>> },
+  coding: ContentCoding | null
+): { body: string | Uint8Array<ArrayBuffer>; headers: Record<string, string> } {
+  if (!coding) return { body: copy.body, headers: {} }
+  return {
+    body: copy.encodedBodies[coding],
+    headers: { 'Content-Encoding': coding, 'X-Sim-Encoded-Body': '1' },
   }
 }
 
@@ -66,14 +87,18 @@ export const GET = withRouteHandler(
       })
     }
 
+    const coding = negotiateContentCoding(request.headers.get('accept-encoding'))
+
     if (acceptsMarkdown(request.headers.get('accept'))) {
       const markdown = await getWebsiteHomepage(origin, 'markdown')
       if (markdown.ok) {
         if (markdown.refreshFailure)
           warnStale({ format: 'markdown', reason: markdown.refreshFailure })
-        return new Response(markdown.body, {
+        const { body, headers } = encodedBody(markdown, coding)
+        return new Response(body, {
           headers: {
             ...HOMEPAGE_HEADERS,
+            ...headers,
             'Content-Type': 'text/markdown; charset=utf-8',
             Link: `<${SIM_SITE_URL}/>; rel="canonical"`,
             ...(markdown.robotsTag ? { 'X-Robots-Tag': markdown.robotsTag } : {}),
@@ -100,9 +125,11 @@ export const GET = withRouteHandler(
     }
     if (homepage.refreshFailure) warnStale({ format: 'html', reason: homepage.refreshFailure })
 
-    return new Response(homepage.body, {
+    const { body, headers } = encodedBody(homepage, coding)
+    return new Response(body, {
       headers: {
         ...HOMEPAGE_HEADERS,
+        ...headers,
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Security-Policy': homepage.contentSecurityPolicy ?? FALLBACK_POLICY,
         ...(homepage.robotsTag ? { 'X-Robots-Tag': homepage.robotsTag } : {}),
