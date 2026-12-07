@@ -35,16 +35,16 @@ describe('admitWithinSizeBudget', () => {
     expect(rejection).toBe('big.png exceeds the maximum file size of 14MB')
   })
 
-  it('still admits a later, smaller file after rejecting one that does not fit', () => {
+  it('skips a file that no longer fits but still admits a later, smaller one', () => {
     const { admitted } = admitWithinSizeBudget(
       [],
-      [file('big.png', 12), file('small.png', 3), file('tiny.png', 1)],
+      [file('first.png', 12), file('too-big.png', 3), file('fits.png', 1)],
       {
         maxFileBytes: 14 * MB,
         maxTotalBytes: 14 * MB,
       }
     )
-    expect(names(admitted)).toEqual(['big.png', 'tiny.png'])
+    expect(names(admitted)).toEqual(['first.png', 'fits.png'])
   })
 
   it('applies only the per-file cap when the field has no total cap', () => {

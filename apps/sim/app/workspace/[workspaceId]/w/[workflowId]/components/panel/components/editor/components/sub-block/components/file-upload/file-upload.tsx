@@ -330,13 +330,10 @@ export function FileUpload({
     const provider = findConfiguredModelProvider(modelValue)
     return provider ? Math.max(fallback, getProviderAttachmentMaxBytes(provider)) : fallback
   }, [modelValue, maxSize])
-  const sizeBudget = useMemo(
-    () => ({
-      maxFileBytes: maxSizeInBytes,
-      maxTotalBytes: maxTotalSize === undefined ? undefined : maxTotalSize * 1024 * 1024,
-    }),
-    [maxSizeInBytes, maxTotalSize]
-  )
+  const sizeBudget = {
+    maxFileBytes: maxSizeInBytes,
+    maxTotalBytes: maxTotalSize === undefined ? undefined : maxTotalSize * 1024 * 1024,
+  }
 
   const showRejection = (message: string) => {
     logger.error(message, activeWorkflowId)

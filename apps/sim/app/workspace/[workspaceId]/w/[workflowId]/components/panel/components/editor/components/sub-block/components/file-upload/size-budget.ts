@@ -6,9 +6,7 @@ interface SizedFile {
 }
 
 interface SizeBudget {
-  /** Largest single file the field accepts. */
   maxFileBytes: number
-  /** Largest combined size of every file on the field, when it has one. */
   maxTotalBytes?: number
 }
 

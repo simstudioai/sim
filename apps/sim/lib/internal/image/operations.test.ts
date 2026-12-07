@@ -396,7 +396,6 @@ function referenceFile(overrides: Record<string, unknown> = {}) {
   }
 }
 
-/** The caller the reference fixture's run belongs to. */
 const referenceAccess = {
   principal: createSessionPrincipal(),
   workspaceId: 'workspace-1',
