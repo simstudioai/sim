@@ -5,6 +5,7 @@ import {
   createGeminiAdapter,
   createMistralAdapter,
   createOllamaAdapter,
+  createPerplexityAdapter,
 } from '@/lib/embeddings/providers'
 
 const INPUTS = ['alpha', 'beta']
@@ -79,6 +80,72 @@ describe('Mistral adapter', () => {
       [9, 9],
     ])
     expect(request.parseTokens?.(json)).toBe(4)
+  })
+})
+
+describe('Perplexity adapter', () => {
+  const adapter = createPerplexityAdapter({
+    modelName: 'pplx-embed-v1-4b',
+    apiKey: 'pplx-test',
+    nativeDimensions: 2560,
+  })
+
+  it('requests int8 output and forwards a reduced dimension', () => {
+    const request = adapter.buildRequest({ inputs: INPUTS, taskType: 'query', dimensions: 1024 })
+    expect(request.body).toEqual({
+      model: 'pplx-embed-v1-4b',
+      input: INPUTS,
+      encoding_format: 'base64_int8',
+      dimensions: 1024,
+    })
+    expect(request.headers).toMatchObject({
+      'User-Agent': 'Sim/1.0 (+https://sim.ai)',
+      'X-Pplx-Integration': 'sim',
+    })
+  })
+
+  it('decodes signed int8 vectors to unit vectors in input order', () => {
+    const request = adapter.buildRequest({ inputs: INPUTS, taskType: 'document' })
+    const json = {
+      data: [
+        { embedding: Buffer.from(Int8Array.of(0, -4)).toString('base64'), index: 1 },
+        { embedding: Buffer.from(Int8Array.of(3, 4)).toString('base64'), index: 0 },
+      ],
+      usage: { total_tokens: 4 },
+    }
+    expect(request.parse(json)).toEqual([
+      [0.6, 0.8],
+      [0, -1],
+    ])
+    expect(request.parseTokens?.(json)).toBe(4)
+  })
+
+  it('rejects an embedding that is not a base64 string', () => {
+    const request = adapter.buildRequest({ inputs: ['x'], taskType: 'document' })
+    expect(() => request.parse({ data: [{ embedding: [0.6, 0.8], index: 0 }] })).toThrow(
+      /Invalid base64 embedding/
+    )
+  })
+
+  it('rejects a response whose indices do not cover each input once', () => {
+    const request = adapter.buildRequest({ inputs: INPUTS, taskType: 'document' })
+    const embedding = Buffer.from(Int8Array.of(3, 4)).toString('base64')
+    expect(() =>
+      request.parse({
+        data: [
+          { embedding, index: 0 },
+          { embedding, index: 0 },
+        ],
+      })
+    ).toThrow(/Invalid embedding index/)
+  })
+
+  it('rejects a base64 string that does not round-trip, such as two vectors joined', () => {
+    const request = adapter.buildRequest({ inputs: ['x'], taskType: 'document' })
+    const encoded = Buffer.from(new Int8Array(128).fill(1)).toString('base64')
+    expect(() => request.parse({ data: [{ embedding: encoded + encoded, index: 0 }] })).toThrow(
+      /Invalid base64 embedding/
+    )
   })
 })
 
