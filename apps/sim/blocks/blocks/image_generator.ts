@@ -72,12 +72,24 @@ function isStaleSetting(
 /**
  * The reference images a run sends. Text that is not a file object, such as a file ID or a URL,
  * goes on as is: the executor resolves a file ID and refuses anything else, so a reference
- * never silently becomes a prompt-only run.
+ * never silently becomes a prompt-only run. An empty list fails for the same reason: the upload
+ * field stores no value once its last file is removed, so an empty list is a reference that
+ * resolved to no files, and running without it would drop the edit-only settings too.
  */
 function referenceImageInput(value: unknown): unknown[] | undefined {
+  if (isEmptyList(value)) {
+    throw new Error(
+      'Reference Images resolved to no files. Check the referenced output, or clear the field to generate from the prompt alone.'
+    )
+  }
   const files = normalizeFileInput(value)
   if (files) return files
   return typeof value === 'string' && value.trim() ? [value.trim()] : undefined
+}
+
+function isEmptyList(value: unknown): boolean {
+  if (Array.isArray(value)) return value.length === 0
+  return typeof value === 'string' && /^\[\s*\]$/.test(value.trim())
 }
 
 export const ImageGeneratorBlock: BlockConfig = {
@@ -419,8 +431,8 @@ export const ImageGeneratorV2Block: BlockConfig = {
       mode: 'basic',
       multiple: true,
       maxSize: 14,
+      maxTotalSize: 14,
       acceptedTypes: '.jpg,.jpeg,.png,.webp',
-      dependsOn: ['provider', 'model'],
       condition: acceptsReferenceImages,
       required: false,
     },
@@ -431,7 +443,6 @@ export const ImageGeneratorV2Block: BlockConfig = {
       canonicalParamId: 'referenceImages',
       placeholder: 'Reference images from previous blocks',
       mode: 'advanced',
-      dependsOn: ['provider', 'model'],
       condition: acceptsReferenceImages,
       required: false,
     },
