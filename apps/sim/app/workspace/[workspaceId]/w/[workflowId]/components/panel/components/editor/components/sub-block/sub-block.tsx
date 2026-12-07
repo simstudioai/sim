@@ -926,6 +926,7 @@ function SubBlockComponent({
             acceptedTypes={config.acceptedTypes || '*'}
             multiple={config.multiple === true}
             maxSize={config.maxSize}
+            maxTotalSize={config.maxTotalSize}
             requiresCloudStorage={config.requiresCloudStorage === true}
             folderScope={config.folderScope}
             isPreview={isPreview}

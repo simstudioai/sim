@@ -22,6 +22,7 @@ import { parseWorkspaceFileFolderDisplayPath } from '@/lib/workspace-files/folde
 import { isFileInFolderScope } from '@/lib/workspace-files/folder-path-selection'
 import { findSelectedWorkspaceFile } from '@/lib/workspace-files/selection'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
+import { admitWithinSizeBudget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/file-upload/size-budget'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useActiveCanonicalSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-canonical-sub-block-value'
@@ -56,6 +57,8 @@ interface FileUploadProps {
   blockId: string
   subBlockId: string
   maxSize?: number // in MB
+  /** Combined size limit in MB for every file on the field; it also caps any single file. */
+  maxTotalSize?: number
   acceptedTypes?: string // comma separated MIME types
   multiple?: boolean // whether to allow multiple file uploads
   /**
@@ -259,6 +262,7 @@ export function FileUpload({
   blockId,
   subBlockId,
   maxSize = 10, // Default 10MB
+  maxTotalSize,
   acceptedTypes = '*',
   multiple = false, // Default to single file for backward compatibility
   requiresCloudStorage = false,
@@ -326,7 +330,19 @@ export function FileUpload({
     const provider = findConfiguredModelProvider(modelValue)
     return provider ? Math.max(fallback, getProviderAttachmentMaxBytes(provider)) : fallback
   }, [modelValue, maxSize])
-  const maxSizeLabel = `${Math.round(maxSizeInBytes / (1024 * 1024))}MB`
+  const sizeBudget = useMemo(
+    () => ({
+      maxFileBytes: maxSizeInBytes,
+      maxTotalBytes: maxTotalSize === undefined ? undefined : maxTotalSize * 1024 * 1024,
+    }),
+    [maxSizeInBytes, maxTotalSize]
+  )
+
+  const showRejection = (message: string) => {
+    logger.error(message, activeWorkflowId)
+    setUploadError(message)
+    setTimeout(() => setUploadError(null), 5000)
+  }
 
   /**
    * Checks if a file's MIME type matches the accepted types
@@ -556,27 +572,14 @@ export function FileUpload({
     const files = e.target.files
     if (!files || files.length === 0) return
 
-    const validFiles: File[] = []
-    let sizeExceededFile: string | null = null
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]
-      if (file.size > maxSizeInBytes) {
-        const errorMessage = `${file.name} exceeds the maximum file size of ${maxSizeLabel}`
-        logger.error(errorMessage, activeWorkflowId)
-        if (!sizeExceededFile) {
-          sizeExceededFile = errorMessage
-        }
-      } else {
-        validFiles.push(file)
-      }
-    }
+    const { admitted: validFiles, rejection } = admitWithinSizeBudget(
+      multiple ? filesArray : [],
+      Array.from(files),
+      sizeBudget
+    )
 
     if (validFiles.length === 0) {
-      if (sizeExceededFile) {
-        setUploadError(sizeExceededFile)
-        setTimeout(() => setUploadError(null), 5000)
-      }
+      if (rejection) showRejection(rejection)
       return
     }
 
@@ -655,6 +658,8 @@ export function FileUpload({
         }
       }
 
+      if (rejection) showRejection(rejection)
+
       if (uploadErrors.length > 0) {
         if (uploadErrors.length === 1) {
           logger.error(uploadErrors[0], activeWorkflowId)
@@ -715,6 +720,19 @@ export function FileUpload({
       type: selectedFile.type,
       id: selectedFile.id,
       folderPath: selectedFile.folderPath ?? undefined,
+    }
+
+    const alreadyAttached = multiple && filesArray.some((file) => file.path === uploadedFile.path)
+    if (!alreadyAttached) {
+      const { rejection } = admitWithinSizeBudget(
+        multiple ? filesArray : [],
+        [uploadedFile],
+        sizeBudget
+      )
+      if (rejection) {
+        showRejection(rejection)
+        return
+      }
     }
 
     if (multiple) {
