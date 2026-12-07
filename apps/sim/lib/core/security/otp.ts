@@ -12,10 +12,30 @@ export const OTP_EXPIRY_SECONDS = 15 * 60
 export const OTP_EXPIRY_MS = OTP_EXPIRY_SECONDS * 1000
 export const MAX_OTP_ATTEMPTS = 5
 
+/**
+ * Share of {@link MAX_OTP_ATTEMPTS} one client may spend on a code. Anyone who
+ * knows an allow-listed email can guess against its code, so this must stay
+ * below the total or a single client could destroy every code sent to someone
+ * else.
+ */
+const MAX_OTP_ATTEMPTS_PER_CLIENT = 3
+
 export const OTP_IP_RATE_LIMIT: TokenBucketConfig = {
   maxTokens: 10,
   refillRate: 10,
   refillIntervalMs: 15 * 60_000,
+}
+
+/**
+ * Caps verify requests per client, with room for every attempt on every code
+ * {@link OTP_IP_RATE_LIMIT} lets that client request. Verification has no email
+ * or deployment bucket on purpose: a stranger could drain it to lock out the
+ * people it protects.
+ */
+export const OTP_VERIFY_IP_RATE_LIMIT: TokenBucketConfig = {
+  maxTokens: OTP_IP_RATE_LIMIT.maxTokens * MAX_OTP_ATTEMPTS_PER_CLIENT,
+  refillRate: OTP_IP_RATE_LIMIT.refillRate * MAX_OTP_ATTEMPTS_PER_CLIENT,
+  refillIntervalMs: OTP_IP_RATE_LIMIT.refillIntervalMs,
 }
 
 export const OTP_EMAIL_RATE_LIMIT: TokenBucketConfig = {
@@ -82,6 +102,10 @@ export async function storeOTP(
  * attempts are spent. Rewrites keep the remaining lifetime to the
  * millisecond; a code without one is treated as expired so it can never
  * become permanent.
+ *
+ * KEYS[2], present when the client is known, counts that client's attempts in
+ * the same `code:attempts` format. A count held for another code is stale, so
+ * a new code restarts it.
  */
 const RESERVE_ATTEMPT_SCRIPT = `
 local val = redis.call('GET', KEYS[1])
@@ -95,6 +119,12 @@ if ttl <= 0 then
 end
 attempts = tonumber(attempts)
 if attempts >= tonumber(ARGV[1]) then return nil end
+if KEYS[2] then
+  local clientOtp, clientAttempts = (redis.call('GET', KEYS[2]) or ''):match('^(.*):(%d+)$')
+  clientAttempts = clientOtp == otp and tonumber(clientAttempts) or 0
+  if clientAttempts >= tonumber(ARGV[2]) then return nil end
+  redis.call('SET', KEYS[2], otp .. ':' .. (clientAttempts + 1), 'PX', ttl)
+end
 local newVal = otp .. ':' .. (attempts + 1)
 redis.call('SET', KEYS[1], newVal, 'PX', ttl)
 return newVal
@@ -113,16 +143,24 @@ return redis.call('DEL', KEYS[1])
 /**
  * Atomically spends one of the code's {@link MAX_OTP_ATTEMPTS} attempts and
  * returns the stored code with its reserved attempt count, or `null` when no
- * live code is left or all its attempts are spent.
+ * live code is left or its attempts, or this client's share of them, are spent.
  */
 async function reserveOTPAttempt(
   kind: DeploymentKind,
   deploymentId: string,
-  email: string
+  email: string,
+  clientIp: string | null
 ): Promise<{ otp: string; attempts: number } | null> {
   const redis = getRedisClient()
   const key = OTP_KEYS[kind](email, deploymentId)
-  const result = await redis.eval(RESERVE_ATTEMPT_SCRIPT, 1, key, MAX_OTP_ATTEMPTS)
+  const keys = clientIp ? [key, `${key}:client:${clientIp}`] : [key]
+  const result = await redis.eval(
+    RESERVE_ATTEMPT_SCRIPT,
+    keys.length,
+    ...keys,
+    MAX_OTP_ATTEMPTS,
+    MAX_OTP_ATTEMPTS_PER_CLIENT
+  )
   return typeof result === 'string' ? decodeOTPValue(result) : null
 }
 
@@ -141,16 +179,18 @@ export const OTP_VERIFICATION_FAILED = 'Invalid or expired verification code'
  * before the comparison, so at most {@link MAX_OTP_ATTEMPTS} guesses are ever
  * compared against one code however many requests run concurrently, and only
  * one correct submission succeeds. `'locked'` means this guess spent the last
- * attempt and the code is gone; `'missing'` covers a code that is gone or was
- * consumed by a concurrent request.
+ * attempt and the code is gone; `'missing'` covers a code that is gone, was
+ * consumed by a concurrent request, or is out of attempts for this client. An
+ * unresolved client (`null`) is bound only by the code's total.
  */
 export async function verifyOTP(
   kind: DeploymentKind,
   deploymentId: string,
   email: string,
-  code: string
+  code: string,
+  clientIp: string | null
 ): Promise<OTPVerification> {
-  const reserved = await reserveOTPAttempt(kind, deploymentId, email)
+  const reserved = await reserveOTPAttempt(kind, deploymentId, email, clientIp)
   if (!reserved) return 'missing'
   if (safeCompare(reserved.otp, code)) {
     return (await consumeOTP(kind, deploymentId, email, reserved.otp)) ? 'valid' : 'missing'

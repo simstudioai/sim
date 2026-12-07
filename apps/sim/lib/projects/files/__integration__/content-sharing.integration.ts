@@ -590,18 +590,24 @@ describe('Public file shares against PostgreSQL and private storage', () => {
           token: share.token,
           email: 'outsider@shared.invalid',
           otp: '000000',
+          clientIp: null,
         })
       ).toEqual(failure)
-      expect(await verifyPublicFileShareOtp({ token: share.token, email, otp: '000000' })).toEqual(
-        failure
-      )
+      expect(
+        await verifyPublicFileShareOtp({ token: share.token, email, otp: '000000', clientIp: null })
+      ).toEqual(failure)
       await (await requestPublicFileShareOtp({ token: share.token, email })).deliver()
       const otp = await storedCode(email)
       if (!otp) throw new Error('Allowed email received no code')
       expect(
-        await verifyPublicFileShareOtp({ token: share.token, email, otp: '000000' })
+        await verifyPublicFileShareOtp({ token: share.token, email, otp: '000000', clientIp: null })
       ).toMatchObject({ authorized: false, status: 400 })
-      const accepted = await verifyPublicFileShareOtp({ token: share.token, email, otp })
+      const accepted = await verifyPublicFileShareOtp({
+        token: share.token,
+        email,
+        otp,
+        clientIp: null,
+      })
       if (!accepted.authorized) throw new Error('Valid verification code rejected')
       expect(
         await authorizePublicFileShare({
@@ -609,7 +615,9 @@ describe('Public file shares against PostgreSQL and private storage', () => {
           credential: { method: 'GET', cookies: { [accepted.cookie.name]: accepted.cookie.value } },
         })
       ).toMatchObject({ authorized: true, authenticatedEmail: email })
-      expect(await verifyPublicFileShareOtp({ token: share.token, email, otp })).toMatchObject({
+      expect(
+        await verifyPublicFileShareOtp({ token: share.token, email, otp, clientIp: null })
+      ).toMatchObject({
         authorized: false,
         status: 400,
       })
@@ -624,7 +632,7 @@ describe('Public file shares against PostgreSQL and private storage', () => {
         return result
       })
       await expect(
-        verifyPublicFileShareOtp({ token: share.token, email, otp: '123456' })
+        verifyPublicFileShareOtp({ token: share.token, email, otp: '123456', clientIp: null })
       ).rejects.toMatchObject({ code: 'not_found' })
       spy.mockRestore()
       expect(await storedCode(email)).toBeUndefined()

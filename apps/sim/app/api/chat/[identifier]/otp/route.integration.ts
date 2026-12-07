@@ -17,7 +17,12 @@ vi.mock('@/lib/core/config/redis', async (importOriginal) => ({
   getRedisClient: () => redisClient.current,
 }))
 
-import { MAX_OTP_ATTEMPTS, storeOTP, verifyOTP } from '@/lib/core/security/otp'
+import {
+  MAX_OTP_ATTEMPTS,
+  OTP_VERIFY_IP_RATE_LIMIT,
+  storeOTP,
+  verifyOTP,
+} from '@/lib/core/security/otp'
 import { PUT } from '@/app/api/chat/[identifier]/otp/route'
 
 const redisUrl = readTestRedisUrl()
@@ -32,10 +37,14 @@ const NEWER_CODE = '135791'
 const FAILED = 'Invalid or expired verification code'
 const REJECTED = { status: 400, error: FAILED, cookie: null }
 
-async function verify(otp: string, address = email) {
+async function verify(
+  otp: string,
+  { address = email, ip }: { address?: string; ip?: string } = {}
+) {
   const request = createMockRequest({
     method: 'PUT',
     url: `/api/chat/${identifier}/otp`,
+    headers: ip ? { 'x-forwarded-for': ip } : {},
     body: { email: address, otp },
   })
   const response = await PUT(request, createRouteContext({ identifier }))
@@ -136,9 +145,11 @@ describe('chat OTP verification', () => {
       expect(await verify(CODE)).toMatchObject(REJECTED)
     })
 
-    it('compares at most the attempt limit of guesses however many arrive concurrently', async () => {
+    it('compares at most the attempt limit of guesses however many clients send them concurrently', async () => {
       const results = await Promise.all(
-        wrongGuesses(30).map((guess) => verifyOTP('chat', chatId, email, guess))
+        wrongGuesses(30).map((guess, index) =>
+          verifyOTP('chat', chatId, email, guess, `198.51.100.${index}`)
+        )
       )
 
       expect(results.filter((result) => result === 'invalid')).toHaveLength(MAX_OTP_ATTEMPTS - 1)
@@ -148,7 +159,7 @@ describe('chat OTP verification', () => {
 
     it('answers an allow-listed email exactly like an unlisted one on every failure', async () => {
       const unlisted = `${generateId()}@elsewhere.invalid`
-      const unlistedAnswer = await verify('000000', unlisted)
+      const unlistedAnswer = await verify('000000', { address: unlisted })
 
       expect(unlistedAnswer).toEqual(REJECTED)
       for (const guess of wrongGuesses(MAX_OTP_ATTEMPTS + 1)) {
@@ -179,6 +190,28 @@ describe('chat OTP verification', () => {
 
       expect(await verify(CODE)).toMatchObject(REJECTED)
       expect(await verify(NEWER_CODE)).toMatchObject({ status: 200 })
+    })
+
+    it('never lets one client spend a code another client can still use', async () => {
+      for (const guess of wrongGuesses(MAX_OTP_ATTEMPTS * 2)) {
+        expect(await verify(guess, { ip: '203.0.113.1' })).toEqual(REJECTED)
+      }
+      expect(await verify(CODE, { ip: '203.0.113.1' })).toEqual(REJECTED)
+      expect(await verify(CODE, { ip: '203.0.113.2' })).toMatchObject({ status: 200 })
+    })
+
+    it('gives a client a fresh share of attempts on a newly issued code', async () => {
+      for (const guess of wrongGuesses(MAX_OTP_ATTEMPTS)) await verify(guess, { ip: '203.0.113.3' })
+      await storeOTP('chat', chatId, email, NEWER_CODE)
+      expect(await verify(NEWER_CODE, { ip: '203.0.113.3' })).toMatchObject({ status: 200 })
+    })
+
+    it('throttles a flooding client without throttling anyone else', async () => {
+      for (let sent = 0; sent < OTP_VERIFY_IP_RATE_LIMIT.maxTokens; sent++) {
+        expect(await verify('000000', { ip: '203.0.113.5' })).toEqual(REJECTED)
+      }
+      expect(await verify('000000', { ip: '203.0.113.5' })).toMatchObject({ status: 429 })
+      expect(await verify(CODE, { ip: '203.0.113.6' })).toMatchObject({ status: 200 })
     })
 
     it('treats a code with no expiry as expired', async () => {
