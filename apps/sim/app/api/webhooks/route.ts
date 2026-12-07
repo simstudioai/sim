@@ -343,7 +343,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         workflowId,
       })
       if (conflictingOwner) {
-        logger.warn(`Webhook path conflict: ${finalPath}`)
+        logger.warn('Webhook path conflict', { workflowId, conflictingOwner })
         return NextResponse.json(
           { error: 'Webhook path already exists.', code: 'PATH_EXISTS' },
           { status: 409 }

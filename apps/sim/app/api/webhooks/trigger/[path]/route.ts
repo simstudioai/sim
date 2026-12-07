@@ -221,7 +221,7 @@ async function handleWebhookDelivery(
       return verificationResponse
     }
 
-    logger.debug(`Webhook or workflow not found for path: ${path}`, { requestId })
+    logger.debug('Webhook or workflow not found for path', { requestId })
     return notDeliverableResponse(request.method)
   }
 
