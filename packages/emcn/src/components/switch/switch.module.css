@@ -20,7 +20,7 @@
   block-size: var(--leading-base);
   padding: calc((var(--leading-base) - var(--size-icon)) / 2);
   border-radius: var(--radius-field);
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 
 .target[data-checked] .track {
@@ -28,13 +28,15 @@
   background: var(--color-accent);
 }
 
+/* The thumb is raised out of its track as the switcher's chosen segment is, so it stays the lighter
+ * part in either theme. */
 .thumb {
   display: block;
   inline-size: var(--size-icon);
   block-size: var(--size-icon);
-  border: var(--stroke-border) solid var(--color-border);
   border-radius: var(--radius-full);
-  background: var(--color-background);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-outline);
 }
 
 @media (pointer: coarse) {

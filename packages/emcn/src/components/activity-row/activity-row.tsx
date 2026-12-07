@@ -85,7 +85,7 @@ function RenderedRow({ render, rowDensity, children }: RenderedRowProps) {
 
 /**
  * The activity row (docs/platform-brief.md L143, L329): the mark on the title's line, the title over
- * its detail `--gap-text` apart, and trailing text, people or buttons centered against both lines.
+ * its detail `--gap-item` apart, and trailing text, people or buttons centered against both lines.
  * The org dropdown's overview, Email, Connect's apps and every details page's subject use it.
  */
 export function ActivityRow({

@@ -16,6 +16,50 @@ interface TabsProps {
   actions?: ReactNode
 }
 
+interface TabRowProps {
+  label: string
+  /** The lane: an element with the shared `lane` class holding the tab buttons. */
+  children: ReactNode
+  actions?: ReactNode
+}
+
+/**
+ * Scrolls the row, and only the row, so the current tab clears the end fade when the row first
+ * draws: a page late in the row opens with its own tab in view. How far clear is the row's
+ * `scroll-padding-inline` (component-roles.css), which focus scrolling honours too.
+ */
+function revealCurrentTab(navigation: HTMLDivElement | null) {
+  const row = navigation?.firstElementChild
+  const tab = row?.querySelector('[aria-current="page"], [aria-selected="true"]')
+  if (!(row instanceof HTMLElement) || !tab) return
+  const style = getComputedStyle(row)
+  const clearance = Number.parseFloat(style.scrollPaddingInlineEnd) || 0
+  const view = row.getBoundingClientRect()
+  const box = tab.getBoundingClientRect()
+  const rtl = style.direction === 'rtl'
+  const hidden = rtl ? view.left + clearance - box.left : box.right - (view.right - clearance)
+  if (hidden > 0) row.scrollLeft += rtl ? -hidden : hidden
+}
+
+/**
+ * The one tab row (L365), for tabs over panels and for tabs that are pages alike. Labels sit on the
+ * text edge and their surfaces reach `--padding-control` past it, as Home's rows and composer do. One
+ * row scrolls when it does not fit, its fade ends at the text edge rather than past it, and it opens
+ * scrolled to the current tab.
+ */
+export function TabRow({ label, children, actions }: TabRowProps) {
+  return (
+    <div className={styles.contentHeader}>
+      <div ref={revealCurrentTab} className={styles.contentNavigation} data-overhang=''>
+        <ScrollArea label={label} axis='horizontal' hideScrollbar>
+          {children}
+        </ScrollArea>
+      </div>
+      {actions && <div className={styles.contentActions}>{actions}</div>}
+    </div>
+  )
+}
+
 /**
  * Tabs over panels on one page (L365, L431): default buttons with native tab keyboard navigation, and
  * optional actions beside them. The panel starts `--gap-section` below the tabs (L437).
@@ -29,23 +73,15 @@ export function Tabs({ label, items, current, onSelect, actions }: TabsProps) {
         if (typeof value === 'string') onSelect(value)
       }}
     >
-      <div className={styles.contentHeader}>
-        <div className={styles.contentNavigation}>
-          <ScrollArea label={label} axis='horizontal' hideScrollbar>
-            <BaseTabs.List className={listStyles.lane} aria-label={label} activateOnFocus>
-              {items.map((item) => (
-                <ButtonSlot.Provider
-                  key={item.id}
-                  value={{ render: <BaseTabs.Tab value={item.id} /> }}
-                >
-                  <Button>{item.label}</Button>
-                </ButtonSlot.Provider>
-              ))}
-            </BaseTabs.List>
-          </ScrollArea>
-        </div>
-        {actions && <div className={styles.contentActions}>{actions}</div>}
-      </div>
+      <TabRow label={label} actions={actions}>
+        <BaseTabs.List className={listStyles.lane} aria-label={label} activateOnFocus>
+          {items.map((item) => (
+            <ButtonSlot.Provider key={item.id} value={{ render: <BaseTabs.Tab value={item.id} /> }}>
+              <Button>{item.label}</Button>
+            </ButtonSlot.Provider>
+          ))}
+        </BaseTabs.List>
+      </TabRow>
       {items.map((item) => (
         <BaseTabs.Panel key={item.id} value={item.id} className={styles.contentPane}>
           {item.content}

@@ -12,7 +12,7 @@
 .metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--width-sm)), 1fr));
-  gap: var(--gap-section) calc(var(--gap-section) + 2 * var(--padding-control));
+  gap: var(--gap-block) calc(var(--gap-block) + 2 * var(--padding-control));
 }
 /* One to four metrics keep equal cells in one row, and pair up rather than leave one alone. */
 .metrics[data-count="2"] {
@@ -37,7 +37,7 @@
 .metric {
   display: grid;
   align-content: start;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
   overflow-wrap: anywhere;
 }
 .metric dt {
@@ -50,7 +50,7 @@
 .metricLabel {
   display: flex;
   align-items: center;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .metric dd,
 .table {
@@ -61,14 +61,14 @@
 .section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
   container-type: inline-size;
 }
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
 }
 .toolbar {
   display: flex;
@@ -177,6 +177,10 @@
   inline-size: var(--width-sm);
   text-align: end;
 }
+/* A number set through OverflowText ends under its header too; one too wide still clips at its end. */
+.table [data-numeric="true"] span {
+  justify-content: safe flex-end;
+}
 .table [data-kind="number"] {
   inline-size: var(--width-sm);
 }
@@ -198,7 +202,7 @@
 }
 .table tbody tr[data-openable]:hover,
 .table tbody tr[data-selected] {
-  background: var(--color-hover);
+  background: var(--color-subtle);
   clip-path: inset(0 round var(--radius-control));
 }
 .table tbody tr[data-dragged] td {
@@ -331,7 +335,7 @@
 .labelBody {
   display: grid;
   min-inline-size: 0;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .compactDetail {
   display: none;

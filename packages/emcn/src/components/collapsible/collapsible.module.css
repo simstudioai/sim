@@ -1,5 +1,5 @@
 /* Every value here is a registry token (styles/system.css). A collapsible header is one text line
- * that sits `--gap-heading` above whatever it opens, as every section header does (L229, L517). */
+ * that sits `--gap-icon` above whatever it opens, as every section header does (L229, L517). */
 .disclosure {
   min-inline-size: 0;
 }
@@ -23,7 +23,7 @@
   font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }
 .disclosure[open] > .summary {
-  margin-block-end: var(--gap-heading);
+  margin-block-end: var(--gap-icon);
 }
 .expanded,
 :is(.disclosure[open], .activity[data-open]) > .summary .collapsed {
@@ -40,7 +40,7 @@
 .activity {
   display: grid;
   min-inline-size: 0;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
 }
 .activity > .summary {
   min-block-size: var(--leading-base);

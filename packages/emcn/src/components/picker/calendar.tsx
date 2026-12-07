@@ -129,7 +129,7 @@ export function Calendar({ label, start, end, min, max, focusTarget, onSelect }:
             onClick={() => setCursor(clamp(addMonths(cursor, -1)))}
           />
         </span>
-        <span aria-live='polite' data-type='T042'>
+        <span aria-live='polite' data-type='T043'>
           {monthTitle}
         </span>
         <Button

@@ -114,6 +114,100 @@
   max-inline-size: 100%;
   pointer-events: none;
 }
+/* The heatmap: weekday names beside a grid of week columns, month names over the weeks they start.
+ * The months and the days share one column count, so each name sits over its week. It fills the
+ * chart's width and scrolls only once its weeks no longer fit. */
+.heatmap {
+  display: grid;
+  min-inline-size: 100cqi;
+  grid-template-columns: var(--size-control-sm) minmax(0, 1fr);
+  grid-template-areas:
+    ". months"
+    "weekdays days";
+  gap: var(--gap-icon);
+  padding: var(--stroke-focus);
+  color: var(--color-text-muted);
+}
+.heatMonths,
+.heatGrid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--gap-icon), 1fr);
+  gap: var(--stroke-focus);
+}
+/* The names take no width of their own, so a week stays as narrow as its day and a name runs over
+ * the weeks after it. */
+.heatMonths {
+  grid-area: months;
+  white-space: nowrap;
+  contain: inline-size;
+}
+/* The names take no size of their own (the column fixes their width), so a day's square sets the
+ * row and a name centers on it. */
+.heatWeekdays {
+  grid-area: weekdays;
+  display: grid;
+  contain: size;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  gap: var(--stroke-focus);
+  align-items: center;
+}
+.heatGrid {
+  grid-area: days;
+  grid-template-rows: repeat(7, auto);
+}
+.heatDay,
+.heatSwatch {
+  display: block;
+  border-radius: calc(var(--radius-control) / 3);
+  background: var(--color-subtle);
+}
+.heatDay {
+  inline-size: 100%;
+  aspect-ratio: 1;
+  outline-offset: var(--stroke-border);
+}
+.heatDay:hover {
+  outline: var(--stroke-border) solid var(--color-plot-neutral);
+}
+.heatDay:focus-visible,
+.heatDay[aria-pressed="true"] {
+  outline: var(--stroke-focus) solid var(--color-accent);
+}
+/* Four steps of the first plot color over the page, from a quarter to the whole ink. */
+.heatDay[data-level="1"],
+.heatSwatch[data-level="1"] {
+  background: color-mix(in srgb, var(--color-plot-1) 25%, var(--color-background));
+}
+.heatDay[data-level="2"],
+.heatSwatch[data-level="2"] {
+  background: color-mix(in srgb, var(--color-plot-1) 50%, var(--color-background));
+}
+.heatDay[data-level="3"],
+.heatSwatch[data-level="3"] {
+  background: color-mix(in srgb, var(--color-plot-1) 75%, var(--color-background));
+}
+.heatDay[data-level="4"],
+.heatSwatch[data-level="4"] {
+  background: var(--color-plot-1);
+}
+.heatFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+  color: var(--color-text-muted);
+}
+.heatLegend {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--gap-item));
+}
+.heatSwatch {
+  inline-size: var(--size-dot);
+  block-size: var(--size-dot);
+}
 @media (pointer: coarse) {
   .series button {
     min-height: var(--size-touch);

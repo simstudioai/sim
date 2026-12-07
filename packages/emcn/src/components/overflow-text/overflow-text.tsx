@@ -46,12 +46,7 @@ export function OverflowText({ text, fullValue = text, children }: OverflowTextP
           data-edges={clipped ? 'end' : undefined}
           tabIndex={showFullValue && !insideControl ? 0 : undefined}
         >
-          <span
-            ref={content}
-            className={styles.overflowLabel}
-            data-type={children == null ? 'T042' : undefined}
-            aria-hidden={shortened || undefined}
-          >
+          <span ref={content} className={styles.overflowLabel} aria-hidden={shortened || undefined}>
             {children ?? text}
           </span>
           {shortened && <span className={styles.accessibleLabel}>{fullValue}</span>}

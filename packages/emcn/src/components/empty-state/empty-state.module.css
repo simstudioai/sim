@@ -3,7 +3,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 
 .empty {
@@ -29,7 +29,7 @@
 .graphic {
   display: inline-flex;
   color: var(--color-text-muted);
-  margin-block-end: var(--gap-heading);
+  margin-block-end: var(--gap-icon);
 }
 
 .empty[data-action] .graphic {

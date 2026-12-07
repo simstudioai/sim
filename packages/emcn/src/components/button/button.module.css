@@ -27,12 +27,17 @@
   max-inline-size: var(--size-menu);
 }
 
+/* A small button is smaller throughout: its height, its icon, the inset round that icon and, in
+ * proportion, its corner (L137). */
 .button[data-size="sm"] {
   block-size: var(--size-control-sm);
+  border-radius: var(--radius-control-sm);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
+/* An icon-only button is square at its size and never shrinks; its tooltip's host keeps it whole. */
 .button[data-icon-only] {
+  flex: none;
   justify-content: center;
   inline-size: var(--size-control);
   padding: 0;
@@ -73,7 +78,7 @@
 .button[aria-current="page"],
 .button[aria-selected="true"],
 .button[aria-expanded="true"] {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .button[data-variant="outline"] {
   background: var(--color-background);
@@ -81,7 +86,7 @@
 }
 .button[data-variant="primary"] {
   background: var(--color-primary);
-  color: var(--color-on-primary);
+  color: var(--color-background);
 }
 .button[data-variant="primary"]:is(:enabled, a):is(:hover, :active) {
   background: var(--color-primary-hover);
@@ -99,7 +104,7 @@
 .button[data-variant="destructive"][data-solid],
 .button[data-variant="destructive"][data-solid]:is(:enabled, a):is(:hover, :active) {
   background: var(--color-destructive);
-  color: var(--color-on-primary);
+  color: var(--color-background);
 }
 
 /* Disabled shows only the cursor (L449); a primary send or submit also dims. */
@@ -133,7 +138,7 @@
 }
 /* Pointing at a row's options or remove button keeps the row lit, so that button reads a shade darker. */
 .frame:hover > .button:is(:enabled, a) {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .frame > * {
   grid-area: button;
@@ -147,7 +152,8 @@
 
 /* A row's own small controls (its options, remove and indicator) nest inside it: inset 1.5 item gaps
  * from the row's edge, with the row's radius less that inset, so their corners follow the row's. A
- * field's reveal and copy are nested the same way (L445). */
+ * field's reveal and copy are nested the same way (L445), and so is an email chip's ×, a size smaller
+ * in its small chip and round in its round one. */
 .slot {
   display: inline-grid;
   grid-template-areas: "slot";
@@ -159,14 +165,18 @@
 .frame .options .button[data-icon-only],
 .button[data-nested][data-icon-only],
 .removeEnd {
-  inline-size: var(--size-control-nested);
-  block-size: var(--size-control-nested);
+  inline-size: var(--size-control-sm);
+  block-size: var(--size-control-sm);
   padding: 0;
-  border-radius: var(--radius-control-nested);
+  border-radius: var(--radius-control-sm);
 }
-.frame[data-size="sm"] :is(.options .button[data-icon-only], .removeEnd) {
+.frame[data-size="sm"] :is(.options .button[data-icon-only], .removeEnd),
+.button[data-nested="sm"][data-icon-only] {
   inline-size: var(--size-control-sm-nested);
   block-size: var(--size-control-sm-nested);
+}
+.button[data-nested][data-shape="round"] {
+  border-radius: var(--radius-full);
 }
 .frame[data-size="sm"] .slot {
   inline-size: var(--size-control-sm);
@@ -218,7 +228,7 @@
 }
 .removeIcon:hover,
 .removeEnd:hover {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .removeIcon > svg,
 .removeEnd > svg {
@@ -229,10 +239,10 @@
  * options button is from its end (L311). */
 .removeIcon {
   justify-self: start;
-  inline-size: var(--size-control-nested);
-  block-size: var(--size-control-nested);
+  inline-size: var(--size-control-sm);
+  block-size: var(--size-control-sm);
   margin-inline-start: var(--inset-control-nested);
-  border-radius: var(--radius-control-nested);
+  border-radius: var(--radius-control-sm);
   opacity: 0;
 }
 .frame:hover .removeIcon,

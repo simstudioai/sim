@@ -50,7 +50,7 @@ svg {
 .menuItem[data-popup-open]:not(:disabled, [data-disabled], [aria-disabled="true"]),
 .menu[data-navigating]
   .menuItem[tabindex="0"]:not(:disabled, [data-disabled], [aria-disabled="true"]) {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .trailing {
   display: inline-flex;

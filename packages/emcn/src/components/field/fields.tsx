@@ -189,7 +189,7 @@ export function SwitchField({ label, checked, disabled, onCheckedChange }: Switc
   const id = useId()
   return (
     <div className={styles.switchField}>
-      <label htmlFor={id} data-type='T042'>
+      <label htmlFor={id} data-type='T043'>
         {label}
       </label>
       <Switch

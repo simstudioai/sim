@@ -12,27 +12,27 @@
   cursor: text;
 }
 
-/* An address chip: full radius, the hover fill, its × inside (L239). */
+/* An address chip: a small control tall, padded like a button and set in the field's own type, so it
+ * reads in line with what is typed beside it (L239, L309), fully round in the subtle fill. Its × is
+ * a round Button nested in the chip's end, `--inset-control-nested` from its edges (L445). */
 .tag {
   display: inline-flex;
   align-items: center;
   min-inline-size: 0;
   max-inline-size: 100%;
+  block-size: var(--size-control-sm);
   gap: var(--gap-item);
-  padding-inline: var(--padding-control) var(--gap-item);
+  padding-inline: var(--padding-control);
   border-radius: var(--radius-full);
-  background: var(--color-hover);
+  background: var(--color-subtle);
+}
+.tag[data-removable] {
+  padding-inline-end: var(--inset-control-nested);
 }
 
 .tag[data-invalid] {
   background: var(--color-destructive-hover);
   color: var(--color-destructive);
-}
-
-@media (pointer: coarse) {
-  .tag {
-    padding-inline: var(--gap-icon) 0;
-  }
 }
 
 .recipientViewport {

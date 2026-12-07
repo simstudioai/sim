@@ -50,11 +50,7 @@ export function Toggle({
         }
         onChange={onSelect && (() => onSelect(value))}
       />
-      <span
-        className={styles.choiceLabel}
-        data-icon={icon ? true : undefined}
-        data-type={icon ? 'T043' : 'T043'}
-      >
+      <span className={styles.choiceLabel} data-type='T043'>
         {icon && <Icon name={icon} />}
         {label}
       </span>

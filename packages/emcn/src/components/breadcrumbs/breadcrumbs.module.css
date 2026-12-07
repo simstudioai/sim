@@ -36,7 +36,7 @@
   border-radius: var(--radius-control);
 }
 .crumb[data-drop-target] {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 /* The current location reads at a compact button's height and inset, so it lines up with its ancestors. */
 .current {

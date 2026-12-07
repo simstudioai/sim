@@ -1,5 +1,6 @@
 /* Registry tokens (styles/system.css). Tabs (L365): default buttons at their text width, `--gap-item`
- * apart, in one row that scrolls under the shared edge fade rather than wrapping or showing arrows. */
+ * apart, in one row that scrolls under the shared edge fade rather than wrapping or showing arrows.
+ * Every tab row draws it inside `TabRow` (tabs.tsx). */
 .lane {
   display: flex;
   align-items: center;

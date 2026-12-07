@@ -12,19 +12,19 @@
   color: var(--color-text-muted);
 }
 
-/* The label sits `--gap-heading` above its control, as a section header does (L229). */
+/* The label sits `--gap-icon` above its control, as a section header does (L229). */
 .field {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
   color: var(--color-text);
 }
 
 .inputFrame {
   display: grid;
   min-width: 0;
-  border: var(--stroke-border) solid var(--color-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
   background: var(--color-background);
   color: var(--color-text);
@@ -58,7 +58,7 @@
 }
 
 .inputFrame:not(:has(.input:disabled), [data-disabled]):hover {
-  border-color: var(--color-border);
+  border-color: var(--color-subtle);
 }
 
 .inputFrame:is(:has(.input[aria-invalid="true"]), [data-invalid]) {

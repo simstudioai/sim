@@ -4,6 +4,7 @@ import { type FormEventHandler, type ReactNode, useId, useLayoutEffect, useRef }
 import styles from '#emcn/components/dialog/dialog.module.css'
 import { DialogHeader } from '#emcn/components/dialog/parts'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
+import { FailureNotificationsProvider } from '#emcn/components/status/status'
 
 interface DialogSurfaceProps {
   open: boolean
@@ -74,7 +75,8 @@ export function DialogPopup({
           onClose={onClose}
         />
       )}
-      {children}
+      {/* The modal dialog makes the rest of the window inert, so a failed read inside it stays here. */}
+      <FailureNotificationsProvider sink={null}>{children}</FailureNotificationsProvider>
     </>
   )
   return (

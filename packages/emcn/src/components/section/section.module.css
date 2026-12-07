@@ -3,7 +3,7 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
   min-inline-size: 0;
   container: section / inline-size;
 }
@@ -26,7 +26,7 @@
   display: inline-flex;
   flex: 1;
   align-items: center;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -56,6 +56,11 @@
   display: flex;
   align-items: center;
   gap: var(--gap-item);
+}
+/* A small header's small actions sit centered where a default control would end the line, the
+ * nested inset in from the end, so they share the column of its rows' options (L137). */
+.header[data-size="sm"] > .actions {
+  margin-inline-end: var(--inset-control-nested);
 }
 /* A default header (pages, Recents) is set in body text; its gaps and colors stay the sm header's (L421). */
 .header[data-size="default"] {

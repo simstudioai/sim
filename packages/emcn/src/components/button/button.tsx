@@ -11,7 +11,7 @@ import { Icon } from '#emcn/components/icon/icon'
 import { ContextMenu, Menu, type MenuAction } from '#emcn/components/menu/menu'
 import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 import { Spinner } from '#emcn/components/status/status'
-import { Tooltip } from '#emcn/components/tooltip/tooltip'
+import { Tooltip, TooltipScope } from '#emcn/components/tooltip/tooltip'
 import { isAbsoluteHref } from '#emcn/lib/navigation'
 
 type ButtonVariant = 'default' | 'outline' | 'primary' | 'destructive'
@@ -88,6 +88,16 @@ function Indicator({ kind }: { kind: 'pinned' | 'loading' | 'unread' }) {
   return <Icon name='I131' label='Pinned' />
 }
 
+const NESTED_IN_SMALL = { nested: 'sm' } as const
+
+/**
+ * Nests the Buttons inside it in a small control's end, as an email chip's ×: a size below small,
+ * inset `--inset-control-nested` on every side, as a row's options button sits in a row (L311, L445).
+ */
+export function NestedInSmallControl({ children }: { children: ReactNode }) {
+  return <ButtonSlot.Provider value={NESTED_IN_SMALL}>{children}</ButtonSlot.Provider>
+}
+
 /**
  * The one button of the design system (docs/platform-brief.md L121). Every action, row, nav
  * destination and icon control is a Button; its look comes only from these props and the token
@@ -116,8 +126,10 @@ export function Button({
   'aria-label': ariaLabel,
 }: ButtonProps): ReactNode {
   const slot = useContext(ButtonSlot)
+  const insideTooltip = useContext(TooltipScope)
   const name = children ?? label ?? ''
   const showLabel = children !== undefined
+  const hasSlot = Boolean(options || indicator || onRemove)
   const content = (
     <>
       {iconLeft && (
@@ -171,9 +183,15 @@ export function Button({
       children: content,
     },
   })
+  // An icon-only button shows its name on hover and focus; the name is already its accessible
+  // label, so the tip is visual only. A tooltip around the button says more and wins.
   const explained =
     disabled && disabledReason ? (
       <Tooltip label={disabledReason} disabledControl>
+        {button}
+      </Tooltip>
+    ) : !showLabel && !hasSlot && !insideTooltip ? (
+      <Tooltip label={name} visualOnly>
         {button}
       </Tooltip>
     ) : (
@@ -185,7 +203,7 @@ export function Button({
   ) : (
     explained
   )
-  if (!options && !indicator && !onRemove) return frame
+  if (!hasSlot) return frame
   const framed = (
     <span
       className={styles.frame}

@@ -11,6 +11,8 @@
 }
 .viewport[data-axis="horizontal"] {
   overflow-y: hidden;
+  /* Only its own axis stops at its edge: a vertical wheel over a wide table scrolls the page. */
+  overscroll-behavior-y: auto;
 }
 .viewport[data-axis="horizontal"] > .content {
   inline-size: max-content;

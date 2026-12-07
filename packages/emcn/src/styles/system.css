@@ -9,20 +9,19 @@
 
 [data-emcn] {
   /* Padding — around a surface's content. */
-  --padding-sidebar: 0.5rem; /* the sidebar on every side; chat header and panel (brief L107, L495, L503) */
   --padding-page-inline: 3rem; /* page-x (L253) */
-  --padding-page-block: 4rem; /* page-y: above the page header and below the last block (L253) */
+  --padding-page-block: calc(var(--padding-control) + var(--size-control) + var(--gap-section)); /* page-y: above the page header and below the last block (L253). The sidebar's padding, its organization menu and a section gap, so a page's header starts level with the sidebar's Home row */
   --padding-dialog: 1rem; /* modal spacing (L235), and the inner padding of a card or panel section */
-  --padding-composer: 0.75rem; /* user input, top/bottom and sides (L301) */
-  --padding-control: 0.5rem; /* inside every button and row, before the icon and after the label */
+  --padding-composer: 0.625rem; /* user input, top/bottom and sides, as tight as a chat app's (L301) */
+  --padding-popup: calc(var(--radius-popup) - var(--radius-control)); /* inside a menu, select or popover, around its rows: what keeps a row's corner concentric with the popup's */
+  --padding-control: 0.5rem; /* inside every button and row, before the icon and after the label; the sidebar on every side, the chat header and the panel (brief L107, L495, L503) */
 
   /* Gaps — between siblings. */
-  --gap-item: 2px; /* div-gap: items in a list or group, buttons in a row (L149) */
-  --gap-text: 2px; /* text gap: a title and its description; an activity row's two lines (L231–233) */
-  --gap-heading: 0.5rem; /* section header spacing: a header or label and what it heads (L229) */
-  --gap-form: 0.75rem; /* form spacing: between fields, 1.5 × the heading gap (L237) */
-  --gap-section: 1.5rem; /* between sections and page blocks (L131, L269) */
-  --gap-icon: 0.5rem; /* an icon and its text, in buttons, rows and tags */
+  --gap-item: 2px; /* div-gap: items in a list or group, buttons in a row (L149); text gap: a title and its description, an activity row's two lines (L231–233) */
+  --gap-form: 0.75rem; /* form spacing: between fields, 1.5 × the icon gap (L237) */
+  --gap-section: 1rem; /* between sections: the sidebar's (the organization menu to Home, Workspaces, Chats), the palette's groups and a page's Section groups (L131, L149) */
+  --gap-block: 2rem; /* between a page's blocks: Home's greeting, Sim row, composer, Recents and widgets, the page frame's heading, tabs and content, and a chat's turns (L269) */
+  --gap-icon: 0.5rem; /* an icon and its text, in buttons, rows and tags; section header spacing: a header or label and what it heads (L229) */
 
   /* Type — one family, four sizes, two weights. */
   --font-sans: "EMCN Geist", ui-sans-serif, system-ui, sans-serif;
@@ -40,7 +39,7 @@
   --font-weight-medium: 500; /* headers (L225) */
 
   /* Sizes — controls and icons. */
-  --size-control-sm: 1.75rem; /* small buttons: section header actions, command palette footer (L137, L157) */
+  --size-control-sm: 1.5rem; /* small buttons, with a smaller inset round a smaller icon: section header actions, the command palette footer (L137, L157); and a control nested in a row: its options, remove and a field's copy (L311, L445); and an email chip (L309) */
   --size-control: 1.875rem; /* every default button and row (L121) */
   --size-control-lg: 2.25rem; /* command palette search (L155) */
   --size-icon: 1rem;
@@ -48,10 +47,9 @@
   --size-touch: 2.75rem; /* the smallest hit area a control gets under a coarse pointer (WCAG 2.5.5) */
 
   /* Control geometry — what the controls above imply, named once so no component derives it. */
-  --size-control-nested: calc(var(--size-control) - 3 * var(--gap-item)); /* a row's options, remove and a field's copy (L311, L445) */
-  --size-control-sm-nested: calc(var(--size-control-sm) - 3 * var(--gap-item)); /* the same inside a small control */
-  --inset-control-nested: calc(1.5 * var(--gap-item)); /* how far a nested control sits from its row's edge */
-  --radius-control-nested: calc(var(--radius-control) - 1.5 * var(--gap-item)); /* concentric with the row's corner */
+  --size-control-sm-nested: calc(var(--size-control-sm) - 2 * var(--inset-control-nested)); /* a control nested in a small one, inset the same on both sides: an email chip's × (L309) */
+  --inset-control-nested: calc((var(--size-control) - var(--size-control-sm)) / 2); /* how far a nested control sits from its row's edge: a small control centered in a default one */
+  --radius-control-sm: calc(var(--radius-control) - var(--inset-control-nested) / 2); /* a small or nested control's corner, in proportion to a control's: a strictly concentric one (the whole inset off) reads too sharp at this size */
   --padding-control-block: calc((var(--size-control) - var(--leading-base)) / 2); /* one line centered in a control */
   --padding-control-sm-block: calc((var(--size-control-sm) - var(--leading-sm)) / 2); /* one small line centered in a small control */
 
@@ -85,25 +83,27 @@
   --shell-titlebar-inset: 5rem; /* desktop: the native window controls' clearance (L27) */
 
   /* Brand. */
-  --size-logo: 1.5rem; /* the Sim logotype's height, i-dot to baseline; "search" beside it shares it (L283) */
+  --size-logo: var(--text-xl); /* the Sim logotype's height, i-dot to baseline: the xl type size it is listed under (L265, L283); "search" beside it shares it */
 
   /* Strokes. */
   --stroke-icon: 1.125px; /* one stroke for every interface icon (L111) */
   --stroke-border: 1px; /* surface edges: the sidebar, panel splits, dividers */
   --stroke-focus: 2px; /* the keyboard focus ring */
 
-  /* Color — neutral surfaces and text. */
-  --color-background: #fff;
+  /* Color — neutral surfaces. */
+  --color-background: #fff; /* the page, and the ink on a primary fill */
   --color-surface: #ffffffe0; /* glass: menus, dialogs, panels (L245) */
+  --color-raised: #fff; /* a part raised out of its track: the chosen segment of a switcher and a switch's thumb */
+  --color-subtle: #0a0a0a0f; /* the one neutral tint: hover and selected fills (L125), and every line: surface edges, dividers, separators, gridlines and the outline ring */
+
+  /* Color — neutral ink. */
   --color-text: #0a0a0acc;
-  --color-text-muted: #0a0a0a99; /* placeholders, descriptions, "(optional)", section and menu headers, icons (L293) */
-  --color-border: #0000001f;
-  --color-hover: #0a0a0a0f; /* hover, and the selected row (L125) */
+  --color-text-muted: #0a0a0a8f; /* placeholders, descriptions, "(optional)", section and menu headers (L293) */
+  --color-icon: #919191; /* every interface icon: a step lighter than the muted ink, still 3:1 on the page for an icon-only control (L293); solid, so a glyph's touching strokes never darken where they overlap */
 
   /* Color — primary: the solid ink fill and what sits on it. */
   --color-primary: #3b3b3b; /* the primary button, the tooltip (L243) */
   --color-primary-hover: #0a0a0a;
-  --color-on-primary: #fff;
   /* Color — red. */
   --color-destructive: #c83232; /* text and icon; solid only in a dialog's primary slot (L123, L475) */
   --color-destructive-hover: #c832321a;
@@ -125,17 +125,17 @@
   --color-plot-4: #b691f5;
 
   /* Radius. */
-  --radius-control: 0.5rem; /* buttons, rows, inputs (L145) */
-  --radius-logo: 0.375rem; /* organization and app logos, and any small mark: a checkbox, a code chip (L145) */
+  --radius-control: 0.375rem; /* buttons, rows, inputs and menu items; organization and app logos, and any small mark: a checkbox, a code chip (L145) */
   --radius-field: 1.25rem; /* the user input and the switch (L145) */
-  --radius-popup: 0.75rem; /* menus and tooltips */
+  --radius-popup: 0.625rem; /* menus and tooltips: `--padding-popup` wider than a row's corner, so the two stay concentric */
   --radius-dialog: 1rem;
   --radius-full: 9999px; /* avatars, round buttons, email chips (L145, L309) */
 
   /* Elevation. */
-  --shadow-popup: 0 10px 15px -3px #0000000f, 0 0 0 1px #0000000a;
-  --shadow-dialog: 0 24px 48px -12px #0000001f, 0 0 0 1px #0000000a;
-  --shadow-outline: 0 0 0 1px #0000001f, 0 1px 2px #0000000a; /* shadow-border buttons (L143) */
+  --shadow-popup: 0 10px 15px -3px #0000000f; /* the drop alone: a popup's edge is its border */
+  --shadow-dialog: 0 24px 48px -12px #0000001f, 0 0 0 var(--stroke-border) var(--color-subtle);
+  --shadow-outline:
+    0 0 0 var(--stroke-border) var(--color-subtle), 0 1px 2px #0000000a; /* shadow-border buttons (L143): the border's line as a ring; also the switch's chosen choice and a switch's thumb, raised out of their track */
   --shadow-field: inset 0 1px 0 #ffffffb3, 0 2px 6px #0000000a; /* the user input */
   --color-scrim: #0000003b; /* behind an open dialog */
 
@@ -169,12 +169,12 @@
   --color-background: #141414;
   --color-surface: #242424eb;
   --color-text: #e6e6e6;
-  --color-text-muted: #a8a8a8;
-  --color-border: #383838;
-  --color-hover: #ffffff0f;
+  --color-text-muted: #9e9e9e;
+  --color-icon: #838383;
+  --color-subtle: #ffffff0f;
+  --color-raised: #333;
   --color-primary: #e6e6e6;
   --color-primary-hover: #fff;
-  --color-on-primary: #141414;
   --color-destructive: #f09a9a;
   --color-destructive-hover: #f09a9a1f;
   --color-accent: #8abeff;
@@ -188,10 +188,10 @@
   --color-plot-2: #58779c;
   --color-plot-3: #c4a6f2;
   --color-plot-4: #9d86c1;
-  --shadow-popup: 0 10px 15px -3px #0006, 0 0 0 1px #383838;
-  --shadow-dialog: 0 24px 48px -12px #0009, 0 0 0 1px #383838;
-  --shadow-outline: 0 0 0 1px #383838;
-  --shadow-field: 0 0 0 1px #383838;
+  --shadow-popup: 0 10px 15px -3px #0006;
+  --shadow-dialog: 0 24px 48px -12px #0009, 0 0 0 var(--stroke-border) var(--color-subtle);
+  --shadow-outline: 0 0 0 var(--stroke-border) var(--color-subtle);
+  --shadow-field: inset 0 1px 0 #ffffff1a, 0 2px 6px #0006;
   --color-scrim: #00000080;
 }
 

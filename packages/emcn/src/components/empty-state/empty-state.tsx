@@ -18,7 +18,7 @@ export function EmptyState({ title, description, action, graphic }: EmptyStatePr
         </span>
       )}
       <div className={styles.copy}>
-        <h2 data-type='T042'>{title}</h2>
+        <h2 data-type='T043'>{title}</h2>
         {description && <p data-type='T043'>{description}</p>}
       </div>
       {action && <div className={styles.actions}>{action}</div>}

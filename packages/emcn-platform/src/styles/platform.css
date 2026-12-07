@@ -11,14 +11,14 @@
 }
 /* The collapsed sidebar's opener: its inset and its width. */
 [data-platform-ui] [data-sidebar-collapsed] {
-  --ui-navigation-inset: calc(var(--padding-control) + var(--size-control) + var(--padding-sidebar));
+  --ui-navigation-inset: calc(var(--padding-control) + var(--size-control) + var(--padding-control));
 }
 @media (max-width: 48rem) {
   [data-platform-ui] {
     --ui-navigation-inset: calc(
       var(--padding-control) +
       var(--size-control) +
-      var(--padding-sidebar)
+      var(--padding-control)
     );
   }
 }
@@ -32,7 +32,7 @@
     var(--padding-control) +
     3 *
     var(--size-control) +
-    var(--padding-sidebar)
+    var(--padding-control)
   );
 }
 [data-sim-desktop-title-bar="inset"] [data-desktop][data-conversation][data-sidebar-collapsed] {
@@ -42,7 +42,7 @@
     var(--padding-control) +
     3 *
     var(--size-control) +
-    var(--padding-sidebar)
+    var(--padding-control)
   );
 }
 @media (max-width: 48rem) {
@@ -52,7 +52,7 @@
       var(--padding-control) +
       3 *
       var(--size-control) +
-      var(--padding-sidebar)
+      var(--padding-control)
     );
   }
   [data-sim-desktop-title-bar="inset"] [data-desktop][data-conversation] {
@@ -62,7 +62,7 @@
       var(--padding-control) +
       3 *
       var(--size-control) +
-      var(--padding-sidebar)
+      var(--padding-control)
     );
   }
 }
@@ -70,7 +70,7 @@
 /* The table and workflow pages, which keep their own styling by the user's decision, read these. */
 [data-platform-ui] {
   --ui-page-inline-gutter: clamp(var(--padding-dialog), 4%, var(--padding-page-inline));
-  --ui-product-section-gap: var(--gap-section);
+  --ui-product-section-gap: var(--emcn-gap-section);
 }
 
 /* BEGIN GENERATED PAPER RECIPE VALUES */

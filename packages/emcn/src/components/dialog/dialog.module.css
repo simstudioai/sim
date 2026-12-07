@@ -63,10 +63,10 @@
   gap: var(--gap-icon);
 }
 
-/* Title over description, `--gap-text` apart (L231). */
+/* Title over description, `--gap-item` apart (L231). */
 .heading {
   flex: 1;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .heading > * {
   margin: 0;

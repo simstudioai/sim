@@ -55,17 +55,17 @@
 }
 
 .day[data-in-range] {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 
 .day:hover:not([aria-disabled="true"], [data-selected]),
 .day[data-active]:not([data-selected]) {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 
 .day[data-selected] {
   background: var(--color-primary);
-  color: var(--color-on-primary);
+  color: var(--color-background);
 }
 
 .day[aria-disabled="true"] {
@@ -87,7 +87,7 @@
 
 .panel {
   display: grid;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
   padding: var(--padding-control);
 }
 

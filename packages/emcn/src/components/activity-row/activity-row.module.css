@@ -1,5 +1,5 @@
 /* Every value here is a registry token (styles/system.css). The activity row (L143, L329, L347):
- * a button's inset, radius and type, the mark on the title's line, and two lines `--gap-text` apart. */
+ * a button's inset, radius and type, the mark on the title's line, and two lines `--gap-item` apart. */
 
 .entry {
   position: relative;
@@ -36,7 +36,7 @@
   cursor: not-allowed;
 }
 .entry:hover:not(:has(.row:disabled, .row[data-read-only])) {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .row:focus-visible {
   outline: var(--stroke-focus) solid var(--color-accent);
@@ -67,7 +67,7 @@
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap-text);
+  gap: var(--gap-item);
   min-inline-size: 0;
 }
 .title {
@@ -111,13 +111,14 @@
   align-items: center;
   gap: var(--gap-item);
 }
-/* A subject row whose line cannot hold its title and buttons drops the buttons below, wrapping
- * them as they need, rather than pushing the page wider. */
+/* A subject row drops its buttons below, wrapping them as they need, only once its mark and title
+ * would get less than `--width-sm`, rather than pushing the page wider. Until then they sit on the
+ * title's line, centered against both lines, as Invite does in the 240px org menu. */
 .row[data-read-only] {
   flex-wrap: wrap;
 }
 .row[data-read-only] > .body {
-  flex-basis: var(--size-menu);
+  flex-basis: var(--width-sm);
 }
 .row[data-read-only] > .actions {
   flex: 0 1 auto;

@@ -3,24 +3,28 @@
   align-items: center;
 }
 
+/* The switch: one shared track in the subtle tint, a default control tall and rounded as the user
+ * input is (L145, L281). Its choices sit `--gap-item` inside it and apart, so the chosen one's edge
+ * stays within the track. */
 .segmented {
   display: inline-flex;
   align-items: stretch;
+  box-sizing: border-box;
   inline-size: fit-content;
   max-inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: var(--size-control-sm);
-  padding: 0;
+  min-block-size: var(--size-control);
+  margin: 0;
+  padding: var(--gap-item);
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-field);
   gap: var(--gap-item);
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .choice {
   display: inline-flex;
   position: relative;
   min-inline-size: 0;
-  min-block-size: var(--size-control-sm);
   cursor: pointer;
 }
 .radio {
@@ -32,22 +36,26 @@
   opacity: 0;
   cursor: pointer;
 }
+/* Each choice is set and padded as a button is (L279), and fills the track's height inside its inset
+ * itself, since a fieldset does not stretch its items. */
 .choiceLabel {
   min-inline-size: 0;
+  min-block-size: calc(var(--size-control) - 2 * var(--gap-item));
   padding-inline: var(--padding-control);
   gap: var(--gap-icon);
   justify-content: center;
-  border: var(--stroke-border) solid transparent;
   border-radius: var(--radius-full);
   color: var(--color-text-muted);
   white-space: nowrap;
 }
-.segmented:has(> .choice:nth-child(3)) .choiceLabel:not([data-icon]) {
+.segmented:has(> .choice:nth-child(3)) .choiceLabel {
   padding-inline: min(var(--padding-control), 4cqi);
 }
+/* The chosen one is raised out of the track: the raised fill with a shadow-border button's edge
+ * (L143), so it reads as the page's other bordered controls do. */
 .radio:checked + .choiceLabel {
   color: var(--color-text);
-  background: var(--color-background);
+  background: var(--color-raised);
   box-shadow: var(--shadow-outline);
 }
 .radio:disabled,
@@ -56,5 +64,6 @@
   cursor: not-allowed;
 }
 .radio:focus-visible + .choiceLabel {
-  outline: var(--stroke-focus) solid var(--color-text-muted);
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: calc(-1 * var(--stroke-focus));
 }

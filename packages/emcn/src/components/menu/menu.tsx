@@ -57,6 +57,8 @@ export type MenuAction = {
       destructive?: boolean
       /** Sim blue, for the one row the menu wants noticed, such as the desktop app (L209). */
       accent?: boolean
+      /** Opens outside the app, as a download or a new tab does: the row ends in an up-right arrow. */
+      external?: boolean
     }
 )
 
@@ -189,6 +191,7 @@ function actionRows(actions: readonly MenuAction[]): ReactNode {
           disabledReason={action.disabledReason}
           destructive={action.destructive}
           accent={action.accent}
+          external={action.external}
           href={action.href}
           onSelect={action.onSelect}
         />
@@ -538,6 +541,7 @@ function MenuSurface({ label, children, defaultValue }: MenuSurfaceProps) {
 interface MenuItemProps {
   destructive?: boolean
   accent?: boolean
+  external?: boolean
   label: string
   icon?: IconName
   checked?: boolean
@@ -554,6 +558,7 @@ export function MenuItem({
   icon,
   destructive,
   accent,
+  external,
   value,
   selected,
   checked,
@@ -576,6 +581,11 @@ export function MenuItem({
       <span className={popup.label}>
         <OverflowText text={label} />
       </span>
+      {external && (
+        <span className={styles.trailing}>
+          <Icon name='I030' />
+        </span>
+      )}
     </>
   )
   if (floating) {

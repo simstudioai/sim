@@ -7,12 +7,12 @@
   height: var(--size-logo);
   overflow: hidden;
   border-radius: var(--radius-full);
-  background: var(--color-hover);
+  background: var(--color-subtle);
   color: var(--color-text);
 }
 
 .avatar[data-organization] {
-  border-radius: var(--radius-logo);
+  border-radius: var(--radius-control);
 }
 
 .avatar[data-size="inline"] {
@@ -43,14 +43,14 @@
   max-height: 100dvh;
   overflow-y: auto;
   padding: var(--padding-control);
-  border: var(--stroke-border) solid var(--color-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-popup);
   color: var(--color-text);
 }
 
-/* Headed as a menu section is: `--gap-heading` above its first person (L271). */
+/* Headed as a menu section is: `--gap-icon` above its first person (L271). */
 .peopleHeading {
-  margin-block: var(--gap-item) calc(var(--gap-heading) - var(--gap-item));
+  margin-block: var(--gap-item) calc(var(--gap-icon) - var(--gap-item));
   padding-inline: var(--padding-control);
   color: var(--color-text-muted);
 }

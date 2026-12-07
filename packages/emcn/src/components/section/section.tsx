@@ -9,7 +9,7 @@ import styles from '#emcn/components/section/section.module.css'
 
 /**
  * A titled group: a header with optional actions, then a list of buttons or rows
- * (docs/platform-brief.md L133–137). The header sits `--gap-heading` above the list and the items
+ * (docs/platform-brief.md L133–137). The header sits `--gap-icon` above the list and the items
  * `--gap-item` apart. A section always renders, even empty, and never truncates its list behind
  * "see more" (L169): the list scrolls.
  */

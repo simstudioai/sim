@@ -1,10 +1,10 @@
 .tooltip {
   display: grid;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
   inline-size: max-content;
   max-inline-size: min(100%, var(--size-menu));
   padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
-  border: var(--stroke-border) solid var(--color-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-popup);
   color: var(--color-text);
   background: var(--color-surface);

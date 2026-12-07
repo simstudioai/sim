@@ -1,7 +1,7 @@
 .steps {
   display: grid;
   min-inline-size: 0;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
 }
 .stepsTitle {
   color: var(--color-text);

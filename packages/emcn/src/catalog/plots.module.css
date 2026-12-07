@@ -5,7 +5,7 @@
 }
 /* The plot's ink is the registry's neutral plot color; its area is the hover fill, fading out. */
 .area {
-  stop-color: var(--color-hover);
+  stop-color: var(--color-subtle);
 }
 .line {
   fill: none;
@@ -38,7 +38,7 @@
 }
 
 .guide {
-  stroke: var(--color-border);
+  stroke: var(--color-subtle);
   stroke-width: var(--stroke-border);
 }
 .trend {
@@ -55,7 +55,7 @@
   display: flex;
   inline-size: 100%;
   block-size: 100%;
-  padding-block: var(--gap-heading);
+  padding-block: var(--gap-icon);
 }
 .column {
   flex: 1;

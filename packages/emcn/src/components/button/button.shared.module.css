@@ -21,7 +21,7 @@
 /* A draggable row renders as a div with role button, so it takes the same states as a button row. */
 .chip:where(a[href], :enabled, [role="button"]:not([aria-disabled="true"])):hover,
 .chipRow:where(:hover, :has([aria-expanded="true"])) > .chip {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .chip[draggable="true"]:active {
   cursor: grabbing;
@@ -33,7 +33,7 @@
     [aria-current="page"],
     [aria-selected="true"]
   ) {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .chipRow {
   display: grid;

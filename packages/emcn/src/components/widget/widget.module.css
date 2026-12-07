@@ -6,7 +6,7 @@
   flex-direction: column;
   min-inline-size: 0;
   block-size: var(--size-widget);
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
 }
 .widget > :last-child {
   min-block-size: 0;
@@ -21,12 +21,12 @@
   padding-inline: var(--padding-control);
 }
 
-/* Title over figure, `--gap-text` apart (L231). */
+/* Title over figure, `--gap-item` apart (L231). */
 .heading {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .title,
 .figure,
@@ -44,7 +44,7 @@
 .icon {
   display: inline-flex;
   flex: none;
-  color: var(--color-text-muted);
+  color: var(--color-icon);
 }
 .icon > svg {
   inline-size: var(--size-icon);
@@ -72,9 +72,15 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
   padding: var(--padding-dialog);
   text-align: center;
+}
+/* In a widget the connect screen is a bordered box, so a source not yet connected still fills the
+ * widget's body as its content would. */
+.widget > .connect {
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-popup);
 }
 .prompt {
   color: var(--color-text-muted);
@@ -84,5 +90,5 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
 }

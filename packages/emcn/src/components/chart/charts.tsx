@@ -1,12 +1,14 @@
 'use client'
 
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { StackPlot, TrendPlot } from '#emcn/catalog/plots'
 import styles from '#emcn/components/chart/charts.module.css'
 import { chartTick } from '#emcn/components/chart/format'
 import { ChartTooltip } from '#emcn/components/chart/tooltip'
 import { usePlotInspection } from '#emcn/components/chart/use-plot-inspection'
+import { ScrollArea } from '#emcn/components/scroll-area/scroll-area'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
+import { Tooltip } from '#emcn/components/tooltip/tooltip'
 
 interface ChartFrameProps {
   title: string
@@ -18,7 +20,7 @@ function ChartFrame({ title, control, children }: ChartFrameProps) {
   return (
     <section aria-label={title} className={styles.chart}>
       <header className={styles.header}>
-        <h2 data-type='T042'>{title}</h2>
+        <h2 data-type='T043'>{title}</h2>
         {control && <span className={styles.control}>{control}</span>}
       </header>
       {children}
@@ -222,5 +224,126 @@ export function BarChart({
         <StackPlot label={title} values={values} maximum={peak} highlighted={highlighted} />
       )}
     />
+  )
+}
+
+interface HeatmapCell {
+  key: string
+  /** The day's reading, such as "12 credits on Monday, March 3", for its tooltip and for assistive technology. */
+  label: string
+  /** Its intensity, 0 for none to 4 for the busiest days. */
+  level: number
+}
+
+interface HeatmapChartProps extends Omit<ChartFrameProps, 'children'> {
+  /** Consecutive days, oldest first, laid out in week columns from Monday. */
+  cells: readonly HeatmapCell[]
+  /** The first day's weekday, Monday 0, so it lands on its row. */
+  offset: number
+  /** Each month's name above the week column it starts in. */
+  months: readonly { column: number; label: string }[]
+  /** Read under the grid while no day is pinned, such as the period's total. */
+  summary: string
+}
+
+const HEAT_LEVELS = [0, 1, 2, 3, 4] as const
+const WEEKDAYS = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'] as const
+const DAY_STEPS: Record<string, number> = {
+  ArrowLeft: -7,
+  ArrowRight: 7,
+  ArrowUp: -1,
+  ArrowDown: 1,
+}
+
+/**
+ * Days as a calendar of week columns, each shaded by its level in the first plot color. A day's
+ * reading shows on hover and focus; a click pins it under the grid, and arrow keys move a week or a
+ * day at a time. A grid wider than its column scrolls, opening at the latest week.
+ */
+export function HeatmapChart({
+  title,
+  control,
+  cells,
+  offset,
+  months,
+  summary,
+}: HeatmapChartProps) {
+  const grid = useRef<HTMLDivElement>(null)
+  const [focused, setFocused] = useState<number | null>(null)
+  const [pinned, setPinned] = useState<string | null>(null)
+  const pinnedCell = cells.find((cell) => cell.key === pinned)
+  const weeks = Math.ceil((offset + cells.length) / 7)
+  const monthAt = new Map(months.map((month) => [month.column, month.label]))
+  return (
+    <ChartFrame title={title} control={control}>
+      <ScrollArea label={`${title} by day`} axis='horizontal' startAtEnd>
+        <div className={styles.heatmap}>
+          <div className={styles.heatMonths} aria-hidden='true' data-type='T052'>
+            {Array.from({ length: weeks }, (_, column) => (
+              <span key={column}>{monthAt.get(column)}</span>
+            ))}
+          </div>
+          <div className={styles.heatWeekdays} aria-hidden='true' data-type='T052'>
+            {WEEKDAYS.map((label, index) => (
+              <span key={index}>{label}</span>
+            ))}
+          </div>
+          <div
+            ref={grid}
+            className={styles.heatGrid}
+            role='group'
+            aria-label={`${title}. Use arrow keys to move between days, Home for the first day, or End for the last.`}
+          >
+            {Array.from({ length: offset }, (_, index) => (
+              <span key={`blank-${index}`} aria-hidden='true' />
+            ))}
+            {cells.map((cell, index) => (
+              <Tooltip key={cell.key} label={cell.label}>
+                <button
+                  type='button'
+                  className={styles.heatDay}
+                  data-level={cell.level}
+                  data-day={index}
+                  aria-label={cell.label}
+                  aria-pressed={cell.key === pinned}
+                  tabIndex={index === (focused ?? cells.length - 1) ? 0 : -1}
+                  onClick={() => setPinned((current) => (current === cell.key ? null : cell.key))}
+                  onFocus={() => setFocused(index)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape' && pinned) {
+                      event.preventDefault()
+                      setPinned(null)
+                      return
+                    }
+                    const step = DAY_STEPS[event.key]
+                    const next =
+                      event.key === 'Home'
+                        ? 0
+                        : event.key === 'End'
+                          ? cells.length - 1
+                          : step === undefined
+                            ? null
+                            : Math.max(0, Math.min(cells.length - 1, index + step))
+                    if (next === null) return
+                    event.preventDefault()
+                    grid.current?.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus()
+                  }}
+                />
+              </Tooltip>
+            ))}
+          </div>
+        </div>
+      </ScrollArea>
+      <div className={styles.heatFooter} data-type='T052'>
+        <span aria-live='polite'>{pinnedCell ? pinnedCell.label : summary}</span>
+        <span className={styles.heatLegend} role='img' aria-label='Shading: less to more'>
+          Less
+          {HEAT_LEVELS.map((level) => (
+            <i key={level} className={styles.heatSwatch} data-level={level} />
+          ))}
+          More
+        </span>
+      </div>
+    </ChartFrame>
   )
 }

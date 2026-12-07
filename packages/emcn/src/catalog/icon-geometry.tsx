@@ -10,8 +10,8 @@ export const glyphs = {
       <>
         <defs>
           <linearGradient id={`${id}-0`} x1='0' y1='0' x2='0' y2='1'>
-            <stop offset='0%' stopColor='var(--color-hover)' />
-            <stop offset='100%' stopColor='var(--color-hover)' stopOpacity='0' />
+            <stop offset='0%' stopColor='var(--color-subtle)' />
+            <stop offset='100%' stopColor='var(--color-subtle)' stopOpacity='0' />
           </linearGradient>
         </defs>
         <path
@@ -291,8 +291,8 @@ export const glyphs = {
       <>
         <defs>
           <linearGradient id={`${id}-0`} x1='0' y1='0' x2='0' y2='1'>
-            <stop offset='0%' stopColor='var(--color-hover)' />
-            <stop offset='100%' stopColor='var(--color-hover)' stopOpacity='0' />
+            <stop offset='0%' stopColor='var(--color-subtle)' />
+            <stop offset='100%' stopColor='var(--color-subtle)' stopOpacity='0' />
           </linearGradient>
         </defs>
         <path
@@ -831,12 +831,9 @@ export const glyphs = {
   },
   I131: {
     label: 'pin',
-    viewBox: '1.974 -0.325 22.35 22.35',
+    viewBox: '0 0 24 24',
     draw: (): ReactNode => (
-      <path
-        d='M8.75 3.75h6.5M10 3.75v5.5l-3.25 3.5v1.5h10.5v-1.5L14 9.25v-5.5M12 14.25v6'
-        transform='rotate(45 12 12)'
-      />
+      <path d='M8.75 3.75h6.5M10 3.75v5.5l-3.25 3.5v1.5h10.5v-1.5L14 9.25v-5.5M12 14.25v6' />
     ),
   },
   I132: {

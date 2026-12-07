@@ -9,7 +9,7 @@
   padding-inline: var(--padding-control);
   gap: var(--gap-icon);
   border-radius: var(--radius-control);
-  box-shadow: inset 0 0 0 var(--stroke-border) var(--color-border);
+  box-shadow: inset 0 0 0 var(--stroke-border) var(--color-subtle);
   background: var(--color-background);
   color: var(--color-text-muted);
   font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
@@ -42,7 +42,7 @@
   pointer-events: none;
 }
 .search:is(:hover, :focus-within) .queryFrame::after {
-  border-block-end-color: var(--color-border);
+  border-block-end-color: var(--color-subtle);
 }
 /* A menu's search is set exactly as a menu item is (L293): a button's height, inset, gap and type,
  * with its placeholder and icon in muted ink and what is typed in text ink. */

@@ -8,17 +8,18 @@
   inline-size: min(var(--anchor-width), var(--available-width));
 }
 
-/* The popup surface; its glass comes from `data-material`. Items stack `--gap-item` apart (L245). */
+/* The popup surface; its glass comes from `data-material`. Rows sit `--padding-popup` inside its
+ * edge, concentric with its corner, and stack `--gap-item` apart (L245). */
 .popup {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
   max-inline-size: 100%;
   max-block-size: var(--available-height);
-  padding: var(--padding-control);
+  padding: var(--padding-popup);
   overflow: hidden;
   gap: var(--gap-item);
-  border: var(--stroke-border) solid var(--color-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-popup);
   color: var(--color-text);
 }
@@ -29,12 +30,14 @@
   overscroll-behavior: contain;
 }
 
-/* A menu section's header, spaced like a Section's: `--gap-heading` above its first item (L271). */
+/* A menu section's header (L271): its line sits where a row's line would, `--padding-control-block`
+ * inside the popup's inset, so the menu's top matches its bottom; it heads its rows by a Section
+ * header's gap, `--gap-icon`. */
 .heading {
   display: flex;
   align-items: center;
   block-size: var(--leading-sm);
-  margin-block: var(--gap-item) calc(var(--gap-heading) - var(--gap-item));
+  margin-block: var(--padding-control-block) var(--gap-icon);
   padding-inline: var(--padding-control);
   color: var(--color-text-muted);
   font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
@@ -61,7 +64,7 @@
     [data-highlighted],
     :hover:not([role="option"])
   ) {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 
 .item:is(:disabled, [data-disabled], [aria-disabled="true"]) {
@@ -83,11 +86,17 @@
   block-size: var(--size-icon);
 }
 
-/* Groups are told apart by space alone: one more item gap. */
+/* Groups are told apart by a hairline on the rows' text edge, the popup's own inset clear above and
+ * below it, as its rows are from the popup's edge. */
 .separator {
   flex: none;
-  block-size: var(--gap-item);
+  box-sizing: content-box;
+  block-size: var(--stroke-border);
+  margin-inline: var(--padding-control);
+  padding-block: var(--padding-popup);
   border: 0;
+  background: var(--color-subtle);
+  background-clip: content-box;
 }
 
 .panel {
@@ -101,7 +110,9 @@
   inline-size: min(var(--size-menu), var(--available-width));
 }
 
+/* A panel holds content rather than rows, so it keeps a control's inset inside a dialog's corner. */
 .panel[data-presentation="panel"] {
   max-block-size: min(var(--available-height), var(--size-popover));
+  padding: var(--padding-control);
   border-radius: var(--radius-dialog);
 }

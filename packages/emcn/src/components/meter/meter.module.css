@@ -1,0 +1,37 @@
+/* The label and its reading share one line above the bar, which spans the row. */
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+}
+
+.label {
+  min-inline-size: 0;
+  color: var(--color-text);
+}
+
+.reading {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A dot tall, as the charts' marks are: data in the neutral plot ink on the one neutral tint. */
+.track {
+  grid-column: 1 / -1;
+  block-size: var(--size-dot);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-subtle);
+}
+
+.indicator {
+  block-size: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-plot-neutral);
+}
+
+.root[data-over] .indicator {
+  background: var(--color-warning);
+}

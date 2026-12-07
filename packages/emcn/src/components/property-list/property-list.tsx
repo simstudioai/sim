@@ -20,7 +20,7 @@ export function PropertyList({ title, titleHidden, properties }: PropertyListPro
   const heading = useId()
   return (
     <section aria-labelledby={heading} className={styles.list}>
-      <h2 id={heading} data-type='T042' data-visually-hidden={titleHidden || undefined}>
+      <h2 id={heading} data-type='T043' data-visually-hidden={titleHidden || undefined}>
         {title}
       </h2>
       <dl className={styles.rows}>

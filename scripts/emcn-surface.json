@@ -189,6 +189,7 @@
                     "I138",
                     "I139",
                     "I140",
+                    "apple",
                     "arrow-right",
                     "calendar",
                     "columns",
@@ -202,7 +203,6 @@
                     "menu",
                     "moon",
                     "play",
-                    "search-wordmark",
                     "sim",
                     "sparkles",
                     "sun",
@@ -350,6 +350,7 @@
                   "I138",
                   "I139",
                   "I140",
+                  "apple",
                   "arrow-right",
                   "calendar",
                   "columns",
@@ -363,7 +364,6 @@
                   "menu",
                   "moon",
                   "play",
-                  "search-wordmark",
                   "sim",
                   "sparkles",
                   "sun",
@@ -509,6 +509,7 @@
                     "destructive": ["false", "true"],
                     "disabled": ["false", "true"],
                     "disabledReason": ["‹string›"],
+                    "external": ["false", "true"],
                     "headingBefore": ["‹string›"],
                     "href": ["‹string›"],
                     "icon": [
@@ -593,6 +594,7 @@
                       "I138",
                       "I139",
                       "I140",
+                      "apple",
                       "arrow-right",
                       "calendar",
                       "columns",
@@ -606,7 +608,6 @@
                       "menu",
                       "moon",
                       "play",
-                      "search-wordmark",
                       "sparkles",
                       "sun",
                       "tag",
@@ -653,7 +654,7 @@
         "params": {}
       },
       "./button": {
-        "names": ["Button", "ButtonIcon", "ButtonProps", "ButtonSize"],
+        "names": ["Button", "ButtonIcon", "ButtonProps", "ButtonSize", "NestedInSmallControl"],
         "props": {
           "Button": {
             "aria-label": ["‹string›"],
@@ -748,6 +749,7 @@
                 "I138",
                 "I139",
                 "I140",
+                "apple",
                 "arrow-right",
                 "calendar",
                 "columns",
@@ -761,7 +763,6 @@
                 "menu",
                 "moon",
                 "play",
-                "search-wordmark",
                 "sim",
                 "sparkles",
                 "sun",
@@ -939,6 +940,8 @@
                 "‹\"I139\" & { providerId: string; }›",
                 "‹\"I140\" & { avatar: string; src?: string | undefined; organization?: boolean | undefined; }›",
                 "‹\"I140\" & { providerId: string; }›",
+                "‹\"apple\" & { avatar: string; src?: string | undefined; organization?: boolean | undefined; }›",
+                "‹\"apple\" & { providerId: string; }›",
                 "‹\"arrow-right\" & { avatar: string; src?: string | undefined; organization?: boolean | undefined; }›",
                 "‹\"arrow-right\" & { providerId: string; }›",
                 "‹\"calendar\" & { avatar: string; src?: string | undefined; organization?: boolean | undefined; }›",
@@ -965,8 +968,6 @@
                 "‹\"moon\" & { providerId: string; }›",
                 "‹\"play\" & { avatar: string; src?: string | undefined; organization?: boolean | undefined; }›",
                 "‹\"play\" & { providerId: string; }›",
-                "‹\"search-wordmark\" & { avatar: string; src?: string | undefined; organization?: boolean | undefined; }›",
-                "‹\"search-wordmark\" & { providerId: string; }›",
                 "‹\"sim\" & { avatar: string; src?: string | undefined; organization?: boolean | undefined; }›",
                 "‹\"sim\" & { providerId: string; }›",
                 "‹\"sparkles\" & { avatar: string; src?: string | undefined; organization?: boolean | undefined; }›",
@@ -1078,6 +1079,7 @@
                 "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"I138\"›",
                 "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"I139\"›",
                 "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"I140\"›",
+                "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"apple\"›",
                 "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"arrow-right\"›",
                 "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"calendar\"›",
                 "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"columns\"›",
@@ -1091,7 +1093,6 @@
                 "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"menu\"›",
                 "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"moon\"›",
                 "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"play\"›",
-                "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"search-wordmark\"›",
                 "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"sim\"›",
                 "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"sparkles\"›",
                 "‹{ avatar: string; src?: string | undefined; organization?: boolean | undefined; } & \"sun\"›",
@@ -1188,6 +1189,7 @@
                 "‹{ providerId: string; } & \"I138\"›",
                 "‹{ providerId: string; } & \"I139\"›",
                 "‹{ providerId: string; } & \"I140\"›",
+                "‹{ providerId: string; } & \"apple\"›",
                 "‹{ providerId: string; } & \"arrow-right\"›",
                 "‹{ providerId: string; } & \"calendar\"›",
                 "‹{ providerId: string; } & \"columns\"›",
@@ -1201,7 +1203,6 @@
                 "‹{ providerId: string; } & \"menu\"›",
                 "‹{ providerId: string; } & \"moon\"›",
                 "‹{ providerId: string; } & \"play\"›",
-                "‹{ providerId: string; } & \"search-wordmark\"›",
                 "‹{ providerId: string; } & \"sim\"›",
                 "‹{ providerId: string; } & \"sparkles\"›",
                 "‹{ providerId: string; } & \"sun\"›",
@@ -1301,6 +1302,7 @@
               "I138",
               "I139",
               "I140",
+              "apple",
               "arrow-right",
               "calendar",
               "columns",
@@ -1314,7 +1316,6 @@
               "menu",
               "moon",
               "play",
-              "search-wordmark",
               "sparkles",
               "sun",
               "tag",
@@ -1350,6 +1351,7 @@
                     "destructive": ["false", "true"],
                     "disabled": ["false", "true"],
                     "disabledReason": ["‹string›"],
+                    "external": ["false", "true"],
                     "headingBefore": ["‹string›"],
                     "href": ["‹string›"],
                     "icon": [
@@ -1434,6 +1436,7 @@
                       "I138",
                       "I139",
                       "I140",
+                      "apple",
                       "arrow-right",
                       "calendar",
                       "columns",
@@ -1447,7 +1450,6 @@
                       "menu",
                       "moon",
                       "play",
-                      "search-wordmark",
                       "sparkles",
                       "sun",
                       "tag",
@@ -1485,6 +1487,7 @@
                     "destructive": ["false", "true"],
                     "disabled": ["false", "true"],
                     "disabledReason": ["‹string›"],
+                    "external": ["false", "true"],
                     "headingBefore": ["‹string›"],
                     "href": ["‹string›"],
                     "icon": [
@@ -1569,6 +1572,7 @@
                       "I138",
                       "I139",
                       "I140",
+                      "apple",
                       "arrow-right",
                       "calendar",
                       "columns",
@@ -1582,7 +1586,6 @@
                       "menu",
                       "moon",
                       "play",
-                      "search-wordmark",
                       "sparkles",
                       "sun",
                       "tag",
@@ -1607,6 +1610,7 @@
                 "destructive": ["false", "true"],
                 "disabled": ["false", "true"],
                 "disabledReason": ["‹string›"],
+                "external": ["false", "true"],
                 "headingBefore": ["‹string›"],
                 "href": ["‹string›"],
                 "icon": [
@@ -1691,6 +1695,7 @@
                   "I138",
                   "I139",
                   "I140",
+                  "apple",
                   "arrow-right",
                   "calendar",
                   "columns",
@@ -1704,7 +1709,6 @@
                   "menu",
                   "moon",
                   "play",
-                  "search-wordmark",
                   "sparkles",
                   "sun",
                   "tag",
@@ -1738,6 +1742,9 @@
             "target": ["_blank"],
             "variant": ["default", "destructive", "outline", "primary"],
             "width": ["full", "wrap"]
+          },
+          "NestedInSmallControl": {
+            "children": ["‹ReactNode›"]
           }
         },
         "params": {}
@@ -1831,6 +1838,7 @@
               "I138",
               "I139",
               "I140",
+              "apple",
               "arrow-right",
               "calendar",
               "columns",
@@ -1844,7 +1852,6 @@
               "menu",
               "moon",
               "play",
-              "search-wordmark",
               "sparkles",
               "sun",
               "tag",
@@ -1952,6 +1959,7 @@
               "I138",
               "I139",
               "I140",
+              "apple",
               "arrow-right",
               "calendar",
               "columns",
@@ -1965,7 +1973,6 @@
               "menu",
               "moon",
               "play",
-              "search-wordmark",
               "sparkles",
               "sun",
               "tag",
@@ -2028,7 +2035,7 @@
         "params": {}
       },
       "./chart/charts": {
-        "names": ["BarChart", "TrendChart"],
+        "names": ["BarChart", "HeatmapChart", "TrendChart"],
         "props": {
           "BarChart": {
             "bars": {
@@ -2046,6 +2053,25 @@
               "[]": ["‹string›"]
             },
             "seriesTotals": ["‹Readonly<Record<string, string>>›"],
+            "title": ["‹string›"]
+          },
+          "HeatmapChart": {
+            "cells": {
+              "[]": {
+                "key": ["‹string›"],
+                "label": ["‹string›"],
+                "level": ["‹number›"]
+              }
+            },
+            "control": ["‹ReactNode›"],
+            "months": {
+              "[]": {
+                "column": ["‹number›"],
+                "label": ["‹string›"]
+              }
+            },
+            "offset": ["‹number›"],
+            "summary": ["‹string›"],
             "title": ["‹string›"]
           },
           "TrendChart": {
@@ -2321,6 +2347,7 @@
                       "I138",
                       "I139",
                       "I140",
+                      "apple",
                       "arrow-right",
                       "calendar",
                       "columns",
@@ -2334,7 +2361,6 @@
                       "menu",
                       "moon",
                       "play",
-                      "search-wordmark",
                       "sparkles",
                       "sun",
                       "tag",
@@ -2364,6 +2390,39 @@
                 "value": ["‹string›"],
                 "⇒": ["‹void›"]
               }
+            },
+            "search": {
+              "emptyLabel": ["‹string›"],
+              "label": ["‹string›"],
+              "onOpen": {
+                "()": {
+                  "result": {
+                    "actions": {
+                      "[]": ["‹CommandResultAction›"]
+                    },
+                    "id": ["‹string›"],
+                    "label": ["‹string›"]
+                  },
+                  "⇒": ["‹void›"]
+                }
+              },
+              "onSearch": {
+                "()": {
+                  "query": ["‹string›"],
+                  "⇒": ["‹void›"]
+                }
+              },
+              "query": ["‹string›"],
+              "results": {
+                "[]": {
+                  "actions": {
+                    "[]": ["‹CommandResultAction›"]
+                  },
+                  "id": ["‹string›"],
+                  "label": ["‹string›"]
+                }
+              },
+              "status": ["error", "idle", "ready", "searching"]
             }
           }
         },
@@ -2503,6 +2562,7 @@
                       "I138",
                       "I139",
                       "I140",
+                      "apple",
                       "arrow-right",
                       "calendar",
                       "columns",
@@ -2516,7 +2576,6 @@
                       "menu",
                       "moon",
                       "play",
-                      "search-wordmark",
                       "sparkles",
                       "sun",
                       "tag",
@@ -2799,6 +2858,7 @@
                 "I138",
                 "I139",
                 "I140",
+                "apple",
                 "arrow-right",
                 "calendar",
                 "columns",
@@ -2812,7 +2872,6 @@
                 "menu",
                 "moon",
                 "play",
-                "search-wordmark",
                 "sparkles",
                 "sun",
                 "tag",
@@ -2949,6 +3008,7 @@
               "I138",
               "I139",
               "I140",
+              "apple",
               "arrow-right",
               "calendar",
               "columns",
@@ -2962,7 +3022,6 @@
               "menu",
               "moon",
               "play",
-              "search-wordmark",
               "sparkles",
               "sun",
               "tag",
@@ -3087,6 +3146,7 @@
                 "I138",
                 "I139",
                 "I140",
+                "apple",
                 "arrow-right",
                 "calendar",
                 "columns",
@@ -3100,7 +3160,6 @@
                 "menu",
                 "moon",
                 "play",
-                "search-wordmark",
                 "sparkles",
                 "sun",
                 "tag",
@@ -3379,14 +3438,14 @@
           ".autofillDecoys": "b5623a70aa36",
           ".copyAction": "ed53e67032c2",
           ".error": "230f3e634cbd",
-          ".field": "84df530435e4",
+          ".field": "5b4776084e40",
           ".hint": "dac25e8857f0",
           ".input": "cc944e90abe7",
           ".input::placeholder": "cf441146af0a",
-          ".inputFrame": "ddc1529fc10c",
+          ".inputFrame": "9fbb49dc3edd",
           ".inputFrame:is(:has(.input:disabled),[data-disabled])": "2dc8b2479ba5",
           ".inputFrame:is(:has(.input[aria-invalid=\"true\"]),[data-invalid])": "635451667541",
-          ".inputFrame:not(:has(.input:disabled),[data-disabled]):hover": "fa1a1e3959e7",
+          ".inputFrame:not(:has(.input:disabled),[data-disabled]):hover": "4722e980edbd",
           ".inputFrame[data-trailing]": "abd7e09ca0e2",
           ".inputFrame[data-view-only]": "0b470d4a2982",
           ".inputFrame[data-view-only],.input[readonly]": "2dc8b2479ba5",
@@ -3701,6 +3760,7 @@
               "I138",
               "I139",
               "I140",
+              "apple",
               "arrow-right",
               "calendar",
               "columns",
@@ -3714,7 +3774,6 @@
               "menu",
               "moon",
               "play",
-              "search-wordmark",
               "sparkles",
               "sun",
               "tag",
@@ -3793,6 +3852,7 @@
                     "destructive": ["false", "true"],
                     "disabled": ["false", "true"],
                     "disabledReason": ["‹string›"],
+                    "external": ["false", "true"],
                     "headingBefore": ["‹string›"],
                     "href": ["‹string›"],
                     "icon": [
@@ -3877,6 +3937,7 @@
                       "I138",
                       "I139",
                       "I140",
+                      "apple",
                       "arrow-right",
                       "calendar",
                       "columns",
@@ -3890,7 +3951,6 @@
                       "menu",
                       "moon",
                       "play",
-                      "search-wordmark",
                       "sparkles",
                       "sun",
                       "tag",
@@ -3928,6 +3988,7 @@
                     "destructive": ["false", "true"],
                     "disabled": ["false", "true"],
                     "disabledReason": ["‹string›"],
+                    "external": ["false", "true"],
                     "headingBefore": ["‹string›"],
                     "href": ["‹string›"],
                     "icon": [
@@ -4012,6 +4073,7 @@
                       "I138",
                       "I139",
                       "I140",
+                      "apple",
                       "arrow-right",
                       "calendar",
                       "columns",
@@ -4025,7 +4087,6 @@
                       "menu",
                       "moon",
                       "play",
-                      "search-wordmark",
                       "sparkles",
                       "sun",
                       "tag",
@@ -4050,6 +4111,7 @@
                 "destructive": ["false", "true"],
                 "disabled": ["false", "true"],
                 "disabledReason": ["‹string›"],
+                "external": ["false", "true"],
                 "headingBefore": ["‹string›"],
                 "href": ["‹string›"],
                 "icon": [
@@ -4134,6 +4196,7 @@
                   "I138",
                   "I139",
                   "I140",
+                  "apple",
                   "arrow-right",
                   "calendar",
                   "columns",
@@ -4147,7 +4210,6 @@
                   "menu",
                   "moon",
                   "play",
-                  "search-wordmark",
                   "sparkles",
                   "sun",
                   "tag",
@@ -4205,6 +4267,7 @@
                     "destructive": ["false", "true"],
                     "disabled": ["false", "true"],
                     "disabledReason": ["‹string›"],
+                    "external": ["false", "true"],
                     "headingBefore": ["‹string›"],
                     "href": ["‹string›"],
                     "icon": [
@@ -4289,6 +4352,7 @@
                       "I138",
                       "I139",
                       "I140",
+                      "apple",
                       "arrow-right",
                       "calendar",
                       "columns",
@@ -4302,7 +4366,6 @@
                       "menu",
                       "moon",
                       "play",
-                      "search-wordmark",
                       "sparkles",
                       "sun",
                       "tag",
@@ -4340,6 +4403,7 @@
                     "destructive": ["false", "true"],
                     "disabled": ["false", "true"],
                     "disabledReason": ["‹string›"],
+                    "external": ["false", "true"],
                     "headingBefore": ["‹string›"],
                     "href": ["‹string›"],
                     "icon": [
@@ -4424,6 +4488,7 @@
                       "I138",
                       "I139",
                       "I140",
+                      "apple",
                       "arrow-right",
                       "calendar",
                       "columns",
@@ -4437,7 +4502,6 @@
                       "menu",
                       "moon",
                       "play",
-                      "search-wordmark",
                       "sparkles",
                       "sun",
                       "tag",
@@ -4462,6 +4526,7 @@
                 "destructive": ["false", "true"],
                 "disabled": ["false", "true"],
                 "disabledReason": ["‹string›"],
+                "external": ["false", "true"],
                 "headingBefore": ["‹string›"],
                 "href": ["‹string›"],
                 "icon": [
@@ -4546,6 +4611,7 @@
                   "I138",
                   "I139",
                   "I140",
+                  "apple",
                   "arrow-right",
                   "calendar",
                   "columns",
@@ -4559,7 +4625,6 @@
                   "menu",
                   "moon",
                   "play",
-                  "search-wordmark",
                   "sparkles",
                   "sun",
                   "tag",
@@ -4674,6 +4739,7 @@
               "I138",
               "I139",
               "I140",
+              "apple",
               "arrow-right",
               "calendar",
               "columns",
@@ -4687,7 +4753,6 @@
               "menu",
               "moon",
               "play",
-              "search-wordmark",
               "sparkles",
               "sun",
               "tag",
@@ -4757,6 +4822,7 @@
             "destructive": ["false", "true"],
             "disabled": ["false", "true"],
             "disabledReason": ["‹string›"],
+            "external": ["false", "true"],
             "href": ["‹string›"],
             "icon": [
               "I001",
@@ -4840,6 +4906,7 @@
               "I138",
               "I139",
               "I140",
+              "apple",
               "arrow-right",
               "calendar",
               "columns",
@@ -4853,7 +4920,6 @@
               "menu",
               "moon",
               "play",
-              "search-wordmark",
               "sparkles",
               "sun",
               "tag",
@@ -4901,19 +4967,19 @@
         ],
         "declarations": {
           ".anchorWidth": "61c41d6b6fcd",
-          ".heading": "023b01eae54c",
+          ".heading": "f6bf974f0472",
           ".indicator": "48ea325f837c",
           ".item": "cc255ec26e4c",
           ".item:is(:disabled,[data-disabled],[aria-disabled=\"true\"])": "2dc8b2479ba5",
-          ".item:not(:disabled,[data-disabled],[aria-disabled=\"true\"]):is([data-highlighted],:hover:not([role=\"option\"]))": "15244ff98e0a",
+          ".item:not(:disabled,[data-disabled],[aria-disabled=\"true\"]):is([data-highlighted],:hover:not([role=\"option\"]))": "27da7c5cdd4c",
           ".label": "473df2368da6",
           ".list": "500a61421ce0",
           ".panel": "8c0ff6f3734a",
           ".panel[data-presentation=\"menu\"]": "6dfb175ba5a7",
-          ".panel[data-presentation=\"panel\"]": "42af931ac420",
-          ".popup": "44ac85f0690b",
+          ".panel[data-presentation=\"panel\"]": "dc0b9d6652df",
+          ".popup": "764d5c766659",
           ".positioner": "573d173a096b",
-          ".separator": "3b86409e6781"
+          ".separator": "82a139571239"
         }
       },
       "./menu/use-popover-container": {
@@ -4922,6 +4988,17 @@
         "params": {
           "usePopoverContainer": {}
         }
+      },
+      "./meter": {
+        "names": ["Meter"],
+        "props": {
+          "Meter": {
+            "label": ["‹string›"],
+            "max": ["‹number›"],
+            "value": ["‹number›"]
+          }
+        },
+        "params": {}
       },
       "./overflow-text": {
         "names": ["OverflowText"],
@@ -5174,6 +5251,7 @@
               "I138",
               "I139",
               "I140",
+              "apple",
               "arrow-right",
               "calendar",
               "columns",
@@ -5187,7 +5265,6 @@
               "menu",
               "moon",
               "play",
-              "search-wordmark",
               "sparkles",
               "sun",
               "tag",
@@ -5301,6 +5378,7 @@
                   "I138",
                   "I139",
                   "I140",
+                  "apple",
                   "arrow-right",
                   "calendar",
                   "columns",
@@ -5314,7 +5392,6 @@
                   "menu",
                   "moon",
                   "play",
-                  "search-wordmark",
                   "sim",
                   "sparkles",
                   "sun",
@@ -5414,6 +5491,7 @@
                 "I138",
                 "I139",
                 "I140",
+                "apple",
                 "arrow-right",
                 "calendar",
                 "columns",
@@ -5427,7 +5505,6 @@
                 "menu",
                 "moon",
                 "play",
-                "search-wordmark",
                 "sparkles",
                 "sun",
                 "tag",
@@ -5658,7 +5735,16 @@
         "params": {}
       },
       "./status": {
-        "names": ["FailureNotice", "InlineNotice", "Spinner", "StatusTag", "StatusText"],
+        "names": [
+          "FailureNotice",
+          "FailureNotificationsProvider",
+          "FailureReport",
+          "FailureSink",
+          "InlineNotice",
+          "Spinner",
+          "StatusTag",
+          "StatusText"
+        ],
         "props": {
           "FailureNotice": {
             "intent": ["danger", "warning"],
@@ -5670,6 +5756,31 @@
             },
             "retrying": ["false", "true"],
             "title": ["‹string›"]
+          },
+          "FailureNotificationsProvider": {
+            "children": ["‹ReactNode›"],
+            "sink": {
+              "raise": {
+                "()": {
+                  "failure": {
+                    "description": ["‹string›"],
+                    "intent": ["danger", "warning"],
+                    "key": ["‹string›"],
+                    "retry": {
+                      "()": {
+                        "⇒": ["‹void›"]
+                      }
+                    },
+                    "title": ["‹string›"]
+                  },
+                  "⇒": {
+                    "()": {
+                      "⇒": ["‹void›"]
+                    }
+                  }
+                }
+              }
+            }
           },
           "InlineNotice": {
             "action": ["‹ReactNode›"],
@@ -5714,6 +5825,7 @@
           "--fade-both",
           "--fade-direction",
           "--fade-end",
+          "--fade-inset",
           "--fade-start",
           "--settings-control-width",
           "--status-info",
@@ -5791,6 +5903,7 @@
           "[data-emcn]",
           "[data-emcn] [data-destructive-quiet]",
           "[data-emcn] [data-destructive-quiet]:not(:disabled,[data-disabled],[aria-disabled=\"true\"]):is(:hover,:active,[data-highlighted])",
+          "[data-emcn] [data-overhang]>[data-scroll-axis]",
           "[data-emcn] [data-scroll-axis=\"horizontal\"]",
           "[data-emcn] [data-scroll-axis=\"horizontal\"]:dir(rtl)",
           "[data-emcn] [data-scroll-axis]",
@@ -5821,9 +5934,10 @@
           "[data-emcn]": "b83876b29b8b",
           "[data-emcn] [data-destructive-quiet]": "7e4a6653cc69",
           "[data-emcn] [data-destructive-quiet]:not(:disabled,[data-disabled],[aria-disabled=\"true\"]):is(:hover,:active,[data-highlighted])": "b8065332d033",
+          "[data-emcn] [data-overhang]>[data-scroll-axis]": "f44bc2f885f3",
           "[data-emcn] [data-scroll-axis=\"horizontal\"]": "3a8b9baad7bc",
           "[data-emcn] [data-scroll-axis=\"horizontal\"]:dir(rtl)": "2f65b5091d1a",
-          "[data-emcn] [data-scroll-axis]": "10883f373ae3",
+          "[data-emcn] [data-scroll-axis]": "fb0b94fafdae",
           "[data-emcn] [data-scroll-axis][data-edges=\"both\"]": "293164deb732",
           "[data-emcn] [data-scroll-axis][data-edges=\"end\"]": "098765a9e30f",
           "[data-emcn] [data-scroll-axis][data-edges=\"start\"]": "5a6e5e92daed",
@@ -6953,8 +7067,13 @@
         "params": {}
       },
       "./tabs": {
-        "names": ["Tabs"],
+        "names": ["TabRow", "Tabs"],
         "props": {
+          "TabRow": {
+            "actions": ["‹ReactNode›"],
+            "children": ["‹ReactNode›"],
+            "label": ["‹string›"]
+          },
           "Tabs": {
             "actions": ["‹ReactNode›"],
             "current": ["‹string›"],
@@ -7072,6 +7191,7 @@
               "I138",
               "I139",
               "I140",
+              "apple",
               "arrow-right",
               "calendar",
               "columns",
@@ -7085,7 +7205,6 @@
               "menu",
               "moon",
               "play",
-              "search-wordmark",
               "sparkles",
               "sun",
               "tag",
@@ -7212,6 +7331,7 @@
                   "I138",
                   "I139",
                   "I140",
+                  "apple",
                   "arrow-right",
                   "calendar",
                   "columns",
@@ -7225,7 +7345,6 @@
                   "menu",
                   "moon",
                   "play",
-                  "search-wordmark",
                   "sparkles",
                   "sun",
                   "tag",
@@ -7251,7 +7370,7 @@
         "params": {}
       },
       "./tooltip": {
-        "names": ["Tooltip"],
+        "names": ["Tooltip", "TooltipScope"],
         "props": {
           "Tooltip": {
             "children": ["‹ReactElement<unknown, string | JSXElementConstructor<any>>›"],
@@ -7260,6 +7379,9 @@
             "label": ["‹string›"],
             "panel": ["‹ReactNode›"],
             "visualOnly": ["false", "true"]
+          },
+          "TooltipScope": {
+            "…inherited": ["ProviderProps"]
           }
         },
         "params": {}
@@ -7354,6 +7476,7 @@
                     "I138",
                     "I139",
                     "I140",
+                    "apple",
                     "arrow-right",
                     "calendar",
                     "columns",
@@ -7367,7 +7490,6 @@
                     "menu",
                     "moon",
                     "play",
-                    "search-wordmark",
                     "sparkles",
                     "sun",
                     "tag",
@@ -7484,6 +7606,7 @@
                 "I138",
                 "I139",
                 "I140",
+                "apple",
                 "arrow-right",
                 "calendar",
                 "columns",
@@ -7497,7 +7620,6 @@
                 "menu",
                 "moon",
                 "play",
-                "search-wordmark",
                 "sparkles",
                 "sun",
                 "tag",
@@ -7522,11 +7644,11 @@
     },
     "classes": {
       "src/catalog/plots.module.css": {
-        "area": "9f616f44d507",
+        "area": "1a2b14ae1bf8",
         "bar": "a1caf5a85ccf",
         "column": "c804b4f719f4",
-        "columns": "98f158419604",
-        "guide": "582bbb9a9d7b",
+        "columns": "4e21dd37892c",
+        "guide": "3b29112ffbe2",
         "line": "08ce0f35a08d",
         "point": "a675fa664727",
         "stackLayer": "f545d2c36bcf",
@@ -7534,14 +7656,14 @@
       },
       "src/components/activity-row/activity-row.module.css": {
         "actions": "355dc6896c41",
-        "body": "8e9f4fa53596",
-        "copy": "f30b0c4da8d5",
+        "body": "7e28bea17cd0",
+        "copy": "38bd36489de9",
         "detail": "0ab8b1a624f8",
-        "entry": "db6d6eff7bfd",
+        "entry": "89bd844a7ad3",
         "leading": "9275d78ec094",
         "meta": "ab8d0ada45ff",
         "options": "4d7f48acffcc",
-        "row": "1486007dba89",
+        "row": "c015f128d211",
         "space": "d964a16b3d56",
         "title": "96b1817fe622"
       },
@@ -7551,15 +7673,15 @@
         "thumbnail": "570934662bad"
       },
       "src/components/avatar/avatar.module.css": {
-        "avatar": "09b6f4684b5c",
+        "avatar": "0e310172aaa0",
         "avatarImage": "ef62e00240b8",
         "initial": "b22f109a30d3",
-        "peopleHeading": "143cdcd4edb0",
-        "peoplePopover": "f333dcca2801",
+        "peopleHeading": "de19129b9bfe",
+        "peoplePopover": "30f892291aac",
         "personRow": "9d35dcccf5d9"
       },
       "src/components/breadcrumbs/breadcrumbs.module.css": {
-        "crumb": "cb1e80f3aa64",
+        "crumb": "e3108b24d911",
         "current": "2ad0b76063e3",
         "item": "93b6ebec1b62",
         "list": "8d7995f8be36",
@@ -7567,21 +7689,21 @@
         "trail": "5b340cd129bd"
       },
       "src/components/button/button.module.css": {
-        "button": "b9071cd87331",
-        "frame": "51335cc6a248",
+        "button": "2752f3f1ff76",
+        "frame": "021fdce5a3cf",
         "icon": "3eed9a064e7b",
         "indicator": "3bf88358cfc8",
         "label": "39d620aab31f",
-        "options": "800cf6238291",
-        "removeEnd": "0ecb9cb1a5d1",
-        "removeIcon": "c70916def908",
+        "options": "ccea87e3c6e4",
+        "removeEnd": "d8b5b8e81a19",
+        "removeIcon": "d0832835ad6c",
         "slot": "263d4159f51a",
         "unread": "0689ab41394d"
       },
       "src/components/button/button.shared.module.css": {
-        "chip": "22a35ca373bb",
+        "chip": "9f4fab1253c0",
         "chipAction": "a2826e2d5feb",
-        "chipRow": "df6f57cb2e92",
+        "chipRow": "eaf7af007220",
         "chipStatus": "89f1346f7725",
         "wrappedLabel": "c4750ad49d3c"
       },
@@ -7591,6 +7713,14 @@
         "control": "e47f7be56f60",
         "coordinates": "18f766a0c7e7",
         "header": "dc8d2c1a9f59",
+        "heatDay": "5dd71ba9e009",
+        "heatFooter": "e4a33c5cf442",
+        "heatGrid": "acbed057b870",
+        "heatLegend": "c5572bed2b39",
+        "heatMonths": "68817f57922f",
+        "heatSwatch": "abd78b7449a5",
+        "heatWeekdays": "d0b13abe5ab6",
+        "heatmap": "974fb8938766",
         "scale": "055634b0f52e",
         "series": "b21aa1df14f2",
         "seriesTotal": "668c21d970d3",
@@ -7600,52 +7730,54 @@
       },
       "src/components/chart/tooltip.module.css": {
         "detail": "d7d972c8d0f1",
-        "tooltip": "87c4e8c95027"
+        "tooltip": "bb5ee9637c72"
       },
       "src/components/checkbox/checkbox.module.css": {
-        "box": "1ef4c3cd6e0b",
+        "box": "cb445e7e3ed0",
         "checkbox": "d0b0e011eeda",
-        "copy": "79dee5d4771a",
+        "copy": "37901d65c4a9",
         "dash": "ac13dbf20ac0",
         "description": "a043a1659967",
         "indicator": "88d933137dea"
       },
       "src/components/collapsible/collapsible.module.css": {
-        "activity": "301e848e2404",
+        "activity": "8f1764ae5528",
         "collapsed": "d61dba7e4c2b",
         "collection": "60b633bc1d97",
         "collectionActions": "6de8e5d828cc",
-        "disclosure": "0c46b000b9d2",
+        "disclosure": "17c2deccdeda",
         "expanded": "9a83a9b5c012",
-        "summary": "18a0b4746fc5"
+        "summary": "64da537a8a40"
       },
       "src/components/command-palette/command-palette.module.css": {
-        "empty": "6390a8978b54",
-        "field": "955726afabe4",
-        "footer": "a2ec20ce28aa",
+        "empty": "10eba4d586d6",
+        "field": "5740c9ee6a7c",
+        "footer": "c9ef8f3d64aa",
         "group": "16c89698c81a",
         "hint": "d214752ad46d",
-        "results": "13eab0d01ca2"
+        "result": "8b60e74859ea",
+        "resultActions": "c80b7991d950",
+        "results": "72edcf3e8d6f"
       },
       "src/components/data-display/data-display.module.css": {
         "badged": "a5a193c8a6e5",
-        "body": "253205c9cd29",
+        "body": "f9aab546666f",
         "compactDetail": "ad1046503c76",
         "countWidth": "5c75ce6d737f",
         "header": "26cbad0b38a2",
         "label": "9c15cf802779",
-        "labelBody": "48df94f34677",
-        "metric": "da146b073e10",
+        "labelBody": "9a246227b5c1",
+        "metric": "ca2b19eb11b4",
         "metricFrame": "65ee4ddd1b75",
-        "metricLabel": "500094d52455",
-        "metrics": "9604bbca4423",
+        "metricLabel": "c47e8ffc9f2f",
+        "metrics": "97cc1643113b",
         "rowTarget": "6bdd4064e2fc",
-        "section": "ed4e62eda151",
+        "section": "95a155b4e9ee",
         "selectionActions": "cb6125a295db",
         "selectionCount": "99fc6a61bc63",
         "sort": "d5358aa2eb03",
         "spacer": "573e9c1cb966",
-        "table": "a14f1fdf4db2",
+        "table": "981ec61d5963",
         "tableViewport": "49ad30df08ae",
         "toolbar": "9d53fedc68c0",
         "toolbarControls": "8de92e8a6f24",
@@ -7656,7 +7788,7 @@
         "error": "faa98f441698",
         "footerEnd": "21abeea82c1a",
         "footerStart": "28aeffb83bc1",
-        "heading": "4a50c92caf88",
+        "heading": "ce27cb4461e9",
         "modal": "49b882553080",
         "modalBody": "3d2491b7166c",
         "modalFooter": "fe8a8f9638d7",
@@ -7667,9 +7799,9 @@
       },
       "src/components/empty-state/empty-state.module.css": {
         "actions": "d1f477bbf8d7",
-        "copy": "9764a63f347c",
-        "empty": "4c6d55e6a756",
-        "graphic": "da9572a8ad35"
+        "copy": "a944aa298bf4",
+        "empty": "654d7c237a0d",
+        "graphic": "c4e48f378b6b"
       },
       "src/components/field/details-field.module.css": {
         "value": "0f33d76b181e"
@@ -7678,10 +7810,10 @@
         "autofillDecoys": "b4942074de9d",
         "copyAction": "6cfd78fe4ab6",
         "error": "7347f6564da0",
-        "field": "1da4cb16540c",
+        "field": "94347a3ad4af",
         "hint": "af00ca93aca9",
-        "input": "fec85d7e0dec",
-        "inputFrame": "2993c3a30665",
+        "input": "a989453d4c1c",
+        "inputFrame": "a2812956bbe1",
         "label": "d39192838aa3",
         "optional": "147e8ff6be6c",
         "switchField": "b962824bae26",
@@ -7690,9 +7822,9 @@
       },
       "src/components/field/file-field.module.css": {
         "fileCopy": "b2967db225b3",
-        "fileDrop": "d27136d9d044",
+        "fileDrop": "0521bb5b9e64",
         "fileInput": "3d0fa051263a",
-        "filePreview": "4284c5ba1e60",
+        "filePreview": "3e99a5508ad6",
         "fileRemove": "1a9064ef0bad"
       },
       "src/components/field/list-field.module.css": {
@@ -7705,26 +7837,33 @@
         "viewport": "47b57c4cc1c2"
       },
       "src/components/icon/icon.module.css": {
-        "icon": "819fc572ce94"
+        "icon": "03ec95a1cfff"
       },
       "src/components/menu/menu.module.css": {
         "contextTrigger": "46c515185588",
-        "menu": "47b05434dbc2",
-        "menuItem": "8cf1b865c148",
+        "menu": "ff4bfc9357a9",
+        "menuItem": "e5623653f0d7",
         "separator": "e5c8b169e452",
         "trailing": "36fb4af69854"
       },
       "src/components/menu/popup.shared.module.css": {
         "anchorWidth": "bc60538d592a",
-        "heading": "9a4280d2e846",
+        "heading": "b6bd33ea96e7",
         "indicator": "1904cc4ef0d2",
-        "item": "702dd67e3f0b",
+        "item": "1205cc72f8c3",
         "label": "39d620aab31f",
         "list": "4b005bea2596",
-        "panel": "ce5d6180cb94",
-        "popup": "b4e5fa3c1fc4",
+        "panel": "16082a8b6e8f",
+        "popup": "85d0d4532a3d",
         "positioner": "fabe10940472",
-        "separator": "3c3afda063bd"
+        "separator": "26cacd5890ee"
+      },
+      "src/components/meter/meter.module.css": {
+        "indicator": "bed201851c42",
+        "label": "f818341e50c3",
+        "reading": "d7be4c2e7bbb",
+        "root": "c9f74f4d2e50",
+        "track": "38540ffe73e2"
       },
       "src/components/overflow-text/overflow-text.module.css": {
         "accessibleLabel": "1e14375e1c7d",
@@ -7739,11 +7878,11 @@
       },
       "src/components/picker/calendar.module.css": {
         "calendar": "6e28dace90bf",
-        "day": "490ad9b7ef13",
+        "day": "90e17af9e188",
         "footer": "4411f5351883",
         "grid": "b23d59cf4588",
         "header": "e714afe915bc",
-        "panel": "6ca48e873a9e",
+        "panel": "c03e071fc956",
         "previous": "a7a7775c1036",
         "times": "817eba72d5db",
         "week": "134197a7aad1",
@@ -7759,8 +7898,8 @@
         "resultDetail": "613c297413e7",
         "resultEnter": "b76a577cd398",
         "results": "03a889e28ebc",
-        "searchField": "0f7a5f3d87bd",
-        "trigger": "c75d0081de2e",
+        "searchField": "97c6e405a248",
+        "trigger": "4433ec25d334",
         "value": "40ee0aa0644d"
       },
       "src/components/property-list/property-list.module.css": {
@@ -7770,24 +7909,24 @@
       },
       "src/components/scroll-area/scroll-area.module.css": {
         "content": "4bdbfbe9aecb",
-        "viewport": "ef4e34b04c19"
+        "viewport": "0fa99ee1f2a1"
       },
       "src/components/search-field/search-field.module.css": {
         "menuSearch": "75ed48ebbe53",
         "query": "183d7dd4915b",
-        "queryFrame": "860fd3d09469",
-        "search": "369e44821bac",
+        "queryFrame": "554720ebf52c",
+        "search": "dfa9d37ccd9b",
         "shortcut": "b009257421a7"
       },
       "src/components/section/section.module.css": {
-        "actions": "fa5ac2162a60",
+        "actions": "745ae7cc2e73",
         "chevron": "9e843a5fae2f",
         "empty": "0fb7ee9c1478",
-        "header": "bbec74611b1b",
+        "header": "abad079b419b",
         "items": "f3213444a68d",
         "panel": "b1e58039cce2",
-        "section": "2d4f007f858b",
-        "title": "016d17da4e15"
+        "section": "0c0627c539a1",
+        "title": "2c9cef8d28d2"
       },
       "src/components/stack/stack.module.css": {
         "count": "e4e459f34825",
@@ -7797,15 +7936,15 @@
       "src/components/status/status.module.css": {
         "action": "98c16b0c9f29",
         "copy": "8a774c49e12a",
-        "notice": "e8eb1467d879",
-        "spinner": "84633cb3745d",
-        "tag": "6134e927b230",
+        "notice": "4d16c29fed60",
+        "spinner": "48a4876dc6df",
+        "tag": "68ff60578198",
         "text": "9b2ae0c6e0cf"
       },
       "src/components/switch/switch.module.css": {
         "target": "48e3e71c2457",
-        "thumb": "35b542788ed8",
-        "track": "4af2066dcc47"
+        "thumb": "3b8d11f49914",
+        "track": "0dcc97855029"
       },
       "src/components/tabs/tab-list.shared.module.css": {
         "lane": "7f8a39672004"
@@ -7818,36 +7957,36 @@
         "contentRoot": "c9581a6c4031"
       },
       "src/components/toggle-group/toggle-group.module.css": {
-        "choice": "301d07e84bd6",
-        "choiceLabel": "992ff6034fba",
-        "radio": "fd8d38162c4e",
-        "segmented": "f58b32e71d1f"
+        "choice": "57dfb5488849",
+        "choiceLabel": "5ab4977b7d19",
+        "radio": "dd6016d48ccc",
+        "segmented": "fd93129d7f14"
       },
       "src/components/tooltip/tooltip.module.css": {
         "label": "25653811a1f6",
-        "tooltip": "136941899af7",
-        "tooltipHost": "dc006f109bb1",
+        "tooltip": "35c9a8596019",
+        "tooltipHost": "95ad5d26f26d",
         "tooltipPanel": "1388bcf3aae5"
       },
       "src/components/widget/widget.module.css": {
         "action": "c76315307cff",
-        "connect": "acc362cb8624",
+        "connect": "240c9fab1f6e",
         "figure": "5e3238d2b6b7",
         "header": "ebd26b8d5cbb",
-        "heading": "c689302684c6",
-        "icon": "d37bd285d8f2",
-        "options": "64ade58d3529",
+        "heading": "087d922c0917",
+        "icon": "dc808614fd03",
+        "options": "500bf871db91",
         "prompt": "3dce58697fdc",
         "title": "7e2c007b91f8",
-        "widget": "a58463161605"
+        "widget": "859cc724dde5"
       }
     },
     "sources": {
-      "src/catalog/icon-geometry.tsx": "b58502a41732",
-      "src/catalog/plots.module.css": "32f4326bb7a4",
+      "src/catalog/icon-geometry.tsx": "72b36ab3cb48",
+      "src/catalog/plots.module.css": "ffdf9f9aa05d",
       "src/catalog/plots.tsx": "b47fa7d0977a",
       "src/components/activity-row/activity-body.tsx": "f1ed0c45d112",
-      "src/components/activity-row/activity-row.module.css": "fb30141fed73",
+      "src/components/activity-row/activity-row.module.css": "ea668f4cb420",
       "src/components/activity-row/activity-row.tsx": "c119c2daaa48",
       "src/components/alert-dialog/alert-dialog.tsx": "07512bc63951",
       "src/components/attachments/attachments.module.css": "633fc0d21324",
@@ -7855,106 +7994,108 @@
       "src/components/attachments/grid.tsx": "87964a99524c",
       "src/components/attachments/tile.tsx": "51b172680d84",
       "src/components/attachments/use-file-url.ts": "2e58e3c5862e",
-      "src/components/avatar/avatar.module.css": "dfaefe29cc41",
+      "src/components/avatar/avatar.module.css": "ed926ef0a41f",
       "src/components/avatar/avatar.tsx": "281f14f646c8",
       "src/components/brand/provider-icon.tsx": "3cc21f1ba9ef",
       "src/components/brand/wordmark.tsx": "a53f5d267c65",
-      "src/components/breadcrumbs/breadcrumbs.module.css": "e289b0a003ea",
+      "src/components/breadcrumbs/breadcrumbs.module.css": "7aadce40c8cf",
       "src/components/breadcrumbs/breadcrumbs.tsx": "8b8611d791dc",
-      "src/components/button/button.module.css": "57b9f93a37b6",
-      "src/components/button/button.shared.module.css": "ad85cef5ef81",
-      "src/components/button/button.tsx": "cd703fb1efa9",
+      "src/components/button/button.module.css": "96458fae8a96",
+      "src/components/button/button.shared.module.css": "be73b209a44a",
+      "src/components/button/button.tsx": "91fe6ffa409c",
       "src/components/button/control-row.tsx": "cdfec065fb9e",
       "src/components/button/copy-button.tsx": "628564bdff25",
-      "src/components/button/trigger-slot.ts": "83bf49245c75",
-      "src/components/chart/charts.module.css": "5c51eb811ca9",
-      "src/components/chart/charts.tsx": "254f9f9348f8",
+      "src/components/button/trigger-slot.ts": "5f35d725fab6",
+      "src/components/chart/charts.module.css": "92d085003c49",
+      "src/components/chart/charts.tsx": "af758deaced7",
       "src/components/chart/format.ts": "3de62978f974",
-      "src/components/chart/tooltip.module.css": "38c0c21247d9",
-      "src/components/chart/tooltip.tsx": "577df488fd18",
+      "src/components/chart/tooltip.module.css": "dabe66106254",
+      "src/components/chart/tooltip.tsx": "cf5acd7f6479",
       "src/components/chart/use-plot-inspection.ts": "1c159977fb1c",
-      "src/components/checkbox/checkbox.module.css": "9a296f5227bb",
+      "src/components/checkbox/checkbox.module.css": "b3174b24681c",
       "src/components/checkbox/checkbox.tsx": "d821a9161519",
-      "src/components/collapsible/collapsible.module.css": "f767821be231",
+      "src/components/collapsible/collapsible.module.css": "fbde1b95d6d5",
       "src/components/collapsible/collapsible.tsx": "12a430b9c7c1",
-      "src/components/command-palette/command-palette.module.css": "88accb2fa27e",
-      "src/components/command-palette/command-palette.tsx": "a555b8bfac2d",
-      "src/components/data-display/data-display.module.css": "452ac8bd4b5e",
+      "src/components/command-palette/command-palette.module.css": "49daef1df7c4",
+      "src/components/command-palette/command-palette.tsx": "063dabfe39fe",
+      "src/components/data-display/data-display.module.css": "9c236b162fbe",
       "src/components/data-display/data-display.tsx": "5d231b3113fc",
-      "src/components/dialog/dialog.module.css": "8137d7c925e9",
+      "src/components/dialog/dialog.module.css": "c23d4bd48457",
       "src/components/dialog/dialog.tsx": "71d881b2b79f",
       "src/components/dialog/parts.tsx": "ea3f930789dc",
-      "src/components/dialog/popup.tsx": "0a020ac321b0",
-      "src/components/empty-state/empty-state.module.css": "57597c71accc",
-      "src/components/empty-state/empty-state.tsx": "19964a401f2e",
+      "src/components/dialog/popup.tsx": "71cac58e336f",
+      "src/components/empty-state/empty-state.module.css": "eaf6221f67cc",
+      "src/components/empty-state/empty-state.tsx": "81bc04fa8137",
       "src/components/feedback/use-clipboard.ts": "09ad866ecfa0",
       "src/components/feedback/use-feedback-expiry.ts": "c464390f3ff9",
       "src/components/field/autofill-decoys.tsx": "ec494f3ff23d",
       "src/components/field/details-field.module.css": "0f33d76b181e",
       "src/components/field/details-field.tsx": "62e78f0ad0ed",
-      "src/components/field/field.shared.module.css": "4791c3143d26",
-      "src/components/field/fields.tsx": "241dbdefeadf",
-      "src/components/field/file-field.module.css": "f35ee87f1ba4",
+      "src/components/field/field.shared.module.css": "90456d7bdc02",
+      "src/components/field/fields.tsx": "d23b36461a52",
+      "src/components/field/file-field.module.css": "7607287de4ad",
       "src/components/field/file-field.tsx": "855ee1b26b7a",
       "src/components/field/frame.tsx": "6c187c888177",
       "src/components/field/index.ts": "6f5a209a0535",
-      "src/components/field/inputs.tsx": "5a5df0d8e303",
+      "src/components/field/inputs.tsx": "a8a74e2c373f",
       "src/components/field/list-field.module.css": "a36dd8340d52",
       "src/components/field/list-field.tsx": "e3f38c41e8a5",
       "src/components/field/value-fields.tsx": "4389f36670a3",
       "src/components/icon/assets.tsx": "b8dcf78841a9",
-      "src/components/icon/icon.module.css": "f1314bb7ad97",
+      "src/components/icon/icon.module.css": "9e26221df53c",
       "src/components/icon/icon.tsx": "cc2491ff6576",
-      "src/components/icon/interface-glyphs.tsx": "f4d4de28202b",
+      "src/components/icon/interface-glyphs.tsx": "a46b66f01d11",
       "src/components/icon/provider-mark-ids.generated.ts": "80c91ff24fe0",
       "src/components/icon/provider-marks.ts": "82841291448d",
       "src/components/layout/use-compact-viewport.ts": "ad4eb39bbad8",
-      "src/components/menu/menu.module.css": "d74c704ece4a",
-      "src/components/menu/menu.tsx": "994fcbdd1c01",
-      "src/components/menu/popup.shared.module.css": "6e0d9d45bcfe",
+      "src/components/menu/menu.module.css": "8f91b5858a7d",
+      "src/components/menu/menu.tsx": "c9209e279d6c",
+      "src/components/menu/popup.shared.module.css": "052784e66090",
       "src/components/menu/use-popover-container.ts": "935040caac24",
+      "src/components/meter/meter.module.css": "871b615b156b",
+      "src/components/meter/meter.tsx": "9d2df4c4f8ff",
       "src/components/overflow-text/counted-label.tsx": "1a44585c1268",
       "src/components/overflow-text/overflow-text.module.css": "3f4c96d50104",
-      "src/components/overflow-text/overflow-text.tsx": "8c4abad6f5df",
+      "src/components/overflow-text/overflow-text.tsx": "f98b4201f401",
       "src/components/pagination/pagination.module.css": "1ac4dc16dc73",
       "src/components/pagination/pagination.tsx": "4561a9f55514",
-      "src/components/picker/calendar.module.css": "38788025265f",
-      "src/components/picker/calendar.tsx": "c704d4e3b442",
+      "src/components/picker/calendar.module.css": "6a8b62066a17",
+      "src/components/picker/calendar.tsx": "c232a2660a42",
       "src/components/picker/combobox.tsx": "67e643123821",
       "src/components/picker/date-picker.tsx": "1bd0344a22f4",
       "src/components/picker/multi-select.tsx": "57a16fdac716",
-      "src/components/picker/picker.module.css": "067447fd0979",
+      "src/components/picker/picker.module.css": "368edc199543",
       "src/components/picker/search-popup.tsx": "02548efad012",
       "src/components/picker/searchable-select.tsx": "9f42d11b29d5",
       "src/components/picker/select.tsx": "cd037bc10e24",
       "src/components/picker/use-picker-value.ts": "9fbb5a36f1b3",
       "src/components/popover/popover.tsx": "675ea721a922",
       "src/components/property-list/property-list.module.css": "abbf5efaf8da",
-      "src/components/property-list/property-list.tsx": "c2418c207c27",
+      "src/components/property-list/property-list.tsx": "63261dfd8151",
       "src/components/scroll-area/load-more-footer.tsx": "b0d31238667c",
-      "src/components/scroll-area/scroll-area.module.css": "ef4e34b04c19",
+      "src/components/scroll-area/scroll-area.module.css": "0fa99ee1f2a1",
       "src/components/scroll-area/scroll-area.tsx": "66ff03518993",
       "src/components/scroll-area/use-load-more.ts": "3994638834e9",
       "src/components/scroll-area/use-scroll-edges.ts": "12fc92227d0c",
       "src/components/search-field/menu-search-field.tsx": "cecbf9696bec",
-      "src/components/search-field/search-field.module.css": "31a9d0187fc3",
+      "src/components/search-field/search-field.module.css": "1607e4f386c1",
       "src/components/search-field/search-field.tsx": "e43a9698e655",
-      "src/components/section/section.module.css": "94121e8c75ee",
+      "src/components/section/section.module.css": "a9a5c8e19453",
       "src/components/section/section.tsx": "9927b375b155",
       "src/components/stack/stack.module.css": "7deae3ba87d2",
       "src/components/stack/stack.tsx": "9c1282860523",
-      "src/components/status/status.module.css": "4df14aa4b6a2",
-      "src/components/status/status.tsx": "05cd9fbf5157",
-      "src/components/switch/switch.module.css": "c6cec1fdfa87",
+      "src/components/status/status.module.css": "ffec5876ad44",
+      "src/components/status/status.tsx": "e3681c2eec6f",
+      "src/components/switch/switch.module.css": "182155c96fa5",
       "src/components/switch/switch.tsx": "1b4eab172507",
       "src/components/tabs/tab-list.shared.module.css": "7f8a39672004",
       "src/components/tabs/tabs.module.css": "5a496612e0ac",
-      "src/components/tabs/tabs.tsx": "ed4a7c062517",
-      "src/components/toggle-group/toggle-group.module.css": "892c31344151",
-      "src/components/toggle-group/toggle-group.tsx": "3443a3da3247",
-      "src/components/tooltip/tooltip.module.css": "1207b61261e2",
-      "src/components/tooltip/tooltip.tsx": "bd5bde990313",
-      "src/components/widget/widget.module.css": "6272fddfdb30",
+      "src/components/tabs/tabs.tsx": "fc570f776e97",
+      "src/components/toggle-group/toggle-group.module.css": "4a008a7400fc",
+      "src/components/toggle-group/toggle-group.tsx": "6b5ac86772cb",
+      "src/components/tooltip/tooltip.module.css": "abc9127a218e",
+      "src/components/tooltip/tooltip.tsx": "6d4457dd78c0",
+      "src/components/widget/widget.module.css": "f08c8f3f3a7f",
       "src/components/widget/widget.tsx": "9bc46c685ade",
       "src/fonts/OFL.txt": "e5e56b793839",
       "src/fonts/geist-mono.woff2": "d11da4f1b610",
@@ -7963,13 +8104,13 @@
       "src/lib/feedback.ts": "8287d6e713f6",
       "src/lib/navigation.ts": "fa93ff5fc75e",
       "src/styles.d.ts": "0690f4a3ca87",
-      "src/styles/component-roles.css": "07baf66abad0",
+      "src/styles/component-roles.css": "b95bba438000",
       "src/styles/fonts.css": "774daa03402e",
       "src/styles/generated/tokens.css": "e1780fff1bb0",
       "src/styles/generated/typography.css": "4cf1459129a1",
       "src/styles/global.css": "33eef59c09b8",
-      "src/styles/registry.ts": "9376fd776619",
-      "src/styles/system.css": "b86ae04eb627",
+      "src/styles/registry.ts": "6e82de06b0a3",
+      "src/styles/system.css": "92a32ef1f1a2",
       "src/styles/theme.css": "addb06207618"
     }
   },
@@ -9520,6 +9661,7 @@
                   "I138",
                   "I139",
                   "I140",
+                  "apple",
                   "arrow-right",
                   "calendar",
                   "columns",
@@ -9533,7 +9675,6 @@
                   "menu",
                   "moon",
                   "play",
-                  "search-wordmark",
                   "sparkles",
                   "sun",
                   "tag",
@@ -9769,19 +9910,19 @@
           "[data-sim-desktop-title-bar=\"inset\"] [data-desktop][data-conversation][data-sidebar-collapsed]"
         ],
         "declarations": {
-          "@media(max-width:48rem) [data-platform-ui]": "d345521b299b",
-          "@media(max-width:48rem) [data-platform-ui] [data-desktop][data-conversation]": "25f250a0418a",
-          "@media(max-width:48rem) [data-sim-desktop-title-bar=\"inset\"] [data-desktop][data-conversation]": "02d3ca2f1421",
-          "[data-platform-ui]": "c78f925985dd",
+          "@media(max-width:48rem) [data-platform-ui]": "5797d8ce511e",
+          "@media(max-width:48rem) [data-platform-ui] [data-desktop][data-conversation]": "eb612a2f56d6",
+          "@media(max-width:48rem) [data-sim-desktop-title-bar=\"inset\"] [data-desktop][data-conversation]": "50e8a1a17efc",
+          "[data-platform-ui]": "85845efc5d27",
           "[data-platform-ui] [data-desktop]": "55491dbc8776",
-          "[data-platform-ui] [data-desktop][data-conversation][data-sidebar-collapsed]": "25f250a0418a",
-          "[data-platform-ui] [data-sidebar-collapsed]": "d345521b299b",
+          "[data-platform-ui] [data-desktop][data-conversation][data-sidebar-collapsed]": "eb612a2f56d6",
+          "[data-platform-ui] [data-sidebar-collapsed]": "5797d8ce511e",
           "[data-platform-ui] textarea": "71214114845d",
           "[data-platform-ui]:focus": "32dc532dccb1",
           "[data-platform-ui][data-embedded]:focus-visible:not(input,textarea,select,[tabindex=\"-1\"])": "0b95b6a8634d",
           "[data-platform-ui][data-embedded]:not([data-canvas])": "b0e873b422dc",
           "[data-platform-ui][data-theme=\"dark\"]": "0bc9c20241e9",
-          "[data-sim-desktop-title-bar=\"inset\"] [data-desktop][data-conversation][data-sidebar-collapsed]": "02d3ca2f1421"
+          "[data-sim-desktop-title-bar=\"inset\"] [data-desktop][data-conversation][data-sidebar-collapsed]": "50e8a1a17efc"
         }
       },
       "./surface/platform-surface": {
@@ -10404,7 +10545,7 @@
         "marker": "aefb05cf5dd9",
         "step": "a6d06166711f",
         "stepList": "a8df212bb651",
-        "steps": "fde12a53f785",
+        "steps": "706d17126eb0",
         "stepsTitle": "13314d283fb6"
       },
       "src/components/page-column/page-column.module.css": {
@@ -10414,7 +10555,7 @@
       "src/components/workspace-fields/workspace-fields.module.css": {
         "recipientViewport": "b77403d9ac93",
         "recipients": "8b0087e82bf3",
-        "tag": "89751498d580"
+        "tag": "73df7f3fe149"
       }
     },
     "sources": {
@@ -10429,17 +10570,17 @@
       "src/components/composer-input/suggestions.module.css": "42c3d79d3568",
       "src/components/composer-input/suggestions.tsx": "da5c6d623ad8",
       "src/components/destination-tabs/destination-tabs.module.css": "5ba614835e8b",
-      "src/components/destination-tabs/destination-tabs.tsx": "cd13aa3802d0",
-      "src/components/execution-steps/execution-steps.module.css": "4569b04df001",
-      "src/components/execution-steps/execution-steps.tsx": "e0b7d40de745",
+      "src/components/destination-tabs/destination-tabs.tsx": "4ffc1dd99c62",
+      "src/components/execution-steps/execution-steps.module.css": "fafe098ee69a",
+      "src/components/execution-steps/execution-steps.tsx": "d3e561ce5a52",
       "src/components/page-column/page-column.module.css": "77b550e334d8",
       "src/components/page-column/page-column.tsx": "676c09641f00",
       "src/components/recent-items/recent-items.tsx": "cb6c38c55d2f",
       "src/components/surface/platform-surface.tsx": "a5ae7a89ee77",
-      "src/components/workspace-fields/workspace-fields.module.css": "3d3605311785",
-      "src/components/workspace-fields/workspace-fields.tsx": "2195252878b7",
+      "src/components/workspace-fields/workspace-fields.module.css": "8cfbf9e38de8",
+      "src/components/workspace-fields/workspace-fields.tsx": "e1022e33d97a",
       "src/styles.d.ts": "d0872e24ee58",
-      "src/styles/platform.css": "1f6c3786637a"
+      "src/styles/platform.css": "71cb514ba074"
     }
   }
 }

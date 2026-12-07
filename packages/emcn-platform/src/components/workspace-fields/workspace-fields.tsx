@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { Button } from '@sim/emcn/button'
+import { Button, NestedInSmallControl } from '@sim/emcn/button'
 import { FieldFrame, fieldDescription } from '@sim/emcn/field'
 import fieldStyles from '@sim/emcn/field/field.shared.module.css'
 import { OverflowText } from '@sim/emcn/overflow-text'
@@ -19,15 +19,23 @@ interface RecipientTagProps extends Recipient {
 
 export function RecipientTag({ address, invalid, onRemove }: RecipientTagProps) {
   return (
-    <span className={styles.tag} data-invalid={invalid || undefined} data-type='T052'>
+    <span
+      className={styles.tag}
+      data-invalid={invalid || undefined}
+      data-removable={onRemove ? true : undefined}
+      data-type='T043'
+    >
       <OverflowText text={address}>{address}</OverflowText>
       {onRemove && (
-        <Button
-          size='sm'
-          label={`Remove ${address}`}
-          iconLeft='I105'
-          onClick={() => onRemove(address)}
-        />
+        <NestedInSmallControl>
+          <Button
+            size='sm'
+            shape='round'
+            label={`Remove ${address}`}
+            iconLeft='I105'
+            onClick={() => onRemove(address)}
+          />
+        </NestedInSmallControl>
       )}
     </span>
   )

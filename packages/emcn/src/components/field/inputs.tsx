@@ -15,7 +15,7 @@ import styles from '#emcn/components/field/field.shared.module.css'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 
 /** A field's own controls (reveal, copy) nest inside its edge like a row's options button (L445). */
-const NESTED = { nested: true }
+const NESTED = { nested: 'default' } as const
 
 export interface ControlProps {
   id?: string

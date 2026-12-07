@@ -2,6 +2,7 @@
 
 import {
   cloneElement,
+  createContext,
   isValidElement,
   type ReactElement,
   type ReactNode,
@@ -16,6 +17,9 @@ import { createPortal } from 'react-dom'
 import styles from '#emcn/components/tooltip/tooltip.module.css'
 
 const TOOLTIP_OPEN = 'sim-emcn-tooltip-open'
+
+/** True under a Tooltip, so a control inside it never stacks a tooltip of its own. */
+export const TooltipScope = createContext(false)
 
 interface TooltipProps {
   label: string
@@ -128,12 +132,15 @@ export function Tooltip({
         if (!event.currentTarget.matches(':focus-within')) setTarget(null)
       }}
     >
-      {child
-        ? cloneElement(child, {
-            'aria-describedby':
-              [child.props['aria-describedby'], description].filter(Boolean).join(' ') || undefined,
-          })
-        : children}
+      <TooltipScope.Provider value>
+        {child
+          ? cloneElement(child, {
+              'aria-describedby':
+                [child.props['aria-describedby'], description].filter(Boolean).join(' ') ||
+                undefined,
+            })
+          : children}
+      </TooltipScope.Provider>
       {enabled && disabledControl && !target && (
         <span id={id} data-visually-hidden=''>
           {label}

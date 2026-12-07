@@ -5,8 +5,8 @@
   min-inline-size: 0;
   min-block-size: var(--size-control);
   padding-inline: var(--padding-control);
-  gap: var(--gap-heading);
-  border: var(--stroke-border) solid var(--color-border);
+  gap: var(--gap-icon);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
   background: var(--color-background);
   color: var(--color-text);
@@ -15,7 +15,7 @@
 }
 
 .trigger:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
-  border-color: var(--color-border);
+  border-color: var(--color-subtle);
 }
 
 .trigger[aria-invalid="true"] {
@@ -59,7 +59,7 @@
   min-block-size: var(--size-control);
   padding-inline: var(--padding-control);
   gap: var(--gap-icon);
-  border: var(--stroke-border) solid var(--color-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
   background: var(--color-background);
   color: var(--color-text-muted);

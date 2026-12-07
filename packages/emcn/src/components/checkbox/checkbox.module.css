@@ -29,10 +29,10 @@
   inline-size: var(--size-icon);
   block-size: var(--size-icon);
   margin-block-start: calc((var(--leading-base) - var(--size-icon)) / 2);
-  border: var(--stroke-border) solid var(--color-border);
-  border-radius: var(--radius-logo);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-control);
   background: var(--color-background);
-  color: var(--color-on-primary);
+  color: var(--color-background);
 }
 
 .checkbox:not([data-disabled]):hover .box:not([data-checked], [data-indeterminate]) {
@@ -63,7 +63,7 @@
 .copy {
   display: grid;
   min-inline-size: 0;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
   overflow-wrap: anywhere;
 }
 

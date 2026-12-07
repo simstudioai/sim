@@ -14,7 +14,7 @@ export function ChartTooltip({ id, heading, entries }: ChartTooltipProps) {
       {entries.map((entry) => (
         <div key={entry.label} className={styles.detail}>
           <span data-type='T052'>{entry.label}</span>
-          <span data-type='T051'>
+          <span data-type='T052'>
             {typeof entry.value === 'number' ? chartNumber.format(entry.value) : entry.value}
           </span>
         </div>

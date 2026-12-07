@@ -5,6 +5,11 @@
   display: inline-flex;
 }
 
+/* An icon-only button never shrinks, so neither does the host around it. */
+.tooltipHost:has(> [data-icon-only]) {
+  flex: none;
+}
+
 .tooltipHost[data-disabled-control],
 .tooltipHost:has(> [role^="menuitem"], > [role="option"]) {
   display: flex;
@@ -39,7 +44,7 @@
   padding: var(--padding-control-sm-block) var(--padding-control);
   border-radius: var(--radius-popup);
   background: var(--color-primary);
-  color: var(--color-on-primary);
+  color: var(--color-background);
   overflow-wrap: anywhere;
 }
 

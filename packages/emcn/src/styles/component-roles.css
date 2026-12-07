@@ -83,19 +83,32 @@
 
 [data-emcn] [data-scroll-axis] {
   --fade-direction: to bottom;
-  --fade-start: linear-gradient(var(--fade-direction), transparent, black var(--fade-size));
+  --fade-inset: 0px;
+  --fade-start: linear-gradient(
+    var(--fade-direction),
+    transparent var(--fade-inset),
+    black calc(var(--fade-inset) + var(--fade-size))
+  );
   --fade-end: linear-gradient(
     var(--fade-direction),
-    black calc(100% - var(--fade-size)),
-    transparent
+    black calc(100% - var(--fade-inset) - var(--fade-size)),
+    transparent calc(100% - var(--fade-inset))
   );
   --fade-both: linear-gradient(
     var(--fade-direction),
-    transparent,
-    black var(--fade-size),
-    black calc(100% - var(--fade-size)),
-    transparent
+    transparent var(--fade-inset),
+    black calc(var(--fade-inset) + var(--fade-size)),
+    black calc(100% - var(--fade-inset) - var(--fade-size)),
+    transparent calc(100% - var(--fade-inset))
   );
+}
+/* A region that reaches `--padding-control` past the text edge so its surfaces can (a tab row) fades
+ * that far in: its content has faded out by the text edge, never past it. An item scrolled into view
+ * stops `--fade-size` short of the edge; its own `--padding-control` covers the inset, so its label
+ * ends where the fade begins. */
+[data-emcn] [data-overhang] > [data-scroll-axis] {
+  --fade-inset: var(--padding-control);
+  scroll-padding-inline: var(--fade-size);
 }
 [data-emcn] [data-scroll-axis="horizontal"] {
   --fade-direction: to right;

@@ -8,7 +8,7 @@ interface ExecutionStepsProps {
 export function ExecutionSteps({ title, steps }: ExecutionStepsProps) {
   return (
     <section className={styles.steps}>
-      <h3 className={styles.stepsTitle} data-type='T042'>
+      <h3 className={styles.stepsTitle} data-type='T043'>
         {title}
       </h3>
       <ol className={styles.stepList} aria-label={title}>
