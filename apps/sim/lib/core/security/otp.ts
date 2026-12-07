@@ -28,8 +28,8 @@ export const OTP_IP_RATE_LIMIT: TokenBucketConfig = {
 }
 
 /**
- * Caps verify requests per client, with room for every attempt on every code
- * {@link OTP_IP_RATE_LIMIT} lets that client request. Verification has no email
+ * Caps verify requests per client address, with room for every attempt on
+ * every code {@link OTP_IP_RATE_LIMIT} lets it request. Verification has no email
  * or deployment bucket on purpose: a stranger could drain it to lock out the
  * people it protects.
  */

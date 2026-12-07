@@ -163,8 +163,8 @@ describe('chat OTP verification', () => {
       const unlistedAnswer = await verify('000000', { address: unlisted })
 
       expect(unlistedAnswer).toEqual(REJECTED)
-      for (const guess of wrongGuesses(MAX_OTP_ATTEMPTS + 1)) {
-        expect(await verify(guess)).toEqual(unlistedAnswer)
+      for (const [index, guess] of wrongGuesses(MAX_OTP_ATTEMPTS + 1).entries()) {
+        expect(await verify(guess, { ip: `192.0.2.${index}` })).toEqual(unlistedAnswer)
       }
     })
 
