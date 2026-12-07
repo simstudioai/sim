@@ -345,6 +345,7 @@ import { PolymarketBlock, PolymarketBlockMeta } from '@/blocks/blocks/polymarket
 import { PostgreSQLBlock, PostgreSQLBlockMeta, PostgreSQLV2Block } from '@/blocks/blocks/postgresql'
 import { PostHogBlock, PostHogBlockMeta } from '@/blocks/blocks/posthog'
 import { PowerBIBlock, PowerBIBlockMeta } from '@/blocks/blocks/powerbi'
+import { PriceBellBlock, PriceBellBlockMeta } from '@/blocks/blocks/pricebell'
 import { ProfoundBlock, ProfoundBlockMeta, ProfoundV2Block } from '@/blocks/blocks/profound'
 import { ProspeoBlock, ProspeoBlockMeta } from '@/blocks/blocks/prospeo'
 import { PulseBlock, PulseBlockMeta, PulseV2Block, PulseV3Block } from '@/blocks/blocks/pulse'
@@ -833,6 +834,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   postgresql_v2: PostgreSQLV2Block,
   posthog: PostHogBlock,
   powerbi: PowerBIBlock,
+  pricebell: PriceBellBlock,
   profound: ProfoundBlock,
   profound_v2: ProfoundV2Block,
   prospeo: ProspeoBlock,
@@ -1234,6 +1236,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   postgresql: PostgreSQLBlockMeta,
   posthog: PostHogBlockMeta,
   powerbi: PowerBIBlockMeta,
+  pricebell: PriceBellBlockMeta,
   profound: ProfoundBlockMeta,
   prospeo: ProspeoBlockMeta,
   pulse: PulseBlockMeta,

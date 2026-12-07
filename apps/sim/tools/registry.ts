@@ -4450,6 +4450,16 @@ import {
   powerbiRefreshDatasetTool,
 } from '@/tools/powerbi'
 import {
+  pricebellCheckProductTool,
+  pricebellGetPriceHistoryTool,
+  pricebellGetProductTool,
+  pricebellListProductsTool,
+  pricebellSearchProductsTool,
+  pricebellTrackProductTool,
+  pricebellUntrackProductTool,
+  pricebellUpdateProductTool,
+} from '@/tools/pricebell'
+import {
   profoundBotLogsTool,
   profoundBotsReportTool,
   profoundCategoryAssetsTool,
@@ -7214,6 +7224,14 @@ export const tools: Record<string, ExecutableToolConfig> = {
   buffer_get_posts: bufferGetPostsTool,
   openai_embeddings: openAIEmbeddingsTool,
   http_request: httpRequestTool,
+  pricebell_search_products: pricebellSearchProductsTool,
+  pricebell_get_price_history: pricebellGetPriceHistoryTool,
+  pricebell_track_product: pricebellTrackProductTool,
+  pricebell_list_products: pricebellListProductsTool,
+  pricebell_get_product: pricebellGetProductTool,
+  pricebell_update_product: pricebellUpdateProductTool,
+  pricebell_check_product: pricebellCheckProductTool,
+  pricebell_untrack_product: pricebellUntrackProductTool,
   webhook_request: webhookRequestTool,
   huggingface_chat: huggingfaceChatTool,
   llm_chat: llmChatTool,
