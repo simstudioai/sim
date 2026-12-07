@@ -482,6 +482,7 @@ async function generateWithFalAI(
         const { data: resultData, cost: falaiCost } = await fetchFalAIResult({
           apiKey,
           endpointId: endpoint,
+          mediaKind: 'video',
           requestId: requestIdFal,
           queueError: statusData.error,
           maxResponseBytes: MAX_VIDEO_JSON_BYTES,

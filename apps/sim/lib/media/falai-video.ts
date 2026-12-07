@@ -5,7 +5,6 @@ import {
   type FalCostRecorder,
   getFalApiKey,
   getNumberProp,
-  recordFalCost,
   runFalQueue,
 } from '@/lib/media/falai'
 import type { FalAICostMetadata } from '@/lib/tools/falai-pricing'
@@ -177,14 +176,13 @@ export async function generateFalVideo(params: GenerateFalVideoParams): Promise<
     input.prompt_optimizer = params.promptOptimizer
   }
 
-  const { requestId, data } = await runFalQueue(
+  const { requestId, data, cost } = await runFalQueue(
     endpoint,
     input,
     apiKey,
-    { tool: 'generate_video', envVarName },
+    { tool: 'generate_video', envVarName, mediaKind: 'video', onCost: params.onCost },
     params.signal
   )
-  const cost = await recordFalCost({ apiKey, envVarName }, endpoint, requestId, params.onCost)
   const url = extractFalMediaUrl(data, ['video', 'output'])
   if (!url) throw new Error('No video URL in Fal.ai response')
 

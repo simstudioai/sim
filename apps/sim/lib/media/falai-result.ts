@@ -7,6 +7,7 @@ import {
 import {
   FALAI_COST_LOOKUP_TIMEOUT_MS,
   type FalAICostMetadata,
+  type FalAIMediaKind,
   getFalAIBillingReceipt,
   getFalAIEstimatedCostMetadata,
 } from '@/lib/tools/falai-pricing'
@@ -69,6 +70,7 @@ export async function fetchFalAIResult({
   fetchResponse,
   apiKey,
   endpointId,
+  mediaKind,
   requestId,
   trackCost,
   onCost,
@@ -79,6 +81,7 @@ export async function fetchFalAIResult({
   fetchResponse: (signal: AbortSignal) => Promise<FalAIResultResponse>
   apiKey: string
   endpointId: string
+  mediaKind: FalAIMediaKind
   requestId: string
   trackCost?: boolean
   onCost?: (cost: FalAICostMetadata) => void
@@ -89,6 +92,7 @@ export async function fetchFalAIResult({
   const lookup = {
     apiKey,
     endpointId,
+    mediaKind,
     requestId,
     deadlineAt: Date.now() + FALAI_COST_LOOKUP_TIMEOUT_MS,
   }

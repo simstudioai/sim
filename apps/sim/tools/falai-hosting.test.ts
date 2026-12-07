@@ -87,6 +87,7 @@ describe('Fal.ai hosted key pricing', () => {
     const resultPromise = getFalAICostMetadata({
       apiKey: 'fal-key',
       endpointId: 'fal-ai/nano-banana-2',
+      mediaKind: 'image',
       requestId: 'request-1',
     })
 

@@ -62,6 +62,8 @@ describe('a fal submit the hosted account refuses', () => {
       runFalQueue('fal-ai/model', {}, 'key', {
         tool: 'generate_audio',
         envVarName: 'FALAI_API_KEY_2',
+        mediaKind: 'audio',
+        onCost: async () => {},
       })
     ).rejects.toThrow(`Fal.ai API error: ${status}`)
 
@@ -82,6 +84,8 @@ describe('a fal submit the hosted account refuses', () => {
       runFalQueue('fal-ai/model', {}, 'key', {
         tool: 'generate_video',
         envVarName: 'FALAI_API_KEY_1',
+        mediaKind: 'video',
+        onCost: async () => {},
       })
     ).rejects.toThrow('Fal.ai API error: 422')
 

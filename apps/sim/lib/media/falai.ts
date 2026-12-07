@@ -14,8 +14,9 @@ import {
   readResponseTextWithLimit,
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import { fetchFalAIResult } from '@/lib/media/falai-result'
 import { hostedKeyMetrics } from '@/lib/monitoring/metrics'
-import { type FalAICostMetadata, getFalAICostMetadata } from '@/lib/tools/falai-pricing'
+import type { FalAICostMetadata, FalAIMediaKind } from '@/lib/tools/falai-pricing'
 
 const logger = createLogger('FalMediaClient')
 
@@ -35,10 +36,16 @@ const FAL_CANCEL_TIMEOUT_MS = 5000
  */
 const FAL_SUBMIT_TIMEOUT_MS = 60_000
 
-/** Who spent a hosted Fal.ai key: the Mothership tool and the env var the key came from. */
-interface FalKeyUse {
+/**
+ * A generation on a hosted Fal.ai key: the Mothership tool spending it, the env var the key came
+ * from, and how a request fal completes is billed.
+ */
+interface FalQueueJob {
   tool: 'generate_audio' | 'generate_video'
   envVarName: string
+  /** Chooses the fallback floor when neither a receipt nor an estimate prices the request. */
+  mediaKind: FalAIMediaKind
+  onCost: FalCostRecorder
 }
 
 /**
@@ -105,18 +112,21 @@ function falErrorMessage(error: unknown): string {
 export interface FalQueueResult {
   requestId: string
   data: Record<string, unknown>
+  cost: FalAICostMetadata
 }
 
 /**
  * Submit input to a Fal.ai queue endpoint, poll to completion, and return the
  * result JSON. Shared by the video and audio generators. Every request and wait ends when
  * `signal` aborts or {@link FAL_QUEUE_MAX_MS} passes; a submitted request is then cancelled.
+ * A request fal completes is billed through `job.onCost` exactly once, before anything else can
+ * fail it: fetching its result included.
  */
 export async function runFalQueue(
   endpoint: string,
   input: Record<string, unknown>,
   apiKey: string,
-  keyUse: FalKeyUse,
+  job: FalQueueJob,
   signal?: AbortSignal
 ): Promise<FalQueueResult> {
   const ceiling = new AbortController()
@@ -126,7 +136,7 @@ export async function runFalQueue(
   )
   const queueSignal = signal ? AbortSignal.any([signal, ceiling.signal]) : ceiling.signal
   try {
-    return await submitAndPollFalQueue(endpoint, input, apiKey, keyUse, queueSignal)
+    return await submitAndPollFalQueue(endpoint, input, apiKey, job, queueSignal)
   } finally {
     clearTimeout(ceilingTimer)
   }
@@ -136,7 +146,7 @@ async function submitAndPollFalQueue(
   endpoint: string,
   input: Record<string, unknown>,
   apiKey: string,
-  keyUse: FalKeyUse,
+  job: FalQueueJob,
   queueSignal: AbortSignal
 ): Promise<FalQueueResult> {
   // Only a submit already under way outlives its caller; a stopped call never starts one.
@@ -155,8 +165,8 @@ async function submitAndPollFalQueue(
     if (FAL_ACCOUNT_REFUSAL_STATUSES.has(createResponse.status)) {
       hostedKeyMetrics.recordFailed({
         provider: 'falai',
-        tool: keyUse.tool,
-        key: keyUse.envVarName,
+        tool: job.tool,
+        key: job.envVarName,
         reason: 'auth',
       })
     }
@@ -179,7 +189,7 @@ async function submitAndPollFalQueue(
   const cancelUrl =
     getStringProp(createData, 'cancel_url') || falQueueUrl(endpoint, requestId, 'cancel')
   try {
-    return await pollFalQueue(endpoint, requestId, createData, apiKey, queueSignal)
+    return await pollFalQueue(endpoint, requestId, createData, apiKey, job, queueSignal)
   } catch (error) {
     if (queueSignal.aborted) await cancelFalRequest(cancelUrl, apiKey, requestId)
     throw error
@@ -191,6 +201,7 @@ async function pollFalQueue(
   requestId: string,
   createData: Record<string, unknown>,
   apiKey: string,
+  job: FalQueueJob,
   signal: AbortSignal
 ): Promise<FalQueueResult> {
   const statusUrl =
@@ -224,37 +235,78 @@ async function pollFalQueue(
 
     const status = getStringProp(statusData, 'status')
     if (status === 'COMPLETED') {
-      if (statusData.error) {
-        throw new Error(`Fal.ai generation failed: ${falErrorMessage(statusData.error)}`)
-      }
-      const resultResponse = await outboundFetch(
-        getStringProp(statusData, 'response_url') || responseUrl,
-        {
-          headers: { Authorization: `Key ${apiKey}` },
-          signal,
-        }
-      )
-      if (!resultResponse.ok) {
-        const body = await readResponseTextWithLimit(resultResponse, {
-          maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
-          label: 'Fal.ai result error response',
-        }).catch(() => '')
-        throw new Error(
-          `Failed to fetch Fal.ai result: ${resultResponse.status}${body ? ` - ${body}` : ''}`
-        )
-      }
-      const resultData = await readResponseJsonWithLimit(resultResponse, {
-        maxBytes: MAX_MEDIA_JSON_BYTES,
-        label: 'Fal.ai result response',
+      const resultUrl = getStringProp(statusData, 'response_url') || responseUrl
+      return fetchCompletedFalResult(endpoint, requestId, resultUrl, apiKey, job, {
+        signal,
+        queueError: statusData.error,
       })
-      if (!isRecordLike(resultData)) throw new Error('Invalid Fal.ai result response')
-      return { requestId, data: resultData }
     }
 
     if (['ERROR', 'FAILED', 'CANCELLED'].includes(status || '')) {
       throw new Error(`Fal.ai generation failed: ${falErrorMessage(statusData.error)}`)
     }
   }
+}
+
+/**
+ * Reads a completed request's result and bills it. fal charges for a completed request whatever
+ * happens next, so the cost is recorded even when the result fetch fails or a Stop lands in it;
+ * only a failure fal reports as the model's own, with no receipt, goes unbilled.
+ */
+async function fetchCompletedFalResult(
+  endpoint: string,
+  requestId: string,
+  resultUrl: string,
+  apiKey: string,
+  job: FalQueueJob,
+  { signal, queueError }: { signal: AbortSignal; queueError: unknown }
+): Promise<FalQueueResult> {
+  let cost: FalAICostMetadata | undefined
+  let data: unknown
+  let failed = false
+  let failure: unknown
+  try {
+    const result = await fetchFalAIResult({
+      fetchResponse: (resultSignal) =>
+        outboundFetch(resultUrl, {
+          headers: { Authorization: `Key ${apiKey}` },
+          signal: resultSignal,
+        }),
+      apiKey,
+      endpointId: endpoint,
+      mediaKind: job.mediaKind,
+      requestId,
+      trackCost: true,
+      onCost: (value) => {
+        cost = value
+      },
+      signal,
+      maxResponseBytes: MAX_MEDIA_JSON_BYTES,
+      queueError: queueError || undefined,
+    })
+    data = result.data
+  } catch (error) {
+    failed = true
+    failure = error
+  }
+
+  if (cost) {
+    try {
+      await job.onCost(cost, { envVarName: job.envVarName })
+    } catch (billingError) {
+      // The generation's own failure is what its caller must see; a lost charge is logged.
+      if (!failed) throw billingError
+      logger.error('Fal.ai cost recording failed for a failed generation', {
+        endpoint,
+        requestId,
+        error: getErrorMessage(billingError),
+      })
+    }
+  }
+  if (failed) throw failure
+  if (!isRecordLike(data)) throw new Error('Invalid Fal.ai result response')
+  if (!cost) throw new Error('Fal.ai result returned without a cost')
+  return { requestId, data, cost }
 }
 
 /**
@@ -289,22 +341,6 @@ export type FalCostRecorder = (
   cost: FalAICostMetadata,
   hostedKey: { envVarName: string }
 ) => Promise<void>
-
-/**
- * Bills a request fal has completed. fal charges for it whatever happens next, so the lookup
- * ignores the caller's Stop (it has its own bound) and runs before anything that can still fail
- * the generation on our side: reading the media URL and the download a Stop can end.
- */
-export async function recordFalCost(
-  hostedKey: { apiKey: string; envVarName: string },
-  endpointId: string,
-  requestId: string,
-  onCost: FalCostRecorder
-): Promise<FalAICostMetadata> {
-  const cost = await getFalAICostMetadata({ apiKey: hostedKey.apiKey, endpointId, requestId })
-  await onCost(cost, { envVarName: hostedKey.envVarName })
-  return cost
-}
 
 /**
  * Pull the output media URL out of a Fal.ai result, tolerating the various

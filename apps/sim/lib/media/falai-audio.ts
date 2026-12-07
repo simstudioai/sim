@@ -3,7 +3,6 @@ import {
   extractFalMediaUrl,
   type FalCostRecorder,
   getFalApiKey,
-  recordFalCost,
   runFalQueue,
 } from '@/lib/media/falai'
 import type { FalAICostMetadata } from '@/lib/tools/falai-pricing'
@@ -20,6 +19,32 @@ export const DEFAULT_AUDIO_MODELS: Record<AudioType, string> = {
 
 // Zero-shot voice cloning from a reference sample (F5-TTS: ref_audio_url + gen_text).
 export const DEFAULT_CLONE_MODEL = 'fal-ai/f5-tts'
+
+type AudioModelUse = AudioType | 'clone'
+
+/**
+ * The only fal models the hosted key runs for each use. `model` is free text from the agent, and
+ * each of these has an input shape `buildInput` knows and is billed at the audio floor, so any
+ * other endpoint (a video model, say) is refused before it is submitted.
+ */
+const HOSTED_AUDIO_MODELS: Record<AudioModelUse, readonly string[]> = {
+  speech: [
+    DEFAULT_AUDIO_MODELS.speech,
+    'fal-ai/elevenlabs/tts/eleven-v3',
+    'fal-ai/elevenlabs/tts/multilingual-v2',
+  ],
+  music: [DEFAULT_AUDIO_MODELS.music, 'fal-ai/elevenlabs/music'],
+  sfx: [DEFAULT_AUDIO_MODELS.sfx],
+  clone: [DEFAULT_CLONE_MODEL],
+}
+
+function assertHostedAudioModel(use: AudioModelUse, model: string): void {
+  const allowed = HOSTED_AUDIO_MODELS[use]
+  if (allowed.includes(model)) return
+  throw new Error(
+    `Model "${model}" is not available for ${use === 'clone' ? 'voice cloning' : use}. Use one of: ${allowed.join(', ')}.`
+  )
+}
 
 /** The prebuilt voices fal's Gemini TTS endpoints accept; any other `voice` is a 422. */
 const GEMINI_TTS_VOICES = [
@@ -125,15 +150,11 @@ function buildInput(
       } else {
         input.is_instrumental = true
       }
-    } else if (model.includes('elevenlabs/music')) {
+    } else {
+      // ElevenLabs Music, the only other hosted music model.
       if (!wantsVocals) input.force_instrumental = true
       if (params.lyrics) input.prompt = `${params.prompt}\n\nLyrics:\n${params.lyrics}`
       if (params.duration !== undefined) input.music_length_ms = Math.round(params.duration * 1000)
-    } else {
-      // Other music models: best-effort passthrough.
-      if (params.instrumental !== undefined) input.instrumental = params.instrumental
-      if (params.lyrics) input.lyrics = params.lyrics
-      if (params.duration !== undefined) input.duration = params.duration
     }
   }
   return input
@@ -147,19 +168,19 @@ export async function generateFalAudio(params: GenerateFalAudioParams): Promise<
   // which conditions on the sample (ref_audio_url) and speaks the prompt in that voice.
   if (params.voiceSampleDataUri) {
     const model = params.model || DEFAULT_CLONE_MODEL
+    assertHostedAudioModel('clone', model)
     const input: Record<string, unknown> = {
       gen_text: params.prompt,
       ref_audio_url: params.voiceSampleDataUri,
       model_type: 'F5-TTS',
     }
-    const { requestId, data } = await runFalQueue(
+    const { requestId, data, cost } = await runFalQueue(
       model,
       input,
       apiKey,
-      { tool: 'generate_audio', envVarName },
+      { tool: 'generate_audio', envVarName, mediaKind: 'audio', onCost: params.onCost },
       params.signal
     )
-    const cost = await recordFalCost({ apiKey, envVarName }, model, requestId, params.onCost)
     const url = extractFalMediaUrl(data, ['audio', 'audio_url', 'audio_file', 'output'])
     if (!url) throw new Error('No audio URL in Fal.ai clone response')
     const { buffer, contentType } = await downloadFalMedia(url, params.signal)
@@ -174,18 +195,18 @@ export async function generateFalAudio(params: GenerateFalAudioParams): Promise<
   }
 
   const model = params.model || DEFAULT_AUDIO_MODELS[type]
+  assertHostedAudioModel(type, model)
   if (type === 'speech') assertSpeechVoiceSupported(model, params.voice)
   const input = buildInput(type, params, model)
 
   // For fal audio models the model ID is the queue endpoint.
-  const { requestId, data } = await runFalQueue(
+  const { requestId, data, cost } = await runFalQueue(
     model,
     input,
     apiKey,
-    { tool: 'generate_audio', envVarName },
+    { tool: 'generate_audio', envVarName, mediaKind: 'audio', onCost: params.onCost },
     params.signal
   )
-  const cost = await recordFalCost({ apiKey, envVarName }, model, requestId, params.onCost)
   const url = extractFalMediaUrl(data, ['audio', 'audio_url', 'audio_file', 'output'])
   if (!url) throw new Error('No audio URL in Fal.ai response')
 
