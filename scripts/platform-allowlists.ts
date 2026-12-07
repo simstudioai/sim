@@ -240,8 +240,6 @@ const REGISTRY_EXEMPT_PAGES: ReasonedAllowlist = {
       'row-modal',
     ].map((part) => `${PRODUCT_ROUTES}_components/workspace/tables/${part}/`)
   ),
-  [`${ORGANIZATION_ROUTES}settings/`]:
-    'Organization Settings keeps its own styling until the brief covers it (L656, L672)',
 }
 
 /**
@@ -427,10 +425,8 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/mothership/chat/search-params',
       'lib/mothership/chat/special-tags',
       'lib/mothership/chat/types',
-      'lib/mothership/generated/resources',
       'lib/mothership/generated/tool-catalog-v1',
       'lib/mothership/model-options',
-      'lib/mothership/resources/search',
       'lib/mothership/resources/types',
       'lib/mothership/tools/activity',
       'lib/mothership/tools/display',
@@ -475,7 +471,7 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/knowledge/connectors/entitlements',
       'lib/knowledge/connectors/sync-limits',
       'lib/knowledge/search/connection-target',
-      'lib/knowledge/search/results',
+      'lib/knowledge/search/links',
       'lib/sim-search/connectors',
       'lib/sim-search/connection-labels',
       'lib/sim-search/constants',
@@ -504,7 +500,6 @@ const seamHelpers: ReasonedAllowlist = {
   ...granted(
     "Organization, People, Links, Settings and workspace models and URL params the product's pages read",
     [
-      'lib/organizations/search-params',
       'lib/organizations/integrations-search-params',
       'hooks/use-resource-list-preferences',
       'hooks/use-user-permissions',
@@ -669,7 +664,6 @@ const seamHelpers: ReasonedAllowlist = {
     'hooks/use-is-mobile',
     'hooks/use-search-filter-value',
     'hooks/use-hydrated',
-    'hooks/use-client-stored',
     'hooks/admin/use-recent-impersonations',
   ]),
   ...granted('Desktop bridge helpers the product shares with the desktop app', [
@@ -1012,10 +1006,6 @@ const LIVE_ONLY_ROUTES: ReasonedAllowlist = {
   [`${ORGANIZATION_ROUTES}people/[memberId]/page.tsx`]:
     'People reads the live roster and has no example data',
   [`${ORGANIZATION_ROUTES}people/page.tsx`]: 'People reads the live roster and has no example data',
-  [`${ORGANIZATION_ROUTES}search/chat/[id]/page.tsx`]:
-    'Search answers from live sources and has no example data',
-  [`${ORGANIZATION_ROUTES}search/page.tsx`]:
-    'Search answers from live sources and has no example data',
   [`${ORGANIZATION_ROUTES}settings/billing/plans/page.tsx`]:
     "Plans read the organization's live subscription",
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/upgrade/page.tsx`]:

@@ -10,7 +10,7 @@ interface SettingsSectionProps {
 export function SettingsSection({ title, children }: SettingsSectionProps) {
   return (
     <section className={styles.section} aria-label={title} data-setting-label={title}>
-      <h2 data-type='T042'>{title}</h2>
+      <h2 data-type='T043'>{title}</h2>
       {children !== undefined && <SettingsSurface>{children}</SettingsSurface>}
     </section>
   )

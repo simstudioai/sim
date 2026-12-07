@@ -20,7 +20,7 @@ export default async function KeyboardShortcutsSection() {
         <SettingsSection key={group.title} title={group.title}>
           {group.rows.map((row) => (
             <SettingsRow key={row.id} label={row.label}>
-              <kbd data-type='T005'>{row.keys}</kbd>
+              <kbd data-type='T052'>{row.keys}</kbd>
             </SettingsRow>
           ))}
         </SettingsSection>

@@ -57,12 +57,12 @@ export function TransferOwnershipModal({
       }}
     >
       {!roster ? null : !hasCandidates ? (
-        <p data-type='T060'>
+        <p data-type='T043'>
           You're the only member of this organization. Invite another admin before leaving.
         </p>
       ) : (
         <>
-          <p data-type='T060'>
+          <p data-type='T043'>
             As the owner, you need to hand off the organization before you can leave. Pick a member
             to become the new owner. They'll inherit billing access, seat management, and all
             owner-only permissions. You'll lose access to every shared workspace in this

@@ -2,16 +2,16 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
 
 .group {
   display: grid;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
 
 .entities {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--settings-control-width)), 1fr));
-  gap: var(--spacing-4) var(--spacing-8);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--width-md)), 1fr));
+  gap: var(--gap-item) var(--gap-icon);
 }

@@ -2,40 +2,39 @@
 
 import { useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
-import { DataTable, TableLabel } from '@sim/emcn/data-display'
+import { DataTable } from '@sim/emcn/data-display'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import type { MenuAction } from '@sim/emcn/menu'
 import { Menu } from '@sim/emcn/menu'
-import { OverflowText } from '@sim/emcn/overflow-text'
 import { SearchField } from '@sim/emcn/search-field'
-import { FailureNotice } from '@sim/emcn/status'
-import { Tooltip } from '@sim/emcn/tooltip'
-import { getErrorMessage } from '@sim/utils/errors'
+import {
+  DetailCell,
+  PersonCell,
+  RoleCell,
+} from '@/app/(product)/_components/people-cells/people-cells'
 import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
   useCancelWorkspaceInvitation,
   useDeploymentShape,
-  usePendingInvitations,
   useRemoveWorkspaceMember,
   useResendWorkspaceInvitation,
-  useSettingsSearch,
+  useSession,
+  useTeammateList,
   useUpdateWorkspacePermissions,
   useWorkspaceHostContextQuery,
   useWorkspaceInvitePolicy,
-  useWorkspacePermissionsQuery,
   useWorkspacesQuery,
   type WorkspacePermission,
+  type WorkspaceTeammate,
   workspaceRoleLockReason,
 } from '@/app/(product)/_lib/data/teammates'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { reportFailure } from '@/app/(product)/_lib/shared/report-failure'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { InviteTeammatesModal } from '@/app/(product)/workspace/[workspaceId]/teammates/_components/invite-teammates-modal/invite-teammates-modal'
-import styles from '@/app/(product)/workspace/[workspaceId]/teammates/_components/teammates-tab/teammates-tab.module.css'
 
 const ROLES = [
   { value: 'read', label: 'Read' },
@@ -83,6 +82,34 @@ interface Teammate {
   removalLockReason: string | null
 }
 
+function toTeammate(teammate: WorkspaceTeammate): Teammate {
+  if (teammate.kind === 'invitation')
+    return {
+      key: teammate.invitationId,
+      email: teammate.email,
+      name: teammate.email,
+      role: teammate.permissionType,
+      external: teammate.isExternal,
+      invitationId: teammate.invitationId,
+      token: teammate.token,
+      lockReason: null,
+      removalLockReason: null,
+    }
+  return {
+    key: teammate.userId,
+    email: teammate.email,
+    name: teammate.name ?? teammate.email,
+    image: teammate.image ?? undefined,
+    role: teammate.permissionType,
+    external: teammate.isExternal,
+    userId: teammate.userId,
+    lockReason: workspaceRoleLockReason(teammate.roleSource, {
+      isBilledAccount: teammate.isBilledAccount,
+    }),
+    removalLockReason: removalLockReason(teammate),
+  }
+}
+
 interface TeammatesTabProps {
   workspaceId: string
 }
@@ -90,20 +117,20 @@ interface TeammatesTabProps {
 /**
  * The workspace's Teammates tab (docs/platform-brief.md L625–629): its members and pending invites
  * in the credential Access tab's DataTable, each member's role chosen in their row, and Invite
- * ending the toolbar.
+ * ending the toolbar. The list is read and searched on the server a page at a time, and the table
+ * windows its rows, so a workspace of thousands scrolls as one long list.
  */
 export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
   const hrefFor = usePlatformHref()
   const scope = useSurfaceScope()
   const { copy } = useClipboard()
   const { billingEnabled } = useDeploymentShape()
-  const [searchTerm, setSearchTerm] = useSettingsSearch()
+  const list = useTeammateList(workspaceId)
   const [inviting, setInviting] = useState(false)
   const [removing, setRemoving] = useState<{ userId: string; name: string } | null>(null)
   const [revoking, setRevoking] = useState<{ invitationId: string; email: string } | null>(null)
   const host = useWorkspaceHostContextQuery(workspaceId)
-  const permissions = useWorkspacePermissionsQuery(workspaceId)
-  const invitations = usePendingInvitations(workspaceId)
+  const viewerId = useSession().data?.user?.id
   const { data: workspaces } = useWorkspacesQuery()
   const { inviteDisabledReason, isInvitationsDisabled } = useWorkspaceInvitePolicy(workspaceId)
   const resendInvitation = useResendWorkspaceInvitation()
@@ -113,43 +140,10 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
 
   const hostContext = host.data
   const canManage = hostContext?.viewer.permission === 'admin'
-  const viewerId = permissions.data?.viewer?.userId
   const workspace = workspaces?.find((candidate) => candidate.id === workspaceId)
   const organizationId = workspace?.organizationId ?? null
 
-  const teammates: Teammate[] = [
-    ...(permissions.data?.users ?? []).map((member) => ({
-      key: member.userId,
-      email: member.email,
-      name: member.name ?? member.email,
-      image: member.image ?? undefined,
-      role: member.permissionType,
-      external: member.isExternal,
-      userId: member.userId,
-      lockReason: workspaceRoleLockReason(member.roleSource, {
-        isBilledAccount: member.isBilledAccount,
-      }),
-      removalLockReason: removalLockReason(member),
-    })),
-    ...(invitations.data ?? []).map((invitation) => ({
-      key: invitation.invitationId ?? invitation.email,
-      email: invitation.email,
-      name: invitation.email,
-      role: invitation.permissionType,
-      external: invitation.isExternal,
-      invitationId: invitation.invitationId,
-      token: invitation.token,
-      lockReason: null,
-      removalLockReason: null,
-    })),
-  ]
-  const term = searchTerm.trim().toLowerCase()
-  const visible = term
-    ? teammates.filter(
-        (teammate) =>
-          teammate.email.toLowerCase().includes(term) || teammate.name.toLowerCase().includes(term)
-      )
-    : teammates
+  const teammates = list.teammates.map(toTeammate)
 
   const rowActions = (teammate: Teammate): MenuAction[] => {
     const { invitationId, token, userId } = teammate
@@ -219,36 +213,32 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
     </Button>
   )
 
-  const read: WorkspaceRead | undefined = permissions.isError
-    ? {
-        status: 'error',
-        message: 'Teammates could not be loaded.',
-        retrying: permissions.isFetching,
-        onRetry: () => void permissions.refetch(),
-      }
-    : undefined
+  const read: WorkspaceRead | undefined =
+    list.status === 'error'
+      ? {
+          status: 'error',
+          message: 'Teammates could not be loaded.',
+          retrying: list.retrying,
+          onRetry: list.retry,
+        }
+      : undefined
 
   return (
     <LiveWorkspacePage workspaceId={workspaceId} current='teammates' read={read} table>
-      {invitations.isError && (
-        <FailureNotice
-          message={getErrorMessage(invitations.error, 'Couldn’t load pending invites')}
-          retrying={invitations.isFetching}
-          onRetry={() => void invitations.refetch()}
-        />
-      )}
       <DataTable
         title='Teammates'
         titleHidden
         rowActions
-        empty={term ? 'No matching teammates' : 'No teammates yet'}
+        virtualized
+        loadMore={list.loadMore}
+        empty={list.term ? 'No matching teammates' : 'No teammates yet'}
         toolbar={
           <SearchField
             variant='quiet'
             label='Search teammates'
             placeholder='Search teammates…'
-            value={searchTerm}
-            onValueChange={setSearchTerm}
+            value={list.search}
+            onValueChange={list.setSearch}
           />
         }
         toolbarEnd={inviteControl}
@@ -257,7 +247,7 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
           { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
           { key: 'role', label: 'Role', kind: 'status', width: 'compact' },
         ]}
-        rows={(permissions.isPending ? [] : visible).map((teammate) => {
+        rows={teammates.map((teammate) => {
           const email = teammate.external ? `${teammate.email} · External` : teammate.email
           const editable =
             Boolean(teammate.userId) &&
@@ -268,21 +258,10 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
             id: teammate.key,
             values: { person: teammate.name, email, role: ROLE_LABEL[teammate.role] },
             cells: {
-              person: (
-                <TableLabel
-                  leading={<Avatar name={teammate.name} src={teammate.image} size='inline' />}
-                  compactDetail={email}
-                >
-                  {teammate.name}
-                </TableLabel>
-              ),
-              email: (
-                <span className={styles.detail}>
-                  <OverflowText text={email}>{email}</OverflowText>
-                </span>
-              ),
+              person: <PersonCell name={teammate.name} image={teammate.image} detail={email} />,
+              email: <DetailCell text={email} />,
               role: teammate.userId ? (
-                <span className={styles.role}>
+                <RoleCell>
                   <Menu
                     label={`Workspace access for ${teammate.name}`}
                     triggerSize='default'
@@ -307,11 +286,12 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
                       )
                     }}
                   />
-                </span>
+                </RoleCell>
               ) : (
-                <Tooltip label={`Invited with ${ROLE_LABEL[teammate.role]} access`}>
-                  <span className={styles.detail}>Invited</span>
-                </Tooltip>
+                <DetailCell
+                  text='Invited'
+                  reason={`Invited with ${ROLE_LABEL[teammate.role]} access`}
+                />
               ),
             },
             menu: {

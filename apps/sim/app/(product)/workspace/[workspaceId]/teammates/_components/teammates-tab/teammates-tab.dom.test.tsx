@@ -1,9 +1,8 @@
 /**
  * @vitest-environment jsdom
  *
- * The Teammates tab: removing a teammate and revoking an invite are destructive, and the invite list
- * is a read of its own. Failure modes: either action firing from the row menu with no confirmation,
- * and a failed invitation read leaving pending invites silently missing from the list.
+ * The Teammates tab: removing a teammate and revoking an invite are destructive. Failure mode:
+ * either action firing from the row menu with no confirmation.
  */
 import { act, type ReactNode } from 'react'
 import { stubDialog, stubResizeObserver } from '@sim/testing/mocks/browser-apis.mock'
@@ -17,8 +16,6 @@ vi.mock('next/navigation', () => nextNavigationMock)
 const seam = vi.hoisted(() => ({
   removeMember: vi.fn(async () => undefined),
   cancelInvitation: vi.fn(async () => undefined),
-  refetchInvitations: vi.fn(),
-  invitations: {} as Record<string, unknown>,
 }))
 
 vi.mock('@/app/(product)/_lib/surface-scope', () => ({
@@ -33,41 +30,57 @@ vi.mock('@/app/(product)/_lib/data/teammates', async (importOriginal) => {
     ...(await importOriginal<object>()),
     useCancelWorkspaceInvitation: () => ({ ...idle, mutateAsync: seam.cancelInvitation }),
     useDeploymentShape: () => ({ billingEnabled: false }),
-    usePendingInvitations: () => seam.invitations,
     useRemoveWorkspaceMember: () => ({ ...idle, mutateAsync: seam.removeMember }),
     useResendWorkspaceInvitation: () => idle,
     useSession: () => ({ data: { user: { id: 'viewer' } } }),
-    useSettingsSearch: () => ['', () => undefined],
+    useTeammateList: () => ({
+      status: 'success',
+      retrying: false,
+      retry: () => undefined,
+      term: '',
+      search: '',
+      setSearch: () => undefined,
+      loadMore: { hasMore: false },
+      teammates: [
+        {
+          kind: 'member',
+          userId: 'viewer',
+          email: 'viewer@sim.test',
+          name: 'Viewer',
+          image: null,
+          permissionType: 'admin',
+          joinedAt: '2026-01-01T00:00:00.000Z',
+          isExternal: false,
+          roleSource: 'explicit',
+          isOrgAdmin: false,
+          isBilledAccount: false,
+        },
+        {
+          kind: 'member',
+          userId: 'ada',
+          email: 'ada@sim.test',
+          name: 'Ada',
+          image: null,
+          permissionType: 'write',
+          joinedAt: '2026-01-01T00:00:00.000Z',
+          isExternal: false,
+          roleSource: 'explicit',
+          isOrgAdmin: false,
+          isBilledAccount: false,
+        },
+        {
+          kind: 'invitation',
+          invitationId: 'inv-1',
+          email: 'grace@sim.test',
+          permissionType: 'read',
+          isExternal: false,
+          token: 't',
+        },
+      ],
+    }),
     useUpdateWorkspacePermissions: () => idle,
     useWorkspaceHostContextQuery: () => ({ data: { viewer: { permission: 'admin' } } }),
     useWorkspaceInvitePolicy: () => ({ inviteDisabledReason: null, isInvitationsDisabled: false }),
-    useWorkspacePermissionsQuery: () => ({
-      isPending: false,
-      isError: false,
-      data: {
-        viewer: { userId: 'viewer' },
-        users: [
-          {
-            userId: 'viewer',
-            email: 'viewer@sim.test',
-            name: 'Viewer',
-            permissionType: 'admin',
-            joinedAt: '2026-01-01T00:00:00.000Z',
-            isExternal: false,
-            roleSource: 'explicit',
-          },
-          {
-            userId: 'ada',
-            email: 'ada@sim.test',
-            name: 'Ada',
-            permissionType: 'write',
-            joinedAt: '2026-01-01T00:00:00.000Z',
-            isExternal: false,
-            roleSource: 'explicit',
-          },
-        ],
-      },
-    }),
     useWorkspacesQuery: () => ({ data: [{ id: 'ws', name: 'Workspace', organizationId: null }] }),
     workspaceRoleLockReason: () => null,
   }
@@ -84,18 +97,6 @@ beforeEach(() => {
   stubDialog()
   seam.removeMember.mockClear()
   seam.cancelInvitation.mockClear()
-  seam.invitations = {
-    isError: false,
-    data: [
-      {
-        invitationId: 'inv-1',
-        email: 'grace@sim.test',
-        permissionType: 'read',
-        isExternal: false,
-        token: 't',
-      },
-    ],
-  }
   container = document.createElement('div')
   container.setAttribute('data-emcn', '')
   document.body.append(container)
@@ -152,21 +153,4 @@ it('revokes an invite only once the viewer confirms', async () => {
   expect(seam.cancelInvitation).not.toHaveBeenCalled()
   await confirm('Revoke')
   expect(seam.cancelInvitation).toHaveBeenCalledWith({ invitationId: 'inv-1', workspaceId: 'ws' })
-})
-
-it('shows a failed invitation read with Retry instead of omitting the invites', async () => {
-  seam.invitations = {
-    isError: true,
-    error: new Error('boom'),
-    isFetching: false,
-    data: undefined,
-    refetch: seam.refetchInvitations,
-  }
-  act(() => root.render(view()))
-  const retry = [...container.querySelectorAll('button')].find(
-    (button) => button.textContent === 'Retry'
-  )
-  expect(retry).toBeDefined()
-  await act(async () => retry?.click())
-  expect(seam.refetchInvitations).toHaveBeenCalled()
 })

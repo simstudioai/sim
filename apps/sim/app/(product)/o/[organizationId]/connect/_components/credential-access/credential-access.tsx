@@ -7,8 +7,8 @@ import { Button } from '@sim/emcn/button'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
 import { Menu } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
-import { Tooltip } from '@sim/emcn/tooltip'
 import { useQueryStates } from 'nuqs'
+import { DetailCell, RoleCell } from '@/app/(product)/_components/people-cells/people-cells'
 import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/connect-model'
 import {
   canShareCredential,
@@ -223,14 +223,10 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                   </OverflowText>
                 </TableLabel>
               ),
-              email: (
-                <span className={styles.detail}>
-                  <OverflowText text={member.email ?? '—'}>{member.email ?? '—'}</OverflowText>
-                </span>
-              ),
+              email: <DetailCell text={member.email ?? '—'} />,
               role:
                 member.roleSource === 'explicit' && member.status === 'active' ? (
-                  <span className={styles.role}>
+                  <RoleCell>
                     <Menu
                       label={`Role for ${member.name}`}
                       triggerSize='default'
@@ -242,17 +238,9 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                         update([member.id], value === 'admin' ? 'admin' : 'member')
                       }
                     />
-                  </span>
-                ) : reason ? (
-                  <Tooltip label={reason}>
-                    <span className={styles.detail}>
-                      <OverflowText text={label}>{label}</OverflowText>
-                    </span>
-                  </Tooltip>
+                  </RoleCell>
                 ) : (
-                  <span className={styles.detail}>
-                    <OverflowText text={label}>{label}</OverflowText>
-                  </span>
+                  <DetailCell text={label} reason={reason} />
                 ),
             },
             action:

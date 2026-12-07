@@ -12,7 +12,3 @@
   display: grid;
   min-inline-size: 0;
 }
-.email {
-  display: block;
-  color: var(--color-text-muted);
-}

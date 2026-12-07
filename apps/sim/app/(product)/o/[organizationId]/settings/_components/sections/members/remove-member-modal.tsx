@@ -70,7 +70,7 @@ export function RemoveMemberModal({ target, onClose }: RemoveMemberModalProps) {
       onConfirm={removal.confirm}
     >
       {!removal.checking && impact && (
-        <p className={styles.status} data-type='T060'>
+        <p className={styles.status} data-type='T043'>
           {impact}
         </p>
       )}

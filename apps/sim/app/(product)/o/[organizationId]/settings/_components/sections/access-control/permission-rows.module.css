@@ -5,23 +5,23 @@
 
 .nested {
   display: grid;
-  gap: var(--spacing-8);
-  padding-block: var(--spacing-8);
-  padding-inline-start: var(--spacing-16);
+  gap: var(--gap-icon);
+  padding-block: var(--padding-control);
+  padding-inline-start: var(--padding-dialog);
   min-inline-size: 0;
 }
 
 .grid {
   display: grid;
-  gap: var(--ui-list-gap);
-  max-block-size: var(--ui-widget-max-size);
+  gap: var(--gap-item);
+  max-block-size: var(--size-popover);
   overflow-y: auto;
   min-inline-size: 0;
 }
 
 .memberPicker {
   display: grid;
-  gap: var(--spacing-8);
-  max-block-size: var(--ui-widget-max-size);
+  gap: var(--gap-icon);
+  max-block-size: var(--size-popover);
   overflow-y: auto;
 }

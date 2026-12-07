@@ -38,7 +38,7 @@ export function AwsMarketplaceSubscription({
           </SettingsRow>
           {license.rows.map((row) => (
             <SettingsRow key={row.label} label={row.label}>
-              <span data-type='T067'>{row.value}</span>
+              <span data-type='T043'>{row.value}</span>
             </SettingsRow>
           ))}
         </Fragment>

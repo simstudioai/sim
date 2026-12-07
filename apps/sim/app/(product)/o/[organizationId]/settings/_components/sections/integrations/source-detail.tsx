@@ -313,7 +313,7 @@ function SourceSettingsForm({
         {form.docsUrl && <ExternalLink href={form.docsUrl} label='Docs' />}
         <Menu label='Connection actions' icon='I108' actions={menu} />
       </DetailHeader>
-      {lifecycle.error && <InlineNotice intent='danger' message={lifecycle.error.message} />}
+      {lifecycle.error && <FailureNotice message={lifecycle.error.message} />}
       {queryError}
       <SettingsSection title='Connection'>
         {connector.connectorType === 'gitlab' && (

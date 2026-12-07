@@ -1,5 +1,6 @@
 import { Button } from '@sim/emcn/button'
-import { FailureNotice, StatusTag } from '@sim/emcn/status'
+import { Meter } from '@sim/emcn/meter'
+import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   SettingsRow,
@@ -15,6 +16,10 @@ interface SeatsOverviewProps {
   seats: ReturnType<typeof useMembers>['seats']
 }
 
+/**
+ * The organization's seats against its plan: one meter, which turns to warning past the limit, and a
+ * note with the invites still holding seats and who changes the count.
+ */
 export function SeatsOverview({ seats }: SeatsOverviewProps) {
   const scope = useSurfaceScope()
   if (seats.status === 'pending') return null
@@ -36,51 +41,31 @@ export function SeatsOverview({ seats }: SeatsOverviewProps) {
           label='No active Team subscription'
           description='Purchase a Team plan to invite teammates to this organization'
         >
-          <Button href={surfaceHref(scope, '/settings/billing')} variant='primary' size='sm'>
+          <Button href={surfaceHref(scope, '/settings/billing')} variant='outline' size='sm'>
             View plans
           </Button>
         </SettingsRow>
       </SettingsSection>
     )
-  const tags = (
-    <>
-      {model.pending > 0 && <StatusTag label={`${model.pending} pending`} />}
-      {model.overLimit && model.kind === 'enterprise' && (
-        <StatusTag label='Over limit' intent='warning' />
-      )}
-    </>
-  )
-  if (model.kind === 'team')
-    return (
-      <SettingsSection title='Seats'>
-        <SettingsRow label={plural(model.used, 'seat')}>{tags}</SettingsRow>
-      </SettingsSection>
-    )
+  const note = [
+    model.pending > 0 && plural(model.pending, 'pending invite'),
+    model.kind === 'enterprise' &&
+      (model.overLimit
+        ? 'You have more teammates than seats. Contact support to adjust your seat count'
+        : 'Contact support for seat changes'),
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <SettingsSection title='Seats'>
-      <SettingsRow
-        label={`${model.used} used / ${model.total} total`}
-        description={
-          model.overLimit
-            ? 'You have more teammates than seats. Contact support to adjust your enterprise seat count'
-            : 'Contact support for enterprise seat changes'
-        }
-      >
-        {tags}
-      </SettingsRow>
-      <svg
-        className={styles.meter}
-        role='img'
-        aria-label={`${model.used} of ${model.total} seats used`}
-      >
-        <rect className={styles.meterTrack} width='100%' height='100%' />
-        <rect
-          className={styles.meterFill}
-          data-over={model.overLimit || undefined}
-          width={`${Math.min(100, model.total ? (model.used / model.total) * 100 : 0)}%`}
-          height='100%'
-        />
-      </svg>
+      <div className={styles.seats}>
+        <Meter label='Used' value={model.used} max={model.total} />
+        {note && (
+          <p className={styles.note} data-type='T043'>
+            {note}
+          </p>
+        )}
+      </div>
     </SettingsSection>
   )
 }

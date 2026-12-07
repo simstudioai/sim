@@ -1,24 +1,18 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). */
+
+/* The seat meter and its note fill the Seats surface, at a row's block inset. */
+.seats {
+  display: grid;
+  gap: var(--gap-icon);
+  padding-block: var(--gap-form);
+}
+
+.note {
+  color: var(--color-text-muted);
+}
+
+/* What a removal stops, under the dialog's description. */
 .status {
-  color: var(--ui-secondary);
-  padding-block: var(--spacing-12);
-}
-
-.meter {
-  display: block;
-  inline-size: 100%;
-  block-size: var(--spacing-6);
-  margin-block-end: var(--spacing-12);
-  border-radius: var(--radius-full);
-}
-
-.meterTrack {
-  fill: var(--ui-hover);
-}
-
-.meterFill {
-  fill: var(--ui-secondary);
-}
-
-.meterFill[data-over] {
-  fill: var(--status-warning);
+  color: var(--color-text-muted);
+  padding-block: var(--gap-form);
 }

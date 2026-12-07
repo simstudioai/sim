@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
 import { BarChart, TrendChart } from '@sim/emcn/chart/charts'
@@ -9,6 +10,7 @@ import { Menu } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { Pagination } from '@sim/emcn/pagination'
 import { FailureNotice } from '@sim/emcn/status'
+import { ActionRow } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   type OrganizationUsageWindowKey,
   useActivityBreakdown,
@@ -28,10 +30,21 @@ interface ActivityOverviewProps {
   workspaceId?: string
 }
 
-function SummaryView({ summary }: { summary: ReturnType<typeof useActivitySummary> }) {
+interface SummaryViewProps {
+  summary: ReturnType<typeof useActivitySummary>
+  /** The section's heading: the workspace it is narrowed to, else Activity. */
+  title?: string
+  /** Beside the heading, such as the way back from a workspace to all of them. */
+  action?: ReactNode
+}
+
+function SummaryView({ summary, title = 'Activity', action }: SummaryViewProps) {
   return (
-    <section className={styles.block} aria-label='Activity'>
-      <h2 data-type='T093'>Activity</h2>
+    <section className={styles.block} aria-label={title}>
+      <header className={styles.heading}>
+        <h2 data-type='T043'>{title}</h2>
+        {action}
+      </header>
       {summary.failed ? (
         <FailureNotice message='Couldn’t load activity.' onRetry={summary.retry} />
       ) : summary.pending ? null : (
@@ -44,7 +57,7 @@ function SummaryView({ summary }: { summary: ReturnType<typeof useActivitySummar
                 bars={summary.outcomeBars}
                 series={summary.outcomeSeries}
               />
-              <p className={styles.quiet} data-type='T060'>
+              <p className={styles.muted} data-type='T043'>
                 Other includes cancelled, paused, and unfinished runs.
               </p>
             </div>
@@ -117,50 +130,51 @@ export function ActivityPanel({ organizationId }: { organizationId: string }) {
   const member = activityDimension === 'member'
   return (
     <>
-      {workspace && (
-        <div className={styles.toolbar}>
-          <Button iconLeft='I093' onClick={toAllWorkspaces}>
-            All workspaces
-          </Button>
-          <span data-type='T067'>{summary.workspaceName ?? 'Workspace activity'}</span>
-        </div>
-      )}
-      <SummaryView summary={summary} />
+      <SummaryView
+        summary={summary}
+        title={workspace ? (summary.workspaceName ?? 'Workspace activity') : undefined}
+        action={
+          workspace && (
+            <Button size='sm' onClick={toAllWorkspaces}>
+              All workspaces
+            </Button>
+          )
+        }
+      />
       <section className={styles.block} aria-label='Breakdown'>
-        <h2 data-type='T093'>Breakdown</h2>
-        <div className={styles.toolbar}>
-          <Menu
-            label='Group activity by'
-            options={ACTIVITY_DIMENSIONS}
-            value={activityDimension}
-            onValueChange={(value) =>
-              void setState({
-                activityDimension: value as typeof activityDimension,
-                activityPage: 0,
-              })
-            }
-          />
-          {!member && (
-            <Menu
-              label='Sort activity by'
-              options={ACTIVITY_SORTS}
-              value={sort}
-              onValueChange={(value) =>
-                void setState({ activitySort: value as typeof activitySort, activityPage: 0 })
-              }
-            />
-          )}
-        </div>
         {breakdown.failed ? (
           <FailureNotice message='Couldn’t load the breakdown.' onRetry={breakdown.retry} />
-        ) : !breakdown.rows ? null : breakdown.rows.length === 0 ? (
-          <EmptyState title='No activity in this period.' />
         ) : (
           <DataTable
-            title='Activity breakdown'
-            titleHidden
+            title='Breakdown'
+            empty={breakdown.rows ? 'No activity in this period' : ''}
+            control={
+              <ActionRow>
+                <Menu
+                  label='Group activity by'
+                  options={ACTIVITY_DIMENSIONS}
+                  value={activityDimension}
+                  onValueChange={(value) =>
+                    void setState({
+                      activityDimension: value as typeof activityDimension,
+                      activityPage: 0,
+                    })
+                  }
+                />
+                {!member && (
+                  <Menu
+                    label='Sort activity by'
+                    options={ACTIVITY_SORTS}
+                    value={sort}
+                    onValueChange={(value) =>
+                      void setState({ activitySort: value as typeof activitySort, activityPage: 0 })
+                    }
+                  />
+                )}
+              </ActionRow>
+            }
             columns={COLUMNS_BY_DIMENSION[activityDimension]}
-            rows={breakdown.rows.map((row) => {
+            rows={(breakdown.rows ?? []).map((row) => {
               const label =
                 activityDimension === 'workflow' && row.workspaceName
                   ? `${row.label} · ${row.workspaceName}`

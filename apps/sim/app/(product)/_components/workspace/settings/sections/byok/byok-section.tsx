@@ -2,7 +2,7 @@
 
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
-import { InlineNotice } from '@sim/emcn/status'
+import { FailureNotice } from '@sim/emcn/status'
 import { useQueryState } from 'nuqs'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
@@ -180,9 +180,11 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
       </SectionToolbar>
       {description && <Muted>{description}</Muted>}
       {!isOrganizationScope && inheritedStatus.isError && (
-        <InlineNotice
+        <FailureNotice
           intent='warning'
-          message='Inherited key status unavailable. Refresh to try again.'
+          message='Inherited key status unavailable'
+          retrying={inheritedStatus.isFetching}
+          onRetry={() => void inheritedStatus.refetch()}
         />
       )}
       <SettingsRead<unknown> query={activeQuery} failureMessage='Couldn’t load provider keys'>

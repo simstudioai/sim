@@ -16,6 +16,7 @@ vi.mock('next/navigation', () => nextNavigationMock)
 const seam = vi.hoisted(() => ({
   removeFromWorkspace: vi.fn(async () => undefined),
   revokeInvitation: vi.fn(async () => undefined),
+  workspaceId: null as string | null,
 }))
 
 vi.mock('@/app/(product)/_components/invite-modal/invite-modal', () => ({
@@ -79,10 +80,11 @@ vi.mock('@/app/(product)/_lib/data/members', async () => {
       ],
       workspaces: [{ id: 'ws', name: 'Acme' }],
     },
-    { userId: 'viewer', canManage: true, hosted: false, timeZone: 'UTC' }
+    { userId: 'viewer', canManage: true, hosted: false }
   )
   return {
     useMemberSearch: () => ({ search: '', setSearch: () => undefined }),
+    useMemberWorkspace: () => ({ workspaceId: seam.workspaceId, setWorkspaceId: () => undefined }),
     useMembers: () => ({
       viewerId: 'viewer',
       canManage: true,
@@ -118,6 +120,7 @@ beforeEach(() => {
   stubDialog()
   seam.removeFromWorkspace.mockClear()
   seam.revokeInvitation.mockClear()
+  seam.workspaceId = null
   container = document.createElement('div')
   container.setAttribute('data-emcn', '')
   document.body.append(container)
@@ -158,9 +161,9 @@ async function confirm(label: string) {
 }
 
 it('removes a member from a workspace only once the viewer confirms', async () => {
+  seam.workspaceId = 'ws'
   render()
-  // Ada's first row is the organization roster's; the second is her row in the Acme workspace.
-  await choose('Actions for Ada', 'Remove from workspace', 1)
+  await choose('Actions for Ada', 'Remove from workspace')
   expect(seam.removeFromWorkspace).not.toHaveBeenCalled()
   await confirm('Remove')
   expect(seam.removeFromWorkspace).toHaveBeenCalledWith('ada', 'ws')

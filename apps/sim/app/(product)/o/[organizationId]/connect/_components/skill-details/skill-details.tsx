@@ -2,20 +2,19 @@
 
 import { useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
-import { DataTable, TableLabel } from '@sim/emcn/data-display'
+import { DataTable } from '@sim/emcn/data-display'
 import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
-import { OverflowText } from '@sim/emcn/overflow-text'
 import { FailureNotice } from '@sim/emcn/status'
 import { Tabs } from '@sim/emcn/tabs'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
 import { toast } from '@/lib/toast/sink'
+import { DetailCell, PersonCell } from '@/app/(product)/_components/people-cells/people-cells'
 import {
   DirectoryBack,
   DirectorySubject,
@@ -445,22 +444,13 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
               values: { name, email: editor.userEmail ?? undefined },
               cells: {
                 name: (
-                  <TableLabel
-                    leading={
-                      <Avatar name={name} src={editor.userImage ?? undefined} size='inline' />
-                    }
-                    compactDetail={editor.userEmail ?? '—'}
-                  >
-                    {name}
-                  </TableLabel>
+                  <PersonCell
+                    name={name}
+                    image={editor.userImage ?? undefined}
+                    detail={editor.userEmail ?? '—'}
+                  />
                 ),
-                email: (
-                  <span className={styles.email}>
-                    <OverflowText text={editor.userEmail ?? '—'}>
-                      {editor.userEmail ?? '—'}
-                    </OverflowText>
-                  </span>
-                ),
+                email: <DetailCell text={editor.userEmail ?? '—'} />,
               },
               action: canEdit ? (
                 <Menu

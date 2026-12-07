@@ -1,55 +1,41 @@
-/* The settings body centers in the page column, under the breadcrumb. */
+/* Fills the shell's pane, so only the body below the location scrolls. */
+.screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* The sidebar's top row, as the chat header is (L495–501): its location centers on the line of
+ * Back to app. */
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  block-size: calc(var(--size-control) + 2 * var(--padding-control));
+  padding-block: var(--padding-control);
+}
+
+[data-desktop] .bar {
+  display: none;
+}
+
+/* The settings column, as `SettingsBody` sits in it, so the location shares the title's text edge. */
+.column {
+  max-inline-size: var(--size-reading);
+  margin-inline: auto;
+}
+
+/* The title starts level with the sidebar's search, as a page's title does with Home
+ * (`--padding-page-block`), counting the bar above it. */
 .content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  padding-block: var(--spacing-24) var(--spacing-32);
+  padding-block: var(--padding-control) var(--padding-page-block);
 }
 
-.breadcrumb {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-12);
-  min-block-size: var(--spacing-48);
-  padding-inline: max(var(--ui-navigation-inset), var(--spacing-24)) var(--spacing-24);
-  border-block-end: var(--spacing-stroke-default) solid var(--ui-divider);
-  background: var(--ui-canvas);
-}
-
-.parent {
-  color: var(--ui-secondary);
-}
-
-[data-desktop] .breadcrumb {
-  display: none;
-}
-
-.compactTitle {
-  display: none;
-}
-.scrollStart {
-  flex: none;
-  block-size: var(--spacing-stroke-default);
-  margin-block-end: calc(-1 * var(--spacing-stroke-default));
-}
-@media (max-width: 48rem) {
-  .breadcrumb {
-    min-block-size: var(--spacing-56);
-    padding-inline-start: calc(var(--ui-navigation-inset) + var(--spacing-8));
-    border: 0;
-  }
-  .breadcrumb[data-scrolled] {
-    background: var(--ui-shell);
-    backdrop-filter: blur(var(--spacing-glass-blur));
-  }
-  .compactTitle {
-    display: inline;
-  }
-  .fullTitle,
-  .parent {
-    display: none;
-  }
+[data-desktop] .content {
+  padding-block-start: var(--padding-page-block);
 }

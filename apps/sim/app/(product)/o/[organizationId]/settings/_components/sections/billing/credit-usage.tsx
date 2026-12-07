@@ -62,7 +62,7 @@ export function CreditUsage({ available }: { available: boolean }) {
       backHref={log.backHref}
       title={TITLE}
       description={DESCRIPTION}
-      summary={log.total && <span data-type='T060'>Total: {log.total}</span>}
+      summary={log.total && <span data-type='T043'>Total: {log.total}</span>}
       period={
         <PeriodPicker
           options={log.periodOptions}

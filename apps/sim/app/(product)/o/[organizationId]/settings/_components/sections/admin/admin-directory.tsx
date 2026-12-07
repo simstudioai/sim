@@ -7,7 +7,7 @@ import { TextField } from '@sim/emcn/field'
 import { Menu } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { SearchField } from '@sim/emcn/search-field'
-import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
+import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import {
   ActionRow,
@@ -122,7 +122,6 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
         onSearch={(term) => void setSearch({ q: term || null, offset: null })}
         onAdd={() => setAdding(true)}
       />
-      {directory.warning && <InlineNotice intent='warning' message={directory.warning} />}
       {q ? (
         directory.error ? (
           <FailureNotice

@@ -53,6 +53,8 @@ export function useUsageView() {
   return {
     ...view,
     periodOptions: PERIOD_OPTIONS,
+    /** The period option that opens a custom range. */
+    customPeriod: PERIOD_LABELS.custom,
     eventsHref: usageWindowHref(hrefFor(surfaceHref(scope, '/settings/usage/events')), view.window),
     backHref: usageWindowHref(hrefFor(surfaceHref(scope, '/settings/usage')), view.window),
     auditLogsHref: (workspaceId: string) =>

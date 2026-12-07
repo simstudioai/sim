@@ -9,7 +9,3 @@
   min-inline-size: 0;
   gap: var(--gap-section);
 }
-.email {
-  display: block;
-  color: var(--color-text-muted);
-}

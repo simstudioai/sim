@@ -1,12 +1,9 @@
 'use client'
 
 import { type ChangeEventHandler, useRef, useState } from 'react'
-import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
-import { ControlRow } from '@sim/emcn/button/control-row'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
-import { Icon } from '@sim/emcn/icon'
 import { toast } from '@/lib/toast/sink'
 import { useInterfacePreferences } from '@/app/(product)/_components/session/interface-preferences'
 import {
@@ -41,17 +38,10 @@ export function ProfileForm({
   return (
     <SettingsSection title='Profile'>
       <SettingsRow label='Picture' description='Set your profile picture'>
-        <ControlRow
-          render={<button type='button' />}
-          accessibleLabel={uploading ? 'Uploading profile picture' : 'Change profile picture'}
+        <Button
+          label={uploading ? 'Uploading profile picture' : 'Change profile picture'}
+          iconLeft={displayName ? { avatar: displayName, src: picture ?? undefined } : 'I074'}
           onClick={uploading ? undefined : () => picker.current?.click()}
-          leading={
-            displayName ? (
-              <Avatar name={displayName} src={picture ?? undefined} />
-            ) : (
-              <Icon name='I074' />
-            )
-          }
         />
         <input
           ref={picker}
@@ -91,7 +81,7 @@ export function ProfileForm({
         </Dialog>
       </SettingsRow>
       <SettingsRow label='Email' description='Your account email'>
-        <span data-type='T067'>{email || '—'}</span>
+        <span data-type='T043'>{email || '—'}</span>
       </SettingsRow>
     </SettingsSection>
   )

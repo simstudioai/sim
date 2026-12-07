@@ -1,11 +1,9 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Menu } from '@sim/emcn/menu'
-import { DateRangePicker } from '@sim/emcn/picker/date-picker'
-import { ScrollArea } from '@sim/emcn/scroll-area'
-import { ToggleGroup } from '@sim/emcn/toggle-group'
+import { Tabs } from '@sim/emcn/tabs'
+import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { ActionRow, DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
@@ -30,6 +28,7 @@ import {
   ActivityOverview,
   ActivityPanel,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/activity'
+import { PeriodPicker } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/period-picker'
 import { UsageConsumers } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-consumers'
 import { UsageCredits } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-credits'
 import { UsageCalendar } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-heatmap'
@@ -40,8 +39,6 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
   const { hosted, features } = organization.deployment
   const view = useUsageView()
   const { window, tab, workspace, expanded, startDate, endDate, periodLabel, setState } = view
-  const periodId = useId()
-  const [choosingRange, setChoosingRange] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [creditsTarget, setCreditsTarget] = useState<CreditsTarget | null>(null)
 
@@ -108,102 +105,101 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
     )
   }
 
+  const body = isOverview ? (
+    <>
+      <UsageCredits label={periodLabel} overview={overview} />
+      <UsageCalendar organizationId={organizationId} timezone={window.timezone} />
+      <div className={styles.cards}>
+        <UsageConsumers
+          title='Top models'
+          dimension='model'
+          list={{ ...models, data: topRows(models.data) }}
+          control={
+            <Button size='sm' onClick={() => view.selectTab('model')}>
+              View all
+            </Button>
+          }
+        />
+        <UsageConsumers
+          title='Top members'
+          dimension='member'
+          list={{ ...overview, data: overview.data?.members }}
+          control={
+            <Button size='sm' onClick={() => view.selectTab('member')}>
+              View all
+            </Button>
+          }
+        />
+      </div>
+      <ActivityOverview organizationId={organizationId} window={window} />
+    </>
+  ) : tab === 'activity' ? (
+    <ActivityPanel organizationId={organizationId} />
+  ) : (
+    <UsageConsumers
+      title={SECTION_LABELS[dimension]}
+      dimension={dimension}
+      list={breakdown}
+      onExpandOther={expandOther(dimension)}
+      onSelectRow={
+        tab === 'workspace'
+          ? (row) => void setState({ workspace: row.id, expanded: null }, { history: 'push' })
+          : undefined
+      }
+      onManageCredits={
+        canManageCredits
+          ? (row) => row.id && setCreditsTarget({ userId: row.id, name: row.label })
+          : undefined
+      }
+    />
+  )
+
   return (
     <>
       <SettingsPageHeader />
-      <div className={styles.toolbar}>
-        <ScrollArea label='Insights views' axis='horizontal'>
-          <ToggleGroup
-            label='Insights views'
-            options={USAGE_TABS}
-            value={tab}
-            onSelect={view.selectTab}
-          />
-        </ScrollArea>
-        <div className={styles.actions}>
-          <Menu
-            id={periodId}
-            label='Period'
+      <Tabs
+        label='Insights views'
+        current={tab}
+        onSelect={(id) => {
+          const next = USAGE_TABS.find((option) => option.value === id)
+          if (next) view.selectTab(next.value)
+        }}
+        actions={
+          <PeriodPicker
             options={view.periodOptions}
-            value={choosingRange ? 'Custom range' : view.currentPeriod}
-            onValueChange={(label) => setChoosingRange(view.selectPeriod(label))}
+            value={view.currentPeriod}
+            customValue={view.customPeriod}
+            range={startDate && endDate ? { start: startDate, end: endDate } : null}
+            onPreset={view.selectPeriod}
+            onRange={view.applyRange}
           />
-          {(choosingRange || view.preset === 'custom') && (
-            <DateRangePicker
-              label='Custom range'
-              labelHidden
-              open={choosingRange}
-              onOpenChange={(open) => {
-                setChoosingRange(open)
-                if (!open && view.preset !== 'custom') document.getElementById(periodId)?.focus()
-              }}
-              value={startDate && endDate ? { start: startDate, end: endDate } : null}
-              onValueChange={(range) => range !== null && view.applyRange(range.start, range.end)}
-            />
-          )}
-        </div>
-      </div>
-      {isOverview ? (
-        <>
-          <UsageCredits label={periodLabel} overview={overview} />
-          <UsageCalendar organizationId={organizationId} timezone={window.timezone} />
-          <div className={styles.cards}>
-            <UsageConsumers
-              title='Top models'
-              dimension='model'
-              list={{ ...models, data: topRows(models.data) }}
-              control={
-                <Button size='sm' onClick={() => view.selectTab('model')}>
-                  View all
-                </Button>
-              }
-            />
-            <UsageConsumers
-              title='Top members'
-              dimension='member'
-              list={{ ...overview, data: overview.data?.members }}
-              control={
-                <Button size='sm' onClick={() => view.selectTab('member')}>
-                  View all
-                </Button>
-              }
-            />
-          </div>
-          <ActivityOverview organizationId={organizationId} window={window} />
-        </>
-      ) : tab === 'activity' ? (
-        <ActivityPanel organizationId={organizationId} />
-      ) : (
-        <UsageConsumers
-          title={SECTION_LABELS[dimension]}
-          dimension={dimension}
-          list={breakdown}
-          onExpandOther={expandOther(dimension)}
-          onSelectRow={
-            tab === 'workspace'
-              ? (row) => void setState({ workspace: row.id, expanded: null }, { history: 'push' })
-              : undefined
-          }
-          onManageCredits={
-            canManageCredits
-              ? (row) => row.id && setCreditsTarget({ userId: row.id, name: row.label })
-              : undefined
-          }
-        />
-      )}
-      <ActionRow>
-        <Button href={view.eventsHref}>All events</Button>
-        <Button
-          disabled={exporting}
-          onClick={async () => {
-            setExporting(true)
-            await exportUsageCsv(organizationId, window)
-            setExporting(false)
-          }}
-        >
-          Export
-        </Button>
-      </ActionRow>
+        }
+        items={USAGE_TABS.map((option) => ({
+          id: option.value,
+          label: option.label,
+          content:
+            option.value === tab ? (
+              <div className={styles.panel}>
+                {body}
+                <PageOverflow>
+                  <ActionRow>
+                    <Button href={view.eventsHref}>All events</Button>
+                    <Button
+                      disabled={exporting}
+                      onClick={async () => {
+                        setExporting(true)
+                        await exportUsageCsv(organizationId, window)
+                        setExporting(false)
+                      }}
+                    >
+                      Export
+                    </Button>
+                  </ActionRow>
+                </PageOverflow>
+              </div>
+            ) : null,
+        }))}
+      />
       {canManageCredits && creditsTarget && (
         <ManageCreditsModal
           key={creditsTarget.userId}

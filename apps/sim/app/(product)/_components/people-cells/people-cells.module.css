@@ -1,9 +1,10 @@
-/* Registry tokens (packages/emcn/src/styles/system.css), as the credential Access table sets them. */
+/* Registry tokens (packages/emcn/src/styles/system.css). */
 .detail {
   display: block;
   min-inline-size: 0;
   color: var(--color-text-muted);
 }
+
 /* A role picker's text sits on the column's text edge; its surface reaches into the cell's inset. */
 .role {
   display: flex;

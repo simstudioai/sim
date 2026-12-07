@@ -2,15 +2,14 @@
 
 import { useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
-import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
-import { DataTable, TableLabel } from '@sim/emcn/data-display'
+import { DataTable } from '@sim/emcn/data-display'
 import { Icon } from '@sim/emcn/icon'
-import { OverflowText } from '@sim/emcn/overflow-text'
-import { InlineNotice } from '@sim/emcn/status'
+import { FailureNotice } from '@sim/emcn/status'
 import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
+import { DetailCell, PersonCell } from '@/app/(product)/_components/people-cells/people-cells'
 import {
   DirectoryBack,
   DirectorySubject,
@@ -152,20 +151,13 @@ export function ResourceDetails({
                     values: { name: person.name, email: person.email },
                     cells: {
                       name: (
-                        <TableLabel
-                          leading={<Avatar name={person.name} src={person.src} size='inline' />}
-                          compactDetail={person.email ?? '—'}
-                        >
-                          {person.name}
-                        </TableLabel>
+                        <PersonCell
+                          name={person.name}
+                          image={person.src}
+                          detail={person.email ?? '—'}
+                        />
                       ),
-                      email: (
-                        <span className={styles.email}>
-                          <OverflowText text={person.email ?? '—'}>
-                            {person.email ?? '—'}
-                          </OverflowText>
-                        </span>
-                      ),
+                      email: <DetailCell text={person.email ?? '—'} />,
                     },
                   }))}
                 />
@@ -174,7 +166,7 @@ export function ResourceDetails({
           },
         ]}
       />
-      {error && <InlineNotice intent='danger' message={error} />}
+      {error && <FailureNotice message={error} />}
       {deleting && resource && (
         <AlertDialog
           target={deleting}

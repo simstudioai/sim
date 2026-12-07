@@ -5,7 +5,7 @@ import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
-import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
+import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { ActionRow } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
@@ -114,9 +114,7 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
           )
         })
       )}
-      {connections.updateError && (
-        <InlineNotice intent='danger' message={connections.updateError} />
-      )}
+      {connections.updateError && <FailureNotice message={connections.updateError} />}
       {setup && renderSetup(setup.target, setup.botName, () => setSetup(undefined))}
       <AlertDialog
         target={removing}

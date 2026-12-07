@@ -3,17 +3,18 @@
 import { useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { EmptyState } from '@sim/emcn/empty-state'
+import { DataTable } from '@sim/emcn/data-display'
+import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
+import { FilterMenu } from '@/app/(product)/_components/filter-menu/filter-menu'
 import { InviteModal } from '@/app/(product)/_components/invite-modal/invite-modal'
-import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
   SettingsSection,
 } from '@/app/(product)/_components/settings-parts/settings-section'
-import { useMemberSearch, useMembers } from '@/app/(product)/_lib/data/members'
+import { useMemberSearch, useMembers, useMemberWorkspace } from '@/app/(product)/_lib/data/members'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import {
   filterRoster,
@@ -22,10 +23,11 @@ import {
 } from '@/app/(product)/_lib/shared/members'
 import { ManageCreditsModal } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/manage-credits-modal'
 import {
-  InvitationRow,
-  MemberRow,
-  WorkspaceInvitationRow,
-  WorkspaceMemberRow,
+  invitationRow,
+  memberColumns,
+  memberRow,
+  workspaceInvitationRow,
+  workspaceMemberRow,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/members/member-rows'
 import {
   type RemovalTarget,
@@ -38,8 +40,6 @@ interface MembersPanelProps {
   organization: PlatformOrganization
 }
 
-const LOAD_FAILED = 'Failed to load organization members'
-
 interface WorkspaceRemoval {
   userId: string
   name: string
@@ -47,172 +47,166 @@ interface WorkspaceRemoval {
   workspaceName: string
 }
 
+/**
+ * Organization Members (docs/platform-brief.md L656): seats against the plan, then everyone in one
+ * people table, as the workspace's Teammates tab lists them. Search, the workspace filter and Invite
+ * share its toolbar; a workspace picked in the filter lists its members with their access there.
+ */
 export function MembersPanel({ organization }: MembersPanelProps) {
   const members = useMembers(organization)
   const { search, setSearch } = useMemberSearch()
+  const { workspaceId, setWorkspaceId } = useMemberWorkspace()
+  const { copy } = useClipboard()
   const [inviting, setInviting] = useState(false)
   const [removal, setRemoval] = useState<RemovalTarget | null>(null)
   const [transferring, setTransferring] = useState(false)
   const [credits, setCredits] = useState<MemberRowModel | null>(null)
   const [workspaceRemoval, setWorkspaceRemoval] = useState<WorkspaceRemoval | null>(null)
   const [revoking, setRevoking] = useState<InvitationRowModel | null>(null)
-  const { roster, actions } = members
-  const searching = search.trim().length > 0
+  const { roster, actions, canManage } = members
+  const workspaces = roster.model?.workspaces ?? []
+  const workspace = workspaces.find((candidate) => candidate.id === workspaceId)
   const visible = roster.model && filterRoster(roster.model, search)
-  const noMatches =
-    searching &&
-    visible &&
-    visible.members.length + visible.invitations.length + visible.workspaces.length === 0
-  const hasRows = Boolean(
-    roster.model &&
-      roster.model.members.length +
-        roster.model.invitations.length +
-        roster.model.workspaces.length >
-        0
-  )
-  const startRemoval = (row: MemberRowModel) =>
-    setRemoval({
-      userId: row.userId,
-      name: row.name || row.email,
-      isSelf: row.isSelf,
-      isExternal: row.role === 'external',
-    })
+  const context = { actions, canManage, copy: (text: string) => void copy(text) }
+
+  const rows = !visible
+    ? []
+    : workspace
+      ? (() => {
+          const shown = visible.workspaces.find((candidate) => candidate.id === workspace.id)
+          if (!shown) return []
+          return [
+            ...shown.members.map((row) =>
+              workspaceMemberRow(row, {
+                ...context,
+                workspaceId: shown.id,
+                onRemove: (member) =>
+                  setWorkspaceRemoval({
+                    userId: member.userId,
+                    name: member.name || member.email,
+                    workspaceId: shown.id,
+                    workspaceName: shown.name,
+                  }),
+              })
+            ),
+            ...shown.invitations.map((row) =>
+              workspaceInvitationRow(row, {
+                ...context,
+                workspaceId: shown.id,
+                onRevoke: setRevoking,
+              })
+            ),
+          ]
+        })()
+      : [
+          ...visible.members.map((row) =>
+            memberRow(row, {
+              ...context,
+              onRemove: (member) =>
+                setRemoval({
+                  userId: member.userId,
+                  name: member.name || member.email,
+                  isSelf: member.isSelf,
+                  isExternal: member.role === 'external',
+                }),
+              onManageCredits: setCredits,
+              onTransfer: () => setTransferring(true),
+            })
+          ),
+          ...visible.invitations.map((row) =>
+            invitationRow(row, { ...context, onRevoke: setRevoking })
+          ),
+        ]
+
+  const empty = !visible
+    ? ''
+    : search.trim()
+      ? 'No matching members'
+      : workspace
+        ? 'No members in this workspace'
+        : 'No members yet'
 
   return (
     <SectionStack>
-      {hasRows && (
-        <SearchField
-          label='Search members'
-          placeholder='Search members…'
-          value={search}
-          onValueChange={setSearch}
-        />
-      )}
-
       {members.seats.visible && <SeatsOverview seats={members.seats} />}
 
-      {roster.status === 'pending' ? (
-        <SettingsSection title='Members' />
-      ) : !visible ? (
+      {roster.status !== 'pending' && !visible ? (
         <FailureNotice
-          title={LOAD_FAILED}
+          title='Failed to load organization members'
           message={roster.error?.message ?? 'The roster is unavailable.'}
           retrying={roster.retrying}
           onRetry={roster.retry}
         />
-      ) : noMatches ? (
-        <EmptyState title='No matching members' />
       ) : (
-        <>
-          {(!searching || visible.members.length + visible.invitations.length > 0) && (
-            <SettingsList
-              title='Members'
-              empty={
-                visible.members.length + visible.invitations.length === 0
-                  ? { title: 'No members yet' }
-                  : undefined
-              }
-            >
-              {visible.members.map((row) => (
-                <MemberRow
-                  key={row.key}
-                  row={row}
-                  actions={actions}
-                  onRemove={startRemoval}
-                  onManageCredits={setCredits}
-                  onTransfer={() => setTransferring(true)}
+        <DataTable
+          title='Members'
+          titleHidden
+          rowActions
+          virtualized
+          empty={empty}
+          toolbar={
+            <SearchField
+              variant='quiet'
+              label='Search members'
+              placeholder='Search members…'
+              value={search}
+              onValueChange={setSearch}
+            />
+          }
+          toolbarEnd={
+            <>
+              {workspaces.length > 0 && (
+                <FilterMenu
+                  label='Filter members'
+                  filters={[
+                    {
+                      label: 'Workspace',
+                      inline: true,
+                      choices: workspaces.map(({ id, name }) => ({ value: id, label: name })),
+                      selected: workspace ? [workspace.id] : [],
+                      onChange: ([next]) => void setWorkspaceId(next ?? null),
+                    },
+                  ]}
                 />
-              ))}
-              {visible.invitations.map((row) => (
-                <InvitationRow
-                  key={row.key}
-                  row={row}
-                  canManage={members.canManage}
-                  actions={actions}
-                  onRevoke={setRevoking}
-                />
-              ))}
-            </SettingsList>
-          )}
-          {visible.workspaces.map((workspace) => (
-            <SettingsList
-              key={workspace.id}
-              title={workspace.name}
-              empty={
-                workspace.members.length + workspace.invitations.length === 0
-                  ? { title: 'No members in this workspace' }
-                  : undefined
-              }
-            >
-              {workspace.members.map((row) => (
-                <WorkspaceMemberRow
-                  key={row.key}
-                  row={row}
-                  workspaceId={workspace.id}
-                  actions={actions}
-                  onRemove={(member) =>
-                    setWorkspaceRemoval({
-                      userId: member.userId,
-                      name: member.name || member.email,
-                      workspaceId: workspace.id,
-                      workspaceName: workspace.name,
-                    })
-                  }
-                />
-              ))}
-              {workspace.invitations.map((row) => (
-                <WorkspaceInvitationRow
-                  key={row.key}
-                  row={row}
-                  workspaceId={workspace.id}
-                  canManage={members.canManage}
-                  actions={actions}
-                  onRevoke={setRevoking}
-                />
-              ))}
-            </SettingsList>
-          ))}
-        </>
+              )}
+              {canManage && (
+                <Button
+                  variant='outline'
+                  disabled={!members.canInvite}
+                  disabledReason='Invitations are disabled'
+                  onClick={() => setInviting(true)}
+                >
+                  Invite
+                </Button>
+              )}
+            </>
+          }
+          columns={memberColumns(workspace ? 'workspace' : 'organization')}
+          rows={rows}
+        />
       )}
 
-      {(members.canManage || members.canLeave) && (
+      {members.canLeave && members.viewerId && (
         <SettingsSection title='Membership'>
-          {members.canManage && (
-            <SettingsRow
-              label='Invite people'
-              description='Add people to your organization by email'
+          <SettingsRow label='Organization membership' description='Leave this organization'>
+            <Button
+              variant='destructive'
+              size='sm'
+              onClick={() =>
+                setRemoval({
+                  userId: members.viewerId ?? '',
+                  name: 'yourself',
+                  isSelf: true,
+                  isExternal: false,
+                })
+              }
             >
-              <Button
-                size='sm'
-                disabled={!members.canInvite}
-                disabledReason='Invitations are disabled'
-                onClick={() => setInviting(true)}
-              >
-                Invite
-              </Button>
-            </SettingsRow>
-          )}
-          {members.canLeave && members.viewerId && (
-            <SettingsRow label='Organization membership' description='Leave this organization'>
-              <Button
-                variant='destructive'
-                size='sm'
-                onClick={() =>
-                  setRemoval({
-                    userId: members.viewerId ?? '',
-                    name: 'yourself',
-                    isSelf: true,
-                    isExternal: false,
-                  })
-                }
-              >
-                Leave organization
-              </Button>
-            </SettingsRow>
-          )}
+              Leave organization
+            </Button>
+          </SettingsRow>
         </SettingsSection>
       )}
-      {members.canManage && <InviteModal open={inviting} onOpenChange={setInviting} />}
+      {canManage && <InviteModal open={inviting} onOpenChange={setInviting} />}
       <RemoveMemberModal target={removal} onClose={() => setRemoval(null)} />
       <AlertDialog
         target={workspaceRemoval}
@@ -221,7 +215,7 @@ export function MembersPanel({ organization }: MembersPanelProps) {
         description='They will lose access to every workflow, table and file in it.'
         confirmLabel='Remove'
         pendingLabel='Removing…'
-        onConfirm={({ userId, workspaceId }) => actions.removeFromWorkspace(userId, workspaceId)}
+        onConfirm={({ userId, workspaceId: id }) => actions.removeFromWorkspace(userId, id)}
       />
       <AlertDialog
         target={revoking}

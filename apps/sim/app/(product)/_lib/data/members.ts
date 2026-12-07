@@ -27,7 +27,6 @@ import {
   type WorkspacePermission,
 } from '@/app/(product)/_lib/shared/members'
 import { plural } from '@/app/(product)/_lib/shared/plural'
-import { useBrowserTimezone } from '@/app/(product)/_lib/shared/preferences'
 import { reportFailure } from '@/app/(product)/_lib/shared/report-failure'
 import {
   useRemoveWorkspaceMember,
@@ -63,7 +62,6 @@ export function useMembers(organization: PlatformOrganization) {
   const { data: session } = useSession()
   const viewerId = session?.user?.id
   const roster = useOrganizationRoster(organizationId)
-  const timeZone = useBrowserTimezone()
   const role =
     roster.data?.members.find((member) => member.userId === viewerId)?.role ??
     organization.viewer.role
@@ -84,7 +82,7 @@ export function useMembers(organization: PlatformOrganization) {
     roster: {
       status: roster.status,
       model: roster.data
-        ? toRosterModel(roster.data, { userId: viewerId, canManage, hosted, timeZone })
+        ? toRosterModel(roster.data, { userId: viewerId, canManage, hosted })
         : undefined,
       error: roster.error,
       retrying: roster.isFetching,
@@ -165,6 +163,12 @@ export function useMemberSearch() {
   })
   const write = useDebouncedSearchSetter((value, options) => setSearch(value, options))
   return { search, setSearch: write }
+}
+
+/** The workspace the roster is narrowed to, in the URL; none lists the organization's members. */
+export function useMemberWorkspace() {
+  const [workspaceId, setWorkspaceId] = useQueryState('workspace', { history: 'replace' })
+  return { workspaceId, setWorkspaceId }
 }
 
 function useLeaveOrganization(organization: PlatformOrganization) {

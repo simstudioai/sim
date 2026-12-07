@@ -7,7 +7,6 @@ import type {
 } from '@/lib/api/contracts/organization'
 import { checkEnterprisePlan } from '@/lib/billing/subscriptions/utils'
 import { workspaceRoleLockReason } from '@/lib/workspaces/permissions/role-lock'
-import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
 import type { useOrganizationPlanSeats } from '@/hooks/queries/organization-plan-seats'
 
 type OrganizationRole = RosterMember['role']
@@ -34,8 +33,8 @@ export interface MemberRowModel {
   email: string
   image?: string
   role: OrganizationRole
-  /** "Joined ..." or the directory deactivation. */
-  status: string
+  /** Their directory deactivated them; they keep their row until they are removed. */
+  deactivated: boolean
   isSelf: boolean
   canEditRole: boolean
   canRemove: boolean
@@ -85,13 +84,6 @@ interface RosterViewer {
   userId: string | undefined
   canManage: boolean
   hosted: boolean
-  /** The roster renders on the server, so its dates wait for the zone both renders agree on. */
-  timeZone: string
-}
-
-function joinedLabel(member: RosterMember, timeZone: string): string {
-  if (member.suspendedAt) return 'Deactivated by your directory'
-  return `Joined ${formatInstantDate(member.createdAt, timeZone)}`
 }
 
 /**
@@ -109,7 +101,7 @@ function toMemberRow(member: RosterMember, viewer: RosterViewer): MemberRowModel
     email: member.email,
     image: member.image ?? undefined,
     role: member.role,
-    status: joinedLabel(member, viewer.timeZone),
+    deactivated: Boolean(member.suspendedAt),
     isSelf,
     canEditRole: viewer.canManage && !isSelf && !isOwner && !isExternal,
     canRemove: viewer.canManage && !isSelf && !isOwner,

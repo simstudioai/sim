@@ -1,12 +1,14 @@
 'use client'
 
-import type { ReactNode } from 'react'
-import { Avatar } from '@sim/emcn/avatar'
-import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
+import type { ComponentProps, ReactNode } from 'react'
+import type { DataTable } from '@sim/emcn/data-display'
 import type { MenuAction } from '@sim/emcn/menu'
 import { Menu } from '@sim/emcn/menu'
-import { StatusTag } from '@sim/emcn/status'
-import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
+import {
+  DetailCell,
+  PersonCell,
+  RoleCell,
+} from '@/app/(product)/_components/people-cells/people-cells'
 import type { MembersActions } from '@/app/(product)/_lib/data/members'
 import type {
   InvitationRowModel,
@@ -20,11 +22,34 @@ import {
   ORGANIZATION_ROLE_OPTIONS,
 } from '@/app/(product)/_lib/shared/members'
 
+type TableProps = ComponentProps<typeof DataTable>
+type MemberTableRow = TableProps['rows'][number]
+
 const WORKSPACE_ROLES = [
   { value: 'read', label: 'Read' },
   { value: 'write', label: 'Write' },
   { value: 'admin', label: 'Admin' },
 ] as const
+
+const WORKSPACE_ROLE_LABELS: Record<WorkspacePermission, string> = {
+  read: 'Read',
+  write: 'Write',
+  admin: 'Admin',
+}
+
+/** The roster's columns: the role column is the organization role, or a workspace's access. */
+export function memberColumns(scope: 'organization' | 'workspace'): TableProps['columns'] {
+  return [
+    { key: 'person', label: 'Name', kind: 'text', primary: true, width: 'regular' },
+    { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
+    {
+      key: 'role',
+      label: scope === 'workspace' ? 'Access' : 'Role',
+      kind: 'status',
+      width: 'compact',
+    },
+  ]
+}
 
 const toOrganizationRole = (value: string) => (value === 'admin' ? 'admin' : 'member')
 
@@ -32,139 +57,156 @@ function toPermission(value: string): WorkspacePermission {
   return value === 'admin' || value === 'read' ? value : 'write'
 }
 
-interface RowFrameProps {
+interface RowParts {
+  id: string
   name: string
   email: string
   image?: string
-  status: string
-  control: ReactNode
+  role: string
+  /** A state the row is in, such as Invited, read after the email as Teammates reads External. */
+  note?: string
+  /** A picker for a role the viewer may change; a fixed role reads as the column's plain value. */
+  roleCell?: ReactNode
   menuLabel: string
-  actions: readonly MenuAction[]
+  actions: () => readonly MenuAction[]
 }
 
-function RowFrame({ name, email, image, status, control, menuLabel, actions }: RowFrameProps) {
-  return (
-    <SettingsRow
-      label={name}
-      description={`${email} · ${status}`}
-      leading={<Avatar name={name} src={image} />}
-    >
-      <>
-        {control}
-        <Menu label={menuLabel} icon='I108' align='end' actions={actions} />
-      </>
-    </SettingsRow>
-  )
+function toRow({
+  id,
+  name,
+  email,
+  image,
+  role,
+  note,
+  roleCell,
+  menuLabel,
+  actions,
+}: RowParts): MemberTableRow {
+  const detail = note ? `${email} · ${note}` : email
+  return {
+    id,
+    values: { person: name, email: detail, role },
+    cells: {
+      person: <PersonCell name={name} image={image} detail={detail} />,
+      email: <DetailCell text={detail} />,
+      ...(roleCell ? { role: roleCell } : {}),
+    },
+    menu: { label: menuLabel, actions },
+  }
 }
 
-function useCopyEmail(email: string): MenuAction {
-  const { copy } = useClipboard()
-  return { id: 'copy', label: 'Copy email', onSelect: () => void copy(email) }
-}
-
-interface MemberRowProps {
-  row: MemberRowModel
+interface RowContext {
   actions: MembersActions
+  canManage: boolean
+  copy: (text: string) => void
+}
+
+const copyEmail = (copy: RowContext['copy'], email: string): MenuAction => ({
+  id: 'copy',
+  label: 'Copy email',
+  onSelect: () => copy(email),
+})
+
+interface MemberRowHandlers extends RowContext {
   onRemove: (row: MemberRowModel) => void
   onManageCredits: (row: MemberRowModel) => void
   onTransfer: () => void
 }
 
-export function MemberRow({ row, actions, onRemove, onManageCredits, onTransfer }: MemberRowProps) {
-  const copyEmail = useCopyEmail(row.email)
-  return (
-    <RowFrame
-      name={row.name}
-      email={row.email}
-      image={row.image}
-      status={row.status}
-      menuLabel={`Actions for ${row.name}`}
-      control={
-        row.canEditRole ? (
-          <Menu
-            label={`Role for ${row.name}`}
-            options={ORGANIZATION_ROLE_OPTIONS}
-            value={row.role}
-            disabled={actions.rolePending}
-            onValueChange={(next) => void actions.changeRole(row.userId, toOrganizationRole(next))}
-          />
-        ) : (
-          <StatusTag label={ORGANIZATION_ROLE_LABELS[row.role]} />
-        )
-      }
-      actions={[
-        copyEmail,
-        ...(row.canManageCredits
-          ? [{ id: 'credits', label: 'Manage credits', onSelect: () => onManageCredits(row) }]
-          : []),
-        ...(row.canTransfer
-          ? [{ id: 'transfer', label: 'Transfer ownership and leave', onSelect: onTransfer }]
-          : []),
-        ...(row.canRemove
-          ? [
-              {
-                id: 'remove',
-                label: 'Remove',
-                destructive: true,
-                separatorBefore: true,
-                onSelect: () => onRemove(row),
-              },
-            ]
-          : []),
-      ]}
-    />
-  )
+export function memberRow(row: MemberRowModel, context: MemberRowHandlers): MemberTableRow {
+  const { actions, copy } = context
+  const role = ORGANIZATION_ROLE_LABELS[row.role]
+  return toRow({
+    id: row.key,
+    name: row.name,
+    email: row.email,
+    image: row.image,
+    role,
+    note: row.deactivated ? 'Deactivated' : undefined,
+    roleCell: row.canEditRole ? (
+      <RoleCell>
+        <Menu
+          label={`Role for ${row.name}`}
+          triggerSize='default'
+          options={ORGANIZATION_ROLE_OPTIONS}
+          value={row.role}
+          disabled={actions.rolePending}
+          onValueChange={(next) => void actions.changeRole(row.userId, toOrganizationRole(next))}
+        />
+      </RoleCell>
+    ) : undefined,
+    menuLabel: `Actions for ${row.name}`,
+    actions: () => [
+      copyEmail(copy, row.email),
+      ...(row.canManageCredits
+        ? [{ id: 'credits', label: 'Manage credits', onSelect: () => context.onManageCredits(row) }]
+        : []),
+      ...(row.canTransfer
+        ? [{ id: 'transfer', label: 'Transfer ownership and leave', onSelect: context.onTransfer }]
+        : []),
+      ...(row.canRemove
+        ? [
+            {
+              id: 'remove',
+              label: 'Remove',
+              destructive: true,
+              separatorBefore: true,
+              onSelect: () => context.onRemove(row),
+            },
+          ]
+        : []),
+    ],
+  })
 }
 
-interface InvitationRowProps {
-  row: InvitationRowModel
-  canManage: boolean
-  actions: MembersActions
+interface InvitationRowHandlers extends RowContext {
   onRevoke: (row: InvitationRowModel) => void
 }
 
-function useInvitationMenu(
+function invitationMenu(
   row: InvitationRowModel,
-  canManage: boolean,
-  actions: MembersActions,
-  onRevoke: (row: InvitationRowModel) => void
+  { actions, canManage, copy, onRevoke }: InvitationRowHandlers
 ) {
-  const copyEmail = useCopyEmail(row.email)
-  const manage: readonly MenuAction[] = canManage
-    ? [
-        {
-          id: 'resend',
-          label: 'Resend invite',
-          onSelect: () => void actions.resendInvitation(row.id),
-        },
-        {
-          id: 'revoke',
-          label: 'Revoke invite',
-          destructive: true,
-          separatorBefore: true,
-          onSelect: () => onRevoke(row),
-        },
-      ]
-    : []
-  return [copyEmail, ...manage]
+  return (): readonly MenuAction[] => [
+    copyEmail(copy, row.email),
+    ...(canManage
+      ? [
+          {
+            id: 'resend',
+            label: 'Resend invite',
+            onSelect: () => void actions.resendInvitation(row.id),
+          },
+          {
+            id: 'revoke',
+            label: 'Revoke invite',
+            destructive: true,
+            separatorBefore: true,
+            onSelect: () => onRevoke(row),
+          },
+        ]
+      : []),
+  ]
 }
 
-export function InvitationRow({ row, canManage, actions, onRevoke }: InvitationRowProps) {
-  const menu = useInvitationMenu(row, canManage, actions, onRevoke)
-  return (
-    <RowFrame
-      name={row.name}
-      email={row.email}
-      image={row.image}
-      status='Invite pending'
-      menuLabel={`Actions for ${row.email}`}
-      actions={menu}
-      control={
-        row.isExternal || !canManage ? (
-          <StatusTag label={row.isExternal ? 'External' : ORGANIZATION_ROLE_LABELS[row.role]} />
-        ) : (
+export function invitationRow(
+  row: InvitationRowModel,
+  context: InvitationRowHandlers
+): MemberTableRow {
+  const { actions, canManage } = context
+  const role = row.isExternal ? 'External' : ORGANIZATION_ROLE_LABELS[row.role]
+  return toRow({
+    id: row.key,
+    name: row.name,
+    email: row.email,
+    image: row.image,
+    role,
+    note: 'Invited',
+    roleCell:
+      row.isExternal || !canManage ? undefined : (
+        <RoleCell>
           <Menu
             label={`Role for ${row.email}`}
+            triggerSize='default'
             options={ORGANIZATION_ROLE_OPTIONS}
             value={row.role}
             disabled={actions.invitationPending}
@@ -172,91 +214,84 @@ export function InvitationRow({ row, canManage, actions, onRevoke }: InvitationR
               void actions.changeInvitationRole(row.id, toOrganizationRole(next))
             }
           />
-        )
-      }
-    />
-  )
+        </RoleCell>
+      ),
+    menuLabel: `Actions for ${row.email}`,
+    actions: invitationMenu(row, context),
+  })
 }
 
-interface WorkspaceMemberRowProps {
-  row: WorkspaceMemberRowModel
+interface WorkspaceMemberRowHandlers extends RowContext {
   workspaceId: string
-  actions: MembersActions
   onRemove: (row: WorkspaceMemberRowModel) => void
 }
 
-export function WorkspaceMemberRow({
-  row,
-  workspaceId,
-  actions,
-  onRemove,
-}: WorkspaceMemberRowProps) {
-  const copyEmail = useCopyEmail(row.email)
-  const select = (
-    <Menu
-      label={`Workspace access for ${row.name}`}
-      options={WORKSPACE_ROLES}
-      value={row.permission}
-      disabled={!row.canEditPermission || actions.permissionPending}
-      disabledReason={row.lockReason ?? undefined}
-      onValueChange={(next) =>
-        void actions.changePermission(row.userId, workspaceId, toPermission(next))
-      }
-    />
-  )
-  return (
-    <RowFrame
-      name={row.name}
-      email={row.email}
-      image={row.image}
-      status={row.status}
-      menuLabel={`Actions for ${row.name}`}
-      control={select}
-      actions={[
-        copyEmail,
-        ...(row.canRemoveFromWorkspace
-          ? [
-              {
-                id: 'remove',
-                label: 'Remove from workspace',
-                destructive: true,
-                separatorBefore: true,
-                onSelect: () => onRemove(row),
-              },
-            ]
-          : []),
-      ]}
-    />
-  )
+export function workspaceMemberRow(
+  row: WorkspaceMemberRowModel,
+  context: WorkspaceMemberRowHandlers
+): MemberTableRow {
+  const { actions, copy, workspaceId } = context
+  return toRow({
+    id: row.key,
+    name: row.name,
+    email: row.email,
+    image: row.image,
+    role: WORKSPACE_ROLE_LABELS[row.permission],
+    note: row.deactivated ? 'Deactivated' : undefined,
+    roleCell: (
+      <RoleCell>
+        <Menu
+          label={`Workspace access for ${row.name}`}
+          triggerSize='default'
+          options={WORKSPACE_ROLES}
+          value={row.permission}
+          disabled={!row.canEditPermission || actions.permissionPending}
+          disabledReason={row.lockReason ?? undefined}
+          onValueChange={(next) =>
+            void actions.changePermission(row.userId, workspaceId, toPermission(next))
+          }
+        />
+      </RoleCell>
+    ),
+    menuLabel: `Actions for ${row.name}`,
+    actions: () => [
+      copyEmail(copy, row.email),
+      ...(row.canRemoveFromWorkspace
+        ? [
+            {
+              id: 'remove',
+              label: 'Remove from workspace',
+              destructive: true,
+              separatorBefore: true,
+              onSelect: () => context.onRemove(row),
+            },
+          ]
+        : []),
+    ],
+  })
 }
 
-interface WorkspaceInvitationRowProps {
-  row: WorkspaceInvitationRowModel
+interface WorkspaceInvitationRowHandlers extends InvitationRowHandlers {
   workspaceId: string
-  canManage: boolean
-  actions: MembersActions
-  onRevoke: (row: InvitationRowModel) => void
 }
 
-export function WorkspaceInvitationRow({
-  row,
-  workspaceId,
-  canManage,
-  actions,
-  onRevoke,
-}: WorkspaceInvitationRowProps) {
-  const menu = useInvitationMenu(row, canManage, actions, onRevoke)
-  return (
-    <RowFrame
-      name={row.name}
-      email={row.email}
-      image={row.image}
-      status='Invite pending'
-      menuLabel={`Actions for ${row.email}`}
-      actions={menu}
-      control={
+export function workspaceInvitationRow(
+  row: WorkspaceInvitationRowModel,
+  context: WorkspaceInvitationRowHandlers
+): MemberTableRow {
+  const { actions, canManage, workspaceId } = context
+  return toRow({
+    id: row.key,
+    name: row.name,
+    email: row.email,
+    image: row.image,
+    role: WORKSPACE_ROLE_LABELS[row.permission],
+    note: 'Invited',
+    roleCell: (
+      <RoleCell>
         <Menu
           label={`Workspace access for ${row.email}`}
+          triggerSize='default'
           options={WORKSPACE_ROLES}
           value={row.permission}
           disabled={!canManage || actions.invitationPending}
@@ -264,7 +299,9 @@ export function WorkspaceInvitationRow({
             void actions.changeInvitationPermission(row.id, workspaceId, toPermission(next))
           }
         />
-      }
-    />
-  )
+      </RoleCell>
+    ),
+    menuLabel: `Actions for ${row.email}`,
+    actions: invitationMenu(row, context),
+  })
 }

@@ -7,7 +7,7 @@ import { CopyButton } from '@sim/emcn/button/copy-button'
 import { useFeedbackExpiry } from '@sim/emcn/feedback/use-feedback-expiry'
 import { Menu } from '@sim/emcn/menu'
 import { Select } from '@sim/emcn/select'
-import { FailureNotice, InlineNotice } from '@sim/emcn/status'
+import { FailureNotice } from '@sim/emcn/status'
 import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
@@ -190,12 +190,11 @@ export function ServerDetail({
               </Button>
             </SettingsRow>
             {addToWorkspace.isError && (
-              <FieldStack>
-                <InlineNotice
-                  intent='danger'
-                  message={getErrorMessage(addToWorkspace.error, 'Failed to add server')}
-                />
-              </FieldStack>
+              <FailureNotice
+                message={getErrorMessage(addToWorkspace.error, 'Failed to add server')}
+                retrying={addToWorkspace.isPending}
+                onRetry={addServerToWorkspace}
+              />
             )}
           </>
         ) : (

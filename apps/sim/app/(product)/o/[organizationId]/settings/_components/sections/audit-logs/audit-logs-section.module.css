@@ -1,7 +1,7 @@
 .rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   min-inline-size: 0;
   margin: 0;
   padding: 0;

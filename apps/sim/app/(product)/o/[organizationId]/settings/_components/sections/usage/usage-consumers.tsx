@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react'
 import { Avatar } from '@sim/emcn/avatar'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { Menu } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { FailureNotice } from '@sim/emcn/status'
@@ -84,13 +83,12 @@ export function UsageConsumers({
   const { data: breakdown, loading, failed, dimmed, retry: onRetry } = list
   if (failed) return <FailureNotice message={`Couldn’t load ${title}.`} onRetry={onRetry} />
   if (loading || !breakdown) return null
-  if (breakdown.rows.length === 0)
-    return <EmptyState title={title} description={EMPTY_COPY[dimension]} action={control} />
   return (
     <div className={styles.dimmable} data-dimmed={dimmed || undefined}>
       <DataTable
         title={title}
         control={control}
+        empty={EMPTY_COPY[dimension]}
         columns={COLUMNS}
         rows={[
           ...breakdown.rows.map((row) => ({

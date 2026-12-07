@@ -1,138 +1,57 @@
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-8);
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: end;
-  gap: var(--ui-action-gap);
-}
+/* Registry tokens (packages/emcn/src/styles/system.css). */
+
+/* One Insights section: its heading, then its figures, charts and tables. */
 .block {
   display: grid;
-  gap: var(--ui-section-gap);
+  gap: var(--gap-section);
   min-inline-size: 0;
 }
+
+/* A view whose last read is being replaced keeps its place, faded, until the next one lands. */
+.block[data-dimmed],
+.dimmable[data-dimmed] {
+  opacity: var(--opacity-disabled);
+}
+
+/* A section's heading with its action at the end, as a table's title holds its control. */
 .heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
-.quiet {
-  color: var(--ui-secondary);
-}
-.captioned {
-  display: grid;
-  gap: var(--ui-stack-gap);
-  min-inline-size: 0;
-}
+
+/* The credit count, its unit and how it moved, on one baseline. */
 .figure {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
-.dimmable[data-dimmed],
-.block[data-dimmed] {
-  opacity: var(--opacity-disabled);
+
+.muted {
+  color: var(--color-text-muted);
 }
+
+/* Charts side by side where two fit at a widget's width, else one above the other. */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(var(--chart-donut-block), 100%), 1fr));
-  gap: var(--spacing-24);
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--size-widget), 100%), 1fr));
+  gap: var(--gap-block);
 }
-.heatmap {
+
+.captioned {
   display: grid;
-  gap: var(--spacing-8);
-  min-inline-size: calc(var(--spacing-128) * 5);
-  padding: var(--spacing-4);
-}
-.heatMonths,
-.heatGrid {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: var(--spacing-stroke-focus);
-}
-.heatMonths {
-  margin-inline-start: var(--spacing-32);
-  color: var(--ui-secondary);
-  white-space: nowrap;
-}
-.heatGrid {
-  grid-template-rows: repeat(7, auto);
-}
-.heatBody {
-  display: grid;
-  grid-template-columns: var(--spacing-24) minmax(0, 1fr);
-  gap: var(--spacing-8);
-}
-.heatWeekdays {
-  display: grid;
-  grid-template-rows: repeat(7, minmax(0, 1fr));
-  gap: var(--spacing-stroke-focus);
-  align-items: center;
-  color: var(--ui-secondary);
-}
-.heatGrid > span {
-  display: block;
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
-.heatDay,
-.heatSwatch {
-  display: block;
-  border-radius: var(--radius-4);
-  background: var(--ui-hover);
-}
-.heatDay {
-  inline-size: 100%;
-  aspect-ratio: 1;
-  outline-offset: var(--spacing-stroke-focus);
-}
-.heatDay:hover {
-  outline: var(--spacing-stroke-default) solid var(--ui-secondary);
-}
-.heatDay:focus-visible,
-.heatDay[aria-pressed="true"] {
-  outline: var(--spacing-stroke-focus) solid var(--ui-strong);
-}
-.heatSwatch {
-  inline-size: var(--spacing-12);
-  block-size: var(--spacing-12);
-}
-.heatDay[data-level="1"],
-.heatSwatch[data-level="1"] {
-  background: var(--ui-plot-violet-4);
-}
-.heatDay[data-level="2"],
-.heatSwatch[data-level="2"] {
-  background: var(--ui-plot-violet-3);
-}
-.heatDay[data-level="3"],
-.heatSwatch[data-level="3"] {
-  background: var(--ui-plot-violet-2);
-}
-.heatDay[data-level="4"],
-.heatSwatch[data-level="4"] {
-  background: var(--ui-plot-violet-1);
-}
-.heatFooter {
+
+/* A tab's sections, spaced as the settings body spaces a page's. */
+.panel {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-8);
-  color: var(--ui-secondary);
-}
-.heatLegend {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-4);
+  flex-direction: column;
+  gap: var(--gap-block);
+  min-inline-size: 0;
 }
 
 .periodMenu {

@@ -2,7 +2,7 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-section);
+  gap: var(--gap-block);
   inline-size: 100%;
   max-inline-size: var(--size-reading);
   min-inline-size: 0;

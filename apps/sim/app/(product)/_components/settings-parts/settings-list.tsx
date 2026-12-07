@@ -30,7 +30,7 @@ export function SettingsList({ title, empty, children }: SettingsListProps) {
   if (!empty) return <SettingsSection title={title}>{children}</SettingsSection>
   return (
     <section className={styles.listSection} aria-label={title} data-setting-label={title}>
-      <h2 data-type='T042'>{title}</h2>
+      <h2 data-type='T043'>{title}</h2>
       <PageOverflow>
         <EmptyState title={empty.title} description={empty.description} action={empty.action} />
       </PageOverflow>

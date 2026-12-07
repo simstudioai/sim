@@ -93,7 +93,7 @@ export default function DesktopSection({ organization }: SettingsSectionProps) {
       <SettingsSection title='General'>
         {shellVersion && (
           <SettingsRow label='Version' description='The desktop app version on this computer'>
-            <span data-type='T067'>
+            <span data-type='T043'>
               {updateState.status === 'ready' && updateState.version
                 ? `${shellVersion} → ${updateState.version} on restart`
                 : shellVersion}

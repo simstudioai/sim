@@ -62,8 +62,6 @@ export function toCreditChart(overview: OrganizationUsageOverview | undefined, f
     deltaLabel: delta === null ? null : formatUsageDelta(delta),
     deltaRose: delta !== null && delta > 0,
     limit,
-    overLimit: limit !== null && used > limit,
-    limitPercent: limit ? Math.round((used / limit) * 100) : 0,
     series: USAGE_SOURCE_CATEGORIES.map((category) => category.label),
     seriesTotals: Object.fromEntries(
       USAGE_SOURCE_CATEGORIES.map((category) => [

@@ -49,7 +49,7 @@
 
 .detailTitle {
   display: grid;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }

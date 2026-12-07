@@ -127,12 +127,12 @@ export function BillingView({
               label={billing.periodEndLabel}
               description='When your current billing period ends'
             >
-              <span data-type='T067'>{billing.periodEnd}</span>
+              <span data-type='T043'>{billing.periodEnd}</span>
             </SettingsRow>
           )}
           {billing.weeklyRefresh && (
             <SettingsRow label='Weekly refresh' description='Credits your plan adds back each week'>
-              <span data-type='T067'>{billing.weeklyRefresh}</span>
+              <span data-type='T043'>{billing.weeklyRefresh}</span>
             </SettingsRow>
           )}
           <SettingsRow

@@ -36,10 +36,10 @@ export function DeleteAccount({ email, onClose }: DeleteAccountProps) {
     >
       {blocked ? (
         <div className={styles.copy}>
-          <p data-type='T067'>Your account can’t be deleted yet:</p>
+          <p data-type='T043'>Your account can’t be deleted yet:</p>
           <ul className={styles.blockers}>
             {deletion.blockers.map((blocker) => (
-              <li key={blocker.code} data-type='T067'>
+              <li key={blocker.code} data-type='T043'>
                 {blocker.message}
               </li>
             ))}
@@ -48,19 +48,19 @@ export function DeleteAccount({ email, onClose }: DeleteAccountProps) {
       ) : (
         <>
           <div className={styles.copy}>
-            <p data-type='T067'>
+            <p data-type='T043'>
               This permanently deletes {email} along with its workflows, chats, files, knowledge
               bases and credentials. This cannot be undone.
             </p>
             {deletion.deletedCount > 0 && (
-              <p data-type='T067'>
+              <p data-type='T043'>
                 {deletion.deletedCount === 1 ? 'The workspace ' : 'The workspaces '}
                 {deletion.deletedNames} and everything in{' '}
                 {deletion.deletedCount === 1 ? 'it' : 'them'} will be deleted.
               </p>
             )}
             {deletion.transferredCount > 0 && (
-              <p data-type='T067'>
+              <p data-type='T043'>
                 Billing for {deletion.transferredNames} moves to another admin. Nothing in{' '}
                 {deletion.transferredCount === 1 ? 'it' : 'them'} changes.
               </p>
