@@ -4,7 +4,9 @@
  * lands. Every entry point must report the floor for the media it generates, whatever its endpoint
  * id says: a floor above the exact charge is never refunded, so settlement records nothing. The
  * test settles the reported cost directly under each surface's ledger source and markup; the
- * initial charge and settlement scheduling are the callers' and are not exercised here. Only
+ * initial charge and settlement scheduling are the callers' and are not exercised here. A Mothership
+ * generation whose result fetch fails after fal completes it is still billed, and a Mothership audio
+ * model outside the hosted allowlist is refused before anything is submitted. Only
  * fal's HTTP API, the DNS-pinned fetch it reaches through, and file storage are stubbed.
  */
 import { db } from '@sim/db'
@@ -61,9 +63,15 @@ class FakeFal {
   readonly submittedEndpoints: string[] = []
   private readonly endpointByRequest = new Map<string, string>()
   private result: Record<string, unknown> = {}
+  private resultStatus = 200
 
   completeWith(result: Record<string, unknown>) {
     this.result = result
+  }
+
+  /** Completes every request, then fails to serve its result with `status`. */
+  failResultWith(status: number) {
+    this.resultStatus = status
   }
 
   handle = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -89,6 +97,9 @@ class FakeFal {
     if (!this.endpointByRequest.has(requestId)) return new Response(null, { status: 404 })
     if (action === 'status') return Response.json({ status: 'COMPLETED' })
     if (action === 'cancel' || init?.method === 'PUT') return new Response(null, { status: 200 })
+    if (this.resultStatus !== 200) {
+      return new Response('upstream unavailable', { status: this.resultStatus })
+    }
     return Response.json(this.result)
   }
 
@@ -359,4 +370,81 @@ describe('hosted fal fallback floor', () => {
       )
     }
   )
+})
+
+describe('a Mothership generation fal completes but whose result cannot be read', () => {
+  const mothershipGenerators: Array<{
+    name: string
+    floor: number
+    endpoint: string
+    generate: (onCost: (cost: FalAICostMetadata) => Promise<void>) => Promise<unknown>
+  }> = [
+    {
+      name: 'video',
+      floor: FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS,
+      endpoint: 'fal-ai/veo3.1/fast',
+      generate: (onCost) => generateFalVideo({ prompt: 'a lighthouse at dusk', onCost }),
+    },
+    {
+      name: 'speech',
+      floor: FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS,
+      endpoint: 'fal-ai/gemini-3.1-flash-tts',
+      generate: (onCost) => generateFalAudio({ prompt: 'the lighthouse is open', onCost }),
+    },
+  ]
+
+  it.each(mothershipGenerators)(
+    '$name is billed once at its floor and settles the shortfall',
+    async ({ floor, endpoint, generate }) => {
+      fal.failResultWith(503)
+      const billed: FalAICostMetadata[] = []
+
+      await expect(
+        generate(async (cost) => {
+          billed.push(cost)
+        })
+      ).rejects.toThrow('Fal.ai result unavailable (HTTP 503)')
+
+      expect(fal.submittedEndpoints).toEqual([endpoint])
+      expect(billed).toEqual([
+        expect.objectContaining({
+          endpointId: endpoint,
+          source: 'fallback_floor',
+          costDollars: floor,
+        }),
+      ])
+      const { outcome, ledgerCosts } = await settle(
+        billed[0],
+        floor + EXACT_CHARGE_ABOVE_FLOOR_DOLLARS,
+        MOTHERSHIP
+      )
+      expect(outcome).toBe('charged')
+      expect(ledgerCosts).toHaveLength(1)
+      expect(ledgerCosts[0]).toBeCloseTo(EXACT_CHARGE_ABOVE_FLOOR_DOLLARS, 6)
+    }
+  )
+})
+
+describe('a Mothership audio model outside the hosted allowlist', () => {
+  it.each([
+    ['a video model asked for speech', { type: 'speech', model: 'fal-ai/veo3.1/fast' }],
+    [
+      'a speech model asked for sound effects',
+      { type: 'sfx', model: 'fal-ai/gemini-3.1-flash-tts' },
+    ],
+    ['an unknown music model', { type: 'music', model: 'fal-ai/stable-audio' }],
+    [
+      'a video model asked to clone a voice',
+      { model: 'fal-ai/veo3.1/fast', voiceSampleDataUri: dataUri('audio/wav') },
+    ],
+  ] as const)('refuses %s without submitting or billing it', async (_label, request) => {
+    const onCost = vi.fn(async () => {})
+
+    await expect(
+      generateFalAudio({ prompt: 'the lighthouse is open', onCost, ...request })
+    ).rejects.toThrow(`Model "${request.model}" is not available`)
+
+    expect(fal.submittedEndpoints).toEqual([])
+    expect(onCost).not.toHaveBeenCalled()
+  })
 })

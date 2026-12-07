@@ -13,7 +13,12 @@ import { downloadFalMedia, type FalCostRecorder, runFalQueue } from '@/lib/media
 import { generateFalAudio } from '@/lib/media/falai-audio'
 import { generateFalVideo } from '@/lib/media/falai-video'
 
-const FAL_KEY_USE = { tool: 'generate_video', envVarName: 'FALAI_API_KEY' } as const
+const FAL_KEY_USE = {
+  tool: 'generate_video',
+  envVarName: 'FALAI_API_KEY',
+  mediaKind: 'video',
+  onCost: async () => {},
+} as const
 const HOSTED_KEY = { envVarName: FAL_KEY_USE.envVarName }
 const CANCEL_URL = 'https://queue.fal.run/fal-ai/model/requests/req-1/cancel'
 const STATUS_URL = 'https://queue.fal.run/fal-ai/model/requests/req-1/status'
@@ -295,7 +300,7 @@ const downloadAudio = async () =>
   new Response('audio', { headers: { 'content-type': 'audio/mpeg' } })
 
 const startAudio = (onCost: FalCostRecorder, signal?: AbortSignal) =>
-  generateFalAudio({ prompt: 'p', model: 'fal-ai/model', signal, onCost })
+  generateFalAudio({ prompt: 'p', signal, onCost })
 
 const generators = [
   ['audio', startAudio],
