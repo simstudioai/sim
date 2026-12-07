@@ -223,3 +223,19 @@ tests:
       - matchRegex:
           path: spec.containers[0].command[2]
           pattern: "--max-time 330 "
+
+  - it: checks the Mothership when the chart runs it
+    template: tests/test-self-check.yaml
+    set:
+      <<: *defaults
+      copilot.enabled: true
+      copilot.server.image.tag: main-test
+      copilot.postgresql.auth.password: xxxxxxxx
+      copilot.server.env.LICENSE_KEY: x
+      copilot.server.env.COPILOT_INBOUND_API_KEY: x
+    asserts:
+      - contains:
+          path: spec.containers[0].env
+          content:
+            name: SELF_CHECK_URL
+            value: http://t-sim-app:3000/api/cron/self-check?sandbox=0&realtime=1&mothership=1

@@ -498,9 +498,8 @@ spec:
 
 {{- /*
   Copilot + copilot-postgresql intentionally do NOT ship dedicated NetworkPolicies.
-  Copilot requires REDIS_URL (external Redis on a non-443 port), and the chart
-  cannot know the user's Redis host/port at render time — a default egress rule
-  would silently block Redis on most installs. Users running networkPolicy.enabled=true
+  Copilot may use an external Redis and PostgreSQL on non-443 ports the chart
+  cannot know at render time, so a default egress rule would silently block them. Users running networkPolicy.enabled=true
   with copilot enabled should add their own NPs (or extend networkPolicy.egress
   with the appropriate egress rules).
 */}}
@@ -531,6 +530,16 @@ spec:
     ports:
     - protocol: TCP
       port: 6379
+  # Allow ingress from the Mothership, which shares the bundled Redis by default
+  {{- if .Values.copilot.enabled }}
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "sim.copilot.selectorLabels" . | nindent 10 }}
+    ports:
+    - protocol: TCP
+      port: 6379
+  {{- end }}
   # Allow ingress from realtime (Socket.IO Redis adapter)
   {{- if .Values.realtime.enabled }}
   - from:

@@ -42,6 +42,7 @@ spec:
           checksum can close; ESO's own reconciliation handles picking up rotated values.
         */}}
         checksum/secret: {{ printf "%s%s" (include (print $.Template.BasePath "/secrets-copilot.yaml") .) (include (print $.Template.BasePath "/external-secret-copilot.yaml") .) | sha256sum }}
+        checksum/defaults: {{ include (print $.Template.BasePath "/configmap-copilot.yaml") . | sha256sum }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -80,6 +81,8 @@ spec:
               containerPort: {{ .Values.copilot.server.service.targetPort }}
               protocol: TCP
           envFrom:
+            - configMapRef:
+                name: {{ include "sim.fullname" . }}-copilot-defaults
             - secretRef:
                 name: {{ include "sim.copilot.envSecretName" . }}
             - secretRef:

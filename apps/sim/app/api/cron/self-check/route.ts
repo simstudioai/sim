@@ -23,6 +23,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   const report: SelfCheckResponse = await runSelfCheck({
     sandbox: parsed.data.query.sandbox === '1',
     realtime: parsed.data.query.realtime === '1',
+    mothership: parsed.data.query.mothership === '1',
   })
   return NextResponse.json(report, { status: report.ok ? 200 : 503 })
 })

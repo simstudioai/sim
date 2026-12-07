@@ -61,7 +61,7 @@ describe('collectImages sandbox references', () => {
                     { name: 'SANDBOX_K8S_IMAGE_REGISTRY', value: 'ghcr.io' },
                     {
                       name: 'SANDBOX_K8S_MOTHERSHIP_IMAGE',
-                      value: 'ghcr.io/simstudioai/copilot-sandbox-shell:main-REPLACE',
+                      value: 'docker.io/simstudioai/copilot:sandbox-shell-main-REPLACE',
                     },
                     { name: 'SANDBOX_K8S_DOC_IMAGE', valueFrom: { secretKeyRef: {} } },
                   ],
@@ -74,7 +74,7 @@ describe('collectImages sandbox references', () => {
     ])
 
     expect(images).toEqual([
-      'ghcr.io/simstudioai/copilot-sandbox-shell:main-REPLACE',
+      'docker.io/simstudioai/copilot:sandbox-shell-main-REPLACE',
       'ghcr.io/simstudioai/simstudio:v1',
     ])
   })
@@ -115,7 +115,7 @@ describe('sandboxImageEntries', () => {
     expect(
       sandboxImageEntries([
         'ghcr.io/simstudioai/sandbox-function:d605a15fb5b0a189',
-        'docker.io/simstudioai/copilot-sandbox-shell:main-REPLACE',
+        'docker.io/simstudioai/copilot:sandbox-shell-main-REPLACE',
       ])
     ).toEqual([
       {
@@ -123,8 +123,8 @@ describe('sandboxImageEntries', () => {
         mirror: 'simstudioai/sandbox-function:d605a15fb5b0a189',
       },
       {
-        source: 'docker.io/simstudioai/copilot-sandbox-shell:main-REPLACE',
-        mirror: 'simstudioai/copilot-sandbox-shell:main-REPLACE',
+        source: 'docker.io/simstudioai/copilot:sandbox-shell-main-REPLACE',
+        mirror: 'simstudioai/copilot:sandbox-shell-main-REPLACE',
       },
     ])
   })
