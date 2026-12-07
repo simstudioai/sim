@@ -3,12 +3,15 @@
  * receives at `/` for each deployment shape, and how the shared homepage cache behaves. Each
  * test starts its own website, so its origin is a fresh cache key.
  */
-import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
+import { createServer, get, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { brotliDecompressSync, gunzipSync } from 'node:zlib'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { SIM_SITE_URL } from '@sim/utils/site'
+import { NodeNextRequest, NodeNextResponse } from 'next/dist/server/base-http/node'
+import { sendResponse } from 'next/dist/server/send-response'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { GET } from '@/app/route'
@@ -76,7 +79,7 @@ function website(request: { url?: string }, response: ServerResponse) {
   } else page(response)
 }
 
-const visit = (method = 'GET', accept?: string) =>
+const visit = (method = 'GET', accept?: string, acceptEncoding?: string) =>
   GET(
     new NextRequest('https://www.sim.test/', {
       method,
@@ -84,10 +87,45 @@ const visit = (method = 'GET', accept?: string) =>
         cookie: 'better-auth.session_token=secret',
         authorization: 'Bearer secret',
         ...(accept ? { accept } : {}),
+        ...(acceptEncoding ? { 'accept-encoding': acceptEncoding } : {}),
       },
     }),
     {}
   )
+
+/**
+ * Sends a route's response through Next's own `sendResponse`, as `next start` does, and reads
+ * the raw bytes and headers a client receives.
+ */
+async function overHttp(
+  response: Response
+): Promise<{ headers: IncomingHttpHeaders; bytes: Buffer }> {
+  const server = createServer((request, outgoing) => {
+    void sendResponse(new NodeNextRequest(request), new NodeNextResponse(outgoing), response)
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  closers.push(
+    () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections()
+        server.close(() => resolve())
+      })
+  )
+  const { port } = server.address() as AddressInfo
+  return new Promise((resolve, reject) => {
+    get(`http://127.0.0.1:${port}/`, (incoming) => {
+      const chunks: Buffer[] = []
+      incoming.on('data', (chunk: Buffer) => chunks.push(chunk))
+      incoming.on('end', () => resolve({ headers: incoming.headers, bytes: Buffer.concat(chunks) }))
+      incoming.on('error', reject)
+    }).on('error', reject)
+  })
+}
+
+const DECODERS: Record<string, (bytes: Buffer) => Buffer> = {
+  br: brotliDecompressSync,
+  gzip: gunzipSync,
+}
 
 beforeAll(() => {
   // The unit setup stubs `fetch`; these tests use the real one against loopback servers.
@@ -119,7 +157,7 @@ describe('GET /', () => {
     expect(await response.text()).toBe(PAGE)
     expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
     expect(response.headers.get('cache-control')).toBe('private, no-store')
-    expect(response.headers.get('vary')).toBe('Accept, Cookie')
+    expect(response.headers.get('vary')).toBe('Accept, Accept-Encoding, Cookie')
     expect(response.headers.get('x-frame-options')).toBe('DENY')
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
     expect(response.headers.get('content-security-policy')).toBe(POLICY)
@@ -127,6 +165,39 @@ describe('GET /', () => {
     expect(website.requests).toHaveLength(1)
     expect(website.requests[0].headers.cookie).toBeUndefined()
     expect(website.requests[0].headers.authorization).toBeUndefined()
+  })
+
+  it.each([
+    ['gzip, deflate, br, zstd', 'br'],
+    ['gzip', 'gzip'],
+    ['br;q=0, gzip', 'gzip'],
+    ['br;q=0.5, gzip', 'gzip'],
+    ['gzip;q=0, br;q=0', undefined],
+    ['*;q=0', undefined],
+    [undefined, undefined],
+  ])(
+    'sends the page in the coding the visitor accepts, through Next: %s',
+    async (acceptEncoding, coding) => {
+      await hostedWebsite((response) => page(response))
+
+      const { headers, bytes } = await overHttp(await visit('GET', undefined, acceptEncoding))
+
+      expect(headers['content-encoding']).toBe(coding)
+      expect(headers['x-sim-encoded-body']).toBeUndefined()
+      expect(headers['content-security-policy']).toBe(POLICY)
+      const body = coding ? DECODERS[coding](bytes) : bytes
+      expect(body.toString('utf8')).toBe(PAGE)
+    }
+  )
+
+  it('sends the Markdown copy compressed, through Next', async () => {
+    await hostedWebsite((response, request) => website(request, response))
+
+    const { headers, bytes } = await overHttp(await visit('GET', 'text/markdown', 'gzip'))
+
+    expect(headers['content-encoding']).toBe('gzip')
+    expect(headers['content-type']).toBe('text/markdown; charset=utf-8')
+    expect(gunzipSync(bytes).toString('utf8')).toBe(MARKDOWN)
   })
 
   it('answers HEAD from the website page without a HEAD upstream', async () => {
@@ -273,7 +344,7 @@ describe('GET /', () => {
       expect(response.status).toBe(200)
       expect(await response.text()).toBe(MARKDOWN)
       expect(response.headers.get('content-type')).toBe('text/markdown; charset=utf-8')
-      expect(response.headers.get('vary')).toBe('Accept, Cookie')
+      expect(response.headers.get('vary')).toBe('Accept, Accept-Encoding, Cookie')
       expect(response.headers.get('x-content-type-options')).toBe('nosniff')
       expect(response.headers.get('link')).toBe(`<${SIM_SITE_URL}/>; rel="canonical"`)
       expect(upstream.requests.map((request) => request.url)).toEqual(['/index.md'])
@@ -347,7 +418,7 @@ describe('GET /', () => {
     expect(await response.text()).toBe(PAGE)
     expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
     expect(response.headers.get('content-security-policy')).toBe(POLICY)
-    expect(response.headers.get('vary')).toBe('Accept, Cookie')
+    expect(response.headers.get('vary')).toBe('Accept, Accept-Encoding, Cookie')
   })
 
   it('offers sign-in when neither the Markdown copy nor the HTML page can be fetched', async () => {
@@ -356,7 +427,7 @@ describe('GET /', () => {
     const response = await visit('GET', 'text/markdown')
 
     expect(response.status).toBe(503)
-    expect(response.headers.get('vary')).toBe('Accept, Cookie')
+    expect(response.headers.get('vary')).toBe('Accept, Accept-Encoding, Cookie')
   })
 
   it('sends visitors to sign-in while the website origin is unset or empty (landing disabled)', async () => {
