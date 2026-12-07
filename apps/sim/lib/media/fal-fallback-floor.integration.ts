@@ -1,8 +1,10 @@
 /**
- * A hosted fal generation billed while fal's receipt and price estimate are both unavailable,
+ * A hosted fal generation completed while fal's receipt and price estimate are both unavailable,
  * through each real entry point, then settled against a real usage ledger once the exact charge
- * lands. Every entry point must bill the floor for the media it generates, whatever its endpoint
- * id says: a floor above the exact charge is never refunded, so settlement records nothing. Only
+ * lands. Every entry point must report the floor for the media it generates, whatever its endpoint
+ * id says: a floor above the exact charge is never refunded, so settlement records nothing. The
+ * test settles the reported cost directly under each surface's ledger source and markup; the
+ * initial charge and settlement scheduling are the callers' and are not exercised here. Only
  * fal's HTTP API, the DNS-pinned fetch it reaches through, and file storage are stubbed.
  */
 import { db } from '@sim/db'
@@ -32,15 +34,19 @@ import { generateFalAudio } from '@/lib/media/falai-audio'
 import { generateFalVideo } from '@/lib/media/falai-video'
 import {
   FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS,
+  FALAI_HOSTED_KEY_MARKUP_MULTIPLIER,
   FALAI_IMAGE_FALLBACK_PROVIDER_COST_DOLLARS,
   FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS,
   type FalAICostMetadata,
 } from '@/lib/tools/falai-pricing'
-import { settleFalAICost } from '@/lib/tools/falai-settlement'
+import {
+  type FalAICostSettlementPayload,
+  MOTHERSHIP_FAL_AT_COST_MULTIPLIER,
+  settleFalAICost,
+} from '@/lib/tools/falai-settlement'
 
 const HOSTED_KEY_ENV_VAR = 'FALAI_API_KEY_1'
 const HOSTED_KEY = 'hosted-fixture-key'
-const MARKUP_MULTIPLIER = 1.5
 /** What fal later records for each request: a few cents above the correct floor. */
 const EXACT_CHARGE_ABOVE_FLOOR_DOLLARS = 0.03
 const userIds: string[] = []
@@ -137,7 +143,7 @@ async function createPayer(): Promise<{ userId: string; organizationId: string }
 }
 
 /** Settles a generation billed on its floor once fal records the exact charge. */
-async function settle(cost: FalAICostMetadata, exactChargeDollars: number) {
+async function settle(cost: FalAICostMetadata, exactChargeDollars: number, surface: Surface) {
   fal.receipts.set(cost.requestId, exactChargeDollars)
   const { userId, organizationId } = await createPayer()
   const outcome = await settleFalAICost({
@@ -145,9 +151,9 @@ async function settle(cost: FalAICostMetadata, exactChargeDollars: number) {
     endpointId: cost.endpointId,
     requestId: cost.requestId,
     billedProviderCostDollars: cost.costDollars,
-    markupMultiplier: MARKUP_MULTIPLIER,
+    markupMultiplier: surface.markupMultiplier,
     ledger: {
-      source: 'workflow',
+      source: surface.source,
       billingAttribution: {
         actorUserId: userId,
         workspaceId: null,
@@ -166,12 +172,27 @@ async function settle(cost: FalAICostMetadata, exactChargeDollars: number) {
   return { outcome, ledgerCosts: rows.map((row) => Number(row.cost)) }
 }
 
-/** Runs one hosted generation and returns the cost it billed at completion. */
+/** How a surface bills hosted fal: a workflow tool marks it up, Mothership bills it at cost. */
+interface Surface {
+  source: FalAICostSettlementPayload['ledger']['source']
+  markupMultiplier: number
+}
+const WORKFLOW_TOOL: Surface = {
+  source: 'workflow',
+  markupMultiplier: FALAI_HOSTED_KEY_MARKUP_MULTIPLIER,
+}
+const MOTHERSHIP: Surface = {
+  source: 'copilot',
+  markupMultiplier: MOTHERSHIP_FAL_AT_COST_MULTIPLIER,
+}
+
+/** Runs one hosted generation and returns the cost it reported at completion. */
 type Generation = () => Promise<FalAICostMetadata | undefined>
 
 const generations: Array<{
   name: string
   floor: number
+  surface: Surface
   endpoint: string
   result: Record<string, unknown>
   generate: Generation
@@ -180,6 +201,7 @@ const generations: Array<{
     // An image endpoint id with no image keyword: the case the endpoint name never identified.
     name: 'image operation',
     floor: FALAI_IMAGE_FALLBACK_PROVIDER_COST_DOLLARS,
+    surface: WORKFLOW_TOOL,
     endpoint: 'ideogram/v4.5',
     result: { images: [{ url: dataUri('image/png') }] },
     generate: async () => {
@@ -200,6 +222,7 @@ const generations: Array<{
   {
     name: 'video operation client',
     floor: FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS,
+    surface: WORKFLOW_TOOL,
     endpoint: 'alibaba/happy-horse/text-to-video',
     result: { video: { url: dataUri('video/mp4') } },
     generate: async () => {
@@ -219,6 +242,7 @@ const generations: Array<{
   {
     name: 'Mothership video generator',
     floor: FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS,
+    surface: MOTHERSHIP,
     endpoint: 'fal-ai/veo3.1/fast',
     result: { video: { url: dataUri('video/mp4') } },
     generate: async () => {
@@ -235,6 +259,7 @@ const generations: Array<{
   {
     name: 'Mothership speech generator',
     floor: FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS,
+    surface: MOTHERSHIP,
     endpoint: 'fal-ai/gemini-3.1-flash-tts',
     result: { audio: { url: dataUri('audio/mpeg') } },
     generate: async () => {
@@ -252,6 +277,7 @@ const generations: Array<{
   {
     name: 'Mothership voice clone',
     floor: FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS,
+    surface: MOTHERSHIP,
     endpoint: 'fal-ai/f5-tts',
     result: { audio_url: { url: dataUri('audio/mpeg') } },
     generate: async () => {
@@ -306,8 +332,8 @@ afterAll(async () => {
 
 describe('hosted fal fallback floor', () => {
   it.each(generations)(
-    '$name bills its own media floor and settles only the shortfall',
-    async ({ floor, endpoint, result, generate }) => {
+    '$name reports its own media floor and settles only the shortfall',
+    async ({ floor, surface, endpoint, result, generate }) => {
       fal.completeWith(result)
 
       const billed = await generate()
@@ -320,10 +346,17 @@ describe('hosted fal fallback floor', () => {
       })
 
       const exactCharge = floor + EXACT_CHARGE_ABOVE_FLOOR_DOLLARS
-      const { outcome, ledgerCosts } = await settle(billed as FalAICostMetadata, exactCharge)
+      const { outcome, ledgerCosts } = await settle(
+        billed as FalAICostMetadata,
+        exactCharge,
+        surface
+      )
       expect(outcome).toBe('charged')
       expect(ledgerCosts).toHaveLength(1)
-      expect(ledgerCosts[0]).toBeCloseTo(EXACT_CHARGE_ABOVE_FLOOR_DOLLARS * MARKUP_MULTIPLIER, 6)
+      expect(ledgerCosts[0]).toBeCloseTo(
+        EXACT_CHARGE_ABOVE_FLOOR_DOLLARS * surface.markupMultiplier,
+        6
+      )
     }
   )
 })
