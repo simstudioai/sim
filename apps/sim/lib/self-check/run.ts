@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import {
   checkDatabase,
   checkMigrations,
+  checkMothership,
   checkRealtime,
   checkRedis,
 } from '@/lib/self-check/infrastructure'
@@ -14,6 +15,7 @@ const logger = createLogger('SelfCheck')
 interface SelfCheckOptions {
   sandbox: boolean
   realtime: boolean
+  mothership: boolean
 }
 
 /** The sandbox run in progress: concurrent callers share it rather than stack sandbox starts. */
@@ -36,8 +38,8 @@ function sandboxChecks(): Promise<SelfCheckResult[]> {
 
 /**
  * Checks that this deployment works end to end: the database is reachable and migrated, Redis
- * answers, and, when asked, realtime is up and a sandbox runs user code confined. Every check
- * bounds itself; no caller's request signal governs a sandbox run others may be waiting on.
+ * answers, and, when asked, realtime and the Mothership are up and a sandbox runs user code
+ * confined. Every check bounds itself; no caller's request signal governs a sandbox run others may be waiting on.
  */
 export async function runSelfCheck(options: SelfCheckOptions): Promise<SelfCheckReport> {
   const groups = await Promise.all([
@@ -48,6 +50,11 @@ export async function runSelfCheck(options: SelfCheckOptions): Promise<SelfCheck
       ? checkRealtime().then((realtime) => [realtime])
       : Promise.resolve<SelfCheckResult[]>([
           { name: 'realtime', status: 'skip', durationMs: 0, detail: 'not requested' },
+        ]),
+    options.mothership
+      ? checkMothership().then((mothership) => [mothership])
+      : Promise.resolve<SelfCheckResult[]>([
+          { name: 'mothership', status: 'skip', durationMs: 0, detail: 'not requested' },
         ]),
     options.sandbox
       ? sandboxChecks()

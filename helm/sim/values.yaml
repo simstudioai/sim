@@ -1269,8 +1269,10 @@ sandbox:
     # its version names (apps/sim/lib/execution/remote-sandbox/kubernetes/
     # images.generated.json at the release tag), so leave them empty unless you
     # mirror or pin them. mothership (chat code tools) and doc (document
-    # generation) are private images with no default: set them to enable those
-    # kinds, along with imagePullSecret. global.imageRegistry applies to these as
+    # generation) are private and have no default. Set each tag from the Mothership
+    # release notes (sandbox-shell-main-<commit>, sandbox-doc-main-<commit>) to
+    # enable them, along with imagePullSecret: they are tags of the private
+    # simstudioai/copilot repository, so the same registry token pulls them. global.imageRegistry applies to these as
     # it does to the app images, to the defaults as well (mirror them under the
     # same paths, e.g. <registry>/simstudioai/sandbox-agent:<tag>). An image's own
     # registry and repository apply once it sets a tag or digest.
@@ -1288,11 +1290,13 @@ sandbox:
         tag: ""
         digest: ""
       mothership:
-        repository: simstudioai/copilot-sandbox-shell
+        registry: docker.io
+        repository: simstudioai/copilot
         tag: ""
         digest: ""
       doc:
-        repository: simstudioai/copilot-sandbox-doc
+        registry: docker.io
+        repository: simstudioai/copilot
         tag: ""
         digest: ""
 
@@ -2013,10 +2017,12 @@ copilot:
     # that are genuinely sensitive or user-provided; static operational config belongs in
     # envDefaults below instead.
     #
-    # Required: INTERNAL_API_SECRET (same value as app.env.INTERNAL_API_SECRET), LICENSE_KEY
-    # (the `lic-...` runtime license from Sim), COPILOT_INBOUND_API_KEY (the app reads it as
-    # COPILOT_API_KEY automatically), SIM_ENDPOINT (the Sim origin as reached from the
-    # copilot pod, no trailing slash) and REDIS_URL (Redis 7+, required even for one replica).
+    # Required: LICENSE_KEY (the `lic-...` runtime license from Sim) and
+    # COPILOT_INBOUND_API_KEY (the app reads it as COPILOT_API_KEY automatically).
+    # Defaulted when empty: INTERNAL_API_SECRET to app.env.INTERNAL_API_SECRET (map or store
+    # it yourself with External Secrets or a pre-created Secret), SIM_ENDPOINT to the app's
+    # in-cluster Service, and REDIS_URL to the bundled Redis. Without the bundled Redis,
+    # REDIS_URL (Redis 7+) is required, even for one replica.
     # Provider credentials are optional here: models routed to Bedrock sign with the pod's
     # AWS identity (IRSA / EKS Pod Identity). The worker refuses to start when a configured
     # model's host has no credential, and names the setting. Model routing (COPILOT_MODEL,
@@ -2296,9 +2302,9 @@ externalSecrets:
       LICENSE_KEY: ""
       # Path to COPILOT_INBOUND_API_KEY in external store (the app reads it as COPILOT_API_KEY)
       COPILOT_INBOUND_API_KEY: ""
-      # Path to SIM_ENDPOINT in external store
+      # Optional: defaults to the app's in-cluster Service
       SIM_ENDPOINT: ""
-      # Path to REDIS_URL in external store
+      # Optional while the chart runs the bundled Redis
       REDIS_URL: ""
       # Optional provider credentials (Bedrock needs none: it uses the pod's AWS identity)
       OPENAI_API_KEY: ""

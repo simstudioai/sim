@@ -69,9 +69,9 @@ const RENDER_ARGS = [
   // The Mothership's sandbox images have no default; a tag makes the chart render them, at the
   // registry it resolves them to, under the Mothership's placeholder tag.
   '--set',
-  'sandbox.kubernetes.images.mothership.tag=main-REPLACE',
+  'sandbox.kubernetes.images.mothership.tag=sandbox-shell-main-REPLACE',
   '--set',
-  'sandbox.kubernetes.images.doc.tag=main-REPLACE',
+  'sandbox.kubernetes.images.doc.tag=sandbox-doc-main-REPLACE',
 ] as const
 
 /**

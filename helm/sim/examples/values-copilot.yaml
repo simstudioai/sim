@@ -30,17 +30,15 @@
 #     --set postgresql.auth.password="$POSTGRES_PASSWORD" \
 #     --set copilot.server.image.tag="$COPILOT_IMAGE_TAG" \
 #     --set copilot.postgresql.auth.password="$COPILOT_POSTGRES_PASSWORD" \
-#     --set copilot.server.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
 #     --set copilot.server.env.LICENSE_KEY="$COPILOT_LICENSE_KEY" \
 #     --set copilot.server.env.COPILOT_INBOUND_API_KEY="$COPILOT_INBOUND_API_KEY" \
-#     --set copilot.server.env.SIM_ENDPOINT="https://sim.example.com" \
-#     --set copilot.server.env.REDIS_URL="redis://default:password@redis:6379" \
 #     --set copilot.server.env.OPENAI_API_KEY="$OPENAI_API_KEY" \
 #     --set copilot.server.env.ANTHROPIC_API_KEY_1="$ANTHROPIC_API_KEY"
 #
 # Generate COPILOT_INBOUND_API_KEY with `openssl rand -hex 32`; it must differ from
-# INTERNAL_API_SECRET, which is the same value on the app and copilot. SIM_ENDPOINT is
-# the Sim origin as the copilot pod reaches it, without a trailing slash. Provider keys
+# INTERNAL_API_SECRET. INTERNAL_API_SECRET, SIM_ENDPOINT and REDIS_URL default to the app's
+# secret, its in-cluster Service and the bundled Redis; set copilot.server.env.REDIS_URL
+# when Redis runs outside the chart. Provider keys
 # depend on the models you route: the defaults use OpenAI and Anthropic, and Claude on
 # Bedrock (COPILOT_ANTHROPIC_PROVIDER=bedrock in envDefaults) signs with the pod's AWS
 # identity instead of a key. The copilot pod also needs outbound HTTPS to
@@ -83,11 +81,8 @@ copilot:
     
     # Required secrets (set via values or provide your own secret)
     env:
-      INTERNAL_API_SECRET: ""                  # reuse Sim INTERNAL_API_SECRET
       LICENSE_KEY: ""                          # Runtime license (lic-...) from Sim
       COPILOT_INBOUND_API_KEY: ""              # openssl rand -hex 32; the app reads it as COPILOT_API_KEY
-      SIM_ENDPOINT: "https://sim.example.com"  # Sim origin as reached from the copilot pod
-      REDIS_URL: "redis://default:password@redis:6379"
       OPENAI_API_KEY: ""                       # For models on OpenAI (default chat model)
       ANTHROPIC_API_KEY_1: ""                  # For models on Anthropic (default title/Search models)
       # Optional configuration

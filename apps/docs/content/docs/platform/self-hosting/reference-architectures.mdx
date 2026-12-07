@@ -42,7 +42,7 @@ Each tab names the chart's example values file. Fetch it at your chart's `helm-c
 | S3 buckets | One per file purpose |
 | ElastiCache | Optional; the bundled Redis also works |
 
-**Identity.** Bind an IAM role to the ServiceAccount with IRSA. Grant it access to your buckets and to anything else you enable, such as Bedrock or SES. **Timeouts.** Raise the ALB idle timeout; see [Networking](/platform/self-hosting/networking#aws-alb-ingress). **Sandboxes.** EKS sandboxes run under Nitro Sandboxes; see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party). On Auto Mode they also need the `amazon-vpc-cni` ConfigMap that turns on NetworkPolicy enforcement ([Amazon EKS Auto Mode](/platform/self-hosting/sandboxes#amazon-eks-auto-mode)).
+**Identity.** Bind an IAM role to the ServiceAccount with IRSA. Grant it access to your buckets and to anything else you enable, such as Bedrock or SES. **Timeouts.** Raise the ALB idle timeout; see [Networking](/platform/self-hosting/networking#aws-alb-ingress). **Sandboxes.** EKS sandboxes run under Nitro Sandboxes, except in GovCloud (below); see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party). On Auto Mode they also need the `amazon-vpc-cni` ConfigMap that turns on NetworkPolicy enforcement ([Amazon EKS Auto Mode](/platform/self-hosting/sandboxes#amazon-eks-auto-mode)).
 
 #### AWS GovCloud (US)
 
@@ -58,7 +58,37 @@ The same chart runs in `us-gov-west-1` and `us-gov-east-1`. What changes:
 
 **Bedrock.** Give the IRSA role `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on the `us-gov` inference profiles and the models they route to. Claude models resolve to their `us-gov.` profiles. Enable model access in the linked commercial account first, then on the Bedrock **Model access** page in `us-gov-west-1`.
 
-**Chat.** Run the Mothership in the cluster with the chart's `copilot` values and route its models to Bedrock in the same Region. Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; see [Chat service](/platform/self-hosting/chat).
+**Sandboxes.** [Nitro Sandboxes are not available in GovCloud](https://docs.aws.amazon.com/eks/latest/userguide/eks-compute.html), so use self-managed gVisor. EKS Auto Mode does not allow custom AMIs: add a managed node group whose AMI has [gVisor installed](https://gvisor.dev/docs/user_guide/install/) and [registered with containerd](https://gvisor.dev/docs/user_guide/containerd/quick_start/) as `runsc`, label its nodes, and turn on [NetworkPolicy enforcement](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html) in the VPC CNI. Then set:
+
+```yaml
+sandbox:
+  kubernetes:
+    enabled: true
+    runtimeClass:
+      preset: gvisor
+      create: true
+      scheduling:
+        nodeSelector:
+          sim.ai/sandbox: "true"
+```
+
+**Chat.** Run the Mothership in the cluster with the chart's `copilot` values and route every model to Bedrock in the same Region. The pods use the chart's ServiceAccount, so the IRSA role above covers them and no provider key is needed:
+
+```yaml
+copilot:
+  enabled: true
+  server:
+    envDefaults:
+      AWS_REGION: us-gov-west-1
+      AWS_USE_FIPS_ENDPOINT: "true"
+      COPILOT_ANTHROPIC_PROVIDER: bedrock
+      COPILOT_MODEL: claude-opus-5-5
+      COPILOT_SUBAGENT_MODEL: claude-opus-5-5
+      COPILOT_TITLE_MODEL: claude-haiku-5-5
+      COPILOT_SEARCH_MODEL: claude-sonnet-5-5
+```
+
+Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; see [Chat service](/platform/self-hosting/chat).
 
   </Tab>
   <Tab value="Azure (AKS)">

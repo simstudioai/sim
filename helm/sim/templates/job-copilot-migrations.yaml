@@ -66,6 +66,8 @@ spec:
           imagePullPolicy: {{ $jobImage.pullPolicy }}
           args: ["--migrate"]
           envFrom:
+            - configMapRef:
+                name: {{ include "sim.fullname" . }}-copilot-defaults
             - secretRef:
                 name: {{ include "sim.copilot.envSecretName" . }}
             - secretRef:

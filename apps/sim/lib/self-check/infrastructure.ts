@@ -5,12 +5,13 @@ import { sql } from 'drizzle-orm'
 import { env } from '@/lib/core/config/env'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { getSocketServerUrl } from '@/lib/core/utils/urls'
+import { SIM_AGENT_API_URL } from '@/lib/mothership/constants'
 import { timed, untilAborted } from '@/lib/self-check/outcome'
 import type { SelfCheckResult } from '@/lib/self-check/types'
 
 const DATABASE_TIMEOUT_MS = 5_000
 const REDIS_TIMEOUT_MS = 5_000
-const REALTIME_TIMEOUT_MS = 5_000
+const HEALTH_TIMEOUT_MS = 5_000
 
 /** PostgreSQL's insufficient_privilege: the app's role may not read Drizzle's bookkeeping. */
 const PG_INSUFFICIENT_PRIVILEGE = '42501'
@@ -59,14 +60,28 @@ export function checkRedis(): Promise<SelfCheckResult> {
   })
 }
 
-export function checkRealtime(): Promise<SelfCheckResult> {
-  return timed('realtime', async () => {
-    const response = await fetch(`${getSocketServerUrl().replace(/\/+$/, '')}/health`, {
-      signal: AbortSignal.timeout(REALTIME_TIMEOUT_MS),
+/** Any answer but a 2xx fails; the body is discarded, since the report carries no remote content. */
+function checkHealth(
+  name: 'realtime' | 'mothership',
+  origin: string,
+  path: string
+): Promise<SelfCheckResult> {
+  return timed(name, async () => {
+    const response = await fetch(`${origin.replace(/\/+$/, '')}${path}`, {
+      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
     })
     await response.body?.cancel()
     return response.ok
       ? { status: 'pass', detail: 'health answered' }
       : { status: 'fail', detail: `health returned ${response.status}` }
   })
+}
+
+export function checkRealtime(): Promise<SelfCheckResult> {
+  return checkHealth('realtime', getSocketServerUrl(), '/health')
+}
+
+/** The Mothership listens only after its license validates and its migrations apply. */
+export function checkMothership(): Promise<SelfCheckResult> {
+  return checkHealth('mothership', SIM_AGENT_API_URL, '/healthz')
 }

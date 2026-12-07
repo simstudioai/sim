@@ -338,6 +338,12 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ---
 
+## Upgrading to 1.23.0
+
+* **The Mothership (`copilot`) needs fewer values.** When empty, `copilot.server.env.SIM_ENDPOINT` defaults to the app's in-cluster Service, `REDIS_URL` to the bundled Redis, and `INTERNAL_API_SECRET` to the app's. Values you set still win. The bundled Redis's NetworkPolicy now admits the copilot pods.
+* **Chat's code-tool and document images moved to the private `docker.io/simstudioai/copilot` repository**, so the registry token for the Mothership image pulls them too. If you set `sandbox.kubernetes.images.mothership` or `.doc`, use the `sandbox-shell-main-<commit>` and `sandbox-doc-main-<commit>` tags from the Mothership release notes, or set `registry: ghcr.io` and the old `repository` to keep your pin.
+* **`helm test` also checks the Mothership** when `copilot.enabled` is true. Upgrade the app image with the chart: an older app rejects the new check.
+
 ## Upgrading to 1.22.3
 
 Covers 1.22.0–1.22.3; 1.21.0 is the previous published chart.

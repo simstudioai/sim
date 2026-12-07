@@ -231,10 +231,10 @@ User code runs as root inside the sandbox, because dependency installs and Pi ne
 
 | Platform | `runtimeClass.preset` | RuntimeClass | What the cluster needs |
 |---|---|---|---|
-| Amazon EKS | `isolated-sandbox` | `isolated-sandbox` (Nitro Sandboxes, a Firecracker microVM per pod) | Kubernetes 1.36 or later. EKS Auto Mode provisions compatible nodes with no extra setup; managed node groups need a custom AMI with the Nitro Sandbox runtime and Nitro Enclaves enabled. Nodes must be a [supported instance type](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nitro-sandboxes.html#nitro-sandboxes-considerations); flex instances are not. |
+| Amazon EKS, except AWS GovCloud (US) and China | `isolated-sandbox` | `isolated-sandbox` (Nitro Sandboxes, a Firecracker microVM per pod) | Kubernetes 1.36 or later. EKS Auto Mode provisions compatible nodes with no extra setup; managed node groups need a custom AMI with the Nitro Sandbox runtime and Nitro Enclaves enabled. Nodes must be a [supported instance type](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/amazon-ec2-nitro-sandboxes.html#nitro-sandboxes-considerations); flex instances are not. |
 | Google GKE | `gvisor` | `gvisor` (GKE Sandbox) | On Standard, a node pool created with `--sandbox type=gvisor`. It cannot be the default node pool, and gVisor nodes use the Container-Optimized OS image. GKE Sandbox is enabled by default on Autopilot. |
 | Azure AKS | `kata` | `kata-vm-isolation` (Pod Sandboxing, a Kata VM per pod) | Kubernetes 1.27 or later and a node pool with `--workload-runtime KataVmIsolation --os-sku AzureLinux`, on a generation 2 VM size that supports nested virtualization. Arm64 node pools are not supported. |
-| Self-managed gVisor | `gvisor` with `runtimeClass.create: true` | `gvisor`, handler `runsc` | gVisor installed as a containerd runtime on the sandbox nodes. |
+| Self-managed gVisor, including EKS in AWS GovCloud (US) | `gvisor` with `runtimeClass.create: true` | `gvisor`, handler `runsc` | gVisor installed as a containerd runtime on the sandbox nodes. |
 | Self-managed Kata or other | `custom` with `runtimeClass.name` | the name your installation registers | Set `runtimeClass.create: true` and `handler` only if the installation did not create the RuntimeClass. |
 
 The chart never creates a `runc` or `crun` RuntimeClass. For a throwaway cluster or a fully trusted set of workflow authors, `sandbox.kubernetes.allowUnisolated: true` (`SANDBOX_K8S_ALLOW_UNISOLATED=true`) lets sandboxes run without an isolating runtime.
@@ -361,7 +361,7 @@ To enforce this at admission, give the same identity and issuer to a keyless pol
 | Chat code tools | `images.mothership` | `SANDBOX_K8S_MOTHERSHIP_IMAGE` | None: private image |
 | Document generation | `images.doc` | `SANDBOX_K8S_DOC_IMAGE` | None: private image |
 
-A kind with no image fails closed with a configuration error. The Chat code-tool and document images are private: create a docker-registry Secret in the sandbox namespace and name it in `sandbox.kubernetes.imagePullSecret` (`SANDBOX_K8S_IMAGE_PULL_SECRET`). The chart does not copy Secrets across namespaces.
+A kind with no image fails closed with a configuration error. The Chat code-tool and document images are tags of the private `docker.io/simstudioai/copilot` repository: set `images.mothership.tag` to `sandbox-shell-main-<commit>` and `images.doc.tag` to `sandbox-doc-main-<commit>`, as the Mothership release notes list them. Create a `docker.io` pull Secret in the sandbox namespace (username `simstudioai`, password the [registry token from Sim](/platform/self-hosting/chat#code-tools-and-documents)) and name it in `sandbox.kubernetes.imagePullSecret` (`SANDBOX_K8S_IMAGE_PULL_SECRET`). The chart does not copy Secrets across namespaces.
 
 ### Capacity and cost
 

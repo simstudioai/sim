@@ -1,0 +1,21 @@
+{{- if .Values.copilot.enabled }}
+{{- /*
+  Defaults the chart can compute for the copilot: the app's in-cluster address and
+  the bundled Redis, which is safe to share (the Mothership's keys and channels are
+  all prefixed `mothership.` and short-lived). A ConfigMap listed first in envFrom,
+  like configmap-redis.yaml, so a value in the copilot Secret (chart-managed,
+  pre-created, or synced by External Secrets) wins.
+*/}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "sim.fullname" . }}-copilot-defaults
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sim.copilot.labels" . | nindent 4 }}
+data:
+  SIM_ENDPOINT: {{ printf "http://%s-app:%v" (include "sim.fullname" .) .Values.app.service.port | quote }}
+  {{- if include "sim.chartManagesRedis" . }}
+  REDIS_URL: {{ printf "redis://%s-redis:6379" (include "sim.fullname" .) | quote }}
+  {{- end }}
+{{- end }}

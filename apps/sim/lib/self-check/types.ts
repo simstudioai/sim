@@ -3,6 +3,7 @@ export const SELF_CHECK_NAMES = [
   'migrations',
   'redis',
   'realtime',
+  'mothership',
   'sandbox.execution',
   'sandbox.identity',
   'sandbox.metadata',

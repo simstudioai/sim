@@ -793,7 +793,14 @@ Validate Copilot configuration
   {{- end -}}
   {{- if .Values.copilot.server.secret.create -}}
     {{- $useExternalSecrets := and .Values.externalSecrets .Values.externalSecrets.enabled -}}
-    {{- $required := list "INTERNAL_API_SECRET" "LICENSE_KEY" "COPILOT_INBOUND_API_KEY" "SIM_ENDPOINT" "REDIS_URL" -}}
+    {{- /* configmap-copilot.yaml defaults SIM_ENDPOINT, and REDIS_URL while the chart runs Redis; secrets-copilot.yaml falls back to the app's INTERNAL_API_SECRET. */ -}}
+    {{- $required := list "LICENSE_KEY" "COPILOT_INBOUND_API_KEY" -}}
+    {{- if or $useExternalSecrets (not (include "sim.nonEmptyEnv" (list .Values.app.env "INTERNAL_API_SECRET"))) -}}
+      {{- $required = prepend $required "INTERNAL_API_SECRET" -}}
+    {{- end -}}
+    {{- if not (include "sim.chartManagesRedis" .) -}}
+      {{- $required = append $required "REDIS_URL" -}}
+    {{- end -}}
     {{- range $key := $required -}}
       {{- $inEnv := and $env (index $env $key) (ne (index $env $key) "") -}}
       {{- $mapped := index $remoteRefs $key -}}
