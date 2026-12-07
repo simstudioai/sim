@@ -109,6 +109,7 @@ describe('chat OTP verification', () => {
       await redisClient.current.connect()
     })
     beforeEach(async () => {
+      await redisClient.current?.flushdb()
       await storeOTP('chat', chatId, email, CODE)
     })
     afterEach(async () => {
@@ -192,11 +193,15 @@ describe('chat OTP verification', () => {
       expect(await verify(NEWER_CODE)).toMatchObject({ status: 200 })
     })
 
-    it('never lets one client spend a code another client can still use', async () => {
-      for (const guess of wrongGuesses(MAX_OTP_ATTEMPTS * 2)) {
-        expect(await verify(guess, { ip: '203.0.113.1' })).toEqual(REJECTED)
+    it.each([
+      ['one address', () => '203.0.113.1'],
+      ['rotating addresses in one IPv6 /64', (index: number) => `2001:db8::${index + 1}`],
+      ['no resolvable address', () => undefined],
+    ])('never lets a client with %s spend a code others can still use', async (_, ipFor) => {
+      for (const [index, guess] of wrongGuesses(MAX_OTP_ATTEMPTS * 2).entries()) {
+        expect(await verify(guess, { ip: ipFor(index) })).toEqual(REJECTED)
       }
-      expect(await verify(CODE, { ip: '203.0.113.1' })).toEqual(REJECTED)
+      expect(await verify(CODE, { ip: ipFor(0) })).toEqual(REJECTED)
       expect(await verify(CODE, { ip: '203.0.113.2' })).toMatchObject({ status: 200 })
     })
 
@@ -222,8 +227,8 @@ describe('chat OTP verification', () => {
     })
 
     it('accepts the correct code on the last remaining attempt and mints the auth cookie', async () => {
-      for (const guess of wrongGuesses(MAX_OTP_ATTEMPTS - 1)) {
-        expect(await verify(guess)).toMatchObject(REJECTED)
+      for (const [index, guess] of wrongGuesses(MAX_OTP_ATTEMPTS - 1).entries()) {
+        expect(await verify(guess, { ip: `192.0.2.${index}` })).toMatchObject(REJECTED)
       }
       const accepted = await verify(CODE)
       expect(accepted.status).toBe(200)

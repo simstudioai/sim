@@ -1,5 +1,6 @@
 import { randomInt } from 'crypto'
 import { safeCompare } from '@sim/security/compare'
+import { clientNetwork } from '@sim/security/ip'
 import { getRedisClient } from '@/lib/core/config/redis'
 import type { TokenBucketConfig } from '@/lib/core/rate-limiter'
 
@@ -103,9 +104,8 @@ export async function storeOTP(
  * millisecond; a code without one is treated as expired so it can never
  * become permanent.
  *
- * KEYS[2], present when the client is known, counts that client's attempts in
- * the same `code:attempts` format. A count held for another code is stale, so
- * a new code restarts it.
+ * KEYS[2] counts one client's attempts in the same `code:attempts` format. A
+ * count held for another code is stale, so a new code restarts it.
  */
 const RESERVE_ATTEMPT_SCRIPT = `
 local val = redis.call('GET', KEYS[1])
@@ -119,12 +119,10 @@ if ttl <= 0 then
 end
 attempts = tonumber(attempts)
 if attempts >= tonumber(ARGV[1]) then return nil end
-if KEYS[2] then
-  local clientOtp, clientAttempts = (redis.call('GET', KEYS[2]) or ''):match('^(.*):(%d+)$')
-  clientAttempts = clientOtp == otp and tonumber(clientAttempts) or 0
-  if clientAttempts >= tonumber(ARGV[2]) then return nil end
-  redis.call('SET', KEYS[2], otp .. ':' .. (clientAttempts + 1), 'PX', ttl)
-end
+local clientOtp, clientAttempts = (redis.call('GET', KEYS[2]) or ''):match('^(.*):(%d+)$')
+clientAttempts = clientOtp == otp and tonumber(clientAttempts) or 0
+if clientAttempts >= tonumber(ARGV[2]) then return nil end
+redis.call('SET', KEYS[2], otp .. ':' .. (clientAttempts + 1), 'PX', ttl)
 local newVal = otp .. ':' .. (attempts + 1)
 redis.call('SET', KEYS[1], newVal, 'PX', ttl)
 return newVal
@@ -153,11 +151,12 @@ async function reserveOTPAttempt(
 ): Promise<{ otp: string; attempts: number } | null> {
   const redis = getRedisClient()
   const key = OTP_KEYS[kind](email, deploymentId)
-  const keys = clientIp ? [key, `${key}:client:${clientIp}`] : [key]
+  const client = clientIp ? clientNetwork(clientIp) : 'unresolved'
   const result = await redis.eval(
     RESERVE_ATTEMPT_SCRIPT,
-    keys.length,
-    ...keys,
+    2,
+    key,
+    `${key}:client:${client}`,
     MAX_OTP_ATTEMPTS,
     MAX_OTP_ATTEMPTS_PER_CLIENT
   )
@@ -180,8 +179,9 @@ export const OTP_VERIFICATION_FAILED = 'Invalid or expired verification code'
  * compared against one code however many requests run concurrently, and only
  * one correct submission succeeds. `'locked'` means this guess spent the last
  * attempt and the code is gone; `'missing'` covers a code that is gone, was
- * consumed by a concurrent request, or is out of attempts for this client. An
- * unresolved client (`null`) is bound only by the code's total.
+ * consumed by a concurrent request, or is out of attempts for this client.
+ * Unresolved clients (`null`) share one client's worth of attempts, so hiding
+ * an address never buys more.
  */
 export async function verifyOTP(
   kind: DeploymentKind,
