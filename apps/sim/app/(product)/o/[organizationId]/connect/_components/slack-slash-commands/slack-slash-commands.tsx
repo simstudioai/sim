@@ -59,7 +59,7 @@ export function SlackSlashCommands({ commands, onChange }: SlackSlashCommandsPro
             aria-label={`Slash command ${index + 1}`}
           >
             <div className={styles.heading}>
-              <span data-type='T042'>Command {index + 1}</span>
+              <span data-type='T043'>Command {index + 1}</span>
               <Button
                 label={`Remove slash command ${index + 1}`}
                 iconLeft='I105'

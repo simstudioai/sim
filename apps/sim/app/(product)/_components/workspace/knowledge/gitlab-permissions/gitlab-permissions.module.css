@@ -5,7 +5,7 @@
 .file {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .template {
   display: flex;

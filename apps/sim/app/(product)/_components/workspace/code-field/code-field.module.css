@@ -4,14 +4,14 @@
   grid-template-columns: auto minmax(0, 1fr);
   min-inline-size: 0;
   min-block-size: calc(var(--leading-base) * 5 + 2 * var(--gap-icon));
-  border: var(--stroke-border) solid var(--color-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
   background: var(--color-background);
   color: var(--color-text);
 }
 
 .field:not([data-disabled]):hover {
-  border-color: var(--color-border);
+  border-color: var(--color-subtle);
 }
 
 .field[data-invalid] {
@@ -25,7 +25,7 @@
   inline-size: max-content;
   min-inline-size: var(--leading-base);
   padding-block: var(--gap-icon);
-  border-inline-end: var(--stroke-border) solid var(--color-border);
+  border-inline-end: var(--stroke-border) solid var(--color-subtle);
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
   text-align: end;
@@ -66,7 +66,7 @@
 }
 
 .content textarea::selection {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 
 .field[data-disabled] textarea {

@@ -2,7 +2,7 @@
 .ticks {
   display: flex;
   justify-content: space-between;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
 }
 
 .scale {
@@ -13,7 +13,7 @@
 .grid {
   display: grid;
   grid-template-columns: calc(var(--size-control-lg) + var(--gap-icon)) minmax(0, 1fr);
-  row-gap: var(--gap-heading);
+  row-gap: var(--gap-icon);
   padding-inline: var(--padding-control);
 }
 
@@ -47,7 +47,7 @@
 }
 
 .lines i {
-  border-block-start: var(--stroke-border) solid var(--color-border);
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
 }
 
 .ticks {

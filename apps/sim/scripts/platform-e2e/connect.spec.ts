@@ -9,17 +9,19 @@ test('credential scope hides personal secret sources from shared results and sur
   const main = page.getByRole('main')
   const secrets = main.getByRole('link', { name: /^Generic Secrets / })
   await expect(secrets).toBeVisible()
-  await main.getByRole('button', { name: /^Category:/ }).click()
-  await page.getByRole('menuitemradio', { name: 'Shared', exact: true }).click()
+  await main.getByRole('button', { name: 'Filter credentials', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Shared', exact: true }).click()
   await expect(secrets).toHaveCount(0)
-  await main.getByRole('button', { name: /^Category:/ }).click()
-  await page.getByRole('menuitemradio', { name: 'Personal', exact: true }).click()
+  await main.getByRole('button', { name: 'Filter credentials', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Personal', exact: true }).click()
   await secrets.click()
   await main
     .getByRole('navigation', { name: 'Back', exact: true })
     .getByRole('link', { name: 'Back', exact: true })
     .click()
-  await expect(main.getByRole('button', { name: /^Category:/ })).toContainText('Personal')
+  await expect(main.getByRole('button', { name: 'Filter credentials', exact: true })).toContainText(
+    'Personal'
+  )
   await expect(secrets).toBeVisible()
 })
 
@@ -28,9 +30,9 @@ test('directory filters and ordering survive app details and resource browser hi
 }) => {
   await page.goto(fixtureUrl('/connect?state=full'))
   const main = page.getByRole('main')
-  await main.getByRole('button', { name: /^App filter:/ }).click()
+  await main.getByRole('button', { name: 'Filter apps', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Categories', exact: true }).press('ArrowRight')
-  await page.getByRole('menuitemradio', { name: 'Email', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Email', exact: true }).click()
   await main.getByRole('button', { name: 'Sort integrations', exact: true }).click()
   await page.getByRole('menuitemcheckbox', { name: 'Name Z–A', exact: true }).click()
   await expect(
@@ -45,27 +47,32 @@ test('directory filters and ordering survive app details and resource browser hi
   await expect(main.getByRole('searchbox', { name: 'Search apps', exact: true })).toHaveValue(
     'gmail'
   )
-  await expect(main.getByRole('button', { name: /^App filter:/ })).toContainText('Email')
+  await expect(main.getByRole('button', { name: 'Filter apps', exact: true })).toContainText(
+    'Email'
+  )
   await expect(page).toHaveURL(/order=desc/)
   await expect(main.getByRole('link', { name: /^Fireflies / })).toHaveCount(0)
-  await main.getByRole('button', { name: /^App filter:/ }).click()
-  await page.getByRole('menuitemradio', { name: 'Available', exact: true }).click()
+  await main.getByRole('button', { name: 'Filter apps', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Available', exact: true }).click()
   await expect(page).toHaveURL(/connection=available/)
-  await expect(page).not.toHaveURL(/category=/)
+  await expect(page).toHaveURL(/category=Email/)
+  await expect(main.getByRole('button', { name: 'Filter apps', exact: true })).toContainText(
+    '2 filters'
+  )
   await main.getByRole('searchbox', { name: 'Search apps', exact: true }).fill('')
   await expect(main.getByRole('link', { name: /^Gmail / })).toHaveCount(0)
-  await main.getByRole('button', { name: /^App filter:/ }).click()
-  await page.getByRole('menuitem', { name: 'Categories', exact: true }).press('ArrowRight')
-  await page.getByRole('menuitemradio', { name: 'Email', exact: true }).click()
+  await main.getByRole('button', { name: 'Filter apps', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'All', exact: true }).click()
   await expect(page).not.toHaveURL(/connection=/)
+  await expect(page).not.toHaveURL(/category=/)
   await expect(main.getByRole('link', { name: /^Gmail / })).toBeVisible()
 
   await main
     .getByRole('navigation', { name: 'Integration categories' })
     .getByRole('link', { name: 'Skills', exact: true })
     .click()
-  await main.getByRole('button', { name: /^Category:/ }).click()
-  await page.getByRole('menuitemradio', { name: 'Personal', exact: true }).click()
+  await main.getByRole('button', { name: 'Filter skills', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Personal', exact: true }).click()
   await main.getByRole('searchbox', { name: 'Search skills', exact: true }).fill('preparation')
   await main.getByRole('link', { name: /^Meeting preparation / }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -81,7 +88,9 @@ test('directory filters and ordering survive app details and resource browser hi
   await expect(main.getByRole('searchbox', { name: 'Search skills', exact: true })).toHaveValue(
     'preparation'
   )
-  await expect(main.getByRole('button', { name: /^Category:/ })).toContainText('Personal')
+  await expect(main.getByRole('button', { name: 'Filter skills', exact: true })).toContainText(
+    'Personal'
+  )
   await expect(main.getByRole('link', { name: /^Weekly customer review / })).toHaveCount(0)
 })
 
@@ -321,7 +330,7 @@ test('all integration tabs retain usable geometry across themes and widths', asy
             name: `Search ${tab.toLowerCase()}`,
             exact: true,
           }),
-          main.getByRole('button', { name: tab === 'Apps' ? /^App filter:/ : /^Category:/ }),
+          main.getByRole('button', { name: /^Filter / }),
           main.getByRole('button', { name: 'Sort integrations', exact: true }),
           ...(tab === 'Credentials'
             ? [main.getByRole('button', { name: 'Create credential', exact: true })]

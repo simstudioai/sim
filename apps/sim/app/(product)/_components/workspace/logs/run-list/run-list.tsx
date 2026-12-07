@@ -1,8 +1,7 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Combobox } from '@sim/emcn/combobox'
 import { DataTable } from '@sim/emcn/data-display'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
@@ -10,6 +9,7 @@ import { OverflowText } from '@sim/emcn/overflow-text'
 import { DateRangePicker } from '@sim/emcn/picker/date-picker'
 import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
+import { FilterMenu } from '@/app/(product)/_components/filter-menu/filter-menu'
 import { ListEnd, type ListEndProps } from '@/app/(product)/_components/workspace/list-end/list-end'
 import styles from '@/app/(product)/_components/workspace/logs/run-list/run-list.module.css'
 import {
@@ -127,8 +127,9 @@ export function RunList({
   exportAction,
 }: RunListProps) {
   const { search } = useWorkspaceNavigation()
-  const periodId = useId()
   const { copy } = useClipboard()
+  /** Custom range was chosen: its picker shows, and stays until another period replaces it. */
+  const [customChosen, setCustomChosen] = useState(false)
   const [choosingRange, setChoosingRange] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [view, setView] = useQueryStates(runListParams, { history: 'replace', shallow: true })
@@ -144,7 +145,9 @@ export function RunList({
   const runPath = (id: string) => `${base}/${encodeURIComponent(id)}`
   const runHref = (id: string) => serializeRunList(platformHref(runPath(id), search), view)
   const revealedRun = useRevealedRecord()
-  const clearFilters = () =>
+  const showsRange = customChosen || view.period === 'custom'
+  const clearFilters = () => {
+    setCustomChosen(false)
     void setView({
       period: null,
       start: null,
@@ -154,6 +157,7 @@ export function RunList({
       workflow: null,
       folder: null,
     })
+  }
 
   /** Legacy's row menu: the run's commands, its ID and link, where it opens, then the page's filters. */
   function rowMenu(run: RunSummary): readonly MenuAction[] {
@@ -206,75 +210,68 @@ export function RunList({
 
   const filters = (
     <div className={styles.filters}>
-      <Menu
-        label='Status'
-        triggerSize='default'
-        options={RUN_STATUSES.map((status) => ({
-          value: status,
-          label: status === 'all' ? 'All statuses' : RUN_STATUS_LABEL[status],
-        }))}
-        value={view.status}
-        onValueChange={(status) =>
-          void setView({
-            status: RUN_STATUSES.find((value) => value === status && value !== 'all') ?? null,
-          })
-        }
+      <FilterMenu
+        label='Filter runs'
+        filters={[
+          {
+            label: 'Status',
+            choices: RUN_STATUSES.filter((status) => status !== 'all').map((status) => ({
+              value: status,
+              label: RUN_STATUS_LABEL[status],
+            })),
+            selected: view.status === 'all' ? [] : [view.status],
+            onChange: ([next]) =>
+              void setView({ status: RUN_STATUSES.find((value) => value === next) ?? null }),
+          },
+          {
+            label: 'Triggers',
+            choices: triggers,
+            selected: view.trigger,
+            multiple: true,
+            onChange: (trigger) => void setView({ trigger }),
+          },
+          {
+            label: 'Workflows',
+            choices: workflows,
+            selected: view.workflow,
+            multiple: true,
+            onChange: (workflow) => void setView({ workflow }),
+          },
+          {
+            label: 'Folders',
+            choices: folders,
+            selected: view.folder,
+            multiple: true,
+            onChange: (folder) => void setView({ folder }),
+          },
+          {
+            label: 'Period',
+            choices: RUN_PERIODS.filter((period) => period !== 'all').map((period) => ({
+              value: period,
+              label: PERIOD_LABEL[period],
+            })),
+            selected: showsRange ? ['custom'] : view.period === 'all' ? [] : [view.period],
+            onChange: ([next]) => {
+              const custom = next === 'custom'
+              setCustomChosen(custom)
+              setChoosingRange(custom)
+              if (!custom)
+                void setView({
+                  period: RUN_PERIODS.find((value) => value === next) ?? null,
+                  start: null,
+                  end: null,
+                })
+            },
+          },
+        ]}
       />
-      <Combobox
-        multiple
-        label='Trigger'
-        variant='text'
-        placeholder='All triggers'
-        searchLabel='Search triggers'
-        options={triggers}
-        value={view.trigger}
-        onValueChange={(trigger) => void setView({ trigger })}
-      />
-      <Combobox
-        multiple
-        label='Workflow'
-        variant='text'
-        placeholder='All workflows'
-        searchLabel='Search workflows'
-        options={workflows}
-        value={view.workflow}
-        onValueChange={(workflow) => void setView({ workflow })}
-      />
-      {folders.length > 0 && (
-        <Combobox
-          multiple
-          label='Folder'
-          variant='text'
-          placeholder='All folders'
-          searchLabel='Search folders'
-          options={folders}
-          value={view.folder}
-          onValueChange={(folder) => void setView({ folder })}
-        />
-      )}
-      <Menu
-        id={periodId}
-        label='Period'
-        triggerSize='default'
-        options={RUN_PERIODS.map((period) => ({ value: period, label: PERIOD_LABEL[period] }))}
-        value={choosingRange ? 'custom' : view.period}
-        onValueChange={(period) => {
-          const preset = RUN_PERIODS.find((value) => value === period && value !== 'custom')
-          setChoosingRange(!preset)
-          if (preset)
-            void setView({ period: preset === 'all' ? null : preset, start: null, end: null })
-        }}
-      />
-      {(choosingRange || view.period === 'custom') && (
+      {showsRange && (
         <DateRangePicker
           label='Custom range'
           labelHidden
           withTime
           open={choosingRange}
-          onOpenChange={(open) => {
-            setChoosingRange(open)
-            if (!open && !customRange) document.getElementById(periodId)?.focus()
-          }}
+          onOpenChange={setChoosingRange}
           value={customRange}
           onValueChange={(range) => {
             if (range) void setView({ period: 'custom', start: range.start, end: range.end })

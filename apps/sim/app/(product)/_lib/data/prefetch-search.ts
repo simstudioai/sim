@@ -1,5 +1,5 @@
 import 'server-only'
-import { type DehydratedState, dehydrate, type QueryClient } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
 import { listSearchHistoryContract } from '@/lib/api/contracts/knowledge/search-history'
 import { listSearchHistory } from '@/lib/knowledge/application/search-history'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
@@ -8,15 +8,14 @@ import {
   readSessionViewer,
   withinPrefetchBudget,
 } from '@/app/(product)/_lib/data/server-read'
-import { makeQueryClient } from '@/hooks/queries/utils/query-client'
 import {
   SEARCH_HISTORY_STALE_TIME,
   searchHistoryKeys,
 } from '@/hooks/queries/utils/search-history-keys'
 
 /**
- * The viewer's Search history, for a viewer Search would serve. Results stay on the client. The
- * history's key names the viewer, so with no session to name one the read gives up its seat.
+ * The viewer's search history, which Home's Searches widget counts, for a viewer Sim Search serves.
+ * The history's key names the viewer, so with no session to name one the read gives up its seat.
  */
 export async function seedSearchHistory(
   queryClient: QueryClient,
@@ -37,11 +36,4 @@ export async function seedSearchHistory(
       ),
     staleTime: SEARCH_HISTORY_STALE_TIME,
   })
-}
-
-/** The history under Search's field. */
-export async function prefetchSearch(organization: PlatformOrganization): Promise<DehydratedState> {
-  const queryClient = makeQueryClient()
-  await seedSearchHistory(queryClient, organization)
-  return dehydrate(queryClient)
 }

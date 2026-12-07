@@ -46,7 +46,7 @@ for (const [persona, email] of PERSONAS) {
     page,
   }) => {
     await signIn(page, email(), liveRoute('/home'))
-    // The brief's sidebar (docs/platform-brief.md L355): Search left it but keeps its URL, Settings
+    // The brief's sidebar (docs/platform-brief.md L355): Sim Search is the command palette, Settings
     // is in the account menu and Links a Settings section; People is on in the live environment.
     expect(await navLabels(page)).toEqual(['Home', 'Connect', 'People'])
   })

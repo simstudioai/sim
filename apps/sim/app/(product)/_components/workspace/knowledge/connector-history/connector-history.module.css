@@ -33,7 +33,7 @@
 .copy {
   display: grid;
   min-inline-size: 0;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .detail {
   color: var(--color-text-muted);

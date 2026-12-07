@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { InlineNotice } from '@sim/emcn/status'
+import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { useRouter } from 'next/navigation'
 import styles from '@/app/(product)/_components/chat/cards/cards.module.css'
 import type {
@@ -90,7 +90,16 @@ function SearchRow({
           Cancel
         </Button>
       )}
-      {connection.error && <InlineNotice intent='danger' message={connection.error} />}
+      {connection.error && (
+        <FailureNotice
+          message={connection.error}
+          onRetry={
+            connection.inventoryError
+              ? () => void connection.retry()
+              : () => void connection.connect()
+          }
+        />
+      )}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { InlineNotice } from '@sim/emcn/status'
+import { FailureNotice } from '@sim/emcn/status'
 import { useSlackSearchHandoff } from '@/app/(product)/_lib/data/integration-handoff'
 import styles from '@/app/(product)/o/[organizationId]/connect/_components/slack-search-actions/slack-search-actions.module.css'
 
@@ -15,7 +15,7 @@ interface SlackSearchActionsProps {
 export function SlackSearchActions({ organizationId, token, userId }: SlackSearchActionsProps) {
   const handoff = useSlackSearchHandoff(organizationId, token, userId)
   if (handoff.stage === 'unread')
-    return handoff.error ? <InlineNotice intent='danger' message={handoff.error} /> : null
+    return handoff.error ? <FailureNotice message={handoff.error} /> : null
   if (handoff.stage === 'elsewhere')
     return (
       <div className={styles.handoff}>
@@ -37,8 +37,20 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
       <Button variant={handoff.retried ? 'primary' : 'outline'} href={handoff.slackUrl}>
         Return to Slack
       </Button>
-      {handoff.retryError && <InlineNotice intent='danger' message={handoff.retryError} />}
-      {handoff.checkError && <InlineNotice intent='danger' message={handoff.checkError} />}
+      {handoff.retryError && (
+        <FailureNotice
+          message={handoff.retryError}
+          retrying={handoff.retrying}
+          onRetry={handoff.retry}
+        />
+      )}
+      {handoff.checkError && (
+        <FailureNotice
+          message={handoff.checkError}
+          retrying={handoff.checking}
+          onRetry={handoff.check}
+        />
+      )}
     </div>
   )
 }

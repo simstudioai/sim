@@ -7,7 +7,7 @@
   max-inline-size: 100%;
   gap: var(--gap-item);
   padding: var(--padding-control);
-  border: var(--stroke-border) solid var(--color-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-popup);
   pointer-events: auto;
 }

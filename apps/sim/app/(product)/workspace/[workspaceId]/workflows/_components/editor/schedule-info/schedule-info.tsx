@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { FailureNotice, InlineNotice, StatusText } from '@sim/emcn/status'
+import { FailureNotice, StatusText } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useSubBlockStore, useWorkflowScope } from '@/app/(product)/_lib/data/workflow-editor'
 import {
@@ -91,7 +91,11 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
             Disabled after {MAX_CONSECUTIVE_FAILURES} consecutive failures
           </p>
           {redeploy.isError && (
-            <InlineNotice intent='danger' message='Failed to redeploy. Please try again.' />
+            <FailureNotice
+              message='Failed to redeploy'
+              retrying={redeploy.isPending}
+              onRetry={handleRedeploy}
+            />
           )}
         </div>
       ) : (

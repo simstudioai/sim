@@ -51,8 +51,6 @@ export function organizationRoutes(organizationId: string) {
   return {
     root,
     home: `${root}/home`,
-    search: `${root}/search`,
-    searchChat: (chatId: string) => `${root}/search/chat/${encodeURIComponent(chatId)}`,
     /** Connect (docs/platform-brief.md L353–355): apps, skills, MCPs and credentials. */
     connect: `${root}/connect`,
     integration: (providerId: string) => `${root}/connect/${encodeURIComponent(providerId)}`,

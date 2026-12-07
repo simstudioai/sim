@@ -60,7 +60,7 @@
   justify-content: space-between;
   gap: var(--gap-icon) var(--gap-form);
   min-block-size: calc(var(--size-control) + var(--gap-icon) + var(--gap-item));
-  border-block-start: var(--stroke-border) solid var(--color-border);
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
 }
 .tokenizer {
   display: flex;

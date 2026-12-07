@@ -31,12 +31,11 @@ import {
 } from '@/scripts/org-redesign-e2e/harness'
 import {
   composer,
+  holdChatSend,
   homeRegion,
   pageTurn,
-  searchComposer,
   sidebar,
 } from '@/scripts/org-redesign-e2e/locators'
-import { stubSearch } from '@/scripts/org-redesign-e2e/stubs'
 
 /** The conversation's control for its resource panel: Open and Close chat panel. */
 const panelToggle = (page: Page, action: 'Open' | 'Close') =>
@@ -46,7 +45,8 @@ const anyPanelToggle = (page: Page) =>
 /** The composer's own field, which an open `@` menu hides from role queries while it keeps focus. */
 const composerField = (page: Page) => page.locator('[data-elevation="composer"] textarea')
 const homeUrl = url(org.home)
-const assistantSearchUrl = url(`${org.search}?mode=assistant`)
+/** A new Assistant chat, where Home's Research sends its first message. */
+const newAssistantChatUrl = url(`${org.newChat}?mode=assistant`)
 
 /**
  * Real signals for the workspace activity read: a person-paused run in the member's write workspace, a
@@ -87,8 +87,8 @@ async function withWorkspaceActivity(run: () => Promise<void>) {
 
 export async function homeChecks() {
   section('3 Home: members')
-  // Chat follows the permission group, never the role, so every member here has Home; their
-  // Assistant chats still open under Search (app/(product)/_docs/org-parity.md).
+  // Chat follows the permission group, never the role, so every member here has Home
+  // (app/(product)/_docs/org-parity.md).
   for (const persona of [MEMBER, CONNECTED, NARROW]) {
     await check(`${persona.key}: /home is their Home, listed in the nav`, async () => {
       await onHome(persona, async ({ page }) => {
@@ -105,44 +105,60 @@ export async function homeChecks() {
     })
   }
   await check(
-    'the Assistant composer sends to the assistant route and lands under Search',
+    'Research on Home starts a new Assistant chat, which reopens at its own address in its mode',
     async () => {
-      await withSession(MEMBER, async ({ page }) => {
-        await page.goto(assistantSearchUrl)
-        await composer(page).fill('Say hello from the Assistant')
-        const posted = page.waitForRequest(
-          (request) => request.method() === 'POST' && request.url().endsWith('/api/mothership/chat')
+      await onHome(MEMBER, async ({ page }) => {
+        const mode = page.getByRole('main').getByRole('group', { name: 'Mode', exact: true })
+        // Sim Search is Command K, so the switch offers Build and Research only.
+        await expect(mode.getByRole('radio')).toHaveCount(2)
+        await mode.getByRole('radio', { name: 'Research', exact: true }).check()
+        await expect(homeRegion(page, 'Searches')).toBeVisible()
+        await expect(composer(page)).toHaveAttribute(
+          'placeholder',
+          'Ask about your company’s knowledge…'
         )
+        await composer(page).fill('Say hello from the Assistant')
+        const send = await holdChatSend(page)
         await composer(page).press('Enter')
-        const body = (await posted).postDataJSON()
+        let body: Record<string, unknown>
+        try {
+          await expect(page).toHaveURL(
+            (address) =>
+              address.pathname === org.newChat && address.searchParams.get('mode') === 'assistant'
+          )
+          body = (await send.sent).postDataJSON()
+        } finally {
+          send.release()
+        }
         assert.equal(body.mode, 'assistant')
         assert.equal(body.organizationId, ORGANIZATION_ID)
         assert.equal(body.createNewChat, true)
         assert.equal(body.message, 'Say hello from the Assistant')
-        await expect(page).toHaveURL(/\/search\/chat\/[^/?]+/, { timeout: 30_000 })
+        await expect(page).toHaveURL((address) => address.pathname.startsWith(`${org.newChat}/`), {
+          timeout: 30_000,
+        })
         await expect(page.getByText('Hello from the scripted agent.')).toBeVisible({
           timeout: 30_000,
         })
         const chatId = new URL(page.url()).pathname.split('/').at(-1)
         assert(chatId, 'The chat has an id in its URL')
-        // Search has no view switch; the URL names the view.
-        await page.goto(url(`${org.searchChat(chatId)}?mode=search`))
-        await expect(page).toHaveURL(new RegExp(`/search/chat/${chatId}\\?mode=search`))
-        await expect(searchComposer(page)).toBeVisible()
-        await page.goto(url(`${org.searchChat(chatId)}?mode=assistant`))
-        await expect(page.getByText('Hello from the scripted agent.')).toBeVisible()
         await expect(
           sidebar(page)
             .getByRole('link', { name: /Scripted chat|Say hello/ })
             .first()
-        ).toHaveAttribute('href', org.searchChat(chatId))
+        ).toHaveAttribute('href', org.chat(chatId))
+        await page.goto(url(org.chat(chatId)))
+        await expect(page).toHaveURL(url(org.chat(chatId)))
+        await expect(page.getByText('Hello from the scripted agent.')).toBeVisible()
+        // The Assistant's composer offers no skills, where a Build chat's does.
+        await expect(composer(page)).toHaveAttribute('placeholder', 'Ask a follow-up…')
+        await expect(page.getByRole('button', { name: 'Skills', exact: true })).toHaveCount(0)
       })
     }
   )
   await check("workspace activity reaches a member only for the member's workspaces", async () => {
     await withWorkspaceActivity(async () => {
-      await withSession(MEMBER, async ({ page }) => {
-        await page.goto(url(org.search))
+      await onHome(MEMBER, async ({ page }) => {
         const response = await page.request.get(
           url(`/api/organizations/${ORGANIZATION_ID}/home/workspace-activity`)
         )
@@ -167,16 +183,16 @@ export async function homeChecks() {
 
   section('3 Home: administrator')
   // Home's own behaviour, proved once for a viewer who has Home.
-  await check('Home, Search and the agent keep separate drafts', async () => {
+  await check('Home and a new Assistant chat keep separate drafts', async () => {
     await onHome(ADMIN, async ({ page }) => {
       await composer(page).fill('A draft on Home')
-      await page.goto(assistantSearchUrl)
+      await page.goto(newAssistantChatUrl)
       await expect(composer(page)).toHaveValue('')
-      await composer(page).fill('A draft in Search')
+      await composer(page).fill('A draft for the Assistant')
       await page.goto(homeUrl)
       await expect(composer(page)).toHaveValue('A draft on Home')
-      await page.goto(assistantSearchUrl)
-      await expect(composer(page)).toHaveValue('A draft in Search')
+      await page.goto(newAssistantChatUrl)
+      await expect(composer(page)).toHaveValue('A draft for the Assistant')
       await page.goto(homeUrl)
       await composer(page).fill('')
     })
@@ -357,9 +373,13 @@ export async function homeChecks() {
       { viewport: PHONE }
     )
   })
-  await check('Home, Search and Settings each name one main region', async () => {
+  await check('Home, a chat and Settings each name one main region', async () => {
     await withSession(ADMIN, async ({ page }) => {
-      for (const path of [org.home, org.search, org.settingsSection('general')]) {
+      for (const path of [
+        org.home,
+        org.chat(ADMIN_CHATS.agent.id),
+        org.settingsSection('general'),
+      ]) {
         await page.goto(url(path))
         await expect(page.getByRole('main')).toHaveCount(1)
       }
@@ -450,12 +470,11 @@ export async function homeChecks() {
     'Assistant hides the resource toggle until a resource; a builder always has it',
     async () => {
       await withSession(MEMBER, async ({ page }) => {
-        await page.goto(assistantSearchUrl)
+        await page.goto(newAssistantChatUrl)
         await expect(composer(page)).toBeVisible()
         await expect(anyPanelToggle(page)).toHaveCount(0)
       })
       await withSession(ADMIN, async ({ page }) => {
-        await stubSearch(page)
         await page.goto(url(org.chat(ADMIN_CHATS.agent.id)))
         await expect(composer(page)).toBeVisible()
         await page.goto(homeUrl)
@@ -465,11 +484,7 @@ export async function homeChecks() {
         await panelToggle(page, 'Open').click()
         await expect(page.getByRole('complementary', { name: 'Chat panel' })).toBeVisible()
         await panelToggle(page, 'Close').click()
-        const resource = encodeURIComponent(`search:organization:${ORGANIZATION_ID}`)
-        await page.goto(url(`${org.home}?q=parts&resource=${resource}`))
-        await panelToggle(page, 'Close').click()
-        await panelToggle(page, 'Open').click()
-        await expect(panelToggle(page, 'Close')).toBeVisible()
+        await expect(panelToggle(page, 'Open')).toBeVisible()
       })
     }
   )
@@ -496,7 +511,7 @@ export async function homeChecks() {
     await withSession(
       MEMBER,
       async ({ page }) => {
-        await page.goto(assistantSearchUrl)
+        await page.goto(newAssistantChatUrl)
         await expect(composer(page)).toBeVisible()
         await expect(anyPanelToggle(page)).toHaveCount(0)
       },
@@ -561,25 +576,16 @@ export async function homeChecks() {
       await expect(field).toHaveValue(/Operations/)
     })
   })
-  // Legacy Home was a new chat with a resource panel; that panel lives on the new chat now.
-  await check('the handoff search params restore a results tab in a new chat', async () => {
+  // Legacy Home was a new chat with a resource panel, so a saved Home link with one opens a new
+  // chat. A search a chat ran no longer takes a panel tab: its results open in Command K.
+  await check('a legacy Home link with a resource opens a new chat with its query', async () => {
     await withSession(ADMIN, async ({ page }) => {
-      await stubSearch(page)
       const resource = `search:organization:${ORGANIZATION_ID}`
       await page.goto(url(`${org.home}?${new URLSearchParams({ q: 'parts', resource })}`))
       await expect(page).toHaveURL(
-        (address) =>
-          address.pathname === org.newChat &&
-          address.searchParams.get('q') === 'parts' &&
-          address.searchParams.get('resource') === resource
+        (address) => address.pathname === org.newChat && address.searchParams.get('q') === 'parts'
       )
       await expect(composer(page)).toBeVisible()
-      await expect(
-        page
-          .getByRole('complementary', { name: 'Chat panel' })
-          .getByText('Service bulletin', { exact: true })
-          .first()
-      ).toBeVisible()
     })
   })
   notProvable('Plan chip', 'Only for platform superusers, which needs a platform admin fixture')

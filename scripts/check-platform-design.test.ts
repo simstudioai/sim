@@ -1450,6 +1450,62 @@ it('fails [type-scale] for a type master off the registry scale, and passes one 
   }
 }, 30_000)
 
+it('fails [type-scale] for medium text at the base size, and passes medium at a header size', () => {
+  const { root, put, run } = productFixture()
+  const page = 'app/(product)/o/[organizationId]/home/_components/digest/digest.tsx'
+  try {
+    put(
+      '../../packages/emcn/src/styles/system.css',
+      `[data-emcn] {
+  --text-sm: 0.75rem;
+  --leading-sm: 1.125rem;
+  --text-base: 0.875rem;
+  --leading-base: 1.25rem;
+  --text-lg: 1.125rem;
+  --leading-lg: 1.75rem;
+  --text-xl: 1.5rem;
+  --leading-xl: 2rem;
+  --font-weight-regular: 425;
+  --font-weight-medium: 500;
+  --tracking-tight: -0.02em;
+}
+`
+    )
+    put(
+      '../../packages/emcn/src/styles/generated/typography.css',
+      `[data-emcn] [data-type="T042"] {
+  font: var(--font-weight-medium) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+[data-emcn] [data-type="T043"] {
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+[data-emcn] [data-type="T084"] {
+  font: var(--font-weight-medium) var(--text-lg) / var(--leading-lg) var(--font-sans);
+}
+`
+    )
+    put(
+      page,
+      `export function Digest() {
+  return (
+    <>
+      <p data-type='T042'>Medium body</p>
+      <p data-type='T043'>Regular body</p>
+      <h2 data-type='T084'>Medium title</h2>
+    </>
+  )
+}
+`
+    )
+    const result = run()
+    expect(result.output).toContain(`${page}:4 [type-scale] T042`)
+    expect(result.output).not.toContain('[type-scale] T043')
+    expect(result.output).not.toContain('[type-scale] T084')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 30_000)
+
 it('fails [token-arithmetic], [layer-token] and [breakpoint-token] where a page mints a value, and passes geometry from registry names', () => {
   const { root, put, run } = productFixture()
   const page = 'app/(product)/o/[organizationId]/home/_components/digest/digest.module.css'
@@ -1504,6 +1560,43 @@ it('fails [token-arithmetic], [layer-token] and [breakpoint-token] where a page 
     expect(result.output).toContain(`${page}:21 [breakpoint-token]`)
     for (const line of [8, 9, 10, 11, 12, 13, 14, 16])
       expect(result.output).not.toContain(`${page}:${line} [`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 30_000)
+
+it('fails [duplicate-token] where one category names a value twice in every theme, and passes coincidences across categories, themes and derived names', () => {
+  const { root, put, run } = productFixture()
+  const registry = '../../packages/emcn/src/styles/system.css'
+  try {
+    put(
+      registry,
+      `[data-emcn] {
+  --color-ink: #141414;
+  --gap-item: 2px;
+  --gap-text: 2px;
+  --padding-control: 0.5rem;
+  --radius-control: 0.5rem;
+  --color-background: #fff;
+  --color-on-primary: #fff;
+  --color-text: #0a0a0a;
+  --color-primary: #0a0a0a;
+  --size-nested: var(--padding-control);
+  --size-inset: var(--padding-control);
+}
+[data-emcn][data-theme="dark"] {
+  --color-background: #141414;
+  --color-on-primary: #141414;
+  --color-text: #e6e6e6;
+  --color-primary: #3b3b3b;
+}
+`
+    )
+    const result = run()
+    expect(result.output).toContain(`${registry}:4 [duplicate-token] --gap-text`)
+    expect(result.output).toContain(`${registry}:8 [duplicate-token] --color-on-primary`)
+    for (const line of [2, 3, 5, 6, 7, 9, 10, 11, 12])
+      expect(result.output).not.toContain(`${registry}:${line} [duplicate-token]`)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

@@ -10,7 +10,7 @@ interface DirectoryContentProps {
 
 /**
  * The page layout Connect and the workspace pages share (docs/platform-brief.md L363–383): page-x and
- * page-y from the registry, as Home has, and every block `--gap-section` apart.
+ * page-y from the registry, as Home has, and every block `--gap-block` apart.
  */
 export function DirectoryPage({ children }: DirectoryContentProps) {
   return (
@@ -87,7 +87,7 @@ interface DirectorySubjectProps {
 
 /**
  * A details page's subject (L407, L431): a non-selectable activity row with its icon, name and
- * description, `--gap-section` below Back, its actions on the right.
+ * description, `--gap-block` below Back, its actions on the right.
  */
 export function DirectorySubject({ leading, title, detail, actions }: DirectorySubjectProps) {
   return (

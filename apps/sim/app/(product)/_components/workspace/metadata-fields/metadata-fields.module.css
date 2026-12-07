@@ -9,7 +9,7 @@
   display: grid;
   align-content: start;
   min-inline-size: 0;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .field dt {
   color: var(--color-text-muted);

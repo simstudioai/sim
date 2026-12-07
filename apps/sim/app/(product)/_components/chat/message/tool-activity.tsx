@@ -93,14 +93,19 @@ interface PayloadProps {
   text: string
 }
 
-/** One side of a call, under a collapsible header with its copy action at the header's size. */
+/**
+ * One side of a call, under a collapsible header with its copy action at the header's size. The box
+ * holds its height; the text scrolls and fades inside it, so the scroll edges never fade the box.
+ */
 function Payload({ label, copyLabel, text }: PayloadProps) {
   const scroller = useScrollEdges<HTMLPreElement>()
   return (
     <Collapsible label={label} initiallyOpen actions={<CopyButton label={copyLabel} text={text} />}>
-      <pre ref={scroller} className={styles.payload}>
-        <code>{text}</code>
-      </pre>
+      <div className={styles.payload}>
+        <pre ref={scroller} className={styles.payloadText}>
+          <code>{text}</code>
+        </pre>
+      </div>
     </Collapsible>
   )
 }

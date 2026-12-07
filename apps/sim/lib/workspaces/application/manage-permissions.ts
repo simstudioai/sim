@@ -2,6 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { type Principal, resolvePrincipalSubject } from '@sim/auth/principal'
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { findCause } from '@sim/utils/errors'
+import type { CursorKey } from '@/lib/api/list-query'
 import { defineAuthorizedWorkspaceUseCase, ForbiddenOperationError } from '@/lib/core/application'
 import { OrchestrationError, type OrchestrationErrorCode } from '@/lib/core/orchestration/types'
 import { HttpError } from '@/lib/core/utils/http-error'
@@ -15,11 +16,21 @@ import {
   reconcileWorkspacePermissionCredentials,
   updateWorkspacePermissionRecords,
 } from '@/lib/workspaces/permissions/management-store'
-import { getWorkspacePermissionsForViewer } from '@/lib/workspaces/permissions/utils'
+import { readTeammatePage } from '@/lib/workspaces/permissions/roster'
+import {
+  getEffectiveWorkspacePermission,
+  getWorkspacePermissionsForViewer,
+  getWorkspaceWithOwner,
+} from '@/lib/workspaces/permissions/utils'
 import { getPublicWorkspaceMember } from '@/lib/workspaces/public-queries'
 
 export interface ReadWorkspacePermissionsInput {
   workspaceId: string
+}
+
+export interface ListWorkspaceTeammatesInput extends ReadWorkspacePermissionsInput {
+  search?: string
+  cursorKeys?: CursorKey[]
 }
 
 export interface UpdateWorkspacePermissionsInput extends ReadWorkspacePermissionsInput {
@@ -52,6 +63,28 @@ export const readWorkspacePermissions = defineAuthorizedWorkspaceUseCase({
     )
     if (!result) throw new OrchestrationError('not_found', 'Workspace not found or access denied')
     return result
+  },
+})
+
+/**
+ * The roster read a page at a time, with the workspace's pending invitations after its members.
+ * The same disclosure as the roster and the invitation list it replaces for the Teammates tab;
+ * an invitation's link token goes only to a viewer who may manage the workspace.
+ */
+export const listWorkspaceTeammates = defineAuthorizedWorkspaceUseCase({
+  operation: workspacePermissionOperations.read,
+  resolveContext: ({ input }: { input: ListWorkspaceTeammatesInput }) =>
+    resolveActiveWorkspaceApplicationContext(input.workspaceId),
+  authorizationOptions,
+  async execute({ principal, input, context }) {
+    const ws = await getWorkspaceWithOwner(context.workspaceId)
+    if (!ws) throw new OrchestrationError('not_found', 'Workspace not found or access denied')
+    const permission = await getEffectiveWorkspacePermission(actorUserId(principal), ws)
+    return readTeammatePage(ws, {
+      search: input.search,
+      cursorKeys: input.cursorKeys,
+      includeInviteTokens: permission === 'admin',
+    })
   },
 })
 

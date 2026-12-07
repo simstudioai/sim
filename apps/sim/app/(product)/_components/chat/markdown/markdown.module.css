@@ -9,7 +9,7 @@
 /* Streamdown's own root holds the blocks; they sit one heading gap apart. */
 .markdown > div {
   display: grid;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 .markdown :is(p, ul, ol, blockquote, h2, h3, h4, h5, h6) {
@@ -38,7 +38,7 @@
 }
 /* A heading after other blocks opens a new part, so it keeps a second heading gap above it. */
 :is(.title, .heading):not(:first-child) {
-  margin-block-start: var(--gap-heading);
+  margin-block-start: var(--gap-icon);
 }
 
 /* List text starts where an icon row's text does, so bullets and numbers sit in the icon column. */
@@ -76,17 +76,17 @@
 
 .markdown blockquote {
   display: grid;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
   min-inline-size: 0;
   padding-inline-start: var(--padding-control);
-  border-inline-start: var(--stroke-border) solid var(--color-border);
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
   color: var(--color-text-muted);
 }
 .markdown hr {
   inline-size: 100%;
   margin: 0;
   border: 0;
-  border-block-start: var(--stroke-border) solid var(--color-border);
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
 }
 .markdown img {
   display: block;
@@ -112,8 +112,8 @@
 
 .inlineCode {
   padding-inline: var(--gap-item);
-  border-radius: var(--radius-logo);
-  background: var(--color-hover);
+  border-radius: var(--radius-control);
+  background: var(--color-subtle);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
@@ -121,7 +121,7 @@
   position: relative;
   min-inline-size: 0;
   border-radius: var(--radius-control);
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .codeBlock pre {
   margin: 0;

@@ -1,5 +1,6 @@
 import { blastRadiusChecks } from '@/scripts/org-redesign-e2e/checks/blast-radius'
 import { chatChecks } from '@/scripts/org-redesign-e2e/checks/chat'
+import { commandMenuChecks } from '@/scripts/org-redesign-e2e/checks/command-menu'
 import { firstPaintChecks } from '@/scripts/org-redesign-e2e/checks/first-paint'
 import { homeChecks } from '@/scripts/org-redesign-e2e/checks/home'
 import { integrationChecks } from '@/scripts/org-redesign-e2e/checks/integrations'
@@ -7,7 +8,6 @@ import { landingChecks } from '@/scripts/org-redesign-e2e/checks/landing'
 import { linksChecks } from '@/scripts/org-redesign-e2e/checks/links'
 import { peoplePhaseChecks } from '@/scripts/org-redesign-e2e/checks/people'
 import { stateScreenshots } from '@/scripts/org-redesign-e2e/checks/screenshots'
-import { searchChecks } from '@/scripts/org-redesign-e2e/checks/search'
 import { settingsChecks } from '@/scripts/org-redesign-e2e/checks/settings'
 import { sidebarChecks } from '@/scripts/org-redesign-e2e/checks/sidebar'
 import { walkRoutes } from '@/scripts/org-redesign-e2e/checks/walk'
@@ -20,7 +20,7 @@ export const PHASES: Record<string, readonly (() => Promise<void>)[]> = {
     sidebarChecks,
     homeChecks,
     chatChecks,
-    searchChecks,
+    commandMenuChecks,
     integrationChecks,
     linksChecks,
     settingsChecks,

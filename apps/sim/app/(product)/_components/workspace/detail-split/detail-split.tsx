@@ -127,7 +127,7 @@ interface DetailSectionProps {
 export function DetailSection({ title, children }: DetailSectionProps) {
   return (
     <section className={styles.section} aria-label={title}>
-      <h2 data-type='T042'>{title}</h2>
+      <h2 data-type='T043'>{title}</h2>
       {children}
     </section>
   )

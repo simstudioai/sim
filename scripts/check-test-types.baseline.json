@@ -446,10 +446,6 @@
   "apps/sim/app/api/workspace-events/poll/route.test.ts": {
     "TS2554": 2
   },
-  "apps/sim/app/api/workspaces/invitations/route.test.ts": {
-    "TS2322": 1,
-    "TS2554": 1
-  },
   "apps/sim/background/async-execution-correlation.test.ts": {
     "TS2345": 2
   },

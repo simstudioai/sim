@@ -1,5 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput } from '@/lib/api/contracts'
@@ -11,6 +17,7 @@ import {
   getWorkspaceMembersContract,
   getWorkspacePermissionsContract,
   listWorkspacesContract,
+  listWorkspaceTeammatesContract,
   updateWorkspaceContract,
   type Workspace,
   type WorkspaceMember,
@@ -332,6 +339,28 @@ export function useWorkspacePermissionsQuery(workspaceId: string | null | undefi
     queryFn: ({ signal }) => fetchWorkspacePermissions(workspaceId as string, signal),
     enabled: Boolean(workspaceId),
     staleTime: WORKSPACE_PERMISSIONS_STALE_TIME,
+  })
+}
+
+/**
+ * The workspace's members, then its pending invitations, fifty at a time. `search` runs on the
+ * server, so a workspace of thousands never loads whole; a new term keeps the previous rows on
+ * screen until its first page arrives, within the same workspace only.
+ */
+export function useWorkspaceTeammates(workspaceId: string, search: string) {
+  return useInfiniteQuery({
+    queryKey: workspaceKeys.teammateList(workspaceId, search),
+    queryFn: ({ signal, pageParam }) =>
+      requestJson(listWorkspaceTeammatesContract, {
+        params: { id: workspaceId },
+        query: { search: search || undefined, cursor: pageParam },
+        signal,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: Boolean(workspaceId),
+    staleTime: WORKSPACE_PERMISSIONS_STALE_TIME,
+    placeholderData: keepPreviousDataWithin(workspaceKeys.teammates(workspaceId)),
   })
 }
 

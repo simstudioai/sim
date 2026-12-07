@@ -225,7 +225,7 @@ await db.transaction(async (tx) => {
   )
 
   // Organization-level capabilities read the default group alone, so Chat is withheld from the whole
-  // organization; its member keeps member-scoped Search, which is where they land.
+  // organization; its member keeps member-scoped Sim Search, in the command palette.
   await tx.insert(permissionGroup).values({
     id: 'platform-live-group-no-chat',
     organizationId: NO_CHAT_ORGANIZATION_ID,

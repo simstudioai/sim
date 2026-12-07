@@ -5,8 +5,11 @@ import { Button } from '@sim/emcn/button'
 import { useFeedbackExpiry } from '@sim/emcn/feedback/use-feedback-expiry'
 import { Icon } from '@sim/emcn/icon'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
+import { FailureNotificationsProvider } from '@sim/emcn/status'
 import { generateId } from '@sim/utils/id'
+import { QueryClientContext } from '@tanstack/react-query'
 import { connectToastSink } from '@/lib/toast/sink'
+import { createFailureSink } from '@/app/(product)/_components/notification-tray/failure-notices'
 import styles from '@/app/(product)/_components/notification-tray/notification-tray.module.css'
 import { useTrayLift } from '@/app/(product)/_components/notification-tray/tray-clearance'
 import type { ShellNotice } from '@/app/(product)/_lib/data/models/shell'
@@ -31,23 +34,36 @@ export interface PlatformNotices {
   notify: (notice: NoticeInput) => void
   dismiss: (id: string) => void
 }
+type TrayDisplay = 'hidden' | 'latest' | 'expanded' | 'minimized'
+
 function useNoticeState() {
-  const [edits, setEdits] = useState(() => new Map<string, Notice | null>())
-  const [display, setDisplay] = useState<'hidden' | 'latest' | 'expanded' | 'minimized'>('hidden')
+  const [tray, setTray] = useState(() => ({
+    edits: new Map<string, Notice | null>(),
+    display: 'hidden' as TrayDisplay,
+  }))
   function notify({ variant, ...input }: NoticeInput) {
     const notice: Notice = { ...input, icon: input.icon ?? (variant === 'error' ? 'I047' : 'I106') }
-    setEdits((previous) => {
-      const next = new Map(previous)
+    setTray(({ edits, display }) => {
+      const next = new Map(edits)
       next.delete(notice.id)
-      return next.set(notice.id, notice)
+      return {
+        edits: next.set(notice.id, notice),
+        display: display === 'hidden' ? 'latest' : 'minimized',
+      }
     })
-    setDisplay((previous) => (previous === 'hidden' ? 'latest' : 'minimized'))
   }
   function dismiss(id: string) {
-    setEdits((previous) => new Map(previous).set(id, null))
-    setDisplay((previous) => (previous === 'latest' ? 'hidden' : previous))
+    setTray(({ edits, display }) => {
+      const next = new Map(edits).set(id, null)
+      // An emptied tray rests, so the next notice pops rather than only counting.
+      const rests = display === 'latest' || ![...next.values()].some(Boolean)
+      return { edits: next, display: rests ? 'hidden' : display }
+    })
   }
-  return { edits, display, setDisplay, notify, dismiss }
+  function setDisplay(display: TrayDisplay) {
+    setTray((previous) => ({ ...previous, display }))
+  }
+  return { edits: tray.edits, display: tray.display, setDisplay, notify, dismiss }
 }
 
 const Notices = createContext<ReturnType<typeof useNoticeState> | null>(null)
@@ -64,9 +80,17 @@ function useTrayState() {
   return state
 }
 
+/** The session's notices, and the failed reads every FailureNotice in it raises as notices. */
 export function NotificationSession({ children }: { children: ReactNode }) {
   const state = useNoticeState()
-  return <Notices.Provider value={state}>{children}</Notices.Provider>
+  const client = useContext(QueryClientContext)
+  // notify and dismiss only write state, so the first render's pair stays correct.
+  const [failures] = useState(() => createFailureSink(state, client))
+  return (
+    <Notices.Provider value={state}>
+      <FailureNotificationsProvider sink={failures}>{children}</FailureNotificationsProvider>
+    </Notices.Provider>
+  )
 }
 
 /** Delivers the toasts existing query hooks raise, as action-free notices unless they carry one. */
@@ -143,10 +167,15 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
         </Button>
       )}
       {shown.length > 0 && (
-        <div className={styles.surface} data-material='floating'>
+        <div className={styles.surface}>
           <div ref={scrollEdges} className={styles.notices}>
             {shown.map((item) => (
-              <article key={item.id} aria-label={item.title} className={styles.notice}>
+              <article
+                key={item.id}
+                aria-label={item.title}
+                className={styles.notice}
+                data-material='floating'
+              >
                 {display === 'latest' && items.length > 1 ? (
                   <Button
                     label='View all notifications'

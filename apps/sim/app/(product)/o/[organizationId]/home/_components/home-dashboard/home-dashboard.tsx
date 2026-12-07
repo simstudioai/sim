@@ -20,7 +20,6 @@ const WIDGETS: readonly HomeWidget[] = ['Activity', 'Email', 'Calendar']
 const ACTIVITY_METRIC_TITLES: Record<HomeMode, string> = {
   Build: 'Tasks run',
   Research: 'Searches',
-  Search: 'Searches',
 }
 
 interface HomeDashboardProps {
@@ -102,12 +101,6 @@ export function HomeDashboard({
               <div className={styles.composerHeading}>
                 <span className={styles.wordmark}>
                   <Icon name='I113' label='Sim' />
-                  {/* Research and Search set "search" beside the logo in Sim blue (L283). */}
-                  {mode !== 'Build' && (
-                    <span className={styles.searchMark}>
-                      <Icon name='search-wordmark' label='search' />
-                    </span>
-                  )}
                 </span>
                 {composerActions}
               </div>

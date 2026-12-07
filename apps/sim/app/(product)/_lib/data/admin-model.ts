@@ -55,7 +55,6 @@ export interface AdminConsole {
     /** Why the search read failed; `retry` reads it again. */
     error?: string
     retry: () => void
-    warning?: string
     recent: DirectoryUser[]
     impersonating: boolean
     busy: (userId: string) => boolean

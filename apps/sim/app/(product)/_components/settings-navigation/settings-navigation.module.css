@@ -23,6 +23,6 @@
 
 .result {
   display: grid;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
   padding-inline: var(--padding-control);
 }

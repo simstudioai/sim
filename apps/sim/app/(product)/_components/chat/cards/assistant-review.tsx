@@ -19,13 +19,13 @@ import type {
 type Edits = Record<string, Record<string, string>>
 type Decision = 'allow' | 'skip'
 
-type FieldValue = Pick<AssistantReviewField, 'name' | 'label' | 'value' | 'prominent'>
+type FieldValue = Pick<AssistantReviewField, 'name' | 'label' | 'value'>
 
 /** A value past its bounded height scrolls in place, faded at the edge that has more. */
 function ReviewValue({ field }: { field: FieldValue }) {
   const edges = useScrollEdges<HTMLElement>()
   return (
-    <dd ref={edges} data-type={field.prominent ? 'T042' : 'T043'}>
+    <dd ref={edges} data-type='T043'>
       {field.value}
     </dd>
   )
@@ -63,7 +63,7 @@ function ActionPreview({ account, fields, full = false }: ActionPreviewProps) {
     <>
       <FieldValues
         fields={[
-          { name: 'account', label: 'Account', value: account, prominent: false },
+          { name: 'account', label: 'Account', value: account },
           ...shown.filter((field) => field.role === 'target'),
         ]}
       />
@@ -120,7 +120,6 @@ function ActionCard({ action, edits, error, disabled, onEdit, onDecide }: Action
                 name: 'account',
                 label: 'Account',
                 value: action.account?.name ?? 'Account unavailable',
-                prominent: false,
               },
             ]}
           />

@@ -61,7 +61,7 @@ export function PanelContent({
             </dl>
             {data.file.sections.map((section) => (
               <section key={section.title}>
-                <h3 data-type='T042'>{section.title}</h3>
+                <h3 data-type='T043'>{section.title}</h3>
                 <p data-type='T043'>{section.text}</p>
               </section>
             ))}

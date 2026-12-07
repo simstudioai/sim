@@ -149,13 +149,7 @@ function ExtensionOrganizationConversation({
 }: ExtensionOrganizationConversationProps) {
   const composer = useExtensionComposer(scopeKey)
   const routes = organizationRoutes(context.organization.id)
-  const appHref = selectedChatId
-    ? requestMode === 'assistant'
-      ? routes.searchChat(selectedChatId)
-      : routes.chat(selectedChatId)
-    : requestMode === 'assistant'
-      ? routes.search
-      : routes.home
+  const appHref = selectedChatId ? routes.chat(selectedChatId) : routes.home
   return (
     <VoiceInputPermissionContext value={composer.openMicrophoneSettings}>
       <PanelConversation

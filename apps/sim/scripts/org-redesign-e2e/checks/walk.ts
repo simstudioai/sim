@@ -49,9 +49,6 @@ function routesFor(persona: Persona): WalkRoute[] {
   const home: WalkRoute = { name: 'home', path: org.home }
   const shared: WalkRoute[] = [
     home,
-    { name: 'search', path: `${org.search}?mode=search` },
-    { name: 'search-empty-query', path: `${org.search}?mode=search&q=warranty` },
-    { name: 'assistant', path: `${org.search}?mode=assistant` },
     { name: 'integrations', path: org.connect },
     { name: 'integration-gmail', path: `${org.connect}/gmail` },
     { name: 'integration-gitlab', path: `${org.connect}/gitlab` },
@@ -61,7 +58,7 @@ function routesFor(persona: Persona): WalkRoute[] {
     ...settingsRoutes(SETTINGS_FOR_ALL),
   ]
   if (persona === MEMBER)
-    return [...shared, { name: 'assistant-chat', path: org.searchChat(MEMBER_CHATS.assistant.id) }]
+    return [...shared, { name: 'assistant-chat', path: org.chat(MEMBER_CHATS.assistant.id) }]
   if (persona === ADMIN || persona === OWNER)
     return [
       ...shared,

@@ -52,10 +52,7 @@ function toShellChat(scope: SurfaceScope, chat: MothershipChatMetadata): ShellCh
     id: chat.id,
     title: chat.name,
     mode: chat.mode,
-    href: surfaceHref(
-      scope,
-      chat.mode === 'assistant' ? `/search/chat/${chat.id}` : `/chat/${chat.id}`
-    ),
+    href: surfaceHref(scope, `/chat/${chat.id}`),
     isActive: chat.isActive,
     isUnread: chat.isUnread,
     isPinned: chat.isPinned,

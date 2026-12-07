@@ -6,7 +6,6 @@ import { useCompactViewport } from '@sim/emcn/layout/use-compact-viewport'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { ScrollArea } from '@sim/emcn/scroll-area'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
-import { Tooltip } from '@sim/emcn/tooltip'
 import { compareStrings } from '@sim/utils/string'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { CommandMenu } from '@/app/(product)/_components/command-menu/command-menu'
@@ -65,12 +64,10 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
     : undefined
   const location = workspaceLocation(pathname)
   const conversation = surfacePath.startsWith('/chat')
-  /** An agent chat opens under `/chat`, an assistant chat under Search. */
-  const activeChat = /^\/(?:search\/)?chat\/([^/]+)/.exec(surfacePath)?.[1]
+  const activeChat = /^\/chat\/([^/]+)/.exec(surfacePath)?.[1]
   const home = surfacePath === '/home'
   const connect = surfacePath === '/connect' || surfacePath.startsWith('/connect/')
   const people = surfacePath === '/people' || surfacePath.startsWith('/people/')
-  const searchPage = surfacePath === '/search' || surfacePath.startsWith('/search/')
   const workspace = data?.workspaces.find((item) => item.id === location?.id)
   const scrollingPage = home || connect || Boolean(location && !location.detail)
   const chats = orderSidebarItems(
@@ -93,13 +90,11 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
         : 'Settings'
       : conversation
         ? chatTitle || 'New chat'
-        : searchPage
-          ? chatTitle || search.get('q') || 'Search'
-          : connect
-            ? 'Connect'
-            : people
-              ? 'People'
-              : 'Home'
+        : connect
+          ? 'Connect'
+          : people
+            ? 'People'
+            : 'Home'
   const drawerOpen = compact && drawer
 
   useEffect(() => {
@@ -160,11 +155,7 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
     />
   )
 
-  const openControl = (
-    <Tooltip label='Expand sidebar'>
-      <Button label='Expand sidebar' iconLeft='I066' onClick={toggle} />
-    </Tooltip>
-  )
+  const openControl = <Button label='Expand sidebar' iconLeft='I066' onClick={toggle} />
   const webOpener = !desktop && (compact || collapsed) && (
     <div className={styles.openControl}>{openControl}</div>
   )

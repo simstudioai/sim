@@ -1172,14 +1172,14 @@ describe('useChat remount send recovery', () => {
     expect(state.postBodies[0].chatId).toBe('chat-a')
   })
 
-  it('moves an Assistant turn from organization Home to its Search chat, and Home starts over', async () => {
+  it('moves an Assistant turn from organization Home to its chat, and Home starts over', async () => {
     mockUsePathname.mockReturnValue('/o/org-1/home')
     state.postBehavior = 'task'
     const replace = vi.spyOn(window.history, 'replaceState')
     const { getResult, selectMode } = renderUseChat(
       { organizationId: 'org-1' },
       'assistant',
-      (id) => `/o/org-1/search/chat/${id}?mode=assistant`
+      (id) => `/o/org-1/chat/${id}`
     )
     await act(async () => {
       void getResult().sendMessage('What changed in the renewal policy?', undefined, undefined, {
@@ -1188,8 +1188,8 @@ describe('useChat remount send recovery', () => {
     })
     await waitFor(() => getResult().resolvedChatId === DEDUPED_CHAT_ID)
     expect(state.postBodies[0]).toMatchObject({ mode: 'assistant' })
-    const chatPath = `/o/org-1/search/chat/${DEDUPED_CHAT_ID}`
-    expect(replace).toHaveBeenCalledWith(null, '', `${chatPath}?mode=assistant`)
+    const chatPath = `/o/org-1/chat/${DEDUPED_CHAT_ID}`
+    expect(replace).toHaveBeenCalledWith(null, '', chatPath)
 
     mockUsePathname.mockReturnValue(chatPath)
     selectMode('assistant')

@@ -6,8 +6,8 @@
   flex-direction: column;
   min-block-size: 0;
   min-inline-size: 0;
-  padding: var(--padding-sidebar);
-  border-inline-end: var(--stroke-border) solid var(--color-border);
+  padding: var(--padding-control);
+  border-inline-end: var(--stroke-border) solid var(--color-subtle);
 }
 
 .header,
@@ -22,7 +22,7 @@
   margin-block-end: var(--gap-section);
 }
 .footer {
-  margin-block-start: var(--padding-sidebar);
+  margin-block-start: var(--padding-control);
 }
 .help {
   display: flex;

@@ -6,7 +6,7 @@ import {
   SourceActionsMenu,
   type SourceActionsProps,
   SourceActionsProvider,
-} from '@/app/(product)/_components/search/source-row'
+} from '@/app/(product)/_components/source-row/source-row'
 import { type LinkDraft, useSourceLinkAction } from '@/app/(product)/_lib/data/links'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 

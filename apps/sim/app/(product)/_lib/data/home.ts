@@ -391,7 +391,7 @@ export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
       firstName: firstNameOf(session?.user),
       /** Build counts the organization's runs; Search counts the viewer's own searches. */
       // Research and Search both chart the viewer's searches.
-      activity: { Build: activity.state, Research: searches.state, Search: searches.state },
+      activity: { Build: activity.state, Research: searches.state },
       email: email.state,
       calendar: calendar.state,
       recents: recents.state,

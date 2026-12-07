@@ -8,6 +8,7 @@ import { DestinationTabs } from '@sim/emcn-platform/destination-tabs'
 import { usePathname, useRouter } from 'next/navigation'
 import { type Nullable, useQueryStates } from 'nuqs'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
+import { FilterMenu, type FilterScope } from '@/app/(product)/_components/filter-menu/filter-menu'
 import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
 import type {
   AppSummary,
@@ -61,7 +62,7 @@ interface ConnectDirectoryProps {
   /** Opens the dialog that creates a workspace secret, the Credentials tab's Create on live data. */
   onCreateSecret?: () => void
   /** The choice every tab lists within, such as the workspace whose credentials and skills it shows. */
-  scopeFilter?: ReactNode
+  scope?: FilterScope
 }
 
 const RESOURCE_KIND = { skills: 'skill', mcps: 'mcp', credentials: 'credential' } as const
@@ -81,7 +82,7 @@ export function ConnectDirectory({
   skills,
   mcps,
   onCreateSecret,
-  scopeFilter,
+  scope,
 }: ConnectDirectoryProps) {
   const pathname = usePathname()
   const router = useRouter()
@@ -257,49 +258,56 @@ export function ConnectDirectory({
               />
             }
           >
-            {scopeFilter}
-            {current === 'apps' ? (
-              <Menu
-                label='App filter'
-                triggerSize='default'
-                value={view.category === 'all' ? view.connection : `category:${view.category}`}
-                options={[
-                  { label: 'All', value: 'all' },
-                  { label: 'Connected', value: 'connected' },
-                  { label: 'Available', value: 'available' },
-                  {
-                    label: 'Categories',
-                    options: categories.map((category) => ({
-                      label: category,
-                      value: `category:${category}`,
-                    })),
-                  },
-                ]}
-                onValueChange={(value) => {
-                  if (value.startsWith('category:')) {
-                    void setView({ category: value.slice(9), connection: 'all' })
-                  } else if (value === 'all' || value === 'connected' || value === 'available') {
-                    void setView({ category: 'all', connection: value })
-                  }
-                }}
+            {(current === 'apps' || !live || scope) && (
+              <FilterMenu
+                label={`Filter ${current === 'apps' ? 'apps' : NOUN[current]}`}
+                filters={
+                  current === 'apps'
+                    ? [
+                        {
+                          label: 'Connection',
+                          inline: true,
+                          choices: [
+                            { value: 'connected', label: 'Connected' },
+                            { value: 'available', label: 'Available' },
+                          ],
+                          selected: view.connection === 'all' ? [] : [view.connection],
+                          onChange: ([next]) =>
+                            void setView({
+                              connection:
+                                next === 'connected' || next === 'available' ? next : 'all',
+                            }),
+                        },
+                        {
+                          label: 'Categories',
+                          choices: categories.map((category) => ({
+                            value: category,
+                            label: category,
+                          })),
+                          selected: view.category === 'all' ? [] : [view.category],
+                          onChange: ([next]) => void setView({ category: next ?? 'all' }),
+                        },
+                      ]
+                    : live
+                      ? []
+                      : [
+                          {
+                            label: 'Access',
+                            inline: true,
+                            choices: [
+                              { value: 'shared', label: 'Shared' },
+                              { value: 'personal', label: 'Personal' },
+                            ],
+                            selected: view.scope === 'all' ? [] : [view.scope],
+                            onChange: ([next]) =>
+                              void setView({
+                                scope: next === 'shared' || next === 'personal' ? next : 'all',
+                              }),
+                          },
+                        ]
+                }
+                scope={scope}
               />
-            ) : (
-              !live && (
-                <Menu
-                  label='Category'
-                  triggerSize='default'
-                  value={view.scope}
-                  options={[
-                    { label: 'All', value: 'all' },
-                    { label: 'Shared', value: 'shared' },
-                    { label: 'Personal', value: 'personal' },
-                  ]}
-                  onValueChange={(scope) => {
-                    if (scope === 'all' || scope === 'shared' || scope === 'personal')
-                      void setView({ scope })
-                  }}
-                />
-              )
             )}
             <Menu
               label='Sort integrations'

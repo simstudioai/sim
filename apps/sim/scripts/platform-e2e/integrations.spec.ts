@@ -30,9 +30,9 @@ test('app discovery preserves editable installed skills and sends templates to t
   await page.getByRole('link', { name: 'Connect', exact: true }).click()
   const main = page.getByRole('main')
   await main.getByRole('searchbox', { name: 'Search apps', exact: true }).fill('1Password')
-  await main.getByRole('button', { name: /^App filter:/ }).click()
+  await main.getByRole('button', { name: 'Filter apps', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Categories', exact: true }).hover()
-  await page.getByRole('menuitemradio', { name: 'Security', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Security', exact: true }).click()
   await main.getByRole('link', { name: /^1Password / }).click()
   const suggested = main.getByRole('region', { name: 'Skills', exact: true })
   const suggestion = suggested.getByRole('button', { name: /^fetch-secret-for-runtime / })
@@ -78,7 +78,9 @@ test('app discovery preserves editable installed skills and sends templates to t
   await expect(main.getByRole('searchbox', { name: 'Search apps', exact: true })).toHaveValue(
     '1Password'
   )
-  await expect(main.getByRole('button', { name: /^App filter:/ })).toContainText('Security')
+  await expect(main.getByRole('button', { name: 'Filter apps', exact: true })).toContainText(
+    'Security'
+  )
   await main
     .getByRole('navigation', { name: 'Integration categories' })
     .getByRole('link', { name: 'Skills', exact: true })

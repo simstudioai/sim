@@ -106,7 +106,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-inline: var(--gap-section) var(--padding-control);
-  border-inline-start: var(--stroke-border) solid var(--color-border);
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
 }
 /* The resize edge sits over the line, as tall as the content it wraps. */
 .edge {
@@ -119,7 +119,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
 }
 /*
  * Narrow: the record stacks and scrolls as one, so no part is squeezed into its own small scroller.

@@ -88,7 +88,6 @@ const INDIRECT_ZOD_ROUTES = new Set([
   'apps/sim/app/api/auth/providers/route.ts',
   'apps/sim/app/api/auth/socket-token/route.ts',
   'apps/sim/app/api/desktop/auth/handoff/route.ts',
-  'apps/sim/app/api/workspaces/invitations/route.ts',
   // Internal cron entry point that authenticates via `Authorization: Bearer
   // CRON_SECRET` and ignores query/body. The boundary contract is "no
   // client-supplied input"; query params from external callers are not

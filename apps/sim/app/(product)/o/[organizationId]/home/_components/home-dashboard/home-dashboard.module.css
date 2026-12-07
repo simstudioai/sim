@@ -24,10 +24,10 @@
   z-index: var(--layer-sticky);
 }
 
-/* Greeting and description, then the Sim row, `--gap-section` apart (L269); the composer follows the Sim row `--gap-form` below. */
+/* Greeting and description, then the Sim row, `--gap-block` apart (L269); the composer follows the Sim row `--gap-form` below. */
 .lead {
   display: grid;
-  gap: var(--gap-section);
+  gap: var(--gap-block);
   margin-block-end: var(--gap-form);
 }
 .greeting,
@@ -50,11 +50,11 @@
   flex: none;
 }
 
-/* Title over description, `--gap-text` apart (L231). */
+/* Title over description, `--gap-item` apart (L231). */
 .heading {
   display: grid;
   min-inline-size: 0;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .title,
 .description {
@@ -71,8 +71,7 @@
   text-wrap: pretty;
 }
 
-/* The Sim logotype, then Research and Search's blue "search" (L283). Both marks are drawn in the
- * logotype's units at one height, so they share its baseline and scale and the logo never moves. */
+/* The Sim logotype at its own height, on the xl line beside the mode choices. */
 .wordmark {
   display: flex;
   align-items: center;
@@ -81,21 +80,16 @@
 }
 .wordmark svg {
   block-size: var(--size-logo);
-  overflow: visible;
-}
-.searchMark {
-  display: flex;
-  color: var(--color-accent);
 }
 
-/* `--gap-section` from the composer to Recents, as between every Home block (L269). */
+/* `--gap-block` from the composer to Recents, as between every Home block (L269). */
 .composer {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   position: relative;
   z-index: var(--layer-raised);
   min-inline-size: 0;
-  margin-block-end: var(--gap-section);
+  margin-block-end: var(--gap-block);
 }
 /* The composer caps at the chat column elsewhere; here it spans Home's column. */
 .composer > * {
@@ -104,19 +98,19 @@
 
 .sections {
   display: grid;
-  gap: var(--gap-section);
+  gap: var(--gap-block);
 }
 
-/* Two widget columns, `--gap-section` apart between the widgets' boxes (L271). */
+/* Two widget columns, `--gap-block` apart between the widgets' boxes (L271). */
 .columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: var(--gap-section);
+  gap: var(--gap-block);
 }
 .column {
   display: grid;
-  gap: var(--gap-section);
+  gap: var(--gap-block);
   min-inline-size: 0;
 }
 .column:empty {

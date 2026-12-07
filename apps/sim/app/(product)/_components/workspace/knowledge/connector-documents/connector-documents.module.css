@@ -29,7 +29,7 @@
   display: grid;
   flex: 1;
   min-inline-size: 0;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .name {
   display: flex;

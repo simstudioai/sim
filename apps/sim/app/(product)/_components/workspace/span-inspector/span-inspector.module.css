@@ -67,5 +67,5 @@
 }
 .code mark[data-current] {
   background: var(--color-warning);
-  color: var(--color-on-primary);
+  color: var(--color-background);
 }

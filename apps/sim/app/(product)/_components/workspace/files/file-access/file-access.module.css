@@ -2,7 +2,7 @@
 .mark {
   display: flex;
   flex: none;
-  color: var(--color-text-muted);
+  color: var(--color-icon);
 }
 .detail {
   display: block;

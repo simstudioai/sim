@@ -16,7 +16,7 @@
 }
 .dayControls {
   block-size: 0;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .dayControls [aria-label="Previous day"] svg {
   transform: scaleX(-1);
@@ -51,7 +51,7 @@
   content: "";
   flex: 1;
   block-size: var(--stroke-border);
-  background: var(--color-border);
+  background: var(--color-subtle);
 }
 .event {
   position: relative;
@@ -60,7 +60,7 @@
   overflow: hidden;
   padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
   border-radius: var(--radius-control);
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .event:has(.eventName[href]:hover),
 .allDayEvent:has(.eventName[href]:hover) {
@@ -80,7 +80,7 @@
   grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-inline-size: 0;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .eventName small {
   color: var(--color-text-muted);
@@ -99,7 +99,7 @@
 }
 .now::after {
   order: 2;
-  background: var(--color-border);
+  background: var(--color-subtle);
 }
 .allDay {
   display: grid;
@@ -113,7 +113,7 @@
   min-inline-size: 0;
   padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
   border-radius: var(--radius-control);
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .event[data-lanes="2"] {
   inline-size: 50%;
@@ -131,7 +131,7 @@
   margin-inline-start: calc(200% / 3);
 }
 /* Type: the day label, hours and the clock in sm muted ink; an event's title in body text with its
- * time in sm muted ink beneath, `--gap-text` apart. */
+ * time in sm muted ink beneath, `--gap-item` apart. */
 .toolbar,
 .hour,
 .now,

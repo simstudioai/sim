@@ -92,13 +92,13 @@ The table below is the design intent; `system.css` is authoritative where they d
 
 | Category | Token (proposed) | Emir's name | Used by (brief) |
 |---|---|---|---|
-| Padding | `--padding-sidebar` | sidebar-padding | sidebar on all sides (L107, L151), command palette surround (L155), chat header and composer bottom (L495), right panel (L503), panel tabs |
+| Padding | `--padding-control` | sidebar-padding | sidebar on all sides (L107, L151), command palette surround (L155), chat header and composer bottom (L495), right panel (L503), panel tabs |
 | Padding | `--padding-page-inline` / `--padding-page-block` | page-x / page-y padding | pages (L253–255), chat x (L495), app details (L405) |
 | Padding | `--padding-dialog` | modal spacing | dialogs (L235) |
 | Padding | `--padding-composer-inline` / `--padding-composer-block` | user input padding | composer (L301) |
 | Gap | `--gap-item` | div-gap | items in a group, button rows, activity row ↔ Settings (L149, L159) |
-| Gap | `--gap-heading` | section header spacing | header → first item; label → control (L229) |
-| Gap | `--gap-text` | text gap | title → description (L231); one of these two matches the activity row's title → subtitle gap (L233) |
+| Gap | `--gap-icon` | section header spacing | header → first item; label → control (L229) |
+| Gap | `--gap-item` | text gap | title → description (L231); one of these two matches the activity row's title → subtitle gap (L233) |
 | Gap | `--gap-form` | form spacing | between fields (L237) |
 | Gap | `--gap-section` | between-sections / section-gap | sidebar sections (L131, L149), page blocks and widgets (L269) |
 | Text size | `--text-sm` / `--text-base` / `--text-lg` / `--text-xl` | sm / default / lg / xl | section headers / buttons / dialog title / page title, Sim logo, widget figure (L259–267) |
@@ -108,7 +108,7 @@ The table below is the design intent; `system.css` is authoritative where they d
 | Color | `--primary`, `--primary-hover`, `--primary-foreground` | primary | primary button (L243) |
 | Color | `--destructive`, `--destructive-hover` (+ solid in dialogs) | destructive | destructive items and buttons (L123, L209, L475) |
 | Color | `--accent`, `--accent-hover` | Sim blue / highlighted | unread dot (L192), accent button (L209), research/search label (L283), resize line (L648) |
-| Radius | `--radius-control`, `--radius-full`, `--radius-logo`, `--radius-field`, `--radius-popup`, `--radius-dialog` | button / full / org / user input & switch | L145 (menus and dialogs implied) |
+| Radius | `--radius-control`, `--radius-full`, `--radius-field`, `--radius-popup`, `--radius-dialog` | button / full / org / user input & switch | L145 (menus and dialogs implied) |
 | Fade | `--fade-size` (one overflow fade for text and scroll areas) | overflow fade | text (L117), sidebar and every scroll area (L139, L165) |
 | Motion | `--duration-fast`, `--duration-fade`, `--ease-standard` | — | hover color; resize line fade (L648) |
 | Size | control heights `sm` / `default` / `lg`; icon `sm` / `default` | sm / default / lg | buttons and inputs (L137, L155–157) |
@@ -138,7 +138,7 @@ The table below is the design intent; `system.css` is authoritative where they d
 #### Button API (`@sim/emcn/button`)
 One component replaces `Button`, `IconButton`, `Chip` and `ControlRow` (L121–127, L137, L143, L157, L195, L207–209, L249, L309–313, L531, L535):
 - `children: string` (visible label) or `label: string` with an `iconLeft` (icon-only; the label is the accessible name).
-- `variant`: `default` (quiet; hover paints `--color-hover`) · `outline` (shadow-border; never `full`, never in a dialog footer) · `primary` · `destructive` (red text, red-tint hover; solid red only in a dialog's primary slot) · `accent` (the blue twin of destructive).
+- `variant`: `default` (quiet; hover paints `--color-subtle`) · `outline` (shadow-border; never `full`, never in a dialog footer) · `primary` · `destructive` (red text, red-tint hover; solid red only in a dialog's primary slot) · `accent` (the blue twin of destructive).
 - `size`: `sm` · `default` · `lg`. Icon and text sizes follow the size; callers never size icons.
 - `width`: `wrap` (content width, fixed max) · `full` (fills the row; `default` only).
 - `iconLeft` (an icon, a provider mark, or `sim` for the logo case), `iconRight`.

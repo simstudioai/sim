@@ -3,8 +3,7 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
-import { InlineNotice } from '@sim/emcn/status'
-import { Tooltip } from '@sim/emcn/tooltip'
+import { FailureNotice } from '@sim/emcn/status'
 import { FindBar } from '@/components/find-bar/find-bar'
 import { ChatFrame } from '@/app/(product)/_components/chat/conversation/chat-frame'
 import styles from '@/app/(product)/_components/chat/conversation/conversation.module.css'
@@ -110,14 +109,12 @@ export function Conversation({ runtime, composer, placeholders }: ConversationPr
         dockOverlay={
           earlier && (
             <div className={styles.jump}>
-              <Tooltip label='Jump to latest'>
-                <Button
-                  variant='outline'
-                  iconLeft='I102'
-                  label='Jump to latest'
-                  onClick={() => viewport.current?.scrollTo({ top: viewport.current.scrollHeight })}
-                />
-              </Tooltip>
+              <Button
+                variant='outline'
+                iconLeft='I102'
+                label='Jump to latest'
+                onClick={() => viewport.current?.scrollTo({ top: viewport.current.scrollHeight })}
+              />
             </div>
           )
         }
@@ -142,14 +139,9 @@ export function Conversation({ runtime, composer, placeholders }: ConversationPr
         }
       >
         {runtime.loadFailed && (
-          <InlineNotice
-            intent='danger'
+          <FailureNotice
             message='This conversation could not load.'
-            action={
-              <Button size='sm' onClick={() => window.location.reload()}>
-                Reload
-              </Button>
-            }
+            onRetry={() => window.location.reload()}
           />
         )}
         {groupExchanges(turns).map((exchange) => (

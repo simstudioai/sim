@@ -35,7 +35,7 @@
 .paging {
   display: flex;
   justify-content: flex-end;
-  padding-block-start: var(--gap-heading);
+  padding-block-start: var(--gap-icon);
 }
 /* Narrow: the base stacks and scrolls as one, its connectors first. */
 @container knowledge-base (width < 48rem) {

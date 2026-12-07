@@ -4,7 +4,8 @@ import { type ReactNode, useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { Icon, type IconName } from '@sim/emcn/icon'
-import { PageColumn, PageOverflow } from '@sim/emcn-platform/page-column'
+import { ScrollArea } from '@sim/emcn/scroll-area'
+import { Section } from '@sim/emcn/section'
 import { workspacePath } from '@/lib/navigation/paths'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
@@ -59,34 +60,23 @@ interface PanelLauncherProps {
   onPageOpen?: () => void
 }
 
-/** A level's activity rows, whose hover surfaces reach past the text edge. */
-function Rows({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <PageOverflow>
-      <ul className={styles.rows} aria-label={label}>
-        {children}
-      </ul>
-    </PageOverflow>
-  )
-}
-
+/** Steps up a level; it sits above the rows it leaves, on their text edge (L557). */
 function Back({ onBack }: { onBack: () => void }) {
   return (
-    <PageOverflow>
-      <div className={styles.back}>
-        <Button iconLeft='I093' onClick={onBack}>
-          Back
-        </Button>
-      </div>
-    </PageOverflow>
+    <div className={styles.back}>
+      <Button iconLeft='I093' onClick={onBack}>
+        Back
+      </Button>
+    </div>
   )
 }
 
 /**
- * A new tab (docs/platform-brief.md L547–559): Recents on top, under the browser bar on desktop, and in the
- * center the only way to open the panel's modules, as activity rows. Desktop offers Terminal and
- * Workspaces; the web goes straight to the workspace list. A workspace lists its pages, each with a
- * Back above it, and a chosen page fills the tab beneath Back as it fills its workspace.
+ * A new tab (docs/platform-brief.md L547–559), laid out as the sidebar's sections are: Recents on
+ * top, under the browser bar on desktop, then the only way to open the panel's modules, as activity
+ * rows, all on the tab strip's edge. Desktop offers Terminal and Workspaces; the web goes straight to
+ * the workspace list. A workspace lists its pages under a Back, and a chosen page fills the tab
+ * beneath Back as it fills its workspace.
  */
 export function PanelLauncher({
   recents,
@@ -117,10 +107,10 @@ export function PanelLauncher({
       </div>
     )
   }
-  function center(): ReactNode {
+  function destinations(): ReactNode {
     if (level.kind === 'start')
       return (
-        <Rows label='Panel destinations'>
+        <Section label='Open' size='default' empty='Nothing to open'>
           <ActivityRow
             leading={<Icon name='I107' />}
             title='Terminal'
@@ -128,33 +118,39 @@ export function PanelLauncher({
             onOpen={() => onTerminal?.()}
           />
           <ActivityRow
+            leading={<Icon name='I025' />}
             title='Workspaces'
             detail='Open a workspace'
             onOpen={() => setLevel({ kind: 'workspaces' })}
           />
-        </Rows>
+        </Section>
       )
-    if (level.kind === 'workspaces')
+    if (level.kind === 'workspaces') {
+      const list = (
+        <Section label='Workspaces' size='default' empty='No workspaces'>
+          {workspaces.map((item) => (
+            <ActivityRow
+              key={item.id}
+              title={item.name}
+              onOpen={() => setLevel({ kind: 'workspace', id: item.id })}
+            />
+          ))}
+        </Section>
+      )
+      if (!onTerminal) return list
       return (
-        <>
-          {onTerminal && <Back onBack={() => setLevel({ kind: 'start' })} />}
-          <Rows label='Workspaces'>
-            {workspaces.map((item) => (
-              <ActivityRow
-                key={item.id}
-                title={item.name}
-                onOpen={() => setLevel({ kind: 'workspace', id: item.id })}
-              />
-            ))}
-          </Rows>
-        </>
+        <div className={styles.level}>
+          <Back onBack={() => setLevel({ kind: 'start' })} />
+          {list}
+        </div>
       )
+    }
     if (level.kind !== 'workspace') return null
     const { id } = level
     return (
-      <>
+      <div className={styles.level}>
         <Back onBack={() => setLevel({ kind: 'workspaces' })} />
-        <Rows label={workspace?.name ?? 'Workspace'}>
+        <Section label={workspace?.name ?? 'Workspace'} size='default' empty='No pages'>
           {WORKSPACE_PAGES.map(({ page: section, title, icon }) =>
             page ? (
               <ActivityRow
@@ -175,18 +171,18 @@ export function PanelLauncher({
               />
             )
           )}
-        </Rows>
-      </>
+        </Section>
+      </div>
     )
   }
   return (
     <div className={styles.start}>
-      <PageColumn>
+      <ScrollArea label='New tab'>
         <div className={styles.startBody}>
-          {recents && <PageOverflow>{recents}</PageOverflow>}
-          <div className={styles.center}>{center()}</div>
+          {recents}
+          {destinations()}
         </div>
-      </PageColumn>
+      </ScrollArea>
     </div>
   )
 }

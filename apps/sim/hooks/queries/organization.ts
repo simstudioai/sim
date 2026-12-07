@@ -34,8 +34,6 @@ import { organizationUsageKeys } from '@/hooks/queries/utils/organization-usage-
 import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
 import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
 
-const invitationListsKey = ['invitations', 'list'] as const
-
 export const ORGANIZATION_DETAIL_STALE_TIME = 30 * 1000
 export const ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME = 30 * 1000
 /**
@@ -273,7 +271,6 @@ export function useRemoveMember() {
       queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
       queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
       queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.all })
-      queryClient.invalidateQueries({ queryKey: invitationListsKey })
     },
   })
 }
@@ -448,7 +445,8 @@ export function useCancelInvitation() {
         queryKey: organizationKeys.billing(variables.orgId),
       })
       queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: invitationListsKey })
+      // The invitation may grant several workspaces; each one's Teammates list shows it as pending.
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.details() })
     },
   })
 }

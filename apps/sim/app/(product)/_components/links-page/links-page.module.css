@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--gap-section);
+  gap: var(--gap-block);
 }
 .nameCell {
   display: grid;
@@ -12,8 +12,8 @@
 .summary {
   display: none;
   min-inline-size: 0;
-  gap: var(--gap-text);
-  margin-block-start: var(--gap-text);
+  gap: var(--gap-item);
+  margin-block-start: var(--gap-item);
   color: var(--color-text-muted);
 }
 .summaryDestination {

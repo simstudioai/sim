@@ -23,7 +23,7 @@
   min-inline-size: 0;
   min-block-size: 0;
   flex-direction: column;
-  border-inline-start: var(--stroke-border) solid var(--color-border);
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
   background: var(--color-background);
 }
 .frame[data-expanded="true"] > .panel {
@@ -53,43 +53,35 @@
 .frame[data-expanded="true"] > .conversation {
   display: none;
 }
-/* A launcher fills its tab and scrolls when its rows outgrow it. */
+/* A launcher fills its tab and scrolls, edge-faded, when its sections outgrow it. */
 .start {
   display: grid;
   flex: 1;
-  grid-template-rows: minmax(100%, max-content);
+  grid-template-rows: minmax(0, 1fr);
   min-block-size: 0;
   min-inline-size: 0;
-  overflow-y: auto;
 }
-/* Under the tabs the panel reads like the chat beside it (L549): the same page column, Recents on
- * top as on Home, and the launcher's rows in the center of what is left (L551). Rows taller than
- * what is left start under Recents and scroll, never centering up over it. */
+/* Under the tabs the launcher reads as the sidebar's sections do (L503, L557): one padding on every
+ * side, so its hover surfaces share the tab buttons' edge and its text their labels', and Recents
+ * and what the tab opens stacked from the top, a section gap apart. */
 .startBody {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--gap-section);
-  block-size: 100%;
+  padding: var(--padding-control);
 }
-.center {
+/* Back sits a header's gap above the section it steps out of. */
+.level {
   display: grid;
-  grid-row: 2;
-  align-content: safe center;
-  gap: var(--gap-heading);
-  min-inline-size: 0;
-}
-.rows {
-  display: grid;
-  gap: var(--gap-item);
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-icon);
 }
 .back {
   display: flex;
 }
-/* A chosen workspace page fills the tab beneath the tab strip (L555): Back on the text edge the
- * page's controls share, the sidebar's padding plus the surface overhang, then the page. */
+/* A chosen workspace page fills the tab beneath the tab strip (L555): Back where the launcher's
+ * stood, its surface on the tab buttons' edge and its glyph on the page's text edge, then the page. */
 .workspacePage {
   display: flex;
   flex: 1;
@@ -99,12 +91,12 @@
 }
 .workspacePageBack {
   flex: none;
-  padding-inline: calc(var(--padding-sidebar) + var(--padding-control));
+  padding-inline: var(--padding-control);
 }
 .article > div,
 .article dl > div {
   display: grid;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .article dt,
 .article > div > p {
@@ -132,7 +124,7 @@
 }
 .article section {
   display: grid;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .transcript {
   white-space: pre-wrap;
@@ -146,10 +138,10 @@
   align-items: center;
   gap: var(--gap-item);
   min-block-size: var(--size-control);
-  padding-inline: var(--padding-sidebar);
+  padding-inline: var(--padding-control);
 }
 .browserTools {
-  padding-block-end: var(--gap-heading);
+  padding-block-end: var(--gap-icon);
 }
 .browserTools form {
   flex: 1;

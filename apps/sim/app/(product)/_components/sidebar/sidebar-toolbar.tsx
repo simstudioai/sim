@@ -28,9 +28,7 @@ export function SidebarToolbar({
         <Button label='Search' iconLeft='I089' onClick={onSearch} />
       </Tooltip>
       {showInbox && <Inbox anchor={toolbar} items={items} navigate={navigate} />}
-      <Tooltip label='Collapse sidebar'>
-        <Button label='Collapse sidebar' iconLeft='I066' onClick={onCollapse} />
-      </Tooltip>
+      <Button label='Collapse sidebar' iconLeft='I066' onClick={onCollapse} />
     </div>
   )
 }

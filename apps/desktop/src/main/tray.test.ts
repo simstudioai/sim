@@ -84,7 +84,7 @@ describe('parseRecentChats', () => {
 })
 
 describe('parseRecentChats routes', () => {
-  it('opens each organization chat at its page: Search for an assistant chat, Chat otherwise', () => {
+  it('opens every organization chat, Build or Assistant, at its chat page', () => {
     const payload = {
       success: true,
       data: [
@@ -94,7 +94,7 @@ describe('parseRecentChats routes', () => {
     }
     expect(parseRecentChats(payload, 'org1').map((chat) => chat.route)).toEqual([
       '/o/org1/chat/c1',
-      '/o/org1/search/chat/c2',
+      '/o/org1/chat/c2',
     ])
   })
 })

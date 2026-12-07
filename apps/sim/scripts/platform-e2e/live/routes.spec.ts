@@ -49,8 +49,13 @@ const ADMIN_ROUTES: readonly (readonly [string, string, Landmark | null])[] = [
     liveRoute('/chat/11111111-1111-4111-8111-111111111111'),
     (main) => main.getByRole('region', { name: 'Conversation' }),
   ],
-  // Search is a chat titled by its query, so a search not yet run is titled Search.
-  ['search', liveRoute('/search'), pageHeading('Search')],
+  // Where Home's Research and a search result's Summarize start an Assistant chat.
+  ['chat-assistant-new', liveRoute('/chat?mode=assistant'), composer],
+  [
+    'chat-assistant-existing',
+    liveRoute('/chat/22222222-2222-4222-8222-222222222222'),
+    (main) => main.getByRole('region', { name: 'Conversation' }),
+  ],
   ['people', liveRoute('/people'), BLANK],
   ['connect', liveRoute('/connect'), pageHeading('Connect')],
   ['settings-preferences', liveRoute('/settings'), settingsHeading('Preferences')],
@@ -202,7 +207,6 @@ test('Each route names its own tab', async ({ page }) => {
   await signIn(page, adminEmail(), liveRoute('/home'))
   const titles = [
     [liveRoute('/home'), 'Home'],
-    [liveRoute('/search'), 'Search'],
     [liveRoute('/chat'), 'Chat'],
     [liveRoute('/connect'), 'Connect'],
     [liveRoute('/people'), 'People'],

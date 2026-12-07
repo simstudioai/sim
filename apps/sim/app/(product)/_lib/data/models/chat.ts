@@ -2,7 +2,6 @@ import type { FileEditingProps, FileStreamProps } from '@/components/file-viewer
 import type {
   CredentialItemData,
   SearchConnectionTarget,
-  SearchResource,
 } from '@/app/(product)/_lib/data/chat-types'
 import type { ComposerDraft } from '@/app/(product)/_lib/data/models/composer'
 import type { SourceRowData } from '@/app/(product)/_lib/data/models/source-row'
@@ -173,8 +172,6 @@ export interface PlatformResource {
   /** A log addressed by its run before the log row's id is known. */
   executionId?: string
   active?: boolean
-  /** The retrieval a Search tab holds; runs under the current reader's permissions. */
-  search?: SearchResource
   /** What a Sources tab lists: the documents one answer cited. */
   sources?: readonly ChatSource[]
   /** A file the agent is writing into this tab, shown as it arrives. */
@@ -208,8 +205,6 @@ export interface AssistantReviewField {
    * detail behind Details. Fields arrive in that order.
    */
   role: 'target' | 'primary' | 'detail'
-  /** The content's leading text field, set in a stronger type role. */
-  prominent: boolean
 }
 
 export interface AssistantReviewAction {

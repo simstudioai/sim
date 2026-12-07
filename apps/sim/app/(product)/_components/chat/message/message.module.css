@@ -16,7 +16,7 @@
 .payloads {
   display: grid;
   min-inline-size: 0;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
 }
 /* The run header's section reaches past the text edge; its activity pads back onto it. */
 .runActivity {
@@ -54,7 +54,7 @@
   inline-size: 100%;
   margin: 0;
   border: 0;
-  border-block-start: var(--stroke-border) solid var(--color-border);
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
 }
 
 /* A tool call is set as a button's content (L519): its mark, then its title `--gap-icon` after it;
@@ -94,14 +94,21 @@
 .toolMeta time {
   font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }
-/* A call's input or response: its text on the payload header's text, scrolling past a set height. */
+/* A call's input or response: a box that stops at a set height and never fades. Its text scrolls
+ * inside it, so the scroll edges' fade lands on the text alone. */
 .payload {
+  display: flex;
+  flex-direction: column;
   max-block-size: var(--size-menu);
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--color-subtle);
+}
+.payloadText {
+  min-block-size: 0;
   margin: 0;
   overflow: auto;
   padding: var(--padding-control);
-  border-radius: var(--radius-control);
-  background: var(--color-hover);
   color: var(--color-text);
   font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-mono);
   white-space: pre-wrap;
@@ -116,10 +123,10 @@
 .card {
   display: grid;
   justify-items: start;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
   padding: var(--padding-control);
   border-radius: var(--radius-control);
-  background: var(--color-hover);
+  background: var(--color-subtle);
   color: var(--color-text);
   font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
@@ -191,7 +198,7 @@
   margin: 0;
   padding: var(--padding-control-block) var(--padding-control);
   border-radius: var(--radius-control);
-  background: var(--color-hover);
+  background: var(--color-subtle);
   color: var(--color-text);
   font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
   white-space: pre-wrap;

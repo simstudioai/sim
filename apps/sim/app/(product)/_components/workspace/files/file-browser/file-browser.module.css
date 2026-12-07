@@ -10,11 +10,11 @@
 /* Find in list sits above the list's trailing edge and stays in view while the list scrolls under it. */
 .findFrame {
   position: sticky;
-  inset-block-start: var(--gap-heading);
+  inset-block-start: var(--gap-icon);
   z-index: var(--layer-overlay);
   display: flex;
   justify-content: flex-end;
-  padding-block-end: var(--gap-heading);
+  padding-block-end: var(--gap-icon);
 }
 .dropOverlay {
   position: absolute;
@@ -24,8 +24,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--gap-text);
-  border: var(--stroke-border) dashed var(--color-border);
+  gap: var(--gap-item);
+  border: var(--stroke-border) dashed var(--color-subtle);
   border-radius: var(--radius-control);
   background: var(--color-background);
   color: var(--color-text);

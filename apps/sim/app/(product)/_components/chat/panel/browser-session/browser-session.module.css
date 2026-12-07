@@ -13,7 +13,7 @@
   gap: var(--gap-item);
   min-block-size: var(--padding-page-inline);
   padding-inline: var(--gap-form);
-  border-block-end: var(--stroke-border) solid var(--color-border);
+  border-block-end: var(--stroke-border) solid var(--color-subtle);
 }
 .address {
   flex: 1;
@@ -47,12 +47,12 @@
   overflow: hidden;
   border: 0;
   border-radius: var(--radius-full);
-  background: var(--color-border);
+  background: var(--color-subtle);
   pointer-events: none;
   appearance: none;
 }
 .downloadProgress::-webkit-progress-bar {
-  background: var(--color-border);
+  background: var(--color-subtle);
 }
 .downloadProgress::-webkit-progress-value {
   border-radius: var(--radius-full);

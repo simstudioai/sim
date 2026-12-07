@@ -51,7 +51,7 @@
  * opener's inset plus its height. */
 @container scrolling-shell (width < 75rem) {
   .content[data-page-opener] {
-    margin-block-start: calc(var(--padding-sidebar) + var(--size-control));
+    margin-block-start: calc(var(--padding-control) + var(--size-control));
   }
 }
 .openControl {
@@ -59,8 +59,8 @@
   grid-row: -2 / -1;
   z-index: var(--layer-sticky);
   /* Where the sidebar's own collapse control sat, so opening and closing never moves it (L153). */
-  inset-block-start: var(--padding-sidebar);
-  inset-inline-start: var(--padding-sidebar);
+  inset-block-start: var(--padding-control);
+  inset-inline-start: var(--padding-control);
 }
 .pageContent {
   container-type: inline-size;
@@ -81,7 +81,7 @@
   align-items: center;
   grid-column: 1 / -1;
   block-size: var(--padding-page-inline);
-  border-block-end: var(--stroke-border) solid var(--color-border);
+  border-block-end: var(--stroke-border) solid var(--color-subtle);
 }
 .desktopSidebar {
   display: flex;
@@ -91,7 +91,7 @@
   inline-size: var(--shell-sidebar);
   block-size: 100%;
   background: var(--color-background);
-  border-inline-end: var(--stroke-border) solid var(--color-border);
+  border-inline-end: var(--stroke-border) solid var(--color-subtle);
 }
 .shell[data-sidebar-collapsed] .desktopSidebar {
   inline-size: auto;

@@ -11,7 +11,7 @@
   padding: var(--padding-control);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: var(--stroke-border) solid var(--color-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-popup);
   color: var(--color-text);
 }
@@ -31,7 +31,7 @@
 }
 
 .row[data-active]:not([aria-disabled="true"]) {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 
 .row[aria-disabled="true"] {

@@ -11,7 +11,7 @@
   display: grid;
   flex: 1 1 var(--width-sm);
   min-inline-size: 0;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
   overflow-wrap: anywhere;
 }
 .detail {

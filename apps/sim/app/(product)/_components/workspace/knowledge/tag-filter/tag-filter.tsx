@@ -199,7 +199,7 @@ export function TagFilter({ definitions, entries, onChange }: TagFilterProps) {
       >
         <div className={styles.panel}>
           <div className={styles.heading}>
-            <h2 data-type='T042'>Filter by tags</h2>
+            <h2 data-type='T043'>Filter by tags</h2>
             {active > 0 && (
               <Button size='sm' onClick={() => onChange([])}>
                 Clear all

@@ -1,12 +1,12 @@
 /* Registry tokens (packages/emcn/src/styles/system.css). A workspace tab shares Connect's layout
- * (docs/platform-brief.md L563–571): page-y, the heading, the tabs `--gap-section` below it, the
- * control bar `--gap-heading` below the tabs and the content `--gap-section` below that. */
+ * (docs/platform-brief.md L563–571): page-y, the heading, the tabs `--gap-block` below it, the
+ * control bar `--gap-icon` below the tabs and the content `--gap-block` below that. */
 .page,
 .body {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  gap: var(--gap-section);
+  gap: var(--gap-block);
 }
 .page {
   box-sizing: border-box;
@@ -18,12 +18,12 @@
 }
 /* A table whose toolbar is the tab's control bar follows the tabs at the control bar's gap (L579). */
 .body[data-table] {
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
 }
 .toolbar {
   display: grid;
   min-inline-size: 0;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
 }
 .empty {
   display: grid;
@@ -59,8 +59,8 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  gap: var(--gap-section);
-  padding-block: var(--padding-page-block) var(--gap-section);
+  gap: var(--gap-block);
+  padding-block: var(--padding-page-block) var(--gap-block);
 }
 .canvasContent {
   display: flex;
@@ -77,12 +77,12 @@
   flex-direction: column;
   min-block-size: 0;
   min-inline-size: 0;
-  gap: var(--gap-heading);
-  padding-block-start: var(--gap-heading);
+  gap: var(--gap-icon);
+  padding-block-start: var(--gap-icon);
 }
 .embeddedControls {
   min-inline-size: 0;
-  padding-inline: calc(var(--padding-sidebar) + var(--padding-control));
+  padding-inline: calc(var(--padding-control) + var(--padding-control));
 }
 .embeddedContent {
   display: flex;
@@ -93,9 +93,9 @@
 }
 .embeddedScroll {
   overflow: auto;
-  padding-inline: calc(var(--padding-sidebar) + var(--padding-control));
-  gap: var(--gap-section);
+  padding-inline: calc(var(--padding-control) + var(--padding-control));
+  gap: var(--gap-block);
 }
 .embeddedInset {
-  padding-inline: calc(var(--padding-sidebar) + var(--padding-control));
+  padding-inline: calc(var(--padding-control) + var(--padding-control));
 }

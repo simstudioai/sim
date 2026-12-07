@@ -4,14 +4,14 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   min-inline-size: 0;
-  border: var(--stroke-border) solid var(--color-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
   background: var(--color-background);
   color: var(--color-text);
 }
 
 .envFrame:not([data-disabled]):hover {
-  border-color: var(--color-border);
+  border-color: var(--color-subtle);
 }
 
 .envFrame[data-invalid] {

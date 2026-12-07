@@ -99,7 +99,7 @@ const COMPONENTS = {
 
 /**
  * Chat's one Markdown renderer (L521): every block Streamdown parses, set in the token registry
- * with `--gap-heading` between blocks. It renders while the text streams in.
+ * with `--gap-icon` between blocks. It renders while the text streams in.
  */
 export const ChatMarkdown = memo(function ChatMarkdown({ text }: { text: string }) {
   return (

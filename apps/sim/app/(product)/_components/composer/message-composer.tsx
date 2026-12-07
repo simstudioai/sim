@@ -57,8 +57,6 @@ export function MessageComposer({
   return (
     <div
       className={styles.composer}
-      data-material='reading'
-      data-elevation='composer'
       data-dragging={drop?.dragging || undefined}
       aria-busy={hold.holding || undefined}
       onPointerDown={refs.pointerDown}

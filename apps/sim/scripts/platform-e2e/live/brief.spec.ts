@@ -104,11 +104,11 @@ async function expectMenu(page: Page, name: string, items: string[]) {
 }
 
 test.describe('Sidebar (L103–250)', () => {
-  test('L105, L153: the header and footer sit --padding-sidebar inside every edge', async ({
+  test('L105, L153: the header and footer sit --padding-control inside every edge', async ({
     page,
   }) => {
     await open(page, liveRoute('/home'))
-    const pad = await token(page, '--padding-sidebar')
+    const pad = await token(page, '--padding-control')
     const frame = await box(sidebar(page))
     const org = await box(sidebar(page).getByRole('button', { name: 'Organization menu' }))
     const collapse = await box(sidebar(page).getByRole('button', { name: 'Collapse sidebar' }))
@@ -128,7 +128,7 @@ test.describe('Sidebar (L103–250)', () => {
     near((await box(row)).height, await token(page, '--size-control'), 'row height')
     const home = await box(sidebar(page).getByRole('link', { name: 'Home', exact: true }))
     const frame = await box(sidebar(page))
-    near(home.width, frame.width - 2 * (await token(page, '--padding-sidebar')), 'full width')
+    near(home.width, frame.width - 2 * (await token(page, '--padding-control')), 'full width')
   })
 
   test('L133–137: a section header carries small actions', async ({ page }) => {
@@ -155,19 +155,23 @@ test.describe('Sidebar (L103–250)', () => {
     expect(home).not.toBe(row)
   })
 
-  test('L143–149: the organization menu holds its row with Invite, then only Settings', async ({
+  test('L143–149: the organization menu holds its row with Invite centered on it, then only Settings', async ({
     page,
   }) => {
     await open(page, liveRoute('/home'))
     await sidebar(page).getByRole('button', { name: 'Organization menu' }).click()
     const menu = page.getByRole('dialog', { name: 'Organization menu' })
-    await expect(menu).toContainText(requireEnv('PLATFORM_LIVE_ORGANIZATION_NAME'))
+    const name = requireEnv('PLATFORM_LIVE_ORGANIZATION_NAME')
+    await expect(menu).toContainText(name)
     await expect(menu).toContainText(/\d+ people/)
     expect(await menu.getByRole('button').allInnerTexts()).toEqual(['Invite', 'Settings'])
-    await expect(menu.getByRole('button', { name: 'Invite' })).toHaveAttribute(
-      'data-variant',
-      'outline'
-    )
+    const invite = menu.getByRole('button', { name: 'Invite' })
+    await expect(invite).toHaveAttribute('data-variant', 'outline')
+    // Invite sits on the organization's line, centered against its name and member count, rather
+    // than wrapping below them.
+    const row = await box(menu.getByRole('listitem').filter({ hasText: name }))
+    const button = await box(invite)
+    near(button.y + button.height / 2, row.y + row.height / 2, 'Invite against the row')
   })
 
   test('L149, L151: rows sit --gap-item apart and sections --gap-section apart', async ({
@@ -197,7 +201,45 @@ test.describe('Sidebar (L103–250)', () => {
     )
     await expect(palette.getByRole('group', { name: 'Workspaces' })).toBeVisible()
     await expect(palette.getByRole('group', { name: 'Chats' })).toBeVisible()
-    await expect(palette.getByRole('contentinfo')).toHaveText(/Navigate.*Select.*Close/)
+    await expect(palette.getByRole('contentinfo')).toHaveText(/Navigate.*Select.*Search.*Close/)
+  })
+
+  test('Command K: Enter on text nothing matches runs Sim Search, and Tab searches any text', async ({
+    page,
+  }) => {
+    await open(page, liveRoute('/home'))
+    await sidebar(page).getByRole('button', { name: 'Search', exact: true }).click()
+    const palette = page.getByRole('dialog', { name: 'Search' })
+    const field = palette.getByRole('combobox', { name: 'Search the platform' })
+    const footer = palette.getByRole('contentinfo')
+    const finished = palette
+      .getByRole('group', { name: 'Results' })
+      .or(palette.getByText(/^(No matching results|No connected apps to search)$/))
+    await field.fill('zq renewal terms for the northwind account')
+    await expect(footer).toContainText('↵ Search')
+    await field.press('Enter')
+    // The search ends in its links or in an empty state that says why, never in a failure.
+    await expect(finished).toBeVisible({ timeout: 30_000 })
+    await expect(palette.getByText('Search couldn’t run')).toHaveCount(0)
+    const results = palette.getByRole('group', { name: 'Results' })
+    if (await results.isVisible()) {
+      const row = results.getByRole('option').first()
+      await expect(row.getByRole('button', { name: 'Copy link', exact: true })).toBeVisible()
+    }
+    // Tab leaves the search for the palette's own entries, and Tab again searches the text.
+    await expect(footer).toContainText('tab Go to')
+    await field.press('Tab')
+    await field.fill('Vendor')
+    await expect(
+      palette.getByRole('option', { name: 'Vendor renewals', exact: true })
+    ).toBeVisible()
+    await field.press('Tab')
+    await expect(field).toHaveAttribute('placeholder', 'Search your company’s knowledge…')
+    await expect(palette.getByRole('option', { name: 'Vendor renewals', exact: true })).toHaveCount(
+      0
+    )
+    await expect(finished).toBeVisible({ timeout: 30_000 })
+    await expect(palette.getByText('Search couldn’t run')).toHaveCount(0)
   })
 
   test('L169: no section offers see more or see less', async ({ page }) => {
@@ -317,17 +359,19 @@ test.describe('Sidebar (L103–250)', () => {
 })
 
 test.describe('Home (L251–352)', () => {
-  test('L253: the page sits --padding-page-inline and --padding-page-block from its edges', async ({
+  test('L253: the page sits --padding-page-inline and --padding-page-block from its edges, its header level with the sidebar’s Home', async ({
     page,
   }) => {
     await open(page, liveRoute('/home'))
     const heading = await box(main(page).getByRole('heading', { level: 1 }))
     const frame = await box(sidebar(page))
+    const home = await box(sidebar(page).getByRole('link', { name: 'Home', exact: true }))
     near(heading.x - (frame.x + frame.width), await token(page, '--padding-page-inline'), 'inline')
     near(heading.y, await token(page, '--padding-page-block'), 'block')
+    near(heading.y, home.y, 'level with Home')
   })
 
-  test('L225, L231, L259–267: the greeting is xl medium, its description base muted --gap-text below', async ({
+  test('L225, L231, L259–267: the greeting is xl medium, its description base muted --gap-item below', async ({
     page,
   }) => {
     await open(page, liveRoute('/home'))
@@ -337,14 +381,14 @@ test.describe('Home (L251–352)', () => {
     expect(await css(heading, 'font-weight')).toBe(await tokenNumber(page, '--font-weight-medium'))
     expect(await css(description, 'color')).toBe(await tokenColor(page, '--color-text-muted'))
     const top = await box(heading)
-    near((await box(description)).y - (top.y + top.height), await token(page, '--gap-text'), 'gap')
+    near((await box(description)).y - (top.y + top.height), await token(page, '--gap-item'), 'gap')
   })
 
-  test('L269: description to Sim, composer to Recents and Recents to widgets sit --gap-section apart', async ({
+  test('L269: description to Sim, composer to Recents and Recents to widgets sit --gap-block apart', async ({
     page,
   }) => {
     await open(page, liveRoute('/home'))
-    const gap = await token(page, '--gap-section')
+    const gap = await token(page, '--gap-block')
     const description = await box(
       main(page).getByText('Your company’s knowledge and work, connected by Sim.')
     )
@@ -374,17 +418,17 @@ test.describe('Home (L251–352)', () => {
     ])
   })
 
-  test('L279, L283: the switch reads Build, Research, Search, and Search sets "search" in Sim blue', async ({
+  test('L279: the switch reads Build and Research, and Research charts Searches beside the plain Sim logo', async ({
     page,
   }) => {
     await open(page, liveRoute('/home'))
     const mode = main(page).getByRole('group', { name: 'Mode' })
-    await expect(mode.getByRole('radio')).toHaveCount(3)
-    for (const name of ['Build', 'Research', 'Search'])
+    await expect(mode.getByRole('radio')).toHaveCount(2)
+    for (const name of ['Build', 'Research'])
       await expect(mode.getByRole('radio', { name, exact: true })).toBeVisible()
-    await mode.getByRole('radio', { name: 'Search', exact: true }).check()
-    const mark = main(page).getByRole('img', { name: 'search', exact: true })
-    expect(await css(mark, 'color')).toBe(await tokenColor(page, '--color-accent'))
+    await mode.getByRole('radio', { name: 'Research', exact: true }).check()
+    await expect(main(page).getByRole('img', { name: 'Sim', exact: true })).toBeVisible()
+    await expect(main(page).getByRole('img', { name: 'search', exact: true })).toHaveCount(0)
     await expect(main(page).getByRole('region', { name: 'Searches' })).toBeVisible()
   })
 
@@ -503,14 +547,14 @@ test.describe('Connect (L353–492)', () => {
     )
     near(heading.y, await token(page, '--padding-page-block'), 'block')
     const description = await box(main(page).getByText(/^Connect your tools/))
-    near(description.y - (heading.y + heading.height), await token(page, '--gap-text'), 'text gap')
+    near(description.y - (heading.y + heading.height), await token(page, '--gap-item'), 'text gap')
     const tabs = await box(main(page).getByRole('navigation', { name: 'Integration categories' }))
-    near(tabs.y - (description.y + description.height), await token(page, '--gap-section'), 'tabs')
+    near(tabs.y - (description.y + description.height), await token(page, '--gap-block'), 'tabs')
     // The search field sits centered in a control-height bar.
     const search = await box(main(page).getByRole('searchbox', { name: 'Search apps' }))
     const control = await token(page, '--size-control')
     const barTop = search.y + search.height / 2 - control / 2
-    near(barTop - (tabs.y + tabs.height), await token(page, '--gap-heading'), 'control bar')
+    near(barTop - (tabs.y + tabs.height), await token(page, '--gap-icon'), 'control bar')
     const connected = await box(main(page).getByRole('region', { name: 'Connected', exact: true }))
     near(connected.y - (barTop + control), await token(page, '--gap-section'), 'first section')
   })
@@ -655,9 +699,9 @@ test.describe('Connect (L353–492)', () => {
     await expect(page.getByRole('dialog')).toBeVisible()
   })
 
-  test('L489: Search stays reachable by its address', async ({ page }) => {
-    await open(page, liveRoute('/search'))
-    await expect(main(page).getByRole('heading', { name: 'Search', level: 1 })).toBeVisible()
+  test('L489: Search’s old address leads Home, since Sim Search is Command K', async ({ page }) => {
+    await open(page, liveRoute('/search?q=renewal'))
+    await expect(page).toHaveURL(/\/home\?q=renewal$/)
   })
 })
 
@@ -692,11 +736,11 @@ test.describe('Chat (L493–560)', () => {
     near(chat.height, home.height, 'composer height')
   })
 
-  test('L499, L503: the panel toggle mirrors the sidebar’s, and the open panel pads by --padding-sidebar', async ({
+  test('L499, L503: the panel toggle mirrors the sidebar’s, and the open panel pads by --padding-control', async ({
     page,
   }) => {
     await open(page, CHAT)
-    const pad = await token(page, '--padding-sidebar')
+    const pad = await token(page, '--padding-control')
     const toggle = main(page).getByRole('button', { name: 'Open chat panel' })
     const closed = await box(toggle)
     near(VIEWPORT.width - (closed.x + closed.width), pad, 'toggle inset')
@@ -714,7 +758,9 @@ test.describe('Chat (L493–560)', () => {
     await open(page, CHAT)
     const message = main(page).getByRole('article').first()
     const bubble = message.getByRole('paragraph').filter({ hasText: /^About Quarterly review$/ })
-    expect(await css(bubble, 'background-color')).toBe(await tokenBackground(page, '--color-hover'))
+    expect(await css(bubble, 'background-color')).toBe(
+      await tokenBackground(page, '--color-subtle')
+    )
     near(
       Number.parseFloat(await css(bubble, 'padding-left')),
       await token(page, '--padding-control'),
@@ -782,7 +828,7 @@ test.describe('Workspaces (L561–653)', () => {
     ])
     near(
       (await box(tabs)).y - (heading.y + heading.height),
-      await token(page, '--gap-section'),
+      await token(page, '--gap-block'),
       'tabs'
     )
   })

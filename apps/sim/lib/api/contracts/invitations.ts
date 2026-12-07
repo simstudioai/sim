@@ -35,20 +35,6 @@ export const updateInvitationBodySchema = z
     message: 'Provide a role or at least one grant update',
   })
 
-export const pendingWorkspaceInvitationSchema = z
-  .object({
-    id: z.string(),
-    workspaceId: z.string(),
-    email: z.string(),
-    /** Present only for a caller who may manage the workspace — it is an admin affordance. */
-    token: z.string().optional(),
-    permission: workspacePermissionSchema,
-    membershipIntent: z.enum(['internal', 'external']).optional(),
-    status: z.string(),
-    createdAt: z.string(),
-  })
-  .passthrough()
-
 /**
  * What the invitee becomes in the workspaces' organization. `member` and
  * `admin` are organization roles that consume a seat; `external` grants the
@@ -230,17 +216,6 @@ const successResponseSchema = z
   })
   .passthrough()
 
-export const listWorkspaceInvitationsContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/workspaces/invitations',
-  response: {
-    mode: 'json',
-    schema: z.object({
-      invitations: z.array(pendingWorkspaceInvitationSchema),
-    }),
-  },
-})
-
 export const batchWorkspaceInvitationsContract = defineRouteContract({
   method: 'POST',
   path: '/api/workspaces/invitations/batch',
@@ -360,7 +335,6 @@ export const removeWorkspaceMemberContract = defineRouteContract({
   },
 })
 
-export type PendingInvitationRow = z.infer<typeof pendingWorkspaceInvitationSchema>
 export type BatchInvitationResult = z.infer<typeof batchInvitationResultSchema>
 export type BatchWorkspaceInvitationBody = z.input<typeof batchWorkspaceInvitationBodySchema>
 export type InvitationDetails = z.infer<typeof invitationDetailsSchema>

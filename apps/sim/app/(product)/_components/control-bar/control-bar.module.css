@@ -1,5 +1,5 @@
 /* Registry tokens (packages/emcn/src/styles/system.css). The control bar (L367–377): search on the
- * left, buttons and menus on the right, space between, and the bar `--gap-heading` below the tabs. */
+ * left, buttons and menus on the right, space between, and the bar `--gap-icon` below the tabs. */
 .controls {
   display: flex;
   align-items: center;

@@ -4,7 +4,6 @@ import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { Combobox } from '@sim/emcn/combobox'
 import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
@@ -14,6 +13,7 @@ import { FindBar } from '@/components/find-bar/find-bar'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
+import { FilterMenu } from '@/app/(product)/_components/filter-menu/filter-menu'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { AccessRequired } from '@/app/(product)/_components/workspace/access-required/access-required'
 import styles from '@/app/(product)/_components/workspace/files/file-browser/file-browser.module.css'
@@ -31,8 +31,6 @@ import {
   splitRowIds,
 } from '@/app/(product)/_components/workspace/resource-table/folder-tree'
 import {
-  filterActions,
-  filterSummary,
   folderHref,
   folderTrail,
   type ListPreference,
@@ -955,39 +953,32 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
   const controls = (
     <>
       {filtered && <Button onClick={preferences.clearFilters}>Clear filters</Button>}
-      <Menu
-        label='File type'
-        triggerSize='default'
-        triggerText={filterSummary(TYPES, filters.type, 'All types', 'types')}
-        actions={filterActions({
-          choices: TYPES,
-          selected: filters.type,
-          onChange: (next) => preferences.setFilter('type', next),
-        })}
+      <FilterMenu
+        label='Filter files'
+        filters={[
+          {
+            label: 'File types',
+            choices: TYPES,
+            selected: filters.type,
+            multiple: true,
+            onChange: (next) => preferences.setFilter('type', next),
+          },
+          {
+            label: 'Sizes',
+            choices: SIZES,
+            selected: filters.size,
+            multiple: true,
+            onChange: (next) => preferences.setFilter('size', next),
+          },
+          {
+            label: 'Uploaders',
+            choices: memberOptions,
+            selected: filters.uploadedBy,
+            multiple: true,
+            onChange: (next) => preferences.setFilter('uploadedBy', next),
+          },
+        ]}
       />
-      <Menu
-        label='Size'
-        triggerSize='default'
-        triggerText={filterSummary(SIZES, filters.size, 'All sizes', 'sizes')}
-        actions={filterActions({
-          choices: SIZES,
-          selected: filters.size,
-          onChange: (next) => preferences.setFilter('size', next),
-        })}
-      />
-      {memberOptions.length > 0 && (
-        <Combobox
-          multiple
-          variant='text'
-          label='Uploaded by'
-          labelHidden
-          options={memberOptions}
-          value={filters.uploadedBy}
-          onValueChange={(next) => preferences.setFilter('uploadedBy', next)}
-          placeholder='All uploaders'
-          searchLabel='Search members'
-        />
-      )}
       <Menu
         label='Sort files'
         icon='I050'

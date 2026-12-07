@@ -20,7 +20,7 @@
   flex: 1;
   flex-direction: column;
   min-inline-size: 0;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .fileName {
   display: flex;

@@ -6,7 +6,7 @@
  * the workspace entry's hand-off disagreeing, so a viewer bounces between them; the gate locking a
  * member out of Settings or dropping the query; a gate of one organization applied to
  * another whose id shares its prefix; Home with a resource painting before it hands off to the
- * chat; a chat page answering a member without chat differently from Home; a bare Search URL loading without the viewer's remembered mode; a legacy workspace URL
+ * chat; a chat page answering a member without chat differently from Home; a legacy workspace URL
  * reaching a renamed Settings section through a second redirect, or disclosing the organization of
  * a workspace the viewer cannot open; a malformed path throwing instead of rendering; and a
  * Settings section the viewer may not open streaming its not-found body as a 200, or the shell
@@ -112,7 +112,6 @@ function resolve(href: string, context: Partial<RouteContext> & { access?: Acces
     { pathname: url.pathname, query: url.searchParams },
     {
       organization: organization(access),
-      rememberedSearchMode: null,
       workspaceOrganizationId: null,
       ...rest,
     }
@@ -159,7 +158,7 @@ describe('resolveProductRedirect', () => {
   it.each([
     [{}, '/o/org-1/home'],
     [{ memberScoped: false }, '/o/org-1/home'],
-    [{ mothershipAvailable: false }, '/o/org-1/search'],
+    [{ mothershipAvailable: false }, WORKSPACES_PATH],
     [{ mothershipAvailable: false, memberScoped: false, people: true }, '/o/org-1/people'],
     [
       { mothershipAvailable: false, memberScoped: false, simLinks: true },
@@ -176,7 +175,7 @@ describe('resolveProductRedirect', () => {
     expect(resolve('/o/org-1/home')).toBeNull()
     expect(resolve('/o/org-1/home', { access: { memberScoped: false } })).toBeNull()
     expect(resolve('/o/org-1/home', { access: { mothershipAvailable: false } })?.href).toBe(
-      '/o/org-1/search'
+      WORKSPACES_PATH
     )
     expect(
       resolve('/o/org-1/home', {
@@ -188,27 +187,12 @@ describe('resolveProductRedirect', () => {
   it('sends a member without chat from a chat page where Home sends them', () => {
     for (const href of ['/o/org-1/chat', '/o/org-1/chat/chat-1', '/o/org-1/chat/chat-1/extra']) {
       expect(resolve(href)).toBeNull()
-      expect(resolve(href, { access: { mothershipAvailable: false } })?.href).toBe(
-        '/o/org-1/search'
-      )
+      expect(resolve(href, { access: { mothershipAvailable: false } })?.href).toBe(WORKSPACES_PATH)
       expect(
         resolve(href, { access: { mothershipAvailable: false, memberScoped: false, people: true } })
           ?.href
       ).toBe(WORKSPACES_PATH)
     }
-  })
-
-  it('pins a bare Search URL to the remembered mode and leaves a named one', () => {
-    expect(resolve('/o/org-1/search', { rememberedSearchMode: 'assistant' })?.href).toBe(
-      '/o/org-1/search?mode=assistant'
-    )
-    expect(resolve('/o/org-1/search?mode=search')).toBeNull()
-    expect(resolve('/o/org-1/search', { access: { memberScoped: false } })?.href).toBe(
-      '/o/org-1/settings'
-    )
-    expect(
-      resolve('/o/org-1/search/chat/chat-1', { access: { mothershipAvailable: false } })
-    ).toEqual({ href: '/o/org-1/search', permanent: false })
   })
 
   it.each([
@@ -272,7 +256,6 @@ describe('the organization gate, its landing and the workspace entry', () => {
   const starts = [
     '/o/org-1',
     '/o/org-1/home',
-    '/o/org-1/search',
     '/o/org-1/people',
     '/o/org-1/chat',
     '/o/org-1/chat/chat-1',
@@ -306,7 +289,7 @@ describe('the organization gate, its landing and the workspace entry', () => {
             ? enterWorkspace(url)
             : (resolveProductRedirect(
                 { pathname: url.pathname, query: url.searchParams },
-                { organization: surface, rememberedSearchMode: null, workspaceOrganizationId: null }
+                { organization: surface, workspaceOrganizationId: null }
               )?.href ?? null)
       }
     }

@@ -4,7 +4,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { Combobox } from '@sim/emcn/combobox'
 import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
@@ -15,6 +14,7 @@ import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
+import { FilterMenu } from '@/app/(product)/_components/filter-menu/filter-menu'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { AccessRequired } from '@/app/(product)/_components/workspace/access-required/access-required'
 import { BaseTagsModal } from '@/app/(product)/_components/workspace/knowledge/base-tags-modal/base-tags-modal'
@@ -120,12 +120,10 @@ const SORTS = [
   { id: 'updated', label: 'Last updated' },
 ] as const
 const CONNECTOR_FILTERS = [
-  { value: 'all', label: 'All connectors' },
   { value: 'connected', label: 'With connectors' },
   { value: 'unconnected', label: 'Without connectors' },
 ]
 const CONTENT_FILTERS = [
-  { value: 'all', label: 'All content' },
   { value: 'has-docs', label: 'Has documents' },
   { value: 'empty', label: 'Empty' },
 ]
@@ -721,35 +719,30 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
   const controls = (
     <>
       {filtered && <Button onClick={preferences.clearFilters}>Clear filters</Button>}
-      <Menu
-        label='Connectors'
-        triggerSize='default'
-        options={CONNECTOR_FILTERS}
-        value={filters.connector[0] ?? 'all'}
-        onValueChange={(value) =>
-          preferences.setFilter('connector', value === 'all' ? [] : [value])
-        }
+      <FilterMenu
+        label='Filter knowledge bases'
+        filters={[
+          {
+            label: 'Connectors',
+            choices: CONNECTOR_FILTERS,
+            selected: filters.connector,
+            onChange: (next) => preferences.setFilter('connector', next),
+          },
+          {
+            label: 'Content',
+            choices: CONTENT_FILTERS,
+            selected: filters.content,
+            onChange: (next) => preferences.setFilter('content', next),
+          },
+          {
+            label: 'Owners',
+            choices: memberOptions,
+            selected: filters.owner,
+            multiple: true,
+            onChange: (next) => preferences.setFilter('owner', next),
+          },
+        ]}
       />
-      <Menu
-        label='Content'
-        triggerSize='default'
-        options={CONTENT_FILTERS}
-        value={filters.content[0] ?? 'all'}
-        onValueChange={(value) => preferences.setFilter('content', value === 'all' ? [] : [value])}
-      />
-      {memberOptions.length > 0 && (
-        <Combobox
-          multiple
-          variant='text'
-          label='Owner'
-          labelHidden
-          options={memberOptions}
-          value={filters.owner}
-          onValueChange={(next) => preferences.setFilter('owner', next)}
-          placeholder='All owners'
-          searchLabel='Search members'
-        />
-      )}
       <Menu
         label='Sort knowledge bases'
         icon='I050'

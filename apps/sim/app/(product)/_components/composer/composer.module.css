@@ -1,13 +1,17 @@
 /* Registry tokens (packages/emcn/src/styles/system.css): the user input (docs/platform-brief.md L285–305). */
 
-/* `--padding-composer` on every side; the draft sits `--gap-form` above the toolbar. */
+/* `--padding-composer` on every side; the draft sits `--gap-icon` above the toolbar. The page's own
+ * fill, set apart by the one line color and the user input's shadow (L285). */
 .composer {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-form);
+  gap: var(--gap-icon);
   min-inline-size: 0;
   padding: var(--padding-composer);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-field);
+  background: var(--color-background);
+  box-shadow: var(--shadow-field);
 }
 .toolbar,
 .actions {

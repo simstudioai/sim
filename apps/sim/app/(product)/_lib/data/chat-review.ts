@@ -81,14 +81,13 @@ type PresentedAction = Parameters<typeof assistantActionPresentation>[0]
 
 /**
  * An action's fields as the review shows them, in legacy's preview order: the targets it acts on,
- * its readable content with the first text field prominent, then its secondary details.
+ * its readable content, then its secondary details.
  */
 function presentFields(
   action: PresentedAction,
   include: (field: ReviewedField) => boolean
 ): AssistantReviewField[] {
   const { targets, primary, details } = assistantActionPresentation(action)
-  const lead = primary[0]
   const placed = [
     ...targets.map((field) => ({ field, role: 'target' as const })),
     ...primary.map((field) => ({ field, role: 'primary' as const })),
@@ -103,7 +102,6 @@ function presentFields(
       return {
         ...presentField(field),
         role,
-        prominent: field === lead && field.format === 'text',
         index: place?.index ?? placed.length,
       }
     })
@@ -111,7 +109,7 @@ function presentFields(
     .map((field) => omit(field, ['index']))
 }
 
-function presentField(field: ReviewedField): Omit<AssistantReviewField, 'role' | 'prominent'> {
+function presentField(field: ReviewedField): Omit<AssistantReviewField, 'role'> {
   const display = assistantActionFieldPresentation(field)
   let value = display.value
   if (field.format === 'json') {

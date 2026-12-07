@@ -1,11 +1,5 @@
 import { getErrorMessage } from '@sim/utils/errors'
-import {
-  keepPreviousData,
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { extractValidationIssues } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput } from '@/lib/api/contracts'
@@ -15,8 +9,6 @@ import {
   batchWorkspaceInvitationsContract,
   cancelInvitationContract,
   getInvitationContract,
-  listWorkspaceInvitationsContract,
-  type PendingInvitationRow,
   removeWorkspaceMemberContract,
   resendInvitationContract,
 } from '@/lib/api/contracts/invitations'
@@ -28,8 +20,6 @@ import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
 
 const invitationKeys = {
   all: ['invitations'] as const,
-  lists: () => [...invitationKeys.all, 'list'] as const,
-  list: (workspaceId: string) => [...invitationKeys.lists(), workspaceId] as const,
   details: () => [...invitationKeys.all, 'detail'] as const,
   /**
    * Scoped by viewer: the response is viewer-dependent (the join preview is
@@ -43,7 +33,6 @@ const invitationKeys = {
   mine: () => [...invitationKeys.all, 'mine'] as const,
 }
 
-export const WORKSPACE_INVITATION_LIST_STALE_TIME = 30 * 1000
 export const INVITATION_DETAILS_STALE_TIME = 30 * 1000
 
 async function fetchInvitationDetails(
@@ -75,60 +64,6 @@ export function useInvitationDetails(
     enabled: Boolean(invitationId) && (options?.enabled ?? true),
     staleTime: INVITATION_DETAILS_STALE_TIME,
     retry: false,
-  })
-}
-
-interface WorkspaceInvitation {
-  email: string
-  permissionType: 'admin' | 'write' | 'read'
-  isPendingInvitation: boolean
-  isExternal: boolean
-  invitationId?: string
-  /** Absent unless the viewer may manage the workspace; the copy-link action is gated on it. */
-  token?: string
-}
-
-async function fetchPendingInvitations(
-  workspaceId: string,
-  signal?: AbortSignal
-): Promise<WorkspaceInvitation[]> {
-  const data = await requestJson(listWorkspaceInvitationsContract, { signal })
-
-  return (
-    data.invitations
-      /** The server returns pending rows only; the status check stays as a cheap contract guard. */
-      ?.filter(
-        (inv: PendingInvitationRow) => inv.status === 'pending' && inv.workspaceId === workspaceId
-      )
-      .map((inv: PendingInvitationRow) => ({
-        email: inv.email,
-        permissionType: inv.permission,
-        isPendingInvitation: true,
-        isExternal: inv.membershipIntent === 'external',
-        invitationId: inv.id,
-        token: inv.token,
-      })) || []
-  )
-}
-
-function pendingInvitationsQueryOptions(workspaceId: string) {
-  return queryOptions({
-    queryKey: invitationKeys.list(workspaceId),
-    queryFn: ({ signal }) => fetchPendingInvitations(workspaceId, signal),
-    staleTime: WORKSPACE_INVITATION_LIST_STALE_TIME,
-    retryOnMount: true,
-  })
-}
-
-/**
- * Fetches pending invitations for a workspace.
- * @param workspaceId - The workspace ID to fetch invitations for
- */
-export function usePendingInvitations(workspaceId: string | undefined) {
-  return useQuery({
-    ...pendingInvitationsQueryOptions(workspaceId ?? ''),
-    enabled: Boolean(workspaceId),
-    placeholderData: keepPreviousData,
   })
 }
 
@@ -173,7 +108,6 @@ export function useSendWorkspaceInvitations() {
     },
     onSettled: (_data, _error, variables) => {
       for (const workspaceId of variables.workspaceIds) {
-        queryClient.invalidateQueries({ queryKey: invitationKeys.list(workspaceId) })
         queryClient.invalidateQueries({ queryKey: workspaceKeys.permissions(workspaceId) })
         queryClient.invalidateQueries({ queryKey: workspaceKeys.members(workspaceId) })
       }
@@ -217,9 +151,7 @@ export function useCancelWorkspaceInvitation() {
       })
     },
     onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: invitationKeys.list(variables.workspaceId),
-      })
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.teammates(variables.workspaceId) })
       if (variables.organizationId) {
         queryClient.invalidateQueries({
           queryKey: organizationKeys.roster(variables.organizationId),
@@ -237,10 +169,7 @@ interface ResendInvitationParams {
   workspaceId: string
 }
 
-/**
- * Resends a pending workspace invitation email.
- * Invalidates the invitation list cache on success.
- */
+/** Resends a pending workspace invitation email. */
 export function useResendWorkspaceInvitation() {
   const queryClient = useQueryClient()
 
@@ -251,9 +180,8 @@ export function useResendWorkspaceInvitation() {
       })
     },
     onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: invitationKeys.list(variables.workspaceId),
-      })
+      // A resend can issue a new token, which "Copy invite link" reads from this list.
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.teammates(variables.workspaceId) })
     },
   })
 }

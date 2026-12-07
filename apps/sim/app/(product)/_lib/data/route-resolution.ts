@@ -1,5 +1,5 @@
 import 'server-only'
-import { cookies, headers } from 'next/headers'
+import { headers } from 'next/headers'
 import { permanentRedirect, redirect } from 'next/navigation'
 import { resourceParam } from '@/lib/mothership/chat/search-params'
 import { mapLegacyWorkspaceUrl } from '@/lib/navigation/legacy-redirects'
@@ -12,18 +12,11 @@ import {
 } from '@/lib/navigation/paths'
 import { settingsAliasHref } from '@/lib/navigation/settings-aliases'
 import { SHELL_PATH_HEADER } from '@/lib/navigation/shell-scope'
-import {
-  pinnedSearchHref,
-  readRememberedSearchMode,
-  type SearchMode,
-  searchModeCookieName,
-} from '@/lib/organizations/search-params'
 import { resolveLegacyRequestLink } from '@/app/(product)/_lib/data/legacy-request-link'
 import {
   type PlatformOrganization,
   surfaceHref,
 } from '@/app/(product)/_lib/data/organization-model'
-import { requireSessionViewer } from '@/app/(product)/_lib/data/server-read'
 import { readWorkspaceShellOrganizationId } from '@/app/(product)/_lib/data/shell-scope'
 import { workspaceRootHref } from '@/app/(product)/_lib/workspace-navigation'
 
@@ -45,8 +38,6 @@ export interface ProductLocation {
 export interface RouteContext {
   /** The viewer's surface in the shell's organization. */
   organization: PlatformOrganization
-  /** The Search mode the viewer last used here, which a bare Search URL is pinned to. */
-  rememberedSearchMode: SearchMode | null
   /** The organization a `/workspace/<id>` path's workspace opens in, `null` when the viewer cannot. */
   workspaceOrganizationId: string | null
 }
@@ -82,10 +73,9 @@ function queryRecord(query: URLSearchParams): Record<string, string | string[]> 
  * through is always one the landing can reach, and none of them can send the viewer back to another.
  */
 function organizationLandingHref(organization: PlatformOrganization): string | null {
-  const { mothershipAvailable, searchAccess, navFlags } = organization
+  const { mothershipAvailable, navFlags } = organization
   const routes = organizationRoutes(organization.organization.id)
   if (mothershipAvailable) return routes.home
-  if (searchAccess.memberScoped) return routes.search
   if (navFlags.people) return routes.people
   return navFlags.simLinks ? routes.simLinks : null
 }
@@ -136,11 +126,12 @@ export function deniedSurfaceHref(retired: boolean): string | null {
   return retired ? APP_ENTRY_PATH : null
 }
 
-/** Where a member without chat goes from Home or a chat page: Search, otherwise their workspace. */
-function chatlessHref(organization: PlatformOrganization): string {
-  return organization.searchAccess.memberScoped
-    ? surfaceHref(organization, '/search')
-    : WORKSPACES_PATH
+/**
+ * Where a member without chat goes from Home or a chat page: their workspace. Sim Search is the
+ * command palette, on every page.
+ */
+function chatlessHref(): string {
+  return WORKSPACES_PATH
 }
 
 /**
@@ -148,22 +139,9 @@ function chatlessHref(organization: PlatformOrganization): string {
  * resource panel: Home with `?resource=` was a new chat with that panel, which the new chat owns.
  */
 function resolveHomeEntry(organization: PlatformOrganization, query: URLSearchParams) {
-  if (!organization.mothershipAvailable) return chatlessHref(organization)
+  if (!organization.mothershipAvailable) return chatlessHref()
   if (!query.get(resourceParam.key)) return null
   return `${surfaceHref(organization, '/chat')}?${query}`
-}
-
-/** The legacy Search pages' gates, and a bare Search URL pinned to the remembered mode. */
-function resolveSearchEntry(
-  organization: PlatformOrganization,
-  chat: boolean,
-  query: URLSearchParams,
-  remembered: SearchMode | null
-): string | null {
-  if (!organization.searchAccess.memberScoped) return surfaceHref(organization, '/settings')
-  if (!organization.mothershipAvailable) return chat ? surfaceHref(organization, '/search') : null
-  if (chat) return null
-  return pinnedSearchHref(surfaceHref(organization, '/search'), queryRecord(query), remembered)
 }
 
 /**
@@ -195,7 +173,7 @@ const temporary = (href: string | null): ProductRedirect | null =>
  */
 export function resolveProductRedirect(
   { pathname, query }: ProductLocation,
-  { organization, rememberedSearchMode, workspaceOrganizationId }: RouteContext
+  { organization, workspaceOrganizationId }: RouteContext
 ): ProductRedirect | null {
   const [, root, id, ...rest] = pathname.split('/')
   const segments = decodePathSegments(rest)
@@ -211,11 +189,7 @@ export function resolveProductRedirect(
     if (section === 'home' && !subpath.length)
       return temporary(resolveHomeEntry(organization, query))
     if (section === 'chat')
-      return temporary(organization.mothershipAvailable ? null : chatlessHref(organization))
-    if (section === 'search' && (!subpath.length || subpath[0] === 'chat'))
-      return temporary(
-        resolveSearchEntry(organization, subpath.length > 0, query, rememberedSearchMode)
-      )
+      return temporary(organization.mothershipAvailable ? null : chatlessHref())
     if (section === 'settings') {
       const alias = settingsAliasHref(organization.routePrefix, subpath, query)
       if (alias) return { href: alias, permanent: true }
@@ -241,16 +215,6 @@ export function resolveProductRedirect(
   return null
 }
 
-/** The Search mode the viewer last used in the organization, from its cookie. */
-async function readRememberedMode(organization: PlatformOrganization): Promise<SearchMode | null> {
-  if (!organization.mothershipAvailable) return null
-  const [viewer, cookieStore] = await Promise.all([requireSessionViewer(), cookies()])
-  return readRememberedSearchMode(
-    cookieStore.get(searchModeCookieName(organization.organization.id))?.value,
-    viewer.principal.userId
-  )
-}
-
 /**
  * Answers `location` with its redirect, if the table has one. A page calls it for its own location
  * on every render; the live shell calls it for the document's.
@@ -259,17 +223,12 @@ export async function followProductRoute(
   organization: PlatformOrganization,
   location: ProductLocation
 ): Promise<void> {
-  const [, root, id, section] = location.pathname.split('/')
+  const [, root, id] = location.pathname.split('/')
   const workspaceId = root === 'workspace' && id ? decodePathSegments([id])?.[0] : undefined
-  const [rememberedSearchMode, workspaceOrganizationId] = await Promise.all([
-    root === 'o' && section === 'search' ? readRememberedMode(organization) : null,
-    workspaceId ? readWorkspaceShellOrganizationId(workspaceId) : null,
-  ])
-  const target = resolveProductRedirect(location, {
-    organization,
-    rememberedSearchMode,
-    workspaceOrganizationId,
-  })
+  const workspaceOrganizationId = workspaceId
+    ? await readWorkspaceShellOrganizationId(workspaceId)
+    : null
+  const target = resolveProductRedirect(location, { organization, workspaceOrganizationId })
   if (!target) return
   if (target.permanent) permanentRedirect(target.href)
   redirect(target.href)

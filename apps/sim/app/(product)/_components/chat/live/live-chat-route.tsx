@@ -17,8 +17,9 @@ interface LiveChatRouteProps {
 }
 
 /**
- * The legacy chat page's gates: route resolution sends a viewer without chat on, and an Assistant
- * chat opens under Search.
+ * The legacy chat page's gates: route resolution sends a viewer without chat on. A chat opens in
+ * its own mode; a new one is an Assistant chat when its address asks for one (`?mode=assistant`,
+ * where Research and a search result's Summarize send their first message).
  */
 export async function LiveChatRoute({ chatId, searchParams }: LiveChatRouteProps) {
   const surface = await readOrganizationSurface()
@@ -39,10 +40,10 @@ export async function LiveChatRoute({ chatId, searchParams }: LiveChatRouteProps
   )
   const entry = chatId ? await readOpenChat(chatId, organization.organization.id) : null
   if (chatId && !entry) notFound()
-  if (entry?.mode === 'assistant') redirect(surfaceHref(organization, `/search/chat/${chatId}`))
+  const assistant = entry ? entry.mode === 'assistant' : searchParams.mode === 'assistant'
   return (
     <ChatScreen>
-      <LiveChat chat={entry?.chat} destination='agent' />
+      <LiveChat chat={entry?.chat} destination={assistant ? 'assistant' : 'agent'} />
     </ChatScreen>
   )
 }

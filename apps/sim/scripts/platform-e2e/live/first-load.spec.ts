@@ -69,11 +69,12 @@ test('an account in no organization opening /home lands on Home in its own new o
   })
 })
 
-test('Search, Connect and Links documents carry their first reads', async ({ page }) => {
+test('Home, Connect and Links documents carry their first reads', async ({ page }) => {
   await signInAsAdmin(page, liveRoute('/home'))
-  // Seeded rows only a server read can put in the document (`scripts/platform-live-seed.ts`).
+  // Seeded rows only a server read can put in the document (`scripts/platform-live-seed.ts`): Home
+  // seeds the viewer's search history, whose opened links it lists as Recents.
   const firstReads = [
-    [liveRoute('/search'), 'Renewal terms'],
+    [liveRoute('/home'), 'Renewal terms'],
     [liveRoute('/connect'), 'platform-live-credential-group'],
     [liveRoute('/settings/links'), 'https://example.com/handbook'],
   ] as const
@@ -86,7 +87,11 @@ test('Search, Connect and Links documents carry their first reads', async ({ pag
 
 test('a page document never carries the session token', async ({ page }) => {
   const { token } = await signInAsAdmin(page, liveRoute('/home'))
-  for (const route of [liveRoute('/home'), liveRoute('/settings'), liveRoute('/search')]) {
+  for (const route of [
+    liveRoute('/home'),
+    liveRoute('/settings'),
+    liveRoute('/chat/22222222-2222-4222-8222-222222222222'),
+  ]) {
     const response = await page.request.get(route)
     expect(response.status(), route).toBe(200)
     const html = await response.text()

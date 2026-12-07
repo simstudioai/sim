@@ -17,10 +17,10 @@
   border-radius: var(--radius-control);
 }
 .row:hover {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .row[data-selected] {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 /*
  * One level of nesting, as wide as a disclosure. Its hairline sits under the ancestor's disclosure
@@ -36,7 +36,7 @@
   position: absolute;
   inset-block: calc(-1 * var(--gap-item)) 0;
   inset-inline-start: calc(50% - var(--stroke-border) / 2);
-  border-inline-start: var(--stroke-border) solid var(--color-border);
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
   content: "";
 }
 .disclosure {
@@ -76,7 +76,7 @@ button.disclosure:hover {
   place-items: center;
   inline-size: var(--size-icon);
   block-size: var(--size-icon);
-  color: var(--color-text-muted);
+  color: var(--color-icon);
 }
 .name {
   min-inline-size: 0;
@@ -99,7 +99,7 @@ button.disclosure:hover {
 }
 /* Paper's trace track: a hairline across the run's clock behind each step's bar. */
 .track {
-  stroke: var(--color-border);
+  stroke: var(--color-subtle);
   stroke-width: var(--stroke-border);
   vector-effect: non-scaling-stroke;
 }

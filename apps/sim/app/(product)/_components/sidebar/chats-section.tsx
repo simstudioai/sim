@@ -83,7 +83,7 @@ export function ChatsSection({ chats, status, activeChat, actions, navigate }: C
   async function archive(chat: ShellChat) {
     const { removedIds, failure } = await actions.remove([chat.id])
     if (chat.id === activeChat && removedIds.includes(chat.id))
-      navigate(surfaceHref(scope, chat.mode === 'assistant' ? '/search' : '/home'))
+      navigate(surfaceHref(scope, '/home'))
     if (failure) throw new Error(failure)
   }
 

@@ -8,7 +8,7 @@
 }
 /* A drag over the list's background files into the open folder. */
 .area[data-drop-target] {
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 /* Search and the breadcrumbs lead the toolbar; beside a trail, search keeps a field's width. */
 .leading {
@@ -46,7 +46,7 @@
 }
 .match {
   border-radius: var(--radius-control);
-  background: var(--color-hover);
+  background: var(--color-subtle);
   color: inherit;
 }
 /* The drag image: laid out off screen so the browser can capture it under the pointer. */
@@ -57,7 +57,7 @@
   max-inline-size: var(--size-menu);
   overflow: hidden;
   padding-inline: var(--padding-control);
-  border: var(--stroke-border) solid var(--color-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
   background: var(--color-background);
   color: var(--color-text);

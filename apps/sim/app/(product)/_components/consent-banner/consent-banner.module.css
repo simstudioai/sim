@@ -22,7 +22,7 @@
     env(safe-area-inset-bottom)
   );
   overflow-y: auto;
-  border: var(--stroke-border) solid var(--color-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-dialog);
   padding: var(--gap-form);
 }
@@ -30,7 +30,7 @@
 .copy {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 
 .description {

@@ -20,7 +20,8 @@ import {
 } from '@/scripts/org-redesign-e2e/harness'
 import { composer, dialog, hydrated, menuEntry } from '@/scripts/org-redesign-e2e/locators'
 
-const assistantUrl = () => url(`${org.search}?${new URLSearchParams({ mode: 'assistant' })}`)
+/** A new Assistant chat, where Home's Research and Command K's Summarize send their first message. */
+const newAssistantChatUrl = url(`${org.newChat}?${new URLSearchParams({ mode: 'assistant' })}`)
 const conversation = (page: Page) => page.getByRole('region', { name: 'Conversation' })
 const stopResponse = (page: Page) => page.getByRole('button', { name: 'Stop response' })
 
@@ -83,9 +84,10 @@ export async function chatChecks() {
       }
     }
   )
-  await check('assistant conversation under Search: title, follow-up composer', async () => {
+  await check('an assistant chat opens at its own address: title, follow-up composer', async () => {
     await withSession(MEMBER, async ({ page }) => {
-      await page.goto(url(org.searchChat(MEMBER_CHATS.assistant.id)))
+      await page.goto(url(org.chat(MEMBER_CHATS.assistant.id)))
+      await expect(page).toHaveURL(url(org.chat(MEMBER_CHATS.assistant.id)))
       await expect(
         page.getByRole('heading', { level: 1, name: MEMBER_CHATS.assistant.title, exact: true })
       ).toBeVisible()
@@ -102,7 +104,7 @@ export async function chatChecks() {
         if (request.method() === 'POST' && request.url().endsWith('/api/mothership/chat'))
           turns.push(request.postDataJSON().message)
       })
-      await page.goto(assistantUrl())
+      await page.goto(newAssistantChatUrl)
       await composer(page).fill('Count slowly from 1 to 50, one number per line.')
       await composer(page).press('Enter')
       await expect(stopResponse(page)).toBeVisible({ timeout: 30_000 })
@@ -139,7 +141,7 @@ export async function chatChecks() {
           if (request.method() === 'POST' && request.url().endsWith('/api/mothership/chat'))
             turns.push(request.postDataJSON().message)
         })
-        await page.goto(assistantUrl())
+        await page.goto(newAssistantChatUrl)
         await composer(page).fill('Count slowly to 3 and ignore steering.')
         await composer(page).press('Enter')
         await expect(stopResponse(page)).toBeVisible({ timeout: 30_000 })

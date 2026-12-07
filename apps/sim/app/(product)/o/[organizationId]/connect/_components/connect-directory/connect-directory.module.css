@@ -1,4 +1,4 @@
-/* Registry tokens (packages/emcn/src/styles/system.css). Tabs, then the control bar `--gap-heading`
+/* Registry tokens (packages/emcn/src/styles/system.css). Tabs, then the control bar `--gap-icon`
  * below them, then each section `--gap-section` apart (L369, L379). */
 .center,
 .groups {
@@ -9,5 +9,5 @@
 .navigation {
   display: grid;
   min-inline-size: 0;
-  gap: var(--gap-heading);
+  gap: var(--gap-icon);
 }

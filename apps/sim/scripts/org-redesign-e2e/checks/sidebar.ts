@@ -63,7 +63,7 @@ const helpMenu = (page: Page) =>
 export async function sidebarChecks() {
   section('2 Sidebar: nav')
   // Links is a Settings section on the product, not a nav row (app/(product)/_docs/org-parity.md:289),
-  // and Search stays reachable by URL but leaves the sidebar (docs/platform-brief.md L489).
+  // and Sim Search is Command K, opened by the sidebar's Search button (docs/platform-brief.md L489).
   // Home is for everyone who may chat, whatever their role (org-parity.md, "Home page gate").
   // The live suite's landing spec checks the seeded owner, admin and member with People on; only
   // this suite has a member of a narrower group, and People off.
@@ -105,12 +105,12 @@ export async function sidebarChecks() {
   await check('hover warms Connect through its own reads', async () => {
     await withSession(MEMBER, async (session) => {
       const { page } = session
-      // Home reads the member's accounts itself, so the hover starts from Search, which does not.
-      await page.goto(url(org.search))
+      // Home reads the member's accounts itself, so the hover starts from a chat, which does not.
+      await page.goto(url(org.chat(MEMBER_CHATS.agent.id)))
       await session.settle()
       assert(
         !session.requests.some(({ path }) => path.includes('/connected-accounts')),
-        'Search must not read the accounts the hover is meant to warm'
+        'A chat must not read the accounts the hover is meant to warm'
       )
       session.requests.length = 0
       await mainNav(page).getByRole('link', { name: 'Connect', exact: true }).hover()
@@ -444,23 +444,26 @@ export async function sidebarChecks() {
   )
 
   section('2 Sidebar: chats')
-  await check('rows link by mode, and an empty list says so', async () => {
-    await onHome(MEMBER, async ({ page }) => {
-      await expect(await revealRailChat(page, MEMBER_CHATS.assistant.title)).toHaveAttribute(
-        'href',
-        org.searchChat(MEMBER_CHATS.assistant.id)
-      )
-    })
-    await onHome(ADMIN, async ({ page }) => {
-      await expect(await revealRailChat(page, ADMIN_CHATS.agent.title)).toHaveAttribute(
-        'href',
-        org.chat(ADMIN_CHATS.agent.id)
-      )
-    })
-    await onHome(NARROW, async ({ page }) => {
-      await expect(sidebar(page).getByText('No chats yet')).toBeVisible()
-    })
-  })
+  await check(
+    'every row links to its chat, whatever its mode, and an empty list says so',
+    async () => {
+      await onHome(MEMBER, async ({ page }) => {
+        await expect(await revealRailChat(page, MEMBER_CHATS.assistant.title)).toHaveAttribute(
+          'href',
+          org.chat(MEMBER_CHATS.assistant.id)
+        )
+      })
+      await onHome(ADMIN, async ({ page }) => {
+        await expect(await revealRailChat(page, ADMIN_CHATS.agent.title)).toHaveAttribute(
+          'href',
+          org.chat(ADMIN_CHATS.agent.id)
+        )
+      })
+      await onHome(NARROW, async ({ page }) => {
+        await expect(sidebar(page).getByText('No chats yet')).toBeVisible()
+      })
+    }
+  )
   await check('unread dot, hidden on the chat itself; Mark read and Mark unread work', async () => {
     await onHome(MEMBER, async ({ page }) => {
       const title = MEMBER_CHATS.unread.title
@@ -478,7 +481,7 @@ export async function sidebarChecks() {
       await expect(unread).toBeVisible()
       await railLink(page, title).click()
       await expect(page).toHaveURL(
-        (address) => address.pathname === org.searchChat(MEMBER_CHATS.unread.id)
+        (address) => address.pathname === org.chat(MEMBER_CHATS.unread.id)
       )
       await leaveRow(page)
       await expect(unread).toHaveCount(0)
@@ -503,9 +506,7 @@ export async function sidebarChecks() {
             'Archive',
           ])
           await menuEntry(page, 'Copy link').click()
-          await expect
-            .poll(() => clipboard(page))
-            .toBe(url(org.searchChat(MEMBER_CHATS.assistant.id)))
+          await expect.poll(() => clipboard(page)).toBe(url(org.chat(MEMBER_CHATS.assistant.id)))
           await openRailChatMenu(page, title)
           await menuEntry(page, 'Pin').click()
           await leaveRow(page)
@@ -520,7 +521,7 @@ export async function sidebarChecks() {
           await openRailChatMenu(page, `${title} renamed`)
           const popup = context.waitForEvent('page')
           await menuEntry(page, 'Open in new tab').click()
-          await expect(await popup).toHaveURL(url(org.searchChat(MEMBER_CHATS.assistant.id)))
+          await expect(await popup).toHaveURL(url(org.chat(MEMBER_CHATS.assistant.id)))
           await openRailChatMenu(page, `${title} renamed`)
           await menuEntry(page, 'Rename').click()
           await modal.getByRole('textbox', { name: 'Chat name' }).fill(title)
@@ -529,10 +530,10 @@ export async function sidebarChecks() {
         })
     )
   )
-  await check('archiving the open chat returns to where its mode lives', async () => {
+  await check('archiving the open chat returns Home', async () => {
     await withSession(MEMBER, async ({ page }) => {
       const { id, title } = MEMBER_CHATS.removable
-      await page.goto(url(org.searchChat(id)))
+      await page.goto(url(org.chat(id)))
       // A conversation mounting after the archive reads a chat that is gone; open it first.
       await expect(page.getByText(`Here is what I found about ${title}.`)).toBeVisible()
       await openRailChatMenu(page, title)
@@ -540,7 +541,7 @@ export async function sidebarChecks() {
       await dialog(page, `Archive ${title}`)
         .getByRole('button', { name: 'Archive', exact: true })
         .click()
-      await expect(page).toHaveURL((address) => address.pathname === org.search)
+      await expect(page).toHaveURL((address) => address.pathname === org.home)
       await expect(railLink(page, title)).toHaveCount(0)
     })
   })

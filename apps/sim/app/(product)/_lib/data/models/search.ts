@@ -1,39 +1,25 @@
-import type { LinkedSourceRow, SourceRowData } from '@/app/(product)/_lib/data/models/source-row'
-
-interface SearchFilterOption {
+/** One link Sim Search found, as the command palette lists it. */
+export interface CommandSearchRow {
   id: string
-  label: string
+  title: string
+  url: string
+  /** The app the link is in, which Home's Recents marks it with once it is opened. */
+  connectorType?: string
 }
 
-/** One search's results and controls, the same on the Search route and in a chat panel tab. */
-export interface SearchResultsData {
-  status: 'idle' | 'searching' | 'updating' | 'error' | 'ready' | 'needs-range'
-  rows: readonly SourceRowData[]
-  /** The apps this search reached, which is what the source filter offers. */
-  providers: readonly string[]
-  retry: () => void
-  empty: boolean
-  /** No connected app can answer: the viewer needs to connect one, not change the query. */
-  noApps?: { href: string }
-  someAppsUnavailable: boolean
-  partial: boolean
-  filters?: {
-    source: {
-      value: string
-      options: readonly SearchFilterOption[]
-      onChange: (id: string) => void
-    }
-    updated: {
-      value: string
-      options: readonly SearchFilterOption[]
-      onChange: (id: string) => void
-    }
-    range?: {
-      from?: string
-      to?: string
-      onChange: (from: string, to: string) => void
-    }
-  }
-  onOpen: (row: LinkedSourceRow) => void
-  onSummarize?: (row: SourceRowData) => void
+/**
+ * Sim Search from the command palette: a submitted query, the links it found and what each offers.
+ * Typing never searches; Enter submits.
+ */
+export interface CommandSearch {
+  /** The query the rows answer; empty before the first search. */
+  query: string
+  status: 'idle' | 'searching' | 'error' | 'ready'
+  rows: readonly CommandSearchRow[]
+  /** Why the search found nothing when the query is not the reason: no source could be searched. */
+  emptyLabel?: string
+  submit: (query: string) => void
+  open: (row: CommandSearchRow) => void
+  /** Asks Assistant to summarize one link in a new chat; absent without chat. */
+  summarize?: (row: CommandSearchRow) => void
 }

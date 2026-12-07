@@ -60,7 +60,6 @@ export function useLiveAdminConsole(
   const recent = useAdminUsersByEmails(recentEmails)
   const users = useAdminUsers(search.offset, search.limit, search.q)
   const [impersonatingUserId, setImpersonatingUserId] = useState<string | null>(null)
-  const [warning, setWarning] = useState<string>()
   const impersonating = impersonatingUserId !== null || impersonateUser.isPending
 
   const pendingUserIds = new Set<string>()
@@ -127,7 +126,6 @@ export function useLiveAdminConsole(
       searching: users.isLoading,
       error: users.error ? getErrorMessage(users.error, 'Failed to fetch users') : undefined,
       retry: () => void users.refetch(),
-      warning,
       recent: recent.data?.map(toDirectoryUser) ?? [],
       impersonating,
       busy: (userId) => pendingUserIds.has(userId),
@@ -155,7 +153,6 @@ export function useLiveAdminConsole(
         )
       },
       resetPassword: (user) => {
-        setWarning(undefined)
         sendPasswordReset.mutate(
           { userId: user.id, email: user.email },
           {
@@ -177,11 +174,10 @@ export function useLiveAdminConsole(
         unbanUser.mutate({ userId: user.id }, { onError: (error) => toast.error(error.message) }),
       addUser: async (input: NewDirectoryUser) => {
         const { user, resetEmailError } = await addUser.mutateAsync(input)
-        setWarning(
-          resetEmailError
-            ? `Created ${user.email}, but the password reset email failed to send (${resetEmailError}). Use Reset password in that row's actions menu to try again.`
-            : undefined
-        )
+        if (resetEmailError)
+          toast.warning(
+            `Created ${user.email}, but the password reset email failed to send (${resetEmailError}). Use Reset password in that row's actions menu to try again.`
+          )
         return user.email
       },
     },

@@ -690,7 +690,7 @@ function checkCss(file: string, sheet: postcss.Root) {
         (node) =>
           node.type === 'decl' &&
           node.prop === 'border-block-end-color' &&
-          node.value === 'var(--color-border)'
+          node.value === 'var(--color-subtle)'
       )
     )
       return
@@ -1341,7 +1341,7 @@ function checkJs(file: string, content: string) {
         report(
           'alert-owner',
           location(node),
-          "Show a failed action through InlineNotice intent='danger', a failed read through FailureNotice, a field's message through its error"
+          "Show a failure through FailureNotice, which raises a notification outside a dialog, and a field's message through its error"
         )
       if (isNativeTitle(node))
         report(
@@ -1766,7 +1766,8 @@ for (const file of listedFiles) {
 }
 /**
  * The type masters that are the registry's type styles: one of its four sizes on its own leading,
- * in one of its two weights, set plainly or with its tight tracking (docs/platform-brief.md L259–267).
+ * set plainly or with its tight tracking (docs/platform-brief.md L259–267). Every size takes the
+ * regular weight; medium is the header weight, so it sets only lg and xl (L225, L259).
  */
 function registryTypeMasters() {
   const resolve = (value: string, depth = 0): string =>
@@ -1776,10 +1777,14 @@ function registryTypeMasters() {
           const next = tokenValues.get(name)
           return next === undefined ? match : resolve(next, depth + 1)
         })
-  const steps = ['sm', 'base', 'lg', 'xl'].map(
-    (step) => `${resolve(`var(--text-${step})`)} / ${resolve(`var(--leading-${step})`)}`
-  )
-  const weights = [resolve('var(--font-weight-regular)'), resolve('var(--font-weight-medium)')]
+  const step = (name: string) =>
+    `${resolve(`var(--text-${name})`)} / ${resolve(`var(--leading-${name})`)}`
+  const regular = resolve('var(--font-weight-regular)')
+  const medium = resolve('var(--font-weight-medium)')
+  const styles = new Set([
+    ...['sm', 'base', 'lg', 'xl'].map((name) => `${regular} ${step(name)}`),
+    ...['lg', 'xl'].map((name) => `${medium} ${step(name)}`),
+  ])
   const tracking = ['normal', resolve('var(--tracking-tight)')]
   const masters = new Set<string>()
   for (const [file, sheet] of sheets) {
@@ -1792,8 +1797,7 @@ function registryTypeMasters() {
       const [weight, size, slash, leading] = resolve(font.value).split(/\s+/)
       if (
         slash === '/' &&
-        weights.includes(weight ?? '') &&
-        steps.includes(`${size} / ${leading}`) &&
+        styles.has(`${weight} ${size} / ${leading}`) &&
         (!spacing || tracking.includes(resolve(spacing.value)))
       )
         for (const [, code] of rule.selector.matchAll(/data-type="(T\d{3})"/g))
@@ -1803,6 +1807,50 @@ function registryTypeMasters() {
   return masters
 }
 const typeMasters = registryTypeMasters()
+
+/**
+ * Two registry names of one category (the name's first word: padding, gap, color, …) that hold the
+ * same value in every theme are one value with two names (`duplicate-token`). A coincidence across
+ * categories (a radius and a padding), a value that differs in another theme, and a derived name (an
+ * expression of other names) are each their own decision, so they may share a value.
+ */
+function checkDuplicateTokens(file: string, sheet: postcss.Root) {
+  const values = new Map<string, Map<string, string>>()
+  const lines = new Map<string, number>()
+  sheet.walkDecls(/^--/, (decl) => {
+    const scope: string[] = []
+    for (let node = decl.parent; node && node.type !== 'root'; node = node.parent)
+      scope.unshift(
+        node.type === 'rule'
+          ? (node as postcss.Rule).selector
+          : `@${(node as postcss.AtRule).name} ${(node as postcss.AtRule).params}`
+      )
+    const byScope = values.get(decl.prop) ?? new Map<string, string>()
+    if (!values.has(decl.prop)) lines.set(decl.prop, decl.source?.start?.line ?? 1)
+    byScope.set(scope.join(' '), decl.value.replace(/\s+/g, ' ').trim().toLowerCase())
+    values.set(decl.prop, byScope)
+  })
+  const scopes = [...new Set([...values.values()].flatMap((byScope) => [...byScope.keys()]))]
+  const base = scopes[0] ?? ''
+  const first = new Map<string, string>()
+  for (const [name, byScope] of values) {
+    const value = byScope.get(base)
+    if (value === undefined || /var\(|calc\(/.test(value)) continue
+    const themes = scopes.map((scope) => byScope.get(scope) ?? value).join('\u0000')
+    const key = `${name.slice(2).split('-')[0]}\u0000${themes}`
+    const original = first.get(key)
+    if (original)
+      report(
+        'duplicate-token',
+        `${file}:${lines.get(name)}`,
+        `${name} holds ${original}'s value in every theme: keep one name`
+      )
+    else first.set(key, name)
+  }
+}
+const registrySheet = sheets.get(REGISTRY)
+if (registrySheet) checkDuplicateTokens(REGISTRY, registrySheet)
+
 const registryMirrorFile = `${shared}styles/registry.ts`
 if (existsSync(path.join(app, REGISTRY)) && existsSync(path.join(app, registryMirrorFile))) {
   const expected = registryMirror(read(REGISTRY))

@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import type postgres from 'postgres'
 import {
+  adminEmail,
   memberEmail,
   noChatMemberEmail,
   noChatOrganizationId,
@@ -9,7 +10,11 @@ import {
   signIn,
   signInAsAdmin,
 } from '@/scripts/platform-e2e/live/session'
-import { revealChat } from '@/scripts/platform-e2e/live/support/chats'
+import {
+  databaseNow,
+  removeChatsStartedSince,
+  revealChat,
+} from '@/scripts/platform-e2e/live/support/chats'
 import {
   type SeededPerson,
   withLiveDatabase,
@@ -104,26 +109,48 @@ test('a plain member lands on Home and may open a new chat', async ({ page }) =>
   await expect(page).toHaveURL(liveRoutePattern('/chat', '(?:\\?|$)'))
 })
 
-test('a member whose permission group withholds Chat lands on Search, not an error', async ({
+/**
+ * The no-chat organization's member holds no workspace and may not create one, so the workspace
+ * entry Home and every chat page send them to hands them to the organization's landing: People,
+ * which is on in the live environment.
+ */
+const noChatLanding = (organization: string) =>
+  liveRoutePattern('/people', '(?:\\?|$)', organization)
+
+test('a member whose permission group withholds Chat lands on People, keeping Sim Search in Command K', async ({
   page,
 }) => {
   const organization = noChatOrganizationId()
   await signIn(page, noChatMemberEmail(), liveRoute('/home', organization))
-  await expect(page).toHaveURL(liveRoutePattern('/search', '', organization))
-  await expect(page.getByRole('textbox', { name: /Search your company/ })).toBeVisible()
+  await expect(page).toHaveURL(noChatLanding(organization))
   const nav = page.getByRole('navigation', { name: 'Main navigation' })
+  await expect(nav.getByRole('link', { name: 'People', exact: true })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveCount(0)
+  await page
+    .getByRole('complementary', { name: 'Platform sidebar' })
+    .getByRole('button', { name: 'Search', exact: true })
+    .click()
+  const palette = page.getByRole('dialog', { name: 'Search' })
+  await palette.getByRole('combobox', { name: 'Search the platform' }).fill('zq renewal terms')
+  // Sim Search stays: Enter and Tab would both search the text.
+  const footer = palette.getByRole('contentinfo')
+  await expect(footer).toContainText('↵ Search')
+  await expect(footer).toContainText('tab Search')
 })
 
-test('a member whose permission group withholds Chat lands on Search from a deep link to a new chat', async ({
+test('a member whose permission group withholds Chat reaches People from the organization root, a chat link and a saved Search link', async ({
   page,
 }) => {
   const organization = noChatOrganizationId()
-  await signIn(page, noChatMemberEmail(), liveRoute('/search', organization))
-  for (const deepLink of [liveRoute('', organization), liveRoute('/chat/new', organization)]) {
+  await signIn(page, noChatMemberEmail(), liveRoute('', organization))
+  await expect(page).toHaveURL(noChatLanding(organization))
+  for (const deepLink of [
+    liveRoute('/chat/new', organization),
+    liveRoute('/chat?mode=assistant', organization),
+    liveRoute('/search', organization),
+  ]) {
     await page.goto(deepLink)
-    await expect(page, deepLink).toHaveURL(liveRoutePattern('/search', '(?:\\?|$)', organization))
-    await expect(page.getByRole('textbox', { name: /Search your company/ })).toBeVisible()
+    await expect(page, deepLink).toHaveURL(noChatLanding(organization))
   }
   const create = await page.request.post('/api/mothership/chats', {
     data: { organizationId: organization, mode: 'agent' },
@@ -167,7 +194,7 @@ test.describe('Home for the seeded administrator', () => {
     await expect(recent).toHaveCount(0)
   })
 
-  test('an assistant chat opens under Search, and Home paints no attention list', async ({
+  test('an assistant chat opens at its own chat address, and Home paints no attention list', async ({
     page,
   }) => {
     await signInAsAdmin(page, liveRoute('/home'))
@@ -177,22 +204,45 @@ test.describe('Home for the seeded administrator', () => {
       page.getByRole('region', { name: 'Needs your attention', exact: true })
     ).toHaveCount(0)
     await (await revealChat(page, 'Vendor renewals')).click()
-    await expect(page).toHaveURL(liveRoutePattern('/search/chat/22222222-'))
+    await expect(page).toHaveURL(
+      liveRoutePattern('/chat/22222222-2222-4222-8222-222222222222', '(?:\\?|$)')
+    )
     await expect(page.getByText('Here is what I found about Vendor renewals.')).toBeVisible()
   })
 
-  test('Search mode charts the viewer’s Searches in the activity chart’s place', async ({
-    page,
-  }) => {
+  test('Research charts the viewer’s Searches in the activity chart’s place', async ({ page }) => {
     await signInAsAdmin(page, liveRoute('/home'))
     await expect(page.getByRole('region', { name: 'Tasks run', exact: true })).toBeVisible()
     const activity = await page.request.get(
       `/api/organizations/${organizationId()}/search/activity?startDate=2026-11-01&endDate=2026-11-07&timezone=UTC`
     )
     expect(activity.status()).toBe(200)
-    await page.getByRole('radio', { name: 'Search', exact: true }).click()
+    await page.getByRole('radio', { name: 'Research', exact: true }).click()
     await expect(page.getByRole('region', { name: 'Searches', exact: true })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Tasks run', exact: true })).toHaveCount(0)
+  })
+
+  test('Research hands the message to a new Assistant chat', async ({ page }) => {
+    const startedAt = await databaseNow()
+    try {
+      await signInAsAdmin(page, liveRoute('/home'))
+      await page.getByRole('radio', { name: 'Research', exact: true }).click()
+      await page.getByRole('textbox', { name: /Ask about your company/ }).fill('renewal terms')
+      const [posted] = await Promise.all([
+        page.waitForRequest(
+          (request) =>
+            request.method() === 'POST' &&
+            new URL(request.url()).pathname === '/api/mothership/chat'
+        ),
+        page.getByRole('button', { name: 'Send message' }).click(),
+      ])
+      expect(posted.postDataJSON()).toMatchObject({ message: 'renewal terms', mode: 'assistant' })
+      await expect(page).toHaveURL(liveRoutePattern('/chat', '(?:\\?mode=assistant|/[\\w-]+)'))
+      await expect(page.getByText('renewal terms', { exact: true }).first()).toBeVisible()
+    } finally {
+      // The turn starts an Assistant chat, which would list above the seeded ones in every later check.
+      await removeChatsStartedSince(adminEmail(), startedAt)
+    }
   })
 
   test('connecting Gmail starts the provider’s real authorization', async ({ page, context }) => {
@@ -313,13 +363,20 @@ test.describe('Home with connected accounts', () => {
     )
     await open(page)
     const email = page.getByRole('region', { name: 'Email', exact: true })
-    await expect(email.getByText('Your email could not load')).toBeVisible({ timeout: 30_000 })
+    const notice = page
+      .getByRole('region', { name: 'Notification stack' })
+      .getByRole('article', { name: 'Your email could not load.' })
+    await expect(notice).toBeVisible({ timeout: 30_000 })
+    const retry = notice.getByRole('button', { name: 'Retry' })
+    await retry.hover()
+    await expect(email.getByText('Your email could not load')).toHaveCount(0)
     await expect(
       page.getByRole('region', { name: 'Calendar', exact: true }).getByText(/^Standup /)
     ).toBeVisible()
     failing = false
-    await email.getByRole('button', { name: 'Retry' }).click()
+    await retry.click()
     await expect(email.getByText('Grace Hopper')).toBeVisible()
+    await expect(notice).toHaveCount(0)
   })
 
   test('an account Google stopped honoring asks to reconnect', async ({ page }) => {

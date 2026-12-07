@@ -13,14 +13,11 @@ import {
   ChatCardsProvider,
 } from '@/app/(product)/_components/chat/message/message-segments'
 import { ResourcePanels } from '@/app/(product)/_components/chat/panel/resource-panels'
-import { LiveSearchTab } from '@/app/(product)/_components/search/live-search-tab'
-import { SearchTabProvider } from '@/app/(product)/_components/search/search-results-host'
 import { type OpenedChat, useLiveChatRuntime } from '@/app/(product)/_lib/data/chat'
 import { useLiveComposer } from '@/app/(product)/_lib/data/chat-composer'
 import { usePanelResources } from '@/app/(product)/_lib/data/chat-panel'
 import { useChatMountable, useViewerId } from '@/app/(product)/_lib/data/chat-restore'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
-import type { SummaryRequest } from '@/app/(product)/_lib/data/search-summary'
 
 const CARDS: ChatCards = {
   Credential: LiveCredentialCard,
@@ -37,32 +34,13 @@ interface LiveChatProps {
   /** The chat its route's gate opened; absent for a new conversation. */
   chat?: OpenedChat
   destination: 'agent' | 'assistant'
-  chatPath?: (chatId: string) => string
-  /** For an Assistant chat under Search: which view the reader has chosen. */
-  searchView?: 'search' | 'assistant'
-  summaryRequest?: SummaryRequest
-  onSummaryConsumed?: (id: string) => void
 }
 
-function LiveConversation({
-  chat: opened,
-  destination,
-  chatPath,
-  searchView,
-  summaryRequest,
-  onSummaryConsumed,
-}: LiveChatProps) {
+function LiveConversation({ chat: opened, destination }: LiveChatProps) {
   const [planning, setPlanning] = useState(false)
   const chatId = opened?.id
   const requestMode = destination === 'agent' && !chatId && planning ? 'plan' : destination
-  const { runtime, chat, panel, controller } = useLiveChatRuntime({
-    opened,
-    requestMode,
-    chatPath,
-    searchView,
-    summaryRequest,
-    onSummaryConsumed,
-  })
+  const { runtime, chat, panel, controller } = useLiveChatRuntime({ opened, requestMode })
   const composer = useLiveComposer({
     draftKey:
       chat.resolvedChatId ?? chatId ?? (destination === 'assistant' ? 'search-assistant' : 'home'),
@@ -80,15 +58,13 @@ function LiveConversation({
   const hasChat = Boolean(chat.resolvedChatId ?? chatId) || runtime.turns.length > 0
   return (
     <ChatCardsProvider value={CARDS}>
-      <SearchTabProvider value={LiveSearchTab}>
-        <ResourcePanels panel={resources} alwaysOpenable={destination === 'agent' && hasChat}>
-          <Conversation
-            runtime={runtime}
-            composer={composer}
-            placeholders={PLACEHOLDERS[destination]}
-          />
-        </ResourcePanels>
-      </SearchTabProvider>
+      <ResourcePanels panel={resources} alwaysOpenable={destination === 'agent' && hasChat}>
+        <Conversation
+          runtime={runtime}
+          composer={composer}
+          placeholders={PLACEHOLDERS[destination]}
+        />
+      </ResourcePanels>
     </ChatCardsProvider>
   )
 }
@@ -97,14 +73,7 @@ function LiveConversation({
  * The live conversation surface. It mounts in the browser only, after hydration, then remounts per
  * viewer, organization, chat and mode, which is how the hook starts each chat clean.
  */
-export function LiveChat({
-  chat,
-  destination,
-  chatPath,
-  searchView,
-  summaryRequest,
-  onSummaryConsumed,
-}: LiveChatProps) {
+export function LiveChat({ chat, destination }: LiveChatProps) {
   const { organization } = useOrganization()
   const userId = useViewerId()
   const chatId = chat?.id
@@ -115,10 +84,6 @@ export function LiveChat({
       key={`${userId}:${organization.id}:${chatId ?? 'new'}:${destination}`}
       chat={chat}
       destination={destination}
-      chatPath={chatPath}
-      searchView={searchView}
-      summaryRequest={summaryRequest}
-      onSummaryConsumed={onSummaryConsumed}
     />
   )
 }

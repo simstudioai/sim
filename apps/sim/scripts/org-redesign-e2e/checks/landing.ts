@@ -18,17 +18,15 @@ import {
   url,
   withSession,
 } from '@/scripts/org-redesign-e2e/harness'
-import {
-  composer,
-  expectPageNotFound,
-  revealRailChat,
-  searchComposer,
-} from '@/scripts/org-redesign-e2e/locators'
+import { composer, expectPageNotFound, revealRailChat } from '@/scripts/org-redesign-e2e/locators'
+
+/** Search's old address, from before Sim Search moved into Command K. */
+const legacySearch = `${org.root}/search`
 
 export async function landingChecks() {
   section('1 Where they land')
   // Chat follows the permission group, never the role: every member here may chat, so everyone
-  // lands on Home, and Assistant chats still open under Search (app/(product)/_docs/org-parity.md).
+  // lands on Home (app/(product)/_docs/org-parity.md), and every chat opens at its own address.
   const landsOnHome = (address: URL) => address.pathname === org.home
   await check('a member signs in to Home', async () => {
     await withSession(null, async ({ page }) => {
@@ -55,41 +53,41 @@ export async function landingChecks() {
       })
     })
   }
-  await check('member: Search first load pins the saved mode into the URL', async () => {
+  await check("a member's assistant chat opens at its own address and stays there", async () => {
     await withSession(MEMBER, async ({ page }) => {
-      await page.goto(url(org.search))
-      await expect(page).toHaveURL(url(`${org.search}?mode=search`))
-      await expect(searchComposer(page)).toBeVisible()
-    })
-  })
-  await check("a member's assistant chat opens under Search, from /chat too", async () => {
-    await withSession(MEMBER, async ({ page }) => {
-      const reply = page.getByText(`Here is what I found about ${MEMBER_CHATS.assistant.title}.`)
       await page.goto(url(org.chat(MEMBER_CHATS.assistant.id)))
-      await expect(page).toHaveURL((address) => address.pathname.startsWith(org.search))
-      await page.goto(url(org.searchChat(MEMBER_CHATS.assistant.id)))
-      await expect(page).toHaveURL(url(org.searchChat(MEMBER_CHATS.assistant.id)))
-      await expect(reply).toBeVisible()
+      await expect(page).toHaveURL(url(org.chat(MEMBER_CHATS.assistant.id)))
+      await expect(
+        page.getByText(`Here is what I found about ${MEMBER_CHATS.assistant.title}.`)
+      ).toBeVisible()
     })
   })
   await check(
-    "a member's agent chat opens as a chat, Search hands it back to the chat, and it lists in the rail",
+    "Search's old addresses lead Home with the query, and a search chat to the chat",
     async () => {
       await withSession(MEMBER, async ({ page }) => {
-        const transcript = page.getByText(`Here is what I found about ${MEMBER_CHATS.agent.title}.`)
-        await page.goto(url(org.chat(MEMBER_CHATS.agent.id)))
-        await expect(page).toHaveURL(url(org.chat(MEMBER_CHATS.agent.id)))
-        await expect(transcript).toBeVisible()
-        // Search opens only assistant chats; a Search URL for an agent chat returns to the chat.
-        await page.goto(url(org.searchChat(MEMBER_CHATS.agent.id)))
-        await expect(page).toHaveURL(url(org.chat(MEMBER_CHATS.agent.id)))
-        await expect(transcript).toBeVisible()
-        await expect(searchComposer(page)).toHaveCount(0)
-        await page.goto(url(org.home))
-        await revealRailChat(page, MEMBER_CHATS.agent.title)
+        await page.goto(url(`${legacySearch}?q=warranty`))
+        await expect(page).toHaveURL(url(`${org.home}?q=warranty`))
+        await expect(composer(page)).toBeVisible()
+        for (const { id, title } of [MEMBER_CHATS.assistant, MEMBER_CHATS.agent]) {
+          await page.goto(url(`${legacySearch}/chat/${id}`))
+          await expect(page).toHaveURL(url(org.chat(id)))
+          await expect(page.getByText(`Here is what I found about ${title}.`)).toBeVisible()
+        }
       })
     }
   )
+  await check("a member's agent chat opens as a chat and lists in the rail", async () => {
+    await withSession(MEMBER, async ({ page }) => {
+      await page.goto(url(org.chat(MEMBER_CHATS.agent.id)))
+      await expect(page).toHaveURL(url(org.chat(MEMBER_CHATS.agent.id)))
+      await expect(
+        page.getByText(`Here is what I found about ${MEMBER_CHATS.agent.title}.`)
+      ).toBeVisible()
+      await page.goto(url(org.home))
+      await revealRailChat(page, MEMBER_CHATS.agent.title)
+    })
+  })
   await check(
     'a chat that is not theirs, or in another organization, never opens',
     async () => {
@@ -99,7 +97,7 @@ export async function landingChecks() {
         await expect(
           page.getByText(`Here is what I found about ${ADMIN_CHATS.agent.title}.`)
         ).toHaveCount(0)
-        await page.goto(url(org.searchChat(ADMIN_CHATS.assistant.id)))
+        await page.goto(url(org.chat(ADMIN_CHATS.assistant.id)))
         await expectPageNotFound(page)
         await page.getByRole('button', { name: 'Return home', exact: true }).click()
         await expect(page).toHaveURL(landsOnHome)
@@ -110,7 +108,7 @@ export async function landingChecks() {
       // Someone else's chats, which must read as absent.
       allow: [
         refused(404, 'GET', org.chat(ADMIN_CHATS.agent.id)),
-        refused(404, 'GET', org.searchChat(ADMIN_CHATS.assistant.id)),
+        refused(404, 'GET', org.chat(ADMIN_CHATS.assistant.id)),
       ],
     }
   )

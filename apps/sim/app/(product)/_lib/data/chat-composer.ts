@@ -36,6 +36,7 @@ import {
   isAssistantImageType,
 } from '@/lib/uploads/shared/assistant-images'
 import { draftToSend } from '@/app/(product)/_lib/data/chat-draft'
+import { newChatHref } from '@/app/(product)/_lib/data/chat-handoff'
 import { useMentionInventory } from '@/app/(product)/_lib/data/chat-mentions'
 import type {
   ChatAttachment,
@@ -46,8 +47,7 @@ import type {
   ComposerSettings,
 } from '@/app/(product)/_lib/data/models/composer'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
-import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
-import { useStartSearch } from '@/app/(product)/_lib/data/search-start'
+import { useLiveCommandSearch } from '@/app/(product)/_lib/data/search'
 import { attachmentKind } from '@/app/(product)/_lib/shared/attachment-kind'
 import {
   useMothershipChatHistory,
@@ -163,7 +163,7 @@ function useComposerSettings(
 const NEW_CONVERSATION_DRAFT_KEYS: ReadonlySet<string> = new Set(['home', 'search-assistant'])
 
 /**
- * Before Home and Search's Assistant kept separate drafts, both kept one unsent draft under the `new`
+ * Before Build and Assistant chats kept separate drafts, both kept one unsent draft under the `new`
  * slot, owned by whichever mode the viewer last chose. Returns that key when it holds a draft for
  * this composer's mode, so the draft moves here instead of being stranded.
  */
@@ -228,8 +228,7 @@ export function useLiveComposer({
   const [storageApplied, setStorageApplied] = useState(false)
   useEffect(() => {
     if (storageApplied) return
-    // Only a new conversation's composer inherits the legacy shared draft; Search's own composer,
-    // also an Assistant composer without a chat, must not take it.
+    // Only a new conversation's composer inherits the legacy shared draft.
     const legacyKey =
       chatId || !userId || !NEW_CONVERSATION_DRAFT_KEYS.has(draftKey)
         ? null
@@ -474,14 +473,14 @@ function useLiveStartChat() {
       { organizationId: organization.id }
     )
     if (!stored) return false
-    router.push(surfaceHref(surface, '/chat'))
+    router.push(newChatHref(surface))
     return undefined
   }
 }
 
 /**
- * Home's Research entry: hand the draft to a new Assistant chat on Search, which sends it on mount.
- * An Assistant chat needs chat and member-scoped Search, so it is null without either.
+ * Home's Research entry: hand the draft to a new Assistant chat, which sends it on mount. An
+ * Assistant chat needs chat and member-scoped Search, so it is null without either.
  */
 function useLiveStartResearch() {
   const surface = useOrganization()
@@ -500,7 +499,7 @@ function useLiveStartResearch() {
       { organizationId: surface.organization.id }
     )
     if (!stored) return false
-    router.push(`${surfaceHref(surface, '/search')}?${new URLSearchParams({ mode: 'assistant' })}`)
+    router.push(newChatHref(surface, 'assistant'))
     return undefined
   }
 }
@@ -524,7 +523,7 @@ function useLiveAppendHomePrompt() {
 export const LIVE_COMPOSER_HOST: ComposerHost = {
   useComposer: useLiveComposer,
   useStartChat: useLiveStartChat,
-  useStartSearch,
+  useCommandSearch: useLiveCommandSearch,
   useStartResearch: useLiveStartResearch,
   useAppendHomePrompt: useLiveAppendHomePrompt,
 }

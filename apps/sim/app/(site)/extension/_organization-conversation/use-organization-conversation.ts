@@ -4,7 +4,6 @@ import { type RefObject, useEffect, useMemo, useState } from 'react'
 import { toast } from '@sim/emcn-legacy'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
-import { createSerializer, useQueryStates } from 'nuqs'
 import { fetchWorkspaceResourceRef } from '@/components/mothership-chat/resolve-resource-ref'
 import {
   type AttachedFile,
@@ -14,7 +13,6 @@ import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { getWorkspaceHostContextContract } from '@/lib/api/contracts/workspaces'
 import { useFeatureFlag } from '@/lib/core/config/feature-flags-context'
-import { resourceParam, searchFilterParsers } from '@/lib/mothership/chat/search-params'
 import type {
   ChatRequestMode,
   FileAttachmentForApi,
@@ -23,10 +21,6 @@ import type {
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { organizationDraftKey } from '@/lib/organizations/draft-key'
 import { useOrganization } from '@/lib/organizations/provider'
-import {
-  organizationSearchParsers,
-  organizationSearchUrlKeys,
-} from '@/lib/organizations/search-params'
 import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
 import { assertMultiFileUploadAdmission } from '@/lib/uploads/client/admission'
 import {
@@ -63,12 +57,6 @@ function chatSendOptions(requestMode: ChatRequestMode, assistantSearch?: Workspa
     ...(assistantSearch ? { assistantSearch } : {}),
   }
 }
-
-const serializeSearchConversation = createSerializer({
-  ...organizationSearchParsers,
-  ...searchFilterParsers,
-  [resourceParam.key]: resourceParam.parser,
-})
 
 /** A finished upload as the chat API and the saved draft carry it. */
 function toApiAttachments(files: readonly AttachedFile[]): FileAttachmentForApi[] {
@@ -137,10 +125,6 @@ export function useOrganizationConversation({
   const [planning, setPlanning] = useState(false)
   const requestMode =
     destinationMode === 'agent' && !chatId && planEnabled && planning ? 'plan' : destinationMode
-  const [searchParams] = useQueryStates(
-    { ...organizationSearchParsers, ...searchFilterParsers },
-    organizationSearchUrlKeys
-  )
   const controller = useResourcePanelController()
   const queryClient = useQueryClient()
   /**
@@ -156,15 +140,6 @@ export function useOrganizationConversation({
     {
       ...getMothershipUseChatOptions({
         requestMode,
-        getChatUrl:
-          destinationMode === 'assistant'
-            ? (id) =>
-                serializeSearchConversation(organizationRoutes(organization.id).searchChat(id), {
-                  ...searchParams,
-                  mode: 'assistant',
-                  resource: controller.activeResourceState[0],
-                })
-            : undefined,
         onResourceEvent: controller.onResourceEvent,
         activeResourceState: controller.activeResourceState,
       }),

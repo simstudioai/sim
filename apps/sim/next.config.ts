@@ -543,6 +543,20 @@ const nextConfig: NextConfig = {
         destination: '/o/:organizationId/connect/:path*',
         permanent: true,
       },
+      /**
+       * Sim Search moved into the command palette: a Search conversation is a chat like any other,
+       * and the Search page itself leads Home.
+       */
+      {
+        source: '/o/:organizationId/search/chat/:chatId',
+        destination: '/o/:organizationId/chat/:chatId',
+        permanent: true,
+      },
+      {
+        source: '/o/:organizationId/search',
+        destination: '/o/:organizationId/home',
+        permanent: true,
+      },
       {
         source: '/o/:organizationId/benchmark',
         destination: '/benchmark?organization=:organizationId',

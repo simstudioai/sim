@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { FilterScope } from '@/app/(product)/_components/filter-menu/filter-menu'
 import type { AppSummary } from '@/app/(product)/_lib/integrations/connect-model'
 import type {
   GenericSecrets,
@@ -27,8 +27,8 @@ interface IntegrationListProps {
   mcps?: LiveTab
   /** Opens the dialog that creates a workspace secret from the Credentials tab. */
   onCreateSecret?: () => void
-  /** The workspace every tab lists within. */
-  scopeFilter?: ReactNode
+  /** The workspace every tab lists within, a submenu of the filter. */
+  scope?: FilterScope
 }
 
 export function IntegrationList({
@@ -41,7 +41,7 @@ export function IntegrationList({
   skills,
   mcps,
   onCreateSecret,
-  scopeFilter,
+  scope,
 }: IntegrationListProps) {
   const workspaceById = new Map(workspaceApps.map((app) => [app.id, app]))
   const memberApps: AppSummary[] = integrations.map((item) => {
@@ -89,7 +89,7 @@ export function IntegrationList({
       skills={skills}
       mcps={mcps}
       onCreateSecret={onCreateSecret}
-      scopeFilter={scopeFilter}
+      scope={scope}
     />
   )
 }

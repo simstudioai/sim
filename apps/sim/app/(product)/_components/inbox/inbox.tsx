@@ -35,7 +35,7 @@ export function Inbox({ anchor, items, navigate }: InboxProps) {
     >
       <div className={styles.inbox}>
         <header className={styles.inboxHeader}>
-          <h2 data-type='T042'>Inbox</h2>
+          <h2 data-type='T043'>Inbox</h2>
           <ToggleGroup
             label='Inbox filter'
             defaultValue={filter}

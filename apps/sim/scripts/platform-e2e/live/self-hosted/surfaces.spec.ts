@@ -18,8 +18,6 @@ const heading = (name: string | RegExp) => (page: Page) =>
 /** What each section paints of its own once it has rendered, so a missing page cannot pass. */
 const SECTIONS: readonly (readonly [string, (page: Page) => Locator])[] = [
   ['/home', heading(/\S/)],
-  // Search is a chat titled by its query, so a search not yet run is titled Search.
-  ['/search', heading('Search')],
   ['/chat', (page) => page.getByRole('main').getByRole('textbox').first()],
   ['/connect', heading('Connect')],
   ['/settings', heading('Preferences')],
@@ -60,6 +58,8 @@ test('self-hosted settings offer no billing section, a saved billing link is not
 
 for (const [from, to] of [
   [`${WORKSPACE}/home`, liveRoute('/home')],
+  // Sim Search is Command K, so the Search page's address leads Home.
+  [liveRoute('/search?q=renewal'), liveRoute('/home?q=renewal')],
   [`${WORKSPACE}/settings/apikeys?from=mail`, `${WORKSPACE}/settings/api-keys?from=mail`],
   [
     `${WORKSPACE}/integrations?oauth=connected`,

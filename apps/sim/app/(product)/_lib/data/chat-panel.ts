@@ -156,23 +156,26 @@ export function usePanelResources({
   const scope = useOrganization()
   const picker = usePanelPicker(panel)
   const locked = useAgentFileEditLock(chat.previewSession?.status === 'streaming', chat.isSending)
-  const resources: PlatformResource[] = chat.resources.map((stored) => {
+  // Sim Search's results open in the command palette, so a search a chat ran never takes a tab.
+  const resources: PlatformResource[] = chat.resources.flatMap((stored) => {
+    if (stored.type === 'search') return []
     const resource =
       stored.workspaceId || !chatWorkspaceId || !livesInWorkspace(stored.type)
         ? stored
         : { ...stored, workspaceId: chatWorkspaceId }
-    return {
-      id: resource.id,
-      type: resource.type,
-      title: resource.title,
-      workspaceId: resource.workspaceId,
-      href: resourceHref(scope, resource),
-      executionId: resource.executionId,
-      active: resource.id === chat.activeResourceId,
-      search: resource.search,
-      sources: citedBy(resource, turns),
-      stream: fileStreamFor(resource, chat.previewSession, locked, chat.desktopScopeId),
-    }
+    return [
+      {
+        id: resource.id,
+        type: resource.type,
+        title: resource.title,
+        workspaceId: resource.workspaceId,
+        href: resourceHref(scope, resource),
+        executionId: resource.executionId,
+        active: resource.id === chat.activeResourceId,
+        sources: citedBy(resource, turns),
+        stream: fileStreamFor(resource, chat.previewSession, locked, chat.desktopScopeId),
+      },
+    ]
   })
   return {
     resources,

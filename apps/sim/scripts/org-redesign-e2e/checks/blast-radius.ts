@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import type { Page } from '@playwright/test'
 import { workspacePath } from '@/lib/navigation/paths'
-import { ADMIN, MEMBER, MEMBER_ADMIN_WORKSPACE } from '@/scripts/org-redesign-e2e/fixture'
+import {
+  ADMIN,
+  ADMIN_CHATS,
+  MEMBER,
+  MEMBER_ADMIN_WORKSPACE,
+} from '@/scripts/org-redesign-e2e/fixture'
 import {
   check,
   expect,
@@ -110,7 +115,12 @@ export async function blastRadiusChecks() {
           ADMIN,
           async (session) => {
             const { page } = session
-            for (const path of [org.simLinks, org.connect, `${org.search}?mode=search`, org.home]) {
+            for (const path of [
+              org.simLinks,
+              org.connect,
+              org.chat(ADMIN_CHATS.agent.id),
+              org.home,
+            ]) {
               await page.goto(url(path))
               await session.settle()
             }

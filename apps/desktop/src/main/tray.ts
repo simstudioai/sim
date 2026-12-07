@@ -281,15 +281,14 @@ export function parseRecentChats(
     if (typeof chat !== 'object' || chat === null) {
       continue
     }
-    const { id, title, mode } = chat as { id?: unknown; title?: unknown; mode?: unknown }
+    const { id, title } = chat as { id?: unknown; title?: unknown }
     if (typeof id !== 'string' || !id) {
       continue
     }
-    const page = mode === 'assistant' ? 'search/chat' : 'chat'
     result.push({
       id,
       title: typeof title === 'string' && title.trim() ? title.trim() : 'Untitled chat',
-      route: `${organization}/${page}/${encodeURIComponent(id)}`,
+      route: `${organization}/chat/${encodeURIComponent(id)}`,
       status: deriveChatStatus(chat as Record<string, unknown>),
     })
   }

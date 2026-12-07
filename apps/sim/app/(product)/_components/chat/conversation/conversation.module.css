@@ -11,7 +11,7 @@
   min-inline-size: 0;
   container: conversation / inline-size;
 }
-/* The header row is the sidebar's top row (L495–501): `--padding-sidebar` around a control's height,
+/* The header row is the sidebar's top row (L495–501): `--padding-control` around a control's height,
  * so the title centers on the sidebar toggles' line; the panel toggle sits as far from the right as
  * the sidebar's toggle does from its edge. */
 .header {
@@ -20,8 +20,8 @@
   align-items: center;
   flex: none;
   box-sizing: border-box;
-  block-size: calc(var(--size-control) + 2 * var(--padding-sidebar));
-  padding-block: var(--padding-sidebar);
+  block-size: calc(var(--size-control) + 2 * var(--padding-control));
+  padding-block: var(--padding-control);
 }
 .title {
   display: flex;
@@ -32,8 +32,8 @@
 }
 .panelToggle {
   position: absolute;
-  inset-block-start: var(--padding-sidebar);
-  inset-inline-end: var(--padding-sidebar);
+  inset-block-start: var(--padding-control);
+  inset-inline-end: var(--padding-control);
   display: flex;
 }
 .reading {
@@ -42,22 +42,28 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+/* Turns are a chat's blocks, `--gap-block` apart; a turn's message and reply are a section apart. */
 .thread,
 .turn {
   display: grid;
   min-inline-size: 0;
-  gap: var(--gap-section);
   overflow-wrap: anywhere;
 }
+.thread {
+  gap: var(--gap-block);
+}
+.turn {
+  gap: var(--gap-section);
+}
 .turn:last-child {
-  margin-block-end: var(--gap-section);
+  margin-block-end: var(--gap-block);
 }
 /* The composer ends on the sidebar's bottom padding line (L495). */
 .dock {
   flex: none;
   position: relative;
   min-inline-size: 0;
-  padding-block-end: var(--padding-sidebar);
+  padding-block-end: var(--padding-control);
 }
 .jump {
   position: absolute;
@@ -80,7 +86,7 @@
 /* Places the shared find bar over the top of the thread, beneath the header. */
 .find {
   position: absolute;
-  inset-block-start: calc(var(--size-control) + 2 * var(--padding-sidebar));
+  inset-block-start: calc(var(--size-control) + 2 * var(--padding-control));
   inset-inline-end: var(--padding-dialog);
   z-index: var(--layer-raised);
   max-inline-size: calc(100% - calc(var(--size-control) + var(--gap-item)));

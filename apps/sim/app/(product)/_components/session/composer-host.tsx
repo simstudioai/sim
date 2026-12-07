@@ -125,8 +125,8 @@ function useMemoryAppendHomePrompt() {
 const MEMORY_HOST: ComposerHost = {
   useComposer: useMemoryComposer,
   useStartChat: useMemoryStartChat,
-  // Search's link results exist only on live data; Research runs on the session's chat, as Build does.
-  useStartSearch: () => null,
+  // Sim Search reads live data only; Research runs on the session's chat, as Build does.
+  useCommandSearch: () => null,
   useStartResearch: useMemoryStartChat,
   useAppendHomePrompt: useMemoryAppendHomePrompt,
 }

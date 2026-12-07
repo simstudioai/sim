@@ -4,7 +4,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { Combobox } from '@sim/emcn/combobox'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -12,6 +11,7 @@ import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
+import { FilterMenu } from '@/app/(product)/_components/filter-menu/filter-menu'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { AccessRequired } from '@/app/(product)/_components/workspace/access-required/access-required'
 import {
@@ -31,8 +31,6 @@ import {
   splitRowIds,
 } from '@/app/(product)/_components/workspace/resource-table/folder-tree'
 import {
-  filterActions,
-  filterSummary,
   folderHref,
   folderTrail,
   type ListPreference,
@@ -700,29 +698,25 @@ export function TableList({ workspaceId }: TableListProps) {
   const controls = (
     <>
       {filtered && <Button onClick={clearFilters}>Clear filters</Button>}
-      <Menu
-        label='Row count'
-        triggerSize='default'
-        triggerText={filterSummary(ROW_COUNTS, filters.rows, 'All rows', 'row counts')}
-        actions={filterActions({
-          choices: ROW_COUNTS,
-          selected: filters.rows,
-          onChange: (next) => preferences.setFilter('rows', next),
-        })}
+      <FilterMenu
+        label='Filter tables'
+        filters={[
+          {
+            label: 'Row counts',
+            choices: ROW_COUNTS,
+            selected: filters.rows,
+            multiple: true,
+            onChange: (next) => preferences.setFilter('rows', next),
+          },
+          {
+            label: 'Owners',
+            choices: memberOptions,
+            selected: filters.owner,
+            multiple: true,
+            onChange: (next) => preferences.setFilter('owner', next),
+          },
+        ]}
       />
-      {memberOptions.length > 0 && (
-        <Combobox
-          multiple
-          variant='text'
-          label='Owner'
-          labelHidden
-          options={memberOptions}
-          value={filters.owner}
-          onValueChange={(next) => preferences.setFilter('owner', next)}
-          placeholder='All owners'
-          searchLabel='Search members'
-        />
-      )}
       <Menu
         label='Sort tables'
         icon='I050'

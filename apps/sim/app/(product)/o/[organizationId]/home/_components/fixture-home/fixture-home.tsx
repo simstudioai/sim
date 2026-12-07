@@ -99,9 +99,6 @@ export function FixtureHome({ data, recentLinks }: FixtureHomeProps) {
       Research: data
         ? { status: 'ready', points: metricPoints(data, 'searches') ?? [] }
         : NO_ACTIVITY,
-      Search: data
-        ? { status: 'ready', points: metricPoints(data, 'searches') ?? [] }
-        : NO_ACTIVITY,
     },
     email: sessionWidget<readonly EmailItem[]>(
       'Email',

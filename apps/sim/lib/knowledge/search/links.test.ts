@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { WorkspaceKnowledgeSearchResult } from '@/lib/api/contracts/knowledge'
-import { toSource } from '@/lib/knowledge/search/results'
+import { resultLink } from '@/lib/knowledge/search/links'
 import { knowledgeDocumentLink } from '@/lib/knowledge/search/source-url'
 
 function result(
@@ -32,17 +32,17 @@ function result(
   }
 }
 
-describe('toSource', () => {
+describe('resultLink', () => {
   it('gives an organization upload no link, since it has no document page', () => {
     expect(
-      toSource(result({}), 'plan', { kind: 'organization', organizationId: 'org-1' }).url
+      resultLink(result({}), { kind: 'organization', organizationId: 'org-1' })
     ).toBeUndefined()
   })
 })
 
 describe('knowledgeDocumentLink', () => {
   it('reads back the Sim link a workspace citation was given', () => {
-    const { url } = toSource(result({}), 'plan', { kind: 'workspace', workspaceId: 'ws-1' })
+    const url = resultLink(result({}), { kind: 'workspace', workspaceId: 'ws-1' })
     expect(url && knowledgeDocumentLink(url)).toEqual({
       knowledgeBaseId: 'kb 1',
       documentId: 'doc/1',
@@ -50,12 +50,11 @@ describe('knowledgeDocumentLink', () => {
   })
 
   it('reads no document from a provider link or another site', () => {
-    const provider = toSource(
+    const provider = resultLink(
       result({ sourceUrl: 'https://docs.example.com/workspace/x/knowledge/kb/doc' }),
-      'plan',
       { kind: 'workspace', workspaceId: 'ws-1' }
     )
-    expect(provider.url && knowledgeDocumentLink(provider.url)).toBeNull()
+    expect(provider && knowledgeDocumentLink(provider)).toBeNull()
     expect(knowledgeDocumentLink('not a url')).toBeNull()
   })
 })

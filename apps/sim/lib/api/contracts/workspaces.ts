@@ -408,4 +408,40 @@ export const getWorkspaceMembersContract = defineRouteContract({
   },
 })
 
+const workspaceTeammateSchema = z.discriminatedUnion('kind', [
+  workspaceUserSchema.extend({ kind: z.literal('member') }),
+  z.object({
+    kind: z.literal('invitation'),
+    invitationId: z.string(),
+    email: z.string(),
+    permissionType: workspacePermissionSchema,
+    isExternal: z.boolean(),
+    /** Present only for a viewer who may manage the workspace: "Copy invite link" copies it. */
+    token: z.string().optional(),
+  }),
+])
+
+export type WorkspaceTeammate = z.output<typeof workspaceTeammateSchema>
+
+/**
+ * The workspace's members and pending invitations as one list, a page at a time: members by name,
+ * then invitations by address. `search` matches a name or an email address anywhere in it.
+ */
+export const listWorkspaceTeammatesContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/workspaces/[id]/teammates',
+  params: workspaceParamsSchema,
+  query: z.object({
+    search: z.string().trim().max(320, 'Search cannot exceed 320 characters').optional(),
+    cursor: z.string().min(1).max(1024).optional(),
+  }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      teammates: z.array(workspaceTeammateSchema),
+      nextCursor: z.string().nullable(),
+    }),
+  },
+})
+
 export type WorkspacesResponse = ContractJsonResponse<typeof listWorkspacesContract>

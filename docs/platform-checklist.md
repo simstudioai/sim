@@ -15,7 +15,7 @@ not yet verified in the browser, `[ ]` not done.
 
 ## Sidebar (L103–250)
 
-- [x] Sidebar padding equal on all sides (`--padding-sidebar`) (L105)
+- [x] Sidebar padding equal on all sides (`--padding-control`) (L105)
 - [x] Pin and help glyphs redrawn; open-in-new-tab is only arrow-up-right (L109)
 - [x] "Delete" reads Archive; never archive icon with Delete (L111, L123)
 - [x] One regular weight, slightly heavier than before (L113)
@@ -31,6 +31,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] `--gap-item` within groups, `--gap-section` between sections (L149–151)
 - [x] Padding-sidebar under the header and above the footer (L153)
 - [x] Command K: search field `lg`, icon aligned with Home's icon; footer icons `sm` aligned (L155–157)
+- [x] Command K runs Sim Search: Enter on text nothing matches reads Searching…, then lists the links with Copy link and Summarize; Tab searches the typed text at once and Tab again goes back to the palette's entries (2026-11-27)
 - [x] No see more / see less on sections (L169)
 - [x] Top destinations: Home, Connect, People (L171, L355)
 - [x] People page blank, its UI deleted and its logic kept (Emir 2026-11-12)
@@ -38,7 +39,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Chat options: Pin, Rename, Mark unread (blue dot), Copy link, Open in new tab, Archive (L189–195)
 - [x] Indicator priority: options on hover > loading/unread > pinned; one two-tone loading ring (L197)
 - [x] Account menu: Settings and Sign out; one menu width (L199–203)
-- [x] Help: no Join Slack, no Contact support; Sim for macOS with the Sim logo at icon height and its own width, blue only on hover (L205–209)
+- [x] Help: no Join Slack, no Contact support; macOS app with Apple mark, blue only on hover (L205–209)
 - [x] Invite modal: header, description, close; fields with labels; footer primary/secondary/tertiary; glass menu (L211–249)
 
 ## Home (L251–352)
@@ -48,8 +49,8 @@ not yet verified in the browser, `[ ]` not done.
 - [x] `--gap-section` from description to Sim, composer to Recents, Recents to widgets, between widgets (L269)
 - [x] Customize Home menu with a section header spaced like Section (L271)
 - [x] Composer: text color, weight and size as buttons; overflow fade; padding aligned (L275–277, L301)
-- [x] Switch: Build, Research, Search (L279)
-- [x] "search" beside the Sim logo in Sim blue, same logotype styling, word-space gap (L283)
+- [x] Switch: Build, Research; Search moved into Command K (L279, overridden 2026-11-21)
+- [x] No "search" beside the Sim logo: the logo stands alone in every mode (L283, overridden 2026-11-21)
 - [x] Composer buttons: round, send primary, others default; no upload, no feedback; + and / left, mic and send right (L289, L295, L303)
 - [x] + menu search set like a button; placeholder color shared (L293)
 - [x] @ and / menus: the same menu component anchored over the text, search by typing, fades (L297)
@@ -62,7 +63,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Email uses activity rows (L333)
 - [x] Connect screen: one `ConnectionPrompt`, a section of centered muted text over border-shadow buttons, centered in its widget; no box (L331)
 - [x] Get started deleted (L337)
-- [x] Search/Research chart Searches from a real read: on screen, matching the activity API day by day, and its integration test against Postgres (L333)
+- [x] Research charts Searches from a real read: on screen, matching the activity API day by day, and its integration test against Postgres (L333)
 - [x] Chart styled from the registry (L339)
 - [x] Empty chart reads 0; connect shows connect (L341–345)
 - [x] Activity rows: no chevron; selectable or not; right side is outline buttons or nothing (L349–351)
@@ -112,7 +113,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] MCPs: same pattern; connect an MCP here, not in Settings (L471)
 - [x] Secrets: one credential wrapper per app with types; standalone generic secrets; modal with fields, not Settings (L473)
 - [x] Sorting and filtering aligned on Connect tabs (L475)
-- [x] Search page logic kept, hidden from the sidebar (L477)
+- [x] Search page removed: Sim Search runs in Command K, and /search redirects to Home (L477, overridden 2026-11-21)
 
 ## Chat (L493–560)
 

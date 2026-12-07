@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  clearSearchHistoryContract,
   listSearchHistoryContract,
   type RecordSearchHistoryBody,
   recordSearchHistoryContract,
@@ -35,15 +34,6 @@ export function useRecordSearchHistory(
       if (!organizationId) throw new Error('Search history needs an organization')
       return requestJson(recordSearchHistoryContract, { params: { id: organizationId }, body })
     },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: searchHistoryKeys.list(organizationId, userId) }),
-  })
-}
-
-export function useClearSearchHistory(organizationId: string, userId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => requestJson(clearSearchHistoryContract, { params: { id: organizationId } }),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: searchHistoryKeys.list(organizationId, userId) }),
   })

@@ -1,5 +1,5 @@
 /* Registry tokens (packages/emcn/src/styles/system.css). The panel's top row copies the sidebar's
- * top section (docs/platform-brief.md L503): `--padding-sidebar` around a control's height, so its
+ * top section (docs/platform-brief.md L503): `--padding-control` around a control's height, so its
  * buttons center on the chat title's line and the close button mirrors the sidebar's toggle. */
 .header {
   display: flex;
@@ -7,14 +7,14 @@
   align-items: center;
   gap: var(--gap-item);
   box-sizing: border-box;
-  block-size: calc(var(--size-control) + 2 * var(--padding-sidebar));
+  block-size: calc(var(--size-control) + 2 * var(--padding-control));
   min-inline-size: 0;
-  padding: var(--padding-sidebar);
+  padding: var(--padding-control);
 }
 /* Expanded, the panel reaches the window's start edge, so its tabs clear the shell's floating
  * controls there: the collapsed sidebar's opener and, on desktop, the window buttons. */
 .header[data-expanded] {
-  padding-inline-start: max(var(--ui-navigation-inset), var(--padding-sidebar));
+  padding-inline-start: max(var(--ui-navigation-inset), var(--padding-control));
 }
 /* The tabs scroll beneath an edge fade; the + stays beside the last one, then at the row's end. */
 .strip {
@@ -52,7 +52,7 @@
  * clear the shell's floating controls as an expanded panel's do. */
 @container panel-frame (width <= 48rem) {
   .header {
-    padding-inline-start: max(var(--ui-navigation-inset), var(--padding-sidebar));
+    padding-inline-start: max(var(--ui-navigation-inset), var(--padding-control));
   }
   .expand {
     display: none;

@@ -148,7 +148,7 @@ export function Payload({ label, payload, search }: PayloadProps) {
   return (
     <section className={styles.payload} aria-label={label}>
       <header className={styles.payloadHeader}>
-        <h3 data-type='T051'>{label}</h3>
+        <h3 data-type='T052'>{label}</h3>
         {payload.format !== 'withheld' && (
           <span className={styles.payloadActions}>
             <span data-type='T052'>{FORMAT_LABEL[payload.format]}</span>
@@ -199,7 +199,7 @@ export function SpanInspector({ span, search, extraPayloads = [] }: SpanInspecto
   const current = search?.currentMatchIndex ?? -1
   return (
     <section className={styles.inspector} aria-label={`${span.name} step`}>
-      <h2 className={styles.heading} data-type='T042'>
+      <h2 className={styles.heading} data-type='T043'>
         {span.name}
       </h2>
       <MetadataFields

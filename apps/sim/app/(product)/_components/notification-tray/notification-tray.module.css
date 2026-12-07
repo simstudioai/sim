@@ -36,17 +36,16 @@
   display: grid;
   min-block-size: 0;
 }
-.surface {
-  border-radius: var(--radius-popup);
-  box-shadow: var(--shadow-outline);
-}
 .notices {
   overflow-y: auto;
   gap: var(--gap-item);
+  /* Room for each card's outline and lift, which the scrolling list would otherwise clip; the
+   * negative margin keeps the cards on the stack's edges. */
+  padding: var(--gap-item);
+  margin: calc(-1 * var(--gap-item));
 }
-/* The stack's surface is the one outlined glass card; a notice inside it is a flat row (L349): its icon
- * and title set like a button's, padded like an activity row, with its actions, an outline Undo and the
- * dismiss x, on the right. An outline on each notice would be clipped by the scrolling list. */
+/* Each notice is its own outlined glass card (L349): its icon and title set like a button's, padded
+ * like an activity row, with its actions, an outline Undo and the dismiss x, on the right. */
 .notice,
 .actions {
   display: flex;
@@ -56,13 +55,14 @@
   gap: var(--gap-icon);
   padding: var(--gap-item) var(--gap-item) var(--gap-item) var(--padding-control);
   border-radius: var(--radius-popup);
+  box-shadow: var(--shadow-outline);
   overflow-wrap: anywhere;
   pointer-events: auto;
 }
 .icon {
   display: inline-flex;
   flex: none;
-  color: var(--color-text-muted);
+  color: var(--color-icon);
 }
 .icon > svg {
   inline-size: var(--size-icon);

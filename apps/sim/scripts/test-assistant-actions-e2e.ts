@@ -933,7 +933,7 @@ try {
       })
       await page.setViewportSize({ width: 1440, height: 1000 })
       await page.emulateMedia({ colorScheme: 'dark' })
-      await page.goto(appUrl(routes.searchChat(emailChatId)))
+      await page.goto(appUrl(routes.chat(emailChatId)))
       const emails = page.getByRole('region', { name: 'Review Send email', exact: true })
       await expect(emails).toHaveCount(2)
       for (const message of messages) {
@@ -1063,7 +1063,7 @@ try {
           new URL(response.url()).searchParams.get('streamId') === streamId,
         { timeout: 180_000 }
       )
-      await page.goto(appUrl(routes.searchChat(assistantId)), {
+      await page.goto(appUrl(routes.chat(assistantId)), {
         waitUntil: 'domcontentloaded',
         timeout: 180_000,
       })
@@ -1259,7 +1259,7 @@ try {
       const initialReview = page.waitForResponse(
         (response) => response.request().method() === 'GET' && response.url() === reviewUrl
       )
-      await page.goto(appUrl(routes.searchChat(lagChatId)), {
+      await page.goto(appUrl(routes.chat(lagChatId)), {
         waitUntil: 'domcontentloaded',
         timeout: 180_000,
       })
@@ -1376,7 +1376,7 @@ try {
         await insertProposal(reviewRunId, id, summary)
         await appendStreamEvents(reviewChatId, reviewStreamId, [pendingToolEvent(id, summary)])
       }
-      await page.goto(appUrl(routes.searchChat(reviewChatId)))
+      await page.goto(appUrl(routes.chat(reviewChatId)))
       await expect(reviewCards).toHaveCount(3)
       const actionUrl = `${baseUrl.origin}/api/organizations/${organizationId}/chats/${reviewChatId}/actions/${keyboardCallId}`
       await page.route(
@@ -1501,48 +1501,45 @@ try {
       }
     )
   }
-  await check(
-    'A decision completing after navigation does not take focus from Search',
-    async () => {
-      let decisionPersisted = false
-      const releaseResponse = createDeferred<void>()
-      let responseReleased = false
-      const actionUrl = `${baseUrl.origin}/api/organizations/${organizationId}/chats/${reviewChatId}/actions/${navigationCallId}`
-      await page.route(actionUrl, async (route) => {
-        const response = await route.fetch()
-        assert.equal(response.status(), 200)
-        decisionPersisted = true
-        await releaseResponse.promise
-        try {
-          await route.fulfill({ response })
-        } finally {
-          responseReleased = true
-        }
-      })
+  await check('A decision completing after navigation does not take focus from Home', async () => {
+    let decisionPersisted = false
+    const releaseResponse = createDeferred<void>()
+    let responseReleased = false
+    const actionUrl = `${baseUrl.origin}/api/organizations/${organizationId}/chats/${reviewChatId}/actions/${navigationCallId}`
+    await page.route(actionUrl, async (route) => {
+      const response = await route.fetch()
+      assert.equal(response.status(), 200)
+      decisionPersisted = true
+      await releaseResponse.promise
       try {
-        await expect(reviewCards.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled()
-        await reviewCards.getByRole('button', { name: 'Cancel', exact: true }).focus()
-        await page.keyboard.press('Enter')
-        await expect.poll(() => decisionPersisted).toBe(true)
-        await page.goto(`${appUrl(routes.search)}?mode=search`)
-        const search = page.getByRole('textbox', {
-          name: 'Search your company’s knowledge…',
-          exact: true,
-        })
-        await search.fill('Continue searching')
-        releaseResponse.resolve()
-        await expect.poll(() => responseReleased).toBe(true)
-        await expect(search).toBeFocused()
-        const [row] =
-          await sql`select permission_decision, execution_started_at from copilot_async_tool_calls where tool_call_id = ${navigationCallId}`
-        assert.equal(row?.permission_decision, 'skip')
-        assert.equal(row?.execution_started_at, null)
+        await route.fulfill({ response })
       } finally {
-        releaseResponse.resolve()
-        await page.unroute(actionUrl)
+        responseReleased = true
       }
+    })
+    try {
+      await expect(reviewCards.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled()
+      await reviewCards.getByRole('button', { name: 'Cancel', exact: true }).focus()
+      await page.keyboard.press('Enter')
+      await expect.poll(() => decisionPersisted).toBe(true)
+      await page.goto(appUrl(routes.home))
+      const homeComposer = page.getByRole('textbox', {
+        name: 'Ask about your business, or give Sim something to do…',
+        exact: true,
+      })
+      await homeComposer.fill('Continue on Home')
+      releaseResponse.resolve()
+      await expect.poll(() => responseReleased).toBe(true)
+      await expect(homeComposer).toBeFocused()
+      const [row] =
+        await sql`select permission_decision, execution_started_at from copilot_async_tool_calls where tool_call_id = ${navigationCallId}`
+      assert.equal(row?.permission_decision, 'skip')
+      assert.equal(row?.execution_started_at, null)
+    } finally {
+      releaseResponse.resolve()
+      await page.unroute(actionUrl)
     }
-  )
+  })
   await check('Cancel all skips its displayed snapshot after a selective approval', async () => {
     for (const [id, summary] of [
       [selectiveCallId, 'Allow this proposal separately'],
@@ -1552,7 +1549,7 @@ try {
       await insertProposal(reviewRunId, id, summary)
       await appendStreamEvents(reviewChatId, reviewStreamId, [pendingToolEvent(id, summary)])
     }
-    await page.goto(appUrl(routes.searchChat(reviewChatId)))
+    await page.goto(appUrl(routes.chat(reviewChatId)))
     await expect(reviewCards).toHaveCount(3)
     const approval = page.waitForResponse(
       (response) =>
@@ -1632,7 +1629,7 @@ try {
         { type: 'text', payload: { channel: 'assistant', text: 'Review the remaining actions.' } },
       ])
       const responsesBefore = httpResponses.length
-      await page.goto(appUrl(routes.searchChat(bulkChatId)))
+      await page.goto(appUrl(routes.chat(bulkChatId)))
       const cards = reviewCards.or(jiraReceipts)
       await expect(cards).toHaveCount(48)
       await expect(cards.nth(0)).toContainText('Batch issue 1')

@@ -25,7 +25,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-inline: var(--gap-section) 0;
-  border-inline-start: var(--stroke-border) solid var(--color-border);
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
 }
 /* The resize edge sits over the line, as tall as the content it wraps. */
 .edge {
@@ -40,7 +40,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gap-item);
   min-inline-size: 0;
-  padding-block-end: var(--gap-heading);
+  padding-block-end: var(--gap-icon);
   padding-inline: var(--padding-control);
   color: var(--color-text-muted);
   font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);

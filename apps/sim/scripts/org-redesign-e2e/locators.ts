@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import type { Locator, Page, Request } from '@playwright/test'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { expect } from '@/scripts/org-redesign-e2e/harness'
 import { waitUntilHydrated } from '@/scripts/platform-e2e/test'
 
@@ -22,9 +23,6 @@ export const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Mai
  */
 export const composer = (page: Page) =>
   page.getByRole('main').locator('[data-elevation="composer"]').getByRole('textbox').first()
-/** Search's composer: a search is a chat, and its composer is named by its fixed placeholder. */
-export const searchComposer = (page: Page) =>
-  page.getByRole('textbox', { name: 'Search your company’s knowledge…', exact: true })
 export const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name })
 export const orgChip = (page: Page) => page.getByRole('button', { name: 'Organization menu' })
 export const orgCard = (page: Page) => dialog(page, 'Organization menu')
@@ -143,6 +141,25 @@ export function routePrefetched(page: Page, isPayload: (address: URL) => boolean
   page.on('requestfinished', finish)
   page.on('requestfailed', finish)
   return () => expect.poll(() => landed > 0 && outstanding === 0).toBe(true)
+}
+
+/**
+ * Holds the page's next chat send at the network, so a check can read the address it was sent from
+ * before the reply moves the page on to the new chat's own. `release` lets it, and every later send,
+ * through.
+ */
+export async function holdChatSend(page: Page) {
+  const held = createDeferred<void>()
+  const isSend = (request: Request) =>
+    request.method() === 'POST' && new URL(request.url()).pathname === '/api/mothership/chat'
+  const sent = page.waitForRequest(isSend, { timeout: 30_000 })
+  // A check that fails before it reads the send must not leave its rejection unhandled.
+  sent.catch(() => {})
+  await page.route('**/api/mothership/chat', async (route) => {
+    if (isSend(route.request())) await held.promise
+    await route.continue()
+  })
+  return { sent, release: () => held.resolve() }
 }
 
 export async function clipboard(page: Page) {

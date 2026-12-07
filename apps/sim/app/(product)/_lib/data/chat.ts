@@ -4,24 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { escapeRegExp } from '@sim/utils/string'
 import { useQueries } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { createSerializer, useQueryStates } from 'nuqs'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import { desktopChatScopeId } from '@/lib/desktop/chat-scope'
 import { knowledgeDocumentLink } from '@/lib/knowledge/search/source-url'
-import {
-  resourceParam,
-  searchFilterParsers,
-  searchFiltersFromParams,
-} from '@/lib/mothership/chat/search-params'
 import type { ChatMessage, ChatRequestMode } from '@/lib/mothership/chat/types'
-import { createSearchResource } from '@/lib/mothership/resources/search'
 import type { MothershipResource } from '@/lib/mothership/resources/types'
-import {
-  organizationSearchParsers,
-  organizationSearchUrlKeys,
-} from '@/lib/organizations/search-params'
 import { finishTerminalHandoff, isTerminalAvailable } from '@/lib/terminal/transport'
 import { toast } from '@/lib/toast/sink'
 import { draftToSend } from '@/app/(product)/_lib/data/chat-draft'
@@ -36,7 +25,6 @@ import type {
 } from '@/app/(product)/_lib/data/models/chat'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
-import { type SummaryRequest, useSendSummary } from '@/app/(product)/_lib/data/search-summary'
 import { plural } from '@/app/(product)/_lib/shared/plural'
 import { getMothershipUseChatOptions, useChat } from '@/hooks/mothership-chat/use-chat'
 import {
@@ -177,13 +165,6 @@ function useAvailableSources(turns: readonly PlatformTurn[]): readonly PlatformT
   }, [turns, gone])
 }
 
-/** An Assistant chat's address: Search's query, filters and mode, and the open resource. */
-const serializeSearchChat = createSerializer({
-  ...organizationSearchParsers,
-  ...searchFilterParsers,
-  [resourceParam.key]: resourceParam.parser,
-})
-
 /**
  * A chat a route opened, as its server gate read it (`readOpenChat`): its id and, for a workspace
  * chat, the workspace it lives in. Only the gate builds one, so a chat's id never reaches the hook
@@ -198,57 +179,28 @@ interface LiveChatOptions {
   /** The chat to open; absent for a new one, which belongs to the organization. */
   opened?: OpenedChat
   requestMode: ChatRequestMode
-  /** A chat's URL, for a surface other than Chat. */
-  chatPath?: (chatId: string) => string
-  /**
-   * Which Search view an Assistant chat is under as it gets its address: the conversation's own, or
-   * Search's, when the reader switched away while the first turn was admitted.
-   */
-  searchView?: 'search' | 'assistant'
-  /** A summary to send under its own search scope; `onSummaryConsumed` fires as it goes out. */
-  summaryRequest?: SummaryRequest
-  onSummaryConsumed?: (id: string) => void
 }
 
 /**
  * Drives the existing chat hook for a Platform surface. Every send, steer, stream, stop and
  * reconnect rule stays in `useChat`; this module only supplies this app's URLs and projects its state.
  */
-export function useLiveChatRuntime({
-  opened,
-  requestMode,
-  chatPath,
-  searchView = 'assistant',
-  summaryRequest,
-  onSummaryConsumed,
-}: LiveChatOptions) {
+export function useLiveChatRuntime({ opened, requestMode }: LiveChatOptions) {
   const surface = useOrganization()
   const { organization } = surface
-  const pathFor = chatPath ?? ((id: string) => surfaceHref(surface, `/chat/${id}`))
+  const pathFor = (id: string) => surfaceHref(surface, `/chat/${id}`)
   const organizationId = organization.id
   const router = useRouter()
   const controller = useResourcePanelController()
   const { data: session } = useSession()
-  const [searchState] = useQueryStates(
-    { ...organizationSearchParsers, ...searchFilterParsers },
-    organizationSearchUrlKeys
-  )
   const chatId = opened?.id
   const chat = useChat({ organizationId, workspaceId: opened?.workspaceId }, chatId, {
     ...getMothershipUseChatOptions({
       requestMode,
-      isNewChatRoute: (pathname) =>
-        pathname === surfaceHref(surface, '/chat') || pathname === surfaceHref(surface, '/search'),
+      isNewChatRoute: (pathname) => pathname === surfaceHref(surface, '/chat'),
+      // A chat's address keeps only its open resource; its route reads the chat's mode itself.
       getChatUrl: (id) => {
-        // An Assistant chat keeps Search's view state as the reader has it now, including a choice
-        // the URL has not caught up with; a Build chat keeps only its open resource.
         const resource = controller.activeResourceState[0]
-        if (requestMode === 'assistant')
-          return serializeSearchChat(pathFor(id), {
-            ...searchState,
-            mode: searchView,
-            [resourceParam.key]: resource ?? null,
-          })
         return `${pathFor(id)}${resource ? `?resource=${encodeURIComponent(resource)}` : ''}`
       },
       onResourceEvent: controller.onResourceEvent,
@@ -303,47 +255,6 @@ export function useLiveChatRuntime({
     })
     return () => clearTimeout(timer)
   }, [chatId, organizationId, requestMode, sendMessage, assistantOptions])
-
-  /** A new chat reopens the results tab its address selects; closing it clears the URL. */
-  const { q, source, updated, from, to } = searchState
-  const hasChat = Boolean(chatId) || chat.messages.length > 0
-  const { addResourceFromUser } = panel
-  useEffect(() => {
-    const query = q.trim()
-    if (hasChat || !query) return
-    const resource = createSearchResource({
-      scope: { kind: 'organization', organizationId },
-      query,
-      filters: searchFiltersFromParams({ source, updated, from, to }, Date.now()),
-    })
-    if (
-      controller.activeResourceParam !== resource.id ||
-      chat.resources.some((entry) => entry.id === resource.id)
-    )
-      return
-    addResourceFromUser(resource)
-  }, [
-    hasChat,
-    q,
-    source,
-    updated,
-    from,
-    to,
-    organizationId,
-    controller.activeResourceParam,
-    chat.resources,
-    addResourceFromUser,
-  ])
-
-  useSendSummary({
-    request: summaryRequest,
-    onConsumed: onSummaryConsumed,
-    send: useCallback(
-      ({ message, assistantSearch }: SummaryRequest) =>
-        void sendMessage(message, undefined, undefined, { ...assistantOptions, assistantSearch }),
-      [sendMessage, assistantOptions]
-    ),
-  })
 
   const register = useToolPermissionStore((state) => state.register)
   const unregister = useToolPermissionStore((state) => state.unregister)

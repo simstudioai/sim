@@ -1390,7 +1390,7 @@ export function useChat(
           // A workspace chat has no page of its own; its surface keeps its URL.
           const url =
             getChatUrlRef.current?.(chatId) ??
-            (organizationId ? chatUrl(organizationId, chatId, requestModeRef.current) : undefined)
+            (organizationId ? chatUrl(organizationId, chatId) : undefined)
           if (url) window.history.replaceState(null, '', url)
         }
       }

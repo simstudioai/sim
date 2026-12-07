@@ -47,7 +47,7 @@ export function ToolPermissions({
   return (
     <section className={styles.section} aria-label='Tool permissions'>
       <div className={styles.intro}>
-        <h2 data-type='T042'>Tool permissions</h2>
+        <h2 data-type='T043'>Tool permissions</h2>
         {!permissions.canAutoApprove && (
           <p className={styles.detail} data-type='T043'>
             Your organization requires approval before tools run.
@@ -84,7 +84,7 @@ export function ToolPermissions({
         return (
           <section key={kind} className={styles.group} aria-label={label}>
             <div className={styles.tool}>
-              <h3 data-type='T042'>
+              <h3 data-type='T043'>
                 <CountedLabel label={label} count={tools.length} />
               </h3>
               <div className={styles.actions}>
@@ -107,7 +107,7 @@ export function ToolPermissions({
               {matching.map((tool) => (
                 <li className={styles.tool} key={tool.id}>
                   <div className={styles.copy}>
-                    <span data-type='T042'>{tool.label}</span>
+                    <span data-type='T043'>{tool.label}</span>
                     {tool.description && (
                       <span className={styles.detail} data-type='T043'>
                         {tool.description}

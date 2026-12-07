@@ -19,6 +19,9 @@ export const workspaceKeys = {
   detail: (id: string) => [...workspaceKeys.details(), id] as const,
   settings: (id: string) => [...workspaceKeys.detail(id), 'settings'] as const,
   permissions: (id: string) => [...workspaceKeys.detail(id), 'permissions'] as const,
+  /** Under the roster, so a role change or removal that refreshes it refreshes these lists too. */
+  teammates: (id: string) => [...workspaceKeys.permissions(id), 'teammates'] as const,
+  teammateList: (id: string, search: string) => [...workspaceKeys.teammates(id), search] as const,
   members: (id: string) => [...workspaceKeys.detail(id), 'members'] as const,
   adminLists: () => [...workspaceKeys.all, 'adminList'] as const,
   /** `listOrganizationId` is the organization the list read sends; `organizationId` narrows it. */

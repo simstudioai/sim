@@ -2,6 +2,7 @@ import type { DragEvent } from 'react'
 import type { IconName } from '@sim/emcn/catalog/icon-geometry'
 import type { SkillListStatus } from '@/app/(product)/_lib/data/chat-mentions'
 import type { ChatContext, FileAttachmentForApi } from '@/app/(product)/_lib/data/chat-types'
+import type { CommandSearch } from '@/app/(product)/_lib/data/models/search'
 
 export interface ChatAttachment {
   id: string
@@ -172,8 +173,8 @@ export interface ComposerHost {
   useComposer: (options: ComposerOptions) => ComposerController
   /** Starts a chat from Home's composer and enters it. */
   useStartChat: () => (draft: ComposerDraft) => undefined | false
-  /** Opens Search with a query, where Home's Search segment leads; null when the viewer can't. */
-  useStartSearch: () => ((query: string) => void) | null
+  /** Sim Search for the command palette; null when the viewer can't search. */
+  useCommandSearch: () => CommandSearch | null
   /** Starts an Assistant chat from Home's Research segment and enters it; null when the viewer can't. */
   useStartResearch: () => ((draft: ComposerDraft) => undefined | false) | null
   useAppendHomePrompt: () => ((prompt: string) => void) | null

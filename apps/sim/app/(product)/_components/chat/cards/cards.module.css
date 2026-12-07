@@ -13,7 +13,7 @@
   container-type: inline-size;
   padding: var(--padding-composer) var(--padding-dialog);
   border-radius: var(--radius-dialog);
-  background: var(--color-hover);
+  background: var(--color-subtle);
 }
 .row,
 .actions {
@@ -37,7 +37,7 @@
 }
 .fields div {
   display: grid;
-  gap: var(--gap-text);
+  gap: var(--gap-item);
 }
 .fields dd {
   white-space: pre-wrap;
@@ -73,7 +73,7 @@
     gap: var(--gap-icon);
   }
   .values div {
-    gap: var(--gap-text);
+    gap: var(--gap-item);
   }
 }
 .summary {

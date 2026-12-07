@@ -12,7 +12,7 @@
   min-inline-size: 0;
   block-size: var(--gap-section);
   padding-inline: var(--gap-icon);
-  border: var(--stroke-border) solid var(--color-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
   background: var(--color-background);
   color: var(--color-text);

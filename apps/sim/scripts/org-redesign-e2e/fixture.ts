@@ -125,7 +125,7 @@ export const MEMBER_WRITE_WORKSPACE = WORKSPACES[1]
 const uuid = (digit: string) =>
   `${digit.repeat(8)}-${digit.repeat(4)}-4${digit.repeat(3)}-8${digit.repeat(3)}-${digit.repeat(12)}`
 
-/** The member's chats: assistant ones live under Search, and an agent one under Chat. */
+/** The member's chats, Assistant and agent alike, each at its own chat address. */
 export const MEMBER_CHATS = {
   assistant: { id: uuid('1'), title: 'Warranty coverage', mode: 'assistant', seen: true },
   unread: { id: uuid('2'), title: 'Dealer onboarding', mode: 'assistant', seen: false },

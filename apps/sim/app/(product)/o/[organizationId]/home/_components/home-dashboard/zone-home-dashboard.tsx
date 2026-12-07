@@ -29,9 +29,8 @@ export function ZoneHomeDashboard({
 }: ZoneHomeDashboardProps) {
   const preferences = useInterfacePreferences()
   const host = useComposerHost()
-  // Research and Search are offered only where the viewer can start them.
+  // Research is offered only where the viewer can start it.
   const canResearch = host.useStartResearch() !== null
-  const canSearch = host.useStartSearch() !== null
   if (!preferences) throw new Error('Home needs interface preferences')
   const { profileName, homeMode, setHomeMode } = preferences
   const firstName = profileName?.split(/\s/u)[0] || view.firstName
@@ -48,7 +47,6 @@ export function ZoneHomeDashboard({
           options={[
             { value: 'Build', label: 'Build' },
             ...(canResearch ? [{ value: 'Research', label: 'Research' } as const] : []),
-            ...(canSearch ? [{ value: 'Search', label: 'Search' } as const] : []),
           ]}
           value={homeMode}
           onSelect={setHomeMode}

@@ -91,38 +91,3 @@ export function sortActions(options: {
     },
   ]
 }
-
-/**
- * A multi-value filter's rows: each choice toggles in place, and the menu stays open so several
- * can be picked at once.
- */
-export function filterActions(options: {
-  choices: readonly { value: string; label: string }[]
-  selected: readonly string[]
-  onChange: (next: string[]) => void
-}): MenuAction[] {
-  return options.choices.map((choice) => ({
-    id: choice.value,
-    label: choice.label,
-    checked: options.selected.includes(choice.value),
-    onSelect: () =>
-      options.onChange(
-        options.selected.includes(choice.value)
-          ? options.selected.filter((value) => value !== choice.value)
-          : [...options.selected, choice.value]
-      ),
-  }))
-}
-
-/** A filter trigger's text: its "all" label, the one choice, or how many are picked. */
-export function filterSummary(
-  choices: readonly { value: string; label: string }[],
-  selected: readonly string[],
-  all: string,
-  noun: string
-) {
-  if (selected.length === 0) return all
-  if (selected.length === 1)
-    return choices.find((choice) => choice.value === selected[0])?.label ?? all
-  return `${selected.length} ${noun}`
-}

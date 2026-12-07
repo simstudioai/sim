@@ -20,7 +20,7 @@ export function platformDestinations(scope: SurfaceScope) {
 
 /**
  * The sidebar's destinations, in the brief's order (docs/platform-brief.md L171, L355): Home,
- * Connect and People. Search stays reachable by URL but leaves the sidebar (L489); Settings lives
+ * Connect and People. Sim Search is the command palette, not a destination (L489); Settings lives
  * in the account menu at the bottom (L199). People keeps its rollout flag.
  */
 export function resolveLiveDestinations(organization: PlatformOrganization): ShellDestination[] {

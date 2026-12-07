@@ -3,7 +3,6 @@
 import { type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { Menu } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -253,19 +252,13 @@ export function ConnectRoute({
           skills={skillsTab}
           mcps={mcpTab}
           onCreateSecret={directory.canAddSecrets ? () => setCreatingSecret(true) : undefined}
-          scopeFilter={
-            workspace && (
-              <Menu
-                label='Workspace'
-                triggerSize='default'
-                value={workspace.id}
-                options={directory.workspaces.map((item) => ({
-                  label: item.name,
-                  value: item.id,
-                }))}
-                onValueChange={view.chooseWorkspace}
-              />
-            )
+          scope={
+            workspace && {
+              label: 'Workspace',
+              choices: directory.workspaces.map((item) => ({ label: item.name, value: item.id })),
+              selected: workspace.id,
+              onChange: view.chooseWorkspace,
+            }
           }
         />
         {connectingMcp && workspace && (
