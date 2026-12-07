@@ -338,6 +338,10 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ---
 
+## Upgrading to 1.23.1
+
+* **`networkPolicy.enabled` with `ingress.enabled` installs again.** The default `networkPolicy.ingressFrom` (`- {}`, any source) rendered an empty peer, which Kubernetes rejects. It now renders a rule with no `from`. Earlier charts need an explicit `ingressFrom` peer.
+
 ## Upgrading to 1.23.0
 
 * **The Mothership (`copilot`) needs fewer values.** When empty, `copilot.server.env.SIM_ENDPOINT` defaults to the app's in-cluster Service, `REDIS_URL` to the bundled Redis, and `INTERNAL_API_SECRET` to the app's. Values you set still win. The bundled Redis's NetworkPolicy now admits the copilot pods.

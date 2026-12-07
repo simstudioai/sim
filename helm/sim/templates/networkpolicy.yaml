@@ -40,11 +40,10 @@ spec:
   {{- end }}
   # Allow ingress from ingress controller (configurable peers; defaults to any)
   {{- if .Values.ingress.enabled }}
-  - from:
-      {{- toYaml (default (list (dict)) .Values.networkPolicy.ingressFrom) | nindent 6 }}
-    ports:
+  - ports:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
+    {{- include "sim.networkPolicy.ingressFrom" . | nindent 4 }}
   {{- end }}
   # Allow ingress from the Mothership, which calls the app back at SIM_ENDPOINT
   {{- if .Values.copilot.enabled }}
@@ -239,11 +238,10 @@ spec:
       port: {{ .Values.realtime.service.targetPort }}
   # Allow ingress from ingress controller (configurable peers; defaults to any)
   {{- if .Values.ingress.enabled }}
-  - from:
-      {{- toYaml (default (list (dict)) .Values.networkPolicy.ingressFrom) | nindent 6 }}
-    ports:
+  - ports:
     - protocol: TCP
       port: {{ .Values.realtime.service.targetPort }}
+    {{- include "sim.networkPolicy.ingressFrom" . | nindent 4 }}
   {{- end }}
   # Allow ingress from the helm test pods (connectivity probe)
   {{- if .Values.tests.enabled }}
