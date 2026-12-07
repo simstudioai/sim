@@ -1,12 +1,97 @@
+import { isRecordLike } from '@sim/utils/object'
+import type {
+  CanonicalGroup,
+  CanonicalModeOverrides,
+} from '@sim/workflow-code/catalog/canonical-index'
 import { ImageIcon } from '@/components/icons'
 import {
   getImageModel,
+  getImageModelVariant,
   imageModelDefaults,
   imageModels,
   imageOptionFields,
+  MAX_REFERENCE_IMAGES_TOTAL_MB,
 } from '@/lib/media/image-catalog'
+import { resolveActiveCanonicalValue } from '@/lib/workflows/subblocks/visibility'
 import { AuthMode, type BlockConfig, IntegrationType, type SubBlockConfig } from '@/blocks/types'
-import { parseOptionalBooleanInput } from '@/blocks/utils'
+import { normalizeFileInput, parseOptionalBooleanInput } from '@/blocks/utils'
+
+const REFERENCE_IMAGES_GROUP: CanonicalGroup = {
+  canonicalId: 'referenceImages',
+  basicId: 'referenceImagesUpload',
+  advancedIds: ['referenceImagesInput'],
+}
+
+/**
+ * Whether the run will send reference images: the serialized `referenceImages`, or else only the
+ * upload/reference member in the active mode, since the serializer drops the inactive one.
+ */
+function hasReferenceImages(values?: Record<string, unknown>) {
+  if (!values) return false
+  const overrides = isRecordLike(values.__canonicalModes)
+    ? (values.__canonicalModes as CanonicalModeOverrides)
+    : undefined
+  const references =
+    values.referenceImages ?? resolveActiveCanonicalValue(REFERENCE_IMAGES_GROUP, values, overrides)
+  return Array.isArray(references) ? references.length > 0 : Boolean(references)
+}
+
+/** The selected model as a run calls it: its image-input variant once references are attached. */
+function selectedImageModel(values?: Record<string, unknown>) {
+  const model = getImageModel(values?.provider, values?.model)
+  return getImageModelVariant(model, Boolean(model?.image) && hasReferenceImages(values))
+}
+
+/** Shows a field only for a selected model that `accepts`. */
+function modelCondition(accepts: (values?: Record<string, unknown>) => unknown) {
+  return (values?: Record<string, unknown>) => ({
+    field: 'model',
+    value: accepts(values) ? [String(values?.model)] : [],
+  })
+}
+
+const acceptsReferenceImages = modelCondition(
+  (values) => getImageModel(values?.provider, values?.model)?.image
+)
+
+/**
+ * Whether a stored setting belongs to the model's other endpoint: one the run's endpoint
+ * rejects but the other accepts, left over from attaching or removing references, such as a
+ * size of `auto` that only FLUX.2 [pro] edits take. It is dropped so the model default applies;
+ * any other value goes through to the request's own validation.
+ */
+function isStaleSetting(
+  value: unknown,
+  option: { values: readonly (string | number)[] },
+  otherOption: { values: readonly (string | number)[] } | undefined
+) {
+  const accepts = (choices?: readonly (string | number)[]) =>
+    choices?.some((choice) => String(choice) === String(value)) ?? false
+  return !accepts(option.values) && accepts(otherOption?.values)
+}
+
+/**
+ * The reference images a run sends. Text that is not a file object, such as a file ID or a URL,
+ * goes on as is: the executor resolves a file ID and refuses anything else, so a reference
+ * never silently becomes a prompt-only run. An empty list fails for the same reason: the upload
+ * field stores no value once its last file is removed, so an empty list is a reference that
+ * resolved to no files, and running without it would drop the edit-only settings too.
+ */
+function referenceImageInput(value: unknown): unknown[] | undefined {
+  if (isEmptyList(value)) {
+    throw new Error(
+      'Reference Images resolved to no files. Check the referenced output, or clear the field to generate from the prompt alone.'
+    )
+  }
+  const files = normalizeFileInput(value)
+  if (files) return files
+  return typeof value === 'string' && value.trim() ? [value.trim()] : undefined
+}
+
+function isEmptyList(value: unknown): boolean {
+  if (Array.isArray(value)) return value.length === 0
+  return typeof value === 'string' && /^\[\s*\]$/.test(value.trim())
+}
 
 export const ImageGeneratorBlock: BlockConfig = {
   type: 'image_generator',
@@ -338,6 +423,30 @@ export const ImageGeneratorV2Block: BlockConfig = {
       required: true,
       placeholder: 'Describe the image you want to generate...',
     },
+    {
+      id: 'referenceImagesUpload',
+      title: 'Reference Images',
+      type: 'file-upload',
+      canonicalParamId: 'referenceImages',
+      placeholder: `Upload reference images (up to ${MAX_REFERENCE_IMAGES_TOTAL_MB} MB in total)`,
+      mode: 'basic',
+      multiple: true,
+      maxSize: MAX_REFERENCE_IMAGES_TOTAL_MB,
+      maxTotalSize: MAX_REFERENCE_IMAGES_TOTAL_MB,
+      acceptedTypes: '.jpg,.jpeg,.png,.webp',
+      condition: acceptsReferenceImages,
+      required: false,
+    },
+    {
+      id: 'referenceImagesInput',
+      title: 'Reference Images',
+      type: 'short-input',
+      canonicalParamId: 'referenceImages',
+      placeholder: 'Reference images from previous blocks',
+      mode: 'advanced',
+      condition: acceptsReferenceImages,
+      required: false,
+    },
     ...imageOptionFields.map(
       (key): SubBlockConfig => ({
         id: key,
@@ -355,18 +464,20 @@ export const ImageGeneratorV2Block: BlockConfig = {
         type: 'dropdown',
         value: () => 'default',
         dependsOn: ['provider', 'model'],
-        condition: (values) => ({
-          field: 'model',
-          value: getImageModel(values?.provider, values?.model)?.options?.[key]
-            ? [String(values?.model)]
-            : [],
-        }),
+        condition: modelCondition((values) => selectedImageModel(values)?.options?.[key]),
         options: (params) => [
           { id: 'default', label: 'Model default' },
           ...(params
-            ? (getImageModel(params.values.provider, params.values.model)?.options?.[key]?.values ??
-              [])
-            : [...new Set(imageModels.flatMap((model) => model.options?.[key]?.values ?? []))]
+            ? (selectedImageModel(params.values)?.options?.[key]?.values ?? [])
+            : [
+                ...new Set(
+                  imageModels.flatMap((model) =>
+                    [model, model.image].flatMap(
+                      (settings) => settings?.options?.[key]?.values ?? []
+                    )
+                  )
+                ),
+              ]
           ).map((value) => ({
             id: String(value),
             label: String(value),
@@ -382,12 +493,7 @@ export const ImageGeneratorV2Block: BlockConfig = {
         defaultValue: key === 'enableSafetyChecker',
         mode: 'advanced',
         dependsOn: ['provider', 'model'],
-        condition: (values) => ({
-          field: 'model',
-          value: getImageModel(values?.provider, values?.model)?.booleans?.[key]
-            ? [String(values?.model)]
-            : [],
-        }),
+        condition: modelCondition((values) => selectedImageModel(values)?.booleans?.[key]),
       })
     ),
     {
@@ -397,10 +503,7 @@ export const ImageGeneratorV2Block: BlockConfig = {
       mode: 'advanced',
       placeholder: 'Random by default',
       dependsOn: ['provider', 'model'],
-      condition: (values) => ({
-        field: 'model',
-        value: getImageModel(values?.provider, values?.model)?.seed ? [String(values?.model)] : [],
-      }),
+      condition: modelCondition((values) => selectedImageModel(values)?.seed),
     },
     {
       id: 'apiKey',
@@ -438,25 +541,42 @@ export const ImageGeneratorV2Block: BlockConfig = {
         }
         const modelId =
           params.model || imageModelDefaults[provider as keyof typeof imageModelDefaults]
-        const model = getImageModel(provider, modelId)
+        const catalogModel = getImageModel(provider, modelId)
+        const referenceImages = referenceImageInput(params.referenceImages)
+        const withReferences = Boolean(referenceImages?.length)
+        // Settings follow the endpoint the run calls. References on a model without image input
+        // go through, for the request to reject by name.
+        const model = getImageModelVariant(catalogModel, withReferences) ?? catalogModel
+        const otherModel = getImageModelVariant(catalogModel, !withReferences)
+        // Every setting is returned, unset ones as undefined: the executor merges these params
+        // over the block's raw inputs, so an omitted setting would still reach the tool.
         const settings: Record<string, unknown> = {}
         for (const key of imageOptionFields) {
-          if (model?.options?.[key] && params[key] && params[key] !== 'default')
-            settings[key] = params[key]
+          const value = params[key]
+          const option = model?.options?.[key]
+          settings[key] =
+            option &&
+            value &&
+            value !== 'default' &&
+            !isStaleSetting(value, option, otherModel?.options?.[key])
+              ? value
+              : undefined
         }
         for (const key of ['enableSafetyChecker', 'enableWebSearch'] as const) {
-          if (model?.booleans?.[key] && params[key] !== undefined && params[key] !== 'default') {
-            settings[key] = parseOptionalBooleanInput(params[key])
-          }
+          settings[key] =
+            model?.booleans?.[key] && params[key] !== undefined && params[key] !== 'default'
+              ? parseOptionalBooleanInput(params[key])
+              : undefined
         }
-        if (model?.seed && params.seed !== undefined && params.seed !== '')
-          settings.seed = params.seed
+        settings.seed =
+          model?.seed && params.seed !== undefined && params.seed !== '' ? params.seed : undefined
         return {
           provider,
           model: modelId,
           prompt: params.prompt,
           apiKey: params.apiKey,
           ...settings,
+          referenceImages: withReferences ? referenceImages : undefined,
         }
       },
     },
@@ -480,6 +600,10 @@ export const ImageGeneratorV2Block: BlockConfig = {
     enableWebSearch: { type: 'boolean', description: 'Enable Fal.ai web search grounding' },
     enableSafetyChecker: { type: 'boolean', description: 'Enable Fal.ai safety checker' },
     seed: { type: 'number', description: 'Random seed when supported' },
+    referenceImages: {
+      type: 'array',
+      description: 'Reference images for the model to edit or follow (canonical param)',
+    },
     apiKey: { type: 'string', description: 'Provider API key' },
   },
   outputs: {

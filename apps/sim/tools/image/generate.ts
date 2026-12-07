@@ -1,3 +1,4 @@
+import { MAX_REFERENCE_IMAGES_TOTAL_MB } from '@/lib/media/image-catalog'
 import { FALAI_HOSTED_KEY_MARKUP_MULTIPLIER } from '@/lib/tools/falai-pricing'
 import { hostedKeyEnabledWhen } from '@/tools/hosting'
 import type { ImageGenerationParams, ImageGenerationResponse } from '@/tools/image/types'
@@ -9,7 +10,7 @@ export const imageGenerateTool: ImageGenerationToolConfig = {
   id: 'image_generate',
   name: 'Image Generator',
   description:
-    'Generate images with OpenAI GPT Image, Google Nano Banana, Higgsfield SOUL and Z-Image, or Fal.ai image models',
+    'Generate images from a text prompt, and optionally reference images, with OpenAI GPT Image, Google Nano Banana, Higgsfield SOUL and Z-Image, or Fal.ai image models',
   version: '1.0.0',
   effect: 'write',
 
@@ -118,6 +119,12 @@ export const imageGenerateTool: ImageGenerationToolConfig = {
       visibility: 'user-or-llm',
       description: 'Thinking level supported by the selected Fal.ai model',
     },
+    referenceImages: {
+      type: 'file[]',
+      required: false,
+      visibility: 'user-or-llm',
+      description: `Reference images (PNG, JPEG, or WebP, up to ${MAX_REFERENCE_IMAGES_TOTAL_MB} MB together) for the model to edit or follow. OpenAI, Google Gemini, and most Fal.ai models accept them, each up to its own count; Fal.ai models use their image editing endpoint. Higgsfield models don't accept them.`,
+    },
   },
 
   hosting: {
@@ -180,6 +187,7 @@ export const imageGenerateTool: ImageGenerationToolConfig = {
       enableSafetyChecker: params.enableSafetyChecker,
       enableWebSearch: params.enableWebSearch,
       thinkingLevel: params.thinkingLevel,
+      referenceImages: params.referenceImages,
       useHostedCostTracking: params.__usingHostedKey === true,
     }),
   },

@@ -79,7 +79,61 @@
       "sync_mode": false
     },
     "minPromptLength": 3,
-    "maxPromptLength": 50000
+    "maxPromptLength": 50000,
+    "image": {
+      "endpoint": "fal-ai/nano-banana-pro/edit",
+      "imageField": "image_urls",
+      "maxImages": 14,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "21:9",
+            "16:9",
+            "3:2",
+            "4:3",
+            "5:4",
+            "1:1",
+            "4:5",
+            "3:4",
+            "2:3",
+            "9:16",
+            "4:1",
+            "1:4",
+            "8:1",
+            "1:8"
+          ]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["1K", "2K", "4K"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        },
+        "thinkingLevel": {
+          "field": "thinking_level",
+          "values": ["high"]
+        }
+      },
+      "booleans": {
+        "enableWebSearch": "enable_web_search"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 3,
+      "maxPromptLength": 50000
+    }
   },
   "fal-ai/nano-banana-2": {
     "label": "Nano Banana 2",
@@ -132,7 +186,61 @@
       "sync_mode": false
     },
     "minPromptLength": 3,
-    "maxPromptLength": 50000
+    "maxPromptLength": 50000,
+    "image": {
+      "endpoint": "fal-ai/nano-banana-2/edit",
+      "imageField": "image_urls",
+      "maxImages": 14,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "21:9",
+            "16:9",
+            "3:2",
+            "4:3",
+            "5:4",
+            "1:1",
+            "4:5",
+            "3:4",
+            "2:3",
+            "9:16",
+            "4:1",
+            "1:4",
+            "8:1",
+            "1:8"
+          ]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["0.5K", "1K", "2K", "4K"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        },
+        "thinkingLevel": {
+          "field": "thinking_level",
+          "values": ["minimal", "high"]
+        }
+      },
+      "booleans": {
+        "enableWebSearch": "enable_web_search"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 3,
+      "maxPromptLength": 50000
+    }
   },
   "google/nano-banana-2.1": {
     "label": "Nano Banana 2.1",
@@ -184,7 +292,61 @@
       "sync_mode": false
     },
     "minPromptLength": 3,
-    "maxPromptLength": 50000
+    "maxPromptLength": 50000,
+    "image": {
+      "endpoint": "google/nano-banana-2.1/edit",
+      "imageField": "image_urls",
+      "maxImages": 14,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "21:9",
+            "16:9",
+            "3:2",
+            "4:3",
+            "5:4",
+            "1:1",
+            "4:5",
+            "3:4",
+            "2:3",
+            "9:16",
+            "4:1",
+            "1:4",
+            "8:1",
+            "1:8"
+          ]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["1K", "2K", "4K"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        },
+        "thinkingLevel": {
+          "field": "thinking_level",
+          "values": ["minimal", "medium", "high"]
+        }
+      },
+      "booleans": {
+        "enableWebSearch": "enable_web_search"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 3,
+      "maxPromptLength": 50000
+    }
   },
   "openai/gpt-image-2": {
     "label": "GPT Image 2 API",
@@ -223,7 +385,48 @@
       "sync_mode": false
     },
     "minPromptLength": 1,
-    "maxPromptLength": 32000
+    "maxPromptLength": 32000,
+    "image": {
+      "endpoint": "openai/gpt-image-2/edit",
+      "imageField": "image_urls",
+      "maxImages": 16,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto"
+          ]
+        },
+        "quality": {
+          "field": "quality",
+          "values": ["auto", "low", "medium", "high"]
+        },
+        "background": {
+          "field": "background",
+          "values": ["auto", "transparent", "opaque"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 1,
+      "maxPromptLength": 32000
+    }
   },
   "fal-ai/flux/dev": {
     "label": "FLUX.1 [dev] (fal-ai/flux/dev)",
@@ -252,6 +455,26 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux/dev/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "openai/gpt-image-2.5/flare/text-to-image": {
@@ -291,7 +514,48 @@
       "sync_mode": false
     },
     "minPromptLength": 1,
-    "maxPromptLength": 32000
+    "maxPromptLength": 32000,
+    "image": {
+      "endpoint": "openai/gpt-image-2.5/flare/edit",
+      "imageField": "image_urls",
+      "maxImages": 16,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto"
+          ]
+        },
+        "quality": {
+          "field": "quality",
+          "values": ["auto", "low", "medium", "high", "xhigh", "max"]
+        },
+        "background": {
+          "field": "background",
+          "values": ["auto", "transparent", "opaque"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 1,
+      "maxPromptLength": 32000
+    }
   },
   "openai/gpt-image-2.5/sunburst/text-to-image": {
     "label": "GPT Image 2.5 Sunburst",
@@ -330,7 +594,48 @@
       "sync_mode": false
     },
     "minPromptLength": 1,
-    "maxPromptLength": 32000
+    "maxPromptLength": 32000,
+    "image": {
+      "endpoint": "openai/gpt-image-2.5/sunburst/edit",
+      "imageField": "image_urls",
+      "maxImages": 16,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto"
+          ]
+        },
+        "quality": {
+          "field": "quality",
+          "values": ["auto", "low", "medium", "high", "xhigh", "max"]
+        },
+        "background": {
+          "field": "background",
+          "values": ["auto", "transparent", "opaque"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 1,
+      "maxPromptLength": 32000
+    }
   },
   "fal-ai/flux-2-pro": {
     "label": "Flux 2 Pro",
@@ -363,6 +668,41 @@
     "seed": true,
     "requestDefaults": {
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2-pro/edit",
+      "imageField": "image_urls",
+      "maxImages": 16,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "auto",
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/nano-banana": {
@@ -389,7 +729,46 @@
       "sync_mode": false
     },
     "minPromptLength": 3,
-    "maxPromptLength": 50000
+    "maxPromptLength": 50000,
+    "image": {
+      "endpoint": "fal-ai/nano-banana/edit",
+      "imageField": "image_urls",
+      "maxImages": 3,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "21:9",
+            "16:9",
+            "3:2",
+            "4:3",
+            "5:4",
+            "1:1",
+            "4:5",
+            "3:4",
+            "2:3",
+            "9:16"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        }
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 3,
+      "maxPromptLength": 50000
+    }
   },
   "fal-ai/flux-pro/v1.1": {
     "label": "FLUX1.1 [pro]",
@@ -419,6 +798,38 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-pro/v1.1/redux",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        }
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/flux-pro/v1.1-ultra": {
@@ -442,6 +853,31 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-pro/v1.1-ultra/redux",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": ["21:9", "16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16", "9:21"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        }
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "bytedance/seedream/v5/pro/text-to-image": {
@@ -473,6 +909,43 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "bytedance/seedream/v5/pro/edit",
+      "imageField": "image_urls",
+      "maxImages": 10,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto_1K",
+            "auto_1.5K",
+            "auto_2K"
+          ]
+        },
+        "background": {
+          "field": "background",
+          "values": ["opaque", "transparent"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/z-image/turbo": {
@@ -502,6 +975,38 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/z-image/turbo/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/bytedance/seedream/v4.5/text-to-image": {
@@ -531,6 +1036,36 @@
       "num_images": 1,
       "sync_mode": false,
       "max_images": 1
+    },
+    "image": {
+      "endpoint": "fal-ai/bytedance/seedream/v4.5/edit",
+      "imageField": "image_urls",
+      "maxImages": 10,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto_2K",
+            "auto_4K"
+          ]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "max_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/flux-2/klein/9b": {
@@ -560,6 +1095,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2/klein/9b/edit",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/bytedance/seedream/v4/text-to-image": {
@@ -589,6 +1155,37 @@
       "num_images": 1,
       "sync_mode": false,
       "max_images": 1
+    },
+    "image": {
+      "endpoint": "fal-ai/bytedance/seedream/v4/edit",
+      "imageField": "image_urls",
+      "maxImages": 10,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto",
+            "auto_2K",
+            "auto_4K"
+          ]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "max_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/flux-lora": {
@@ -618,6 +1215,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-lora/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/flux-2": {
@@ -647,6 +1275,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2/edit",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "blackforestlabs/flux-3/text-to-image": {
@@ -684,6 +1343,45 @@
     },
     "requestDefaults": {
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "blackforestlabs/flux-3/edit-image",
+      "imageField": "image_urls",
+      "maxImages": 10,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "21:9",
+            "2:1",
+            "16:9",
+            "3:2",
+            "7:5",
+            "4:3",
+            "5:4",
+            "1:1",
+            "4:5",
+            "3:4",
+            "5:7",
+            "2:3",
+            "9:16",
+            "1:2"
+          ]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["768sq", "1k", "1.5k", "2k", "4k"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "requestDefaults": {
+        "sync_mode": false
+      }
     }
   },
   "meta/muse-image/text-to-image": {
@@ -699,7 +1397,24 @@
       "num_images": 1,
       "sync_mode": false
     },
-    "minPromptLength": 1
+    "minPromptLength": 1,
+    "image": {
+      "endpoint": "meta/muse-image/edit",
+      "imageField": "image_urls",
+      "maxImages": 10,
+      "output": "images",
+      "options": {
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 1
+    }
   },
   "xai/grok-imagine-image": {
     "label": "Grok Imagine Image (xai/grok-imagine-image)",
@@ -744,7 +1459,50 @@
       "resolution": "1k",
       "output_format": "jpeg"
     },
-    "maxPromptLength": 8000
+    "maxPromptLength": 8000,
+    "image": {
+      "endpoint": "xai/grok-imagine-image/edit",
+      "imageField": "image_urls",
+      "maxImages": 3,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "2:1",
+            "20:9",
+            "19.5:9",
+            "16:9",
+            "4:3",
+            "3:2",
+            "1:1",
+            "2:3",
+            "3:4",
+            "9:16",
+            "9:19.5",
+            "9:20",
+            "1:2"
+          ]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["1k", "2k"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "maxPromptLength": 8000
+    }
   },
   "fal-ai/flux-2/flash": {
     "label": "FLUX 2 Flash",
@@ -773,6 +1531,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2/flash/edit",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/ideogram/v3": {
@@ -798,6 +1587,33 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/ideogram/v3/remix",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "google/nano-banana-2-lite": {
@@ -843,7 +1659,54 @@
       "sync_mode": false
     },
     "minPromptLength": 3,
-    "maxPromptLength": 50000
+    "maxPromptLength": 50000,
+    "image": {
+      "endpoint": "google/nano-banana-2-lite/edit",
+      "imageField": "image_urls",
+      "maxImages": 3,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "21:9",
+            "16:9",
+            "3:2",
+            "4:3",
+            "5:4",
+            "1:1",
+            "4:5",
+            "3:4",
+            "2:3",
+            "9:16",
+            "4:1",
+            "1:4",
+            "8:1",
+            "1:8"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        },
+        "thinkingLevel": {
+          "field": "thinking_level",
+          "values": ["minimal", "high"]
+        }
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 3,
+      "maxPromptLength": 50000
+    }
   },
   "fal-ai/recraft/v3/text-to-image": {
     "label": "Recraft V3",
@@ -865,7 +1728,21 @@
       "enableSafetyChecker": "enable_safety_checker"
     },
     "minPromptLength": 1,
-    "maxPromptLength": 1000
+    "maxPromptLength": 1000,
+    "image": {
+      "endpoint": "fal-ai/recraft/v3/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "sync_mode": false
+      },
+      "minPromptLength": 1,
+      "maxPromptLength": 1000
+    }
   },
   "fal-ai/flux-2/turbo": {
     "label": "FLUX 2 Turbo",
@@ -894,6 +1771,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2/turbo/edit",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "krea/v2/large/text-to-image": {
@@ -957,7 +1865,56 @@
       "num_images": 1,
       "sync_mode": false
     },
-    "maxPromptLength": 8000
+    "maxPromptLength": 8000,
+    "image": {
+      "endpoint": "xai/grok-imagine-image/v2.0/edit",
+      "imageField": "image_urls",
+      "maxImages": 5,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "2:1",
+            "20:9",
+            "19.5:9",
+            "16:9",
+            "4:3",
+            "3:2",
+            "1:1",
+            "2:3",
+            "3:4",
+            "9:16",
+            "9:19.5",
+            "9:20",
+            "1:2",
+            "auto",
+            "21:9",
+            "5:2"
+          ]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["1k", "1.5k", "2k"]
+        },
+        "quality": {
+          "field": "quality",
+          "values": ["low", "medium", "auto"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "maxPromptLength": 8000
+    }
   },
   "blackforestlabs/flux-3/klein/text-to-image": {
     "label": "FLUX.3 Klein",
@@ -986,6 +1943,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "blackforestlabs/flux-3/klein/edit-image",
+      "imageField": "image_urls",
+      "maxImages": 10,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/gpt-image-1.5": {
@@ -1043,6 +2031,33 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/fast-sdxl/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/flux-2/klein/4b": {
@@ -1072,6 +2087,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2/klein/4b/edit",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "ideogram/v4.5": {
@@ -1103,7 +2149,47 @@
       "sync_mode": false
     },
     "minPromptLength": 1,
-    "maxPromptLength": 10000
+    "maxPromptLength": 10000,
+    "image": {
+      "endpoint": "ideogram/v4.5/edit",
+      "imageField": "image_url",
+      "maxImages": 5,
+      "referenceField": "reference_image_urls",
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "auto",
+            "square",
+            "square_hd",
+            "portrait_4_3",
+            "landscape_4_3",
+            "portrait_16_9",
+            "landscape_16_9",
+            "provider_auto"
+          ]
+        },
+        "quality": {
+          "field": "quality",
+          "values": ["very_low", "low", "medium", "high"]
+        },
+        "background": {
+          "field": "background",
+          "values": ["transparent", "opaque", "auto"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 1,
+      "maxPromptLength": 10000
+    }
   },
   "krea/v3/text-to-image": {
     "label": "Krea 3",
@@ -1134,7 +2220,39 @@
       "sync_mode": false
     },
     "minPromptLength": 1,
-    "maxPromptLength": 5000
+    "maxPromptLength": 5000,
+    "image": {
+      "endpoint": "krea/v3/edit",
+      "imageField": "image_urls",
+      "maxImages": 8,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["png", "jpeg"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "sync_mode": false
+      },
+      "maxPromptLength": 5000
+    }
   },
   "fal-ai/flux-1/schnell": {
     "label": "FLUX.1 [schnell] (fal-ai/flux-1/schnell)",
@@ -1194,7 +2312,41 @@
       "sync_mode": false
     },
     "minPromptLength": 1,
-    "maxPromptLength": 5000
+    "maxPromptLength": 5000,
+    "image": {
+      "endpoint": "fal-ai/krea-2/turbo/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 1,
+      "maxPromptLength": 5000
+    }
   },
   "bytedance/seedream/v5/flash/text-to-image": {
     "label": "Seedream (bytedance/seedream/v5/flash/text-to-image)",
@@ -1225,6 +2377,43 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "bytedance/seedream/v5/flash/edit",
+      "imageField": "image_urls",
+      "maxImages": 10,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto_1K",
+            "auto_1.5K",
+            "auto_2K"
+          ]
+        },
+        "background": {
+          "field": "background",
+          "values": ["opaque", "transparent"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/qwen-image": {
@@ -1254,6 +2443,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/qwen-image/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "alibaba/qwen-image-3/text-to-image": {
@@ -1285,7 +2505,40 @@
       "sync_mode": false
     },
     "minPromptLength": 1,
-    "maxPromptLength": 5000
+    "maxPromptLength": 5000,
+    "image": {
+      "endpoint": "alibaba/qwen-image-3/edit",
+      "imageField": "image_urls",
+      "maxImages": 3,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 1,
+      "maxPromptLength": 5000
+    }
   },
   "fal-ai/flux-2-max": {
     "label": "Flux 2 Max",
@@ -1317,6 +2570,41 @@
     "seed": true,
     "requestDefaults": {
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2-max/edit",
+      "imageField": "image_urls",
+      "maxImages": 16,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "auto",
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/recraft/v4.1/text-to-image": {
@@ -1391,7 +2679,61 @@
       "sync_mode": false
     },
     "minPromptLength": 3,
-    "maxPromptLength": 50000
+    "maxPromptLength": 50000,
+    "image": {
+      "endpoint": "fal-ai/gemini-3-pro-image-preview/edit",
+      "imageField": "image_urls",
+      "maxImages": 14,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "21:9",
+            "16:9",
+            "3:2",
+            "4:3",
+            "5:4",
+            "1:1",
+            "4:5",
+            "3:4",
+            "2:3",
+            "9:16",
+            "4:1",
+            "1:4",
+            "8:1",
+            "1:8"
+          ]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["1K", "2K", "4K"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        },
+        "thinkingLevel": {
+          "field": "thinking_level",
+          "values": ["high"]
+        }
+      },
+      "booleans": {
+        "enableWebSearch": "enable_web_search"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 3,
+      "maxPromptLength": 50000
+    }
   },
   "ideogram/v4": {
     "label": "Ideogram V4.0",
@@ -1420,6 +2762,38 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "ideogram/v4/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "bytedance/seedream/v5/lite/text-to-image": {
@@ -1452,6 +2826,40 @@
       "num_images": 1,
       "sync_mode": false,
       "max_images": 1
+    },
+    "image": {
+      "endpoint": "bytedance/seedream/v5/lite/edit",
+      "imageField": "image_urls",
+      "maxImages": 10,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto_2K",
+            "auto_3K",
+            "auto_4K"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "max_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/gemini-25-flash-image": {
@@ -1477,7 +2885,46 @@
       "sync_mode": false
     },
     "minPromptLength": 3,
-    "maxPromptLength": 50000
+    "maxPromptLength": 50000,
+    "image": {
+      "endpoint": "fal-ai/gemini-25-flash-image/edit",
+      "imageField": "image_urls",
+      "maxImages": 3,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "21:9",
+            "16:9",
+            "3:2",
+            "4:3",
+            "5:4",
+            "1:1",
+            "4:5",
+            "3:4",
+            "2:3",
+            "9:16"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        }
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 3,
+      "maxPromptLength": 50000
+    }
   },
   "fal-ai/flux-pro/kontext/text-to-image": {
     "label": "FLUX.1 Kontext [pro]",
@@ -1500,6 +2947,31 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-pro/kontext",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": ["21:9", "16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16", "9:21"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        }
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/recraft/v4/text-to-image": {
@@ -1553,7 +3025,41 @@
       "sync_mode": false
     },
     "minPromptLength": 1,
-    "maxPromptLength": 5000
+    "maxPromptLength": 5000,
+    "image": {
+      "endpoint": "fal-ai/krea-2/turbo/image-to-image/lora",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 1,
+      "maxPromptLength": 5000
+    }
   },
   "fal-ai/recraft/v4.1/text-to-vector": {
     "label": "Recraft V4.1 Text to Vector",
@@ -1604,6 +3110,38 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/z-image/turbo/image-to-image/lora",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "ideogram/vector/text-to-vector": {
@@ -1688,7 +3226,54 @@
       "sync_mode": false
     },
     "minPromptLength": 3,
-    "maxPromptLength": 50000
+    "maxPromptLength": 50000,
+    "image": {
+      "endpoint": "google/nano-banana-lite/edit",
+      "imageField": "image_urls",
+      "maxImages": 3,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "21:9",
+            "16:9",
+            "3:2",
+            "4:3",
+            "5:4",
+            "1:1",
+            "4:5",
+            "3:4",
+            "2:3",
+            "9:16",
+            "4:1",
+            "1:4",
+            "8:1",
+            "1:8"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        },
+        "thinkingLevel": {
+          "field": "thinking_level",
+          "values": ["minimal", "high"]
+        }
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 3,
+      "maxPromptLength": 50000
+    }
   },
   "fal-ai/qwen-image-2512": {
     "label": "Qwen Image 2512 (fal-ai/qwen-image-2512)",
@@ -1746,6 +3331,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2/lora/edit",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "xai/grok-imagine-image/quality/text-to-image": {
@@ -1786,7 +3402,50 @@
       "num_images": 1,
       "sync_mode": false
     },
-    "maxPromptLength": 8000
+    "maxPromptLength": 8000,
+    "image": {
+      "endpoint": "xai/grok-imagine-image/quality/edit",
+      "imageField": "image_urls",
+      "maxImages": 3,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "2:1",
+            "20:9",
+            "19.5:9",
+            "16:9",
+            "4:3",
+            "3:2",
+            "1:1",
+            "2:3",
+            "3:4",
+            "9:16",
+            "9:19.5",
+            "9:20",
+            "1:2"
+          ]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["1k", "2k"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "maxPromptLength": 8000
+    }
   },
   "fal-ai/patina/material": {
     "label": "PATINA",
@@ -1846,6 +3505,41 @@
     "seed": true,
     "requestDefaults": {
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2-flex/edit",
+      "imageField": "image_urls",
+      "maxImages": 16,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "auto",
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/gemini-3.1-flash-image-preview": {
@@ -1898,7 +3592,61 @@
       "sync_mode": false
     },
     "minPromptLength": 3,
-    "maxPromptLength": 50000
+    "maxPromptLength": 50000,
+    "image": {
+      "endpoint": "fal-ai/gemini-3.1-flash-image-preview/edit",
+      "imageField": "image_urls",
+      "maxImages": 14,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "21:9",
+            "16:9",
+            "3:2",
+            "4:3",
+            "5:4",
+            "1:1",
+            "4:5",
+            "3:4",
+            "2:3",
+            "9:16",
+            "4:1",
+            "1:4",
+            "8:1",
+            "1:8"
+          ]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["0.5K", "1K", "2K", "4K"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        },
+        "thinkingLevel": {
+          "field": "thinking_level",
+          "values": ["minimal", "high"]
+        }
+      },
+      "booleans": {
+        "enableWebSearch": "enable_web_search"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 3,
+      "maxPromptLength": 50000
+    }
   },
   "blackforestlabs/flux-3/klein/text-to-image/lora": {
     "label": "FLUX 3 Klein LoRA",
@@ -2045,6 +3793,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-general/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/recraft/v4.1/pro/text-to-image": {
@@ -2093,7 +3872,35 @@
       "num_images": 1,
       "sync_mode": false
     },
-    "maxPromptLength": 2500
+    "maxPromptLength": 2500,
+    "image": {
+      "endpoint": "fal-ai/kling-image/o3/image-to-image",
+      "imageField": "image_urls",
+      "maxImages": 10,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9", "auto"]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["1K", "2K", "4K"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "maxPromptLength": 2500
+    }
   },
   "krea/v2/medium/text-to-image": {
     "label": "Krea 2 Medium",
@@ -2156,6 +3963,33 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/fast-lightning-sdxl/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/kling-image/v3/text-to-image": {
@@ -2182,7 +4016,35 @@
       "num_images": 1,
       "sync_mode": false
     },
-    "maxPromptLength": 2500
+    "maxPromptLength": 2500,
+    "image": {
+      "endpoint": "fal-ai/kling-image/v3/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["1K", "2K"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "maxPromptLength": 2500
+    }
   },
   "fal-ai/recraft/v4/text-to-vector": {
     "label": "Recraft V4 (Vector)",
@@ -2339,6 +4201,26 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux/krea/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/sana": {
@@ -2462,6 +4344,31 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-pro/kontext/max",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": ["21:9", "16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16", "9:21"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        }
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/z-image/turbo/tiling": {
@@ -2522,7 +4429,39 @@
       "num_images": 1
     },
     "minPromptLength": 1,
-    "maxPromptLength": 2000
+    "maxPromptLength": 2000,
+    "image": {
+      "endpoint": "fal-ai/wan/v2.7/edit",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1
+      },
+      "minPromptLength": 1,
+      "maxPromptLength": 2000
+    }
   },
   "fal-ai/ideogram/v2": {
     "label": "Ideogram V2",
@@ -2551,6 +4490,37 @@
     "seed": true,
     "requestDefaults": {
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/ideogram/v2/remix",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "10:16",
+            "16:10",
+            "9:16",
+            "16:9",
+            "4:3",
+            "3:4",
+            "1:1",
+            "1:3",
+            "3:1",
+            "3:2",
+            "2:3"
+          ]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/ideogram/v3/generate-transparent": {
@@ -2702,7 +4672,39 @@
       "num_images": 1
     },
     "minPromptLength": 1,
-    "maxPromptLength": 2000
+    "maxPromptLength": 2000,
+    "image": {
+      "endpoint": "fal-ai/wan/v2.7/pro/edit",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1
+      },
+      "minPromptLength": 1,
+      "maxPromptLength": 2000
+    }
   },
   "fal-ai/z-image/base": {
     "label": "Z Image Base",
@@ -2751,7 +4753,25 @@
       "enableWebSearch": "enable_web_search"
     },
     "minPromptLength": 1,
-    "maxPromptLength": 6000
+    "maxPromptLength": 6000,
+    "image": {
+      "endpoint": "luma/agent/uni-1/v1/edit",
+      "imageField": "image_url",
+      "maxImages": 9,
+      "referenceField": "reference_image_urls",
+      "output": "images",
+      "options": {
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["png", "jpeg"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "minPromptLength": 1,
+      "maxPromptLength": 6000
+    }
   },
   "fal-ai/hidream-i1-fast": {
     "label": "Hidream I1 Fast",
@@ -2800,7 +4820,25 @@
       "enableWebSearch": "enable_web_search"
     },
     "minPromptLength": 1,
-    "maxPromptLength": 6000
+    "maxPromptLength": 6000,
+    "image": {
+      "endpoint": "luma/agent/uni-1/v1/max/edit",
+      "imageField": "image_url",
+      "maxImages": 9,
+      "referenceField": "reference_image_urls",
+      "output": "images",
+      "options": {
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["png", "jpeg"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "minPromptLength": 1,
+      "maxPromptLength": 6000
+    }
   },
   "krea/v2/medium/turbo/text-to-image": {
     "label": "Krea 2 Medium Turbo",
@@ -2899,6 +4937,26 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-1/dev/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/hidream-o1-image": {
@@ -2929,7 +4987,39 @@
       "num_images": 1,
       "sync_mode": false
     },
-    "minPromptLength": 1
+    "minPromptLength": 1,
+    "image": {
+      "endpoint": "fal-ai/hidream-o1-image/edit",
+      "imageField": "reference_image_urls",
+      "maxImages": 16,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 1
+    }
   },
   "fal-ai/hidream-i1-full": {
     "label": "Hidream I1 Full",
@@ -2958,6 +5048,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/hidream-i1-full/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/flux-2/klein/9b/base": {
@@ -2987,6 +5108,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2/klein/9b/base/edit",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/flux-1/krea": {
@@ -3016,6 +5168,26 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-1/krea/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/recraft/v4/pro/text-to-vector": {
@@ -3085,6 +5257,33 @@
     "minPromptLength": 1,
     "requestDefaults": {
       "max_images": 1
+    },
+    "image": {
+      "endpoint": "wan/v2.6/image-to-image",
+      "imageField": "image_urls",
+      "maxImages": 3,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1
+      },
+      "minPromptLength": 1
     }
   },
   "fal-ai/flux-2-lora-gallery/realism": {
@@ -3169,6 +5368,38 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/hunyuan-image/v3/instruct/edit",
+      "imageField": "image_urls",
+      "maxImages": 3,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "auto",
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/recraft-20b": {
@@ -3212,7 +5443,34 @@
     "booleans": {
       "enableSafetyChecker": "enable_safety_checker"
     },
-    "seed": true
+    "seed": true,
+    "image": {
+      "endpoint": "fal-ai/wan/v2.2-a14b/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "image",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": ["auto", "16:9", "9:16", "1:1"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true
+    }
   },
   "recraft/v4/style/pro/text-to-image": {
     "label": "Recraft V4 Styles Pro",
@@ -3263,6 +5521,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-krea-lora/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/phota": {
@@ -3288,6 +5577,34 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/phota/edit",
+      "imageField": "image_urls",
+      "maxImages": 10,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": ["auto", "1:1", "16:9", "4:3", "3:4", "9:16"]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["1K", "4K"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "maxPromptLength": 8000
     }
   },
   "fal-ai/flux-2/klein/4b/base": {
@@ -3317,6 +5634,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2/klein/4b/base/edit",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/wan-25-preview/text-to-image": {
@@ -3342,7 +5690,34 @@
     "requestDefaults": {
       "num_images": 1
     },
-    "minPromptLength": 1
+    "minPromptLength": 1,
+    "image": {
+      "endpoint": "fal-ai/wan-25-preview/image-to-image",
+      "imageField": "image_urls",
+      "maxImages": 2,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1
+      },
+      "minPromptLength": 1
+    }
   },
   "fal-ai/luma-photon": {
     "label": "Luma Photon",
@@ -3502,6 +5877,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2/klein/9b/base/edit/lora",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/boogu-image": {
@@ -3531,6 +5937,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/boogu-image/edit",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/sana/sprint": {
@@ -3658,6 +6095,37 @@
     "seed": true,
     "requestDefaults": {
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/ideogram/v2a/turbo/remix",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "10:16",
+            "16:10",
+            "9:16",
+            "16:9",
+            "4:3",
+            "3:4",
+            "1:1",
+            "1:3",
+            "3:1",
+            "3:2",
+            "2:3"
+          ]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/hidream-o1-image/dev": {
@@ -3688,7 +6156,39 @@
       "num_images": 1,
       "sync_mode": false
     },
-    "minPromptLength": 1
+    "minPromptLength": 1,
+    "image": {
+      "endpoint": "fal-ai/hidream-o1-image/dev/edit",
+      "imageField": "reference_image_urls",
+      "maxImages": 16,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 1
+    }
   },
   "rundiffusion-fal/juggernaut-flux/pro": {
     "label": "Juggernaut Flux Pro",
@@ -3717,6 +6217,26 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "rundiffusion-fal/juggernaut-flux/pro/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/stable-diffusion-v35-medium": {
@@ -3804,6 +6324,37 @@
     "seed": true,
     "requestDefaults": {
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/ideogram/v2/turbo/remix",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "10:16",
+            "16:10",
+            "9:16",
+            "16:9",
+            "4:3",
+            "3:4",
+            "1:1",
+            "1:3",
+            "3:1",
+            "3:2",
+            "2:3"
+          ]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/stable-diffusion-v15": {
@@ -3971,6 +6522,26 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux/srpo/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/recraft/v4.1/utility/pro/text-to-image": {
@@ -4040,6 +6611,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2/klein/9b/edit/lora",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/wan/v2.2-a14b/text-to-image/lora": {
@@ -4104,6 +6706,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/hunyuan-image/v2.1/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/flux-2/klein/4b/base/lora": {
@@ -4133,6 +6766,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2/klein/4b/base/edit/lora",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/longcat-image": {
@@ -4245,6 +6909,37 @@
     "seed": true,
     "requestDefaults": {
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/ideogram/v2a/remix",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "10:16",
+            "16:10",
+            "9:16",
+            "16:9",
+            "4:3",
+            "3:4",
+            "1:1",
+            "1:3",
+            "3:1",
+            "3:2",
+            "2:3"
+          ]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/bagel": {
@@ -4320,6 +7015,38 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "ideogram/v4/image-to-image/lora",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9",
+            "auto"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/sana/v1.5/1.6b": {
@@ -4461,6 +7188,26 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "rundiffusion-fal/juggernaut-flux/base/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/flux-1/srpo": {
@@ -4490,6 +7237,26 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-1/srpo/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/flux-2-lora-gallery/ballpoint-pen-sketch": {
@@ -4548,6 +7315,37 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-2/klein/4b/edit/lora",
+      "imageField": "image_urls",
+      "maxImages": 4,
+      "output": "images",
+      "options": {
+        "size": {
+          "field": "image_size",
+          "values": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+          ]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/flux-lora/stream": {
@@ -4860,6 +7658,26 @@
     "requestDefaults": {
       "num_images": 1,
       "sync_mode": false
+    },
+    "image": {
+      "endpoint": "fal-ai/flux-kontext-lora/image-to-image",
+      "imageField": "image_url",
+      "maxImages": 1,
+      "output": "images",
+      "options": {
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png"]
+        }
+      },
+      "booleans": {
+        "enableSafetyChecker": "enable_safety_checker"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      }
     }
   },
   "fal-ai/flux-krea-lora/stream": {
