@@ -1,8 +1,48 @@
+import { type Principal, resolvePrincipalSubject } from '@sim/auth/principal'
 import { getValidationErrorMessage } from '@/lib/api/server'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
+import type { ExecutionMaterializationContext } from '@/lib/execution/payloads/materialization.server'
 import { executeImageGeneration } from '@/lib/internal/image/operations'
 import { imageGenerationInputSchema } from '@/lib/internal/image/schema'
-import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
+import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
+import type {
+  InternalToolOperationCall,
+  InternalToolOperationHandler,
+} from '@/lib/internal/tool-operations/types'
+import { WORKSPACE_FILES_DELEGATION_AUDIENCE } from '@/lib/workspace-files/application/authorization'
+
+/**
+ * The authority reference images are read under: the direct caller's principal, or the run's
+ * executor delegation, with the run's file scope. Never the bare user id, which would let a
+ * delegation scoped to one workspace read the same person's files in another.
+ */
+async function resolveReferenceAccess(
+  request: InternalToolOperationCall
+): Promise<ExecutionMaterializationContext | undefined> {
+  const { context } = request
+  let principal: Principal | undefined
+  if (context.callerPrincipal && !context.executorDelegationOrigin) {
+    principal = context.callerPrincipal
+  } else if (context.executorDelegationOrigin) {
+    principal = await createExecutorPrincipalFromExecutionContext({
+      context,
+      audience: WORKSPACE_FILES_DELEGATION_AUDIENCE,
+    })
+  }
+  if (!principal) return undefined
+  const subject = resolvePrincipalSubject(principal)
+  return {
+    principal,
+    workspaceId: context.workspaceId,
+    workflowId: context.workflowId,
+    executionId: context.executionId,
+    largeValueExecutionIds: context.largeValueExecutionIds,
+    fileKeys: context.fileKeys,
+    allowLargeValueWorkflowScope: context.allowLargeValueWorkflowScope,
+    userId: subject?.kind === 'sim_user' ? subject.userId : undefined,
+    requestId: request.requestId,
+  }
+}
 
 export const executeImageTool: InternalToolOperationHandler = async (request) => {
   request.signal?.throwIfAborted()
@@ -36,6 +76,10 @@ export const executeImageTool: InternalToolOperationHandler = async (request) =>
     )
   }
 
+  const referenceAccess = parsed.data.referenceImages?.length
+    ? await resolveReferenceAccess(request)
+    : undefined
+
   return executeImageGeneration(parsed.data, {
     headers: request.headers,
     userId: request.context.userId,
@@ -44,5 +88,6 @@ export const executeImageTool: InternalToolOperationHandler = async (request) =>
     executionId: request.context.executionId,
     requestId: request.requestId,
     signal: request.signal,
+    referenceAccess,
   })
 }

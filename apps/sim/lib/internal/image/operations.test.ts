@@ -1,3 +1,4 @@
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import {
   executionLimitsMock,
   executionLimitsMockFns,
@@ -6,10 +7,6 @@ import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
-import {
-  filesAuthorizationMock,
-  filesAuthorizationMockFns,
-} from '@sim/testing/mocks/files-authorization.mock'
 import {
   inputValidationMock,
   inputValidationMockFns,
@@ -46,8 +43,6 @@ vi.mock('@/lib/uploads/contexts/copilot', () => uploadsCopilotMock)
 
 vi.mock('@/lib/uploads/contexts/execution', () => uploadsExecutionMock)
 
-vi.mock('@/app/api/files/authorization', () => filesAuthorizationMock)
-
 vi.mock('@/lib/uploads/utils/file.server', () => fileUtilsServerMock)
 
 vi.mock(
@@ -65,7 +60,6 @@ const { mockInterruptibleSleep } = utilsHelpersMockFns
 
 const { mockUploadCopilotFile } = uploadsCopilotMockFns
 
-const { mockAssertToolFileAccess } = filesAuthorizationMockFns
 const { mockDownloadFileFromStorage } = fileUtilsServerMockFns
 const { mockAreModelSafeWorkspaceFileKeys } = workspaceFileSecretProvenanceMockFns
 
@@ -402,6 +396,14 @@ function referenceFile(overrides: Record<string, unknown> = {}) {
   }
 }
 
+/** The caller the reference fixture's run belongs to. */
+const referenceAccess = {
+  principal: createSessionPrincipal(),
+  workspaceId: 'workspace-1',
+  workflowId: 'workflow-1',
+  executionId: 'execution-1',
+}
+
 function editInput(referenceImages = [referenceFile()]) {
   return {
     provider: 'openai' as const,
@@ -430,6 +432,7 @@ describe('image operations with reference images', () => {
       headers: new Headers(),
       userId: 'user-1',
       requestId: 'edit',
+      referenceAccess,
     })
 
     expect(response.status).toBe(200)
@@ -442,30 +445,41 @@ describe('image operations with reference images', () => {
 
   it.each([
     {
-      name: 'a file the caller cannot read',
-      arrange: () =>
-        mockAssertToolFileAccess.mockResolvedValueOnce(
-          Response.json({ error: 'File not found' }, { status: 404 })
-        ),
+      name: "another workspace's run file",
+      input: editInput([
+        referenceFile({ key: 'execution/workspace-2/workflow-1/execution-1/reference.jpg' }),
+      ]),
+      access: referenceAccess,
       status: 404,
+    },
+    {
+      name: 'a reference from a caller with no principal',
+      input: editInput(),
+      access: undefined,
+      status: 401,
     },
     {
       name: 'a file not cleared to reach a model',
       arrange: () => mockAreModelSafeWorkspaceFileKeys.mockResolvedValueOnce(false),
+      input: editInput(),
+      access: referenceAccess,
       status: 400,
     },
     {
       name: 'bytes that are not PNG, JPEG, or WebP, whatever type was declared',
       arrange: () => mockDownloadFileFromStorage.mockResolvedValueOnce(Buffer.from('GIF89a....')),
+      input: editInput(),
+      access: referenceAccess,
       status: 400,
     },
-  ])('refuses $name without calling the provider', async ({ arrange, status }) => {
-    arrange()
+  ])('refuses $name without calling the provider', async ({ arrange, input, access, status }) => {
+    arrange?.()
 
-    const response = await executeImageGeneration(editInput(), {
+    const response = await executeImageGeneration(input, {
       headers: new Headers(),
       userId: 'user-1',
       requestId: 'refused',
+      referenceAccess: access,
     })
 
     expect(response.status).toBe(status)
@@ -476,7 +490,7 @@ describe('image operations with reference images', () => {
     const half = 7 * 1024 * 1024 + 1
     const response = await executeImageGeneration(
       editInput([referenceFile({ size: half }), referenceFile({ size: half })]),
-      { headers: new Headers(), userId: 'user-1', requestId: 'oversized' }
+      { headers: new Headers(), userId: 'user-1', requestId: 'oversized', referenceAccess }
     )
 
     expect(response.status).toBe(413)
@@ -489,6 +503,7 @@ describe('image operations with reference images', () => {
       headers: new Headers({ [PRIVATE_MODEL_INPUT_PROVENANCE_HEADER]: 'unrecognized' }),
       userId: 'user-1',
       requestId: 'provenance',
+      referenceAccess,
     })
 
     expect(response.status).toBe(400)

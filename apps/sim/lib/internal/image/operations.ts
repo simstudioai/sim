@@ -18,6 +18,10 @@ import {
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
 import { validateOpaqueModelInputProvenance } from '@/lib/execution/model-input-provenance'
+import {
+  assertUserFileContentAccess,
+  type ExecutionMaterializationContext,
+} from '@/lib/execution/payloads/materialization.server'
 import { MAX_REMOTE_IMAGE_BYTES } from '@/lib/internal/image/fetch'
 import { buildImageGenerationRequest, type ReferenceImageData } from '@/lib/internal/image/request'
 import type { ImageGenerationInput, ImageProvider } from '@/lib/internal/image/schema'
@@ -41,7 +45,6 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { downloadFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { resolveStoredFileMetadata } from '@/lib/uploads/utils/stored-file-metadata'
 import { sniffImageContentType } from '@/lib/uploads/utils/validation'
-import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('ImageOperations')
 const MAX_IMAGE_BYTES = MAX_REMOTE_IMAGE_BYTES
@@ -94,6 +97,11 @@ export interface ImageOperationContext {
   executionId?: string
   requestId: string
   signal?: AbortSignal
+  /**
+   * The caller's authority to read reference images: its principal and the run's file scope.
+   * Absent when the caller has no principal, which only a prompt-only request may lack.
+   */
+  referenceAccess?: ExecutionMaterializationContext
 }
 
 export async function executeImageGeneration(
@@ -291,8 +299,9 @@ async function bufferFromImageUrl(
 }
 
 /**
- * Reads the reference images a request attaches, after checking that the caller may read every
- * file and that each one may reach a model. The type comes from the bytes, since a stored file's
+ * Reads the reference images a request attaches, after checking that the caller's principal may
+ * read every file within its delegated scope and the run's file scope, and that each one may
+ * reach a model. The type comes from the bytes, since a stored file's
  * type is whatever its uploader declared.
  */
 async function readReferenceImages(
@@ -304,11 +313,22 @@ async function readReferenceImages(
     return Response.json({ error: 'Reference images must total 14 MB or less' }, { status: 413 })
   }
 
-  const denials = await Promise.all(
-    files.map((file) => assertToolFileAccess(file.key, context.userId, context.requestId, logger))
-  )
-  const denied = denials.find((response) => response !== null)
-  if (denied) return denied
+  const access = context.referenceAccess
+  if (!access?.principal || !access.workspaceId) {
+    return Response.json(
+      { error: 'Reference images need a caller authorized in this workspace' },
+      { status: 401 }
+    )
+  }
+  try {
+    await Promise.all(files.map((file) => assertUserFileContentAccess(file, access)))
+  } catch (error) {
+    logger.warn('Reference image access denied', {
+      requestId: context.requestId,
+      error: getErrorMessage(error),
+    })
+    return Response.json({ error: 'File not found' }, { status: 404 })
+  }
   if (!(await areModelSafeWorkspaceFileKeys(files.map((file) => file.key)))) {
     return Response.json({ error: MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE }, { status: 400 })
   }
