@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02",
+  "updatedAt": "2026-12-07",
   "integrations": [
     {
       "type": "onepassword",
@@ -19201,6 +19201,58 @@
       "integrationType": "documents",
       "tags": ["note-taking", "knowledge-base"],
       "updatedAt": "2026-08-18"
+    },
+    {
+      "type": "ohspotted",
+      "slug": "ohspotted",
+      "name": "OhSpotted",
+      "description": "Company and hiring signals from LinkedIn company pages and job posts",
+      "longDescription": "Follow public LinkedIn company pages and job posts and read what changed on them each day: hiring started or stopped, jobs opened, closed or changed, team size, follower jumps, new taglines, descriptions and posts. Use it for B2B prospecting and for account and competitor monitoring: follow or stop following a page, list the pages you follow, read the signals of one page or of the whole list, pause or mute a page and mark signals as seen.",
+      "bgColor": "#ff2e88",
+      "iconName": "OhSpottedIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/ohspotted",
+      "operations": [
+        {
+          "name": "Follow Page",
+          "description": "Follow a public LinkedIn company page or job post: OhSpotted reads it once a day and records what changed as company and hiring signals. Each daily read costs 3 credits for a company page and 1 for a job post."
+        },
+        {
+          "name": "List Followed Pages",
+          "description": "List the LinkedIn company pages and job posts you follow, newest first, with their state and latest signal. Send a LinkedIn address to know whether that page is on the list."
+        },
+        {
+          "name": "Get Followed Page",
+          "description": "Get a followed company page or job post with its state and latest signal."
+        },
+        {
+          "name": "Update Followed Page",
+          "description": "Pause or resume a followed page's daily read, mute it in the daily email, or mark its signals as seen."
+        },
+        {
+          "name": "Stop Following",
+          "description": "Take a page off your OhSpotted list. Its signals are no longer shown."
+        },
+        {
+          "name": "Get Page Signals",
+          "description": "Read what changed on one followed company page or job post since it was added, newest first: each signal is a change between two daily reads."
+        },
+        {
+          "name": "List Signals",
+          "description": "Read what changed on every company page and job post you follow, newest first: the company and hiring signals of your whole list."
+        },
+        {
+          "name": "Mark Signals Seen",
+          "description": "Mark every signal found so far as seen, on every page of your list."
+        }
+      ],
+      "operationCount": 8,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "api-key",
+      "category": "tools",
+      "integrationType": "sales",
+      "tags": ["sales-engagement", "monitoring", "enrichment"],
+      "updatedAt": "2026-12-07"
     },
     {
       "type": "okta_v2",

@@ -3923,6 +3923,16 @@ import {
   obsidianSearchTool,
 } from '@/tools/obsidian'
 import {
+  ohspottedFollowPageTool,
+  ohspottedGetPageSignalsTool,
+  ohspottedGetPageTool,
+  ohspottedListPagesTool,
+  ohspottedListSignalsTool,
+  ohspottedMarkSignalsSeenTool,
+  ohspottedUnfollowPageTool,
+  ohspottedUpdatePageTool,
+} from '@/tools/ohspotted'
+import {
   oktaActivateGroupRuleTool,
   oktaActivateUserTool,
   oktaAddUserToGroupTool,
@@ -7212,6 +7222,14 @@ export const tools: Record<string, ExecutableToolConfig> = {
   buffer_get_ideas: bufferGetIdeasTool,
   buffer_get_post: bufferGetPostTool,
   buffer_get_posts: bufferGetPostsTool,
+  ohspotted_follow_page: ohspottedFollowPageTool,
+  ohspotted_list_pages: ohspottedListPagesTool,
+  ohspotted_get_page: ohspottedGetPageTool,
+  ohspotted_update_page: ohspottedUpdatePageTool,
+  ohspotted_unfollow_page: ohspottedUnfollowPageTool,
+  ohspotted_get_page_signals: ohspottedGetPageSignalsTool,
+  ohspotted_list_signals: ohspottedListSignalsTool,
+  ohspotted_mark_signals_seen: ohspottedMarkSignalsSeenTool,
   openai_embeddings: openAIEmbeddingsTool,
   http_request: httpRequestTool,
   webhook_request: webhookRequestTool,

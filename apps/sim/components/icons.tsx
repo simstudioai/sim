@@ -10089,3 +10089,29 @@ export function PlaneIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
+
+/** OhSpotted logo, as used by the OhSpotted block. */
+export function OhSpottedIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg' {...props}>
+      <title>OhSpotted</title>
+      <rect width='64' height='64' rx='16' fill='#ff2e88' />
+      <g transform='rotate(-6 32 30)'>
+        <polygon
+          points='35.3,8.2 40.1,15.7 48.1,14.1 49,20.9 59.3,22.4 52.5,28.7 57.2,34.2 49.5,36.6 50.8,44.9 40.9,42 36.1,47.6 29.5,43.4 24.5,44.5 12.5,57.5 18,40.5 8.1,41.3 12.5,33.4 6.4,29.4 12.2,25.2 8.5,18.1 18.2,18.3 20.4,10.7 28.6,14.7'
+          fill='#111111'
+          transform='translate(3 3)'
+        />
+        <polygon
+          points='35.3,8.2 40.1,15.7 48.1,14.1 49,20.9 59.3,22.4 52.5,28.7 57.2,34.2 49.5,36.6 50.8,44.9 40.9,42 36.1,47.6 29.5,43.4 24.5,44.5 12.5,57.5 18,40.5 8.1,41.3 12.5,33.4 6.4,29.4 12.2,25.2 8.5,18.1 18.2,18.3 20.4,10.7 28.6,14.7'
+          fill='#fde047'
+          stroke='#111111'
+          strokeWidth='4'
+          strokeLinejoin='round'
+        />
+        <rect x='29' y='14.5' width='7' height='16.5' rx='3.5' fill='#111111' />
+        <circle cx='32.5' cy='37.5' r='3.8' fill='#111111' />
+      </g>
+    </svg>
+  )
+}

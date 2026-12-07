@@ -1,0 +1,13 @@
+{
+  "namespace": "ohspotted",
+  "methods": {
+    "follow_page": "followPage",
+    "get_page": "getFollowedPage",
+    "get_page_signals": "getPageSignals",
+    "list_pages": "listFollowedPages",
+    "list_signals": "listSignals",
+    "mark_signals_seen": "markSignalsSeen",
+    "unfollow_page": "stopFollowing",
+    "update_page": "updateFollowedPage"
+  }
+}
