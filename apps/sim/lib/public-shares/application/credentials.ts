@@ -99,14 +99,16 @@ export async function verifyPublicFileShareOtp({
   token,
   email,
   otp,
+  clientIp,
 }: {
   token: string
   email: string
   otp: string
+  clientIp: string | null
 }) {
   const normalizedEmail = normalizeEmail(email)
   const challenge = await preparePublicFileShareChallenge(token, 'email')
-  const verification = await verifyOTP('file', challenge.shareId, normalizedEmail, otp)
+  const verification = await verifyOTP('file', challenge.shareId, normalizedEmail, otp, clientIp)
   const allowed = await challenge.withCurrentPolicy(({ share }) =>
     isEmailAllowed(normalizedEmail, share.allowedEmails)
   )
