@@ -1,0 +1,277 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). One branch of the org chart: the manager,
+ * the person in focus and a page of their reports, joined by reporting lines in the line tint. A wide
+ * column draws it top-down; a narrow one indents the reports under a spine, as a tree list does. */
+
+.tree {
+  container-type: inline-size;
+}
+.branch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A person: hairline-edged at rest, the hover fill under the pointer. */
+.node,
+.focus {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+  inline-size: 100%;
+  padding: var(--padding-dialog);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-popup);
+  color: var(--color-text);
+  text-align: start;
+}
+.node {
+  block-size: 100%;
+  background: transparent;
+  cursor: pointer;
+}
+.node:hover {
+  background: var(--color-subtle);
+}
+.node:focus-visible,
+.focusName:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: calc(-1 * var(--stroke-focus));
+}
+
+/* The person in focus holds the selected fill, as the current row does. */
+.focus {
+  border-color: transparent;
+  background: var(--color-subtle);
+}
+
+.nodeMarks,
+.focusMarks,
+.focusFooter {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+}
+.nodeMarks {
+  align-items: center;
+}
+.focusMarks {
+  align-items: start;
+}
+.focusFooter {
+  align-items: center;
+  margin-block-start: var(--gap-icon);
+}
+/* The profile button's label ends on the card's text edge; its surface overhangs by its own inset. */
+.focusFooter > :last-child {
+  margin-inline-end: calc(-1 * var(--padding-control));
+}
+
+/* How many report to them: what choosing them opens. */
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-item);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Name over title over department, `--gap-item` apart. */
+.copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-item);
+  min-inline-size: 0;
+}
+.name,
+.focusName {
+  color: var(--color-text);
+}
+.focusName,
+.muted {
+  margin: 0;
+}
+.muted {
+  color: var(--color-text-muted);
+}
+.focusName {
+  border-radius: var(--radius-control);
+}
+
+/* Reporting lines: every one a hairline, drawn in the gap between two people. */
+.manager,
+.subject,
+.report {
+  position: relative;
+}
+.manager[data-lineage]::before,
+.subject[data-manager]::before,
+.subject[data-reports]::after,
+.report::before,
+.report::after {
+  content: "";
+  position: absolute;
+  border: 0 solid var(--color-subtle);
+}
+/* More managers above the manager: the line runs on up into the page's gap and fades out. */
+.manager[data-lineage]::before {
+  inset-block-end: 100%;
+  inline-size: var(--stroke-border);
+  block-size: var(--gap-block);
+  background: linear-gradient(to top, var(--color-subtle), transparent);
+}
+.subject {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  inline-size: 100%;
+}
+.subject[data-manager] {
+  padding-block-start: var(--gap-block);
+}
+.subject[data-manager]::before {
+  inset-block-start: 0;
+  block-size: var(--gap-block);
+  border-inline-start-width: var(--stroke-border);
+}
+.reports {
+  box-sizing: border-box;
+  display: grid;
+  inline-size: 100%;
+  margin: var(--gap-section) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.report {
+  display: grid;
+}
+.pager {
+  margin-block-start: var(--gap-section);
+}
+
+/* Wide: top-down, centered, the reports in a row beneath a bus. */
+@container (width >= 40rem) {
+  .branch,
+  .subject {
+    justify-items: center;
+  }
+  .manager {
+    inline-size: min(100%, var(--size-menu));
+  }
+  .focus {
+    inline-size: min(100%, var(--width-lg));
+  }
+  .manager[data-lineage]::before,
+  .subject[data-manager]::before,
+  .subject[data-reports]::after {
+    inset-inline-start: 50%;
+    margin-inline-start: calc(-0.5 * var(--stroke-border));
+  }
+  .subject[data-reports]::after {
+    inset-block-start: 100%;
+    block-size: var(--gap-section);
+    border-inline-start-width: var(--stroke-border);
+  }
+  .reports {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, var(--size-menu));
+    justify-content: center;
+    column-gap: var(--gap-section);
+  }
+  .report {
+    padding-block-start: var(--gap-section);
+  }
+  .report::before,
+  .report::after {
+    inset-block-start: 0;
+    block-size: var(--gap-section);
+  }
+  /* The bus, reaching halfway across the gap to each neighbor. */
+  .report::before {
+    inset-inline: calc(-0.5 * var(--gap-section));
+    border-block-start-width: var(--stroke-border);
+  }
+  /* Each report's drop from the bus. */
+  .report::after {
+    inset-inline-start: 50%;
+    margin-inline-start: calc(-0.5 * var(--stroke-border));
+    border-inline-start-width: var(--stroke-border);
+  }
+  /* The bus turns down into the first and last reports. */
+  .report:first-child::before {
+    inset-inline-start: 50%;
+    margin-inline-start: calc(-0.5 * var(--stroke-border));
+    border-inline-start-width: var(--stroke-border);
+    border-start-start-radius: var(--radius-control);
+  }
+  .report:last-child::before {
+    inset-inline-end: 50%;
+    margin-inline-end: calc(-0.5 * var(--stroke-border));
+    border-inline-end-width: var(--stroke-border);
+    border-start-end-radius: var(--radius-control);
+  }
+  .report:first-child::after,
+  .report:last-child::after,
+  .report:only-child::before {
+    content: none;
+  }
+  /* A lone report hangs straight down from the person in focus. */
+  .report:only-child::after {
+    content: "";
+  }
+  .pager {
+    justify-self: center;
+  }
+}
+
+/* Narrow: one column on the text edge, every line on a spine one section gap in. */
+@container (width < 40rem) {
+  .branch,
+  .subject {
+    justify-items: start;
+  }
+  .manager,
+  .focus {
+    inline-size: min(100%, var(--width-lg));
+  }
+  .manager[data-lineage]::before,
+  .subject[data-manager]::before {
+    inset-inline-start: var(--gap-section);
+  }
+  .subject[data-reports]::after {
+    content: none;
+  }
+  .reports {
+    grid-template-columns: minmax(0, var(--width-lg));
+    justify-content: start;
+    row-gap: var(--gap-icon);
+    padding-inline-start: var(--gap-block);
+  }
+  /* Each report branches off the spine at its middle. */
+  .report::before {
+    inset-block-start: calc(-1 * var(--gap-icon));
+    inset-inline-start: calc(-1 * var(--gap-section));
+    inline-size: var(--gap-section);
+    block-size: calc(50% + var(--gap-icon));
+    border-inline-start-width: var(--stroke-border);
+    border-block-end-width: var(--stroke-border);
+    border-end-start-radius: var(--radius-control);
+  }
+  /* The first reaches up through the gap to the person in focus. */
+  .report:first-child::before {
+    inset-block-start: calc(-1 * var(--gap-section));
+    block-size: calc(50% + var(--gap-section));
+  }
+  /* The spine runs on past every report but the last. */
+  .report::after {
+    inset-block: 50% 0;
+    inset-inline-start: calc(-1 * var(--gap-section));
+    border-inline-start-width: var(--stroke-border);
+  }
+  .report:last-child::after {
+    content: none;
+  }
+  .pager {
+    padding-inline-start: var(--gap-block);
+  }
+}

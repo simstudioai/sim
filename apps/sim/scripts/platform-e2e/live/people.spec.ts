@@ -9,13 +9,11 @@ import { liveRoute, liveRoutePattern } from '@/scripts/platform-e2e/routes'
 import { test } from '@/scripts/platform-e2e/test'
 
 /**
- * People is blank until its design pass (Emir, 2026-11-12: "Delete all the UI for now and keep the
- * logic"): its route and access gate stay, so a viewer given the directory reaches a page that
- * paints nothing in the shell, and one withheld it gets no People at all.
+ * People is the organization's org chart behind the directory gate: a viewer given the directory
+ * reaches it, centered on their own place or on the empty state when no reporting line exists yet,
+ * and one withheld it gets no People at all.
  */
-test('an admin given the directory reaches People from the sidebar, a blank page', async ({
-  page,
-}) => {
+test('an admin given the directory reaches the org chart from the sidebar', async ({ page }) => {
   await signInAsAdmin(page, liveRoute('/home'))
   await page
     .getByRole('navigation', { name: 'Main navigation' })
@@ -23,8 +21,14 @@ test('an admin given the directory reaches People from the sidebar, a blank page
     .click()
   await expect(page).toHaveURL(liveRoutePattern('/people', '$'))
   await expect(page).toHaveTitle('People | Sim')
-  // A not-found, error or unavailable state would paint a `main`.
-  await expect(page.getByRole('main')).toHaveCount(0)
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { level: 1, name: 'People' })).toBeVisible()
+  await expect(main.getByRole('searchbox', { name: 'Search people' })).toBeVisible()
+  await expect(
+    main
+      .getByRole('region', { name: 'Org chart' })
+      .or(main.getByRole('heading', { name: /reporting lines yet$/ }))
+  ).toBeVisible()
 })
 
 test('a member withheld the directory gets no People, from the sidebar or a saved link', async ({

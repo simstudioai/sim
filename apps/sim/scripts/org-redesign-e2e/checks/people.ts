@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { fullPageScreenshot } from '@/scripts/org-redesign-e2e/checks/walk'
-import { ADMIN, CONNECTED, MEMBER } from '@/scripts/org-redesign-e2e/fixture'
+import { ADMIN, MEMBER } from '@/scripts/org-redesign-e2e/fixture'
 import {
   artifactDirectory,
   check,
@@ -16,17 +16,12 @@ import {
   withSession,
 } from '@/scripts/org-redesign-e2e/harness'
 import {
+  composer,
   mainNav,
   navLabels,
   pageTurn,
   routePrefetched,
-  searchComposer,
 } from '@/scripts/org-redesign-e2e/locators'
-
-const directoryPath = `${org.people}?view=directory`
-
-/** What the name keeps of the table at 390px, once its columns have joined the row's summary. */
-const MIN_PHONE_NAME_SHARE = 0.7
 
 export async function peoplePhaseChecks() {
   section('People with its flag on')
@@ -38,7 +33,7 @@ export async function peoplePhaseChecks() {
   })
   // Loading paints nothing (app/(product)/AGENTS.md): People has no loading.tsx, so the shell keeps the
   // page it leaves on screen until People's own read lands.
-  await check('People keeps Search on screen while it loads, then replaces it', async () => {
+  await check('People keeps Home on screen while it loads, then replaces it', async () => {
     await withSession(MEMBER, async ({ page }) => {
       const hold = createDeferred<void>()
       const requested = createDeferred<void>()
@@ -52,7 +47,7 @@ export async function peoplePhaseChecks() {
         await route.continue()
       })
       const prefetched = routePrefetched(page, isPeoplePayload)
-      await page.goto(url(org.search))
+      await page.goto(url(org.home))
       const link = mainNav(page).getByRole('link', { name: 'People', exact: true })
       await link.hover()
       await prefetched()
@@ -61,7 +56,7 @@ export async function peoplePhaseChecks() {
       await pageTurn(page)
       const heading = page.getByRole('heading', { name: 'People', exact: true })
       try {
-        await expect(searchComposer(page)).toBeVisible()
+        await expect(composer(page)).toBeVisible()
         await expect(heading).toHaveCount(0)
         await expect(page.getByRole('status', { name: /loading/i })).toHaveCount(0)
       } finally {
@@ -76,7 +71,7 @@ export async function peoplePhaseChecks() {
       await withSession(MEMBER, async (session) => {
         const { page } = session
         await page.goto(url(org.people))
-        await expect(page.getByRole('button', { name: 'Org chart' })).toBeVisible()
+        await expect(page.getByRole('heading', { name: 'People', exact: true })).toBeVisible()
         await expect(page.getByText(/organization admin/i).first()).toBeVisible()
         await session.settle()
         await expect(page.getByText(ADMIN.name, { exact: true })).toHaveCount(0)
@@ -86,54 +81,25 @@ export async function peoplePhaseChecks() {
       })
     }
   )
-  await check('an admin can sync and import from the empty state', async () => {
+  await check('an admin can set up provisioning from the empty state', async () => {
     await withSession(ADMIN, async ({ page }) => {
       await page.goto(url(org.people))
-      await expect(page.getByRole('button', { name: 'Connect Okta' })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Import profiles' })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Set up provisioning' })).toBeVisible()
     })
   })
-  await check('the directory lists the organization', async () => {
+  await check('search finds a person and moves the chart to them', async () => {
     await withSession(MEMBER, async ({ page }) => {
-      await page.goto(url(directoryPath))
-      await expect(
-        page.getByRole('table', { name: 'People' }).getByText(ADMIN.name).first()
-      ).toBeVisible()
+      await page.goto(url(org.people))
+      const search = page.getByRole('searchbox', { name: 'Search people' })
+      await search.fill(ADMIN.name)
+      await page
+        .getByRole('table', { name: 'Matching people' })
+        .getByText(ADMIN.name, { exact: true })
+        .first()
+        .click()
+      await expect(page).toHaveURL(/[?&]focus=/)
+      await expect(search).toHaveValue('')
     })
-  })
-  await check('a phone gives the directory to the name, unbroken', async () => {
-    await withSession(
-      MEMBER,
-      async ({ page }) => {
-        await page.goto(url(directoryPath))
-        const email = page.getByText(CONNECTED.email, { exact: true }).first()
-        await expect(email).toBeVisible()
-        const layout = await email.evaluate((node) => {
-          const lines = (element: Element) => {
-            const range = document.createRange()
-            range.selectNodeContents(element)
-            return new Set(Array.from(range.getClientRects(), ({ top }) => Math.round(top))).size
-          }
-          const cell = node.closest('td')
-          const table = node.closest('table')
-          const name = node.previousElementSibling
-          return {
-            nameShare:
-              (cell?.getBoundingClientRect().width ?? 0) /
-              (table?.getBoundingClientRect().width ?? 1),
-            emailLines: lines(node),
-            nameLines: name ? lines(name) : 0,
-          }
-        })
-        assert.ok(
-          layout.nameShare >= MIN_PHONE_NAME_SHARE,
-          `The name holds ${Math.round(layout.nameShare * 100)}% of the table`
-        )
-        assert.equal(layout.emailLines, 1, 'An ordinary email address breaks mid-word')
-        assert.equal(layout.nameLines, 1, 'An ordinary name breaks mid-word')
-      },
-      { viewport: PHONE }
-    )
   })
   await walkPeopleRoutes()
 }
@@ -147,15 +113,12 @@ async function walkPeopleRoutes() {
           async (session) => {
             for (const viewport of [DESKTOP, PHONE]) {
               await session.page.setViewportSize({ width: viewport.width, height: viewport.height })
-              for (const [name, path] of [
-                ['chart', org.people],
-                ['directory', directoryPath],
-              ]) {
+              for (const [name, path] of [['chart', org.people]]) {
                 const response = await session.page.goto(url(path))
                 assert((response?.status() ?? 500) < 400, `${path} ${response?.status()}`)
                 await session.contentReady()
                 await expect(
-                  session.page.getByRole('button', { name: 'Org chart' }),
+                  session.page.getByRole('heading', { name: 'People', exact: true }),
                   `${path} rendered no People page`
                 ).toBeVisible()
                 await fullPageScreenshot(

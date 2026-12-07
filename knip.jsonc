@@ -31,8 +31,9 @@
         // Started by .github/scripts/http-e2e.sh as the live suite's scripted worker.
         "scripts/platform-e2e/live/support/scripted-agent.ts",
         "background/**/*.ts",
-        // People's data layer, kept while its page is blank for the design pass (Emir, 2026-11-12:
-        // "Delete all the UI for now and keep the logic"). Remove this entry when People's UI returns.
+        // People's data layer: the org chart reads its directory, while the import, sync, edit and
+        // provisioning hooks stay for the UI that returns them (Emir, 2026-11-12: "Delete all the UI
+        // for now and keep the logic"). Remove this entry when those hooks have callers or go.
         "app/(product)/_lib/data/people.ts",
         "app/(product)/_lib/shared/people.ts",
         // Hooks kept after the UI that read them was deleted for not being in the brief: the

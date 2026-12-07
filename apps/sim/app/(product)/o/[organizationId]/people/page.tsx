@@ -7,15 +7,14 @@ export const metadata: Metadata = { title: 'People' }
 /** The gate is per-request; a build must not freeze the answer. */
 export const dynamic = 'force-dynamic'
 
-/**
- * People is blank until its design pass: the route, its access gate and the people data layer stay,
- * and the page renders nothing (Emir, 2026-11-12: "Delete all the UI for now and keep the logic").
- */
+/** People is the organization's org chart, on the rule the navigation uses to list it. */
 export default async function Page() {
   if (resolvePlatformMode() !== 'live') notFound()
-  const { requirePeopleAccess } = await import(
-    '@/app/(product)/o/[organizationId]/people/_components/people-access'
-  )
-  await requirePeopleAccess()
-  return null
+  const [{ requirePeopleAccess }, { PeoplePage }] = await Promise.all([
+    import('@/app/(product)/o/[organizationId]/people/_components/people-access'),
+    import('@/app/(product)/o/[organizationId]/people/_components/people-page/people-page'),
+  ])
+  const organization = await requirePeopleAccess()
+  if (!organization) return null
+  return <PeoplePage organizationId={organization.organization.id} />
 }
