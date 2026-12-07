@@ -262,6 +262,9 @@ async function fetchCompletedFalResult(
   { signal, queueError }: { signal: AbortSignal; queueError: unknown }
 ): Promise<FalQueueResult> {
   let cost: FalAICostMetadata | undefined
+  let data: unknown
+  let failed = false
+  let failure: unknown
   try {
     const result = await fetchFalAIResult({
       fetchResponse: (resultSignal) =>
@@ -281,12 +284,29 @@ async function fetchCompletedFalResult(
       maxResponseBytes: MAX_MEDIA_JSON_BYTES,
       queueError: queueError || undefined,
     })
-    if (!isRecordLike(result.data)) throw new Error('Invalid Fal.ai result response')
-    if (!cost) throw new Error('Fal.ai result returned without a cost')
-    return { requestId, data: result.data, cost }
-  } finally {
-    if (cost) await job.onCost(cost, { envVarName: job.envVarName })
+    data = result.data
+  } catch (error) {
+    failed = true
+    failure = error
   }
+
+  if (cost) {
+    try {
+      await job.onCost(cost, { envVarName: job.envVarName })
+    } catch (billingError) {
+      // The generation's own failure is what its caller must see; a lost charge is logged.
+      if (!failed) throw billingError
+      logger.error('Fal.ai cost recording failed for a failed generation', {
+        endpoint,
+        requestId,
+        error: getErrorMessage(billingError),
+      })
+    }
+  }
+  if (failed) throw failure
+  if (!isRecordLike(data)) throw new Error('Invalid Fal.ai result response')
+  if (!cost) throw new Error('Fal.ai result returned without a cost')
+  return { requestId, data, cost }
 }
 
 /**

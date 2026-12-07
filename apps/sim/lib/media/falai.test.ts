@@ -254,7 +254,8 @@ const BILLED_NANO_USD = 40_000_000
  */
 function stubCompletedFalQueue(
   billing: { answered?: Promise<void>; hangs?: boolean } = {},
-  result: Record<string, unknown> = { audio: { url: MEDIA_URL }, video: { url: MEDIA_URL } }
+  result: Record<string, unknown> = { audio: { url: MEDIA_URL }, video: { url: MEDIA_URL } },
+  resultStatus = 200
 ) {
   const billingLookups: string[] = []
   vi.stubGlobal(
@@ -262,7 +263,7 @@ function stubCompletedFalQueue(
     vi.fn(async (input: string | URL, init: RequestInit = {}) => {
       const url = String(input)
       if (url === STATUS_URL) return jsonResponse({ status: 'COMPLETED' })
-      if (url.endsWith('/requests/req-1/response')) return jsonResponse(result)
+      if (url.endsWith('/requests/req-1/response')) return jsonResponse(result, resultStatus)
       if (!url.startsWith('https://api.fal.ai/v1/models/billing-events'))
         return jsonResponse({ request_id: 'req-1', status_url: STATUS_URL })
       billingLookups.push(url)
@@ -363,6 +364,24 @@ describe('billing a fal generation', () => {
       expect(onCost).toHaveBeenCalledWith(
         expect.objectContaining({ source: 'billing_events' }),
         HOSTED_KEY
+      )
+    }
+  )
+
+  it.each(generators)(
+    'reports why a completed %s generation failed even when billing it also fails',
+    async (_kind, generate) => {
+      stubCompletedFalQueue({}, { detail: 'unavailable' }, 503)
+      const onCost = vi.fn().mockRejectedValue(new Error('usage ledger unavailable'))
+      const generation = generate(onCost).catch((error: unknown) => String(error))
+
+      await vi.advanceTimersByTimeAsync(3_000)
+
+      expect(await generation).toContain('Fal.ai result unavailable (HTTP 503)')
+      expect(onCost).toHaveBeenCalledTimes(1)
+      expect(getMockLogger('FalMediaClient').error).toHaveBeenCalledWith(
+        'Fal.ai cost recording failed for a failed generation',
+        expect.objectContaining({ requestId: 'req-1', error: 'usage ledger unavailable' })
       )
     }
   )
