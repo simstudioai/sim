@@ -12,6 +12,7 @@ import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { parseAsString, useQueryState } from 'nuqs'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import {
   ActionRow,
   FieldStack,
@@ -152,11 +153,16 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
   return (
     <SectionStack>
       {configured.length > 0 && (
-        <SearchField
-          label='Search integrations'
-          placeholder='Search integrations…'
-          value={search}
-          onValueChange={(value) => void setSearch(value)}
+        <ControlBar
+          search={
+            <SearchField
+              variant='quiet'
+              label='Search integrations'
+              placeholder='Search integrations…'
+              value={search}
+              onValueChange={(value) => void setSearch(value)}
+            />
+          }
         />
       )}
       {visible.length === 0 ? (

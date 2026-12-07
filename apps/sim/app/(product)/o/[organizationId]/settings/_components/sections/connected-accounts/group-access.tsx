@@ -9,6 +9,7 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { parseAsString, useQueryState } from 'nuqs'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import {
   ActionRow,
   FieldStack,
@@ -68,11 +69,16 @@ export function GroupAccess({ data, actions }: GroupAccessProps) {
   return (
     <SectionStack>
       {data.grants.length > 0 && (
-        <SearchField
-          label='Search workspaces'
-          placeholder='Search workspaces…'
-          value={search}
-          onValueChange={(value) => void setSearch(value)}
+        <ControlBar
+          search={
+            <SearchField
+              variant='quiet'
+              label='Search workspaces'
+              placeholder='Search workspaces…'
+              value={search}
+              onValueChange={(value) => void setSearch(value)}
+            />
+          }
         />
       )}
       {visible.length === 0 ? (

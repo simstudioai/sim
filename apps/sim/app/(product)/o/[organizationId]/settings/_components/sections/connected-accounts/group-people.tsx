@@ -11,6 +11,7 @@ import { LoadMoreFooter } from '@sim/emcn/scroll-area/load-more-footer'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { FieldStack, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
@@ -50,11 +51,16 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
   return (
     <SectionStack>
       {(people.rows.length > 0 || searching) && (
-        <SearchField
-          label='Search people'
-          placeholder='Search people…'
-          value={search}
-          onValueChange={(value) => void setSearch(value)}
+        <ControlBar
+          search={
+            <SearchField
+              variant='quiet'
+              label='Search people'
+              placeholder='Search people…'
+              value={search}
+              onValueChange={(value) => void setSearch(value)}
+            />
+          }
         />
       )}
       {people.failure ? (
