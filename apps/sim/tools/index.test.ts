@@ -6255,6 +6255,37 @@ describe('HTTP tools report the real HTTP outcome', () => {
       expect(result).toMatchObject({ success: false, error: expectedError })
     }
   )
+
+  it.each([
+    [
+      'Additional Headers table rows from the Webhook block',
+      [
+        { id: 'row-1', cells: { Key: 'X-Tenant', Value: 'acme' } },
+        { id: 'row-2', cells: { Key: 'Authorization', Value: 'Bearer hook-token' } },
+      ],
+    ],
+    [
+      'a key-value object from an agent tool call',
+      { 'X-Tenant': 'acme', Authorization: 'Bearer hook-token' },
+    ],
+  ])('webhook_request sends %s as named headers', async (_shape, headers) => {
+    respondWith({ received: true })
+
+    const result = await executeTool(
+      'webhook_request',
+      { url: 'https://api.example.com/hooks', body: {}, headers },
+      { skipPostProcess: true }
+    )
+
+    expect(result.success, result.error).toBe(true)
+    const sentHeaders = mockSecureFetchWithPinnedIP.mock.calls.at(-1)?.[2]?.headers
+    expect(sentHeaders).toMatchObject({
+      'x-tenant': 'acme',
+      authorization: 'Bearer hook-token',
+      'content-type': 'application/json',
+    })
+    expect(sentHeaders).not.toHaveProperty('0')
+  })
 })
 
 describe('File Parameter Normalization', () => {
