@@ -719,8 +719,9 @@ export function FileUpload({
       folderPath: selectedFile.folderPath ?? undefined,
     }
 
+    // A pick has only ever been capped on a field with a total limit, which also caps each file.
     const alreadyAttached = multiple && filesArray.some((file) => file.path === uploadedFile.path)
-    if (!alreadyAttached) {
+    if (sizeBudget.maxTotalBytes !== undefined && !alreadyAttached) {
       const { rejection } = admitWithinSizeBudget(
         multiple ? filesArray : [],
         [uploadedFile],
