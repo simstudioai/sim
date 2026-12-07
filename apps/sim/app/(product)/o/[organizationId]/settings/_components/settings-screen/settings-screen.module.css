@@ -21,18 +21,11 @@
   display: none;
 }
 
-/* The settings column, as `SettingsBody` sits in it, so the location shares the title's text edge. */
-.column {
-  max-inline-size: var(--size-reading);
-  margin-inline: auto;
-}
-
 /* The title starts level with the sidebar's search, as a page's title does with Home
  * (`--padding-page-block`), counting the bar above it. */
 .content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
   padding-block: var(--padding-control) var(--padding-page-block);
 }
 
