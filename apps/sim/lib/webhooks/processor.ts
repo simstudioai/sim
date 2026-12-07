@@ -239,10 +239,9 @@ export async function handlePreLookupWebhookVerification(
     return null
   }
 
-  logger.info(
-    `Returning 200 for pending ${pendingVerification.provider} webhook verification on path: ${path}`,
-    { requestId }
-  )
+  logger.info(`Returning 200 for pending ${pendingVerification.provider} webhook verification`, {
+    requestId,
+  })
 
   return NextResponse.json({ status: 'ok', message: 'Webhook endpoint verified' })
 }
@@ -449,7 +448,7 @@ export async function findAllWebhooksForPath(
   }
 
   if (results.length > 1) {
-    logger.info(`Found ${results.length} webhooks for path: ${options.path}`, {
+    logger.info(`Found ${results.length} webhooks for one path`, {
       requestId: options.requestId,
     })
   }

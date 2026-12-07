@@ -173,7 +173,7 @@ async function handleWhatsAppVerification(
   challenge: string | null
 ): Promise<NextResponse | null> {
   if (mode && token && challenge) {
-    logger.info(`WhatsApp verification request received for path: ${path}`, { requestId })
+    logger.info('WhatsApp verification request received', { requestId })
 
     if (mode !== 'subscribe') {
       logger.warn(`Invalid WhatsApp verification mode: ${mode}`, { requestId })

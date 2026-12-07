@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { isValidUuid } from '@sim/utils/id'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
   webhookTriggerDeleteContract,
@@ -47,6 +48,17 @@ type WebhookTriggerContract =
   | typeof webhookTriggerDeleteContract
 
 /**
+ * The path is the only credential of a trigger without a signing secret. A generated (UUID) path
+ * keeps its first 8 characters so a log line can still be traced to its webhook row.
+ */
+function maskWebhookPath(pathname: string): string {
+  const pathStart = pathname.lastIndexOf('/') + 1
+  const webhookPath = pathname.slice(pathStart)
+  const traceablePrefix = isValidUuid(webhookPath) ? webhookPath.slice(0, 8) : ''
+  return `${pathname.slice(0, pathStart)}${traceablePrefix}[redacted]`
+}
+
+/**
  * Shared delivery entry point, running the steps that need no body — and therefore no load-shed
  * ticket — before admission, in the order the `GET` route has always run them:
  *
@@ -63,36 +75,39 @@ function defineDeliveryRoute(
   contract: WebhookTriggerContract,
   options: { probeBeforeLookup?: boolean } = {}
 ) {
-  return withRouteHandler(async (request: NextRequest, context: RouteContext) => {
-    const requestId = generateRequestId()
-    const parsed = await parseRequest(contract, request, context)
-    if (!parsed.success) return parsed.response
-    const { path } = parsed.data.params
+  return withRouteHandler(
+    async (request: NextRequest, context: RouteContext) => {
+      const requestId = generateRequestId()
+      const parsed = await parseRequest(contract, request, context)
+      if (!parsed.success) return parsed.response
+      const { path } = parsed.data.params
 
-    const challenge = await handleProviderChallenges({}, request, requestId, path)
-    if (challenge) return challenge
+      const challenge = await handleProviderChallenges({}, request, requestId, path)
+      if (challenge) return challenge
 
-    if (options.probeBeforeLookup) {
-      const verification = await handlePreLookupWebhookVerification(
-        request.method,
-        undefined,
-        requestId,
-        path
-      )
-      if (verification) return verification
-    }
+      if (options.probeBeforeLookup) {
+        const verification = await handlePreLookupWebhookVerification(
+          request.method,
+          undefined,
+          requestId,
+          path
+        )
+        if (verification) return verification
+      }
 
-    const ticket = tryAdmit()
-    if (!ticket) {
-      return admissionRejectedResponse()
-    }
+      const ticket = tryAdmit()
+      if (!ticket) {
+        return admissionRejectedResponse()
+      }
 
-    try {
-      return await handleWebhookDelivery(request, requestId, path)
-    } finally {
-      ticket.release()
-    }
-  })
+      try {
+        return await handleWebhookDelivery(request, requestId, path)
+      } finally {
+        ticket.release()
+      }
+    },
+    { maskLoggedPath: maskWebhookPath }
+  )
 }
 
 /**
@@ -179,7 +194,7 @@ async function handleWebhookDelivery(
   )
 
   if (allWebhooksForPath.length > 0 && pathWebhooks.length === 0) {
-    logger.warn(`Rejected HTTP delivery to non-path trigger: ${path}`, { requestId })
+    logger.warn('Rejected HTTP delivery to non-path trigger', { requestId })
     return notDeliverableResponse(request.method)
   }
 
@@ -189,7 +204,7 @@ async function handleWebhookDelivery(
 
   if (pathWebhooks.length > 0 && webhooksForPath.length === 0) {
     logger.warn(
-      `Rejected ${request.method} delivery to path ${path}: no trigger on this path accepts that method`,
+      `Rejected ${request.method} delivery: no trigger on this path accepts that method`,
       { requestId }
     )
     return methodNotAllowedResponse()
@@ -383,7 +398,7 @@ async function handleWebhookDelivery(
   }
 
   // For multiple webhooks, return success if at least one succeeded
-  logger.info(`Processed ${responses.length} webhooks for path: ${path}`, { requestId })
+  logger.info(`Processed ${responses.length} webhooks for one path`, { requestId })
   return NextResponse.json({
     success: true,
     webhooksProcessed: responses.length,

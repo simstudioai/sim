@@ -180,7 +180,7 @@ export const zoomHandler: WebhookProviderHandler = {
       return null
     }
 
-    logger.info(`Zoom URL validation request received for path: ${path}`, { requestId })
+    logger.info('Zoom URL validation request received', { requestId })
 
     const signature = request.headers.get('x-zm-signature')
     const timestamp = request.headers.get('x-zm-request-timestamp')
