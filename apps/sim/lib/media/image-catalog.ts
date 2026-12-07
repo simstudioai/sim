@@ -84,6 +84,8 @@ const soulModels = [
 
 /** The most reference images any listed model takes, as OpenAI image edits do. */
 export const MAX_REFERENCE_IMAGES = 16
+/** Combined size of a request's reference images: under 20 MB once base64 encoded, Gemini's inline limit. */
+export const MAX_REFERENCE_IMAGES_TOTAL_MB = 14
 /** Google documents 14 references for these models; the others work best with up to 3. */
 const GEMINI_FULL_REFERENCE_MODELS = [
   'gemini-nano-banana-2.1',

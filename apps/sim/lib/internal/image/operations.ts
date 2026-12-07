@@ -33,6 +33,7 @@ import {
   higgsfieldFailureMessage,
   higgsfieldStatusUrl,
 } from '@/lib/media/higgsfield'
+import { MAX_REFERENCE_IMAGES_TOTAL_MB } from '@/lib/media/image-catalog'
 import { recordServiceMeteringFailure } from '@/lib/mothership/billing/service-observer'
 import type { FalAICostMetadata } from '@/lib/tools/falai-pricing'
 import { uploadCopilotFile } from '@/lib/uploads/contexts/copilot'
@@ -49,8 +50,7 @@ import { sniffImageContentType } from '@/lib/uploads/utils/validation'
 const logger = createLogger('ImageOperations')
 const MAX_IMAGE_BYTES = MAX_REMOTE_IMAGE_BYTES
 const MAX_IMAGE_JSON_BYTES = Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 256 * 1024
-/** All reference images together stay under 20 MB once base64 encoded, Gemini's inline limit. */
-const MAX_REFERENCE_IMAGE_BYTES = 14 * 1024 * 1024
+const MAX_REFERENCE_IMAGE_BYTES = MAX_REFERENCE_IMAGES_TOTAL_MB * 1024 * 1024
 /** Formats every provider documents for input images. */
 const REFERENCE_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp'])
 
@@ -310,7 +310,10 @@ async function readReferenceImages(
 ): Promise<ReferenceImageData[] | Response> {
   const declaredBytes = files.reduce((total, file) => total + file.size, 0)
   if (declaredBytes > MAX_REFERENCE_IMAGE_BYTES) {
-    return Response.json({ error: 'Reference images must total 14 MB or less' }, { status: 413 })
+    return Response.json(
+      { error: `Reference images must total ${MAX_REFERENCE_IMAGES_TOTAL_MB} MB or less` },
+      { status: 413 }
+    )
   }
 
   const access = context.referenceAccess

@@ -10,6 +10,7 @@ import {
   imageModelDefaults,
   imageModels,
   imageOptionFields,
+  MAX_REFERENCE_IMAGES_TOTAL_MB,
 } from '@/lib/media/image-catalog'
 import { resolveActiveCanonicalValue } from '@/lib/workflows/subblocks/visibility'
 import { AuthMode, type BlockConfig, IntegrationType, type SubBlockConfig } from '@/blocks/types'
@@ -427,11 +428,11 @@ export const ImageGeneratorV2Block: BlockConfig = {
       title: 'Reference Images',
       type: 'file-upload',
       canonicalParamId: 'referenceImages',
-      placeholder: 'Upload reference images (up to 14 MB in total)',
+      placeholder: `Upload reference images (up to ${MAX_REFERENCE_IMAGES_TOTAL_MB} MB in total)`,
       mode: 'basic',
       multiple: true,
-      maxSize: 14,
-      maxTotalSize: 14,
+      maxSize: MAX_REFERENCE_IMAGES_TOTAL_MB,
+      maxTotalSize: MAX_REFERENCE_IMAGES_TOTAL_MB,
       acceptedTypes: '.jpg,.jpeg,.png,.webp',
       condition: acceptsReferenceImages,
       required: false,

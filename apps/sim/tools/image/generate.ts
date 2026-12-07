@@ -1,3 +1,4 @@
+import { MAX_REFERENCE_IMAGES_TOTAL_MB } from '@/lib/media/image-catalog'
 import { FALAI_HOSTED_KEY_MARKUP_MULTIPLIER } from '@/lib/tools/falai-pricing'
 import { hostedKeyEnabledWhen } from '@/tools/hosting'
 import type { ImageGenerationParams, ImageGenerationResponse } from '@/tools/image/types'
@@ -122,8 +123,7 @@ export const imageGenerateTool: ImageGenerationToolConfig = {
       type: 'file[]',
       required: false,
       visibility: 'user-or-llm',
-      description:
-        "Reference images (PNG, JPEG, or WebP, up to 14 MB together) for the model to edit or follow. OpenAI, Google Gemini, and most Fal.ai models accept them, each up to its own count; Fal.ai models use their image editing endpoint. Higgsfield models don't accept them.",
+      description: `Reference images (PNG, JPEG, or WebP, up to ${MAX_REFERENCE_IMAGES_TOTAL_MB} MB together) for the model to edit or follow. OpenAI, Google Gemini, and most Fal.ai models accept them, each up to its own count; Fal.ai models use their image editing endpoint. Higgsfield models don't accept them.`,
     },
   },
 

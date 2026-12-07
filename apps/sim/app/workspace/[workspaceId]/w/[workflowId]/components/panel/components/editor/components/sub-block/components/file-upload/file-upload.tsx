@@ -22,7 +22,6 @@ import { parseWorkspaceFileFolderDisplayPath } from '@/lib/workspace-files/folde
 import { isFileInFolderScope } from '@/lib/workspace-files/folder-path-selection'
 import { findSelectedWorkspaceFile } from '@/lib/workspace-files/selection'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { admitWithinSizeBudget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/file-upload/size-budget'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useActiveCanonicalSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-canonical-sub-block-value'
@@ -52,6 +51,63 @@ const logger = createLogger('FileUpload')
 const PICKER_PAGE_SIZE = 100
 
 const EMPTY_PICKER_FILES: WorkspaceFileRecord[] = []
+
+const BYTES_PER_MB = 1024 * 1024
+
+interface SizedFile {
+  name: string
+  size?: number
+}
+
+interface SizeBudget {
+  maxFileBytes: number
+  maxTotalBytes?: number
+}
+
+interface BudgetResult<T> {
+  admitted: T[]
+  /** Why the first rejected file was turned away, or null when every file fits. */
+  rejection: string | null
+}
+
+function formatMegabytes(bytes: number): string {
+  return `${Math.round(bytes / BYTES_PER_MB)}MB`
+}
+
+/**
+ * Admits candidate files, in order, while each fits the per-file cap and the running total
+ * (the files already on the field plus those admitted so far) stays within the total cap.
+ * A file over either cap is skipped; later, smaller files can still fit.
+ */
+function admitWithinSizeBudget<T extends SizedFile>(
+  existing: readonly SizedFile[],
+  candidates: readonly T[],
+  budget: SizeBudget
+): BudgetResult<T> {
+  const maxFileBytes =
+    budget.maxTotalBytes === undefined
+      ? budget.maxFileBytes
+      : Math.min(budget.maxFileBytes, budget.maxTotalBytes)
+  let totalBytes = existing.reduce((sum, file) => sum + (file.size ?? 0), 0)
+  const admitted: T[] = []
+  let rejection: string | null = null
+
+  for (const file of candidates) {
+    const size = file.size ?? 0
+    if (size > maxFileBytes) {
+      rejection ??= `${file.name} exceeds the maximum file size of ${formatMegabytes(maxFileBytes)}`
+      continue
+    }
+    if (budget.maxTotalBytes !== undefined && totalBytes + size > budget.maxTotalBytes) {
+      rejection ??= `${file.name} would bring these files past the ${formatMegabytes(budget.maxTotalBytes)} total limit`
+      continue
+    }
+    totalBytes += size
+    admitted.push(file)
+  }
+
+  return { admitted, rejection }
+}
 
 interface FileUploadProps {
   blockId: string
@@ -324,7 +380,7 @@ export function FileUpload({
   )
 
   const maxSizeInBytes = useMemo(() => {
-    const fallback = maxSize * 1024 * 1024
+    const fallback = maxSize * BYTES_PER_MB
     if (typeof modelValue !== 'string' || !modelValue) return fallback
     // sim-auto has no provider until routed, and may route images to an inline-only model.
     const provider = findConfiguredModelProvider(modelValue)
@@ -332,7 +388,7 @@ export function FileUpload({
   }, [modelValue, maxSize])
   const sizeBudget = {
     maxFileBytes: maxSizeInBytes,
-    maxTotalBytes: maxTotalSize === undefined ? undefined : maxTotalSize * 1024 * 1024,
+    maxTotalBytes: maxTotalSize === undefined ? undefined : maxTotalSize * BYTES_PER_MB,
   }
 
   const showRejection = (message: string) => {
