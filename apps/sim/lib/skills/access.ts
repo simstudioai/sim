@@ -108,11 +108,12 @@ export interface SkillEditor {
  * The editor roster for a skill: every workspace admin (derived, undemotable)
  * plus every explicit-row user still in the workspace roster. Rows for users
  * who left the workspace are ignored, exactly as edit enforcement ignores them.
+ * `includeInheritedAdmins: false` drops derived editors with no grant in the workspace.
  */
-export async function listSkillEditors(skillRow: {
-  id: string
-  workspaceId: string
-}): Promise<SkillEditor[]> {
+export async function listSkillEditors(
+  skillRow: { id: string; workspaceId: string },
+  { includeInheritedAdmins }: { includeInheritedAdmins: boolean }
+): Promise<SkillEditor[]> {
   const [explicitRows, workspaceMembers] = await Promise.all([
     db
       .select({ id: skillMember.id, userId: skillMember.userId })
@@ -127,7 +128,8 @@ export async function listSkillEditors(skillRow: {
   for (const wsMember of workspaceMembers) {
     const row = rowByUser.get(wsMember.userId)
     const isWorkspaceAdmin = wsMember.permissionType === 'admin'
-    if (!row && !isWorkspaceAdmin) continue
+    const isListedAdmin = isWorkspaceAdmin && (includeInheritedAdmins || wsMember.hasWorkspaceGrant)
+    if (!row && !isListedAdmin) continue
 
     editors.push({
       id: row?.id ?? `workspace-admin-${wsMember.userId}`,
