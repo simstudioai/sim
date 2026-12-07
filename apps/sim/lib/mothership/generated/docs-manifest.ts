@@ -292,6 +292,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/postgresql.mdx',
   'integrations/posthog.mdx',
   'integrations/powerbi.mdx',
+  'integrations/pricebell.mdx',
   'integrations/profound.mdx',
   'integrations/prospeo.mdx',
   'integrations/pulse.mdx',

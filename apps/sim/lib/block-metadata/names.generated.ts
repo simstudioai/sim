@@ -224,6 +224,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   postgresql_v2: 'PostgreSQL',
   posthog: 'PostHog',
   powerbi: 'Power BI',
+  pricebell: 'PriceBell',
   profound_v2: 'Profound',
   prospeo: 'Prospeo',
   pulse_v3: 'Pulse',

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02",
+  "updatedAt": "2026-12-07",
   "integrations": [
     {
       "type": "onepassword",
@@ -21952,6 +21952,58 @@
       "integrationType": "analytics",
       "tags": ["data-analytics", "microsoft-365", "automation"],
       "updatedAt": "2026-11-12"
+    },
+    {
+      "type": "pricebell",
+      "slug": "pricebell",
+      "name": "PriceBell",
+      "description": "Track Google Shopping prices in 33 countries with history and alerts",
+      "longDescription": "Search Google Shopping in 33 countries and read the price history of any product ID, then keep a watchlist of Google Shopping products checked on a schedule: track a product in a country with a target price, list and read tracked products with their lowest, highest and first price, change alerts and check intervals, check a price now or stop tracking.",
+      "bgColor": "#FFFFFF",
+      "iconName": "PriceBellIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/pricebell",
+      "operations": [
+        {
+          "name": "Search Products",
+          "description": "Search Google Shopping in one country and get matching products with their product ID, title, price, rating and review count."
+        },
+        {
+          "name": "Get Price History",
+          "description": "Get every price read for a Google Shopping product in one country over a period, oldest first, with its lowest, highest and average price. The product does not have to be tracked."
+        },
+        {
+          "name": "Track Product",
+          "description": "Add a Google Shopping product to the PriceBell watchlist in one country, checked on a schedule, with an optional target price for email alerts."
+        },
+        {
+          "name": "List Tracked Products",
+          "description": "List the products on the PriceBell watchlist with their latest, lowest and highest price, optionally narrowed to a watchlist filter."
+        },
+        {
+          "name": "Get Tracked Product",
+          "description": "Get a tracked Google Shopping product with its latest price, alert settings and price history."
+        },
+        {
+          "name": "Update Tracked Product",
+          "description": "Change a tracked product's target price, check interval, drop alerts, or pause and resume its checks."
+        },
+        {
+          "name": "Check Price Now",
+          "description": "Check a tracked product's price right away (1 credit, at most once per 5 minutes)."
+        },
+        {
+          "name": "Stop Tracking",
+          "description": "Remove a product from the PriceBell watchlist."
+        }
+      ],
+      "operationCount": 8,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "api-key",
+      "category": "tools",
+      "integrationType": "commerce",
+      "tags": ["monitoring", "web-scraping", "data-analytics"],
+      "updatedAt": "2026-12-07"
     },
     {
       "type": "profound_v2",

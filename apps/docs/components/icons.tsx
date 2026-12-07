@@ -10089,3 +10089,22 @@ export function PlaneIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
+
+/** PriceBell logo, as used by the PriceBell block. */
+export function PriceBellIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg' {...props}>
+      <title>PriceBell</title>
+      <rect width='64' height='64' rx='15' fill='#ffffff' />
+      <g transform='translate(32 33) scale(1.12) translate(-32 -32)'>
+        <circle cx='32' cy='12.5' r='2.6' fill='#1a73e8' />
+        <path
+          d='M32 15c-8 0-13.5 6-13.5 14v8.5l-3.6 5.3c-.7 1.1.1 2.7 1.4 2.7h31.4c1.3 0 2.1-1.6 1.4-2.7l-3.6-5.3V29C45.5 21 40 15 32 15Z'
+          fill='#1a73e8'
+        />
+        <path d='M26.5 49.5h11a5.5 5.5 0 0 1-11 0Z' fill='#1a73e8' />
+        <circle cx='44' cy='19' r='6.5' fill='#1e8e3e' stroke='#ffffff' strokeWidth='3' />
+      </g>
+    </svg>
+  )
+}
