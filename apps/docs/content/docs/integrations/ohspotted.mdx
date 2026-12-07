@@ -1,0 +1,318 @@
+---
+title: OhSpotted
+description: Company and hiring signals from LinkedIn company pages and job posts
+integration:
+  type: "ohspotted"
+  color: "#ff2e88"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+## Use the block [#usage-instructions]
+
+Follow public LinkedIn company pages and job posts and read what changed on them each day: hiring started or stopped, jobs opened, closed or changed, team size, follower jumps, new taglines, descriptions and posts. Use it for B2B prospecting and for account and competitor monitoring: follow or stop following a page, list the pages you follow, read the signals of one page or of the whole list, pause or mute a page and mark signals as seen.
+
+## Actions
+
+### OhSpotted Follow Page
+
+Follow a public LinkedIn company page or job post: OhSpotted reads it once a day and records what changed as company and hiring signals. Each daily read costs 3 credits for a company page and 1 for a job post.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `url` | string | Yes | LinkedIn address of a company page \(linkedin.com/company/...\) or job post \(linkedin.com/jobs/view/...\) |
+| `apiKey` | string | Yes | OhSpotted API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageId` | string | Id of this entry of the list |
+| `kind` | string | Kind of page: company or job |
+| `url` | string | The page's LinkedIn address |
+| `name` | string | Company or job name, from the latest read; null before it |
+| `headline` | string | The company's tagline, or the company of a job post |
+| `status` | string | active or paused |
+| `pauseReason` | string | Why a paused page is paused: user \(you\), credits \(no credits left\), plan \(beyond the plan\) or admin |
+| `muted` | boolean | Left out of the daily email |
+| `waitingFirstRead` | boolean | The first read isn't done yet |
+| `unavailable` | boolean | The page can't be read any more |
+| `unreadSignals` | number | Signals found since the account last looked |
+| `latestSignal` | object | The latest signal found on the page, if any |
+|   ↳ `signalId` | string | Id of the signal |
+|   ↳ `pageId` | string | Id of the followed page it was found on |
+|   ↳ `pageName` | string | That page's name; null before its first read |
+|   ↳ `pageUrl` | string | That page's LinkedIn address |
+|   ↳ `kind` | string | What changed, e.g. hiring_on, hiring_off, job_opened, job_closed, job_state_changed, headcount_changed, followers_jump, tagline_changed, description_changed or new_post |
+|   ↳ `importance` | number | 1: small news. 2: worth a look. 3: the kind of change you want to hear about quickly |
+|   ↳ `before` | string | The previous value, when there is one |
+|   ↳ `after` | string | The new value, or what is new \(a post's start\) |
+|   ↳ `link` | string | Where to see it on LinkedIn |
+|   ↳ `occurredAt` | string | When it happened if the page says it, else when it was noticed |
+|   ↳ `unread` | boolean | Found after the account last looked at the page |
+| `lastReadAt` | string | When the page was last read |
+| `addedAt` | string | When it was added to the list |
+
+</ReferenceDetails>
+
+### OhSpotted List Followed Pages
+
+List the LinkedIn company pages and job posts you follow, newest first, with their state and latest signal. Send a LinkedIn address to know whether that page is on the list.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `url` | string | No | Only the page that follows this LinkedIn address |
+| `kind` | string | No | Only this kind of page: company or job |
+| `page` | number | No | Page number \(defaults to 1\) |
+| `limit` | number | No | Pages per page of results \(defaults to 50, at most 100\) |
+| `apiKey` | string | Yes | OhSpotted API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pages` | array | Followed pages on this page of results |
+|   ↳ `pageId` | string | Id of this entry of the list |
+|   ↳ `kind` | string | Kind of page: company or job |
+|   ↳ `url` | string | The page's LinkedIn address |
+|   ↳ `name` | string | Company or job name, from the latest read; null before it |
+|   ↳ `headline` | string | The company's tagline, or the company of a job post |
+|   ↳ `status` | string | active or paused |
+|   ↳ `pauseReason` | string | Why a paused page is paused: user \(you\), credits \(no credits left\), plan \(beyond the plan\) or admin |
+|   ↳ `muted` | boolean | Left out of the daily email |
+|   ↳ `waitingFirstRead` | boolean | The first read isn't done yet |
+|   ↳ `unavailable` | boolean | The page can't be read any more |
+|   ↳ `unreadSignals` | number | Signals found since the account last looked |
+|   ↳ `latestSignal` | object | The latest signal found on the page, if any |
+|     ↳ `signalId` | string | Id of the signal |
+|     ↳ `pageId` | string | Id of the followed page it was found on |
+|     ↳ `pageName` | string | That page's name; null before its first read |
+|     ↳ `pageUrl` | string | That page's LinkedIn address |
+|     ↳ `kind` | string | What changed, e.g. hiring_on, hiring_off, job_opened, job_closed, job_state_changed, headcount_changed, followers_jump, tagline_changed, description_changed or new_post |
+|     ↳ `importance` | number | 1: small news. 2: worth a look. 3: the kind of change you want to hear about quickly |
+|     ↳ `before` | string | The previous value, when there is one |
+|     ↳ `after` | string | The new value, or what is new \(a post's start\) |
+|     ↳ `link` | string | Where to see it on LinkedIn |
+|     ↳ `occurredAt` | string | When it happened if the page says it, else when it was noticed |
+|     ↳ `unread` | boolean | Found after the account last looked at the page |
+|   ↳ `lastReadAt` | string | When the page was last read |
+|   ↳ `addedAt` | string | When it was added to the list |
+| `total` | number | Pages on the list \(of that kind\) |
+| `page` | number | Page of results returned |
+
+</ReferenceDetails>
+
+### OhSpotted Get Followed Page
+
+Get a followed company page or job post with its state and latest signal.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `pageId` | string | Yes | Id of the followed page, returned when it was added |
+| `apiKey` | string | Yes | OhSpotted API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageId` | string | Id of this entry of the list |
+| `kind` | string | Kind of page: company or job |
+| `url` | string | The page's LinkedIn address |
+| `name` | string | Company or job name, from the latest read; null before it |
+| `headline` | string | The company's tagline, or the company of a job post |
+| `status` | string | active or paused |
+| `pauseReason` | string | Why a paused page is paused: user \(you\), credits \(no credits left\), plan \(beyond the plan\) or admin |
+| `muted` | boolean | Left out of the daily email |
+| `waitingFirstRead` | boolean | The first read isn't done yet |
+| `unavailable` | boolean | The page can't be read any more |
+| `unreadSignals` | number | Signals found since the account last looked |
+| `latestSignal` | object | The latest signal found on the page, if any |
+|   ↳ `signalId` | string | Id of the signal |
+|   ↳ `pageId` | string | Id of the followed page it was found on |
+|   ↳ `pageName` | string | That page's name; null before its first read |
+|   ↳ `pageUrl` | string | That page's LinkedIn address |
+|   ↳ `kind` | string | What changed, e.g. hiring_on, hiring_off, job_opened, job_closed, job_state_changed, headcount_changed, followers_jump, tagline_changed, description_changed or new_post |
+|   ↳ `importance` | number | 1: small news. 2: worth a look. 3: the kind of change you want to hear about quickly |
+|   ↳ `before` | string | The previous value, when there is one |
+|   ↳ `after` | string | The new value, or what is new \(a post's start\) |
+|   ↳ `link` | string | Where to see it on LinkedIn |
+|   ↳ `occurredAt` | string | When it happened if the page says it, else when it was noticed |
+|   ↳ `unread` | boolean | Found after the account last looked at the page |
+| `lastReadAt` | string | When the page was last read |
+| `addedAt` | string | When it was added to the list |
+
+</ReferenceDetails>
+
+### OhSpotted Update Followed Page
+
+Pause or resume a followed page's daily read, mute it in the daily email, or mark its signals as seen.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `pageId` | string | Yes | Id of the followed page, returned when it was added |
+| `paused` | boolean | No | true stops the daily read \(and its cost\); false resumes it, which needs the credits of one read |
+| `muted` | boolean | No | true leaves the page out of the daily email; it is still read |
+| `seen` | boolean | No | true marks every signal found on the page so far as seen |
+| `apiKey` | string | Yes | OhSpotted API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageId` | string | Id of this entry of the list |
+| `kind` | string | Kind of page: company or job |
+| `url` | string | The page's LinkedIn address |
+| `name` | string | Company or job name, from the latest read; null before it |
+| `headline` | string | The company's tagline, or the company of a job post |
+| `status` | string | active or paused |
+| `pauseReason` | string | Why a paused page is paused: user \(you\), credits \(no credits left\), plan \(beyond the plan\) or admin |
+| `muted` | boolean | Left out of the daily email |
+| `waitingFirstRead` | boolean | The first read isn't done yet |
+| `unavailable` | boolean | The page can't be read any more |
+| `unreadSignals` | number | Signals found since the account last looked |
+| `latestSignal` | object | The latest signal found on the page, if any |
+|   ↳ `signalId` | string | Id of the signal |
+|   ↳ `pageId` | string | Id of the followed page it was found on |
+|   ↳ `pageName` | string | That page's name; null before its first read |
+|   ↳ `pageUrl` | string | That page's LinkedIn address |
+|   ↳ `kind` | string | What changed, e.g. hiring_on, hiring_off, job_opened, job_closed, job_state_changed, headcount_changed, followers_jump, tagline_changed, description_changed or new_post |
+|   ↳ `importance` | number | 1: small news. 2: worth a look. 3: the kind of change you want to hear about quickly |
+|   ↳ `before` | string | The previous value, when there is one |
+|   ↳ `after` | string | The new value, or what is new \(a post's start\) |
+|   ↳ `link` | string | Where to see it on LinkedIn |
+|   ↳ `occurredAt` | string | When it happened if the page says it, else when it was noticed |
+|   ↳ `unread` | boolean | Found after the account last looked at the page |
+| `lastReadAt` | string | When the page was last read |
+| `addedAt` | string | When it was added to the list |
+
+</ReferenceDetails>
+
+### OhSpotted Stop Following
+
+Take a page off your OhSpotted list. Its signals are no longer shown.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `pageId` | string | Yes | Id of the followed page, returned when it was added |
+| `apiKey` | string | Yes | OhSpotted API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the page was removed |
+| `pageId` | string | Id of the removed page |
+
+</ReferenceDetails>
+
+### OhSpotted Get Page Signals
+
+Read what changed on one followed company page or job post since it was added, newest first: each signal is a change between two daily reads.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `pageId` | string | Yes | Id of the followed page, returned when it was added |
+| `limit` | number | No | Signals returned, newest first \(defaults to 50, at most 100\) |
+| `unread` | boolean | No | true for the signals not seen yet only \(defaults to false\) |
+| `apiKey` | string | Yes | OhSpotted API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `signals` | array | Signals found on the page, newest first |
+|   ↳ `signalId` | string | Id of the signal |
+|   ↳ `pageId` | string | Id of the followed page it was found on |
+|   ↳ `pageName` | string | That page's name; null before its first read |
+|   ↳ `pageUrl` | string | That page's LinkedIn address |
+|   ↳ `kind` | string | What changed, e.g. hiring_on, hiring_off, job_opened, job_closed, job_state_changed, headcount_changed, followers_jump, tagline_changed, description_changed or new_post |
+|   ↳ `importance` | number | 1: small news. 2: worth a look. 3: the kind of change you want to hear about quickly |
+|   ↳ `before` | string | The previous value, when there is one |
+|   ↳ `after` | string | The new value, or what is new \(a post's start\) |
+|   ↳ `link` | string | Where to see it on LinkedIn |
+|   ↳ `occurredAt` | string | When it happened if the page says it, else when it was noticed |
+|   ↳ `unread` | boolean | Found after the account last looked at the page |
+| `unreadTotal` | number | Unread signals on the page, whatever limit and unread leave out |
+
+</ReferenceDetails>
+
+### OhSpotted List Signals
+
+Read what changed on every company page and job post you follow, newest first: the company and hiring signals of your whole list.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Signals returned, newest first \(defaults to 50, at most 100\) |
+| `unread` | boolean | No | true for the signals not seen yet only \(defaults to false\) |
+| `apiKey` | string | Yes | OhSpotted API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `signals` | array | Signals found on the followed pages, newest first |
+|   ↳ `signalId` | string | Id of the signal |
+|   ↳ `pageId` | string | Id of the followed page it was found on |
+|   ↳ `pageName` | string | That page's name; null before its first read |
+|   ↳ `pageUrl` | string | That page's LinkedIn address |
+|   ↳ `kind` | string | What changed, e.g. hiring_on, hiring_off, job_opened, job_closed, job_state_changed, headcount_changed, followers_jump, tagline_changed, description_changed or new_post |
+|   ↳ `importance` | number | 1: small news. 2: worth a look. 3: the kind of change you want to hear about quickly |
+|   ↳ `before` | string | The previous value, when there is one |
+|   ↳ `after` | string | The new value, or what is new \(a post's start\) |
+|   ↳ `link` | string | Where to see it on LinkedIn |
+|   ↳ `occurredAt` | string | When it happened if the page says it, else when it was noticed |
+|   ↳ `unread` | boolean | Found after the account last looked at the page |
+| `unreadTotal` | number | Unread signals on the whole list, whatever limit and unread leave out |
+
+</ReferenceDetails>
+
+### OhSpotted Mark Signals Seen
+
+Mark every signal found so far as seen, on every page of your list.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `apiKey` | string | Yes | OhSpotted API key |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `seen` | boolean | Whether every signal is now seen |
+| `unreadTotal` | number | Unread signals left on the list |
+
+</ReferenceDetails>
+
+
