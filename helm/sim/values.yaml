@@ -1272,8 +1272,10 @@ sandbox:
     # generation) are private and have no default. Set each tag from the Mothership
     # release notes (sandbox-shell-main-<commit>, sandbox-doc-main-<commit>) to
     # enable them, along with imagePullSecret: they are tags of the private
-    # simstudioai/copilot repository, so the same registry token pulls them. global.imageRegistry applies to these as
-    # it does to the app images, to the defaults as well (mirror them under the
+    # simstudioai/copilot repository, so the same registry token pulls them. They set
+    # their own registry, so a mirror needs global.useRegistryForAllImages=true or
+    # their registry key; global.imageRegistry alone does not move them. global.imageRegistry applies to the others
+    # as it does to the app images, to the defaults as well (mirror them under the
     # same paths, e.g. <registry>/simstudioai/sandbox-agent:<tag>). An image's own
     # registry and repository apply once it sets a tag or digest.
     images:

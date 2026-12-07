@@ -14,7 +14,9 @@ metadata:
   labels:
     {{- include "sim.copilot.labels" . | nindent 4 }}
 data:
+  {{- if .Values.app.enabled }}
   SIM_ENDPOINT: {{ printf "http://%s-app:%v" (include "sim.fullname" .) .Values.app.service.port | quote }}
+  {{- end }}
   {{- if include "sim.chartManagesRedis" . }}
   REDIS_URL: {{ printf "redis://%s-redis:6379" (include "sim.fullname" .) | quote }}
   {{- end }}

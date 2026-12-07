@@ -38,7 +38,8 @@
 # Generate COPILOT_INBOUND_API_KEY with `openssl rand -hex 32`; it must differ from
 # INTERNAL_API_SECRET. INTERNAL_API_SECRET, SIM_ENDPOINT and REDIS_URL default to the app's
 # secret, its in-cluster Service and the bundled Redis; set copilot.server.env.REDIS_URL
-# when Redis runs outside the chart. Provider keys
+# when Redis runs outside the chart. With External Secrets, map INTERNAL_API_SECRET and the
+# other required keys in externalSecrets.remoteRefs.copilot. Provider keys
 # depend on the models you route: the defaults use OpenAI and Anthropic, and Claude on
 # Bedrock (COPILOT_ANTHROPIC_PROVIDER=bedrock in envDefaults) signs with the pod's AWS
 # identity instead of a key. The copilot pod also needs outbound HTTPS to
