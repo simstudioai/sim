@@ -168,7 +168,10 @@ async function reconcileManualEnterpriseSubscription(
   }
 
   const { seats, invoiceAmountUsd } = enterpriseMetadata
-  const selfServe = isSelfServeEnterpriseMetadata(metadata)
+  // A sponsorship bills nothing past its allowance, so self-serve terms never apply to it: its
+  // seats stay a cap and no saved self-serve headroom can lift its limit.
+  const sponsored = metadata.sponsored === 'true'
+  const selfServe = !sponsored && isSelfServeEnterpriseMetadata(metadata)
   // Get the first subscription item which contains the period information
   const referenceItem = stripeSubscription.items?.data?.[0]
   if (
@@ -431,11 +434,11 @@ async function reconcileManualEnterpriseSubscription(
       metadata,
       invoiceAmountUsd,
       // A sponsored pilot's prepaid credit is frozen: nothing settles usage against it.
-      prepaidBalanceDollars: metadata.sponsored === 'true' ? 0 : organizationRow.creditBalance,
+      prepaidBalanceDollars: sponsored ? 0 : organizationRow.creditBalance,
     })
     const selfServeUsageLimit = resolveSelfServeUsageLimit({
       selfServe,
-      requestsSelfServe: metadata.selfServe === 'true',
+      requestsSelfServe: !sponsored && metadata.selfServe === 'true',
       chosen: organizationRow.selfServeUsageLimit,
       contractLimit: creditLimits.effectiveUsageLimitDollars,
     })

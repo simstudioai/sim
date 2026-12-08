@@ -172,8 +172,14 @@ function queueSuccessfulExistingSubscriptionReconciliation(options: {
   operation?: ReturnType<typeof operationPayload>
   existingMetadata?: Record<string, unknown>
   creditBalance?: string
+  selfServeUsageLimit?: string
 }) {
-  queueTableRows(schemaMock.organization, [{ creditBalance: options.creditBalance ?? '0' }])
+  queueTableRows(schemaMock.organization, [
+    {
+      creditBalance: options.creditBalance ?? '0',
+      selfServeUsageLimit: options.selfServeUsageLimit ?? null,
+    },
+  ])
   if (options.operation) {
     queueTableRows(schemaMock.outboxEvent, [
       { eventType: ENTERPRISE_PROVISION_EVENT_TYPE, payload: options.operation },
@@ -367,6 +373,23 @@ describe('Enterprise webhook issuance correlation', () => {
     // 24,000 configured credits at 200 credits per dollar, with the $500 balance left out.
     expect(dbChainMockFns.set).toHaveBeenCalledWith(
       expect.objectContaining({ orgUsageLimit: '120' })
+    )
+  })
+
+  it('keeps a sponsored pilot at its allowance whatever self-serve headroom the org saved', async () => {
+    const subscription = stripeSubscription({})
+    subscription.metadata.sponsored = 'true'
+    subscription.metadata.selfServe = 'true'
+    subscription.metadata.seatPriceCents = '2500'
+    mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
+    queueSuccessfulExistingSubscriptionReconciliation({ selfServeUsageLimit: '5000' })
+
+    await expect(
+      handleManualEnterpriseSubscription(eventFor(subscription))
+    ).resolves.toBeUndefined()
+
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({ orgUsageLimit: '120', selfServeUsageLimit: null })
     )
   })
 
