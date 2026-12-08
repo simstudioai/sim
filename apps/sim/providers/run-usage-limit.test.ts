@@ -507,6 +507,29 @@ describe('run usage limit', () => {
     expect(mockCheckExecutionUsageLimits).not.toHaveBeenCalled()
   })
 
+  it('stops a sponsored payer at its allowance, whose overage is never billed', async () => {
+    const run = startRun()
+    run.metadata.billingAttribution = {
+      ...attribution,
+      payerSubscription: {
+        id: 'sub',
+        referenceId: 'org',
+        plan: 'team_6000',
+        status: 'active',
+        seats: 3,
+        periodStart: null,
+        periodEnd: null,
+        hardCapped: true,
+      },
+    }
+    const request = startRequest(run)
+    await modelStep(request, 1, 1)
+
+    await expect(
+      prepareConversationGeneration(request, 'anthropic', { messages: [] })
+    ).rejects.toThrow('usage limit')
+  })
+
   it('reads no usage once the run is cancelled', async () => {
     const controller = new AbortController()
     const run = { ...startRun(), abortSignal: controller.signal }
