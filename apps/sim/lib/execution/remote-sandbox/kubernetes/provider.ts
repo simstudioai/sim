@@ -36,11 +36,11 @@ import {
 import {
   agentBaseUrl,
   buildSandboxPod,
-  isNetworkGated,
   isSimManagedPod,
   MANAGED_SELECTOR,
   podExpiresAtMs,
   podHardDeadlineMs,
+  podNetworkGate,
   podTokenDigest,
   SANDBOX_POD_MAX_LIFETIME_MS,
   SESSION_LABEL,
@@ -214,7 +214,7 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
           createStartedAt
         )
         let gateMs: number | undefined
-        if (isNetworkGated(ready.pod)) {
+        if (settings.networkGate !== 'off') {
           const gateStartedAt = performance.now()
           await openNetworkGate(
             ready.pod,
@@ -283,7 +283,7 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
       try {
         await waitForAgent(client, lookupDeadline)
         if (
-          isNetworkGated(pod) &&
+          podNetworkGate(pod) !== 'off' &&
           !(await client.networkGate({}, lookupDeadline, SESSION_AGENT_TIMEOUT_MS))
         ) {
           await openNetworkGate(pod, client, settings.networkGate, new AbortController().signal)

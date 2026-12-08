@@ -299,7 +299,7 @@ Ingress to sandbox pods is denied except from the Sim app pods to the agent port
 
 DNS is TCP and UDP port 53, to `egress.dns` when it names resolvers. When it is empty, the default depends on the profile:
 
-- **`internet`** allows port 53 to any address. A cluster's resolver is often a node-local address or the DNS Service IP in a private range, which no pod selector matches (EKS Auto Mode and NodeLocal DNSCache both work this way), so this is the setting that works everywhere. It adds only port 53 on private and cluster addresses.
+- **`internet`** allows port 53 to any address. A cluster's resolver is often a node-local address or the DNS Service IP in a private range, which no pod selector matches (EKS Auto Mode and NodeLocal DNSCache both work this way), so this is the setting that works everywhere. It adds only port 53 on private and cluster addresses. The self-managed VPC CNI is the exception: before network policy agent 1.6 it denies port 53 to private addresses here, so set `egress.dns` to an `ipBlock` for your cluster DNS address.
 - **`restricted`** allows port 53 only to the `kube-system` pods labeled `k8s-app: kube-dns` and to the well-known node-local caches: `169.254.20.10` (GKE NodeLocal DNSCache, on by default on Autopilot) and `169.254.10.10` and `169.254.10.11` (AKS LocalDNS). Port 53 never reaches an outside server. Where the resolver is somewhere else, DNS fails until you set `egress.dns` to an `ipBlock` for the nameserver in a sandbox pod's `/etc/resolv.conf`, such as the `.10` address of the Service CIDR on EKS Auto Mode; a non-empty `egress.dns` replaces these defaults.
 
 ```yaml
@@ -334,7 +334,7 @@ What the policies cannot do:
 
 ### Network gate
 
-Some CNIs allow all of a new pod's traffic until its policy is programmed, a few seconds after it starts. Sim therefore runs nothing in a new sandbox until it sees the policy working: the app and the sandbox each try to reach the other on TCP 49984, which the sandbox policy blocks, while port 49983 must keep answering. This adds about a second to a start. A sandbox still reachable after 30 seconds is deleted, and the error says what to fix.
+Some CNIs allow all of a new pod's traffic until its policy is programmed, a few seconds after it starts. Sim therefore runs nothing in a new sandbox until it sees the policy working: the app and the sandbox each try to reach the other on TCP 49984, which the sandbox policy blocks, while port 49983 must keep answering. This adds about a second to a start, plus any time the CNI takes to apply the policy. A sandbox still reachable after 30 seconds is deleted, and the error says what to fix.
 
 | `sandbox.kubernetes.networkGate` | Checks |
 |---|---|

@@ -628,28 +628,13 @@ tests:
       value: NetworkPolicy
     asserts:
       - equal:
-          path: spec.egress[0].ports
+          path: spec.egress[0]
           value:
-            - protocol: UDP
-              port: 53
-            - protocol: TCP
-              port: 53
-      - contains:
-          path: spec.egress[0].to
-          content:
-            ipBlock:
-              cidr: 0.0.0.0/0
-      # The VPC CNI drops DNS to an excepted range unless the DNS rule names that exact CIDR.
-      - contains:
-          path: spec.egress[0].to
-          content:
-            ipBlock:
-              cidr: 10.0.0.0/8
-      - contains:
-          path: spec.egress[0].to
-          content:
-            ipBlock:
-              cidr: 172.16.0.0/12
+            ports:
+              - protocol: UDP
+                port: 53
+              - protocol: TCP
+                port: 53
 
   - it: sends DNS only to the configured resolvers when egress.dns names them
     template: sandbox-kubernetes.yaml

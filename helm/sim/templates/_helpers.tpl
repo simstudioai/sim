@@ -1140,11 +1140,11 @@ app's own policy names it: the sandbox policy must keep refusing it both ways.
 
 {{/*
 Kubernetes sandbox provider: the network gate mode. YAML reads an unquoted `off` as
-false, so both spell it.
+false, so both spell it; null, as `--reuse-values` from an older chart leaves it, is the default.
 */}}
 {{- define "sim.sandbox.networkGate" -}}
-{{- $mode := toString .Values.sandbox.kubernetes.networkGate -}}
-{{- if eq $mode "false" }}off{{ else }}{{ $mode }}{{ end -}}
+{{- $mode := .Values.sandbox.kubernetes.networkGate -}}
+{{- if kindIs "invalid" $mode }}enforce{{ else if eq (toString $mode) "false" }}off{{ else }}{{ $mode }}{{ end -}}
 {{- end }}
 
 {{/*

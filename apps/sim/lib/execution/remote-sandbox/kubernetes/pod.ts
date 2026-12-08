@@ -28,6 +28,9 @@ export const EXPIRES_AT_ANNOTATION = 'sim.ai/expires-at'
  * lease. Session lookups skip it; its deadline and the reaper treat it like any other pod.
  */
 export const RETIRED_ANNOTATION = 'sim.ai/retired'
+
+/** The network gate mode a pod was created under; absent on one whose agent started open. */
+const NETWORK_GATE_ANNOTATION = 'sim.ai/network-gate'
 /**
  * Keeps Karpenter (and EKS Auto Mode) from consolidating a node out from under a running sandbox,
  * which would end the user's code mid-run. The pod's own deadline still bounds how long it holds a node.
@@ -151,6 +154,9 @@ export function buildSandboxPod(input: SandboxPodInput): V1Pod {
       },
       annotations: {
         [EXPIRES_AT_ANNOTATION]: String(input.expiresAtMs),
+        ...(settings.networkGate === 'off'
+          ? {}
+          : { [NETWORK_GATE_ANNOTATION]: settings.networkGate }),
         [DO_NOT_DISRUPT_ANNOTATION]: 'true',
       },
     },
@@ -252,13 +258,9 @@ export function agentEndpoints(pod: V1Pod): AgentEndpoint[] {
   )
 }
 
-/** True for a pod whose agent started latched behind the network gate. */
-export function isNetworkGated(pod: V1Pod): boolean {
-  return Boolean(
-    pod.spec?.containers
-      .find(({ name }) => name === SANDBOX_CONTAINER_NAME)
-      ?.env?.some(({ name }) => name === SANDBOX_NETWORK_GATE_PORT_ENV)
-  )
+/** The network gate mode the pod was created under: `off` when its agent started open. */
+export function podNetworkGate(pod: V1Pod): string {
+  return pod.metadata?.annotations?.[NETWORK_GATE_ANNOTATION] ?? 'off'
 }
 
 /** The pod's `sim.ai/expires-at`, or null when it is missing or malformed. */

@@ -342,7 +342,10 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 * **Kubernetes sandboxes refuse to run where NetworkPolicy is not enforced.** Each new sandbox is held until the app sees its policy working, which adds about a second to a start. If your CNI does not enforce NetworkPolicy, turn enforcement on before upgrading. If sandboxes are refused because your egress rules allow the pod network, add the pod CIDRs to `sandbox.kubernetes.egress.clusterCidrs`, or set `sandbox.kubernetes.networkGate: ingress` if that is intended. `networkGate: off` skips the check.
 * **A NetworkPolicy of your own on the app pods must allow TCP 49984 to and from the sandbox namespace.** The chart's does. Otherwise your policy blocks the check's probes, and an unenforced sandbox policy passes.
-* **Upgrade the app image with the chart.** A `sandbox.kubernetes.images.agent` pin must move to the new release's agent image.
+* **Upgrade the app image with the chart.** A `sandbox.kubernetes.images.agent` pin must move to the new release's agent image, and a mirror needs that image first.
+* **Set `clusterCidrs` first if your pod addresses are public or global IPv6** (dual-stack clusters, for example). Sandboxes can reach those addresses today, so every sandbox is refused until `sandbox.kubernetes.egress.clusterCidrs` lists them.
+* **Set `SANDBOX_K8S_NETWORK_GATE` first if Sim uses a kubeconfig.** Without it, Sim stops creating, stopping, and cleaning up sandboxes.
+* **Session sandboxes started before the upgrade are not reused**, so files left only in a chat's workbench are lost. Upgrade while workbenches are idle.
 
 ## Upgrading to 1.23.1
 

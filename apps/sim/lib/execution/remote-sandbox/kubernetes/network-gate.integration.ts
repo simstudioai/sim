@@ -283,3 +283,16 @@ describe('finding a session pod another replica is still gating', () => {
     expect(await tryToRun()).toBe(200)
   })
 })
+
+describe('finding a session pod created under another gate mode', () => {
+  it('does not reuse a pod whose agent started open', async () => {
+    setEnv({ SANDBOX_K8S_NETWORK_GATE: 'off' })
+    const session = { lifetimeMs: 60_000, sessionKey: 'chat-1' }
+    await createKubernetesSandboxProvider().create('code', session)
+    expect(
+      await createKubernetesSandboxProvider().findSessionSandbox?.('chat-1', {})
+    ).not.toBeNull()
+    setEnv({ SANDBOX_K8S_NETWORK_GATE: 'enforce' })
+    expect(await createKubernetesSandboxProvider().findSessionSandbox?.('chat-1', {})).toBeNull()
+  })
+})

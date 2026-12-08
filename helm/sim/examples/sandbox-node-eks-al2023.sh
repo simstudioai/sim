@@ -10,12 +10,15 @@
 # traffic in the node's own firewall, from the first packet. It registers gVisor only
 # after the firewall is loaded, so sandboxes cannot start on a node without it.
 #
-# The rules apply to EVERY pod on the node that does not use the host network: such a pod
+# The rules apply to EVERY pod on the node that does not use the host network. Such a pod
 # reaches only Services on port 53 (cluster DNS) and public IPv4 addresses, and accepts
-# only TCP 49983 from the VPC. NodeLocal DNSCache is not supported on these nodes. Taint the node group so that only sandboxes and host-network DaemonSets run there.
+# only TCP 49983 and 49984 from the VPC. Taint the node group so that only sandboxes and
+# host-network DaemonSets run there. NodeLocal DNSCache is not supported on these nodes.
 # Keep firewalld and nftables.service disabled: both flush rules they do not own.
 #
-# The launch template must also require IMDSv2 with a hop limit of 1.
+# The launch template must also require IMDSv2 with a hop limit of 1. Managed node groups
+# need this script wrapped as MIME multi-part user data; see the AWS GovCloud section of
+# https://docs.sim.ai/platform/self-hosting/reference-architectures
 set -euo pipefail
 
 GVISOR_RELEASE=20261123.2
@@ -33,8 +36,17 @@ mac=$(imds mac)
 vpc_cidrs=$(imds "network/interfaces/macs/$mac/vpc-ipv4-cidr-blocks" | paste -sd, -)
 [ -n "$vpc_cidrs" ]
 
+nic=$(ip -4 route show default | awk '{ print $5; exit }')
+case "$nic" in
+  ens* | enp* | eth*) ;;
+  *) echo "Unexpected network card name '$nic': add it to the firewall's nics." >&2; exit 1 ;;
+esac
+
 install -d -m 0755 /etc/sim-sandbox
 cat > /etc/sim-sandbox/firewall.nft <<EOF
+# Every other interface is a pod, so a renamed pod interface is still filtered.
+define nics = { "ens*", "enp*", "eth*" }
+
 table inet sim_sandbox
 delete table inet sim_sandbox
 table inet sim_sandbox {
@@ -52,7 +64,7 @@ table inet sim_sandbox {
     ct direction reply ct state established,related accept
     # Cluster DNS: kube-proxy has already rewritten the Service address to a CoreDNS pod.
     ct status dnat meta l4proto { tcp, udp } ct original proto-dst 53 accept
-    oifname != { "ens*", "eth*" } drop
+    oifname != \$nics drop
     meta nfproto ipv6 drop
     ip daddr @blocked drop
     accept
@@ -60,19 +72,22 @@ table inet sim_sandbox {
   chain to_pod {
     ct direction reply ct state established,related accept
     ct state related meta l4proto icmp accept
-    ip saddr @vpc tcp dport 49983 accept
+    # The sandbox agent, and the port Sim probes to check that NetworkPolicy blocks it.
+    ip saddr @vpc tcp dport { 49983, 49984 } accept
     drop
   }
   chain forward {
     type filter hook forward priority -10; policy accept;
-    # Anything but a network card is a pod, so a renamed pod interface is still filtered.
-    iifname != { "ens*", "eth*" } goto from_pod
-    oifname != { "ens*", "eth*" } goto to_pod
+    iifname != \$nics goto from_pod
+    oifname != \$nics goto to_pod
   }
   # The node itself: kubelet, NodePorts, the EKS Pod Identity agent.
   chain input {
     type filter hook input priority -10; policy accept;
-    iifname != { "ens*", "eth*", "lo" } ct direction original drop
+    iifname "lo" accept
+    iifname \$nics accept
+    ct direction reply ct state established,related accept
+    drop
   }
 }
 EOF

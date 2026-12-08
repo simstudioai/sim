@@ -70,7 +70,7 @@ class GateNotReady extends Error {
  */
 function sharedEndpoints(pod: V1Pod): AgentEndpoint[] {
   const [primary, ...others] = agentEndpoints(pod)
-  if (!primary) return []
+  if (!primary) throw new Error('Network gate needs the pod address')
   const own = Object.values(networkInterfaces())
     .flatMap((addresses) => addresses ?? [])
     .filter(({ internal, address }) => !internal && !/^(fe80:|169\.254\.)/i.test(address))
@@ -208,11 +208,9 @@ export async function openNetworkGate(
 ): Promise<void> {
   const name = pod.metadata?.name ?? 'sandbox pod'
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(GATE_TIMEOUT_MS)])
-  const batch: Batch = {
-    client,
-    endpoints: sharedEndpoints(pod),
-    tokenDigest: podTokenDigest(pod) ?? '',
-  }
+  const tokenDigest = podTokenDigest(pod)
+  if (!tokenDigest) throw new Error('Network gate needs the pod token digest')
+  const batch: Batch = { client, endpoints: sharedEndpoints(pod), tokenDigest }
   let failure: GateNotReady | undefined
   try {
     while (!deadline.aborted) {
