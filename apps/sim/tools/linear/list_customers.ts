@@ -1,6 +1,6 @@
 import type { LinearListCustomersParams, LinearListCustomersResponse } from '@/tools/linear/types'
 import { CUSTOMER_OUTPUT_PROPERTIES, PAGE_INFO_OUTPUT } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { containsText, linearAuthorizationHeader, linearFilter } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListCustomersTool: ToolConfig<
@@ -37,6 +37,12 @@ export const linearListCustomersTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Include archived customers (default: false)',
     },
+    nameFilter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only customers whose name contains this text (case-insensitive)',
+    },
   },
 
   request: {
@@ -53,8 +59,8 @@ export const linearListCustomersTool: ToolConfig<
     },
     body: (params) => ({
       query: `
-        query ListCustomers($first: Int, $after: String, $includeArchived: Boolean) {
-          customers(first: $first, after: $after, includeArchived: $includeArchived) {
+        query ListCustomers($filter: CustomerFilter, $first: Int, $after: String, $includeArchived: Boolean) {
+          customers(filter: $filter, first: $first, after: $after, includeArchived: $includeArchived) {
             nodes {
               id
               name
@@ -77,6 +83,7 @@ export const linearListCustomersTool: ToolConfig<
         }
       `,
       variables: {
+        filter: linearFilter({ name: containsText(params.nameFilter) }),
         first: params.first ? Number(params.first) : 50,
         after: params.after?.trim() || undefined,
         includeArchived: params.includeArchived || false,

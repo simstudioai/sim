@@ -10,9 +10,11 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Linear](https://linear.app) to manage issues, labels, comments, projects, cycles, attachments, issue relations, and customers. The actions also list users, teams, workflow states, notifications, and favorites.
+Use [Linear](https://linear.app) to manage issues, labels, comments, projects, initiatives, documents, releases, cycles, attachments, issue relations, and customers. The actions also list users, teams, workflow states, custom views, templates, notifications, and favorites.
 
 Connect an account or [personal API key](/integrations/linear-service-account) with access to the target teams. Use returned IDs to connect issue and project operations, and consult the action reference for archive, unarchive, merge, and delete behavior.
+
+Initiative and custom view actions need a connected user account or personal API key. Linear does not give a client-credentials app access to them with the read and write scopes.
 {/* MANUAL-CONTENT-END */}
 
 Connection guides: [API keys](/integrations/linear-service-account).
@@ -33,7 +35,7 @@ Sim requests these scopes when someone connects a Linear account. For a self-hos
 
 ## Use the block [#usage-instructions]
 
-Manage issues, comments, projects, labels, workflow states, cycles, attachments, and more. Trigger workflows based on Linear webhook events.
+Manage issues, comments, projects, initiatives, documents, releases, labels, workflow states, cycles, attachments, and more. Trigger workflows based on Linear webhook events.
 
 ## Actions
 
@@ -56,9 +58,15 @@ Fetch and filter issues from Linear
 | `createdAfter` | string | No | Filter issues created after this date \(ISO 8601 format\) |
 | `updatedAfter` | string | No | Filter issues updated after this date \(ISO 8601 format\) |
 | `includeArchived` | boolean | No | Include archived issues \(default: false\) |
-| `first` | number | No | Number of issues to return \(default: 50, max: 250\) |
+| `first` | number | No | Number of issues to return \(default: 50, max: 250\). Above 120, each issue lists fewer than 50 labels \(18 at 250\) |
 | `after` | string | No | Pagination cursor for next page |
 | `orderBy` | string | No | Sort order: "createdAt" or "updatedAt" \(default: "updatedAt"\) |
+| `stateType` | string | No | Workflow state type to filter by \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
+| `cycleId` | string | No | Cycle ID to filter by |
+| `parentId` | string | No | Parent issue ID, to list its sub-issues |
+| `creatorId` | string | No | User ID to filter by creator |
+| `completedAfter` | string | No | Filter issues completed on or after this date \(ISO 8601 format\) |
+| `dueBefore` | string | No | Filter issues due on or before this date \(YYYY-MM-DD\) |
 
 #### Output
 
@@ -68,6 +76,14 @@ Fetch and filter issues from Linear
 | `endCursor` | string | Cursor for the next page |
 | `issues` | array | Array of filtered issues from Linear |
 |   ↳ `id` | string | Issue ID |
+|   ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|   ↳ `priorityLabel` | string | Priority name |
+|   ↳ `branchName` | string | Suggested git branch name |
+|   ↳ `startedAt` | string | When work started \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the issue |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
 |   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
@@ -76,12 +92,14 @@ Fetch and filter issues from Linear
 |   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
 |   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `canceledAt` | string | Cancellation timestamp \(ISO 8601\) |
 |   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
 |   ↳ `state` | object | Workflow state/status |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -117,6 +135,14 @@ Get a single issue by ID from Linear with full details
 | --------- | ---- | ----------- |
 | `issue` | object | The issue with full details |
 |   ↳ `id` | string | Issue ID |
+|   ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|   ↳ `priorityLabel` | string | Priority name |
+|   ↳ `branchName` | string | Suggested git branch name |
+|   ↳ `startedAt` | string | When work started \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the issue |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
 |   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
@@ -132,7 +158,7 @@ Get a single issue by ID from Linear with full details
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -142,6 +168,13 @@ Get a single issue by ID from Linear with full details
 |     ↳ `id` | string | Label ID |
 |     ↳ `name` | string | Label name |
 |     ↳ `color` | string | Label color \(hex\) |
+|   ↳ `cycleId` | string | Cycle ID |
+|   ↳ `cycleNumber` | number | Cycle number |
+|   ↳ `cycleName` | string | Cycle name |
+|   ↳ `parentId` | string | Parent issue ID |
+|   ↳ `parentTitle` | string | Parent issue title |
+|   ↳ `projectMilestoneId` | string | Project milestone ID |
+|   ↳ `projectMilestoneName` | string | Project milestone name |
 
 </ReferenceDetails>
 
@@ -169,6 +202,9 @@ Create a new issue in Linear
 | `dueDate` | string | No | Due date in ISO 8601 format \(date only: YYYY-MM-DD\) |
 | `subscriberIds` | array | No | Array of user IDs to subscribe to the issue |
 | `projectMilestoneId` | string | No | Project milestone ID to associate with the issue |
+| `delegateId` | string | No | Agent user ID to delegate the issue to |
+| `templateId` | string | No | Issue template ID to apply. Other values override the template |
+| `releaseIds` | array | No | Array of release IDs to associate with the issue |
 
 #### Output
 
@@ -176,6 +212,14 @@ Create a new issue in Linear
 | --------- | ---- | ----------- |
 | `issue` | object | The created issue with all its properties |
 |   ↳ `id` | string | Issue ID |
+|   ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|   ↳ `priorityLabel` | string | Priority name |
+|   ↳ `branchName` | string | Suggested git branch name |
+|   ↳ `startedAt` | string | When work started \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the issue |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
 |   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
@@ -191,7 +235,7 @@ Create a new issue in Linear
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -235,6 +279,12 @@ Update an existing issue in Linear
 | `dueDate` | string | No | Due date in ISO 8601 format \(date only: YYYY-MM-DD\) |
 | `addedLabelIds` | array | No | Array of label IDs to add to the issue \(without replacing existing labels\) |
 | `removedLabelIds` | array | No | Array of label IDs to remove from the issue |
+| `projectMilestoneId` | string | No | Project milestone ID to set |
+| `delegateId` | string | No | Agent user ID to delegate the issue to |
+| `snoozedUntilAt` | string | No | Hide the issue from triage until this time \(ISO 8601\) |
+| `addedReleaseIds` | array | No | Array of release IDs to add |
+| `removedReleaseIds` | array | No | Array of release IDs to remove |
+| `moveToTeamId` | string | No | Team ID to move the issue to. The issue gets a new identifier |
 
 #### Output
 
@@ -242,6 +292,14 @@ Update an existing issue in Linear
 | --------- | ---- | ----------- |
 | `issue` | object | The updated issue |
 |   ↳ `id` | string | Issue ID |
+|   ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|   ↳ `priorityLabel` | string | Priority name |
+|   ↳ `branchName` | string | Suggested git branch name |
+|   ↳ `startedAt` | string | When work started \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the issue |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
 |   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
@@ -257,7 +315,7 @@ Update an existing issue in Linear
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -352,7 +410,7 @@ Search for issues in Linear using full-text search
 | `query` | string | Yes | Search query string |
 | `teamId` | string | No | Filter by team ID |
 | `includeArchived` | boolean | No | Include archived issues in search results |
-| `first` | number | No | Number of results to return \(default: 50\) |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\). Above 120, each issue lists fewer than 50 labels \(18 at 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -364,6 +422,14 @@ Search for issues in Linear using full-text search
 |   ↳ `endCursor` | string | Cursor for the next page |
 | `issues` | array | Array of matching issues |
 |   ↳ `id` | string | Issue ID |
+|   ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|   ↳ `priorityLabel` | string | Priority name |
+|   ↳ `branchName` | string | Suggested git branch name |
+|   ↳ `startedAt` | string | When work started \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the issue |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
 |   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
@@ -379,7 +445,7 @@ Search for issues in Linear using full-text search
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -448,6 +514,7 @@ Add a comment to an issue in Linear
 | --------- | ---- | -------- | ----------- |
 | `issueId` | string | Yes | Linear issue ID to comment on |
 | `body` | string | Yes | Comment text \(supports Markdown\) |
+| `parentId` | string | No | Root comment ID of the thread to reply to |
 
 #### Output
 
@@ -455,6 +522,9 @@ Add a comment to an issue in Linear
 | --------- | ---- | ----------- |
 | `comment` | object | The created comment |
 |   ↳ `id` | string | Comment ID |
+|   ↳ `url` | string | Comment URL |
+|   ↳ `parentId` | string | Root comment ID when this is a reply |
+|   ↳ `resolvedAt` | string | When the thread was resolved \(ISO 8601\) |
 |   ↳ `body` | string | Comment text \(Markdown\) |
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
 |   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
@@ -487,6 +557,9 @@ Edit a comment in Linear
 | --------- | ---- | ----------- |
 | `comment` | object | The updated comment |
 |   ↳ `id` | string | Comment ID |
+|   ↳ `url` | string | Comment URL |
+|   ↳ `parentId` | string | Root comment ID when this is a reply |
+|   ↳ `resolvedAt` | string | When the thread was resolved \(ISO 8601\) |
 |   ↳ `body` | string | Comment text \(Markdown\) |
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
 |   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
@@ -543,6 +616,9 @@ List all comments on an issue in Linear
 |   ↳ `endCursor` | string | Cursor for the next page |
 | `comments` | array | Array of comments on the issue |
 |   ↳ `id` | string | Comment ID |
+|   ↳ `url` | string | Comment URL |
+|   ↳ `parentId` | string | Root comment ID when this is a reply |
+|   ↳ `resolvedAt` | string | When the thread was resolved \(ISO 8601\) |
 |   ↳ `body` | string | Comment text \(Markdown\) |
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
 |   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
@@ -568,8 +644,9 @@ List projects in Linear with optional filtering
 | --------- | ---- | -------- | ----------- |
 | `teamId` | string | No | Filter by team ID |
 | `includeArchived` | boolean | No | Include archived projects |
-| `first` | number | No | Number of projects to return \(default: 50\) |
+| `first` | number | No | Number of projects to return \(default: 50, max: 250\). Above 120, each project lists fewer than 50 teams \(18 at 250\) |
 | `after` | string | No | Cursor for pagination |
+| `nameFilter` | string | No | Only projects whose name contains this text \(case-insensitive\) |
 
 #### Output
 
@@ -588,6 +665,8 @@ List projects in Linear with optional filtering
 |     ↳ `name` | string | Project status name |
 |     ↳ `type` | string | Status type \(backlog, planned, started, paused, completed, canceled\) |
 |   ↳ `priority` | number | Project priority \(0-4\) |
+|   ↳ `health` | string | Project health \(onTrack, atRisk, offTrack\) |
+|   ↳ `progress` | number | Completed share of the project scope \(0-1\) |
 |   ↳ `startDate` | string | Start date \(YYYY-MM-DD\) |
 |   ↳ `targetDate` | string | Target date \(YYYY-MM-DD\) |
 |   ↳ `url` | string | Project URL |
@@ -630,6 +709,8 @@ Get a single project by ID from Linear
 |     ↳ `name` | string | Project status name |
 |     ↳ `type` | string | Status type \(backlog, planned, started, paused, completed, canceled\) |
 |   ↳ `priority` | number | Project priority \(0-4\) |
+|   ↳ `health` | string | Project health \(onTrack, atRisk, offTrack\) |
+|   ↳ `progress` | number | Completed share of the project scope \(0-1\) |
 |   ↳ `startDate` | string | Start date \(YYYY-MM-DD\) |
 |   ↳ `targetDate` | string | Target date \(YYYY-MM-DD\) |
 |   ↳ `url` | string | Project URL |
@@ -643,6 +724,7 @@ Get a single project by ID from Linear
 |   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
 |   ↳ `canceledAt` | string | Cancellation timestamp \(ISO 8601\) |
 |   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `content` | string | Project overview \(Markdown\) |
 
 </ReferenceDetails>
 
@@ -663,6 +745,10 @@ Create a new project in Linear
 | `startDate` | string | No | Project start date \(ISO format\) |
 | `targetDate` | string | No | Project target date \(ISO format\) |
 | `priority` | number | No | Project priority \(0-4\) |
+| `content` | string | No | Full project overview in Markdown |
+| `memberIds` | array | No | Array of user IDs to set as project members |
+| `projectLabelIds` | array | No | Array of project label IDs to set on the project |
+| `statusId` | string | No | Project status ID to start the project in |
 
 #### Output
 
@@ -678,6 +764,8 @@ Create a new project in Linear
 |     ↳ `name` | string | Project status name |
 |     ↳ `type` | string | Status type \(backlog, planned, started, paused, completed, canceled\) |
 |   ↳ `priority` | number | Project priority \(0-4\) |
+|   ↳ `health` | string | Project health \(onTrack, atRisk, offTrack\) |
+|   ↳ `progress` | number | Completed share of the project scope \(0-1\) |
 |   ↳ `startDate` | string | Start date \(YYYY-MM-DD\) |
 |   ↳ `targetDate` | string | Target date \(YYYY-MM-DD\) |
 |   ↳ `url` | string | Project URL |
@@ -710,6 +798,9 @@ Update an existing project in Linear
 | `startDate` | string | No | Project start date \(ISO format: YYYY-MM-DD\) |
 | `targetDate` | string | No | Project target date \(ISO format: YYYY-MM-DD\) |
 | `priority` | number | No | Project priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+| `content` | string | No | New project overview in Markdown. Replaces the current overview |
+| `memberIds` | array | No | Array of user IDs to set as project members \(replaces the current list\) |
+| `projectLabelIds` | array | No | Array of project label IDs to set on the project \(replaces the current list\) |
 
 #### Output
 
@@ -725,6 +816,8 @@ Update an existing project in Linear
 |     ↳ `name` | string | Project status name |
 |     ↳ `type` | string | Status type \(backlog, planned, started, paused, completed, canceled\) |
 |   ↳ `priority` | number | Project priority \(0-4\) |
+|   ↳ `health` | string | Project health \(onTrack, atRisk, offTrack\) |
+|   ↳ `progress` | number | Completed share of the project scope \(0-1\) |
 |   ↳ `startDate` | string | Start date \(YYYY-MM-DD\) |
 |   ↳ `targetDate` | string | Target date \(YYYY-MM-DD\) |
 |   ↳ `url` | string | Project URL |
@@ -772,6 +865,7 @@ List all users in the Linear workspace
 | `includeDisabled` | boolean | No | Include disabled/inactive users |
 | `first` | number | No | Number of users to return \(default: 50\) |
 | `after` | string | No | Cursor for pagination |
+| `nameFilter` | string | No | Only users whose name, display name, or email contains this text \(case-insensitive\) |
 
 #### Output
 
@@ -803,6 +897,7 @@ List all teams in the Linear workspace
 | --------- | ---- | -------- | ----------- |
 | `first` | number | No | Number of teams to return \(default: 50\) |
 | `after` | string | No | Cursor for pagination |
+| `nameFilter` | string | No | Only teams whose name contains this text \(case-insensitive\) |
 
 #### Output
 
@@ -858,6 +953,7 @@ List all labels in Linear workspace or team
 | `teamId` | string | No | Filter by team ID |
 | `first` | number | No | Number of labels to return \(default: 50\) |
 | `after` | string | No | Cursor for pagination |
+| `nameFilter` | string | No | Only labels whose name contains this text \(case-insensitive\) |
 
 #### Output
 
@@ -1610,6 +1706,7 @@ List all customers in Linear
 | `first` | number | No | Number of customers to return \(default: 50\) |
 | `after` | string | No | Cursor for pagination |
 | `includeArchived` | boolean | No | Include archived customers \(default: false\) |
+| `nameFilter` | string | No | Only customers whose name contains this text \(case-insensitive\) |
 
 #### Output
 
@@ -1718,6 +1815,9 @@ List all customer requests (needs) in Linear
 | `first` | number | No | Number of customer requests to return \(default: 50\) |
 | `after` | string | No | Cursor for pagination |
 | `includeArchived` | boolean | No | Include archived customer requests \(default: false\) |
+| `customerId` | string | No | Only requests from this customer ID |
+| `issueId` | string | No | Only requests linked to this issue ID \(UUID\) |
+| `projectId` | string | No | Only requests linked to this project ID |
 
 #### Output
 
@@ -2504,6 +2604,1881 @@ List all project statuses in Linear
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
 |   ↳ `updatedAt` | string | Last updated timestamp \(ISO 8601\) |
 |   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### Linear List Documents
+
+List Linear documents, optionally filtered by team, project, or title. Use Get Document for the content.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | No | Only documents attached directly to this team ID. Ignored when a project is given |
+| `projectId` | string | No | Only documents in this project ID |
+| `nameFilter` | string | No | Only documents whose title contains this text \(case-insensitive\) |
+| `includeArchived` | boolean | No | Include archived documents |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `documents` | array | Documents, without their content |
+|   ↳ `id` | string | Document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `slugId` | string | Short ID used in the document URL |
+|   ↳ `url` | string | Document URL |
+|   ↳ `icon` | string | Document icon |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `project` | object | Project that contains the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `team` | object | Team that contains the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `issue` | object | Issue that contains the document |
+|     ↳ `id` | string | Issue ID |
+|     ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|     ↳ `title` | string | Issue title |
+
+</ReferenceDetails>
+
+### Linear Get Document
+
+Get a Linear document with its Markdown content
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | Document ID \(UUID\) or the slug ID from its URL |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `document` | object | The document |
+|   ↳ `id` | string | Document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `slugId` | string | Short ID used in the document URL |
+|   ↳ `url` | string | Document URL |
+|   ↳ `icon` | string | Document icon |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `project` | object | Project that contains the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `team` | object | Team that contains the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `issue` | object | Issue that contains the document |
+|     ↳ `id` | string | Issue ID |
+|     ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|     ↳ `title` | string | Issue title |
+|   ↳ `content` | string | Document content \(Markdown\) |
+
+</ReferenceDetails>
+
+### Linear Create Document
+
+Create a Linear document in a project, team, issue, or release, or as a page under another document
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `title` | string | Yes | Document title |
+| `content` | string | No | Document content in Markdown |
+| `projectId` | string | No | Project ID to create the document in. Provide exactly one parent: project, team, issue, release, or parent document |
+| `teamId` | string | No | Team ID to create the document in. Ignored when a project, issue, release, or parent document is given |
+| `issueId` | string | No | Issue ID or identifier \(e.g., ENG-123\) to create the document in |
+| `releaseId` | string | No | Release ID to create the document in |
+| `parentDocumentId` | string | No | Document ID to create this document under, as a page |
+| `icon` | string | No | Emoji or Linear icon name |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `document` | object | The created document |
+|   ↳ `id` | string | Document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `slugId` | string | Short ID used in the document URL |
+|   ↳ `url` | string | Document URL |
+|   ↳ `icon` | string | Document icon |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `project` | object | Project that contains the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `team` | object | Team that contains the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `issue` | object | Issue that contains the document |
+|     ↳ `id` | string | Issue ID |
+|     ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|     ↳ `title` | string | Issue title |
+|   ↳ `content` | string | Document content \(Markdown\) |
+
+</ReferenceDetails>
+
+### Linear Update Document
+
+Update the title, content, or icon of a Linear document, or move it to another project
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | Document ID \(UUID\) or slug ID to update |
+| `title` | string | No | New title |
+| `content` | string | No | New Markdown content. Replaces the whole document body |
+| `icon` | string | No | New emoji or Linear icon name |
+| `moveToProjectId` | string | No | Project ID to move the document to |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `document` | object | The updated document |
+|   ↳ `id` | string | Document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `slugId` | string | Short ID used in the document URL |
+|   ↳ `url` | string | Document URL |
+|   ↳ `icon` | string | Document icon |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `project` | object | Project that contains the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `team` | object | Team that contains the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `issue` | object | Issue that contains the document |
+|     ↳ `id` | string | Issue ID |
+|     ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|     ↳ `title` | string | Issue title |
+|   ↳ `content` | string | Document content \(Markdown\) |
+
+</ReferenceDetails>
+
+### Linear Delete Document
+
+Move a Linear document and its pages to the trash
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | Document ID to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the operation succeeded |
+| `documentId` | string | ID of the deleted document |
+
+</ReferenceDetails>
+
+### Linear Search Documents
+
+Search Linear documents by text and meaning
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Search text |
+| `teamId` | string | No | Team ID to narrow the search to |
+| `includeArchived` | boolean | No | Include archived documents |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `documents` | array | Matching documents, without their content |
+|   ↳ `id` | string | Document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `slugId` | string | Short ID used in the document URL |
+|   ↳ `url` | string | Document URL |
+|   ↳ `icon` | string | Document icon |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `project` | object | Project that contains the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `team` | object | Team that contains the document |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `issue` | object | Issue that contains the document |
+|     ↳ `id` | string | Issue ID |
+|     ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|     ↳ `title` | string | Issue title |
+
+</ReferenceDetails>
+
+### Linear List Initiatives
+
+List Linear initiatives, optionally filtered by status or name
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `status` | string | No | Only initiatives with this status: Proposed, Planned, Active, Completed, or Canceled |
+| `nameFilter` | string | No | Only initiatives whose name contains this text \(case-insensitive\) |
+| `includeArchived` | boolean | No | Include archived initiatives |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `initiatives` | array | Initiatives |
+|   ↳ `id` | string | Initiative ID |
+|   ↳ `name` | string | Initiative name |
+|   ↳ `description` | string | Short summary |
+|   ↳ `status` | string | Status \(Proposed, Planned, Active, Completed, Canceled\) |
+|   ↳ `health` | string | Health \(onTrack, atRisk, offTrack\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
+|   ↳ `targetDate` | string | Target date \(YYYY-MM-DD\) |
+|   ↳ `url` | string | Initiative URL |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `startedAt` | string | Start timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `owner` | object | Initiative owner |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `leadTeam` | object | Team that leads the initiative |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear Get Initiative
+
+Get a Linear initiative with its overview and up to 50 projects
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `initiativeId` | string | Yes | Initiative ID \(UUID\) or URL slug |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `initiative` | object | The initiative |
+|   ↳ `id` | string | Initiative ID |
+|   ↳ `name` | string | Initiative name |
+|   ↳ `description` | string | Short summary |
+|   ↳ `status` | string | Status \(Proposed, Planned, Active, Completed, Canceled\) |
+|   ↳ `health` | string | Health \(onTrack, atRisk, offTrack\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
+|   ↳ `targetDate` | string | Target date \(YYYY-MM-DD\) |
+|   ↳ `url` | string | Initiative URL |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `startedAt` | string | Start timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `owner` | object | Initiative owner |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `leadTeam` | object | Team that leads the initiative |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `content` | string | Full overview \(Markdown\) |
+|   ↳ `projects` | array | Projects in the initiative \(up to 50\) |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear Create Initiative
+
+Create a Linear initiative
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Initiative name |
+| `description` | string | No | Short plain-text summary |
+| `content` | string | No | Full overview in Markdown |
+| `status` | string | No | Status: Proposed, Planned, Active, Completed, or Canceled \(default: Active\) |
+| `ownerId` | string | No | User ID of the initiative owner |
+| `priority` | number | No | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
+| `targetDate` | string | No | Target date \(YYYY-MM-DD\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `initiative` | object | The created initiative |
+|   ↳ `id` | string | Initiative ID |
+|   ↳ `name` | string | Initiative name |
+|   ↳ `description` | string | Short summary |
+|   ↳ `status` | string | Status \(Proposed, Planned, Active, Completed, Canceled\) |
+|   ↳ `health` | string | Health \(onTrack, atRisk, offTrack\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
+|   ↳ `targetDate` | string | Target date \(YYYY-MM-DD\) |
+|   ↳ `url` | string | Initiative URL |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `startedAt` | string | Start timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `owner` | object | Initiative owner |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `leadTeam` | object | Team that leads the initiative |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear Update Initiative
+
+Update a Linear initiative
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `initiativeId` | string | Yes | Initiative ID to update |
+| `name` | string | No | New name |
+| `description` | string | No | New short plain-text summary |
+| `content` | string | No | New overview in Markdown. Replaces the current overview |
+| `status` | string | No | New status: Proposed, Planned, Active, Completed, or Canceled |
+| `ownerId` | string | No | User ID of the new owner |
+| `priority` | number | No | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
+| `targetDate` | string | No | New target date \(YYYY-MM-DD\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `initiative` | object | The updated initiative |
+|   ↳ `id` | string | Initiative ID |
+|   ↳ `name` | string | Initiative name |
+|   ↳ `description` | string | Short summary |
+|   ↳ `status` | string | Status \(Proposed, Planned, Active, Completed, Canceled\) |
+|   ↳ `health` | string | Health \(onTrack, atRisk, offTrack\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
+|   ↳ `targetDate` | string | Target date \(YYYY-MM-DD\) |
+|   ↳ `url` | string | Initiative URL |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `startedAt` | string | Start timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `owner` | object | Initiative owner |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `leadTeam` | object | Team that leads the initiative |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear Archive Initiative
+
+Archive a Linear initiative
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `initiativeId` | string | Yes | Initiative ID to archive |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the operation succeeded |
+| `initiativeId` | string | ID of the archived initiative |
+
+</ReferenceDetails>
+
+### Linear List Project Initiatives
+
+List the initiatives a Linear project belongs to, with the link ID that removes it from each one
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | Yes | Project ID |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `initiativeLinks` | array | Links between the project and its initiatives |
+|   ↳ `id` | string | Link ID, used to remove the project from the initiative |
+|   ↳ `initiative` | object | Linked initiative |
+|     ↳ `id` | string | Initiative ID |
+|     ↳ `name` | string | Initiative name |
+|     ↳ `status` | string | Initiative status |
+
+</ReferenceDetails>
+
+### Linear Add Project to Initiative
+
+Add a Linear project to an initiative
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `initiativeId` | string | Yes | Initiative ID |
+| `projectId` | string | Yes | Project ID to add |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `initiativeLink` | object | The link between the project and the initiative |
+|   ↳ `id` | string | Link ID, used to remove the project from the initiative |
+|   ↳ `initiative` | object | Linked initiative |
+|     ↳ `id` | string | Initiative ID |
+|     ↳ `name` | string | Initiative name |
+|     ↳ `status` | string | Initiative status |
+
+</ReferenceDetails>
+
+### Linear Remove Project from Initiative
+
+Remove a Linear project from an initiative. Neither is deleted.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `initiativeLinkId` | string | Yes | Link ID, from List Project Initiatives or Add Project to Initiative |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the operation succeeded |
+| `initiativeLinkId` | string | ID of the removed link |
+
+</ReferenceDetails>
+
+### Linear Create Initiative Update
+
+Post a status update on a Linear initiative
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `initiativeId` | string | Yes | Initiative ID to post the update on |
+| `body` | string | Yes | Update message in Markdown |
+| `health` | string | No | Initiative health: onTrack, atRisk, or offTrack \(default: onTrack\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `update` | object | The created initiative update |
+|   ↳ `id` | string | Update ID |
+|   ↳ `body` | string | Update message \(Markdown\) |
+|   ↳ `health` | string | Health \(onTrack, atRisk, offTrack\) |
+|   ↳ `url` | string | Update URL |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `user` | object | User who posted the update |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear List Initiative Updates
+
+List the status updates posted on a Linear initiative
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `initiativeId` | string | Yes | Initiative ID |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `updates` | array | Initiative updates |
+|   ↳ `id` | string | Update ID |
+|   ↳ `body` | string | Update message \(Markdown\) |
+|   ↳ `health` | string | Health \(onTrack, atRisk, offTrack\) |
+|   ↳ `url` | string | Update URL |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `user` | object | User who posted the update |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear Batch Create Issues
+
+Create 1 to 50 Linear issues in one call. If any fails, none is created.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `issues` | json | Yes | Array of 1-50 issues. Each needs a title, and accepts teamId \(defaults to the Team ID below\), description, projectId, stateId, assigneeId, priority, estimate, labelIds, cycleId, parentId, dueDate, subscriberIds, projectMilestoneId, delegateId, templateId, and releaseIds |
+| `teamId` | string | No | Team ID for issues that do not set their own teamId |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `issues` | array | The created issues |
+|   ↳ `id` | string | Issue ID |
+|   ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|   ↳ `priorityLabel` | string | Priority name |
+|   ↳ `branchName` | string | Suggested git branch name |
+|   ↳ `startedAt` | string | When work started \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the issue |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|   ↳ `title` | string | Issue title |
+|   ↳ `description` | string | Issue description |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `estimate` | number | Estimate in points |
+|   ↳ `url` | string | Issue URL |
+|   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `canceledAt` | string | Cancellation timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `state` | object | Workflow state/status |
+|     ↳ `id` | string | State ID |
+|     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
+|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|   ↳ `assignee` | object | Assigned user |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|   ↳ `teamId` | string | Team ID |
+|   ↳ `teamName` | string | Team name |
+|   ↳ `projectId` | string | Project ID |
+|   ↳ `projectName` | string | Project name |
+|   ↳ `cycleId` | string | Cycle ID |
+|   ↳ `cycleNumber` | number | Cycle number |
+|   ↳ `cycleName` | string | Cycle name |
+|   ↳ `labels` | array | Issue labels |
+|     ↳ `id` | string | Label ID |
+|     ↳ `name` | string | Label name |
+|     ↳ `color` | string | Label color \(hex\) |
+
+</ReferenceDetails>
+
+### Linear Batch Update Issues
+
+Apply the same changes to 1 to 50 Linear issues. If any fails, none is changed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `issueIds` | array | Yes | Array of 1-50 issue IDs \(UUIDs\) to update |
+| `title` | string | No | New title for every issue |
+| `description` | string | No | New description for every issue |
+| `stateId` | string | No | Workflow state ID to set |
+| `assigneeId` | string | No | User ID to assign |
+| `priority` | number | No | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+| `estimate` | number | No | Estimate in points |
+| `labelIds` | array | No | Array of label IDs to set \(replaces all existing labels\) |
+| `addedLabelIds` | array | No | Array of label IDs to add |
+| `removedLabelIds` | array | No | Array of label IDs to remove |
+| `projectId` | string | No | Project ID to move the issues to |
+| `projectMilestoneId` | string | No | Project milestone ID to set |
+| `cycleId` | string | No | Cycle ID to set |
+| `parentId` | string | No | Parent issue ID to set |
+| `dueDate` | string | No | Due date \(YYYY-MM-DD\) |
+| `delegateId` | string | No | Agent user ID to delegate the issues to |
+| `snoozedUntilAt` | string | No | Hide the issues from triage until this time \(ISO 8601\) |
+| `addedReleaseIds` | array | No | Array of release IDs to add |
+| `removedReleaseIds` | array | No | Array of release IDs to remove |
+| `moveToTeamId` | string | No | Team ID to move the issues to |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `issues` | array | The updated issues |
+|   ↳ `id` | string | Issue ID |
+|   ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|   ↳ `priorityLabel` | string | Priority name |
+|   ↳ `branchName` | string | Suggested git branch name |
+|   ↳ `startedAt` | string | When work started \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the issue |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|   ↳ `title` | string | Issue title |
+|   ↳ `description` | string | Issue description |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `estimate` | number | Estimate in points |
+|   ↳ `url` | string | Issue URL |
+|   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `canceledAt` | string | Cancellation timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `state` | object | Workflow state/status |
+|     ↳ `id` | string | State ID |
+|     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
+|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|   ↳ `assignee` | object | Assigned user |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|   ↳ `teamId` | string | Team ID |
+|   ↳ `teamName` | string | Team name |
+|   ↳ `projectId` | string | Project ID |
+|   ↳ `projectName` | string | Project name |
+|   ↳ `cycleId` | string | Cycle ID |
+|   ↳ `cycleNumber` | number | Cycle number |
+|   ↳ `cycleName` | string | Cycle name |
+|   ↳ `labels` | array | Issue labels |
+|     ↳ `id` | string | Label ID |
+|     ↳ `name` | string | Label name |
+|     ↳ `color` | string | Label color \(hex\) |
+
+</ReferenceDetails>
+
+### Linear Find Issue by Branch
+
+Find the Linear issue a git branch name refers to
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `branchName` | string | Yes | Git branch name \(e.g., jane/eng-123-fix-login\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `issue` | object | The issue the branch refers to |
+|   ↳ `id` | string | Issue ID |
+|   ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|   ↳ `priorityLabel` | string | Priority name |
+|   ↳ `branchName` | string | Suggested git branch name |
+|   ↳ `startedAt` | string | When work started \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the issue |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|   ↳ `title` | string | Issue title |
+|   ↳ `description` | string | Issue description |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `estimate` | number | Estimate in points |
+|   ↳ `url` | string | Issue URL |
+|   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `canceledAt` | string | Cancellation timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `state` | object | Workflow state/status |
+|     ↳ `id` | string | State ID |
+|     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
+|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|   ↳ `assignee` | object | Assigned user |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|   ↳ `teamId` | string | Team ID |
+|   ↳ `teamName` | string | Team name |
+|   ↳ `projectId` | string | Project ID |
+|   ↳ `projectName` | string | Project name |
+|   ↳ `cycleId` | string | Cycle ID |
+|   ↳ `cycleNumber` | number | Cycle number |
+|   ↳ `cycleName` | string | Cycle name |
+|   ↳ `labels` | array | Issue labels |
+|     ↳ `id` | string | Label ID |
+|     ↳ `name` | string | Label name |
+|     ↳ `color` | string | Label color \(hex\) |
+
+</ReferenceDetails>
+
+### Linear Subscribe to Issue
+
+Subscribe a user to updates on a Linear issue
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `issueId` | string | Yes | Issue ID |
+| `subscriberId` | string | No | User ID to subscribe \(default: the connected user\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the operation succeeded |
+| `issueId` | string | Issue ID the subscription changed on |
+
+</ReferenceDetails>
+
+### Linear Unsubscribe from Issue
+
+Remove a user from the subscribers of a Linear issue
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `issueId` | string | Yes | Issue ID |
+| `subscriberId` | string | No | User ID to unsubscribe \(default: the connected user\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the operation succeeded |
+| `issueId` | string | Issue ID the subscription changed on |
+
+</ReferenceDetails>
+
+### Linear List Issue History
+
+List the change history of a Linear issue: status, assignee, priority, project, cycle, label, and title changes
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `issueId` | string | Yes | Issue ID or identifier \(e.g., ENG-123\) |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `history` | array | History entries. A change fills its from/to fields; the rest are null |
+|   ↳ `id` | string | History entry ID |
+|   ↳ `createdAt` | string | When the change happened \(ISO 8601\) |
+|   ↳ `actor` | object | User who made the change |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `fromState` | object | Previous workflow state |
+|     ↳ `id` | string | State ID |
+|     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
+|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|   ↳ `toState` | object | New workflow state |
+|     ↳ `id` | string | State ID |
+|     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
+|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|   ↳ `fromAssignee` | object | Previous assignee |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `toAssignee` | object | New assignee |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `fromProject` | object | Previous project |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `toProject` | object | New project |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `fromCycle` | object | Previous cycle |
+|     ↳ `id` | string | Cycle ID |
+|     ↳ `number` | number | Cycle number |
+|     ↳ `name` | string | Cycle name |
+|   ↳ `toCycle` | object | New cycle |
+|     ↳ `id` | string | Cycle ID |
+|     ↳ `number` | number | Cycle number |
+|     ↳ `name` | string | Cycle name |
+|   ↳ `fromPriority` | number | Previous priority |
+|   ↳ `toPriority` | number | New priority |
+|   ↳ `fromEstimate` | number | Previous estimate |
+|   ↳ `toEstimate` | number | New estimate |
+|   ↳ `fromDueDate` | string | Previous due date |
+|   ↳ `toDueDate` | string | New due date |
+|   ↳ `fromTitle` | string | Previous title |
+|   ↳ `toTitle` | string | New title |
+|   ↳ `addedLabelIds` | array | IDs of added labels |
+|   ↳ `removedLabelIds` | array | IDs of removed labels |
+|   ↳ `updatedDescription` | boolean | Whether the description changed |
+|   ↳ `archived` | boolean | Whether the issue was archived \(true\) or restored \(false\) |
+
+</ReferenceDetails>
+
+### Linear Resolve Comment
+
+Resolve a Linear comment thread
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `commentId` | string | Yes | ID of the root comment of the thread |
+| `resolvingCommentId` | string | No | ID of the reply that resolves the thread |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comment` | object | The resolved root comment |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `url` | string | Comment URL |
+|   ↳ `parentId` | string | Root comment ID when this is a reply |
+|   ↳ `resolvedAt` | string | When the thread was resolved \(ISO 8601\) |
+|   ↳ `body` | string | Comment text \(Markdown\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `user` | object | User object |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|   ↳ `issue` | object | Issue object |
+|     ↳ `id` | string | Issue ID |
+|     ↳ `title` | string | Issue title |
+|   ↳ `resolvingUser` | object | User who resolved the thread |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+
+</ReferenceDetails>
+
+### Linear Unresolve Comment
+
+Reopen a resolved Linear comment thread
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `commentId` | string | Yes | ID of the root comment of the thread |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comment` | object | The reopened root comment |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `url` | string | Comment URL |
+|   ↳ `parentId` | string | Root comment ID when this is a reply |
+|   ↳ `resolvedAt` | string | When the thread was resolved \(ISO 8601\) |
+|   ↳ `body` | string | Comment text \(Markdown\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `user` | object | User object |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|   ↳ `issue` | object | Issue object |
+|     ↳ `id` | string | Issue ID |
+|     ↳ `title` | string | Issue title |
+|   ↳ `resolvingUser` | object | User who resolved the thread |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+
+</ReferenceDetails>
+
+### Linear Create Reaction
+
+Add an emoji reaction to a Linear issue, comment, project update, or initiative update
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `emoji` | string | Yes | Emoji name or Unicode emoji \(e.g., eyes, +1, 🎉\) |
+| `issueId` | string | No | Issue ID or identifier to react to. Provide exactly one target |
+| `commentId` | string | No | Comment ID to react to |
+| `projectUpdateId` | string | No | Project update ID to react to |
+| `initiativeUpdateId` | string | No | Initiative update ID to react to |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `reaction` | object | The reaction |
+|   ↳ `id` | string | Reaction ID |
+|   ↳ `emoji` | string | Emoji name |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `user` | object | User who reacted |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear Delete Reaction
+
+Remove an emoji reaction in Linear
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `reactionId` | string | Yes | Reaction ID to remove |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the operation succeeded |
+| `reactionId` | string | ID of the removed reaction |
+
+</ReferenceDetails>
+
+### Linear Find Attachments by URL
+
+Find the Linear issues a URL is attached to, such as a pull request, support ticket, or Slack message
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `url` | string | Yes | Attached URL to look up |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `attachments` | array | Attachments for the URL, each with its issue |
+|   ↳ `id` | string | Attachment ID |
+|   ↳ `title` | string | Attachment title |
+|   ↳ `subtitle` | string | Attachment subtitle |
+|   ↳ `url` | string | Attachment URL |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `sourceType` | string | Source integration \(e.g., github, slack\) |
+|   ↳ `issue` | object | Issue the attachment belongs to |
+|     ↳ `id` | string | Issue ID |
+|     ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|     ↳ `title` | string | Issue title |
+
+</ReferenceDetails>
+
+### Linear Link URL
+
+Link a URL to a Linear issue, with rich details when the workspace has a matching integration (GitHub, GitLab, Zendesk, and others)
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `issueId` | string | Yes | Issue ID or identifier \(e.g., ENG-123\) |
+| `url` | string | Yes | URL to link |
+| `title` | string | No | Link title |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `attachment` | object | The linked attachment |
+|   ↳ `id` | string | Attachment ID |
+|   ↳ `title` | string | Attachment title |
+|   ↳ `subtitle` | string | Attachment subtitle |
+|   ↳ `url` | string | Attachment URL |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `sourceType` | string | Source integration \(e.g., github, slack\) |
+|   ↳ `issue` | object | Issue the attachment belongs to |
+|     ↳ `id` | string | Issue ID |
+|     ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|     ↳ `title` | string | Issue title |
+
+</ReferenceDetails>
+
+### Linear Link Slack Message
+
+Link a Slack message to a Linear issue, optionally syncing its thread with an issue comment thread. Needs the Linear Slack integration.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `issueId` | string | Yes | Issue ID or identifier \(e.g., ENG-123\) |
+| `url` | string | Yes | Permalink of the Slack message |
+| `title` | string | No | Link title |
+| `syncToCommentThread` | boolean | No | Sync the Slack thread with a comment thread on the issue |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `attachment` | object | The linked Slack message |
+|   ↳ `id` | string | Attachment ID |
+|   ↳ `title` | string | Attachment title |
+|   ↳ `subtitle` | string | Attachment subtitle |
+|   ↳ `url` | string | Attachment URL |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `sourceType` | string | Source integration \(e.g., github, slack\) |
+|   ↳ `issue` | object | Issue the attachment belongs to |
+|     ↳ `id` | string | Issue ID |
+|     ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|     ↳ `title` | string | Issue title |
+
+</ReferenceDetails>
+
+### Linear Update Cycle
+
+Update the name, description, or dates of a Linear cycle
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cycleId` | string | Yes | Cycle ID to update |
+| `name` | string | No | New cycle name |
+| `description` | string | No | New cycle description |
+| `startsAt` | string | No | New start time \(ISO 8601\). Cannot change on an active or completed cycle |
+| `endsAt` | string | No | New end time \(ISO 8601\). Cannot change on a completed cycle |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `cycle` | object | The updated cycle |
+|   ↳ `id` | string | Cycle ID |
+|   ↳ `number` | number | Cycle number |
+|   ↳ `name` | string | Cycle name |
+|   ↳ `startsAt` | string | Start date \(ISO 8601\) |
+|   ↳ `endsAt` | string | End date \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion date \(ISO 8601\) |
+|   ↳ `progress` | number | Progress percentage \(0-1\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `team` | object | Team object |
+|     ↳ `id` | string | Team ID |
+|     ↳ `name` | string | Team name |
+|   ↳ `description` | string | Cycle description |
+
+</ReferenceDetails>
+
+### Linear Search Projects
+
+Search Linear projects by text and meaning
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Search text |
+| `teamId` | string | No | Team ID to narrow the search to |
+| `includeArchived` | boolean | No | Include archived projects |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `projects` | array | Matching projects |
+|   ↳ `id` | string | Project ID |
+|   ↳ `name` | string | Project name |
+|   ↳ `description` | string | Project description |
+|   ↳ `status` | object | Current project status |
+|     ↳ `id` | string | State ID |
+|     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
+|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|   ↳ `priority` | number | Project priority \(0-4\) |
+|   ↳ `health` | string | Health \(onTrack, atRisk, offTrack\) |
+|   ↳ `progress` | number | Completed share of the project scope \(0-1\) |
+|   ↳ `startDate` | string | Start date \(YYYY-MM-DD\) |
+|   ↳ `targetDate` | string | Target date \(YYYY-MM-DD\) |
+|   ↳ `url` | string | Project URL |
+|   ↳ `lead` | object | Project lead |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear Unarchive Project
+
+Restore an archived or trashed Linear project
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectId` | string | Yes | Project ID to restore |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the operation succeeded |
+| `projectId` | string | ID of the restored project |
+
+</ReferenceDetails>
+
+### Linear Update Project Update
+
+Edit the message or health of a posted Linear project update
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectUpdateId` | string | Yes | Project update ID to edit |
+| `body` | string | No | New message in Markdown |
+| `health` | string | No | New health: onTrack, atRisk, or offTrack |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `update` | object | The edited project update |
+|   ↳ `id` | string | Update ID |
+|   ↳ `body` | string | Update message \(Markdown\) |
+|   ↳ `health` | string | Health \(onTrack, atRisk, offTrack\) |
+|   ↳ `url` | string | Update URL |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `user` | object | User who posted the update |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear Get User
+
+Get a Linear user by ID
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | User ID. Use Get Viewer for the connected user |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `user` | object | The user |
+|   ↳ `id` | string | User ID |
+|   ↳ `name` | string | User name |
+|   ↳ `email` | string | User email |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `active` | boolean | Whether user is active |
+|   ↳ `admin` | boolean | Whether user is admin |
+|   ↳ `avatarUrl` | string | Avatar URL |
+|   ↳ `guest` | boolean | Whether the user is a guest |
+|   ↳ `title` | string | Job title |
+|   ↳ `timezone` | string | Time zone |
+|   ↳ `url` | string | Profile URL |
+
+</ReferenceDetails>
+
+### Linear Get Team
+
+Get a Linear team with its settings and active cycle
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | Yes | Team ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `team` | object | The team |
+|   ↳ `id` | string | Team ID |
+|   ↳ `name` | string | Team name |
+|   ↳ `key` | string | Team key \(used in issue identifiers\) |
+|   ↳ `description` | string | Team description |
+|   ↳ `visibility` | string | Team visibility |
+|   ↳ `timezone` | string | Time zone |
+|   ↳ `cyclesEnabled` | boolean | Whether the team uses cycles |
+|   ↳ `triageEnabled` | boolean | Whether triage is on |
+|   ↳ `issueEstimationType` | string | Estimate scale \(e.g., notUsed, fibonacci, tShirt\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `parent` | object | Parent team |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `activeCycle` | object | Active cycle |
+|     ↳ `id` | string | Cycle ID |
+|     ↳ `number` | number | Cycle number |
+|     ↳ `name` | string | Cycle name |
+|   ↳ `defaultIssueState` | object | State new issues start in |
+|     ↳ `id` | string | State ID |
+|     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
+|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+
+</ReferenceDetails>
+
+### Linear List Team Members
+
+List the members of a Linear team
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | Yes | Team ID |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `users` | array | Team members |
+|   ↳ `id` | string | User ID |
+|   ↳ `name` | string | User name |
+|   ↳ `email` | string | User email |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `active` | boolean | Whether user is active |
+|   ↳ `admin` | boolean | Whether user is admin |
+|   ↳ `avatarUrl` | string | Avatar URL |
+|   ↳ `guest` | boolean | Whether the user is a guest |
+|   ↳ `title` | string | Job title |
+|   ↳ `timezone` | string | Time zone |
+|   ↳ `url` | string | Profile URL |
+
+</ReferenceDetails>
+
+### Linear Get Workspace
+
+Get the Linear workspace the connected account belongs to
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `workspace` | object | The workspace |
+|   ↳ `id` | string | Workspace ID |
+|   ↳ `name` | string | Workspace name |
+|   ↳ `urlKey` | string | Workspace key in Linear URLs |
+|   ↳ `logoUrl` | string | Logo URL |
+|   ↳ `userCount` | number | Number of users |
+|   ↳ `createdIssueCount` | number | Number of issues ever created |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### Linear Delete Customer Request
+
+Permanently delete a customer request in Linear. The linked issue or project is kept.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `customerNeedId` | string | Yes | Customer request ID to delete |
+| `keepAttachment` | boolean | No | Keep the source attachment of the request on its issue or project \(default: false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the operation succeeded |
+| `customerNeedId` | string | ID of the deleted customer request |
+
+</ReferenceDetails>
+
+### Linear Upsert Customer
+
+Update the Linear customer that matches an external ID or domain, or create it
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `externalId` | string | No | ID of the customer in another system, used to find the customer. Provide an external ID or domains |
+| `domains` | array | No | Email domains used to find the customer. Replaces the domains of a matching customer; with an external ID, \[\] removes them |
+| `name` | string | No | Customer name. Required when no customer matches |
+| `logoUrl` | string | No | Logo URL |
+| `ownerId` | string | No | User ID of the customer owner |
+| `revenue` | number | No | Annual revenue |
+| `size` | number | No | Organization size |
+| `statusId` | string | No | Customer status ID |
+| `tierId` | string | No | Customer tier ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `customer` | object | The updated or created customer |
+|   ↳ `id` | string | Customer ID |
+|   ↳ `name` | string | Customer name |
+|   ↳ `domains` | array | Associated domains |
+|   ↳ `externalIds` | array | External IDs from other systems |
+|   ↳ `logoUrl` | string | Logo URL |
+|   ↳ `slugId` | string | Unique URL slug |
+|   ↳ `approximateNeedCount` | number | Number of customer needs |
+|   ↳ `revenue` | number | Annual revenue |
+|   ↳ `size` | number | Organization size |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `url` | string | Customer URL |
+
+</ReferenceDetails>
+
+### Linear Delete Favorite
+
+Remove a favorite from the Linear sidebar of the connected user
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `favoriteId` | string | Yes | Favorite ID to remove |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the operation succeeded |
+| `favoriteId` | string | ID of the removed favorite |
+
+</ReferenceDetails>
+
+### Linear Restore Label
+
+Make an archived Linear issue label available again
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `labelId` | string | Yes | Label ID to restore |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the operation succeeded |
+| `labelId` | string | ID of the restored label |
+
+</ReferenceDetails>
+
+### Linear List Custom Views
+
+List the Linear custom views the connected user can open
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `nameFilter` | string | No | Only views whose name contains this text \(case-insensitive\) |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `customViews` | array | Custom views |
+|   ↳ `id` | string | Custom view ID |
+|   ↳ `name` | string | View name |
+|   ↳ `description` | string | View description |
+|   ↳ `modelName` | string | What the view lists \(e.g., Issue, Project\) |
+|   ↳ `shared` | boolean | Whether the view is shared |
+|   ↳ `slugId` | string | Short ID used in the view URL |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `owner` | object | View owner |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `team` | object | Team the view belongs to |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear List Custom View Issues
+
+List the issues that match a Linear custom view
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `customViewId` | string | Yes | Custom view ID or slug |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\). Above 120, each issue lists fewer than 50 labels \(18 at 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `issues` | array | Issues in the view |
+|   ↳ `id` | string | Issue ID |
+|   ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|   ↳ `priorityLabel` | string | Priority name |
+|   ↳ `branchName` | string | Suggested git branch name |
+|   ↳ `startedAt` | string | When work started \(ISO 8601\) |
+|   ↳ `creator` | object | User who created the issue |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|   ↳ `title` | string | Issue title |
+|   ↳ `description` | string | Issue description |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `estimate` | number | Estimate in points |
+|   ↳ `url` | string | Issue URL |
+|   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `canceledAt` | string | Cancellation timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `state` | object | Workflow state/status |
+|     ↳ `id` | string | State ID |
+|     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
+|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|   ↳ `assignee` | object | Assigned user |
+|     ↳ `id` | string | User ID |
+|     ↳ `name` | string | User name |
+|     ↳ `email` | string | User email |
+|   ↳ `teamId` | string | Team ID |
+|   ↳ `teamName` | string | Team name |
+|   ↳ `projectId` | string | Project ID |
+|   ↳ `projectName` | string | Project name |
+|   ↳ `cycleId` | string | Cycle ID |
+|   ↳ `cycleNumber` | number | Cycle number |
+|   ↳ `cycleName` | string | Cycle name |
+|   ↳ `labels` | array | Issue labels |
+|     ↳ `id` | string | Label ID |
+|     ↳ `name` | string | Label name |
+|     ↳ `color` | string | Label color \(hex\) |
+
+</ReferenceDetails>
+
+### Linear List Templates
+
+List Linear issue, project, and document templates
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateType` | string | No | Only templates of this type: issue, project, or document |
+| `teamId` | string | No | Only templates of this team ID |
+| `first` | number | No | Number of templates to return \(default: 50, max: 250\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `templates` | array | Templates |
+|   ↳ `id` | string | Template ID |
+|   ↳ `name` | string | Template name |
+|   ↳ `description` | string | Template description |
+|   ↳ `type` | string | Template type \(e.g., issue, project, document\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `team` | object | Team the template belongs to |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear List Releases
+
+List Linear releases, optionally filtered by pipeline, stage type, or name
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `pipelineId` | string | No | Only releases in this release pipeline ID |
+| `stageType` | string | No | Only releases in a stage of this type: planned, started, completed, or canceled |
+| `nameFilter` | string | No | Only releases whose name contains this text \(case-insensitive\) |
+| `includeArchived` | boolean | No | Include archived releases |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `releases` | array | Releases |
+|   ↳ `id` | string | Release ID |
+|   ↳ `name` | string | Release name |
+|   ↳ `version` | string | Version label |
+|   ↳ `description` | string | Release description |
+|   ↳ `url` | string | Release URL |
+|   ↳ `commitSha` | string | Commit SHA |
+|   ↳ `startDate` | string | Planned start date \(YYYY-MM-DD\) |
+|   ↳ `targetDate` | string | Planned completion date \(YYYY-MM-DD\) |
+|   ↳ `startedAt` | string | Start timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `stage` | object | Current pipeline stage |
+|     ↳ `id` | string | Stage ID |
+|     ↳ `name` | string | Stage name |
+|     ↳ `type` | string | Stage type \(planned, started, completed, canceled\) |
+|   ↳ `pipeline` | object | Release pipeline |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear Get Release
+
+Get a Linear release with up to 100 of its issues
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `releaseId` | string | Yes | Release ID \(UUID\) or slug ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `release` | object | The release |
+|   ↳ `id` | string | Release ID |
+|   ↳ `name` | string | Release name |
+|   ↳ `version` | string | Version label |
+|   ↳ `description` | string | Release description |
+|   ↳ `url` | string | Release URL |
+|   ↳ `commitSha` | string | Commit SHA |
+|   ↳ `startDate` | string | Planned start date \(YYYY-MM-DD\) |
+|   ↳ `targetDate` | string | Planned completion date \(YYYY-MM-DD\) |
+|   ↳ `startedAt` | string | Start timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `stage` | object | Current pipeline stage |
+|     ↳ `id` | string | Stage ID |
+|     ↳ `name` | string | Stage name |
+|     ↳ `type` | string | Stage type \(planned, started, completed, canceled\) |
+|   ↳ `pipeline` | object | Release pipeline |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `issueCount` | number | Number of issues in the release |
+|   ↳ `issues` | array | Issues in the release \(up to 100\) |
+|     ↳ `id` | string | Issue ID |
+|     ↳ `identifier` | string | Issue identifier \(e.g., ENG-123\) |
+|     ↳ `title` | string | Issue title |
+|     ↳ `url` | string | Issue URL |
+|     ↳ `state` | object | Workflow state/status |
+|       ↳ `id` | string | State ID |
+|       ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
+|       ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+
+</ReferenceDetails>
+
+### Linear Create Release
+
+Create a release in a Linear release pipeline
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `pipelineId` | string | Yes | Release pipeline ID or slug |
+| `name` | string | Yes | Release name |
+| `version` | string | No | Version label, unique in the pipeline \(e.g., v1.2.3\) |
+| `description` | string | No | Release description |
+| `commitSha` | string | No | Commit SHA of the release |
+| `stageId` | string | No | Pipeline stage ID \(default: set by the pipeline type\) |
+| `startDate` | string | No | Planned start date \(YYYY-MM-DD\) |
+| `targetDate` | string | No | Planned completion date \(YYYY-MM-DD\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `release` | object | The created release |
+|   ↳ `id` | string | Release ID |
+|   ↳ `name` | string | Release name |
+|   ↳ `version` | string | Version label |
+|   ↳ `description` | string | Release description |
+|   ↳ `url` | string | Release URL |
+|   ↳ `commitSha` | string | Commit SHA |
+|   ↳ `startDate` | string | Planned start date \(YYYY-MM-DD\) |
+|   ↳ `targetDate` | string | Planned completion date \(YYYY-MM-DD\) |
+|   ↳ `startedAt` | string | Start timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `stage` | object | Current pipeline stage |
+|     ↳ `id` | string | Stage ID |
+|     ↳ `name` | string | Stage name |
+|     ↳ `type` | string | Stage type \(planned, started, completed, canceled\) |
+|   ↳ `pipeline` | object | Release pipeline |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear Update Release
+
+Update a Linear release or move it to another stage of its pipeline
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `releaseId` | string | Yes | Release ID to update |
+| `name` | string | No | New name |
+| `version` | string | No | New version label |
+| `description` | string | No | New description |
+| `commitSha` | string | No | New commit SHA |
+| `stageId` | string | No | Stage ID to move the release to |
+| `startDate` | string | No | New planned start date \(YYYY-MM-DD\) |
+| `targetDate` | string | No | New planned completion date \(YYYY-MM-DD\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `release` | object | The updated release |
+|   ↳ `id` | string | Release ID |
+|   ↳ `name` | string | Release name |
+|   ↳ `version` | string | Version label |
+|   ↳ `description` | string | Release description |
+|   ↳ `url` | string | Release URL |
+|   ↳ `commitSha` | string | Commit SHA |
+|   ↳ `startDate` | string | Planned start date \(YYYY-MM-DD\) |
+|   ↳ `targetDate` | string | Planned completion date \(YYYY-MM-DD\) |
+|   ↳ `startedAt` | string | Start timestamp \(ISO 8601\) |
+|   ↳ `completedAt` | string | Completion timestamp \(ISO 8601\) |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `archivedAt` | string | Archive timestamp \(ISO 8601\) |
+|   ↳ `stage` | object | Current pipeline stage |
+|     ↳ `id` | string | Stage ID |
+|     ↳ `name` | string | Stage name |
+|     ↳ `type` | string | Stage type \(planned, started, completed, canceled\) |
+|   ↳ `pipeline` | object | Release pipeline |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Linear List Release Pipelines
+
+List Linear release pipelines with their stages
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `after` | string | No | Cursor for the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageInfo` | object | Pagination information |
+|   ↳ `hasNextPage` | boolean | Whether there are more results |
+|   ↳ `endCursor` | string | Cursor for the next page |
+| `releasePipelines` | array | Release pipelines |
+|   ↳ `id` | string | Pipeline ID |
+|   ↳ `name` | string | Pipeline name |
+|   ↳ `slugId` | string | Pipeline slug |
+|   ↳ `type` | string | Pipeline type \(continuous, scheduled\) |
+|   ↳ `isProduction` | boolean | Whether the pipeline targets production |
+|   ↳ `url` | string | Pipeline URL |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `stages` | array | Pipeline stages \(up to 20\) |
+|     ↳ `id` | string | Stage ID |
+|     ↳ `name` | string | Stage name |
+|     ↳ `type` | string | Stage type \(planned, started, completed, canceled\) |
+|     ↳ `position` | number | Stage position |
 
 </ReferenceDetails>
 

@@ -1,3 +1,4 @@
+import { filterUndefined } from '@sim/utils/object'
 import { DevinIcon, LinearIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
@@ -18,6 +19,11 @@ import { getTrigger } from '@/triggers'
  */
 const TEAM_FIELD = ['teamId', 'manualTeamId'] as const
 const PROJECT_FIELD = ['projectId', 'manualProjectId'] as const
+
+/** True for the operations that change existing issues, where an unset priority means no change. */
+function isIssueUpdate(operation: unknown): boolean {
+  return operation === 'linear_update_issue' || operation === 'linear_batch_update_issues'
+}
 
 /** True for a value a block field holds when nobody filled it. */
 function isBlank(value: unknown): boolean {
@@ -59,6 +65,14 @@ function idList(value: unknown): string[] | undefined {
   return ids.length > 0 ? ids : undefined
 }
 
+/** {@link idList}, keeping an explicit `[]`, which clears the list it replaces. */
+function replacementIds(value: unknown): string[] | undefined {
+  const isEmptyList = Array.isArray(value)
+    ? value.length === 0
+    : typeof value === 'string' && /^\s*\[\s*\]\s*$/.test(value)
+  return isEmptyList ? [] : idList(value)
+}
+
 export const LinearBlock: BlockConfig = {
   type: 'linear',
   name: 'Linear (Legacy)',
@@ -68,7 +82,7 @@ export const LinearBlock: BlockConfig = {
   authMode: AuthMode.OAuth,
   triggerAllowed: true,
   longDescription:
-    'Manage issues, comments, projects, labels, workflow states, cycles, attachments, and more. Trigger workflows based on Linear webhook events.',
+    'Manage issues, comments, projects, initiatives, documents, releases, labels, workflow states, cycles, attachments, and more. Trigger workflows based on Linear webhook events.',
   docsLink: 'https://docs.sim.ai/integrations/linear',
   category: 'tools',
   integrationType: IntegrationType.Productivity,
@@ -370,6 +384,168 @@ export const LinearBlock: BlockConfig = {
           'List project statuses',
           { text: ', up to', field: 'first', after: 'results' },
         ],
+        linear_list_documents: [
+          'List documents',
+          { text: 'in', field: TEAM_FIELD },
+          { text: ', in project', field: PROJECT_FIELD },
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_get_document: [{ text: 'Fetch document', field: 'documentId', core: true }],
+        linear_create_document: [
+          { text: 'Create document', field: 'documentTitle', core: true },
+          { text: 'in project', field: PROJECT_FIELD },
+        ],
+        linear_update_document: [
+          { text: 'Update document', field: 'documentId', core: true },
+          { text: ', setting title to', field: 'documentTitle' },
+        ],
+        linear_delete_document: [{ text: 'Delete document', field: 'documentId', core: true }],
+        linear_search_documents: [
+          { text: 'Search documents for', field: 'query', core: true },
+          { text: ', in', field: TEAM_FIELD },
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_list_initiatives: [
+          'List initiatives',
+          { text: 'with status', field: 'initiativeStatus' },
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_get_initiative: [{ text: 'Fetch initiative', field: 'initiativeId', core: true }],
+        linear_create_initiative: [
+          { text: 'Create initiative', field: 'initiativeName', core: true },
+          { text: ', due', field: 'initiativeTargetDate' },
+        ],
+        linear_update_initiative: [
+          { text: 'Update initiative', field: 'initiativeId', core: true },
+          { text: ', renaming it to', field: 'initiativeName' },
+        ],
+        linear_archive_initiative: [
+          { text: 'Archive initiative', field: 'initiativeId', core: true },
+        ],
+        linear_list_project_initiatives: [
+          { text: 'List initiatives of project', field: PROJECT_FIELD, core: true },
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_add_project_to_initiative: [
+          { text: 'Add project', field: PROJECT_FIELD, core: true },
+          { text: 'to initiative', field: 'initiativeId', core: true },
+        ],
+        linear_remove_project_from_initiative: [
+          { text: 'Remove initiative link', field: 'initiativeLinkId', core: true },
+        ],
+        linear_create_initiative_update: [
+          { text: 'Post an update on initiative', field: 'initiativeId', core: true },
+          { text: ', marked', field: 'health' },
+          { text: ', saying', field: 'body' },
+        ],
+        linear_list_initiative_updates: [
+          { text: 'List updates for initiative', field: 'initiativeId', core: true },
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_batch_create_issues: ['Create issues in bulk', { text: 'in', field: TEAM_FIELD }],
+        linear_batch_update_issues: [{ text: 'Update issues', field: 'batchIssueIds', core: true }],
+        linear_find_issue_by_branch: [
+          { text: 'Find the issue for branch', field: 'branchName', core: true },
+        ],
+        linear_subscribe_to_issue: [
+          { text: 'Subscribe to issue', field: 'issueId', core: true },
+          { text: 'as user', field: 'subscriberId' },
+        ],
+        linear_unsubscribe_from_issue: [
+          { text: 'Unsubscribe from issue', field: 'issueId', core: true },
+          { text: 'as user', field: 'subscriberId' },
+        ],
+        linear_list_issue_history: [
+          { text: 'List history of issue', field: 'issueId', core: true },
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_resolve_comment: [
+          { text: 'Resolve comment thread', field: 'commentId', core: true },
+        ],
+        linear_unresolve_comment: [
+          { text: 'Reopen comment thread', field: 'commentId', core: true },
+        ],
+        linear_create_reaction: [
+          { text: 'React with', field: 'emoji', core: true },
+          { text: 'to', field: 'reactionTargetId', core: true },
+        ],
+        linear_delete_reaction: [{ text: 'Remove reaction', field: 'reactionId', core: true }],
+        linear_find_attachments_by_url: [
+          { text: 'Find issues linked to', field: 'linkUrl', core: true },
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_link_url: [
+          { text: 'Link', field: 'linkUrl', core: true },
+          { text: 'to issue', field: 'issueId', core: true },
+        ],
+        linear_link_slack_message: [
+          { text: 'Link Slack message', field: 'linkUrl', core: true },
+          { text: 'to issue', field: 'issueId', core: true },
+        ],
+        linear_update_cycle: [
+          { text: 'Update cycle', field: 'cycleId', core: true },
+          { text: ', renaming it to', field: 'cycleName' },
+        ],
+        linear_search_projects: [
+          { text: 'Search projects for', field: 'query', core: true },
+          { text: ', in', field: TEAM_FIELD },
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_unarchive_project: [
+          { text: 'Restore archived project', field: PROJECT_FIELD, core: true },
+        ],
+        linear_update_project_update: [
+          { text: 'Edit project update', field: 'projectUpdateId', core: true },
+          { text: ', saying', field: 'body' },
+        ],
+        linear_get_user: [{ text: 'Fetch user', field: 'userId', core: true }],
+        linear_get_team: [{ text: 'Fetch team', field: TEAM_FIELD, core: true }],
+        linear_list_team_members: [
+          { text: 'List members of', field: TEAM_FIELD, core: true },
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_get_workspace: ['Fetch the workspace'],
+        linear_delete_customer_request: [
+          { text: 'Delete customer request', field: 'customerNeedId', core: true },
+        ],
+        linear_upsert_customer: [
+          'Create or update customer',
+          { field: 'customerName' },
+          { text: ', matching external ID', field: 'customerExternalId' },
+        ],
+        linear_delete_favorite: [{ text: 'Remove favorite', field: 'favoriteId', core: true }],
+        linear_restore_label: [{ text: 'Restore label', field: 'labelId', core: true }],
+        linear_list_custom_views: [
+          'List custom views',
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_list_custom_view_issues: [
+          { text: 'List issues in view', field: 'customViewId', core: true },
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_list_templates: [
+          'List templates',
+          { text: 'in', field: TEAM_FIELD },
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_list_releases: [
+          'List releases',
+          { text: 'in pipeline', field: 'pipelineId' },
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
+        linear_get_release: [{ text: 'Fetch release', field: 'releaseId', core: true }],
+        linear_create_release: [
+          { text: 'Create release', field: 'releaseName', core: true },
+          { text: 'in pipeline', field: 'pipelineId' },
+        ],
+        linear_update_release: [
+          { text: 'Update release', field: 'releaseId', core: true },
+          { text: ', renaming it to', field: 'releaseName' },
+        ],
+        linear_list_release_pipelines: [
+          'List release pipelines',
+          { text: ', up to', field: 'first', after: 'results' },
+        ],
       },
     },
   },
@@ -457,6 +633,55 @@ export const LinearBlock: BlockConfig = {
         { label: 'Update Project Status', id: 'linear_update_project_status' },
         { label: 'Archive Project Status', id: 'linear_delete_project_status' },
         { label: 'List Project Statuses', id: 'linear_list_project_statuses' },
+        { label: 'List Documents', id: 'linear_list_documents' },
+        { label: 'Get Document', id: 'linear_get_document' },
+        { label: 'Create Document', id: 'linear_create_document' },
+        { label: 'Update Document', id: 'linear_update_document' },
+        { label: 'Delete Document', id: 'linear_delete_document' },
+        { label: 'Search Documents', id: 'linear_search_documents' },
+        { label: 'List Initiatives', id: 'linear_list_initiatives' },
+        { label: 'Get Initiative', id: 'linear_get_initiative' },
+        { label: 'Create Initiative', id: 'linear_create_initiative' },
+        { label: 'Update Initiative', id: 'linear_update_initiative' },
+        { label: 'Archive Initiative', id: 'linear_archive_initiative' },
+        { label: 'List Project Initiatives', id: 'linear_list_project_initiatives' },
+        { label: 'Add Project to Initiative', id: 'linear_add_project_to_initiative' },
+        { label: 'Remove Project from Initiative', id: 'linear_remove_project_from_initiative' },
+        { label: 'Create Initiative Update', id: 'linear_create_initiative_update' },
+        { label: 'List Initiative Updates', id: 'linear_list_initiative_updates' },
+        { label: 'Batch Create Issues', id: 'linear_batch_create_issues' },
+        { label: 'Batch Update Issues', id: 'linear_batch_update_issues' },
+        { label: 'Find Issue by Branch', id: 'linear_find_issue_by_branch' },
+        { label: 'Subscribe to Issue', id: 'linear_subscribe_to_issue' },
+        { label: 'Unsubscribe from Issue', id: 'linear_unsubscribe_from_issue' },
+        { label: 'List Issue History', id: 'linear_list_issue_history' },
+        { label: 'Resolve Comment', id: 'linear_resolve_comment' },
+        { label: 'Unresolve Comment', id: 'linear_unresolve_comment' },
+        { label: 'Create Reaction', id: 'linear_create_reaction' },
+        { label: 'Delete Reaction', id: 'linear_delete_reaction' },
+        { label: 'Find Attachments by URL', id: 'linear_find_attachments_by_url' },
+        { label: 'Link URL', id: 'linear_link_url' },
+        { label: 'Link Slack Message', id: 'linear_link_slack_message' },
+        { label: 'Update Cycle', id: 'linear_update_cycle' },
+        { label: 'Search Projects', id: 'linear_search_projects' },
+        { label: 'Unarchive Project', id: 'linear_unarchive_project' },
+        { label: 'Update Project Update', id: 'linear_update_project_update' },
+        { label: 'Get User', id: 'linear_get_user' },
+        { label: 'Get Team', id: 'linear_get_team' },
+        { label: 'List Team Members', id: 'linear_list_team_members' },
+        { label: 'Get Workspace', id: 'linear_get_workspace' },
+        { label: 'Delete Customer Request', id: 'linear_delete_customer_request' },
+        { label: 'Upsert Customer', id: 'linear_upsert_customer' },
+        { label: 'Delete Favorite', id: 'linear_delete_favorite' },
+        { label: 'Restore Label', id: 'linear_restore_label' },
+        { label: 'List Custom Views', id: 'linear_list_custom_views' },
+        { label: 'List Custom View Issues', id: 'linear_list_custom_view_issues' },
+        { label: 'List Templates', id: 'linear_list_templates' },
+        { label: 'List Releases', id: 'linear_list_releases' },
+        { label: 'Get Release', id: 'linear_get_release' },
+        { label: 'Create Release', id: 'linear_create_release' },
+        { label: 'Update Release', id: 'linear_update_release' },
+        { label: 'List Release Pipelines', id: 'linear_list_release_pipelines' },
       ],
       value: () => 'linear_read_issues',
     },
@@ -499,6 +724,8 @@ export const LinearBlock: BlockConfig = {
           'linear_create_workflow_state',
           'linear_create_cycle',
           'linear_get_active_cycle',
+          'linear_get_team',
+          'linear_list_team_members',
         ],
       },
       condition: {
@@ -516,6 +743,23 @@ export const LinearBlock: BlockConfig = {
           'linear_create_cycle',
           'linear_get_active_cycle',
           'linear_list_project_labels',
+          'linear_list_documents',
+          'linear_create_document',
+          'linear_search_documents',
+          'linear_search_projects',
+          'linear_get_team',
+          'linear_list_team_members',
+          'linear_batch_create_issues',
+          'linear_list_templates',
+          'linear_get_project',
+          'linear_update_project',
+          'linear_archive_project',
+          'linear_delete_project',
+          'linear_create_project_update',
+          'linear_list_project_updates',
+          'linear_unarchive_project',
+          'linear_list_project_initiatives',
+          'linear_add_project_to_initiative',
         ],
       },
     },
@@ -536,6 +780,8 @@ export const LinearBlock: BlockConfig = {
           'linear_create_workflow_state',
           'linear_create_cycle',
           'linear_get_active_cycle',
+          'linear_get_team',
+          'linear_list_team_members',
         ],
       },
       condition: {
@@ -553,6 +799,23 @@ export const LinearBlock: BlockConfig = {
           'linear_create_cycle',
           'linear_get_active_cycle',
           'linear_list_project_labels',
+          'linear_list_documents',
+          'linear_create_document',
+          'linear_search_documents',
+          'linear_search_projects',
+          'linear_get_team',
+          'linear_list_team_members',
+          'linear_batch_create_issues',
+          'linear_list_templates',
+          'linear_get_project',
+          'linear_update_project',
+          'linear_archive_project',
+          'linear_delete_project',
+          'linear_create_project_update',
+          'linear_list_project_updates',
+          'linear_unarchive_project',
+          'linear_list_project_initiatives',
+          'linear_add_project_to_initiative',
         ],
       },
     },
@@ -575,6 +838,9 @@ export const LinearBlock: BlockConfig = {
           'linear_delete_project',
           'linear_create_project_update',
           'linear_list_project_updates',
+          'linear_unarchive_project',
+          'linear_list_project_initiatives',
+          'linear_add_project_to_initiative',
         ],
       },
       condition: {
@@ -589,6 +855,11 @@ export const LinearBlock: BlockConfig = {
           'linear_create_project_update',
           'linear_list_project_updates',
           'linear_list_project_labels',
+          'linear_list_documents',
+          'linear_create_document',
+          'linear_unarchive_project',
+          'linear_list_project_initiatives',
+          'linear_add_project_to_initiative',
         ],
       },
     },
@@ -609,6 +880,9 @@ export const LinearBlock: BlockConfig = {
           'linear_delete_project',
           'linear_create_project_update',
           'linear_list_project_updates',
+          'linear_unarchive_project',
+          'linear_list_project_initiatives',
+          'linear_add_project_to_initiative',
         ],
       },
       condition: {
@@ -623,6 +897,11 @@ export const LinearBlock: BlockConfig = {
           'linear_create_project_update',
           'linear_list_project_updates',
           'linear_list_project_labels',
+          'linear_list_documents',
+          'linear_create_document',
+          'linear_unarchive_project',
+          'linear_list_project_initiatives',
+          'linear_add_project_to_initiative',
         ],
       },
     },
@@ -648,6 +927,11 @@ export const LinearBlock: BlockConfig = {
           'linear_list_attachments',
           'linear_create_issue_relation',
           'linear_list_issue_relations',
+          'linear_subscribe_to_issue',
+          'linear_unsubscribe_from_issue',
+          'linear_list_issue_history',
+          'linear_link_url',
+          'linear_link_slack_message',
         ],
       },
     },
@@ -703,14 +987,24 @@ Return ONLY the description text - no explanations.`,
       id: 'body',
       title: 'Comment',
       type: 'long-input',
-      placeholder: 'Enter comment text',
+      placeholder: 'Enter comment or update text',
       required: {
         field: 'operation',
-        value: ['linear_create_comment', 'linear_create_project_update'],
+        value: [
+          'linear_create_comment',
+          'linear_create_project_update',
+          'linear_create_initiative_update',
+        ],
       },
       condition: {
         field: 'operation',
-        value: ['linear_create_comment', 'linear_update_comment', 'linear_create_project_update'],
+        value: [
+          'linear_create_comment',
+          'linear_update_comment',
+          'linear_create_project_update',
+          'linear_create_initiative_update',
+          'linear_update_project_update',
+        ],
       },
       wandConfig: {
         enabled: true,
@@ -733,7 +1027,12 @@ Return ONLY the comment text - no explanations.`,
       required: true,
       condition: {
         field: 'operation',
-        value: ['linear_update_comment', 'linear_delete_comment'],
+        value: [
+          'linear_update_comment',
+          'linear_delete_comment',
+          'linear_resolve_comment',
+          'linear_unresolve_comment',
+        ],
       },
     },
     {
@@ -749,6 +1048,7 @@ Return ONLY the comment text - no explanations.`,
           'linear_remove_label_from_issue',
           'linear_update_label',
           'linear_archive_label',
+          'linear_restore_label',
         ],
       },
     },
@@ -795,9 +1095,14 @@ Return ONLY the comment text - no explanations.`,
       title: 'State ID',
       type: 'short-input',
       placeholder: 'Enter workflow state ID',
+      required: { field: 'operation', value: 'linear_update_workflow_state' },
       condition: {
         field: 'operation',
-        value: ['linear_update_issue', 'linear_update_workflow_state'],
+        value: [
+          'linear_update_issue',
+          'linear_update_workflow_state',
+          'linear_batch_update_issues',
+        ],
       },
     },
     {
@@ -807,7 +1112,7 @@ Return ONLY the comment text - no explanations.`,
       placeholder: 'Enter user ID to assign',
       condition: {
         field: 'operation',
-        value: ['linear_create_issue', 'linear_update_issue'],
+        value: ['linear_create_issue', 'linear_update_issue', 'linear_batch_update_issues'],
       },
     },
     {
@@ -816,7 +1121,7 @@ Return ONLY the comment text - no explanations.`,
       type: 'dropdown',
       options: (params) => [
         {
-          label: params?.values.operation === 'linear_update_issue' ? 'No change' : 'Default',
+          label: isIssueUpdate(params?.values.operation) ? 'No change' : 'Default',
           id: '',
         },
         { label: 'No Priority', id: '0' },
@@ -826,11 +1131,16 @@ Return ONLY the comment text - no explanations.`,
         { label: 'Low', id: '4' },
       ],
       value: (params) =>
-        params?.operation === 'linear_update_issue' ? '' : params?.operation ? '0' : undefined,
+        isIssueUpdate(params?.operation) ? '' : params?.operation ? '0' : undefined,
       dependsOn: ['operation'],
       condition: {
         field: 'operation',
-        value: ['linear_create_issue', 'linear_update_issue', 'linear_create_project'],
+        value: [
+          'linear_create_issue',
+          'linear_update_issue',
+          'linear_create_project',
+          'linear_batch_update_issues',
+        ],
       },
     },
     {
@@ -840,7 +1150,7 @@ Return ONLY the comment text - no explanations.`,
       placeholder: 'Enter estimate points',
       condition: {
         field: 'operation',
-        value: ['linear_create_issue', 'linear_update_issue'],
+        value: ['linear_create_issue', 'linear_update_issue', 'linear_batch_update_issues'],
       },
     },
     {
@@ -851,7 +1161,7 @@ Return ONLY the comment text - no explanations.`,
       required: true,
       condition: {
         field: 'operation',
-        value: ['linear_search_issues'],
+        value: ['linear_search_issues', 'linear_search_documents', 'linear_search_projects'],
       },
       wandConfig: {
         enabled: true,
@@ -878,6 +1188,11 @@ Return ONLY the search query - no explanations.`,
           'linear_list_projects',
           'linear_list_customers',
           'linear_list_customer_requests',
+          'linear_list_documents',
+          'linear_search_documents',
+          'linear_list_initiatives',
+          'linear_search_projects',
+          'linear_list_releases',
         ],
       },
     },
@@ -931,10 +1246,7 @@ Return ONLY the search query - no explanations.`,
       type: 'short-input',
       placeholder: 'Enter cycle ID',
       required: true,
-      condition: {
-        field: 'operation',
-        value: ['linear_get_cycle'],
-      },
+      condition: { field: 'operation', value: ['linear_get_cycle', 'linear_update_cycle'] },
     },
     {
       id: 'startDate',
@@ -1163,6 +1475,20 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
           'linear_list_project_labels',
           'linear_list_project_milestones',
           'linear_list_project_statuses',
+          'linear_list_documents',
+          'linear_search_documents',
+          'linear_list_initiatives',
+          'linear_list_project_initiatives',
+          'linear_list_initiative_updates',
+          'linear_list_issue_history',
+          'linear_find_attachments_by_url',
+          'linear_search_projects',
+          'linear_list_team_members',
+          'linear_list_custom_views',
+          'linear_list_custom_view_issues',
+          'linear_list_releases',
+          'linear_list_release_pipelines',
+          'linear_list_templates',
         ],
       },
     },
@@ -1195,6 +1521,19 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
           'linear_list_project_labels',
           'linear_list_project_milestones',
           'linear_list_project_statuses',
+          'linear_list_documents',
+          'linear_search_documents',
+          'linear_list_initiatives',
+          'linear_list_project_initiatives',
+          'linear_list_initiative_updates',
+          'linear_list_issue_history',
+          'linear_find_attachments_by_url',
+          'linear_search_projects',
+          'linear_list_team_members',
+          'linear_list_custom_views',
+          'linear_list_custom_view_issues',
+          'linear_list_releases',
+          'linear_list_release_pipelines',
         ],
       },
     },
@@ -1210,7 +1549,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       value: () => 'onTrack',
       condition: {
         field: 'operation',
-        value: ['linear_create_project_update'],
+        value: ['linear_create_project_update', 'linear_create_initiative_update'],
       },
     },
     {
@@ -1278,7 +1617,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       required: { field: 'operation', value: 'linear_create_customer' },
       condition: {
         field: 'operation',
-        value: ['linear_create_customer', 'linear_update_customer'],
+        value: ['linear_create_customer', 'linear_update_customer', 'linear_upsert_customer'],
       },
     },
     {
@@ -1288,7 +1627,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: 'Enter domains (comma-separated)',
       condition: {
         field: 'operation',
-        value: ['linear_create_customer', 'linear_update_customer'],
+        value: ['linear_create_customer', 'linear_update_customer', 'linear_upsert_customer'],
       },
     },
     {
@@ -1308,7 +1647,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: 'Enter logo URL',
       condition: {
         field: 'operation',
-        value: ['linear_create_customer', 'linear_update_customer'],
+        value: ['linear_create_customer', 'linear_update_customer', 'linear_upsert_customer'],
       },
     },
     {
@@ -1318,7 +1657,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: 'Enter owner user ID',
       condition: {
         field: 'operation',
-        value: ['linear_create_customer', 'linear_update_customer'],
+        value: ['linear_create_customer', 'linear_update_customer', 'linear_upsert_customer'],
       },
     },
     {
@@ -1328,7 +1667,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: 'Enter annual revenue (number)',
       condition: {
         field: 'operation',
-        value: ['linear_create_customer', 'linear_update_customer'],
+        value: ['linear_create_customer', 'linear_update_customer', 'linear_upsert_customer'],
       },
     },
     {
@@ -1338,7 +1677,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: 'Enter organization size (number)',
       condition: {
         field: 'operation',
-        value: ['linear_create_customer', 'linear_update_customer'],
+        value: ['linear_create_customer', 'linear_update_customer', 'linear_upsert_customer'],
       },
     },
     {
@@ -1360,7 +1699,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       required: true,
       condition: {
         field: 'operation',
-        value: ['linear_update_customer_request'],
+        value: ['linear_update_customer_request', 'linear_delete_customer_request'],
       },
     },
     {
@@ -1729,6 +2068,1206 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
         ],
       },
     },
+    {
+      id: 'issueStateId',
+      title: 'State ID',
+      type: 'short-input',
+      placeholder: 'Enter workflow state ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_create_issue' },
+    },
+    {
+      id: 'issueProjectId',
+      title: 'Move to Project ID',
+      type: 'short-input',
+      placeholder: 'Enter project ID',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_update_issue', 'linear_batch_update_issues'],
+      },
+    },
+    {
+      id: 'issueLabelIds',
+      title: 'Label IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated label IDs (replaces labels on update)',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_issue', 'linear_update_issue', 'linear_batch_update_issues'],
+      },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a comma-separated list of Linear label IDs from the user's description. Keep only the IDs given.
+
+Return ONLY the comma-separated list - no explanations, no extra text.`,
+        placeholder: 'Paste or describe the label IDs...',
+      },
+    },
+    {
+      id: 'addedLabelIds',
+      title: 'Add Label IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated label IDs',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_update_issue', 'linear_batch_update_issues'],
+      },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a comma-separated list of Linear label IDs from the user's description. Keep only the IDs given.
+
+Return ONLY the comma-separated list - no explanations, no extra text.`,
+        placeholder: 'Paste or describe the label IDs...',
+      },
+    },
+    {
+      id: 'removedLabelIds',
+      title: 'Remove Label IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated label IDs',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_update_issue', 'linear_batch_update_issues'],
+      },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a comma-separated list of Linear label IDs from the user's description. Keep only the IDs given.
+
+Return ONLY the comma-separated list - no explanations, no extra text.`,
+        placeholder: 'Paste or describe the label IDs...',
+      },
+    },
+    {
+      id: 'issueCycleId',
+      title: 'Cycle ID',
+      type: 'short-input',
+      placeholder: 'Enter cycle ID',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_issue', 'linear_update_issue', 'linear_batch_update_issues'],
+      },
+    },
+    {
+      id: 'parentIssueId',
+      title: 'Parent Issue ID',
+      type: 'short-input',
+      placeholder: 'Enter parent issue ID',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_issue', 'linear_update_issue', 'linear_batch_update_issues'],
+      },
+    },
+    {
+      id: 'dueDate',
+      title: 'Due Date',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_issue', 'linear_update_issue', 'linear_batch_update_issues'],
+      },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
+
+Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
+        placeholder: 'Describe the date (e.g., "next Friday", "end of quarter")...',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'projectMilestoneId',
+      title: 'Project Milestone ID',
+      type: 'short-input',
+      placeholder: 'Enter project milestone ID',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_issue', 'linear_update_issue', 'linear_batch_update_issues'],
+      },
+    },
+    {
+      id: 'subscriberIds',
+      title: 'Subscriber IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated user IDs',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_create_issue' },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a comma-separated list of Linear user IDs from the user's description. Keep only the IDs given.
+
+Return ONLY the comma-separated list - no explanations, no extra text.`,
+        placeholder: 'Paste or describe the user IDs...',
+      },
+    },
+    {
+      id: 'delegateId',
+      title: 'Delegate Agent ID',
+      type: 'short-input',
+      placeholder: 'Enter agent user ID',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_issue', 'linear_update_issue', 'linear_batch_update_issues'],
+      },
+    },
+    {
+      id: 'templateId',
+      title: 'Template ID',
+      type: 'short-input',
+      placeholder: 'Enter issue template ID (set Priority to Default to use its priority)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_create_issue' },
+    },
+    {
+      id: 'releaseIds',
+      title: 'Release IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated release IDs',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_create_issue' },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a comma-separated list of Linear release IDs from the user's description. Keep only the IDs given.
+
+Return ONLY the comma-separated list - no explanations, no extra text.`,
+        placeholder: 'Paste or describe the release IDs...',
+      },
+    },
+    {
+      id: 'addedReleaseIds',
+      title: 'Add Release IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated release IDs',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_update_issue', 'linear_batch_update_issues'],
+      },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a comma-separated list of Linear release IDs from the user's description. Keep only the IDs given.
+
+Return ONLY the comma-separated list - no explanations, no extra text.`,
+        placeholder: 'Paste or describe the release IDs...',
+      },
+    },
+    {
+      id: 'removedReleaseIds',
+      title: 'Remove Release IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated release IDs',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_update_issue', 'linear_batch_update_issues'],
+      },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a comma-separated list of Linear release IDs from the user's description. Keep only the IDs given.
+
+Return ONLY the comma-separated list - no explanations, no extra text.`,
+        placeholder: 'Paste or describe the release IDs...',
+      },
+    },
+    {
+      id: 'snoozedUntilAt',
+      title: 'Snooze Until',
+      type: 'short-input',
+      placeholder: '2026-01-31T09:00:00Z',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_update_issue', 'linear_batch_update_issues'],
+      },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate an ISO 8601 timestamp based on the user's description.
+
+Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
+        placeholder: 'Describe the time (e.g., "7 days ago", "start of this month")...',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'moveToTeamId',
+      title: 'Move to Team ID',
+      type: 'short-input',
+      placeholder: 'Enter team ID',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_update_issue', 'linear_batch_update_issues'],
+      },
+    },
+    {
+      id: 'batchIssueIds',
+      title: 'Issue IDs',
+      type: 'long-input',
+      placeholder: 'Comma-separated issue IDs (1-50 UUIDs)',
+      required: true,
+      condition: { field: 'operation', value: 'linear_batch_update_issues' },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a comma-separated list of Linear issue IDs from the user's description. Keep only the IDs given.
+
+Return ONLY the comma-separated list - no explanations, no extra text.`,
+        placeholder: 'Paste or describe the issue IDs...',
+      },
+    },
+    {
+      id: 'batchIssues',
+      title: 'Issues',
+      type: 'code',
+      placeholder: '[{"title": "Fix login", "priority": 2}]',
+      required: true,
+      condition: { field: 'operation', value: 'linear_batch_create_issues' },
+      language: 'json',
+      wandConfig: {
+        enabled: true,
+        generationType: 'json-object',
+        prompt: `Generate a JSON array of 1 to 50 Linear issues from the user's description.
+Each item needs "title" and can set "description", "priority" (0-4), "estimate", "dueDate" (YYYY-MM-DD), "teamId", "projectId", "stateId", "assigneeId", "labelIds", "cycleId", and "parentId".
+
+Return ONLY the JSON array - no explanations, no markdown.`,
+        placeholder: 'Describe the issues to create...',
+      },
+    },
+    {
+      id: 'branchName',
+      title: 'Branch Name',
+      type: 'short-input',
+      placeholder: 'jane/eng-123-fix-login',
+      required: true,
+      condition: { field: 'operation', value: 'linear_find_issue_by_branch' },
+    },
+    {
+      id: 'subscriberId',
+      title: 'User ID',
+      type: 'short-input',
+      placeholder: 'Defaults to the connected user',
+      condition: {
+        field: 'operation',
+        value: ['linear_subscribe_to_issue', 'linear_unsubscribe_from_issue'],
+      },
+    },
+    {
+      id: 'filterAssigneeId',
+      title: 'Assignee ID',
+      type: 'short-input',
+      placeholder: 'Enter user ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_read_issues' },
+    },
+    {
+      id: 'filterCreatorId',
+      title: 'Creator ID',
+      type: 'short-input',
+      placeholder: 'Enter user ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_read_issues' },
+    },
+    {
+      id: 'filterStateId',
+      title: 'State ID',
+      type: 'short-input',
+      placeholder: 'Enter workflow state ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_read_issues' },
+    },
+    {
+      id: 'filterStateType',
+      title: 'State Type',
+      type: 'dropdown',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_read_issues' },
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Triage', id: 'triage' },
+        { label: 'Backlog', id: 'backlog' },
+        { label: 'Unstarted', id: 'unstarted' },
+        { label: 'Started', id: 'started' },
+        { label: 'Completed', id: 'completed' },
+        { label: 'Canceled', id: 'canceled' },
+        { label: 'Duplicate', id: 'duplicate' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'filterPriority',
+      title: 'Priority',
+      type: 'dropdown',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_read_issues' },
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'No Priority', id: '0' },
+        { label: 'Urgent', id: '1' },
+        { label: 'High', id: '2' },
+        { label: 'Normal', id: '3' },
+        { label: 'Low', id: '4' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'filterCycleId',
+      title: 'Cycle ID',
+      type: 'short-input',
+      placeholder: 'Enter cycle ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_read_issues' },
+    },
+    {
+      id: 'filterParentId',
+      title: 'Parent Issue ID',
+      type: 'short-input',
+      placeholder: 'Enter parent issue ID to list its sub-issues',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_read_issues' },
+    },
+    {
+      id: 'filterCompletedAfter',
+      title: 'Completed After',
+      type: 'short-input',
+      placeholder: '2026-01-01T00:00:00Z',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_read_issues' },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate an ISO 8601 timestamp based on the user's description.
+
+Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
+        placeholder: 'Describe the time (e.g., "7 days ago", "start of this month")...',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'filterDueBefore',
+      title: 'Due Before',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_read_issues' },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
+
+Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
+        placeholder: 'Describe the date (e.g., "next Friday", "end of quarter")...',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'nameFilter',
+      title: 'Name Contains',
+      type: 'short-input',
+      placeholder: 'Filter by name',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: [
+          'linear_list_users',
+          'linear_list_teams',
+          'linear_list_projects',
+          'linear_list_labels',
+          'linear_list_customers',
+          'linear_list_documents',
+          'linear_list_initiatives',
+          'linear_list_custom_views',
+          'linear_list_releases',
+        ],
+      },
+    },
+    {
+      id: 'includeDisabled',
+      title: 'Include Disabled Users',
+      type: 'switch',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_list_users' },
+    },
+    {
+      id: 'filterCustomerId',
+      title: 'Customer ID',
+      type: 'short-input',
+      placeholder: 'Enter customer ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_list_customer_requests' },
+    },
+    {
+      id: 'filterIssueId',
+      title: 'Issue ID',
+      type: 'short-input',
+      placeholder: 'Enter issue ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_list_customer_requests' },
+    },
+    {
+      id: 'filterProjectId',
+      title: 'Project ID',
+      type: 'short-input',
+      placeholder: 'Enter project ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_list_customer_requests' },
+    },
+    {
+      id: 'parentCommentId',
+      title: 'Reply to Comment ID',
+      type: 'short-input',
+      placeholder: 'Enter root comment ID to reply in its thread',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_create_comment' },
+    },
+    {
+      id: 'resolvingCommentId',
+      title: 'Resolving Reply ID',
+      type: 'short-input',
+      placeholder: 'Enter the reply that resolves the thread',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_resolve_comment' },
+    },
+    {
+      id: 'emoji',
+      title: 'Emoji',
+      type: 'short-input',
+      placeholder: 'eyes',
+      required: true,
+      condition: { field: 'operation', value: 'linear_create_reaction' },
+    },
+    {
+      id: 'reactionTargetType',
+      title: 'React To',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'linear_create_reaction' },
+      options: [
+        { label: 'Issue', id: 'issue' },
+        { label: 'Comment', id: 'comment' },
+        { label: 'Project Update', id: 'projectUpdate' },
+        { label: 'Initiative Update', id: 'initiativeUpdate' },
+      ],
+      value: () => 'issue',
+    },
+    {
+      id: 'reactionTargetId',
+      title: 'Target ID',
+      type: 'short-input',
+      placeholder: 'Enter the ID to react to',
+      required: true,
+      condition: { field: 'operation', value: 'linear_create_reaction' },
+    },
+    {
+      id: 'reactionId',
+      title: 'Reaction ID',
+      type: 'short-input',
+      placeholder: 'Enter reaction ID',
+      required: true,
+      condition: { field: 'operation', value: 'linear_delete_reaction' },
+    },
+    {
+      id: 'attachmentSubtitle',
+      title: 'Subtitle',
+      type: 'short-input',
+      placeholder: 'Enter attachment subtitle',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_attachment', 'linear_update_attachment'],
+      },
+    },
+    {
+      id: 'linkUrl',
+      title: 'URL',
+      type: 'short-input',
+      placeholder: 'https://github.com/org/repo/pull/1',
+      required: true,
+      condition: {
+        field: 'operation',
+        value: ['linear_find_attachments_by_url', 'linear_link_url', 'linear_link_slack_message'],
+      },
+    },
+    {
+      id: 'linkTitle',
+      title: 'Title',
+      type: 'short-input',
+      placeholder: 'Enter link title',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['linear_link_url', 'linear_link_slack_message'] },
+    },
+    {
+      id: 'syncToCommentThread',
+      title: 'Sync Thread to Comments',
+      type: 'switch',
+      condition: { field: 'operation', value: 'linear_link_slack_message' },
+    },
+    {
+      id: 'documentId',
+      title: 'Document ID',
+      type: 'short-input',
+      placeholder: 'Enter document ID',
+      required: true,
+      condition: {
+        field: 'operation',
+        value: ['linear_get_document', 'linear_update_document', 'linear_delete_document'],
+      },
+    },
+    {
+      id: 'documentTitle',
+      title: 'Title',
+      type: 'short-input',
+      placeholder: 'Enter document title',
+      required: { field: 'operation', value: ['linear_create_document'] },
+      condition: {
+        field: 'operation',
+        value: ['linear_create_document', 'linear_update_document'],
+      },
+    },
+    {
+      id: 'documentContent',
+      title: 'Content',
+      type: 'long-input',
+      placeholder: 'Enter Markdown content',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_document', 'linear_update_document'],
+      },
+      wandConfig: {
+        enabled: true,
+        prompt: `Write a Linear document in Markdown based on the user's description.
+
+Return ONLY the Markdown content - no explanations.`,
+        placeholder: 'Describe the document (e.g., "spec for CSV export")...',
+      },
+    },
+    {
+      id: 'documentIcon',
+      title: 'Icon',
+      type: 'short-input',
+      placeholder: 'Enter an emoji or Linear icon name',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_document', 'linear_update_document'],
+      },
+    },
+    {
+      id: 'documentIssueId',
+      title: 'Issue ID',
+      type: 'short-input',
+      placeholder: 'Create the document in this issue',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_create_document' },
+    },
+    {
+      id: 'documentReleaseId',
+      title: 'Release ID',
+      type: 'short-input',
+      placeholder: 'Create the document in this release',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_create_document' },
+    },
+    {
+      id: 'parentDocumentId',
+      title: 'Parent Document ID',
+      type: 'short-input',
+      placeholder: 'Create as a page under this document',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_create_document' },
+    },
+    {
+      id: 'moveToProjectId',
+      title: 'Move to Project ID',
+      type: 'short-input',
+      placeholder: 'Enter project ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_update_document' },
+    },
+    {
+      id: 'initiativeId',
+      title: 'Initiative ID',
+      type: 'short-input',
+      placeholder: 'Enter initiative ID',
+      required: true,
+      condition: {
+        field: 'operation',
+        value: [
+          'linear_get_initiative',
+          'linear_update_initiative',
+          'linear_archive_initiative',
+          'linear_add_project_to_initiative',
+          'linear_create_initiative_update',
+          'linear_list_initiative_updates',
+        ],
+      },
+    },
+    {
+      id: 'initiativeName',
+      title: 'Name',
+      type: 'short-input',
+      placeholder: 'Enter initiative name',
+      required: { field: 'operation', value: ['linear_create_initiative'] },
+      condition: {
+        field: 'operation',
+        value: ['linear_create_initiative', 'linear_update_initiative'],
+      },
+    },
+    {
+      id: 'initiativeDescription',
+      title: 'Summary',
+      type: 'long-input',
+      placeholder: 'Enter a short summary',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_initiative', 'linear_update_initiative'],
+      },
+    },
+    {
+      id: 'initiativeContent',
+      title: 'Overview',
+      type: 'long-input',
+      placeholder: 'Enter the full overview in Markdown',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_initiative', 'linear_update_initiative'],
+      },
+    },
+    {
+      id: 'initiativeStatus',
+      title: 'Status',
+      type: 'dropdown',
+      condition: {
+        field: 'operation',
+        value: ['linear_list_initiatives', 'linear_create_initiative', 'linear_update_initiative'],
+      },
+      options: (params) => [
+        {
+          label:
+            params?.values.operation === 'linear_list_initiatives'
+              ? 'Any'
+              : params?.values.operation === 'linear_update_initiative'
+                ? 'No change'
+                : 'Default',
+          id: '',
+        },
+        { label: 'Proposed', id: 'Proposed' },
+        { label: 'Planned', id: 'Planned' },
+        { label: 'Active', id: 'Active' },
+        { label: 'Completed', id: 'Completed' },
+        { label: 'Canceled', id: 'Canceled' },
+      ],
+      value: () => '',
+      dependsOn: ['operation'],
+    },
+    {
+      id: 'initiativeOwnerId',
+      title: 'Owner ID',
+      type: 'short-input',
+      placeholder: 'Enter user ID',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_initiative', 'linear_update_initiative'],
+      },
+    },
+    {
+      id: 'initiativePriority',
+      title: 'Priority',
+      type: 'dropdown',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_initiative', 'linear_update_initiative'],
+      },
+      options: [
+        { label: 'Not set', id: '' },
+        { label: 'No Priority', id: '0' },
+        { label: 'Urgent', id: '1' },
+        { label: 'High', id: '2' },
+        { label: 'Medium', id: '3' },
+        { label: 'Low', id: '4' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'initiativeTargetDate',
+      title: 'Target Date',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_initiative', 'linear_update_initiative'],
+      },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
+
+Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
+        placeholder: 'Describe the date (e.g., "next Friday", "end of quarter")...',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'initiativeLinkId',
+      title: 'Initiative Link ID',
+      type: 'short-input',
+      placeholder: 'Enter the link ID from List Project Initiatives',
+      required: true,
+      condition: { field: 'operation', value: 'linear_remove_project_from_initiative' },
+    },
+    {
+      id: 'cycleName',
+      title: 'Name',
+      type: 'short-input',
+      placeholder: 'Enter cycle name',
+      condition: { field: 'operation', value: 'linear_update_cycle' },
+    },
+    {
+      id: 'cycleDescription',
+      title: 'Description',
+      type: 'long-input',
+      placeholder: 'Enter cycle description',
+      condition: { field: 'operation', value: 'linear_update_cycle' },
+    },
+    {
+      id: 'cycleStartsAt',
+      title: 'Starts At',
+      type: 'short-input',
+      placeholder: '2026-01-05T00:00:00Z',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_update_cycle' },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate an ISO 8601 timestamp based on the user's description.
+
+Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
+        placeholder: 'Describe the time (e.g., "7 days ago", "start of this month")...',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'cycleEndsAt',
+      title: 'Ends At',
+      type: 'short-input',
+      placeholder: '2026-01-19T00:00:00Z',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_update_cycle' },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate an ISO 8601 timestamp based on the user's description.
+
+Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
+        placeholder: 'Describe the time (e.g., "7 days ago", "start of this month")...',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'projectContent',
+      title: 'Overview',
+      type: 'long-input',
+      placeholder: 'Enter the full project overview in Markdown',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['linear_create_project', 'linear_update_project'] },
+    },
+    {
+      id: 'projectMemberIds',
+      title: 'Member IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated user IDs (replaces members on update)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['linear_create_project', 'linear_update_project'] },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a comma-separated list of Linear user IDs from the user's description. Keep only the IDs given.
+
+Return ONLY the comma-separated list - no explanations, no extra text.`,
+        placeholder: 'Paste or describe the user IDs...',
+      },
+    },
+    {
+      id: 'projectLabelIdList',
+      title: 'Project Label IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated project label IDs (replaces labels on update)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['linear_create_project', 'linear_update_project'] },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a comma-separated list of Linear project label IDs from the user's description. Keep only the IDs given.
+
+Return ONLY the comma-separated list - no explanations, no extra text.`,
+        placeholder: 'Paste or describe the project label IDs...',
+      },
+    },
+    {
+      id: 'initialProjectStatusId',
+      title: 'Status ID',
+      type: 'short-input',
+      placeholder: 'Enter project status ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_create_project' },
+    },
+    {
+      id: 'projectStartDate',
+      title: 'Start Date',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_update_project' },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
+
+Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
+        placeholder: 'Describe the date (e.g., "next Friday", "end of quarter")...',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'projectPriority',
+      title: 'Priority',
+      type: 'dropdown',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_update_project' },
+      options: [
+        { label: 'No change', id: '' },
+        { label: 'No Priority', id: '0' },
+        { label: 'Urgent', id: '1' },
+        { label: 'High', id: '2' },
+        { label: 'Normal', id: '3' },
+        { label: 'Low', id: '4' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'projectUpdateId',
+      title: 'Project Update ID',
+      type: 'short-input',
+      placeholder: 'Enter project update ID',
+      required: true,
+      condition: { field: 'operation', value: 'linear_update_project_update' },
+    },
+    {
+      id: 'updateHealth',
+      title: 'Health',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'linear_update_project_update' },
+      options: [
+        { label: 'No change', id: '' },
+        { label: 'On Track', id: 'onTrack' },
+        { label: 'At Risk', id: 'atRisk' },
+        { label: 'Off Track', id: 'offTrack' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'userId',
+      title: 'User ID',
+      type: 'short-input',
+      placeholder: 'Enter user ID',
+      required: true,
+      condition: { field: 'operation', value: 'linear_get_user' },
+    },
+    {
+      id: 'customerExternalId',
+      title: 'External ID',
+      type: 'short-input',
+      placeholder: 'ID of the customer in your system',
+      condition: { field: 'operation', value: 'linear_upsert_customer' },
+    },
+    {
+      id: 'customerStatusId',
+      title: 'Customer Status ID',
+      type: 'short-input',
+      placeholder: 'Enter customer status ID',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_customer', 'linear_update_customer', 'linear_upsert_customer'],
+      },
+    },
+    {
+      id: 'customerTierId',
+      title: 'Customer Tier ID',
+      type: 'short-input',
+      placeholder: 'Enter customer tier ID',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_customer', 'linear_update_customer', 'linear_upsert_customer'],
+      },
+    },
+    {
+      id: 'keepAttachment',
+      title: 'Keep Attachment',
+      type: 'switch',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_delete_customer_request' },
+    },
+    {
+      id: 'newName',
+      title: 'New Name',
+      type: 'short-input',
+      placeholder: 'Enter new name',
+      condition: {
+        field: 'operation',
+        value: [
+          'linear_update_customer_status',
+          'linear_update_customer_tier',
+          'linear_update_project_status',
+          'linear_update_project_milestone',
+        ],
+      },
+    },
+    {
+      id: 'newColor',
+      title: 'New Color',
+      type: 'short-input',
+      placeholder: '#5E6AD2',
+      condition: {
+        field: 'operation',
+        value: [
+          'linear_update_customer_status',
+          'linear_update_customer_tier',
+          'linear_update_project_status',
+          'linear_update_project_label',
+        ],
+      },
+    },
+    {
+      id: 'statusDescription',
+      title: 'Description',
+      type: 'short-input',
+      placeholder: 'Enter status description',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_customer_status', 'linear_update_customer_status'],
+      },
+    },
+    {
+      id: 'statusDisplayName',
+      title: 'Display Name',
+      type: 'short-input',
+      placeholder: 'Enter status display name',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_customer_status', 'linear_update_customer_status'],
+      },
+    },
+    {
+      id: 'tierDisplayName',
+      title: 'Display Name',
+      type: 'short-input',
+      placeholder: 'Enter tier display name',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_customer_tier', 'linear_update_customer_tier'],
+      },
+    },
+    {
+      id: 'tierDescription',
+      title: 'Description',
+      type: 'short-input',
+      placeholder: 'Enter tier description',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_customer_tier', 'linear_update_customer_tier'],
+      },
+    },
+    {
+      id: 'projectStatusDescription',
+      title: 'Description',
+      type: 'short-input',
+      placeholder: 'Enter status description',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['linear_create_project_status', 'linear_update_project_status'],
+      },
+    },
+    {
+      id: 'newPosition',
+      title: 'Position',
+      type: 'short-input',
+      placeholder: 'Enter position (e.g. 0, 1, 2...)',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: [
+          'linear_create_customer_status',
+          'linear_create_customer_tier',
+          'linear_create_workflow_state',
+          'linear_update_workflow_state',
+          'linear_update_customer_status',
+          'linear_update_customer_tier',
+          'linear_update_project_status',
+        ],
+      },
+    },
+    {
+      id: 'labelTeamId',
+      title: 'Team ID',
+      type: 'short-input',
+      placeholder: 'Enter team ID (blank for a workspace label)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'linear_create_label' },
+    },
+    {
+      id: 'itemDescription',
+      title: 'Description',
+      type: 'short-input',
+      placeholder: 'Enter description',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: [
+          'linear_create_label',
+          'linear_update_label',
+          'linear_create_workflow_state',
+          'linear_update_workflow_state',
+        ],
+      },
+    },
+    {
+      id: 'favoriteId',
+      title: 'Favorite ID',
+      type: 'short-input',
+      placeholder: 'Enter favorite ID',
+      required: true,
+      condition: { field: 'operation', value: 'linear_delete_favorite' },
+    },
+    {
+      id: 'customViewId',
+      title: 'Custom View ID',
+      type: 'short-input',
+      placeholder: 'Enter custom view ID',
+      required: true,
+      condition: { field: 'operation', value: 'linear_list_custom_view_issues' },
+    },
+    {
+      id: 'templateType',
+      title: 'Template Type',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'linear_list_templates' },
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Issue', id: 'issue' },
+        { label: 'Project', id: 'project' },
+        { label: 'Document', id: 'document' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'pipelineId',
+      title: 'Release Pipeline ID',
+      type: 'short-input',
+      placeholder: 'Enter release pipeline ID',
+      required: { field: 'operation', value: ['linear_create_release'] },
+      condition: { field: 'operation', value: ['linear_list_releases', 'linear_create_release'] },
+    },
+    {
+      id: 'releaseId',
+      title: 'Release ID',
+      type: 'short-input',
+      placeholder: 'Enter release ID',
+      required: true,
+      condition: { field: 'operation', value: ['linear_get_release', 'linear_update_release'] },
+    },
+    {
+      id: 'releaseName',
+      title: 'Name',
+      type: 'short-input',
+      placeholder: 'Enter release name',
+      required: { field: 'operation', value: ['linear_create_release'] },
+      condition: { field: 'operation', value: ['linear_create_release', 'linear_update_release'] },
+    },
+    {
+      id: 'releaseVersion',
+      title: 'Version',
+      type: 'short-input',
+      placeholder: 'v1.2.3',
+      condition: { field: 'operation', value: ['linear_create_release', 'linear_update_release'] },
+    },
+    {
+      id: 'releaseDescription',
+      title: 'Description',
+      type: 'long-input',
+      placeholder: 'Enter release description',
+      condition: { field: 'operation', value: ['linear_create_release', 'linear_update_release'] },
+    },
+    {
+      id: 'releaseStageType',
+      title: 'Stage Type',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'linear_list_releases' },
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Planned', id: 'planned' },
+        { label: 'Started', id: 'started' },
+        { label: 'Completed', id: 'completed' },
+        { label: 'Canceled', id: 'canceled' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'releaseStageId',
+      title: 'Stage ID',
+      type: 'short-input',
+      placeholder: 'Enter release stage ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['linear_create_release', 'linear_update_release'] },
+    },
+    {
+      id: 'releaseCommitSha',
+      title: 'Commit SHA',
+      type: 'short-input',
+      placeholder: 'Enter commit SHA',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['linear_create_release', 'linear_update_release'] },
+    },
+    {
+      id: 'releaseStartDate',
+      title: 'Start Date',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['linear_create_release', 'linear_update_release'] },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
+
+Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
+        placeholder: 'Describe the date (e.g., "next Friday", "end of quarter")...',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'releaseTargetDate',
+      title: 'Target Date',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['linear_create_release', 'linear_update_release'] },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
+
+Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
+        placeholder: 'Describe the date (e.g., "next Friday", "end of quarter")...',
+        generationType: 'timestamp',
+      },
+    },
     ...getTrigger('linear_issue_created').subBlocks,
     ...getTrigger('linear_issue_updated').subBlocks,
     ...getTrigger('linear_issue_removed').subBlocks,
@@ -1825,6 +3364,55 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       'linear_update_project_status',
       'linear_delete_project_status',
       'linear_list_project_statuses',
+      'linear_list_documents',
+      'linear_get_document',
+      'linear_create_document',
+      'linear_update_document',
+      'linear_delete_document',
+      'linear_search_documents',
+      'linear_list_initiatives',
+      'linear_get_initiative',
+      'linear_create_initiative',
+      'linear_update_initiative',
+      'linear_archive_initiative',
+      'linear_list_project_initiatives',
+      'linear_add_project_to_initiative',
+      'linear_remove_project_from_initiative',
+      'linear_create_initiative_update',
+      'linear_list_initiative_updates',
+      'linear_batch_create_issues',
+      'linear_batch_update_issues',
+      'linear_find_issue_by_branch',
+      'linear_subscribe_to_issue',
+      'linear_unsubscribe_from_issue',
+      'linear_list_issue_history',
+      'linear_resolve_comment',
+      'linear_unresolve_comment',
+      'linear_create_reaction',
+      'linear_delete_reaction',
+      'linear_find_attachments_by_url',
+      'linear_link_url',
+      'linear_link_slack_message',
+      'linear_update_cycle',
+      'linear_search_projects',
+      'linear_unarchive_project',
+      'linear_update_project_update',
+      'linear_get_user',
+      'linear_get_team',
+      'linear_list_team_members',
+      'linear_get_workspace',
+      'linear_delete_customer_request',
+      'linear_upsert_customer',
+      'linear_delete_favorite',
+      'linear_restore_label',
+      'linear_list_custom_views',
+      'linear_list_custom_view_issues',
+      'linear_list_templates',
+      'linear_list_releases',
+      'linear_get_release',
+      'linear_create_release',
+      'linear_update_release',
+      'linear_list_release_pipelines',
     ],
     config: {
       tool: (params) => {
@@ -1847,6 +3435,63 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
           oauthCredential: params.oauthCredential,
         }
 
+        /** A block field's text, or the model's arg under the tool's own name on a tool call. */
+        const textOr = (blockValue: unknown, toolValue: unknown) =>
+          trimmedText(blockValue) ?? toolCallArg(context, trimmedText(toolValue))
+        const numberOr = (blockValue: unknown, toolValue: unknown) =>
+          optionalNumber(blockValue) ?? toolCallArg(context, optionalNumber(toolValue))
+        /** Ids that replace a list, from a block field or the model's arg; `[]` clears the list. */
+        const idsOr = (blockValue: unknown, toolValue: unknown) =>
+          replacementIds(blockValue) ?? toolCallArg(context, replacementIds(toolValue))
+
+        const pagination = () => ({
+          first: optionalNumber(params.first),
+          after: trimmedText(params.after),
+        })
+
+        /** Issue fields set through block fields named apart from the tool's own params. */
+        const issueDetails = () => ({
+          labelIds: replacementIds(params.issueLabelIds),
+          cycleId: trimmedText(params.issueCycleId),
+          parentId: trimmedText(params.parentIssueId),
+          dueDate: trimmedText(params.dueDate),
+        })
+
+        const issueChanges = () => ({
+          ...issueDetails(),
+          projectId: trimmedText(params.issueProjectId),
+          addedLabelIds: idList(params.addedLabelIds),
+          removedLabelIds: idList(params.removedLabelIds),
+          addedReleaseIds: idList(params.addedReleaseIds),
+          removedReleaseIds: idList(params.removedReleaseIds),
+        })
+
+        const releaseDetails = () => ({
+          name: textOr(params.releaseName, params.name),
+          version: textOr(params.releaseVersion, params.version),
+          description: textOr(params.releaseDescription, params.description),
+          commitSha: textOr(params.releaseCommitSha, params.commitSha),
+          stageId: textOr(params.releaseStageId, params.stageId),
+          startDate: textOr(params.releaseStartDate, params.startDate),
+          targetDate: textOr(params.releaseTargetDate, params.targetDate),
+        })
+
+        const initiativeDetails = () => ({
+          name: textOr(params.initiativeName, params.name),
+          description: textOr(params.initiativeDescription, params.description),
+          content: textOr(params.initiativeContent, params.content),
+          status: textOr(params.initiativeStatus, params.status),
+          ownerId: textOr(params.initiativeOwnerId, params.ownerId),
+          priority: numberOr(params.initiativePriority, params.priority),
+          targetDate: textOr(params.initiativeTargetDate, params.targetDate),
+        })
+
+        const projectDetails = () => ({
+          content: textOr(params.projectContent, params.content),
+          memberIds: idsOr(params.projectMemberIds, params.memberIds),
+          projectLabelIds: idsOr(params.projectLabelIdList, params.projectLabelIds),
+        })
+
         const customerDetails = () => ({
           domains: idList(params.customerDomains) ?? toolCallArg(context, idList(params.domains)),
           externalIds:
@@ -1865,6 +3510,17 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               projectId: effectiveProjectId || undefined,
               includeArchived: params.includeArchived,
               labelIds: idList(params.labelIds),
+              ...filterUndefined({
+                assigneeId: trimmedText(params.filterAssigneeId),
+                stateId: trimmedText(params.filterStateId),
+                priority: optionalNumber(params.filterPriority),
+              }),
+              stateType: textOr(params.filterStateType, params.stateType),
+              cycleId: textOr(params.filterCycleId, params.cycleId),
+              parentId: textOr(params.filterParentId, params.parentId),
+              creatorId: textOr(params.filterCreatorId, params.creatorId),
+              completedAfter: textOr(params.filterCompletedAfter, params.completedAfter),
+              dueBefore: textOr(params.filterDueBefore, params.dueBefore),
               first: params.first ? Number(params.first) : undefined,
               after: params.after?.trim() || undefined,
             }
@@ -1895,6 +3551,12 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               assigneeId: params.assigneeId,
               priority: optionalNumber(params.priority),
               estimate: optionalNumber(params.estimate),
+              ...filterUndefined({
+                ...issueDetails(),
+                stateId: trimmedText(params.issueStateId),
+                subscriberIds: idList(params.subscriberIds),
+                releaseIds: idList(params.releaseIds),
+              }),
             }
 
           case 'linear_update_issue':
@@ -1910,6 +3572,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               assigneeId: params.assigneeId,
               priority: optionalNumber(params.priority),
               estimate: optionalNumber(params.estimate),
+              ...filterUndefined(issueChanges()),
             }
 
           case 'linear_archive_issue':
@@ -1955,6 +3618,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               ...baseParams,
               issueId: params.issueId.trim(),
               body: params.body.trim(),
+              parentId: textOr(params.parentCommentId, params.parentId),
             }
 
           case 'linear_update_comment':
@@ -2014,6 +3678,8 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               teamId: effectiveTeamId,
               name: params.name.trim(),
               description: params.description,
+              ...projectDetails(),
+              statusId: textOr(params.initialProjectStatusId, params.statusId),
               leadId: params.leadId,
               startDate: params.startDate,
               targetDate: params.targetDate,
@@ -2029,6 +3695,11 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               projectId: effectiveProjectId,
               name: params.name,
               description: params.description,
+              ...projectDetails(),
+              ...filterUndefined({
+                startDate: trimmedText(params.projectStartDate),
+                priority: optionalNumber(params.projectPriority),
+              }),
               state: fieldOr(params.projectState, params.state),
               statusId: trimmedText(fieldOr(params.projectUpdateStatusId, params.statusId)),
               leadId: params.leadId,
@@ -2071,7 +3742,8 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               ...baseParams,
               name: params.name.trim(),
               color: params.color,
-              teamId: effectiveTeamId,
+              teamId: trimmedText(params.labelTeamId) ?? effectiveTeamId,
+              ...filterUndefined({ description: trimmedText(params.itemDescription) }),
             }
 
           case 'linear_update_label':
@@ -2083,6 +3755,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               labelId: params.labelId.trim(),
               name: params.name,
               color: params.color,
+              ...filterUndefined({ description: trimmedText(params.itemDescription) }),
             }
 
           case 'linear_archive_label':
@@ -2113,6 +3786,10 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               name: params.name.trim(),
               type: workflowType,
               color: params.color?.trim() || undefined,
+              ...filterUndefined({
+                description: trimmedText(params.itemDescription),
+                position: optionalNumber(params.newPosition),
+              }),
             }
           }
 
@@ -2125,6 +3802,10 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               stateId: params.stateId.trim(),
               name: params.name,
               color: params.color,
+              ...filterUndefined({
+                description: trimmedText(params.itemDescription),
+                position: optionalNumber(params.newPosition),
+              }),
             }
 
           case 'linear_list_cycles':
@@ -2190,6 +3871,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               url: attachmentUrl,
               file: attachmentFile,
               title: fieldOr(params.attachmentTitle, params.title),
+              ...filterUndefined({ subtitle: trimmedText(params.attachmentSubtitle) }),
             }
           }
 
@@ -2212,6 +3894,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               ...baseParams,
               attachmentId: params.attachmentId.trim(),
               title: fieldOr(params.attachmentTitle, params.title),
+              ...filterUndefined({ subtitle: trimmedText(params.attachmentSubtitle) }),
             }
 
           case 'linear_delete_attachment':
@@ -2338,6 +4021,10 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               ...baseParams,
               name,
               ...customerDetails(),
+              ...filterUndefined({
+                statusId: trimmedText(params.customerStatusId),
+                tierId: trimmedText(params.customerTierId),
+              }),
             }
           }
 
@@ -2385,6 +4072,9 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
           case 'linear_list_customer_requests':
             return {
               ...baseParams,
+              customerId: textOr(params.filterCustomerId, params.customerId),
+              issueId: textOr(params.filterIssueId, params.issueId),
+              projectId: textOr(params.filterProjectId, params.projectId),
               first: params.first ? Number(params.first) : undefined,
               after: params.after?.trim() || undefined,
               includeArchived: params.includeArchived ?? false,
@@ -2412,8 +4102,8 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               customerId,
               name: trimmedText(fieldOr(params.customerName, params.name)),
               ...customerDetails(),
-              statusId: params.statusId?.trim() || undefined,
-              tierId: params.tierId?.trim() || undefined,
+              statusId: trimmedText(params.customerStatusId) ?? trimmedText(params.statusId),
+              tierId: trimmedText(params.customerTierId) ?? trimmedText(params.tierId),
             }
           }
 
@@ -2435,6 +4125,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
             }
             return {
               ...baseParams,
+              ...filterUndefined({ position: optionalNumber(params.newPosition) }),
               name,
               color,
               description: trimmedText(fieldOr(params.statusDescription, params.description)),
@@ -2448,9 +4139,13 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
             }
             return {
               ...baseParams,
+              ...filterUndefined({ position: optionalNumber(params.newPosition) }),
               statusId: params.statusId.trim(),
-              name: trimmedText(fieldOr(params.statusName, params.name)),
-              color: trimmedText(fieldOr(params.statusColor, params.color)),
+              name:
+                trimmedText(params.newName) ?? trimmedText(fieldOr(params.statusName, params.name)),
+              color:
+                trimmedText(params.newColor) ??
+                trimmedText(fieldOr(params.statusColor, params.color)),
               description: trimmedText(fieldOr(params.statusDescription, params.description)),
               displayName: trimmedText(fieldOr(params.statusDisplayName, params.displayName)),
             }
@@ -2479,6 +4174,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
             }
             return {
               ...baseParams,
+              ...filterUndefined({ position: optionalNumber(params.newPosition) }),
               name,
               displayName: trimmedText(fieldOr(params.tierDisplayName, params.displayName)) || name,
               color,
@@ -2492,10 +4188,14 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
             }
             return {
               ...baseParams,
+              ...filterUndefined({ position: optionalNumber(params.newPosition) }),
               tierId: params.tierId.trim(),
-              name: trimmedText(fieldOr(params.tierName, params.name)),
+              name:
+                trimmedText(params.newName) ?? trimmedText(fieldOr(params.tierName, params.name)),
               displayName: trimmedText(fieldOr(params.tierDisplayName, params.displayName)),
-              color: trimmedText(fieldOr(params.statusColor, params.color)),
+              color:
+                trimmedText(params.newColor) ??
+                trimmedText(fieldOr(params.statusColor, params.color)),
               description: trimmedText(fieldOr(params.tierDescription, params.description)),
             }
 
@@ -2551,7 +4251,9 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               labelId,
               name: trimmedText(fieldOr(params.projectLabelName, params.name)),
               description: trimmedText(fieldOr(params.projectLabelDescription, params.description)),
-              color: trimmedText(fieldOr(params.statusColor, params.color)),
+              color:
+                trimmedText(params.newColor) ??
+                trimmedText(fieldOr(params.statusColor, params.color)),
             }
           }
 
@@ -2610,7 +4312,9 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
             return {
               ...baseParams,
               milestoneId: params.milestoneId.trim(),
-              name: trimmedText(fieldOr(params.milestoneName, params.name)),
+              name:
+                trimmedText(params.newName) ??
+                trimmedText(fieldOr(params.milestoneName, params.name)),
               description: trimmedText(fieldOr(params.milestoneDescription, params.description)),
               targetDate: trimmedText(fieldOr(params.milestoneTargetDate, params.targetDate)),
             }
@@ -2673,9 +4377,14 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
             }
             return {
               ...baseParams,
+              ...filterUndefined({ position: optionalNumber(params.newPosition) }),
               statusId,
-              name: trimmedText(fieldOr(params.projectStatusName, params.name)),
-              color: trimmedText(fieldOr(params.statusColor, params.color)),
+              name:
+                trimmedText(params.newName) ??
+                trimmedText(fieldOr(params.projectStatusName, params.name)),
+              color:
+                trimmedText(params.newColor) ??
+                trimmedText(fieldOr(params.statusColor, params.color)),
               description: trimmedText(
                 fieldOr(params.projectStatusDescription, params.description)
               ),
@@ -2702,6 +4411,151 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               first: params.first ? Number(params.first) : undefined,
               after: params.after?.trim() || undefined,
             }
+
+          case 'linear_list_documents':
+          case 'linear_search_documents':
+          case 'linear_search_projects':
+            return {
+              ...baseParams,
+              ...pagination(),
+              teamId: effectiveTeamId || undefined,
+              projectId: effectiveProjectId || undefined,
+            }
+
+          case 'linear_create_document':
+            return {
+              ...baseParams,
+              teamId: effectiveTeamId || undefined,
+              projectId: effectiveProjectId || undefined,
+              title: textOr(params.documentTitle, params.title),
+              content: textOr(params.documentContent, params.content),
+              icon: textOr(params.documentIcon, params.icon),
+              issueId: textOr(params.documentIssueId, params.issueId),
+              releaseId: textOr(params.documentReleaseId, params.releaseId),
+            }
+
+          case 'linear_update_document':
+            return {
+              ...baseParams,
+              title: textOr(params.documentTitle, params.title),
+              content: textOr(params.documentContent, params.content),
+              icon: textOr(params.documentIcon, params.icon),
+            }
+
+          case 'linear_list_initiatives':
+            return {
+              ...baseParams,
+              ...pagination(),
+              status: textOr(params.initiativeStatus, params.status),
+            }
+
+          case 'linear_create_initiative':
+          case 'linear_update_initiative':
+            return { ...baseParams, ...initiativeDetails() }
+
+          case 'linear_unarchive_project':
+          case 'linear_add_project_to_initiative':
+            return { ...baseParams, projectId: effectiveProjectId }
+
+          case 'linear_list_project_initiatives':
+            return { ...baseParams, ...pagination(), projectId: effectiveProjectId }
+
+          case 'linear_batch_create_issues':
+            return {
+              ...baseParams,
+              teamId: effectiveTeamId || undefined,
+              issues: fieldOr(params.batchIssues, params.issues),
+            }
+
+          case 'linear_batch_update_issues':
+            return {
+              ...baseParams,
+              issueIds: idsOr(params.batchIssueIds, params.issueIds),
+              title: toolCallArg(context, params.title),
+              description: toolCallArg(context, params.description),
+              priority: optionalNumber(params.priority),
+              estimate: optionalNumber(params.estimate),
+              ...issueChanges(),
+              labelIds: idsOr(params.issueLabelIds, params.labelIds),
+              cycleId: textOr(params.issueCycleId, params.cycleId),
+              parentId: textOr(params.parentIssueId, params.parentId),
+              projectId: textOr(params.issueProjectId, params.projectId),
+            }
+
+          case 'linear_create_reaction': {
+            const reactionTargetId = trimmedText(params.reactionTargetId)
+            // A tool call can name the target with the tool's own params instead.
+            if (!reactionTargetId && isToolCall(context)) return baseParams
+            return {
+              ...baseParams,
+              issueId: undefined,
+              commentId: undefined,
+              projectUpdateId: undefined,
+              initiativeUpdateId: undefined,
+              [`${params.reactionTargetType || 'issue'}Id`]: reactionTargetId,
+            }
+          }
+
+          case 'linear_find_attachments_by_url':
+            return { ...baseParams, ...pagination(), url: textOr(params.linkUrl, params.url) }
+
+          case 'linear_link_url':
+          case 'linear_link_slack_message':
+            return {
+              ...baseParams,
+              url: textOr(params.linkUrl, params.url),
+              title: textOr(params.linkTitle, params.title),
+            }
+
+          case 'linear_update_cycle':
+            return {
+              ...baseParams,
+              name: textOr(params.cycleName, params.name),
+              description: textOr(params.cycleDescription, params.description),
+              startsAt: textOr(params.cycleStartsAt, params.startsAt),
+              endsAt: textOr(params.cycleEndsAt, params.endsAt),
+            }
+
+          case 'linear_update_project_update':
+            return { ...baseParams, health: textOr(params.updateHealth, params.health) }
+
+          case 'linear_get_team':
+            return { ...baseParams, teamId: effectiveTeamId }
+
+          case 'linear_list_team_members':
+            return { ...baseParams, ...pagination(), teamId: effectiveTeamId }
+
+          case 'linear_upsert_customer':
+            return {
+              ...baseParams,
+              ...customerDetails(),
+              name: textOr(params.customerName, params.name),
+              externalId: textOr(params.customerExternalId, params.externalId),
+              domains: idsOr(params.customerDomains, params.domains),
+              statusId: textOr(params.customerStatusId, params.statusId),
+              tierId: textOr(params.customerTierId, params.tierId),
+            }
+
+          case 'linear_list_templates':
+            return { ...baseParams, ...pagination(), teamId: effectiveTeamId || undefined }
+
+          case 'linear_list_initiative_updates':
+          case 'linear_list_issue_history':
+          case 'linear_list_custom_views':
+          case 'linear_list_custom_view_issues':
+          case 'linear_list_release_pipelines':
+            return { ...baseParams, ...pagination() }
+
+          case 'linear_list_releases':
+            return {
+              ...baseParams,
+              ...pagination(),
+              stageType: textOr(params.releaseStageType, params.stageType),
+            }
+
+          case 'linear_create_release':
+          case 'linear_update_release':
+            return { ...baseParams, ...releaseDetails() }
 
           default:
             return baseParams
@@ -2807,6 +4661,121 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       type: 'string',
       description: 'Whether status can persist indefinitely (true/false)',
     },
+    issueStateId: { type: 'string', description: 'Workflow state ID for a new issue' },
+    issueProjectId: { type: 'string', description: 'Project ID to move the issue to' },
+    issueLabelIds: {
+      type: 'string',
+      description: 'Label IDs to set on the issue (comma-separated)',
+    },
+    addedLabelIds: { type: 'string', description: 'Label IDs to add (comma-separated)' },
+    removedLabelIds: { type: 'string', description: 'Label IDs to remove (comma-separated)' },
+    issueCycleId: { type: 'string', description: 'Cycle ID for the issue' },
+    parentIssueId: { type: 'string', description: 'Parent Issue ID' },
+    dueDate: { type: 'string', description: 'Issue due date (YYYY-MM-DD)' },
+    projectMilestoneId: { type: 'string', description: 'Project Milestone ID' },
+    subscriberIds: { type: 'string', description: 'User IDs to subscribe (comma-separated)' },
+    delegateId: { type: 'string', description: 'Agent user ID to delegate the issue to' },
+    templateId: { type: 'string', description: 'Issue template ID' },
+    releaseIds: { type: 'string', description: 'Release IDs for the issue (comma-separated)' },
+    addedReleaseIds: { type: 'string', description: 'Release IDs to add (comma-separated)' },
+    removedReleaseIds: { type: 'string', description: 'Release IDs to remove (comma-separated)' },
+    snoozedUntilAt: { type: 'string', description: 'Hide from triage until (ISO 8601)' },
+    moveToTeamId: { type: 'string', description: 'Team ID to move the issue to' },
+    batchIssueIds: { type: 'string', description: 'Issue IDs to update (comma-separated)' },
+    batchIssues: { type: 'json', description: 'JSON array of issues to create' },
+    branchName: { type: 'string', description: 'Git branch name' },
+    subscriberId: { type: 'string', description: 'User ID to subscribe or unsubscribe' },
+    filterAssigneeId: { type: 'string', description: 'Assignee user ID to filter by' },
+    filterCreatorId: { type: 'string', description: 'Creator user ID to filter by' },
+    filterStateId: { type: 'string', description: 'Workflow state ID to filter by' },
+    filterStateType: { type: 'string', description: 'Workflow state type to filter by' },
+    filterPriority: { type: 'string', description: 'Priority to filter by' },
+    filterCycleId: { type: 'string', description: 'Cycle ID to filter by' },
+    filterParentId: { type: 'string', description: 'Parent issue ID to filter by' },
+    filterCompletedAfter: {
+      type: 'string',
+      description: 'Filter issues completed after this date (ISO 8601)',
+    },
+    filterDueBefore: { type: 'string', description: 'Filter issues due on or before this date' },
+    nameFilter: { type: 'string', description: 'Only return items whose name contains this text' },
+    includeDisabled: { type: 'boolean', description: 'Include Disabled Users' },
+    filterCustomerId: { type: 'string', description: 'Customer ID to filter requests by' },
+    filterIssueId: { type: 'string', description: 'Issue ID to filter requests by' },
+    filterProjectId: { type: 'string', description: 'Project ID to filter requests by' },
+    parentCommentId: { type: 'string', description: 'Root comment ID to reply to' },
+    resolvingCommentId: {
+      type: 'string',
+      description: 'Reply comment ID that resolves the thread',
+    },
+    emoji: { type: 'string', description: 'Emoji name or Unicode emoji' },
+    reactionTargetType: { type: 'string', description: 'Reaction target type' },
+    reactionTargetId: { type: 'string', description: 'Reaction target ID' },
+    reactionId: { type: 'string', description: 'Reaction ID' },
+    attachmentSubtitle: { type: 'string', description: 'Attachment subtitle' },
+    linkUrl: { type: 'string', description: 'URL to link or look up' },
+    linkTitle: { type: 'string', description: 'Link title' },
+    syncToCommentThread: {
+      type: 'boolean',
+      description: 'Sync the Slack thread with an issue comment thread',
+    },
+    documentId: { type: 'string', description: 'Document ID' },
+    documentTitle: { type: 'string', description: 'Document title' },
+    documentContent: { type: 'string', description: 'Document content (Markdown)' },
+    documentIcon: { type: 'string', description: 'Document icon' },
+    documentIssueId: { type: 'string', description: 'Issue ID to create the document in' },
+    documentReleaseId: { type: 'string', description: 'Release ID to create the document in' },
+    parentDocumentId: { type: 'string', description: 'Parent Document ID' },
+    moveToProjectId: { type: 'string', description: 'Project ID to move the document to' },
+    initiativeId: { type: 'string', description: 'Initiative ID' },
+    initiativeName: { type: 'string', description: 'Initiative name' },
+    initiativeDescription: { type: 'string', description: 'Short initiative summary' },
+    initiativeContent: { type: 'string', description: 'Full initiative overview (Markdown)' },
+    initiativeStatus: { type: 'string', description: 'Initiative status' },
+    initiativeOwnerId: { type: 'string', description: 'Initiative owner user ID' },
+    initiativePriority: { type: 'string', description: 'Initiative priority' },
+    initiativeTargetDate: { type: 'string', description: 'Initiative target date (YYYY-MM-DD)' },
+    initiativeLinkId: {
+      type: 'string',
+      description: 'Link ID between a project and an initiative',
+    },
+    cycleName: { type: 'string', description: 'Cycle name' },
+    cycleDescription: { type: 'string', description: 'Cycle description' },
+    cycleStartsAt: { type: 'string', description: 'Cycle start time (ISO 8601)' },
+    cycleEndsAt: { type: 'string', description: 'Cycle end time (ISO 8601)' },
+    projectContent: { type: 'string', description: 'Full project overview (Markdown)' },
+    projectMemberIds: { type: 'string', description: 'Project member user IDs (comma-separated)' },
+    projectLabelIdList: { type: 'string', description: 'Project label IDs (comma-separated)' },
+    initialProjectStatusId: { type: 'string', description: 'Project status ID for a new project' },
+    projectStartDate: { type: 'string', description: 'New project start date (YYYY-MM-DD)' },
+    projectPriority: { type: 'string', description: 'New project priority' },
+    projectUpdateId: { type: 'string', description: 'Project Update ID' },
+    updateHealth: { type: 'string', description: 'New project update health' },
+    userId: { type: 'string', description: 'User ID' },
+    customerExternalId: { type: 'string', description: 'External ID used to find the customer' },
+    customerStatusId: { type: 'string', description: 'Customer Status ID' },
+    customerTierId: { type: 'string', description: 'Customer Tier ID' },
+    keepAttachment: {
+      type: 'boolean',
+      description: 'Keep the source attachment of the deleted request',
+    },
+    newName: { type: 'string', description: 'New Name' },
+    newColor: { type: 'string', description: 'New color (hex)' },
+    newPosition: { type: 'string', description: 'Position in the list' },
+    labelTeamId: { type: 'string', description: 'Team ID for a new label' },
+    itemDescription: { type: 'string', description: 'Label or workflow state description' },
+    favoriteId: { type: 'string', description: 'Favorite ID' },
+    customViewId: { type: 'string', description: 'Custom View ID' },
+    templateType: { type: 'string', description: 'Template Type' },
+    pipelineId: { type: 'string', description: 'Release Pipeline ID' },
+    releaseId: { type: 'string', description: 'Release ID' },
+    releaseName: { type: 'string', description: 'Release name' },
+    releaseVersion: { type: 'string', description: 'Release version' },
+    releaseDescription: { type: 'string', description: 'Release description' },
+    releaseStageType: { type: 'string', description: 'Release stage type to filter by' },
+    releaseStageId: { type: 'string', description: 'Release stage ID' },
+    releaseCommitSha: { type: 'string', description: 'Release commit SHA' },
+    releaseStartDate: { type: 'string', description: 'Planned release start date' },
+    releaseTargetDate: { type: 'string', description: 'Planned release completion date' },
   },
   outputs: {
     issues: { type: 'json', description: 'Issues list' },
@@ -2852,6 +4821,56 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
     projectMilestones: { type: 'json', description: 'Project milestones list' },
     projectStatus: { type: 'json', description: 'Project status data' },
     projectStatuses: { type: 'json', description: 'Project statuses list' },
+    document: {
+      type: 'json',
+      description: 'Document (id, title, content, url, project, team, issue)',
+    },
+    documents: { type: 'json', description: 'Documents [{id, title, url, project, team, issue}]' },
+    documentId: { type: 'string', description: 'ID of the deleted document' },
+    initiative: {
+      type: 'json',
+      description: 'Initiative (id, name, description, status, health, targetDate, url, owner)',
+    },
+    initiatives: {
+      type: 'json',
+      description: 'Initiatives [{id, name, status, health, targetDate, url, owner}]',
+    },
+    initiativeId: { type: 'string', description: 'ID of the archived initiative' },
+    initiativeLink: {
+      type: 'json',
+      description: 'Link between a project and an initiative (id, initiative)',
+    },
+    initiativeLinks: {
+      type: 'json',
+      description: 'Initiatives a project belongs to [{id, initiative}]',
+    },
+    initiativeLinkId: { type: 'string', description: 'ID of the removed initiative link' },
+    history: {
+      type: 'json',
+      description: 'Issue history [{id, createdAt, actor, fromState, toState, ...}]',
+    },
+    reaction: { type: 'json', description: 'Reaction (id, emoji, createdAt, user)' },
+    reactionId: { type: 'string', description: 'ID of the removed reaction' },
+    team: {
+      type: 'json',
+      description: 'Team (id, name, key, timezone, activeCycle, defaultIssueState)',
+    },
+    workspace: { type: 'json', description: 'Workspace (id, name, urlKey, userCount)' },
+    customerNeedId: { type: 'string', description: 'ID of the deleted customer request' },
+    favoriteId: { type: 'string', description: 'ID of the removed favorite' },
+    customViews: {
+      type: 'json',
+      description: 'Custom views [{id, name, modelName, shared, owner, team}]',
+    },
+    templates: { type: 'json', description: 'Templates [{id, name, type, team}]' },
+    release: {
+      type: 'json',
+      description: 'Release (id, name, version, url, stage, pipeline, issues)',
+    },
+    releases: { type: 'json', description: 'Releases [{id, name, version, url, stage, pipeline}]' },
+    hasNextPage: { type: 'boolean', description: 'Whether Read Issues has more results' },
+    endCursor: { type: 'string', description: 'Cursor for the next page of Read Issues' },
+    releasePipelines: { type: 'json', description: 'Release pipelines [{id, name, type, stages}]' },
     pageInfo: {
       type: 'json',
       description: 'Pagination information (hasNextPage, endCursor) for list operations',
@@ -3045,7 +5064,7 @@ export const LinearBlockMeta = {
       description:
         'Create a Linear issue in the right team with a clear title, description, priority, and labels.',
       content:
-        '# Create Triaged Issue\n\nTurn a request or bug report into a well-formed Linear issue.\n\n## Steps\n1. If the team is unknown, List Teams and pick the team that owns the area.\n2. Write a concise title and a description with context, steps to reproduce, and acceptance criteria.\n3. Create Issue with the team ID, title, description, and a priority that matches severity.\n4. Optionally Add Label to Issue for type and area labels using IDs from List Labels.\n\n## Output\nThe created issue ID, its identifier and URL, and the team, priority, and labels applied.',
+        '# Create Triaged Issue\n\nTurn a request or bug report into a well-formed Linear issue.\n\n## Steps\n1. If the team is unknown, List Teams and pick the team that owns the area.\n2. Write a concise title and a description with context, steps to reproduce, and acceptance criteria.\n3. Create Issue with the team ID, title, description, and a priority that matches severity.\n4. Optionally set Label IDs for type and area labels using IDs from List Labels.\n\n## Output\nThe created issue ID, its identifier and URL, and the team, priority, and labels applied.',
     },
     {
       name: 'triage-new-issue',
@@ -3059,7 +5078,7 @@ export const LinearBlockMeta = {
       description:
         'Pull completed and open issues in the active cycle and produce a sprint progress digest.',
       content:
-        '# Summarize Active Cycle\n\nProduce a sprint review digest from the current Linear cycle.\n\n## Steps\n1. Get Active Cycle for the team to find the current cycle.\n2. Read Issues or Search Issues scoped to that cycle, separating completed from still-open issues.\n3. Compute counts, completion percentage, and call out blocked or at-risk issues by priority.\n4. Summarize progress, blockers, and what is likely to slip.\n\n## Output\nA digest with completed vs open counts, completion percentage, a list of blockers, and a short narrative of cycle health.',
+        '# Summarize Active Cycle\n\nProduce a sprint review digest from the current Linear cycle.\n\n## Steps\n1. Get Active Cycle for the team to find the current cycle.\n2. Read Issues with that Cycle ID, separating completed from still-open issues.\n3. Compute counts, completion percentage, and call out blocked or at-risk issues by priority.\n4. Summarize progress, blockers, and what is likely to slip.\n\n## Output\nA digest with completed vs open counts, completion percentage, a list of blockers, and a short narrative of cycle health.',
     },
     {
       name: 'post-project-update',

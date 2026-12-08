@@ -1,6 +1,6 @@
 import type { LinearListLabelsParams, LinearListLabelsResponse } from '@/tools/linear/types'
 import { LABEL_FULL_OUTPUT_PROPERTIES, PAGE_INFO_OUTPUT } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { containsText, linearAuthorizationHeader } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListLabelsTool: ToolConfig<LinearListLabelsParams, LinearListLabelsResponse> = {
@@ -34,6 +34,12 @@ export const linearListLabelsTool: ToolConfig<LinearListLabelsParams, LinearList
       visibility: 'user-or-llm',
       description: 'Cursor for pagination',
     },
+    nameFilter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only labels whose name contains this text (case-insensitive)',
+    },
   },
 
   request: {
@@ -53,6 +59,9 @@ export const linearListLabelsTool: ToolConfig<LinearListLabelsParams, LinearList
       if (params.teamId) {
         filter.team = { id: { eq: params.teamId } }
       }
+
+      const name = containsText(params.nameFilter)
+      if (name) filter.name = name
 
       return {
         query: `

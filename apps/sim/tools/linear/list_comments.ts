@@ -59,6 +59,9 @@ export const linearListCommentsTool: ToolConfig<
               nodes {
                 id
                 body
+                url
+                parentId
+                resolvedAt
                 createdAt
                 updatedAt
                 user {

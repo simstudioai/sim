@@ -1,6 +1,6 @@
 import type { LinearSearchIssuesParams, LinearSearchIssuesResponse } from '@/tools/linear/types'
 import { ISSUE_OUTPUT_PROPERTIES, PAGE_INFO_OUTPUT } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, linearNestedPageSize, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearSearchIssuesTool: ToolConfig<
@@ -41,7 +41,8 @@ export const linearSearchIssuesTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of results to return (default: 50)',
+      description:
+        'Number of results to return (default: 50, max: 250). Above 120, each issue lists fewer than 50 labels (18 at 250)',
     },
     after: {
       type: 'string',
@@ -69,12 +70,25 @@ export const linearSearchIssuesTool: ToolConfig<
         filter.team = { id: { eq: params.teamId } }
       }
 
+      const { first } = linearPage(params)
       return {
         query: `
-          query SearchIssues($term: String!, $filter: IssueFilter, $first: Int, $after: String, $includeArchived: Boolean) {
+          query SearchIssues($term: String!, $filter: IssueFilter, $first: Int, $after: String, $includeArchived: Boolean, $labelsFirst: Int) {
             searchIssues(term: $term, filter: $filter, first: $first, after: $after, includeArchived: $includeArchived) {
               nodes {
                 id
+                identifier
+                priorityLabel
+                branchName
+                startedAt
+                creator {
+                  id
+                  name
+                  email
+                }
+                dueDate
+                completedAt
+                canceledAt
                 title
                 description
                 priority
@@ -101,7 +115,7 @@ export const linearSearchIssuesTool: ToolConfig<
                   id
                   name
                 }
-                labels {
+                labels(first: $labelsFirst) {
                   nodes {
                     id
                     name
@@ -119,7 +133,8 @@ export const linearSearchIssuesTool: ToolConfig<
         variables: {
           term: params.query,
           filter: Object.keys(filter).length > 0 ? filter : undefined,
-          first: params.first ? Number(params.first) : 50,
+          first,
+          labelsFirst: linearNestedPageSize(first),
           after: params.after?.trim() || undefined,
           includeArchived: params.includeArchived || false,
         },
@@ -144,11 +159,19 @@ export const linearSearchIssuesTool: ToolConfig<
       output: {
         issues: result.nodes.map((issue: any) => ({
           id: issue.id,
+          identifier: issue.identifier,
+          priorityLabel: issue.priorityLabel,
+          branchName: issue.branchName,
+          startedAt: issue.startedAt,
+          creator: issue.creator,
           title: issue.title,
           description: issue.description,
           priority: issue.priority,
           estimate: issue.estimate,
           url: issue.url,
+          dueDate: issue.dueDate,
+          completedAt: issue.completedAt,
+          canceledAt: issue.canceledAt,
           createdAt: issue.createdAt,
           updatedAt: issue.updatedAt,
           archivedAt: issue.archivedAt,

@@ -31,6 +31,12 @@ export const linearCreateCommentTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Comment text (supports Markdown)',
     },
+    parentId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Root comment ID of the thread to reply to',
+    },
   },
 
   request: {
@@ -53,6 +59,9 @@ export const linearCreateCommentTool: ToolConfig<
             comment {
               id
               body
+              url
+              parentId
+              resolvedAt
               createdAt
               updatedAt
               user {
@@ -72,6 +81,7 @@ export const linearCreateCommentTool: ToolConfig<
         input: {
           issueId: params.issueId,
           body: params.body,
+          parentId: params.parentId?.trim() || undefined,
         },
       },
     }),

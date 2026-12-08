@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02",
+  "updatedAt": "2026-12-08",
   "integrations": [
     {
       "type": "onepassword",
@@ -16166,7 +16166,7 @@
       "slug": "linear",
       "name": "Linear",
       "description": "Interact with Linear issues, projects, and more",
-      "longDescription": "Manage issues, comments, projects, labels, workflow states, cycles, attachments, and more. Trigger workflows based on Linear webhook events.",
+      "longDescription": "Manage issues, comments, projects, initiatives, documents, releases, labels, workflow states, cycles, attachments, and more. Trigger workflows based on Linear webhook events.",
       "bgColor": "#5E6AD2",
       "iconName": "LinearIcon",
       "docsUrl": "https://docs.sim.ai/integrations/linear",
@@ -16482,9 +16482,205 @@
         {
           "name": "List Project Statuses",
           "description": "List all project statuses in Linear"
+        },
+        {
+          "name": "List Documents",
+          "description": "List Linear documents, optionally filtered by team, project, or title. Use Get Document for the content."
+        },
+        {
+          "name": "Get Document",
+          "description": "Get a Linear document with its Markdown content"
+        },
+        {
+          "name": "Create Document",
+          "description": "Create a Linear document in a project, team, issue, or release, or as a page under another document"
+        },
+        {
+          "name": "Update Document",
+          "description": "Update the title, content, or icon of a Linear document, or move it to another project"
+        },
+        {
+          "name": "Delete Document",
+          "description": "Move a Linear document and its pages to the trash"
+        },
+        {
+          "name": "Search Documents",
+          "description": "Search Linear documents by text and meaning"
+        },
+        {
+          "name": "List Initiatives",
+          "description": "List Linear initiatives, optionally filtered by status or name"
+        },
+        {
+          "name": "Get Initiative",
+          "description": "Get a Linear initiative with its overview and up to 50 projects"
+        },
+        {
+          "name": "Create Initiative",
+          "description": "Create a Linear initiative"
+        },
+        {
+          "name": "Update Initiative",
+          "description": "Update a Linear initiative"
+        },
+        {
+          "name": "Archive Initiative",
+          "description": "Archive a Linear initiative"
+        },
+        {
+          "name": "List Project Initiatives",
+          "description": "List the initiatives a Linear project belongs to, with the link ID that removes it from each one"
+        },
+        {
+          "name": "Add Project to Initiative",
+          "description": "Add a Linear project to an initiative"
+        },
+        {
+          "name": "Remove Project from Initiative",
+          "description": "Remove a Linear project from an initiative. Neither is deleted."
+        },
+        {
+          "name": "Create Initiative Update",
+          "description": "Post a status update on a Linear initiative"
+        },
+        {
+          "name": "List Initiative Updates",
+          "description": "List the status updates posted on a Linear initiative"
+        },
+        {
+          "name": "Batch Create Issues",
+          "description": "Create 1 to 50 Linear issues in one call. If any fails, none is created."
+        },
+        {
+          "name": "Batch Update Issues",
+          "description": "Apply the same changes to 1 to 50 Linear issues. If any fails, none is changed."
+        },
+        {
+          "name": "Find Issue by Branch",
+          "description": "Find the Linear issue a git branch name refers to"
+        },
+        {
+          "name": "Subscribe to Issue",
+          "description": "Subscribe a user to updates on a Linear issue"
+        },
+        {
+          "name": "Unsubscribe from Issue",
+          "description": "Remove a user from the subscribers of a Linear issue"
+        },
+        {
+          "name": "List Issue History",
+          "description": "List the change history of a Linear issue: status, assignee, priority, project, cycle, label, and title changes"
+        },
+        {
+          "name": "Resolve Comment",
+          "description": "Resolve a Linear comment thread"
+        },
+        {
+          "name": "Unresolve Comment",
+          "description": "Reopen a resolved Linear comment thread"
+        },
+        {
+          "name": "Create Reaction",
+          "description": "Add an emoji reaction to a Linear issue, comment, project update, or initiative update"
+        },
+        {
+          "name": "Delete Reaction",
+          "description": "Remove an emoji reaction in Linear"
+        },
+        {
+          "name": "Find Attachments by URL",
+          "description": "Find the Linear issues a URL is attached to, such as a pull request, support ticket, or Slack message"
+        },
+        {
+          "name": "Link URL",
+          "description": "Link a URL to a Linear issue, with rich details when the workspace has a matching integration (GitHub, GitLab, Zendesk, and others)"
+        },
+        {
+          "name": "Link Slack Message",
+          "description": "Link a Slack message to a Linear issue, optionally syncing its thread with an issue comment thread. Needs the Linear Slack integration."
+        },
+        {
+          "name": "Update Cycle",
+          "description": "Update the name, description, or dates of a Linear cycle"
+        },
+        {
+          "name": "Search Projects",
+          "description": "Search Linear projects by text and meaning"
+        },
+        {
+          "name": "Unarchive Project",
+          "description": "Restore an archived or trashed Linear project"
+        },
+        {
+          "name": "Update Project Update",
+          "description": "Edit the message or health of a posted Linear project update"
+        },
+        {
+          "name": "Get User",
+          "description": "Get a Linear user by ID"
+        },
+        {
+          "name": "Get Team",
+          "description": "Get a Linear team with its settings and active cycle"
+        },
+        {
+          "name": "List Team Members",
+          "description": "List the members of a Linear team"
+        },
+        {
+          "name": "Get Workspace",
+          "description": "Get the Linear workspace the connected account belongs to"
+        },
+        {
+          "name": "Delete Customer Request",
+          "description": "Permanently delete a customer request in Linear. The linked issue or project is kept."
+        },
+        {
+          "name": "Upsert Customer",
+          "description": "Update the Linear customer that matches an external ID or domain, or create it"
+        },
+        {
+          "name": "Delete Favorite",
+          "description": "Remove a favorite from the Linear sidebar of the connected user"
+        },
+        {
+          "name": "Restore Label",
+          "description": "Make an archived Linear issue label available again"
+        },
+        {
+          "name": "List Custom Views",
+          "description": "List the Linear custom views the connected user can open"
+        },
+        {
+          "name": "List Custom View Issues",
+          "description": "List the issues that match a Linear custom view"
+        },
+        {
+          "name": "List Templates",
+          "description": "List Linear issue, project, and document templates"
+        },
+        {
+          "name": "List Releases",
+          "description": "List Linear releases, optionally filtered by pipeline, stage type, or name"
+        },
+        {
+          "name": "Get Release",
+          "description": "Get a Linear release with up to 100 of its issues"
+        },
+        {
+          "name": "Create Release",
+          "description": "Create a release in a Linear release pipeline"
+        },
+        {
+          "name": "Update Release",
+          "description": "Update a Linear release or move it to another stage of its pipeline"
+        },
+        {
+          "name": "List Release Pipelines",
+          "description": "List Linear release pipelines with their stages"
         }
       ],
-      "operationCount": 78,
+      "operationCount": 127,
       "triggers": [
         {
           "id": "linear_issue_created_v2",
@@ -16568,7 +16764,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2026-12-08"
     },
     {
       "type": "linkedin",
