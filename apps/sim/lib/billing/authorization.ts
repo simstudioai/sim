@@ -16,7 +16,7 @@ import {
 } from '@/lib/billing/enterprise-outbox'
 import { isEnterprise, isOrgPlan, isPro } from '@/lib/billing/plan-helpers'
 import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
-import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
+import { isOrgScopedSubscription, isSponsoredSubscription } from '@/lib/billing/subscriptions/utils'
 
 const logger = createLogger('BillingAuthorization')
 
@@ -311,4 +311,25 @@ export async function authorizeSubscriptionReference(
   }
 
   return true
+}
+
+/**
+ * Refuses a checkout that would bind to a sponsorship's row. Better Auth reuses an organization's
+ * `incomplete` row for a new Checkout, and a sponsorship's row stays `incomplete` until its issue
+ * activates it; {@link authorizeSubscriptionReference} runs before Better Auth reads rows, so an
+ * issue committing in between would otherwise hand its row to a paid Checkout. Better Auth calls
+ * this after choosing the row and before creating the Checkout session.
+ */
+export async function assertCheckoutRowNotSponsored(subscriptionId: string): Promise<void> {
+  const [row] = await db
+    .select({ metadata: subscription.metadata })
+    .from(subscription)
+    .where(eq(subscription.id, subscriptionId))
+    .limit(1)
+  if (row && isSponsoredSubscription(row)) {
+    logger.warn('Blocking checkout onto a sponsored subscription row', { subscriptionId })
+    throw new APIError('FORBIDDEN', {
+      message: 'This organization is on a sponsored plan. Contact support to change or extend it.',
+    })
+  }
 }

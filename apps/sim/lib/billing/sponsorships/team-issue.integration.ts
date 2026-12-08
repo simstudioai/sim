@@ -169,7 +169,10 @@ import {
   processAdminMemberOperation,
   startAdminMemberOperation,
 } from '@/lib/admin/member-operation'
-import { authorizeSubscriptionReference } from '@/lib/billing/authorization'
+import {
+  assertCheckoutRowNotSponsored,
+  authorizeSubscriptionReference,
+} from '@/lib/billing/authorization'
 import {
   assertBillingAttributionSnapshot,
   resolveOrganizationBillingAttribution,
@@ -1031,5 +1034,71 @@ describe('admin billing edits on a sponsorship', () => {
       )
     const metadata = (intent?.payload as { metadata?: Record<string, unknown> }).metadata
     expect(Number(metadata?.usageLimitCredits)).toBe(dollarsToCredits(20))
+  })
+
+  it('refuses a checkout that picked up a sponsorship still being issued, and issue restores its plan', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    const issuedPlan = (await readSubscription(result.subscriptionId)).plan
+    // Better Auth reused the incomplete row and wrote its own plan and seats before the hook ran.
+    await db
+      .update(subscription)
+      .set({ plan: 'team_25', seats: 9 })
+      .where(eq(subscription.id, result.subscriptionId))
+
+    await expect(assertCheckoutRowNotSponsored(result.subscriptionId)).rejects.toThrow(
+      'sponsored plan'
+    )
+
+    await runIssueOperation(result.operationId)
+    const row = await readSubscription(result.subscriptionId)
+    expect(row.plan).toBe(issuedPlan)
+    expect(row.seats).toBe(3)
+  })
+
+  it('records a sponsorship that ended before a retried issue, without activating it', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    const projectId = generateId()
+    const workspaceId = generateId()
+    await db.insert(project).values({ id: projectId, name: 'Personal', ownerId })
+    projectIds.push(projectId)
+    await db.insert(workspace).values({
+      id: workspaceId,
+      projectId,
+      name: 'Created after the first attempt',
+      ownerId,
+      billedAccountUserId: ownerId,
+    })
+    workspaceIds.push(workspaceId)
+    // The first attempt lost its checkpoints after creating the Stripe subscription, which an
+    // admin then canceled before the retry ran.
+    const [created] = stripeFake.state.subscriptions
+    if (!created) throw new Error('no Stripe subscription')
+    created.status = 'canceled'
+    await db
+      .update(outboxEvent)
+      .set({
+        payload: {
+          ...((await db.select().from(outboxEvent).where(eq(outboxEvent.id, result.operationId)))[0]
+            ?.payload as Record<string, unknown>),
+          stripeProgress: {},
+        },
+      })
+      .where(eq(outboxEvent.id, result.operationId))
+    await db
+      .update(subscription)
+      .set({ status: 'incomplete', stripeSubscriptionId: null })
+      .where(eq(subscription.id, result.subscriptionId))
+
+    await runIssueOperation(result.operationId)
+
+    expect((await readSubscription(result.subscriptionId)).status).toBe('canceled')
+    const [row] = await db
+      .select({ organizationId: workspace.organizationId })
+      .from(workspace)
+      .where(eq(workspace.id, workspaceId))
+    expect(row?.organizationId).toBeNull()
   })
 })

@@ -30,7 +30,10 @@ import { getPlanByName } from '@/lib/billing/plans'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { activateSubscription } from '@/lib/billing/subscriptions/activation'
-import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
+import {
+  getOrgIncludedUsageDollars,
+  hasUsableSubscriptionStatus,
+} from '@/lib/billing/subscriptions/utils'
 import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
 import { enqueueOutboxEvent, type OutboxHandler } from '@/lib/core/outbox/service'
 import { attachOwnedWorkspacesToOrganization } from '@/lib/workspaces/organization-workspaces'
@@ -230,6 +233,8 @@ export async function issueSponsoredTeam(
 /**
  * Writes the Stripe fields onto the local row, as the Stripe plugin does when a checkout
  * completes, from a fresh read so a webhook that already synced newer state is not rolled back.
+ * Seats come from Stripe and activation resyncs the plan from its price, which also undoes what a
+ * refused checkout wrote onto the row while it was still `incomplete`.
  */
 async function writeStripeFields(
   subscriptionId: string,
@@ -356,6 +361,17 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
 
   const live = await stripe.subscriptions.retrieve(stripeSubscription.id)
   const activatedRow = await writeStripeFields(payload.subscriptionId, live)
+  // A retry can recover a subscription that was canceled or expired since it was created. Its
+  // state is recorded, but activation, workspace attachment and member billing would move the
+  // owner into an organization that no longer has coverage.
+  if (!hasUsableSubscriptionStatus(live.status)) {
+    logger.warn('Sponsored subscription ended before its issue finished; skipping activation', {
+      operationId,
+      subscriptionId: payload.subscriptionId,
+      status: live.status,
+    })
+    return
+  }
   await activateSubscription({
     idempotencyKey: `${kind.idempotencyPrefix}:${operationId}:activation`,
     stripeSubscription: live,

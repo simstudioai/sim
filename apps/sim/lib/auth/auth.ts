@@ -87,6 +87,7 @@ import {
   needsTwoFactorSetup,
 } from '@/lib/auth/two-factor/policy'
 import {
+  assertCheckoutRowNotSponsored,
   assertPersonalCheckoutAllowed,
   assertSelfServeCheckoutRequest,
   authorizeSubscriptionReference,
@@ -1635,16 +1636,19 @@ export const auth = betterAuth({
                   requestedPlan
                 )
               },
-              getCheckoutSessionParams: async ({ user, plan, subscription }) => ({
-                params: {
-                  allow_promotion_codes: true,
-                  ...(await getProTrialCheckoutParams({
-                    userId: user.id,
-                    referenceId: subscription.referenceId,
-                    planName: plan.name,
-                  })),
-                },
-              }),
+              getCheckoutSessionParams: async ({ user, plan, subscription }) => {
+                await assertCheckoutRowNotSponsored(subscription.id)
+                return {
+                  params: {
+                    allow_promotion_codes: true,
+                    ...(await getProTrialCheckoutParams({
+                      userId: user.id,
+                      referenceId: subscription.referenceId,
+                      planName: plan.name,
+                    })),
+                  },
+                }
+              },
               onSubscriptionComplete: async ({
                 event,
                 stripeSubscription,
