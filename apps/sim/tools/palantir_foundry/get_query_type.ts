@@ -1,3 +1,4 @@
+import { QUERY_TYPE_PROPERTIES } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryGetQueryTypeParams,
   FoundryGetQueryTypeResponse,
@@ -11,7 +12,6 @@ import {
   mapQueryType,
   ontologyParam,
   ontologyPath,
-  QUERY_TYPE_PROPERTIES,
   readRecord,
   segment,
 } from '@/tools/palantir_foundry/utils'

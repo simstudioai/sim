@@ -8,7 +8,7 @@ import {
   datasetRidParam,
   FOUNDRY_ERROR_EXTRACTOR,
   foundryAuthParams,
-  foundryGet,
+  foundryDownload,
   foundryOAuth,
   foundryUrl,
   readFile,
@@ -39,7 +39,7 @@ export const palantirFoundryDownloadDatasetFileTool: ToolConfig<
     branchName: branchNameParam,
   },
   request: {
-    ...foundryGet,
+    ...foundryDownload,
     url: (params) =>
       foundryUrl(
         params.instanceUrl,

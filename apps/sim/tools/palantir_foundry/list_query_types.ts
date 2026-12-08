@@ -1,3 +1,4 @@
+import { NEXT_PAGE_OUTPUT, QUERY_TYPE_PROPERTIES } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryListQueryTypesParams,
   FoundryListQueryTypesResponse,
@@ -9,12 +10,10 @@ import {
   foundryOAuth,
   foundryUrl,
   mapQueryType,
-  NEXT_PAGE_OUTPUT,
   ontologyParam,
   ontologyPath,
   pagination,
   paginationParams,
-  QUERY_TYPE_PROPERTIES,
   readPage,
 } from '@/tools/palantir_foundry/utils'
 import type { ToolConfig } from '@/tools/types'

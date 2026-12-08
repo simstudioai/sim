@@ -1,13 +1,10 @@
 import { createInternalToolOperationInput } from '@/tools/operation-input'
+import { ATTACHMENT_PROPERTIES } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryUploadAttachmentParams,
   FoundryUploadAttachmentResponse,
 } from '@/tools/palantir_foundry/types'
-import {
-  ATTACHMENT_PROPERTIES,
-  foundryAuthParams,
-  foundryOAuth,
-} from '@/tools/palantir_foundry/utils'
+import { foundryAuthParams, foundryOAuth } from '@/tools/palantir_foundry/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const palantirFoundryUploadAttachmentTool: InternalToolConfig<

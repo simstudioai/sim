@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { getValidationErrorMessage } from '@/lib/api/server'
+import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { uploadToFoundry } from '@/lib/internal/palantir-foundry/operations'
 import {
   uploadAttachmentInputSchema,
@@ -26,6 +27,11 @@ export const executePalantirFoundryTool: InternalToolOperationHandler = async (r
   request.signal?.throwIfAborted()
   const { userId } = request.context
   if (!userId) return failure('Authentication required', 401)
+  if (
+    Buffer.byteLength(JSON.stringify(request.input) ?? '', 'utf8') > DEFAULT_MAX_JSON_BODY_BYTES
+  ) {
+    return failure('Upload input is too large; pass a stored file instead of inline content', 413)
+  }
   const context = { userId, requestId: request.requestId, signal: request.signal }
 
   try {

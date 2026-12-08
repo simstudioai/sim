@@ -1,13 +1,15 @@
 import { toStringOrNull } from '@sim/utils/coerce'
-import { isRecordLike, toRecord } from '@sim/utils/object'
+import { isRecordLike, toRecord, toRecordOrNull } from '@sim/utils/object'
 import { normalizeFoundryUrl } from '@/lib/palantir-foundry/instance-url'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   FoundryActionType,
   FoundryAttachment,
+  FoundryBuild,
   FoundryDatasetFile,
   FoundryEdits,
   FoundryLinkType,
+  FoundryObjectEdit,
   FoundryObjectType,
   FoundryOntology,
   FoundryParameter,
@@ -15,7 +17,7 @@ import type {
   FoundryScheduleRun,
   FoundryValidation,
 } from '@/tools/palantir_foundry/types'
-import type { OAuthConfig, OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
+import type { OAuthConfig, ToolConfig, ToolRetryConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 const DEFAULT_PAGE_SIZE = 100
@@ -31,8 +33,10 @@ export const foundryOAuth = {
   authoritativeParams: ['instanceUrl'],
 } as const satisfies OAuthConfig
 
+/** Explains Foundry error responses, which carry a name instead of a message. */
 export const FOUNDRY_ERROR_EXTRACTOR = ErrorExtractorId.PALANTIR_FOUNDRY_ERRORS
 
+/** Hidden params the executor fills from the selected credential. */
 export const foundryAuthParams = {
   accessToken: {
     type: 'string',
@@ -48,6 +52,7 @@ export const foundryAuthParams = {
   },
 } as const satisfies ToolConfig['params']
 
+/** The ontology a tool works in. */
 export const ontologyParam = {
   type: 'string',
   required: true,
@@ -55,6 +60,7 @@ export const ontologyParam = {
   description: 'Ontology API name or RID, from List Ontologies',
 } as const satisfies ToolConfig['params'][string]
 
+/** The object type a tool works on. */
 export const objectTypeParam = {
   type: 'string',
   required: true,
@@ -62,6 +68,7 @@ export const objectTypeParam = {
   description: 'Object type API name, from List Object Types',
 } as const satisfies ToolConfig['params'][string]
 
+/** The object a tool works on. */
 export const primaryKeyParam = {
   type: 'string',
   required: true,
@@ -69,6 +76,7 @@ export const primaryKeyParam = {
   description: 'Primary key value of the object',
 } as const satisfies ToolConfig['params'][string]
 
+/** Limits which properties come back. */
 export const selectParam = {
   type: 'string',
   required: false,
@@ -76,6 +84,7 @@ export const selectParam = {
   description: 'Comma-separated property API names to return; omit for all properties',
 } as const satisfies ToolConfig['params'][string]
 
+/** Sort order, parsed by {@link orderings}. */
 export const orderByParam = {
   type: 'string',
   required: false,
@@ -83,6 +92,7 @@ export const orderByParam = {
   description: 'Comma-separated properties to sort by, e.g. status:asc,createdAt:desc',
 } as const satisfies ToolConfig['params'][string]
 
+/** Object filter in Foundry’s own JSON form. */
 export const whereParam = {
   type: 'json',
   required: false,
@@ -91,6 +101,7 @@ export const whereParam = {
     'Foundry filter, at most three levels deep, e.g. {"type":"and","value":[{"type":"eq","field":"status","value":"OPEN"},{"type":"gte","field":"createdAt","value":"2026-01-01T00:00:00Z"}]}. Types: eq, lt, lte, gt, gte, in, isNull, contains, containsAnyTerm, containsAllTerms, containsAllTermsInOrder, containsAllTermsInOrderPrefixLastTerm, and, or, not',
 } as const satisfies ToolConfig['params'][string]
 
+/** Paging inputs, read by {@link pagination}. */
 export const paginationParams = {
   pageSize: {
     type: 'number',
@@ -106,6 +117,7 @@ export const paginationParams = {
   },
 } as const satisfies ToolConfig['params']
 
+/** The dataset a tool works on. */
 export const datasetRidParam = {
   type: 'string',
   required: true,
@@ -113,6 +125,7 @@ export const datasetRidParam = {
   description: 'Dataset RID, e.g. ri.foundry.main.dataset.…',
 } as const satisfies ToolConfig['params'][string]
 
+/** The dataset branch a tool works on. */
 export const branchNameParam = {
   type: 'string',
   required: false,
@@ -128,6 +141,15 @@ export const foundryGet = {
   headers: foundryHeaders,
   retry: { ...RETRY, retryIdempotentOnly: true },
   redirectPolicy: noCrossOriginCredentials,
+} as const
+
+/** A GET that returns a file or table, where asking for JSON could be refused. */
+export const foundryDownload = {
+  ...foundryGet,
+  headers: (params: { accessToken: string }): Record<string, string> => ({
+    Authorization: `Bearer ${params.accessToken}`,
+    Accept: '*/*',
+  }),
 } as const
 
 /** A POST that only reads, so it is as safe to retry as a GET. */
@@ -179,14 +201,17 @@ export function foundryUrl(
   return url.toString()
 }
 
+/** Path of one ontology. */
 export function ontologyPath(params: { ontology: string }): string {
   return `/ontologies/${segment(params.ontology, 'ontology')}`
 }
 
+/** Path of an object type's metadata. */
 export function objectTypePath(params: { ontology: string; objectType: string }): string {
   return `${ontologyPath(params)}/objectTypes/${segment(params.objectType, 'objectType')}`
 }
 
+/** Path of the objects of one type. */
 export function objectsPath(params: { ontology: string; objectType: string }): string {
   return `${ontologyPath(params)}/objects/${segment(params.objectType, 'objectType')}`
 }
@@ -204,10 +229,12 @@ export function objectPath(params: {
   return `${objectsPath(params)}/${key}`
 }
 
+/** Path of one dataset. */
 export function datasetPath(params: { datasetRid: string }): string {
   return `/datasets/${segment(params.datasetRid, 'datasetRid')}`
 }
 
+/** Validates the page size and drops a blank page token. */
 export function pagination(params: { pageSize?: number; pageToken?: string }) {
   const pageSize = params.pageSize ?? DEFAULT_PAGE_SIZE
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
@@ -220,6 +247,13 @@ export function pagination(params: { pageSize?: number; pageToken?: string }) {
 export function names(value: string | string[] | undefined): string[] {
   const items = Array.isArray(value) ? value : (value ?? '').split(',')
   return items.map((item) => item.trim()).filter(Boolean)
+}
+
+/** Like {@link names}, but refuses an empty list. */
+export function requiredNames(value: string | string[] | undefined, name: string): string[] {
+  const items = names(value)
+  if (items.length === 0) throw new Error(`${name} must name at least one value`)
+  return items
 }
 
 interface Ordering {
@@ -256,6 +290,7 @@ export function searchOrderBy(value: string | undefined) {
   return fields.length > 0 ? { fields } : undefined
 }
 
+/** Validates how many dataset rows to read. */
 export function rowLimit(value: number | undefined): number {
   const limit = value ?? DEFAULT_ROW_LIMIT
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_ROW_LIMIT) {
@@ -274,6 +309,7 @@ function parseJson(value: unknown, name: string): unknown {
   }
 }
 
+/** Reads a JSON object given as a value or as text; blank means absent. */
 export function optionalJsonObject(
   value: unknown,
   name: string
@@ -284,6 +320,14 @@ export function optionalJsonObject(
   return parsed
 }
 
+/** Like {@link optionalJsonObject}, but refuses a missing value. */
+export function requiredJsonObject(value: unknown, name: string): Record<string, unknown> {
+  const object = optionalJsonObject(value, name)
+  if (!object) throw new Error(`${name} is required`)
+  return object
+}
+
+/** Reads a JSON array of objects given as a value or as text; blank means empty. */
 export function optionalJsonObjects(value: unknown, name: string): Record<string, unknown>[] {
   const parsed = parseJson(value, name) ?? []
   if (!Array.isArray(parsed) || !parsed.every(isRecordLike)) {
@@ -292,12 +336,14 @@ export function optionalJsonObjects(value: unknown, name: string): Record<string
   return parsed
 }
 
+/** Like {@link optionalJsonObjects}, but refuses an empty array. */
 export function requiredJsonObjects(value: unknown, name: string): Record<string, unknown>[] {
   const objects = optionalJsonObjects(value, name)
   if (objects.length === 0) throw new Error(`${name} must contain at least one object`)
   return objects
 }
 
+/** Reads a response that must be one JSON object. */
 export async function readRecord(response: Response): Promise<Record<string, unknown>> {
   const body: unknown = await response.json()
   if (!isRecordLike(body)) throw new Error('Foundry returned an unexpected response')
@@ -332,6 +378,7 @@ function entries(value: unknown): [string, Record<string, unknown>][] {
   return Object.entries(toRecord(value)).map(([key, item]) => [key, toRecord(item)])
 }
 
+/** Maps an ontology. */
 export function mapOntology(row: Record<string, unknown>): FoundryOntology {
   return {
     apiName: toStringOrNull(row.apiName),
@@ -341,6 +388,7 @@ export function mapOntology(row: Record<string, unknown>): FoundryOntology {
   }
 }
 
+/** Maps an object type without its properties. */
 export function mapObjectType(row: Record<string, unknown>): FoundryObjectType {
   return {
     apiName: toStringOrNull(row.apiName),
@@ -355,6 +403,7 @@ export function mapObjectType(row: Record<string, unknown>): FoundryObjectType {
   }
 }
 
+/** Lists the properties of an object type, which Foundry keys by API name. */
 export function mapProperties(row: Record<string, unknown>) {
   return entries(row.properties).map(([apiName, property]) => ({
     apiName,
@@ -364,6 +413,7 @@ export function mapProperties(row: Record<string, unknown>) {
   }))
 }
 
+/** Maps one side of a link type. */
 export function mapLinkType(row: Record<string, unknown>): FoundryLinkType {
   return {
     apiName: toStringOrNull(row.apiName),
@@ -385,6 +435,7 @@ function mapParameters(value: unknown): FoundryParameter[] {
   }))
 }
 
+/** Maps an action type, preferring the description its author wrote for agents. */
 export function mapActionType(row: Record<string, unknown>): FoundryActionType {
   return {
     apiName: toStringOrNull(row.apiName),
@@ -396,6 +447,7 @@ export function mapActionType(row: Record<string, unknown>): FoundryActionType {
   }
 }
 
+/** Maps a query function. */
 export function mapQueryType(row: Record<string, unknown>): FoundryQueryType {
   return {
     apiName: toStringOrNull(row.apiName),
@@ -431,6 +483,7 @@ export function mapValidation(value: unknown): FoundryValidation | null {
   }
 }
 
+/** Explains why Foundry refused an action. */
 export function describeInvalid(validation: FoundryValidation): string {
   const parameters = validation.invalidParameters.map(({ name }) => name).join(', ')
   const reasons = [
@@ -457,6 +510,7 @@ export function mapEdits(value: unknown): FoundryEdits | null {
   }
 }
 
+/** Maps attachment metadata. */
 export function mapAttachment(row: Record<string, unknown>): FoundryAttachment {
   return {
     rid: toStringOrNull(row.rid),
@@ -466,6 +520,7 @@ export function mapAttachment(row: Record<string, unknown>): FoundryAttachment {
   }
 }
 
+/** Maps dataset file metadata. */
 export function mapDatasetFile(row: Record<string, unknown>): FoundryDatasetFile {
   return {
     path: toStringOrNull(row.path),
@@ -475,6 +530,35 @@ export function mapDatasetFile(row: Record<string, unknown>): FoundryDatasetFile
   }
 }
 
+/** Maps a build. */
+export function mapBuild(row: Record<string, unknown>): FoundryBuild {
+  return {
+    rid: toStringOrNull(row.rid),
+    status: toStringOrNull(row.status),
+    branchName: toStringOrNull(row.branchName),
+    createdTime: toStringOrNull(row.createdTime),
+    createdBy: toStringOrNull(row.createdBy),
+    finishedTime: toStringOrNull(row.finishedTime),
+    scheduleRid: toStringOrNull(row.scheduleRid),
+  }
+}
+
+/** A creation has no previous values and a deletion no current ones. */
+export function mapObjectEdit(row: Record<string, unknown>): FoundryObjectEdit {
+  const edit = toRecord(row.edit)
+  return {
+    type: toStringOrNull(edit.type),
+    objectPrimaryKey: toRecord(row.objectPrimaryKey),
+    timestamp: toStringOrNull(row.timestamp),
+    userId: toStringOrNull(row.userId),
+    actionTypeRid: toStringOrNull(row.actionTypeRid),
+    operationId: toStringOrNull(row.operationId),
+    properties: toRecordOrNull(edit.properties),
+    previousProperties: toRecordOrNull(edit.previousProperties),
+  }
+}
+
+/** Maps a schedule run and flattens its outcome. */
 export function mapScheduleRun(row: Record<string, unknown>): FoundryScheduleRun {
   const result = toRecord(row.result)
   return {
@@ -499,161 +583,3 @@ export async function readFile(response: Response, name: string) {
     size: data.length,
   }
 }
-
-const text = (description: string) =>
-  ({ type: 'string', description, nullable: true }) as const satisfies OutputProperty
-const count = (description: string) =>
-  ({ type: 'number', description, nullable: true }) as const satisfies OutputProperty
-
-export const NEXT_PAGE_OUTPUT = text('Token for the next page; null on the last page')
-export const TOTAL_COUNT_OUTPUT = count('Objects matched across all pages')
-export const OBJECTS_OUTPUT = {
-  type: 'array',
-  description: 'Objects keyed by property API name; properties with no value are absent',
-  items: { type: 'object' },
-} as const satisfies OutputProperty
-
-export const ONTOLOGY_PROPERTIES = {
-  apiName: text('Ontology API name'),
-  rid: text('Ontology RID'),
-  displayName: text('Display name'),
-  description: text('Description'),
-} satisfies Record<string, OutputProperty>
-
-export const OBJECT_TYPE_PROPERTIES = {
-  apiName: text('Object type API name'),
-  rid: text('Object type RID'),
-  displayName: text('Display name'),
-  pluralDisplayName: text('Plural display name'),
-  description: text('Description'),
-  status: text('ACTIVE, ENDORSED, EXPERIMENTAL, or DEPRECATED'),
-  visibility: text('NORMAL, PROMINENT, or HIDDEN'),
-  primaryKey: text('API name of the primary key property'),
-  titleProperty: text('API name of the title property'),
-} satisfies Record<string, OutputProperty>
-
-export const PROPERTY_PROPERTIES = {
-  apiName: { type: 'string', description: 'Property API name' },
-  displayName: text('Display name'),
-  description: text('Description'),
-  dataType: { type: 'json', description: 'Foundry data type, e.g. {"type":"string"}' },
-} satisfies Record<string, OutputProperty>
-
-export const LINK_TYPE_PROPERTIES = {
-  apiName: text('Link type API name'),
-  displayName: text('Display name'),
-  status: text('ACTIVE, ENDORSED, EXPERIMENTAL, or DEPRECATED'),
-  objectTypeApiName: text('Object type the link leads to'),
-  cardinality: text('ONE or MANY'),
-  foreignKeyPropertyApiName: text('Foreign key property on this object type, if it holds one'),
-} satisfies Record<string, OutputProperty>
-
-const PARAMETERS_OUTPUT = {
-  type: 'array',
-  description: 'Parameters it accepts',
-  items: {
-    type: 'object',
-    properties: {
-      name: { type: 'string', description: 'Parameter ID to use as the key in parameters' },
-      displayName: text('Display name'),
-      description: text('Description'),
-      required: { type: 'boolean', description: 'Whether a value is required' },
-      dataType: { type: 'json', description: 'Foundry data type' },
-    },
-  },
-} as const satisfies OutputProperty
-
-export const ACTION_TYPE_PROPERTIES = {
-  apiName: text('Action type API name'),
-  rid: text('Action type RID'),
-  displayName: text('Display name'),
-  description: text('What the action does'),
-  status: text('ACTIVE, ENDORSED, EXPERIMENTAL, or DEPRECATED'),
-  parameters: PARAMETERS_OUTPUT,
-} satisfies Record<string, OutputProperty>
-
-export const QUERY_TYPE_PROPERTIES = {
-  apiName: text('Query API name'),
-  rid: text('Function RID'),
-  displayName: text('Display name'),
-  description: text('Description'),
-  version: text('Function version'),
-  parameters: PARAMETERS_OUTPUT,
-  output: { type: 'json', description: 'Foundry data type the query returns' },
-} satisfies Record<string, OutputProperty>
-
-export const VALIDATION_OUTPUT = {
-  type: 'object',
-  description: 'Validation result',
-  nullable: true,
-  properties: {
-    result: text('VALID or INVALID'),
-    failedCriteria: {
-      type: 'array',
-      description: 'Messages of the submission criteria that failed',
-      items: { type: 'string' },
-    },
-    invalidParameters: {
-      type: 'array',
-      description: 'Parameters that failed their constraints',
-      items: {
-        type: 'object',
-        properties: {
-          name: { type: 'string', description: 'Parameter ID' },
-          required: { type: 'boolean', description: 'Whether a value is required' },
-          constraints: { type: 'json', description: 'Constraints Foundry evaluated' },
-        },
-      },
-    },
-  },
-} as const satisfies OutputProperty
-
-export const EDITS_OUTPUT = {
-  type: 'object',
-  description: 'Changes the action made, when requested',
-  nullable: true,
-  properties: {
-    type: text('edits, or largeScaleEdits when only the edited types are reported'),
-    edits: {
-      type: 'array',
-      description:
-        'Each change: type (addObject, modifyObject, deleteObject, addLink, deleteLink) with its objectType and primaryKey, or its link sides',
-      items: { type: 'object' },
-    },
-    addedObjectCount: count('Objects added'),
-    modifiedObjectsCount: count('Objects modified'),
-    deletedObjectsCount: count('Objects deleted'),
-    addedLinksCount: count('Links added'),
-    deletedLinksCount: count('Links deleted'),
-    editedObjectTypes: {
-      type: 'array',
-      description: 'Object types touched by a large-scale action',
-      items: { type: 'string' },
-    },
-  },
-} as const satisfies OutputProperty
-
-export const ATTACHMENT_PROPERTIES = {
-  rid: text('Attachment RID'),
-  filename: text('File name'),
-  sizeBytes: count('Size in bytes'),
-  mediaType: text('MIME type'),
-} satisfies Record<string, OutputProperty>
-
-export const DATASET_FILE_PROPERTIES = {
-  path: text('File path inside the dataset'),
-  transactionRid: text('Transaction that last changed the file'),
-  sizeBytes: count('Size in bytes'),
-  updatedTime: text('When the file was last updated'),
-} satisfies Record<string, OutputProperty>
-
-export const SCHEDULE_RUN_PROPERTIES = {
-  rid: text('Schedule run RID'),
-  scheduleRid: text('Schedule RID'),
-  createdTime: text('When the run was created'),
-  createdBy: text('User who started the run; null for automatic runs'),
-  result: text('submitted, ignored (already up to date), or error; null while starting'),
-  buildRid: text('Build the run started, for Get Build'),
-  errorName: text('Error name when the run failed to start'),
-  errorDescription: text('Error description when the run failed to start'),
-} satisfies Record<string, OutputProperty>

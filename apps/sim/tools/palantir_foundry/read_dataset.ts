@@ -8,7 +8,7 @@ import {
   datasetRidParam,
   FOUNDRY_ERROR_EXTRACTOR,
   foundryAuthParams,
-  foundryGet,
+  foundryDownload,
   foundryOAuth,
   foundryUrl,
   names,
@@ -46,7 +46,7 @@ export const palantirFoundryReadDatasetTool: ToolConfig<
     branchName: branchNameParam,
   },
   request: {
-    ...foundryGet,
+    ...foundryDownload,
     url: (params) =>
       foundryUrl(params.instanceUrl, `${datasetPath(params)}/readTable`, {
         format: 'CSV',

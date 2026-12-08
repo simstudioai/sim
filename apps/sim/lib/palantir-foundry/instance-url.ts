@@ -1,4 +1,6 @@
 const SCHEME = /^[a-z][a-z\d+.-]*:\/\//i
+/** A colon that does not start a port, as in the typo `https:/host`, which would parse as the host `https`. */
+const COLON_WITHOUT_PORT = /^[^/?#]*:(?!\d+(?:[/?#]|$))/
 
 /**
  * Normalizes a Foundry address to its HTTPS origin, the base of both the API
@@ -9,7 +11,11 @@ const SCHEME = /^[a-z][a-z\d+.-]*:\/\//i
  */
 export function normalizeFoundryUrl(value: string): string {
   const trimmed = value.trim()
-  const url = URL.parse(SCHEME.test(trimmed) ? trimmed : `https://${trimmed}`)
+  const hasScheme = SCHEME.test(trimmed)
+  const url =
+    hasScheme || !COLON_WITHOUT_PORT.test(trimmed)
+      ? URL.parse(hasScheme ? trimmed : `https://${trimmed}`)
+      : null
   if (!url || url.protocol !== 'https:' || url.username || url.password) {
     throw new Error('Enter the HTTPS address of your Foundry instance')
   }

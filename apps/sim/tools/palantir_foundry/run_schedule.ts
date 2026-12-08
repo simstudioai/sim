@@ -1,3 +1,4 @@
+import { SCHEDULE_RUN_PROPERTIES } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryRunScheduleParams,
   FoundryRunScheduleResponse,
@@ -10,7 +11,6 @@ import {
   foundryWritePost,
   mapScheduleRun,
   readRecord,
-  SCHEDULE_RUN_PROPERTIES,
   segment,
 } from '@/tools/palantir_foundry/utils'
 import type { ToolConfig } from '@/tools/types'

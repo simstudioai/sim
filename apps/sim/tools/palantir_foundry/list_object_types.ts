@@ -1,3 +1,4 @@
+import { NEXT_PAGE_OUTPUT, OBJECT_TYPE_PROPERTIES } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryListObjectTypesParams,
   FoundryListObjectTypesResponse,
@@ -9,8 +10,6 @@ import {
   foundryOAuth,
   foundryUrl,
   mapObjectType,
-  NEXT_PAGE_OUTPUT,
-  OBJECT_TYPE_PROPERTIES,
   ontologyParam,
   ontologyPath,
   pagination,

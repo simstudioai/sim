@@ -1,10 +1,10 @@
 import { toRecord } from '@sim/utils/object'
+import { ATTACHMENT_PROPERTIES } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryListAttachmentsParams,
   FoundryListAttachmentsResponse,
 } from '@/tools/palantir_foundry/types'
 import {
-  ATTACHMENT_PROPERTIES,
   FOUNDRY_ERROR_EXTRACTOR,
   foundryAuthParams,
   foundryGet,

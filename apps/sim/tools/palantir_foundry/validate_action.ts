@@ -1,3 +1,4 @@
+import { VALIDATION_OUTPUT } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryValidateActionParams,
   FoundryValidateActionResponse,
@@ -14,7 +15,6 @@ import {
   optionalJsonObject,
   readRecord,
   segment,
-  VALIDATION_OUTPUT,
 } from '@/tools/palantir_foundry/utils'
 import type { ToolConfig } from '@/tools/types'
 

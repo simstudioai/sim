@@ -1,3 +1,4 @@
+import { ONTOLOGY_PROPERTIES } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryListOntologiesParams,
   FoundryListOntologiesResponse,
@@ -9,7 +10,6 @@ import {
   foundryOAuth,
   foundryUrl,
   mapOntology,
-  ONTOLOGY_PROPERTIES,
   readPage,
 } from '@/tools/palantir_foundry/utils'
 import type { ToolConfig } from '@/tools/types'

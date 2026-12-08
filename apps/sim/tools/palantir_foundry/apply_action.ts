@@ -1,11 +1,11 @@
 import { toStringOrNull } from '@sim/utils/coerce'
+import { EDITS_OUTPUT, VALIDATION_OUTPUT } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryApplyActionParams,
   FoundryApplyActionResponse,
 } from '@/tools/palantir_foundry/types'
 import {
   describeInvalid,
-  EDITS_OUTPUT,
   FOUNDRY_ERROR_EXTRACTOR,
   foundryAuthParams,
   foundryOAuth,
@@ -18,7 +18,6 @@ import {
   optionalJsonObject,
   readRecord,
   segment,
-  VALIDATION_OUTPUT,
 } from '@/tools/palantir_foundry/utils'
 import type { ToolConfig } from '@/tools/types'
 

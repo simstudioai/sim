@@ -1,3 +1,4 @@
+import { NEXT_PAGE_OUTPUT, SCHEDULE_RUN_PROPERTIES } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryListScheduleRunsParams,
   FoundryListScheduleRunsResponse,
@@ -9,11 +10,9 @@ import {
   foundryOAuth,
   foundryUrl,
   mapScheduleRun,
-  NEXT_PAGE_OUTPUT,
   pagination,
   paginationParams,
   readPage,
-  SCHEDULE_RUN_PROPERTIES,
   segment,
 } from '@/tools/palantir_foundry/utils'
 import type { ToolConfig } from '@/tools/types'

@@ -87,6 +87,19 @@ export interface FoundryExecuteQueryParams extends FoundryGetQueryTypeParams {
   parameters?: unknown
 }
 
+export interface FoundryLoadObjectSetParams extends FoundryOntologyParams, FoundryReadOptions {
+  objectSet: unknown
+}
+
+export interface FoundryListObjectEditsParams extends FoundryObjectTypeParams, FoundryPageParams {
+  objectPrimaryKey?: unknown
+  sortOrder?: string
+}
+
+export interface FoundryGetLatestPointParams extends FoundryObjectParams {
+  timeSeriesProperty: string
+}
+
 export interface FoundryListAttachmentsParams extends FoundryObjectParams {
   attachmentProperty: string
 }
@@ -135,6 +148,18 @@ export type FoundryListScheduleRunsParams = FoundryRunScheduleParams & FoundryPa
 
 export interface FoundryGetBuildParams extends FoundryAuthParams {
   buildRid: string
+}
+
+export interface FoundryCreateBuildParams extends FoundryAuthParams {
+  datasetRids: string
+  branchName?: string
+  forceBuild?: boolean
+}
+
+export type FoundryCancelBuildParams = FoundryGetBuildParams
+
+export interface FoundryGetUserParams extends FoundryAuthParams {
+  userId: string
 }
 
 export interface FoundryOntology {
@@ -218,6 +243,27 @@ export interface FoundryDatasetFile {
   updatedTime: string | null
 }
 
+export interface FoundryBuild {
+  rid: string | null
+  status: string | null
+  branchName: string | null
+  createdTime: string | null
+  createdBy: string | null
+  finishedTime: string | null
+  scheduleRid: string | null
+}
+
+export interface FoundryObjectEdit {
+  type: string | null
+  objectPrimaryKey: Record<string, unknown>
+  timestamp: string | null
+  userId: string | null
+  actionTypeRid: string | null
+  operationId: string | null
+  properties: Record<string, unknown> | null
+  previousProperties: Record<string, unknown> | null
+}
+
 export interface FoundryScheduleRun {
   rid: string | null
   scheduleRid: string | null
@@ -281,6 +327,18 @@ export interface FoundryGetObjectResponse extends ToolResponse {
 
 export interface FoundryListLinkedObjectsResponse extends ToolResponse {
   output: FoundryPageOutput & { objects: FoundryObject[] }
+}
+
+export interface FoundryLoadObjectSetResponse extends ToolResponse {
+  output: FoundryPageOutput & { objects: FoundryObject[]; totalCount: number | null }
+}
+
+export interface FoundryListObjectEditsResponse extends ToolResponse {
+  output: FoundryPageOutput & { objectEdits: FoundryObjectEdit[] }
+}
+
+export interface FoundryGetLatestPointResponse extends ToolResponse {
+  output: { point: { time: string | null; value: unknown } | null }
 }
 
 export interface FoundryAggregateObjectsResponse extends ToolResponse {
@@ -362,15 +420,26 @@ export interface FoundryListScheduleRunsResponse extends ToolResponse {
 }
 
 export interface FoundryGetBuildResponse extends ToolResponse {
+  output: { build: FoundryBuild }
+}
+
+export interface FoundryCreateBuildResponse extends ToolResponse {
+  output: { build: FoundryBuild }
+}
+
+export interface FoundryCancelBuildResponse extends ToolResponse {
+  output: { cancelRequested: boolean }
+}
+
+export interface FoundryGetUserResponse extends ToolResponse {
   output: {
-    build: {
-      rid: string | null
+    user: {
+      id: string | null
+      username: string | null
+      givenName: string | null
+      familyName: string | null
+      email: string | null
       status: string | null
-      branchName: string | null
-      createdTime: string | null
-      createdBy: string | null
-      finishedTime: string | null
-      scheduleRid: string | null
     }
   }
 }

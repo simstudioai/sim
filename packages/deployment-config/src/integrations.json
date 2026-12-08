@@ -20364,7 +20364,7 @@
       "name": "Palantir Foundry",
       "description": "Read and act on your Palantir Foundry ontology and datasets",
       "longDescription": "Work with a Palantir Foundry ontology through a saved application credential. Search, aggregate, and follow links between objects; check and apply actions that change them; run query functions; and move files through attachments and datasets. You can also read dataset rows and run build schedules. Every call acts as the application’s service user and is limited to what that user may see and do.",
-      "bgColor": "#101113",
+      "bgColor": "#000000",
       "iconName": "PalantirIcon",
       "docsUrl": "https://docs.sim.ai/integrations/palantir_foundry",
       "operations": [
@@ -20387,6 +20387,18 @@
         {
           "name": "Aggregate Objects",
           "description": "Count, sum, or average Foundry objects of one type, optionally filtered and grouped."
+        },
+        {
+          "name": "Load Object Set",
+          "description": "Load objects from a Foundry object set, which can filter, follow links, and combine sets in one call."
+        },
+        {
+          "name": "List Object Edits",
+          "description": "List who created, changed, or deleted Foundry objects of one type, with the values before and after."
+        },
+        {
+          "name": "Get Latest Time Series Point",
+          "description": "Get the most recent value of a time series property on a Foundry object."
         },
         {
           "name": "Apply Action",
@@ -20483,9 +20495,21 @@
         {
           "name": "Get Build",
           "description": "Get the status of a Foundry build."
+        },
+        {
+          "name": "Create Build",
+          "description": "Build one or more Foundry datasets now."
+        },
+        {
+          "name": "Cancel Build",
+          "description": "Ask Foundry to cancel the unfinished jobs in a build. The build stops shortly after, unless it finishes first."
+        },
+        {
+          "name": "Get User",
+          "description": "Look up the Foundry user behind a user ID, such as the author of an edit."
         }
       ],
-      "operationCount": 29,
+      "operationCount": 35,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",

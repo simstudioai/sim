@@ -1,3 +1,4 @@
+import { NEXT_PAGE_OUTPUT, OBJECTS_OUTPUT } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryListLinkedObjectsParams,
   FoundryListLinkedObjectsResponse,
@@ -8,9 +9,7 @@ import {
   foundryGet,
   foundryOAuth,
   foundryUrl,
-  NEXT_PAGE_OUTPUT,
   names,
-  OBJECTS_OUTPUT,
   objectPath,
   objectTypeParam,
   ontologyParam,

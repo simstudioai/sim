@@ -1,9 +1,9 @@
+import { ACTION_TYPE_PROPERTIES } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryGetActionTypeParams,
   FoundryGetActionTypeResponse,
 } from '@/tools/palantir_foundry/types'
 import {
-  ACTION_TYPE_PROPERTIES,
   FOUNDRY_ERROR_EXTRACTOR,
   foundryAuthParams,
   foundryGet,

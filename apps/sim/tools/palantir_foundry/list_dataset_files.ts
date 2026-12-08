@@ -1,10 +1,10 @@
+import { DATASET_FILE_PROPERTIES, NEXT_PAGE_OUTPUT } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryListDatasetFilesParams,
   FoundryListDatasetFilesResponse,
 } from '@/tools/palantir_foundry/types'
 import {
   branchNameParam,
-  DATASET_FILE_PROPERTIES,
   datasetPath,
   datasetRidParam,
   FOUNDRY_ERROR_EXTRACTOR,
@@ -13,7 +13,6 @@ import {
   foundryOAuth,
   foundryUrl,
   mapDatasetFile,
-  NEXT_PAGE_OUTPUT,
   pagination,
   paginationParams,
   readPage,

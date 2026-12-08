@@ -1,3 +1,8 @@
+import {
+  NEXT_PAGE_OUTPUT,
+  OBJECTS_OUTPUT,
+  TOTAL_COUNT_OUTPUT,
+} from '@/tools/palantir_foundry/outputs'
 import type {
   FoundrySearchObjectsParams,
   FoundrySearchObjectsResponse,
@@ -8,9 +13,7 @@ import {
   foundryOAuth,
   foundryReadPost,
   foundryUrl,
-  NEXT_PAGE_OUTPUT,
   names,
-  OBJECTS_OUTPUT,
   objectsPath,
   objectTypeParam,
   ontologyParam,
@@ -20,7 +23,6 @@ import {
   readPage,
   searchOrderBy,
   selectParam,
-  TOTAL_COUNT_OUTPUT,
   whereParam,
 } from '@/tools/palantir_foundry/utils'
 import type { ToolConfig } from '@/tools/types'

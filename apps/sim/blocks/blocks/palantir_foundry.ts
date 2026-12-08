@@ -26,6 +26,9 @@ const ONTOLOGY_OPERATIONS = [
   'palantir_foundry_list_object_types',
   'palantir_foundry_list_action_types',
   'palantir_foundry_list_query_types',
+  'palantir_foundry_load_object_set',
+  'palantir_foundry_list_object_edits',
+  'palantir_foundry_get_latest_point',
 ]
 const OBJECT_TYPE_OPERATIONS = [
   'palantir_foundry_search_objects',
@@ -37,12 +40,15 @@ const OBJECT_TYPE_OPERATIONS = [
   'palantir_foundry_list_linked_objects',
   'palantir_foundry_list_attachments',
   'palantir_foundry_download_attachment',
+  'palantir_foundry_list_object_edits',
+  'palantir_foundry_get_latest_point',
 ]
 const OBJECT_OPERATIONS = [
   'palantir_foundry_get_object',
   'palantir_foundry_list_linked_objects',
   'palantir_foundry_list_attachments',
   'palantir_foundry_download_attachment',
+  'palantir_foundry_get_latest_point',
 ]
 const ACTION_OPERATIONS = [
   'palantir_foundry_apply_action',
@@ -61,6 +67,8 @@ const PAGED_OPERATIONS = [
   'palantir_foundry_list_query_types',
   'palantir_foundry_list_dataset_files',
   'palantir_foundry_list_schedule_runs',
+  'palantir_foundry_load_object_set',
+  'palantir_foundry_list_object_edits',
 ]
 const DATASET_OPERATIONS = [
   'palantir_foundry_get_dataset',
@@ -84,13 +92,30 @@ export const PalantirFoundryBlock: BlockConfig = {
   docsLink: 'https://docs.sim.ai/integrations/palantir_foundry',
   category: 'tools',
   integrationType: IntegrationType.Databases,
-  bgColor: '#101113',
+  bgColor: '#000000',
   icon: PalantirIcon,
   authMode: AuthMode.OAuth,
   canvasPresentation: {
     defaultTitle: 'Palantir Foundry',
     sentences: {
       byOperation: {
+        palantir_foundry_load_object_set: [
+          {
+            text: 'Load an object set from',
+            field: ['ontologySelector', 'manualOntology'],
+            core: true,
+          },
+        ],
+        palantir_foundry_list_object_edits: [
+          { text: 'List edits to', field: ['objectTypeSelector', 'manualObjectType'], core: true },
+        ],
+        palantir_foundry_get_latest_point: [
+          { text: 'Read the latest', field: 'timeSeriesProperty', core: true },
+          { text: 'of', field: 'primaryKey' },
+        ],
+        palantir_foundry_create_build: [{ text: 'Build', field: 'datasetRids', core: true }],
+        palantir_foundry_cancel_build: [{ text: 'Cancel', field: 'buildRid', core: true }],
+        palantir_foundry_get_user: [{ text: 'Look up', field: 'userId', core: true }],
         palantir_foundry_search_objects: [
           { text: 'Search', field: ['objectTypeSelector', 'manualObjectType'], core: true },
           { text: 'where', field: 'where' },
@@ -205,6 +230,9 @@ export const PalantirFoundryBlock: BlockConfig = {
         { label: 'Get Object', id: 'palantir_foundry_get_object' },
         { label: 'List Linked Objects', id: 'palantir_foundry_list_linked_objects' },
         { label: 'Aggregate Objects', id: 'palantir_foundry_aggregate_objects' },
+        { label: 'Load Object Set', id: 'palantir_foundry_load_object_set' },
+        { label: 'List Object Edits', id: 'palantir_foundry_list_object_edits' },
+        { label: 'Get Latest Time Series Point', id: 'palantir_foundry_get_latest_point' },
         { label: 'Apply Action', id: 'palantir_foundry_apply_action' },
         { label: 'Apply Action Batch', id: 'palantir_foundry_apply_action_batch' },
         { label: 'Validate Action', id: 'palantir_foundry_validate_action' },
@@ -229,6 +257,9 @@ export const PalantirFoundryBlock: BlockConfig = {
         { label: 'Run Schedule', id: 'palantir_foundry_run_schedule' },
         { label: 'List Schedule Runs', id: 'palantir_foundry_list_schedule_runs' },
         { label: 'Get Build', id: 'palantir_foundry_get_build' },
+        { label: 'Create Build', id: 'palantir_foundry_create_build' },
+        { label: 'Cancel Build', id: 'palantir_foundry_cancel_build' },
+        { label: 'Get User', id: 'palantir_foundry_get_user' },
       ],
     },
     {
@@ -384,6 +415,75 @@ export const PalantirFoundryBlock: BlockConfig = {
       canvasNoun: 'a link',
       condition: { field: 'operation', value: 'palantir_foundry_list_linked_objects' },
       required: { field: 'operation', value: 'palantir_foundry_list_linked_objects' },
+    },
+    {
+      id: 'objectSet',
+      title: 'Object Set',
+      type: 'code',
+      language: 'json',
+      placeholder: '{"type":"base","objectType":"WorkOrder"}',
+      condition: { field: 'operation', value: 'palantir_foundry_load_object_set' },
+      required: { field: 'operation', value: 'palantir_foundry_load_object_set' },
+      wandConfig: {
+        enabled: true,
+        generationType: 'json-object',
+        prompt:
+          'Write a Palantir Foundry object set definition as JSON. Start from {"type":"base","objectType":"WorkOrder"} and wrap it: {"type":"filter","objectSet":{...},"where":{"type":"eq","field":"status","value":"OPEN"}} to filter, {"type":"searchAround","objectSet":{...},"link":"parts"} to follow a link, and {"type":"union","objectSets":[...]}, {"type":"intersect","objectSets":[...]}, or {"type":"subtract","objectSets":[...]} to combine sets. Return ONLY the JSON object.',
+        placeholder: 'Describe the objects and links you want',
+      },
+    },
+    {
+      id: 'objectPrimaryKey',
+      title: 'Object Key',
+      type: 'short-input',
+      placeholder: 'Defaults to every object, e.g. {"workOrderId":"WO-1042"}',
+      condition: { field: 'operation', value: 'palantir_foundry_list_object_edits' },
+    },
+    {
+      id: 'sortOrder',
+      title: 'Sort Order',
+      type: 'dropdown',
+      mode: 'advanced',
+      value: () => 'newest_first',
+      options: [
+        { label: 'Newest first', id: 'newest_first' },
+        { label: 'Oldest first', id: 'oldest_first' },
+      ],
+      condition: { field: 'operation', value: 'palantir_foundry_list_object_edits' },
+    },
+    {
+      id: 'timeSeriesProperty',
+      title: 'Time Series Property',
+      type: 'short-input',
+      placeholder: 'API name of the property, e.g. temperature',
+      condition: { field: 'operation', value: 'palantir_foundry_get_latest_point' },
+      required: { field: 'operation', value: 'palantir_foundry_get_latest_point' },
+    },
+    {
+      id: 'datasetRids',
+      title: 'Dataset RIDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated dataset RIDs',
+      canvasNoun: 'datasets',
+      condition: { field: 'operation', value: 'palantir_foundry_create_build' },
+      required: { field: 'operation', value: 'palantir_foundry_create_build' },
+    },
+    {
+      id: 'forceBuild',
+      title: 'Force Build',
+      type: 'switch',
+      defaultValue: false,
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'palantir_foundry_create_build' },
+    },
+    {
+      id: 'userId',
+      title: 'User ID',
+      type: 'short-input',
+      placeholder: 'User ID from List Object Edits',
+      canvasNoun: 'a user',
+      condition: { field: 'operation', value: 'palantir_foundry_get_user' },
+      required: { field: 'operation', value: 'palantir_foundry_get_user' },
     },
     {
       id: 'where',
@@ -613,6 +713,7 @@ export const PalantirFoundryBlock: BlockConfig = {
           'palantir_foundry_list_dataset_files',
           'palantir_foundry_download_dataset_file',
           'palantir_foundry_upload_dataset_file',
+          'palantir_foundry_create_build',
         ],
       },
     },
@@ -650,8 +751,14 @@ export const PalantirFoundryBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Build RID from Run Schedule or List Schedule Runs',
       canvasNoun: 'a build',
-      condition: { field: 'operation', value: 'palantir_foundry_get_build' },
-      required: { field: 'operation', value: 'palantir_foundry_get_build' },
+      condition: {
+        field: 'operation',
+        value: ['palantir_foundry_get_build', 'palantir_foundry_cancel_build'],
+      },
+      required: {
+        field: 'operation',
+        value: ['palantir_foundry_get_build', 'palantir_foundry_cancel_build'],
+      },
     },
     {
       id: 'select',
@@ -666,6 +773,7 @@ export const PalantirFoundryBlock: BlockConfig = {
           'palantir_foundry_list_objects',
           'palantir_foundry_list_linked_objects',
           'palantir_foundry_get_object',
+          'palantir_foundry_load_object_set',
         ],
       },
     },
@@ -681,6 +789,7 @@ export const PalantirFoundryBlock: BlockConfig = {
           'palantir_foundry_search_objects',
           'palantir_foundry_list_objects',
           'palantir_foundry_list_linked_objects',
+          'palantir_foundry_load_object_set',
         ],
       },
     },
@@ -703,6 +812,12 @@ export const PalantirFoundryBlock: BlockConfig = {
   ],
   tools: {
     access: [
+      'palantir_foundry_load_object_set',
+      'palantir_foundry_list_object_edits',
+      'palantir_foundry_get_latest_point',
+      'palantir_foundry_create_build',
+      'palantir_foundry_cancel_build',
+      'palantir_foundry_get_user',
       'palantir_foundry_search_objects',
       'palantir_foundry_list_objects',
       'palantir_foundry_get_object',
@@ -737,6 +852,9 @@ export const PalantirFoundryBlock: BlockConfig = {
       tool: (params) => params.operation || 'palantir_foundry_search_objects',
       params: (params) => ({
         where: parseOptionalJsonInput(params.where, 'Filter'),
+        objectSet: parseOptionalJsonInput(params.objectSet, 'Object Set'),
+        objectPrimaryKey: parseOptionalJsonInput(params.objectPrimaryKey, 'Object Key'),
+        forceBuild: parseOptionalBooleanInput(params.forceBuild),
         aggregation: parseOptionalJsonInput(params.aggregation, 'Metrics'),
         groupBy: parseOptionalJsonInput(params.groupBy, 'Group By'),
         parameters: parseOptionalJsonInput(params.parameters, 'Parameters'),
@@ -751,6 +869,13 @@ export const PalantirFoundryBlock: BlockConfig = {
   inputs: {
     operation: { type: 'string', description: 'Foundry operation to run' },
     oauthCredential: { type: 'string', description: 'Saved Foundry credential ID' },
+    objectSet: { type: 'json', description: 'Object set definition' },
+    objectPrimaryKey: { type: 'json', description: 'Primary key property and value of one object' },
+    sortOrder: { type: 'string', description: 'Order of the edits' },
+    timeSeriesProperty: { type: 'string', description: 'Time series property API name' },
+    datasetRids: { type: 'string', description: 'Comma-separated RIDs of the datasets to build' },
+    forceBuild: { type: 'boolean', description: 'Build even when up to date' },
+    userId: { type: 'string', description: 'Foundry user ID' },
     ontology: { type: 'string', description: 'Ontology API name or RID' },
     objectType: { type: 'string', description: 'Object type API name' },
     actionType: { type: 'string', description: 'Action type API name' },
@@ -784,6 +909,27 @@ export const PalantirFoundryBlock: BlockConfig = {
     pageToken: { type: 'string', description: 'Token for the next page' },
   },
   outputs: {
+    objectEdits: {
+      type: 'json',
+      description:
+        '[{type, objectPrimaryKey, timestamp, userId, actionTypeRid, operationId, properties, previousProperties}]',
+      condition: { field: 'operation', value: 'palantir_foundry_list_object_edits' },
+    },
+    point: {
+      type: 'json',
+      description: '{time, value}; null when the series is empty',
+      condition: { field: 'operation', value: 'palantir_foundry_get_latest_point' },
+    },
+    cancelRequested: {
+      type: 'boolean',
+      description: 'Whether Foundry accepted the cancellation',
+      condition: { field: 'operation', value: 'palantir_foundry_cancel_build' },
+    },
+    user: {
+      type: 'json',
+      description: '{id, username, givenName, familyName, email, status}',
+      condition: { field: 'operation', value: 'palantir_foundry_get_user' },
+    },
     objects: {
       type: 'json',
       description: '[{<property API name>: value}]; properties with no value are absent',
@@ -793,6 +939,7 @@ export const PalantirFoundryBlock: BlockConfig = {
           'palantir_foundry_search_objects',
           'palantir_foundry_list_objects',
           'palantir_foundry_list_linked_objects',
+          'palantir_foundry_load_object_set',
         ],
       },
     },
@@ -806,7 +953,11 @@ export const PalantirFoundryBlock: BlockConfig = {
       description: 'Objects matched across all pages',
       condition: {
         field: 'operation',
-        value: ['palantir_foundry_search_objects', 'palantir_foundry_list_objects'],
+        value: [
+          'palantir_foundry_search_objects',
+          'palantir_foundry_list_objects',
+          'palantir_foundry_load_object_set',
+        ],
       },
     },
     nextPageToken: {
@@ -983,7 +1134,10 @@ export const PalantirFoundryBlock: BlockConfig = {
     build: {
       type: 'json',
       description: '{rid, status, branchName, createdTime, createdBy, finishedTime, scheduleRid}',
-      condition: { field: 'operation', value: 'palantir_foundry_get_build' },
+      condition: {
+        field: 'operation',
+        value: ['palantir_foundry_get_build', 'palantir_foundry_create_build'],
+      },
     },
   },
 }

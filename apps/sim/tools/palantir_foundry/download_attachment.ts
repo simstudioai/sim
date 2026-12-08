@@ -5,7 +5,7 @@ import type {
 import {
   FOUNDRY_ERROR_EXTRACTOR,
   foundryAuthParams,
-  foundryGet,
+  foundryDownload,
   foundryOAuth,
   foundryUrl,
   objectPath,
@@ -54,7 +54,7 @@ export const palantirFoundryDownloadAttachmentTool: ToolConfig<
     },
   },
   request: {
-    ...foundryGet,
+    ...foundryDownload,
     url: (params) =>
       foundryUrl(
         params.instanceUrl,

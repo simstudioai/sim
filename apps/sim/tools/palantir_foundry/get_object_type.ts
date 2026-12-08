@@ -1,3 +1,4 @@
+import { OBJECT_TYPE_PROPERTIES, PROPERTY_PROPERTIES } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryGetObjectTypeParams,
   FoundryGetObjectTypeResponse,
@@ -10,11 +11,9 @@ import {
   foundryUrl,
   mapObjectType,
   mapProperties,
-  OBJECT_TYPE_PROPERTIES,
   objectTypeParam,
   objectTypePath,
   ontologyParam,
-  PROPERTY_PROPERTIES,
   readRecord,
 } from '@/tools/palantir_foundry/utils'
 import type { ToolConfig } from '@/tools/types'

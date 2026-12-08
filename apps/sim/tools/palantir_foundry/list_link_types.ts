@@ -1,3 +1,4 @@
+import { LINK_TYPE_PROPERTIES, NEXT_PAGE_OUTPUT } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryListLinkTypesParams,
   FoundryListLinkTypesResponse,
@@ -8,9 +9,7 @@ import {
   foundryGet,
   foundryOAuth,
   foundryUrl,
-  LINK_TYPE_PROPERTIES,
   mapLinkType,
-  NEXT_PAGE_OUTPUT,
   objectTypeParam,
   objectTypePath,
   ontologyParam,

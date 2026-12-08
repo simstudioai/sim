@@ -1,11 +1,11 @@
 import { createInternalToolOperationInput } from '@/tools/operation-input'
+import { DATASET_FILE_PROPERTIES } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryUploadDatasetFileParams,
   FoundryUploadDatasetFileResponse,
 } from '@/tools/palantir_foundry/types'
 import {
   branchNameParam,
-  DATASET_FILE_PROPERTIES,
   datasetRidParam,
   foundryAuthParams,
   foundryOAuth,

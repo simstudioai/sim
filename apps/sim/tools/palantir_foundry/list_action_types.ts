@@ -1,16 +1,15 @@
+import { ACTION_TYPE_PROPERTIES, NEXT_PAGE_OUTPUT } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryListActionTypesParams,
   FoundryListActionTypesResponse,
 } from '@/tools/palantir_foundry/types'
 import {
-  ACTION_TYPE_PROPERTIES,
   FOUNDRY_ERROR_EXTRACTOR,
   foundryAuthParams,
   foundryGet,
   foundryOAuth,
   foundryUrl,
   mapActionType,
-  NEXT_PAGE_OUTPUT,
   ontologyParam,
   ontologyPath,
   pagination,

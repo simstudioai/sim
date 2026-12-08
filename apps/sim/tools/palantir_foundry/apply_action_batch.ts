@@ -1,9 +1,9 @@
+import { EDITS_OUTPUT } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryApplyActionBatchParams,
   FoundryApplyActionBatchResponse,
 } from '@/tools/palantir_foundry/types'
 import {
-  EDITS_OUTPUT,
   FOUNDRY_ERROR_EXTRACTOR,
   foundryAuthParams,
   foundryOAuth,
