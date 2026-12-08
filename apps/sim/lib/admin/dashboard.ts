@@ -66,6 +66,7 @@ import {
   hasPaidSubscriptionStatus,
   isEnterpriseSelfServe,
   isOrgScopedSubscription,
+  isSponsoredSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { parseEnterpriseSubscriptionMetadata } from '@/lib/billing/types'
 import { toDecimal } from '@/lib/billing/utils/decimal'
@@ -1186,6 +1187,11 @@ export async function updateDashboardEnterpriseSelfServe(
       .for('update')
       .limit(1)
     if (!subscriptionRow) throw new Error('Active Enterprise subscription not found')
+    // Self-serve bills seats and usage past the contract; a sponsorship bills nothing, so turning
+    // it on would hand out unbilled seats and usage.
+    if (values.enabled && isSponsoredSubscription(subscriptionRow)) {
+      throw new Error('Sponsored pilots cannot use self-serve')
+    }
 
     if (!values.enabled) {
       // Off restores the hard seat cap, which the contract webhook refuses below occupied seats.

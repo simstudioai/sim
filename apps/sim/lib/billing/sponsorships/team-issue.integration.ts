@@ -24,7 +24,8 @@
  * - an admin add lands while a sponsorship is still being issued and outgrows its seats;
  * - the sponsored row becomes entitled (a Stripe webhook first, or activation interrupted)
  *   while the organization still holds a previous, higher usage limit;
- * - a late webhook for an ended sponsorship resets the limit of the plan that replaced it.
+ * - a late webhook for an ended sponsorship resets the limit of the plan that replaced it;
+ * - an admin turns on self-serve for a sponsored Enterprise pilot.
  */
 import { db } from '@sim/db'
 import { member, organization, outboxEvent, subscription, usageLog, user } from '@sim/db/schema'
@@ -150,6 +151,7 @@ vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
 
 import { APIError } from 'better-auth/api'
 import { NextRequest } from 'next/server'
+import { updateDashboardEnterpriseSelfServe } from '@/lib/admin/dashboard'
 import {
   processAdminMemberOperation,
   startAdminMemberOperation,
@@ -865,6 +867,36 @@ describe('an Enterprise pilot', () => {
     const team = await organizationOn('team_6000')
     expect(await midRunCapped(enterprise.ownerId, enterprise.organizationId)).toEqual([true, true])
     expect(await midRunCapped(team.ownerId, team.organizationId)).toEqual([false, false])
+  })
+
+  it('refuses to turn on self-serve for a sponsored pilot', async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    await db.insert(subscription).values({
+      id: generateId(),
+      plan: 'enterprise',
+      referenceId: organizationId,
+      status: 'active',
+      seats: 5,
+      stripeCustomerId: `cus_${generateId()}`,
+      stripeSubscriptionId: `sub_pilot_${generateId()}`,
+      periodStart: new Date(Date.now() - DAY_MS),
+      periodEnd: new Date(Date.now() + 29 * DAY_MS),
+      metadata: {
+        plan: 'enterprise',
+        referenceId: organizationId,
+        seats: '5',
+        invoiceAmountCents: '100000',
+        sponsored: 'true',
+      },
+    })
+    await expect(
+      updateDashboardEnterpriseSelfServe(
+        organizationId,
+        { enabled: true, seatPriceUsd: 25 },
+        { id: null, name: 'admin-api', email: null }
+      )
+    ).rejects.toThrow('Sponsored pilots cannot use self-serve')
   })
 
   it('refuses to pause payment collection on a sponsorship', async () => {
