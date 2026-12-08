@@ -72,10 +72,7 @@ const FAL_TOOL_SUBJECTS: Record<FalKeyUse['tool'], string> = {
  * retry cannot help, and leaves out fal's text, which describes the account (kept in the logs).
  */
 export class FalAccountRefusedError extends Error {
-  constructor(
-    readonly status: number,
-    tool: FalKeyUse['tool']
-  ) {
+  constructor(status: number, tool: FalKeyUse['tool']) {
     const subject = FAL_TOOL_SUBJECTS[tool]
     super(
       isHosted

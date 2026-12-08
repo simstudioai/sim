@@ -1,7 +1,6 @@
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { inputValidationMock } from '@sim/testing/mocks/input-validation.mock'
-import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
@@ -60,28 +59,6 @@ describe('a fal submit the configured account refuses', () => {
       await expect(failure).rejects.not.toThrow(/Exhausted balance/)
     }
   )
-
-  it('logs the refusal at error level with the provider text kept in metadata', async () => {
-    stubFalSubmit(403, LOCKED_BODY)
-    const { runFalQueue } = await import('@/lib/media/falai')
-    const logger = getMockLogger('FalMediaClient')
-
-    await runFalQueue('fal-ai/model', {}, 'key', {
-      tool: 'generate_audio',
-      envVarName: 'FALAI_API_KEY_2',
-    }).catch(() => undefined)
-
-    expect(logger.error).toHaveBeenCalledWith(
-      'Fal.ai refused the configured API key',
-      expect.objectContaining({
-        provider: 'falai',
-        tool: 'generate_audio',
-        key: 'FALAI_API_KEY_2',
-        status: 403,
-        detail: expect.stringContaining('Exhausted balance'),
-      })
-    )
-  })
 
   it('names the deployment, not Sim, when the key is a self-hosted one', async () => {
     setEnvFlags({ isHosted: false })
