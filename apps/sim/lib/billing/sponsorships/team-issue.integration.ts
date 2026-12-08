@@ -21,7 +21,9 @@
  *   admits members into seats an admin is already removing;
  * - mid-run usage checks treat a sponsorship or a hard-capped Enterprise contract as a payer
  *   whose overage is billed, reusing cached admissions and continuing on an unreadable ledger;
- * - an admin add lands while a sponsorship is still being issued and outgrows its seats.
+ * - an admin add lands while a sponsorship is still being issued and outgrows its seats;
+ * - the sponsored row becomes entitled (a Stripe webhook first, or activation interrupted)
+ *   while the organization still holds a previous, higher usage limit.
  */
 import { db } from '@sim/db'
 import { member, organization, outboxEvent, subscription, usageLog, user } from '@sim/db/schema'
@@ -160,6 +162,7 @@ import {
 import { calculateSubscriptionOverage } from '@/lib/billing/core/billing'
 import { isCappedRunPayer } from '@/lib/billing/core/mid-run-usage'
 import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
+import { getOrgUsageLimit } from '@/lib/billing/core/usage'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import { ENTERPRISE_METADATA_SYNC_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
 import { issueEnterpriseProvisioning } from '@/lib/billing/enterprise-provisioning'
@@ -577,6 +580,30 @@ describe('sponsoring an existing organization', () => {
       .from(organization)
       .where(eq(organization.id, organizationId))
     expect(Number(org?.orgUsageLimit)).toBeCloseTo(getOrgIncludedUsageDollars(row), 6)
+  })
+
+  it('holds the sponsored cap even if the row is entitled before activation runs', async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    await db
+      .update(organization)
+      .set({ orgUsageLimit: '99999', creditBalance: '500' })
+      .where(eq(organization.id, organizationId))
+
+    const result = await issue(ownerId, 2)
+    // A Stripe webhook entitles the row; the issue operation never gets to activate it.
+    await db
+      .update(subscription)
+      .set({
+        status: 'active',
+        periodStart: new Date(Date.now() - DAY_MS),
+        periodEnd: new Date(Date.now() + 29 * DAY_MS),
+      })
+      .where(eq(subscription.id, result.subscriptionId))
+    const row = await readSubscription(result.subscriptionId)
+
+    const { limit } = await getOrgUsageLimit(organizationId, row)
+    expect(limit).toBeCloseTo(getOrgIncludedUsageDollars(row), 6)
   })
 
   it('refuses fewer seats than the organization already fills', async () => {

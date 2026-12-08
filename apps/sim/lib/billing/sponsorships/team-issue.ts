@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, subscription, user } from '@sim/db/schema'
+import { member, organization, subscription, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { count, eq } from 'drizzle-orm'
@@ -30,6 +30,7 @@ import { getPlanByName } from '@/lib/billing/plans'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { activateSubscription } from '@/lib/billing/subscriptions/activation'
+import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
 import { enqueueOutboxEvent, type OutboxHandler } from '@/lib/core/outbox/service'
 
@@ -168,6 +169,21 @@ export async function issueSponsoredTeam(
         sponsorshipEndsAt: endsAt.toISOString(),
       },
     })
+
+    // The cap is in place before anything can entitle the row: activation here or a Stripe
+    // webhook that flips it first. A previous plan's higher limit or a prepaid balance must
+    // never be usable under a sponsorship, since nothing is billed past the allowance.
+    await tx
+      .update(organization)
+      .set({
+        orgUsageLimit: getOrgIncludedUsageDollars({
+          plan,
+          seats: input.seats,
+          billingInterval: 'month',
+        }).toString(),
+        updatedAt: new Date(),
+      })
+      .where(eq(organization.id, resolved.organizationId))
 
     const payload: SponsoredTeamIssuePayload = {
       version: 1,
