@@ -154,10 +154,10 @@ export async function enforceOneTrialPerCardForCheckout(
  * full allowance to a card that was never charged. A decline moves the plan to past due, and
  * Stripe's `invoice.payment_failed` blocks the payer.
  *
- * Reads the subscription as Stripe holds it now and acts only on an invoice Stripe would collect
- * itself and has not tried yet, so a trial ended early (charged at once) and paused collection are
- * left alone, and a redelivered event resumes a charge that failed partway without repeating one
- * that was made. If this never runs, Stripe still charges the invoice on its own schedule.
+ * Acts only on a draft Stripe would collect itself, so a trial ended early (charged at once) and
+ * paused collection are left alone. Never fails the webhook over a Stripe error: Stripe still
+ * collects the invoice on its own schedule, while a redelivery would write the event's older
+ * subscription state over newer state.
  */
 export async function chargeConvertedTrial(event: Stripe.Event): Promise<void> {
   if (
@@ -177,31 +177,35 @@ export async function chargeConvertedTrial(event: Stripe.Event): Promise<void> {
   if (!isPro(recorded?.plan)) return
 
   const stripe = requireStripeClient()
-  const { latest_invoice: invoice } = await stripe.subscriptions.retrieve(stripeSubscriptionId, {
-    expand: ['latest_invoice'],
-  })
-  if (
-    !invoice ||
-    typeof invoice === 'string' ||
-    !invoice.id ||
-    invoice.attempted ||
-    !invoice.auto_advance ||
-    invoice.collection_method !== 'charge_automatically'
-  ) {
-    return
-  }
-
   try {
-    const { status } =
-      invoice.status === 'draft' ? await stripe.invoices.finalizeInvoice(invoice.id) : invoice
+    const { latest_invoice: invoice } = await stripe.subscriptions.retrieve(stripeSubscriptionId, {
+      expand: ['latest_invoice'],
+    })
+    if (
+      !invoice ||
+      typeof invoice === 'string' ||
+      !invoice.id ||
+      invoice.status !== 'draft' ||
+      !invoice.auto_advance ||
+      invoice.collection_method !== 'charge_automatically'
+    ) {
+      return
+    }
+
+    const finalized = await stripe.invoices.finalizeInvoice(invoice.id)
     // Finalizing settles an invoice that credit covers in full, which leaves nothing to charge.
-    if (status === 'open') await stripe.invoices.pay(invoice.id)
+    if (finalized.status === 'open') await stripe.invoices.pay(invoice.id)
   } catch (error) {
-    if (!(error instanceof Stripe.errors.StripeCardError)) throw error
-    logger.info("A converted trial's first charge was declined", {
+    if (error instanceof Stripe.errors.StripeCardError) {
+      logger.info("A converted trial's first charge was declined", {
+        stripeSubscriptionId,
+        code: error.code,
+      })
+      return
+    }
+    logger.error('Could not charge a converted trial at once; Stripe collects it later', {
       stripeSubscriptionId,
-      invoiceId: invoice.id,
-      code: error.code,
+      error,
     })
   }
 }
