@@ -676,14 +676,11 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     const failures: string[] = []
     let partial = false
     let attempts = 0
-    let visited = 0
     const documents: NativeDocument[] = []
-    /** Four rounds of the kinds, after the one in which GitLab may refuse each kind's group search. */
-    while (attempts < 4 && visited < kinds.length * 5 && documents.length === 0) {
+    while (attempts < 4 && cursor.positions.some(Boolean) && documents.length === 0) {
       input.signal.throwIfAborted()
       const index = cursor.nextKind
       cursor.nextKind = (index + 1) % kinds.length
-      visited += 1
       const position = cursor.positions[index]
       const kind = kinds[index]
       if (!position || !kind) continue

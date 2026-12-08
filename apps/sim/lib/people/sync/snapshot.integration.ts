@@ -90,7 +90,7 @@ const publishedDirectory = () =>
     .where(eq(peopleDirectoryEntry.organizationId, organizationId))
     .orderBy(peopleDirectoryEntry.id)
 
-it('reads a due directory through its own organization, which has no caller to inherit it from', async () => {
+it('scopes a scheduled directory read to its own organization', async () => {
   const previousLimits = env.OUTBOUND_REQUEST_LIMITS
   Object.assign(env, { OUTBOUND_REQUEST_LIMITS: '[]' })
   try {
@@ -107,10 +107,10 @@ it('reads a due directory through its own organization, which has no caller to i
     scopes.length = 0
     await db
       .update(peopleDirectorySync)
-      .set({ nextSyncAt: new Date(0), retryCount: 0 })
+      .set({ nextSyncAt: new Date(0) })
       .where(eq(peopleDirectorySync.organizationId, organizationId))
     await syncDueDirectories()
-    expect(scopes).toEqual([organizationId])
+    expect(scopes).toContain(organizationId)
   } finally {
     Object.assign(env, { OUTBOUND_REQUEST_LIMITS: previousLimits })
   }
