@@ -59,7 +59,7 @@ describe('GET /api/providers/vercel-ai-gateway/models', () => {
   it('returns empty models when the workspace has no stored BYOK key (never falls back to a hosted key)', async () => {
     grantWorkspaceAccess()
 
-    const res = await GET(requestWithWorkspace('ws-1'))
+    const res = await GET(requestWithWorkspace('ws-1'), { params: Promise.resolve({}) })
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ models: [] })
@@ -70,7 +70,7 @@ describe('GET /api/providers/vercel-ai-gateway/models', () => {
   it('does not call getBYOKKey when the session user lacks workspace permission', async () => {
     mockGetSession.mockResolvedValue({ user: { id: 'user-1' }, session: { id: 'session-1' } })
 
-    const res = await GET(requestWithWorkspace('ws-1'))
+    const res = await GET(requestWithWorkspace('ws-1'), { params: Promise.resolve({}) })
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ models: [] })
@@ -94,7 +94,7 @@ describe('GET /api/providers/vercel-ai-gateway/models', () => {
       })
     )
 
-    const res = await GET(requestWithWorkspace('ws-1'))
+    const res = await GET(requestWithWorkspace('ws-1'), { params: Promise.resolve({}) })
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({

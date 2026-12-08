@@ -130,29 +130,35 @@ describe('Vercel AI Gateway live acceptance', () => {
     60_000
   )
 
-  it('executes an HTTP tool and feeds its result back into the answer', async () => {
-    await check('tool-loop', async () => {
-      const result = (await execute({
-        messages: [
-          {
-            role: 'user',
-            content: 'Fetch https://example.com using the tool, then report the HTTP status code.',
-          },
-        ],
-        tools: [
-          {
-            id: 'http_request',
-            description: 'Fetch the example page',
-            usageControl: 'auto',
-            params: { url: 'https://example.com', method: 'GET' },
-            parameters: { type: 'object', properties: {}, required: [] },
-          },
-        ],
-      })) as ProviderResponse
-      expect(result.toolCalls?.some((call) => call.name === 'http_request' && call.success)).toBe(
-        true
-      )
-      expect(result.content).toContain('200')
-    })
-  }, 120_000)
+  it.each(upstreamModels)(
+    'feeds an HTTP tool result back into the answer from %s',
+    async (gatewayModel) => {
+      await check(`tool-loop:${gatewayModel}`, async () => {
+        const result = (await execute({
+          model: gatewayModel,
+          messages: [
+            {
+              role: 'user',
+              content:
+                'Fetch https://example.com using the tool, then report the HTTP status code.',
+            },
+          ],
+          tools: [
+            {
+              id: 'http_request',
+              description: 'Fetch the example page',
+              usageControl: 'auto',
+              params: { url: 'https://example.com', method: 'GET' },
+              parameters: { type: 'object', properties: {}, required: [] },
+            },
+          ],
+        })) as ProviderResponse
+        expect(result.toolCalls?.some((call) => call.name === 'http_request' && call.success)).toBe(
+          true
+        )
+        expect(result.content).toContain('200')
+      })
+    },
+    120_000
+  )
 })

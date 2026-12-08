@@ -58,7 +58,6 @@ describe('vercelAIGatewayProvider', () => {
       tools: [
         {
           id: 'my_tool',
-          name: 'my_tool',
           description: '',
           params: {},
           parameters: { type: 'object', properties: {}, required: [] },

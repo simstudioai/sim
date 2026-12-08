@@ -8,6 +8,7 @@ import {
   type ChatCompletionPayload,
   executeChatCompletionRequest,
 } from '@/providers/openai-compat/chat-completions'
+import { applyPromptSchema } from '@/providers/openai-compat/prompt-schema'
 import { buildJsonSchemaResponseFormat } from '@/providers/response-format'
 import { openAICompatTransport } from '@/providers/transport'
 import type { ProviderConfig, ProviderRequest, ProviderResponse } from '@/providers/types'
@@ -17,18 +18,19 @@ const logger = createLogger('VercelAIGatewayProvider')
 /** Vercel AI Gateway OpenAI-compatible endpoint. BYOK only: Sim never hosts a key or bills usage. */
 const VERCEL_AI_GATEWAY_BASE_URL = 'https://ai-gateway.vercel.sh/v1'
 
-/** The gateway translates a JSON schema response format for every upstream provider it routes to. */
+/**
+ * Sends the schema natively and in the prompt: some upstreams the gateway lists as supporting
+ * structured outputs ignore the native format.
+ */
 async function applyResponseFormat(
   targetPayload: ChatCompletionPayload,
   messages: ChatCompletionMessageParam[],
-  responseFormat: NonNullable<ProviderRequest['responseFormat']>,
-  model: string
+  responseFormat: NonNullable<ProviderRequest['responseFormat']>
 ): Promise<ChatCompletionMessageParam[]> {
-  logger.info('Using native structured outputs for Vercel AI Gateway model', { model })
   targetPayload.response_format = buildJsonSchemaResponseFormat(responseFormat, {
     includeStrict: false,
   })
-  return messages
+  return applyPromptSchema(targetPayload, messages, responseFormat)
 }
 
 export const vercelAIGatewayProvider: ProviderConfig = {
