@@ -1,8 +1,13 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { getSandboxProvider } from '@/lib/execution/remote-sandbox/provider'
+import { withSandboxSessionLock } from '@/lib/execution/remote-sandbox/session-lock'
 import type { SessionProcessIdentity } from '@/lib/execution/remote-sandbox/session-process'
-import { settleSimSandboxProcess } from '@/lib/mothership/async-runs/repository'
+import type { SimToolExecutionOwner } from '@/lib/mothership/async-runs/execution-lease'
+import {
+  hasOtherLiveWorkbenchExecution,
+  settleSimSandboxProcess,
+} from '@/lib/mothership/async-runs/repository'
 
 const logger = createLogger('MothershipSandboxRecovery')
 
@@ -13,6 +18,8 @@ const logger = createLogger('MothershipSandboxRecovery')
  */
 const LEGACY_RECEIPT_PROVIDER_ID = 'e2b'
 
+type RecordedProcess = SessionProcessIdentity & { toolCallId: string }
+
 /**
  * Stops each recorded command through the provider its receipt names, so a deployment that has
  * switched providers still reaches the one that launched it. A failed or impossible stop (a
@@ -20,7 +27,7 @@ const LEGACY_RECEIPT_PROVIDER_ID = 'e2b'
  * ownership receipt unresolved.
  */
 export async function recoverSandboxProcesses(
-  processes: Array<SessionProcessIdentity & { toolCallId: string }>,
+  processes: RecordedProcess[],
   signal: AbortSignal
 ): Promise<void> {
   await Promise.all(
@@ -38,6 +45,56 @@ export async function recoverSandboxProcesses(
         logger.warn('Sandbox command remains unresolved', {
           toolCallId: process.toolCallId,
           processId: process.id,
+          error: getErrorMessage(error),
+        })
+      }
+    })
+  )
+}
+
+/**
+ * Ends commands a stop could not confirm by deleting the sandbox that runs them, so the session's
+ * next acquisition creates a fresh workbench (reported as `created`) instead of every later call
+ * being refused. Runs under the session lock that every acquisition takes, and only while no other
+ * execution in the chat may hold a live handle on the workbench; otherwise, or when the provider
+ * cannot delete a session sandbox, the receipts stay unresolved as before.
+ */
+export async function terminateUnstoppableSandboxes(
+  processes: RecordedProcess[],
+  owner: SimToolExecutionOwner,
+  signal: AbortSignal
+): Promise<void> {
+  const sandboxes = new Map<string, RecordedProcess[]>()
+  for (const process of processes) {
+    const key = `${process.providerId ?? LEGACY_RECEIPT_PROVIDER_ID}\0${process.sandboxId}`
+    sandboxes.set(key, [...(sandboxes.get(key) ?? []), process])
+  }
+  await Promise.all(
+    [...sandboxes.values()].map(async (receipts) => {
+      const { sandboxId, sessionKey, providerId = LEGACY_RECEIPT_PROVIDER_ID } = receipts[0]
+      try {
+        const provider = getSandboxProvider(providerId)
+        if (!provider?.terminateSessionSandbox) return
+        const terminate = provider.terminateSessionSandbox.bind(provider)
+        await withSandboxSessionLock(sessionKey, signal, async (leaseSignal) => {
+          if (await hasOtherLiveWorkbenchExecution(owner)) {
+            logger.warn('Sandbox left running because another tool execution may be using it', {
+              sandboxId,
+            })
+            return
+          }
+          await terminate({ sandboxId, sessionKey }, leaseSignal)
+          logger.warn('Terminated a sandbox whose commands could not be stopped', {
+            sandboxId,
+            processIds: receipts.map((receipt) => receipt.id),
+          })
+          await Promise.all(
+            receipts.map((receipt) => settleSimSandboxProcess(receipt.toolCallId, receipt.id))
+          )
+        })
+      } catch (error) {
+        logger.warn('Sandbox could not be terminated; its commands remain unresolved', {
+          sandboxId,
           error: getErrorMessage(error),
         })
       }

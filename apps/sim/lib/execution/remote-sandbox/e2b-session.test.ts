@@ -326,6 +326,29 @@ describe('E2B session recovery', () => {
     expect(stopCommand).not.toHaveBeenCalled()
   })
 
+  it("terminates only the recorded session's sandbox, and treats an expired one as gone", async () => {
+    const terminate = (sessionKey: string) =>
+      e2bProvider.terminateSessionSandbox?.(
+        { sandboxId: 'retained', sessionKey },
+        new AbortController().signal
+      )
+    getInfo.mockResolvedValueOnce({ metadata: { simSessionKey: 'other' }, endAt: new Date() })
+    await expect(terminate('chat')).rejects.toThrow('scope')
+    expect(killPaused).not.toHaveBeenCalled()
+
+    getInfo.mockRejectedValueOnce(new NotFoundError('gone'))
+    await terminate('chat')
+    expect(killPaused).not.toHaveBeenCalled()
+
+    getInfo.mockResolvedValueOnce({ metadata: { simSessionKey: 'chat' }, endAt: new Date() })
+    killPaused.mockResolvedValueOnce(true)
+    await terminate('chat')
+    expect(killPaused).toHaveBeenCalledExactlyOnceWith(
+      'retained',
+      expect.objectContaining({ apiKey: 'test' })
+    )
+  })
+
   it('propagates the recovery budget through lookup and refuses further dispatch after it expires', async () => {
     const controller = new AbortController()
     getInfo.mockImplementationOnce(async (_id, options) => {

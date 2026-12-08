@@ -1311,6 +1311,38 @@ describe('stopSessionProcess', () => {
   })
 })
 
+describe('terminateSessionSandbox', () => {
+  it("deletes the session's own pod and resolves only once it is gone", async () => {
+    seedPod({ name: 'workbench', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'chat' })
+    const sandboxes = configure()
+    await sandboxes.terminateSessionSandbox?.(
+      { sandboxId: 'workbench', sessionKey: 'chat' },
+      AbortSignal.timeout(5_000)
+    )
+    expect(cluster.pods.has('workbench')).toBe(false)
+    await expect(sandboxes.findSessionSandbox?.('chat', {})).resolves.toBeNull()
+  })
+
+  it('never deletes a pod of another session or not made by Sim', async () => {
+    seedPod({ name: 'other-session', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'x' })
+    seedPod({
+      name: 'not-ours',
+      createdAgoMs: HOUR_MS,
+      expiresInMs: HOUR_MS,
+      sessionKey: 'chat',
+      managed: false,
+    })
+    const sandboxes = configure()
+    for (const sandboxId of ['other-session', 'not-ours', 'missing']) {
+      await sandboxes.terminateSessionSandbox?.(
+        { sandboxId, sessionKey: 'chat' },
+        AbortSignal.timeout(5_000)
+      )
+    }
+    expect([...cluster.pods.keys()].sort()).toEqual(['not-ours', 'other-session'])
+  })
+})
+
 describe('reapExpiredSandboxes', () => {
   it('deletes finished pods and pods past their deadline plus grace, and nothing else', async () => {
     seedPod({ name: 'succeeded', phase: 'Succeeded', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS })

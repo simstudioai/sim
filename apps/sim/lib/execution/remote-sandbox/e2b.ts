@@ -391,6 +391,27 @@ export async function stopE2BSessionProcess(
   if (sandbox) await stopSessionCommand(sandbox, process.id, signal)
 }
 
+/** Kills the exact recorded workbench, never another session's sandbox; absence is success. */
+async function terminateE2BSessionSandbox(
+  target: Pick<SessionProcessIdentity, 'sandboxId' | 'sessionKey'>,
+  signal: AbortSignal
+): Promise<void> {
+  const apiKey = env.E2B_API_KEY
+  if (!apiKey) throw new Error('E2B_API_KEY is required for sandbox command recovery')
+  const { Sandbox, NotFoundError } = await import('@e2b/code-interpreter')
+  const requestOptions = { apiKey, requestTimeoutMs: 5_000, signal }
+  const info = await Sandbox.getInfo(target.sandboxId, requestOptions).catch((error: unknown) => {
+    if (error instanceof NotFoundError) return null
+    throw error
+  })
+  if (!info) return
+  if (info.metadata[E2B_SESSION_METADATA_KEY] !== target.sessionKey) {
+    throw new Error('Sandbox recovery scope does not match its recorded workbench')
+  }
+  signal.throwIfAborted()
+  await Sandbox.kill(target.sandboxId, requestOptions)
+}
+
 /** Joins what the stream callbacks observed with the streams the SDK returned, without repeating either. */
 function mergeObservedOutput(observed: string, returned: string): string {
   if (!observed) return returned
@@ -1259,4 +1280,5 @@ export const e2bProvider: SandboxProvider = {
     return Sandbox.kill(sandbox.sandboxId, requestOptions)
   },
   stopSessionProcess: stopE2BSessionProcess,
+  terminateSessionSandbox: terminateE2BSessionSandbox,
 }
