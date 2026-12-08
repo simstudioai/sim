@@ -471,7 +471,7 @@ export const OddsApiIoBlockMeta = {
       icon: OddsApiIoIcon,
       title: 'Odds-API.io closing line archive',
       prompt:
-        'Create a weekly scheduled workflow that fetches the closing lines for the last seven days of NBA games from DraftKings and FanDuel for the ML, Spread and Totals markets, paginates through every page, and appends one row per event, bookmaker and market to a Sim table for closing line analysis.',
+        'Create a weekly scheduled workflow that fetches the closing lines for the last seven days of NBA games from FanDuel and BetMGM for the ML, Spread and Totals markets, paginates through every page, and appends one row per event, bookmaker and market to a Sim table for closing line analysis.',
       modules: ['scheduled', 'tables', 'workflows'],
       category: 'engineering',
       tags: ['data-analytics', 'automation'],
