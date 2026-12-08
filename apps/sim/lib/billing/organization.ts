@@ -552,23 +552,35 @@ export async function raiseSponsoredTeamLimitForCredit(
       .from(organization)
       .where(eq(organization.id, organizationId))
       .for('update')
-    const governing = await getOrganizationSubscription(organizationId, {
-      executor: tx,
-      onError: 'throw',
-    })
-    if (!governing || !isCreditFundedSponsorship(governing)) return false
-    const planBase = toDecimal(getOrgIncludedUsageDollars(governing)).toString()
-    await tx
-      .update(organization)
-      .set({
-        orgUsageLimit: hasPendingClose(governing)
-          ? sql`coalesce(${organization.orgUsageLimit}, ${planBase}::numeric) + ${toDecimal(addedCredit).toString()}::numeric`
-          : sql`${planBase}::numeric + ${organization.creditBalance}`,
-        updatedAt: new Date(),
-      })
-      .where(eq(organization.id, organizationId))
-    return true
+    return raiseSponsoredTeamLimitForCreditTx(tx, organizationId, addedCredit)
   })
+}
+
+/**
+ * {@link raiseSponsoredTeamLimitForCredit} inside a transaction that already holds the
+ * organization mutation lock and the organization row, after the credit is added to the balance.
+ */
+export async function raiseSponsoredTeamLimitForCreditTx(
+  tx: DbTransaction,
+  organizationId: string,
+  addedCredit: number
+): Promise<boolean> {
+  const governing = await getOrganizationSubscription(organizationId, {
+    executor: tx,
+    onError: 'throw',
+  })
+  if (!governing || !isCreditFundedSponsorship(governing)) return false
+  const planBase = toDecimal(getOrgIncludedUsageDollars(governing)).toString()
+  await tx
+    .update(organization)
+    .set({
+      orgUsageLimit: hasPendingClose(governing)
+        ? sql`coalesce(${organization.orgUsageLimit}, ${planBase}::numeric) + ${toDecimal(addedCredit).toString()}::numeric`
+        : sql`${planBase}::numeric + ${organization.creditBalance}`,
+      updatedAt: new Date(),
+    })
+    .where(eq(organization.id, organizationId))
+  return true
 }
 
 /**

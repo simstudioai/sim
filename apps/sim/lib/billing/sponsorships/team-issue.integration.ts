@@ -1280,6 +1280,27 @@ describe("closing a sponsored Team's billing period", () => {
     )
   })
 
+  it('makes a dashboard grant usable while the elapsed period is unclosed, without releasing what it owes', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+    await syncSubscriptionUsageLimits(team.row)
+
+    const granted = await grantDashboardOrganizationBalance(
+      team.organizationId,
+      10,
+      'hackathon',
+      generateId(),
+      actor
+    )
+    await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
+
+    expect(granted.usageLimitDollars).toBeCloseTo(team.allowance + 10, 6)
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(80, 6)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
+      team.allowance + 80,
+      6
+    )
+  })
+
   it('raises a replacement plan for purchased credit even when the purchase read the ended sponsorship', async () => {
     const team = await sponsoredTeamWithClosedUsage(100, 0)
     await db

@@ -50,6 +50,7 @@ import {
   parseWorkflowExecutionTimeoutSeconds,
   resolveEnterpriseWorkflowExecutionTimeoutFallbackSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
+import { raiseSponsoredTeamLimitForCreditTx } from '@/lib/billing/organization'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import {
@@ -1498,20 +1499,33 @@ export async function grantDashboardOrganizationBalance(
           planAllowanceDollars,
           configuredUsageLimitDollars,
         })
-        const [updated] = await tx
+        await tx
           .update(organization)
           .set({
             creditBalance: sql`${organization.creditBalance} + ${grantDollarDelta}::numeric`,
-            orgUsageLimit: creditWaits
-              ? organization.orgUsageLimit
-              : sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${usageLimitFallback}::numeric) + ${grantDollarDelta}::numeric`,
             updatedAt: new Date(),
           })
           .where(eq(organization.id, organizationId))
-          .returning({
+        // A sponsored Team's limit is exactly its allowance plus credit, minus any credit an
+        // unclosed period still owes; other paid plans keep any higher limit and add the grant.
+        const raisedSponsoredTeam =
+          !creditWaits &&
+          (await raiseSponsoredTeamLimitForCreditTx(tx, organizationId, amountDollars))
+        if (!creditWaits && !raisedSponsoredTeam) {
+          await tx
+            .update(organization)
+            .set({
+              orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${usageLimitFallback}::numeric) + ${grantDollarDelta}::numeric`,
+            })
+            .where(eq(organization.id, organizationId))
+        }
+        const [updated] = await tx
+          .select({
             creditBalance: organization.creditBalance,
             orgUsageLimit: organization.orgUsageLimit,
           })
+          .from(organization)
+          .where(eq(organization.id, organizationId))
         if (!updated || updated.orgUsageLimit === null) {
           throw new Error('Organization disappeared during credit grant')
         }
