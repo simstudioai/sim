@@ -114,6 +114,16 @@ describe('exchangeClientCredentialsGrant', () => {
     }
   )
 
+  it('accepts a lifetime the provider sends as text', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ access_token: 'token-1', expires_in: '1800' }))
+    const startedAt = Date.now()
+
+    const { expiresAt } = await exchangeClientCredentialsGrant(REQUEST)
+
+    expect(expiresAt.getTime()).toBeGreaterThanOrEqual(startedAt + 1_800_000)
+    expect(expiresAt.getTime()).toBeLessThan(startedAt + 1_860_000)
+  })
+
   it('never keeps a token longer than the lifetime cap', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ access_token: 'token-1', expires_in: 9_999_999 }))
 
@@ -161,6 +171,11 @@ describe('exchangeClientCredentialsGrant', () => {
     ['no access token', { expires_in: 3600 }],
     ['a blank access token', { access_token: ' ', expires_in: 3600 }],
     ['no lifetime', { access_token: 'token-1' }],
+    [
+      'a lifetime that is not a whole number of seconds',
+      { access_token: 'token-1', expires_in: '1h' },
+    ],
+    ['a blank lifetime', { access_token: 'token-1', expires_in: '' }],
     ['a fractional lifetime', { access_token: 'token-1', expires_in: 1.5 }],
     ['a non-positive lifetime', { access_token: 'token-1', expires_in: 0 }],
   ])('refuses a token response with %s', async (_label, body) => {

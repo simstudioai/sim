@@ -179,9 +179,12 @@ export async function readAccessTokenResponse(
     payload = undefined
   }
   const token = isRecordLike(payload) ? payload[options.tokenField ?? 'access_token'] : undefined
-  const lifetime = isRecordLike(payload)
+  const reported = isRecordLike(payload)
     ? payload[options.expiresInField ?? 'expires_in']
     : undefined
+  // Some providers send the number of seconds as text (Palantir Foundry documents a string).
+  const lifetime =
+    typeof reported === 'string' && /^\d+$/.test(reported) ? Number(reported) : reported
   const minimumLifetime = options.zeroLifetimeMeansNoExpiry ? 0 : 1
   if (
     typeof token !== 'string' ||
