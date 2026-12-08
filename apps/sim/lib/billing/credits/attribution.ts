@@ -5,7 +5,10 @@ import { Decimal, toDecimal } from '@/lib/billing/utils/decimal'
 import type { DbTransaction } from '@/lib/db/types'
 
 /**
- * Debits usage credit in the settlement's transaction. The existing settlement marker owns
+ * Debits usage credit in the settlement's transaction. Counters move by exact `numeric`
+ * arithmetic in Postgres: Decimal.js rounds to 20 significant digits, which would break the
+ * claimed-grant identity `amount = remaining + spent + removed` on float-derived debits.
+ * The existing settlement marker owns
  * replay protection. Lock order stays user_stats (when applicable), organization, then grants.
  * Ordinary purchases/legacy credit are the residual after outstanding grants, never backfilled.
  */
@@ -48,8 +51,8 @@ export async function debitOrganizationCredits(
       await tx
         .update(emailCreditGrant)
         .set({
-          remaining: toDecimal(grant.remaining).minus(consumed).toString(),
-          spent: toDecimal(grant.spent).plus(consumed).toString(),
+          remaining: sql`${emailCreditGrant.remaining} - ${consumed.toString()}::numeric`,
+          spent: sql`${emailCreditGrant.spent} + ${consumed.toString()}::numeric`,
           updatedAt: new Date(),
         })
         .where(eq(emailCreditGrant.id, grant.id))

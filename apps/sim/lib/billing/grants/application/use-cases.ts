@@ -5,7 +5,7 @@ import { db } from '@sim/db'
 import { emailCreditGrant, foldedEmail, member, organization, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, asc, eq, gt } from 'drizzle-orm'
+import { and, asc, eq, gt, sql } from 'drizzle-orm'
 import { requireAdminAccess } from '@/lib/admin/credentials/authorization'
 import {
   type EditCreditGrantInput,
@@ -27,6 +27,7 @@ import { isOrgPlan } from '@/lib/billing/plan-helpers'
 import {
   getOrgIncludedUsageDollars,
   invoicesOverage,
+  isEnterpriseSelfServe,
   SETTLED_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
 import { Decimal, toDecimal } from '@/lib/billing/utils/decimal'
@@ -273,13 +274,18 @@ export const removeCreditGrant: OperationUseCase<
           await tx
             .update(organization)
             .set({
-              creditBalance: toDecimal(org.creditBalance).minus(removed).toString(),
+              creditBalance: sql`${organization.creditBalance} - ${removed.toString()}::numeric`,
               ...(org.orgUsageLimit !== null && toDecimal(org.orgUsageLimit).lt(ON_DEMAND_UNLIMITED)
                 ? {
-                    orgUsageLimit: Decimal.max(
-                      0,
-                      toDecimal(org.orgUsageLimit).minus(removed)
-                    ).toString(),
+                    orgUsageLimit: sql`greatest(0, ${organization.orgUsageLimit} - ${removed.toString()}::numeric)`,
+                  }
+                : {}),
+              // A self-serve Enterprise reconcile keeps max(chosen, contract + balance), so the
+              // chosen limit must give the removed funds back too.
+              ...(org.selfServeUsageLimit !== null &&
+              toDecimal(org.selfServeUsageLimit).lt(ON_DEMAND_UNLIMITED)
+                ? {
+                    selfServeUsageLimit: sql`greatest(0, ${organization.selfServeUsageLimit} - ${removed.toString()}::numeric)`,
                   }
                 : {}),
             })
@@ -288,8 +294,8 @@ export const removeCreditGrant: OperationUseCase<
         const [updated] = await tx
           .update(emailCreditGrant)
           .set({
-            remaining: toDecimal(grant.remaining).minus(removed).toString(),
-            removed: toDecimal(grant.removed).plus(removed).toString(),
+            remaining: sql`${emailCreditGrant.remaining} - ${removed.toString()}::numeric`,
+            removed: sql`${emailCreditGrant.removed} + ${removed.toString()}::numeric`,
             ...(input.action === 'revoke'
               ? { status: 'revoked' as const, revokedAt: new Date() }
               : {}),
@@ -409,8 +415,11 @@ async function claimCreditGrantTx(
   await tx
     .update(organization)
     .set({
-      creditBalance: toDecimal(org.creditBalance).plus(grant.amount).toString(),
+      creditBalance: sql`${organization.creditBalance} + ${grant.amount}::numeric`,
       orgUsageLimit: limit.toString(),
+      // A self-serve Enterprise reconcile restores max(chosen, contract + balance); keeping the
+      // chosen limit in step stops spent grant credit from shrinking the raised limit there.
+      ...(isEnterpriseSelfServe(sub) ? { selfServeUsageLimit: limit.toString() } : {}),
       updatedAt: new Date(),
     })
     .where(eq(organization.id, org.id))

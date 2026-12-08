@@ -14,7 +14,7 @@ import {
 } from '@sim/db/schema'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { issueAdminCredential } from '@/lib/admin/credentials/application'
@@ -432,6 +432,44 @@ describe('email credit grants', () => {
       removed: '100',
       status: 'claimed',
     })
+  })
+})
+
+describe('grant counter precision', () => {
+  it('keeps amount = remaining + spent + removed and the org balance exact on float-derived debits', async () => {
+    const { email, orgId, principal } = await fixture()
+    const { grant } = await issue(email)
+    const claimed = await claimCreditGrant.execute({
+      principal,
+      input: { grantId: grant.id, organizationId: orgId },
+    })
+    // A cost computed in JS floating point carries 17 significant digits past the decimal point.
+    const debit = String(60.000001 - 60)
+    await db.transaction((tx) => debitOrganizationCredits(tx, orgId, debit, 'threshold'))
+    await removeCreditGrant.execute({
+      principal: admin,
+      input: {
+        grantId: grant.id,
+        operationId: generateId(),
+        expectedRevision: claimed.grant.revision,
+        action: 'revoke',
+        reason: 'Withdraw unused grant funds',
+      },
+    })
+    const [row] = await db
+      .select({
+        conserved: sql<boolean>`${emailCreditGrant.amount} = ${emailCreditGrant.remaining} + ${emailCreditGrant.spent} + ${emailCreditGrant.removed}`,
+        spentAll: sql<boolean>`${emailCreditGrant.spent} = ${debit}::numeric`,
+        emptied: sql<boolean>`${emailCreditGrant.remaining} = 0`,
+      })
+      .from(emailCreditGrant)
+      .where(eq(emailCreditGrant.id, grant.id))
+    expect(row).toEqual({ conserved: true, spentAll: true, emptied: true })
+    const [org] = await db
+      .select({ exact: sql<boolean>`${organization.creditBalance} = 100` })
+      .from(organization)
+      .where(eq(organization.id, orgId))
+    expect(org.exact).toBe(true)
   })
 })
 
