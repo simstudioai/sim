@@ -19,7 +19,7 @@
  * - the paid phase starting leaves the row sponsored (no overage, fixed seats, locked limit), or
  *   a sponsorship webhook clears `sponsored` before the paid phase started;
  * - the last sponsored period, closed after the paid phase started, invoices usage the
- *   sponsorship covered or leaves spent credit as the paid limit's headroom;
+ *   sponsorship covered or overwrites the limit the owner set for the paid period;
  * - ending now leaves the subscription running in Stripe, or lets later changes resume it;
  * - a cancel, restore, or period-end cancel (self-serve, admin dashboard, admin API, or the
  *   outbox sync) rewrites the sponsorship's end date.
@@ -1251,6 +1251,20 @@ describe('the paid phase starting', () => {
         lastClosedPeriodStart: new Date(paidPeriodStart.getTime() - 30 * DAY_MS),
       })
       .where(eq(subscription.id, team.subscriptionId))
+    // Far past anything the pilot's plan includes, so spending credit on it would show.
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: team.ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'pilot usage',
+      cost: '100000',
+      billingEntityType: 'organization',
+      billingEntityId: team.organizationId,
+      billingPeriodStart: new Date(paidPeriodStart.getTime() - 30 * DAY_MS),
+      billingPeriodEnd: paidPeriodStart,
+      createdAt: new Date(paidPeriodStart.getTime() - 29 * DAY_MS),
+    })
 
     const closed = await closeElapsedBillingPeriod(await readRow(team.subscriptionId), {
       bypassSettlementGrace: true,
@@ -1298,6 +1312,8 @@ describe('the paid phase starting', () => {
       billingPeriodEnd: paidPeriodStart,
       createdAt: new Date(sponsoredPeriodStart.getTime() + DAY_MS),
     })
+    // The owner sets the paid period's limit before the sweep reaches the sponsored period.
+    expect((await updateOrganizationUsageLimit(team.organizationId, 10_000)).success).toBe(true)
 
     const closed = await closeElapsedBillingPeriod(row, { bypassSettlementGrace: true })
 
@@ -1307,8 +1323,8 @@ describe('the paid phase starting', () => {
       .from(organization)
       .where(eq(organization.id, team.organizationId))
     expect(Number(org?.creditBalance)).toBe(0)
-    // The first paid period starts at its allowance: the spent credit is not left as headroom.
-    expect(Number(org?.limit)).toBeCloseTo(allowance, 6)
+    // The paid period keeps the limit its owner chose, as any paid Team's close does.
+    expect(Number(org?.limit)).toBe(10_000)
     const invoices = await db
       .select({ id: outboxEvent.id })
       .from(outboxEvent)

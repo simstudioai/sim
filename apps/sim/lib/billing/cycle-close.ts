@@ -758,9 +758,10 @@ export async function closeElapsedBillingPeriod(
         creditsApplied = Math.min(orgCreditBalance, unsettled)
         const remainingCredit = toDecimal(orgCreditBalance).minus(creditsApplied)
         // The new period's limit is its allowance plus the credit left, exactly: spent credit
-        // must not stay behind as headroom. Only the subscription that governs the organization
-        // sets it; a late close of an ended sponsorship still settles the credit but leaves its
-        // replacement's limit alone.
+        // must not stay behind as headroom. Only a sponsorship that still governs the
+        // organization sets it. A late close of an ended sponsorship still settles the credit but
+        // leaves its replacement's limit alone, and a Team that continued on paid keeps the limit
+        // its owner may already have set, as any paid Team's close does; usage past it is invoiced.
         const governing = await getOrganizationSubscription(sub.referenceId, {
           executor: tx,
           onError: 'throw',
@@ -769,7 +770,7 @@ export async function closeElapsedBillingPeriod(
           .update(organization)
           .set({
             creditBalance: toFixedString(remainingCredit),
-            ...(governing?.id === sub.id
+            ...(governing?.id === sub.id && isSponsoredTeam(sub)
               ? {
                   orgUsageLimit: toFixedString(
                     remainingCredit.plus(getOrgIncludedUsageDollars(sub))
