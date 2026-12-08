@@ -11,8 +11,8 @@
 # after the firewall is loaded, so sandboxes cannot start on a node without it.
 #
 # The rules apply to EVERY pod on the node that does not use the host network: such a pod
-# reaches only cluster DNS and public IPv4 addresses, and accepts only TCP 49983 from the
-# VPC. Taint the node group so that only sandboxes and host-network DaemonSets run there.
+# reaches only Services on port 53 (cluster DNS) and public IPv4 addresses, and accepts
+# only TCP 49983 from the VPC. NodeLocal DNSCache is not supported on these nodes. Taint the node group so that only sandboxes and host-network DaemonSets run there.
 # Keep firewalld and nftables.service disabled: both flush rules they do not own.
 #
 # The launch template must also require IMDSv2 with a hop limit of 1.
@@ -52,7 +52,7 @@ table inet sim_sandbox {
     ct direction reply ct state established,related accept
     # Cluster DNS: kube-proxy has already rewritten the Service address to a CoreDNS pod.
     ct status dnat meta l4proto { tcp, udp } ct original proto-dst 53 accept
-    oifname { "eni*", "veth*", "vlan*" } drop
+    oifname != { "ens*", "eth*" } drop
     meta nfproto ipv6 drop
     ip daddr @blocked drop
     accept
@@ -65,13 +65,14 @@ table inet sim_sandbox {
   }
   chain forward {
     type filter hook forward priority -10; policy accept;
-    iifname { "eni*", "veth*", "vlan*" } goto from_pod
-    oifname { "eni*", "veth*", "vlan*" } goto to_pod
+    # Anything but a network card is a pod, so a renamed pod interface is still filtered.
+    iifname != { "ens*", "eth*" } goto from_pod
+    oifname != { "ens*", "eth*" } goto to_pod
   }
   # The node itself: kubelet, NodePorts, the EKS Pod Identity agent.
   chain input {
     type filter hook input priority -10; policy accept;
-    iifname { "eni*", "veth*", "vlan*" } ct direction original drop
+    iifname != { "ens*", "eth*", "lo" } ct direction original drop
   }
 }
 EOF

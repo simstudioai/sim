@@ -8,6 +8,7 @@ import type { V1Pod } from '@kubernetes/client-node'
 import { compareStrings } from '@sim/utils/string'
 import {
   agentBaseUrl,
+  isNetworkGated,
   isRetiredPod,
   podExpiresAtMs,
   podHardDeadlineMs,
@@ -35,8 +36,8 @@ interface SessionCandidates {
  * Sorts a session's pods into the one to reconnect to and the ones near their 24-hour cap. A pod
  * qualifies when it is running, reachable, not retired, before its `sim.ai/expires-at`, started
  * with the token this deployment derives for it (a pod from before a secret rotation can never
- * authenticate), and running under the configured RuntimeClass (unless the operator accepted a
- * shared kernel), so a pod from an older, weaker configuration is never reused.
+ * authenticate), started behind the network gate (unless it is off), and running under the
+ * configured RuntimeClass (unless the operator accepted a shared kernel), so a pod from an older, weaker configuration is never reused.
  *
  * A qualifying pod is reused while its cap leaves at least the lease, or
  * {@link SESSION_REUSE_FLOOR_MS} when the lease is longer: the cap, not a new pod, ends a run that
@@ -63,6 +64,7 @@ export function selectSessionPods(
     ) {
       return false
     }
+    if (options.settings.networkGate !== 'off' && !isNetworkGated(pod)) return false
     return podTokenDigest(pod) === podAgentCredentials(options.settings.tokenSecret, name).digest
   })
   const neededMs = Math.min(options.leaseMs, SESSION_REUSE_FLOOR_MS)

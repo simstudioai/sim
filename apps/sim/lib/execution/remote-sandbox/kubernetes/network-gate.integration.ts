@@ -229,7 +229,7 @@ describe('creating a sandbox behind the network gate', () => {
 
   it('does not take a silent network for an enforced policy', async () => {
     network.control = false
-    expect(await refusal()).toBeInstanceOf(Error)
+    expect(String(await refusal())).toContain('agent stopped answering')
     expect(deleted).toHaveLength(1)
   })
 
