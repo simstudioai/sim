@@ -141,47 +141,6 @@ describe('POST /api/billing/switch-plan', () => {
     expect(mockGetEffectiveBillingStatus).not.toHaveBeenCalled()
   })
 
-  it('refuses to move a sponsored Team to another tier or interval', async () => {
-    mockGetOrganizationSubscription.mockResolvedValueOnce({
-      id: 'subscription-1',
-      referenceId: 'organization-1',
-      plan: 'team_6000',
-      status: 'active',
-      stripeSubscriptionId: 'stripe-subscription-1',
-      metadata: { sponsored: true },
-    })
-    mockGetWorkspaceHostContextForViewer.mockResolvedValueOnce({
-      workspace: {
-        id: 'workspace-1',
-        name: 'Workspace',
-        workspaceMode: 'organization',
-        billedAccountUserId: 'payer-1',
-      },
-      hostOrganizationId: 'organization-1',
-      ownerBilling: { billingBlocked: false, billingBlockedReason: null },
-      viewer: {
-        permission: 'admin',
-        isHostOrganizationMember: true,
-        isHostOrganizationAdmin: true,
-      },
-    })
-
-    const response = await POST(
-      createMockRequest('POST', {
-        targetPlanName: 'team_25000',
-        interval: 'year',
-        workspaceId: 'workspace-1',
-      }),
-      routeContext
-    )
-
-    expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toMatchObject({
-      error: 'Sponsored plan changes must be handled via support',
-    })
-    expect(mockRecordPlanSwitch).not.toHaveBeenCalled()
-  })
-
   describe('during a Pro free trial', () => {
     const personalPro = (status: string) => ({
       id: 'subscription-1',

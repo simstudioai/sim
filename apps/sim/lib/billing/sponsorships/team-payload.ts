@@ -4,7 +4,9 @@ import { MAX_INVITE_EMAILS } from '@/lib/invitations/limits'
 
 /**
  * Payload of a sponsored Team issue operation. Kept apart from its handler so the invitation
- * follow-up can read the operation it belongs to without loading the issue path.
+ * follow-up can read the operation it belongs to without loading the issue path. A sponsored
+ * Enterprise pilot has no payload of its own: it is an Enterprise issue whose request carries
+ * `sponsorshipEndsAt`.
  */
 const sponsoredTeamIssuePayloadSchema = z.object({
   version: z.literal(1),

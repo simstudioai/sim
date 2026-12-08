@@ -96,7 +96,7 @@ import {
   reapplyPaidOrgJoinBillingForExistingMemberTx,
 } from '@/lib/billing/organizations/membership'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
-import { parseSponsoredTeamIssuePayload } from '@/lib/billing/sponsorships/payload'
+import { parseSponsoredTeamIssuePayload } from '@/lib/billing/sponsorships/team-payload'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   isSelfServeEnterpriseMetadata,

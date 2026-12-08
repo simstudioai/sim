@@ -3,6 +3,7 @@ import { organization, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import { PRO_TRIAL_USAGE_LIMIT_DOLLARS } from '@/lib/billing/constants'
+import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { raiseSponsoredTeamLimitForCredit } from '@/lib/billing/organization'
 import {
   getOrgIncludedUsageDollars,
@@ -33,12 +34,20 @@ export async function setUsageLimitForCredits(
   addedCredit: number
 ): Promise<void> {
   try {
-    if (
-      entityType === 'organization' &&
-      isCreditFundedSponsorship(subscription) &&
-      (await raiseSponsoredTeamLimitForCredit(entityId, addedCredit))
-    ) {
-      return
+    if (entityType === 'organization' && isCreditFundedSponsorship(subscription)) {
+      if (await raiseSponsoredTeamLimitForCredit(entityId, addedCredit)) return
+      // The sponsorship stopped governing after the caller read it: raise the limit for the
+      // subscription that governs now, never the ended sponsorship's cap.
+      const governing = await getOrganizationSubscription(entityId, { onError: 'throw' })
+      if (!governing || isCreditFundedSponsorship(governing)) return
+      return setUsageLimitForCredits(
+        entityType,
+        entityId,
+        governing,
+        governing.seats,
+        creditBalance,
+        addedCredit
+      )
     }
     const planBase =
       entityType === 'organization'

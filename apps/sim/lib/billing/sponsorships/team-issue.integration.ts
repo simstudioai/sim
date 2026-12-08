@@ -166,6 +166,12 @@ vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
   isBillingEnabled: true,
 }))
+// The plan-switch route reads its caller from the session; everything past that is real.
+const { sessionUser } = vi.hoisted(() => ({ sessionUser: { id: null as string | null } }))
+vi.mock('@/lib/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/auth')>()),
+  getSession: async () => (sessionUser.id ? { user: { id: sessionUser.id } } : null),
+}))
 
 import { APIError } from 'better-auth/api'
 import { NextRequest } from 'next/server'
@@ -218,6 +224,7 @@ import {
 import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
+import { POST as switchPlanRoute } from '@/app/api/billing/switch-plan/route'
 import { POST as addOrganizationMemberRoute } from '@/app/api/v1/admin/organizations/[id]/members/route'
 
 const DAY_MS = 86_400_000
@@ -1162,6 +1169,47 @@ describe("closing a sponsored Team's billing period", () => {
     )
   })
 
+  it('raises a replacement plan for purchased credit even when the purchase read the ended sponsorship', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 0)
+    await db
+      .update(subscription)
+      .set({ status: 'canceled' })
+      .where(eq(subscription.id, team.subscriptionId))
+    const replacementId = generateId()
+    await db.insert(subscription).values({
+      id: replacementId,
+      plan: 'team_6000',
+      referenceId: team.organizationId,
+      status: 'active',
+      seats: 1,
+      stripeCustomerId: `cus_${generateId()}`,
+      stripeSubscriptionId: `sub_replacement_${generateId()}`,
+      periodStart: new Date(Date.now() - DAY_MS),
+      periodEnd: new Date(Date.now() + 29 * DAY_MS),
+    })
+    const replacementAllowance = getOrgIncludedUsageDollars(await readSubscription(replacementId))
+    await db
+      .update(organization)
+      .set({ orgUsageLimit: String(replacementAllowance + 100) })
+      .where(eq(organization.id, team.organizationId))
+
+    await addCredits('organization', team.organizationId, 50)
+    await setUsageLimitForCredits(
+      'organization',
+      team.organizationId,
+      team.row,
+      team.row.seats,
+      150,
+      50
+    )
+
+    expect(team.allowance).toBeGreaterThan(replacementAllowance)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
+      replacementAllowance + 150,
+      6
+    )
+  })
+
   it("settles a replaced sponsorship's closed period without overwriting its replacement's limit", async () => {
     const team = await sponsoredTeamWithClosedUsage(100, 30)
     await db
@@ -1310,6 +1358,38 @@ describe('issuing against state that changed underneath it', () => {
       .where(eq(subscription.id, result.subscriptionId))
 
     expect(await db.transaction((tx) => hasLiveSponsorship(tx, result.organizationId))).toBe(true)
+  })
+})
+
+describe('changing a sponsored plan', () => {
+  afterAll(() => {
+    sessionUser.id = null
+  })
+
+  it("refuses the owner's own plan switch and leaves the sponsorship as issued", async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    const before = await readSubscription(result.subscriptionId)
+    sessionUser.id = ownerId
+
+    const response = await switchPlanRoute(
+      new NextRequest('http://localhost/api/billing/switch-plan', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ targetPlanName: 'team_25000', interval: 'year' }),
+      }),
+      { params: Promise.resolve({}) }
+    )
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({
+      error: 'Sponsored plan changes must be handled via support',
+    })
+    expect(await readSubscription(result.subscriptionId)).toMatchObject({
+      plan: before.plan,
+      billingInterval: before.billingInterval,
+    })
   })
 })
 

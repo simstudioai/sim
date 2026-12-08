@@ -33,7 +33,7 @@ import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/even
 import {
   parseSponsoredTeamIssuePayload,
   type SponsoredTeamIssuePayload,
-} from '@/lib/billing/sponsorships/payload'
+} from '@/lib/billing/sponsorships/team-payload'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { activateSubscription } from '@/lib/billing/subscriptions/activation'
 import {
