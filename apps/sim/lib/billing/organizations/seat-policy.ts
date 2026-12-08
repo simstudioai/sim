@@ -1,11 +1,12 @@
 import { subscription } from '@sim/db/schema'
 import { and, desc, eq, inArray } from 'drizzle-orm'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isTeam } from '@/lib/billing/plan-helpers'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   isSponsoredSubscription,
 } from '@/lib/billing/subscriptions/utils'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbTransaction } from '@/lib/db/types'
 
 /**
  * How admission into an organization treats seats.
@@ -15,12 +16,14 @@ import type { DbOrTx } from '@/lib/db/types'
  * an admin sets. SSO just-in-time admission and directory
  * provisioning share this rule so a first sign-in and a directory push agree on
  * who fits, and both hand the same subscription id to the seat reconciliation
- * that follows a successful join.
+ * that follows a successful join. It takes the organization mutation lock first (re-entrant when
+ * the caller already holds it), so the plan it reads cannot change before the join commits.
  */
 export async function resolveOrganizationSeatPolicyTx(
-  tx: DbOrTx,
+  tx: DbTransaction,
   organizationId: string
 ): Promise<{ skipSeatValidation?: true; organizationSubscriptionId?: string }> {
+  await acquireOrganizationMutationLock(tx, organizationId)
   const [entitled] = await tx
     .select({ id: subscription.id, plan: subscription.plan, metadata: subscription.metadata })
     .from(subscription)

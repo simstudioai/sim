@@ -78,10 +78,11 @@ export async function countPendingSeatInvitations(
 
 /**
  * How an organization's seats bound membership:
- * - `fixed`: an Enterprise contract outside self-serve, a cap that can actually be exhausted;
+ * - `fixed`: a cap that can actually be exhausted: an Enterprise contract outside self-serve, or
+ *   any sponsorship (a sponsored Team, or an Enterprise pilot), whose seats an admin set;
  * - `baseline`: a self-serve Enterprise contract, whose members outgrow its seats and true up;
- * - `on-demand`: Team, billed per member, so `subscription.seats` tracks the member count rather
- *   than a ceiling.
+ * - `on-demand`: a paid Team, billed per member, so `subscription.seats` tracks the member count
+ *   rather than a ceiling.
  */
 export type SeatCapKind = 'fixed' | 'baseline' | 'on-demand'
 

@@ -10,6 +10,7 @@ import {
   ENTERPRISE_PROVISION_EVENT_TYPE,
 } from '@/lib/billing/enterprise-outbox-events'
 import { MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS } from '@/lib/billing/execution-timeout-defaults'
+import { hasSponsorshipSubscriptionTerms } from '@/lib/billing/issued-subscriptions/sponsorship'
 import { isSelfServeEnterpriseMetadata } from '@/lib/billing/subscriptions/utils'
 import type { DbOrTx } from '@/lib/db/types'
 import { MAX_INVITE_EMAILS } from '@/lib/invitations/limits'
@@ -293,7 +294,27 @@ export function enterpriseOperationMatchesStripeSubscription(
     (request.workflowExecutionTimeoutSeconds === undefined ||
       stripeMetadataInteger(metadata, 'workflowExecutionTimeoutSeconds') ===
         request.workflowExecutionTimeoutSeconds) &&
-    paymentCollectionMatches
+    paymentCollectionMatches &&
+    sponsorshipMatches(request.sponsorshipEndsAt, stripeSubscription)
+  )
+}
+
+/**
+ * A sponsored pilot must carry its marker, its end date, the 100% coupon and `cancel_at`, and a
+ * paid contract none of the marker, so changed terms cannot be applied as either.
+ */
+function sponsorshipMatches(
+  sponsorshipEndsAt: string | undefined,
+  stripeSubscription: Stripe.Subscription
+): boolean {
+  const metadata = stripeSubscription.metadata ?? {}
+  if (sponsorshipEndsAt === undefined) {
+    return metadata.sponsored === undefined && metadata.sponsorshipEndsAt === undefined
+  }
+  return (
+    metadata.sponsored === 'true' &&
+    metadata.sponsorshipEndsAt === sponsorshipEndsAt &&
+    hasSponsorshipSubscriptionTerms(stripeSubscription, new Date(sponsorshipEndsAt))
   )
 }
 

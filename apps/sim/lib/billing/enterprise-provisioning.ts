@@ -1668,6 +1668,8 @@ export async function issueEnterpriseProvisioning(
         concurrencyLimit: view.concurrencyLimit,
         workflowExecutionTimeoutSeconds: view.workflowExecutionTimeoutSeconds,
         pausePaymentCollection: view.pausePaymentCollection,
+        sponsored: view.sponsorshipEndsAt !== null,
+        ...(view.sponsorshipEndsAt !== null ? { sponsorshipEndsAt: view.sponsorshipEndsAt } : {}),
         status: view.status,
       },
     })

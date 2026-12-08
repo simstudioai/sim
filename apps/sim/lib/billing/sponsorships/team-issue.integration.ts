@@ -462,7 +462,8 @@ describe('the issue operation', () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)
     await runIssueOperation(result.operationId)
-    // Lose every checkpoint, as a crash between the Stripe create and the checkpoint would.
+    // Return the operation to the state a crash between the Stripe create and its checkpoint
+    // leaves: no checkpoints, and the local row still incomplete and unbound.
     await db
       .update(outboxEvent)
       .set({
@@ -473,9 +474,16 @@ describe('the issue operation', () => {
         },
       })
       .where(eq(outboxEvent.id, result.operationId))
+    await db
+      .update(subscription)
+      .set({ status: 'incomplete', stripeSubscriptionId: null })
+      .where(eq(subscription.id, result.subscriptionId))
 
     await runIssueOperation(result.operationId)
     expect(stripeFake.subscriptions.create).toHaveBeenCalledTimes(1)
+    const row = await readSubscription(result.subscriptionId)
+    expect(row.status).toBe('active')
+    expect(row.stripeSubscriptionId).toBe(stripeFake.state.subscriptions[0]?.id)
   })
 })
 
@@ -734,7 +742,7 @@ describe('admin paths into a sponsored Team', () => {
         signal: new AbortController().signal,
         checkpointPayload: async () => {},
       })
-    ).rejects.toThrow()
+    ).rejects.toThrow('No available organization seats')
     expect(await isMemberOf(newcomerId, team.organizationId)).toBe(false)
   })
 

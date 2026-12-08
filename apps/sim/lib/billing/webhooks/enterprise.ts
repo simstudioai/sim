@@ -107,8 +107,10 @@ async function reconcileManualEnterpriseSubscription(
   // Stripe does not promise webhook ordering. Read the current object before
   // taking DB locks so a delayed created/updated event cannot overwrite newer
   // status or metadata that Stripe has already accepted.
+  // Discounts are expanded so a sponsored pilot's coupon can be checked against its issuance.
   const stripeSubscription = await requireStripeClient().subscriptions.retrieve(
-    eventSubscription.id
+    eventSubscription.id,
+    { expand: ['discounts'] }
   )
 
   const metaPlan = (stripeSubscription.metadata?.plan as string | undefined)?.toLowerCase() || ''

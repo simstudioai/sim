@@ -59,6 +59,7 @@ const AuditAction = {
   SUBSCRIPTION_REFUNDED: 'subscription.refunded',
   SUBSCRIPTION_TRANSFERRED: 'subscription.transferred',
   ENTERPRISE_SUBSCRIPTION_PROVISIONED: 'subscription.enterprise_provisioned',
+  SPONSORED_SUBSCRIPTION_ISSUED: 'subscription.sponsored_issued',
   CONNECTOR_DOCUMENT_RESTORED: 'connector_document.restored',
   CONNECTOR_DOCUMENT_EXCLUDED: 'connector_document.excluded',
   TOOL_EXECUTED: 'tool.executed',

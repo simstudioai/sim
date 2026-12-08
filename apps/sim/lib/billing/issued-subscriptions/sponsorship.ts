@@ -59,11 +59,35 @@ export async function ensureSponsorshipCoupon(stripe: Stripe): Promise<string> {
   }
 }
 
+function isSponsorshipCoupon(coupon: Stripe.Coupon): boolean {
+  return coupon.percent_off === 100 && coupon.duration === 'forever' && coupon.valid
+}
+
 /** A coupon edited in the Stripe dashboard must not silently start charging sponsored orgs. */
 function assertSponsorshipCoupon(coupon: Stripe.Coupon): void {
-  if (coupon.percent_off !== 100 || coupon.duration !== 'forever' || !coupon.valid) {
+  if (!isSponsorshipCoupon(coupon)) {
     throw new Error('The Stripe sponsorship coupon is not a valid 100% forever coupon')
   }
+}
+
+/**
+ * Whether a Stripe subscription carries exactly the terms {@link sponsorshipSubscriptionTerms}
+ * sets for a sponsorship ending at `endsAt`: the one valid 100% coupon and that `cancel_at`. The
+ * subscription must be read with `expand: ['discounts']`; an unexpanded discount does not match.
+ */
+export function hasSponsorshipSubscriptionTerms(
+  stripeSubscription: Stripe.Subscription,
+  endsAt: Date
+): boolean {
+  const discounts = stripeSubscription.discounts ?? []
+  const [discount] = discounts
+  return (
+    stripeSubscription.cancel_at === Math.floor(endsAt.getTime() / 1000) &&
+    discounts.length === 1 &&
+    typeof discount === 'object' &&
+    discount.coupon.id === SPONSORSHIP_COUPON_ID &&
+    isSponsorshipCoupon(discount.coupon)
+  )
 }
 
 function stripeErrorCode(error: unknown): string | undefined {

@@ -302,7 +302,7 @@ export const POST = withRouteHandler(
         // flight (its row still incomplete) is seen here rather than after the add commits.
         await acquireOrganizationMutationLock(tx, organizationId)
         const organizationHasFixedSeats = isBillingEnabled
-          ? (await hasLiveSponsorship(organizationId, tx)) ||
+          ? (await hasLiveSponsorship(tx, organizationId)) ||
             isEnterprise(
               (await getOrganizationSubscription(organizationId, { executor: tx }))?.plan
             )
