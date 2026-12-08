@@ -104,7 +104,7 @@ describe('Admin service credential security boundary', () => {
     const issued = await response.json()
     const bearer = { authorization: `Bearer ${issued.secret}` }
     const denied = await GET(new NextRequest(url, { headers: bearer }))
-    expect(denied.status).toBe(401)
+    expect(denied.status).toBe(403)
     const current = await CURRENT(new NextRequest(`${url}/current`, { headers: bearer }))
     expect(current.status).toBe(200)
     const listed = await GET(
@@ -268,7 +268,7 @@ describe('Admin service credential security boundary', () => {
         }
       )
     )
-    expect(denied.status).toBe(401)
+    expect(denied.status).toBe(403)
     const deniedRevoke = await DELETE(
       new NextRequest(
         `https://credentials-test.sim.invalid/api/v1/admin/dashboard/service-credentials/${child.credential.id}`,
@@ -279,7 +279,7 @@ describe('Admin service credential security boundary', () => {
       ),
       { params: Promise.resolve({ credentialId: child.credential.id }) }
     )
-    expect(deniedRevoke.status).toBe(401)
+    expect(deniedRevoke.status).toBe(403)
     await expect(authenticateAdminCredential(child.secret)).resolves.toBeDefined()
 
     await expect(

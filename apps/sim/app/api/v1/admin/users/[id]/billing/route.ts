@@ -22,7 +22,6 @@
 import { db } from '@sim/db'
 import { member, organization, subscription, user, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { generateShortId } from '@sim/utils/id'
 import { eq, or } from 'drizzle-orm'
 import {
   adminV1GetUserBillingContract,
@@ -30,7 +29,7 @@ import {
 } from '@/lib/api/contracts/v1/admin'
 import { parseRequest } from '@/lib/api/server'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
-import { getUserUsageData } from '@/lib/billing/core/usage'
+import { ensureUserStatsExists, getUserUsageData } from '@/lib/billing/core/usage'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
@@ -167,6 +166,9 @@ export const PATCH = withRouteHandler(
         return adminNotFoundResponse('User')
       }
 
+      // A write may create the stats row, but only through the identity-aware path, which
+      // withholds the free allowance from a returning deleted identity.
+      await ensureUserStatsExists(userId)
       const [existingStats] = await db
         .select()
         .from(userStats)
@@ -233,15 +235,7 @@ export const PATCH = withRouteHandler(
         return adminBadRequestResponse('No valid fields to update')
       }
 
-      if (existingStats) {
-        await db.update(userStats).set(updateData).where(eq(userStats.userId, userId))
-      } else {
-        await db.insert(userStats).values({
-          id: generateShortId(),
-          userId,
-          ...updateData,
-        })
-      }
+      await db.update(userStats).set(updateData).where(eq(userStats.userId, userId))
 
       logger.info(`Admin API: Updated billing for user ${userId}`, {
         updated,
