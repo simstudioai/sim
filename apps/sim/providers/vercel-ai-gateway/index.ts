@@ -70,10 +70,11 @@ export const vercelAIGatewayProvider: ProviderConfig = {
       providerName: 'Vercel AI Gateway',
       client,
       requestedModel,
-      reportedModel: requestedModel,
+      reportedModel: request.model,
       logger,
       applyResponseFormat,
       reasoningFields: ['reasoning', 'reasoning_content'],
+      preserveReasoningDetails: true,
       recordPendingUsage: true,
     })
   },

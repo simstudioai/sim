@@ -86,6 +86,7 @@ describe('GET /api/providers/vercel-ai-gateway/models', () => {
         object: 'list',
         data: [
           { id: 'anthropic/claude-haiku-4.5', type: 'language' },
+          { id: 'anthropic/claude-haiku-4.5-batch', type: 'language' },
           { id: 'openai/text-embedding-3-small', type: 'embedding' },
           { id: 'google/imagen-4.0-generate', type: 'image' },
           { id: 'openai/gpt-5-mini', type: 'language' },
