@@ -192,6 +192,7 @@ import { calculateSubscriptionOverage } from '@/lib/billing/core/billing'
 import { isCappedRunPayer } from '@/lib/billing/core/mid-run-usage'
 import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
 import { ensureUserStatsExists, getOrgUsageLimit } from '@/lib/billing/core/usage'
+import { addCredits } from '@/lib/billing/credits/balance'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import { closeElapsedBillingPeriod } from '@/lib/billing/cycle-close'
@@ -794,7 +795,8 @@ describe('sponsoring an existing organization', () => {
     const allowance = getOrgIncludedUsageDollars(row)
     expect(await readOrganizationUsageLimit(organizationId)).toBeCloseTo(allowance + 500, 6)
 
-    await setUsageLimitForCredits('organization', organizationId, row, row.seats, 800)
+    await addCredits('organization', organizationId, 300)
+    await setUsageLimitForCredits('organization', organizationId, row, row.seats, 800, 300)
     expect(await readOrganizationUsageLimit(organizationId)).toBeCloseTo(allowance + 800, 6)
   })
 
@@ -1132,6 +1134,30 @@ describe("closing a sponsored Team's billing period", () => {
     expect(beforeClose).toBeCloseTo(team.allowance, 6)
     expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
       team.allowance + 70,
+      6
+    )
+  })
+
+  it('makes purchased credit usable while the elapsed period is unclosed, without releasing what it owes', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+    await syncSubscriptionUsageLimits(team.row)
+
+    await addCredits('organization', team.organizationId, 50)
+    await setUsageLimitForCredits(
+      'organization',
+      team.organizationId,
+      team.row,
+      team.row.seats,
+      150,
+      50
+    )
+    const beforeClose = await readOrganizationUsageLimit(team.organizationId)
+    await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
+
+    expect(beforeClose).toBeCloseTo(team.allowance + 50, 6)
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(120, 6)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
+      team.allowance + 120,
       6
     )
   })

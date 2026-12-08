@@ -19,6 +19,7 @@ import { SubscriptionReferenceNotFoundError } from '@/lib/billing/subscriptions/
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getOrgIncludedUsageDollars,
+  isCreditFundedSponsorship,
   isSponsoredSubscription,
   resolveBillingInterval,
   SETTLED_SUBSCRIPTION_STATUSES,
@@ -519,6 +520,58 @@ export async function ensureOrganizationForTeamSubscriptionTx(
 }
 
 /**
+ * Whether the governing subscription's elapsed period is still unclosed. Until it closes, part of a
+ * sponsored Team's credit may already be owed for usage past that period's allowance.
+ */
+function hasPendingClose(governing: {
+  lastClosedPeriodStart: Date | null
+  periodStart: Date | null
+}): boolean {
+  return (
+    governing.lastClosedPeriodStart !== null &&
+    governing.periodStart !== null &&
+    governing.lastClosedPeriodStart.getTime() < governing.periodStart.getTime()
+  )
+}
+
+/**
+ * Raises a sponsored Team's limit for credit just added to its balance. While the elapsed period
+ * is unclosed the added credit is usable at once but the rest stays held for the close, which then
+ * sets allowance plus whatever credit is left; otherwise the limit is allowance plus the whole
+ * balance. Returns false, changing nothing, when no credit-funded sponsorship governs the
+ * organization.
+ */
+export async function raiseSponsoredTeamLimitForCredit(
+  organizationId: string,
+  addedCredit: number
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await acquireOrganizationMutationLock(tx, organizationId)
+    await tx
+      .select({ id: organization.id })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+      .for('update')
+    const governing = await getOrganizationSubscription(organizationId, {
+      executor: tx,
+      onError: 'throw',
+    })
+    if (!governing || !isCreditFundedSponsorship(governing)) return false
+    const planBase = toDecimal(getOrgIncludedUsageDollars(governing)).toString()
+    await tx
+      .update(organization)
+      .set({
+        orgUsageLimit: hasPendingClose(governing)
+          ? sql`coalesce(${organization.orgUsageLimit}, ${planBase}::numeric) + ${toDecimal(addedCredit).toString()}::numeric`
+          : sql`${planBase}::numeric + ${organization.creditBalance}`,
+        updatedAt: new Date(),
+      })
+      .where(eq(organization.id, organizationId))
+    return true
+  })
+}
+
+/**
  * Syncs the billing pool directly referenced by the subscription.
  * Organization membership does not select or reset a personal billing pool.
  */
@@ -579,13 +632,9 @@ export async function syncSubscriptionUsageLimits(subscription: SubscriptionData
               onError: 'throw',
             })
             if (governing?.id !== subscription.id) return false
-            // Until the elapsed period closes, part of the credit may already be owed for usage
-            // past its allowance. The new period gets its allowance alone until then; the close
+            // The new period gets its allowance alone until the elapsed one closes; the close
             // sets allowance plus whatever credit is left.
-            const closePending =
-              governing.lastClosedPeriodStart !== null &&
-              governing.periodStart !== null &&
-              governing.lastClosedPeriodStart.getTime() < governing.periodStart.getTime()
+            const closePending = hasPendingClose(governing)
             await tx
               .update(organization)
               .set({

@@ -77,6 +77,9 @@ export async function cleanupExpiredIdempotencyKeys(
           : and(
               expired,
               notLike(idempotencyKey.key, 'admin-credit-grant:%'),
+              // A final-period credit spend's receipt is what stops a replayed cancellation from
+              // spending the same usage again, however late the replay.
+              notLike(idempotencyKey.key, 'final-period-prepaid-credit:%'),
               notLike(idempotencyKey.key, 'workflow-execution-id:%')
             )
 

@@ -3,6 +3,7 @@ import { organization, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import { PRO_TRIAL_USAGE_LIMIT_DOLLARS } from '@/lib/billing/constants'
+import { raiseSponsoredTeamLimitForCredit } from '@/lib/billing/organization'
 import {
   getOrgIncludedUsageDollars,
   getPlanPricing,
@@ -19,16 +20,26 @@ const logger = createLogger('CreditPurchase')
  * Sets usage limit to planBase + creditBalance.
  * This ensures users can use their plan's included amount plus any prepaid credits. A personal
  * trial's base is its fixed allowance, not the plan's; a sponsored Enterprise pilot's credit waits
- * for a paid contract, so its limit stays at the plan base.
+ * for a paid contract, so its limit stays at the plan base. A sponsored Team's limit follows its
+ * close cycle instead: `addedCredit` is the credit just added, usable at once even while credit
+ * owed for an unclosed period is held back.
  */
 export async function setUsageLimitForCredits(
   entityType: 'user' | 'organization',
   entityId: string,
   subscription: OrgAllowanceInput & { plan: string; status: string | null },
   seats: number | null,
-  creditBalance: number
+  creditBalance: number,
+  addedCredit: number
 ): Promise<void> {
   try {
+    if (
+      entityType === 'organization' &&
+      isCreditFundedSponsorship(subscription) &&
+      (await raiseSponsoredTeamLimitForCredit(entityId, addedCredit))
+    ) {
+      return
+    }
     const planBase =
       entityType === 'organization'
         ? getOrgIncludedUsageDollars({ ...subscription, seats })
