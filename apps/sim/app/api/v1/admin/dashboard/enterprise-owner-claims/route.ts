@@ -10,7 +10,7 @@ import {
   createEnterpriseOwnerClaim,
   getOpenEnterpriseOwnerClaimsPage,
 } from '@/lib/billing/enterprise-owner-claim'
-import { EnterpriseProvisioningError } from '@/lib/billing/enterprise-provisioning'
+import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { getAdminAuditActor } from '@/app/api/v1/admin/dashboard/actor'
 import { withAdminAuth } from '@/app/api/v1/admin/middleware'
@@ -76,8 +76,7 @@ export const POST = withRouteHandler(
         })
       )
     } catch (error) {
-      if (error instanceof EnterpriseProvisioningError)
-        return adminBadRequestResponse(error.message)
+      if (error instanceof IssuedSubscriptionError) return adminBadRequestResponse(error.message)
       logger.error('Failed to create Enterprise owner claim', { error })
       return adminInternalErrorResponse(
         getErrorMessage(error, 'Failed to invite the Enterprise owner')

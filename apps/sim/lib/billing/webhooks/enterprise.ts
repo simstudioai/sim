@@ -22,13 +22,14 @@ import {
   parseEnterpriseProvisionPayload,
 } from '@/lib/billing/enterprise-outbox'
 import {
-  ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
   ENTERPRISE_MEMBER_RECONCILIATION_EVENT_TYPE,
   ENTERPRISE_METADATA_SYNC_EVENT_TYPE,
   ENTERPRISE_PROVISION_EVENT_TYPE,
-  ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
 } from '@/lib/billing/enterprise-outbox-events'
-import { getEnterpriseIssuanceSeatRequirement } from '@/lib/billing/enterprise-provisioning'
+import {
+  enqueueIssuanceSetup,
+  getIssuanceSeatRequirement,
+} from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
@@ -42,11 +43,7 @@ import {
   type EnterpriseReconciliationLease,
   withEnterpriseReconciliationLease,
 } from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
-import {
-  enqueueOutboxEvent,
-  enqueueOutboxEvents,
-  patchOutboxEventPayload,
-} from '@/lib/core/outbox/service'
+import { enqueueOutboxEvent, patchOutboxEventPayload } from '@/lib/core/outbox/service'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress } from '@/lib/messaging/email/utils'
@@ -314,7 +311,7 @@ async function reconcileManualEnterpriseSubscription(
       }
     }
 
-    const seatRequirement = await getEnterpriseIssuanceSeatRequirement({
+    const seatRequirement = await getIssuanceSeatRequirement({
       executor: tx,
       organizationId: referenceId,
       workspaceIds:
@@ -458,34 +455,20 @@ async function reconcileManualEnterpriseSubscription(
       })
       .where(eq(organization.id, referenceId))
 
-    if (operationNewlyApplied && correlatedOperation) {
-      await enqueueOutboxEvents(
-        tx,
-        ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
-        correlatedOperation.request.workspaceIds.map((workspaceId, sequence) => ({
-          provisioningOperationId: operationId,
-          workspaceId,
-          destinationOrganizationId: referenceId,
-          expectedOwnerId: correlatedOperation.request.ownerUserId,
-          adminUserId: correlatedOperation.request.requestedByUserId,
-          adminName: correlatedOperation.request.requestedByName,
-          adminEmail: correlatedOperation.request.requestedByEmail,
-          sequence,
-        }))
-      )
-      if (correlatedOperation.request.invitations.length > 0) {
-        await enqueueOutboxEvents(
-          tx,
-          ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
-          correlatedOperation.request.invitations.map((invite, sequence) => ({
-            provisioningOperationId: operationId,
-            organizationId: referenceId,
-            ownerUserId: correlatedOperation.request.ownerUserId,
-            sequence,
-            ...invite,
-          }))
-        )
-      }
+    if (operationNewlyApplied && correlatedOperation && typeof operationId === 'string') {
+      await enqueueIssuanceSetup(tx, {
+        source: 'enterprise',
+        operationId,
+        organizationId: referenceId,
+        ownerUserId: correlatedOperation.request.ownerUserId,
+        workspaceIds: correlatedOperation.request.workspaceIds,
+        invitations: correlatedOperation.request.invitations,
+        actor: {
+          userId: correlatedOperation.request.requestedByUserId,
+          name: correlatedOperation.request.requestedByName,
+          email: correlatedOperation.request.requestedByEmail,
+        },
+      })
       if (correlatedOperation.request.logoutOwnerOnApply) {
         await tx
           .delete(session)

@@ -300,12 +300,16 @@ const adminDashboardSponsorshipBaseShape = {
   organizationName: z.string().trim().min(1).max(120).optional(),
   /** ISO time the sponsorship ends; the subscription cancels then. */
   endsAt: z.string().datetime({ offset: true }),
+  /** Owner's personal workspaces to move into the organization, as on an Enterprise issue. */
+  workspaceIds: z.array(z.string().min(1)).max(1_000).default([]),
+  invitations: z.array(adminDashboardInvitationSpecSchema).max(MAX_INVITE_EMAILS).default([]),
 }
 
 /**
  * Issues a sponsorship: a fully discounted, hard-capped subscription that ends on `endsAt`. Pro for
  * Teams and Max for Teams use the catalog plans; Enterprise is an Enterprise issue with
- * sponsorship terms, for pilots.
+ * sponsorship terms, for pilots. Every plan moves only the owner's workspaces the admin selects
+ * (listed by the Enterprise preflight) and invites people to them once they move.
  */
 const adminDashboardIssueSponsorshipBodySchema = z.discriminatedUnion('plan', [
   z
@@ -323,8 +327,6 @@ const adminDashboardIssueSponsorshipBodySchema = z.discriminatedUnion('plan', [
       invoiceAmountUsd: adminDashboardInvoiceAmountSchema,
       billingInterval: adminDashboardBillingIntervalSchema.default('year'),
       reportingPeriodAnchorDate: adminDashboardDateOnlySchema.optional(),
-      workspaceIds: z.array(z.string().min(1)).max(1_000).default([]),
-      invitations: z.array(adminDashboardInvitationSpecSchema).max(MAX_INVITE_EMAILS).default([]),
       usageLimitDollars: creditAlignedDollarAmountSchema.optional(),
       concurrencyLimit: z.number().int().positive().max(MAX_BILLING_CONCURRENCY_LIMIT).optional(),
       workflowExecutionTimeoutSeconds: z

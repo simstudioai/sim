@@ -16,7 +16,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   subscriptionsRetrieve: vi.fn(),
-  getEnterpriseIssuanceSeatRequirement: vi.fn(),
+  getIssuanceSeatRequirement: vi.fn(),
 }))
 
 vi.mock('@sim/audit', () => auditMock)
@@ -27,8 +27,9 @@ vi.mock('@/components/emails', () => emailTemplatesMock)
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 
-vi.mock('@/lib/billing/enterprise-provisioning', () => ({
-  getEnterpriseIssuanceSeatRequirement: hoisted.getEnterpriseIssuanceSeatRequirement,
+vi.mock('@/lib/billing/issued-subscriptions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/billing/issued-subscriptions')>()),
+  getIssuanceSeatRequirement: hoisted.getIssuanceSeatRequirement,
 }))
 
 vi.mock('@/lib/billing/stripe-client', () => stripeClientMock)
@@ -210,7 +211,7 @@ describe('Enterprise webhook issuance correlation', () => {
     mocks.reapplyPaidOrgJoinBillingForExistingMemberTx.mockResolvedValue(undefined)
     mocks.enqueueOutboxEvent.mockResolvedValue('move-event')
     mocks.enqueueOutboxEvents.mockResolvedValue(['move-event'])
-    mocks.getEnterpriseIssuanceSeatRequirement.mockResolvedValue({ requiredSeats: 1 })
+    mocks.getIssuanceSeatRequirement.mockResolvedValue({ requiredSeats: 1 })
   })
 
   afterAll(() => {
@@ -303,7 +304,7 @@ describe('Enterprise webhook issuance correlation', () => {
       status: 'incomplete',
     })
     mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
-    mocks.getEnterpriseIssuanceSeatRequirement.mockResolvedValue({ requiredSeats: 99 })
+    mocks.getIssuanceSeatRequirement.mockResolvedValue({ requiredSeats: 99 })
     queueSuccessfulExistingSubscriptionReconciliation({
       operation: operationPayload({
         workspaceIds: ['workspace-1'],
@@ -331,7 +332,7 @@ describe('Enterprise webhook issuance correlation', () => {
   it('refuses an entitled issuance when live reservations outgrow its Stripe seat capacity', async () => {
     const subscription = stripeSubscription({ operationId: 'operation-1', seats: 12 })
     mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
-    mocks.getEnterpriseIssuanceSeatRequirement.mockResolvedValue({ requiredSeats: 13 })
+    mocks.getIssuanceSeatRequirement.mockResolvedValue({ requiredSeats: 13 })
     queueSuccessfulExistingSubscriptionReconciliation({
       operation: operationPayload({
         workspaceIds: ['workspace-1'],

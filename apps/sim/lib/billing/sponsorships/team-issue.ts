@@ -1,33 +1,39 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, organization, subscription, user } from '@sim/db/schema'
+import { organization, outboxEvent, subscription, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { and, count, eq, notInArray } from 'drizzle-orm'
+import { and, eq, notInArray } from 'drizzle-orm'
 import type Stripe from 'stripe'
-import { z } from 'zod'
 import { INVOICE_DAYS_UNTIL_DUE, MAX_CREDIT_TIER, PRO_CREDIT_TIER } from '@/lib/billing/constants'
 import { assertNoUnresolvedEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
+import { ENTERPRISE_MEMBER_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
 import {
+  assertInvitationEligibility,
+  assertOwnedWorkspaceSelection,
+  enqueueIssuanceSetup,
   ensureSponsorshipCoupon,
   findLocalIssuedSubscription,
   findStripeIssuedSubscription,
+  getIssuanceSeatRequirement,
+  type IssuanceInvitationSpec,
   IssuedSubscriptionError,
   type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
+  normalizeIssuanceSelection,
   parseSponsorshipEnd,
   readOwnerMembershipSnapshot,
   resolveOwnerOrganizationTx,
   resolveOwnerStripeCustomer,
   sponsorshipSubscriptionTerms,
 } from '@/lib/billing/issued-subscriptions'
-import {
-  acquireOrganizationMutationLock,
-  reapplyPaidOrgJoinBillingForExistingMemberTx,
-} from '@/lib/billing/organizations/membership'
 import { buildPlanName } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
+import {
+  parseSponsoredTeamIssuePayload,
+  type SponsoredTeamIssuePayload,
+} from '@/lib/billing/sponsorships/payload'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { activateSubscription } from '@/lib/billing/subscriptions/activation'
 import {
@@ -35,9 +41,11 @@ import {
   hasUsableSubscriptionStatus,
   TERMINAL_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
-import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
-import { enqueueOutboxEvent, type OutboxHandler } from '@/lib/core/outbox/service'
-import { attachOwnedWorkspacesToOrganization } from '@/lib/workspaces/organization-workspaces'
+import {
+  enqueueOutboxEvent,
+  type OutboxHandler,
+  patchOutboxEventPayload,
+} from '@/lib/core/outbox/service'
 
 const logger = createLogger('SponsoredTeamIssue')
 
@@ -68,6 +76,10 @@ export interface IssueSponsoredTeamInput {
   seats: number
   /** ISO timestamp the sponsorship ends at. */
   endsAt: string
+  /** Owner's personal workspaces to move into the organization once the sponsorship is active. */
+  workspaceIds?: string[]
+  /** People to invite to the selected workspaces after they move. */
+  invitations?: IssuanceInvitationSpec[]
   requestedByEmail: string
   requestedByUserId: string | null
   requestedByName?: string
@@ -81,24 +93,6 @@ export interface SponsoredTeamIssueResult {
   seats: number
   endsAt: string
 }
-
-const payloadSchema = z.object({
-  version: z.literal(1),
-  subscriptionId: z.string().min(1),
-  organizationId: z.string().min(1),
-  ownerUserId: z.string().min(1),
-  plan: z.string().min(1),
-  seats: z.number().int().positive(),
-  endsAt: z.string().min(1),
-  stripeProgress: z
-    .object({
-      customerId: z.string().min(1).optional(),
-      subscriptionId: z.string().min(1).optional(),
-    })
-    .default({}),
-})
-
-type SponsoredTeamIssuePayload = z.infer<typeof payloadSchema>
 
 /** The monthly catalog price a sponsorship bills at, or a correctable error when it is unset. */
 function requireMonthlyTeamPrice(plan: string): string {
@@ -124,6 +118,7 @@ export async function issueSponsoredTeam(
     )
   }
   const endsAt = parseSponsorshipEnd(input.endsAt)
+  const { workspaceIds, invitationSpecs } = normalizeIssuanceSelection(input)
   const plan = buildPlanName('team', TIER_CREDITS[input.tier])
   requireMonthlyTeamPrice(plan)
 
@@ -147,17 +142,29 @@ export async function issueSponsoredTeam(
       throw new IssuedSubscriptionError('Organization already has a subscription')
     }
 
+    const invitationEmails = invitationSpecs.map((invite) => invite.email)
+    await assertInvitationEligibility({
+      executor: tx,
+      organizationId: resolved.organizationId,
+      invitationEmails,
+    })
+    await assertOwnedWorkspaceSelection({
+      executor: tx,
+      ownerUserId: input.ownerUserId,
+      workspaceIds,
+    })
     // Sponsored seats never follow membership, so they must already cover everyone in the
-    // organization and every invitation that can still become a member.
-    const [members] = await tx
-      .select({ count: count() })
-      .from(member)
-      .where(eq(member.organizationId, resolved.organizationId))
-    const occupiedSeats =
-      (members?.count ?? 0) + (await countPendingSeatInvitations(resolved.organizationId, tx))
-    if (input.seats < occupiedSeats) {
+    // organization, every invitation that can still become a member, and the people the
+    // selected workspaces and new invitations bring.
+    const { requiredSeats } = await getIssuanceSeatRequirement({
+      executor: tx,
+      organizationId: resolved.organizationId,
+      workspaceIds,
+      invitationEmails,
+    })
+    if (input.seats < requiredSeats) {
       throw new IssuedSubscriptionError(
-        `The organization already has ${occupiedSeats} members and pending invitations; sponsor at least ${occupiedSeats} seats`
+        `The organization needs ${requiredSeats} seats for its members, pending invitations and the selected workspaces and invitations; sponsor at least ${requiredSeats} seats`
       )
     }
 
@@ -198,6 +205,13 @@ export async function issueSponsoredTeam(
       plan,
       seats: input.seats,
       endsAt: endsAt.toISOString(),
+      workspaceIds,
+      invitations: invitationSpecs,
+      requestedBy: {
+        userId: input.requestedByUserId,
+        name: input.requestedByName ?? 'Admin Panel',
+        email: input.requestedByEmail,
+      },
       stripeProgress: {},
     }
     await enqueueOutboxEvent(tx, SPONSORED_TEAM_ISSUE_EVENT_TYPE, payload, { id: operationId })
@@ -218,6 +232,8 @@ export async function issueSponsoredTeam(
       plan,
       seats: input.seats,
       endsAt: endsAt.toISOString(),
+      workspaceCount: workspaceIds.length,
+      invitationCount: invitationSpecs.length,
     },
   })
 
@@ -288,9 +304,8 @@ async function writeStripeFields(
  * converges on one subscription.
  */
 export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayload, context) => {
-  const parsed = payloadSchema.safeParse(rawPayload)
-  if (!parsed.success) throw new Error('Invalid sponsored Team issue payload')
-  const payload = parsed.data
+  const payload = parseSponsoredTeamIssuePayload(rawPayload)
+  if (!payload) throw new Error('Invalid sponsored Team issue payload')
   const operationId = context.eventId
   const kind = SPONSORED_TEAM_ISSUED_SUBSCRIPTION
 
@@ -345,6 +360,19 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
   })
 
   if (!stripeSubscription) {
+    // Re-read at the last step before Stripe: members or invitations added since the issue can
+    // outgrow the fixed seats the sponsorship was issued with.
+    const { requiredSeats } = await getIssuanceSeatRequirement({
+      executor: db,
+      organizationId: payload.organizationId,
+      workspaceIds: payload.workspaceIds,
+      invitationEmails: payload.invitations.map((invite) => invite.email),
+    })
+    if (payload.seats < requiredSeats) {
+      throw new Error(
+        'Sponsored seats are below the occupied or reserved seats, including the selected workspace sweep'
+      )
+    }
     const couponId = await ensureSponsorshipCoupon(stripe)
     stripeSubscription = await stripe.subscriptions.create(
       {
@@ -376,7 +404,7 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
   const activatedRow = await writeStripeFields(payload.subscriptionId, live)
   // A retry can recover a subscription that was canceled or expired since it was created, and a
   // deletion webhook can land between the read above and the write. Either way the ended state
-  // stands, and activation, workspace attachment and member billing would move the owner into an
+  // stands, and activation, workspace moves and member billing would move the owner into an
   // organization that no longer has coverage.
   if (!activatedRow || !hasUsableSubscriptionStatus(live.status)) {
     logger.warn('Sponsored subscription ended before its issue finished; skipping activation', {
@@ -392,41 +420,51 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
     subscription: activatedRow,
   })
 
-  // Self-serve Team checkout moves the owner's workspaces into the organization; without this
-  // they stay personally billed while the member reconciliation below stops the owner's Pro.
-  // Collaborators stay external: a sponsorship's seats are fixed, so nobody joins as a side
-  // effect. Skipped if ownership moved since the issue. Idempotent: it only picks up workspaces
-  // not yet in an organization.
-  await attachOwnedWorkspacesToOrganization({
-    ownerUserId: payload.ownerUserId,
-    organizationId: payload.organizationId,
-    externalMemberPolicy: 'external-all',
-    includeArchived: true,
-    requireCurrentOwner: true,
-  })
-
-  // Members of an existing organization joined before it was paid, so the join-time billing
-  // effects (a personal Pro stops renewing while covered) are applied now. Idempotent, and
-  // bounded by the seat cap, which already covers every member.
-  await db.transaction(async (tx) => {
-    await acquireOrganizationMutationLock(tx, payload.organizationId)
-    const members = await tx
-      .select({ userId: member.userId })
-      .from(member)
-      .where(eq(member.organizationId, payload.organizationId))
-      .orderBy(member.userId)
-    for (const { userId } of members) {
-      await reapplyPaidOrgJoinBillingForExistingMemberTx(tx, userId, payload.organizationId, {
-        sourceOperationId: operationId,
-      })
-    }
-  })
+  await enqueueSponsoredTeamSetup(payload, operationId)
 
   logger.info('Sponsored Team subscription issued', {
     operationId,
     organizationId: payload.organizationId,
     subscriptionId: payload.subscriptionId,
     stripeSubscriptionId: live.id,
+  })
+}
+
+/**
+ * Schedules what Enterprise schedules when its subscription applies: the selected workspace moves
+ * (one at a time, each within the seat cap), the invitations once they finish, and member billing
+ * (a covered member's personal Pro stops at its period end). Runs once per operation: the parent
+ * row is locked and marked in the same transaction, so a retried handler schedules nothing twice.
+ */
+async function enqueueSponsoredTeamSetup(
+  payload: SponsoredTeamIssuePayload,
+  operationId: string
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [parent] = await tx
+      .select({ payload: outboxEvent.payload })
+      .from(outboxEvent)
+      .where(eq(outboxEvent.id, operationId))
+      .for('update')
+      .limit(1)
+    if (!parent) throw new Error('Sponsored Team issue operation disappeared during setup')
+    if (parseSponsoredTeamIssuePayload(parent.payload)?.setupEnqueuedAt) return
+
+    await enqueueIssuanceSetup(tx, {
+      source: 'sponsored-team',
+      operationId,
+      organizationId: payload.organizationId,
+      ownerUserId: payload.ownerUserId,
+      workspaceIds: payload.workspaceIds,
+      invitations: payload.invitations,
+      actor: payload.requestedBy,
+    })
+    await enqueueOutboxEvent(tx, ENTERPRISE_MEMBER_RECONCILIATION_EVENT_TYPE, {
+      organizationId: payload.organizationId,
+      provisioningOperationId: operationId,
+      afterUserId: null,
+    })
+    await patchOutboxEventPayload(tx, operationId, { setupEnqueuedAt: new Date().toISOString() })
   })
 }
 

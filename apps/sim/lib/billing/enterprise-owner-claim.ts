@@ -15,15 +15,18 @@ import {
   ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
 } from '@/lib/billing/enterprise-owner-claim-events'
 import {
-  assertEnterpriseInvitationEligibility,
   EnterpriseProvisioningError,
-  getEnterpriseIssuanceSeatRequirement,
   getEnterpriseProvisioningById,
   issueEnterpriseProvisioning,
-  MAX_ENTERPRISE_WORKSPACE_SELECTION,
   retryEnterpriseProvisioning,
 } from '@/lib/billing/enterprise-provisioning'
 import { parseWorkflowExecutionTimeoutSeconds } from '@/lib/billing/execution-timeout-defaults'
+import {
+  assertInvitationEligibility,
+  getIssuanceSeatRequirement,
+  IssuedSubscriptionError,
+  MAX_ISSUANCE_WORKSPACE_SELECTION,
+} from '@/lib/billing/issued-subscriptions'
 import { createOrganizationWithOwnerTx } from '@/lib/billing/organizations/create-organization'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import {
@@ -81,7 +84,7 @@ const enterpriseOwnerClaimAcceptanceSchema = z.object({
   acceptedAt: z.string().datetime(),
   ownerUserId: z.string().min(1),
   organizationId: z.string().min(1),
-  workspaceIds: z.array(z.string().min(1)).max(MAX_ENTERPRISE_WORKSPACE_SELECTION),
+  workspaceIds: z.array(z.string().min(1)).max(MAX_ISSUANCE_WORKSPACE_SELECTION),
   reportingPeriodAnchorDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   activationEventId: z.string().min(1),
   createdDefaultWorkspaceId: z.string().min(1).nullable(),
@@ -315,7 +318,7 @@ export async function reviewEnterpriseOwnerClaim(
 ): Promise<EnterpriseOwnerClaimReview> {
   const normalized = normalizeClaimInput(input)
   await assertOwnerEmailHasNoAccount(normalized.ownerEmail)
-  await assertEnterpriseInvitationEligibility({
+  await assertInvitationEligibility({
     executor: db,
     organizationId: null,
     invitationEmails: normalized.invitations.map((invitation) => invitation.email),
@@ -488,7 +491,7 @@ export async function createEnterpriseOwnerClaim(
 ): Promise<EnterpriseOwnerClaimView> {
   const normalized = normalizeClaimInput(input)
   await assertOwnerEmailHasNoAccount(normalized.ownerEmail)
-  await assertEnterpriseInvitationEligibility({
+  await assertInvitationEligibility({
     executor: db,
     organizationId: null,
     invitationEmails: normalized.invitations.map((invitation) => invitation.email),
@@ -750,10 +753,10 @@ async function getClaimWorkspacePreview(ownerUserId: string) {
     .from(workspace)
     .where(ownedAttachableWorkspacesWhere({ userId: ownerUserId, includeArchived: true }))
     .orderBy(workspace.name, workspace.id)
-    .limit(MAX_ENTERPRISE_WORKSPACE_SELECTION + 1)
-  if (rows.length > MAX_ENTERPRISE_WORKSPACE_SELECTION) {
+    .limit(MAX_ISSUANCE_WORKSPACE_SELECTION + 1)
+  if (rows.length > MAX_ISSUANCE_WORKSPACE_SELECTION) {
     throw new EnterpriseOwnerClaimWorkspaceLimitError(
-      `This account has more than ${MAX_ENTERPRISE_WORKSPACE_SELECTION.toLocaleString()} personal workspaces. Contact support before accepting so none are omitted.`
+      `This account has more than ${MAX_ISSUANCE_WORKSPACE_SELECTION.toLocaleString()} personal workspaces. Contact support before accepting so none are omitted.`
     )
   }
   return {
@@ -807,7 +810,7 @@ export async function getEnterpriseOwnerClaimDetails(params: {
         requiredSeats: null,
       }
     } else {
-      const seatRequirement = await getEnterpriseIssuanceSeatRequirement({
+      const seatRequirement = await getIssuanceSeatRequirement({
         executor: db,
         organizationId: null,
         workspaceIds: workspacePreview.workspacesToMove.map((workspaceRow) => workspaceRow.id),
@@ -815,7 +818,7 @@ export async function getEnterpriseOwnerClaimDetails(params: {
         existingSeatEmails: [payload.request.ownerEmail],
       })
       try {
-        await assertEnterpriseInvitationEligibility({
+        await assertInvitationEligibility({
           executor: db,
           organizationId: null,
           invitationEmails: payload.request.invitations.map((invitation) => invitation.email),
@@ -829,7 +832,7 @@ export async function getEnterpriseOwnerClaimDetails(params: {
           requiredSeats: seatRequirement.requiredSeats,
         }
       } catch (error) {
-        if (!(error instanceof EnterpriseProvisioningError)) throw error
+        if (!(error instanceof IssuedSubscriptionError)) throw error
         acceptanceReview = {
           canAccept: false,
           reason: error.message,
@@ -921,8 +924,8 @@ export async function acceptEnterpriseOwnerClaim(params: {
         .from(workspace)
         .where(ownedAttachableWorkspacesWhere({ userId: params.userId, includeArchived: true }))
         .orderBy(workspace.id)
-        .limit(MAX_ENTERPRISE_WORKSPACE_SELECTION + 1)
-      if (currentWorkspaces.length > MAX_ENTERPRISE_WORKSPACE_SELECTION) {
+        .limit(MAX_ISSUANCE_WORKSPACE_SELECTION + 1)
+      if (currentWorkspaces.length > MAX_ISSUANCE_WORKSPACE_SELECTION) {
         return { success: false as const, kind: 'workspace-limit' as const }
       }
       const currentWorkspaceIds = currentWorkspaces.map((workspaceRow) => workspaceRow.id)
@@ -943,7 +946,7 @@ export async function acceptEnterpriseOwnerClaim(params: {
         return { success: false as const, kind: 'workspace-invitation-limit' as const }
       }
 
-      const seatRequirement = await getEnterpriseIssuanceSeatRequirement({
+      const seatRequirement = await getIssuanceSeatRequirement({
         executor: tx,
         organizationId: null,
         workspaceIds,
@@ -957,7 +960,7 @@ export async function acceptEnterpriseOwnerClaim(params: {
           message: `This setup now requires ${seatRequirement.requiredSeats} seats because of invitations already attached to the owner's workspaces. Ask the Admin team to issue a larger plan.`,
         }
       }
-      await assertEnterpriseInvitationEligibility({
+      await assertInvitationEligibility({
         executor: tx,
         organizationId: null,
         invitationEmails: payload.request.invitations.map((invitation) => invitation.email),
@@ -1053,7 +1056,7 @@ export async function acceptEnterpriseOwnerClaim(params: {
       success: false,
       kind: 'server-error',
       message:
-        error instanceof EnterpriseProvisioningError
+        error instanceof IssuedSubscriptionError
           ? error.message
           : 'Failed to activate Enterprise ownership',
     }

@@ -53,7 +53,6 @@ vi.mock('@/lib/invitations/send', () => invitationsSendMock)
 
 import {
   buildEnterpriseProvisioningRequestKey,
-  computeEnterpriseIssuanceRequiredSeats,
   decideEnterpriseProvisioningIssue,
   decideEnterpriseProvisioningRetry,
   getEnterpriseIssuancePreflight,
@@ -64,6 +63,7 @@ import {
   reviewEnterpriseProvisioning,
   syncEnterpriseMetadataInStripe,
 } from '@/lib/billing/enterprise-provisioning'
+import { computeIssuanceRequiredSeats } from '@/lib/billing/issued-subscriptions'
 
 const mocks = {
   ...hoisted,
@@ -278,7 +278,7 @@ function context() {
 describe('Enterprise issuance serialization decisions', () => {
   it('reserves seats only for invitations that do not already occupy or reserve one', () => {
     expect(
-      computeEnterpriseIssuanceRequiredSeats({
+      computeIssuanceRequiredSeats({
         memberSeats: 4,
         pendingSeats: 2,
         invitationEmails: ['member@example.com', 'pending@example.com', 'new@example.com'],
@@ -694,7 +694,7 @@ describe('Enterprise creation invitations', () => {
       )
     ).resolves.toEqual({
       outcome: 'deferred',
-      reason: 'Waiting for the Enterprise workspace sweep before sending invitations',
+      reason: 'Waiting for the workspace sweep before sending invitations',
       consumeAttempt: false,
     })
 

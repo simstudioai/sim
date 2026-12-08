@@ -29,6 +29,8 @@
  */
 import { db } from '@sim/db'
 import {
+  invitation,
+  invitationWorkspaceGrant,
   member,
   organization,
   outboxEvent,
@@ -186,7 +188,10 @@ import { getOrgUsageLimit } from '@/lib/billing/core/usage'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import { ENTERPRISE_METADATA_SYNC_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
-import { issueEnterpriseProvisioning } from '@/lib/billing/enterprise-provisioning'
+import {
+  enterpriseIssuanceOutboxHandlers,
+  issueEnterpriseProvisioning,
+} from '@/lib/billing/enterprise-provisioning'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
 import { syncSubscriptionUsageLimits } from '@/lib/billing/organization'
 import { transferUserBetweenOrganizations } from '@/lib/billing/organizations/membership'
@@ -248,13 +253,18 @@ function inDays(days: number): string {
   return new Date(Date.now() + days * DAY_MS).toISOString()
 }
 
-async function issue(ownerUserId: string, seats = 3) {
+async function issue(
+  ownerUserId: string,
+  seats = 3,
+  selection: Pick<Parameters<typeof issueSponsoredTeam>[0], 'workspaceIds' | 'invitations'> = {}
+) {
   const result = await issueSponsoredTeam({
     ownerUserId,
     organizationName: 'Hackathon Team',
     tier: 'pro',
     seats,
     endsAt: inDays(60),
+    ...selection,
     requestedByEmail: 'admin-api',
     requestedByUserId: null,
   })
@@ -278,6 +288,51 @@ async function runIssueOperation(operationId: string) {
       await db.update(outboxEvent).set({ payload }).where(eq(outboxEvent.id, event.id))
     },
   })
+}
+
+/** Follow-up events an issue operation scheduled, in the order the worker would deliver them. */
+async function readSetupEvents(operationId: string) {
+  return db
+    .select()
+    .from(outboxEvent)
+    .where(sql`${outboxEvent.payload} ->> 'provisioningOperationId' = ${operationId}`)
+    .orderBy(sql`coalesce((${outboxEvent.payload} ->> 'sequence')::integer, 0)`)
+}
+
+/** Delivers the issue's workspace moves, then its member billing, as the outbox worker would. */
+async function runSetup(operationId: string) {
+  const events = await readSetupEvents(operationId)
+  const order = ['enterprise.move-workspace', 'enterprise.reconcile-members']
+  for (const eventType of order) {
+    for (const event of events.filter((row) => row.eventType === eventType)) {
+      const handler =
+        enterpriseIssuanceOutboxHandlers[eventType as keyof typeof enterpriseIssuanceOutboxHandlers]
+      let payload = event.payload as Record<string, unknown>
+      await handler(payload, {
+        eventId: event.id,
+        eventType: event.eventType,
+        attempts: 0,
+        maxAttempts: 10,
+        signal: new AbortController().signal,
+        checkpointPayload: async (patch) => {
+          payload = { ...payload, ...patch }
+          await db.update(outboxEvent).set({ payload }).where(eq(outboxEvent.id, event.id))
+        },
+      })
+      await db
+        .update(outboxEvent)
+        .set({ status: 'completed', processedAt: new Date() })
+        .where(eq(outboxEvent.id, event.id))
+    }
+  }
+}
+
+async function readWorkspaceOrganization(workspaceId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ organizationId: workspace.organizationId })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId))
+  return row?.organizationId ?? null
 }
 
 async function readSubscription(id: string) {
@@ -681,9 +736,7 @@ describe('sponsoring an existing organization', () => {
     const memberIds = [await createUser(), await createUser()]
     await createOrganizationWith(ownerId, memberIds)
 
-    await expect(issue(ownerId, 2)).rejects.toThrow(
-      'The organization already has 3 members and pending invitations; sponsor at least 3 seats'
-    )
+    await expect(issue(ownerId, 2)).rejects.toThrow('sponsor at least 3 seats')
     await expect(issue(ownerId, 3)).resolves.toMatchObject({ seats: 3 })
   })
 
@@ -724,6 +777,7 @@ describe('sponsoring an existing organization', () => {
 
     const result = await issue(ownerId, 2)
     await runIssueOperation(result.operationId)
+    await runSetup(result.operationId)
 
     expect((await readSubscription(personalProId)).cancelAtPeriodEnd).toBe(true)
   })
@@ -952,31 +1006,6 @@ describe('an Enterprise pilot', () => {
 describe('admin billing edits on a sponsorship', () => {
   const actor = { id: null, name: 'admin-api', email: null }
 
-  it("moves the owner's personal workspaces into the sponsored organization", async () => {
-    const ownerId = await createUser()
-    const projectId = generateId()
-    const workspaceId = generateId()
-    await db.insert(project).values({ id: projectId, name: 'Personal', ownerId })
-    projectIds.push(projectId)
-    await db.insert(workspace).values({
-      id: workspaceId,
-      projectId,
-      name: 'Personal workspace',
-      ownerId,
-      billedAccountUserId: ownerId,
-    })
-    workspaceIds.push(workspaceId)
-
-    const result = await issue(ownerId)
-    await runIssueOperation(result.operationId)
-
-    const [row] = await db
-      .select({ organizationId: workspace.organizationId })
-      .from(workspace)
-      .where(eq(workspace.id, workspaceId))
-    expect(row?.organizationId).toBe(result.organizationId)
-  })
-
   it("keeps a credit grant out of a sponsored Team's usage limit until the sponsorship ends", async () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)
@@ -1061,18 +1090,6 @@ describe('admin billing edits on a sponsorship', () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)
     await runIssueOperation(result.operationId)
-    const projectId = generateId()
-    const workspaceId = generateId()
-    await db.insert(project).values({ id: projectId, name: 'Personal', ownerId })
-    projectIds.push(projectId)
-    await db.insert(workspace).values({
-      id: workspaceId,
-      projectId,
-      name: 'Created after the first attempt',
-      ownerId,
-      billedAccountUserId: ownerId,
-    })
-    workspaceIds.push(workspaceId)
     // The first attempt lost its checkpoints after creating the Stripe subscription, which an
     // admin then canceled before the retry ran.
     const [created] = stripeFake.state.subscriptions
@@ -1096,28 +1113,12 @@ describe('admin billing edits on a sponsorship', () => {
     await runIssueOperation(result.operationId)
 
     expect((await readSubscription(result.subscriptionId)).status).toBe('canceled')
-    const [row] = await db
-      .select({ organizationId: workspace.organizationId })
-      .from(workspace)
-      .where(eq(workspace.id, workspaceId))
-    expect(row?.organizationId).toBeNull()
   })
 
   it('keeps a cancellation a webhook recorded while the issue was activating', async () => {
     const ownerId = await createUser()
-    const result = await issue(ownerId)
-    const projectId = generateId()
-    const workspaceId = generateId()
-    await db.insert(project).values({ id: projectId, name: 'Personal', ownerId })
-    projectIds.push(projectId)
-    await db.insert(workspace).values({
-      id: workspaceId,
-      projectId,
-      name: 'Personal workspace',
-      ownerId,
-      billedAccountUserId: ownerId,
-    })
-    workspaceIds.push(workspaceId)
+    const workspaceId = await personalWorkspace(ownerId)
+    const result = await issue(ownerId, 3, { workspaceIds: [workspaceId] })
     // The deletion webhook commits after the issue read Stripe (still active) and before it writes.
     stripeFake.subscriptions.retrieve.mockImplementationOnce(async (id: string) => {
       const found = stripeFake.state.subscriptions.find((sub) => sub.id === id)
@@ -1132,58 +1133,146 @@ describe('admin billing edits on a sponsorship', () => {
     await runIssueOperation(result.operationId)
 
     expect((await readSubscription(result.subscriptionId)).status).toBe('canceled')
-    const [row] = await db
-      .select({ organizationId: workspace.organizationId })
-      .from(workspace)
-      .where(eq(workspace.id, workspaceId))
-    expect(row?.organizationId).toBeNull()
+    expect(await readSetupEvents(result.operationId)).toHaveLength(0)
   })
+})
 
-  async function personalWorkspace(ownerId: string, collaboratorIds: string[] = []) {
-    const projectId = generateId()
-    const workspaceId = generateId()
-    await db.insert(project).values({ id: projectId, name: 'Personal', ownerId })
-    projectIds.push(projectId)
-    await db.insert(workspace).values({
-      id: workspaceId,
-      projectId,
-      name: 'Personal workspace',
-      ownerId,
-      billedAccountUserId: ownerId,
+async function personalWorkspace(ownerId: string, collaboratorIds: string[] = []) {
+  const projectId = generateId()
+  const workspaceId = generateId()
+  await db.insert(project).values({ id: projectId, name: 'Personal', ownerId })
+  projectIds.push(projectId)
+  await db.insert(workspace).values({
+    id: workspaceId,
+    projectId,
+    name: 'Personal workspace',
+    ownerId,
+    billedAccountUserId: ownerId,
+  })
+  workspaceIds.push(workspaceId)
+  for (const userId of [ownerId, ...collaboratorIds]) {
+    await db.insert(permissions).values({
+      id: generateId(),
+      userId,
+      entityType: 'workspace',
+      entityId: workspaceId,
+      permissionType: userId === ownerId ? 'admin' : 'write',
     })
-    workspaceIds.push(workspaceId)
-    for (const userId of [ownerId, ...collaboratorIds]) {
-      await db.insert(permissions).values({
-        id: generateId(),
-        userId,
-        entityType: 'workspace',
-        entityId: workspaceId,
-        permissionType: userId === ownerId ? 'admin' : 'write',
-      })
-    }
-    return workspaceId
   }
+  return workspaceId
+}
 
-  it("keeps the owner's workspace collaborators out of its fixed seats", async () => {
+/** A pending internal invitation to one of the owner's personal workspaces, as a sweep carries. */
+async function pendingWorkspaceInvitation(ownerId: string, workspaceId: string) {
+  const invitationId = generateId()
+  await db.insert(invitation).values({
+    id: invitationId,
+    kind: 'workspace',
+    email: `invitee-${generateId()}@sponsored.test`,
+    inviterId: ownerId,
+    role: 'member',
+    token: generateId(),
+    expiresAt: new Date(Date.now() + 7 * DAY_MS),
+  })
+  await db.insert(invitationWorkspaceGrant).values({
+    id: generateId(),
+    invitationId,
+    workspaceId,
+    permission: 'write',
+  })
+}
+
+describe("the owner's personal workspaces", () => {
+  it('moves only the workspaces the admin selected', async () => {
     const ownerId = await createUser()
-    const collaboratorId = await createUser()
-    await personalWorkspace(ownerId, [collaboratorId])
-    const result = await issue(ownerId, 1)
+    const selected = await personalWorkspace(ownerId)
+    const unselected = await personalWorkspace(ownerId)
+    const result = await issue(ownerId, 3, { workspaceIds: [selected] })
 
     await runIssueOperation(result.operationId)
+    await runSetup(result.operationId)
 
-    expect(await isMemberOf(collaboratorId, result.organizationId)).toBe(false)
+    expect(await readWorkspaceOrganization(selected)).toBe(result.organizationId)
+    expect(await readWorkspaceOrganization(unselected)).toBeNull()
   })
 
-  it("leaves the issuing owner's workspaces personal once they no longer own the organization", async () => {
+  it("refuses a selection that is not one of the owner's personal workspaces", async () => {
+    const ownerId = await createUser()
+    const someoneElse = await createUser()
+    const theirs = await personalWorkspace(someoneElse)
+
+    await expect(issue(ownerId, 3, { workspaceIds: [theirs] })).rejects.toThrow(
+      IssuedSubscriptionError
+    )
+  })
+
+  it('refuses seats that cannot hold the invitations a selected workspace carries', async () => {
+    const ownerId = await createUser()
+    const workspaceId = await personalWorkspace(ownerId)
+    await pendingWorkspaceInvitation(ownerId, workspaceId)
+
+    await expect(issue(ownerId, 1, { workspaceIds: [workspaceId] })).rejects.toThrow(
+      'sponsor at least 2 seats'
+    )
+  })
+
+  it('refuses inviting people without a workspace to invite them to', async () => {
+    const ownerId = await createUser()
+
+    await expect(
+      issue(ownerId, 3, {
+        invitations: [{ email: 'new-person@sponsored.test', role: 'member', permission: 'write' }],
+      })
+    ).rejects.toThrow('Select at least one workspace before inviting people')
+  })
+
+  it('holds a move that would take the organization past its sponsored seats', async () => {
+    const ownerId = await createUser()
+    const joinedLater = await createUser()
+    const workspaceId = await personalWorkspace(ownerId)
+    const result = await issue(ownerId, 2, { workspaceIds: [workspaceId] })
+    await runIssueOperation(result.operationId)
+    // After the issue, a second member fills the last seat and the workspace picks up an
+    // invitation that would need a third.
+    await db.insert(member).values({
+      id: generateId(),
+      userId: joinedLater,
+      organizationId: result.organizationId,
+      role: 'member',
+      createdAt: new Date(),
+    })
+    await pendingWorkspaceInvitation(ownerId, workspaceId)
+
+    await expect(runSetup(result.operationId)).rejects.toThrow('seat capacity')
+    expect(await readWorkspaceOrganization(workspaceId)).toBeNull()
+  })
+
+  it('holds a move once the sponsorship ends before the move runs', async () => {
+    const ownerId = await createUser()
+    const workspaceId = await personalWorkspace(ownerId)
+    const result = await issue(ownerId, 3, { workspaceIds: [workspaceId] })
+    await runIssueOperation(result.operationId)
+    await db
+      .update(subscription)
+      .set({ status: 'canceled', endedAt: new Date() })
+      .where(eq(subscription.id, result.subscriptionId))
+
+    await expect(runSetup(result.operationId)).rejects.toThrow(
+      'no longer has an active subscription'
+    )
+    expect(await readWorkspaceOrganization(workspaceId)).toBeNull()
+  })
+
+  it("holds a move once the organization's ownership changes before the move runs", async () => {
     const ownerId = await createUser()
     const newOwnerId = await createUser()
     const workspaceId = await personalWorkspace(ownerId)
-    const result = await issue(ownerId, 2)
+    const result = await issue(ownerId, 3, { workspaceIds: [workspaceId] })
+    await runIssueOperation(result.operationId)
     await db
       .update(member)
       .set({ role: 'admin' })
-      .where(and(eq(member.userId, ownerId), eq(member.organizationId, result.organizationId)))
+      .where(and(eq(member.organizationId, result.organizationId), eq(member.userId, ownerId)))
     await db.insert(member).values({
       id: generateId(),
       userId: newOwnerId,
@@ -1192,12 +1281,35 @@ describe('admin billing edits on a sponsorship', () => {
       createdAt: new Date(),
     })
 
+    await expect(runSetup(result.operationId)).rejects.toThrow('organization owner changed')
+    expect(await readWorkspaceOrganization(workspaceId)).toBeNull()
+  })
+
+  it("keeps the moved workspace's collaborators out of its fixed seats", async () => {
+    const ownerId = await createUser()
+    const collaboratorId = await createUser()
+    const workspaceId = await personalWorkspace(ownerId, [collaboratorId])
+    const result = await issue(ownerId, 1, { workspaceIds: [workspaceId] })
+
+    await runIssueOperation(result.operationId)
+    await runSetup(result.operationId)
+
+    expect(await readWorkspaceOrganization(workspaceId)).toBe(result.organizationId)
+    expect(await isMemberOf(collaboratorId, result.organizationId)).toBe(false)
+  })
+
+  it('schedules the workspace sweep and member billing once when the issue runs again', async () => {
+    const ownerId = await createUser()
+    const workspaceId = await personalWorkspace(ownerId)
+    const result = await issue(ownerId, 3, { workspaceIds: [workspaceId] })
+
+    await runIssueOperation(result.operationId)
     await runIssueOperation(result.operationId)
 
-    const [row] = await db
-      .select({ organizationId: workspace.organizationId })
-      .from(workspace)
-      .where(eq(workspace.id, workspaceId))
-    expect(row?.organizationId).toBeNull()
+    const events = await readSetupEvents(result.operationId)
+    expect(events.map((event) => event.eventType).sort()).toEqual([
+      'enterprise.move-workspace',
+      'enterprise.reconcile-members',
+    ])
   })
 })

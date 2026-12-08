@@ -1,0 +1,342 @@
+import { invitation, invitationWorkspaceGrant, member, user, workspace } from '@sim/db/schema'
+import { normalizeEmail } from '@sim/utils/string'
+import { and, count, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import {
+  ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
+  ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
+} from '@/lib/billing/enterprise-outbox-events'
+import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions/owner-organization'
+import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
+import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
+import type { DbOrTx } from '@/lib/db/types'
+import { MAX_INVITE_EMAILS, MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
+import { ownedAttachableWorkspacesWhere } from '@/lib/workspaces/organization-workspaces'
+
+/**
+ * Setting up the organization an admin issues a subscription to: which of the owner's personal
+ * workspaces move into it, who is invited, and the seats both reserve. Enterprise issues and
+ * sponsored Team issues share it, so a workspace sweep and its invitations behave the same on
+ * every plan an admin issues.
+ */
+
+export const MAX_ISSUANCE_WORKSPACE_SELECTION = 1_000
+const MAX_MIGRATED_INVITATION_EMAILS = 10_000
+
+export interface IssuanceInvitationSpec {
+  email: string
+  role: 'admin' | 'member'
+  permission: 'admin' | 'write' | 'read'
+}
+
+export interface IssuanceSelection {
+  /** Sorted and unique; the order the moves run in. */
+  workspaceIds: string[]
+  invitationSpecs: IssuanceInvitationSpec[]
+}
+
+export interface IssuanceSeatRequirement {
+  memberSeats: number
+  pendingSeats: number
+  migratedPendingSeats: number
+  newInvitationSeats: number
+  requiredSeats: number
+}
+
+/** Who requested the issue, recorded on each workspace move it schedules. */
+interface IssuanceActor {
+  userId: string | null
+  name: string
+  email: string
+}
+
+/** The operation an invitation follow-up belongs to, which its handler reads context from. */
+export type IssuanceInvitationSource = 'enterprise' | 'sponsored-team'
+
+export function normalizeIssuanceSelection(input: {
+  workspaceIds?: string[]
+  invitations?: IssuanceInvitationSpec[]
+}): IssuanceSelection {
+  const workspaceIds = [...new Set(input.workspaceIds ?? [])].sort()
+  if (workspaceIds.length > MAX_ISSUANCE_WORKSPACE_SELECTION) {
+    throw new IssuedSubscriptionError(
+      `At most ${MAX_ISSUANCE_WORKSPACE_SELECTION.toLocaleString()} workspaces can be selected`
+    )
+  }
+  const invitationSpecs = (input.invitations ?? []).map((invite) => ({
+    ...invite,
+    email: normalizeEmail(invite.email),
+  }))
+  if (invitationSpecs.length > MAX_INVITE_EMAILS) {
+    throw new IssuedSubscriptionError(`At most ${MAX_INVITE_EMAILS} people can be invited at once`)
+  }
+  const invitationEmails = new Set(invitationSpecs.map((invite) => invite.email))
+  if (
+    invitationEmails.size !== invitationSpecs.length ||
+    invitationSpecs.some((invite) => !invite.email.includes('@'))
+  ) {
+    throw new IssuedSubscriptionError('Invitation emails must be valid and unique')
+  }
+  if (invitationSpecs.length > 0 && workspaceIds.length === 0) {
+    throw new IssuedSubscriptionError('Select at least one workspace before inviting people')
+  }
+  if (invitationSpecs.length > 0 && workspaceIds.length > MAX_INVITE_WORKSPACES) {
+    throw new IssuedSubscriptionError(
+      `Invitations can include at most ${MAX_INVITE_WORKSPACES} selected workspaces`
+    )
+  }
+  return { workspaceIds, invitationSpecs }
+}
+
+export function computeIssuanceRequiredSeats({
+  memberSeats,
+  pendingSeats,
+  invitationEmails,
+  migratedInvitationEmails = [],
+  existingMemberEmails,
+  pendingInvitationEmails,
+}: {
+  memberSeats: number
+  pendingSeats: number
+  invitationEmails: string[]
+  migratedInvitationEmails?: string[]
+  existingMemberEmails: Set<string>
+  pendingInvitationEmails: Set<string>
+}): number {
+  const newSeatInvitations = new Set(
+    [...migratedInvitationEmails, ...invitationEmails].map(normalizeEmail)
+  )
+  for (const email of existingMemberEmails) newSeatInvitations.delete(normalizeEmail(email))
+  for (const email of pendingInvitationEmails) newSeatInvitations.delete(normalizeEmail(email))
+  return memberSeats + pendingSeats + newSeatInvitations.size
+}
+
+/** Refuses a selection that includes anything other than the owner's own personal workspaces. */
+export async function assertOwnedWorkspaceSelection({
+  executor,
+  ownerUserId,
+  workspaceIds,
+}: {
+  executor: DbOrTx
+  ownerUserId: string
+  workspaceIds: string[]
+}): Promise<void> {
+  if (workspaceIds.length === 0) return
+  const selectedWorkspaces = await executor
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(
+      and(
+        ownedAttachableWorkspacesWhere({ userId: ownerUserId, includeArchived: true }),
+        inArray(workspace.id, workspaceIds)
+      )
+    )
+    .orderBy(workspace.id)
+  if (
+    selectedWorkspaces.length !== workspaceIds.length ||
+    selectedWorkspaces.some((row, index) => row.id !== workspaceIds[index])
+  ) {
+    throw new IssuedSubscriptionError(
+      'One or more selected workspaces are no longer owned personal workspaces'
+    )
+  }
+}
+
+/**
+ * Seats the organization needs once the selected workspaces move in and the invitations go out:
+ * current members, pending seat invitations, internal invitations the moved workspaces carry, and
+ * new invitees, each person counted once.
+ */
+export async function getIssuanceSeatRequirement({
+  executor,
+  organizationId,
+  workspaceIds,
+  invitationEmails,
+  existingSeatEmails = [],
+}: {
+  executor: DbOrTx
+  organizationId: string | null
+  workspaceIds: string[]
+  invitationEmails: string[]
+  existingSeatEmails?: string[]
+}): Promise<IssuanceSeatRequirement> {
+  const migratedInvitationRows =
+    workspaceIds.length === 0
+      ? []
+      : await executor
+          .select({ email: invitation.email })
+          .from(invitation)
+          .innerJoin(
+            invitationWorkspaceGrant,
+            eq(invitationWorkspaceGrant.invitationId, invitation.id)
+          )
+          .where(
+            and(
+              eq(invitation.status, 'pending'),
+              eq(invitation.membershipIntent, 'internal'),
+              gt(invitation.expiresAt, new Date()),
+              inArray(invitationWorkspaceGrant.workspaceId, workspaceIds),
+              organizationId
+                ? or(
+                    isNull(invitation.organizationId),
+                    ne(invitation.organizationId, organizationId)
+                  )
+                : undefined
+            )
+          )
+          .groupBy(invitation.email)
+          .limit(MAX_MIGRATED_INVITATION_EMAILS + 1)
+  if (migratedInvitationRows.length > MAX_MIGRATED_INVITATION_EMAILS) {
+    throw new IssuedSubscriptionError(
+      `The selected workspace sweep carries more than ${MAX_MIGRATED_INVITATION_EMAILS.toLocaleString()} pending invitation recipients. Reduce the workspace selection or resolve older invitations before issuing; none were omitted.`
+    )
+  }
+  const migratedInvitationEmails = [
+    ...new Set(migratedInvitationRows.map((row) => normalizeEmail(row.email))),
+  ]
+  const relevantEmails = [
+    ...new Set([...migratedInvitationEmails, ...invitationEmails].map(normalizeEmail)),
+  ]
+  const [memberCount, pendingSeats, existingMemberRows, pendingInvitationRows] = await Promise.all([
+    organizationId
+      ? executor
+          .select({ value: count() })
+          .from(member)
+          .where(eq(member.organizationId, organizationId))
+      : Promise.resolve([{ value: 1 }]),
+    organizationId ? countPendingSeatInvitations(organizationId, executor) : Promise.resolve(0),
+    !organizationId || relevantEmails.length === 0
+      ? Promise.resolve([])
+      : executor
+          .select({ email: user.email })
+          .from(user)
+          .innerJoin(member, eq(member.userId, user.id))
+          .where(inArray(sql<string>`lower(${user.email})`, relevantEmails)),
+    !organizationId || relevantEmails.length === 0
+      ? Promise.resolve([])
+      : executor
+          .select({ email: invitation.email })
+          .from(invitation)
+          .where(
+            and(
+              eq(invitation.organizationId, organizationId),
+              eq(invitation.status, 'pending'),
+              eq(invitation.membershipIntent, 'internal'),
+              gt(invitation.expiresAt, new Date()),
+              inArray(invitation.email, relevantEmails)
+            )
+          ),
+  ])
+  const existingMemberEmails = new Set([
+    ...existingMemberRows.map((row) => normalizeEmail(row.email)),
+    ...existingSeatEmails.map(normalizeEmail),
+  ])
+  const pendingInvitationEmails = new Set(
+    pendingInvitationRows.map((row) => normalizeEmail(row.email))
+  )
+  const migratedPendingSeats = migratedInvitationEmails.filter(
+    (email) => !existingMemberEmails.has(email) && !pendingInvitationEmails.has(email)
+  ).length
+  const migratedSeatEmails = new Set(migratedInvitationEmails)
+  const newInvitationSeats = invitationEmails.filter(
+    (email) =>
+      !migratedSeatEmails.has(email) &&
+      !existingMemberEmails.has(email) &&
+      !pendingInvitationEmails.has(email)
+  ).length
+  const memberSeats = memberCount[0]?.value ?? 0
+  return {
+    memberSeats,
+    pendingSeats,
+    migratedPendingSeats,
+    newInvitationSeats,
+    requiredSeats: computeIssuanceRequiredSeats({
+      memberSeats,
+      pendingSeats,
+      invitationEmails,
+      migratedInvitationEmails,
+      existingMemberEmails,
+      pendingInvitationEmails,
+    }),
+  }
+}
+
+/** Refuses inviting someone who already belongs to a different organization. */
+export async function assertInvitationEligibility({
+  executor,
+  organizationId,
+  invitationEmails,
+}: {
+  executor: DbOrTx
+  organizationId: string | null
+  invitationEmails: string[]
+}): Promise<void> {
+  if (invitationEmails.length === 0) return
+  const existingInvitees = await executor
+    .select({ email: user.email, organizationId: member.organizationId })
+    .from(user)
+    .leftJoin(member, eq(member.userId, user.id))
+    .where(inArray(sql<string>`lower(${user.email})`, invitationEmails))
+  const crossOrganizationInvitees = existingInvitees.filter(
+    (invitee) => invitee.organizationId !== null && invitee.organizationId !== organizationId
+  )
+  if (crossOrganizationInvitees.length > 0) {
+    throw new IssuedSubscriptionError(
+      `Cannot invite existing users who belong to another organization: ${crossOrganizationInvitees.map((invitee) => invitee.email).join(', ')}`
+    )
+  }
+}
+
+/**
+ * Schedules the selected workspace moves and invitations once the issued subscription is in
+ * place. Moves run one at a time in selection order and each respects the organization's seat
+ * cap; invitations wait for every move to finish. The caller enqueues this exactly once per
+ * operation, inside the transaction that records the subscription as applied.
+ */
+export async function enqueueIssuanceSetup(
+  executor: DbOrTx,
+  {
+    source,
+    operationId,
+    organizationId,
+    ownerUserId,
+    workspaceIds,
+    invitations,
+    actor,
+  }: {
+    source: IssuanceInvitationSource
+    operationId: string
+    organizationId: string
+    ownerUserId: string
+    workspaceIds: string[]
+    invitations: IssuanceInvitationSpec[]
+    actor: IssuanceActor
+  }
+): Promise<void> {
+  await enqueueOutboxEvents(
+    executor,
+    ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
+    workspaceIds.map((workspaceId, sequence) => ({
+      provisioningOperationId: operationId,
+      workspaceId,
+      destinationOrganizationId: organizationId,
+      expectedOwnerId: ownerUserId,
+      adminUserId: actor.userId,
+      adminName: actor.name,
+      adminEmail: actor.email,
+      sequence,
+    }))
+  )
+  if (invitations.length === 0) return
+  await enqueueOutboxEvents(
+    executor,
+    ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
+    invitations.map((invite, sequence) => ({
+      source,
+      provisioningOperationId: operationId,
+      organizationId,
+      ownerUserId,
+      sequence,
+      ...invite,
+    }))
+  )
+}

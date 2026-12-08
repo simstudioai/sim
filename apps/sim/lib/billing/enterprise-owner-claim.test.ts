@@ -31,13 +31,16 @@ const hoisted = vi.hoisted(() => ({
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@sim/utils/id', () => idMock)
 vi.mock('@/components/emails', () => emailTemplatesMock)
-vi.mock('@/lib/billing/enterprise-provisioning', () => {
-  class EnterpriseProvisioningError extends Error {}
+vi.mock('@/lib/billing/issued-subscriptions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/billing/issued-subscriptions')>()),
+  assertInvitationEligibility: hoisted.assertInvitationEligibility,
+  getIssuanceSeatRequirement: hoisted.getSeatRequirement,
+}))
+vi.mock('@/lib/billing/enterprise-provisioning', async () => {
+  const { IssuedSubscriptionError } = await import('@/lib/billing/issued-subscriptions')
+  class EnterpriseProvisioningError extends IssuedSubscriptionError {}
   return {
     EnterpriseProvisioningError,
-    MAX_ENTERPRISE_WORKSPACE_SELECTION: 1_000,
-    assertEnterpriseInvitationEligibility: hoisted.assertInvitationEligibility,
-    getEnterpriseIssuanceSeatRequirement: hoisted.getSeatRequirement,
     getEnterpriseProvisioningById: hoisted.getProvisioning,
     issueEnterpriseProvisioning: hoisted.issueProvisioning,
     retryEnterpriseProvisioning: hoisted.retryProvisioning,

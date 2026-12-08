@@ -8,7 +8,7 @@ import {
   EnterpriseOwnerClaimWorkspaceLimitError,
   getEnterpriseOwnerClaimDetails,
 } from '@/lib/billing/enterprise-owner-claim'
-import { EnterpriseProvisioningError } from '@/lib/billing/enterprise-provisioning'
+import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 
 const logger = createLogger('EnterpriseOwnerClaimAPI')
@@ -43,7 +43,7 @@ export const GET = withRouteHandler(
           { status: 400 }
         )
       }
-      if (error instanceof EnterpriseProvisioningError) {
+      if (error instanceof IssuedSubscriptionError) {
         return NextResponse.json(
           { error: 'setup-blocked', message: error.message },
           { status: 400 }

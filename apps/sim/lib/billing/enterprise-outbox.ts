@@ -188,7 +188,11 @@ export const enterpriseWorkspaceMovePayloadSchema = z.object({
 export type EnterpriseWorkspaceMovePayload = z.infer<typeof enterpriseWorkspaceMovePayloadSchema>
 
 export const enterpriseInvitePeoplePayloadSchema = z.object({
-  source: z.enum(['enterprise', 'admin']).default('enterprise'),
+  /**
+   * The operation that scheduled the invitation: an Enterprise issue, a sponsored Team issue, or
+   * an admin invitation operation. The first two wait for their workspace sweep.
+   */
+  source: z.enum(['enterprise', 'sponsored-team', 'admin']).default('enterprise'),
   provisioningOperationId: z.string().min(1),
   organizationId: z.string().min(1),
   ownerUserId: z.string().min(1),

@@ -7,6 +7,18 @@ export {
   metadataString,
 } from './metadata'
 export {
+  assertInvitationEligibility,
+  assertOwnedWorkspaceSelection,
+  computeIssuanceRequiredSeats,
+  enqueueIssuanceSetup,
+  getIssuanceSeatRequirement,
+  type IssuanceInvitationSource,
+  type IssuanceInvitationSpec,
+  type IssuanceSeatRequirement,
+  MAX_ISSUANCE_WORKSPACE_SELECTION,
+  normalizeIssuanceSelection,
+} from './organization-setup'
+export {
   IssuedSubscriptionError,
   readOwnerMembershipSnapshot,
   resolveOwnerOrganizationTx,

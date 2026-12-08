@@ -69,15 +69,22 @@ import {
   resolveEnterpriseWorkflowExecutionTimeoutFallbackSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
 import {
+  assertInvitationEligibility,
+  assertOwnedWorkspaceSelection,
   deferUntilWebhookAcknowledged,
   ensureSponsorshipCoupon,
   findLocalIssuedSubscription,
   findStripeIssuedSubscription,
+  getIssuanceSeatRequirement,
+  type IssuanceInvitationSource,
+  type IssuanceSeatRequirement,
   IssuedSubscriptionError,
   type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
+  MAX_ISSUANCE_WORKSPACE_SELECTION,
   metadataRecord,
   metadataString,
+  normalizeIssuanceSelection,
   parseSponsorshipEnd,
   readOwnerMembershipSnapshot,
   resolveOwnerOrganizationTx,
@@ -88,12 +95,13 @@ import {
   acquireOrganizationMutationLock,
   reapplyPaidOrgJoinBillingForExistingMemberTx,
 } from '@/lib/billing/organizations/membership'
+import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
+import { parseSponsoredTeamIssuePayload } from '@/lib/billing/sponsorships/payload'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   isSelfServeEnterpriseMetadata,
   TERMINAL_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
-import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
 import { withEnterpriseReconciliationLease } from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
@@ -109,9 +117,7 @@ import {
   type OutboxHandler,
   outboxEventHasSourceOperationId,
 } from '@/lib/core/outbox/service'
-import type { DbOrTx } from '@/lib/db/types'
 import { DIRECT_GRANT_EMAIL_EVENT_TYPE } from '@/lib/invitations/direct-grant-event'
-import { MAX_INVITE_EMAILS, MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
 import { sendInvitationEmail } from '@/lib/invitations/send'
 import {
   createWorkspaceInvitation,
@@ -126,8 +132,6 @@ const ENTERPRISE_ISSUED_SUBSCRIPTION: IssuedSubscriptionKind = {
   idempotencyPrefix: 'enterprise',
   label: 'Enterprise',
 }
-export const MAX_ENTERPRISE_WORKSPACE_SELECTION = 1_000
-const MAX_ENTERPRISE_MIGRATED_INVITATION_EMAILS = 10_000
 const MAX_ENTERPRISE_PROVISIONING_LOOKUP_ORGANIZATIONS = 250
 const ENTERPRISE_MEMBER_RECONCILIATION_BATCH_SIZE = 50
 const MAX_ENTERPRISE_FOLLOW_UP_FAILURE_DETAILS = 100
@@ -296,7 +300,8 @@ export interface EnterpriseFollowUpProgress {
   }>
 }
 
-export class EnterpriseProvisioningError extends Error {
+/** An Enterprise-specific correction; callers catch {@link IssuedSubscriptionError}, its base. */
+export class EnterpriseProvisioningError extends IssuedSubscriptionError {
   constructor(message: string) {
     super(message)
     this.name = 'EnterpriseProvisioningError'
@@ -352,254 +357,9 @@ export interface EnterpriseIssuanceReview {
     requested: number
     additionalSeatReservationsFromWorkspaceSweep: number
   }
-  seats: EnterpriseIssuanceSeatRequirement & {
+  seats: IssuanceSeatRequirement & {
     capacity: number
     sufficient: boolean
-  }
-}
-
-interface NormalizedEnterpriseIssuanceSelection {
-  workspaceIds: string[]
-  invitationSpecs: Array<{
-    email: string
-    role: 'admin' | 'member'
-    permission: 'admin' | 'write' | 'read'
-  }>
-}
-
-function normalizeEnterpriseIssuanceSelection(
-  input: Pick<IssueEnterpriseProvisioningInput, 'workspaceIds' | 'invitations'>
-): NormalizedEnterpriseIssuanceSelection {
-  const workspaceIds = [...new Set(input.workspaceIds ?? [])].sort()
-  if (workspaceIds.length > MAX_ENTERPRISE_WORKSPACE_SELECTION) {
-    throw new EnterpriseProvisioningError('At most 1,000 workspaces can be selected')
-  }
-  const invitationSpecs = (input.invitations ?? []).map((invite) => ({
-    ...invite,
-    email: normalizeEmail(invite.email),
-  }))
-  if (invitationSpecs.length > MAX_INVITE_EMAILS) {
-    throw new EnterpriseProvisioningError(
-      `At most ${MAX_INVITE_EMAILS} people can be invited at once`
-    )
-  }
-  const invitationEmails = new Set(invitationSpecs.map((invite) => invite.email))
-  if (
-    invitationEmails.size !== invitationSpecs.length ||
-    invitationSpecs.some((invite) => !invite.email.includes('@'))
-  ) {
-    throw new EnterpriseProvisioningError('Invitation emails must be valid and unique')
-  }
-  if (invitationSpecs.length > 0 && workspaceIds.length === 0) {
-    throw new EnterpriseProvisioningError(
-      'Select at least one workspace before inviting people during Enterprise creation'
-    )
-  }
-  if (invitationSpecs.length > 0 && workspaceIds.length > MAX_INVITE_WORKSPACES) {
-    throw new EnterpriseProvisioningError(
-      `Creation-time invitations can include at most ${MAX_INVITE_WORKSPACES} selected workspaces`
-    )
-  }
-  return { workspaceIds, invitationSpecs }
-}
-
-export function computeEnterpriseIssuanceRequiredSeats({
-  memberSeats,
-  pendingSeats,
-  invitationEmails,
-  migratedInvitationEmails = [],
-  existingMemberEmails,
-  pendingInvitationEmails,
-}: {
-  memberSeats: number
-  pendingSeats: number
-  invitationEmails: string[]
-  migratedInvitationEmails?: string[]
-  existingMemberEmails: Set<string>
-  pendingInvitationEmails: Set<string>
-}): number {
-  const newSeatInvitations = new Set(
-    [...migratedInvitationEmails, ...invitationEmails].map(normalizeEmail)
-  )
-  for (const email of existingMemberEmails) newSeatInvitations.delete(normalizeEmail(email))
-  for (const email of pendingInvitationEmails) newSeatInvitations.delete(normalizeEmail(email))
-  return memberSeats + pendingSeats + newSeatInvitations.size
-}
-
-interface EnterpriseIssuanceSeatRequirement {
-  memberSeats: number
-  pendingSeats: number
-  migratedPendingSeats: number
-  newInvitationSeats: number
-  requiredSeats: number
-}
-
-async function assertEnterpriseWorkspaceSelection({
-  executor,
-  ownerUserId,
-  workspaceIds,
-}: {
-  executor: DbOrTx
-  ownerUserId: string
-  workspaceIds: string[]
-}): Promise<void> {
-  if (workspaceIds.length === 0) return
-  const selectedWorkspaces = await executor
-    .select({ id: workspace.id })
-    .from(workspace)
-    .where(
-      and(
-        ownedAttachableWorkspacesWhere({ userId: ownerUserId, includeArchived: true }),
-        inArray(workspace.id, workspaceIds)
-      )
-    )
-    .orderBy(workspace.id)
-  if (
-    selectedWorkspaces.length !== workspaceIds.length ||
-    selectedWorkspaces.some((row, index) => row.id !== workspaceIds[index])
-  ) {
-    throw new EnterpriseProvisioningError(
-      'One or more selected workspaces are no longer owned personal workspaces'
-    )
-  }
-}
-
-export async function getEnterpriseIssuanceSeatRequirement({
-  executor,
-  organizationId,
-  workspaceIds,
-  invitationEmails,
-  existingSeatEmails = [],
-}: {
-  executor: DbOrTx
-  organizationId: string | null
-  workspaceIds: string[]
-  invitationEmails: string[]
-  existingSeatEmails?: string[]
-}): Promise<EnterpriseIssuanceSeatRequirement> {
-  const migratedInvitationRows =
-    workspaceIds.length === 0
-      ? []
-      : await executor
-          .select({ email: invitation.email })
-          .from(invitation)
-          .innerJoin(
-            invitationWorkspaceGrant,
-            eq(invitationWorkspaceGrant.invitationId, invitation.id)
-          )
-          .where(
-            and(
-              eq(invitation.status, 'pending'),
-              eq(invitation.membershipIntent, 'internal'),
-              gt(invitation.expiresAt, new Date()),
-              inArray(invitationWorkspaceGrant.workspaceId, workspaceIds),
-              organizationId
-                ? or(
-                    isNull(invitation.organizationId),
-                    ne(invitation.organizationId, organizationId)
-                  )
-                : undefined
-            )
-          )
-          .groupBy(invitation.email)
-          .limit(MAX_ENTERPRISE_MIGRATED_INVITATION_EMAILS + 1)
-  if (migratedInvitationRows.length > MAX_ENTERPRISE_MIGRATED_INVITATION_EMAILS) {
-    throw new EnterpriseProvisioningError(
-      `The selected workspace sweep carries more than ${MAX_ENTERPRISE_MIGRATED_INVITATION_EMAILS.toLocaleString()} pending invitation recipients. Reduce the workspace selection or resolve older invitations before issuing Enterprise; none were omitted.`
-    )
-  }
-  const migratedInvitationEmails = [
-    ...new Set(migratedInvitationRows.map((row) => normalizeEmail(row.email))),
-  ]
-  const relevantEmails = [
-    ...new Set([...migratedInvitationEmails, ...invitationEmails].map(normalizeEmail)),
-  ]
-  const [memberCount, pendingSeats, existingMemberRows, pendingInvitationRows] = await Promise.all([
-    organizationId
-      ? executor
-          .select({ value: count() })
-          .from(member)
-          .where(eq(member.organizationId, organizationId))
-      : Promise.resolve([{ value: 1 }]),
-    organizationId ? countPendingSeatInvitations(organizationId, executor) : Promise.resolve(0),
-    !organizationId || relevantEmails.length === 0
-      ? Promise.resolve([])
-      : executor
-          .select({ email: user.email })
-          .from(user)
-          .innerJoin(member, eq(member.userId, user.id))
-          .where(inArray(sql<string>`lower(${user.email})`, relevantEmails)),
-    !organizationId || relevantEmails.length === 0
-      ? Promise.resolve([])
-      : executor
-          .select({ email: invitation.email })
-          .from(invitation)
-          .where(
-            and(
-              eq(invitation.organizationId, organizationId),
-              eq(invitation.status, 'pending'),
-              eq(invitation.membershipIntent, 'internal'),
-              gt(invitation.expiresAt, new Date()),
-              inArray(invitation.email, relevantEmails)
-            )
-          ),
-  ])
-  const existingMemberEmails = new Set([
-    ...existingMemberRows.map((row) => normalizeEmail(row.email)),
-    ...existingSeatEmails.map(normalizeEmail),
-  ])
-  const pendingInvitationEmails = new Set(
-    pendingInvitationRows.map((row) => normalizeEmail(row.email))
-  )
-  const migratedPendingSeats = migratedInvitationEmails.filter(
-    (email) => !existingMemberEmails.has(email) && !pendingInvitationEmails.has(email)
-  ).length
-  const migratedSeatEmails = new Set(migratedInvitationEmails)
-  const newInvitationSeats = invitationEmails.filter(
-    (email) =>
-      !migratedSeatEmails.has(email) &&
-      !existingMemberEmails.has(email) &&
-      !pendingInvitationEmails.has(email)
-  ).length
-  const memberSeats = memberCount[0]?.value ?? 0
-  return {
-    memberSeats,
-    pendingSeats,
-    migratedPendingSeats,
-    newInvitationSeats,
-    requiredSeats: computeEnterpriseIssuanceRequiredSeats({
-      memberSeats,
-      pendingSeats,
-      invitationEmails,
-      migratedInvitationEmails,
-      existingMemberEmails,
-      pendingInvitationEmails,
-    }),
-  }
-}
-
-export async function assertEnterpriseInvitationEligibility({
-  executor,
-  organizationId,
-  invitationEmails,
-}: {
-  executor: DbOrTx
-  organizationId: string | null
-  invitationEmails: string[]
-}): Promise<void> {
-  if (invitationEmails.length === 0) return
-  const existingInvitees = await executor
-    .select({ email: user.email, organizationId: member.organizationId })
-    .from(user)
-    .leftJoin(member, eq(member.userId, user.id))
-    .where(inArray(sql<string>`lower(${user.email})`, invitationEmails))
-  const crossOrganizationInvitees = existingInvitees.filter(
-    (invitee) => invitee.organizationId !== null && invitee.organizationId !== organizationId
-  )
-  if (crossOrganizationInvitees.length > 0) {
-    throw new EnterpriseProvisioningError(
-      `Cannot invite existing users who belong to another organization: ${crossOrganizationInvitees.map((invitee) => invitee.email).join(', ')}`
-    )
   }
 }
 
@@ -670,7 +430,7 @@ export async function getEnterpriseIssuancePreflight({
       .from(workspace)
       .where(allPersonalWorkspacesWhere)
       .orderBy(workspace.id)
-      .limit(MAX_ENTERPRISE_WORKSPACE_SELECTION + 1),
+      .limit(MAX_ISSUANCE_WORKSPACE_SELECTION + 1),
   ])
 
   let reason: string | null = null
@@ -697,7 +457,7 @@ export async function getEnterpriseIssuancePreflight({
 
   const totalPersonalWorkspaces = personalWorkspaceCount[0]?.value ?? 0
   const totalEligibleWorkspaces = selectionRows[0]?.total ?? 0
-  const includesAllEligible = totalEligibleWorkspaces <= MAX_ENTERPRISE_WORKSPACE_SELECTION
+  const includesAllEligible = totalEligibleWorkspaces <= MAX_ISSUANCE_WORKSPACE_SELECTION
   const previewTermsComplete =
     invoiceAmountUsd !== undefined &&
     billingInterval !== undefined &&
@@ -790,7 +550,7 @@ export async function getEnterpriseIssuancePreflight({
           }))
         : [],
       includesAllEligible,
-      limit: MAX_ENTERPRISE_WORKSPACE_SELECTION,
+      limit: MAX_ISSUANCE_WORKSPACE_SELECTION,
     },
     billingPreview,
     canIssue: reason === null,
@@ -804,7 +564,7 @@ export async function reviewEnterpriseProvisioning(
     'requestedByEmail' | 'requestedByUserId' | 'requestedByName'
   >
 ): Promise<EnterpriseIssuanceReview> {
-  const { workspaceIds, invitationSpecs } = normalizeEnterpriseIssuanceSelection(input)
+  const { workspaceIds, invitationSpecs } = normalizeIssuanceSelection(input)
   const preflight = await getEnterpriseIssuancePreflight({
     ownerUserId: input.ownerUserId,
     search: '',
@@ -831,18 +591,18 @@ export async function reviewEnterpriseProvisioning(
     throw new EnterpriseProvisioningError('Enterprise billing terms could not be previewed')
   }
 
-  await assertEnterpriseWorkspaceSelection({
+  await assertOwnedWorkspaceSelection({
     executor: db,
     ownerUserId: input.ownerUserId,
     workspaceIds,
   })
   const invitationEmails = invitationSpecs.map((invite) => invite.email)
-  await assertEnterpriseInvitationEligibility({
+  await assertInvitationEligibility({
     executor: db,
     organizationId: preflight.organization?.id ?? null,
     invitationEmails,
   })
-  const seatRequirement = await getEnterpriseIssuanceSeatRequirement({
+  const seatRequirement = await getIssuanceSeatRequirement({
     executor: db,
     organizationId: preflight.organization?.id ?? null,
     workspaceIds,
@@ -986,7 +746,7 @@ async function getEnterpriseWorkspaceMoveProgress(
             )
           )
           .orderBy(outboxEvent.createdAt, outboxEvent.id)
-          .limit(operationIds.length * MAX_ENTERPRISE_WORKSPACE_SELECTION)
+          .limit(operationIds.length * MAX_ISSUANCE_WORKSPACE_SELECTION)
       : []
 
   const result = new Map<string, EnterpriseWorkspaceMoveProgress>()
@@ -1430,20 +1190,13 @@ export async function issueEnterpriseProvisioning(
   ) {
     throw new EnterpriseProvisioningError('Reporting-period start must be today or a past date')
   }
-  const { workspaceIds, invitationSpecs } = normalizeEnterpriseIssuanceSelection(input)
+  const { workspaceIds, invitationSpecs } = normalizeIssuanceSelection(input)
   let sponsorshipEndsAt: string | undefined
   if (input.sponsorshipEndsAt !== undefined) {
     if (input.pausePaymentCollection) {
       throw new EnterpriseProvisioningError('A sponsorship has no payment collection to pause')
     }
-    try {
-      sponsorshipEndsAt = parseSponsorshipEnd(input.sponsorshipEndsAt).toISOString()
-    } catch (error) {
-      if (error instanceof IssuedSubscriptionError) {
-        throw new EnterpriseProvisioningError(error.message)
-      }
-      throw error
-    }
+    sponsorshipEndsAt = parseSponsorshipEnd(input.sponsorshipEndsAt).toISOString()
   }
   if (
     input.concurrencyLimit !== undefined &&
@@ -1469,12 +1222,6 @@ export async function issueEnterpriseProvisioning(
       ownerUserId: input.ownerUserId,
       organizationName: input.organizationName,
       membershipSnapshot,
-    }).catch((error: unknown) => {
-      // Enterprise admin routes and the owner-claim flow present this error type as a 400.
-      if (error instanceof IssuedSubscriptionError) {
-        throw new EnterpriseProvisioningError(error.message)
-      }
-      throw error
     })
 
     // Existing organizations were locked before the billing-identity lock.
@@ -1516,18 +1263,18 @@ export async function issueEnterpriseProvisioning(
       throw new EnterpriseProvisioningError('The selected user no longer owns this organization')
     }
 
-    await assertEnterpriseInvitationEligibility({
+    await assertInvitationEligibility({
       executor: tx,
       organizationId,
       invitationEmails: invitationSpecs.map((invite) => invite.email),
     })
 
-    await assertEnterpriseWorkspaceSelection({
+    await assertOwnedWorkspaceSelection({
       executor: tx,
       ownerUserId: input.ownerUserId,
       workspaceIds,
     })
-    const seatRequirement = await getEnterpriseIssuanceSeatRequirement({
+    const seatRequirement = await getIssuanceSeatRequirement({
       executor: tx,
       organizationId,
       workspaceIds,
@@ -2293,7 +2040,7 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
       })
     }
 
-    const finalSeatRequirement = await getEnterpriseIssuanceSeatRequirement({
+    const finalSeatRequirement = await getIssuanceSeatRequirement({
       executor: db,
       organizationId: request.organizationId,
       workspaceIds: request.workspaceIds,
@@ -2461,7 +2208,7 @@ export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
     }
 
     const desiredSeats = Number(latestPayload.data.metadata.seats)
-    const currentSeatRequirement = await getEnterpriseIssuanceSeatRequirement({
+    const currentSeatRequirement = await getIssuanceSeatRequirement({
       executor: db,
       organizationId: subscriptionRow.referenceId,
       workspaceIds: [],
@@ -2541,6 +2288,7 @@ export const moveEnterpriseWorkspace: OutboxHandler<unknown> = async (rawPayload
     workspaceId: payload.workspaceId,
     destinationOrganizationId: payload.destinationOrganizationId,
     expectedOwnerId: payload.expectedOwnerId,
+    issuedDestination: { ownerUserId: payload.expectedOwnerId },
     adminEmail: payload.adminEmail,
     auditActor: {
       id: payload.adminUserId,
@@ -2681,6 +2429,53 @@ async function resolveEnterpriseInvitationApplicationState(
   }
 }
 
+/**
+ * The applied issue an invitation follow-up belongs to: its organization, owner, the workspaces
+ * the invitation grants, and who requested it. Null until the issue has applied.
+ */
+function resolveIssuanceInvitationContext(
+  source: IssuanceInvitationSource,
+  parentRow: { eventType: string; payload: unknown } | undefined
+): {
+  organizationId: string
+  ownerUserId: string
+  workspaceIds: string[]
+  auditActor: { id: string | null; name: string; email: string | null }
+} | null {
+  if (source === 'enterprise') {
+    const provisioning =
+      parentRow?.eventType === ENTERPRISE_PROVISION_EVENT_TYPE
+        ? parseEnterpriseProvisionPayload(parentRow.payload)
+        : null
+    if (!provisioning?.applicationResult) return null
+    return {
+      organizationId: provisioning.request.organizationId,
+      ownerUserId: provisioning.request.ownerUserId,
+      workspaceIds: provisioning.request.workspaceIds,
+      auditActor: {
+        id: provisioning.request.requestedByUserId,
+        name: provisioning.request.requestedByName,
+        email: provisioning.request.requestedByEmail,
+      },
+    }
+  }
+  const issue =
+    parentRow?.eventType === SPONSORED_TEAM_ISSUE_EVENT_TYPE
+      ? parseSponsoredTeamIssuePayload(parentRow.payload)
+      : null
+  if (!issue?.setupEnqueuedAt) return null
+  return {
+    organizationId: issue.organizationId,
+    ownerUserId: issue.ownerUserId,
+    workspaceIds: issue.workspaceIds,
+    auditActor: {
+      id: issue.requestedBy.userId,
+      name: issue.requestedBy.name,
+      email: issue.requestedBy.email,
+    },
+  }
+}
+
 export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload, context) => {
   const parsed = enterpriseInvitePeoplePayloadSchema.safeParse(rawPayload)
   if (!parsed.success) throw new Error('Invalid Enterprise invitation outbox payload')
@@ -2694,25 +2489,7 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
     .limit(1)
   let workspaceIds: string[]
   let auditActor: { id: string | null; name: string; email: string | null }
-  if (payload.source === 'enterprise') {
-    const provisioning =
-      parentRow?.eventType === ENTERPRISE_PROVISION_EVENT_TYPE
-        ? parseEnterpriseProvisionPayload(parentRow.payload)
-        : null
-    if (
-      !provisioning?.applicationResult ||
-      provisioning.request.organizationId !== payload.organizationId ||
-      provisioning.request.ownerUserId !== payload.ownerUserId
-    ) {
-      throw new Error('Enterprise provisioning context is unavailable for invitation delivery')
-    }
-    workspaceIds = provisioning.request.workspaceIds
-    auditActor = {
-      id: provisioning.request.requestedByUserId,
-      name: provisioning.request.requestedByName,
-      email: provisioning.request.requestedByEmail,
-    }
-  } else {
+  if (payload.source === 'admin') {
     const operation =
       parentRow?.eventType === ADMIN_INVITATION_OPERATION_EVENT_TYPE
         ? parseAdminInvitationOperationPayload(parentRow.payload)
@@ -2726,6 +2503,17 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
     }
     workspaceIds = operation.request.workspaceIds
     auditActor = operation.request.actor
+  } else {
+    const issue = resolveIssuanceInvitationContext(payload.source, parentRow)
+    if (
+      !issue ||
+      issue.organizationId !== payload.organizationId ||
+      issue.ownerUserId !== payload.ownerUserId
+    ) {
+      throw new Error('Issue operation context is unavailable for invitation delivery')
+    }
+    workspaceIds = issue.workspaceIds
+    auditActor = issue.auditActor
   }
   if (workspaceIds.length === 0) {
     throw new Error('Invitation operation has no selected workspace grants')
@@ -2748,7 +2536,7 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
     return deferOutboxHandler('Waiting for an earlier invitation recipient', undefined, false)
   }
 
-  if (payload.source === 'enterprise') {
+  if (payload.source !== 'admin') {
     const moveRows = await db
       .select({ status: outboxEvent.status })
       .from(outboxEvent)
@@ -2763,7 +2551,7 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
       moveRows.some((row) => row.status !== 'completed')
     ) {
       return deferOutboxHandler(
-        'Waiting for the Enterprise workspace sweep before sending invitations',
+        'Waiting for the workspace sweep before sending invitations',
         undefined,
         false
       )

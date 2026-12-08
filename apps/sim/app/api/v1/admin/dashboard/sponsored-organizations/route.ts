@@ -4,10 +4,7 @@ import { toDashboardProvisioning } from '@/lib/admin/dashboard'
 import { adminDashboardIssueSponsorshipContract } from '@/lib/api/contracts/v1/admin/dashboard'
 import { parseRequest } from '@/lib/api/server'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
-import {
-  EnterpriseProvisioningError,
-  issueEnterpriseProvisioning,
-} from '@/lib/billing/enterprise-provisioning'
+import { issueEnterpriseProvisioning } from '@/lib/billing/enterprise-provisioning'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
 import { issueSponsoredTeam } from '@/lib/billing/sponsorships/team-issue'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -63,6 +60,8 @@ export const POST = withRouteHandler(
         tier: body.plan === 'max_for_teams' ? 'max' : 'pro',
         seats: body.seats,
         endsAt: body.endsAt,
+        workspaceIds: body.workspaceIds,
+        invitations: body.invitations,
         ...requestedBy,
       })
       return singleResponse({
@@ -74,10 +73,7 @@ export const POST = withRouteHandler(
         endsAt: result.endsAt,
       })
     } catch (error) {
-      if (
-        error instanceof EnterpriseProvisioningError ||
-        error instanceof IssuedSubscriptionError
-      ) {
+      if (error instanceof IssuedSubscriptionError) {
         return adminBadRequestResponse(error.message)
       }
       logger.error('Failed to issue sponsorship', { error })
