@@ -80,7 +80,7 @@ Fetch and filter issues from Linear
 |   ↳ `priorityLabel` | string | Priority name |
 |   ↳ `branchName` | string | Suggested git branch name |
 |   ↳ `startedAt` | string | When work started \(ISO 8601\) |
-|   ↳ `creator` | object | User object |
+|   ↳ `creator` | object | User who created the issue |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -99,7 +99,7 @@ Fetch and filter issues from Linear
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -139,7 +139,7 @@ Get a single issue by ID from Linear with full details
 |   ↳ `priorityLabel` | string | Priority name |
 |   ↳ `branchName` | string | Suggested git branch name |
 |   ↳ `startedAt` | string | When work started \(ISO 8601\) |
-|   ↳ `creator` | object | User object |
+|   ↳ `creator` | object | User who created the issue |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -158,7 +158,7 @@ Get a single issue by ID from Linear with full details
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -216,7 +216,7 @@ Create a new issue in Linear
 |   ↳ `priorityLabel` | string | Priority name |
 |   ↳ `branchName` | string | Suggested git branch name |
 |   ↳ `startedAt` | string | When work started \(ISO 8601\) |
-|   ↳ `creator` | object | User object |
+|   ↳ `creator` | object | User who created the issue |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -235,7 +235,7 @@ Create a new issue in Linear
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -296,7 +296,7 @@ Update an existing issue in Linear
 |   ↳ `priorityLabel` | string | Priority name |
 |   ↳ `branchName` | string | Suggested git branch name |
 |   ↳ `startedAt` | string | When work started \(ISO 8601\) |
-|   ↳ `creator` | object | User object |
+|   ↳ `creator` | object | User who created the issue |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -315,7 +315,7 @@ Update an existing issue in Linear
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -426,7 +426,7 @@ Search for issues in Linear using full-text search
 |   ↳ `priorityLabel` | string | Priority name |
 |   ↳ `branchName` | string | Suggested git branch name |
 |   ↳ `startedAt` | string | When work started \(ISO 8601\) |
-|   ↳ `creator` | object | User object |
+|   ↳ `creator` | object | User who created the issue |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -445,7 +445,7 @@ Search for issues in Linear using full-text search
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -3228,7 +3228,7 @@ Create 1 to 50 Linear issues in one call. If any fails, none is created.
 |   ↳ `priorityLabel` | string | Priority name |
 |   ↳ `branchName` | string | Suggested git branch name |
 |   ↳ `startedAt` | string | When work started \(ISO 8601\) |
-|   ↳ `creator` | object | User object |
+|   ↳ `creator` | object | User who created the issue |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -3247,7 +3247,7 @@ Create 1 to 50 Linear issues in one call. If any fails, none is created.
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -3306,7 +3306,7 @@ Apply the same changes to 1 to 50 Linear issues. If any fails, none is changed.
 |   ↳ `priorityLabel` | string | Priority name |
 |   ↳ `branchName` | string | Suggested git branch name |
 |   ↳ `startedAt` | string | When work started \(ISO 8601\) |
-|   ↳ `creator` | object | User object |
+|   ↳ `creator` | object | User who created the issue |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -3325,7 +3325,7 @@ Apply the same changes to 1 to 50 Linear issues. If any fails, none is changed.
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -3365,7 +3365,7 @@ Find the Linear issue a git branch name refers to
 |   ↳ `priorityLabel` | string | Priority name |
 |   ↳ `branchName` | string | Suggested git branch name |
 |   ↳ `startedAt` | string | When work started \(ISO 8601\) |
-|   ↳ `creator` | object | User object |
+|   ↳ `creator` | object | User who created the issue |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -3384,7 +3384,7 @@ Find the Linear issue a git branch name refers to
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -4185,7 +4185,7 @@ List the issues that match a Linear custom view
 |   ↳ `priorityLabel` | string | Priority name |
 |   ↳ `branchName` | string | Suggested git branch name |
 |   ↳ `startedAt` | string | When work started \(ISO 8601\) |
-|   ↳ `creator` | object | User object |
+|   ↳ `creator` | object | User who created the issue |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |
@@ -4204,7 +4204,7 @@ List the issues that match a Linear custom view
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
-|   ↳ `assignee` | object | User object |
+|   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
 |     ↳ `email` | string | User email |

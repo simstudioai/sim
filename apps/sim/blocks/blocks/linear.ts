@@ -2223,7 +2223,7 @@ Return ONLY the comma-separated list - no explanations, no extra text.`,
       id: 'templateId',
       title: 'Template ID',
       type: 'short-input',
-      placeholder: 'Enter issue template ID',
+      placeholder: 'Enter issue template ID (set Priority to Default to use its priority)',
       mode: 'advanced',
       condition: { field: 'operation', value: 'linear_create_issue' },
     },
@@ -3534,14 +3534,13 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               issueId: params.issueId.trim(),
             }
 
-          case 'linear_create_issue': {
+          case 'linear_create_issue':
             if (!effectiveTeamId) {
               throw new Error('Team ID is required.')
             }
             if (!params.title?.trim()) {
               throw new Error('Title is required.')
             }
-            const priority = optionalNumber(params.priority)
             return {
               ...baseParams,
               teamId: effectiveTeamId,
@@ -3550,11 +3549,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               description: params.description,
               stateId: params.stateId,
               assigneeId: params.assigneeId,
-              // The canvas seeds No Priority, which would override the template's priority.
-              priority:
-                !isToolCall(context) && trimmedText(params.templateId) && priority === 0
-                  ? undefined
-                  : priority,
+              priority: optionalNumber(params.priority),
               estimate: optionalNumber(params.estimate),
               ...filterUndefined({
                 ...issueDetails(),
@@ -3563,7 +3558,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
                 releaseIds: idList(params.releaseIds),
               }),
             }
-          }
 
           case 'linear_update_issue':
             if (!params.issueId?.trim()) {
