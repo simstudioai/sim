@@ -321,6 +321,7 @@ describe('getApiKeyWithBYOK provider classification', () => {
     'together',
     'baseten',
     'ollama-cloud',
+    'vercel-ai-gateway',
   ] as const
 
   beforeEach(() => {
@@ -593,6 +594,11 @@ describe.each([
   { provider: 'alibaba', model: 'qwen4-max', name: 'Alibaba Cloud' },
   { provider: 'ollama-cloud', model: 'ollama-cloud/glm-5.3', name: 'Ollama Cloud' },
   { provider: 'kie', model: 'kie/custom', name: 'Kie' },
+  {
+    provider: 'vercel-ai-gateway',
+    model: 'vercel-ai-gateway/anthropic/claude-haiku-4.5',
+    name: 'Vercel AI Gateway',
+  },
 ])('getApiKeyWithBYOK for BYOK-only $provider', ({ provider, model, name }) => {
   beforeEach(() => {
     resetDbChainMock()
