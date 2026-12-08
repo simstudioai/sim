@@ -65,6 +65,14 @@ function idList(value: unknown): string[] | undefined {
   return ids.length > 0 ? ids : undefined
 }
 
+/** {@link idList}, keeping an explicit `[]`, which clears the list it replaces. */
+function replacementIds(value: unknown): string[] | undefined {
+  const isEmptyList = Array.isArray(value)
+    ? value.length === 0
+    : typeof value === 'string' && /^\s*\[\s*\]\s*$/.test(value)
+  return isEmptyList ? [] : idList(value)
+}
+
 export const LinearBlock: BlockConfig = {
   type: 'linear',
   name: 'Linear (Legacy)',
@@ -3432,13 +3440,9 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
           trimmedText(blockValue) ?? toolCallArg(context, trimmedText(toolValue))
         const numberOr = (blockValue: unknown, toolValue: unknown) =>
           optionalNumber(blockValue) ?? toolCallArg(context, optionalNumber(toolValue))
-        /** Ids from a block field, or the model's array on a tool call, where `[]` clears a list. */
+        /** Ids that replace a list, from a block field or the model's arg; `[]` clears the list. */
         const idsOr = (blockValue: unknown, toolValue: unknown) =>
-          idList(blockValue) ??
-          toolCallArg(
-            context,
-            Array.isArray(toolValue) && toolValue.length === 0 ? toolValue : idList(toolValue)
-          )
+          replacementIds(blockValue) ?? toolCallArg(context, replacementIds(toolValue))
 
         const pagination = () => ({
           first: optionalNumber(params.first),
@@ -3447,7 +3451,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
 
         /** Issue fields set through block fields named apart from the tool's own params. */
         const issueDetails = () => ({
-          labelIds: idList(params.issueLabelIds),
+          labelIds: replacementIds(params.issueLabelIds),
           cycleId: trimmedText(params.issueCycleId),
           parentId: trimmedText(params.parentIssueId),
           dueDate: trimmedText(params.dueDate),
@@ -4533,6 +4537,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               ...customerDetails(),
               name: textOr(params.customerName, params.name),
               externalId: textOr(params.customerExternalId, params.externalId),
+              domains: idsOr(params.customerDomains, params.domains),
               statusId: textOr(params.customerStatusId, params.statusId),
               tierId: textOr(params.customerTierId, params.tierId),
             }

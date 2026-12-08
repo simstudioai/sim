@@ -62,7 +62,7 @@ export const linearDeleteCustomerRequestTool: ToolConfig<
     )
     return {
       success: true,
-      output: { success: result.success, customerNeedId: params?.customerNeedId ?? '' },
+      output: { success: result.success, customerNeedId: params?.customerNeedId.trim() ?? '' },
     }
   },
 

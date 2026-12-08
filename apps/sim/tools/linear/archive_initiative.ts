@@ -51,7 +51,7 @@ export const linearArchiveInitiativeTool: ToolConfig<
     )
     return {
       success: true,
-      output: { success: result.success, initiativeId: params?.initiativeId ?? '' },
+      output: { success: result.success, initiativeId: params?.initiativeId.trim() ?? '' },
     }
   },
 

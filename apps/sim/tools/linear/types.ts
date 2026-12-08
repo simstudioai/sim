@@ -453,7 +453,7 @@ export const PROJECT_STATUS_OUTPUT_PROPERTIES = {
  */
 export const PAGE_INFO_OUTPUT_PROPERTIES = {
   hasNextPage: { type: 'boolean', description: 'Whether there are more results' },
-  endCursor: { type: 'string', description: 'Cursor for the next page' },
+  endCursor: { type: 'string', description: 'Cursor for the next page', nullable: true },
 } as const satisfies Record<string, OutputProperty>
 
 /**

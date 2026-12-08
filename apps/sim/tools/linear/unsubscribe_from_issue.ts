@@ -55,7 +55,10 @@ export const linearUnsubscribeFromIssueTool: ToolConfig<
       'issueUnsubscribe',
       'Issue unsubscription was not successful'
     )
-    return { success: true, output: { success: result.success, issueId: params?.issueId ?? '' } }
+    return {
+      success: true,
+      output: { success: result.success, issueId: params?.issueId.trim() ?? '' },
+    }
   },
 
   outputs: {

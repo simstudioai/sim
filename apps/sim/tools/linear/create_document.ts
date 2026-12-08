@@ -81,8 +81,12 @@ export const linearCreateDocumentTool: ToolConfig<
     method: 'POST',
     headers: linearHeaders,
     body: (params) => {
-      const { projectId, issueId, releaseId, parentDocumentId } = params
-      const parent = definedFields({ projectId, issueId, releaseId, parentDocumentId })
+      const parent = definedFields({
+        projectId: params.projectId?.trim(),
+        issueId: params.issueId?.trim(),
+        releaseId: params.releaseId?.trim(),
+        parentDocumentId: params.parentDocumentId?.trim(),
+      })
       const parentCount = Object.keys(parent).length
       if (parentCount > 1)
         throw new Error(
@@ -120,7 +124,7 @@ export const linearCreateDocumentTool: ToolConfig<
             title: params.title,
             content: params.content,
             icon: params.icon,
-            ...(parentCount === 0 ? { teamId: params.teamId } : parent),
+            ...(parentCount === 0 ? { teamId: params.teamId?.trim() } : parent),
           }),
         },
       }

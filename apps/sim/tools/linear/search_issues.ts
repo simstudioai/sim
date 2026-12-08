@@ -1,6 +1,6 @@
 import type { LinearSearchIssuesParams, LinearSearchIssuesResponse } from '@/tools/linear/types'
 import { ISSUE_OUTPUT_PROPERTIES, PAGE_INFO_OUTPUT } from '@/tools/linear/types'
-import { linearAuthorizationHeader, linearNestedPageSize } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, linearNestedPageSize, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearSearchIssuesTool: ToolConfig<
@@ -41,7 +41,8 @@ export const linearSearchIssuesTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of results to return (default: 50)',
+      description:
+        'Number of results to return (default: 50, max: 250). Above 120, each issue lists fewer than 50 labels (18 at 250)',
     },
     after: {
       type: 'string',
@@ -69,7 +70,7 @@ export const linearSearchIssuesTool: ToolConfig<
         filter.team = { id: { eq: params.teamId } }
       }
 
-      const first = params.first ? Number(params.first) : 50
+      const { first } = linearPage(params)
       return {
         query: `
           query SearchIssues($term: String!, $filter: IssueFilter, $first: Int, $after: String, $includeArchived: Boolean, $labelsFirst: Int) {

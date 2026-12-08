@@ -48,7 +48,7 @@ export const linearDeleteFavoriteTool: ToolConfig<
     )
     return {
       success: true,
-      output: { success: result.success, favoriteId: params?.favoriteId ?? '' },
+      output: { success: result.success, favoriteId: params?.favoriteId.trim() ?? '' },
     }
   },
 

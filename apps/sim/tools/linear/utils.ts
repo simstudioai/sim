@@ -52,8 +52,9 @@ export function linearPage(params: { first?: number; after?: string }): {
   first: number
   after?: string
 } {
+  const requested = Math.floor(Number(params.first)) || LINEAR_DEFAULT_PAGE_SIZE
   return {
-    first: Math.min(Number(params.first) || LINEAR_DEFAULT_PAGE_SIZE, LINEAR_MAX_PAGE_SIZE),
+    first: Math.min(Math.max(requested, 1), LINEAR_MAX_PAGE_SIZE),
     after: params.after?.trim() || undefined,
   }
 }
@@ -97,7 +98,7 @@ export function definedUpdateFields(fields: Record<string, unknown>): Record<str
 
 /** A finite number, or `undefined` for an unset value. */
 export function linearNumber(value: unknown): number | undefined {
-  if (value == null || value === '') return undefined
+  if (value == null || (typeof value === 'string' && !value.trim())) return undefined
   const number = Number(value)
   return Number.isFinite(number) ? number : undefined
 }

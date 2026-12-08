@@ -39,7 +39,8 @@ export const linearListCustomViewIssuesTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of results to return (default: 50, max: 250)',
+      description:
+        'Number of results to return (default: 50, max: 250). Above 120, each issue lists fewer than 50 labels (18 at 250)',
     },
     after: {
       type: 'string',

@@ -58,7 +58,7 @@ Fetch and filter issues from Linear
 | `createdAfter` | string | No | Filter issues created after this date \(ISO 8601 format\) |
 | `updatedAfter` | string | No | Filter issues updated after this date \(ISO 8601 format\) |
 | `includeArchived` | boolean | No | Include archived issues \(default: false\) |
-| `first` | number | No | Number of issues to return \(default: 50, max: 250\) |
+| `first` | number | No | Number of issues to return \(default: 50, max: 250\). Above 120, each issue lists fewer than 50 labels \(18 at 250\) |
 | `after` | string | No | Pagination cursor for next page |
 | `orderBy` | string | No | Sort order: "createdAt" or "updatedAt" \(default: "updatedAt"\) |
 | `stateType` | string | No | Workflow state type to filter by \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
@@ -410,7 +410,7 @@ Search for issues in Linear using full-text search
 | `query` | string | Yes | Search query string |
 | `teamId` | string | No | Filter by team ID |
 | `includeArchived` | boolean | No | Include archived issues in search results |
-| `first` | number | No | Number of results to return \(default: 50\) |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\). Above 120, each issue lists fewer than 50 labels \(18 at 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -644,7 +644,7 @@ List projects in Linear with optional filtering
 | --------- | ---- | -------- | ----------- |
 | `teamId` | string | No | Filter by team ID |
 | `includeArchived` | boolean | No | Include archived projects |
-| `first` | number | No | Number of projects to return \(default: 50\) |
+| `first` | number | No | Number of projects to return \(default: 50, max: 250\). Above 120, each project lists fewer than 50 teams \(18 at 250\) |
 | `after` | string | No | Cursor for pagination |
 | `nameFilter` | string | No | Only projects whose name contains this text \(case-insensitive\) |
 
@@ -4047,7 +4047,7 @@ Update the Linear customer that matches an external ID or domain, or create it
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `externalId` | string | No | ID of the customer in another system, used to find the customer. Provide an external ID or domains |
-| `domains` | array | No | Email domains used to find the customer. Replaces the domains of a matching customer |
+| `domains` | array | No | Email domains used to find the customer. Replaces the domains of a matching customer; with an external ID, \[\] removes them |
 | `name` | string | No | Customer name. Required when no customer matches |
 | `logoUrl` | string | No | Logo URL |
 | `ownerId` | string | No | User ID of the customer owner |
@@ -4169,7 +4169,7 @@ List the issues that match a Linear custom view
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `customViewId` | string | Yes | Custom view ID or slug |
-| `first` | number | No | Number of results to return \(default: 50, max: 250\) |
+| `first` | number | No | Number of results to return \(default: 50, max: 250\). Above 120, each issue lists fewer than 50 labels \(18 at 250\) |
 | `after` | string | No | Cursor for the next page |
 
 #### Output

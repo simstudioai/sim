@@ -48,7 +48,7 @@ export const linearDeleteDocumentTool: ToolConfig<
     )
     return {
       success: true,
-      output: { success: result.success, documentId: params?.documentId ?? '' },
+      output: { success: result.success, documentId: params?.documentId.trim() ?? '' },
     }
   },
 

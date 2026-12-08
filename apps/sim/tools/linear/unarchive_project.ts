@@ -51,7 +51,7 @@ export const linearUnarchiveProjectTool: ToolConfig<
     )
     return {
       success: true,
-      output: { success: result.success, projectId: params?.projectId ?? '' },
+      output: { success: result.success, projectId: params?.projectId.trim() ?? '' },
     }
   },
 

@@ -48,7 +48,7 @@ export const linearDeleteReactionTool: ToolConfig<
     )
     return {
       success: true,
-      output: { success: result.success, reactionId: params?.reactionId ?? '' },
+      output: { success: result.success, reactionId: params?.reactionId.trim() ?? '' },
     }
   },
 

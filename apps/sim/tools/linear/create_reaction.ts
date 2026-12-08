@@ -61,8 +61,12 @@ export const linearCreateReactionTool: ToolConfig<
     method: 'POST',
     headers: linearHeaders,
     body: (params) => {
-      const { issueId, commentId, projectUpdateId, initiativeUpdateId } = params
-      const target = definedFields({ issueId, commentId, projectUpdateId, initiativeUpdateId })
+      const target = definedFields({
+        issueId: params.issueId?.trim(),
+        commentId: params.commentId?.trim(),
+        projectUpdateId: params.projectUpdateId?.trim(),
+        initiativeUpdateId: params.initiativeUpdateId?.trim(),
+      })
       if (Object.keys(target).length !== 1)
         throw new Error(
           'Provide exactly one target: an issue, comment, project update, or initiative update'

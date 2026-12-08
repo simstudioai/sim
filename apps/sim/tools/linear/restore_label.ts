@@ -46,7 +46,10 @@ export const linearRestoreLabelTool: ToolConfig<
       'issueLabelRestore',
       'Label restoration was not successful'
     )
-    return { success: true, output: { success: result.success, labelId: params?.labelId ?? '' } }
+    return {
+      success: true,
+      output: { success: result.success, labelId: params?.labelId.trim() ?? '' },
+    }
   },
 
   outputs: {

@@ -51,7 +51,7 @@ export const linearRemoveProjectFromInitiativeTool: ToolConfig<
     )
     return {
       success: true,
-      output: { success: result.success, initiativeLinkId: params?.initiativeLinkId ?? '' },
+      output: { success: result.success, initiativeLinkId: params?.initiativeLinkId.trim() ?? '' },
     }
   },
 

@@ -35,7 +35,7 @@ export const linearUpsertCustomerTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Email domains used to find the customer. Replaces the domains of a matching customer',
+        'Email domains used to find the customer. Replaces the domains of a matching customer; with an external ID, [] removes them',
     },
     name: {
       type: 'string',
@@ -87,9 +87,8 @@ export const linearUpsertCustomerTool: ToolConfig<
     headers: linearHeaders,
     body: (params) => {
       const externalId = params.externalId?.trim() || undefined
-      const domains =
-        Array.isArray(params.domains) && params.domains.length > 0 ? params.domains : undefined
-      if (!externalId && !domains)
+      const domains = Array.isArray(params.domains) ? params.domains : undefined
+      if (!externalId && !domains?.length)
         throw new Error('Provide an external ID or at least one domain to match the customer')
       return {
         query: `
