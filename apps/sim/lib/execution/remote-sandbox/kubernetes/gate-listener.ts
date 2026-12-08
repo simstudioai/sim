@@ -15,18 +15,14 @@ interface GateListenerState {
 
 /** On `globalThis`, because Next bundles a module once per entry and the port binds only once. */
 const g = globalThis as typeof globalThis & { _sandboxGateListener?: GateListenerState }
-
-function state(): GateListenerState {
-  g._sandboxGateListener ??= { listening: null, arrivals: new Map() }
-  return g._sandboxGateListener
-}
+g._sandboxGateListener ??= { listening: null, arrivals: new Map() }
+const shared = g._sandboxGateListener
 
 /**
  * Listens on the network gate port, once per process. A failed bind is not kept, so the next call
  * tries again.
  */
 async function startGateListener(): Promise<void> {
-  const shared = state()
   shared.listening ??= listenOnEveryAddress(async (host) => {
     const server = createNetworkGateServer((nonce) => {
       const arrived = shared.arrivals.get(nonce)
@@ -59,7 +55,7 @@ export interface AwaitedNonce {
 /** Starts listening for a fresh nonce. Rejects when the gate port cannot be bound. */
 export async function awaitNonce(): Promise<AwaitedNonce> {
   await startGateListener()
-  const { arrivals } = state()
+  const { arrivals } = shared
   const nonce = randomBytes(16).toString('hex')
   arrivals.set(nonce, 0)
   return {

@@ -1025,6 +1025,8 @@ tests:
             ports:
               - protocol: TCP
                 port: 49983
+              - protocol: TCP
+                port: 19984
       - contains:
           path: spec.egress
           content:
@@ -1062,6 +1064,8 @@ tests:
                   matchLabels:
                     kubernetes.io/metadata.name: sim-sandboxes
             ports:
+              - protocol: TCP
+                port: 49983
               - protocol: TCP
                 port: 19984
 
