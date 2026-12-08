@@ -17,4 +17,15 @@ describe('perplexity_search request', () => {
     expect(body).not.toHaveProperty('search_after_date')
     expect(body).not.toHaveProperty('search_before_date')
   })
+
+  it('sends the X-Pplx-Integration attribution header', () => {
+    const headers = searchTool.request.headers?.({
+      query: 'q',
+      apiKey: 'k',
+    })
+
+    expect(headers).toMatchObject({
+      'X-Pplx-Integration': 'sim',
+    })
+  })
 })
