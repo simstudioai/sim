@@ -43,11 +43,24 @@ export const OBJECT_TYPE_PROPERTIES = {
   titleProperty: { type: 'string', description: 'API name of the title property', nullable: true },
 } satisfies Record<string, OutputProperty>
 
-export const PROPERTY_PROPERTIES = {
+const PROPERTY_PROPERTIES = {
   apiName: { type: 'string', description: 'Property API name' },
   displayName: { type: 'string', description: 'Display name', nullable: true },
   description: { type: 'string', description: 'Description', nullable: true },
-  dataType: { type: 'json', description: 'Foundry data type, e.g. {"type":"string"}' },
+  dataType: {
+    type: 'json',
+    description: 'Foundry data type, e.g. {"type":"string"}',
+    nullable: true,
+  },
+} satisfies Record<string, OutputProperty>
+
+export const OBJECT_TYPE_DETAIL_PROPERTIES = {
+  ...OBJECT_TYPE_PROPERTIES,
+  properties: {
+    type: 'array',
+    description: 'Properties of the object type',
+    items: { type: 'object', properties: PROPERTY_PROPERTIES },
+  },
 } satisfies Record<string, OutputProperty>
 
 export const LINK_TYPE_PROPERTIES = {
@@ -71,7 +84,7 @@ export const LINK_TYPE_PROPERTIES = {
   },
 } satisfies Record<string, OutputProperty>
 
-export const PARAMETERS_OUTPUT = {
+const PARAMETERS_OUTPUT = {
   type: 'array',
   description: 'Parameters it accepts',
   items: {
@@ -81,7 +94,7 @@ export const PARAMETERS_OUTPUT = {
       displayName: { type: 'string', description: 'Display name', nullable: true },
       description: { type: 'string', description: 'Description', nullable: true },
       required: { type: 'boolean', description: 'Whether a value is required' },
-      dataType: { type: 'json', description: 'Foundry data type' },
+      dataType: { type: 'json', description: 'Foundry data type', nullable: true },
     },
   },
 } as const satisfies OutputProperty
@@ -106,7 +119,7 @@ export const QUERY_TYPE_PROPERTIES = {
   description: { type: 'string', description: 'Description', nullable: true },
   version: { type: 'string', description: 'Function version', nullable: true },
   parameters: PARAMETERS_OUTPUT,
-  output: { type: 'json', description: 'Foundry data type the query returns' },
+  output: { type: 'json', description: 'Foundry data type the query returns', nullable: true },
 } satisfies Record<string, OutputProperty>
 
 export const VALIDATION_OUTPUT = {

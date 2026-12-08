@@ -1,4 +1,4 @@
-import { OBJECT_TYPE_PROPERTIES, PROPERTY_PROPERTIES } from '@/tools/palantir_foundry/outputs'
+import { OBJECT_TYPE_DETAIL_PROPERTIES } from '@/tools/palantir_foundry/outputs'
 import type {
   FoundryGetObjectTypeParams,
   FoundryGetObjectTypeResponse,
@@ -49,14 +49,7 @@ export const palantirFoundryGetObjectTypeTool: ToolConfig<
     objectType: {
       type: 'object',
       description: 'Object type',
-      properties: {
-        ...OBJECT_TYPE_PROPERTIES,
-        properties: {
-          type: 'array',
-          description: 'Properties of the object type',
-          items: { type: 'object', properties: PROPERTY_PROPERTIES },
-        },
-      },
+      properties: OBJECT_TYPE_DETAIL_PROPERTIES,
     },
   },
 }

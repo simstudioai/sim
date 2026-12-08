@@ -608,10 +608,20 @@ Get one Foundry object type with every property and its data type.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `objectType` | object | Object type |
-|   ↳ `apiName` | string | Property API name |
+|   ↳ `apiName` | string | Object type API name |
+|   ↳ `rid` | string | Object type RID |
 |   ↳ `displayName` | string | Display name |
+|   ↳ `pluralDisplayName` | string | Plural display name |
 |   ↳ `description` | string | Description |
-|   ↳ `dataType` | json | Foundry data type, e.g. \{"type":"string"\} |
+|   ↳ `status` | string | ACTIVE, ENDORSED, EXPERIMENTAL, or DEPRECATED |
+|   ↳ `visibility` | string | NORMAL, PROMINENT, or HIDDEN |
+|   ↳ `primaryKey` | string | API name of the primary key property |
+|   ↳ `titleProperty` | string | API name of the title property |
+|   ↳ `properties` | array | Properties of the object type |
+|     ↳ `apiName` | string | Property API name |
+|     ↳ `displayName` | string | Display name |
+|     ↳ `description` | string | Description |
+|     ↳ `dataType` | json | Foundry data type, e.g. \{"type":"string"\} |
 
 </ReferenceDetails>
 

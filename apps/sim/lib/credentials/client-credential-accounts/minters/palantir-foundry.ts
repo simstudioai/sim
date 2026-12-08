@@ -27,8 +27,11 @@ const VERIFY_STEP = 'palantir_foundry_verify'
 const MAX_SECRET_BYTES = 8_192
 /** Foundry service-user tokens last an hour. */
 const MAX_TOKEN_LIFETIME_SECONDS = 3_600
-/** A personal token is used as stored, so this only bounds how long a replaced one lingers in the cache. */
-const USER_TOKEN_CACHE_SECONDS = 5 * 60
+/**
+ * A personal token is used as stored. Cached tokens are served until five minutes remain, so a
+ * replaced one lingers for at most five.
+ */
+const USER_TOKEN_CACHE_SECONDS = 10 * 60
 
 function siteNotFound(step: string, reason: string): TokenServiceAccountValidationError {
   return new TokenServiceAccountValidationError('site_not_found', 400, { step, reason })
