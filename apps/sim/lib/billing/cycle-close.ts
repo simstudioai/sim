@@ -413,6 +413,22 @@ export async function measureUnclosedOrgOverage(
 }
 
 /**
+ * Whether the period ending at `periodEnd` was a sponsored Team. The row says so
+ * while the sponsorship runs; once the paid phase started, the continuation webhook has already
+ * cleared `sponsored`, so a sweep closing the last sponsored period after it reads
+ * `continuedFromSponsorshipAt`, the date the paid phase began
+ * (`handleSponsorshipContinuationStarted`). Every period ending by then was sponsored.
+ */
+function closedPeriodWasSponsoredTeam(sub: SubscriptionRow, periodEnd: Date): boolean {
+  if (isSponsoredTeam(sub)) return true
+  if (isEnterprise(sub.plan) || !sub.metadata || typeof sub.metadata !== 'object') return false
+  const continuedFrom = (sub.metadata as Record<string, unknown>).continuedFromSponsorshipAt
+  if (typeof continuedFrom !== 'string') return false
+  const paidPhaseStart = Date.parse(continuedFrom)
+  return Number.isFinite(paidPhaseStart) && periodEnd.getTime() <= paidPhaseStart
+}
+
+/**
  * Close the most recently elapsed billing period for one subscription.
  *
  * Runs when the durable `lastClosedPeriodStart` marker lags the subscription's
@@ -529,10 +545,11 @@ export async function closeElapsedBillingPeriod(
   // sums, so a departed member's org-attributed rows offset the overage
   // exactly like a current member's.
   let totalOverage = 0
-  const billsClosedOverage = !isHardCappedSubscription(sub)
   // A sponsored Team invoices nothing, but its usage past the allowance spends the prepaid credit
   // its limit was raised by; leaving the credit unspent would let it buy the same usage again.
-  const spendsClosedOverageCredit = orgScoped && isSponsoredTeam(sub)
+  const closedSponsoredTeam = closedPeriodWasSponsoredTeam(sub, periodStart)
+  const billsClosedOverage = !isHardCappedSubscription(sub) && !closedSponsoredTeam
+  const spendsClosedOverageCredit = orgScoped && closedSponsoredTeam
   if (billsClosedOverage || spendsClosedOverageCredit) {
     if (orgScoped) {
       totalOverage = await computeClosedOrgOverage(sub, closedRange, closedLedgerUsage)

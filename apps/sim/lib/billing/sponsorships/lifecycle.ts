@@ -671,6 +671,9 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
       .limit(1)
     const currentLifecycle = current ? readSponsorshipLifecycle(current) : null
     if (!current || !currentLifecycle?.continuation || currentLifecycle.continuedAt) return false
+    // A Team's limit needs no change: its sponsorship already held it at the allowance plus
+    // prepaid credit, which is where a fresh paid Team starts, and closing the last sponsored
+    // period spends that credit as sponsored (`continuedFromSponsorshipAt` tells cycle close).
     const { sponsored, sponsorshipEndsAt, ...rest } = metadataRecord(current.metadata)
     await tx
       .update(subscription)
