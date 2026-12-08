@@ -1853,6 +1853,33 @@ export async function prepareWorkbenchAccess(
   })
 }
 
+/**
+ * Whether another tool execution in the owner's chat may still hold a live workbench handle:
+ * started, neither settled nor revoked, and still leased. A handler that has lost its lease has
+ * aborted its own work. Workflow tools never touch the workbench.
+ */
+export async function hasOtherLiveWorkbenchExecution(
+  owner: SimToolExecutionOwner
+): Promise<boolean> {
+  const rows = await db
+    .select({ executableName: copilotAsyncToolCalls.executableName })
+    .from(copilotAsyncToolCalls)
+    .innerJoin(copilotRuns, eq(copilotAsyncToolCalls.runId, copilotRuns.id))
+    .where(
+      and(
+        sql`${copilotRuns.chatId} = (SELECT owned.chat_id FROM ${copilotRuns} owned WHERE owned.id = ${owner.runId}::uuid AND owned.user_id = ${owner.userId})`,
+        eq(copilotRuns.userId, owner.userId),
+        ne(copilotAsyncToolCalls.toolCallId, owner.toolCallId),
+        isNotNull(copilotAsyncToolCalls.executionStartedAt),
+        isNull(copilotAsyncToolCalls.executionSettledAt),
+        isNull(copilotAsyncToolCalls.executionRevokedAt),
+        isNull(copilotAsyncToolCalls.clientWorkflowExecutionId),
+        sql`${copilotAsyncToolCalls.executionLeaseExpiresAt} > clock_timestamp()`
+      )
+    )
+  return rows.some((row) => !(row.executableName && isWorkflowToolName(row.executableName)))
+}
+
 /** A missing/pre-versioned run is not a proof of quiescence. */
 export async function closeStreamToolAdmission(streamId: string, userId: string): Promise<boolean> {
   return await withDbSpan(

@@ -13,6 +13,7 @@
  *
  * @packageDocumentation
  */
+import { setTimeout as delay } from 'node:timers/promises'
 import type { V1Pod } from '@kubernetes/client-node'
 import { createLogger } from '@sim/logger'
 import { env } from '@/lib/core/config/env'
@@ -80,6 +81,9 @@ const CREATE_TIMEOUT_MS = 3 * 60_000
  * can still be bringing it up. A pod whose agent stays silent fails the lookup.
  */
 const SESSION_AGENT_TIMEOUT_MS = 15_000
+
+/** How often a terminated session pod is re-read until it is gone (its grace period is 5s). */
+const TERMINATED_POD_POLL_MS = 250
 
 /** Rounds to whole seconds (the pod deadline's unit) and caps at the pod's hard lifetime. */
 function resolveKubernetesSandboxLifetimeMs(lifetimeMs: number): number {
@@ -308,6 +312,27 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
         signal
       )
       if (!stopped) throw new Error('Sandbox command exit is unconfirmed')
+    },
+
+    async terminateSessionSandbox(
+      target: Pick<SessionProcessIdentity, 'sandboxId' | 'sessionKey'>,
+      signal: AbortSignal
+    ): Promise<void> {
+      const { cluster } = await open()
+      const pod = await cluster.readPod(target.sandboxId, { signal })
+      // Another session's pod, or one Sim did not make, was never this workbench.
+      if (
+        !pod ||
+        !isSimManagedPod(pod) ||
+        pod.metadata?.labels?.[SESSION_LABEL] !== sessionLabelValue(target.sessionKey)
+      ) {
+        return
+      }
+      await cluster.deletePod(target.sandboxId, { signal })
+      // Deletion is graceful, so the commands are ended only once the pod itself is gone.
+      while (await cluster.readPod(target.sandboxId, { signal })) {
+        await delay(TERMINATED_POD_POLL_MS, undefined, { signal })
+      }
     },
 
     async reapExpiredSandboxes(deadline: AbortSignal) {

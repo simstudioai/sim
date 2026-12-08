@@ -15,6 +15,7 @@ const {
   runCommand,
   stopCommand,
   killSandbox,
+  killPaused,
   connectCommand,
   sessionLock,
   lockState,
@@ -32,13 +33,14 @@ const {
   runCommand: vi.fn(),
   stopCommand: vi.fn(),
   killSandbox: vi.fn(),
+  killPaused: vi.fn(),
   connectCommand: vi.fn(),
   sessionLock: vi.fn(),
   lockState: { active: false },
   NotFoundError: class NotFoundError extends Error {},
 }))
 vi.mock('@e2b/code-interpreter', () => ({
-  Sandbox: { create, list, connect, pause, getInfo },
+  Sandbox: { create, list, connect, pause, getInfo, kill: killPaused },
   NotFoundError,
 }))
 vi.mock('@/lib/execution/remote-sandbox/session-lock', () => ({
@@ -55,6 +57,13 @@ import { SessionCliStaleError } from '@/lib/execution/remote-sandbox/session-cli
 
 setEnv({ E2B_API_KEY: 'test', MOTHERSHIP_E2B_TEMPLATE_ID: 'mothership-template' })
 
+/** Each test looks up its own session, so no test reconnects through a workbench an earlier one found. */
+let sessionKey = ''
+let sessionCount = 0
+beforeEach(() => {
+  sessionKey = `chat-${++sessionCount}`
+})
+
 function candidate(sandboxId: string, time: number) {
   return {
     sandboxId,
@@ -69,7 +78,7 @@ function sessionSandbox(source: 'created' | 'reconnected') {
   if (source === 'created') return e2bProvider.create('mothership', { sessionKey: 'chat' })
   list.mockReturnValue({ nextItems, hasNext: false })
   nextItems.mockResolvedValue([candidate('retained', 10)])
-  return e2bProvider.findSessionSandbox?.('chat', {})
+  return e2bProvider.findSessionSandbox?.(sessionKey, {})
 }
 
 describe('E2B session recovery', () => {
@@ -222,7 +231,7 @@ describe('E2B session recovery', () => {
     nextItems.mockResolvedValue([
       { ...candidate('untracked', 1), metadata: { simSessionKey: 'chat' } },
     ])
-    await expect(e2bProvider.findSessionSandbox?.('chat', {})).rejects.toThrow(
+    await expect(e2bProvider.findSessionSandbox?.(sessionKey, {})).rejects.toThrow(
       'requires recovery before reuse'
     )
     expect(connect).not.toHaveBeenCalled()
@@ -317,6 +326,29 @@ describe('E2B session recovery', () => {
     expect(stopCommand).not.toHaveBeenCalled()
   })
 
+  it("terminates only the recorded session's sandbox, and treats an expired one as gone", async () => {
+    const terminate = (sessionKey: string) =>
+      e2bProvider.terminateSessionSandbox?.(
+        { sandboxId: 'retained', sessionKey },
+        new AbortController().signal
+      )
+    getInfo.mockResolvedValueOnce({ metadata: { simSessionKey: 'other' }, endAt: new Date() })
+    await expect(terminate('chat')).rejects.toThrow('scope')
+    expect(killPaused).not.toHaveBeenCalled()
+
+    getInfo.mockRejectedValueOnce(new NotFoundError('gone'))
+    await terminate('chat')
+    expect(killPaused).not.toHaveBeenCalled()
+
+    getInfo.mockResolvedValueOnce({ metadata: { simSessionKey: 'chat' }, endAt: new Date() })
+    killPaused.mockResolvedValueOnce(true)
+    await terminate('chat')
+    expect(killPaused).toHaveBeenCalledExactlyOnceWith(
+      'retained',
+      expect.objectContaining({ apiKey: 'test' })
+    )
+  })
+
   it('propagates the recovery budget through lookup and refuses further dispatch after it expires', async () => {
     const controller = new AbortController()
     getInfo.mockImplementationOnce(async (_id, options) => {
@@ -343,7 +375,7 @@ describe('E2B session recovery', () => {
     nextItems.mockImplementation(async () =>
       --pages ? [candidate('newer', 20)] : [candidate('retained', 10)]
     )
-    const sandbox = await e2bProvider.findSessionSandbox?.('chat', {})
+    const sandbox = await e2bProvider.findSessionSandbox?.(sessionKey, {})
     expect(list.mock.calls[0]?.[0].query.state).toEqual(['running', 'paused'])
     expect(nextItems).toHaveBeenCalledTimes(2)
     expect(connect).toHaveBeenCalledWith('retained', expect.anything())
@@ -354,14 +386,16 @@ describe('E2B session recovery', () => {
   it('distinguishes absence from lookup and reconnect outages', async () => {
     list.mockReturnValue({ nextItems, hasNext: false })
     nextItems.mockResolvedValueOnce([])
-    expect(await e2bProvider.findSessionSandbox?.('chat', {})).toBeNull()
+    expect(await e2bProvider.findSessionSandbox?.(sessionKey, {})).toBeNull()
     nextItems.mockRejectedValueOnce(new Error('listing unavailable'))
-    await expect(e2bProvider.findSessionSandbox?.('chat', {})).rejects.toThrow(
+    await expect(e2bProvider.findSessionSandbox?.(sessionKey, {})).rejects.toThrow(
       'listing unavailable'
     )
     nextItems.mockResolvedValue([candidate('retained', 10)])
     connect.mockRejectedValueOnce(new Error('resume unavailable'))
-    await expect(e2bProvider.findSessionSandbox?.('chat', {})).rejects.toThrow('resume unavailable')
+    await expect(e2bProvider.findSessionSandbox?.(sessionKey, {})).rejects.toThrow(
+      'resume unavailable'
+    )
   })
 
   it.each(['created', 'reconnected'] as const)(
@@ -776,7 +810,7 @@ describe('E2B session lease', () => {
 
   it('grants a reused lease in the reconnect and keeps the idle window without more requests', async () => {
     const plane = controlPlane(5 * 60_000)
-    const sandbox = await e2bProvider.findSessionSandbox?.('chat', { lifetimeMs: LEASE_MS })
+    const sandbox = await e2bProvider.findSessionSandbox?.(sessionKey, { lifetimeMs: LEASE_MS })
     expect(plane.endAtMs).toBeGreaterThanOrEqual(Date.now() + LEASE_MS - 1000)
     expect(sandbox?.outlives?.(IDLE_MS, Date.now())).toBe(true)
     await sandbox?.extendLifetime?.(IDLE_MS)
@@ -798,7 +832,7 @@ describe('E2B session lease', () => {
 
   it('keeps a later deadline another job already granted', async () => {
     const plane = controlPlane(2 * 3_600_000)
-    const sandbox = await e2bProvider.findSessionSandbox?.('chat', { lifetimeMs: LEASE_MS })
+    const sandbox = await e2bProvider.findSessionSandbox?.(sessionKey, { lifetimeMs: LEASE_MS })
     await sandbox?.extendLifetime?.(IDLE_MS)
     expect(plane.endAtMs).toBeGreaterThanOrEqual(Date.now() + 2 * 3_600_000 - 1000)
     expect(plane.requests).toBe(1)
@@ -806,7 +840,7 @@ describe('E2B session lease', () => {
 
   it('reads back and extends a lease it did not grant itself', async () => {
     const plane = controlPlane(5 * 60_000)
-    const sandbox = await e2bProvider.findSessionSandbox?.('chat', {})
+    const sandbox = await e2bProvider.findSessionSandbox?.(sessionKey, {})
     expect(sandbox?.outlives?.(IDLE_MS, Date.now())).toBe(false)
     await sandbox?.extendLifetime?.(LEASE_MS)
     expect(plane.endAtMs).toBeGreaterThanOrEqual(Date.now() + LEASE_MS - 1000)
@@ -868,7 +902,7 @@ describe('E2B continuous-runtime cap', () => {
   it('never records a reused lease past the cap when the runtime cannot be reset', async () => {
     const plane = cappedPlane(CAP_MS - 10 * 60_000)
     pause.mockRejectedValueOnce(new Error('pause unavailable'))
-    const sandbox = await e2bProvider.findSessionSandbox?.('chat', { lifetimeMs: LEASE_MS })
+    const sandbox = await e2bProvider.findSessionSandbox?.(sessionKey, { lifetimeMs: LEASE_MS })
     const now = Date.now()
     expect(plane.endAtMs).toBeLessThan(now + LEASE_MS)
     expect(sandbox?.outlives?.(LEASE_MS, now)).toBe(false)
@@ -880,7 +914,7 @@ describe('E2B continuous-runtime cap', () => {
   it('pauses and resumes a workbench whose lease would outrun the cap', async () => {
     const plane = cappedPlane(CAP_MS - 10 * 60_000)
     const requestedAtMs = Date.now()
-    const sandbox = await e2bProvider.findSessionSandbox?.('chat', { lifetimeMs: LEASE_MS })
+    const sandbox = await e2bProvider.findSessionSandbox?.(sessionKey, { lifetimeMs: LEASE_MS })
     expect(plane.startedAtMs).toBeGreaterThanOrEqual(requestedAtMs)
     expect(plane.endAtMs).toBeGreaterThanOrEqual(requestedAtMs + LEASE_MS)
     expect(sandbox?.outlives?.(LEASE_MS, requestedAtMs)).toBe(true)
@@ -889,7 +923,7 @@ describe('E2B continuous-runtime cap', () => {
   it('reports reaching the cap as the provider limit, not a user timeout', async () => {
     cappedPlane(CAP_MS - 30_000)
     pause.mockRejectedValueOnce(new Error('pause unavailable'))
-    const sandbox = await e2bProvider.findSessionSandbox?.('chat', { lifetimeMs: LEASE_MS })
+    const sandbox = await e2bProvider.findSessionSandbox?.(sessionKey, { lifetimeMs: LEASE_MS })
     const result = await sandbox?.runCommand('long job', { timeoutMs: LEASE_MS })
     expect(result?.providerFailure).toBe('provider_limit')
     expect(result?.timedOut).toBeUndefined()
@@ -898,7 +932,7 @@ describe('E2B continuous-runtime cap', () => {
   it('measures the command deadline from dispatch, after a slow ownership write', async () => {
     cappedPlane(CAP_MS - 30_000)
     pause.mockRejectedValueOnce(new Error('pause unavailable'))
-    const sandbox = await e2bProvider.findSessionSandbox?.('chat', { lifetimeMs: LEASE_MS })
+    const sandbox = await e2bProvider.findSessionSandbox?.(sessionKey, { lifetimeMs: LEASE_MS })
     if (!sandbox) throw new Error('Missing sandbox')
     const realNow = Date.now
     let ownershipWriteMs = 0
@@ -923,9 +957,118 @@ describe('E2B continuous-runtime cap', () => {
   it('keeps a command that reaches its own timeout near the cap a user timeout', async () => {
     cappedPlane(CAP_MS - 50_000)
     pause.mockRejectedValueOnce(new Error('pause unavailable'))
-    const sandbox = await e2bProvider.findSessionSandbox?.('chat', { lifetimeMs: LEASE_MS })
+    const sandbox = await e2bProvider.findSessionSandbox?.(sessionKey, { lifetimeMs: LEASE_MS })
     const result = await sandbox?.runCommand('short job', { timeoutMs: 1000 })
     expect(result?.providerFailure).toBeUndefined()
     expect(result?.timedOut).toBe(true)
+  })
+})
+
+describe('E2B session reconnect hint', () => {
+  const LEASE_MS = 21 * 60_000
+
+  /**
+   * Models the control plane other replicas share: the listing shows the live workbenches, a
+   * reconnect to one that is gone fails, and a reconnect only ever extends a running deadline.
+   */
+  function sharedPlane(...live: string[]) {
+    const plane = {
+      live,
+      startedAtMs: Date.now() - 3_600_000,
+      endAtMs: Date.now() + 60_000,
+    }
+    list.mockImplementation(() => ({ nextItems, hasNext: false }))
+    nextItems.mockImplementation(async () =>
+      plane.live.map((sandboxId) => ({
+        ...candidate(sandboxId, 0),
+        startedAt: new Date(plane.startedAtMs),
+        endAt: new Date(plane.endAtMs),
+      }))
+    )
+    connect.mockImplementation(async (sandboxId: string, options: { timeoutMs: number }) => {
+      if (!plane.live.includes(sandboxId))
+        throw new NotFoundError(`Paused sandbox ${sandboxId} not found`)
+      plane.endAtMs = Math.max(plane.endAtMs, Date.now() + options.timeoutMs)
+      return { sandboxId, getInfo: async () => ({ endAt: new Date(plane.endAtMs) }), setTimeout }
+    })
+    return plane
+  }
+
+  it('reconnects a reused workbench without listing it again', async () => {
+    sharedPlane('retained')
+    await e2bProvider.findSessionSandbox?.(sessionKey, { lifetimeMs: LEASE_MS })
+    const reused = await e2bProvider.findSessionSandbox?.(sessionKey, { lifetimeMs: LEASE_MS })
+    expect(reused?.sandboxId).toBe('retained')
+    expect(list).toHaveBeenCalledOnce()
+    expect(connect).toHaveBeenCalledTimes(2)
+    expect(connect.mock.calls[1]?.[1].timeoutMs).toBeGreaterThanOrEqual(LEASE_MS)
+    expect(reused?.outlives?.(LEASE_MS - 1000, Date.now())).toBe(true)
+  })
+
+  it.each([
+    ['reaped', () => {}],
+    ['unreachable', () => connect.mockRejectedValueOnce(new Error('gateway unavailable'))],
+  ])('looks the workbench up again when the hinted one is %s', async (_state, failReconnect) => {
+    const plane = sharedPlane('retained')
+    await e2bProvider.findSessionSandbox?.(sessionKey, {})
+    plane.live = ['replacement']
+    failReconnect()
+    const found = await e2bProvider.findSessionSandbox?.(sessionKey, {})
+    expect(found?.sandboxId).toBe('replacement')
+    expect(list).toHaveBeenCalledTimes(2)
+    await e2bProvider.findSessionSandbox?.(sessionKey, {})
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(connect.mock.calls.at(-1)?.[0]).toBe('replacement')
+  })
+
+  it('reports a session with no workbench left once the hinted one is gone', async () => {
+    const plane = sharedPlane('retained')
+    await e2bProvider.findSessionSandbox?.(sessionKey, {})
+    plane.live = []
+    expect(await e2bProvider.findSessionSandbox?.(sessionKey, {})).toBeNull()
+  })
+
+  it('looks the workbench up again when the lease would reach its runtime cap', async () => {
+    const plane = sharedPlane('retained')
+    plane.startedAtMs = Date.now() - E2B_MAX_SANDBOX_LIFETIME_MS + 10 * 60_000
+    pause.mockResolvedValue(true)
+    await e2bProvider.findSessionSandbox?.(sessionKey, { lifetimeMs: 6 * 60_000 })
+    expect(pause).not.toHaveBeenCalled()
+    await e2bProvider.findSessionSandbox?.(sessionKey, { lifetimeMs: LEASE_MS })
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(pause).toHaveBeenCalledWith('retained', expect.anything())
+  })
+
+  it('does not reconnect to a workbench the retention sweep killed', async () => {
+    const plane = sharedPlane('retained')
+    await e2bProvider.findSessionSandbox?.(sessionKey, {})
+    getInfo.mockResolvedValueOnce({
+      state: 'paused',
+      metadata: { simSessionKey: sessionKey },
+      endAt: new Date(Date.now() - 60_000),
+    })
+    killPaused.mockResolvedValueOnce(true)
+    await e2bProvider.killPausedSessionSandbox?.(
+      { sandboxId: 'retained', sessionKey, pausedAtMs: Date.now() - 60_000 },
+      Date.now()
+    )
+    plane.live = ['replacement']
+    connect.mockClear()
+    await e2bProvider.findSessionSandbox?.(sessionKey, {})
+    expect(connect.mock.calls.map(([sandboxId]) => sandboxId)).toEqual(['replacement'])
+  })
+  it('does not reconnect to a workbench recovery terminated', async () => {
+    const plane = sharedPlane('retained')
+    await e2bProvider.findSessionSandbox?.(sessionKey, {})
+    getInfo.mockResolvedValueOnce({ metadata: { simSessionKey: sessionKey }, endAt: new Date() })
+    killPaused.mockResolvedValueOnce(true)
+    await e2bProvider.terminateSessionSandbox?.(
+      { sandboxId: 'retained', sessionKey },
+      new AbortController().signal
+    )
+    plane.live = ['replacement']
+    connect.mockClear()
+    await e2bProvider.findSessionSandbox?.(sessionKey, {})
+    expect(connect.mock.calls.map(([sandboxId]) => sandboxId)).toEqual(['replacement'])
   })
 })

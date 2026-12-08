@@ -331,6 +331,7 @@ function buildModelOptions({
   const fireworksModels = providersState.providers.fireworks.models
   const togetherModels = providersState.providers.together.models
   const basetenModels = providersState.providers.baseten.models
+  const vercelAIGatewayModels = providersState.providers['vercel-ai-gateway'].models
   const allModels = Array.from(
     new Set([
       ...baseModels,
@@ -342,6 +343,7 @@ function buildModelOptions({
       ...fireworksModels,
       ...togetherModels,
       ...basetenModels,
+      ...vercelAIGatewayModels,
     ])
   )
 

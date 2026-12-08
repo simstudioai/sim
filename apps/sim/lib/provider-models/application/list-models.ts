@@ -7,6 +7,7 @@ import {
   ollamaUpstreamResponseSchema,
   providerModelsResponseSchema,
   togetherUpstreamResponseSchema,
+  vercelAIGatewayUpstreamResponseSchema,
 } from '@/lib/api/contracts/providers'
 import { getBYOKKey } from '@/lib/api-key/byok'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
@@ -79,6 +80,19 @@ const MODEL_CATALOGS = {
     platformKey: () => undefined,
     parse: (body) =>
       ollamaUpstreamResponseSchema.parse(body).models.map((model) => `ollama-cloud/${model.name}`),
+  },
+  /**
+   * BYOK-only: Sim never supplies a hosted key and never bills usage. Lists chat models only; the
+   * gateway refuses its `-batch` ids, also typed `language`, outside the Batch API.
+   */
+  'vercel-ai-gateway': {
+    url: 'https://ai-gateway.vercel.sh/v1/models',
+    platformKey: () => undefined,
+    parse: (body) =>
+      vercelAIGatewayUpstreamResponseSchema
+        .parse(body)
+        .data.filter((model) => model.type === 'language' && !model.id.endsWith('-batch'))
+        .map((model) => `vercel-ai-gateway/${model.id}`),
   },
 } as const satisfies Record<string, ModelCatalogSource>
 

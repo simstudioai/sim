@@ -30,6 +30,7 @@ import {
   SakanaIcon,
   TogetherIcon,
   TypeSafeIcon,
+  VercelIcon,
   VertexIcon,
   VllmIcon,
   xAIIcon,
@@ -914,6 +915,22 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     defaultModel: '',
     modelPatterns: [/^openrouter\//],
     icon: OpenRouterIcon,
+    isReseller: true,
+    capabilities: {
+      temperature: { min: 0, max: 2 },
+      toolUsageControl: true,
+    },
+    contextInformationAvailable: false,
+    models: [],
+  },
+  'vercel-ai-gateway': {
+    id: 'vercel-ai-gateway',
+    fileAttachment: { maxBytes: 50 * 1024 * 1024, strategy: 'remote-url' },
+    name: 'Vercel AI Gateway',
+    description: 'Models from many providers through Vercel AI Gateway (bring your own key)',
+    defaultModel: '',
+    modelPatterns: [/^vercel-ai-gateway\//],
+    icon: VercelIcon,
     isReseller: true,
     capabilities: {
       temperature: { min: 0, max: 2 },
@@ -7207,6 +7224,7 @@ export const DYNAMIC_MODEL_PROVIDERS = [
   'fireworks',
   'together',
   'baseten',
+  'vercel-ai-gateway',
 ] as const
 
 /** Providers whose adapter accepts namespaced IDs, rather than only a native model-family name. */
@@ -7322,6 +7340,7 @@ export function getBaseModelProviders(): Record<string, ProviderId> {
           'fireworks',
           'together',
           'baseten',
+          'vercel-ai-gateway',
         ].includes(providerId)
     )
     .reduce(
@@ -7546,6 +7565,10 @@ export function updateBasetenModels(models: string[]): void {
 
 export function updateOllamaCloudModels(models: string[]): void {
   PROVIDER_DEFINITIONS['ollama-cloud'].models = toUnpricedModels(models)
+}
+
+export function updateVercelAIGatewayModels(models: string[]): void {
+  PROVIDER_DEFINITIONS['vercel-ai-gateway'].models = toUnpricedModels(models)
 }
 
 export function updateOpenRouterModels(models: string[]): void {

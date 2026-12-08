@@ -661,6 +661,29 @@ describe('session sandbox lease', () => {
     expect(calls.killed).toBe(false)
   })
 
+  it('removes a private input that landed when the output directory cannot be created', async () => {
+    const { handle, calls } = fakeSandbox('output-dir-refused')
+    mockFindSessionSandbox.mockResolvedValue(handle)
+    const present = new Set<string>()
+    handle.writeFile = async (path) => {
+      if (path.endsWith(SANDBOX_OUTPUT_DIR_SENTINEL)) throw new Error('Output directory refused')
+      present.add(path)
+    }
+    handle.removeFile = async (path) => {
+      present.delete(path)
+    }
+    await expect(
+      executeInSandbox({
+        ...CODE_REQUEST,
+        session: { key: 'output-dir-refused' },
+        outputSandboxDir: '/tmp/sim/outputs/call-refused',
+        privateInputs: [{ environmentVariable: 'PAYLOAD', content: 'secret' }],
+      })
+    ).rejects.toThrow('Output directory refused')
+    expect([...present]).toEqual([])
+    expect(calls.runCode).toHaveLength(0)
+  })
+
   it.each(['inline', 'url'])(
     'preserves a shared input when a replacement %s mount fails',
     async (kind) => {

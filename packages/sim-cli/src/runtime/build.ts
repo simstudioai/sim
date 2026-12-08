@@ -312,6 +312,46 @@ function siblingsDeclaring(command: Command, flag: string): string[] {
 }
 
 /**
+ * Flags guessed under a name this CLI spells another way, each with the spelling a command may
+ * declare instead: a dry run is `--dry`, and a listing's location is `--folder`.
+ */
+const GUESSED_FLAG_SPELLINGS: ReadonlyMap<string, string> = new Map([
+  ['--dry-run', '--dry'],
+  ['--path', '--folder'],
+])
+
+/**
+ * The flag of `command` an unknown one was meant as: a known guessed spelling, or an id flag
+ * named with an `-id` suffix (`--workflow-id` for `--workflow`). A `--path` on a command that
+ * also takes `--name` (`files upload`) is not suggested, since the path may carry that name.
+ */
+function meantFlag(command: Command, flag: string): string | undefined {
+  const declares = (name: string) => command.options.some((option) => option.long === name)
+  const meant =
+    GUESSED_FLAG_SPELLINGS.get(flag) ?? (flag.endsWith('-id') ? flag.slice(0, -3) : undefined)
+  if (!meant || !declares(meant)) return undefined
+  if (flag === '--path' && declares('--name')) return undefined
+  return meant
+}
+
+/**
+ * The command line with an unknown flag respelled as the one it was meant as: what parsed before
+ * it as typed, then the meant flag with the typed one's value and everything after it. None for
+ * a value typed on a flag meant as a switch (`--dry-run=false`), which no respelling keeps.
+ */
+function respelledCommandLine(command: Command, token: string, meant: string): string | undefined {
+  const unknown = UNKNOWN_ARGUMENTS.get(command)
+  if (!unknown || unknown[0] !== token) return undefined
+  const operands = command.args.slice(0, command.args.length - unknown.length)
+  const equals = token.indexOf('=')
+  const option = command.options.find((candidate) => candidate.long === meant)
+  if (equals !== -1 && !option?.required && !option?.optional) return undefined
+  const value = equals === -1 ? [] : [token.slice(equals + 1)]
+  const respelled = [...value, ...unknown.slice(1)].map(shellArgument)
+  return [typedCommandLine(command, operands), meant, ...respelled].join(' ')
+}
+
+/**
  * Appends recovery guidance to commander's parse errors, keyed by the error
  * code commander raises, so the retry needs no `--help` round.
  *
@@ -324,7 +364,9 @@ function siblingsDeclaring(command: Command, flag: string): string[] {
  * - An unknown option gets the command's own flags, and the sibling commands
  *   that do take it: `tables rows list --filter` belongs to `tables rows
  *   query`, which commander's near-spelling suggestion never reaches. An
- *   unknown `--json` gets the root `--output json` every command takes instead.
+ *   unknown `--json` gets the root `--output json` every command takes instead,
+ *   and a flag guessed under another spelling (`--dry-run`, `--workflow-id`) the
+ *   full command line respelled with the flag this command declares.
  * - An id swallowed as an option because it opens with a dash gets the `--`
  *   escape, which commander never mentions.
  */
@@ -362,8 +404,11 @@ function parseErrorGuidance(command: Command, code: string | undefined): string[
       }
       const flag = token.split('=', 1)[0]
       if (flag === '--json') return [optionList(command), 'For JSON output, pass --output json.']
+      const meant = meantFlag(command, flag)
+      const respelled = meant ? respelledCommandLine(command, token, meant) : undefined
       const owners = siblingsDeclaring(command, flag)
       return [
+        ...(meant && respelled ? [`Use ${meant} in place of ${flag}. Next: ${respelled}`] : []),
         optionList(command),
         ...(owners.length > 0 ? [`${flag} is an option of:`, ...owners] : []),
       ]
