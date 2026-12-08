@@ -2,9 +2,8 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { adminDashboardReviewEnterpriseOwnerClaimContract } from '@/lib/api/contracts/v1/admin/dashboard'
 import { parseRequest } from '@/lib/api/server'
-import { dollarsToCredits } from '@/lib/billing/credits/conversion'
-import { reviewEnterpriseOwnerClaim } from '@/lib/billing/enterprise-owner-claim'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
+import { reviewLegacyOwnerClaim } from '@/lib/billing/issued-subscriptions/offers'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withAdminAuth } from '@/app/api/v1/admin/middleware'
 import {
@@ -30,17 +29,7 @@ export const POST = withRouteHandler(
     )
     if (!parsed.success) return parsed.response
     try {
-      const { usageLimitDollars, ...body } = parsed.data.body
-      return singleResponse(
-        await reviewEnterpriseOwnerClaim({
-          ...body,
-          usageLimitCredits:
-            usageLimitDollars === undefined ? undefined : dollarsToCredits(usageLimitDollars),
-          requestedByEmail: 'admin-review',
-          requestedByUserId: null,
-          requestedByName: 'Admin Panel',
-        })
-      )
+      return singleResponse(await reviewLegacyOwnerClaim(parsed.data.body))
     } catch (error) {
       if (error instanceof IssuedSubscriptionError) return adminBadRequestResponse(error.message)
       logger.error('Failed to review Enterprise owner claim', { error })

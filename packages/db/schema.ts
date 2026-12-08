@@ -6075,6 +6075,151 @@ export const outboxEvent = pgTable(
   })
 )
 
+/**
+ * A plan an admin offered to an email address: sponsored Pro for Teams, Max for Teams or Enterprise,
+ * or a paid Enterprise contract. The recipient claims it through an emailed link; claiming creates
+ * their organization and starts the issue operation for the offer's kind. Until the claim this row
+ * is the source of truth for the terms; after it, the subscription and Stripe are, and the terms
+ * here are frozen history. Enterprise owner claims created before offers existed were copied in
+ * with their claim id as the offer id.
+ */
+export const issuedSubscriptionOffer = pgTable(
+  'issued_subscription_offer',
+  {
+    id: text('id').primaryKey(),
+    /** Folded like `foldedEmail(user.email)`, the identity the signed-in claimant must match. */
+    recipientEmail: text('recipient_email').notNull(),
+    kind: text('kind').notNull(),
+    plan: text('plan').notNull(),
+    seats: integer('seats').notNull(),
+    /** Null takes the claimant's name at claim time. */
+    organizationName: text('organization_name'),
+    /** Sponsorship end; set exactly when `kind = 'sponsored'`. */
+    endsAt: timestamp('ends_at'),
+    /** Enterprise terms; null takes today's defaults. */
+    usageLimitCredits: bigint('usage_limit_credits', { mode: 'number' }),
+    concurrencyLimit: integer('concurrency_limit'),
+    workflowExecutionTimeoutSeconds: integer('workflow_execution_timeout_seconds'),
+    /** Contract terms; set exactly when `kind = 'paid'`. */
+    invoiceAmountCents: bigint('invoice_amount_cents', { mode: 'number' }),
+    billingInterval: text('billing_interval'),
+    pausePaymentCollection: boolean('pause_payment_collection'),
+    /** People invited to the claimant's workspaces once the plan is active: `{email, role, permission}`. */
+    invitations: jsonb('invitations').notNull().default(sql`'[]'::jsonb`),
+    /** SHA-256 of the claim link's token; replaced when the offer is resent. */
+    tokenHash: text('token_hash').notNull(),
+    claimExpiresAt: timestamp('claim_expires_at').notNull(),
+    status: text('status').notNull().default('open'),
+    /** Caller-chosen key that makes a retried issue return the existing offer. */
+    issuanceKey: text('issuance_key'),
+    organizationId: text('organization_id').references(() => organization.id, {
+      onDelete: 'set null',
+    }),
+    claimantUserId: text('claimant_user_id').references(() => user.id, { onDelete: 'set null' }),
+    /** Outbox id of the issue operation started at claim. No FK: outbox rows are pruned. */
+    issueOperationId: text('issue_operation_id'),
+    claimedAt: timestamp('claimed_at'),
+    /** The admin actor that issued the offer: `{id, name, email}`. */
+    createdByActor: jsonb('created_by_actor').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    revokedAt: timestamp('revoked_at'),
+  },
+  (table) => ({
+    /** The sign-in banner looks up open offers by email. */
+    recipientStatusIdx: index('issued_subscription_offer_recipient_status_idx').on(
+      table.recipientEmail,
+      table.status
+    ),
+    /** The admin list pages by status and creation; the expiry sweep reads open offers. */
+    statusCreatedIdx: index('issued_subscription_offer_status_created_idx').on(
+      table.status,
+      table.createdAt,
+      table.id
+    ),
+    issuanceKeyUnique: uniqueIndex('issued_subscription_offer_issuance_key_unique')
+      .on(table.issuanceKey)
+      .where(sql`${table.issuanceKey} IS NOT NULL`),
+    /** Keeps `ON DELETE SET NULL` from scanning the table when an organization or user goes. */
+    organizationIdx: index('issued_subscription_offer_organization_idx')
+      .on(table.organizationId)
+      .where(sql`${table.organizationId} IS NOT NULL`),
+    claimantIdx: index('issued_subscription_offer_claimant_idx')
+      .on(table.claimantUserId)
+      .where(sql`${table.claimantUserId} IS NOT NULL`),
+    recipientEmailFolded: check(
+      'issued_subscription_offer_recipient_email_check',
+      sql`${table.recipientEmail} = lower(btrim(${table.recipientEmail})) AND length(${table.recipientEmail}) BETWEEN 3 AND 320`
+    ),
+    kindValid: check(
+      'issued_subscription_offer_kind_check',
+      sql`${table.kind} IN ('sponsored', 'paid')`
+    ),
+    planValid: check(
+      'issued_subscription_offer_plan_check',
+      sql`${table.plan} IN ('pro_for_teams', 'max_for_teams', 'enterprise') AND (${table.kind} = 'sponsored' OR ${table.plan} = 'enterprise')`
+    ),
+    /** A Team sponsorship holds at most 500 seats; Enterprise contracts keep their own ceiling. */
+    seatsValid: check(
+      'issued_subscription_offer_seats_check',
+      sql`${table.seats} >= 1 AND ${table.seats} <= CASE WHEN ${table.plan} = 'enterprise' THEN 100000 ELSE 500 END`
+    ),
+    endsAtByKind: check(
+      'issued_subscription_offer_ends_at_check',
+      sql`(${table.kind} = 'sponsored') = (${table.endsAt} IS NOT NULL)`
+    ),
+    enterpriseTerms: check(
+      'issued_subscription_offer_enterprise_terms_check',
+      sql`(${table.plan} = 'enterprise' OR (${table.usageLimitCredits} IS NULL AND ${table.concurrencyLimit} IS NULL AND ${table.workflowExecutionTimeoutSeconds} IS NULL))
+        AND (${table.usageLimitCredits} IS NULL OR ${table.usageLimitCredits} >= 0)
+        AND (${table.concurrencyLimit} IS NULL OR ${table.concurrencyLimit} > 0)
+        AND (${table.workflowExecutionTimeoutSeconds} IS NULL OR ${table.workflowExecutionTimeoutSeconds} > 0)`
+    ),
+    /** A sponsored pilot has no contract price, so its allowance is the usage limit it names. */
+    sponsoredEnterpriseAllowance: check(
+      'issued_subscription_offer_sponsored_enterprise_allowance_check',
+      sql`NOT (${table.kind} = 'sponsored' AND ${table.plan} = 'enterprise') OR (${table.usageLimitCredits} IS NOT NULL AND ${table.usageLimitCredits} > 0)`
+    ),
+    contractTerms: check(
+      'issued_subscription_offer_contract_terms_check',
+      sql`CASE WHEN ${table.kind} = 'paid'
+        THEN ${table.invoiceAmountCents} IS NOT NULL AND ${table.invoiceAmountCents} > 0 AND ${table.billingInterval} IS NOT NULL AND ${table.billingInterval} IN ('month', 'year') AND ${table.pausePaymentCollection} IS NOT NULL
+        ELSE ${table.invoiceAmountCents} IS NULL AND ${table.billingInterval} IS NULL AND ${table.pausePaymentCollection} IS NULL END`
+    ),
+    invitationsArray: check(
+      'issued_subscription_offer_invitations_check',
+      sql`jsonb_typeof(${table.invitations}) = 'array'`
+    ),
+    tokenHashLength: check(
+      'issued_subscription_offer_token_hash_check',
+      sql`length(${table.tokenHash}) = 64`
+    ),
+    /** A late claim must still leave at least a day of sponsorship. */
+    claimWindow: check(
+      'issued_subscription_offer_claim_window_check',
+      sql`${table.endsAt} IS NULL OR ${table.claimExpiresAt} <= ${table.endsAt} - interval '1 day'`
+    ),
+    statusValid: check(
+      'issued_subscription_offer_status_check',
+      sql`${table.status} IN ('open', 'claimed', 'revoked', 'expired')`
+    ),
+    /**
+     * Claim columns are written together at claim. The organization and claimant may later be
+     * nulled by their own deletion, so only the operation and time are required of a claimed row.
+     */
+    claimColumns: check(
+      'issued_subscription_offer_claim_check',
+      sql`CASE WHEN ${table.status} = 'claimed'
+        THEN ${table.claimedAt} IS NOT NULL AND ${table.issueOperationId} IS NOT NULL
+        ELSE ${table.claimedAt} IS NULL AND ${table.issueOperationId} IS NULL AND ${table.organizationId} IS NULL AND ${table.claimantUserId} IS NULL END`
+    ),
+    revokedAtByStatus: check(
+      'issued_subscription_offer_revoked_at_check',
+      sql`(${table.status} = 'revoked') = (${table.revokedAt} IS NOT NULL)`
+    ),
+  })
+)
+
 export const mcpServers = pgTable(
   'mcp_servers',
   {

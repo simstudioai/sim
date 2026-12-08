@@ -22,6 +22,7 @@ import {
   type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
   normalizeIssuanceSelection,
+  type OwnerMembershipSnapshot,
   parseSponsorshipEnd,
   readOwnerMembershipSnapshot,
   resolveOwnerOrganizationTx,
@@ -48,6 +49,7 @@ import {
   type OutboxHandler,
   patchOutboxEventPayload,
 } from '@/lib/core/outbox/service'
+import type { DbTransaction } from '@/lib/db/types'
 
 const logger = createLogger('SponsoredTeamIssue')
 
@@ -94,6 +96,8 @@ export interface SponsoredTeamIssueResult {
   plan: string
   seats: number
   endsAt: string
+  workspaceCount: number
+  invitationCount: number
 }
 
 /** The monthly catalog price a sponsorship bills at, or a correctable error when it is unset. */
@@ -106,13 +110,16 @@ function requireMonthlyTeamPrice(plan: string): string {
 }
 
 /**
- * Issues a sponsored Pro for Teams or Max for Teams subscription to an owner's organization,
- * creating the organization when the owner has none. Commits the organization-referenced
- * subscription row and the issue operation together; the operation then creates the Stripe
- * subscription and activates it, as checkout would.
+ * Starts a sponsored Pro for Teams or Max for Teams issue inside `tx`: resolves (or creates) the
+ * owner's organization, checks the selection and seats, and commits the organization-referenced
+ * subscription row and the issue operation with the caller's transaction. The operation then
+ * creates the Stripe subscription and activates it, as checkout would. The admin issue and an
+ * offer's claim both start here; the caller records {@link recordSponsoredTeamIssued} once `tx`
+ * commits.
  */
-export async function issueSponsoredTeam(
-  input: IssueSponsoredTeamInput
+export async function startSponsoredTeamIssue(
+  tx: DbTransaction,
+  input: IssueSponsoredTeamInput & { membershipSnapshot: OwnerMembershipSnapshot | null }
 ): Promise<SponsoredTeamIssueResult> {
   if (!Number.isInteger(input.seats) || input.seats < 1 || input.seats > MAX_SPONSORED_TEAM_SEATS) {
     throw new IssuedSubscriptionError(
@@ -124,130 +131,152 @@ export async function issueSponsoredTeam(
   const plan = buildPlanName('team', TIER_CREDITS[input.tier])
   requireMonthlyTeamPrice(plan)
 
-  const membershipSnapshot = await readOwnerMembershipSnapshot(input.ownerUserId)
   const operationId = generateId()
   const subscriptionId = generateId()
 
-  const { organizationId } = await db.transaction(async (tx) => {
-    const resolved = await resolveOwnerOrganizationTx(tx, {
-      ownerUserId: input.ownerUserId,
-      organizationName: input.organizationName,
-      membershipSnapshot,
-    })
-    await assertNoUnresolvedEnterpriseIssuance(tx, resolved.organizationId)
+  const resolved = await resolveOwnerOrganizationTx(tx, {
+    ownerUserId: input.ownerUserId,
+    organizationName: input.organizationName,
+    membershipSnapshot: input.membershipSnapshot,
+  })
+  await assertNoUnresolvedEnterpriseIssuance(tx, resolved.organizationId)
 
-    const existing = await tx
-      .select({ status: subscription.status })
-      .from(subscription)
-      .where(eq(subscription.referenceId, resolved.organizationId))
-    if (existing.some((row) => isNonterminalSubscriptionStatus(row.status))) {
-      throw new IssuedSubscriptionError('Organization already has a subscription')
-    }
+  const existing = await tx
+    .select({ status: subscription.status })
+    .from(subscription)
+    .where(eq(subscription.referenceId, resolved.organizationId))
+  if (existing.some((row) => isNonterminalSubscriptionStatus(row.status))) {
+    throw new IssuedSubscriptionError('Organization already has a subscription')
+  }
 
-    const invitationEmails = invitationSpecs.map((invite) => invite.email)
-    await assertInvitationEligibility({
-      executor: tx,
-      organizationId: resolved.organizationId,
-      invitationEmails,
-    })
-    await assertOwnedWorkspaceSelection({
-      executor: tx,
-      ownerUserId: input.ownerUserId,
-      workspaceIds,
-    })
-    // Sponsored seats never follow membership, so they must already cover everyone in the
-    // organization, every invitation that can still become a member, and the people the
-    // selected workspaces and new invitations bring.
-    const { requiredSeats } = await getIssuanceSeatRequirement({
-      executor: tx,
-      organizationId: resolved.organizationId,
-      workspaceIds,
-      invitationEmails,
-    })
-    if (input.seats < requiredSeats) {
-      throw new IssuedSubscriptionError(
-        `The organization needs ${requiredSeats} seats for its members, pending invitations and the selected workspaces and invitations; sponsor at least ${requiredSeats} seats`
-      )
-    }
+  const invitationEmails = invitationSpecs.map((invite) => invite.email)
+  await assertInvitationEligibility({
+    executor: tx,
+    organizationId: resolved.organizationId,
+    invitationEmails,
+  })
+  await assertOwnedWorkspaceSelection({
+    executor: tx,
+    ownerUserId: input.ownerUserId,
+    workspaceIds,
+  })
+  // Sponsored seats never follow membership, so they must already cover everyone in the
+  // organization, every invitation that can still become a member, and the people the
+  // selected workspaces and new invitations bring.
+  const { requiredSeats } = await getIssuanceSeatRequirement({
+    executor: tx,
+    organizationId: resolved.organizationId,
+    workspaceIds,
+    invitationEmails,
+  })
+  if (input.seats < requiredSeats) {
+    throw new IssuedSubscriptionError(
+      `The organization needs ${requiredSeats} seats for its members, pending invitations and the selected workspaces and invitations; sponsor at least ${requiredSeats} seats`
+    )
+  }
 
-    await tx.insert(subscription).values({
-      id: subscriptionId,
-      plan,
-      referenceId: resolved.organizationId,
-      status: 'incomplete',
-      seats: input.seats,
-      billingInterval: 'month',
-      metadata: {
-        sponsored: true,
-        [SPONSORED_TEAM_ISSUED_SUBSCRIPTION.metadataKey]: operationId,
-        sponsorshipEndsAt: endsAt.toISOString(),
-      },
-    })
-
-    // The cap is in place before anything can entitle the row: activation here or a Stripe
-    // webhook that flips it first. It is the allowance plus prepaid credit, which cycle close
-    // spends; a previous plan's higher limit must never be usable, since nothing is invoiced.
-    const allowance = getOrgIncludedUsageDollars({
-      plan,
-      seats: input.seats,
-      billingInterval: 'month',
-    })
-    await tx
-      .update(organization)
-      .set({
-        orgUsageLimit: sql`${toDecimal(allowance).toString()}::numeric + ${organization.creditBalance}`,
-        updatedAt: new Date(),
-      })
-      .where(eq(organization.id, resolved.organizationId))
-
-    const payload: SponsoredTeamIssuePayload = {
-      version: 1,
-      subscriptionId,
-      organizationId: resolved.organizationId,
-      ownerUserId: input.ownerUserId,
-      plan,
-      seats: input.seats,
-      endsAt: endsAt.toISOString(),
-      workspaceIds,
-      invitations: invitationSpecs,
-      requestedBy: {
-        userId: input.requestedByUserId,
-        name: input.requestedByName ?? 'Admin Panel',
-        email: input.requestedByEmail,
-      },
-      stripeProgress: {},
-    }
-    await enqueueOutboxEvent(tx, SPONSORED_TEAM_ISSUE_EVENT_TYPE, payload, { id: operationId })
-    return resolved
+  await tx.insert(subscription).values({
+    id: subscriptionId,
+    plan,
+    referenceId: resolved.organizationId,
+    status: 'incomplete',
+    seats: input.seats,
+    billingInterval: 'month',
+    metadata: {
+      sponsored: true,
+      [SPONSORED_TEAM_ISSUED_SUBSCRIPTION.metadataKey]: operationId,
+      sponsorshipEndsAt: endsAt.toISOString(),
+    },
   })
 
+  // The cap is in place before anything can entitle the row: activation here or a Stripe
+  // webhook that flips it first. It is the allowance plus prepaid credit, which cycle close
+  // spends; a previous plan's higher limit must never be usable, since nothing is invoiced.
+  const allowance = getOrgIncludedUsageDollars({
+    plan,
+    seats: input.seats,
+    billingInterval: 'month',
+  })
+  await tx
+    .update(organization)
+    .set({
+      orgUsageLimit: sql`${toDecimal(allowance).toString()}::numeric + ${organization.creditBalance}`,
+      updatedAt: new Date(),
+    })
+    .where(eq(organization.id, resolved.organizationId))
+
+  const payload: SponsoredTeamIssuePayload = {
+    version: 1,
+    subscriptionId,
+    organizationId: resolved.organizationId,
+    ownerUserId: input.ownerUserId,
+    plan,
+    seats: input.seats,
+    endsAt: endsAt.toISOString(),
+    workspaceIds,
+    invitations: invitationSpecs,
+    requestedBy: {
+      userId: input.requestedByUserId,
+      name: input.requestedByName ?? 'Admin Panel',
+      email: input.requestedByEmail,
+    },
+    stripeProgress: {},
+  }
+  await enqueueOutboxEvent(tx, SPONSORED_TEAM_ISSUE_EVENT_TYPE, payload, { id: operationId })
+
+  return {
+    operationId,
+    organizationId: resolved.organizationId,
+    subscriptionId,
+    plan,
+    seats: input.seats,
+    endsAt: endsAt.toISOString(),
+    workspaceCount: workspaceIds.length,
+    invitationCount: invitationSpecs.length,
+  }
+}
+
+/** Audits a sponsored Team issue once the transaction that started it has committed. */
+export function recordSponsoredTeamIssued(
+  input: Pick<
+    IssueSponsoredTeamInput,
+    'requestedByEmail' | 'requestedByUserId' | 'requestedByName'
+  >,
+  result: SponsoredTeamIssueResult
+): void {
   recordAudit({
     actorId: input.requestedByUserId,
     actorName: input.requestedByName ?? 'Admin Panel',
     actorEmail: input.requestedByEmail === 'admin-api' ? null : input.requestedByEmail,
     action: AuditAction.SPONSORED_SUBSCRIPTION_ISSUED,
     resourceType: AuditResourceType.SUBSCRIPTION,
-    resourceId: subscriptionId,
-    description: `Admin issued a sponsored ${plan} subscription to organization ${organizationId}`,
+    resourceId: result.subscriptionId,
+    description: `Admin issued a sponsored ${result.plan} subscription to organization ${result.organizationId}`,
     metadata: {
-      organizationId,
-      operationId,
-      plan,
-      seats: input.seats,
-      endsAt: endsAt.toISOString(),
-      workspaceCount: workspaceIds.length,
-      invitationCount: invitationSpecs.length,
+      organizationId: result.organizationId,
+      operationId: result.operationId,
+      plan: result.plan,
+      seats: result.seats,
+      endsAt: result.endsAt,
+      workspaceCount: result.workspaceCount,
+      invitationCount: result.invitationCount,
     },
   })
+}
 
-  return {
-    operationId,
-    organizationId,
-    subscriptionId,
-    plan,
-    seats: input.seats,
-    endsAt: endsAt.toISOString(),
-  }
+/**
+ * Issues a sponsored Pro for Teams or Max for Teams subscription to an owner's organization,
+ * creating the organization when the owner has none.
+ */
+export async function issueSponsoredTeam(
+  input: IssueSponsoredTeamInput
+): Promise<SponsoredTeamIssueResult> {
+  const membershipSnapshot = await readOwnerMembershipSnapshot(input.ownerUserId)
+  const result = await db.transaction((tx) =>
+    startSponsoredTeamIssue(tx, { ...input, membershipSnapshot })
+  )
+  recordSponsoredTeamIssued(input, result)
+  return result
 }
 
 /** The columns {@link writeStripeFields} sets, which the Stripe webhooks also write. */

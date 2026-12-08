@@ -242,6 +242,7 @@ describe('proxy matcher', () => {
 
   it('runs for the enterprise claim pages, so their CSP and indexing policy apply', () => {
     expect(matches('/enterprise/claim/claim-token')).toBe(true)
+    expect(matches('/offers/claim/offer-id')).toBe(true)
   })
 
   it('still runs for every other API route', () => {

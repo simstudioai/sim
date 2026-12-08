@@ -25,8 +25,8 @@ import {
 } from '@/components/emails/billing'
 import {
   BatchInvitationEmail,
-  EnterpriseOwnerInvitationEmail,
   InvitationEmail,
+  SubscriptionOfferEmail,
   WorkspaceAddedEmail,
   WorkspaceInvitationEmail,
 } from '@/components/emails/invitations'
@@ -116,14 +116,14 @@ export async function renderBatchInvitationEmail(
   )
 }
 
-export async function renderEnterpriseOwnerInvitationEmail(
-  organizationName: string,
-  inviteLink: string,
+export async function renderSubscriptionOfferEmail(params: {
+  planName: string
+  organizationName: string | null
+  sponsoredUntil: string | null
+  inviteLink: string
   expiresInDays: number
-): Promise<string> {
-  return await render(
-    EnterpriseOwnerInvitationEmail({ organizationName, inviteLink, expiresInDays })
-  )
+}): Promise<string> {
+  return await render(SubscriptionOfferEmail(params))
 }
 
 export async function renderHelpConfirmationEmail(

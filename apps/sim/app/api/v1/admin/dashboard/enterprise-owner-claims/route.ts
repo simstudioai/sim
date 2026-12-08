@@ -5,12 +5,11 @@ import {
   adminDashboardListEnterpriseOwnerClaimsContract,
 } from '@/lib/api/contracts/v1/admin/dashboard'
 import { parseRequest } from '@/lib/api/server'
-import { dollarsToCredits } from '@/lib/billing/credits/conversion'
-import {
-  createEnterpriseOwnerClaim,
-  getOpenEnterpriseOwnerClaimsPage,
-} from '@/lib/billing/enterprise-owner-claim'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
+import {
+  createLegacyOwnerClaim,
+  listLegacyOwnerClaims,
+} from '@/lib/billing/issued-subscriptions/offers'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { getAdminAuditActor } from '@/app/api/v1/admin/dashboard/actor'
 import { withAdminAuth } from '@/app/api/v1/admin/middleware'
@@ -36,7 +35,7 @@ export const GET = withRouteHandler(
     if (!parsed.success) return parsed.response
     try {
       const { limit, offset } = parsed.data.query
-      const result = await getOpenEnterpriseOwnerClaimsPage({ limit, offset })
+      const result = await listLegacyOwnerClaims({ limit, offset })
       return listResponse(result.data, {
         total: result.total,
         limit,
@@ -64,17 +63,7 @@ export const POST = withRouteHandler(
     if (!parsed.success) return parsed.response
     try {
       const actor = await getAdminAuditActor(request)
-      const { usageLimitDollars, ...body } = parsed.data.body
-      return singleResponse(
-        await createEnterpriseOwnerClaim({
-          ...body,
-          usageLimitCredits:
-            usageLimitDollars === undefined ? undefined : dollarsToCredits(usageLimitDollars),
-          requestedByEmail: actor.email ?? 'admin-api',
-          requestedByUserId: actor.id,
-          requestedByName: actor.name,
-        })
-      )
+      return singleResponse(await createLegacyOwnerClaim(parsed.data.body, actor))
     } catch (error) {
       if (error instanceof IssuedSubscriptionError) return adminBadRequestResponse(error.message)
       logger.error('Failed to create Enterprise owner claim', { error })
