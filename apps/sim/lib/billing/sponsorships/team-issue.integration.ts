@@ -28,9 +28,18 @@
  * - an admin turns on self-serve for a sponsored Enterprise pilot.
  */
 import { db } from '@sim/db'
-import { member, organization, outboxEvent, subscription, usageLog, user } from '@sim/db/schema'
+import {
+  member,
+  organization,
+  outboxEvent,
+  project,
+  subscription,
+  usageLog,
+  user,
+  workspace,
+} from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, eq, gte, inArray } from 'drizzle-orm'
+import { and, eq, gte, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
@@ -151,7 +160,11 @@ vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
 
 import { APIError } from 'better-auth/api'
 import { NextRequest } from 'next/server'
-import { updateDashboardEnterpriseSelfServe } from '@/lib/admin/dashboard'
+import {
+  grantDashboardOrganizationBalance,
+  updateDashboardEnterpriseSelfServe,
+  updateDashboardOrganizationLimits,
+} from '@/lib/admin/dashboard'
 import {
   processAdminMemberOperation,
   startAdminMemberOperation,
@@ -166,6 +179,7 @@ import { calculateSubscriptionOverage } from '@/lib/billing/core/billing'
 import { isCappedRunPayer } from '@/lib/billing/core/mid-run-usage'
 import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
 import { getOrgUsageLimit } from '@/lib/billing/core/usage'
+import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import { ENTERPRISE_METADATA_SYNC_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
 import { issueEnterpriseProvisioning } from '@/lib/billing/enterprise-provisioning'
@@ -186,6 +200,8 @@ const DAY_MS = 86_400_000
 const testStartedAt = new Date()
 const userIds: string[] = []
 const organizationIds: string[] = []
+const workspaceIds: string[] = []
+const projectIds: string[] = []
 
 async function createUser(): Promise<string> {
   const id = `sponsored-${generateId()}`
@@ -322,6 +338,12 @@ beforeEach(() => {
 
 afterAll(async () => {
   try {
+    if (workspaceIds.length > 0) {
+      await db.delete(workspace).where(inArray(workspace.id, workspaceIds))
+    }
+    if (projectIds.length > 0) {
+      await db.delete(project).where(inArray(project.id, projectIds))
+    }
     if (organizationIds.length > 0) {
       await db.delete(subscription).where(inArray(subscription.referenceId, organizationIds))
       await db.delete(usageLog).where(inArray(usageLog.billingEntityId, organizationIds))
@@ -920,5 +942,94 @@ describe('an Enterprise pilot', () => {
         requestedByUserId: null,
       })
     ).rejects.toThrow('A sponsorship has no payment collection to pause')
+  })
+})
+
+describe('admin billing edits on a sponsorship', () => {
+  const actor = { id: null, name: 'admin-api', email: null }
+
+  it("moves the owner's personal workspaces into the sponsored organization", async () => {
+    const ownerId = await createUser()
+    const projectId = generateId()
+    const workspaceId = generateId()
+    await db.insert(project).values({ id: projectId, name: 'Personal', ownerId })
+    projectIds.push(projectId)
+    await db.insert(workspace).values({
+      id: workspaceId,
+      projectId,
+      name: 'Personal workspace',
+      ownerId,
+      billedAccountUserId: ownerId,
+    })
+    workspaceIds.push(workspaceId)
+
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+
+    const [row] = await db
+      .select({ organizationId: workspace.organizationId })
+      .from(workspace)
+      .where(eq(workspace.id, workspaceId))
+    expect(row?.organizationId).toBe(result.organizationId)
+  })
+
+  it("keeps a credit grant out of a sponsored Team's usage limit until the sponsorship ends", async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    const limitBefore = await readOrganizationUsageLimit(result.organizationId)
+
+    const granted = await grantDashboardOrganizationBalance(
+      result.organizationId,
+      50,
+      'hackathon prize',
+      generateId(),
+      actor
+    )
+
+    expect(granted.prepaidBalanceDollars).toBe(50)
+    expect(await readOrganizationUsageLimit(result.organizationId)).toBe(limitBefore)
+  })
+
+  it("sets a sponsored pilot's limit to what the admin asked, whatever prepaid it holds", async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    await db
+      .update(organization)
+      .set({ creditBalance: '25' })
+      .where(eq(organization.id, organizationId))
+    const subscriptionId = generateId()
+    await db.insert(subscription).values({
+      id: subscriptionId,
+      plan: 'enterprise',
+      referenceId: organizationId,
+      status: 'active',
+      seats: 5,
+      stripeCustomerId: `cus_${generateId()}`,
+      stripeSubscriptionId: `sub_pilot_${generateId()}`,
+      periodStart: new Date(Date.now() - DAY_MS),
+      periodEnd: new Date(Date.now() + 29 * DAY_MS),
+      metadata: {
+        plan: 'enterprise',
+        referenceId: organizationId,
+        seats: '5',
+        invoiceAmountCents: '100000',
+        sponsored: 'true',
+      },
+    })
+
+    // Below the frozen balance, which must not floor the limit.
+    await updateDashboardOrganizationLimits(organizationId, { usageLimitDollars: 20 }, actor)
+    const [intent] = await db
+      .select({ payload: outboxEvent.payload })
+      .from(outboxEvent)
+      .where(
+        and(
+          eq(outboxEvent.eventType, ENTERPRISE_METADATA_SYNC_EVENT_TYPE),
+          sql`${outboxEvent.payload}->>'subscriptionId' = ${subscriptionId}`
+        )
+      )
+    const metadata = (intent?.payload as { metadata?: Record<string, unknown> }).metadata
+    expect(Number(metadata?.usageLimitCredits)).toBe(dollarsToCredits(20))
   })
 })

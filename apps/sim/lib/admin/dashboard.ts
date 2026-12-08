@@ -1345,7 +1345,10 @@ export async function updateDashboardOrganizationLimits(
       if (!hasPaidSubscriptionStatus(subscriptionRow.status)) {
         throw new Error('Enterprise limits can be changed only for an active subscription')
       }
-      const prepaidBalanceDollars = Number(org.creditBalance ?? 0)
+      // A sponsored pilot's prepaid balance is frozen, so it neither raises nor floors the limit.
+      const prepaidBalanceDollars = isSponsoredSubscription(subscriptionRow)
+        ? 0
+        : Number(org.creditBalance ?? 0)
       if (
         values.usageLimitDollars !== undefined &&
         values.usageLimitDollars < prepaidBalanceDollars
@@ -1381,7 +1384,7 @@ export async function updateDashboardOrganizationLimits(
       .where(eq(member.organizationId, organizationId))
     const teamEconomics = getTeamOrganizationEconomics(subscriptionRow, memberCountRow?.value ?? 0)
     const planAllowance = teamEconomics?.planAllowanceDollars ?? 0
-    const prepaid = Number(org.creditBalance)
+    const prepaid = isSponsoredSubscription(subscriptionRow) ? 0 : Number(org.creditBalance)
     const configuredUsageLimit =
       values.usageLimitDollars ??
       (metadataNumber(metadata, 'usageLimitCredits') === null
@@ -1481,6 +1484,9 @@ export async function grantDashboardOrganizationBalance(
             ? null
             : creditsToDollars(configuredUsageLimitCredits)
         const grantDollarDelta = toDecimal(amountDollars).toString()
+        // A sponsorship freezes prepaid credit: the grant waits in the balance and becomes
+        // spendable when the sponsorship ends, so it does not raise the limit now.
+        const sponsored = isSponsoredSubscription(subscriptionRow)
         const usageLimitFallback = getOrganizationUsageLimitFallbackDollars({
           creditBalanceDollarsBeforeGrant: org.creditBalance,
           planAllowanceDollars,
@@ -1490,7 +1496,9 @@ export async function grantDashboardOrganizationBalance(
           .update(organization)
           .set({
             creditBalance: sql`${organization.creditBalance} + ${grantDollarDelta}::numeric`,
-            orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${usageLimitFallback}::numeric) + ${grantDollarDelta}::numeric`,
+            orgUsageLimit: sponsored
+              ? organization.orgUsageLimit
+              : sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${usageLimitFallback}::numeric) + ${grantDollarDelta}::numeric`,
             updatedAt: new Date(),
           })
           .where(eq(organization.id, organizationId))

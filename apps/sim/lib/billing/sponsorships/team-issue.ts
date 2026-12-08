@@ -33,6 +33,7 @@ import { activateSubscription } from '@/lib/billing/subscriptions/activation'
 import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
 import { enqueueOutboxEvent, type OutboxHandler } from '@/lib/core/outbox/service'
+import { attachOwnedWorkspacesToOrganization } from '@/lib/workspaces/organization-workspaces'
 
 const logger = createLogger('SponsoredTeamIssue')
 
@@ -359,6 +360,16 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
     idempotencyKey: `${kind.idempotencyPrefix}:${operationId}:activation`,
     stripeSubscription: live,
     subscription: activatedRow,
+  })
+
+  // Self-serve Team checkout moves the owner's workspaces into the organization; without this
+  // they stay personally billed while the member reconciliation below stops the owner's Pro.
+  // Idempotent: it only picks up workspaces not yet in an organization.
+  await attachOwnedWorkspacesToOrganization({
+    ownerUserId: payload.ownerUserId,
+    organizationId: payload.organizationId,
+    externalMemberPolicy: 'keep-external',
+    includeArchived: true,
   })
 
   // Members of an existing organization joined before it was paid, so the join-time billing
