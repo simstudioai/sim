@@ -32,6 +32,7 @@ import {
   member,
   organization,
   outboxEvent,
+  permissions,
   project,
   subscription,
   usageLog,
@@ -1131,6 +1132,68 @@ describe('admin billing edits on a sponsorship', () => {
     await runIssueOperation(result.operationId)
 
     expect((await readSubscription(result.subscriptionId)).status).toBe('canceled')
+    const [row] = await db
+      .select({ organizationId: workspace.organizationId })
+      .from(workspace)
+      .where(eq(workspace.id, workspaceId))
+    expect(row?.organizationId).toBeNull()
+  })
+
+  async function personalWorkspace(ownerId: string, collaboratorIds: string[] = []) {
+    const projectId = generateId()
+    const workspaceId = generateId()
+    await db.insert(project).values({ id: projectId, name: 'Personal', ownerId })
+    projectIds.push(projectId)
+    await db.insert(workspace).values({
+      id: workspaceId,
+      projectId,
+      name: 'Personal workspace',
+      ownerId,
+      billedAccountUserId: ownerId,
+    })
+    workspaceIds.push(workspaceId)
+    for (const userId of [ownerId, ...collaboratorIds]) {
+      await db.insert(permissions).values({
+        id: generateId(),
+        userId,
+        entityType: 'workspace',
+        entityId: workspaceId,
+        permissionType: userId === ownerId ? 'admin' : 'write',
+      })
+    }
+    return workspaceId
+  }
+
+  it("keeps the owner's workspace collaborators out of its fixed seats", async () => {
+    const ownerId = await createUser()
+    const collaboratorId = await createUser()
+    await personalWorkspace(ownerId, [collaboratorId])
+    const result = await issue(ownerId, 1)
+
+    await runIssueOperation(result.operationId)
+
+    expect(await isMemberOf(collaboratorId, result.organizationId)).toBe(false)
+  })
+
+  it("leaves the issuing owner's workspaces personal once they no longer own the organization", async () => {
+    const ownerId = await createUser()
+    const newOwnerId = await createUser()
+    const workspaceId = await personalWorkspace(ownerId)
+    const result = await issue(ownerId, 2)
+    await db
+      .update(member)
+      .set({ role: 'admin' })
+      .where(and(eq(member.userId, ownerId), eq(member.organizationId, result.organizationId)))
+    await db.insert(member).values({
+      id: generateId(),
+      userId: newOwnerId,
+      organizationId: result.organizationId,
+      role: 'owner',
+      createdAt: new Date(),
+    })
+
+    await runIssueOperation(result.operationId)
+
     const [row] = await db
       .select({ organizationId: workspace.organizationId })
       .from(workspace)

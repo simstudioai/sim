@@ -394,12 +394,15 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
 
   // Self-serve Team checkout moves the owner's workspaces into the organization; without this
   // they stay personally billed while the member reconciliation below stops the owner's Pro.
-  // Idempotent: it only picks up workspaces not yet in an organization.
+  // Collaborators stay external: a sponsorship's seats are fixed, so nobody joins as a side
+  // effect. Skipped if ownership moved since the issue. Idempotent: it only picks up workspaces
+  // not yet in an organization.
   await attachOwnedWorkspacesToOrganization({
     ownerUserId: payload.ownerUserId,
     organizationId: payload.organizationId,
-    externalMemberPolicy: 'keep-external',
+    externalMemberPolicy: 'external-all',
     includeArchived: true,
+    requireCurrentOwner: true,
   })
 
   // Members of an existing organization joined before it was paid, so the join-time billing
