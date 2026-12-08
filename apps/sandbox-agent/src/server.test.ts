@@ -14,6 +14,7 @@ import {
 } from '@sim/sandbox-agent-protocol'
 import { isAlive, readEvents, startTestAgent } from '@sim/sandbox-agent-protocol/testing'
 import { generateId } from '@sim/utils/id'
+import { randomInt } from '@sim/utils/random'
 import { describe, expect, it, vi } from 'vitest'
 
 const AGENT_ENTRY = path.resolve(__dirname, 'main.ts')
@@ -230,7 +231,7 @@ describe('lifetime', () => {
 describe('network gate', () => {
   it('serves nothing but the gate until opened, then stops answering probes', async () => {
     const nonce = 'ab'.repeat(16)
-    const gatePort = 20_000 + Math.floor(Math.random() * 10_000)
+    const gatePort = randomInt(20_000, 30_000)
     const agent = await startTestAgent(AGENT_ENTRY, {
       env: { [SANDBOX_NETWORK_GATE_PORT_ENV]: String(gatePort) },
     })
