@@ -81,6 +81,8 @@ describe('GitLab group Search permission boundary', () => {
   let providerState = 'healthy'
   let largeProjectCount = 50_000
   let nativeGroup = false
+  /** The search backend that serves group code search, if the instance has one. */
+  let groupCode: 'advanced' | 'exact' | undefined
   const checks: string[] = []
   const token = 'disposable-group-test-token'
   const rotatedToken = 'disposable-rotated-group-test-token'
@@ -173,12 +175,28 @@ describe('GitLab group Search permission boundary', () => {
     if (path === '/api/v4/groups/7/search') {
       if (providerState === 'search-token-expired') return reply(401, {})
       if (providerState === 'search-rate-limited') return reply(429, {}, { 'retry-after': '60' })
-      if (!nativeGroup || url.searchParams.get('scope') !== 'issues') return reply(400, {})
-      if (
-        url.searchParams.get('exclude_forks') !== 'false' ||
-        url.searchParams.get('include_archived') !== 'true'
-      )
-        return reply(200, [])
+      const scope = url.searchParams.get('scope')
+      const excludeForks = url.searchParams.get('exclude_forks')
+      /** GitLab accepts `exclude_forks`, even `false`, only where exact code search serves the scope. */
+      if (excludeForks !== null && !(groupCode === 'exact' && scope === 'blobs'))
+        return reply(400, { error: 'exclude_forks supported only with exact code search' })
+      if (groupCode && scope === 'blobs')
+        return reply(
+          200,
+          groupCode === 'exact' && excludeForks !== 'false'
+            ? []
+            : [
+                {
+                  project_id: 11,
+                  filename: 'atlas.md',
+                  path: 'atlas.md',
+                  ref: 'main',
+                  data: 'Atlas',
+                },
+              ]
+        )
+      if (!nativeGroup || scope !== 'issues') return reply(400, {})
+      if (url.searchParams.get('include_archived') !== 'true') return reply(200, [])
       const rows = [12, 11, 13, 99, 11].map((id, index) => ({
         project_id: id,
         iid: index === 4 ? 2 : 1,
@@ -991,6 +1009,26 @@ describe('GitLab group Search permission boundary', () => {
         syncIntervalMinutes: 60,
       },
     })
+    /** With every group search refused, the first page still searches the reader's projects. */
+    const refused = await search(ids.aliceId, undefined, undefined, 20, connector.id, 'all')
+    expect(refused.results.map((row) => decodeLiveReference(row.documentId).kind)).toContain(
+      'issues'
+    )
+    for (const backend of ['advanced', 'exact'] as const) {
+      groupCode = backend
+      try {
+        const requests = transport.paths.length
+        const code = await search(ids.aliceId, undefined, undefined, 20, connector.id, 'all')
+        expect(code.results.map((row) => decodeLiveReference(row.documentId).kind)).toEqual([
+          'code',
+        ])
+        expect(
+          transport.paths.slice(requests).filter((path) => /projects\/\d+\/search$/.test(path))
+        ).toEqual([])
+      } finally {
+        groupCode = undefined
+      }
+    }
     nativeGroup = true
     const requests = transport.paths.length
     try {
@@ -1008,7 +1046,10 @@ describe('GitLab group Search permission boundary', () => {
       expect(
         transport.paths.slice(requests).filter((path) => path === '/api/v4/groups/7/search').length
       ).toBeGreaterThan(0)
-      checks.push('Unsupported group scopes do not starve supported scopes')
+      checks.push(
+        'Unsupported group scopes do not starve supported scopes or spend the first page',
+        'Group code search works with advanced search and keeps forks with exact code search'
+      )
     } finally {
       nativeGroup = false
     }
