@@ -25,6 +25,7 @@ function settings(overrides: Partial<KubernetesSandboxSettings> = {}): Kubernete
     namespace: 'sim-sandboxes',
     runtimeClassName: 'gvisor',
     allowUnisolated: false,
+    networkGate: 'enforce',
     trustedRuntimeHandlers: [],
     images: { agent: 'registry/agent:1', function: 'registry/function:1', pi: 'registry/pi:1' },
     resources: { cpu: '1', memory: '2Gi', ephemeralStorage: '4Gi' },

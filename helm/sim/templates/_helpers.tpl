@@ -1130,6 +1130,24 @@ Kubernetes sandbox provider: the port the in-sandbox agent listens on
 {{- end }}
 
 {{/*
+Kubernetes sandbox provider: the port the network gate probes between the app and
+sandbox pods (SANDBOX_NETWORK_GATE_PORT in @sim/sandbox-agent-protocol). Only the
+app's own policy names it: the sandbox policy must keep refusing it both ways.
+*/}}
+{{- define "sim.sandbox.networkGatePort" -}}
+49984
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the network gate mode. YAML reads an unquoted `off` as
+false, so both spell it; null, as `--reuse-values` from an older chart leaves it, is the default.
+*/}}
+{{- define "sim.sandbox.networkGate" -}}
+{{- $mode := .Values.sandbox.kubernetes.networkGate -}}
+{{- if kindIs "invalid" $mode }}enforce{{ else if eq (toString $mode) "false" }}off{{ else }}{{ $mode }}{{ end -}}
+{{- end }}
+
+{{/*
 Kubernetes sandbox provider: the RuntimeClass sandbox pods run under. An explicit
 runtimeClass.name wins over the preset's name; empty when neither is set (only
 valid with allowUnisolated).
@@ -1469,6 +1487,8 @@ Kubernetes sandbox provider: env entries for the app container.
 - name: SANDBOX_K8S_ALLOW_UNISOLATED
   value: "true"
 {{- end }}
+- name: SANDBOX_K8S_NETWORK_GATE
+  value: {{ include "sim.sandbox.networkGate" . | quote }}
 {{- with include "sim.sandbox.defaultImageRegistry" . }}
 - name: SANDBOX_K8S_IMAGE_REGISTRY
   value: {{ . | quote }}

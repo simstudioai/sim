@@ -18,8 +18,9 @@
  * with gVisor, and by `apps/sim/scripts/test-sandbox-kubernetes-e2e.ts` against any cluster.
  *
  * Provider configuration (read by the provider, never by this file): `SANDBOX_PROVIDER=kubernetes`,
- * `SANDBOX_K8S_NAMESPACE`, `SANDBOX_K8S_RUNTIME_CLASS`, `SANDBOX_K8S_*_IMAGE`, and `KUBECONFIG`
- * holding the credentials the app would run with.
+ * `SANDBOX_K8S_NAMESPACE`, `SANDBOX_K8S_RUNTIME_CLASS`, `SANDBOX_K8S_*_IMAGE`, `KUBECONFIG`
+ * holding the credentials the app would run with, and `SANDBOX_K8S_NETWORK_GATE`, which the provider
+ * requires outside the cluster (`off` on a node, whose traffic bypasses NetworkPolicy).
  *
  * Suite configuration:
  * - `SANDBOX_K8S_E2E_REPORT_PATH`: where the JSON report is written.

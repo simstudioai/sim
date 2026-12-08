@@ -520,6 +520,8 @@ function configure(
 ) {
   setEnv({
     SANDBOX_K8S_NAMESPACE: namespace,
+    // The stand-in agent has no gate; network-gate.integration.ts covers it with the real one.
+    SANDBOX_K8S_NETWORK_GATE: 'off',
     SANDBOX_K8S_RUNTIME_CLASS: isolation.runtimeClass ?? 'gvisor',
     SANDBOX_K8S_ALLOW_UNISOLATED: isolation.allowUnisolated ? 'true' : undefined,
     SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS: isolation.trustedHandlers,
