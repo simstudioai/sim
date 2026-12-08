@@ -10,8 +10,9 @@ import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { SIM_SITE_URL } from '@sim/utils/site'
+import { sendResponse as sendResponseEsm } from 'next/dist/esm/server/send-response'
 import { NodeNextRequest, NodeNextResponse } from 'next/dist/server/base-http/node'
-import { sendResponse } from 'next/dist/server/send-response'
+import { sendResponse as sendResponseCjs } from 'next/dist/server/send-response'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { GET } from '@/app/route'
@@ -94,10 +95,22 @@ const visit = (method = 'GET', accept?: string, acceptEncoding?: string) =>
   )
 
 /**
+ * Next's patched `sendResponse` in both of its builds: the bundled server may load either, so
+ * each over-HTTP case runs through each.
+ */
+const NEXT_SEND_PATHS = [
+  ['CommonJS', sendResponseCjs],
+  ['ESM', sendResponseEsm],
+] as const
+
+type SendResponse = (typeof NEXT_SEND_PATHS)[number][1]
+
+/**
  * Sends a route's response through Next's own `sendResponse`, as `next start` does, and reads
  * the raw bytes and headers a client receives.
  */
 async function overHttp(
+  sendResponse: SendResponse,
   response: Response
 ): Promise<{ headers: IncomingHttpHeaders; bytes: Buffer }> {
   const server = createServer((request, outgoing) => {
@@ -167,20 +180,31 @@ describe('GET /', () => {
     expect(website.requests[0].headers.authorization).toBeUndefined()
   })
 
-  it.each([
-    ['gzip, deflate, br, zstd', 'br'],
-    ['gzip', 'gzip'],
-    ['br;q=0, gzip', 'gzip'],
-    ['br;q=0.5, gzip', 'gzip'],
-    ['gzip;q=0, br;q=0', undefined],
-    ['*;q=0', undefined],
-    [undefined, undefined],
-  ])(
-    'sends the page in the coding the visitor accepts, through Next: %s',
-    async (acceptEncoding, coding) => {
+  it.each(
+    NEXT_SEND_PATHS.flatMap(([build, sendResponse]) =>
+      (
+        [
+          ['gzip, deflate, br, zstd', 'br'],
+          ['gzip', 'gzip'],
+          ['gzip, identity', 'gzip'],
+          ['br;q=0, gzip', 'gzip'],
+          ['br;q=0.5, gzip', 'gzip'],
+          ['gzip;q=0.5, identity', undefined],
+          ['gzip;q=0, br;q=0', undefined],
+          ['*;q=0', undefined],
+          [undefined, undefined],
+        ] as const
+      ).map(([acceptEncoding, coding]) => [build, acceptEncoding, coding, sendResponse] as const)
+    )
+  )(
+    'sends the page in the coding the visitor accepts, through Next (%s): %s',
+    async (_build, acceptEncoding, coding, sendResponse) => {
       await hostedWebsite((response) => page(response))
 
-      const { headers, bytes } = await overHttp(await visit('GET', undefined, acceptEncoding))
+      const { headers, bytes } = await overHttp(
+        sendResponse,
+        await visit('GET', undefined, acceptEncoding)
+      )
 
       expect(headers['content-encoding']).toBe(coding)
       expect(headers['x-sim-encoded-body']).toBeUndefined()
@@ -190,15 +214,21 @@ describe('GET /', () => {
     }
   )
 
-  it('sends the Markdown copy compressed, through Next', async () => {
-    await hostedWebsite((response, request) => website(request, response))
+  it.each(NEXT_SEND_PATHS)(
+    'sends the Markdown copy compressed, through Next (%s)',
+    async (_build, sendResponse) => {
+      await hostedWebsite((response, request) => website(request, response))
 
-    const { headers, bytes } = await overHttp(await visit('GET', 'text/markdown', 'gzip'))
+      const { headers, bytes } = await overHttp(
+        sendResponse,
+        await visit('GET', 'text/markdown', 'gzip')
+      )
 
-    expect(headers['content-encoding']).toBe('gzip')
-    expect(headers['content-type']).toBe('text/markdown; charset=utf-8')
-    expect(gunzipSync(bytes).toString('utf8')).toBe(MARKDOWN)
-  })
+      expect(headers['content-encoding']).toBe('gzip')
+      expect(headers['content-type']).toBe('text/markdown; charset=utf-8')
+      expect(gunzipSync(bytes).toString('utf8')).toBe(MARKDOWN)
+    }
+  )
 
   it('answers HEAD from the website page without a HEAD upstream', async () => {
     const website = await hostedWebsite((response) => page(response))
