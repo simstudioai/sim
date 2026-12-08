@@ -107,6 +107,11 @@ describe('Admin service credential security boundary', () => {
     expect(denied.status).toBe(403)
     const current = await CURRENT(new NextRequest(`${url}/current`, { headers: bearer }))
     expect(current.status).toBe(200)
+    // RFC 7235: the scheme is case-insensitive and may be followed by more than one space.
+    const looseScheme = await CURRENT(
+      new NextRequest(`${url}/current`, { headers: { authorization: `bearer  ${issued.secret}` } })
+    )
+    expect(looseScheme.status).toBe(200)
     const listed = await GET(
       new NextRequest(url, {
         headers: {

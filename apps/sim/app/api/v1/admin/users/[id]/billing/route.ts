@@ -166,9 +166,6 @@ export const PATCH = withRouteHandler(
         return adminNotFoundResponse('User')
       }
 
-      // A write may create the stats row, but only through the identity-aware path, which
-      // withholds the free allowance from a returning deleted identity.
-      await ensureUserStatsExists(userId)
       const [existingStats] = await db
         .select()
         .from(userStats)
@@ -235,6 +232,9 @@ export const PATCH = withRouteHandler(
         return adminBadRequestResponse('No valid fields to update')
       }
 
+      // Only a valid update may create the stats row, and only through the identity-aware path,
+      // which withholds the free allowance from a returning deleted identity.
+      await ensureUserStatsExists(userId)
       await db.update(userStats).set(updateData).where(eq(userStats.userId, userId))
 
       logger.info(`Admin API: Updated billing for user ${userId}`, {

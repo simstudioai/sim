@@ -7,6 +7,7 @@ import {
   InvalidAdminCredentialError,
 } from '@/lib/admin/credentials/authentication'
 import { InternalUnauthenticatedError } from '@/lib/api/server/routes/internal-json-route'
+import { parseBearerToken } from '@/lib/auth/oauth-access-token'
 import { env } from '@/lib/core/config/env'
 
 const logger = createLogger('AdminAuth')
@@ -38,10 +39,10 @@ async function authenticateAdminHeaders(request: NextRequest): Promise<AdminPrin
       throw new InternalUnauthenticatedError('Invalid Admin credential')
     return { kind: 'admin', credential: { kind: 'environment' }, access: 'write' }
   }
-  if (!authorization?.startsWith('Bearer '))
-    throw new InternalUnauthenticatedError('Admin credential required')
+  const token = parseBearerToken(request.headers)
+  if (!token) throw new InternalUnauthenticatedError('Admin credential required')
   try {
-    return await authenticateAdminCredential(authorization.slice(7))
+    return await authenticateAdminCredential(token)
   } catch (error) {
     if (error instanceof InvalidAdminCredentialError)
       throw new InternalUnauthenticatedError(error.message)

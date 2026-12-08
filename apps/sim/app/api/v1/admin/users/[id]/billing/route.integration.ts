@@ -72,6 +72,23 @@ describe('PATCH /api/v1/admin/users/[id]/billing', () => {
     return id
   }
 
+  it('refuses an update with no updatable fields without creating a stats row', async () => {
+    const userId = await insertUser(`${generateId()}@billing-patch.test`)
+
+    const response = await PATCH(
+      new NextRequest(`http://localhost/api/v1/admin/users/${userId}/billing`, {
+        method: 'PATCH',
+        headers: { 'x-admin-key': ROOT_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ currentPeriodCost: 10, reason: 'Ignored field only' }),
+      }),
+      { params: Promise.resolve({ id: userId }) }
+    )
+
+    expect(response.status).toBe(400)
+    const rows = await db.select().from(userStats).where(eq(userStats.userId, userId))
+    expect(rows).toHaveLength(0)
+  })
+
   it('creates a missing stats row without the free allowance for a returning deleted identity', async () => {
     const email = `${generateId()}@billing-patch.test`
     const deletedId = await insertUser(email)
