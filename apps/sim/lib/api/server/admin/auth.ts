@@ -30,17 +30,18 @@ export const adminApiAuth = {
 }
 
 async function authenticateAdminHeaders(request: NextRequest): Promise<AdminPrincipal> {
+  // Unsetting the deployment key turns off the whole Admin API, issued service credentials included.
+  if (!env.ADMIN_API_KEY) throw new InternalUnauthenticatedError('Admin API is not configured')
+  // Decides alone when present: an Authorization header beside it may belong to a fronting proxy.
   const rootKey = request.headers.get('x-admin-key')
-  const authorization = request.headers.get('authorization')
-  if (request.headers.has('x-api-key') || (rootKey !== null && authorization !== null))
-    throw new InternalUnauthenticatedError('Provide one Admin credential')
-  if (rootKey !== null) {
-    if (!env.ADMIN_API_KEY || !safeCompare(rootKey, env.ADMIN_API_KEY))
-      throw new InternalUnauthenticatedError('Invalid Admin credential')
+  if (rootKey) {
+    if (!safeCompare(rootKey, env.ADMIN_API_KEY))
+      throw new InternalUnauthenticatedError('Invalid admin API key')
     return { kind: 'admin', credential: { kind: 'environment' }, access: 'write' }
   }
   const token = parseBearerToken(request.headers)
-  if (!token) throw new InternalUnauthenticatedError('Admin credential required')
+  if (!token)
+    throw new InternalUnauthenticatedError('Admin API key required. Provide x-admin-key header.')
   try {
     return await authenticateAdminCredential(token)
   } catch (error) {

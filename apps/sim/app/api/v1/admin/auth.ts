@@ -10,7 +10,7 @@ type AdminAuthResult =
 
 /** Both Admin adapters share deployment-key and service-key authentication. */
 export async function authenticateAdminRequest(request: NextRequest): Promise<AdminAuthResult> {
-  if (!env.ADMIN_API_KEY && !request.headers.has('authorization')) {
+  if (!env.ADMIN_API_KEY) {
     return { authenticated: false, error: 'Admin API is not configured', notConfigured: true }
   }
   try {

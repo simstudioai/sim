@@ -9,12 +9,19 @@ import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { adminApiAuth } from '@/lib/api/server/admin/auth'
 import { requireAllowedWorkspacePrincipal } from '@/lib/core/application/workspace-authorization'
+import { env } from '@/lib/core/config/env'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 import { authenticateAdminRequest } from '@/app/api/v1/admin/auth'
 import { DELETE } from '@/app/api/v1/admin/dashboard/service-credentials/[credentialId]/route'
 import { GET, POST } from '@/app/api/v1/admin/dashboard/service-credentials/route'
+import { GET as READ_MOVE } from '@/app/api/v1/admin/dashboard/workspaces/[id]/move-operations/[operationId]/route'
+import { GET as EXPORT_FOLDER } from '@/app/api/v1/admin/folders/[id]/export/route'
 import { withAdminAuth, withAdminAuthParams } from '@/app/api/v1/admin/middleware'
+import { GET as LIST_OUTBOX } from '@/app/api/v1/admin/outbox/route'
+import { GET as LIST_CAMPAIGNS } from '@/app/api/v1/admin/referral-campaigns/route'
 import { GET as CURRENT } from '@/app/api/v1/admin/service-credentials/current/route'
+import { GET as EXPORT_WORKFLOW } from '@/app/api/v1/admin/workflows/[id]/export/route'
+import { GET as EXPORT_WORKSPACE } from '@/app/api/v1/admin/workspaces/[id]/export/route'
 
 const databaseUrl = readTestDatabaseUrl()
 const schemaName = `admin_credentials_${generateId().replaceAll('-', '')}`
@@ -122,6 +129,7 @@ describe('Admin service credential security boundary', () => {
     )
     expect(listed.status).toBe(200)
     const body = await listed.text()
+    expect(body).toContain(issued.credential.id)
     expect(body).not.toContain(issued.secret)
     expect(body).not.toContain('tokenHash')
     const principal = await authenticateAdminCredential(issued.secret)
@@ -145,10 +153,7 @@ describe('Admin service credential security boundary', () => {
     expect((await authenticateAdminRequest(root)).authenticated).toBe(true)
     expect((await adminApiAuth.authenticate(root)).credential).toEqual({ kind: 'environment' })
     const rejectedHeaders: HeadersInit[] = [
-      {
-        'x-admin-key': 'local-integration-root-key-not-a-real-secret',
-        authorization: `Bearer ${issued.secret}`,
-      },
+      { 'x-admin-key': 'wrong-key', authorization: `Bearer ${issued.secret}` },
       { 'x-api-key': issued.secret },
       { authorization: 'Bearer sim_personal_key' },
     ]
@@ -159,7 +164,52 @@ describe('Admin service credential security boundary', () => {
     }
   })
 
-  it('issues a digest-only credential and never returns its secret from listing', async () => {
+  it('keeps accepting the deployment key beside a proxy Authorization header', async () => {
+    const request = new NextRequest('https://credentials-test.sim.invalid/api/v1/admin/users', {
+      headers: {
+        'x-admin-key': 'local-integration-root-key-not-a-real-secret',
+        authorization: 'Basic fixture',
+      },
+    })
+    expect((await authenticateAdminRequest(request)).authenticated).toBe(true)
+  })
+
+  it('refuses issued credentials once the deployment key is unset', async () => {
+    const issued = await issue()
+    const headers = { authorization: `Bearer ${issued.secret}` }
+    const url = 'https://credentials-test.sim.invalid/api/v1/admin/service-credentials/current'
+    const rootKey = env.ADMIN_API_KEY
+    Object.assign(env, { ADMIN_API_KEY: undefined })
+    try {
+      expect(await authenticateAdminRequest(new NextRequest(url, { headers }))).toMatchObject({
+        authenticated: false,
+        notConfigured: true,
+      })
+      expect((await CURRENT(new NextRequest(url, { headers }))).status).toBe(401)
+    } finally {
+      Object.assign(env, { ADMIN_API_KEY: rootKey })
+    }
+  })
+
+  it('refuses a read-only credential on GETs that return secrets or write', async () => {
+    const { secret } = await issue()
+    const read = (path: string) =>
+      new NextRequest(`https://credentials-test.sim.invalid/api/v1/admin/${path}`, {
+        headers: { authorization: `Bearer ${secret}` },
+      })
+    const context = { params: Promise.resolve({ id: generateId(), operationId: generateId() }) }
+    const responses = await Promise.all([
+      LIST_OUTBOX(read('outbox'), context),
+      EXPORT_WORKFLOW(read('workflows/id/export'), context),
+      EXPORT_FOLDER(read('folders/id/export'), context),
+      EXPORT_WORKSPACE(read('workspaces/id/export'), context),
+      LIST_CAMPAIGNS(read('referral-campaigns'), context),
+      READ_MOVE(read('dashboard/workspaces/id/move-operations/id'), context),
+    ])
+    expect(responses.map((response) => response.status)).toEqual([403, 403, 403, 403, 403, 403])
+  })
+
+  it('issues a digest-only, actorless credential limited to its granted access', async () => {
     const issued = await issue()
     const principal = await authenticateAdminCredential(issued.secret)
     expect(principal.credential).toEqual({ kind: 'service', credentialId: issued.credential.id })
@@ -169,19 +219,10 @@ describe('Admin service credential security boundary', () => {
     await expect(requireAdminAccess(principal, 'write')).rejects.toMatchObject({
       code: 'forbidden',
     })
-    const listed = await listAdminCredentials.execute({ principal: root, input: { limit: 100 } })
-    expect(JSON.stringify(listed)).not.toContain(issued.secret)
-    expect(JSON.stringify(listed)).not.toContain('tokenHash')
     const [stored] =
       await connection`SELECT token_hash FROM admin_service_credential WHERE id = ${issued.credential.id}`
     expect(stored.token_hash).toMatch(/^[a-f0-9]{64}$/)
     expect(stored.token_hash).not.toEqual(issued.secret)
-    await expect(
-      issueAdminCredential.execute({
-        principal,
-        input: { name: 'escalation', access: 'write', expiresInDays: 1 },
-      })
-    ).rejects.toMatchObject({ code: 'forbidden' })
   })
 
   it('revokes once, refuses subsequent authentication and rechecks an already authenticated principal', async () => {
@@ -208,9 +249,8 @@ describe('Admin service credential security boundary', () => {
 
   it('refuses expired, wrong audience, malformed and altered secrets', async () => {
     const issued = await issue()
-    await expect(authenticateAdminCredential(`${issued.secret}x`)).rejects.toThrow(
-      'Invalid Admin credential'
-    )
+    const altered = `${issued.secret.slice(0, -1)}${issued.secret.endsWith('A') ? 'B' : 'A'}`
+    await expect(authenticateAdminCredential(altered)).rejects.toThrow('Invalid Admin credential')
     await expect(authenticateAdminCredential('sim_workspace_key')).rejects.toThrow(
       'Invalid Admin credential'
     )
@@ -229,7 +269,6 @@ describe('Admin service credential security boundary', () => {
       principal: root,
       input: { name: 'Full agent', access: 'write', expiresInDays: 1 },
     })
-    const principal = await authenticateAdminCredential(full.secret)
     const child = await issueAdminCredential.execute({
       principal: root,
       input: { name: 'Child', access: 'read', expiresInDays: 1 },
@@ -250,15 +289,6 @@ describe('Admin service credential security boundary', () => {
         expect((await params(request, { params: Promise.resolve({}) })).status).toBe(expected)
       }
     }
-    await expect(
-      issueAdminCredential.execute({
-        principal,
-        input: { name: 'Denied', access: 'write', expiresInDays: 1 },
-      })
-    ).rejects.toMatchObject({ code: 'forbidden' })
-    await expect(
-      revokeAdminCredential.execute({ principal, input: { credentialId: child.credential.id } })
-    ).rejects.toMatchObject({ code: 'forbidden' })
     const denied = await POST(
       new NextRequest(
         'https://credentials-test.sim.invalid/api/v1/admin/dashboard/service-credentials',

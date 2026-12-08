@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
-import type { AdminCredentialAccess, AdminPrincipal, Principal } from '@sim/auth/principal'
+import type { AdminPrincipal, Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { adminServiceCredential } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
@@ -40,28 +40,26 @@ function presentCredential(record: CredentialRecord) {
 }
 
 type AdminOperation = (typeof adminCredentialOperations)[keyof typeof adminCredentialOperations]
-function adminUseCase<const O extends AdminOperation, I, R>(
+/** Credential management is human-only: a service credential is refused whatever its access. */
+function humanAdminUseCase<const O extends AdminOperation, I, R>(
   operation: O,
-  access: AdminCredentialAccess,
-  execute: (input: I, principal: AdminPrincipal) => Promise<R>
+  execute: (input: I, humanEmail: string) => Promise<R>
 ): OperationUseCase<O, I, R> {
   return {
     operation,
     async execute({ principal, input }) {
-      await requireAdminAccess(principal, access)
       if (principal.kind !== 'admin')
         throw new OrchestrationError('forbidden', 'Admin credential required')
       if (principal.credential.kind !== 'environment' || !principal.credential.humanEmail)
         throw new OrchestrationError('forbidden', 'Human Admin dashboard access required')
-      return execute(input, principal)
+      return execute(input, principal.credential.humanEmail)
     },
   }
 }
 
-export const issueAdminCredential = adminUseCase(
+export const issueAdminCredential = humanAdminUseCase(
   adminCredentialOperations.issue,
-  'write',
-  async (raw: z.input<typeof issueAdminCredentialInput>, principal) => {
+  async (raw: z.input<typeof issueAdminCredentialInput>, humanEmail) => {
     const input = issueAdminCredentialInput.parse(raw)
     const createdAt = new Date()
     const secret = `sim_admin_${generateSecureToken(32)}`
@@ -84,16 +82,13 @@ export const issueAdminCredential = adminUseCase(
         {
           actorId: null,
           actorName: 'Admin dashboard',
-          actorEmail:
-            principal.credential.kind === 'environment'
-              ? principal.credential.humanEmail
-              : undefined,
+          actorEmail: humanEmail,
           action: AuditAction.API_KEY_CREATED,
           resourceType: AuditResourceType.API_KEY,
           resourceId: record.id,
           resourceName: record.name,
           metadata: {
-            adminCredential: principal.credential,
+            adminCredential: { kind: 'environment', humanEmail },
             credentialType: 'admin',
             access: record.access,
           },
@@ -106,9 +101,8 @@ export const issueAdminCredential = adminUseCase(
   }
 )
 
-export const listAdminCredentials = adminUseCase(
+export const listAdminCredentials = humanAdminUseCase(
   adminCredentialOperations.list,
-  'read',
   async (raw: z.input<typeof listAdminCredentialsInput>) => {
     const input = listAdminCredentialsInput.parse(raw)
     const records = await db
@@ -131,10 +125,9 @@ export const listAdminCredentials = adminUseCase(
   }
 )
 
-export const revokeAdminCredential = adminUseCase(
+export const revokeAdminCredential = humanAdminUseCase(
   adminCredentialOperations.revoke,
-  'write',
-  async (raw: z.input<typeof adminCredentialTarget>, principal) => {
+  async (raw: z.input<typeof adminCredentialTarget>, humanEmail) => {
     const input = adminCredentialTarget.parse(raw)
     return db.transaction(async (tx) => {
       const [record] = await tx
@@ -160,15 +153,15 @@ export const revokeAdminCredential = adminUseCase(
           {
             actorId: null,
             actorName: 'Admin dashboard',
-            actorEmail:
-              principal.credential.kind === 'environment'
-                ? principal.credential.humanEmail
-                : undefined,
+            actorEmail: humanEmail,
             action: AuditAction.API_KEY_REVOKED,
             resourceType: AuditResourceType.API_KEY,
             resourceId: record.id,
             resourceName: record.name,
-            metadata: { adminCredential: principal.credential, credentialType: 'admin' },
+            metadata: {
+              adminCredential: { kind: 'environment', humanEmail },
+              credentialType: 'admin',
+            },
           },
           tx
         )

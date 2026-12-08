@@ -5,7 +5,7 @@ import { and, eq, gt, isNull } from 'drizzle-orm'
 import { adminCredentialAudience } from '@/lib/admin/credentials/authentication'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
-/** Rechecks current service authority at operation admission. @public */
+/** Rechecks current service authority at operation admission. */
 export async function requireAdminAccess(
   principal: Principal,
   access: AdminCredentialAccess

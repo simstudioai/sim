@@ -15,7 +15,7 @@ import { parseRequest } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { loadWorkflowFromNormalizedTables } from '@/lib/workflows/persistence/utils'
 import { parseWorkflowVariables } from '@/lib/workflows/variables/parse'
-import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
+import { withFullAdminAuthParams } from '@/app/api/v1/admin/middleware'
 import {
   adminInternalErrorResponse,
   adminNotFoundResponse,
@@ -30,7 +30,7 @@ interface RouteParams {
 }
 
 export const GET = withRouteHandler(
-  withAdminAuthParams<RouteParams>(async (request, context) => {
+  withFullAdminAuthParams<RouteParams>(async (request, context) => {
     const parsed = await parseRequest(adminV1ExportWorkflowContract, request, context)
     if (!parsed.success) return parsed.response
 
