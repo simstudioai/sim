@@ -530,6 +530,16 @@ export interface SandboxProvider {
    */
   stopSessionProcess?(process: SessionProcessIdentity, signal: AbortSignal): Promise<void>
   /**
+   * Deletes a recorded session sandbox, ending every command in it, for a recovery whose stop
+   * could not confirm a command's exit. Resolves once the sandbox can no longer serve the session
+   * (already gone included); throws when that is unconfirmed. Callers hold the session's lock.
+   * Providers that never record session processes omit it.
+   */
+  terminateSessionSandbox?(
+    sandbox: Pick<SessionProcessIdentity, 'sandboxId' | 'sessionKey'>,
+    signal: AbortSignal
+  ): Promise<void>
+  /**
    * Deletes sandboxes the provider itself would never end: finished ones it keeps around, and
    * ones past their recorded deadline whose owner died before killing them. Starts no delete after
    * `deadline` aborts. Providers that reap their own sandboxes omit it.

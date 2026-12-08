@@ -14,11 +14,12 @@ import {
   settleSandboxProcess,
 } from '@/lib/execution/remote-sandbox/observer'
 
-const { recover } = vi.hoisted(() => ({ recover: vi.fn() }))
+const { recover, terminate } = vi.hoisted(() => ({ recover: vi.fn(), terminate: vi.fn() }))
 vi.mock('@/lib/mothership/async-runs/repository', () => mothershipAsyncRunsMock)
 vi.mock('@/lib/execution/remote-sandbox/provider', () => remoteSandboxProviderMock)
 vi.mock('@/lib/mothership/request/tools/sandbox-recovery', () => ({
   recoverSandboxProcesses: recover,
+  terminateUnstoppableSandboxes: terminate,
 }))
 
 import { withToolExecutionLifetime } from '@/lib/mothership/request/tools/execution-lifetime'
@@ -52,6 +53,7 @@ describe('durable tool execution lifetime', () => {
     settleProcess.mockResolvedValue(undefined)
     prepareAccess.mockResolvedValue({ handlersPending: false, processes: [] })
     recover.mockResolvedValue(undefined)
+    terminate.mockResolvedValue(undefined)
     remoteSandboxProviderMockFns.mockResolveProvider.mockReturnValue({ id: 'kubernetes' })
   })
 

@@ -24,7 +24,10 @@ import {
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import { withCopilotSpan } from '@/lib/mothership/request/otel'
-import { recoverSandboxProcesses } from '@/lib/mothership/request/tools/sandbox-recovery'
+import {
+  recoverSandboxProcesses,
+  terminateUnstoppableSandboxes,
+} from '@/lib/mothership/request/tools/sandbox-recovery'
 
 const logger = createLogger('MothershipToolExecutionLifetime')
 
@@ -56,6 +59,7 @@ export async function withToolExecutionLifetime<T>(
   let resultFinished = false
   let processUnsettled = false
   let settlementAttempted = false
+  let workbenchAccessed = false
   const settle = async () => {
     if (!admitted || pending > 0 || !resultFinished || settlementAttempted) return
     clearInterval(heartbeat)
@@ -144,20 +148,26 @@ export async function withToolExecutionLifetime<T>(
             })
             throw new Error('Workbench access could not be verified for this tool execution')
           })
+        const recoverySignal = () =>
+          AbortSignal.any([signal, leaseAbort.signal, AbortSignal.timeout(8000)])
         let state = await inspectOwnership()
         if (state.processes.length) {
-          await recoverSandboxProcesses(
-            state.processes,
-            AbortSignal.any([signal, leaseAbort.signal, AbortSignal.timeout(8000)])
-          )
+          await recoverSandboxProcesses(state.processes, recoverySignal())
           signal.throwIfAborted()
           state = await inspectOwnership()
+          // Once this execution holds the workbench, deleting it would destroy its own work.
+          if (!state.handlersPending && state.processes.length && !workbenchAccessed) {
+            await terminateUnstoppableSandboxes(state.processes, owner, recoverySignal())
+            signal.throwIfAborted()
+            state = await inspectOwnership()
+          }
         }
         if (state.handlersPending || state.processes.length) {
           throw new Error(
             'Earlier tool work has not finished shutting down; the workbench remains unavailable until recovery completes'
           )
         }
+        workbenchAccessed = true
       },
       unsettled: (processId) => {
         if (!processId || !recordedProcesses.has(processId)) processUnsettled = true

@@ -326,6 +326,29 @@ describe('E2B session recovery', () => {
     expect(stopCommand).not.toHaveBeenCalled()
   })
 
+  it("terminates only the recorded session's sandbox, and treats an expired one as gone", async () => {
+    const terminate = (sessionKey: string) =>
+      e2bProvider.terminateSessionSandbox?.(
+        { sandboxId: 'retained', sessionKey },
+        new AbortController().signal
+      )
+    getInfo.mockResolvedValueOnce({ metadata: { simSessionKey: 'other' }, endAt: new Date() })
+    await expect(terminate('chat')).rejects.toThrow('scope')
+    expect(killPaused).not.toHaveBeenCalled()
+
+    getInfo.mockRejectedValueOnce(new NotFoundError('gone'))
+    await terminate('chat')
+    expect(killPaused).not.toHaveBeenCalled()
+
+    getInfo.mockResolvedValueOnce({ metadata: { simSessionKey: 'chat' }, endAt: new Date() })
+    killPaused.mockResolvedValueOnce(true)
+    await terminate('chat')
+    expect(killPaused).toHaveBeenCalledExactlyOnceWith(
+      'retained',
+      expect.objectContaining({ apiKey: 'test' })
+    )
+  })
+
   it('propagates the recovery budget through lookup and refuses further dispatch after it expires', async () => {
     const controller = new AbortController()
     getInfo.mockImplementationOnce(async (_id, options) => {
@@ -1028,6 +1051,20 @@ describe('E2B session reconnect hint', () => {
     await e2bProvider.killPausedSessionSandbox?.(
       { sandboxId: 'retained', sessionKey, pausedAtMs: Date.now() - 60_000 },
       Date.now()
+    )
+    plane.live = ['replacement']
+    connect.mockClear()
+    await e2bProvider.findSessionSandbox?.(sessionKey, {})
+    expect(connect.mock.calls.map(([sandboxId]) => sandboxId)).toEqual(['replacement'])
+  })
+  it('does not reconnect to a workbench recovery terminated', async () => {
+    const plane = sharedPlane('retained')
+    await e2bProvider.findSessionSandbox?.(sessionKey, {})
+    getInfo.mockResolvedValueOnce({ metadata: { simSessionKey: sessionKey }, endAt: new Date() })
+    killPaused.mockResolvedValueOnce(true)
+    await e2bProvider.terminateSessionSandbox?.(
+      { sandboxId: 'retained', sessionKey },
+      new AbortController().signal
     )
     plane.live = ['replacement']
     connect.mockClear()
