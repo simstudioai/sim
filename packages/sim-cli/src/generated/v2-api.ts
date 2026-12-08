@@ -8995,6 +8995,11 @@ export type GetSelectorBody = {
     | 'harmonic.savedSearches'
     | 'jama.projects'
     | 'jama.itemTypes'
+    | 'foundry.ontologies'
+    | 'foundry.objectTypes'
+    | 'foundry.actionTypes'
+    | 'foundry.queryTypes'
+    | 'foundry.linkTypes'
     | 'flow.projects'
     | 'flow.categories'
     | 'flow.branches'
@@ -13553,6 +13558,11 @@ export type ListSelectorBody = {
     | 'harmonic.savedSearches'
     | 'jama.projects'
     | 'jama.itemTypes'
+    | 'foundry.ontologies'
+    | 'foundry.objectTypes'
+    | 'foundry.actionTypes'
+    | 'foundry.queryTypes'
+    | 'foundry.linkTypes'
     | 'flow.projects'
     | 'flow.categories'
     | 'flow.branches'
@@ -24423,6 +24433,11 @@ export const V2_OPERATIONS = {
           'harmonic.savedSearches',
           'jama.projects',
           'jama.itemTypes',
+          'foundry.ontologies',
+          'foundry.objectTypes',
+          'foundry.actionTypes',
+          'foundry.queryTypes',
+          'foundry.linkTypes',
           'flow.projects',
           'flow.categories',
           'flow.branches',
@@ -26963,6 +26978,11 @@ export const V2_OPERATIONS = {
           'harmonic.savedSearches',
           'jama.projects',
           'jama.itemTypes',
+          'foundry.ontologies',
+          'foundry.objectTypes',
+          'foundry.actionTypes',
+          'foundry.queryTypes',
+          'foundry.linkTypes',
           'flow.projects',
           'flow.categories',
           'flow.branches',

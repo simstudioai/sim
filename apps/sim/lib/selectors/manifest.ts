@@ -43,6 +43,16 @@ function providerSelector(
   }
 }
 
+/** Palantir Foundry metadata inside an ontology: every parent must be chosen first. */
+function foundrySelector(parents: readonly SelectorContextKey[]): SelectorManifestEntry {
+  return providerSelector(parents, {
+    readiness: { all: ['oauthCredential', ...parents] },
+    listMode: 'paginated',
+    detail: true,
+    unknownDetail: true,
+  })
+}
+
 function rawProviderSelector(
   context: readonly SelectorContextKey[],
   options: ServerManifestOptions
@@ -258,6 +268,11 @@ export const selectorManifest = {
     unknownDetail: true,
   }),
   'jama.itemTypes': providerSelector(['projectId'], { listMode: 'paginated' }),
+  'foundry.ontologies': providerSelector([], { detail: true, unknownDetail: true }),
+  'foundry.objectTypes': foundrySelector(['ontology']),
+  'foundry.actionTypes': foundrySelector(['ontology']),
+  'foundry.queryTypes': foundrySelector(['ontology']),
+  'foundry.linkTypes': foundrySelector(['ontology', 'objectType']),
   'flow.projects': providerSelector(),
   'flow.categories': providerSelector(['projectId'], {
     readiness: { all: ['oauthCredential', 'projectId'] },

@@ -143,6 +143,8 @@ export const HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID = 'helpscout-service-account'
 export const DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID = 'docusign-service-account' as const
 export const CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID = 'crowdstrike-service-account' as const
 export const DATADOG_SERVICE_ACCOUNT_PROVIDER_ID = 'datadog-service-account' as const
+export const PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID =
+  'palantir-foundry-service-account' as const
 export const SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID = 'sailpoint-service-account' as const
 export const ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID = 'zoominfo-service-account' as const
 export const ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID = 'zendesk-service-account' as const
@@ -175,6 +177,7 @@ export type ClientCredentialAccountProviderId =
   | typeof DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DATADOG_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID
@@ -1241,6 +1244,34 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.oracle.com/en/cloud/saas/applications-common/26b/farca/Quick_Start.html',
     helpText:
       'The application URL is validated when saved. Oracle authenticates the integration user on the first product request.',
+  },
+  [PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Palantir Foundry',
+    connectNoun: 'application',
+    fields: [
+      {
+        id: 'orgId',
+        label: 'Foundry URL',
+        placeholder: 'https://your-company.palantirfoundry.com',
+        secret: false,
+      },
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Enter the application client ID',
+        secret: false,
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret',
+        placeholder: 'Enter the application client secret',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/palantir_foundry',
+    helpText:
+      'In Developer Console, create a backend service that uses application permissions. Its service user starts with no access, so grant it only the resources your workflows need.',
   },
   [ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID,

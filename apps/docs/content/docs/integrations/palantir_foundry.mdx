@@ -1,0 +1,845 @@
+---
+title: Palantir Foundry
+description: Read and act on your Palantir Foundry ontology and datasets
+integration:
+  type: "palantir_foundry"
+  color: "#101113"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Palantir Foundry](https://www.palantir.com/platforms/foundry/) is a data and operations platform. Its ontology models a business as objects, the links between them, and the actions that change them.
+
+With the Palantir Foundry block, you can:
+
+- **Find and summarize objects**: Search with filters, read one object, follow links to related objects, and count, sum, or average across groups.
+- **Make changes through actions**: Validate an action first, then apply it once or in a batch. Foundry's own submission criteria still apply, and a refused action fails the block with the reason.
+- **Run query functions**: Call the functions your team published to the ontology.
+- **Work with files and datasets**: List, download, and upload attachments, read dataset rows as CSV, and move files in and out of datasets.
+- **Run builds**: Start a build schedule and check the build it started.
+- **Explore the ontology**: List object types, links, actions, and queries with the exact names and parameters they use.
+
+To connect, create an application in Foundry's Developer Console. Choose **Backend service** as the application type and **Application permissions**, then copy the client ID and secret. In Sim, select **Add account** in the credential field and enter your Foundry URL, client ID, and client secret.
+
+Sim acts as the application's service user, which starts with no access. Ask a Foundry administrator to grant it the ontology, object types, and datasets your workflows need. A restricted application must also allow the operations you use: `api:ontologies-read` and `api:ontologies-write` for objects and actions, `api:datasets-read` and `api:datasets-write` for datasets, and `api:orchestration-read` and `api:orchestration-write` for schedules and builds.
+
+If you self-host Sim and Foundry is on a private network, add its hostname to `EGRESS_ALLOWED_HOSTS`.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Work with a Palantir Foundry ontology through a saved application credential. Search, aggregate, and follow links between objects; check and apply actions that change them; run query functions; and move files through attachments and datasets. You can also read dataset rows and run build schedules. Every call acts as the application’s service user and is limited to what that user may see and do.
+
+## Actions
+
+### Palantir Foundry Search Objects
+
+Find Foundry objects of one type that match a filter.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `objectType` | string | Yes | Object type API name, from List Object Types |
+| `where` | json | No | Foundry filter, at most three levels deep, e.g. \{"type":"and","value":\[\{"type":"eq","field":"status","value":"OPEN"\},\{"type":"gte","field":"createdAt","value":"2026-01-01T00:00:00Z"\}\]\}. Types: eq, lt, lte, gt, gte, in, isNull, contains, containsAnyTerm, containsAllTerms, containsAllTermsInOrder, containsAllTermsInOrderPrefixLastTerm, and, or, not |
+| `select` | string | No | Comma-separated property API names to return; omit for all properties |
+| `orderBy` | string | No | Comma-separated properties to sort by, e.g. status:asc,createdAt:desc, or relevance for text filters |
+| `pageSize` | number | No | Results per page, 1 to 1000 \(default 100\); Foundry may return fewer |
+| `pageToken` | string | No | nextPageToken from the previous page; keep every other input the same |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `objects` | json | \[\{&lt;property API name&gt;: value\}\]; properties with no value are absent |
+| `object` | json | \{&lt;property API name&gt;: value\}; properties with no value are absent |
+| `totalCount` | number | Objects matched across all pages |
+| `nextPageToken` | string | Token for the next page; null on the last page |
+| `groups` | json | \[\{group: \{&lt;property&gt;: value\}, metrics: \[\{name, value\}\]\}\] |
+| `accuracy` | string | ACCURATE or APPROXIMATE |
+| `excludedItems` | number | Objects left out because there were too many groups |
+| `valid` | boolean | Whether Foundry would accept the action |
+| `validation` | json | \{result, failedCriteria: \[string\], invalidParameters: \[\{name, required, constraints\}\]\} |
+| `operationId` | string | RID of the applied operation |
+| `edits` | json | \{type, edits: \[\{type, objectType, primaryKey\}\], addedObjectCount, modifiedObjectsCount, deletedObjectsCount, addedLinksCount, deletedLinksCount, editedObjectTypes\} |
+| `returnValue` | json | Value the action returned, if any |
+| `value` | json | Value the query returned |
+| `attachments` | json | \[\{rid, filename, sizeBytes, mediaType\}\] |
+| `hasMore` | boolean | Whether Foundry left out further attachments |
+| `attachment` | json | \{rid, filename, sizeBytes, mediaType\}; pass rid as an action parameter within one hour |
+| `file` | file | Downloaded file |
+| `ontologies` | json | \[\{apiName, rid, displayName, description\}\] |
+| `objectTypes` | json | \[\{apiName, rid, displayName, pluralDisplayName, description, status, visibility, primaryKey, titleProperty\}\] |
+| `objectType` | json | \{apiName, rid, displayName, pluralDisplayName, description, status, visibility, primaryKey, titleProperty, properties: \[\{apiName, displayName, description, dataType\}\]\} |
+| `linkTypes` | json | \[\{apiName, displayName, status, objectTypeApiName, cardinality, foreignKeyPropertyApiName\}\] |
+| `actionTypes` | json | \[\{apiName, rid, displayName, description, status, parameters: \[\{name, displayName, description, required, dataType\}\]\}\] |
+| `actionType` | json | \{apiName, rid, displayName, description, status, parameters: \[\{name, displayName, description, required, dataType\}\]\} |
+| `queryTypes` | json | \[\{apiName, rid, displayName, description, version, parameters: \[\{name, displayName, description, required, dataType\}\], output\}\] |
+| `queryType` | json | \{apiName, rid, displayName, description, version, parameters: \[\{name, displayName, description, required, dataType\}\], output\} |
+| `dataset` | json | \{rid, name, parentFolderRid\} |
+| `columns` | json | \[\{name, type, nullable\}\] |
+| `branchName` | string | Branch the schema was read from |
+| `csv` | string | Rows as CSV text |
+| `files` | json | \[\{path, transactionRid, sizeBytes, updatedTime\}\] |
+| `datasetFile` | json | \{path, transactionRid, sizeBytes, updatedTime\} |
+| `run` | json | \{rid, scheduleRid, createdTime, createdBy, result, buildRid, errorName, errorDescription\} |
+| `runs` | json | \[\{rid, scheduleRid, createdTime, createdBy, result, buildRid, errorName, errorDescription\}\] |
+| `build` | json | \{rid, status, branchName, createdTime, createdBy, finishedTime, scheduleRid\} |
+
+</ReferenceDetails>
+
+### Palantir Foundry List Objects
+
+List objects of one type from a Foundry ontology.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `objectType` | string | Yes | Object type API name, from List Object Types |
+| `select` | string | No | Comma-separated property API names to return; omit for all properties |
+| `orderBy` | string | No | Comma-separated properties to sort by, e.g. status:asc,createdAt:desc |
+| `pageSize` | number | No | Results per page, 1 to 1000 \(default 100\); Foundry may return fewer |
+| `pageToken` | string | No | nextPageToken from the previous page; keep every other input the same |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `objects` | json | \[\{&lt;property API name&gt;: value\}\]; properties with no value are absent |
+| `object` | json | \{&lt;property API name&gt;: value\}; properties with no value are absent |
+| `totalCount` | number | Objects matched across all pages |
+| `nextPageToken` | string | Token for the next page; null on the last page |
+| `groups` | json | \[\{group: \{&lt;property&gt;: value\}, metrics: \[\{name, value\}\]\}\] |
+| `accuracy` | string | ACCURATE or APPROXIMATE |
+| `excludedItems` | number | Objects left out because there were too many groups |
+| `valid` | boolean | Whether Foundry would accept the action |
+| `validation` | json | \{result, failedCriteria: \[string\], invalidParameters: \[\{name, required, constraints\}\]\} |
+| `operationId` | string | RID of the applied operation |
+| `edits` | json | \{type, edits: \[\{type, objectType, primaryKey\}\], addedObjectCount, modifiedObjectsCount, deletedObjectsCount, addedLinksCount, deletedLinksCount, editedObjectTypes\} |
+| `returnValue` | json | Value the action returned, if any |
+| `value` | json | Value the query returned |
+| `attachments` | json | \[\{rid, filename, sizeBytes, mediaType\}\] |
+| `hasMore` | boolean | Whether Foundry left out further attachments |
+| `attachment` | json | \{rid, filename, sizeBytes, mediaType\}; pass rid as an action parameter within one hour |
+| `file` | file | Downloaded file |
+| `ontologies` | json | \[\{apiName, rid, displayName, description\}\] |
+| `objectTypes` | json | \[\{apiName, rid, displayName, pluralDisplayName, description, status, visibility, primaryKey, titleProperty\}\] |
+| `objectType` | json | \{apiName, rid, displayName, pluralDisplayName, description, status, visibility, primaryKey, titleProperty, properties: \[\{apiName, displayName, description, dataType\}\]\} |
+| `linkTypes` | json | \[\{apiName, displayName, status, objectTypeApiName, cardinality, foreignKeyPropertyApiName\}\] |
+| `actionTypes` | json | \[\{apiName, rid, displayName, description, status, parameters: \[\{name, displayName, description, required, dataType\}\]\}\] |
+| `actionType` | json | \{apiName, rid, displayName, description, status, parameters: \[\{name, displayName, description, required, dataType\}\]\} |
+| `queryTypes` | json | \[\{apiName, rid, displayName, description, version, parameters: \[\{name, displayName, description, required, dataType\}\], output\}\] |
+| `queryType` | json | \{apiName, rid, displayName, description, version, parameters: \[\{name, displayName, description, required, dataType\}\], output\} |
+| `dataset` | json | \{rid, name, parentFolderRid\} |
+| `columns` | json | \[\{name, type, nullable\}\] |
+| `branchName` | string | Branch the schema was read from |
+| `csv` | string | Rows as CSV text |
+| `files` | json | \[\{path, transactionRid, sizeBytes, updatedTime\}\] |
+| `datasetFile` | json | \{path, transactionRid, sizeBytes, updatedTime\} |
+| `run` | json | \{rid, scheduleRid, createdTime, createdBy, result, buildRid, errorName, errorDescription\} |
+| `runs` | json | \[\{rid, scheduleRid, createdTime, createdBy, result, buildRid, errorName, errorDescription\}\] |
+| `build` | json | \{rid, status, branchName, createdTime, createdBy, finishedTime, scheduleRid\} |
+
+</ReferenceDetails>
+
+### Palantir Foundry Get Object
+
+Get one Foundry object by its primary key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `objectType` | string | Yes | Object type API name, from List Object Types |
+| `primaryKey` | string | Yes | Primary key value of the object |
+| `select` | string | No | Comma-separated property API names to return; omit for all properties |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `object` | json | Object keyed by property API name; properties with no value are absent |
+
+</ReferenceDetails>
+
+### Palantir Foundry List Linked Objects
+
+List the objects linked to a Foundry object through one link type.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `objectType` | string | Yes | Object type API name, from List Object Types |
+| `primaryKey` | string | Yes | Primary key value of the object |
+| `linkType` | string | Yes | Link type API name, from List Link Types |
+| `select` | string | No | Comma-separated property API names to return; omit for all properties |
+| `orderBy` | string | No | Comma-separated properties to sort by, e.g. status:asc,createdAt:desc |
+| `pageSize` | number | No | Results per page, 1 to 1000 \(default 100\); Foundry may return fewer |
+| `pageToken` | string | No | nextPageToken from the previous page; keep every other input the same |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `objects` | json | \[\{&lt;property API name&gt;: value\}\]; properties with no value are absent |
+| `object` | json | \{&lt;property API name&gt;: value\}; properties with no value are absent |
+| `totalCount` | number | Objects matched across all pages |
+| `nextPageToken` | string | Token for the next page; null on the last page |
+| `groups` | json | \[\{group: \{&lt;property&gt;: value\}, metrics: \[\{name, value\}\]\}\] |
+| `accuracy` | string | ACCURATE or APPROXIMATE |
+| `excludedItems` | number | Objects left out because there were too many groups |
+| `valid` | boolean | Whether Foundry would accept the action |
+| `validation` | json | \{result, failedCriteria: \[string\], invalidParameters: \[\{name, required, constraints\}\]\} |
+| `operationId` | string | RID of the applied operation |
+| `edits` | json | \{type, edits: \[\{type, objectType, primaryKey\}\], addedObjectCount, modifiedObjectsCount, deletedObjectsCount, addedLinksCount, deletedLinksCount, editedObjectTypes\} |
+| `returnValue` | json | Value the action returned, if any |
+| `value` | json | Value the query returned |
+| `attachments` | json | \[\{rid, filename, sizeBytes, mediaType\}\] |
+| `hasMore` | boolean | Whether Foundry left out further attachments |
+| `attachment` | json | \{rid, filename, sizeBytes, mediaType\}; pass rid as an action parameter within one hour |
+| `file` | file | Downloaded file |
+| `ontologies` | json | \[\{apiName, rid, displayName, description\}\] |
+| `objectTypes` | json | \[\{apiName, rid, displayName, pluralDisplayName, description, status, visibility, primaryKey, titleProperty\}\] |
+| `objectType` | json | \{apiName, rid, displayName, pluralDisplayName, description, status, visibility, primaryKey, titleProperty, properties: \[\{apiName, displayName, description, dataType\}\]\} |
+| `linkTypes` | json | \[\{apiName, displayName, status, objectTypeApiName, cardinality, foreignKeyPropertyApiName\}\] |
+| `actionTypes` | json | \[\{apiName, rid, displayName, description, status, parameters: \[\{name, displayName, description, required, dataType\}\]\}\] |
+| `actionType` | json | \{apiName, rid, displayName, description, status, parameters: \[\{name, displayName, description, required, dataType\}\]\} |
+| `queryTypes` | json | \[\{apiName, rid, displayName, description, version, parameters: \[\{name, displayName, description, required, dataType\}\], output\}\] |
+| `queryType` | json | \{apiName, rid, displayName, description, version, parameters: \[\{name, displayName, description, required, dataType\}\], output\} |
+| `dataset` | json | \{rid, name, parentFolderRid\} |
+| `columns` | json | \[\{name, type, nullable\}\] |
+| `branchName` | string | Branch the schema was read from |
+| `csv` | string | Rows as CSV text |
+| `files` | json | \[\{path, transactionRid, sizeBytes, updatedTime\}\] |
+| `datasetFile` | json | \{path, transactionRid, sizeBytes, updatedTime\} |
+| `run` | json | \{rid, scheduleRid, createdTime, createdBy, result, buildRid, errorName, errorDescription\} |
+| `runs` | json | \[\{rid, scheduleRid, createdTime, createdBy, result, buildRid, errorName, errorDescription\}\] |
+| `build` | json | \{rid, status, branchName, createdTime, createdBy, finishedTime, scheduleRid\} |
+
+</ReferenceDetails>
+
+### Palantir Foundry Aggregate Objects
+
+Count, sum, or average Foundry objects of one type, optionally filtered and grouped.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `objectType` | string | Yes | Object type API name, from List Object Types |
+| `aggregation` | json | Yes | Array of metrics, e.g. \[\{"type":"count","name":"total"\},\{"type":"avg","field":"cost","name":"avgCost"\}\]. Types: count, sum, avg, min, max, approximateDistinct, exactDistinct, approximatePercentile |
+| `groupBy` | json | No | Array of groupings, e.g. \[\{"type":"exact","field":"status"\}\] or \[\{"type":"duration","field":"createdAt","value":1,"unit":"MONTHS"\}\]. Types: exact, duration, fixedWidth, ranges |
+| `where` | json | No | Foundry filter, at most three levels deep, e.g. \{"type":"and","value":\[\{"type":"eq","field":"status","value":"OPEN"\},\{"type":"gte","field":"createdAt","value":"2026-01-01T00:00:00Z"\}\]\}. Types: eq, lt, lte, gt, gte, in, isNull, contains, containsAnyTerm, containsAllTerms, containsAllTermsInOrder, containsAllTermsInOrderPrefixLastTerm, and, or, not |
+| `accuracy` | string | No | ALLOW_APPROXIMATE \(default\), or REQUIRE_ACCURATE to fail instead of estimating |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `groups` | array | One entry per group, or a single entry when not grouped |
+|   ↳ `group` | json | Group values keyed by property API name |
+|   ↳ `metrics` | array | Metric results |
+|     ↳ `name` | string | Metric name |
+|     ↳ `value` | json | Number, or a date string for date metrics |
+| `accuracy` | string | ACCURATE or APPROXIMATE |
+| `excludedItems` | number | Objects left out because there were too many groups |
+
+</ReferenceDetails>
+
+### Palantir Foundry Apply Action
+
+Apply a Foundry action to create, change, or delete objects.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `actionType` | string | Yes | Action type API name, from List Action Types |
+| `parameters` | json | No | Action parameters keyed by parameter ID, e.g. \{"workOrder":"WO-1042","priority":"HIGH"\} |
+| `returnEdits` | boolean | No | Return the objects and links the action changed \(default true\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `operationId` | string | RID of the operation |
+| `returnValue` | json | Value the action returned, if any |
+
+</ReferenceDetails>
+
+### Palantir Foundry Apply Action Batch
+
+Apply the same Foundry action many times in one call, up to 20 for most actions.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `actionType` | string | Yes | Action type API name, from List Action Types |
+| `requests` | json | Yes | Array of parameter objects, one per action, e.g. \[\{"workOrder":"WO-1042"\},\{"workOrder":"WO-1043"\}\] |
+| `returnEdits` | boolean | No | Return the objects and links the action changed \(default true\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `objects` | json | \[\{&lt;property API name&gt;: value\}\]; properties with no value are absent |
+| `object` | json | \{&lt;property API name&gt;: value\}; properties with no value are absent |
+| `totalCount` | number | Objects matched across all pages |
+| `nextPageToken` | string | Token for the next page; null on the last page |
+| `groups` | json | \[\{group: \{&lt;property&gt;: value\}, metrics: \[\{name, value\}\]\}\] |
+| `accuracy` | string | ACCURATE or APPROXIMATE |
+| `excludedItems` | number | Objects left out because there were too many groups |
+| `valid` | boolean | Whether Foundry would accept the action |
+| `validation` | json | \{result, failedCriteria: \[string\], invalidParameters: \[\{name, required, constraints\}\]\} |
+| `operationId` | string | RID of the applied operation |
+| `edits` | json | \{type, edits: \[\{type, objectType, primaryKey\}\], addedObjectCount, modifiedObjectsCount, deletedObjectsCount, addedLinksCount, deletedLinksCount, editedObjectTypes\} |
+| `returnValue` | json | Value the action returned, if any |
+| `value` | json | Value the query returned |
+| `attachments` | json | \[\{rid, filename, sizeBytes, mediaType\}\] |
+| `hasMore` | boolean | Whether Foundry left out further attachments |
+| `attachment` | json | \{rid, filename, sizeBytes, mediaType\}; pass rid as an action parameter within one hour |
+| `file` | file | Downloaded file |
+| `ontologies` | json | \[\{apiName, rid, displayName, description\}\] |
+| `objectTypes` | json | \[\{apiName, rid, displayName, pluralDisplayName, description, status, visibility, primaryKey, titleProperty\}\] |
+| `objectType` | json | \{apiName, rid, displayName, pluralDisplayName, description, status, visibility, primaryKey, titleProperty, properties: \[\{apiName, displayName, description, dataType\}\]\} |
+| `linkTypes` | json | \[\{apiName, displayName, status, objectTypeApiName, cardinality, foreignKeyPropertyApiName\}\] |
+| `actionTypes` | json | \[\{apiName, rid, displayName, description, status, parameters: \[\{name, displayName, description, required, dataType\}\]\}\] |
+| `actionType` | json | \{apiName, rid, displayName, description, status, parameters: \[\{name, displayName, description, required, dataType\}\]\} |
+| `queryTypes` | json | \[\{apiName, rid, displayName, description, version, parameters: \[\{name, displayName, description, required, dataType\}\], output\}\] |
+| `queryType` | json | \{apiName, rid, displayName, description, version, parameters: \[\{name, displayName, description, required, dataType\}\], output\} |
+| `dataset` | json | \{rid, name, parentFolderRid\} |
+| `columns` | json | \[\{name, type, nullable\}\] |
+| `branchName` | string | Branch the schema was read from |
+| `csv` | string | Rows as CSV text |
+| `files` | json | \[\{path, transactionRid, sizeBytes, updatedTime\}\] |
+| `datasetFile` | json | \{path, transactionRid, sizeBytes, updatedTime\} |
+| `run` | json | \{rid, scheduleRid, createdTime, createdBy, result, buildRid, errorName, errorDescription\} |
+| `runs` | json | \[\{rid, scheduleRid, createdTime, createdBy, result, buildRid, errorName, errorDescription\}\] |
+| `build` | json | \{rid, status, branchName, createdTime, createdBy, finishedTime, scheduleRid\} |
+
+</ReferenceDetails>
+
+### Palantir Foundry Validate Action
+
+Check whether a Foundry action would be accepted with the given parameters, without applying it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `actionType` | string | Yes | Action type API name, from List Action Types |
+| `parameters` | json | No | Action parameters keyed by parameter ID, e.g. \{"workOrder":"WO-1042","priority":"HIGH"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `valid` | boolean | Whether Foundry would accept the action |
+
+</ReferenceDetails>
+
+### Palantir Foundry Execute Query
+
+Run a published Foundry query function and return its result.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `queryName` | string | Yes | Query API name, from List Queries |
+| `parameters` | json | No | Query parameters keyed by parameter ID |
+| `version` | string | No | Query version; defaults to the most recently published one |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `value` | json | Value the query returned |
+
+</ReferenceDetails>
+
+### Palantir Foundry List Attachments
+
+List the files in an attachment property of a Foundry object.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `objectType` | string | Yes | Object type API name, from List Object Types |
+| `primaryKey` | string | Yes | Primary key value of the object |
+| `attachmentProperty` | string | Yes | API name of the attachment property on the object |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `attachments` | array | Attached files |
+| `hasMore` | boolean | Whether Foundry left out further attachments |
+
+</ReferenceDetails>
+
+### Palantir Foundry Download Attachment
+
+Download a file from an attachment property of a Foundry object.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `objectType` | string | Yes | Object type API name, from List Object Types |
+| `primaryKey` | string | Yes | Primary key value of the object |
+| `attachmentProperty` | string | Yes | API name of the attachment property on the object |
+| `attachmentRid` | string | No | Attachment RID, from List Attachments; required when the property holds several files |
+| `fileName` | string | No | Name for the downloaded file, e.g. photo.jpg |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `file` | file | Downloaded attachment |
+
+</ReferenceDetails>
+
+### Palantir Foundry Upload Attachment
+
+Upload a file to Foundry and get an attachment RID to pass to an action within one hour.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `file` | file | Yes | File to upload |
+| `fileName` | string | No | File name in Foundry; defaults to the name of the file |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `attachment` | object | Uploaded attachment; pass its rid as an action parameter |
+
+</ReferenceDetails>
+
+### Palantir Foundry List Ontologies
+
+List the ontologies the connected Foundry service user can access.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ontologies` | array | Accessible ontologies |
+
+</ReferenceDetails>
+
+### Palantir Foundry List Object Types
+
+List the object types in a Foundry ontology with their primary keys.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `pageSize` | number | No | Results per page, 1 to 1000 \(default 100\); Foundry may return fewer |
+| `pageToken` | string | No | nextPageToken from the previous page; keep every other input the same |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `objectTypes` | array | Object types on this page |
+
+</ReferenceDetails>
+
+### Palantir Foundry Get Object Type
+
+Get one Foundry object type with every property and its data type.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `objectType` | string | Yes | Object type API name, from List Object Types |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `objectType` | object | Object type |
+
+</ReferenceDetails>
+
+### Palantir Foundry List Link Types
+
+List the links that lead from a Foundry object type to related object types.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `objectType` | string | Yes | Object type API name, from List Object Types |
+| `pageSize` | number | No | Results per page, 1 to 1000 \(default 100\); Foundry may return fewer |
+| `pageToken` | string | No | nextPageToken from the previous page; keep every other input the same |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `linkTypes` | array | Outgoing link types on this page |
+
+</ReferenceDetails>
+
+### Palantir Foundry List Action Types
+
+List the actions a Foundry ontology offers, with the parameters each one takes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `pageSize` | number | No | Results per page, 1 to 1000 \(default 100\); Foundry may return fewer |
+| `pageToken` | string | No | nextPageToken from the previous page; keep every other input the same |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `actionTypes` | array | Action types on this page |
+
+</ReferenceDetails>
+
+### Palantir Foundry Get Action Type
+
+Get one Foundry action type with the parameters it takes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `actionType` | string | Yes | Action type API name, from List Action Types |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `actionType` | object | Action type |
+
+</ReferenceDetails>
+
+### Palantir Foundry List Queries
+
+List the published query functions in a Foundry ontology with their parameters.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `pageSize` | number | No | Results per page, 1 to 1000 \(default 100\); Foundry may return fewer |
+| `pageToken` | string | No | nextPageToken from the previous page; keep every other input the same |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `queryTypes` | array | Queries on this page |
+
+</ReferenceDetails>
+
+### Palantir Foundry Get Query
+
+Get one Foundry query function with its parameters and output type.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ontology` | string | Yes | Ontology API name or RID, from List Ontologies |
+| `queryName` | string | Yes | Query API name, from List Queries |
+| `version` | string | No | Query version; defaults to the most recently published one |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `queryType` | object | Query function |
+
+</ReferenceDetails>
+
+### Palantir Foundry Get Dataset
+
+Get the name and location of a Foundry dataset.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `datasetRid` | string | Yes | Dataset RID, e.g. ri.foundry.main.dataset.… |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dataset` | object | Dataset |
+|   ↳ `rid` | string | Dataset RID |
+|   ↳ `name` | string | Dataset name |
+|   ↳ `parentFolderRid` | string | RID of the folder that holds it |
+
+</ReferenceDetails>
+
+### Palantir Foundry Get Dataset Schema
+
+List the columns of a Foundry dataset and their types.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `datasetRid` | string | Yes | Dataset RID, e.g. ri.foundry.main.dataset.… |
+| `branchName` | string | No | Dataset branch; defaults to the default branch, usually master |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `columns` | array | Columns in order |
+|   ↳ `name` | string | Column name |
+|   ↳ `type` | string | Column type, e.g. STRING |
+|   ↳ `nullable` | boolean | Whether values may be null |
+| `branchName` | string | Branch the schema was read from |
+
+</ReferenceDetails>
+
+### Palantir Foundry Read Dataset
+
+Read rows from a Foundry dataset as CSV. Views are not supported, and row order is not guaranteed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `datasetRid` | string | Yes | Dataset RID, e.g. ri.foundry.main.dataset.… |
+| `columns` | string | No | Comma-separated column names; omit for all columns |
+| `rowLimit` | number | No | Most rows to return, 1 to 10000 \(default 100\) |
+| `branchName` | string | No | Dataset branch; defaults to the default branch, usually master |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `csv` | string | Rows as CSV text |
+
+</ReferenceDetails>
+
+### Palantir Foundry List Dataset Files
+
+List the files in a Foundry dataset.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `datasetRid` | string | Yes | Dataset RID, e.g. ri.foundry.main.dataset.… |
+| `pathPrefix` | string | No | Only files whose path starts with this |
+| `branchName` | string | No | Dataset branch; defaults to the default branch, usually master |
+| `pageSize` | number | No | Results per page, 1 to 1000 \(default 100\); Foundry may return fewer |
+| `pageToken` | string | No | nextPageToken from the previous page; keep every other input the same |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `files` | array | Files on this page |
+
+</ReferenceDetails>
+
+### Palantir Foundry Download Dataset File
+
+Download one file from a Foundry dataset.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `datasetRid` | string | Yes | Dataset RID, e.g. ri.foundry.main.dataset.… |
+| `filePath` | string | Yes | File path inside the dataset, e.g. reports/2026-01.csv |
+| `branchName` | string | No | Dataset branch; defaults to the default branch, usually master |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `file` | file | Downloaded file |
+
+</ReferenceDetails>
+
+### Palantir Foundry Upload Dataset File
+
+Upload a file to a Foundry dataset in a new transaction, replacing any file at the same path.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `datasetRid` | string | Yes | Dataset RID, e.g. ri.foundry.main.dataset.… |
+| `filePath` | string | Yes | File path inside the dataset, e.g. reports/2026-01.csv |
+| `file` | file | Yes | File to upload |
+| `branchName` | string | No | Dataset branch; defaults to the default branch, usually master |
+| `transactionType` | string | No | UPDATE \(default\) adds or replaces this file, APPEND only adds new files, SNAPSHOT replaces everything in the dataset. Anything but UPDATE needs branchName |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `datasetFile` | object | Uploaded dataset file |
+
+</ReferenceDetails>
+
+### Palantir Foundry Run Schedule
+
+Start a Foundry build schedule now.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scheduleRid` | string | Yes | Schedule RID, e.g. ri.scheduler.main.schedule.… |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `run` | object | Schedule run |
+
+</ReferenceDetails>
+
+### Palantir Foundry List Schedule Runs
+
+List the most recent runs of a Foundry build schedule and the builds they started.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scheduleRid` | string | Yes | Schedule RID, e.g. ri.scheduler.main.schedule.… |
+| `pageSize` | number | No | Results per page, 1 to 1000 \(default 100\); Foundry may return fewer |
+| `pageToken` | string | No | nextPageToken from the previous page; keep every other input the same |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `runs` | array | Schedule runs on this page |
+
+</ReferenceDetails>
+
+### Palantir Foundry Get Build
+
+Get the status of a Foundry build.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `buildRid` | string | Yes | Build RID, from Run Schedule or List Schedule Runs |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `build` | object | Build |
+|   ↳ `rid` | string | Build RID |
+|   ↳ `status` | string | RUNNING, SUCCEEDED, FAILED, or CANCELED |
+|   ↳ `branchName` | string | Branch the build runs on |
+|   ↳ `createdTime` | string | When the build was created |
+|   ↳ `createdBy` | string | User who created it |
+|   ↳ `finishedTime` | string | When it finished; null while running |
+|   ↳ `scheduleRid` | string | Schedule that started it, if any |
+
+</ReferenceDetails>
+
+

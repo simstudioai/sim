@@ -40,6 +40,7 @@ export const selectorContextKeys = [
   'schema',
   'orgId',
   'workspaceSlug',
+  'ontology',
   'objectType',
   'customObjectTypeId',
   'pipelineId',
