@@ -1101,4 +1101,40 @@ describe('admin billing edits on a sponsorship', () => {
       .where(eq(workspace.id, workspaceId))
     expect(row?.organizationId).toBeNull()
   })
+
+  it('keeps a cancellation a webhook recorded while the issue was activating', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    const projectId = generateId()
+    const workspaceId = generateId()
+    await db.insert(project).values({ id: projectId, name: 'Personal', ownerId })
+    projectIds.push(projectId)
+    await db.insert(workspace).values({
+      id: workspaceId,
+      projectId,
+      name: 'Personal workspace',
+      ownerId,
+      billedAccountUserId: ownerId,
+    })
+    workspaceIds.push(workspaceId)
+    // The deletion webhook commits after the issue read Stripe (still active) and before it writes.
+    stripeFake.subscriptions.retrieve.mockImplementationOnce(async (id: string) => {
+      const found = stripeFake.state.subscriptions.find((sub) => sub.id === id)
+      if (!found) throw new Error(`No such subscription: ${id}`)
+      await db
+        .update(subscription)
+        .set({ status: 'canceled', endedAt: new Date() })
+        .where(eq(subscription.id, result.subscriptionId))
+      return found
+    })
+
+    await runIssueOperation(result.operationId)
+
+    expect((await readSubscription(result.subscriptionId)).status).toBe('canceled')
+    const [row] = await db
+      .select({ organizationId: workspace.organizationId })
+      .from(workspace)
+      .where(eq(workspace.id, workspaceId))
+    expect(row?.organizationId).toBeNull()
+  })
 })
