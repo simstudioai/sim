@@ -29,10 +29,6 @@ function stubFalSubmit(status: number, body: unknown) {
   return { submits, fal }
 }
 
-async function loadFal() {
-  return import('@/lib/media/falai')
-}
-
 describe('a fal submit the configured account refuses', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
@@ -43,7 +39,6 @@ describe('a fal submit the configured account refuses', () => {
 
   afterEach(() => {
     vi.useRealTimers()
-    vi.restoreAllMocks()
     resetEnvFlagsMock()
   })
 
@@ -51,7 +46,7 @@ describe('a fal submit the configured account refuses', () => {
     'fails a %i as Sim-side and not retryable, without the account text',
     async (status) => {
       stubFalSubmit(status, LOCKED_BODY)
-      const { runFalQueue, FalAccountRefusedError } = await loadFal()
+      const { runFalQueue, FalAccountRefusedError } = await import('@/lib/media/falai')
 
       const failure = runFalQueue('fal-ai/model', {}, 'key', {
         tool: 'generate_video',
@@ -68,7 +63,7 @@ describe('a fal submit the configured account refuses', () => {
 
   it('logs the refusal at error level with the provider text kept in metadata', async () => {
     stubFalSubmit(403, LOCKED_BODY)
-    const { runFalQueue } = await loadFal()
+    const { runFalQueue } = await import('@/lib/media/falai')
     const logger = getMockLogger('FalMediaClient')
 
     await runFalQueue('fal-ai/model', {}, 'key', {
@@ -91,7 +86,7 @@ describe('a fal submit the configured account refuses', () => {
   it('names the deployment, not Sim, when the key is a self-hosted one', async () => {
     setEnvFlags({ isHosted: false })
     stubFalSubmit(403, LOCKED_BODY)
-    const { runFalQueue } = await loadFal()
+    const { runFalQueue } = await import('@/lib/media/falai')
 
     const failure = runFalQueue('fal-ai/model', {}, 'key', {
       tool: 'generate_audio',
@@ -105,7 +100,7 @@ describe('a fal submit the configured account refuses', () => {
 
   it('refuses again without calling fal while the refused key cools down', async () => {
     const { submits } = stubFalSubmit(403, LOCKED_BODY)
-    const { runFalQueue, FalAccountRefusedError } = await loadFal()
+    const { runFalQueue, FalAccountRefusedError } = await import('@/lib/media/falai')
     const keyUse = { tool: 'generate_video', envVarName: 'FALAI_API_KEY_1' } as const
 
     await expect(runFalQueue('fal-ai/model', {}, 'key', keyUse)).rejects.toThrow()
@@ -118,7 +113,7 @@ describe('a fal submit the configured account refuses', () => {
 
   it('submits again once the cooldown passes, so a topped-up account recovers', async () => {
     const { submits, fal } = stubFalSubmit(403, LOCKED_BODY)
-    const { runFalQueue } = await loadFal()
+    const { runFalQueue } = await import('@/lib/media/falai')
     const keyUse = { tool: 'generate_video', envVarName: 'FALAI_API_KEY_1' } as const
     await expect(runFalQueue('fal-ai/model', {}, 'key', keyUse)).rejects.toThrow()
 
@@ -137,7 +132,7 @@ describe('a fal submit the configured account refuses', () => {
 
   it('keeps submitting on another key in the pool while one cools down', async () => {
     const { submits } = stubFalSubmit(403, LOCKED_BODY)
-    const { runFalQueue } = await loadFal()
+    const { runFalQueue } = await import('@/lib/media/falai')
 
     await expect(
       runFalQueue('fal-ai/model', {}, 'key-1', { tool: 'generate_video', envVarName: 'K1' })
@@ -151,7 +146,7 @@ describe('a fal submit the configured account refuses', () => {
 
   it('passes an input rejection through as-is and never cools down for it', async () => {
     const { submits } = stubFalSubmit(422, { detail: [{ msg: 'field required' }] })
-    const { runFalQueue, FalAccountRefusedError } = await loadFal()
+    const { runFalQueue, FalAccountRefusedError } = await import('@/lib/media/falai')
     const keyUse = { tool: 'generate_video', envVarName: 'FALAI_API_KEY_1' } as const
 
     const failure = runFalQueue('fal-ai/model', {}, 'key', keyUse)
