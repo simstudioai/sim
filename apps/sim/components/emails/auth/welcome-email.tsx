@@ -24,8 +24,7 @@ export function WelcomeEmail({ userName }: WelcomeEmailProps) {
       showUnsubscribe={false}
     >
       <Text style={baseStyles.paragraph}>
-        Welcome to Sim. Your account is ready, and you have 1,000 free credits to start building AI
-        agents.
+        Welcome to Sim. Your account is ready, and you can start building AI agents.
       </Text>
       <EmailButton href={`${baseUrl}/login`}>Get started</EmailButton>
       <Text style={baseStyles.paragraph}>
