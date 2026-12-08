@@ -1517,3 +1517,15 @@ Usage: {{ include "sim.sandbox.podRequest" (dict "limit" "1" "unit" "cpu" "init"
 {{- printf "%d" (max $half (int64 (round $init 0))) -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+The `from` of the ingress-controller rules, or nothing for any source. Kubernetes rejects an empty
+peer (`- {}`), the documented any-source value, so one in the list drops `from` instead.
+*/}}
+{{- define "sim.networkPolicy.ingressFrom" -}}
+{{- $peers := default (list) .Values.networkPolicy.ingressFrom -}}
+{{- if and $peers (not (has (dict) $peers)) -}}
+from:
+  {{- toYaml $peers | nindent 2 }}
+{{- end -}}
+{{- end }}

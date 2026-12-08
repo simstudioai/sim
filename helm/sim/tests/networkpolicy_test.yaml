@@ -23,15 +23,17 @@ tests:
     asserts:
       - hasDocuments: { count: 0 }
 
-  - it: default ingressFrom is the explicit any-source peer (single empty peer)
+  - it: default ingressFrom admits any source without an empty peer, which Kubernetes rejects
     set:
       <<: *defaults
     documentIndex: 0
     asserts:
       - equal:
-          path: spec.ingress[2].from
+          path: spec.ingress[2]
           value:
-            - {}
+            ports:
+              - protocol: TCP
+                port: 3000
 
   - it: ingressFrom is overridable to a namespace selector
     set:
