@@ -29,7 +29,7 @@ import {
 } from '@/lib/api/contracts/v1/admin'
 import { parseRequest } from '@/lib/api/server'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
-import { ensureUserStatsExists, getUserUsageData } from '@/lib/billing/core/usage'
+import { ensureUserStatsExists, getUserCurrentUsage } from '@/lib/billing/core/usage'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
@@ -80,8 +80,8 @@ export const GET = withRouteHandler(
       const [stats] = await db.select().from(userStats).where(eq(userStats.userId, userId)).limit(1)
 
       // Canonical current-period usage (attributed usage_log, refresh-adjusted)
-      // comes from the same helper users see.
-      const usage = await getUserUsageData(userId, db, { initializeStats: false })
+      // comes from the same calculation users see.
+      const currentUsage = await getUserCurrentUsage(userId)
 
       const memberOrgs = await db
         .select({
@@ -113,7 +113,7 @@ export const GET = withRouteHandler(
         userEmail: userData.email,
         stripeCustomerId: userData.stripeCustomerId,
         currentUsageLimit: stats?.currentUsageLimit ?? null,
-        currentPeriodCost: usage.currentUsage.toString(),
+        currentPeriodCost: currentUsage.toString(),
         lastPeriodCost: stats?.lastPeriodCost ?? null,
         billedOverageThisPeriod: stats?.billedOverageThisPeriod ?? '0',
         storageUsedBytes: stats?.storageUsedBytes ?? 0,
@@ -195,7 +195,7 @@ export const PATCH = withRouteHandler(
         if (currentUsageLimit === null) {
           updateData.currentUsageLimit = null
         } else {
-          const { currentUsage } = await getUserUsageData(userId, db, { initializeStats: false })
+          const currentUsage = await getUserCurrentUsage(userId)
           if (currentUsageLimit < currentUsage) {
             warnings.push(
               `New limit ($${currentUsageLimit.toFixed(2)}) is below current usage ($${currentUsage.toFixed(2)}). User may be immediately blocked.`

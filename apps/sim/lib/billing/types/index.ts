@@ -72,17 +72,6 @@ export function parseEnterpriseSubscriptionMetadata(
   return result.success ? result.data : null
 }
 
-export interface UsageData {
-  currentUsage: number
-  limit: number
-  percentUsed: number
-  isWarning: boolean
-  isExceeded: boolean
-  billingPeriodStart: Date | null
-  billingPeriodEnd: Date | null
-  lastPeriodCost: number
-}
-
 export interface UsageLimitInfo {
   currentLimit: number
   canEdit: boolean

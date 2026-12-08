@@ -4,9 +4,10 @@ import { z } from 'zod'
 import { adminApiAuth } from '@/lib/api/server/admin/auth'
 
 /**
- * Admin authentication plus the human the dashboard asserts. The asserted email is attached only
- * to the deployment key, which only the server-side Admin dashboard holds; a service credential
- * never carries one. Whether an operation needs a human is the use case's decision (403).
+ * Admin authentication plus the human the deployment-key holder asserts. The email is audit
+ * attribution, not proof of a person: the key already grants full Admin access. A service
+ * credential never carries one, so it cannot manage credentials (403 from the use case). Issued
+ * credentials outlive a rotated deployment key, so after a leak revoke them too.
  */
 export const adminDashboardAuth = {
   async authenticate(request: NextRequest): Promise<AdminPrincipal> {

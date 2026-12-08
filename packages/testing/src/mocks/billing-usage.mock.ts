@@ -15,16 +15,14 @@ import { vi } from 'vitest'
  * ```
  */
 export const billingUsageMockFns = {
-  mockGetOrgLastPeriodCost: vi.fn(),
   mockGetOrgUsageLimit: vi.fn(),
   mockHandleNewUser: vi.fn(),
   mockHandleNewSignInAccount: vi.fn(),
   mockEnsureUserStatsExists: vi.fn(),
-  mockGetUserUsageData: vi.fn(),
+  mockGetUserCurrentUsage: vi.fn(),
   mockGetUserUsageLimitInfo: vi.fn(),
   mockUpdateUserUsageLimit: vi.fn(),
   mockGetUserUsageLimit: vi.fn(),
-  mockCheckUsageStatus: vi.fn(),
   mockSyncUsageLimitsFromSubscription: vi.fn(),
   mockGetEffectiveCurrentPeriodCost: vi.fn(),
   mockMaybeSendUsageThresholdEmail: vi.fn(),
@@ -39,16 +37,14 @@ export const billingUsageMockFns = {
  * ```
  */
 export const billingUsageMock = {
-  getOrgLastPeriodCost: billingUsageMockFns.mockGetOrgLastPeriodCost,
   getOrgUsageLimit: billingUsageMockFns.mockGetOrgUsageLimit,
   handleNewUser: billingUsageMockFns.mockHandleNewUser,
   handleNewSignInAccount: billingUsageMockFns.mockHandleNewSignInAccount,
   ensureUserStatsExists: billingUsageMockFns.mockEnsureUserStatsExists,
-  getUserUsageData: billingUsageMockFns.mockGetUserUsageData,
+  getUserCurrentUsage: billingUsageMockFns.mockGetUserCurrentUsage,
   getUserUsageLimitInfo: billingUsageMockFns.mockGetUserUsageLimitInfo,
   updateUserUsageLimit: billingUsageMockFns.mockUpdateUserUsageLimit,
   getUserUsageLimit: billingUsageMockFns.mockGetUserUsageLimit,
-  checkUsageStatus: billingUsageMockFns.mockCheckUsageStatus,
   syncUsageLimitsFromSubscription: billingUsageMockFns.mockSyncUsageLimitsFromSubscription,
   getEffectiveCurrentPeriodCost: billingUsageMockFns.mockGetEffectiveCurrentPeriodCost,
   maybeSendUsageThresholdEmail: billingUsageMockFns.mockMaybeSendUsageThresholdEmail,
