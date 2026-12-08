@@ -69,6 +69,16 @@ import {
   parseWorkflowExecutionTimeoutSeconds,
   resolveEnterpriseWorkflowExecutionTimeoutFallbackSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
+import {
+  deferUntilWebhookAcknowledged,
+  findLocalIssuedSubscription,
+  findStripeIssuedSubscription,
+  type IssuedSubscriptionKind,
+  isNonterminalSubscriptionStatus,
+  metadataRecord,
+  metadataString,
+  resolveOwnerStripeCustomer,
+} from '@/lib/billing/issued-subscriptions'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import {
   acquireOrganizationMutationLock,
@@ -107,9 +117,11 @@ import { moveWorkspaceToOrganization } from '@/lib/workspaces/admin-move'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import { ownedAttachableWorkspacesWhere } from '@/lib/workspaces/organization-workspaces'
 
-const TERMINAL_STATUSES = new Set<string>(TERMINAL_SUBSCRIPTION_STATUSES)
-const ENTERPRISE_WEBHOOK_ACKNOWLEDGEMENT_GRACE_MS = 30 * 60 * 1000
-const ENTERPRISE_WEBHOOK_ACKNOWLEDGEMENT_POLL_MS = 30 * 1000
+const ENTERPRISE_ISSUED_SUBSCRIPTION: IssuedSubscriptionKind = {
+  metadataKey: 'enterpriseOperationId',
+  idempotencyPrefix: 'enterprise',
+  label: 'Enterprise',
+}
 export const MAX_ENTERPRISE_WORKSPACE_SELECTION = 1_000
 const MAX_ENTERPRISE_MIGRATED_INVITATION_EMAILS = 10_000
 const MAX_ENTERPRISE_PROVISIONING_LOOKUP_ORGANIZATIONS = 250
@@ -122,167 +134,6 @@ const ENTERPRISE_FOLLOW_UP_EVENT_TYPES = [
   MIGRATED_INVITATION_EMAIL_EVENT_TYPE,
   DIRECT_GRANT_EMAIL_EVENT_TYPE,
 ] as const
-
-async function waitForEnterpriseWebhookAcknowledgement(
-  acknowledgement: { startedAt: string; deadlineAt: string } | undefined,
-  context: OutboxEventContext
-) {
-  let durableAcknowledgement = acknowledgement
-  if (!durableAcknowledgement) {
-    const startedAt = new Date()
-    durableAcknowledgement = {
-      startedAt: startedAt.toISOString(),
-      deadlineAt: new Date(
-        startedAt.getTime() + ENTERPRISE_WEBHOOK_ACKNOWLEDGEMENT_GRACE_MS
-      ).toISOString(),
-    }
-    await context.checkpointPayload({ acknowledgement: durableAcknowledgement })
-  }
-
-  const remainingGraceMs = new Date(durableAcknowledgement.deadlineAt).getTime() - Date.now()
-  if (remainingGraceMs > 0) {
-    return deferOutboxHandler(
-      'Waiting for the verified Stripe webhook acknowledgement',
-      Math.min(ENTERPRISE_WEBHOOK_ACKNOWLEDGEMENT_POLL_MS, remainingGraceMs),
-      false
-    )
-  }
-
-  return deferOutboxHandler(
-    'Verified Stripe webhook acknowledgement was not received before the acknowledgement deadline'
-  )
-}
-
-function metadataRecord(value: unknown): Record<string, unknown> {
-  return isRecordLike(value) ? (value as Record<string, unknown>) : {}
-}
-
-function isNonterminalSubscriptionStatus(status: string | null | undefined): boolean {
-  return !status || !TERMINAL_STATUSES.has(status)
-}
-
-function subscriptionOrganizationId(metadata: unknown): string | null {
-  const record = metadataRecord(metadata)
-  const value = record.referenceId ?? record.organizationId
-  return typeof value === 'string' && value.length > 0 ? value : null
-}
-
-function subscriptionOperationId(metadata: unknown): string | null {
-  const value = metadataRecord(metadata).enterpriseOperationId
-  return typeof value === 'string' && value.length > 0 ? value : null
-}
-
-async function inspectLocalOrganizationSubscriptions(params: {
-  organizationId: string
-  operationId: string
-  expectedStripeSubscriptionId: string | null
-}): Promise<string | null> {
-  const rows = await db
-    .select({
-      status: subscription.status,
-      stripeSubscriptionId: subscription.stripeSubscriptionId,
-      metadata: subscription.metadata,
-    })
-    .from(subscription)
-    .where(eq(subscription.referenceId, params.organizationId))
-
-  let recoveredStripeSubscriptionId: string | null = null
-  for (const row of rows) {
-    const belongsToOperation = subscriptionOperationId(row.metadata) === params.operationId
-    const isExpected =
-      Boolean(params.expectedStripeSubscriptionId) &&
-      row.stripeSubscriptionId === params.expectedStripeSubscriptionId
-
-    if (belongsToOperation || isExpected) {
-      if (
-        row.stripeSubscriptionId &&
-        recoveredStripeSubscriptionId &&
-        recoveredStripeSubscriptionId !== row.stripeSubscriptionId
-      ) {
-        throw new Error('Multiple Stripe subscriptions exist for this Enterprise operation')
-      }
-      recoveredStripeSubscriptionId = row.stripeSubscriptionId ?? recoveredStripeSubscriptionId
-      continue
-    }
-
-    if (isNonterminalSubscriptionStatus(row.status)) {
-      throw new Error('Organization already has a different nonterminal subscription')
-    }
-  }
-  return recoveredStripeSubscriptionId
-}
-
-async function inspectStripeOrganizationSubscriptions(params: {
-  stripe: Stripe
-  customerId: string
-  organizationId: string
-  operationId: string
-  expectedStripeSubscriptionId: string | null
-}): Promise<Stripe.Subscription | null> {
-  let matching: Stripe.Subscription | null = null
-  let startingAfter: string | undefined
-
-  for (;;) {
-    const page = await params.stripe.subscriptions.list({
-      customer: params.customerId,
-      status: 'all',
-      limit: 100,
-      ...(startingAfter ? { starting_after: startingAfter } : {}),
-    })
-    for (const candidate of page.data) {
-      const belongsToOperation = candidate.metadata?.enterpriseOperationId === params.operationId
-      const isExpected = candidate.id === params.expectedStripeSubscriptionId
-      if (belongsToOperation || isExpected) {
-        if (matching && matching.id !== candidate.id) {
-          throw new Error('Multiple Stripe subscriptions exist for this Enterprise operation')
-        }
-        matching = candidate
-        continue
-      }
-      if (
-        subscriptionOrganizationId(candidate.metadata) === params.organizationId &&
-        isNonterminalSubscriptionStatus(candidate.status)
-      ) {
-        throw new Error('Organization already has a different nonterminal Stripe subscription')
-      }
-    }
-    if (!page.has_more) break
-    startingAfter = page.data.at(-1)?.id
-    if (!startingAfter) break
-  }
-
-  if (params.expectedStripeSubscriptionId && !matching) {
-    throw new Error('Recorded Stripe subscription could not be recovered')
-  }
-  return matching
-}
-
-async function findOperationCustomer(
-  stripe: Stripe,
-  email: string,
-  operationId: string
-): Promise<Stripe.Customer | null> {
-  let match: Stripe.Customer | null = null
-  let startingAfter: string | undefined
-  for (;;) {
-    const page = await stripe.customers.list({
-      email,
-      limit: 100,
-      ...(startingAfter ? { starting_after: startingAfter } : {}),
-    })
-    for (const candidate of page.data) {
-      if (candidate.metadata?.enterpriseOperationId !== operationId) continue
-      if (match && match.id !== candidate.id) {
-        throw new Error('Multiple Stripe customers exist for this Enterprise operation')
-      }
-      match = candidate
-    }
-    if (!page.has_more) break
-    startingAfter = page.data.at(-1)?.id
-    if (!startingAfter) break
-  }
-  return match
-}
 
 async function findOperationPrice(
   stripe: Stripe,
@@ -1893,8 +1744,8 @@ export async function retryEnterpriseProvisioning(
       .where(eq(subscription.referenceId, payload.request.organizationId))
     const conflicting = localSubscriptions.find(
       (candidate) =>
-        subscriptionOperationId(candidate.metadata) !== operationId &&
-        isNonterminalSubscriptionStatus(candidate.status)
+        metadataString(candidate.metadata, ENTERPRISE_ISSUED_SUBSCRIPTION.metadataKey) !==
+          operationId && isNonterminalSubscriptionStatus(candidate.status)
     )
     if (conflicting) {
       throw new EnterpriseProvisioningError(
@@ -2183,51 +2034,6 @@ export async function retryEnterpriseFollowUpJob(
   return view
 }
 
-async function resolveCanonicalCustomer(params: {
-  stripe: Stripe
-  operationId: string
-  payload: EnterpriseProvisionPayload
-  owner: { id: string; name: string; email: string; stripeCustomerId: string | null }
-}): Promise<string> {
-  if (params.owner.stripeCustomerId) return params.owner.stripeCustomerId
-
-  let candidateId = params.payload.stripeProgress.customerId ?? null
-  if (!candidateId) {
-    candidateId =
-      (await findOperationCustomer(params.stripe, params.owner.email, params.operationId))?.id ??
-      null
-  }
-  if (!candidateId) {
-    const customer = await params.stripe.customers.create(
-      {
-        email: params.owner.email,
-        name: params.owner.name,
-        metadata: {
-          enterpriseOperationId: params.operationId,
-          ownerUserId: params.owner.id,
-        },
-      },
-      { idempotencyKey: `enterprise:${params.operationId}:customer` }
-    )
-    candidateId = customer.id
-  }
-
-  const attached = await db
-    .update(user)
-    .set({ stripeCustomerId: candidateId, updatedAt: new Date() })
-    .where(and(eq(user.id, params.owner.id), isNull(user.stripeCustomerId)))
-    .returning({ stripeCustomerId: user.stripeCustomerId })
-  if (attached[0]?.stripeCustomerId) return attached[0].stripeCustomerId
-
-  const [current] = await db
-    .select({ stripeCustomerId: user.stripeCustomerId })
-    .from(user)
-    .where(eq(user.id, params.owner.id))
-    .limit(1)
-  if (!current?.stripeCustomerId) throw new Error('Unable to establish canonical Stripe customer')
-  return current.stripeCustomerId
-}
-
 /**
  * The subscription create call also creates its first invoice. Freeze that
  * invoice before pausing collection so it cannot auto-finalize in the small
@@ -2351,10 +2157,11 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
   }
 
   const stripe = requireStripeClient()
-  const customerId = await resolveCanonicalCustomer({
+  const customerId = await resolveOwnerStripeCustomer({
     stripe,
+    kind: ENTERPRISE_ISSUED_SUBSCRIPTION,
     operationId: context.eventId,
-    payload,
+    checkpointedCustomerId: payload.stripeProgress.customerId ?? null,
     owner: {
       id: record.ownerId,
       name: record.ownerName,
@@ -2368,7 +2175,8 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
     payload = { ...payload, stripeProgress }
   }
 
-  const locallyRecoveredSubscriptionId = await inspectLocalOrganizationSubscriptions({
+  const locallyRecoveredSubscriptionId = await findLocalIssuedSubscription({
+    kind: ENTERPRISE_ISSUED_SUBSCRIPTION,
     organizationId: request.organizationId,
     operationId: context.eventId,
     expectedStripeSubscriptionId: payload.stripeProgress.subscriptionId ?? null,
@@ -2400,8 +2208,9 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
 
   // Recover the subscription before creating supporting catalog objects. This
   // handles a prior successful create whose final outbox checkpoint was lost.
-  let stripeSubscription = await inspectStripeOrganizationSubscriptions({
+  let stripeSubscription = await findStripeIssuedSubscription({
     stripe,
+    kind: ENTERPRISE_ISSUED_SUBSCRIPTION,
     customerId,
     organizationId: request.organizationId,
     operationId: context.eventId,
@@ -2474,8 +2283,9 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
 
     // A different process may have created a subscription while catalog
     // recovery was running. Re-scan immediately before the create call.
-    stripeSubscription = await inspectStripeOrganizationSubscriptions({
+    stripeSubscription = await findStripeIssuedSubscription({
       stripe,
+      kind: ENTERPRISE_ISSUED_SUBSCRIPTION,
       customerId,
       organizationId: request.organizationId,
       operationId: context.eventId,
@@ -2491,14 +2301,16 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
     // outbox intent. Re-read local state and capacity at the final external
     // side-effect boundary as defense in depth against a checkout/webhook that
     // was already in flight before the intent was committed.
-    const finalLocalSubscriptionId = await inspectLocalOrganizationSubscriptions({
+    const finalLocalSubscriptionId = await findLocalIssuedSubscription({
+      kind: ENTERPRISE_ISSUED_SUBSCRIPTION,
       organizationId: request.organizationId,
       operationId: context.eventId,
       expectedStripeSubscriptionId: expectedSubscriptionId,
     })
     if (finalLocalSubscriptionId) {
-      stripeSubscription = await inspectStripeOrganizationSubscriptions({
+      stripeSubscription = await findStripeIssuedSubscription({
         stripe,
+        kind: ENTERPRISE_ISSUED_SUBSCRIPTION,
         customerId,
         organizationId: request.organizationId,
         operationId: context.eventId,
@@ -2655,7 +2467,7 @@ export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
         deliveryState,
         context,
       })
-      return waitForEnterpriseWebhookAcknowledgement(latestPayload.data.acknowledgement, context)
+      return deferUntilWebhookAcknowledged(latestPayload.data.acknowledgement, context)
     }
     if (latestPayload.data.terms) {
       if (enterpriseMetadataIntentProviderAccepted(latestPayload.data)) {
@@ -2715,7 +2527,7 @@ export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
     // canonical subscription row. Normal delivery latency has a durable grace
     // window that does not consume handler attempts. A genuinely missing
     // acknowledgement begins consuming the finite outbox budget after it.
-    return waitForEnterpriseWebhookAcknowledgement(latestPayload.data.acknowledgement, context)
+    return deferUntilWebhookAcknowledged(latestPayload.data.acknowledgement, context)
   })
 }
 
