@@ -18,19 +18,15 @@ export function EnterpriseOwnerInvitationEmail({
       preview={`Activate ${organizationName}'s Enterprise plan on Sim`}
       showUnsubscribe={false}
     >
-      <Text style={baseStyles.greeting}>Hello,</Text>
       <Text style={baseStyles.paragraph}>
         You were selected as the owner of <EmailStrong>{organizationName}</EmailStrong> on Sim.
+        Accept the invitation to create the organization and start its Enterprise plan. Billing does
+        not begin until you accept.
       </Text>
+      <EmailButton href={inviteLink}>Review invitation</EmailButton>
       <Text style={baseStyles.paragraph}>
-        Review and accept the invitation to create the organization and start its Enterprise plan.
-        Billing does not begin until you accept.
-      </Text>
-      <EmailButton href={inviteLink}>Review Enterprise invitation</EmailButton>
-      <div style={baseStyles.divider} />
-      <Text style={baseStyles.footnote}>
-        This invitation expires in {expiresInDays} days. If you did not expect it, you can ignore
-        this email.
+        This invitation expires in {expiresInDays} days. If you weren&apos;t expecting it, you can
+        ignore this email.
       </Text>
     </EmailLayout>
   )

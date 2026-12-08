@@ -32,19 +32,13 @@ export function OTPVerificationEmail({
 }: OTPVerificationEmailProps) {
   return (
     <EmailLayout preview={getSubjectByType(type, chatTitle)} showUnsubscribe={false}>
-      <Text style={baseStyles.greeting}>Your verification code:</Text>
-
+      <Text style={baseStyles.paragraph}>Your verification code is:</Text>
       <Section style={baseStyles.codeContainer}>
         <Text style={baseStyles.code}>{otp}</Text>
       </Section>
-
-      <Text style={baseStyles.paragraph}>This code will expire in 15 minutes.</Text>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        Do not share this code with anyone. If you didn't request this code, you can safely ignore
-        this email.
+      <Text style={baseStyles.paragraph}>
+        It expires in 15 minutes. Don&apos;t share it with anyone. If you didn&apos;t request this
+        code, you can ignore this email.
       </Text>
     </EmailLayout>
   )

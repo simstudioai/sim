@@ -1,6 +1,5 @@
-import { Link, Section, Text } from '@react-email/components'
-import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
-import { baseStyles, colors, fontWeight } from '@/components/emails/_styles'
+import { Text } from '@react-email/components'
+import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout } from '@/components/emails/components'
 import { getEmailSubject } from '@/components/emails/subjects'
 
@@ -22,62 +21,17 @@ export function PaymentFailedEmail({
   const previewText = getEmailSubject('payment-failed')
 
   return (
-    <EmailLayout preview={previewText} showUnsubscribe={false}>
-      <Text style={baseStyles.greeting}>{userName ? `Hi ${userName},` : 'Hi,'}</Text>
-
-      <Text
-        style={{
-          ...baseStyles.paragraph,
-          fontWeight: fontWeight.semibold,
-          color: colors.textPrimary,
-        }}
-      >
-        We were unable to process your payment.
-      </Text>
-
+    <EmailLayout preview={previewText} recipientName={userName} showUnsubscribe={false}>
       <Text style={baseStyles.paragraph}>
-        Your Sim account has been temporarily blocked to prevent service interruptions and
-        unexpected charges. To restore access immediately, please update your payment method.
+        We couldn&apos;t process your ${amountDue.toFixed(2)} payment
+        {lastFourDigits && ` with the card ending in ${lastFourDigits}`}.
+        {failureReason && ` ${failureReason}`}
       </Text>
-
-      <Section style={baseStyles.errorBox}>
-        <Text style={baseStyles.infoBoxTitle}>Payment Details</Text>
-        <Text style={baseStyles.infoBoxList}>
-          Amount due: ${amountDue.toFixed(2)}
-          {lastFourDigits && (
-            <>
-              <br />
-              Payment method: •••• {lastFourDigits}
-            </>
-          )}
-          {failureReason && (
-            <>
-              <br />
-              Reason: {failureReason}
-            </>
-          )}
-        </Text>
-      </Section>
-
-      <Section style={baseStyles.infoBox}>
-        <Text style={baseStyles.infoBoxTitle}>What happens next</Text>
-        <Text style={baseStyles.infoBoxList}>
-          • Your workflows and automations are currently paused
-          <br />• Update your payment method to restore service immediately
-          <br />• Stripe will automatically retry the charge once payment is updated
-        </Text>
-      </Section>
-
-      <EmailButton href={billingPortalUrl}>Update Payment Method</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        Common issues: expired card, insufficient funds, or incorrect billing info. Need help?{' '}
-        <Link href={`mailto:${SIM_SUPPORT_EMAIL}`} style={baseStyles.link}>
-          {SIM_SUPPORT_EMAIL}
-        </Link>
+      <Text style={baseStyles.paragraph}>
+        Your workflows are paused until the payment goes through. Update your payment method to
+        restore access.
       </Text>
+      <EmailButton href={billingPortalUrl}>Update payment method</EmailButton>
     </EmailLayout>
   )
 }

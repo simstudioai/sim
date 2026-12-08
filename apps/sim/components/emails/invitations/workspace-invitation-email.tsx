@@ -1,6 +1,7 @@
 import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
+import { INVITATION_EXPIRY_DAYS } from '@/lib/invitations/expiry'
 
 interface WorkspaceInvitationEmailProps {
   /** Workspaces this invitation grants access to (one entry per workspace). */
@@ -16,12 +17,11 @@ export function WorkspaceInvitationEmail({
 }: WorkspaceInvitationEmailProps) {
   const isMultiple = workspaceNames.length > 1
   const preview = isMultiple
-    ? `You've been invited to join ${workspaceNames.length} workspaces on Sim!`
-    : `You've been invited to join the "${workspaceNames[0]}" workspace on Sim!`
+    ? `You've been invited to join ${workspaceNames.length} workspaces on Sim`
+    : `You've been invited to join the "${workspaceNames[0]}" workspace on Sim`
 
   return (
     <EmailLayout preview={preview} showUnsubscribe={false}>
-      <Text style={baseStyles.greeting}>Hello,</Text>
       <Text style={baseStyles.paragraph}>
         <EmailStrong>{inviterName}</EmailStrong> invited you to join the{' '}
         {workspaceNames.map((name, index) => (
@@ -38,12 +38,11 @@ export function WorkspaceInvitationEmail({
         {isMultiple ? 'workspaces' : 'workspace'} on Sim.
       </Text>
 
-      <EmailButton href={invitationLink}>Accept Invitation</EmailButton>
+      <EmailButton href={invitationLink}>Accept invitation</EmailButton>
 
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        Invitation expires in 7 days. If unexpected, you can ignore this email.
+      <Text style={baseStyles.paragraph}>
+        This invitation expires in {INVITATION_EXPIRY_DAYS} days. If you weren&apos;t expecting it,
+        you can ignore this email.
       </Text>
     </EmailLayout>
   )
