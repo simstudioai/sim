@@ -1,3 +1,4 @@
+import { escapeRegExp } from '@sim/utils/string'
 import { didYouMean } from '@sim/workflow-code'
 import { Command, type Option } from 'commander'
 import { CLI_CONTRACT } from '../contract/commands'
@@ -332,7 +333,9 @@ function takesOwnId(option: Option): boolean {
   if (!option.long || (!option.required && !option.optional)) return false
   if (ID_PLACEHOLDER.test(option.flags)) return true
   const noun = option.long.slice(2).replaceAll('-', ' ')
-  return new RegExp(`\\b${noun}s? (?:ids?|identifiers?)\\b`, 'i').test(option.description)
+  return new RegExp(`\\b${escapeRegExp(noun)}s? (?:ids?|identifiers?)\\b`, 'i').test(
+    option.description
+  )
 }
 
 /**
