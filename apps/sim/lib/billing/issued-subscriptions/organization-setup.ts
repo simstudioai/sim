@@ -1,6 +1,13 @@
-import { invitation, invitationWorkspaceGrant, member, user, workspace } from '@sim/db/schema'
+import {
+  foldedEmail,
+  invitation,
+  invitationWorkspaceGrant,
+  member,
+  user,
+  workspace,
+} from '@sim/db/schema'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, count, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, count, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm'
 import {
   ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
   ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
@@ -247,13 +254,13 @@ export async function getIssuanceSeatRequirement({
           .where(eq(member.organizationId, organizationId))
       : Promise.resolve([{ value: 1 }]),
     organizationId ? countPendingSeatInvitations(organizationId, executor) : Promise.resolve(0),
-    !organizationId || relevantEmails.length === 0
+    relevantEmails.length === 0
       ? Promise.resolve([])
       : executor
           .select({ email: user.email })
           .from(user)
           .innerJoin(member, eq(member.userId, user.id))
-          .where(inArray(sql<string>`lower(${user.email})`, relevantEmails)),
+          .where(inArray(foldedEmail(user.email), relevantEmails)),
     !organizationId || relevantEmails.length === 0
       ? Promise.resolve([])
       : executor
@@ -265,7 +272,7 @@ export async function getIssuanceSeatRequirement({
               eq(invitation.status, 'pending'),
               eq(invitation.membershipIntent, 'internal'),
               gt(invitation.expiresAt, new Date()),
-              inArray(invitation.email, relevantEmails)
+              inArray(foldedEmail(invitation.email), relevantEmails)
             )
           ),
   ])
@@ -318,7 +325,7 @@ export async function assertInvitationEligibility({
     .select({ email: user.email, organizationId: member.organizationId })
     .from(user)
     .leftJoin(member, eq(member.userId, user.id))
-    .where(inArray(sql<string>`lower(${user.email})`, invitationEmails))
+    .where(inArray(foldedEmail(user.email), invitationEmails.map(normalizeEmail)))
   const crossOrganizationInvitees = existingInvitees.filter(
     (invitee) => invitee.organizationId !== null && invitee.organizationId !== organizationId
   )

@@ -262,7 +262,10 @@ import {
   enterpriseIssuanceOutboxHandlers,
   issueEnterpriseProvisioning,
 } from '@/lib/billing/enterprise-provisioning'
-import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
+import {
+  getIssuanceSeatRequirement,
+  IssuedSubscriptionError,
+} from '@/lib/billing/issued-subscriptions'
 import {
   ensureOrganizationForTeamSubscriptionTx,
   syncSubscriptionUsageLimits,
@@ -1820,12 +1823,16 @@ async function personalWorkspace(ownerId: string, collaboratorIds: string[] = []
 }
 
 /** A pending internal invitation to one of the owner's personal workspaces, as a sweep carries. */
-async function pendingWorkspaceInvitation(ownerId: string, workspaceId: string) {
+async function pendingWorkspaceInvitation(
+  ownerId: string,
+  workspaceId: string,
+  email = `invitee-${generateId()}@sponsored.test`
+) {
   const invitationId = generateId()
   await db.insert(invitation).values({
     id: invitationId,
     kind: 'workspace',
-    email: `invitee-${generateId()}@sponsored.test`,
+    email,
     inviterId: ownerId,
     role: 'member',
     token: generateId(),
@@ -1838,6 +1845,52 @@ async function pendingWorkspaceInvitation(ownerId: string, workspaceId: string) 
     permission: 'write',
   })
 }
+
+describe('counting the seats an issue needs', () => {
+  it('does not count a swept invitee who already belongs to another organization when the owner has no organization yet', async () => {
+    const ownerId = await createUser()
+    const workspaceId = await personalWorkspace(ownerId)
+    const elsewhereId = await createUser()
+    await createOrganizationWith(await createUser(), [elsewhereId])
+    await pendingWorkspaceInvitation(ownerId, workspaceId, `${elsewhereId}@sponsored.test`)
+
+    const requirement = await getIssuanceSeatRequirement({
+      executor: db,
+      organizationId: null,
+      workspaceIds: [workspaceId],
+      invitationEmails: [],
+    })
+
+    expect(requirement.migratedPendingSeats).toBe(0)
+    expect(requirement.requiredSeats).toBe(1)
+  })
+
+  it('counts a new invitee once when the organization already holds their invitation in another letter case', async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    const inviteeEmail = `invitee-${generateId()}@sponsored.test`
+    await db.insert(invitation).values({
+      id: generateId(),
+      email: inviteeEmail.toUpperCase(),
+      inviterId: ownerId,
+      organizationId,
+      role: 'member',
+      token: generateId(),
+      expiresAt: new Date(Date.now() + 7 * DAY_MS),
+    })
+
+    const requirement = await getIssuanceSeatRequirement({
+      executor: db,
+      organizationId,
+      workspaceIds: [],
+      invitationEmails: [inviteeEmail],
+    })
+
+    expect(requirement.pendingSeats).toBe(1)
+    expect(requirement.newInvitationSeats).toBe(0)
+    expect(requirement.requiredSeats).toBe(2)
+  })
+})
 
 describe("the owner's personal workspaces", () => {
   it('moves only the workspaces the admin selected', async () => {
