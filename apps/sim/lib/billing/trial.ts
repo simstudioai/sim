@@ -2,9 +2,9 @@ import { db } from '@sim/db'
 import { subscription, trialCard, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, asc, eq, isNotNull, notInArray, or, sql } from 'drizzle-orm'
-import type Stripe from 'stripe'
+import Stripe from 'stripe'
 import { PRO_CREDIT_TIER, PRO_TRIAL_DAYS } from '@/lib/billing/constants'
-import { buildPlanName } from '@/lib/billing/plan-helpers'
+import { buildPlanName, isPro } from '@/lib/billing/plan-helpers'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbClient } from '@/lib/db/types'
@@ -146,6 +146,64 @@ export async function enforceOneTrialPerCardForCheckout(
     throw new Error(`Trialing subscription ${stripeSubscriptionId} is not recorded yet`)
   }
   await enforceOneTrialPerCard(stripeSubscription, recorded)
+}
+
+/**
+ * Charges a Pro trial's first paid period as soon as the trial runs out. Stripe makes the plan
+ * active at once but holds that invoice as a draft for about an hour, which would hand the plan's
+ * full allowance to a card that was never charged. A decline moves the plan to past due, and
+ * Stripe's `invoice.payment_failed` blocks the payer.
+ *
+ * Reads the subscription as Stripe holds it now and acts only on an invoice Stripe would collect
+ * itself and has not tried yet, so a trial ended early (charged at once) and paused collection are
+ * left alone, and a redelivered event resumes a charge that failed partway without repeating one
+ * that was made. If this never runs, Stripe still charges the invoice on its own schedule.
+ */
+export async function chargeConvertedTrial(event: Stripe.Event): Promise<void> {
+  if (
+    event.type !== 'customer.subscription.updated' ||
+    event.data.previous_attributes?.status !== 'trialing' ||
+    event.data.object.status !== 'active'
+  ) {
+    return
+  }
+
+  const stripeSubscriptionId = event.data.object.id
+  const [recorded] = await db
+    .select({ plan: subscription.plan })
+    .from(subscription)
+    .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
+    .limit(1)
+  if (!isPro(recorded?.plan)) return
+
+  const stripe = requireStripeClient()
+  const { latest_invoice: invoice } = await stripe.subscriptions.retrieve(stripeSubscriptionId, {
+    expand: ['latest_invoice'],
+  })
+  if (
+    !invoice ||
+    typeof invoice === 'string' ||
+    !invoice.id ||
+    invoice.attempted ||
+    !invoice.auto_advance ||
+    invoice.collection_method !== 'charge_automatically'
+  ) {
+    return
+  }
+
+  try {
+    const { status } =
+      invoice.status === 'draft' ? await stripe.invoices.finalizeInvoice(invoice.id) : invoice
+    // Finalizing settles an invoice that credit covers in full, which leaves nothing to charge.
+    if (status === 'open') await stripe.invoices.pay(invoice.id)
+  } catch (error) {
+    if (!(error instanceof Stripe.errors.StripeCardError)) throw error
+    logger.info("A converted trial's first charge was declined", {
+      stripeSubscriptionId,
+      invoiceId: invoice.id,
+      code: error.code,
+    })
+  }
 }
 
 async function findTrialIneligibility(
