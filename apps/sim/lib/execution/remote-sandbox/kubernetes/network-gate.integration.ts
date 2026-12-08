@@ -11,7 +11,10 @@ import { connect, createServer, type Server, type Socket } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { V1Pod } from '@kubernetes/client-node'
-import { SANDBOX_NETWORK_GATE_PORT_ENV } from '@sim/sandbox-agent-protocol'
+import {
+  SANDBOX_NETWORK_GATE_PORT,
+  SANDBOX_NETWORK_GATE_PORT_ENV,
+} from '@sim/sandbox-agent-protocol'
 import { startTestAgent, type TestAgent } from '@sim/sandbox-agent-protocol/testing'
 import { envMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { sleep } from '@sim/utils/helpers'
@@ -62,7 +65,6 @@ const AGENT_ENTRY = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../../../../sandbox-agent/src/main.ts'
 )
-const APP_GATE_PORT = 19984
 /** Ends a create that can never pass; the gate stops at the create deadline. */
 const SHORT_LIFETIME_MS = 4_000
 
@@ -181,7 +183,7 @@ beforeAll(async () => {
   )
   network.egressPort = await relay(
     () => network.egress,
-    () => APP_GATE_PORT
+    () => SANDBOX_NETWORK_GATE_PORT
   )
 })
 

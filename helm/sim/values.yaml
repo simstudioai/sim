@@ -1364,10 +1364,11 @@ sandbox:
       profile: internet
       # NetworkPolicy peers sandbox pods may reach on port 53 (TCP and UDP), in
       # either profile. When empty:
-      #   internet    port 53 to any address, which works on every cluster (on EKS
-      #               Auto Mode and with NodeLocal DNSCache the resolver is a
-      #               node-local address no pod selector matches) and adds only
-      #               port 53 on private and cluster addresses.
+      #   internet    port 53 to any address, since node-local resolvers (EKS Auto
+      #               Mode, NodeLocal DNSCache) match no pod selector. It adds
+      #               only port 53 on private and cluster addresses. On the
+      #               self-managed VPC CNI before network policy agent 1.6,
+      #               set this to an ipBlock for the cluster DNS address.
       #   restricted  port 53 to the kube-system pods labeled k8s-app=kube-dns
       #               and to the well-known node-local caches: 169.254.20.10
       #               (GKE NodeLocal DNSCache, on by default on Autopilot) and
@@ -1379,7 +1380,7 @@ sandbox:
       #   - ipBlock:
       #       cidr: 172.20.0.10/32
       dns: []
-      # Excluded from the internet profile: RFC 1918, CGNAT, link-local, Azure's
+      # Excluded from the internet profile: RFC 1918, CGNAT, link-local, and Azure's
       # WireServer (168.63.129.16). IPv6 allows only global unicast (2000::/3), so
       # unique-local, link-local, and NAT64 addresses need no entry. Together that
       # blocks the cloud metadata endpoints (169.254.169.254, and fd00:ec2::254 on AWS).

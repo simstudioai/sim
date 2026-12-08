@@ -157,7 +157,8 @@ spec:
       port: 4318
   {{- end }}
   {{- if .Values.sandbox.kubernetes.enabled }}
-  # Allow egress to sandbox pods' agent port (Kubernetes sandbox provider)
+  # Allow egress to sandbox pods' agent port, and the network gate's probes, which this
+  # policy must not be the one to block (Kubernetes sandbox provider)
   - to:
     - namespaceSelector:
         matchLabels:
@@ -165,16 +166,10 @@ spec:
     ports:
     - protocol: TCP
       port: {{ include "sim.sandbox.agentPort" . }}
-  {{- if ne (include "sim.sandbox.networkGate" .) "off" }}
-  # Network gate probes to sandbox pods, allowed for the same reason as on ingress
-  - to:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: {{ .Values.sandbox.kubernetes.namespace.name | quote }}
-    ports:
+    {{- if ne (include "sim.sandbox.networkGate" .) "off" }}
     - protocol: TCP
       port: {{ include "sim.sandbox.networkGatePort" . }}
-  {{- end }}
+    {{- end }}
   # Allow egress to the Kubernetes API, which the sandbox provider manages pods through
   - to:
     {{- with .Values.sandbox.kubernetes.apiServerEgress.cidrs }}

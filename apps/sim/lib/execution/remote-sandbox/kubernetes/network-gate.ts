@@ -102,41 +102,30 @@ interface Batch {
 async function takeSample(
   { client, endpoints, tokenDigest, awaited }: Batch,
   ownAddresses: string[],
-  arrivedBefore: number,
   signal: AbortSignal
 ): Promise<void> {
   const nonce = randomBytes(16).toString('hex')
   const proof = networkGateProof(tokenDigest, nonce)
-  const ingress = Promise.all(
-    endpoints.map(async ({ host, gatePort }) => {
+  await Promise.all([
+    ...endpoints.map(async ({ host, gatePort }) => {
       const { reply } = await exchangeOnce({ host, port: gatePort }, `${nonce}\n`, {
         timeoutMs: SANDBOX_NETWORK_GATE_PROBE_TIMEOUT_MS,
         signal,
       })
       if (reply === proof) throw new GateNotReady('ingress')
-    })
-  )
-  const egress = async () => {
-    if (!awaited) return
-    await client.networkGate(
-      {
-        dial: {
-          nonce: awaited.nonce,
-          targets: ownAddresses.map((host) => ({ host, port: awaited.port })),
-        },
-      },
-      signal,
-      REQUEST_TIMEOUT_MS
-    )
-    if (awaited.arrivals() === arrivedBefore) return
-    // With both ways open the policy is off, which is the more useful thing to report.
-    await ingress
-    throw new GateNotReady('egress')
-  }
-  await Promise.all([
-    ingress,
-    egress(),
+    }),
     ...endpoints.map((endpoint) => reachAgent(endpoint, signal)),
+    awaited &&
+      client.networkGate(
+        {
+          dial: {
+            nonce: awaited.nonce,
+            targets: ownAddresses.map((host) => ({ host, port: awaited.port })),
+          },
+        },
+        signal,
+        REQUEST_TIMEOUT_MS
+      ),
   ])
 }
 
@@ -153,7 +142,7 @@ async function runBatch(batch: Batch, deadline: AbortSignal): Promise<void> {
       Array.from({ length: SAMPLES }, async (_, index) => {
         await interruptibleSleep(index * SAMPLE_INTERVAL_MS, signal)
         signal.throwIfAborted()
-        await takeSample(batch, ownAddresses, arrivedBefore, signal)
+        await takeSample(batch, ownAddresses, signal)
       })
     )
     signal.throwIfAborted()
@@ -178,7 +167,7 @@ function gateError(name: string, failure: GateNotReady | undefined): Error {
       )
     case 'listener':
       return new KubernetesSandboxConfigError(
-        `Sim could not listen on ${port} to check that sandbox NetworkPolicy is enforced: ${getErrorMessage(failure.cause)}. Free the port in Sim's pod, or restart the pod.`,
+        `Sim could not listen on ${port} to check that sandbox NetworkPolicy is enforced: ${getErrorMessage(failure.cause)}. Free the port in Sim's pod.`,
         { cause: failure }
       )
     case undefined:
@@ -199,15 +188,15 @@ function isMissingGate(error: unknown): boolean {
 }
 
 /**
- * Opens a latched pod's gate once its policy is seen to be enforced, or at once when `mode` is
- * `off`. Resolves early if another replica opens it first. One sample that gets through, or one
- * the agent does not answer, only restarts the batch; the gate fails after
- * {@link GATE_TIMEOUT_MS}, or when `signal` aborts if that is sooner.
+ * Opens a latched pod's gate once its policy is seen to be enforced. Resolves early if another
+ * replica opens it first. One sample that gets through, or one the agent does not answer, only
+ * restarts the batch; the gate fails after {@link GATE_TIMEOUT_MS}, or when `signal` aborts if
+ * that is sooner.
  */
 export async function openNetworkGate(
   pod: V1Pod,
   client: SandboxAgentClient,
-  mode: NetworkGateMode,
+  mode: Exclude<NetworkGateMode, 'off'>,
   signal: AbortSignal
 ): Promise<void> {
   const name = pod.metadata?.name ?? 'sandbox pod'
@@ -220,14 +209,12 @@ export async function openNetworkGate(
     while (!deadline.aborted) {
       try {
         if (await client.networkGate({}, deadline, REQUEST_TIMEOUT_MS)) return
-        if (mode !== 'off') {
-          if (mode === 'enforce' && !batch.awaited) {
-            batch.awaited = await awaitNonce().catch((cause: unknown) => {
-              throw new GateNotReady('listener', { cause })
-            })
-          }
-          await runBatch(batch, deadline)
+        if (mode === 'enforce' && !batch.awaited) {
+          batch.awaited = await awaitNonce().catch((cause: unknown) => {
+            throw new GateNotReady('listener', { cause })
+          })
         }
+        await runBatch(batch, deadline)
         if (await client.networkGate({ open: true }, deadline, REQUEST_TIMEOUT_MS)) return
       } catch (error) {
         if (isMissingGate(error)) {

@@ -95,7 +95,6 @@ EOF
 cat > /etc/systemd/system/sim-sandbox-firewall.service <<'EOF'
 [Unit]
 Description=Sim sandbox firewall
-Before=containerd.service
 
 [Service]
 Type=oneshot
