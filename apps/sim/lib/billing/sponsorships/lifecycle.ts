@@ -14,6 +14,7 @@ import {
   metadataRecord,
   metadataString,
   parseSponsorshipEnd,
+  releaseContinuedSponsorshipSchedule,
   type SponsorshipPaidPhase,
   type SponsorshipStripeTarget,
 } from '@/lib/billing/issued-subscriptions'
@@ -557,6 +558,12 @@ const syncPayloadSchema = z.object({ subscriptionId: z.string().min(1) })
 /**
  * Applies the row's lifecycle to Stripe, then records the revision it applied. When the lifecycle
  * changed while Stripe was being written, it applies again, so the last change always lands.
+ *
+ * It applies even when the latest revision is already recorded as applied. The outbox can run a
+ * new event while an older one is still writing Stripe, so an older write can land after a newer
+ * one was recorded; the older worker then sees the newer revision and must write it again rather
+ * than trust the record, and a retry after that worker crashed must too. Applying reads Stripe
+ * first, so a run with nothing to change costs reads and no meaningful writes.
  */
 export const syncSponsorshipInStripe: OutboxHandler<unknown> = async (rawPayload, context) => {
   const payload = syncPayloadSchema.safeParse(rawPayload)
@@ -582,8 +589,6 @@ export const syncSponsorshipInStripe: OutboxHandler<unknown> = async (rawPayload
       logger.info('Sponsorship sync has nothing to apply', { subscriptionId })
       return
     }
-    if (lifecycle.appliedRevision === lifecycle.revision) return
-
     const outcome = await applySponsorshipStripeTarget(
       stripe,
       row.stripeSubscriptionId,
@@ -652,6 +657,8 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
     expand: ['discounts'],
   })
   if (carriesSponsorshipCoupon(live) || live.metadata?.sponsored === 'true') return
+  // Before the row changes, so a retry after a failed release still releases.
+  const releasedSchedule = await releaseContinuedSponsorshipSchedule(requireStripeClient(), live)
 
   const continuedAt = new Date().toISOString()
   const changed = await db.transaction(async (tx) => {
@@ -682,6 +689,7 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
       subscriptionId: row.id,
       organizationId: row.referenceId,
       stripeSubscriptionId,
+      releasedSchedule,
     })
   }
 }

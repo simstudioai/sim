@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
 import {
   applySponsorshipStripeTarget,
+  releaseContinuedSponsorshipSchedule,
   type SponsorshipPaidPhase,
 } from '@/lib/billing/issued-subscriptions/continuation'
 import {
@@ -295,6 +296,40 @@ describe.skipIf(!enabled)('sponsorship continuation against Stripe test mode', (
       expect(ended.status).toBe('canceled')
       expect(all.every((invoice) => invoice.amountPaid === 0)).toBe(true)
       report.extend = { outcome, statusAfterOldEnd: running.status, status: ended.status }
+    },
+    SCENARIO_TIMEOUT_MS
+  )
+
+  it(
+    'refuses a period-end cancel while the schedule manages the paid subscription, and takes it once released',
+    async () => {
+      const scenario = await sponsoredSubscription('release', 10)
+      await applySponsorshipStripeTarget(
+        stripe,
+        scenario.subscriptionId,
+        target(scenario.endsAt, paidPhase(scenario, scenario.endsAt))
+      )
+      await advance(scenario, new Date(scenario.endsAt.getTime() + 2 * HOUR_MS))
+      const continued = await read(scenario)
+      expect(continued.schedule).not.toBeNull()
+      const refused = await stripe.subscriptions
+        .update(scenario.subscriptionId, { cancel_at_period_end: true })
+        .then(
+          () => null,
+          (error: unknown) => (error instanceof Error ? error.message : String(error))
+        )
+      expect(refused).not.toBeNull()
+
+      expect(await releaseContinuedSponsorshipSchedule(stripe, continued)).toBe(true)
+      const released = await read(scenario)
+      expect(released.schedule).toBeNull()
+      expect(await releaseContinuedSponsorshipSchedule(stripe, released)).toBe(false)
+      await stripe.subscriptions.update(scenario.subscriptionId, { cancel_at_period_end: true })
+      const canceling = await read(scenario)
+      expect(canceling.status).toBe('active')
+      expect(canceling.cancel_at_period_end).toBe(true)
+      expect(carriesSponsorshipCoupon(canceling)).toBe(false)
+      report.release = { refusedWhileScheduled: refused, cancelAtPeriodEnd: true }
     },
     SCENARIO_TIMEOUT_MS
   )

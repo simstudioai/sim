@@ -2,6 +2,7 @@ export { deferUntilWebhookAcknowledged } from './acknowledgement'
 export {
   applySponsorshipStripeTarget,
   cancelSponsoredStripeSubscription,
+  releaseContinuedSponsorshipSchedule,
   type SponsorshipPaidPhase,
   type SponsorshipStripeTarget,
 } from './continuation'

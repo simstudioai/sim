@@ -97,8 +97,10 @@ function currentPhaseStart(schedule: Stripe.SubscriptionSchedule): number {
  *   date (which restores `cancel_at`), then is released, so the subscription is exactly as it was
  *   issued.
  * - A paid phase: the subscription is put on a schedule (created from it if needed) with the
- *   sponsored phase until the end date and the paid phase after it, released at its end so the
- *   paid subscription then renews on its own.
+ *   sponsored phase until the end date and the paid phase after it. The paid-phase webhook
+ *   releases the schedule once that phase starts ({@link releaseContinuedSponsorshipSchedule}), and
+ *   the schedule's own `end_behavior: 'release'` is the fallback, so the paid subscription then
+ *   renews on its own.
  */
 export async function applySponsorshipStripeTarget(
   stripe: Stripe,
@@ -109,7 +111,10 @@ export async function applySponsorshipStripeTarget(
   const scheduleId =
     typeof subscription.schedule === 'string' ? subscription.schedule : subscription.schedule?.id
 
-  if (Object.keys(target.metadata).length > 0) {
+  const metadataChanged = Object.entries(target.metadata).some(
+    ([key, value]) => (subscription.metadata?.[key] ?? '') !== value
+  )
+  if (metadataChanged) {
     await stripe.subscriptions.update(stripeSubscriptionId, { metadata: target.metadata })
   }
 
@@ -144,6 +149,25 @@ export async function applySponsorshipStripeTarget(
     ],
   })
   return 'scheduled'
+}
+
+/**
+ * Releases the schedule that carried a sponsorship into its paid phase, once that phase started.
+ * A schedule-managed subscription refuses direct cancelation changes, and the continued
+ * subscription is an ordinary paid one whose cancel paths write them directly. Safe to repeat:
+ * a schedule already released or ended is left alone. Returns whether it released one.
+ */
+export async function releaseContinuedSponsorshipSchedule(
+  stripe: Stripe,
+  subscription: Stripe.Subscription
+): Promise<boolean> {
+  const scheduleId =
+    typeof subscription.schedule === 'string' ? subscription.schedule : subscription.schedule?.id
+  if (!scheduleId) return false
+  const schedule = await stripe.subscriptionSchedules.retrieve(scheduleId)
+  if (schedule.status !== 'active' && schedule.status !== 'not_started') return false
+  await stripe.subscriptionSchedules.release(scheduleId)
+  return true
 }
 
 /**

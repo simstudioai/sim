@@ -35,7 +35,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { eq, gte, inArray } from 'drizzle-orm'
+import { eq, gte, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 interface FakeItem {
@@ -239,16 +239,26 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
       update: vi.fn(
         async (
           id: string,
-          params: { metadata?: Record<string, string>; cancel_at?: number | null }
+          params: {
+            metadata?: Record<string, string>
+            cancel_at?: number | null
+            cancel_at_period_end?: boolean
+          }
         ) => {
           const sub = findSubscription(id)
-          if (params.cancel_at !== undefined && sub.schedule) {
+          if (
+            (params.cancel_at !== undefined || params.cancel_at_period_end !== undefined) &&
+            sub.schedule
+          ) {
             throw stripeError(
-              'You cannot update cancel_at on a subscription managed by a subscription schedule.'
+              'You cannot update cancelation behavior on a subscription managed by a subscription schedule.'
             )
           }
           if (params.metadata) sub.metadata = mergeMetadata(sub.metadata, params.metadata)
           if (params.cancel_at !== undefined) sub.cancel_at = params.cancel_at
+          if (params.cancel_at_period_end !== undefined) {
+            sub.cancel_at_period_end = params.cancel_at_period_end
+          }
           return sub
         }
       ),
@@ -382,6 +392,7 @@ vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   isBillingEnabled: true,
 }))
 
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
 import { APIError } from 'better-auth/api'
 import { NextRequest } from 'next/server'
@@ -514,6 +525,26 @@ function stripeSchedule(subscriptionId: string) {
   return stripeFake.state.schedules.find((schedule) => schedule.subscription === subscriptionId)
 }
 
+/** Waits until `work` settles or another session is waiting on an advisory lock. */
+async function untilSettledOrWaitingOnLock(work: Promise<unknown>) {
+  let settled = false
+  work.then(
+    () => {
+      settled = true
+    },
+    () => {
+      settled = true
+    }
+  )
+  while (!settled) {
+    const [waiting] = await db.execute<{ count: number }>(
+      sql`select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted`
+    )
+    if ((waiting?.count ?? 0) > 0) return
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
+
 /** Runs the pending sync for a subscription as the outbox worker would. */
 async function runSync(subscriptionId: string) {
   await syncSponsorshipInStripe(
@@ -584,6 +615,29 @@ function startPaidPhase(stripeSubscriptionId: string): Stripe.Event {
   sub.default_payment_method = paid.default_payment_method ?? null
   sub.cancel_at = null
   return subscriptionUpdated(stripeSubscriptionId)
+}
+
+/**
+ * Runs the outbox sync for a period-end cancel committed through the ordinary path (an admin
+ * request, or a member-billing change), with its value recorded on the event.
+ */
+async function syncPeriodEndCancel(team: { stripeSubscriptionId: string; subscriptionId: string }) {
+  const payload = {
+    stripeSubscriptionId: team.stripeSubscriptionId,
+    subscriptionId: team.subscriptionId,
+    cancelAtPeriodEnd: true,
+  }
+  const eventId = await db.transaction((tx) =>
+    enqueueCancelAtPeriodEndSync(tx, { ...payload, reason: 'sponsorship-lifecycle-test' })
+  )
+  await billingOutboxHandlers[OUTBOX_EVENT_TYPES.STRIPE_SYNC_CANCEL_AT_PERIOD_END](payload, {
+    eventId,
+    eventType: OUTBOX_EVENT_TYPES.STRIPE_SYNC_CANCEL_AT_PERIOD_END,
+    attempts: 0,
+    maxAttempts: 10,
+    signal: new AbortController().signal,
+    checkpointPayload: async () => {},
+  })
 }
 
 /** The `customer.subscription.updated` Stripe sends; the handler re-reads the subscription itself. */
@@ -1055,6 +1109,42 @@ describe('the sponsorship sync', () => {
     })
   })
 
+  it('leaves the latest change in Stripe when an older sync writes Stripe last', async () => {
+    const team = await activeSponsoredTeam()
+    const older = inDays(40)
+    const later = inDays(50)
+    await extendSponsorship({ organizationId: team.organizationId, endsAt: older, actor: admin })
+
+    const original = stripeFake.subscriptions.update.getMockImplementation()
+    if (!original) throw new Error('fake has no update implementation')
+    const olderWriteEntered = createDeferred<void>()
+    const releaseOlderWrite = createDeferred<void>()
+    stripeFake.subscriptions.update.mockImplementation(async (id, params) => {
+      if (params.cancel_at === toSeconds(older)) {
+        olderWriteEntered.resolve()
+        await releaseOlderWrite.promise
+      }
+      return original(id, params)
+    })
+    try {
+      const olderSync = runSync(team.subscriptionId)
+      await olderWriteEntered.promise
+      await extendSponsorship({ organizationId: team.organizationId, endsAt: later, actor: admin })
+      const newerSync = runSync(team.subscriptionId)
+      await untilSettledOrWaitingOnLock(newerSync)
+      releaseOlderWrite.resolve()
+      await Promise.all([olderSync, newerSync])
+    } finally {
+      stripeFake.subscriptions.update.mockImplementation(original)
+    }
+
+    expect(stripeSubscription(team.stripeSubscriptionId).cancel_at).toBe(toSeconds(later))
+    expect(await readLifecycle(team.subscriptionId)).toMatchObject({
+      revision: 2,
+      appliedRevision: 2,
+    })
+  })
+
   it('converges on one schedule when it runs again after creating one', async () => {
     const team = await activeSponsoredTeam()
     await continueOnCard(team.ownerId, team.organizationId)
@@ -1111,6 +1201,17 @@ describe('the paid phase starting', () => {
         input: { organizationId: team.organizationId },
       })
     ).toEqual({ sponsorship: null })
+  })
+
+  it('releases the schedule, so a period-end cancel on the paid subscription reaches Stripe', async () => {
+    const team = await activeSponsoredTeam()
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
+
+    expect(stripeSchedule(team.stripeSubscriptionId)?.status).toBe('released')
+    await syncPeriodEndCancel(team)
+    expect(stripeSubscription(team.stripeSubscriptionId).cancel_at_period_end).toBe(true)
   })
 
   it('leaves the row sponsored on an update that still carries the sponsorship coupon', async () => {
@@ -1266,30 +1367,7 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
     const team = await activeSponsoredTeam()
     // A period-end cancel committed through the ordinary path (an older admin request, or a
     // member-billing change) reaches the outbox with its value recorded on the event.
-    const eventId = await db.transaction((tx) =>
-      enqueueCancelAtPeriodEndSync(tx, {
-        stripeSubscriptionId: team.stripeSubscriptionId,
-        subscriptionId: team.subscriptionId,
-        cancelAtPeriodEnd: true,
-        reason: 'sponsorship-lifecycle-test',
-      })
-    )
-    const handler = billingOutboxHandlers[OUTBOX_EVENT_TYPES.STRIPE_SYNC_CANCEL_AT_PERIOD_END]
-    await handler(
-      {
-        stripeSubscriptionId: team.stripeSubscriptionId,
-        subscriptionId: team.subscriptionId,
-        cancelAtPeriodEnd: true,
-      },
-      {
-        eventId,
-        eventType: OUTBOX_EVENT_TYPES.STRIPE_SYNC_CANCEL_AT_PERIOD_END,
-        attempts: 0,
-        maxAttempts: 10,
-        signal: new AbortController().signal,
-        checkpointPayload: async () => {},
-      }
-    )
+    await syncPeriodEndCancel(team)
     expect(stripeFake.subscriptions.update).not.toHaveBeenCalled()
     expect(stripeSubscription(team.stripeSubscriptionId).cancel_at).toBe(toSeconds(team.endsAt))
   })
