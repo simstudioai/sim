@@ -62,6 +62,7 @@ export const linearGetProjectTool: ToolConfig<LinearGetProjectParams, LinearGetP
             lead {
               id
               name
+              email
             }
             teams {
               nodes {

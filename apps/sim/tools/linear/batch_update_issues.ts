@@ -175,7 +175,10 @@ export const linearBatchUpdateIssuesTool: ToolConfig<
             }
           }
         `,
-        variables: { ids: params.issueIds, input: definedUpdateFields(issueUpdateInput(params)) },
+        variables: {
+          ids: [...new Set(params.issueIds)],
+          input: definedUpdateFields(issueUpdateInput(params)),
+        },
       }
     },
   },

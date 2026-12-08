@@ -1087,6 +1087,7 @@ Return ONLY the comment text - no explanations.`,
       title: 'State ID',
       type: 'short-input',
       placeholder: 'Enter workflow state ID',
+      required: { field: 'operation', value: 'linear_update_workflow_state' },
       condition: {
         field: 'operation',
         value: [
@@ -2962,7 +2963,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       id: 'userId',
       title: 'User ID',
       type: 'short-input',
-      placeholder: 'Enter user ID, or me for the connected user',
+      placeholder: 'Enter user ID',
       required: true,
       condition: { field: 'operation', value: 'linear_get_user' },
     },
@@ -3529,13 +3530,14 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               issueId: params.issueId.trim(),
             }
 
-          case 'linear_create_issue':
+          case 'linear_create_issue': {
             if (!effectiveTeamId) {
               throw new Error('Team ID is required.')
             }
             if (!params.title?.trim()) {
               throw new Error('Title is required.')
             }
+            const priority = optionalNumber(params.priority)
             return {
               ...baseParams,
               teamId: effectiveTeamId,
@@ -3544,7 +3546,11 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
               description: params.description,
               stateId: params.stateId,
               assigneeId: params.assigneeId,
-              priority: optionalNumber(params.priority),
+              // The canvas seeds No Priority, which would override the template's priority.
+              priority:
+                !isToolCall(context) && trimmedText(params.templateId) && priority === 0
+                  ? undefined
+                  : priority,
               estimate: optionalNumber(params.estimate),
               ...filterUndefined({
                 ...issueDetails(),
@@ -3553,6 +3559,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
                 releaseIds: idList(params.releaseIds),
               }),
             }
+          }
 
           case 'linear_update_issue':
             if (!params.issueId?.trim()) {
@@ -4862,6 +4869,8 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       description: 'Release (id, name, version, url, stage, pipeline, issues)',
     },
     releases: { type: 'json', description: 'Releases [{id, name, version, url, stage, pipeline}]' },
+    hasNextPage: { type: 'boolean', description: 'Whether Read Issues has more results' },
+    endCursor: { type: 'string', description: 'Cursor for the next page of Read Issues' },
     releasePipelines: { type: 'json', description: 'Release pipelines [{id, name, type, stages}]' },
     pageInfo: {
       type: 'json',

@@ -2617,7 +2617,7 @@ List Linear documents, optionally filtered by team, project, or title. Use Get D
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `teamId` | string | No | Only documents attached directly to this team ID |
+| `teamId` | string | No | Only documents attached directly to this team ID. Ignored when a project is given |
 | `projectId` | string | No | Only documents in this project ID |
 | `nameFilter` | string | No | Only documents whose title contains this text \(case-insensitive\) |
 | `includeArchived` | boolean | No | Include archived documents |
@@ -3412,7 +3412,7 @@ Subscribe a user to updates on a Linear issue
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `issueId` | string | Yes | Issue ID or identifier \(e.g., ENG-123\) |
+| `issueId` | string | Yes | Issue ID |
 | `subscriberId` | string | No | User ID to subscribe \(default: the connected user\) |
 
 #### Output
@@ -3434,7 +3434,7 @@ Remove a user from the subscribers of a Linear issue
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `issueId` | string | Yes | Issue ID or identifier \(e.g., ENG-123\) |
+| `issueId` | string | Yes | Issue ID |
 | `subscriberId` | string | No | User ID to unsubscribe \(default: the connected user\) |
 
 #### Output
@@ -3888,7 +3888,7 @@ Get a Linear user by ID
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `userId` | string | Yes | User ID, or "me" for the connected user |
+| `userId` | string | Yes | User ID. Use Get Viewer for the connected user |
 
 #### Output
 
@@ -3919,7 +3919,7 @@ Get a Linear team with its settings and active cycle
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `teamId` | string | Yes | Team ID \(UUID\) or key \(e.g., ENG\) |
+| `teamId` | string | Yes | Team ID |
 
 #### Output
 
@@ -3962,7 +3962,7 @@ List the members of a Linear team
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `teamId` | string | Yes | Team ID \(UUID\) or key \(e.g., ENG\) |
+| `teamId` | string | Yes | Team ID |
 | `first` | number | No | Number of results to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for the next page |
 

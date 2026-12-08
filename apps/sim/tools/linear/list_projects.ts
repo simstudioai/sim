@@ -108,6 +108,7 @@ export const linearListProjectsTool: ToolConfig<
                 lead {
                   id
                   name
+                  email
                 }
                 teams(first: $teamsFirst) {
                   nodes {

@@ -175,6 +175,14 @@ export const linearUpdateIssueTool: ToolConfig<LinearUpdateIssueParams, LinearUp
                 estimate
                 url
                 updatedAt
+                createdAt
+                completedAt
+                canceledAt
+                archivedAt
+                projectMilestone {
+                  id
+                  name
+                }
                 dueDate
                 state {
                   id
@@ -257,6 +265,12 @@ export const linearUpdateIssueTool: ToolConfig<LinearUpdateIssueParams, LinearUp
             estimate: issue.estimate,
             url: issue.url,
             updatedAt: issue.updatedAt,
+            createdAt: issue.createdAt,
+            completedAt: issue.completedAt,
+            canceledAt: issue.canceledAt,
+            archivedAt: issue.archivedAt,
+            projectMilestoneId: issue.projectMilestone?.id,
+            projectMilestoneName: issue.projectMilestone?.name,
             dueDate: issue.dueDate,
             state: issue.state,
             assignee: issue.assignee,

@@ -169,6 +169,7 @@ export const linearUpdateProjectTool: ToolConfig<
                 lead {
                   id
                   name
+                  email
                 }
                 teams {
                   nodes {

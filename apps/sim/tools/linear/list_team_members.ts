@@ -28,7 +28,7 @@ export const linearListTeamMembersTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Team ID (UUID) or key (e.g., ENG)',
+      description: 'Team ID',
     },
     first: {
       type: 'number',

@@ -24,7 +24,7 @@ export const linearGetUserTool: ToolConfig<LinearGetUserParams, LinearGetUserRes
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'User ID, or "me" for the connected user',
+      description: 'User ID. Use Get Viewer for the connected user',
     },
   },
 

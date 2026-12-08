@@ -68,6 +68,10 @@ export const linearUpdateCommentTool: ToolConfig<
                 name
                 email
               }
+              issue {
+                id
+                title
+              }
             }
           }
         }

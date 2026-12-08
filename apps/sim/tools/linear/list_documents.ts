@@ -36,7 +36,8 @@ export const linearListDocumentsTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only documents attached directly to this team ID',
+      description:
+        'Only documents attached directly to this team ID. Ignored when a project is given',
     },
     projectId: {
       type: 'string',
@@ -98,7 +99,7 @@ export const linearListDocumentsTool: ToolConfig<
         `,
       variables: {
         filter: linearFilter({
-          team: matchesId(params.teamId),
+          team: params.projectId?.trim() ? undefined : matchesId(params.teamId),
           project: matchesId(params.projectId),
           title: containsText(params.nameFilter),
         }),

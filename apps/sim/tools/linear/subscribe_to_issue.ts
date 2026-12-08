@@ -25,7 +25,7 @@ export const linearSubscribeToIssueTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Issue ID or identifier (e.g., ENG-123)',
+      description: 'Issue ID',
     },
     subscriberId: {
       type: 'string',
