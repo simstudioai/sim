@@ -209,6 +209,7 @@ import { transferUserBetweenOrganizations } from '@/lib/billing/organizations/me
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { getPlanWeeklyRefreshDollars } from '@/lib/billing/plan-helpers'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
+import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
 import {
   issueSponsoredTeam,
   issueSponsoredTeamInStripe,
@@ -1229,6 +1230,60 @@ describe("closing a sponsored Team's billing period", () => {
     expect(await readCreditBalance(team.organizationId)).toBe(0)
     expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(team.allowance, 6)
     expect(await readOverageInvoices(team.row.stripeSubscriptionId)).toHaveLength(0)
+  })
+})
+
+describe('issuing against state that changed underneath it', () => {
+  it('refuses to create the Stripe subscription once the selected owner no longer owns the organization', async () => {
+    const ownerId = await createUser()
+    const newOwnerId = await createUser()
+    const result = await issue(ownerId)
+    await db
+      .update(member)
+      .set({ role: 'admin' })
+      .where(and(eq(member.organizationId, result.organizationId), eq(member.userId, ownerId)))
+    await db.insert(member).values({
+      id: generateId(),
+      userId: newOwnerId,
+      organizationId: result.organizationId,
+      role: 'owner',
+      createdAt: new Date(),
+    })
+
+    await expect(runIssueOperation(result.operationId)).rejects.toThrow(
+      'organization owner changed'
+    )
+    expect(stripeFake.state.subscriptions).toHaveLength(0)
+  })
+
+  it('retries instead of overwriting a status a webhook recorded while the issue read Stripe', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    stripeFake.subscriptions.retrieve.mockImplementationOnce(async (id: string) => {
+      await db
+        .update(subscription)
+        .set({ status: 'past_due' })
+        .where(eq(subscription.id, result.subscriptionId))
+      const found = stripeFake.state.subscriptions.find((sub) => sub.id === id)
+      if (!found) throw new Error(`No such subscription: ${id}`)
+      return found
+    })
+
+    await expect(runIssueOperation(result.operationId)).rejects.toThrow('changed while its issue')
+
+    expect((await readSubscription(result.subscriptionId)).status).toBe('past_due')
+  })
+
+  it('counts a sponsored row with no recorded status as a live sponsorship', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    await db
+      .update(subscription)
+      .set({ status: null })
+      .where(eq(subscription.id, result.subscriptionId))
+
+    expect(await db.transaction((tx) => hasLiveSponsorship(tx, result.organizationId))).toBe(true)
   })
 })
 

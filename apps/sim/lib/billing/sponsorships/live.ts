@@ -1,5 +1,5 @@
 import { subscription } from '@sim/db/schema'
-import { and, eq, notInArray } from 'drizzle-orm'
+import { and, eq, isNull, notInArray, or } from 'drizzle-orm'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isEnterprise } from '@/lib/billing/plan-helpers'
 import {
@@ -37,7 +37,11 @@ export async function getLiveSponsorshipKind(
     .where(
       and(
         eq(subscription.referenceId, organizationId),
-        notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
+        // An unrecorded status is not known to have ended, so it still counts as live.
+        or(
+          isNull(subscription.status),
+          notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
+        )
       )
     )
   const sponsored = rows.find(isSponsoredSubscription)

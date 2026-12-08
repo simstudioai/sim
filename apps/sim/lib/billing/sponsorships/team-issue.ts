@@ -1,9 +1,9 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { organization, outboxEvent, subscription, user } from '@sim/db/schema'
+import { member, organization, outboxEvent, subscription, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { and, eq, notInArray, sql } from 'drizzle-orm'
+import { and, eq, isNull, notInArray, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { INVOICE_DAYS_UNTIL_DUE, MAX_CREDIT_TIER, PRO_CREDIT_TIER } from '@/lib/billing/constants'
 import { assertNoUnresolvedEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
@@ -255,10 +255,14 @@ export async function issueSponsoredTeam(
  * Seats come from Stripe and activation resyncs the plan from its price, which also undoes what a
  * refused checkout wrote onto the row while it was still `incomplete`. A row already canceled or
  * expired is left alone, since its deletion webhook is newer than this read; returns null then.
+ * The write applies only while the row still holds `observedStatus`, read before Stripe was: a
+ * webhook that recorded another status in between is newer than this read, so the issue retries
+ * from a fresh one instead of rolling it back.
  */
 async function writeStripeFields(
   subscriptionId: string,
-  stripeSubscription: Stripe.Subscription
+  stripeSubscription: Stripe.Subscription,
+  observedStatus: string | null
 ): Promise<typeof subscription.$inferSelect | null> {
   const item = stripeSubscription.items.data[0]
   if (!item) throw new Error('Sponsored Stripe subscription has no items')
@@ -286,18 +290,24 @@ async function writeStripeFields(
     .where(
       and(
         eq(subscription.id, subscriptionId),
-        notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
+        notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES]),
+        observedStatus === null
+          ? isNull(subscription.status)
+          : eq(subscription.status, observedStatus)
       )
     )
     .returning()
   if (row) return row
   const [existing] = await db
-    .select({ id: subscription.id })
+    .select({ status: subscription.status })
     .from(subscription)
     .where(eq(subscription.id, subscriptionId))
     .limit(1)
   if (!existing) throw new Error('Sponsored subscription row disappeared before activation')
-  return null
+  if ((TERMINAL_SUBSCRIPTION_STATUSES as readonly (string | null)[]).includes(existing.status)) {
+    return null
+  }
+  throw new Error('Sponsored subscription changed while its issue read Stripe; retrying')
 }
 
 /**
@@ -362,6 +372,16 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
   })
 
   if (!stripeSubscription) {
+    // The sponsorship bills the selected owner's Stripe customer, so it must still own the
+    // organization; an ownership change since the issue is refused like a workspace move is.
+    const [currentOwner] = await db
+      .select({ userId: member.userId })
+      .from(member)
+      .where(and(eq(member.organizationId, payload.organizationId), eq(member.role, 'owner')))
+      .limit(1)
+    if (currentOwner?.userId !== payload.ownerUserId) {
+      throw new Error('The organization owner changed before the sponsorship reached Stripe')
+    }
     // Re-read at the last step before Stripe: members or invitations added since the issue can
     // outgrow the fixed seats the sponsorship was issued with.
     const { requiredSeats } = await getIssuanceSeatRequirement({
@@ -402,8 +422,17 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
     payload.stripeProgress = stripeProgress
   }
 
+  const [observed] = await db
+    .select({ status: subscription.status })
+    .from(subscription)
+    .where(eq(subscription.id, payload.subscriptionId))
+    .limit(1)
   const live = await stripe.subscriptions.retrieve(stripeSubscription.id)
-  const activatedRow = await writeStripeFields(payload.subscriptionId, live)
+  const activatedRow = await writeStripeFields(
+    payload.subscriptionId,
+    live,
+    observed?.status ?? null
+  )
   // A retry can recover a subscription that was canceled or expired since it was created, and a
   // deletion webhook can land between the read above and the write. Either way the ended state
   // stands, and activation, workspace moves and member billing would move the owner into an
