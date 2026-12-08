@@ -338,6 +338,12 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ---
 
+## Upgrading to 1.24.0
+
+* **Kubernetes sandboxes refuse to run where NetworkPolicy is not enforced.** Each new sandbox is held until the app sees its policy working, which adds about a second to a start. If your CNI does not enforce NetworkPolicy, turn enforcement on before upgrading. If sandboxes are refused because your egress rules allow the pod network, add the pod CIDRs to `sandbox.kubernetes.egress.clusterCidrs`, or set `sandbox.kubernetes.networkGate: ingress` if that is intended. `networkGate: off` skips the check.
+* **A NetworkPolicy of your own on the app pods must allow TCP 49984 to and from the sandbox namespace.** The chart's does. Otherwise your policy blocks the check's probes, and an unenforced sandbox policy passes.
+* **Upgrade the app image with the chart.** A `sandbox.kubernetes.images.agent` pin must move to the new release's agent image.
+
 ## Upgrading to 1.23.1
 
 * **`networkPolicy.enabled` with `ingress.enabled` installs again.** The default `networkPolicy.ingressFrom` (`- {}`, any source) rendered an empty peer, which Kubernetes rejects. It now renders a rule with no `from`. Earlier charts need an explicit `ingressFrom` peer.

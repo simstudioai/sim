@@ -26,6 +26,8 @@ import { getErrorMessage } from '@sim/utils/errors'
  * - Run it from inside the cluster VPC (a bastion or a pod): like the app, the provider talks to
  *   each sandbox's agent at its pod IP, and the sandbox NetworkPolicy must admit this machine on
  *   port 49983.
+ * - Set `SANDBOX_K8S_NETWORK_GATE`: `enforce` from a pod the sandbox policy admits as the app, `off`
+ *   from a bastion or node, whose traffic proves nothing about pod policy.
  * - Optionally create the guard fixture the suite checks against (skipped when absent):
  *   `kubectl apply -f -` of a RuntimeClass named `sim-e2e-runc` with `handler: runc`. Its
  *   trusted-handler check starts a pod under that class, which the chart's admission policy
@@ -103,6 +105,10 @@ function requestedContext(): string {
 async function preflight(environment: NodeJS.ProcessEnv): Promise<void> {
   const reportPath = environment.SANDBOX_K8S_E2E_REPORT_PATH
   if (!reportPath) throw new Error('Set SANDBOX_K8S_E2E_REPORT_PATH to where the report goes')
+
+  if (!environment.SANDBOX_K8S_NETWORK_GATE) {
+    throw new Error('Set SANDBOX_K8S_NETWORK_GATE to enforce, ingress, or off')
+  }
 
   const expected = requestedContext()
   const current = await kubectl(['config', 'current-context'])

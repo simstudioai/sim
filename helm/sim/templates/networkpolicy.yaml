@@ -55,6 +55,17 @@ spec:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
   {{- end }}
+  {{- if and .Values.sandbox.kubernetes.enabled (ne (include "sim.sandbox.networkGate" .) "off") }}
+  # Network gate probes from sandbox pods. The sandbox policy refuses them; allowed
+  # here so that this policy is not what blocks them, which would hide an open one.
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Values.sandbox.kubernetes.namespace.name | quote }}
+    ports:
+    - protocol: TCP
+      port: {{ include "sim.sandbox.networkGatePort" . }}
+  {{- end }}
   # Allow ingress from the helm test pods (connectivity probe and self-check)
   {{- if .Values.tests.enabled }}
   - from:
@@ -154,6 +165,16 @@ spec:
     ports:
     - protocol: TCP
       port: {{ include "sim.sandbox.agentPort" . }}
+  {{- if ne (include "sim.sandbox.networkGate" .) "off" }}
+  # Network gate probes to sandbox pods, allowed for the same reason as on ingress
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Values.sandbox.kubernetes.namespace.name | quote }}
+    ports:
+    - protocol: TCP
+      port: {{ include "sim.sandbox.networkGatePort" . }}
+  {{- end }}
   # Allow egress to the Kubernetes API, which the sandbox provider manages pods through
   - to:
     {{- with .Values.sandbox.kubernetes.apiServerEgress.cidrs }}

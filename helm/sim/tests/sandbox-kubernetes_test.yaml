@@ -1014,6 +1014,59 @@ tests:
               - protocol: TCP
                 port: 6443
 
+  - it: lets network gate probes through the app policy both ways, so only the sandbox policy can block them
+    template: networkpolicy.yaml
+    set:
+      <<: *enabled
+      networkPolicy.enabled: true
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: sim-sandboxes
+            ports:
+              - protocol: TCP
+                port: 49984
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: sim-sandboxes
+            ports:
+              - protocol: TCP
+                port: 49984
+
+  - it: gates sandboxes on enforced policy by default, unisolated ones too
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      sandbox.kubernetes.enabled: true
+      sandbox.kubernetes.allowUnisolated: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_K8S_NETWORK_GATE
+            value: enforce
+
+  - it: turns the network gate off for an unquoted off, which YAML reads as false
+    template: deployment-app.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.networkGate: off
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_K8S_NETWORK_GATE
+            value: "off"
+
   - it: refuses an empty API server port list, which NetworkPolicy reads as every port
     template: networkpolicy.yaml
     set:

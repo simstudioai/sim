@@ -276,7 +276,7 @@ With the provider enabled, the chart renders:
 - **A ValidatingAdmissionPolicy and its binding**, scoped to the sandbox namespace. It admits only pods shaped like the app's own: under the configured RuntimeClass, with `automountServiceAccountToken: false`, only `emptyDir` volumes, no host network, PID, or IPC namespace, and no sysctls; and in every init, regular, and ephemeral container, no privilege or privilege escalation, no capabilities beyond the six listed below, no `hostPort`, the `Default` procMount, and the `RuntimeDefault` seccomp profile (set on the container or the pod; an unset profile runs `Unconfined` on most clusters, so it is refused). GKE Sandbox does not apply seccomp profiles, so there the seccomp rule is admission hygiene and gVisor is the boundary. It does not rely on Pod Security, so it holds in a namespace nobody labeled. Upgrade the chart and app image together: a policy from another release can refuse the app's pods. It needs Kubernetes 1.30 or later. On an older cluster, set `sandbox.kubernetes.admissionPolicy.enabled: false` (which needs `namespace.create: true`), or the install fails on the unknown kind.
 - **With `runtimeClass.create: true`, or a `runtimeClass.handler` named for an existing class, that handler** is passed to the app as `SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS`, so a VM runtime whose handler Sim does not recognise is accepted. The app still compares it with the RuntimeClass's real handler, and the chart refuses `runc` and `crun`.
 
-The app pod mounts its ServiceAccount token only when the provider is enabled; every other chart pod keeps it unmounted. With `networkPolicy.enabled: true`, the app's own policy also allows egress to the sandbox namespace on port 49983, and to the Kubernetes API on ports 443 and 6443. Narrow that to your API server addresses with `sandbox.kubernetes.apiServerEgress.cidrs`.
+The app pod mounts its ServiceAccount token only when the provider is enabled; every other chart pod keeps it unmounted. With `networkPolicy.enabled: true`, the app's own policy also allows egress to the sandbox namespace on port 49983, the [network gate](#network-gate)'s probes on 49984 both ways, and to the Kubernetes API on ports 443 and 6443. Narrow that to your API server addresses with `sandbox.kubernetes.apiServerEgress.cidrs`.
 
 Pod Security is `baseline` rather than `restricted` because the agent runs as root and adds the `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID`, and `KILL` capabilities to run user code as an unprivileged user. `restricted` forbids both. `baseline` still refuses privileged pods, host namespaces, and `hostPath`, and the sandbox runtime is the boundary that contains root.
 
@@ -324,13 +324,27 @@ Narrowing the resolvers stops direct DNS to outside servers, not DNS tunneling t
 `egress.extraRules` appends raw NetworkPolicy egress rules in either profile. The sandbox CLI calls Sim back at `NEXT_PUBLIC_APP_URL`, or at `MOTHERSHIP_SANDBOX_CLI_ENDPOINT` when set. If that address is private, allow it with `extraRules`.
 
 <Callout type="warn">
-  NetworkPolicy is enforced by your CNI plugin. On a cluster whose CNI does not enforce it, these policies are accepted and do nothing, and sandboxes can reach every internal service, including the app and its database ([Kubernetes: NetworkPolicy prerequisites](https://kubernetes.io/docs/concepts/services-networking/network-policies/#prerequisites)). Confirm enforcement before running untrusted code.
+  NetworkPolicy is enforced by your CNI plugin. On a cluster whose CNI does not enforce it, these policies are accepted and do nothing. The [network gate](#network-gate) then refuses every sandbox; with the gate off, sandboxes can reach every internal service, including the app and its database ([Kubernetes: NetworkPolicy prerequisites](https://kubernetes.io/docs/concepts/services-networking/network-policies/#prerequisites)). Confirm enforcement before running untrusted code.
 </Callout>
 
 What the policies cannot do:
 
 - **The node itself.** Traffic between a pod and the node it runs on is always allowed, whatever the policy says ([Kubernetes: Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)). A sandbox can reach anything listening on its node's addresses, such as the kubelet, node exporters, or a `hostNetwork` pod. Keep sandboxes on dedicated nodes (`nodeSelector` and `tolerations`) so nothing else listens there.
 - **IPv6 and dual-stack clusters.** Pod and node IPv6 addresses are usually global unicast, which `internet` allows like any public address. Add your pod, Service, and node IPv6 CIDRs to `egress.clusterCidrs`, or sandboxes can reach other pods and nodes over IPv6.
+
+### Network gate
+
+Some CNIs allow all of a new pod's traffic until its policy is programmed, a few seconds after it starts. Sim therefore runs nothing in a new sandbox until it sees the policy working: the app and the sandbox each try to reach the other on TCP 49984, which the sandbox policy blocks, while port 49983 must keep answering. This adds about a second to a start. A sandbox still reachable after 30 seconds is deleted, and the error says what to fix.
+
+| `sandbox.kubernetes.networkGate` | Checks |
+|---|---|
+| `enforce` (default) | Both directions |
+| `ingress` | App to sandbox only, for egress rules that deliberately allow the pod network |
+| `off` | Nothing. You accept that policy may not be enforced |
+
+- **Your own policies and meshes.** Anything else that blocks 49984 between the app and the sandbox namespace makes the check pass without proving anything. Allow it in any NetworkPolicy you put on the app pods, and exclude it from a service mesh in both directions.
+- **Sim outside the cluster.** With `KUBECONFIG`, set `SANDBOX_K8S_NETWORK_GATE` yourself. Traffic from a node can bypass NetworkPolicy, so `off` is usually the only setting that works there.
+- **After the start.** The gate checks once, so it cannot catch a policy that is dropped later, as the VPC CNI can do to a replacement pod ([aws-network-policy-agent #803](https://github.com/aws/aws-network-policy-agent/issues/803)).
 
 ### Images
 
