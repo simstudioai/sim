@@ -1,6 +1,6 @@
 ---
 name: babysit
-description: Drive a PR to a clean review (Greptile 5/5, zero open threads) — ships if needed, keeps it mergeable against staging, re-triggers both Greptile and cubic, fixes real findings, replies to and resolves every thread, and loops until clean
+description: Drive a PR to a clean review (Greptile 5/5, zero open threads) — ships if needed, keeps it mergeable against staging, re-triggers Greptile and cubic only when there is something to re-review, fixes real findings, replies to and resolves every thread, and loops until clean
 ---
 
 # Babysit PRs
@@ -35,9 +35,17 @@ Both post inline threads that count toward "clean", and they need re-triggering 
 | Re-trigger | `@greptile` | `@cubic-dev-ai review this PR` |
 | Latency | 1–3 min | 1–3 min |
 
-Post **both** after every push, as two separate comments. Triggering only Greptile is the easy
-mistake: the PR then shows 5/5 with cubic's threads still open from an earlier commit, and its
-findings never get re-checked against the fix.
+Every review run costs money, so re-trigger only when there is something new to judge:
+
+- **Re-trigger** after a push that changes behavior in a way the last review has not seen: a real
+  bug fix, new logic, or a conflict resolved by rewriting code.
+- **Don't** for comments, naming, formatting, test tidying, behavior-preserving cleanup, generated
+  files, lockfiles, a clean rebase, or a push with no changes. The last verdict stands.
+- **Batch first.** Collect both bots' findings, CI failures and your own cleanups, then push and
+  re-trigger once, never once per fix.
+
+When a round does warrant it, post **both**, as two separate comments. Triggering only Greptile
+leaves cubic's findings unchecked against the fix.
 
 `@cubic-dev-ai review this PR` is the documented wording — `@cubic` alone does not trigger it.
 
@@ -48,7 +56,8 @@ HEAD still has the problem — a stale round is a reply-and-resolve, not a fix.
 ## Definition of "clean"
 
 All three must hold:
-1. The latest Greptile summary comment reports **Confidence Score: 5/5**
+1. The latest Greptile summary comment reports **Confidence Score: 5/5**. It may predate pushes
+   that did not warrant a re-trigger
 2. `reviewThreads` (GraphQL, see below) has **zero threads with `isResolved: false`**, from
    either bot
 3. Every check has **finished and passed** — `gh pr checks <n>` shows no `fail` *and* no
@@ -91,7 +100,8 @@ conditions freshly after every push.
 2. **If the PR has a merge conflict**, rebase rather than merge (step 6's rebase would discard a
    merge commit): `git fetch origin staging && git rebase origin/staging`, resolve each conflict
    and `git rebase --continue` until the rebase finishes. Then run step 6 (the sync check and the
-   `/ship` gates), then steps 7–8: push with `--force-with-lease` and re-trigger review.
+   `/ship` gates), then steps 7–8: push with `--force-with-lease`, and re-trigger review only if
+   the resolution warrants it.
 
 3. **If no review has run yet** (fresh PR, no bot comments): both run automatically on PR open —
    confirm via `gh pr checks <n>` (look for `Greptile Review` and `cubic · AI code reviewer`) and
@@ -144,8 +154,9 @@ conditions freshly after every push.
    rounds; checking sync only before the push (step 6) and never after is how a bad push or a
    PR whose commit history quietly went stale between rounds goes unnoticed.
 
-8. **Re-trigger both reviewers**, each as its own PR comment — a combined comment does not
-   reliably trigger both:
+8. **Re-trigger both reviewers only if this push warrants it** (see "Two reviewers"); otherwise
+   go to step 9 and wait for CI alone. Post each as its own PR comment — a combined comment does
+   not reliably trigger both:
    ```bash
    gh pr comment <n> --body "@greptile"
    gh pr comment <n> --body "@cubic-dev-ai review this PR"
@@ -184,6 +195,6 @@ reply before posting, not after: editing a comment does not unsend its notificat
 - Never fix a finding with a hacky workaround — if the clean fix isn't obvious, find the sibling
   pattern elsewhere in the codebase solving the same class of problem and match it.
 - Never silently drop a finding — every thread gets either a code fix or a reasoned reply.
-- Never re-trigger only one reviewer. Both get a comment after every push, and both get confirmed
-  `pending` before you start waiting.
+- Never re-trigger a review with nothing new to judge. When a push does warrant one, trigger both
+  reviewers and confirm both are `pending` before you start waiting.
 - Always re-run the `/ship`-style sync check before every push in the loop, not just the first.
