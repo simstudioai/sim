@@ -128,6 +128,7 @@ import {
   OtterIcon,
   OutlookIcon,
   PagerDutyIcon,
+  PalantirIcon,
   PersonaIcon,
   PipedriveIcon,
   PlaneIcon,
@@ -1461,6 +1462,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'oracle-p6',
+  },
+  'palantir-foundry': {
+    name: 'Palantir Foundry',
+    icon: PalantirIcon,
+    services: {
+      'palantir-foundry': {
+        name: 'Palantir Foundry',
+        description: 'Connect a Foundry application and its service user.',
+        providerId: 'palantir-foundry',
+        serviceAccountProviderId: 'palantir-foundry-service-account',
+        icon: PalantirIcon,
+        baseProviderIcon: PalantirIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'palantir-foundry',
   },
   reddit: {
     name: 'Reddit',

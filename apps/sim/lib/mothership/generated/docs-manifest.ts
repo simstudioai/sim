@@ -278,6 +278,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/otter.mdx',
   'integrations/outlook.mdx',
   'integrations/pagerduty.mdx',
+  'integrations/palantir_foundry.mdx',
   'integrations/parallel_ai.mdx',
   'integrations/peopledatalabs.mdx',
   'integrations/perplexity.mdx',

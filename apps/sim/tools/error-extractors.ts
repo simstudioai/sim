@@ -19,7 +19,7 @@
  * 2. Add the ID to ErrorExtractorId constant at the bottom of this file
  */
 
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import { parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
@@ -61,6 +61,7 @@ const CODA_MAX_VALIDATION_MESSAGES = 5
 const HELPSCOUT_MAX_FIELD_ERRORS = 5
 /** Caps a plain-text or HTML error body (a proxy or gateway page) so it is not dumped whole. */
 const TAVILY_MAX_TEXT_ERROR_LENGTH = 500
+const FOUNDRY_MAX_PARAMETERS_LENGTH = 500
 
 /**
  * Flattens Coda's validation detail (`validationErrors` or nested schema `issues`) into
@@ -682,6 +683,29 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'palantir-foundry-errors',
+    description:
+      'Palantir Foundry API error envelope: {errorCode, errorName, errorInstanceId, parameters}. It has no message field, so the name and its parameters are the explanation',
+    examples: ['Palantir Foundry'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      const data = errorInfo?.data
+      if (!isRecordLike(data) || typeof data.errorName !== 'string') {
+        return errorInfo?.status === 404
+          ? 'Foundry has no such API or resource (404)'
+          : errorInfo?.statusText
+      }
+      const parameters = toRecord(data.parameters)
+      const detail =
+        Object.keys(parameters).length > 0
+          ? `: ${truncateAtCodePoint(JSON.stringify(parameters), FOUNDRY_MAX_PARAMETERS_LENGTH, '…')}`
+          : ''
+      const instance =
+        typeof data.errorInstanceId === 'string' ? ` (error ${data.errorInstanceId})` : ''
+      return `${data.errorName}${detail}${instance}`
+    },
+  },
+  {
     id: 'http-status-text',
     description: 'HTTP response status text fallback',
     examples: ['Generic HTTP errors'],
@@ -746,6 +770,7 @@ export function extractErrorMessage(errorInfo?: ErrorInfo, extractorId?: string)
 }
 
 export const ErrorExtractorId = {
+  PALANTIR_FOUNDRY_ERRORS: 'palantir-foundry-errors',
   ATLASSIAN_ERRORS: 'atlassian-errors',
   MICROSOFT_GRAPH_ERRORS: 'microsoft-graph-errors',
   GRAPHQL_ERRORS: 'graphql-errors',

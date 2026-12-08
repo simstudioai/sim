@@ -20359,6 +20359,167 @@
       "updatedAt": "2026-11-10"
     },
     {
+      "type": "palantir_foundry",
+      "slug": "palantir-foundry",
+      "name": "Palantir Foundry",
+      "description": "Read and act on your Palantir Foundry ontology and datasets",
+      "longDescription": "Work with a Palantir Foundry ontology through a saved application credential. Search, aggregate, and follow links between objects; check and apply actions that change them; run query functions; and move files through attachments and datasets. You can also read dataset rows and run build schedules. Every call acts as the application’s service user and is limited to what that user may see and do.",
+      "bgColor": "#000000",
+      "iconName": "PalantirIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/palantir_foundry",
+      "operations": [
+        {
+          "name": "Search Objects",
+          "description": "Find Foundry objects of one type that match a filter."
+        },
+        {
+          "name": "List Objects",
+          "description": "List objects of one type from a Foundry ontology."
+        },
+        {
+          "name": "Get Object",
+          "description": "Get one Foundry object by its primary key."
+        },
+        {
+          "name": "List Linked Objects",
+          "description": "List the objects linked to a Foundry object through one link type."
+        },
+        {
+          "name": "Aggregate Objects",
+          "description": "Count, sum, or average Foundry objects of one type, optionally filtered and grouped."
+        },
+        {
+          "name": "Load Object Set",
+          "description": "Load objects from a Foundry object set, which can filter, follow links, and combine sets in one call."
+        },
+        {
+          "name": "List Object Edits",
+          "description": "List who created, changed, or deleted Foundry objects of one type, with the values before and after."
+        },
+        {
+          "name": "Get Latest Time Series Point",
+          "description": "Get the most recent value of a time series property on a Foundry object."
+        },
+        {
+          "name": "Apply Action",
+          "description": "Apply a Foundry action to create, change, or delete objects."
+        },
+        {
+          "name": "Apply Action Batch",
+          "description": "Apply the same Foundry action many times in one call, up to 20 for most actions."
+        },
+        {
+          "name": "Validate Action",
+          "description": "Check whether a Foundry action would be accepted with the given parameters, without applying it."
+        },
+        {
+          "name": "Execute Query",
+          "description": "Run a published Foundry query function and return its result."
+        },
+        {
+          "name": "List Attachments",
+          "description": "List the files in an attachment property of a Foundry object."
+        },
+        {
+          "name": "Download Attachment",
+          "description": "Download a file from an attachment property of a Foundry object."
+        },
+        {
+          "name": "Upload Attachment",
+          "description": "Upload a file to Foundry and get an attachment RID to pass to an action within one hour."
+        },
+        {
+          "name": "List Ontologies",
+          "description": "List the ontologies the connected Foundry service user can access."
+        },
+        {
+          "name": "List Object Types",
+          "description": "List the object types in a Foundry ontology with their primary keys."
+        },
+        {
+          "name": "Get Object Type",
+          "description": "Get one Foundry object type with every property and its data type."
+        },
+        {
+          "name": "List Link Types",
+          "description": "List the links that lead from a Foundry object type to related object types."
+        },
+        {
+          "name": "List Action Types",
+          "description": "List the actions a Foundry ontology offers, with the parameters each one takes."
+        },
+        {
+          "name": "Get Action Type",
+          "description": "Get one Foundry action type with the parameters it takes."
+        },
+        {
+          "name": "List Queries",
+          "description": "List the published query functions in a Foundry ontology with their parameters."
+        },
+        {
+          "name": "Get Query",
+          "description": "Get one Foundry query function with its parameters and output type."
+        },
+        {
+          "name": "Get Dataset",
+          "description": "Get the name and location of a Foundry dataset."
+        },
+        {
+          "name": "Get Dataset Schema",
+          "description": "List the columns of a Foundry dataset and their types."
+        },
+        {
+          "name": "Read Dataset",
+          "description": "Read rows from a Foundry dataset as CSV. Views are not supported, and row order is not guaranteed."
+        },
+        {
+          "name": "List Dataset Files",
+          "description": "List the files in a Foundry dataset."
+        },
+        {
+          "name": "Download Dataset File",
+          "description": "Download one file from a Foundry dataset."
+        },
+        {
+          "name": "Upload Dataset File",
+          "description": "Upload a file to a Foundry dataset in a new transaction, replacing any file at the same path."
+        },
+        {
+          "name": "Run Schedule",
+          "description": "Start a Foundry build schedule now."
+        },
+        {
+          "name": "List Schedule Runs",
+          "description": "List the most recent runs of a Foundry build schedule and the builds they started."
+        },
+        {
+          "name": "Get Build",
+          "description": "Get the status of a Foundry build."
+        },
+        {
+          "name": "Create Build",
+          "description": "Build one or more Foundry datasets now."
+        },
+        {
+          "name": "Cancel Build",
+          "description": "Ask Foundry to cancel the unfinished jobs in a build. The build stops shortly after, unless it finishes first."
+        },
+        {
+          "name": "Get User",
+          "description": "Look up the Foundry user behind a user ID, such as the author of an edit."
+        }
+      ],
+      "operationCount": 35,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "palantir-foundry",
+      "category": "tools",
+      "integrationType": "databases",
+      "tags": ["data-analytics", "data-warehouse", "automation"],
+      "updatedAt": "2026-12-08"
+    },
+    {
       "type": "parallel_ai",
       "slug": "parallel-ai",
       "name": "Parallel AI",
