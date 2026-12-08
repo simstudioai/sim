@@ -27,6 +27,7 @@ import {
   getPlanPricing,
   getSubscriptionWeeklyRefreshDollars,
   hasPaidSubscriptionStatus,
+  isCreditFundedSponsorship,
   isHardCappedSubscription,
   type OrgAllowanceInput,
   resolveBillingInterval,
@@ -164,20 +165,32 @@ export async function computeOrgOverageAmount(params: {
  * Calculate overage amount for a subscription
  * Shared logic between invoice.finalized and customer.subscription.deleted handlers
  */
-export async function calculateSubscriptionOverage(sub: {
-  id: string
-  plan: string | null
-  referenceId: string
-  seats?: number | null
-  metadata?: unknown
-  billingInterval?: string | null
-  periodStart?: Date | null
-  periodEnd?: Date | null
-  trialEnd?: Date | null
-  allowancePeriodStart?: Date | null
-  allowanceSeatMonths?: number | string | null
-}): Promise<number> {
-  if (isHardCappedSubscription(sub)) {
+export async function calculateSubscriptionOverage(
+  sub: {
+    id: string
+    plan: string | null
+    referenceId: string
+    seats?: number | null
+    metadata?: unknown
+    billingInterval?: string | null
+    periodStart?: Date | null
+    periodEnd?: Date | null
+    trialEnd?: Date | null
+    allowancePeriodStart?: Date | null
+    allowanceSeatMonths?: number | string | null
+  },
+  options: {
+    /**
+     * Measure a sponsored Team's usage past its allowance instead of returning 0: it is never
+     * invoiced, but the caller spends prepaid credit on it.
+     */
+    measureCreditFunded?: boolean
+  } = {}
+): Promise<number> {
+  if (
+    isHardCappedSubscription(sub) &&
+    !(options.measureCreditFunded && isCreditFundedSponsorship(sub))
+  ) {
     logger.info('Enterprise plan has no overages', {
       subscriptionId: sub.id,
       plan: sub.plan,

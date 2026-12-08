@@ -191,7 +191,7 @@ import {
 import { calculateSubscriptionOverage } from '@/lib/billing/core/billing'
 import { isCappedRunPayer } from '@/lib/billing/core/mid-run-usage'
 import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
-import { getOrgUsageLimit } from '@/lib/billing/core/usage'
+import { ensureUserStatsExists, getOrgUsageLimit } from '@/lib/billing/core/usage'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import { closeElapsedBillingPeriod } from '@/lib/billing/cycle-close'
@@ -215,6 +215,7 @@ import {
 } from '@/lib/billing/sponsorships/team-issue'
 import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
+import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
 import { POST as addOrganizationMemberRoute } from '@/app/api/v1/admin/organizations/[id]/members/route'
 
 const DAY_MS = 86_400_000
@@ -1118,6 +1119,47 @@ describe("closing a sponsored Team's billing period", () => {
       6
     )
     expect(await readOverageInvoices(team.row.stripeSubscriptionId)).toHaveLength(0)
+  })
+
+  it('spends credit on the final period when the sponsorship is deleted, without invoicing', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId, 2)
+    await runIssueOperation(result.operationId)
+    await grantDashboardOrganizationBalance(
+      result.organizationId,
+      100,
+      'hackathon',
+      generateId(),
+      actor
+    )
+    const active = await readSubscription(result.subscriptionId)
+    if (!active.periodStart || !active.periodEnd) throw new Error('period missing')
+    await db
+      .update(subscription)
+      .set({ lastClosedPeriodStart: active.periodStart })
+      .where(eq(subscription.id, result.subscriptionId))
+    const allowance = getOrgIncludedUsageDollars(active)
+    const weekOfRefresh = getPlanWeeklyRefreshDollars(active.plan) * (active.seats ?? 1)
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'final sponsored period past the allowance',
+      cost: String(allowance + weekOfRefresh + 30),
+      billingEntityType: 'organization',
+      billingEntityId: result.organizationId,
+      billingPeriodStart: active.periodStart,
+      billingPeriodEnd: active.periodEnd,
+      createdAt: new Date(active.periodStart.getTime() + 1000),
+    })
+    const ending = await readSubscription(result.subscriptionId)
+
+    await ensureUserStatsExists(ownerId)
+    await handleSubscriptionDeleted(ending, `evt_${generateId()}`)
+
+    expect(await readCreditBalance(result.organizationId)).toBeCloseTo(70, 6)
+    expect(await readOverageInvoices(ending.stripeSubscriptionId)).toHaveLength(0)
   })
 
   it('never invoices usage past the credit, and leaves the next limit at the allowance', async () => {
