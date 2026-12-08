@@ -24,7 +24,7 @@ import {
   getOrgIncludedUsageDollars,
   getPlanPricing,
   getSubscriptionWeeklyRefreshDollars,
-  isHardCappedEnterprise,
+  isHardCappedSubscription,
   SETTLED_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
@@ -472,7 +472,7 @@ export async function closeElapsedBillingPeriod(
   // sums, so a departed member's org-attributed rows offset the overage
   // exactly like a current member's.
   let totalOverage = 0
-  const billsClosedOverage = !isHardCappedEnterprise(sub)
+  const billsClosedOverage = !isHardCappedSubscription(sub)
   if (billsClosedOverage) {
     if (orgScoped) {
       const { totalOverage: computed } = await computeOrgOverageAmount({

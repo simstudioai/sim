@@ -1,0 +1,462 @@
+/**
+ * Sponsored Team issue against real PostgreSQL, with Stripe replaced by an in-memory fake.
+ *
+ * Failure modes covered:
+ * - the issue leaves no organization-referenced row, or lets a second subscription onto an
+ *   organization that already has one, or issues to a user who does not own their organization;
+ * - the Stripe step charges for the subscription (no 100% coupon, no end date, a card charge),
+ *   omits the local row id so the Stripe plugin creates a second row, or never activates it;
+ * - a retry after the Stripe create creates a second subscription;
+ * - a sponsored organization is billed overage, can raise its own usage limit, grows its seats
+ *   with membership, or admits members beyond the seats it was given;
+ * - an Enterprise pilot pauses payment collection it does not have.
+ */
+import { db } from '@sim/db'
+import { member, organization, outboxEvent, subscription, usageLog, user } from '@sim/db/schema'
+import { generateId } from '@sim/utils/id'
+import { eq, inArray } from 'drizzle-orm'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
+  const fixture: Record<string, string> = {
+    STRIPE_PRICE_TEAM_25_MO: 'price_team_pro_tier_month',
+    STRIPE_PRICE_TEAM_100_MO: 'price_team_max_tier_month',
+  }
+  const previous = Object.fromEntries(Object.keys(fixture).map((key) => [key, process.env[key]]))
+  Object.assign(process.env, fixture)
+
+  const state = {
+    customers: [] as Array<{ id: string; email: string; metadata: Record<string, string> }>,
+    subscriptions: [] as Array<Record<string, unknown>>,
+    coupon: null as null | Record<string, unknown>,
+  }
+  const resourceMissing = () =>
+    Object.assign(new Error('No such coupon'), { code: 'resource_missing' })
+  const page = <T>(data: T[]) => ({ data, has_more: false })
+
+  const stripeFake = {
+    state,
+    reset() {
+      state.customers = []
+      state.subscriptions = []
+      state.coupon = null
+      for (const group of [stripeFake.customers, stripeFake.subscriptions, stripeFake.coupons]) {
+        for (const fn of Object.values(group)) fn.mockClear()
+      }
+    },
+    customers: {
+      list: vi.fn(async (params: { email: string }) =>
+        page(state.customers.filter((customer) => customer.email === params.email))
+      ),
+      create: vi.fn(async (params: { email: string; metadata: Record<string, string> }) => {
+        const customer = { id: `cus_${state.customers.length + 1}`, ...params }
+        state.customers.push(customer)
+        return customer
+      }),
+    },
+    coupons: {
+      retrieve: vi.fn(async () => {
+        if (!state.coupon) throw resourceMissing()
+        return state.coupon
+      }),
+      create: vi.fn(async (params: Record<string, unknown>) => {
+        state.coupon = { ...params, valid: true }
+        return state.coupon
+      }),
+    },
+    subscriptions: {
+      list: vi.fn(async (params: { customer: string }) =>
+        page(state.subscriptions.filter((sub) => sub.customer === params.customer))
+      ),
+      create: vi.fn(
+        async (params: {
+          customer: string
+          items: Array<{ price: string; quantity: number }>
+          cancel_at: number
+          metadata: Record<string, string>
+        }) => {
+          const now = Math.floor(Date.now() / 1000)
+          const item = params.items[0]
+          const created = {
+            id: `sub_${state.subscriptions.length + 1}`,
+            object: 'subscription',
+            status: 'active',
+            customer: params.customer,
+            metadata: params.metadata,
+            cancel_at: params.cancel_at,
+            cancel_at_period_end: false,
+            canceled_at: null,
+            ended_at: null,
+            trial_end: null,
+            items: {
+              data: [
+                {
+                  quantity: item.quantity,
+                  current_period_start: now,
+                  current_period_end: now + 30 * 86_400,
+                  price: { id: item.price, recurring: { interval: 'month' } },
+                },
+              ],
+            },
+          }
+          state.subscriptions.push(created)
+          return created
+        }
+      ),
+      retrieve: vi.fn(async (id: string) => {
+        const found = state.subscriptions.find((sub) => sub.id === id)
+        if (!found) throw new Error(`No such subscription: ${id}`)
+        return found
+      }),
+    },
+  }
+
+  return {
+    stripeFake,
+    restoreEnvironment() {
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+    },
+  }
+})
+
+vi.mock('@/lib/billing/stripe-client', () => ({
+  requireStripeClient: () => stripeFake,
+  getStripeClient: () => stripeFake,
+}))
+// Seat caps and overage are enforced only where billing runs.
+vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
+  isBillingEnabled: true,
+}))
+
+import { calculateSubscriptionOverage } from '@/lib/billing/core/billing'
+import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
+import { issueEnterpriseProvisioning } from '@/lib/billing/enterprise-provisioning'
+import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
+import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
+import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
+import {
+  issueSponsoredTeam,
+  issueSponsoredTeamInStripe,
+} from '@/lib/billing/sponsorships/team-issue'
+import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
+
+const DAY_MS = 86_400_000
+const userIds: string[] = []
+const organizationIds: string[] = []
+
+async function createUser(): Promise<string> {
+  const id = `sponsored-${generateId()}`
+  const now = new Date()
+  await db.insert(user).values({
+    id,
+    name: 'Sponsored Test',
+    email: `${id}@sponsored.test`,
+    emailVerified: true,
+    createdAt: now,
+    updatedAt: now,
+  })
+  userIds.push(id)
+  return id
+}
+
+async function createOrganizationWith(ownerId: string, memberIds: string[] = []) {
+  const id = `sponsored-org-${generateId()}`
+  await db.insert(organization).values({
+    id,
+    name: 'Sponsored Org',
+    slug: id,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+  organizationIds.push(id)
+  for (const [index, userId] of [ownerId, ...memberIds].entries()) {
+    await db.insert(member).values({
+      id: generateId(),
+      userId,
+      organizationId: id,
+      role: index === 0 ? 'owner' : 'member',
+      createdAt: new Date(),
+    })
+  }
+  return id
+}
+
+function inDays(days: number): string {
+  return new Date(Date.now() + days * DAY_MS).toISOString()
+}
+
+async function issue(ownerUserId: string, seats = 3) {
+  const result = await issueSponsoredTeam({
+    ownerUserId,
+    organizationName: 'Hackathon Team',
+    tier: 'pro',
+    seats,
+    endsAt: inDays(60),
+    requestedByEmail: 'admin-api',
+    requestedByUserId: null,
+  })
+  organizationIds.push(result.organizationId)
+  return result
+}
+
+/** Runs the issue operation as the outbox worker would, checkpointing into the stored event. */
+async function runIssueOperation(operationId: string) {
+  const [event] = await db.select().from(outboxEvent).where(eq(outboxEvent.id, operationId))
+  if (!event) throw new Error('issue operation not enqueued')
+  let payload = event.payload as Record<string, unknown>
+  await issueSponsoredTeamInStripe(payload, {
+    eventId: event.id,
+    eventType: event.eventType,
+    attempts: 0,
+    maxAttempts: 10,
+    signal: new AbortController().signal,
+    checkpointPayload: async (patch) => {
+      payload = { ...payload, ...patch }
+      await db.update(outboxEvent).set({ payload }).where(eq(outboxEvent.id, event.id))
+    },
+  })
+}
+
+async function readSubscription(id: string) {
+  const [row] = await db.select().from(subscription).where(eq(subscription.id, id))
+  if (!row) throw new Error('subscription row missing')
+  return row
+}
+
+beforeEach(() => {
+  stripeFake.reset()
+})
+
+afterAll(async () => {
+  try {
+    if (organizationIds.length > 0) {
+      await db.delete(subscription).where(inArray(subscription.referenceId, organizationIds))
+      await db.delete(usageLog).where(inArray(usageLog.billingEntityId, organizationIds))
+      await db.delete(organization).where(inArray(organization.id, organizationIds))
+    }
+    await db.delete(outboxEvent).where(eq(outboxEvent.eventType, SPONSORED_TEAM_ISSUE_EVENT_TYPE))
+    if (userIds.length > 0) await db.delete(user).where(inArray(user.id, userIds))
+  } finally {
+    restoreEnvironment()
+  }
+})
+
+describe('issuing a sponsored Team', () => {
+  it('creates the organization and an incomplete organization-referenced row with its operation', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+
+    const [ownerMembership] = await db.select().from(member).where(eq(member.userId, ownerId))
+    expect(ownerMembership).toMatchObject({ organizationId: result.organizationId, role: 'owner' })
+
+    const row = await readSubscription(result.subscriptionId)
+    expect(row).toMatchObject({
+      plan: 'team_6000',
+      referenceId: result.organizationId,
+      status: 'incomplete',
+      seats: 3,
+    })
+    expect(row.metadata).toMatchObject({
+      sponsored: true,
+      sponsorshipOperationId: result.operationId,
+    })
+
+    const [event] = await db
+      .select()
+      .from(outboxEvent)
+      .where(eq(outboxEvent.id, result.operationId))
+    expect(event?.eventType).toBe(SPONSORED_TEAM_ISSUE_EVENT_TYPE)
+    expect(stripeFake.subscriptions.create).not.toHaveBeenCalled()
+  })
+
+  it('refuses a second subscription on the same organization', async () => {
+    const ownerId = await createUser()
+    await issue(ownerId)
+    await expect(issue(ownerId)).rejects.toThrow('Organization already has a subscription')
+  })
+
+  it('refuses a user who belongs to an organization without owning it', async () => {
+    const ownerId = await createUser()
+    const memberId = await createUser()
+    await createOrganizationWith(ownerId, [memberId])
+    await expect(issue(memberId)).rejects.toBeInstanceOf(IssuedSubscriptionError)
+  })
+
+  it('issues to an existing free organization the user owns', async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    const result = await issue(ownerId)
+    expect(result.organizationId).toBe(organizationId)
+  })
+
+  it('refuses seats outside 1 to 500 and an end date in the past', async () => {
+    const ownerId = await createUser()
+    await expect(issue(ownerId, 0)).rejects.toBeInstanceOf(IssuedSubscriptionError)
+    await expect(issue(ownerId, 501)).rejects.toBeInstanceOf(IssuedSubscriptionError)
+    await expect(
+      issueSponsoredTeam({
+        ownerUserId: ownerId,
+        tier: 'max',
+        seats: 2,
+        endsAt: inDays(-1),
+        requestedByEmail: 'admin-api',
+        requestedByUserId: null,
+      })
+    ).rejects.toBeInstanceOf(IssuedSubscriptionError)
+  })
+})
+
+describe('the issue operation', () => {
+  it('creates a fully discounted, ending, invoiced Stripe subscription and activates the row', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId, 4)
+    await runIssueOperation(result.operationId)
+
+    expect(stripeFake.subscriptions.create).toHaveBeenCalledTimes(1)
+    expect(stripeFake.subscriptions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [{ price: 'price_team_pro_tier_month', quantity: 4 }],
+        discounts: [{ coupon: 'sim_sponsorship_100' }],
+        cancel_at: Math.floor(new Date(result.endsAt).getTime() / 1000),
+        collection_method: 'send_invoice',
+        metadata: expect.objectContaining({
+          subscriptionId: result.subscriptionId,
+          referenceId: result.organizationId,
+          sponsored: 'true',
+          sponsorshipOperationId: result.operationId,
+        }),
+      }),
+      { idempotencyKey: `sponsored-team:${result.operationId}:subscription` }
+    )
+    expect(stripeFake.state.coupon).toMatchObject({ percent_off: 100, duration: 'forever' })
+
+    const row = await readSubscription(result.subscriptionId)
+    expect(row).toMatchObject({
+      status: 'active',
+      stripeSubscriptionId: 'sub_1',
+      stripeCustomerId: 'cus_1',
+      seats: 4,
+      billingInterval: 'month',
+    })
+    expect(row.cancelAt?.getTime()).toBe(
+      Math.floor(new Date(result.endsAt).getTime() / 1000) * 1000
+    )
+    const [owner] = await db.select().from(user).where(eq(user.id, ownerId))
+    expect(owner?.stripeCustomerId).toBe('cus_1')
+    const [org] = await db
+      .select({ orgUsageLimit: organization.orgUsageLimit })
+      .from(organization)
+      .where(eq(organization.id, result.organizationId))
+    expect(Number(org?.orgUsageLimit)).toBeGreaterThan(0)
+  })
+
+  it('converges on one Stripe subscription when it runs again after creating one', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    await runIssueOperation(result.operationId)
+
+    expect(stripeFake.subscriptions.create).toHaveBeenCalledTimes(1)
+    expect(stripeFake.customers.create).toHaveBeenCalledTimes(1)
+    expect(stripeFake.state.subscriptions).toHaveLength(1)
+  })
+
+  it('recovers a subscription whose checkpoint was lost instead of creating another', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    // Lose every checkpoint, as a crash between the Stripe create and the checkpoint would.
+    await db
+      .update(outboxEvent)
+      .set({
+        payload: {
+          ...((await db.select().from(outboxEvent).where(eq(outboxEvent.id, result.operationId)))[0]
+            ?.payload as Record<string, unknown>),
+          stripeProgress: {},
+        },
+      })
+      .where(eq(outboxEvent.id, result.operationId))
+
+    await runIssueOperation(result.operationId)
+    expect(stripeFake.subscriptions.create).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a sponsored organization', () => {
+  async function issuedAndActive(seats: number) {
+    const ownerId = await createUser()
+    const result = await issue(ownerId, seats)
+    await runIssueOperation(result.operationId)
+    return { ownerId, ...result }
+  }
+
+  it('is never billed overage', async () => {
+    const issued = await issuedAndActive(2)
+    const row = await readSubscription(issued.subscriptionId)
+    if (!row.periodStart || !row.periodEnd) throw new Error('period missing')
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: issued.ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'sponsored overage test',
+      cost: '5000',
+      billingEntityType: 'organization',
+      billingEntityId: issued.organizationId,
+      billingPeriodStart: row.periodStart,
+      billingPeriodEnd: row.periodEnd,
+      createdAt: new Date(row.periodStart.getTime() + 1000),
+    })
+    expect(await calculateSubscriptionOverage(row)).toBe(0)
+  })
+
+  it('cannot change its own usage limit', async () => {
+    const issued = await issuedAndActive(2)
+    const result = await updateOrganizationUsageLimit(issued.organizationId, 10_000)
+    expect(result).toEqual({
+      success: false,
+      error: 'Sponsored plans have fixed usage limits that cannot be changed',
+    })
+  })
+
+  it('keeps the seats it was given as membership changes', async () => {
+    const issued = await issuedAndActive(3)
+    const reconciled = await reconcileOrganizationSeats({
+      organizationId: issued.organizationId,
+      reason: 'member-added',
+    })
+    // Membership-driven seats would drop to the one member here.
+    expect(reconciled).toMatchObject({
+      changed: false,
+      reason: 'Sponsored seats are fixed by an admin',
+    })
+    expect((await readSubscription(issued.subscriptionId)).seats).toBe(3)
+  })
+
+  it('admits members only up to its seats', async () => {
+    const issued = await issuedAndActive(3)
+    expect((await validateSeatAvailability(issued.organizationId, 2)).canInvite).toBe(true)
+    expect((await validateSeatAvailability(issued.organizationId, 3)).canInvite).toBe(false)
+  })
+})
+
+describe('an Enterprise pilot', () => {
+  it('refuses to pause payment collection on a sponsorship', async () => {
+    const ownerId = await createUser()
+    await expect(
+      issueEnterpriseProvisioning({
+        ownerUserId: ownerId,
+        invoiceAmountUsd: 1000,
+        seats: 5,
+        pausePaymentCollection: true,
+        sponsorshipEndsAt: inDays(90),
+        requestedByEmail: 'admin-api',
+        requestedByUserId: null,
+      })
+    ).rejects.toThrow('A sponsorship has no payment collection to pause')
+  })
+})

@@ -6,4 +6,14 @@ export {
   metadataRecord,
   metadataString,
 } from './metadata'
+export {
+  IssuedSubscriptionError,
+  readOwnerMembershipSnapshot,
+  resolveOwnerOrganizationTx,
+} from './owner-organization'
 export { findLocalIssuedSubscription, findStripeIssuedSubscription } from './recovery'
+export {
+  ensureSponsorshipCoupon,
+  parseSponsorshipEnd,
+  sponsorshipSubscriptionTerms,
+} from './sponsorship'

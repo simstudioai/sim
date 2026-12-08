@@ -5,7 +5,7 @@ import { and, count, eq, gt, ne, sql } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { resolveEnterpriseMetadataIntent } from '@/lib/billing/enterprise-outbox'
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
-import { getEffectiveSeats } from '@/lib/billing/subscriptions/utils'
+import { getEffectiveSeats, isSponsoredSubscription } from '@/lib/billing/subscriptions/utils'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { hasInflightOutboxEvent } from '@/lib/core/outbox/service'
@@ -98,6 +98,9 @@ export async function resolveSeatCap(
   executor: DbOrTx = db
 ): Promise<{ seats: number; kind: SeatCapKind }> {
   const canonicalSeats = getEffectiveSeats(organizationSubscription)
+  if (isSponsoredSubscription(organizationSubscription)) {
+    return { seats: canonicalSeats, kind: 'fixed' }
+  }
   if (!isEnterprise(organizationSubscription.plan)) {
     return { seats: canonicalSeats, kind: 'on-demand' }
   }

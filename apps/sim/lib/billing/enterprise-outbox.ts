@@ -51,6 +51,8 @@ export const enterpriseProvisionRequestSchema = z.object({
     .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS)
     .optional(),
   pausePaymentCollection: z.boolean().default(false),
+  /** Set when the contract is issued as a sponsorship (a pilot) ending at this time. */
+  sponsorshipEndsAt: z.string().datetime().optional(),
   logoutOwnerOnApply: z.boolean().default(false),
 })
 

@@ -27,7 +27,7 @@ import {
   getPlanPricing,
   getSubscriptionWeeklyRefreshDollars,
   hasPaidSubscriptionStatus,
-  isHardCappedEnterprise,
+  isHardCappedSubscription,
   type OrgAllowanceInput,
   resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
@@ -177,7 +177,7 @@ export async function calculateSubscriptionOverage(sub: {
   allowancePeriodStart?: Date | null
   allowanceSeatMonths?: number | string | null
 }): Promise<number> {
-  if (isHardCappedEnterprise(sub)) {
+  if (isHardCappedSubscription(sub)) {
     logger.info('Enterprise plan has no overages', {
       subscriptionId: sub.id,
       plan: sub.plan,

@@ -5,7 +5,10 @@ import { createLogger } from '@sim/logger'
 import { and, count, desc, eq, inArray } from 'drizzle-orm'
 import { syncSubscriptionUsageLimits } from '@/lib/billing/organization'
 import { isTeam } from '@/lib/billing/plan-helpers'
-import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
+import {
+  ENTITLED_SUBSCRIPTION_STATUSES,
+  isSponsoredSubscription,
+} from '@/lib/billing/subscriptions/utils'
 import {
   enqueueSubscriptionSeatsSync,
   readCommittedSeats,
@@ -106,6 +109,9 @@ export async function reconcileOrganizationSeats({
     }
     if (!isTeam(orgSubscription.plan)) {
       return { kind: 'skip', reason: 'Seat changes are only available for Team plans' }
+    }
+    if (isSponsoredSubscription(orgSubscription)) {
+      return { kind: 'skip', reason: 'Sponsored seats are fixed by an admin' }
     }
     if (!orgSubscription.stripeSubscriptionId) {
       return { kind: 'skip', reason: 'No Stripe subscription found for this organization' }

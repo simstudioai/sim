@@ -12,9 +12,8 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { isOrgAdminRole, permissionSatisfies } from '@sim/platform-authz/workspace'
-import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
-import { normalizeEmail, slugify } from '@sim/utils/string'
+import { normalizeEmail } from '@sim/utils/string'
 import {
   and,
   count,
@@ -71,15 +70,20 @@ import {
 } from '@/lib/billing/execution-timeout-defaults'
 import {
   deferUntilWebhookAcknowledged,
+  ensureSponsorshipCoupon,
   findLocalIssuedSubscription,
   findStripeIssuedSubscription,
+  IssuedSubscriptionError,
   type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
   metadataRecord,
   metadataString,
+  parseSponsorshipEnd,
+  readOwnerMembershipSnapshot,
+  resolveOwnerOrganizationTx,
   resolveOwnerStripeCustomer,
+  sponsorshipSubscriptionTerms,
 } from '@/lib/billing/issued-subscriptions'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import {
   acquireOrganizationMutationLock,
   reapplyPaidOrgJoinBillingForExistingMemberTx,
@@ -224,6 +228,11 @@ export interface IssueEnterpriseProvisioningInput {
   concurrencyLimit?: number
   workflowExecutionTimeoutSeconds?: number
   pausePaymentCollection?: boolean
+  /**
+   * Issues the contract as a sponsorship (a pilot): 100% discounted, ending at this ISO time,
+   * hard-capped. Payment collection cannot be paused on a sponsorship, as nothing is collected.
+   */
+  sponsorshipEndsAt?: string
   requestedByEmail: string
   requestedByUserId: string | null
   requestedByName?: string
@@ -242,6 +251,7 @@ export interface EnterpriseProvisioningView {
   concurrencyLimit: number
   workflowExecutionTimeoutSeconds: number
   pausePaymentCollection: boolean
+  sponsorshipEndsAt: string | null
   stripeSubscriptionId: string | null
   error: string | null
   createdAt: string
@@ -857,11 +867,6 @@ export async function reviewEnterpriseProvisioning(
   }
 }
 
-function slugifyOrganizationName(name: string, organizationId: string): string {
-  const base = slugify(name).slice(0, 80)
-  return `${base || 'organization'}-${organizationId.slice(-8)}`
-}
-
 /** Builds a deterministic key from every Enterprise commercial term. */
 export function buildEnterpriseProvisioningRequestKey(
   input: IssueEnterpriseProvisioningInput,
@@ -890,6 +895,10 @@ export function buildEnterpriseProvisioningRequestKey(
     `workflow-timeout=${input.workflowExecutionTimeoutSeconds ?? 'default'}`,
     `collection=${input.pausePaymentCollection ? 'paused' : 'active'}`,
   ]
+  // Appended only for sponsorships, so a contract's key is unchanged from before they existed.
+  if (input.sponsorshipEndsAt !== undefined) {
+    requestTerms.push(`sponsorship-ends=${new Date(input.sponsorshipEndsAt).toISOString()}`)
+  }
   return requestTerms.join(':')
 }
 
@@ -919,6 +928,7 @@ function toEnterpriseProvisioningView(
         env.EXECUTION_TIMEOUT_ASYNC_ENTERPRISE
       ),
     pausePaymentCollection: request.pausePaymentCollection,
+    sponsorshipEndsAt: request.sponsorshipEndsAt ?? null,
     stripeSubscriptionId:
       payload.applicationResult?.subscriptionId ?? payload.stripeProgress.subscriptionId ?? null,
     error: row.lastError,
@@ -1421,6 +1431,20 @@ export async function issueEnterpriseProvisioning(
     throw new EnterpriseProvisioningError('Reporting-period start must be today or a past date')
   }
   const { workspaceIds, invitationSpecs } = normalizeEnterpriseIssuanceSelection(input)
+  let sponsorshipEndsAt: string | undefined
+  if (input.sponsorshipEndsAt !== undefined) {
+    if (input.pausePaymentCollection) {
+      throw new EnterpriseProvisioningError('A sponsorship has no payment collection to pause')
+    }
+    try {
+      sponsorshipEndsAt = parseSponsorshipEnd(input.sponsorshipEndsAt).toISOString()
+    } catch (error) {
+      if (error instanceof IssuedSubscriptionError) {
+        throw new EnterpriseProvisioningError(error.message)
+      }
+      throw error
+    }
+  }
   if (
     input.concurrencyLimit !== undefined &&
     parseBillingConcurrencyLimit(input.concurrencyLimit) !== input.concurrencyLimit
@@ -1438,80 +1462,20 @@ export async function issueEnterpriseProvisioning(
   // Discover the lock scope without holding a transaction connection or row
   // lock. The transaction below re-reads all membership state after taking
   // the canonical organization → user-billing-identity lock order.
-  const [membershipSnapshot] = await db
-    .select({ role: member.role, organizationId: member.organizationId })
-    .from(member)
-    .where(eq(member.userId, input.ownerUserId))
-    .limit(1)
+  const membershipSnapshot = await readOwnerMembershipSnapshot(input.ownerUserId)
 
   const result = await db.transaction(async (tx) => {
-    let organizationId: string
-    let organizationToCreate: { id: string; name: string } | null = null
-    if (membershipSnapshot) {
-      if (membershipSnapshot.role !== 'owner') {
-        throw new EnterpriseProvisioningError(
-          'The selected user is a member, but not the owner, of an organization'
-        )
+    const { organizationId } = await resolveOwnerOrganizationTx(tx, {
+      ownerUserId: input.ownerUserId,
+      organizationName: input.organizationName,
+      membershipSnapshot,
+    }).catch((error: unknown) => {
+      // Enterprise admin routes and the owner-claim flow present this error type as a 400.
+      if (error instanceof IssuedSubscriptionError) {
+        throw new EnterpriseProvisioningError(error.message)
       }
-      organizationId = membershipSnapshot.organizationId
-      await acquireOrganizationMutationLock(tx, organizationId)
-      await acquireUserBillingIdentityLock(tx, input.ownerUserId)
-      const [currentMembership] = await tx
-        .select({ role: member.role, organizationId: member.organizationId })
-        .from(member)
-        .where(eq(member.userId, input.ownerUserId))
-        .limit(1)
-      if (
-        currentMembership?.organizationId !== organizationId ||
-        currentMembership.role !== 'owner'
-      ) {
-        throw new EnterpriseProvisioningError('The selected user no longer owns this organization')
-      }
-    } else {
-      await acquireUserBillingIdentityLock(tx, input.ownerUserId)
-      const [currentMembership] = await tx
-        .select({ organizationId: member.organizationId })
-        .from(member)
-        .where(eq(member.userId, input.ownerUserId))
-        .limit(1)
-      if (currentMembership) {
-        throw new EnterpriseProvisioningError(
-          'The selected user joined an organization while issuance was starting; retry the request'
-        )
-      }
-      if (!input.organizationName) {
-        throw new EnterpriseProvisioningError(
-          'Organization name is required when the owner has no organization'
-        )
-      }
-      organizationId = `org_${generateId()}`
-      organizationToCreate = { id: organizationId, name: input.organizationName }
-    }
-
-    const [owner] = await tx
-      .select({ id: user.id })
-      .from(user)
-      .where(eq(user.id, input.ownerUserId))
-      .limit(1)
-    if (!owner) throw new EnterpriseProvisioningError('Owner user not found')
-
-    if (organizationToCreate) {
-      const now = new Date()
-      await tx.insert(organization).values({
-        id: organizationToCreate.id,
-        name: organizationToCreate.name,
-        slug: slugifyOrganizationName(organizationToCreate.name, organizationToCreate.id),
-        createdAt: now,
-        updatedAt: now,
-      })
-      await tx.insert(member).values({
-        id: generateId(),
-        userId: input.ownerUserId,
-        organizationId,
-        role: 'owner',
-        createdAt: now,
-      })
-    }
+      throw error
+    })
 
     // Existing organizations were locked before the billing-identity lock.
     // Newly created rows are transaction-private, so no second advisory lock
@@ -1664,6 +1628,7 @@ export async function issueEnterpriseProvisioning(
         ? { workflowExecutionTimeoutSeconds: input.workflowExecutionTimeoutSeconds }
         : {}),
       pausePaymentCollection: input.pausePaymentCollection ?? false,
+      ...(sponsorshipEndsAt !== undefined ? { sponsorshipEndsAt } : {}),
       logoutOwnerOnApply: true,
     }
     const payload: EnterpriseProvisionPayload = {
@@ -2190,6 +2155,9 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
     organizationId: request.organizationId,
     enterpriseOperationId: context.eventId,
     invoiceAmountCents: request.invoiceAmountCents.toString(),
+    ...(request.sponsorshipEndsAt
+      ? { sponsored: 'true', sponsorshipEndsAt: request.sponsorshipEndsAt }
+      : {}),
     ...(request.reportingPeriodAnchorDate
       ? {
           reportingPeriodAnchorDate: request.reportingPeriodAnchorDate,
@@ -2338,6 +2306,12 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
       {
         customer: customerId,
         items: [{ price: priceId, quantity: 1 }],
+        ...(request.sponsorshipEndsAt
+          ? sponsorshipSubscriptionTerms(
+              await ensureSponsorshipCoupon(stripe),
+              new Date(request.sponsorshipEndsAt)
+            )
+          : {}),
         collection_method: 'send_invoice',
         days_until_due: INVOICE_DAYS_UNTIL_DUE,
         metadata,

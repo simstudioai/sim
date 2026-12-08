@@ -22,7 +22,7 @@ import {
   getEnterpriseSelfServeTerms,
   getOrgIncludedUsageDollars,
   getSubscriptionWeeklyRefreshDollars,
-  isHardCappedEnterprise,
+  isHardCappedSubscription,
   resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
@@ -192,10 +192,10 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
           peakExtraSeats: openWindow?.peakExtraSeats ?? 0,
         }
       : null
-    // A hard-capped Enterprise contract includes exactly its configured limit.
+    // A hard-capped subscription (contract Enterprise or sponsored) includes exactly its configured limit.
     const minimumBillingAmount = !entitledSubscription
       ? 0
-      : isHardCappedEnterprise(entitledSubscription)
+      : isHardCappedSubscription(entitledSubscription)
         ? (configuredLimit ?? 0)
         : getOrgIncludedUsageDollars(entitledSubscription)
     const totalUsageLimit =

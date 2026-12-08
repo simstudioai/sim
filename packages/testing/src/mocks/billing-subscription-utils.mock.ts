@@ -66,12 +66,20 @@ function isEnterpriseSelfServe(subscription: SubscriptionLike | null | undefined
   return isEnterprise(subscription?.plan) && isSelfServeEnterpriseMetadata(subscription?.metadata)
 }
 
-function isHardCappedEnterprise(subscription: SubscriptionLike | null | undefined): boolean {
-  return isEnterprise(subscription?.plan) && !isSelfServeEnterpriseMetadata(subscription?.metadata)
+function isSponsoredSubscription(subscription: { metadata?: unknown } | null | undefined): boolean {
+  const sponsored = toRecord(subscription?.metadata).sponsored
+  return sponsored === true || sponsored === 'true'
+}
+
+function isHardCappedSubscription(subscription: SubscriptionLike | null | undefined): boolean {
+  return (
+    isSponsoredSubscription(subscription) ||
+    (isEnterprise(subscription?.plan) && !isSelfServeEnterpriseMetadata(subscription?.metadata))
+  )
 }
 
 function invoicesOverage(subscription: SubscriptionLike | null | undefined): boolean {
-  return billsOverage(subscription) && !isHardCappedEnterprise(subscription)
+  return billsOverage(subscription) && !isHardCappedSubscription(subscription)
 }
 
 function getOrgIncludedUsageDollars(subscription: SubscriptionLike): number {
@@ -288,7 +296,8 @@ export const billingSubscriptionUtilsMockFns = {
   mockBillsOverage: vi.fn(billsOverage),
   mockIsSelfServeEnterpriseMetadata: vi.fn(isSelfServeEnterpriseMetadata),
   mockIsEnterpriseSelfServe: vi.fn(isEnterpriseSelfServe),
-  mockIsHardCappedEnterprise: vi.fn(isHardCappedEnterprise),
+  mockIsSponsoredSubscription: vi.fn(isSponsoredSubscription),
+  mockIsHardCappedSubscription: vi.fn(isHardCappedSubscription),
   mockInvoicesOverage: vi.fn(invoicesOverage),
   mockGetOrgIncludedUsageDollars: vi.fn(getOrgIncludedUsageDollars),
   mockGetEnterpriseSelfServeTerms: vi.fn(getEnterpriseSelfServeTerms),
@@ -332,7 +341,8 @@ export const billingSubscriptionUtilsMock = {
   billsOverage: billingSubscriptionUtilsMockFns.mockBillsOverage,
   isSelfServeEnterpriseMetadata: billingSubscriptionUtilsMockFns.mockIsSelfServeEnterpriseMetadata,
   isEnterpriseSelfServe: billingSubscriptionUtilsMockFns.mockIsEnterpriseSelfServe,
-  isHardCappedEnterprise: billingSubscriptionUtilsMockFns.mockIsHardCappedEnterprise,
+  isSponsoredSubscription: billingSubscriptionUtilsMockFns.mockIsSponsoredSubscription,
+  isHardCappedSubscription: billingSubscriptionUtilsMockFns.mockIsHardCappedSubscription,
   invoicesOverage: billingSubscriptionUtilsMockFns.mockInvoicesOverage,
   getOrgIncludedUsageDollars: billingSubscriptionUtilsMockFns.mockGetOrgIncludedUsageDollars,
   getEnterpriseSelfServeTerms: billingSubscriptionUtilsMockFns.mockGetEnterpriseSelfServeTerms,

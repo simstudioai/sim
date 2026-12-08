@@ -16,6 +16,7 @@ import {
   ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
 } from '@/lib/billing/enterprise-owner-claim-events'
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
+import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   CHAT_BACKEND_CLEANUP_EVENT,
@@ -147,6 +148,13 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/billing/enterprise-provisioning'
       )
       return enterpriseIssuanceOutboxHandlers
+    },
+  },
+  {
+    events: [SPONSORED_TEAM_ISSUE_EVENT_TYPE],
+    load: async () => {
+      const { sponsoredTeamOutboxHandlers } = await import('@/lib/billing/sponsorships/team-issue')
+      return sponsoredTeamOutboxHandlers
     },
   },
   {

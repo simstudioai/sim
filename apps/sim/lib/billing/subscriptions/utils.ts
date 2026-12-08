@@ -106,12 +106,28 @@ export function isEnterpriseSelfServe(
 }
 
 /**
- * Whether a subscription is an Enterprise contract outside self-serve: its seats and usage limit
- * are hard caps the flat contract price covers, and it never bills overage.
+ * Whether an admin issued this subscription as a sponsorship: fully discounted, ending on a set
+ * date, with no card on file. Team rows carry `sponsored: true` from the issue operation; Enterprise
+ * rows carry the string `'true'`, because their metadata is copied from Stripe.
  */
-export function isHardCappedEnterprise(
+export function isSponsoredSubscription(
+  subscription: { metadata?: unknown } | null | undefined
+): boolean {
+  const metadata = subscription?.metadata
+  if (!metadata || typeof metadata !== 'object') return false
+  const sponsored = (metadata as Record<string, unknown>).sponsored
+  return sponsored === true || sponsored === 'true'
+}
+
+/**
+ * Whether a subscription's seats and usage limit are hard caps that never bill overage: an
+ * Enterprise contract outside self-serve, whose flat price covers them, or a sponsorship, which has
+ * nothing to bill.
+ */
+export function isHardCappedSubscription(
   subscription: { plan?: string | null; metadata?: unknown } | null | undefined
 ): boolean {
+  if (isSponsoredSubscription(subscription)) return true
   return isEnterprise(subscription?.plan) && !isSelfServeEnterpriseMetadata(subscription?.metadata)
 }
 
@@ -122,7 +138,7 @@ export function invoicesOverage(
     | null
     | undefined
 ): boolean {
-  return billsOverage(subscription) && !isHardCappedEnterprise(subscription)
+  return billsOverage(subscription) && !isHardCappedSubscription(subscription)
 }
 
 /** The subscription fields that decide an organization's included usage. */
