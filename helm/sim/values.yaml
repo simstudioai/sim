@@ -1268,7 +1268,7 @@ sandbox:
     # Holds each new sandbox until its NetworkPolicy is seen to be enforced: some
     # CNIs allow all of a new pod's traffic for its first seconds.
     #   enforce  the app and the sandbox must be unable to reach each other on TCP
-    #            49984; a sandbox that still can after 30 seconds is refused
+    #            19984; a sandbox that still can after 30 seconds is refused
     #   ingress  checks only app to sandbox, for egress rules that deliberately
     #            allow the pod network
     #   off      no check: accepts that policy may not be enforced
@@ -1380,10 +1380,9 @@ sandbox:
       #       cidr: 172.20.0.10/32
       dns: []
       # Excluded from the internet profile: RFC 1918, CGNAT, link-local, Azure's
-      # WireServer (168.63.129.16), IPv6 unique-local and link-local, and the
-      # NAT64 prefixes, which would otherwise translate to any IPv4 address above.
-      # Those cover the cloud metadata endpoints (169.254.169.254, and
-      # fd00:ec2::254 on AWS).
+      # WireServer (168.63.129.16). IPv6 allows only global unicast (2000::/3), so
+      # unique-local, link-local, and NAT64 addresses need no entry. Together that
+      # blocks the cloud metadata endpoints (169.254.169.254, and fd00:ec2::254 on AWS).
       blockedCidrs:
         - "10.0.0.0/8"
         - "172.16.0.0/12"
@@ -1391,10 +1390,6 @@ sandbox:
         - "100.64.0.0/10"
         - "169.254.0.0/16"
         - "168.63.129.16/32"
-        - "fc00::/7"
-        - "fe80::/10"
-        - "64:ff9b::/96"
-        - "64:ff9b:1::/48"
       # Pod, Service, and node CIDRs outside the ranges above, also excluded. On an
       # IPv6 or dual-stack cluster, pod and node addresses are usually global
       # unicast, which internet otherwise allows: list them here.

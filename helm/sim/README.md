@@ -338,10 +338,14 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ---
 
+## Upgrading to 1.24.1
+
+* **Kubernetes sandboxes on the self-managed VPC CNI: upgrade before using them.** The sandbox policy's IPv6 exceptions made that CNI's agent fail on IPv4 clusters and leave the policy half applied: sandboxes lost the internet or stopped starting, and blocked ranges could be missing. IPv6 egress now allows `2000::/3`, with no exceptions unless `clusterCidrs` or `blockedCidrs` name global IPv6 ranges. If sandboxes are already stuck, restart the `aws-node` pods on their nodes after upgrading.
+
 ## Upgrading to 1.24.0
 
 * **Kubernetes sandboxes refuse to run where NetworkPolicy is not enforced.** Each new sandbox is held until the app sees its policy working, which adds about a second to a start. If your CNI does not enforce NetworkPolicy, turn enforcement on before upgrading. If sandboxes are refused because your egress rules allow the pod network, add the pod CIDRs to `sandbox.kubernetes.egress.clusterCidrs`, or set `sandbox.kubernetes.networkGate: ingress` if that is intended. `networkGate: off` skips the check.
-* **A NetworkPolicy of your own on the app pods must allow TCP 49984 to and from the sandbox namespace.** The chart's does. Otherwise your policy blocks the check's probes, and an unenforced sandbox policy passes.
+* **A NetworkPolicy of your own on the app pods must allow TCP 19984 to and from the sandbox namespace.** The chart's does. Otherwise your policy blocks the check's probes, and an unenforced sandbox policy passes.
 * **Upgrade the app image with the chart.** A `sandbox.kubernetes.images.agent` pin must move to the new release's agent image, and a mirror needs that image first.
 * **Set `clusterCidrs` first if your pod addresses are public or global IPv6** (dual-stack clusters, for example). Sandboxes can reach those addresses today, so every sandbox is refused until `sandbox.kubernetes.egress.clusterCidrs` lists them.
 * **Set `SANDBOX_K8S_NETWORK_GATE` first if Sim uses a kubeconfig.** Without it, Sim stops creating, stopping, and cleaning up sandboxes.

@@ -23,10 +23,9 @@ function state(): GateListenerState {
 
 /**
  * Listens on the network gate port, once per process. A failed bind is not kept, so the next call
- * tries again. Also called at boot: the port is in the ephemeral range, so an outbound connection
- * opened before the first sandbox could otherwise be holding it.
+ * tries again.
  */
-export async function startGateListener(): Promise<void> {
+async function startGateListener(): Promise<void> {
   const shared = state()
   shared.listening ??= listenOnEveryAddress(async (host) => {
     const server = createNetworkGateServer((nonce) => {

@@ -390,22 +390,6 @@ export async function register() {
   const { reportSandboxConfiguration } = await import('@/lib/core/config/env-capabilities.server')
   reportSandboxConfiguration()
 
-  // Bound before the app opens connections that could take the port; a failure is retried, and
-  // reported, by the sandbox that needs it.
-  if (env.SANDBOX_PROVIDER === 'kubernetes') {
-    try {
-      const { readNetworkGate } = await import('@/lib/execution/remote-sandbox/kubernetes/settings')
-      if (readNetworkGate(env.SANDBOX_K8S_NETWORK_GATE) === 'enforce') {
-        const { startGateListener } = await import(
-          '@/lib/execution/remote-sandbox/kubernetes/gate-listener'
-        )
-        await startGateListener()
-      }
-    } catch (error) {
-      logger.warn('Could not listen on the sandbox network gate port', { error })
-    }
-  }
-
   await initializeOpenTelemetry()
 
   const { reportAccountTokenSealing } = await import('@sim/db/sealed-text')

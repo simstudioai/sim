@@ -276,7 +276,7 @@ With the provider enabled, the chart renders:
 - **A ValidatingAdmissionPolicy and its binding**, scoped to the sandbox namespace. It admits only pods shaped like the app's own: under the configured RuntimeClass, with `automountServiceAccountToken: false`, only `emptyDir` volumes, no host network, PID, or IPC namespace, and no sysctls; and in every init, regular, and ephemeral container, no privilege or privilege escalation, no capabilities beyond the six listed below, no `hostPort`, the `Default` procMount, and the `RuntimeDefault` seccomp profile (set on the container or the pod; an unset profile runs `Unconfined` on most clusters, so it is refused). GKE Sandbox does not apply seccomp profiles, so there the seccomp rule is admission hygiene and gVisor is the boundary. It does not rely on Pod Security, so it holds in a namespace nobody labeled. Upgrade the chart and app image together: a policy from another release can refuse the app's pods. It needs Kubernetes 1.30 or later. On an older cluster, set `sandbox.kubernetes.admissionPolicy.enabled: false` (which needs `namespace.create: true`), or the install fails on the unknown kind.
 - **With `runtimeClass.create: true`, or a `runtimeClass.handler` named for an existing class, that handler** is passed to the app as `SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS`, so a VM runtime whose handler Sim does not recognise is accepted. The app still compares it with the RuntimeClass's real handler, and the chart refuses `runc` and `crun`.
 
-The app pod mounts its ServiceAccount token only when the provider is enabled; every other chart pod keeps it unmounted. With `networkPolicy.enabled: true`, the app's own policy also allows egress to the sandbox namespace on port 49983, the [network gate](#network-gate)'s probes on 49984 both ways, and to the Kubernetes API on ports 443 and 6443. Narrow that to your API server addresses with `sandbox.kubernetes.apiServerEgress.cidrs`.
+The app pod mounts its ServiceAccount token only when the provider is enabled; every other chart pod keeps it unmounted. With `networkPolicy.enabled: true`, the app's own policy also allows egress to the sandbox namespace on port 49983, the [network gate](#network-gate)'s probes on 19984 both ways, and to the Kubernetes API on ports 443 and 6443. Narrow that to your API server addresses with `sandbox.kubernetes.apiServerEgress.cidrs`.
 
 Pod Security is `baseline` rather than `restricted` because the agent runs as root and adds the `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID`, and `KILL` capabilities to run user code as an unprivileged user. `restricted` forbids both. `baseline` still refuses privileged pods, host namespaces, and `hostPath`, and the sandbox runtime is the boundary that contains root.
 
@@ -294,7 +294,7 @@ Ingress to sandbox pods is denied except from the Sim app pods to the agent port
 
 | Profile | Allows |
 |---|---|
-| `internet` (default) | DNS, and any public IPv4 or IPv6 address on any port, as E2B sandboxes have. It excludes RFC 1918 ranges, `100.64.0.0/10`, link-local, Azure's WireServer `168.63.129.16` ([Azure: IP address 168.63.129.16](https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16)), IPv6 unique-local and link-local ranges, and the NAT64 prefixes `64:ff9b::/96` ([RFC 6052](https://www.rfc-editor.org/rfc/rfc6052)) and `64:ff9b:1::/48` ([RFC 8215](https://www.rfc-editor.org/rfc/rfc8215)), which a NAT64 gateway would translate to any IPv4 address. Those cover the cloud metadata endpoints `169.254.169.254` and `fd00:ec2::254`. Add pod, Service, and node CIDRs outside those ranges to `egress.clusterCidrs`. |
+| `internet` (default) | DNS, and any public IPv4 or IPv6 address on any port, as E2B sandboxes have. It excludes RFC 1918 ranges, `100.64.0.0/10`, link-local, and Azure's WireServer `168.63.129.16` ([Azure: IP address 168.63.129.16](https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16)). IPv6 is limited to global unicast, `2000::/3`, which leaves out unique-local, link-local, and the NAT64 prefixes ([RFC 6052](https://www.rfc-editor.org/rfc/rfc6052), [RFC 8215](https://www.rfc-editor.org/rfc/rfc8215)), which a NAT64 gateway would translate to any IPv4 address. That blocks the cloud metadata endpoints `169.254.169.254` and `fd00:ec2::254`. Add pod, Service, and node CIDRs outside those ranges to `egress.clusterCidrs`. |
 | `restricted` | DNS, plus only the CIDRs in `egress.allowedCidrs`. Package installs and outbound requests from user code fail unless you allow their destinations. |
 
 DNS is TCP and UDP port 53, to `egress.dns` when it names resolvers. When it is empty, the default depends on the profile:
@@ -334,7 +334,7 @@ What the policies cannot do:
 
 ### Network gate
 
-Some CNIs allow all of a new pod's traffic until its policy is programmed, a few seconds after it starts. Sim therefore runs nothing in a new sandbox until it sees the policy working: the app and the sandbox each try to reach the other on TCP 49984, which the sandbox policy blocks, while port 49983 must keep answering. This adds about a second to a start, plus any time the CNI takes to apply the policy. A sandbox still reachable after 30 seconds is deleted, and the error says what to fix.
+Some CNIs allow all of a new pod's traffic until its policy is programmed, a few seconds after it starts. Sim therefore runs nothing in a new sandbox until it sees the policy working: the app and the sandbox each try to reach the other on TCP 19984, which the sandbox policy blocks, while port 49983 must keep answering. This adds about a second to a start, plus any time the CNI takes to apply the policy. A sandbox still reachable after 30 seconds is deleted, and the error says what to fix.
 
 | `sandbox.kubernetes.networkGate` | Checks |
 |---|---|
@@ -342,7 +342,7 @@ Some CNIs allow all of a new pod's traffic until its policy is programmed, a few
 | `ingress` | App to sandbox only, for egress rules that deliberately allow the pod network |
 | `off` | Nothing. You accept that policy may not be enforced |
 
-- **Your own policies and meshes.** Anything else that blocks 49984 between the app and the sandbox namespace makes the check pass without proving anything. Allow it in any NetworkPolicy you put on the app pods, and exclude it from a service mesh in both directions.
+- **Your own policies and meshes.** Anything else that blocks 19984 between the app and the sandbox namespace makes the check pass without proving anything. Allow it in any NetworkPolicy you put on the app pods, and exclude it from a service mesh in both directions.
 - **Sim outside the cluster.** With `KUBECONFIG`, set `SANDBOX_K8S_NETWORK_GATE` yourself. Traffic from a node can bypass NetworkPolicy, so `off` is usually the only setting that works there.
 - **After the start.** The gate checks once, so it cannot catch a policy that is dropped later, as the VPC CNI can do to a replacement pod ([aws-network-policy-agent #803](https://github.com/aws/aws-network-policy-agent/issues/803)).
 

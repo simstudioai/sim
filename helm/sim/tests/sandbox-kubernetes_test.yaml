@@ -511,7 +511,7 @@ tests:
     template: sandbox-kubernetes.yaml
     set:
       <<: *enabled
-      sandbox.kubernetes.egress.clusterCidrs: ["198.18.0.0/15", "fd12::/64"]
+      sandbox.kubernetes.egress.clusterCidrs: ["198.18.0.0/15", "fd12::/64", "2600:1f18::/36"]
     documentSelector:
       path: kind
       value: NetworkPolicy
@@ -530,15 +530,38 @@ tests:
                   - 168.63.129.16/32
                   - 198.18.0.0/15
             - ipBlock:
-                cidr: ::/0
+                cidr: 2000::/3
                 except:
-                  - fc00::/7
-                  - fe80::/10
-                  - 64:ff9b::/96
-                  - 64:ff9b:1::/48
-                  - fd12::/64
+                  - 2600:1f18::/36
       - notExists:
           path: spec.egress[1].ports
+
+  - it: gives an IPv4 cluster no IPv6 exception, which breaks the VPC CNI's policy maps
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - equal:
+          path: spec.egress[1].to[1]
+          value:
+            ipBlock:
+              cidr: 2000::/3
+
+  - it: allows no IPv6 when a block covers all of it
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.egress.clusterCidrs: ["::/1"]
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - lengthEqual:
+          path: spec.egress[1].to
+          count: 1
 
   - it: restricted egress profile allows only DNS and the allowlist
     template: sandbox-kubernetes.yaml
@@ -1030,7 +1053,7 @@ tests:
                     kubernetes.io/metadata.name: sim-sandboxes
             ports:
               - protocol: TCP
-                port: 49984
+                port: 19984
       - contains:
           path: spec.egress
           content:
@@ -1040,7 +1063,7 @@ tests:
                     kubernetes.io/metadata.name: sim-sandboxes
             ports:
               - protocol: TCP
-                port: 49984
+                port: 19984
 
   - it: gates sandboxes on enforced policy by default, unisolated ones too
     template: deployment-app.yaml

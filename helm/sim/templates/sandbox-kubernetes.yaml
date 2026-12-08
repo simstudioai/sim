@@ -182,13 +182,25 @@ spec:
   {{- $blocked := concat $sbx.egress.blockedCidrs $sbx.egress.clusterCidrs }}
   {{- $blockedV4 := list }}
   {{- $blockedV6 := list }}
+  {{- $allowV6 := true }}
   {{- range $blocked }}
   {{- if contains ":" . }}
+  {{- /* A block that covers all of 2000::/3 leaves no IPv6 to allow. */}}
+  {{- if regexMatch "^(0*::/[0-2]|2000::/[0-3])$" . }}
+  {{- $allowV6 = false }}
+  {{- else if regexMatch "^[23][0-9a-fA-F]{3}:" . }}
   {{- $blockedV6 = append $blockedV6 . }}
+  {{- end }}
   {{- else }}
   {{- $blockedV4 = append $blockedV4 . }}
   {{- end }}
   {{- end }}
+  {{- /*
+    IPv6 allows global unicast, 2000::/3, rather than ::/0 minus the rest, so that an
+    IPv4 cluster has no IPv6 exception: the VPC CNI (network policy agent 1.4) writes
+    those into its IPv4 map, fails, and leaves sandbox policy half applied. Unique-local,
+    link-local, and NAT64 addresses are all outside 2000::/3.
+  */}}
   # Public internet minus private, cluster, and link-local (cloud metadata) ranges
   - to:
     - ipBlock:
@@ -199,14 +211,16 @@ spec:
           - {{ . | quote }}
           {{- end }}
         {{- end }}
+    {{- if $allowV6 }}
     - ipBlock:
-        cidr: ::/0
+        cidr: 2000::/3
         {{- with $blockedV6 }}
         except:
           {{- range . }}
           - {{ . | quote }}
           {{- end }}
         {{- end }}
+    {{- end }}
   {{- else }}
   {{- with $sbx.egress.allowedCidrs }}
   # Operator allowlist

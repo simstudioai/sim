@@ -12,7 +12,7 @@
 #
 # The rules apply to EVERY pod on the node that does not use the host network. Such a pod
 # reaches only Services on port 53 (cluster DNS) and public IPv4 addresses, and accepts
-# only TCP 49983 and 49984 from the VPC. Taint the node group so that only sandboxes and
+# only TCP 49983 and 19984 from the VPC. Taint the node group so that only sandboxes and
 # host-network DaemonSets run there. NodeLocal DNSCache is not supported on these nodes.
 # Keep firewalld and nftables.service disabled: both flush rules they do not own.
 #
@@ -73,7 +73,7 @@ table inet sim_sandbox {
     ct direction reply ct state established,related accept
     ct state related meta l4proto icmp accept
     # The sandbox agent, and the port Sim probes to check that NetworkPolicy blocks it.
-    ip saddr @vpc tcp dport { 49983, 49984 } accept
+    ip saddr @vpc tcp dport { 49983, 19984 } accept
     drop
   }
   chain forward {
