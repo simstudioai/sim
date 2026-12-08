@@ -44,10 +44,22 @@ interface FalKeyUse {
 }
 
 /**
- * Statuses fal answers when the hosted account itself refuses the call (a revoked key, or an
- * account locked for an exhausted balance), so every generation fails until someone acts.
+ * Statuses fal answers only when the hosted account itself refuses the call (a revoked key, or
+ * an unpaid account), so every generation fails until someone acts.
  */
-const FAL_ACCOUNT_REFUSAL_STATUSES = new Set([401, 402, 403])
+const FAL_ACCOUNT_REFUSAL_STATUSES = new Set([401, 402])
+
+/**
+ * fal also answers 403 for an endpoint this key may not call (a key scope, a private app), which
+ * says nothing about the account. Only a 403 whose detail says the account is locked (an
+ * exhausted balance or an admin lock) refuses every generation.
+ */
+const FAL_ACCOUNT_LOCKED_DETAIL = /\buser is locked\b/i
+
+function isFalAccountRefusal(status: number, body: string): boolean {
+  if (FAL_ACCOUNT_REFUSAL_STATUSES.has(status)) return true
+  return status === 403 && FAL_ACCOUNT_LOCKED_DETAIL.test(body)
+}
 
 /**
  * How long a key fal refused is answered locally instead of resubmitted. Short, so a topped-up
@@ -195,7 +207,7 @@ async function submitAndPollFalQueue(
       maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
       label: 'Fal.ai create error response',
     }).catch(() => '')
-    if (FAL_ACCOUNT_REFUSAL_STATUSES.has(status)) {
+    if (isFalAccountRefusal(status, err)) {
       hostedKeyMetrics.recordFailed({
         provider: 'falai',
         tool: keyUse.tool,

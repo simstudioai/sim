@@ -121,6 +121,19 @@ describe('a fal submit the configured account refuses', () => {
     expect(submits).toEqual(['Key key-1', 'Key key-2'])
   })
 
+  it('treats a 403 for one endpoint as that request failing, not the account', async () => {
+    const { submits } = stubFalSubmit(403, { detail: 'Forbidden' })
+    const { runFalQueue, FalAccountRefusedError } = await import('@/lib/media/falai')
+    const keyUse = { tool: 'generate_audio', envVarName: 'FALAI_API_KEY_1' } as const
+
+    const failure = runFalQueue('someone/private-app', {}, 'key', keyUse)
+    await expect(failure).rejects.not.toBeInstanceOf(FalAccountRefusedError)
+    await expect(failure).rejects.toThrow('Fal.ai API error: 403 - {"detail":"Forbidden"}')
+    await expect(runFalQueue('fal-ai/model', {}, 'key', keyUse)).rejects.toThrow()
+
+    expect(submits).toHaveLength(2)
+  })
+
   it('passes an input rejection through as-is and never cools down for it', async () => {
     const { submits } = stubFalSubmit(422, { detail: [{ msg: 'field required' }] })
     const { runFalQueue, FalAccountRefusedError } = await import('@/lib/media/falai')
