@@ -58,7 +58,12 @@ The same chart runs in `us-gov-west-1` and `us-gov-east-1`. What changes:
 
 **Bedrock.** Give the IRSA role `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on the `us-gov` inference profiles and the models they route to. Claude models resolve to their `us-gov.` profiles. Enable model access in the linked commercial account first, then on the Bedrock **Model access** page in `us-gov-west-1`.
 
-**Sandboxes.** [Nitro Sandboxes are not available in GovCloud](https://docs.aws.amazon.com/eks/latest/userguide/eks-compute.html), so use self-managed gVisor. EKS Auto Mode does not allow custom AMIs: add a managed node group whose AMI has [gVisor installed](https://gvisor.dev/docs/user_guide/install/) and [registered with containerd](https://gvisor.dev/docs/user_guide/containerd/quick_start/) as `runsc`, label its nodes, and turn on [NetworkPolicy enforcement](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html) in the VPC CNI. The VPC CNI's default `standard` mode starts each pod with all traffic allowed and applies policies a few seconds later, so sandbox code can briefly reach the node's IAM credentials, the app, and your databases. Do not run untrusted code that way: use a CNI that enforces policies from pod start, or the VPC CNI's `strict` mode, which needs a policy for every pod's traffic, CoreDNS included. Also set the sandbox nodes' IMDS hop limit to 1. Run `helm test` before enabling sandboxes for users; it fails when a sandbox can reach any of these. Then set:
+**Sandboxes.** [Nitro Sandboxes are not available in GovCloud](https://docs.aws.amazon.com/eks/latest/userguide/eks-compute.html), so use gVisor on a dedicated managed node group (not Auto Mode, whose nodes cannot be customized). Network policies alone do not contain sandboxes on the VPC CNI: it applies them seconds after a pod starts and can briefly drop them later. The chart's `sandbox-node-eks-al2023.sh` example closes that gap with a firewall on the node itself, and turns gVisor on only once the firewall is loaded.
+
+1. Create a launch template with that script as user data, IMDSv2 required, a metadata hop limit of 1, and a security group your databases and app nodes do not trust.
+2. Create an x86_64 Amazon Linux 2023 node group from it, with the label `sim.ai/sandbox=true` and the taint `sim.ai/sandbox=true:NoSchedule`. Only sandboxes and host-network DaemonSets can run there.
+3. Turn on [network policy](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html) in the VPC CNI as the second layer.
+4. Set the values below, then run `helm test` before enabling sandboxes for users.
 
 ```yaml
 sandbox:
@@ -70,6 +75,10 @@ sandbox:
       scheduling:
         nodeSelector:
           sim.ai/sandbox: "true"
+        tolerations:
+          - key: sim.ai/sandbox
+            operator: Exists
+            effect: NoSchedule
 ```
 
 **Chat.** Run the Mothership in the cluster with the chart's `copilot` values and route every model to Bedrock in the same Region. The pods use the chart's ServiceAccount, so the IRSA role above covers them and no provider key is needed:

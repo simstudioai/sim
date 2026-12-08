@@ -177,6 +177,17 @@ spec:
         cidr: 169.254.10.10/32
     - ipBlock:
         cidr: 169.254.10.11/32
+    {{- else }}
+    {{- /*
+      Any address, with every range the internet rule excepts named again: the VPC CNI
+      (network policy agent before 1.6) denies an excepted range on all ports unless
+      another rule lists that exact CIDR.
+    */}}
+    to:
+    {{- range concat (list "0.0.0.0/0" "::/0") $sbx.egress.blockedCidrs $sbx.egress.clusterCidrs | uniq }}
+    - ipBlock:
+        cidr: {{ . | quote }}
+    {{- end }}
     {{- end }}
   {{- if eq $sbx.egress.profile "internet" }}
   {{- $blocked := concat $sbx.egress.blockedCidrs $sbx.egress.clusterCidrs }}
