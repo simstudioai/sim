@@ -181,6 +181,10 @@ function gateError(name: string, failure: GateNotReady | undefined): Error {
         `Sim could not listen on ${port} to check that sandbox NetworkPolicy is enforced: ${getErrorMessage(failure.cause)}. Free the port in Sim's pod, or restart the pod.`,
         { cause: failure }
       )
+    case undefined:
+      return new KubernetesSandboxCapacityError(
+        `Sandbox pod ${name} ran out of time to start before Sim could check that its NetworkPolicy is enforced.`
+      )
     default:
       return new KubernetesSandboxCapacityError(
         `Sandbox pod ${name}'s agent stopped answering while Sim checked that its NetworkPolicy is enforced. ${AGENT_PATH_HINT}`,

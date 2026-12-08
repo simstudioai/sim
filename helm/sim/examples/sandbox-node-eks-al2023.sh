@@ -112,18 +112,19 @@ Requires=sim-sandbox-firewall.service
 After=sim-sandbox-firewall.service
 EOF
 
-# Reloads the table if something on the node removes it.
-cat > /etc/systemd/system/sim-sandbox-firewall-check.service <<'EOF'
+# Reloads the rules every 10 seconds, in one atomic step, in case something on the node
+# removes or changes them.
+cat > /etc/systemd/system/sim-sandbox-firewall-reload.service <<'EOF'
 [Unit]
-Description=Restore the Sim sandbox firewall if it is missing
+Description=Reload the Sim sandbox firewall
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c '/usr/sbin/nft list table inet sim_sandbox > /dev/null 2>&1 || { echo "firewall table missing, reloading" >&2; exec /usr/sbin/nft -f /etc/sim-sandbox/firewall.nft; }'
+ExecStart=/usr/sbin/nft -f /etc/sim-sandbox/firewall.nft
 EOF
-cat > /etc/systemd/system/sim-sandbox-firewall-check.timer <<'EOF'
+cat > /etc/systemd/system/sim-sandbox-firewall-reload.timer <<'EOF'
 [Unit]
-Description=Check the Sim sandbox firewall
+Description=Reload the Sim sandbox firewall
 
 [Timer]
 OnBootSec=10
@@ -134,7 +135,7 @@ AccuracySec=1
 WantedBy=timers.target
 EOF
 systemctl daemon-reload
-systemctl enable --now sim-sandbox-firewall.service sim-sandbox-firewall-check.timer
+systemctl enable --now sim-sandbox-firewall.service sim-sandbox-firewall-reload.timer
 nft list chain inet sim_sandbox from_pod > /dev/null
 
 workdir=$(mktemp -d)
