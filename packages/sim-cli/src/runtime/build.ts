@@ -336,13 +336,16 @@ function meantFlag(command: Command, flag: string): string | undefined {
 
 /**
  * The command line with an unknown flag respelled as the one it was meant as: what parsed before
- * it as typed, then the meant flag with the typed one's value and everything after it.
+ * it as typed, then the meant flag with the typed one's value and everything after it. None for
+ * a value typed on a flag meant as a switch (`--dry-run=false`), which no respelling keeps.
  */
 function respelledCommandLine(command: Command, token: string, meant: string): string | undefined {
   const unknown = UNKNOWN_ARGUMENTS.get(command)
   if (!unknown || unknown[0] !== token) return undefined
   const operands = command.args.slice(0, command.args.length - unknown.length)
   const equals = token.indexOf('=')
+  const option = command.options.find((candidate) => candidate.long === meant)
+  if (equals !== -1 && !option?.required && !option?.optional) return undefined
   const value = equals === -1 ? [] : [token.slice(equals + 1)]
   const respelled = [...value, ...unknown.slice(1)].map(shellArgument)
   return [typedCommandLine(command, operands), meant, ...respelled].join(' ')
