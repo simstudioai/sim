@@ -21,8 +21,20 @@ const IMAGE_PROVIDER_LABELS: Record<ImageProvider, string> = {
   higgsfield: 'Higgsfield',
 }
 
-/** OpenAI image models that older blocks still store; they keep failing as retired. */
-const RETIRED_IMAGE_MODELS = new Set(['openai:dall-e-3', 'openai:gpt-image-1'])
+/**
+ * Image models their provider has shut down that older blocks still store; they fail as retired
+ * before a request is sent. A retired Fal.ai legacy ID (no `/`) is already refused as unlisted.
+ */
+const RETIRED_IMAGE_MODELS = new Set([
+  'openai:dall-e-3',
+  'openai:gpt-image-1',
+  'openai:gpt-image-1.5',
+  'openai:gpt-image-1.5-2025-12-16',
+  'openai:gpt-image-1-mini',
+  'openai:chatgpt-image-latest',
+  'falai:fal-ai/gpt-image-1.5',
+  'falai:fal-ai/gpt-image-1-mini',
+])
 
 /** Resolves a catalog model, or a model ID typed in place of one. */
 function resolveImageModel(input: ImageGenerationInput): ImageModel {

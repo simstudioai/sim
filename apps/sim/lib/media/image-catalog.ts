@@ -46,7 +46,7 @@ interface ImageModel extends ImageModelSettings {
 }
 
 export const imageModelDefaults = {
-  openai: 'gpt-image-1.5',
+  openai: 'gpt-image-2.6-sunburst',
   gemini: 'gemini-3.1-flash-image',
   falai: 'nano-banana-2',
   higgsfield: 'higgsfield-ai/soul/standard',
@@ -62,9 +62,6 @@ const openaiModels = [
   ['gpt-image-2.5-sunburst', 'GPT Image 2.5 Sunburst'],
   ['gpt-image-2.5-flare', 'GPT Image 2.5 Flare'],
   ['gpt-image-2', 'GPT Image 2'],
-  ['gpt-image-1.5', 'GPT Image 1.5'],
-  ['gpt-image-1-mini', 'GPT Image 1 Mini'],
-  ['chatgpt-image-latest', 'ChatGPT Image Latest'],
   ['gpt-image-2.5-sunburst-2026-09-08', 'GPT Image 2.5 Sunburst (2026-09-08)'],
   ['gpt-image-2.5-flare-2026-09-08', 'GPT Image 2.5 Flare (2026-09-08)'],
   ['gpt-image-2-2026-04-21', 'GPT Image 2 (2026-04-21)'],

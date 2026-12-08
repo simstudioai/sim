@@ -1976,38 +1976,6 @@
       }
     }
   },
-  "fal-ai/gpt-image-1.5": {
-    "label": "GPT-Image 1.5",
-    "output": "images",
-    "legacyId": "gpt-image-1.5",
-    "options": {
-      "size": {
-        "field": "image_size",
-        "values": ["1024x1024", "1536x1024", "1024x1536"]
-      },
-      "quality": {
-        "field": "quality",
-        "values": ["low", "medium", "high"]
-      },
-      "background": {
-        "field": "background",
-        "values": ["auto", "transparent", "opaque"]
-      },
-      "outputFormat": {
-        "field": "output_format",
-        "values": ["jpeg", "png", "webp"]
-      }
-    },
-    "booleans": {
-      "enableSafetyChecker": "enable_safety_checker"
-    },
-    "requestDefaults": {
-      "num_images": 1,
-      "sync_mode": false
-    },
-    "minPromptLength": 2,
-    "maxPromptLength": 32000
-  },
   "fal-ai/fast-sdxl": {
     "label": "Stable Diffusion XL",
     "output": "images",
@@ -4096,36 +4064,6 @@
       "num_images": 1,
       "sync_mode": false
     }
-  },
-  "fal-ai/gpt-image-1-mini": {
-    "label": "GPT Image 1 Mini",
-    "output": "images",
-    "options": {
-      "size": {
-        "field": "image_size",
-        "values": ["auto", "1024x1024", "1536x1024", "1024x1536"]
-      },
-      "quality": {
-        "field": "quality",
-        "values": ["auto", "low", "medium", "high"]
-      },
-      "background": {
-        "field": "background",
-        "values": ["auto", "transparent", "opaque"]
-      },
-      "outputFormat": {
-        "field": "output_format",
-        "values": ["jpeg", "png", "webp"]
-      }
-    },
-    "booleans": {
-      "enableSafetyChecker": "enable_safety_checker"
-    },
-    "requestDefaults": {
-      "num_images": 1,
-      "sync_mode": false
-    },
-    "minPromptLength": 2
   },
   "blackforestlabs/flux-3/klein/base/text-to-image/lora": {
     "label": "FLUX 3 Klein Base LoRA",

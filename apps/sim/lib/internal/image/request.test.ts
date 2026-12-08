@@ -25,15 +25,48 @@ describe('image generation request', () => {
   })
 
   it('resolves a padded catalog model to its catalog entry with its settings', () => {
-    const request = build({ provider: 'openai', model: '  gpt-image-1.5  ', quality: 'high' })
+    const request = build({ provider: 'openai', model: '  gpt-image-2.6-flare  ', quality: 'high' })
 
-    expect(request.model.label).not.toBe('gpt-image-1.5')
-    expect(request.body).toMatchObject({ model: 'gpt-image-1.5', quality: 'high' })
+    expect(request.model.label).not.toBe('gpt-image-2.6-flare')
+    expect(request.body).toMatchObject({ model: 'gpt-image-2.6-flare', quality: 'high' })
   })
 
   it('keeps the retirement error for a padded retired model', () => {
     expect(() => build({ provider: 'openai', model: ' dall-e-3 ' })).toThrow(/retired/)
   })
+
+  it.each([
+    'gpt-image-1.5',
+    'gpt-image-1.5-2025-12-16',
+    'gpt-image-1-mini',
+    'chatgpt-image-latest',
+  ])('refuses %s, which OpenAI shut down, before a request is sent', (model) => {
+    expect(() => build({ provider: 'openai', model })).toThrow(
+      `Unknown or retired openai image model: ${model}`
+    )
+  })
+
+  it.each([
+    ['fal-ai/gpt-image-1.5', false],
+    ['fal-ai/gpt-image-1.5', true],
+    ['fal-ai/gpt-image-1-mini', false],
+    ['fal-ai/gpt-image-1-mini', true],
+    ['gpt-image-1.5', false],
+  ])(
+    'refuses %s, which Fal.ai shut down, before a request is sent (hosted key: %s)',
+    (model, useHostedCostTracking) => {
+      expect(() => build({ provider: 'falai', model, useHostedCostTracking })).toThrow(
+        `Unknown or retired falai image model: ${model}`
+      )
+    }
+  )
+
+  it.each(['openai', 'gemini', 'falai', 'higgsfield'])(
+    'builds a request for the %s default model',
+    (provider) => {
+      expect(() => build({ provider })).not.toThrow()
+    }
+  )
 
   it('rejects settings on a typed model, which only sends the prompt', () => {
     expect(() => build({ provider: 'openai', model: 'typed-model', quality: 'high' })).toThrow(
