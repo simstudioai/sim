@@ -3,7 +3,7 @@ import { db } from '@sim/db'
 import { organization, outboxEvent, subscription, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { and, eq, notInArray } from 'drizzle-orm'
+import { and, eq, notInArray, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { INVOICE_DAYS_UNTIL_DUE, MAX_CREDIT_TIER, PRO_CREDIT_TIER } from '@/lib/billing/constants'
 import { assertNoUnresolvedEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
@@ -41,6 +41,7 @@ import {
   hasUsableSubscriptionStatus,
   TERMINAL_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
+import { toDecimal } from '@/lib/billing/utils/decimal'
 import {
   enqueueOutboxEvent,
   type OutboxHandler,
@@ -183,16 +184,17 @@ export async function issueSponsoredTeam(
     })
 
     // The cap is in place before anything can entitle the row: activation here or a Stripe
-    // webhook that flips it first. A previous plan's higher limit or a prepaid balance must
-    // never be usable under a sponsorship, since nothing is billed past the allowance.
+    // webhook that flips it first. It is the allowance plus prepaid credit, which cycle close
+    // spends; a previous plan's higher limit must never be usable, since nothing is invoiced.
+    const allowance = getOrgIncludedUsageDollars({
+      plan,
+      seats: input.seats,
+      billingInterval: 'month',
+    })
     await tx
       .update(organization)
       .set({
-        orgUsageLimit: getOrgIncludedUsageDollars({
-          plan,
-          seats: input.seats,
-          billingInterval: 'month',
-        }).toString(),
+        orgUsageLimit: sql`${toDecimal(allowance).toString()}::numeric + ${organization.creditBalance}`,
         updatedAt: new Date(),
       })
       .where(eq(organization.id, resolved.organizationId))

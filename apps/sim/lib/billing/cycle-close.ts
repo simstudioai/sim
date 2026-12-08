@@ -24,10 +24,11 @@ import {
   getOrgIncludedUsageDollars,
   getPlanPricing,
   getSubscriptionWeeklyRefreshDollars,
+  isCreditFundedSponsorship,
   isHardCappedSubscription,
   SETTLED_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
-import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
+import { toDecimal, toFixedString, toNumber } from '@/lib/billing/utils/decimal'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
@@ -473,7 +474,10 @@ export async function closeElapsedBillingPeriod(
   // exactly like a current member's.
   let totalOverage = 0
   const billsClosedOverage = !isHardCappedSubscription(sub)
-  if (billsClosedOverage) {
+  // A sponsored Team invoices nothing, but its usage past the allowance spends the prepaid credit
+  // its limit was raised by; leaving the credit unspent would let it buy the same usage again.
+  const spendsClosedOverageCredit = orgScoped && isCreditFundedSponsorship(sub)
+  if (billsClosedOverage || spendsClosedOverageCredit) {
     if (orgScoped) {
       const { totalOverage: computed } = await computeOrgOverageAmount({
         subscription: { ...sub, seats: sub.seats ?? null },
@@ -670,6 +674,27 @@ export async function closeElapsedBillingPeriod(
               remaining,
             })
           }
+        }
+      }
+
+      if (spendsClosedOverageCredit) {
+        creditsApplied = Math.min(orgCreditBalance, totalOverage)
+        const remainingCredit = toDecimal(orgCreditBalance).minus(creditsApplied)
+        // The new period's limit is its allowance plus the credit left, exactly: spent credit
+        // must not stay behind as headroom.
+        await tx
+          .update(organization)
+          .set({
+            creditBalance: toFixedString(remainingCredit),
+            orgUsageLimit: toFixedString(remainingCredit.plus(getOrgIncludedUsageDollars(sub))),
+            updatedAt: new Date(),
+          })
+          .where(eq(organization.id, sub.referenceId))
+        if (totalOverage > creditsApplied) {
+          logger.info('Sponsorship absorbed usage past its prepaid credit', {
+            subscriptionId: sub.id,
+            unfunded: totalOverage - creditsApplied,
+          })
         }
       }
 

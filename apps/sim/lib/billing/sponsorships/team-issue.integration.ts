@@ -14,8 +14,13 @@
  * - an organization keeps a previous plan's higher usage limit under the sponsorship;
  * - a sponsorship is issued with fewer seats than the organization already fills;
  * - a member's personal Pro keeps renewing once the organization is sponsored;
- * - prepaid credit raises a sponsored organization's cap, or lowers the limit an admin can set
- *   for an Enterprise pilot, although no overage is ever billed against it;
+ * - a sponsored Team's cap leaves out its prepaid credit, so a credit grant buys no usage, or an
+ *   admin limit edit raises the cap past allowance plus credit;
+ * - cycle close invoices a sponsored Team's usage past its allowance, never spends its credit on
+ *   that usage (so the credit is spent again after the sponsorship), or leaves spent credit as
+ *   headroom in the next period's limit;
+ * - prepaid credit lowers the limit an admin can set for an Enterprise pilot, which bills nothing
+ *   against it;
  * - an admin add or member transfer admits someone beyond a sponsored Team's seats;
  * - a sponsored Enterprise pilot lets members outgrow its seats as self-serve Enterprise does, or
  *   admits members into seats an admin is already removing;
@@ -41,6 +46,7 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { and, eq, gte, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -172,6 +178,7 @@ import {
   processAdminMemberOperation,
   startAdminMemberOperation,
 } from '@/lib/admin/member-operation'
+import { getOrganizationBillingSummary } from '@/lib/billing/application/organization-billing/get-organization-billing-summary'
 import {
   assertCheckoutRowNotSponsored,
   authorizeSubscriptionReference,
@@ -187,6 +194,7 @@ import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
 import { getOrgUsageLimit } from '@/lib/billing/core/usage'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
+import { closeElapsedBillingPeriod } from '@/lib/billing/cycle-close'
 import { ENTERPRISE_METADATA_SYNC_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
 import {
   enterpriseIssuanceOutboxHandlers,
@@ -199,6 +207,7 @@ import {
 } from '@/lib/billing/organization'
 import { transferUserBetweenOrganizations } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
+import { getPlanWeeklyRefreshDollars } from '@/lib/billing/plan-helpers'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
 import {
   issueSponsoredTeam,
@@ -725,7 +734,7 @@ describe('sponsoring an existing organization', () => {
     const row = await readSubscription(result.subscriptionId)
 
     const { limit } = await getOrgUsageLimit(organizationId, row)
-    expect(limit).toBeCloseTo(getOrgIncludedUsageDollars(row), 6)
+    expect(limit).toBeCloseTo(getOrgIncludedUsageDollars(row) + 500, 6)
   })
 
   it("leaves a replacement plan's limit alone when an ended sponsorship's webhook arrives late", async () => {
@@ -769,7 +778,7 @@ describe('sponsoring an existing organization', () => {
     await expect(issue(ownerId, 3)).resolves.toMatchObject({ seats: 3 })
   })
 
-  it('leaves prepaid credit out of the sponsored cap, at issue and when credit is added', async () => {
+  it('counts prepaid credit in the sponsored cap, at issue and when credit is added', async () => {
     const ownerId = await createUser()
     const organizationId = await createOrganizationWith(ownerId)
     await db
@@ -781,10 +790,10 @@ describe('sponsoring an existing organization', () => {
     await runIssueOperation(result.operationId)
     const row = await readSubscription(result.subscriptionId)
     const allowance = getOrgIncludedUsageDollars(row)
-    expect(await readOrganizationUsageLimit(organizationId)).toBeCloseTo(allowance, 6)
+    expect(await readOrganizationUsageLimit(organizationId)).toBeCloseTo(allowance + 500, 6)
 
     await setUsageLimitForCredits('organization', organizationId, row, row.seats, 800)
-    expect(await readOrganizationUsageLimit(organizationId)).toBeCloseTo(allowance, 6)
+    expect(await readOrganizationUsageLimit(organizationId)).toBeCloseTo(allowance + 800, 6)
   })
 
   it("stops a member's personal Pro from renewing once the sponsorship is active", async () => {
@@ -1032,6 +1041,96 @@ describe('an Enterprise pilot', () => {
   })
 })
 
+describe("closing a sponsored Team's billing period", () => {
+  const actor = { id: null, name: 'admin-api', email: null }
+
+  /**
+   * A sponsored Team holding `credit` in grants, its last period's usage `overAllowance` past what
+   * the plan covers: the allowance and one week's refresh for every seat.
+   */
+  async function sponsoredTeamWithClosedUsage(credit: number, overAllowance: number) {
+    const ownerId = await createUser()
+    const result = await issue(ownerId, 2)
+    await runIssueOperation(result.operationId)
+    await grantDashboardOrganizationBalance(
+      result.organizationId,
+      credit,
+      'hackathon',
+      generateId(),
+      actor
+    )
+    const active = await readSubscription(result.subscriptionId)
+    if (!active.periodStart) throw new Error('period missing')
+    const periodStart = active.periodStart
+    const closedStart = new Date(periodStart.getTime() - 30 * DAY_MS)
+    await db
+      .update(subscription)
+      .set({ lastClosedPeriodStart: closedStart })
+      .where(eq(subscription.id, result.subscriptionId))
+    const allowance = getOrgIncludedUsageDollars(active)
+    const weekOfRefresh = getPlanWeeklyRefreshDollars(active.plan) * (active.seats ?? 1)
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'sponsored usage past the allowance',
+      cost: String(allowance + weekOfRefresh + overAllowance),
+      billingEntityType: 'organization',
+      billingEntityId: result.organizationId,
+      billingPeriodStart: closedStart,
+      billingPeriodEnd: periodStart,
+      createdAt: new Date(closedStart.getTime() + DAY_MS),
+    })
+    const row = await readSubscription(result.subscriptionId)
+    return { ...result, row, allowance }
+  }
+
+  async function readCreditBalance(organizationId: string): Promise<number> {
+    const [row] = await db
+      .select({ creditBalance: organization.creditBalance })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+    return Number(row?.creditBalance)
+  }
+
+  async function readOverageInvoices(stripeSubscriptionId: string | null) {
+    return db
+      .select({ id: outboxEvent.id })
+      .from(outboxEvent)
+      .where(
+        and(
+          eq(outboxEvent.eventType, 'stripe.threshold-overage-invoice'),
+          sql`${outboxEvent.payload} ->> 'stripeSubscriptionId' = ${stripeSubscriptionId}`
+        )
+      )
+  }
+
+  it('spends credit on usage past the allowance and carries only the rest into the next limit', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+
+    const closed = await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
+
+    expect(closed.status).toBe('closed')
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(70, 6)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
+      team.allowance + 70,
+      6
+    )
+    expect(await readOverageInvoices(team.row.stripeSubscriptionId)).toHaveLength(0)
+  })
+
+  it('never invoices usage past the credit, and leaves the next limit at the allowance', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 150)
+
+    await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
+
+    expect(await readCreditBalance(team.organizationId)).toBe(0)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(team.allowance, 6)
+    expect(await readOverageInvoices(team.row.stripeSubscriptionId)).toHaveLength(0)
+  })
+})
+
 describe('personal plan conversion during a sponsorship', () => {
   it("refuses to move the owner's personal Team plan into an organization whose sponsorship is still being issued", async () => {
     const ownerId = await createUser()
@@ -1068,7 +1167,7 @@ describe('personal plan conversion during a sponsorship', () => {
 describe('admin billing edits on a sponsorship', () => {
   const actor = { id: null, name: 'admin-api', email: null }
 
-  it("keeps a credit grant out of a sponsored Team's usage limit until the sponsorship ends", async () => {
+  it("raises a sponsored Team's usage limit by a credit grant", async () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)
     await runIssueOperation(result.operationId)
@@ -1083,6 +1182,40 @@ describe('admin billing edits on a sponsorship', () => {
     )
 
     expect(granted.prepaidBalanceDollars).toBe(50)
+    expect(await readOrganizationUsageLimit(result.organizationId)).toBe(limitBefore + 50)
+  })
+
+  it('shows the allowance as included usage and the credit on top of it in the billing summary', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    await grantDashboardOrganizationBalance(
+      result.organizationId,
+      50,
+      'hackathon prize',
+      generateId(),
+      actor
+    )
+    const allowance = getOrgIncludedUsageDollars(await readSubscription(result.subscriptionId))
+
+    const summary = await getOrganizationBillingSummary.execute({
+      principal: createSessionPrincipal({ userId: ownerId }),
+      input: { organizationId: result.organizationId },
+    })
+
+    expect(summary.minimumBillingAmount).toBeCloseTo(allowance, 6)
+    expect(summary.totalUsageLimit).toBeCloseTo(allowance + 50, 6)
+  })
+
+  it("refuses an admin edit of a sponsored Team's usage limit", async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    const limitBefore = await readOrganizationUsageLimit(result.organizationId)
+
+    await expect(
+      updateDashboardOrganizationLimits(result.organizationId, { usageLimitDollars: 99_999 }, actor)
+    ).rejects.toThrow('grant credit')
     expect(await readOrganizationUsageLimit(result.organizationId)).toBe(limitBefore)
   })
 

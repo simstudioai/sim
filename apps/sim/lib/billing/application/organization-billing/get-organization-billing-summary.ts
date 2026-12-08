@@ -22,6 +22,7 @@ import {
   getEnterpriseSelfServeTerms,
   getOrgIncludedUsageDollars,
   getSubscriptionWeeklyRefreshDollars,
+  isCreditFundedSponsorship,
   isHardCappedSubscription,
   resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
@@ -192,10 +193,12 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
           peakExtraSeats: openWindow?.peakExtraSeats ?? 0,
         }
       : null
-    // A hard-capped subscription (contract Enterprise or sponsored) includes exactly its configured limit.
+    // A hard-capped subscription (contract Enterprise or sponsored pilot) includes exactly its
+    // configured limit; a sponsored Team includes its allowance, and its credit sits on top.
     const minimumBillingAmount = !entitledSubscription
       ? 0
-      : isHardCappedSubscription(entitledSubscription)
+      : isHardCappedSubscription(entitledSubscription) &&
+          !isCreditFundedSponsorship(entitledSubscription)
         ? (configuredLimit ?? 0)
         : getOrgIncludedUsageDollars(entitledSubscription)
     const totalUsageLimit =

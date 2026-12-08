@@ -560,12 +560,11 @@ export async function syncSubscriptionUsageLimits(subscription: SubscriptionData
         const liveMinimum = sql`${planBase}::numeric + ${organization.creditBalance}`
 
         if (isSponsoredSubscription(subscription)) {
-          // A sponsorship's cap is exactly its allowance. Nothing settles usage against prepaid
-          // credit while it runs (no overage is billed), so that credit stays frozen for a later
-          // paid plan, and headroom a previous paid plan left on the organization is dropped.
-          // The write sets the limit exactly, so it must come from the subscription that governs
-          // the organization now: a late webhook for an ended sponsorship must not overwrite its
-          // replacement's limit.
+          // A sponsored Team's cap is exactly its allowance plus prepaid credit, which cycle close
+          // spends on usage past the allowance; headroom a previous paid plan left on the
+          // organization is dropped. The write sets the limit exactly, so it must come from the
+          // subscription that governs the organization now: a late webhook for an ended
+          // sponsorship must not overwrite its replacement's limit.
           const applied = await db.transaction(async (tx) => {
             await acquireOrganizationMutationLock(tx, organizationId)
             const governing = await getOrganizationSubscription(organizationId, {
@@ -575,7 +574,7 @@ export async function syncSubscriptionUsageLimits(subscription: SubscriptionData
             if (governing?.id !== subscription.id) return false
             await tx
               .update(organization)
-              .set({ orgUsageLimit: planBase, updatedAt: new Date() })
+              .set({ orgUsageLimit: liveMinimum, updatedAt: new Date() })
               .where(eq(organization.id, organizationId))
             return true
           })

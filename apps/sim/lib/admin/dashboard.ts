@@ -59,7 +59,7 @@ import {
   transferOrganizationOwnership,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
-import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
+import { getLiveSponsorshipKind } from '@/lib/billing/sponsorships/live'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -1385,7 +1385,12 @@ export async function updateDashboardOrganizationLimits(
       .where(eq(member.organizationId, organizationId))
     const teamEconomics = getTeamOrganizationEconomics(subscriptionRow, memberCountRow?.value ?? 0)
     const planAllowance = teamEconomics?.planAllowanceDollars ?? 0
-    const prepaid = (await hasLiveSponsorship(tx, organizationId)) ? 0 : Number(org.creditBalance)
+    if ((await getLiveSponsorshipKind(tx, organizationId)) !== null) {
+      throw new Error(
+        "A sponsored Team's usage limit is its allowance plus prepaid credit; grant credit to raise it"
+      )
+    }
+    const prepaid = Number(org.creditBalance)
     const configuredUsageLimit =
       values.usageLimitDollars ??
       (metadataNumber(metadata, 'usageLimitCredits') === null
@@ -1485,9 +1490,9 @@ export async function grantDashboardOrganizationBalance(
             ? null
             : creditsToDollars(configuredUsageLimitCredits)
         const grantDollarDelta = toDecimal(amountDollars).toString()
-        // A sponsorship freezes prepaid credit: the grant waits in the balance and becomes
-        // spendable when the sponsorship ends, so it does not raise the limit now.
-        const sponsored = await hasLiveSponsorship(tx, organizationId)
+        // A sponsored Enterprise pilot's credit waits for a paid contract, so its grant does not
+        // raise the admin-set limit; a sponsored Team's grant raises it like any paid Team's.
+        const creditWaits = (await getLiveSponsorshipKind(tx, organizationId)) === 'enterprise'
         const usageLimitFallback = getOrganizationUsageLimitFallbackDollars({
           creditBalanceDollarsBeforeGrant: org.creditBalance,
           planAllowanceDollars,
@@ -1497,7 +1502,7 @@ export async function grantDashboardOrganizationBalance(
           .update(organization)
           .set({
             creditBalance: sql`${organization.creditBalance} + ${grantDollarDelta}::numeric`,
-            orgUsageLimit: sponsored
+            orgUsageLimit: creditWaits
               ? organization.orgUsageLimit
               : sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${usageLimitFallback}::numeric) + ${grantDollarDelta}::numeric`,
             updatedAt: new Date(),
