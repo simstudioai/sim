@@ -1,4 +1,10 @@
 export { deferUntilWebhookAcknowledged } from './acknowledgement'
+export {
+  applySponsorshipStripeTarget,
+  cancelSponsoredStripeSubscription,
+  type SponsorshipPaidPhase,
+  type SponsorshipStripeTarget,
+} from './continuation'
 export { resolveOwnerStripeCustomer } from './customer'
 export {
   type IssuedSubscriptionKind,
@@ -27,6 +33,7 @@ export {
 } from './owner-organization'
 export { findLocalIssuedSubscription, findStripeIssuedSubscription } from './recovery'
 export {
+  carriesSponsorshipCoupon,
   ensureSponsorshipCoupon,
   parseSponsorshipEnd,
   sponsorshipSubscriptionTerms,

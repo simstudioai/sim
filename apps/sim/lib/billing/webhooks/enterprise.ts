@@ -31,6 +31,7 @@ import {
   getIssuanceSeatRequirement,
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { SPONSORSHIP_LIFECYCLE_METADATA_KEY } from '@/lib/billing/sponsorships/lifecycle-metadata'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -422,7 +423,16 @@ async function reconcileManualEnterpriseSubscription(
           trialStart: subscriptionRow.trialStart,
           trialEnd: subscriptionRow.trialEnd,
           billingInterval: subscriptionRow.billingInterval,
-          metadata: subscriptionRow.metadata,
+          // Stripe metadata is authoritative except for the sponsorship lifecycle, which only
+          // exists locally and is written under the same organization lock.
+          metadata:
+            existingMetadata[SPONSORSHIP_LIFECYCLE_METADATA_KEY] === undefined
+              ? subscriptionRow.metadata
+              : {
+                  ...subscriptionRow.metadata,
+                  [SPONSORSHIP_LIFECYCLE_METADATA_KEY]:
+                    existingMetadata[SPONSORSHIP_LIFECYCLE_METADATA_KEY],
+                },
         })
         .where(eq(subscription.id, existing.id))
     } else {

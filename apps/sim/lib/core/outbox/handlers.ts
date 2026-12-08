@@ -17,6 +17,7 @@ import {
 } from '@/lib/billing/enterprise-owner-claim-events'
 import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscriptions/offers/events'
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
+import { SPONSORSHIP_SYNC_EVENT_TYPE } from '@/lib/billing/sponsorships/continuation-events'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
@@ -165,6 +166,15 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/billing/issued-subscriptions/offers/issue'
       )
       return subscriptionOfferOutboxHandlers
+    },
+  },
+  {
+    events: [SPONSORSHIP_SYNC_EVENT_TYPE],
+    load: async () => {
+      const { sponsorshipLifecycleOutboxHandlers } = await import(
+        '@/lib/billing/sponsorships/lifecycle'
+      )
+      return sponsorshipLifecycleOutboxHandlers
     },
   },
   {

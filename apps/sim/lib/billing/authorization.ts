@@ -266,12 +266,14 @@ export async function authorizeSubscriptionReference(
     await assertNoBoundIncompleteSubscription(referenceId)
   }
 
-  // A sponsorship ends on the date an admin set: restoring it would clear that end date, and a
-  // checkout during its issue would reuse its incomplete row. Better Auth writes its checkout row
-  // outside this lock, so this is admission, not the fence: the issue itself refuses an org that
-  // already holds a live subscription row.
+  // A sponsorship ends on the date an admin set: canceling it would rewrite that end date as a
+  // period-end cancel, restoring it would clear it, and a checkout during its issue would reuse its
+  // incomplete row. Better Auth writes its checkout row outside this lock, so this is admission,
+  // not the fence: the issue itself refuses an org that already holds a live subscription row.
   if (
-    (action === 'restore-subscription' || action === 'upgrade-subscription') &&
+    (action === 'cancel-subscription' ||
+      action === 'restore-subscription' ||
+      action === 'upgrade-subscription') &&
     (await db.transaction((tx) => hasLiveSponsorship(tx, referenceId)))
   ) {
     logger.warn('Blocking self-service change to a sponsored subscription', {

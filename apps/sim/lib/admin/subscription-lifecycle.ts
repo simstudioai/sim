@@ -6,7 +6,10 @@ import type Stripe from 'stripe'
 import type { AdminMutationActor } from '@/lib/admin/dashboard'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
-import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
+import {
+  ENTITLED_SUBSCRIPTION_STATUSES,
+  isSponsoredSubscription,
+} from '@/lib/billing/subscriptions/utils'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   enqueueCancelAtPeriodEndSync,
@@ -387,6 +390,12 @@ export async function requestDashboardSubscriptionCancellation({
     const [subscriptionRow] = subscriptionRows
     if (!subscriptionRow?.stripeSubscriptionId) {
       throw new Error('Active Stripe organization subscription not found')
+    }
+    // A sponsorship's end is its own: a period-end cancel would replace it with the period's.
+    if (timing === 'period_end' && isSponsoredSubscription(subscriptionRow)) {
+      throw new Error(
+        'This organization is sponsored. Move its end date with the sponsorship extend action, or end it now.'
+      )
     }
 
     if (timing === 'immediate') {

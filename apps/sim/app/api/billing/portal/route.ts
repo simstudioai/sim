@@ -8,6 +8,7 @@ import { getSession } from '@/lib/auth'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import { isSponsoredSubscription } from '@/lib/billing/subscriptions/utils'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
@@ -49,6 +50,14 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       // Canonical resolver: deterministically selects the most recent entitled
       // org subscription, matching the rest of the billing UI.
       const orgSubscription = await getOrganizationSubscription(organizationId)
+      // The portal can cancel, restore or change the plan, each of which would rewrite how the
+      // sponsorship ends. Its billing actions live on the billing page instead.
+      if (isSponsoredSubscription(orgSubscription)) {
+        return NextResponse.json(
+          { error: 'This organization is on a sponsored plan. Manage it from the billing page.' },
+          { status: 403 }
+        )
+      }
       stripeCustomerId = orgSubscription?.stripeCustomerId ?? null
     } else {
       const rows = await db

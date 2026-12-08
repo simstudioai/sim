@@ -5,7 +5,7 @@ import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions/owne
  * The one Stripe coupon every sponsorship applies: 100% off, forever. Sharing it keeps Stripe
  * free of a coupon per sponsorship; the subscription's `cancel_at`, not the coupon, ends it.
  */
-const SPONSORSHIP_COUPON_ID = 'sim_sponsorship_100'
+export const SPONSORSHIP_COUPON_ID = 'sim_sponsorship_100'
 
 /** The earliest a sponsorship may end, so an issue cannot produce an already-ending plan. */
 const MIN_SPONSORSHIP_MS = 24 * 60 * 60 * 1000
@@ -87,6 +87,17 @@ export function hasSponsorshipSubscriptionTerms(
     typeof discount === 'object' &&
     discount.coupon.id === SPONSORSHIP_COUPON_ID &&
     isSponsorshipCoupon(discount.coupon)
+  )
+}
+
+/**
+ * Whether a Stripe subscription still carries the sponsorship coupon. Read with
+ * `expand: ['discounts']`; an unexpanded discount is an id and does not count. A continued
+ * sponsorship loses the coupon when its paid phase starts.
+ */
+export function carriesSponsorshipCoupon(stripeSubscription: Stripe.Subscription): boolean {
+  return (stripeSubscription.discounts ?? []).some(
+    (discount) => typeof discount === 'object' && discount.coupon.id === SPONSORSHIP_COUPON_ID
   )
 }
 

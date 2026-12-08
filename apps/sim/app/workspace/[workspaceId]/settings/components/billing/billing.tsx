@@ -50,6 +50,15 @@ import { AwsMarketplaceSubscriptionSection } from '@/app/workspace/[workspaceId]
 import { CreditUsageSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/credit-usage-section/credit-usage-section'
 import { EnterprisePaymentMethodRow } from '@/app/workspace/[workspaceId]/settings/components/billing/components/enterprise-payment-method-row/enterprise-payment-method-row'
 import { EnterpriseSeatsSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/enterprise-seats-section/enterprise-seats-section'
+import {
+  SponsoredBadge,
+  SponsoredExplorePlansChip,
+  SponsorshipEndingCallout,
+  SponsorshipModals,
+  SponsorshipSubscriptionRows,
+  sponsoredPriceText,
+  useSponsorshipActions,
+} from '@/app/workspace/[workspaceId]/settings/components/billing/components/sponsorship/sponsorship'
 import { UsageLimitField } from '@/app/workspace/[workspaceId]/settings/components/billing/components/usage-limit-field/usage-limit-field'
 import { getSubscriptionPermissions } from '@/app/workspace/[workspaceId]/settings/components/billing/subscription-permissions'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
@@ -63,6 +72,7 @@ import {
 } from '@/hooks/queries/general-settings'
 import { useUpdateOrganizationUsageLimit } from '@/hooks/queries/organization'
 import { useOrganizationBillingSummary } from '@/hooks/queries/organization-billing-summary'
+import { useOrganizationSponsorship } from '@/hooks/queries/organization-sponsorship'
 import {
   useEndProTrial,
   useInvoices,
@@ -159,6 +169,11 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     enabled: isOrganizationScope,
   })
 
+  const { data: sponsorshipData } = useOrganizationSponsorship(billingOrganizationId ?? '', {
+    enabled: isOrganizationScope,
+  })
+  const sponsorship = isOrganizationScope ? (sponsorshipData ?? null) : null
+
   const updateUserLimit = useUpdateUsageLimit()
   const updateOrgLimit = useUpdateOrganizationUsageLimit()
 
@@ -234,6 +249,11 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
   const userRole = isOrganizationScope ? (organizationBilling?.userRole ?? 'member') : 'owner'
   const isTeamAdmin = isOrgAdminRole(userRole)
+  const { actions: sponsorshipActions, modals: sponsorshipModals } = useSponsorshipActions(
+    billingOrganizationId,
+    sponsorship,
+    userRole === 'owner'
+  )
   const shouldUseOrganizationBillingContext = isOrganizationScope
 
   /**
@@ -486,13 +506,15 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     ? subscription.isFree
       ? 'AWS Marketplace setup in progress'
       : 'Billed through AWS Marketplace'
-    : organizationSubscriptionState === 'free'
-      ? 'No active organization subscription'
-      : organizationSubscriptionState === 'lapsed'
-        ? 'Choose a new plan for this organization'
-        : subscription.isEnterprise
-          ? 'Custom pricing'
-          : `${formatMonthlyPlanPrice(getPlanTierDollars(subscription.plan), billingInterval === 'year')}${isOrganizationScope ? ' per user' : ''}/month, ${billingPeriod}`
+    : sponsorship
+      ? sponsoredPriceText(sponsorship)
+      : organizationSubscriptionState === 'free'
+        ? 'No active organization subscription'
+        : organizationSubscriptionState === 'lapsed'
+          ? 'Choose a new plan for this organization'
+          : subscription.isEnterprise
+            ? 'Custom pricing'
+            : `${formatMonthlyPlanPrice(getPlanTierDollars(subscription.plan), billingInterval === 'year')}${isOrganizationScope ? ' per user' : ''}/month, ${billingPeriod}`
 
   const periodEnd = isOrganizationScope
     ? (organizationBilling?.billingPeriodEnd ?? null)
@@ -519,7 +541,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   const canExplorePlans = permissions.showUpgradePlans
   const hasEditableLimit = !subscription.isEnterprise || enterpriseSelfServe !== null
   const showUsageLimit = subscription.isPaid && hasEditableLimit
-  const showOnDemand = hasUsablePaidAccess && hasEditableLimit && !isTrialing
+  // A sponsorship bills nothing past its allowance: its limit is shown, not changed.
+  const showOnDemand = hasUsablePaidAccess && hasEditableLimit && !isTrialing && !sponsorship
 
   const usageLimitCurrent =
     subscription.isOrgScoped && organizationBilling
@@ -532,6 +555,15 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     ? 'Explore organization plans'
     : 'Explore personal plans'
 
+  const weeklyRefreshRow = subscription.isPaid && weeklyRefreshDollars > 0 && (
+    <div className='flex items-center justify-between'>
+      <span className='text-[var(--text-body)] text-small'>Weekly refresh</span>
+      <span className='text-[var(--text-muted)] text-small'>
+        +{formatCreditCost(weeklyRefreshDollars)}
+      </span>
+    </div>
+  )
+
   return (
     <SettingsPanel>
       <div className='flex items-center justify-between gap-3'>
@@ -542,14 +574,19 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
             </div>
           </div>
           <div className='flex min-w-0 flex-col'>
-            <OverflowText label={planTitle} className='text-[var(--text-body)] text-sm' />
+            <div className='flex min-w-0 items-center gap-2'>
+              <OverflowText label={planTitle} className='text-[var(--text-body)] text-sm' />
+              {sponsorship && <SponsoredBadge />}
+            </div>
             <OverflowText label={priceText} className='text-[var(--text-muted)] text-caption' />
           </div>
         </div>
         {!subscription.isEnterprise &&
           marketplaceBilling.isResolved &&
           !billedThroughMarketplace &&
-          (canExplorePlans && upgradeHref ? (
+          (sponsorship ? (
+            <SponsoredExplorePlansChip label={explorePlansLabel} />
+          ) : canExplorePlans && upgradeHref ? (
             <ChipLink
               href={upgradeHref}
               variant='border-shadow'
@@ -565,11 +602,13 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           ))}
       </div>
 
+      {sponsorshipActions && <SponsorshipEndingCallout actions={sponsorshipActions} />}
+
       {showUsageLimit && (
         <UsageLimitField
           currentLimit={usageLimitCurrent}
           minimumLimit={usageLimitMinimum}
-          canEdit={permissions.canEditUsageLimit}
+          canEdit={permissions.canEditUsageLimit && !sponsorship}
           context={shouldUseOrganizationBillingContext ? 'organization' : 'user'}
           organizationId={
             shouldUseOrganizationBillingContext ? (billingOrganizationId ?? undefined) : undefined
@@ -637,7 +676,13 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       {(subscription.isPaid || subscription.isEnterprise) && (
         <SettingsSection label='Subscription'>
           <div className='flex flex-col gap-4'>
-            {periodEnd && (
+            {sponsorshipActions && (
+              <SponsorshipSubscriptionRows actions={sponsorshipActions}>
+                {weeklyRefreshRow}
+              </SponsorshipSubscriptionRows>
+            )}
+
+            {periodEnd && !sponsorship && (
               <div className='flex items-center justify-between'>
                 <span className='text-[var(--text-body)] text-small'>
                   {getPeriodEndLabel(isCancelledAtPeriodEnd, isTrialing)}
@@ -670,16 +715,9 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
               </div>
             )}
 
-            {subscription.isPaid && weeklyRefreshDollars > 0 && (
-              <div className='flex items-center justify-between'>
-                <span className='text-[var(--text-body)] text-small'>Weekly refresh</span>
-                <span className='text-[var(--text-muted)] text-small'>
-                  +{formatCreditCost(weeklyRefreshDollars)}
-                </span>
-              </div>
-            )}
+            {!sponsorship && weeklyRefreshRow}
 
-            {enterpriseSelfServe && billingOrganizationId ? (
+            {sponsorship ? null : enterpriseSelfServe && billingOrganizationId ? (
               <EnterprisePaymentMethodRow
                 organizationId={billingOrganizationId}
                 canManage={permissions.canManageEnterprisePayment}
@@ -699,7 +737,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
               </div>
             )}
 
-            {!subscription.isEnterprise && (
+            {!subscription.isEnterprise && !sponsorship && (
               <div className='flex items-center justify-between'>
                 <span className='text-[var(--text-body)] text-small'>
                   {isCancelledAtPeriodEnd ? 'Subscription canceled' : 'Cancel subscription'}
@@ -801,6 +839,14 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
       {!isOrganizationScope && !subscription.isEnterprise && (
         <CreditUsageSection href={creditUsageHref} />
+      )}
+
+      {sponsorshipActions && billingOrganizationId && (
+        <SponsorshipModals
+          organizationId={billingOrganizationId}
+          actions={sponsorshipActions}
+          modals={sponsorshipModals}
+        />
       )}
     </SettingsPanel>
   )

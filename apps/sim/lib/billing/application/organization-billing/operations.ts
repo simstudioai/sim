@@ -51,4 +51,20 @@ export const organizationBillingOperations = {
     principalKinds: ['session', 'organization_delegated'],
     capability: 'none',
   }),
+  // permission-group-exempt: an organization-admin surface; admins and owners read the sponsorship, and no group key names organization billing
+  sponsorshipRead: defineOrganizationBillingOperation({
+    id: 'organization_billing.sponsorship.read',
+    organizationRoles: ['admin', 'owner'],
+    workspaceApiKey: 'deny',
+    principalKinds: ['session', 'organization_delegated'],
+    capability: 'none',
+  }),
+  // permission-group-exempt: continuing a sponsorship on paid is the organization owner's decision, checked in the use case
+  sponsorshipManage: defineOrganizationBillingOperation({
+    id: 'organization_billing.sponsorship.manage',
+    organizationRoles: ['admin', 'owner'],
+    workspaceApiKey: 'deny',
+    principalKinds: ['session', 'organization_delegated'],
+    capability: 'none',
+  }),
 } as const

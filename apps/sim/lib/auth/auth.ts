@@ -113,6 +113,7 @@ import {
   getPlans,
   resolvePlanFromStripeSubscription,
 } from '@/lib/billing/plans'
+import { handleSponsorshipContinuationStarted } from '@/lib/billing/sponsorships/lifecycle'
 import {
   activateSubscription,
   logUnresolvedStripePlan,
@@ -1832,6 +1833,7 @@ export const auth = betterAuth({
                   case 'customer.subscription.updated': {
                     await handleManualEnterpriseSubscription(event)
                     await reconcileSubscriptionSyncFromStripe(event)
+                    await handleSponsorshipContinuationStarted(event)
                     await handleSubscriptionUsageUpdate(event)
                     await chargeConvertedTrial(event)
                     break
