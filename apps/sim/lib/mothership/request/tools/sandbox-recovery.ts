@@ -88,8 +88,17 @@ export async function terminateUnstoppableSandboxes(
             sandboxId,
             processIds: receipts.map((receipt) => receipt.id),
           })
+          // A failed settle leaves the receipt for the next access, whose stop finds the sandbox gone.
           await Promise.all(
-            receipts.map((receipt) => settleSimSandboxProcess(receipt.toolCallId, receipt.id))
+            receipts.map((receipt) =>
+              settleSimSandboxProcess(receipt.toolCallId, receipt.id).catch((error: unknown) => {
+                logger.warn('Terminated sandbox command receipt could not be settled', {
+                  sandboxId,
+                  processId: receipt.id,
+                  error: getErrorMessage(error),
+                })
+              })
+            )
           )
         })
       } catch (error) {
