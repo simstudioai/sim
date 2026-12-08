@@ -217,10 +217,7 @@ export const lemlistHandler: WebhookProviderHandler = {
       })
 
       if (matches.length === 0) {
-        logger.info(`Lemlist webhook not found for cleanup ${webhook.id}`, {
-          requestId,
-          notificationUrl,
-        })
+        logger.info(`Lemlist webhook not found for cleanup ${webhook.id}`, { requestId })
         return
       }
 

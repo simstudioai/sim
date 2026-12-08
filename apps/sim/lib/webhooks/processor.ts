@@ -239,10 +239,9 @@ export async function handlePreLookupWebhookVerification(
     return null
   }
 
-  logger.info(
-    `Returning 200 for pending ${pendingVerification.provider} webhook verification on path: ${path}`,
-    { requestId }
-  )
+  logger.info(`Returning 200 for pending ${pendingVerification.provider} webhook verification`, {
+    requestId,
+  })
 
   return NextResponse.json({ status: 'ok', message: 'Webhook endpoint verified' })
 }
@@ -416,7 +415,7 @@ export async function findAllWebhooksForPath(
   }
 
   if (results.length === 0) {
-    logger.debug(`No active webhooks found for path: ${options.path}`, {
+    logger.debug('No active webhooks found for path', {
       requestId: options.requestId,
     })
     return results
@@ -441,7 +440,7 @@ export async function findAllWebhooksForPath(
     const ownerResults = results.filter((result) => result.webhook.workflowId === ownerWorkflowId)
 
     logger.error(
-      `Cross-tenant webhook path collision for path: ${options.path}. Found ${results.length} active webhooks across ${distinctWorkflowIds.size} workflows. Dispatching only to owner workflow ${ownerWorkflowId} (${claimOwnerWorkflowId === ownerWorkflowId ? 'path-claim owner' : 'earliest registration'}) and dropping ${results.length - ownerResults.length} foreign webhook(s).`,
+      `Cross-tenant webhook path collision. Found ${results.length} active webhooks across ${distinctWorkflowIds.size} workflows. Dispatching only to owner workflow ${ownerWorkflowId} (${claimOwnerWorkflowId === ownerWorkflowId ? 'path-claim owner' : 'earliest registration'}) and dropping ${results.length - ownerResults.length} foreign webhook(s).`,
       { requestId: options.requestId }
     )
 
@@ -449,7 +448,7 @@ export async function findAllWebhooksForPath(
   }
 
   if (results.length > 1) {
-    logger.info(`Found ${results.length} webhooks for path: ${options.path}`, {
+    logger.info(`Found ${results.length} webhooks for one path`, {
       requestId: options.requestId,
     })
   }
