@@ -23,7 +23,7 @@ import { resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
 
 const { stripeStub } = vi.hoisted(() => ({
   stripeStub: {
-    invoices: { pay: vi.fn() },
+    invoices: { finalizeInvoice: vi.fn(), pay: vi.fn() },
     paymentMethods: { retrieve: vi.fn() },
     subscriptions: { retrieve: vi.fn(), update: vi.fn() },
   },
@@ -113,6 +113,7 @@ async function readLimit(userId: string): Promise<number> {
 }
 
 beforeEach(() => {
+  stripeStub.invoices.finalizeInvoice.mockReset()
   stripeStub.invoices.pay.mockReset()
   stripeStub.paymentMethods.retrieve.mockReset()
   stripeStub.subscriptions.retrieve.mockReset()
@@ -609,11 +610,13 @@ describe('chargeConvertedTrial', () => {
       latest_invoice: {
         id: invoiceId,
         status: 'draft',
+        attempted: false,
         auto_advance: true,
         collection_method: 'charge_automatically',
         ...options.invoice,
       },
     })
+    stripeStub.invoices.finalizeInvoice.mockResolvedValue({ id: invoiceId, status: 'open' })
     const event = {
       type: 'customer.subscription.updated',
       data: {
@@ -624,12 +627,31 @@ describe('chargeConvertedTrial', () => {
     return { event, invoiceId }
   }
 
-  it("charges the first paid period's draft invoice when the trial runs out", async () => {
+  it("finalizes and charges the first paid period's draft invoice when the trial runs out", async () => {
     const { event, invoiceId } = await convertedTrial()
 
     await chargeConvertedTrial(event)
 
+    expect(stripeStub.invoices.finalizeInvoice.mock.calls).toEqual([[invoiceId]])
     expect(stripeStub.invoices.pay.mock.calls).toEqual([[invoiceId]])
+  })
+
+  it('charges, on a redelivery, an invoice an earlier delivery finalized but never charged', async () => {
+    const { event, invoiceId } = await convertedTrial({ invoice: { status: 'open' } })
+
+    await chargeConvertedTrial(event)
+
+    expect(stripeStub.invoices.finalizeInvoice).not.toHaveBeenCalled()
+    expect(stripeStub.invoices.pay.mock.calls).toEqual([[invoiceId]])
+  })
+
+  it('charges nothing when credit settles the invoice as it is finalized', async () => {
+    const { event, invoiceId } = await convertedTrial()
+    stripeStub.invoices.finalizeInvoice.mockResolvedValue({ id: invoiceId, status: 'paid' })
+
+    await chargeConvertedTrial(event)
+
+    expect(stripeStub.invoices.pay).not.toHaveBeenCalled()
   })
 
   it('accepts a declined card, which the payment-failed webhook blocks', async () => {
@@ -651,7 +673,7 @@ describe('chargeConvertedTrial', () => {
   })
 
   it.each([
-    ['an invoice already charged', { invoice: { status: 'open' as const } }],
+    ['an invoice already tried', { invoice: { status: 'open' as const, attempted: true } }],
     ['a draft whose collection is paused', { invoice: { auto_advance: false } }],
     ['an invoice the payer is sent', { invoice: { collection_method: 'send_invoice' as const } }],
     ['a past-due plan that recovered', { previousStatus: 'past_due' as const }],

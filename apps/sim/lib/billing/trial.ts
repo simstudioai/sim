@@ -154,9 +154,10 @@ export async function enforceOneTrialPerCardForCheckout(
  * full allowance to a card that was never charged. A decline moves the plan to past due, and
  * Stripe's `invoice.payment_failed` blocks the payer.
  *
- * Reads the subscription as Stripe holds it now and acts only on a draft Stripe would collect
- * itself, so a redelivered event, a trial ended early (charged at once), and paused collection are
- * all left alone. If this never runs, Stripe still charges the draft on its own schedule.
+ * Reads the subscription as Stripe holds it now and acts only on an invoice Stripe would collect
+ * itself and has not tried yet, so a trial ended early (charged at once) and paused collection are
+ * left alone, and a redelivered event resumes a charge that failed partway without repeating one
+ * that was made. If this never runs, Stripe still charges the invoice on its own schedule.
  */
 export async function chargeConvertedTrial(event: Stripe.Event): Promise<void> {
   if (
@@ -183,7 +184,7 @@ export async function chargeConvertedTrial(event: Stripe.Event): Promise<void> {
     !invoice ||
     typeof invoice === 'string' ||
     !invoice.id ||
-    invoice.status !== 'draft' ||
+    invoice.attempted ||
     !invoice.auto_advance ||
     invoice.collection_method !== 'charge_automatically'
   ) {
@@ -191,7 +192,10 @@ export async function chargeConvertedTrial(event: Stripe.Event): Promise<void> {
   }
 
   try {
-    await stripe.invoices.pay(invoice.id)
+    const { status } =
+      invoice.status === 'draft' ? await stripe.invoices.finalizeInvoice(invoice.id) : invoice
+    // Finalizing settles an invoice that credit covers in full, which leaves nothing to charge.
+    if (status === 'open') await stripe.invoices.pay(invoice.id)
   } catch (error) {
     if (!(error instanceof Stripe.errors.StripeCardError)) throw error
     logger.info("A converted trial's first charge was declined", {
