@@ -4,7 +4,7 @@ import {
   HostedKeyRequiresPaidPlanError,
   mayUseHostedKey,
 } from '@/lib/billing/core/hosted-key-access'
-import { MAX_MEDIA_BYTES } from '@/lib/media/falai'
+import { FalAccountRefusedError, MAX_MEDIA_BYTES } from '@/lib/media/falai'
 import { generateFalVideo } from '@/lib/media/falai-video'
 import {
   executeCopilotFileUseCase,
@@ -49,6 +49,8 @@ interface GenerateVideoArgs {
 interface GenerateVideoResult {
   success: boolean
   message: string
+  /** False when the failure is on the provider account's side, so the same call cannot succeed. */
+  retryable?: boolean
   fileId?: string
   fileName?: string
   vfsPath?: string
@@ -179,6 +181,9 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
         downloadUrl: written.downloadUrl,
       }
     } catch (error) {
+      if (error instanceof FalAccountRefusedError) {
+        return { success: false, retryable: false, message: error.message }
+      }
       const msg = getErrorMessage(error, 'Unknown error')
       logger.error('Video generation failed', { error: msg })
       return { success: false, message: `Failed to generate video: ${msg}` }
