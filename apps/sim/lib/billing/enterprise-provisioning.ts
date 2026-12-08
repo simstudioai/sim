@@ -1487,7 +1487,12 @@ export async function issueEnterpriseProvisioning(
       .for('update')
       .limit(1)
     if (!organizationRow) throw new EnterpriseProvisioningError('Organization not found')
-    const prepaidCredits = dollarsToCredits(Number(organizationRow.creditBalance ?? 0))
+    // A sponsorship freezes prepaid credit (nothing settles usage against it), so the admin's
+    // limit is the pilot's whole allowance rather than allowance plus prepaid balance.
+    const prepaidCredits =
+      sponsorshipEndsAt === undefined
+        ? dollarsToCredits(Number(organizationRow.creditBalance ?? 0))
+        : 0
     if (input.usageLimitCredits !== undefined && input.usageLimitCredits < prepaidCredits) {
       throw new EnterpriseProvisioningError(
         'Enterprise usage limit cannot be below the organization prepaid balance'

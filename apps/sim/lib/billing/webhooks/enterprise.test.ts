@@ -171,8 +171,9 @@ function eventFor(subscription: Stripe.Subscription): Stripe.Event {
 function queueSuccessfulExistingSubscriptionReconciliation(options: {
   operation?: ReturnType<typeof operationPayload>
   existingMetadata?: Record<string, unknown>
+  creditBalance?: string
 }) {
-  queueTableRows(schemaMock.organization, [{ creditBalance: '0' }])
+  queueTableRows(schemaMock.organization, [{ creditBalance: options.creditBalance ?? '0' }])
   if (options.operation) {
     queueTableRows(schemaMock.outboxEvent, [
       { eventType: ENTERPRISE_PROVISION_EVENT_TYPE, payload: options.operation },
@@ -351,6 +352,22 @@ describe('Enterprise webhook issuance correlation', () => {
     await expect(handleManualEnterpriseSubscription(event)).resolves.toBeUndefined()
 
     expect(mocks.subscriptionsRetrieve).toHaveBeenCalledTimes(2)
+  })
+
+  it("leaves a sponsored pilot's prepaid credit out of its usage limit", async () => {
+    const subscription = stripeSubscription({})
+    subscription.metadata.sponsored = 'true'
+    mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
+    queueSuccessfulExistingSubscriptionReconciliation({ creditBalance: '500' })
+
+    await expect(
+      handleManualEnterpriseSubscription(eventFor(subscription))
+    ).resolves.toBeUndefined()
+
+    // 24,000 configured credits at 200 credits per dollar, with the $500 balance left out.
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({ orgUsageLimit: '120' })
+    )
   })
 
   it('does not apply an unverified configuration delivery', async () => {

@@ -45,6 +45,7 @@ import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import { ensureUserInOrganizationTx } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { isEnterprise } from '@/lib/billing/plan-helpers'
+import { isSponsoredSubscription } from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
@@ -283,7 +284,9 @@ export const POST = withRouteHandler(
       const organizationSubscription = isBillingEnabled
         ? await getOrganizationSubscription(organizationId)
         : null
-      const organizationHasFixedSeats = isEnterprise(organizationSubscription?.plan)
+      const organizationHasFixedSeats =
+        isEnterprise(organizationSubscription?.plan) ||
+        isSponsoredSubscription(organizationSubscription)
 
       const result = await db.transaction(async (tx) => {
         const ownedWorkspaceIds = (

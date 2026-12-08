@@ -13,18 +13,24 @@
  * - an organization admin restores the sponsorship (clearing its end date) or checks out over it;
  * - an organization keeps a previous plan's higher usage limit under the sponsorship;
  * - a sponsorship is issued with fewer seats than the organization already fills;
- * - a member's personal Pro keeps renewing once the organization is sponsored.
+ * - a member's personal Pro keeps renewing once the organization is sponsored;
+ * - prepaid credit raises a sponsored organization's cap, or lowers the limit an admin can set
+ *   for an Enterprise pilot, although no overage is ever billed against it;
+ * - an admin add or member transfer admits someone beyond a sponsored Team's seats;
+ * - a sponsored Enterprise pilot lets members outgrow its seats as self-serve Enterprise does, or
+ *   admits members into seats an admin is already removing.
  */
 import { db } from '@sim/db'
 import { member, organization, outboxEvent, subscription, usageLog, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { eq, gte, inArray } from 'drizzle-orm'
+import { and, eq, gte, inArray } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
   const fixture: Record<string, string> = {
     STRIPE_PRICE_TEAM_25_MO: 'price_team_pro_tier_month',
     STRIPE_PRICE_TEAM_100_MO: 'price_team_max_tier_month',
+    ADMIN_API_KEY: 'sponsored-integration-admin-key',
   }
   const previous = Object.fromEntries(Object.keys(fixture).map((key) => [key, process.env[key]]))
   Object.assign(process.env, fixture)
@@ -137,11 +143,19 @@ vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
 }))
 
 import { APIError } from 'better-auth/api'
+import { NextRequest } from 'next/server'
+import {
+  processAdminMemberOperation,
+  startAdminMemberOperation,
+} from '@/lib/admin/member-operation'
 import { authorizeSubscriptionReference } from '@/lib/billing/authorization'
 import { calculateSubscriptionOverage } from '@/lib/billing/core/billing'
 import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
+import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
+import { ENTERPRISE_METADATA_SYNC_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
 import { issueEnterpriseProvisioning } from '@/lib/billing/enterprise-provisioning'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
+import { transferUserBetweenOrganizations } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
 import {
@@ -150,6 +164,7 @@ import {
 } from '@/lib/billing/sponsorships/team-issue'
 import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
+import { POST as addOrganizationMemberRoute } from '@/app/api/v1/admin/organizations/[id]/members/route'
 
 const DAY_MS = 86_400_000
 const testStartedAt = new Date()
@@ -233,6 +248,30 @@ async function readSubscription(id: string) {
   const [row] = await db.select().from(subscription).where(eq(subscription.id, id))
   if (!row) throw new Error('subscription row missing')
   return row
+}
+
+async function readOrganizationUsageLimit(organizationId: string): Promise<number> {
+  const [row] = await db
+    .select({ orgUsageLimit: organization.orgUsageLimit })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+  return Number(row?.orgUsageLimit)
+}
+
+async function isMemberOf(userId: string, organizationId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: member.id })
+    .from(member)
+    .where(and(eq(member.userId, userId), eq(member.organizationId, organizationId)))
+  return rows.length > 0
+}
+
+/** A sponsored Team whose only seat its owner fills, so any further member is beyond the cap. */
+async function fullSponsoredTeam() {
+  const ownerId = await createUser()
+  const result = await issue(ownerId, 1)
+  await runIssueOperation(result.operationId)
+  return { ownerId, ...result }
 }
 
 beforeEach(() => {
@@ -511,6 +550,24 @@ describe('sponsoring an existing organization', () => {
     await expect(issue(ownerId, 3)).resolves.toMatchObject({ seats: 3 })
   })
 
+  it('leaves prepaid credit out of the sponsored cap, at issue and when credit is added', async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    await db
+      .update(organization)
+      .set({ creditBalance: '500' })
+      .where(eq(organization.id, organizationId))
+
+    const result = await issue(ownerId, 2)
+    await runIssueOperation(result.operationId)
+    const row = await readSubscription(result.subscriptionId)
+    const allowance = getOrgIncludedUsageDollars(row)
+    expect(await readOrganizationUsageLimit(organizationId)).toBeCloseTo(allowance, 6)
+
+    await setUsageLimitForCredits('organization', organizationId, row, row.seats, 800)
+    expect(await readOrganizationUsageLimit(organizationId)).toBeCloseTo(allowance, 6)
+  })
+
   it("stops a member's personal Pro from renewing once the sponsorship is active", async () => {
     const ownerId = await createUser()
     const memberId = await createUser()
@@ -535,7 +592,151 @@ describe('sponsoring an existing organization', () => {
   })
 })
 
+describe('admin paths into a sponsored Team', () => {
+  it('refuses an admin add beyond its seats', async () => {
+    const team = await fullSponsoredTeam()
+    const newcomerId = await createUser()
+    const response = await addOrganizationMemberRoute(
+      new NextRequest(
+        `http://localhost/api/v1/admin/organizations/${team.organizationId}/members`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-admin-key': 'sponsored-integration-admin-key',
+          },
+          body: JSON.stringify({ userId: newcomerId, role: 'member' }),
+        }
+      ),
+      { params: Promise.resolve({ id: team.organizationId }) }
+    )
+    expect(response.status).toBe(400)
+    expect(await isMemberOf(newcomerId, team.organizationId)).toBe(false)
+  })
+
+  it('refuses an admin member operation beyond its seats', async () => {
+    const team = await fullSponsoredTeam()
+    const newcomerId = await createUser()
+    const operationId = generateId()
+    await startAdminMemberOperation(
+      operationId,
+      team.organizationId,
+      { userId: newcomerId, role: 'member' },
+      { id: null, name: 'admin-api', email: null }
+    )
+    const [event] = await db.select().from(outboxEvent).where(eq(outboxEvent.id, operationId))
+    if (!event) throw new Error('member operation not enqueued')
+    await expect(
+      processAdminMemberOperation(event.payload, {
+        eventId: event.id,
+        eventType: event.eventType,
+        attempts: 0,
+        maxAttempts: 10,
+        signal: new AbortController().signal,
+        checkpointPayload: async () => {},
+      })
+    ).rejects.toThrow()
+    expect(await isMemberOf(newcomerId, team.organizationId)).toBe(false)
+  })
+
+  it('refuses a transfer in beyond its seats', async () => {
+    const team = await fullSponsoredTeam()
+    const sourceOwnerId = await createUser()
+    const moverId = await createUser()
+    const sourceOrganizationId = await createOrganizationWith(sourceOwnerId, [moverId])
+
+    const result = await transferUserBetweenOrganizations({
+      userId: moverId,
+      sourceOrganizationId,
+      destinationOrganizationId: team.organizationId,
+      role: 'member',
+    })
+    expect(result.success).toBe(false)
+    expect(await isMemberOf(moverId, team.organizationId)).toBe(false)
+    expect(await isMemberOf(moverId, sourceOrganizationId)).toBe(true)
+  })
+})
+
 describe('an Enterprise pilot', () => {
+  it('sets its usage limit without reserving the prepaid balance', async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    await db
+      .update(organization)
+      .set({ creditBalance: '500' })
+      .where(eq(organization.id, organizationId))
+    const view = await issueEnterpriseProvisioning({
+      ownerUserId: ownerId,
+      invoiceAmountUsd: 1000,
+      seats: 5,
+      usageLimitCredits: 1000,
+      sponsorshipEndsAt: inDays(90),
+      requestedByEmail: 'admin-api',
+      requestedByUserId: null,
+    })
+    expect(view.usageLimitCredits).toBe(1000)
+  })
+
+  it('keeps its seats a cap even when its terms are self-serve', async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    await db.insert(subscription).values({
+      id: generateId(),
+      plan: 'enterprise',
+      referenceId: organizationId,
+      status: 'active',
+      seats: 1,
+      stripeCustomerId: `cus_${generateId()}`,
+      stripeSubscriptionId: `sub_pilot_${generateId()}`,
+      periodStart: new Date(Date.now() - DAY_MS),
+      periodEnd: new Date(Date.now() + 29 * DAY_MS),
+      metadata: {
+        plan: 'enterprise',
+        referenceId: organizationId,
+        seats: '1',
+        invoiceAmountCents: '100000',
+        selfServe: 'true',
+        seatPriceCents: '2500',
+        sponsored: 'true',
+      },
+    })
+    expect((await validateSeatAvailability(organizationId, 1)).canInvite).toBe(false)
+  })
+
+  it('caps seats at a pending seat reduction before Stripe applies it', async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    const subscriptionId = generateId()
+    const terms = {
+      plan: 'enterprise',
+      referenceId: organizationId,
+      invoiceAmountCents: '100000',
+      sponsored: 'true',
+    }
+    await db.insert(subscription).values({
+      id: subscriptionId,
+      plan: 'enterprise',
+      referenceId: organizationId,
+      status: 'active',
+      seats: 3,
+      stripeCustomerId: `cus_${generateId()}`,
+      stripeSubscriptionId: `sub_pilot_${generateId()}`,
+      periodStart: new Date(Date.now() - DAY_MS),
+      periodEnd: new Date(Date.now() + 29 * DAY_MS),
+      metadata: { ...terms, seats: '3' },
+    })
+    await db.insert(outboxEvent).values({
+      id: generateId(),
+      eventType: ENTERPRISE_METADATA_SYNC_EVENT_TYPE,
+      payload: {
+        subscriptionId,
+        revision: 1,
+        metadata: { ...terms, seats: '1' },
+      },
+    })
+    expect((await validateSeatAvailability(organizationId, 1)).canInvite).toBe(false)
+  })
+
   it('refuses to pause payment collection on a sponsorship', async () => {
     const ownerId = await createUser()
     await expect(

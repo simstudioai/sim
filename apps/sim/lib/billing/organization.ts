@@ -550,11 +550,12 @@ export async function syncSubscriptionUsageLimits(subscription: SubscriptionData
         const liveMinimum = sql`${planBase}::numeric + ${organization.creditBalance}`
 
         if (isSponsoredSubscription(subscription)) {
-          // A sponsorship bills no overage, so its cap is exactly the allowance plus prepaid
-          // credit; headroom a previous paid plan left on the organization must not carry over.
+          // A sponsorship's cap is exactly its allowance. Nothing settles usage against prepaid
+          // credit while it runs (no overage is billed), so that credit stays frozen for a later
+          // paid plan, and headroom a previous paid plan left on the organization is dropped.
           await db
             .update(organization)
-            .set({ orgUsageLimit: liveMinimum, updatedAt: new Date() })
+            .set({ orgUsageLimit: planBase, updatedAt: new Date() })
             .where(eq(organization.id, organizationId))
         } else {
           await db

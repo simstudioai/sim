@@ -6,6 +6,7 @@ import { PRO_TRIAL_USAGE_LIMIT_DOLLARS } from '@/lib/billing/constants'
 import {
   getOrgIncludedUsageDollars,
   getPlanPricing,
+  isSponsoredSubscription,
   isTrialingSubscription,
   type OrgAllowanceInput,
 } from '@/lib/billing/subscriptions/utils'
@@ -16,7 +17,8 @@ const logger = createLogger('CreditPurchase')
 /**
  * Sets usage limit to planBase + creditBalance.
  * This ensures users can use their plan's included amount plus any prepaid credits. A personal
- * trial's base is its fixed allowance, not the plan's.
+ * trial's base is its fixed allowance, not the plan's; a sponsorship's credit is frozen, so its
+ * limit stays at the plan base.
  */
 export async function setUsageLimitForCredits(
   entityType: 'user' | 'organization',
@@ -32,7 +34,9 @@ export async function setUsageLimitForCredits(
         : isTrialingSubscription(subscription)
           ? PRO_TRIAL_USAGE_LIMIT_DOLLARS
           : getPlanPricing(subscription).basePrice
-    const creditBalanceNum = Number(creditBalance)
+    // Credit added during a sponsorship is frozen: no overage is billed, so nothing would ever
+    // settle usage against it.
+    const creditBalanceNum = isSponsoredSubscription(subscription) ? 0 : Number(creditBalance)
     const newLimit = planBase + creditBalanceNum
 
     if (entityType === 'organization') {

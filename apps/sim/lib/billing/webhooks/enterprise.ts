@@ -430,7 +430,8 @@ async function reconcileManualEnterpriseSubscription(
     const creditLimits = deriveEnterpriseCreditLimits({
       metadata,
       invoiceAmountUsd,
-      prepaidBalanceDollars: organizationRow.creditBalance,
+      // A sponsored pilot's prepaid credit is frozen: nothing settles usage against it.
+      prepaidBalanceDollars: metadata.sponsored === 'true' ? 0 : organizationRow.creditBalance,
     })
     const selfServeUsageLimit = resolveSelfServeUsageLimit({
       selfServe,

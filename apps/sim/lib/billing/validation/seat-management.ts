@@ -98,12 +98,11 @@ export async function resolveSeatCap(
   executor: DbOrTx = db
 ): Promise<{ seats: number; kind: SeatCapKind }> {
   const canonicalSeats = getEffectiveSeats(organizationSubscription)
-  if (isSponsoredSubscription(organizationSubscription)) {
-    return { seats: canonicalSeats, kind: 'fixed' }
-  }
+  const sponsored = isSponsoredSubscription(organizationSubscription)
   if (!isEnterprise(organizationSubscription.plan)) {
-    return { seats: canonicalSeats, kind: 'on-demand' }
+    return { seats: canonicalSeats, kind: sponsored ? 'fixed' : 'on-demand' }
   }
+  // An Enterprise pilot still honours a seat change in flight to Stripe; its cap is always fixed.
   const intent = await resolveEnterpriseMetadataIntent(
     executor,
     organizationSubscription.id,
@@ -111,7 +110,7 @@ export async function resolveSeatCap(
   )
   return {
     seats: intent.effectiveSeatCapacity ?? canonicalSeats,
-    kind: intent.seatsUncapped ? 'baseline' : 'fixed',
+    kind: intent.seatsUncapped && !sponsored ? 'baseline' : 'fixed',
   }
 }
 
