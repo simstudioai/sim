@@ -604,49 +604,41 @@ describe('grant audit attribution', () => {
       })
   })
 
-  it('names a service key as the actor and ignores an asserted email', async () => {
+  it('names a service key as the actor on both routes and ignores an asserted email', async () => {
     const credential = await issueAdminCredential.execute({
       principal: admin,
       input: { name: 'Grant audit agent', access: 'write', expiresInDays: 1 },
     })
     credentialIds.push(credential.credential.id)
-    const body = JSON.stringify({
-      issuanceKey: generateId(),
-      recipientEmail: 'service-recipient@grant.test',
-      amountCents: 1000,
-    })
-    const refused = await dashboardIssueRoute(
-      new NextRequest('http://localhost/api/v1/admin/dashboard/credit-grants', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${credential.secret}`,
-          'x-admin-email': 'spoofed-cfo@sim.test',
-          'Content-Type': 'application/json',
-        },
-        body,
+    for (const [route, path] of [
+      [dashboardIssueRoute, 'dashboard/credit-grants'],
+      [issueRoute, 'credit-grants'],
+    ] as const) {
+      const issued = await route(
+        new NextRequest(`http://localhost/api/v1/admin/${path}`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${credential.secret}`,
+            'x-admin-email': 'spoofed-cfo@sim.test',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            issuanceKey: generateId(),
+            recipientEmail: 'service-recipient@grant.test',
+            amountCents: 1000,
+          }),
+        })
+      )
+      expect(issued.status).toBe(200)
+      const { grant } = await issued.json()
+      grantIds.push(grant.id)
+      const [row] = await auditRows(grant.id)
+      expect(row).toMatchObject({
+        action: 'credit.issued',
+        actorId: null,
+        actorName: `Admin service credential ${credential.credential.id}`,
+        actorEmail: null,
       })
-    )
-    expect(refused.status).toBe(401)
-    const issued = await issueRoute(
-      new NextRequest('http://localhost/api/v1/admin/credit-grants', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${credential.secret}`,
-          'x-admin-email': 'spoofed-cfo@sim.test',
-          'Content-Type': 'application/json',
-        },
-        body,
-      })
-    )
-    expect(issued.status).toBe(200)
-    const { grant } = await issued.json()
-    grantIds.push(grant.id)
-    const [row] = await auditRows(grant.id)
-    expect(row).toMatchObject({
-      action: 'credit.issued',
-      actorId: null,
-      actorName: `Admin service credential ${credential.credential.id}`,
-      actorEmail: null,
-    })
+    }
   })
 })
