@@ -142,6 +142,49 @@ export async function assertOwnedWorkspaceSelection({
 }
 
 /**
+ * Re-checks, at the last step before Stripe creates an issued subscription, what the issue was
+ * decided on: the selected owner still owns the organization, whose Stripe customer the
+ * subscription bills, and the issued seats still hold every member, pending seat invitation and
+ * selected workspace sweep. Enterprise issues and sponsored Team issues both run it, so an
+ * ownership transfer or a new member committed since the issue is refused the same way on either.
+ */
+export async function assertIssuanceStillHolds({
+  executor,
+  organizationId,
+  ownerUserId,
+  seats,
+  workspaceIds,
+  invitationEmails,
+}: {
+  executor: DbOrTx
+  organizationId: string
+  ownerUserId: string
+  seats: number
+  workspaceIds: string[]
+  invitationEmails: string[]
+}): Promise<void> {
+  const [owner] = await executor
+    .select({ userId: member.userId })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.role, 'owner')))
+    .limit(1)
+  if (owner?.userId !== ownerUserId) {
+    throw new Error('The organization owner changed before the subscription reached Stripe')
+  }
+  const { requiredSeats } = await getIssuanceSeatRequirement({
+    executor,
+    organizationId,
+    workspaceIds,
+    invitationEmails,
+  })
+  if (seats < requiredSeats) {
+    throw new Error(
+      'Issued seats are below the occupied or reserved seats, including the selected workspace sweep'
+    )
+  }
+}
+
+/**
  * Seats the organization needs once the selected workspaces move in and the invitations go out:
  * current members, pending seat invitations, internal invitations the moved workspaces carry, and
  * new invitees, each person counted once.

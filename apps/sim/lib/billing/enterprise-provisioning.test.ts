@@ -398,6 +398,7 @@ function arrangeWorkerReads(
   queueTableRows(schemaMock.member, [{ value: 1 }])
   queueTableRows(schemaMock.subscription, localSubscriptions)
   queueTableRows(schemaMock.subscription, finalLocalSubscriptions)
+  queueTableRows(schemaMock.member, [{ userId: 'owner-1' }])
   queueTableRows(schemaMock.member, [{ value: finalMemberCount }])
 }
 

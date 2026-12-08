@@ -64,6 +64,8 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
     customers: [] as Array<{ id: string; email: string; metadata: Record<string, string> }>,
     subscriptions: [] as Array<Record<string, unknown>>,
     coupon: null as null | Record<string, unknown>,
+    products: [] as Array<Record<string, unknown> & { id: string }>,
+    prices: [] as Array<Record<string, unknown> & { id: string; product: string }>,
   }
   const resourceMissing = () =>
     Object.assign(new Error('No such coupon'), { code: 'resource_missing' })
@@ -75,7 +77,15 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
       state.customers = []
       state.subscriptions = []
       state.coupon = null
-      for (const group of [stripeFake.customers, stripeFake.subscriptions, stripeFake.coupons]) {
+      state.products = []
+      state.prices = []
+      for (const group of [
+        stripeFake.customers,
+        stripeFake.subscriptions,
+        stripeFake.coupons,
+        stripeFake.products,
+        stripeFake.prices,
+      ]) {
         for (const fn of Object.values(group)) fn.mockClear()
       }
     },
@@ -97,6 +107,48 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
       create: vi.fn(async (params: Record<string, unknown>) => {
         state.coupon = { ...params, valid: true }
         return state.coupon
+      }),
+    },
+    products: {
+      retrieve: vi.fn(async (id: string) => {
+        const found = state.products.find((product) => product.id === id)
+        if (!found) throw Object.assign(new Error('No such product'), { code: 'resource_missing' })
+        return found
+      }),
+      create: vi.fn(
+        async (params: {
+          id: string
+          metadata: Record<string, string>
+          default_price_data: {
+            currency: string
+            unit_amount: number
+            recurring: { interval: string }
+            metadata: Record<string, string>
+          }
+        }) => {
+          const price = {
+            id: `price_${state.prices.length + 1}`,
+            product: params.id,
+            currency: params.default_price_data.currency,
+            unit_amount: params.default_price_data.unit_amount,
+            recurring: { ...params.default_price_data.recurring, interval_count: 1 },
+            metadata: params.default_price_data.metadata,
+          }
+          state.prices.push(price)
+          const product = { id: params.id, metadata: params.metadata, default_price: price }
+          state.products.push(product)
+          return product
+        }
+      ),
+    },
+    prices: {
+      list: vi.fn(async (params: { product: string }) =>
+        page(state.prices.filter((price) => price.product === params.product))
+      ),
+      retrieve: vi.fn(async (id: string) => {
+        const found = state.prices.find((price) => price.id === id)
+        if (!found) throw new Error(`No such price: ${id}`)
+        return found
       }),
     },
     subscriptions: {
@@ -202,7 +254,10 @@ import { addCredits } from '@/lib/billing/credits/balance'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import { closeElapsedBillingPeriod } from '@/lib/billing/cycle-close'
-import { ENTERPRISE_METADATA_SYNC_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
+import {
+  ENTERPRISE_METADATA_SYNC_EVENT_TYPE,
+  ENTERPRISE_PROVISION_EVENT_TYPE,
+} from '@/lib/billing/enterprise-outbox-events'
 import {
   enterpriseIssuanceOutboxHandlers,
   issueEnterpriseProvisioning,
@@ -319,6 +374,24 @@ async function readSetupEvents(operationId: string) {
     .from(outboxEvent)
     .where(sql`${outboxEvent.payload} ->> 'provisioningOperationId' = ${operationId}`)
     .orderBy(sql`coalesce((${outboxEvent.payload} ->> 'sequence')::integer, 0)`)
+}
+
+/** Runs an Enterprise issue's Stripe step, as the outbox worker would. */
+async function runEnterpriseProvision(operationId: string) {
+  const [event] = await db.select().from(outboxEvent).where(eq(outboxEvent.id, operationId))
+  if (!event) throw new Error('Enterprise issue operation not enqueued')
+  let payload = event.payload as Record<string, unknown>
+  await enterpriseIssuanceOutboxHandlers[ENTERPRISE_PROVISION_EVENT_TYPE](payload, {
+    eventId: event.id,
+    eventType: event.eventType,
+    attempts: 0,
+    maxAttempts: 10,
+    signal: new AbortController().signal,
+    checkpointPayload: async (patch) => {
+      payload = { ...payload, ...patch }
+      await db.update(outboxEvent).set({ payload }).where(eq(outboxEvent.id, event.id))
+    },
+  })
 }
 
 /** Delivers the issue's workspace moves, then its member billing, as the outbox worker would. */
@@ -913,6 +986,41 @@ describe('an Enterprise pilot', () => {
     expect(view.usageLimitCredits).toBe(1000)
   })
 
+  it('refuses to create the Stripe subscription once the issue owner no longer owns the organization', async () => {
+    const ownerId = await createUser()
+    const newOwnerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    const view = await issueEnterpriseProvisioning({
+      ownerUserId: ownerId,
+      invoiceAmountUsd: 1000,
+      seats: 5,
+      usageLimitCredits: 1000,
+      sponsorshipEndsAt: inDays(90),
+      requestedByEmail: 'admin-api',
+      requestedByUserId: null,
+    })
+    // Ownership moves after the handler's first owner read, while it prepares the Stripe price.
+    stripeFake.prices.retrieve.mockImplementationOnce(async (id: string) => {
+      await db
+        .update(member)
+        .set({ role: 'admin' })
+        .where(and(eq(member.organizationId, organizationId), eq(member.userId, ownerId)))
+      await db.insert(member).values({
+        id: generateId(),
+        userId: newOwnerId,
+        organizationId,
+        role: 'owner',
+        createdAt: new Date(),
+      })
+      const found = stripeFake.state.prices.find((price) => price.id === id)
+      if (!found) throw new Error(`No such price: ${id}`)
+      return found
+    })
+
+    await expect(runEnterpriseProvision(view.id)).rejects.toThrow('organization owner changed')
+    expect(stripeFake.subscriptions.create).not.toHaveBeenCalled()
+  })
+
   it('keeps its seats a cap even when its terms are self-serve', async () => {
     const ownerId = await createUser()
     const organizationId = await createOrganizationWith(ownerId)
@@ -1326,6 +1434,23 @@ describe('issuing against state that changed underneath it', () => {
 
     await expect(runIssueOperation(result.operationId)).rejects.toThrow(
       'organization owner changed'
+    )
+    expect(stripeFake.state.subscriptions).toHaveLength(0)
+  })
+
+  it('refuses to create the Stripe subscription once members joined past the issued seats', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId, 1)
+    await db.insert(member).values({
+      id: generateId(),
+      userId: await createUser(),
+      organizationId: result.organizationId,
+      role: 'member',
+      createdAt: new Date(),
+    })
+
+    await expect(runIssueOperation(result.operationId)).rejects.toThrow(
+      'Issued seats are below the occupied or reserved seats'
     )
     expect(stripeFake.state.subscriptions).toHaveLength(0)
   })

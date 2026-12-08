@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, organization, outboxEvent, subscription, user } from '@sim/db/schema'
+import { organization, outboxEvent, subscription, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNull, notInArray, sql } from 'drizzle-orm'
@@ -10,6 +10,7 @@ import { assertNoUnresolvedEnterpriseIssuance } from '@/lib/billing/enterprise-o
 import { ENTERPRISE_MEMBER_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
 import {
   assertInvitationEligibility,
+  assertIssuanceStillHolds,
   assertOwnedWorkspaceSelection,
   enqueueIssuanceSetup,
   ensureSponsorshipCoupon,
@@ -372,29 +373,14 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
   })
 
   if (!stripeSubscription) {
-    // The sponsorship bills the selected owner's Stripe customer, so it must still own the
-    // organization; an ownership change since the issue is refused like a workspace move is.
-    const [currentOwner] = await db
-      .select({ userId: member.userId })
-      .from(member)
-      .where(and(eq(member.organizationId, payload.organizationId), eq(member.role, 'owner')))
-      .limit(1)
-    if (currentOwner?.userId !== payload.ownerUserId) {
-      throw new Error('The organization owner changed before the sponsorship reached Stripe')
-    }
-    // Re-read at the last step before Stripe: members or invitations added since the issue can
-    // outgrow the fixed seats the sponsorship was issued with.
-    const { requiredSeats } = await getIssuanceSeatRequirement({
+    await assertIssuanceStillHolds({
       executor: db,
       organizationId: payload.organizationId,
+      ownerUserId: payload.ownerUserId,
+      seats: payload.seats,
       workspaceIds: payload.workspaceIds,
       invitationEmails: payload.invitations.map((invite) => invite.email),
     })
-    if (payload.seats < requiredSeats) {
-      throw new Error(
-        'Sponsored seats are below the occupied or reserved seats, including the selected workspace sweep'
-      )
-    }
     const couponId = await ensureSponsorshipCoupon(stripe)
     stripeSubscription = await stripe.subscriptions.create(
       {

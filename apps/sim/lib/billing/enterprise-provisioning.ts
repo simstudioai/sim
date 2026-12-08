@@ -70,6 +70,7 @@ import {
 } from '@/lib/billing/execution-timeout-defaults'
 import {
   assertInvitationEligibility,
+  assertIssuanceStillHolds,
   assertOwnedWorkspaceSelection,
   deferUntilWebhookAcknowledged,
   ensureSponsorshipCoupon,
@@ -2040,17 +2041,14 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
       })
     }
 
-    const finalSeatRequirement = await getIssuanceSeatRequirement({
+    await assertIssuanceStillHolds({
       executor: db,
       organizationId: request.organizationId,
+      ownerUserId: request.ownerUserId,
+      seats: request.seats,
       workspaceIds: request.workspaceIds,
       invitationEmails: request.invitations.map((invite) => invite.email),
     })
-    if (request.seats < finalSeatRequirement.requiredSeats) {
-      throw new Error(
-        'Enterprise seat capacity is below current occupied or reserved seats, including the selected workspace sweep'
-      )
-    }
   }
 
   if (!stripeSubscription) {

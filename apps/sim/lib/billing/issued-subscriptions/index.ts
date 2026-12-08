@@ -8,6 +8,7 @@ export {
 } from './metadata'
 export {
   assertInvitationEligibility,
+  assertIssuanceStillHolds,
   assertOwnedWorkspaceSelection,
   computeIssuanceRequiredSeats,
   enqueueIssuanceSetup,
