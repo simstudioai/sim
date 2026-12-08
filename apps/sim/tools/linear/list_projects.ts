@@ -1,6 +1,11 @@
 import type { LinearListProjectsParams, LinearListProjectsResponse } from '@/tools/linear/types'
 import { PAGE_INFO_OUTPUT, PROJECT_DETAIL_OUTPUT_PROPERTIES } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import {
+  containsText,
+  linearAuthorizationHeader,
+  linearFilter,
+  linearNestedPageSize,
+} from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListProjectsTool: ToolConfig<
@@ -43,6 +48,12 @@ export const linearListProjectsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Cursor for pagination',
     },
+    nameFilter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only projects whose name contains this text (case-insensitive)',
+    },
   },
 
   request: {
@@ -59,6 +70,7 @@ export const linearListProjectsTool: ToolConfig<
     },
     body: (params) => {
       const teamId = typeof params.teamId === 'string' ? params.teamId.trim() : ''
+      const first = params.first ? Number(params.first) : 50
       return {
         query: `
           query ListProjects(
@@ -66,6 +78,7 @@ export const linearListProjectsTool: ToolConfig<
             $after: String
             $includeArchived: Boolean
             $filter: ProjectFilter
+            $teamsFirst: Int
           ) {
             projects(
               first: $first
@@ -84,6 +97,8 @@ export const linearListProjectsTool: ToolConfig<
                   type
                 }
                 priority
+                health
+                progress
                 startDate
                 targetDate
                 completedAt
@@ -94,7 +109,7 @@ export const linearListProjectsTool: ToolConfig<
                   id
                   name
                 }
-                teams {
+                teams(first: $teamsFirst) {
                   nodes {
                     id
                     name
@@ -109,10 +124,14 @@ export const linearListProjectsTool: ToolConfig<
           }
         `,
         variables: {
-          first: params.first ? Number(params.first) : 50,
+          first,
+          teamsFirst: linearNestedPageSize(first),
           after: params.after?.trim() || undefined,
           includeArchived: params.includeArchived || false,
-          filter: teamId ? { accessibleTeams: { some: { id: { eq: teamId } } } } : undefined,
+          filter: linearFilter({
+            accessibleTeams: teamId ? { some: { id: { eq: teamId } } } : undefined,
+            name: containsText(params.nameFilter),
+          }),
         },
       }
     },
@@ -137,6 +156,8 @@ export const linearListProjectsTool: ToolConfig<
       state: project.state,
       status: project.status,
       priority: project.priority,
+      health: project.health,
+      progress: project.progress,
       startDate: project.startDate,
       targetDate: project.targetDate,
       completedAt: project.completedAt,

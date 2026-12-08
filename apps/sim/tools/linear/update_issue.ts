@@ -1,3 +1,4 @@
+import { issueUpdateInput } from '@/tools/linear/issues'
 import type { LinearUpdateIssueParams, LinearUpdateIssueResponse } from '@/tools/linear/types'
 import { ISSUE_EXTENDED_OUTPUT_PROPERTIES } from '@/tools/linear/types'
 import { linearAuthorizationHeader } from '@/tools/linear/utils'
@@ -101,6 +102,42 @@ export const linearUpdateIssueTool: ToolConfig<LinearUpdateIssueParams, LinearUp
         visibility: 'user-or-llm',
         description: 'Array of label IDs to remove from the issue',
       },
+      projectMilestoneId: {
+        type: 'string',
+        required: false,
+        visibility: 'user-or-llm',
+        description: 'Project milestone ID to set',
+      },
+      delegateId: {
+        type: 'string',
+        required: false,
+        visibility: 'user-or-llm',
+        description: 'Agent user ID to delegate the issue to',
+      },
+      snoozedUntilAt: {
+        type: 'string',
+        required: false,
+        visibility: 'user-or-llm',
+        description: 'Hide the issue from triage until this time (ISO 8601)',
+      },
+      addedReleaseIds: {
+        type: 'array',
+        required: false,
+        visibility: 'user-or-llm',
+        description: 'Array of release IDs to add',
+      },
+      removedReleaseIds: {
+        type: 'array',
+        required: false,
+        visibility: 'user-or-llm',
+        description: 'Array of release IDs to remove',
+      },
+      moveToTeamId: {
+        type: 'string',
+        required: false,
+        visibility: 'user-or-llm',
+        description: 'Team ID to move the issue to. The issue gets a new identifier',
+      },
     },
 
     request: {
@@ -116,48 +153,6 @@ export const linearUpdateIssueTool: ToolConfig<LinearUpdateIssueParams, LinearUp
         }
       },
       body: (params) => {
-        const input: Record<string, any> = {}
-
-        if (params.title != null && params.title !== '') {
-          input.title = params.title
-        }
-        if (params.description != null && params.description !== '') {
-          input.description = params.description
-        }
-        if (params.stateId != null && params.stateId !== '') {
-          input.stateId = params.stateId
-        }
-        if (params.assigneeId != null && params.assigneeId !== '') {
-          input.assigneeId = params.assigneeId
-        }
-        if (params.priority != null) {
-          input.priority = Number(params.priority)
-        }
-        if (params.estimate != null) {
-          input.estimate = Number(params.estimate)
-        }
-        if (params.labelIds != null && Array.isArray(params.labelIds)) {
-          input.labelIds = params.labelIds
-        }
-        if (params.projectId != null && params.projectId !== '') {
-          input.projectId = params.projectId
-        }
-        if (params.cycleId != null && params.cycleId !== '') {
-          input.cycleId = params.cycleId
-        }
-        if (params.parentId != null && params.parentId !== '') {
-          input.parentId = params.parentId
-        }
-        if (params.dueDate != null && params.dueDate !== '') {
-          input.dueDate = params.dueDate
-        }
-        if (params.addedLabelIds != null && Array.isArray(params.addedLabelIds)) {
-          input.addedLabelIds = params.addedLabelIds
-        }
-        if (params.removedLabelIds != null && Array.isArray(params.removedLabelIds)) {
-          input.removedLabelIds = params.removedLabelIds
-        }
-
         return {
           query: `
           mutation UpdateIssue($id: String!, $input: IssueUpdateInput!) {
@@ -165,6 +160,15 @@ export const linearUpdateIssueTool: ToolConfig<LinearUpdateIssueParams, LinearUp
               success
               issue {
                 id
+                identifier
+                priorityLabel
+                branchName
+                startedAt
+                creator {
+                  id
+                  name
+                  email
+                }
                 title
                 description
                 priority
@@ -210,7 +214,7 @@ export const linearUpdateIssueTool: ToolConfig<LinearUpdateIssueParams, LinearUp
         `,
           variables: {
             id: params.issueId,
-            input,
+            input: issueUpdateInput(params),
           },
         }
       },
@@ -242,6 +246,11 @@ export const linearUpdateIssueTool: ToolConfig<LinearUpdateIssueParams, LinearUp
         output: {
           issue: {
             id: issue.id,
+            identifier: issue.identifier,
+            priorityLabel: issue.priorityLabel,
+            branchName: issue.branchName,
+            startedAt: issue.startedAt,
+            creator: issue.creator,
             title: issue.title,
             description: issue.description,
             priority: issue.priority,

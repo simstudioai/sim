@@ -75,6 +75,24 @@ export const linearUpdateProjectTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Project priority (0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low)',
     },
+    content: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'New project overview in Markdown. Replaces the current overview',
+    },
+    memberIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Array of user IDs to set as project members (replaces the current list)',
+    },
+    projectLabelIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Array of project label IDs to set on the project (replaces the current list)',
+    },
   },
 
   request: {
@@ -105,6 +123,15 @@ export const linearUpdateProjectTool: ToolConfig<
           'Linear no longer accepts a project state. Set a project status ID (statusId) instead; List Project Statuses returns the available IDs.'
         )
       }
+      if (params.content != null && params.content !== '') {
+        input.content = params.content
+      }
+      if (Array.isArray(params.memberIds)) {
+        input.memberIds = params.memberIds
+      }
+      if (Array.isArray(params.projectLabelIds)) {
+        input.labelIds = params.projectLabelIds
+      }
       if (params.leadId != null && params.leadId !== '') {
         input.leadId = params.leadId
       }
@@ -134,6 +161,8 @@ export const linearUpdateProjectTool: ToolConfig<
                   type
                 }
                 priority
+                health
+                progress
                 startDate
                 targetDate
                 url
@@ -190,6 +219,8 @@ export const linearUpdateProjectTool: ToolConfig<
           state: project.state,
           status: project.status,
           priority: project.priority,
+          health: project.health,
+          progress: project.progress,
           startDate: project.startDate,
           targetDate: project.targetDate,
           url: project.url,

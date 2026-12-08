@@ -196,6 +196,12 @@ export const PROJECT_FULL_OUTPUT_PROPERTIES = {
     },
   },
   priority: { type: 'number', description: 'Project priority (0-4)' },
+  health: {
+    type: 'string',
+    description: 'Project health (onTrack, atRisk, offTrack)',
+    nullable: true,
+  },
+  progress: { type: 'number', description: 'Completed share of the project scope (0-1)' },
   startDate: { type: 'string', description: 'Start date (YYYY-MM-DD)' },
   targetDate: { type: 'string', description: 'Target date (YYYY-MM-DD)' },
   url: { type: 'string', description: 'Project URL' },
@@ -220,6 +226,12 @@ export const PROJECT_DETAIL_OUTPUT_PROPERTIES = {
   archivedAt: { type: 'string', description: 'Archive timestamp (ISO 8601)', nullable: true },
 } as const satisfies Record<string, OutputProperty>
 
+/** Output definition for a single project, with its overview */
+export const PROJECT_OVERVIEW_OUTPUT_PROPERTIES = {
+  ...PROJECT_DETAIL_OUTPUT_PROPERTIES,
+  content: { type: 'string', description: 'Project overview (Markdown)', nullable: true },
+} as const satisfies Record<string, OutputProperty>
+
 /**
  * Output definition for nested issue objects (minimal)
  */
@@ -242,6 +254,11 @@ export const ISSUE_MINIMAL_OUTPUT: OutputProperty = {
  */
 export const ISSUE_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Issue ID' },
+  identifier: { type: 'string', description: 'Issue identifier (e.g., ENG-123)' },
+  priorityLabel: { type: 'string', description: 'Priority name' },
+  branchName: { type: 'string', description: 'Suggested git branch name' },
+  startedAt: { type: 'string', description: 'When work started (ISO 8601)', nullable: true },
+  creator: USER_OUTPUT,
   title: { type: 'string', description: 'Issue title' },
   description: { type: 'string', description: 'Issue description' },
   priority: {
@@ -282,6 +299,13 @@ export const ISSUE_EXTENDED_OUTPUT_PROPERTIES = {
  */
 export const COMMENT_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Comment ID' },
+  url: { type: 'string', description: 'Comment URL' },
+  parentId: { type: 'string', description: 'Root comment ID when this is a reply', nullable: true },
+  resolvedAt: {
+    type: 'string',
+    description: 'When the thread was resolved (ISO 8601)',
+    nullable: true,
+  },
   body: { type: 'string', description: 'Comment text (Markdown)' },
   createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
   updatedAt: { type: 'string', description: 'Last update timestamp (ISO 8601)' },
@@ -446,6 +470,11 @@ export const PAGE_INFO_OUTPUT = {
  */
 export const ISSUE_LIST_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Issue ID' },
+  identifier: { type: 'string', description: 'Issue identifier (e.g., ENG-123)' },
+  priorityLabel: { type: 'string', description: 'Priority name' },
+  branchName: { type: 'string', description: 'Suggested git branch name' },
+  startedAt: { type: 'string', description: 'When work started (ISO 8601)', nullable: true },
+  creator: USER_OUTPUT,
   title: { type: 'string', description: 'Issue title' },
   description: { type: 'string', description: 'Issue description' },
   priority: {
@@ -457,6 +486,8 @@ export const ISSUE_LIST_OUTPUT_PROPERTIES = {
   dueDate: { type: 'string', description: 'Due date (YYYY-MM-DD)' },
   createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
   updatedAt: { type: 'string', description: 'Last update timestamp (ISO 8601)' },
+  completedAt: { type: 'string', description: 'Completion timestamp (ISO 8601)', nullable: true },
+  canceledAt: { type: 'string', description: 'Cancellation timestamp (ISO 8601)', nullable: true },
   archivedAt: { type: 'string', description: 'Archive timestamp (ISO 8601)' },
   state: STATE_OUTPUT,
   assignee: USER_OUTPUT,
@@ -470,8 +501,461 @@ export const ISSUE_LIST_OUTPUT_PROPERTIES = {
   labels: LABELS_OUTPUT,
 } as const satisfies Record<string, OutputProperty>
 
+/** Output definition for a related entity returned as its ID and name */
+const NAMED_REFERENCE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'ID' },
+  name: { type: 'string', description: 'Name' },
+} as const satisfies Record<string, OutputProperty>
+
+/** Output definition for a related issue */
+const ISSUE_REFERENCE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Issue ID' },
+  identifier: { type: 'string', description: 'Issue identifier (e.g., ENG-123)' },
+  title: { type: 'string', description: 'Issue title' },
+} as const satisfies Record<string, OutputProperty>
+
+export const DOCUMENT_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Document ID' },
+  title: { type: 'string', description: 'Document title' },
+  slugId: { type: 'string', description: 'Short ID used in the document URL' },
+  url: { type: 'string', description: 'Document URL' },
+  icon: { type: 'string', description: 'Document icon', nullable: true },
+  createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
+  updatedAt: { type: 'string', description: 'Last update timestamp (ISO 8601)' },
+  archivedAt: { type: 'string', description: 'Archive timestamp (ISO 8601)', nullable: true },
+  creator: {
+    type: 'object',
+    description: 'User who created the document',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+  project: {
+    type: 'object',
+    description: 'Project that contains the document',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+  team: {
+    type: 'object',
+    description: 'Team that contains the document',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+  issue: {
+    type: 'object',
+    description: 'Issue that contains the document',
+    nullable: true,
+    properties: ISSUE_REFERENCE_OUTPUT_PROPERTIES,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const DOCUMENT_DETAIL_OUTPUT_PROPERTIES = {
+  ...DOCUMENT_OUTPUT_PROPERTIES,
+  content: { type: 'string', description: 'Document content (Markdown)', nullable: true },
+} as const satisfies Record<string, OutputProperty>
+
+export const INITIATIVE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Initiative ID' },
+  name: { type: 'string', description: 'Initiative name' },
+  description: { type: 'string', description: 'Short summary', nullable: true },
+  status: {
+    type: 'string',
+    description: 'Status (Proposed, Planned, Active, Completed, Canceled)',
+  },
+  health: { type: 'string', description: 'Health (onTrack, atRisk, offTrack)', nullable: true },
+  priority: {
+    type: 'number',
+    description: 'Priority (0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low)',
+  },
+  targetDate: { type: 'string', description: 'Target date (YYYY-MM-DD)', nullable: true },
+  url: { type: 'string', description: 'Initiative URL' },
+  createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
+  updatedAt: { type: 'string', description: 'Last update timestamp (ISO 8601)' },
+  startedAt: { type: 'string', description: 'Start timestamp (ISO 8601)', nullable: true },
+  completedAt: { type: 'string', description: 'Completion timestamp (ISO 8601)', nullable: true },
+  archivedAt: { type: 'string', description: 'Archive timestamp (ISO 8601)', nullable: true },
+  owner: {
+    type: 'object',
+    description: 'Initiative owner',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+  leadTeam: {
+    type: 'object',
+    description: 'Team that leads the initiative',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const INITIATIVE_DETAIL_OUTPUT_PROPERTIES = {
+  ...INITIATIVE_OUTPUT_PROPERTIES,
+  content: { type: 'string', description: 'Full overview (Markdown)', nullable: true },
+  projects: {
+    type: 'array',
+    description: 'Projects in the initiative (up to 50)',
+    items: { type: 'object', properties: NAMED_REFERENCE_OUTPUT_PROPERTIES },
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const INITIATIVE_LINK_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Link ID, used to remove the project from the initiative' },
+  initiative: {
+    type: 'object',
+    description: 'Linked initiative',
+    properties: {
+      id: { type: 'string', description: 'Initiative ID' },
+      name: { type: 'string', description: 'Initiative name' },
+      status: { type: 'string', description: 'Initiative status' },
+    },
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** Output definition for a project or initiative status update */
+export const STATUS_UPDATE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Update ID' },
+  body: { type: 'string', description: 'Update message (Markdown)' },
+  health: { type: 'string', description: 'Health (onTrack, atRisk, offTrack)' },
+  url: { type: 'string', description: 'Update URL' },
+  createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
+  updatedAt: { type: 'string', description: 'Last update timestamp (ISO 8601)' },
+  user: {
+    type: 'object',
+    description: 'User who posted the update',
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const ISSUE_HISTORY_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'History entry ID' },
+  createdAt: { type: 'string', description: 'When the change happened (ISO 8601)' },
+  actor: {
+    type: 'object',
+    description: 'User who made the change',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+  fromState: {
+    type: 'object',
+    description: 'Previous workflow state',
+    nullable: true,
+    properties: STATE_OUTPUT_PROPERTIES,
+  },
+  toState: {
+    type: 'object',
+    description: 'New workflow state',
+    nullable: true,
+    properties: STATE_OUTPUT_PROPERTIES,
+  },
+  fromAssignee: {
+    type: 'object',
+    description: 'Previous assignee',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+  toAssignee: {
+    type: 'object',
+    description: 'New assignee',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+  fromProject: {
+    type: 'object',
+    description: 'Previous project',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+  toProject: {
+    type: 'object',
+    description: 'New project',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+  fromCycle: {
+    type: 'object',
+    description: 'Previous cycle',
+    nullable: true,
+    properties: CYCLE_OUTPUT_PROPERTIES,
+  },
+  toCycle: {
+    type: 'object',
+    description: 'New cycle',
+    nullable: true,
+    properties: CYCLE_OUTPUT_PROPERTIES,
+  },
+  fromPriority: { type: 'number', description: 'Previous priority', nullable: true },
+  toPriority: { type: 'number', description: 'New priority', nullable: true },
+  fromEstimate: { type: 'number', description: 'Previous estimate', nullable: true },
+  toEstimate: { type: 'number', description: 'New estimate', nullable: true },
+  fromDueDate: { type: 'string', description: 'Previous due date', nullable: true },
+  toDueDate: { type: 'string', description: 'New due date', nullable: true },
+  fromTitle: { type: 'string', description: 'Previous title', nullable: true },
+  toTitle: { type: 'string', description: 'New title', nullable: true },
+  addedLabelIds: {
+    type: 'array',
+    description: 'IDs of added labels',
+    nullable: true,
+    items: { type: 'string', description: 'Label ID' },
+  },
+  removedLabelIds: {
+    type: 'array',
+    description: 'IDs of removed labels',
+    nullable: true,
+    items: { type: 'string', description: 'Label ID' },
+  },
+  updatedDescription: {
+    type: 'boolean',
+    description: 'Whether the description changed',
+    nullable: true,
+  },
+  archived: {
+    type: 'boolean',
+    description: 'Whether the issue was archived (true) or restored (false)',
+    nullable: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const THREAD_COMMENT_OUTPUT_PROPERTIES = {
+  ...COMMENT_OUTPUT_PROPERTIES,
+  resolvingUser: {
+    type: 'object',
+    description: 'User who resolved the thread',
+    nullable: true,
+    properties: USER_OUTPUT_PROPERTIES,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const REACTION_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Reaction ID' },
+  emoji: { type: 'string', description: 'Emoji name' },
+  createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
+  user: {
+    type: 'object',
+    description: 'User who reacted',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const LINKED_ATTACHMENT_OUTPUT_PROPERTIES = {
+  ...ATTACHMENT_OUTPUT_PROPERTIES,
+  sourceType: {
+    type: 'string',
+    description: 'Source integration (e.g., github, slack)',
+    nullable: true,
+  },
+  issue: {
+    type: 'object',
+    description: 'Issue the attachment belongs to',
+    properties: ISSUE_REFERENCE_OUTPUT_PROPERTIES,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const CYCLE_DETAIL_OUTPUT_PROPERTIES = {
+  ...CYCLE_FULL_OUTPUT_PROPERTIES,
+  description: { type: 'string', description: 'Cycle description', nullable: true },
+} as const satisfies Record<string, OutputProperty>
+
+export const PROJECT_SUMMARY_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Project ID' },
+  name: { type: 'string', description: 'Project name' },
+  description: { type: 'string', description: 'Project description' },
+  status: {
+    type: 'object',
+    description: 'Current project status',
+    properties: STATE_OUTPUT_PROPERTIES,
+  },
+  priority: { type: 'number', description: 'Project priority (0-4)' },
+  health: { type: 'string', description: 'Health (onTrack, atRisk, offTrack)', nullable: true },
+  progress: { type: 'number', description: 'Completed share of the project scope (0-1)' },
+  startDate: { type: 'string', description: 'Start date (YYYY-MM-DD)', nullable: true },
+  targetDate: { type: 'string', description: 'Target date (YYYY-MM-DD)', nullable: true },
+  url: { type: 'string', description: 'Project URL' },
+  lead: {
+    type: 'object',
+    description: 'Project lead',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const USER_DETAIL_OUTPUT_PROPERTIES = {
+  ...USER_FULL_OUTPUT_PROPERTIES,
+  guest: { type: 'boolean', description: 'Whether the user is a guest' },
+  title: { type: 'string', description: 'Job title', nullable: true },
+  timezone: { type: 'string', description: 'Time zone', nullable: true },
+  url: { type: 'string', description: 'Profile URL' },
+} as const satisfies Record<string, OutputProperty>
+
+export const TEAM_DETAIL_OUTPUT_PROPERTIES = {
+  ...TEAM_FULL_OUTPUT_PROPERTIES,
+  visibility: { type: 'string', description: 'Team visibility' },
+  timezone: { type: 'string', description: 'Time zone' },
+  cyclesEnabled: { type: 'boolean', description: 'Whether the team uses cycles' },
+  triageEnabled: { type: 'boolean', description: 'Whether triage is on' },
+  issueEstimationType: {
+    type: 'string',
+    description: 'Estimate scale (e.g., notUsed, fibonacci, tShirt)',
+  },
+  createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
+  updatedAt: { type: 'string', description: 'Last update timestamp (ISO 8601)' },
+  archivedAt: { type: 'string', description: 'Archive timestamp (ISO 8601)', nullable: true },
+  parent: {
+    type: 'object',
+    description: 'Parent team',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+  activeCycle: {
+    type: 'object',
+    description: 'Active cycle',
+    nullable: true,
+    properties: CYCLE_OUTPUT_PROPERTIES,
+  },
+  defaultIssueState: {
+    type: 'object',
+    description: 'State new issues start in',
+    nullable: true,
+    properties: STATE_OUTPUT_PROPERTIES,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const WORKSPACE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Workspace ID' },
+  name: { type: 'string', description: 'Workspace name' },
+  urlKey: { type: 'string', description: 'Workspace key in Linear URLs' },
+  logoUrl: { type: 'string', description: 'Logo URL', nullable: true },
+  userCount: { type: 'number', description: 'Number of users' },
+  createdIssueCount: { type: 'number', description: 'Number of issues ever created' },
+  createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
+} as const satisfies Record<string, OutputProperty>
+
+export const CUSTOMER_RECORD_OUTPUT_PROPERTIES = {
+  ...CUSTOMER_OUTPUT_PROPERTIES,
+  url: { type: 'string', description: 'Customer URL' },
+} as const satisfies Record<string, OutputProperty>
+
+export const CUSTOM_VIEW_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Custom view ID' },
+  name: { type: 'string', description: 'View name' },
+  description: { type: 'string', description: 'View description', nullable: true },
+  modelName: { type: 'string', description: 'What the view lists (e.g., Issue, Project)' },
+  shared: { type: 'boolean', description: 'Whether the view is shared' },
+  slugId: { type: 'string', description: 'Short ID used in the view URL' },
+  createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
+  updatedAt: { type: 'string', description: 'Last update timestamp (ISO 8601)' },
+  owner: {
+    type: 'object',
+    description: 'View owner',
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+  team: {
+    type: 'object',
+    description: 'Team the view belongs to',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const TEMPLATE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Template ID' },
+  name: { type: 'string', description: 'Template name' },
+  description: { type: 'string', description: 'Template description', nullable: true },
+  type: { type: 'string', description: 'Template type (e.g., issue, project, document)' },
+  createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
+  updatedAt: { type: 'string', description: 'Last update timestamp (ISO 8601)' },
+  team: {
+    type: 'object',
+    description: 'Team the template belongs to',
+    nullable: true,
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const RELEASE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Release ID' },
+  name: { type: 'string', description: 'Release name' },
+  version: { type: 'string', description: 'Version label', nullable: true },
+  description: { type: 'string', description: 'Release description', nullable: true },
+  url: { type: 'string', description: 'Release URL' },
+  commitSha: { type: 'string', description: 'Commit SHA', nullable: true },
+  startDate: { type: 'string', description: 'Planned start date (YYYY-MM-DD)', nullable: true },
+  targetDate: {
+    type: 'string',
+    description: 'Planned completion date (YYYY-MM-DD)',
+    nullable: true,
+  },
+  startedAt: { type: 'string', description: 'Start timestamp (ISO 8601)', nullable: true },
+  completedAt: { type: 'string', description: 'Completion timestamp (ISO 8601)', nullable: true },
+  createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
+  updatedAt: { type: 'string', description: 'Last update timestamp (ISO 8601)' },
+  archivedAt: { type: 'string', description: 'Archive timestamp (ISO 8601)', nullable: true },
+  stage: {
+    type: 'object',
+    description: 'Current pipeline stage',
+    properties: {
+      id: { type: 'string', description: 'Stage ID' },
+      name: { type: 'string', description: 'Stage name' },
+      type: { type: 'string', description: 'Stage type (planned, started, completed, canceled)' },
+    },
+  },
+  pipeline: {
+    type: 'object',
+    description: 'Release pipeline',
+    properties: NAMED_REFERENCE_OUTPUT_PROPERTIES,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const RELEASE_DETAIL_OUTPUT_PROPERTIES = {
+  ...RELEASE_OUTPUT_PROPERTIES,
+  issueCount: { type: 'number', description: 'Number of issues in the release' },
+  issues: {
+    type: 'array',
+    description: 'Issues in the release (up to 100)',
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Issue ID' },
+        identifier: { type: 'string', description: 'Issue identifier (e.g., ENG-123)' },
+        title: { type: 'string', description: 'Issue title' },
+        url: { type: 'string', description: 'Issue URL' },
+        state: STATE_OUTPUT,
+      },
+    },
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const RELEASE_PIPELINE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Pipeline ID' },
+  name: { type: 'string', description: 'Pipeline name' },
+  slugId: { type: 'string', description: 'Pipeline slug' },
+  type: { type: 'string', description: 'Pipeline type (continuous, scheduled)' },
+  isProduction: { type: 'boolean', description: 'Whether the pipeline targets production' },
+  url: { type: 'string', description: 'Pipeline URL' },
+  createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
+  updatedAt: { type: 'string', description: 'Last update timestamp (ISO 8601)' },
+  stages: {
+    type: 'array',
+    description: 'Pipeline stages (up to 20)',
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Stage ID' },
+        name: { type: 'string', description: 'Stage name' },
+        type: { type: 'string', description: 'Stage type (planned, started, completed, canceled)' },
+        position: { type: 'number', description: 'Stage position' },
+      },
+    },
+  },
+} as const satisfies Record<string, OutputProperty>
+
 interface LinearIssue {
   id: string
+  identifier?: string
+  priorityLabel?: string
+  branchName?: string
+  startedAt?: string | null
+  creator?: { id: string; name: string; email: string } | null
   title: string
   description?: string
   state?: {
@@ -518,6 +1002,9 @@ interface LinearComment {
 }
 
 interface LinearProject {
+  content?: string | null
+  health?: string | null
+  progress?: number
   id: string
   name: string
   description?: string
@@ -609,8 +1096,14 @@ export interface LinearReadIssuesParams {
   stateId?: string
   priority?: number
   labelIds?: string[]
+  cycleId?: string
+  parentId?: string
+  creatorId?: string
+  stateType?: string
   createdAfter?: string
   updatedAfter?: string
+  completedAfter?: string
+  dueBefore?: string
   includeArchived?: boolean
   first?: number
   after?: string
@@ -638,11 +1131,14 @@ export interface LinearCreateIssueParams {
   dueDate?: string
   subscriberIds?: string[]
   projectMilestoneId?: string
+  delegateId?: string
+  templateId?: string
+  releaseIds?: string[]
   accessToken?: string
 }
 
-export interface LinearUpdateIssueParams {
-  issueId: string
+/** The changes an issue update or batch update can make. */
+export interface LinearIssueUpdateFields {
   title?: string
   description?: string
   stateId?: string
@@ -656,6 +1152,16 @@ export interface LinearUpdateIssueParams {
   dueDate?: string
   addedLabelIds?: string[]
   removedLabelIds?: string[]
+  projectMilestoneId?: string
+  delegateId?: string
+  snoozedUntilAt?: string
+  addedReleaseIds?: string[]
+  removedReleaseIds?: string[]
+  moveToTeamId?: string
+}
+
+export interface LinearUpdateIssueParams extends LinearIssueUpdateFields {
+  issueId: string
   accessToken?: string
 }
 
@@ -698,6 +1204,7 @@ export interface LinearSearchIssuesParams {
 export interface LinearCreateCommentParams {
   issueId: string
   body: string
+  parentId?: string
   accessToken?: string
 }
 
@@ -720,6 +1227,7 @@ export interface LinearListCommentsParams {
 }
 
 export interface LinearListProjectsParams {
+  nameFilter?: string
   teamId?: string
   includeArchived?: boolean
   first?: number
@@ -735,6 +1243,10 @@ export interface LinearGetProjectParams {
 export interface LinearCreateProjectParams {
   teamId: string
   name: string
+  content?: string
+  statusId?: string
+  memberIds?: string[]
+  projectLabelIds?: string[]
   description?: string
   leadId?: string
   startDate?: string
@@ -745,6 +1257,9 @@ export interface LinearCreateProjectParams {
 
 export interface LinearUpdateProjectParams {
   projectId: string
+  content?: string
+  memberIds?: string[]
+  projectLabelIds?: string[]
   name?: string
   description?: string
   state?: string
@@ -762,6 +1277,7 @@ export interface LinearArchiveProjectParams {
 }
 
 export interface LinearListUsersParams {
+  nameFilter?: string
   includeDisabled?: boolean
   first?: number
   after?: string
@@ -769,6 +1285,7 @@ export interface LinearListUsersParams {
 }
 
 export interface LinearListTeamsParams {
+  nameFilter?: string
   first?: number
   after?: string
   accessToken?: string
@@ -779,6 +1296,7 @@ export interface LinearGetViewerParams {
 }
 
 export interface LinearListLabelsParams {
+  nameFilter?: string
   teamId?: string
   first?: number
   after?: string
@@ -1374,6 +1892,7 @@ export interface LinearCreateCustomerResponse extends ToolResponse {
 }
 
 export interface LinearListCustomersParams {
+  nameFilter?: string
   first?: number
   after?: string
   includeArchived?: boolean
@@ -1448,6 +1967,9 @@ export interface LinearUpdateCustomerRequestResponse extends ToolResponse {
 }
 
 export interface LinearListCustomerRequestsParams {
+  customerId?: string
+  issueId?: string
+  projectId?: string
   first?: number
   after?: string
   includeArchived?: boolean
@@ -1901,4 +2423,852 @@ export interface LinearDeleteProjectResponse extends ToolResponse {
   output: {
     success?: boolean
   }
+}
+
+interface LinearPageInfo {
+  hasNextPage: boolean
+  endCursor: string | null
+}
+
+export interface LinearConnection<T> {
+  nodes: T[]
+  pageInfo: LinearPageInfo
+}
+
+interface LinearReference {
+  id: string
+  name: string
+}
+
+interface LinearStateReference extends LinearReference {
+  type: string
+}
+
+interface LinearUserReference extends LinearReference {
+  email: string
+}
+
+interface LinearCycleReference {
+  id: string
+  number: number
+  name: string | null
+}
+
+interface LinearIssueReference {
+  id: string
+  identifier: string
+  title: string
+}
+
+export interface LinearIssueRecord {
+  id: string
+  identifier: string
+  title: string
+  description: string | null
+  priority: number
+  priorityLabel: string
+  estimate: number | null
+  url: string
+  branchName: string
+  dueDate: string | null
+  createdAt: string
+  updatedAt: string
+  startedAt: string | null
+  completedAt: string | null
+  canceledAt: string | null
+  archivedAt: string | null
+  state: LinearStateReference
+  assignee: LinearUserReference | null
+  creator: LinearUserReference | null
+  teamId: string | null
+  teamName: string | null
+  projectId: string | null
+  projectName: string | null
+  cycleId: string | null
+  cycleNumber: number | null
+  cycleName: string | null
+  labels: Array<{ id: string; name: string; color: string }>
+}
+
+export interface LinearDocument {
+  id: string
+  title: string
+  slugId: string
+  url: string
+  icon: string | null
+  content?: string | null
+  createdAt: string
+  updatedAt: string
+  archivedAt: string | null
+  creator: LinearReference | null
+  project: LinearReference | null
+  team: LinearReference | null
+  issue: LinearIssueReference | null
+}
+
+export interface LinearInitiative {
+  id: string
+  name: string
+  description: string | null
+  status: string
+  health: string | null
+  priority: number
+  targetDate: string | null
+  url: string
+  createdAt: string
+  updatedAt: string
+  startedAt: string | null
+  completedAt: string | null
+  archivedAt: string | null
+  owner: LinearReference | null
+  leadTeam: LinearReference | null
+}
+
+export interface LinearInitiativeDetail extends LinearInitiative {
+  content: string | null
+  projects: LinearReference[]
+}
+
+export interface LinearInitiativeLink {
+  id: string
+  initiative: LinearReference & { status: string }
+}
+
+export interface LinearStatusUpdate {
+  id: string
+  body: string
+  health: string
+  url: string
+  createdAt: string
+  updatedAt: string
+  user: LinearReference
+}
+
+export interface LinearIssueHistoryEntry {
+  id: string
+  createdAt: string
+  actor: LinearReference | null
+  fromState: LinearStateReference | null
+  toState: LinearStateReference | null
+  fromAssignee: LinearReference | null
+  toAssignee: LinearReference | null
+  fromProject: LinearReference | null
+  toProject: LinearReference | null
+  fromCycle: LinearCycleReference | null
+  toCycle: LinearCycleReference | null
+  fromPriority: number | null
+  toPriority: number | null
+  fromEstimate: number | null
+  toEstimate: number | null
+  fromDueDate: string | null
+  toDueDate: string | null
+  fromTitle: string | null
+  toTitle: string | null
+  addedLabelIds: string[] | null
+  removedLabelIds: string[] | null
+  updatedDescription: boolean | null
+  archived: boolean | null
+}
+
+export interface LinearThreadComment {
+  id: string
+  body: string
+  url: string
+  parentId: string | null
+  createdAt: string
+  updatedAt: string
+  resolvedAt: string | null
+  user: LinearUserReference | null
+  resolvingUser: LinearUserReference | null
+  issue: { id: string; title: string } | null
+}
+
+export interface LinearReaction {
+  id: string
+  emoji: string
+  createdAt: string
+  user: LinearReference | null
+}
+
+export interface LinearLinkedAttachment {
+  id: string
+  title: string
+  subtitle: string | null
+  url: string
+  sourceType: string | null
+  createdAt: string
+  updatedAt: string
+  issue: LinearIssueReference
+}
+
+export interface LinearProjectSummary {
+  id: string
+  name: string
+  description: string
+  status: LinearStateReference
+  priority: number
+  health: string | null
+  progress: number
+  startDate: string | null
+  targetDate: string | null
+  url: string
+  lead: LinearReference | null
+}
+
+export interface LinearUserDetail extends LinearUser {
+  guest: boolean
+  title: string | null
+  timezone: string | null
+  url: string
+}
+
+export interface LinearTeamDetail extends LinearTeam {
+  visibility: string
+  timezone: string
+  cyclesEnabled: boolean
+  triageEnabled: boolean
+  issueEstimationType: string
+  createdAt: string
+  updatedAt: string
+  archivedAt: string | null
+  parent: LinearReference | null
+  activeCycle: LinearCycleReference | null
+  defaultIssueState: LinearStateReference | null
+}
+
+export interface LinearWorkspace {
+  id: string
+  name: string
+  urlKey: string
+  logoUrl: string | null
+  userCount: number
+  createdIssueCount: number
+  createdAt: string
+}
+
+export interface LinearCustomerRecord {
+  id: string
+  name: string
+  domains: string[]
+  externalIds: string[]
+  logoUrl: string | null
+  slugId: string
+  approximateNeedCount: number
+  revenue: number | null
+  size: number | null
+  url: string
+  createdAt: string
+  updatedAt: string
+  archivedAt: string | null
+}
+
+export interface LinearCustomView {
+  id: string
+  name: string
+  description: string | null
+  modelName: string
+  shared: boolean
+  slugId: string
+  createdAt: string
+  updatedAt: string
+  owner: LinearReference
+  team: LinearReference | null
+}
+
+export interface LinearTemplate {
+  id: string
+  name: string
+  description: string | null
+  type: string
+  createdAt: string
+  updatedAt: string
+  team: LinearReference | null
+}
+
+export interface LinearRelease {
+  id: string
+  name: string
+  version: string | null
+  description: string | null
+  url: string
+  commitSha: string | null
+  startDate: string | null
+  targetDate: string | null
+  startedAt: string | null
+  completedAt: string | null
+  createdAt: string
+  updatedAt: string
+  archivedAt: string | null
+  stage: LinearStateReference
+  pipeline: LinearReference
+}
+
+export interface LinearReleaseDetail extends LinearRelease {
+  issueCount: number
+  issues: Array<LinearIssueReference & { url: string; state: LinearStateReference }>
+}
+
+export interface LinearReleasePipeline {
+  id: string
+  name: string
+  slugId: string
+  type: string
+  isProduction: boolean
+  url: string
+  createdAt: string
+  updatedAt: string
+  stages: Array<LinearStateReference & { position: number }>
+}
+
+/** One issue in a batch create; the batch's team applies when it names none. */
+export type LinearBatchIssue = Omit<LinearCreateIssueParams, 'teamId' | 'accessToken'> & {
+  teamId?: string
+}
+
+export interface LinearListDocumentsParams {
+  teamId?: string
+  projectId?: string
+  nameFilter?: string
+  includeArchived?: boolean
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearListDocumentsResponse extends ToolResponse {
+  output: { documents: LinearDocument[]; pageInfo: LinearPageInfo }
+}
+
+export interface LinearGetDocumentParams {
+  documentId: string
+  accessToken?: string
+}
+
+export interface LinearGetDocumentResponse extends ToolResponse {
+  output: { document: LinearDocument }
+}
+
+export interface LinearCreateDocumentParams {
+  title: string
+  content?: string
+  projectId?: string
+  teamId?: string
+  issueId?: string
+  releaseId?: string
+  parentDocumentId?: string
+  icon?: string
+  accessToken?: string
+}
+
+export interface LinearCreateDocumentResponse extends ToolResponse {
+  output: { document: LinearDocument }
+}
+
+export interface LinearUpdateDocumentParams {
+  documentId: string
+  title?: string
+  content?: string
+  icon?: string
+  moveToProjectId?: string
+  accessToken?: string
+}
+
+export interface LinearUpdateDocumentResponse extends ToolResponse {
+  output: { document: LinearDocument }
+}
+
+export interface LinearDeleteDocumentParams {
+  documentId: string
+  accessToken?: string
+}
+
+export interface LinearDeleteDocumentResponse extends ToolResponse {
+  output: { success: boolean; documentId: string }
+}
+
+export interface LinearSearchDocumentsParams {
+  query: string
+  teamId?: string
+  includeArchived?: boolean
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearSearchDocumentsResponse extends ToolResponse {
+  output: { documents: LinearDocument[]; pageInfo: LinearPageInfo }
+}
+
+export interface LinearListInitiativesParams {
+  status?: string
+  nameFilter?: string
+  includeArchived?: boolean
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearListInitiativesResponse extends ToolResponse {
+  output: { initiatives: LinearInitiative[]; pageInfo: LinearPageInfo }
+}
+
+export interface LinearGetInitiativeParams {
+  initiativeId: string
+  accessToken?: string
+}
+
+export interface LinearGetInitiativeResponse extends ToolResponse {
+  output: { initiative: LinearInitiativeDetail }
+}
+
+export interface LinearCreateInitiativeParams {
+  name: string
+  description?: string
+  content?: string
+  status?: string
+  ownerId?: string
+  priority?: number
+  targetDate?: string
+  accessToken?: string
+}
+
+export interface LinearCreateInitiativeResponse extends ToolResponse {
+  output: { initiative: LinearInitiative }
+}
+
+export interface LinearUpdateInitiativeParams {
+  initiativeId: string
+  name?: string
+  description?: string
+  content?: string
+  status?: string
+  ownerId?: string
+  priority?: number
+  targetDate?: string
+  accessToken?: string
+}
+
+export interface LinearUpdateInitiativeResponse extends ToolResponse {
+  output: { initiative: LinearInitiative }
+}
+
+export interface LinearArchiveInitiativeParams {
+  initiativeId: string
+  accessToken?: string
+}
+
+export interface LinearArchiveInitiativeResponse extends ToolResponse {
+  output: { success: boolean; initiativeId: string }
+}
+
+export interface LinearListProjectInitiativesParams {
+  projectId: string
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearListProjectInitiativesResponse extends ToolResponse {
+  output: { initiativeLinks: LinearInitiativeLink[]; pageInfo: LinearPageInfo }
+}
+
+export interface LinearAddProjectToInitiativeParams {
+  initiativeId: string
+  projectId: string
+  accessToken?: string
+}
+
+export interface LinearAddProjectToInitiativeResponse extends ToolResponse {
+  output: { initiativeLink: LinearInitiativeLink }
+}
+
+export interface LinearRemoveProjectFromInitiativeParams {
+  initiativeLinkId: string
+  accessToken?: string
+}
+
+export interface LinearRemoveProjectFromInitiativeResponse extends ToolResponse {
+  output: { success: boolean; initiativeLinkId: string }
+}
+
+export interface LinearCreateInitiativeUpdateParams {
+  initiativeId: string
+  body: string
+  health?: string
+  accessToken?: string
+}
+
+export interface LinearCreateInitiativeUpdateResponse extends ToolResponse {
+  output: { update: LinearStatusUpdate }
+}
+
+export interface LinearListInitiativeUpdatesParams {
+  initiativeId: string
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearListInitiativeUpdatesResponse extends ToolResponse {
+  output: { updates: LinearStatusUpdate[]; pageInfo: LinearPageInfo }
+}
+
+export interface LinearBatchCreateIssuesParams {
+  issues: LinearBatchIssue[] | string
+  teamId?: string
+  accessToken?: string
+}
+
+export interface LinearBatchCreateIssuesResponse extends ToolResponse {
+  output: { issues: LinearIssueRecord[] }
+}
+
+export interface LinearBatchUpdateIssuesParams extends LinearIssueUpdateFields {
+  issueIds: string[]
+  accessToken?: string
+}
+
+export interface LinearBatchUpdateIssuesResponse extends ToolResponse {
+  output: { issues: LinearIssueRecord[] }
+}
+
+export interface LinearFindIssueByBranchParams {
+  branchName: string
+  accessToken?: string
+}
+
+export interface LinearFindIssueByBranchResponse extends ToolResponse {
+  output: { issue: LinearIssueRecord }
+}
+
+export interface LinearSubscribeToIssueParams {
+  issueId: string
+  subscriberId?: string
+  accessToken?: string
+}
+
+export interface LinearSubscribeToIssueResponse extends ToolResponse {
+  output: { success: boolean; issueId: string }
+}
+
+export interface LinearUnsubscribeFromIssueParams {
+  issueId: string
+  subscriberId?: string
+  accessToken?: string
+}
+
+export interface LinearUnsubscribeFromIssueResponse extends ToolResponse {
+  output: { success: boolean; issueId: string }
+}
+
+export interface LinearListIssueHistoryParams {
+  issueId: string
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearListIssueHistoryResponse extends ToolResponse {
+  output: { history: LinearIssueHistoryEntry[]; pageInfo: LinearPageInfo }
+}
+
+export interface LinearResolveCommentParams {
+  commentId: string
+  resolvingCommentId?: string
+  accessToken?: string
+}
+
+export interface LinearResolveCommentResponse extends ToolResponse {
+  output: { comment: LinearThreadComment }
+}
+
+export interface LinearUnresolveCommentParams {
+  commentId: string
+  accessToken?: string
+}
+
+export interface LinearUnresolveCommentResponse extends ToolResponse {
+  output: { comment: LinearThreadComment }
+}
+
+export interface LinearCreateReactionParams {
+  emoji: string
+  issueId?: string
+  commentId?: string
+  projectUpdateId?: string
+  initiativeUpdateId?: string
+  accessToken?: string
+}
+
+export interface LinearCreateReactionResponse extends ToolResponse {
+  output: { reaction: LinearReaction }
+}
+
+export interface LinearDeleteReactionParams {
+  reactionId: string
+  accessToken?: string
+}
+
+export interface LinearDeleteReactionResponse extends ToolResponse {
+  output: { success: boolean; reactionId: string }
+}
+
+export interface LinearFindAttachmentsByUrlParams {
+  url: string
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearFindAttachmentsByUrlResponse extends ToolResponse {
+  output: { attachments: LinearLinkedAttachment[]; pageInfo: LinearPageInfo }
+}
+
+export interface LinearLinkUrlParams {
+  issueId: string
+  url: string
+  title?: string
+  accessToken?: string
+}
+
+export interface LinearLinkUrlResponse extends ToolResponse {
+  output: { attachment: LinearLinkedAttachment }
+}
+
+export interface LinearLinkSlackMessageParams {
+  issueId: string
+  url: string
+  title?: string
+  syncToCommentThread?: boolean
+  accessToken?: string
+}
+
+export interface LinearLinkSlackMessageResponse extends ToolResponse {
+  output: { attachment: LinearLinkedAttachment }
+}
+
+export interface LinearUpdateCycleParams {
+  cycleId: string
+  name?: string
+  description?: string
+  startsAt?: string
+  endsAt?: string
+  accessToken?: string
+}
+
+export interface LinearUpdateCycleResponse extends ToolResponse {
+  output: { cycle: (LinearCycle & { description: string | null }) | null }
+}
+
+export interface LinearSearchProjectsParams {
+  query: string
+  teamId?: string
+  includeArchived?: boolean
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearSearchProjectsResponse extends ToolResponse {
+  output: { projects: LinearProjectSummary[]; pageInfo: LinearPageInfo }
+}
+
+export interface LinearUnarchiveProjectParams {
+  projectId: string
+  accessToken?: string
+}
+
+export interface LinearUnarchiveProjectResponse extends ToolResponse {
+  output: { success: boolean; projectId: string }
+}
+
+export interface LinearUpdateProjectUpdateParams {
+  projectUpdateId: string
+  body?: string
+  health?: string
+  accessToken?: string
+}
+
+export interface LinearUpdateProjectUpdateResponse extends ToolResponse {
+  output: { update: LinearStatusUpdate }
+}
+
+export interface LinearGetUserParams {
+  userId: string
+  accessToken?: string
+}
+
+export interface LinearGetUserResponse extends ToolResponse {
+  output: { user: LinearUserDetail }
+}
+
+export interface LinearGetTeamParams {
+  teamId: string
+  accessToken?: string
+}
+
+export interface LinearGetTeamResponse extends ToolResponse {
+  output: { team: LinearTeamDetail }
+}
+
+export interface LinearListTeamMembersParams {
+  teamId: string
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearListTeamMembersResponse extends ToolResponse {
+  output: { users: LinearUserDetail[]; pageInfo: LinearPageInfo }
+}
+
+export interface LinearGetWorkspaceParams {
+  accessToken?: string
+}
+
+export interface LinearGetWorkspaceResponse extends ToolResponse {
+  output: { workspace: LinearWorkspace }
+}
+
+export interface LinearDeleteCustomerRequestParams {
+  customerNeedId: string
+  keepAttachment?: boolean
+  accessToken?: string
+}
+
+export interface LinearDeleteCustomerRequestResponse extends ToolResponse {
+  output: { success: boolean; customerNeedId: string }
+}
+
+export interface LinearUpsertCustomerParams {
+  externalId?: string
+  domains?: string[]
+  name?: string
+  logoUrl?: string
+  ownerId?: string
+  revenue?: number
+  size?: number
+  statusId?: string
+  tierId?: string
+  accessToken?: string
+}
+
+export interface LinearUpsertCustomerResponse extends ToolResponse {
+  output: { customer: LinearCustomerRecord }
+}
+
+export interface LinearDeleteFavoriteParams {
+  favoriteId: string
+  accessToken?: string
+}
+
+export interface LinearDeleteFavoriteResponse extends ToolResponse {
+  output: { success: boolean; favoriteId: string }
+}
+
+export interface LinearRestoreLabelParams {
+  labelId: string
+  accessToken?: string
+}
+
+export interface LinearRestoreLabelResponse extends ToolResponse {
+  output: { success: boolean; labelId: string }
+}
+
+export interface LinearListCustomViewsParams {
+  nameFilter?: string
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearListCustomViewsResponse extends ToolResponse {
+  output: { customViews: LinearCustomView[]; pageInfo: LinearPageInfo }
+}
+
+export interface LinearListCustomViewIssuesParams {
+  customViewId: string
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearListCustomViewIssuesResponse extends ToolResponse {
+  output: { issues: LinearIssueRecord[]; pageInfo: LinearPageInfo }
+}
+
+export interface LinearListTemplatesParams {
+  templateType?: string
+  teamId?: string
+  first?: number
+  accessToken?: string
+}
+
+export interface LinearListTemplatesResponse extends ToolResponse {
+  output: { templates: LinearTemplate[] }
+}
+
+export interface LinearListReleasesParams {
+  pipelineId?: string
+  stageType?: string
+  nameFilter?: string
+  includeArchived?: boolean
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearListReleasesResponse extends ToolResponse {
+  output: { releases: LinearRelease[]; pageInfo: LinearPageInfo }
+}
+
+export interface LinearGetReleaseParams {
+  releaseId: string
+  accessToken?: string
+}
+
+export interface LinearGetReleaseResponse extends ToolResponse {
+  output: { release: LinearReleaseDetail }
+}
+
+export interface LinearCreateReleaseParams {
+  pipelineId: string
+  name: string
+  version?: string
+  description?: string
+  commitSha?: string
+  stageId?: string
+  startDate?: string
+  targetDate?: string
+  accessToken?: string
+}
+
+export interface LinearCreateReleaseResponse extends ToolResponse {
+  output: { release: LinearRelease }
+}
+
+export interface LinearUpdateReleaseParams {
+  releaseId: string
+  name?: string
+  version?: string
+  description?: string
+  commitSha?: string
+  stageId?: string
+  startDate?: string
+  targetDate?: string
+  accessToken?: string
+}
+
+export interface LinearUpdateReleaseResponse extends ToolResponse {
+  output: { release: LinearRelease }
+}
+
+export interface LinearListReleasePipelinesParams {
+  first?: number
+  after?: string
+  accessToken?: string
+}
+
+export interface LinearListReleasePipelinesResponse extends ToolResponse {
+  output: { releasePipelines: LinearReleasePipeline[]; pageInfo: LinearPageInfo }
 }

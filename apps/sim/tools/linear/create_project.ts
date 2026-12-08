@@ -61,6 +61,30 @@ export const linearCreateProjectTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Project priority (0-4)',
     },
+    content: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Full project overview in Markdown',
+    },
+    memberIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Array of user IDs to set as project members',
+    },
+    projectLabelIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Array of project label IDs to set on the project',
+    },
+    statusId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Project status ID to start the project in',
+    },
   },
 
   request: {
@@ -83,6 +107,18 @@ export const linearCreateProjectTool: ToolConfig<
 
       if (params.description != null && params.description !== '') {
         input.description = params.description
+      }
+      if (params.statusId) {
+        input.statusId = params.statusId
+      }
+      if (params.content != null && params.content !== '') {
+        input.content = params.content
+      }
+      if (Array.isArray(params.memberIds)) {
+        input.memberIds = params.memberIds
+      }
+      if (Array.isArray(params.projectLabelIds)) {
+        input.labelIds = params.projectLabelIds
       }
       if (params.leadId != null && params.leadId !== '') {
         input.leadId = params.leadId
@@ -113,6 +149,8 @@ export const linearCreateProjectTool: ToolConfig<
                   type
                 }
                 priority
+                health
+                progress
                 startDate
                 targetDate
                 url
@@ -168,6 +206,8 @@ export const linearCreateProjectTool: ToolConfig<
           state: project.state,
           status: project.status,
           priority: project.priority,
+          health: project.health,
+          progress: project.progress,
           startDate: project.startDate,
           targetDate: project.targetDate,
           url: project.url,

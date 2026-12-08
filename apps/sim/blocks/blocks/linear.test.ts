@@ -135,4 +135,14 @@ describe('Linear canvas requests', () => {
     }
     expect(sent(inputs).statusId).toBeUndefined()
   })
+
+  it('does not narrow Read Issues or relabel an issue with values left over from other operations', () => {
+    const leftovers = { cycleId: 'cycle-old', parentId: 'parent-old', labelIds: 'lbl-old' }
+    expect(sent({ operation: 'linear_read_issues', ...leftovers })).toMatchObject({
+      cycleId: undefined,
+      parentId: undefined,
+    })
+    const update = sent({ operation: 'linear_update_issue', issueId: 'ENG-1', ...leftovers })
+    expect(Array.isArray(update.labelIds)).toBe(false)
+  })
 })

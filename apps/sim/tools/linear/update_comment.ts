@@ -58,6 +58,9 @@ export const linearUpdateCommentTool: ToolConfig<
             comment {
               id
               body
+              url
+              parentId
+              resolvedAt
               createdAt
               updatedAt
               user {

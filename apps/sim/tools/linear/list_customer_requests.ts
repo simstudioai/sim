@@ -2,7 +2,7 @@ import type {
   LinearListCustomerRequestsParams,
   LinearListCustomerRequestsResponse,
 } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, linearFilter, matchesId } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListCustomerRequestsTool: ToolConfig<
@@ -39,6 +39,24 @@ export const linearListCustomerRequestsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Include archived customer requests (default: false)',
     },
+    customerId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only requests from this customer ID',
+    },
+    issueId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only requests linked to this issue ID (UUID)',
+    },
+    projectId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only requests linked to this project ID',
+    },
   },
 
   request: {
@@ -55,8 +73,8 @@ export const linearListCustomerRequestsTool: ToolConfig<
     },
     body: (params) => ({
       query: `
-        query ListCustomerNeeds($first: Int, $after: String, $includeArchived: Boolean) {
-          customerNeeds(first: $first, after: $after, includeArchived: $includeArchived) {
+        query ListCustomerNeeds($filter: CustomerNeedFilter, $first: Int, $after: String, $includeArchived: Boolean) {
+          customerNeeds(filter: $filter, first: $first, after: $after, includeArchived: $includeArchived) {
             nodes {
               id
               body
@@ -90,6 +108,11 @@ export const linearListCustomerRequestsTool: ToolConfig<
         }
       `,
       variables: {
+        filter: linearFilter({
+          customer: matchesId(params.customerId),
+          issue: matchesId(params.issueId),
+          project: matchesId(params.projectId),
+        }),
         first: params.first ? Number(params.first) : 50,
         after: params.after?.trim() || undefined,
         includeArchived: params.includeArchived || false,
