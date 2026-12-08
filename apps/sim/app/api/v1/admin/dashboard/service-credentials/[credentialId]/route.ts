@@ -1,8 +1,7 @@
 import { revokeAdminCredential } from '@/lib/admin/credentials/application'
 import { adminCredentialOperations } from '@/lib/admin/credentials/operations'
 import { revokeAdminCredentialContract } from '@/lib/api/contracts/admin-credentials'
-import { adminDashboardAuth } from '@/lib/api/server/admin/dashboard-auth'
-import { adminApiRateLimit } from '@/lib/api/server/admin/rate-limit'
+import { adminApiRateLimit, adminDashboardAuth } from '@/lib/api/server/admin'
 import { defineInternalJsonRoute, internalOrchestrationErrorPolicy } from '@/lib/api/server/routes'
 
 export const DELETE = defineInternalJsonRoute({

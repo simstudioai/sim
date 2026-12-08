@@ -1,6 +1,6 @@
 import type { AdminPrincipal } from '@sim/auth/principal'
 import type { NextRequest } from 'next/server'
-import { adminApiAuth } from '@/lib/api/server/admin/auth'
+import { adminApiAuth } from '@/lib/api/server/admin'
 import { InternalUnauthenticatedError } from '@/lib/api/server/routes/internal-json-route'
 import { env } from '@/lib/core/config/env'
 
