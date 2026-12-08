@@ -276,6 +276,7 @@ const BYOK_ONLY_PROVIDERS = {
   alibaba: 'Alibaba Cloud',
   'ollama-cloud': 'Ollama Cloud',
   kie: 'Kie',
+  'vercel-ai-gateway': 'Vercel AI Gateway',
 } as const satisfies Partial<Record<BYOKProviderId, string>>
 
 function isBYOKOnlyProvider(provider: string): provider is keyof typeof BYOK_ONLY_PROVIDERS {

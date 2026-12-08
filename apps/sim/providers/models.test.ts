@@ -29,6 +29,7 @@ describe('custom cloud model routing', () => {
     'fireworks',
     'together',
     'baseten',
+    'vercel-ai-gateway',
   ] as const)(
     'accepts new model IDs in the %s namespace without accepting an empty ID',
     (provider) => {
@@ -144,6 +145,7 @@ const DYNAMIC_PROVIDERS = new Set([
   'fireworks',
   'together',
   'baseten',
+  'vercel-ai-gateway',
 ])
 
 function firstDeprecatedModelId(): string | undefined {

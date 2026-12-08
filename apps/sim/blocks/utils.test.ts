@@ -29,6 +29,7 @@ const { mockProviders } = vi.hoisted(() => ({
       'ollama-cloud': { models: [] as string[], isLoading: false },
       together: { models: [] as string[], isLoading: false },
       baseten: { models: [] as string[], isLoading: false },
+      'vercel-ai-gateway': { models: [] as string[], isLoading: false },
     },
   },
 }))
@@ -224,6 +225,7 @@ describe('getApiKeyCondition / shouldRequireApiKeyForModel', () => {
       'ollama-cloud': { models: [], isLoading: false },
       together: { models: [], isLoading: false },
       baseten: { models: [], isLoading: false },
+      'vercel-ai-gateway': { models: [], isLoading: false },
     }
     mockGetHostedModels.mockReturnValue([])
     mockGetProviderModels.mockReturnValue([])
@@ -351,6 +353,7 @@ describe('model options', () => {
       fireworks: empty,
       together: empty,
       baseten: empty,
+      'vercel-ai-gateway': empty,
     }
   })
 

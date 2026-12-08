@@ -120,6 +120,7 @@ export const providerHistoryProtocols: Record<
   thinkingmachines: 'chat-completions',
   minimax: 'chat-completions',
   alibaba: 'chat-completions',
+  'vercel-ai-gateway': 'chat-completions',
   vllm: 'chat-completions',
   litellm: 'chat-completions',
 }
