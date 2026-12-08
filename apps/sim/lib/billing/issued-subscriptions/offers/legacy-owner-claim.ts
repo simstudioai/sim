@@ -29,13 +29,13 @@ import {
   sendSubscriptionOfferEmail,
   toSubscriptionOfferView,
 } from '@/lib/billing/issued-subscriptions/offers/issue'
+import { ensureLegacyOwnerClaimOffer } from '@/lib/billing/issued-subscriptions/offers/legacy-claim-state'
 import {
   type OutboxHandler,
   type OutboxHandlerRegistry,
   patchOutboxEventPayload,
   processOutboxEventById,
 } from '@/lib/core/outbox/service'
-import type { DbTransaction } from '@/lib/db/types'
 
 /**
  * Compatibility for the Enterprise owner claim, which offers replaced: the outbox handlers for
@@ -96,6 +96,7 @@ const sendLegacyOwnerClaimEmail: OutboxHandler<unknown> = async (rawPayload, con
   if (!parsed.success) throw new Error('Invalid Enterprise owner-claim payload')
   const payload = parsed.data
   if (payload.delivery || payload.acceptance || payload.revokedAt) return
+  await ensureLegacyOwnerClaimOffer(context.eventId)
   const [offer] = await db
     .select({
       status: issuedSubscriptionOffer.status,
@@ -205,31 +206,6 @@ async function resetDeadActivation(eventId: string): Promise<boolean> {
     )
     .returning({ id: outboxEvent.id })
   return reset.length > 0
-}
-
-/**
- * The owner claim an offer was copied from, as the previous release last left it, locked so that
- * release cannot revoke or accept it while the offer is being claimed. Null when the offer was
- * not copied from a claim, or the claim is still open.
- */
-export async function lockLegacyOwnerClaimState(
-  tx: DbTransaction,
-  offerId: string
-): Promise<'revoked' | 'accepted' | null> {
-  const [row] = await tx
-    .select({ payload: outboxEvent.payload })
-    .from(outboxEvent)
-    .where(
-      and(eq(outboxEvent.id, offerId), eq(outboxEvent.eventType, ENTERPRISE_OWNER_CLAIM_EVENT_TYPE))
-    )
-    .for('update')
-    .limit(1)
-  if (!row) return null
-  const parsed = legacyClaimPayloadSchema.safeParse(row.payload)
-  if (!parsed.success) throw new Error(`Enterprise owner claim ${offerId} has an invalid payload`)
-  if (parsed.data.revokedAt) return 'revoked'
-  if (parsed.data.acceptance) return 'accepted'
-  return null
 }
 
 /** The owner-claim body the `enterprise-owner-claims` admin routes still accept. */

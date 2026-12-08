@@ -7,7 +7,7 @@ import {
 
 const SUBSCRIPTION_OFFER_STALE_TIME = 30 * 1000
 
-export const subscriptionOfferKeys = {
+const subscriptionOfferKeys = {
   all: ['subscription-offers'] as const,
   pending: (viewerId: string) => [...subscriptionOfferKeys.all, 'pending', viewerId] as const,
   details: () => [...subscriptionOfferKeys.all, 'detail'] as const,

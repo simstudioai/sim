@@ -11,7 +11,7 @@ import { MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS } from '@/lib/billing/execution-
 import { MAX_INVITE_EMAILS } from '@/lib/invitations/limits'
 
 /** Most offers one issue call may carry. */
-export const MAX_SUBSCRIPTION_OFFERS_PER_ISSUE = 500
+const MAX_SUBSCRIPTION_OFFERS_PER_ISSUE = 500
 
 const offerInvitationSchema = z.object({
   email: z.string().trim().email(),
@@ -45,7 +45,7 @@ const sponsoredEndsAtSchema = z.string().datetime({ offset: true })
  * offer is free until `endsAt` (Pro for Teams or Max for Teams for hackathons, Enterprise for
  * pilots); a paid offer is an Enterprise contract, which is what the Enterprise owner claim was.
  */
-export const adminSubscriptionOfferTermsSchema = z.discriminatedUnion('kind', [
+const adminSubscriptionOfferTermsSchema = z.discriminatedUnion('kind', [
   z.discriminatedUnion('plan', [
     z
       .object({
@@ -84,7 +84,7 @@ export const adminSubscriptionOfferTermsSchema = z.discriminatedUnion('kind', [
     .strict(),
 ])
 
-export const adminIssueSubscriptionOffersBodySchema = z
+const adminIssueSubscriptionOffersBodySchema = z
   .object({
     offers: z
       .array(adminSubscriptionOfferTermsSchema)
@@ -95,7 +95,7 @@ export const adminIssueSubscriptionOffersBodySchema = z
 
 export const subscriptionOfferStatusSchema = z.enum(['open', 'claimed', 'revoked', 'expired'])
 
-export const adminSubscriptionOfferSchema = z.object({
+const adminSubscriptionOfferSchema = z.object({
   id: z.string(),
   kind: z.enum(['sponsored', 'paid']),
   plan: z.enum(['pro_for_teams', 'max_for_teams', 'enterprise']),
@@ -147,7 +147,7 @@ const adminSubscriptionOfferReviewSchema = z.object({
   workspaces: z.object({ chosenAtClaim: z.literal(true) }),
 })
 
-export const adminListSubscriptionOffersQuerySchema = z.object({
+const adminListSubscriptionOffersQuerySchema = z.object({
   kind: z.preprocess(lastQueryValue, z.enum(['sponsored', 'paid']).optional()),
   status: z.preprocess(lastQueryValue, subscriptionOfferStatusSchema.optional()),
   limit: z.preprocess((value) => {

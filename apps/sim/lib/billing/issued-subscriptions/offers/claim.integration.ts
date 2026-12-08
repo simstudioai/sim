@@ -34,6 +34,7 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
+import { createRouteContext } from '@sim/testing/helpers/http'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { generateId } from '@sim/utils/id'
 import { and, eq, gte, inArray, sql } from 'drizzle-orm'
@@ -937,20 +938,24 @@ describe('the offer table', () => {
   })
 })
 
+const noParams = createRouteContext({})
+
 describe('the admin routes', () => {
   it('refuses a request without the admin key', async () => {
     const response = await issueOffersRoute(
-      adminRequest('', 'POST', { offers: [teamTerms('nobody@offers.test')] }, null)
+      adminRequest('', 'POST', { offers: [teamTerms('nobody@offers.test')] }, null),
+      noParams
     )
     expect(response.status).toBe(401)
-    const listed = await listOffersRoute(adminRequest('', 'GET', undefined, 'wrong-key'))
+    const listed = await listOffersRoute(adminRequest('', 'GET', undefined, 'wrong-key'), noParams)
     expect(listed.status).toBe(401)
   })
 
   it('refuses terms the contract does not allow', async () => {
     const recipient = await createUser()
     const tooManySeats = await issueOffersRoute(
-      adminRequest('', 'POST', { offers: [teamTerms(recipient.email, { seats: 501 })] })
+      adminRequest('', 'POST', { offers: [teamTerms(recipient.email, { seats: 501 })] }),
+      noParams
     )
     expect(tooManySeats.status).toBe(400)
     const noAllowance = await issueOffersRoute(
@@ -964,7 +969,8 @@ describe('the admin routes', () => {
             endsAt: inDays(30),
           },
         ],
-      })
+      }),
+      noParams
     )
     expect(noAllowance.status).toBe(400)
     const paidTeam = await reviewOfferRoute(
@@ -974,7 +980,8 @@ describe('the admin routes', () => {
         email: recipient.email,
         seats: 2,
         invoiceAmountUsd: 10,
-      })
+      }),
+      noParams
     )
     expect(paidTeam.status).toBe(400)
     const rows = await db
@@ -987,14 +994,15 @@ describe('the admin routes', () => {
   it('issues, lists, resends and revokes through the admin key', async () => {
     const recipient = await createUser()
     const issued = await issueOffersRoute(
-      adminRequest('', 'POST', { offers: [teamTerms(recipient.email)] })
+      adminRequest('', 'POST', { offers: [teamTerms(recipient.email)] }),
+      noParams
     )
     expect(issued.status).toBe(200)
     const body = (await issued.json()) as { data: { offers: Array<{ id: string }> } }
     const offerId = body.data.offers[0]?.id ?? ''
     offerIds.push(offerId)
 
-    const listed = await listOffersRoute(adminRequest('?status=open&limit=250', 'GET'))
+    const listed = await listOffersRoute(adminRequest('?status=open&limit=250', 'GET'), noParams)
     expect(listed.status).toBe(200)
 
     const params = { params: Promise.resolve({ id: offerId }) }

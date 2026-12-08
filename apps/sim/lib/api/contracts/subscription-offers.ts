@@ -6,7 +6,7 @@ const subscriptionOfferParamsSchema = z.object({ id: z.string().min(1) })
 
 const subscriptionOfferPlanSchema = z.enum(['pro_for_teams', 'max_for_teams', 'enterprise'])
 
-export const subscriptionOfferDetailsSchema = z.object({
+const subscriptionOfferDetailsSchema = z.object({
   id: z.string(),
   kind: z.enum(['sponsored', 'paid']),
   plan: subscriptionOfferPlanSchema,

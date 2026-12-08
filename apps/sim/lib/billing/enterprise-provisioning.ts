@@ -304,7 +304,7 @@ export interface EnterpriseFollowUpProgress {
 }
 
 /** An Enterprise-specific correction; callers catch {@link IssuedSubscriptionError}, its base. */
-export class EnterpriseProvisioningError extends IssuedSubscriptionError {
+class EnterpriseProvisioningError extends IssuedSubscriptionError {
   constructor(message: string) {
     super(message)
     this.name = 'EnterpriseProvisioningError'

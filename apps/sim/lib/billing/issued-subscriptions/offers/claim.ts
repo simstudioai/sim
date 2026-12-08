@@ -26,7 +26,10 @@ import {
   type SubscriptionOfferStatus,
   toSubscriptionOfferView,
 } from '@/lib/billing/issued-subscriptions/offers/issue'
-import { lockLegacyOwnerClaimState } from '@/lib/billing/issued-subscriptions/offers/legacy-owner-claim'
+import {
+  ensureLegacyOwnerClaimOffer,
+  lockLegacyOwnerClaimState,
+} from '@/lib/billing/issued-subscriptions/offers/legacy-claim-state'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import {
   recordSponsoredTeamIssued,
@@ -217,6 +220,7 @@ async function reviewAcceptance(
 export async function getSubscriptionOfferDetails(
   claimant: Omit<SubscriptionOfferClaimant, 'userName'>
 ): Promise<SubscriptionOfferDetails | null> {
+  await ensureLegacyOwnerClaimOffer(claimant.offerId)
   const [row] = await db
     .select()
     .from(issuedSubscriptionOffer)
@@ -362,6 +366,7 @@ export async function acceptSubscriptionOffer(
 ): Promise<AcceptSubscriptionOfferResult> {
   const workspaceIds = [...new Set(claimant.workspaceIds)].sort()
   try {
+    await ensureLegacyOwnerClaimOffer(claimant.offerId)
     const outcome = await db.transaction(async (tx) => {
       const [row] = await tx
         .select()

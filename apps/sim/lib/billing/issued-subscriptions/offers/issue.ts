@@ -23,6 +23,7 @@ import {
   parseSponsorshipEnd,
 } from '@/lib/billing/issued-subscriptions'
 import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscriptions/offers/events'
+import { lockLegacyOwnerClaimState } from '@/lib/billing/issued-subscriptions/offers/legacy-claim-state'
 import {
   enqueueOutboxEvent,
   enqueueOutboxEvents,
@@ -97,7 +98,7 @@ export function effectiveOfferStatus(
   return row.status as SubscriptionOfferStatus
 }
 
-export function offerPlanName(plan: string): string {
+function offerPlanName(plan: string): string {
   if (plan === 'pro_for_teams') return 'Pro for Teams'
   if (plan === 'max_for_teams') return 'Max for Teams'
   return 'Enterprise'
@@ -140,7 +141,7 @@ export function toSubscriptionOfferView(
  * invitation, but for a sponsorship no later than a day before it ends, so a late claim still
  * issues a sponsorship of at least a day.
  */
-export function computeClaimExpiry(endsAt: Date | null, now: Date = new Date()): Date {
+function computeClaimExpiry(endsAt: Date | null, now: Date = new Date()): Date {
   const standard = new Date(now.getTime() + INVITATION_EXPIRY_DAYS * DAY_MS)
   if (!endsAt) return standard
   const latest = new Date(endsAt.getTime() - DAY_MS)
@@ -628,6 +629,11 @@ export async function resendSubscriptionOffer(
     if (current.status === 'claimed' || current.status === 'revoked') {
       throw new IssuedSubscriptionError(`A ${current.status} offer cannot be resent`)
     }
+    if (current.kind === 'paid' && (await lockLegacyOwnerClaimState(tx, offerId)) !== null) {
+      throw new IssuedSubscriptionError(
+        'The previous release already accepted or revoked this claim; the owner-claim catch-up backfill records it'
+      )
+    }
     const now = new Date()
     const [updated] = await tx
       .update(issuedSubscriptionOffer)
@@ -657,7 +663,7 @@ export async function resendSubscriptionOffer(
 }
 
 /** The claim page link for an offer and its plaintext token. */
-export function subscriptionOfferClaimLink(offerId: string, token: string): string {
+function subscriptionOfferClaimLink(offerId: string, token: string): string {
   return `${getBaseUrl()}/offers/claim/${offerId}?token=${encodeURIComponent(token)}`
 }
 

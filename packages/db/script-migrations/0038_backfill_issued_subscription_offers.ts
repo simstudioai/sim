@@ -1,193 +1,57 @@
+import {
+  ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
+  mapOwnerClaim,
+  type OfferStatus,
+  type OwnerClaimEvent,
+  readOwnerClaims,
+  withBudget,
+  writeOwnerClaimOffers,
+} from '@sim/db/legacy-owner-claim-offers'
 import type { ScriptMigration } from '@sim/db/script-migrations/types'
 import { createLogger } from '@sim/logger'
-import { sha256Hex } from '@sim/security/hash'
-import type { Sql } from 'postgres'
+import type { Sql, TransactionSql } from 'postgres'
 
 const logger = createLogger('IssuedSubscriptionOfferBackfill', { enabled: true, logLevel: 'INFO' })
 
-/** The Enterprise owner claim's outbox event type, as the app registers it. Never changes. */
-export const ENTERPRISE_OWNER_CLAIM_EVENT_TYPE = 'enterprise.invite-owner'
-
 export const OWNER_CLAIM_BACKFILL_BATCH_SIZE = 100
+const VERIFY_BATCH_SIZE = 1_000
 const HEARTBEAT_MS = 10_000
-
-type OfferStatus = 'open' | 'claimed' | 'revoked' | 'expired'
-
-interface OwnerClaimEvent {
-  id: string
-  payload: unknown
-  /**
-   * The stored `timestamp` as text, bound back as text: postgres.js would serialize a `timestamp`
-   * parameter through `Date`, shifting it by the process time zone and dropping microseconds.
-   */
-  created_at: string
-}
-
-interface OfferRow {
-  id: string
-  recipientEmail: string
-  seats: number
-  organizationName: string
-  usageLimitCredits: number
-  concurrencyLimit: number | null
-  workflowExecutionTimeoutSeconds: number | null
-  invoiceAmountCents: number
-  billingInterval: 'month' | 'year'
-  pausePaymentCollection: boolean
-  invitations: string
-  tokenHash: string
-  claimExpiresAt: string
-  status: OfferStatus
-  organizationId: string | null
-  claimantUserId: string | null
-  issueOperationId: string | null
-  /** The activation the claim queued at accept, which the offer points at until provisioning starts. */
-  activationEventId: string | null
-  claimedAt: string | null
-  createdByActor: string
-  createdAt: string
-  revokedAt: string | null
-}
 
 export interface OwnerClaimBackfillResult {
   scanned: number
   inserted: number
   updated: number
-  byStatus: Record<OfferStatus, number>
+  /** Each claim's state in the previous release's payload, not what its offer row now holds. */
+  bySourceStatus: Record<OfferStatus, number>
 }
 
-/** A legacy claim this pass cannot read; names the claim so an operator can repair it. */
-export class OwnerClaimPayloadError extends Error {
-  constructor(claimId: string, reason: string) {
-    super(`Enterprise owner claim ${claimId} has an unreadable payload: ${reason}`)
-    this.name = 'OwnerClaimPayloadError'
-  }
+export interface OwnerClaimBackfillOptions {
+  batchSize?: number
+  now?: Date
+  /** Budget for each read, write and verification statement. */
+  statementTimeoutMs?: number
+  lockTimeoutMs?: number
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function isoDate(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const time = Date.parse(value)
-  return Number.isFinite(time) ? new Date(time).toISOString() : null
-}
-
-function positiveInteger(value: unknown): number | null {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null
-}
-
-/**
- * Maps one owner claim onto its offer row: a revoked claim is `revoked`, an accepted one `claimed`
- * with the organization, owner and issue operation it recorded, an unaccepted one past its expiry
- * `expired`, and anything else `open`. The plaintext token is stored only as its hash, so the link
- * already emailed verifies against the new row.
- */
-export function mapOwnerClaim(event: OwnerClaimEvent, now: Date): OfferRow {
-  const fail = (reason: string): never => {
-    throw new OwnerClaimPayloadError(event.id, reason)
-  }
-  const payload = record(event.payload) ?? fail('not an object')
-  if (payload.version !== 1) fail('unknown version')
-  const request = record(payload.request) ?? fail('missing request')
-  const token = typeof payload.token === 'string' && payload.token ? payload.token : fail('token')
-  const expiresAt = isoDate(payload.expiresAt) ?? fail('expiresAt')
-  const ownerEmail =
-    typeof request.ownerEmail === 'string' && request.ownerEmail.includes('@')
-      ? request.ownerEmail.trim().toLowerCase()
-      : fail('ownerEmail')
-  const organizationName =
-    typeof request.organizationName === 'string' && request.organizationName.trim()
-      ? request.organizationName.trim()
-      : fail('organizationName')
-  const invoiceAmountCents =
-    positiveInteger(request.invoiceAmountCents) ?? fail('invoiceAmountCents')
-  const billingInterval =
-    request.billingInterval === 'month' || request.billingInterval === 'year'
-      ? request.billingInterval
-      : fail('billingInterval')
-  const seats = positiveInteger(request.seats) ?? fail('seats')
-  const usageLimitCredits =
-    typeof request.usageLimitCredits === 'number' &&
-    Number.isSafeInteger(request.usageLimitCredits) &&
-    request.usageLimitCredits >= 0
-      ? request.usageLimitCredits
-      : fail('usageLimitCredits')
-  const optionalPositive = (key: string) =>
-    request[key] === undefined ? null : (positiveInteger(request[key]) ?? fail(key))
-  const invitations = Array.isArray(request.invitations) ? request.invitations : fail('invitations')
-  const pausePaymentCollection =
-    typeof request.pausePaymentCollection === 'boolean'
-      ? request.pausePaymentCollection
-      : fail('pausePaymentCollection')
-
-  const revokedAt =
-    payload.revokedAt === undefined ? null : (isoDate(payload.revokedAt) ?? fail('revokedAt'))
-  const acceptance =
-    payload.acceptance === undefined ? null : (record(payload.acceptance) ?? fail('acceptance'))
-  let status: OfferStatus = 'open'
-  let claim: Pick<
-    OfferRow,
-    'organizationId' | 'claimantUserId' | 'issueOperationId' | 'activationEventId' | 'claimedAt'
-  > = {
-    organizationId: null,
-    claimantUserId: null,
-    issueOperationId: null,
-    activationEventId: null,
-    claimedAt: null,
-  }
-  if (revokedAt) {
-    status = 'revoked'
-  } else if (acceptance) {
-    status = 'claimed'
-    const text = (value: unknown, key: string) =>
-      typeof value === 'string' && value ? value : fail(`acceptance.${key}`)
-    const activationEventId = text(acceptance.activationEventId, 'activationEventId')
-    claim = {
-      organizationId: text(acceptance.organizationId, 'organizationId'),
-      claimantUserId: text(acceptance.ownerUserId, 'ownerUserId'),
-      // Before activation records the Enterprise operation, the activation event is the one in
-      // flight; its handler replaces it with the operation once it runs.
-      issueOperationId:
-        typeof payload.provisioningOperationId === 'string' && payload.provisioningOperationId
-          ? payload.provisioningOperationId
-          : activationEventId,
-      activationEventId,
-      claimedAt: isoDate(acceptance.acceptedAt) ?? fail('acceptance.acceptedAt'),
-    }
-  } else if (Date.parse(expiresAt) <= now.getTime()) {
-    status = 'expired'
-  }
-
-  return {
-    id: event.id,
-    recipientEmail: ownerEmail,
-    seats,
-    organizationName,
-    usageLimitCredits,
-    concurrencyLimit: optionalPositive('concurrencyLimit'),
-    workflowExecutionTimeoutSeconds: optionalPositive('workflowExecutionTimeoutSeconds'),
-    invoiceAmountCents,
-    billingInterval,
-    pausePaymentCollection,
-    invitations: JSON.stringify(invitations),
-    tokenHash: sha256Hex(token),
-    claimExpiresAt: expiresAt,
-    status,
-    ...claim,
-    createdByActor: JSON.stringify({
-      id: typeof request.requestedByUserId === 'string' ? request.requestedByUserId : null,
-      name: typeof request.requestedByName === 'string' ? request.requestedByName : 'Admin Panel',
-      email:
-        typeof request.requestedByEmail === 'string' && request.requestedByEmail !== 'admin-api'
-          ? request.requestedByEmail
-          : null,
-    }),
-    createdAt: event.created_at,
-    revokedAt,
+/** A batch the database refused, with what an operator needs to find the claim and rerun. */
+export class OwnerClaimBackfillBatchError extends Error {
+  constructor(
+    batch: { firstId: string; lastId: string; rows: number },
+    committedCursor: { createdAt: string; id: string } | null,
+    cause: unknown
+  ) {
+    const database = cause as { code?: string; constraint_name?: string; message?: string }
+    const detail = [
+      database.code && `SQLSTATE ${database.code}`,
+      database.constraint_name && `constraint ${database.constraint_name}`,
+    ].filter(Boolean)
+    super(
+      `Owner claim backfill batch of ${batch.rows} (claims ${batch.firstId} to ${batch.lastId}) failed after cursor ${
+        committedCursor ? `${committedCursor.createdAt}/${committedCursor.id}` : 'start'
+      }: ${database.message ?? String(cause)}${detail.length > 0 ? ` (${detail.join(', ')})` : ''}`,
+      { cause }
+    )
+    this.name = 'OwnerClaimBackfillBatchError'
   }
 }
 
@@ -195,133 +59,60 @@ export function mapOwnerClaim(event: OwnerClaimEvent, now: Date): OfferRow {
  * Copies every Enterprise owner claim from its outbox event into `issued_subscription_offer` as a
  * paid Enterprise offer with the claim id as its id. Reads through the (event type, created) index
  * in bounded batches, each committed on its own with the keyset cursor logged, so a rerun or a
- * resumed run only repeats cheap no-op inserts. A row the table still holds `open` is updated from
- * its source, so a rerun picks up a revoke, accept or expiry that landed after the first pass; a row
- * already claimed, revoked or resent through the offer path is never touched. An organization or
- * owner deleted since the claim was accepted is stored as null, as its foreign key would leave it.
+ * resumed run only repeats cheap no-op writes; every statement runs under a statement and lock
+ * budget. A copied row is brought up to date with a revoke, accept or expiry the previous release
+ * recorded since (see `writeOwnerClaimOffers`). An organization or owner deleted since the claim
+ * was accepted is stored as null, as its foreign key would leave it.
  */
 export async function backfillIssuedSubscriptionOffers(
   sql: Sql,
-  { batchSize = OWNER_CLAIM_BACKFILL_BATCH_SIZE, now = new Date() } = {}
+  {
+    batchSize = OWNER_CLAIM_BACKFILL_BATCH_SIZE,
+    now = new Date(),
+    statementTimeoutMs = 30_000,
+    lockTimeoutMs = 5_000,
+  }: OwnerClaimBackfillOptions = {}
 ): Promise<OwnerClaimBackfillResult> {
+  const budget = { statementTimeoutMs, lockTimeoutMs }
   const result: OwnerClaimBackfillResult = {
     scanned: 0,
     inserted: 0,
     updated: 0,
-    byStatus: { open: 0, claimed: 0, revoked: 0, expired: 0 },
+    bySourceStatus: { open: 0, claimed: 0, revoked: 0, expired: 0 },
   }
   const startedAt = Date.now()
-  logger.info('Owner claim backfill phase started', { phase: 'backfill', batchSize })
+  let cursor: { createdAt: string; id: string } | null = null
+  logger.info('Owner claim backfill phase started', { phase: 'backfill', batchSize, ...budget })
   const heartbeat = setInterval(() => {
     logger.info('Owner claim backfill still running', {
       phase: 'backfill',
       elapsedMs: Date.now() - startedAt,
+      cursor,
       ...result,
     })
   }, HEARTBEAT_MS)
   try {
-    let cursor: { createdAt: string; id: string } | null = null
     for (;;) {
       const batchStartedAt = Date.now()
-      const events: OwnerClaimEvent[] = cursor
-        ? await sql<OwnerClaimEvent[]>`
-            SELECT id, payload, created_at::text AS created_at FROM outbox_event
-            WHERE event_type = ${ENTERPRISE_OWNER_CLAIM_EVENT_TYPE}
-              AND (created_at, id) > (${cursor.createdAt}::text::timestamp, ${cursor.id})
-            ORDER BY created_at, id LIMIT ${batchSize}
-          `
-        : await sql<OwnerClaimEvent[]>`
-            SELECT id, payload, created_at::text AS created_at FROM outbox_event
-            WHERE event_type = ${ENTERPRISE_OWNER_CLAIM_EVENT_TYPE}
-            ORDER BY created_at, id LIMIT ${batchSize}
-          `
+      const after: { createdAt: string; id: string } | null = cursor
+      const events: OwnerClaimEvent[] = await withBudget(sql, budget, (tx) =>
+        readOwnerClaims(tx, after, batchSize)
+      )
       if (events.length === 0) break
       const rows = events.map((event) => mapOwnerClaim(event, now))
-      const written = await sql.begin(async (tx) => {
-        await tx`SELECT set_config('lock_timeout', '5s', true),
-          set_config('statement_timeout', '30s', true)`
-        const inserted = await tx<{ id: string; inserted: boolean }[]>`
-          INSERT INTO issued_subscription_offer (
-            id, recipient_email, kind, plan, seats, organization_name, usage_limit_credits,
-            concurrency_limit, workflow_execution_timeout_seconds, invoice_amount_cents,
-            billing_interval, pause_payment_collection, invitations, token_hash, claim_expires_at,
-            status, organization_id, claimant_user_id, issue_operation_id, claimed_at,
-            created_by_actor, created_at, updated_at, revoked_at
+      const written = await withBudget(sql, budget, (tx) => writeOwnerClaimOffers(tx, rows)).catch(
+        (error: unknown) => {
+          throw new OwnerClaimBackfillBatchError(
+            { firstId: events[0].id, lastId: events[events.length - 1].id, rows: events.length },
+            after,
+            error
           )
-          SELECT
-            r.id, r.recipient_email, 'paid', 'enterprise', r.seats, r.organization_name,
-            r.usage_limit_credits, r.concurrency_limit, r.workflow_execution_timeout_seconds,
-            r.invoice_amount_cents, r.billing_interval, r.pause_payment_collection,
-            r.invitations::jsonb, r.token_hash, r.claim_expires_at, r.status,
-            (SELECT o.id FROM organization o WHERE o.id = r.organization_id),
-            (SELECT u.id FROM "user" u WHERE u.id = r.claimant_user_id),
-            r.issue_operation_id, r.claimed_at, r.created_by_actor::jsonb, r.created_at, now(),
-            r.revoked_at
-          FROM unnest(
-            ${rows.map((row) => row.id)}::text[],
-            ${rows.map((row) => row.recipientEmail)}::text[],
-            ${rows.map((row) => row.seats)}::integer[],
-            ${rows.map((row) => row.organizationName)}::text[],
-            ${rows.map((row) => row.usageLimitCredits)}::bigint[],
-            ${rows.map((row) => row.concurrencyLimit)}::integer[],
-            ${rows.map((row) => row.workflowExecutionTimeoutSeconds)}::integer[],
-            ${rows.map((row) => row.invoiceAmountCents)}::bigint[],
-            ${rows.map((row) => row.billingInterval)}::text[],
-            ${rows.map((row) => String(row.pausePaymentCollection))}::text[]::boolean[],
-            ${rows.map((row) => row.invitations)}::text[],
-            ${rows.map((row) => row.tokenHash)}::text[],
-            ${rows.map((row) => row.claimExpiresAt)}::text[]::timestamp[],
-            ${rows.map((row) => row.status)}::text[],
-            ${rows.map((row) => row.organizationId)}::text[],
-            ${rows.map((row) => row.claimantUserId)}::text[],
-            ${rows.map((row) => row.issueOperationId)}::text[],
-            ${rows.map((row) => row.claimedAt)}::text[]::timestamp[],
-            ${rows.map((row) => row.createdByActor)}::text[],
-            ${rows.map((row) => row.createdAt)}::text[]::timestamp[],
-            ${rows.map((row) => row.revokedAt)}::text[]::timestamp[]
-          ) AS r(
-            id, recipient_email, seats, organization_name, usage_limit_credits, concurrency_limit,
-            workflow_execution_timeout_seconds, invoice_amount_cents, billing_interval,
-            pause_payment_collection, invitations, token_hash, claim_expires_at, status,
-            organization_id, claimant_user_id, issue_operation_id, claimed_at, created_by_actor,
-            created_at, revoked_at
-          )
-          ON CONFLICT (id) DO UPDATE SET
-            status = excluded.status,
-            organization_id = excluded.organization_id,
-            claimant_user_id = excluded.claimant_user_id,
-            issue_operation_id = excluded.issue_operation_id,
-            claimed_at = excluded.claimed_at,
-            revoked_at = excluded.revoked_at,
-            updated_at = now()
-          WHERE issued_subscription_offer.status = 'open'
-            AND excluded.status <> 'open'
-            AND issued_subscription_offer.token_hash = excluded.token_hash
-          RETURNING id, (xmax = 0) AS inserted
-        `
-        // An activation the old release ran after the first pass started provisioning, which only
-        // its own claim payload records; move the offer's pointer from the activation to it.
-        const repointed = await tx<{ id: string }[]>`
-          UPDATE issued_subscription_offer o
-          SET issue_operation_id = r.provisioning_operation_id, updated_at = now()
-          FROM unnest(
-            ${rows.map((row) => row.id)}::text[],
-            ${rows.map((row) => row.issueOperationId)}::text[],
-            ${rows.map((row) => row.activationEventId)}::text[]
-          ) AS r(id, provisioning_operation_id, activation_event_id)
-          WHERE o.id = r.id
-            AND o.status = 'claimed'
-            AND r.activation_event_id IS NOT NULL
-            AND o.issue_operation_id = r.activation_event_id
-            AND r.provisioning_operation_id <> r.activation_event_id
-          RETURNING o.id
-        `
-        return [...inserted, ...repointed.map((row) => ({ id: row.id, inserted: false }))]
-      })
+        }
+      )
       const last = events[events.length - 1]
       cursor = { createdAt: last.created_at, id: last.id }
       result.scanned += events.length
-      for (const row of rows) result.byStatus[row.status] += 1
+      for (const row of rows) result.bySourceStatus[row.status] += 1
       const inserted = written.filter((row) => row.inserted).length
       result.inserted += inserted
       result.updated += written.length - inserted
@@ -339,6 +130,7 @@ export async function backfillIssuedSubscriptionOffers(
     logger.error('Owner claim backfill phase failed', {
       phase: 'backfill',
       elapsedMs: Date.now() - startedAt,
+      committedCursor: cursor,
       ...result,
       error: error instanceof Error ? error.message : String(error),
     })
@@ -351,41 +143,65 @@ export async function backfillIssuedSubscriptionOffers(
     elapsedMs: Date.now() - startedAt,
     ...result,
   })
-  await verifyIssuedSubscriptionOffers(sql)
+  await verifyIssuedSubscriptionOffers(sql, budget)
   return result
 }
 
 /**
- * Fails when any owner claim has no offer row with its id. Reads the claims through the (event
- * type, created) index and probes the offer primary key for each, so it costs one index scan of
- * the owner claims; statuses are not compared, since an offer may have moved on through the offer
- * path since its claim was copied.
+ * Fails when any owner claim has no offer row with its id. Walks the claims in keyset batches
+ * through the (event type, created) index, probing the offer primary key for each, every batch
+ * under the budget. Statuses are not compared, since an offer may have moved on through the offer
+ * path since its claim was copied; coverage holds as of each batch, so the catch-up pass after the
+ * previous release drains is what proves it for claims that release created.
  */
-export async function verifyIssuedSubscriptionOffers(sql: Sql): Promise<void> {
+export async function verifyIssuedSubscriptionOffers(
+  sql: Sql,
+  budget: { statementTimeoutMs: number; lockTimeoutMs: number } = {
+    statementTimeoutMs: 30_000,
+    lockTimeoutMs: 5_000,
+  }
+): Promise<void> {
   const startedAt = Date.now()
+  let checked = 0
+  const missing: string[] = []
   logger.info('Owner claim backfill phase started', { phase: 'validation' })
   const heartbeat = setInterval(() => {
     logger.info('Owner claim backfill still running', {
       phase: 'validation',
       elapsedMs: Date.now() - startedAt,
+      checked,
+      missing: missing.length,
     })
   }, HEARTBEAT_MS)
   try {
-    const missing = await sql<{ id: string }[]>`
-      SELECT e.id FROM outbox_event e
-      WHERE e.event_type = ${ENTERPRISE_OWNER_CLAIM_EVENT_TYPE}
-        AND NOT EXISTS (SELECT 1 FROM issued_subscription_offer o WHERE o.id = e.id)
-      LIMIT 10
-    `
+    let cursor: { createdAt: string; id: string } | null = null
+    for (;;) {
+      const after: { createdAt: string; id: string } | null = cursor
+      const batch = await withBudget(sql, budget, async (tx) => {
+        const claims = await readOwnerClaimIds(tx, after)
+        if (claims.length === 0) return { claims, absent: [] as string[] }
+        const present = await tx<{ id: string }[]>`
+          SELECT id FROM issued_subscription_offer WHERE id = ANY(${claims.map((c) => c.id)}::text[])
+        `
+        const found = new Set(present.map((row) => row.id))
+        return { claims, absent: claims.filter((c) => !found.has(c.id)).map((c) => c.id) }
+      })
+      if (batch.claims.length === 0) break
+      checked += batch.claims.length
+      missing.push(...batch.absent)
+      const last = batch.claims[batch.claims.length - 1]
+      cursor = { createdAt: last.created_at, id: last.id }
+    }
     if (missing.length > 0) {
       throw new Error(
-        `Owner claims without an offer row after the backfill: ${missing.map((row) => row.id).join(', ')}`
+        `${missing.length} owner claims have no offer row after the backfill; rerun it. First: ${missing.slice(0, 10).join(', ')}`
       )
     }
   } catch (error) {
     logger.error('Owner claim backfill phase failed', {
       phase: 'validation',
       elapsedMs: Date.now() - startedAt,
+      checked,
       error: error instanceof Error ? error.message : String(error),
     })
     throw error
@@ -395,7 +211,24 @@ export async function verifyIssuedSubscriptionOffers(sql: Sql): Promise<void> {
   logger.info('Owner claim backfill phase completed', {
     phase: 'validation',
     elapsedMs: Date.now() - startedAt,
+    checked,
   })
+}
+
+function readOwnerClaimIds(tx: TransactionSql, cursor: { createdAt: string; id: string } | null) {
+  return cursor
+    ? tx<{ id: string; created_at: string }[]>`
+        SELECT e.id, e.created_at::text AS created_at FROM outbox_event e
+        WHERE e.event_type = ${ENTERPRISE_OWNER_CLAIM_EVENT_TYPE}
+          AND e.created_at >= ${cursor.createdAt}::text::timestamp
+          AND (e.created_at, e.id) > (${cursor.createdAt}::text::timestamp, ${cursor.id})
+        ORDER BY e.created_at, e.id LIMIT ${VERIFY_BATCH_SIZE}
+      `
+    : tx<{ id: string; created_at: string }[]>`
+        SELECT e.id, e.created_at::text AS created_at FROM outbox_event e
+        WHERE e.event_type = ${ENTERPRISE_OWNER_CLAIM_EVENT_TYPE}
+        ORDER BY e.created_at, e.id LIMIT ${VERIFY_BATCH_SIZE}
+      `
 }
 
 /**

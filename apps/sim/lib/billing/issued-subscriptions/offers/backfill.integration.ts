@@ -17,6 +17,10 @@
  */
 import { db } from '@sim/db'
 import {
+  ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
+  readOwnerClaims,
+} from '@sim/db/legacy-owner-claim-offers'
+import {
   issuedSubscriptionOffer,
   member,
   organization,
@@ -25,10 +29,7 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
-import {
-  backfillIssuedSubscriptionOffers,
-  ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
-} from '@sim/db/script-migrations/0038_backfill_issued_subscription_offers'
+import { backfillIssuedSubscriptionOffers } from '@sim/db/script-migrations/0038_backfill_issued_subscription_offers'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { generateId } from '@sim/utils/id'
@@ -46,6 +47,7 @@ import { ENTERPRISE_PROVISION_EVENT_TYPE } from '@/lib/billing/enterprise-outbox
 import { ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE } from '@/lib/billing/enterprise-owner-claim-events'
 import {
   acceptSubscriptionOffer,
+  getSubscriptionOfferDetails,
   legacyOwnerClaimOutboxHandlers,
   resendSubscriptionOffer,
   retryLegacyOwnerClaim,
@@ -470,5 +472,226 @@ describe('the old release serving after the first pass', () => {
       .from(outboxEvent)
       .where(eq(outboxEvent.id, activationEventId))
     expect(activation?.status).not.toBe('dead_letter')
+  })
+})
+
+function acceptance(owner: { id: string }, organizationId: string) {
+  const acceptedAt = new Date().toISOString()
+  return {
+    acceptedAt,
+    ownerUserId: owner.id,
+    organizationId,
+    workspaceIds: [],
+    reportingPeriodAnchorDate: acceptedAt.slice(0, 10),
+    activationEventId: `activation-${generateId()}`,
+    createdDefaultWorkspaceId: null,
+  }
+}
+
+describe('the catch-up pass after the old release drains', () => {
+  it('revokes an expired copy the old release revoked afterwards', async () => {
+    const claimId = await insertClaim(
+      claimPayload('expired-revoked@backfill.test', `expired-${generateId()}`, {
+        expiresAt: new Date(Date.now() - DAY_MS).toISOString(),
+      })
+    )
+    await backfillIssuedSubscriptionOffers(sql)
+    expect((await readOffer(claimId)).status).toBe('expired')
+
+    const revokedAt = new Date().toISOString()
+    await patchClaim(claimId, { revokedAt })
+    await backfillIssuedSubscriptionOffers(sql)
+
+    expect(await readOffer(claimId)).toMatchObject({
+      status: 'revoked',
+      revokedAt: new Date(revokedAt),
+    })
+  })
+
+  it('records an accept the old release made after the offer was resent', async () => {
+    const owner = await createUser()
+    const organizationId = await createOrganization(owner.id)
+    const claimId = await insertClaim(claimPayload(owner.email, `resent-${generateId()}`))
+    await backfillIssuedSubscriptionOffers(sql)
+    await resendSubscriptionOffer(claimId, ACTOR)
+    const accepted = acceptance(owner, organizationId)
+    await patchClaim(claimId, { acceptance: accepted })
+
+    await backfillIssuedSubscriptionOffers(sql)
+
+    expect(await readOffer(claimId)).toMatchObject({
+      status: 'claimed',
+      organizationId,
+      claimantUserId: owner.id,
+      issueOperationId: accepted.activationEventId,
+    })
+  })
+
+  it('records a revoke the old release made after the offer was resent', async () => {
+    const owner = await createUser()
+    const claimId = await insertClaim(claimPayload(owner.email, `resent-${generateId()}`))
+    await backfillIssuedSubscriptionOffers(sql)
+    await resendSubscriptionOffer(claimId, ACTOR)
+    await patchClaim(claimId, { revokedAt: new Date().toISOString() })
+
+    await backfillIssuedSubscriptionOffers(sql)
+
+    expect((await readOffer(claimId)).status).toBe('revoked')
+  })
+
+  it('refuses to resend an offer whose claim the old release accepted', async () => {
+    const owner = await createUser()
+    const organizationId = await createOrganization(owner.id)
+    const claimId = await insertClaim(claimPayload(owner.email, `accepted-${generateId()}`))
+    await backfillIssuedSubscriptionOffers(sql)
+    const before = await readOffer(claimId)
+    await patchClaim(claimId, { acceptance: acceptance(owner, organizationId) })
+
+    await expect(resendSubscriptionOffer(claimId, ACTOR)).rejects.toThrow(/previous release/)
+    expect((await readOffer(claimId)).tokenHash).toBe(before.tokenHash)
+  })
+
+  it('pages through claims that share one creation time', async () => {
+    const createdAt = new Date(Date.now() - 3 * DAY_MS)
+    const ids: string[] = []
+    for (let index = 0; index < 5; index++) {
+      const id = generateId()
+      await db.insert(outboxEvent).values({
+        id,
+        eventType: ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
+        payload: claimPayload(`tied-${index}@backfill.test`, `tied-${generateId()}`),
+        status: 'completed',
+        createdAt,
+      })
+      claimIds.push(id)
+      ids.push(id)
+    }
+
+    await backfillIssuedSubscriptionOffers(sql, { batchSize: 2 })
+
+    expect((await readOffers(ids)).size).toBe(5)
+  })
+})
+
+describe('a claim the old release created after the first pass', () => {
+  it('opens through its emailed link before the catch-up pass', async () => {
+    const owner = await createUser()
+    const token = `late-${generateId()}`
+    const claimId = await insertClaim(claimPayload(owner.email, token))
+
+    const details = await getSubscriptionOfferDetails({
+      offerId: claimId,
+      token,
+      userId: owner.id,
+      userEmail: owner.email,
+    })
+
+    expect(details).not.toBeNull()
+    expect((await readOffer(claimId)).status).toBe('open')
+  })
+
+  it('can be accepted before the catch-up pass', async () => {
+    const owner = await createUser()
+    const token = `late-accept-${generateId()}`
+    const claimId = await insertClaim(claimPayload(owner.email, token))
+
+    expect(await acceptAs(owner, claimId, token)).toMatchObject({ success: true })
+    expect((await readOffer(claimId)).status).toBe('claimed')
+  })
+
+  it('gets its offer row when its queued email is sent', async () => {
+    const owner = await createUser()
+    const payload = claimPayload(owner.email, `late-email-${generateId()}`)
+    const claimId = await insertClaim(payload)
+    emailMailerMockFns.mockSendEmail.mockReset()
+    emailMailerMockFns.mockSendEmail.mockResolvedValue({ success: true, message: 'sent' })
+
+    await legacyOwnerClaimOutboxHandlers[ENTERPRISE_OWNER_CLAIM_EVENT_TYPE](
+      payload,
+      legacyContext(claimId, ENTERPRISE_OWNER_CLAIM_EVENT_TYPE)
+    )
+
+    expect((await readOffer(claimId)).status).toBe('open')
+    expect(emailMailerMockFns.mockSendEmail).toHaveBeenCalledTimes(1)
+  })
+})
+
+interface PlanNode {
+  'Node Type': string
+  'Index Name'?: string
+  Plans?: PlanNode[]
+}
+
+function planNodes(node: PlanNode): PlanNode[] {
+  return [node, ...(node.Plans ?? []).flatMap(planNodes)]
+}
+
+describe('running the backfill in production', () => {
+  it('reads each page in index order without sorting the remaining claims', async () => {
+    const cursor = { createdAt: '2026-01-01 00:00:00', id: 'cursor' }
+    const nodes = await sql.begin(async (tx) => {
+      await tx`SELECT set_config('enable_seqscan', 'off', true)`
+      const { string } = await readOwnerClaims(tx, cursor, 100).describe()
+      const [row] = await tx.unsafe(`EXPLAIN (FORMAT JSON) ${string}`, [
+        ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
+        cursor.createdAt,
+        cursor.createdAt,
+        cursor.id,
+        100,
+      ])
+      return planNodes((row['QUERY PLAN'] as [{ Plan: PlanNode }])[0].Plan)
+    })
+
+    expect(nodes.map((node) => node['Node Type'])).not.toContain('Sort')
+    expect(nodes.some((node) => node['Index Name'] === 'outbox_event_type_created_idx')).toBe(true)
+  })
+
+  it('gives up on a locked outbox instead of waiting for it', { timeout: 15_000 }, async () => {
+    const blocker = postgres(readTestDatabaseUrl(), { max: 1, onnotice: () => undefined })
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let locked: () => void = () => undefined
+    const lockTaken = new Promise<void>((resolve) => {
+      locked = resolve
+    })
+    const holder = blocker
+      .begin(async (tx) => {
+        await tx`LOCK TABLE outbox_event IN ACCESS EXCLUSIVE MODE`
+        locked()
+        await held
+      })
+      .catch(() => undefined)
+    try {
+      await lockTaken
+      await expect(
+        backfillIssuedSubscriptionOffers(sql, { lockTimeoutMs: 200, statementTimeoutMs: 2_000 })
+      ).rejects.toThrow(/lock timeout/)
+    } finally {
+      release()
+      await holder
+      await blocker.end()
+    }
+  })
+
+  it('names the batch, constraint and claim when the table refuses a row', async () => {
+    const claimId = await insertClaim(
+      claimPayload('too-many-seats@backfill.test', `seats-${generateId()}`, {
+        request: {
+          ...claimPayload('too-many-seats@backfill.test', 'x').request,
+          seats: 200_000,
+        },
+      })
+    )
+    try {
+      const failure = await backfillIssuedSubscriptionOffers(sql, { batchSize: 1 }).catch(
+        (error: unknown) => error
+      )
+      expect(String(failure)).toContain(claimId)
+      expect(String(failure)).toContain('issued_subscription_offer_seats_check')
+    } finally {
+      await db.delete(outboxEvent).where(eq(outboxEvent.id, claimId))
+    }
   })
 })
