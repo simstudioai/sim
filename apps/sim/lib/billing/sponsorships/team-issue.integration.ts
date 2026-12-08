@@ -18,7 +18,10 @@
  *   for an Enterprise pilot, although no overage is ever billed against it;
  * - an admin add or member transfer admits someone beyond a sponsored Team's seats;
  * - a sponsored Enterprise pilot lets members outgrow its seats as self-serve Enterprise does, or
- *   admits members into seats an admin is already removing.
+ *   admits members into seats an admin is already removing;
+ * - mid-run usage checks treat a sponsorship or a hard-capped Enterprise contract as a payer
+ *   whose overage is billed, reusing cached admissions and continuing on an unreadable ledger;
+ * - an admin add lands while a sponsorship is still being issued and outgrows its seats.
  */
 import { db } from '@sim/db'
 import { member, organization, outboxEvent, subscription, usageLog, user } from '@sim/db/schema'
@@ -149,7 +152,13 @@ import {
   startAdminMemberOperation,
 } from '@/lib/admin/member-operation'
 import { authorizeSubscriptionReference } from '@/lib/billing/authorization'
+import {
+  assertBillingAttributionSnapshot,
+  resolveOrganizationBillingAttribution,
+  serializeBillingAttributionHeader,
+} from '@/lib/billing/core/attribution'
 import { calculateSubscriptionOverage } from '@/lib/billing/core/billing'
+import { isCappedRunPayer } from '@/lib/billing/core/mid-run-usage'
 import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import { ENTERPRISE_METADATA_SYNC_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
@@ -272,6 +281,32 @@ async function fullSponsoredTeam() {
   const result = await issue(ownerId, 1)
   await runIssueOperation(result.operationId)
   return { ownerId, ...result }
+}
+
+function addMemberAsAdmin(organizationId: string, userId: string) {
+  return addOrganizationMemberRoute(
+    new NextRequest(`http://localhost/api/v1/admin/organizations/${organizationId}/members`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-admin-key': 'sponsored-integration-admin-key',
+      },
+      body: JSON.stringify({ userId, role: 'member' }),
+    }),
+    { params: Promise.resolve({ id: organizationId }) }
+  )
+}
+
+/** Whether mid-run checks treat the organization's payer as capped, before and after the wire. */
+async function midRunCapped(ownerId: string, organizationId: string) {
+  const attribution = await resolveOrganizationBillingAttribution({
+    actorUserId: ownerId,
+    organizationId,
+  })
+  const carried = assertBillingAttributionSnapshot(
+    JSON.parse(decodeURIComponent(serializeBillingAttributionHeader(attribution)))
+  )
+  return [isCappedRunPayer(attribution), isCappedRunPayer(carried)]
 }
 
 beforeEach(() => {
@@ -488,6 +523,11 @@ describe('a sponsored organization', () => {
     expect((await readSubscription(issued.subscriptionId)).seats).toBe(3)
   })
 
+  it('is judged capped by mid-run usage checks, before and after crossing the wire', async () => {
+    const issued = await issuedAndActive(2)
+    expect(await midRunCapped(issued.ownerId, issued.organizationId)).toEqual([true, true])
+  })
+
   it('admits members only up to its seats', async () => {
     const issued = await issuedAndActive(3)
     expect((await validateSeatAvailability(issued.organizationId, 2)).canInvite).toBe(true)
@@ -596,22 +636,18 @@ describe('admin paths into a sponsored Team', () => {
   it('refuses an admin add beyond its seats', async () => {
     const team = await fullSponsoredTeam()
     const newcomerId = await createUser()
-    const response = await addOrganizationMemberRoute(
-      new NextRequest(
-        `http://localhost/api/v1/admin/organizations/${team.organizationId}/members`,
-        {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-admin-key': 'sponsored-integration-admin-key',
-          },
-          body: JSON.stringify({ userId: newcomerId, role: 'member' }),
-        }
-      ),
-      { params: Promise.resolve({ id: team.organizationId }) }
-    )
+    const response = await addMemberAsAdmin(team.organizationId, newcomerId)
     expect(response.status).toBe(400)
     expect(await isMemberOf(newcomerId, team.organizationId)).toBe(false)
+  })
+
+  it('refuses an admin add while the sponsorship is still being issued', async () => {
+    const ownerId = await createUser()
+    const pending = await issue(ownerId, 1)
+    const newcomerId = await createUser()
+    const response = await addMemberAsAdmin(pending.organizationId, newcomerId)
+    expect(response.status).toBe(400)
+    expect(await isMemberOf(newcomerId, pending.organizationId)).toBe(false)
   })
 
   it('refuses an admin member operation beyond its seats', async () => {
@@ -735,6 +771,39 @@ describe('an Enterprise pilot', () => {
       },
     })
     expect((await validateSeatAvailability(organizationId, 1)).canInvite).toBe(false)
+  })
+
+  it('shares the mid-run cap with other hard-capped Enterprise contracts, unlike a paid Team', async () => {
+    async function organizationOn(plan: string) {
+      const ownerId = await createUser()
+      const organizationId = await createOrganizationWith(ownerId)
+      await db.insert(subscription).values({
+        id: generateId(),
+        plan,
+        referenceId: organizationId,
+        status: 'active',
+        seats: 5,
+        stripeCustomerId: `cus_${generateId()}`,
+        stripeSubscriptionId: `sub_${plan}_${generateId()}`,
+        periodStart: new Date(Date.now() - DAY_MS),
+        periodEnd: new Date(Date.now() + 29 * DAY_MS),
+        ...(plan === 'enterprise'
+          ? {
+              metadata: {
+                plan: 'enterprise',
+                referenceId: organizationId,
+                seats: '5',
+                invoiceAmountCents: '100000',
+              },
+            }
+          : {}),
+      })
+      return { ownerId, organizationId }
+    }
+    const enterprise = await organizationOn('enterprise')
+    const team = await organizationOn('team_6000')
+    expect(await midRunCapped(enterprise.ownerId, enterprise.organizationId)).toEqual([true, true])
+    expect(await midRunCapped(team.ownerId, team.organizationId)).toEqual([false, false])
   })
 
   it('refuses to pause payment collection on a sponsorship', async () => {

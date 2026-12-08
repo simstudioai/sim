@@ -22,6 +22,7 @@ import {
 import type { BillingContext, BillingEntity } from '@/lib/billing/core/usage-log'
 import { parseWorkflowExecutionTimeoutSeconds } from '@/lib/billing/execution-timeout-defaults'
 import { isEnterprise } from '@/lib/billing/plan-helpers'
+import { isHardCappedSubscription } from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import type { DbOrTx } from '@/lib/db/types'
@@ -58,6 +59,12 @@ export interface PayerSubscriptionSnapshot {
   readonly enterpriseReportingPeriodAnchorDate?: string
   readonly enterpriseConcurrencyLimit?: number
   readonly enterpriseWorkflowExecutionTimeoutSeconds?: number
+  /**
+   * Present when the subscription's limit is a hard cap although the plan is paid: a sponsorship
+   * or an Enterprise contract outside self-serve ({@link isHardCappedSubscription}). The plan
+   * name alone cannot tell, and mid-run checks must treat such a payer as capped.
+   */
+  readonly hardCapped?: true
 }
 
 export interface BillingPeriodSnapshot {
@@ -108,7 +115,8 @@ export interface AccountBillingDecision {
   readonly payerSubscriptionId?: string
   /**
    * Whether the payer's spend past its limit is billed as overage at admission
-   * (`billsOverage`): false for the free plan and a trial, whose limit is a hard cap.
+   * (`invoicesOverage`): false for the free plan, a trial, a sponsorship and an Enterprise
+   * contract outside self-serve, whose limit is a hard cap.
    * Absent in decisions minted before it existed, which judge by `payerSubscriptionId` alone.
    */
   readonly payerBillsOverage?: boolean
@@ -204,6 +212,7 @@ function serializeSubscription(
     ...(enterpriseWorkflowExecutionTimeoutSeconds !== null
       ? { enterpriseWorkflowExecutionTimeoutSeconds }
       : {}),
+    ...(isHardCappedSubscription(subscription) ? { hardCapped: true as const } : {}),
   })
 }
 
@@ -367,6 +376,9 @@ export function assertBillingAttributionSnapshot(value: unknown): BillingAttribu
     ) {
       throw new Error('Billing attribution Enterprise reporting-period anchor is invalid')
     }
+    if (subscription.hardCapped !== undefined && subscription.hardCapped !== true) {
+      throw new Error('Billing attribution hard-cap flag is invalid')
+    }
 
     payerSubscription = {
       id: subscription.id,
@@ -384,6 +396,7 @@ export function assertBillingAttributionSnapshot(value: unknown): BillingAttribu
       ...(enterpriseWorkflowExecutionTimeoutSeconds !== undefined
         ? { enterpriseWorkflowExecutionTimeoutSeconds }
         : {}),
+      ...(subscription.hardCapped === true ? { hardCapped: true as const } : {}),
     }
   }
 

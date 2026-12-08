@@ -60,15 +60,18 @@ interface MidRunUsageReadOptions {
 }
 
 /**
- * Whether a run's payer has a hard usage cap, as admitted: the free plan or a paid plan's trial,
- * whose spend past the limit is never billed ({@link billsOverage}). An attributed run reads its
- * payer subscription (an organization payer without one is free); a direct-v1 decision records the
- * verdict, or, when minted before it did, only whether the payer had a subscription.
+ * Whether a run's payer has a hard usage cap, as admitted: the free plan, a paid plan's trial, a
+ * sponsorship or an Enterprise contract outside self-serve, whose spend past the limit is never
+ * billed. An attributed run reads its payer subscription (an organization payer without one is
+ * free); a direct-v1 decision records the verdict, or, when minted before it did, only whether
+ * the payer had a subscription.
  */
 export function isCappedRunPayer(
   payer: BillingAttributionSnapshot | AccountBillingDecision
 ): boolean {
-  if ('payerSubscription' in payer) return !billsOverage(payer.payerSubscription)
+  if ('payerSubscription' in payer) {
+    return payer.payerSubscription?.hardCapped === true || !billsOverage(payer.payerSubscription)
+  }
   return payer.payerBillsOverage === undefined
     ? !payer.payerSubscriptionId
     : !payer.payerBillsOverage
