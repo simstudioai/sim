@@ -547,6 +547,13 @@ export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {
 
 /** Every override the Kubernetes Customize choice prompts for; any one set makes it current. */
 const KUBERNETES_OVERRIDE_PROMPTS = [
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_NETWORK_GATE',
+    input: 'text',
+    validate: true,
+    hint: 'enforce, ingress, or off; required when Sim runs outside the cluster',
+  },
   { type: 'field', key: 'SANDBOX_K8S_AGENT_IMAGE', input: 'text' },
   { type: 'field', key: 'SANDBOX_K8S_FUNCTION_IMAGE', input: 'text' },
   { type: 'field', key: 'SANDBOX_K8S_PI_IMAGE', input: 'text' },

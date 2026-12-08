@@ -4,6 +4,7 @@
  * - `provider.ts` (this file): the {@link SandboxProvider} methods, which open the cluster once
  *   and hand callers an agent handle.
  * - `startup.ts`: creating a pod and following it until its agent answers.
+ * - `network-gate.ts`, `gate-listener.ts`: holding a new pod until its NetworkPolicy is enforced.
  * - `session-pods.ts`: which session pod a lookup reuses and which it retires.
  * - `cluster.ts`: the namespaced API calls (through `bun-tls.ts` under Bun); `pod.ts`: the pod
  *   spec and what is read back from a pod; `isolation.ts`: the RuntimeClass check;
@@ -24,12 +25,18 @@ import {
   loadDefaultKubeConfig,
   openSandboxCluster,
   type SandboxCluster,
+  usesInClusterCredentials,
 } from '@/lib/execution/remote-sandbox/kubernetes/cluster'
 import { KubernetesSandboxConfigError } from '@/lib/execution/remote-sandbox/kubernetes/errors'
 import { IsolationGuard } from '@/lib/execution/remote-sandbox/kubernetes/isolation'
 import {
+  NetworkPolicyNotEnforcedError,
+  openNetworkGate,
+} from '@/lib/execution/remote-sandbox/kubernetes/network-gate'
+import {
   agentBaseUrl,
   buildSandboxPod,
+  isNetworkGated,
   isSimManagedPod,
   MANAGED_SELECTOR,
   podExpiresAtMs,
@@ -121,7 +128,15 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
     if (access) return access
     const opening = (async () => {
       const settings = readKubernetesSandboxSettings(env)
-      const cluster = await openSandboxCluster(await loadDefaultKubeConfig(), settings.namespace)
+      const kubeConfig = await loadDefaultKubeConfig()
+      // Outside the cluster the gate's answer means nothing: traffic from a node can bypass
+      // NetworkPolicy, and a pod may have no route back to Sim.
+      if (!env.SANDBOX_K8S_NETWORK_GATE?.trim() && !usesInClusterCredentials()) {
+        throw new KubernetesSandboxConfigError(
+          'Sim is not running in the sandbox cluster with its own service account, so it cannot assume its NetworkPolicy check is meaningful here. Set SANDBOX_K8S_NETWORK_GATE: off skips the check and accepts unenforced policy; enforce or ingress run it, where pods can reach Sim directly.'
+        )
+      }
+      const cluster = await openSandboxCluster(kubeConfig, settings.namespace)
       return { settings, cluster, guard: new IsolationGuard(cluster, settings) }
     })()
     access = opening
@@ -198,6 +213,17 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
           deadline,
           createStartedAt
         )
+        let gateMs: number | undefined
+        if (isNetworkGated(ready.pod)) {
+          const gateStartedAt = performance.now()
+          await openNetworkGate(
+            ready.pod,
+            new SandboxAgentClient(ready.baseUrl, created.token),
+            settings.networkGate,
+            deadline
+          )
+          gateMs = Math.round(performance.now() - gateStartedAt)
+        }
         logger.info('Kubernetes sandbox pod ready', {
           name: created.name,
           kind,
@@ -205,6 +231,7 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
           namespace: settings.namespace,
           acceptedMs,
           ...timings,
+          ...(gateMs !== undefined ? { gateMs } : {}),
         })
         return connect(
           cluster,
@@ -249,17 +276,27 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
       const { token } = podAgentCredentials(settings.tokenSecret, name)
       const client = new SandboxAgentClient(baseUrl, token)
       // One deadline covers the health check and the lifetime read, so an agent that answers the
-      // first but hangs on the second still fails the lookup in time.
-      const lookupDeadline = AbortSignal.timeout(SESSION_AGENT_TIMEOUT_MS)
+      // first but hangs on the second still fails the lookup in time. A pod another replica is
+      // still gating has the gate's own limit between them.
+      let lookupDeadline = AbortSignal.timeout(SESSION_AGENT_TIMEOUT_MS)
       let agentDeadlineMs: number
       try {
         await waitForAgent(client, lookupDeadline)
+        if (
+          isNetworkGated(pod) &&
+          !(await client.networkGate({}, lookupDeadline, SESSION_AGENT_TIMEOUT_MS))
+        ) {
+          await openNetworkGate(pod, client, settings.networkGate, new AbortController().signal)
+          lookupDeadline = AbortSignal.timeout(SESSION_AGENT_TIMEOUT_MS)
+        }
         // The annotation is raised before the agent hears of an extension, so an extension whose
         // agent request failed leaves it ahead of the agent's real deadline. Taking the earlier of
         // the two keeps `outlives` honest, and a too-short deadline is simply extended again.
         const sentAtMs = Date.now()
         agentDeadlineMs = sentAtMs + (await client.remainingLifetimeMs(lookupDeadline))
       } catch (error) {
+        // Nothing has run behind a closed gate, and its creator may be gone.
+        if (error instanceof NetworkPolicyNotEnforcedError) await discardPods(cluster, [name])
         if (error instanceof KubernetesSandboxConfigError) throw error
         throw new Error(
           `Session sandbox pod ${name} is running but its agent does not answer. ${AGENT_PATH_HINT}`,

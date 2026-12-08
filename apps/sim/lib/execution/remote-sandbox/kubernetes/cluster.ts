@@ -444,6 +444,14 @@ class ClientSandboxCluster implements SandboxCluster {
 }
 
 /**
+ * Whether Sim runs in the cluster it creates sandboxes in: it has a service-account token and no
+ * `KUBECONFIG` that could name another cluster.
+ */
+export function usesInClusterCredentials(): boolean {
+  return !process.env.KUBECONFIG?.trim() && existsSync(SERVICE_ACCOUNT_TOKEN_PATH)
+}
+
+/**
  * Loads cluster credentials: the file `KUBECONFIG` names (or `~/.kube/config`) when out of the
  * cluster, otherwise the pod's in-cluster service account. Throws when there is neither, instead
  * of client-node's silent fallback to an unauthenticated `http://localhost:8080`.

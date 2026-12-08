@@ -3,10 +3,14 @@ import { existsSync, readFileSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
 import path from 'node:path'
 import {
+  exchangeOnce,
   healthzResponseSchema,
+  networkGateProof,
   SANDBOX_AGENT_EXPIRES_AT_ENV,
   SANDBOX_AGENT_MAX_TIMEOUT_MS,
   SANDBOX_AGENT_ROUTES,
+  SANDBOX_NETWORK_GATE_PORT_ENV,
+  sandboxAgentTokenDigest,
 } from '@sim/sandbox-agent-protocol'
 import { isAlive, readEvents, startTestAgent } from '@sim/sandbox-agent-protocol/testing'
 import { generateId } from '@sim/utils/id'
@@ -217,6 +221,49 @@ describe('lifetime', () => {
       })
       expect(await renewal.json()).toEqual({ remainingMs: 0 })
       expect(await agent.exited).toBe(0)
+    } finally {
+      await agent.stop()
+    }
+  })
+})
+
+describe('network gate', () => {
+  it('serves nothing but the gate until opened, then stops answering probes', async () => {
+    const nonce = 'ab'.repeat(16)
+    const gatePort = 20_000 + Math.floor(Math.random() * 10_000)
+    const agent = await startTestAgent(AGENT_ENTRY, {
+      env: { [SANDBOX_NETWORK_GATE_PORT_ENV]: String(gatePort) },
+    })
+    const probe = (line: string) =>
+      exchangeOnce({ host: '127.0.0.1', port: gatePort }, line, { timeoutMs: 2_000 })
+    try {
+      const refused = await agent.startProcess({ argv: ['true'] })
+      expect(refused.status).toBe(409)
+      expect(await refused.json()).toMatchObject({ error: { code: 'network_gate_closed' } })
+      expect((await agent.request(`${SANDBOX_AGENT_ROUTES.fileStat}?path=/tmp`)).status).toBe(409)
+      const unauthorized = await fetch(`${agent.baseUrl}${SANDBOX_AGENT_ROUTES.networkGate}`, {
+        method: 'POST',
+        body: JSON.stringify({ open: true }),
+      })
+      expect(unauthorized.status).toBe(401)
+
+      const proof = networkGateProof(sandboxAgentTokenDigest(agent.token), nonce)
+      expect((await probe(`${nonce}\n`)).reply).toBe(proof)
+      expect((await probe(`${'x'.repeat(5_000)}\n`)).reply).toBe('')
+      // Idle connections past the cap must not hide the gate from a real probe.
+      const idle = Array.from({ length: 140 }, () => connect(gatePort, '127.0.0.1'))
+      for (const socket of idle) socket.on('error', () => {})
+      await Promise.all(idle.map((socket) => new Promise((done) => socket.once('connect', done))))
+      expect((await probe(`${nonce}\n`)).reply).toBe(proof)
+      for (const socket of idle) socket.destroy()
+
+      const opened = await agent.request(SANDBOX_AGENT_ROUTES.networkGate, {
+        method: 'POST',
+        body: JSON.stringify({ open: true }),
+      })
+      expect(await opened.json()).toEqual({ open: true })
+      expect((await agent.startProcess({ argv: ['true'] })).status).toBe(200)
+      expect((await probe(`${nonce}\n`)).reply).toBe('')
     } finally {
       await agent.stop()
     }

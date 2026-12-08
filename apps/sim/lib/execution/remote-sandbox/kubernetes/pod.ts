@@ -5,6 +5,8 @@ import {
   SANDBOX_AGENT_PORT,
   SANDBOX_AGENT_TOKEN_SHA256_ENV,
   SANDBOX_AGENT_USER_DIRS_ENV,
+  SANDBOX_NETWORK_GATE_PORT,
+  SANDBOX_NETWORK_GATE_PORT_ENV,
 } from '@sim/sandbox-agent-protocol'
 import {
   halfQuantity,
@@ -178,6 +180,11 @@ export function buildSandboxPod(input: SandboxPodInput): V1Pod {
             { name: SANDBOX_AGENT_TOKEN_SHA256_ENV, value: input.tokenDigest },
             { name: SANDBOX_AGENT_EXPIRES_AT_ENV, value: String(input.expiresAtMs) },
             { name: SANDBOX_AGENT_USER_DIRS_ENV, value: SANDBOX_USER_DIRECTORIES },
+            ...(settings.networkGate === 'off'
+              ? []
+              : [
+                  { name: SANDBOX_NETWORK_GATE_PORT_ENV, value: String(SANDBOX_NETWORK_GATE_PORT) },
+                ]),
           ],
           ports: [{ name: AGENT_PORT_NAME, containerPort: SANDBOX_AGENT_PORT, protocol: 'TCP' }],
           resources: {
@@ -227,6 +234,31 @@ export function agentBaseUrl(pod: V1Pod): string | null {
   const ip = pod.status?.podIP
   if (!ip) return null
   return `http://${ip.includes(':') ? `[${ip}]` : ip}:${SANDBOX_AGENT_PORT}`
+}
+
+/** One address of a pod, with the ports its agent serves there. */
+export interface AgentEndpoint {
+  host: string
+  agentPort: number
+  gatePort: number
+}
+
+/** Every address of the pod, its primary one first; two on a dual-stack cluster. */
+export function agentEndpoints(pod: V1Pod): AgentEndpoint[] {
+  const { podIP, podIPs } = pod.status ?? {}
+  const hosts = new Set([podIP, ...(podIPs ?? []).map(({ ip }) => ip)])
+  return [...hosts].flatMap((host) =>
+    host ? [{ host, agentPort: SANDBOX_AGENT_PORT, gatePort: SANDBOX_NETWORK_GATE_PORT }] : []
+  )
+}
+
+/** True for a pod whose agent started latched behind the network gate. */
+export function isNetworkGated(pod: V1Pod): boolean {
+  return Boolean(
+    pod.spec?.containers
+      .find(({ name }) => name === SANDBOX_CONTAINER_NAME)
+      ?.env?.some(({ name }) => name === SANDBOX_NETWORK_GATE_PORT_ENV)
+  )
 }
 
 /** The pod's `sim.ai/expires-at`, or null when it is missing or malformed. */
