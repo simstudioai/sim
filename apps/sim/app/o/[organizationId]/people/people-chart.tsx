@@ -103,7 +103,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
   const { focus, page } = origin
   const size = CHART_REPORTS_PAGE_SIZE
   const columns = useIsMobile() ? 1 : 4
-  const chart = usePeopleChart(organizationId, focus, Math.max(1, Math.min(page, 1_000_000)), size)
+  const chart = usePeopleChart(organizationId, focus, Math.max(1, Math.min(page, 1_000_000)))
   const notFound = isApiClientError(chart.error) && chart.error.status === 404
   const refused = isApiClientError(chart.error) && chart.error.status < 500
   // A transient refresh failure keeps the chart on screen; a refusal replaces it.
@@ -227,11 +227,12 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
             onFocus={focusPerson}
           />
           <div
-            className={cn(
-              'flex shrink-0 flex-wrap items-center justify-between gap-2 border-[var(--border)] border-t px-4 py-2 text-[var(--text-secondary)] text-small',
-              // The chart's frame already counts a single page of reports; keep the count for screen readers.
-              branch.totalReports > 0 && branch.totalReports <= size && 'sr-only'
-            )}
+            // The chart's frame shows the count for a single page of reports; this still announces it.
+            className={
+              branch.totalReports > 0 && branch.totalReports <= size
+                ? 'sr-only'
+                : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-[var(--border)] border-t px-4 py-2 text-[var(--text-secondary)] text-small'
+            }
             aria-live='polite'
           >
             <span>
