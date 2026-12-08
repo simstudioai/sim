@@ -39,6 +39,7 @@ export async function resendInvitationRecord(input: {
   const delivered = await sendInvitationEmail({
     invitationId: inv.id,
     token: resend.tokenForEmail,
+    expiresAt: resend.nextExpiresAt,
     kind: inv.kind,
     email: inv.email,
     inviterName: actor.name || actor.email || 'A user',

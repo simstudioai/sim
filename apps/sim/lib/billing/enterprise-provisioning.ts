@@ -2765,6 +2765,7 @@ type EnterpriseInvitationApplicationState =
       kind: 'pending'
       invitationId: string
       token: string
+      expiresAt: Date
       grants: Array<{ workspaceId: string; permission: 'admin' | 'write' | 'read' }>
     }
   | { kind: 'conflict'; error: string }
@@ -2827,6 +2828,7 @@ async function resolveEnterpriseInvitationApplicationState(
     .select({
       id: invitation.id,
       token: invitation.token,
+      expiresAt: invitation.expiresAt,
       role: invitation.role,
       membershipIntent: invitation.membershipIntent,
       workspaceId: invitationWorkspaceGrant.workspaceId,
@@ -2878,6 +2880,7 @@ async function resolveEnterpriseInvitationApplicationState(
     kind: 'pending',
     invitationId: pending.id,
     token: pending.token,
+    expiresAt: pending.expiresAt,
     grants: pendingRows.map((row) => ({
       workspaceId: row.workspaceId,
       permission: row.permission,
@@ -3057,6 +3060,7 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
     const emailResult = await sendInvitationEmail({
       invitationId: applicationState.invitationId,
       token: applicationState.token,
+      expiresAt: applicationState.expiresAt,
       kind: 'workspace',
       email: normalizedEmail,
       inviterName: owner.name || owner.email,

@@ -892,6 +892,7 @@ export async function createWorkspaceInvitation({
   const emailResult = await sendInvitationEmail({
     invitationId: invitationRecord.invitationId,
     token: invitationRecord.token,
+    expiresAt: invitationRecord.expiresAt,
     kind: 'workspace',
     email: normalizedEmail,
     inviterName: context.inviterName,
