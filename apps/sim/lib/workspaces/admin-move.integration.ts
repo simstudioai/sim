@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import {
+  auditLog,
   customBlock,
   member,
   organization,
@@ -16,7 +17,8 @@ import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
-import { afterAll, describe, expect, it } from 'vitest'
+import { NextRequest } from 'next/server'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import {
   getWorkspaceMoveOperation,
   getWorkspaceMovePreflight,
@@ -24,6 +26,15 @@ import {
   type WorkspaceMoveError,
 } from '@/lib/workspaces/admin-move'
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
+import { POST as moveWorkspaceRoute } from '@/app/api/v1/admin/dashboard/workspaces/[id]/move/route'
+
+const { mockAuthenticateAdminRequest } = vi.hoisted(() => ({
+  mockAuthenticateAdminRequest: vi.fn(),
+}))
+
+vi.mock('@/app/api/v1/admin/auth', () => ({
+  authenticateAdminRequest: mockAuthenticateAdminRequest,
+}))
 
 readTestDatabaseUrl()
 
@@ -139,6 +150,8 @@ async function readWorkspace(id: string) {
 }
 
 afterAll(async () => {
+  const auditedIds = [...workspaceIds, ...organizationIds]
+  if (auditedIds.length) await db.delete(auditLog).where(inArray(auditLog.resourceId, auditedIds))
   if (operationIds.length) await db.delete(outboxEvent).where(inArray(outboxEvent.id, operationIds))
   if (workspaceIds.length) {
     await db.delete(permissions).where(inArray(permissions.entityId, workspaceIds))
@@ -310,5 +323,52 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
         .from(outboxEvent)
         .where(eq(outboxEvent.id, operationId))
     ).toEqual([])
+  })
+
+  it('never attributes a service-key move to a caller-supplied admin email', async () => {
+    const credentialId = generateId()
+    mockAuthenticateAdminRequest.mockResolvedValue({
+      authenticated: true,
+      principal: { kind: 'admin', credential: { kind: 'service', credentialId }, access: 'write' },
+    })
+    const source = await createOrganization()
+    const destination = await createOrganization()
+    const workspaceId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    const operationId = newOperationId()
+
+    const response = await moveWorkspaceRoute(
+      new NextRequest(
+        `https://admin-move-test.sim.invalid/api/v1/admin/dashboard/workspaces/${workspaceId}/move`,
+        {
+          method: 'POST',
+          headers: {
+            authorization: 'Bearer sim_admin_integration_fixture',
+            'x-admin-email': 'spoofed-cfo@sim.test',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ operationId, destinationOrganizationId: destination.id }),
+        }
+      ),
+      { params: Promise.resolve({ id: workspaceId }) }
+    )
+
+    expect(response.status).toBe(200)
+    const rows = await db
+      .select({
+        resourceId: auditLog.resourceId,
+        actorName: auditLog.actorName,
+        actorEmail: auditLog.actorEmail,
+      })
+      .from(auditLog)
+      .where(inArray(auditLog.resourceId, [workspaceId, source.id]))
+    const sourceRows = rows.filter((row) => row.resourceId === source.id)
+    expect(sourceRows).toEqual([
+      {
+        resourceId: source.id,
+        actorName: `Admin service credential ${credentialId}`,
+        actorEmail: 'admin-api@sim.ai',
+      },
+    ])
+    expect(rows.map((row) => row.actorEmail)).not.toContain('spoofed-cfo@sim.test')
   })
 })

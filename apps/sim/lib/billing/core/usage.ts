@@ -363,11 +363,12 @@ interface ResolvedUserUsageData {
 /** Resolves comprehensive usage and the subscription that determined its billing scope. */
 async function getResolvedUserUsageData(
   userId: string,
-  executor: DbClient = db
+  executor: DbClient = db,
+  options: { initializeStats?: boolean } = {}
 ): Promise<ResolvedUserUsageData> {
   try {
     // Write — always on the primary regardless of executor routing.
-    await ensureUserStatsExists(userId)
+    if (options.initializeStats !== false) await ensureUserStatsExists(userId)
 
     const [userStatsData, subscription] = await Promise.all([
       // Read-your-write: must see the row ensureUserStatsExists may have just
@@ -381,12 +382,22 @@ async function getResolvedUserUsageData(
       getHighestPrioritySubscription(userId, { executor }),
     ])
 
-    if (userStatsData.length === 0) {
+    // A side-effect-free read (initializeStats: false) reports a user with no stats row as the row
+    // initialization would create: the free limit, no carried cost and no credit.
+    const stats =
+      userStatsData[0] ??
+      (options.initializeStats === false
+        ? {
+            currentUsageLimit: getFreeTierLimit().toString(),
+            freeTierEligible: true,
+            lastPeriodCost: '0',
+            creditBalance: '0',
+          }
+        : null)
+    if (!stats) {
       logger.error('User stats not found for userId', { userId })
       throw new Error(`User stats not found for userId: ${userId}`)
     }
-
-    const stats = userStatsData[0]
     const orgScoped = isOrgScopedSubscription(subscription, userId)
     const billingPeriod = resolveSubscriptionUsagePeriod(subscription) ?? {
       ...defaultBillingPeriod(),
@@ -474,9 +485,10 @@ async function getResolvedUserUsageData(
 /** Get comprehensive usage data for a user. */
 export async function getUserUsageData(
   userId: string,
-  executor: DbClient = db
+  executor: DbClient = db,
+  options: { initializeStats?: boolean } = {}
 ): Promise<UsageData> {
-  return (await getResolvedUserUsageData(userId, executor)).usage
+  return (await getResolvedUserUsageData(userId, executor, options)).usage
 }
 
 /**

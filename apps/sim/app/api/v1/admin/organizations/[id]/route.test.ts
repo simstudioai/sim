@@ -59,7 +59,10 @@ function queueOrganization(slug = 'acme-inc') {
 describe('admin organization DELETE', () => {
   beforeEach(() => {
     resetDbChainMock()
-    mockAuthenticateAdminRequest.mockReturnValue({ authenticated: true })
+    mockAuthenticateAdminRequest.mockReturnValue({
+      authenticated: true,
+      principal: { kind: 'admin', credential: { kind: 'environment' }, access: 'write' },
+    })
     mockDetachOrganizationWorkspacesTx.mockResolvedValue({
       detachedWorkspaceIds: ['ws-1', 'ws-2'],
       billedAccountUserId: 'user-1',

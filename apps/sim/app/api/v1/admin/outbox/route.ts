@@ -7,7 +7,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { adminV1ListOutboxContract } from '@/lib/api/contracts/v1/admin'
 import { getValidationErrorMessage, parseRequest } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { withAdminAuth } from '@/app/api/v1/admin/middleware'
+import { withFullAdminAuth } from '@/app/api/v1/admin/middleware'
 
 const logger = createLogger('AdminOutboxAPI')
 
@@ -32,7 +32,7 @@ const invalidOutboxQueryResponse = (message: string) =>
  * Response includes aggregate counts by status for quick health read.
  */
 export const GET = withRouteHandler(
-  withAdminAuth(async (request: NextRequest) => {
+  withFullAdminAuth(async (request: NextRequest) => {
     try {
       const parsed = await parseRequest(
         adminV1ListOutboxContract,
