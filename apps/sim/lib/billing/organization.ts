@@ -5,7 +5,7 @@ import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { AVERAGE_MONTH_MS } from '@/lib/billing/constants'
-import { isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
+import { getOrganizationSubscription, isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
 import { rebaseUsageLimit } from '@/lib/billing/core/plan-switch'
 import { getOrganizationIdForSubscriptionReference } from '@/lib/billing/core/subscription'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
@@ -553,10 +553,29 @@ export async function syncSubscriptionUsageLimits(subscription: SubscriptionData
           // A sponsorship's cap is exactly its allowance. Nothing settles usage against prepaid
           // credit while it runs (no overage is billed), so that credit stays frozen for a later
           // paid plan, and headroom a previous paid plan left on the organization is dropped.
-          await db
-            .update(organization)
-            .set({ orgUsageLimit: planBase, updatedAt: new Date() })
-            .where(eq(organization.id, organizationId))
+          // The write sets the limit exactly, so it must come from the subscription that governs
+          // the organization now: a late webhook for an ended sponsorship must not overwrite its
+          // replacement's limit.
+          const applied = await db.transaction(async (tx) => {
+            await acquireOrganizationMutationLock(tx, organizationId)
+            const governing = await getOrganizationSubscription(organizationId, {
+              executor: tx,
+              onError: 'throw',
+            })
+            if (governing?.id !== subscription.id) return false
+            await tx
+              .update(organization)
+              .set({ orgUsageLimit: planBase, updatedAt: new Date() })
+              .where(eq(organization.id, organizationId))
+            return true
+          })
+          if (!applied) {
+            logger.info('Skipped sponsored limit sync for a subscription that no longer governs', {
+              organizationId,
+              subscriptionId: subscription.id,
+            })
+            return
+          }
         } else {
           await db
             .update(organization)
