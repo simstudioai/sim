@@ -411,8 +411,19 @@ afterAll(async () => {
       await db.delete(usageLog).where(inArray(usageLog.billingEntityId, organizationIds))
       await db.delete(organization).where(inArray(organization.id, organizationIds))
     }
-    // Activation and member billing enqueue their own follow-up events.
-    await db.delete(outboxEvent).where(gte(outboxEvent.createdAt, testStartedAt))
+    // Activation and member billing enqueue their own follow-up events; only this suite's are
+    // removed, by the organizations, users and subscriptions their payloads name.
+    const ownedIds = [...organizationIds, ...userIds]
+    if (ownedIds.length > 0) {
+      await db
+        .delete(outboxEvent)
+        .where(
+          and(
+            gte(outboxEvent.createdAt, testStartedAt),
+            sql`${outboxEvent.payload}::text ~ ${ownedIds.join('|')}`
+          )
+        )
+    }
     if (userIds.length > 0) {
       await db.delete(subscription).where(inArray(subscription.referenceId, userIds))
       await db.delete(user).where(inArray(user.id, userIds))
@@ -423,6 +434,21 @@ afterAll(async () => {
 })
 
 describe('issuing a sponsored Team', () => {
+  it('retries rather than completes when Stripe reports the new sponsorship as not yet usable', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    stripeFake.subscriptions.retrieve.mockImplementationOnce(async (id: string) => ({
+      ...stripeFake.state.subscriptions.find((sub) => sub.id === id),
+      status: 'past_due',
+    }))
+
+    await expect(runIssueOperation(result.operationId)).rejects.toThrow()
+    await runIssueOperation(result.operationId)
+
+    expect((await readSubscription(result.subscriptionId)).status).toBe('active')
+    expect(stripeFake.subscriptions.create).toHaveBeenCalledTimes(1)
+  })
+
   it('creates the organization and an incomplete organization-referenced row with its operation', async () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)
@@ -1163,6 +1189,17 @@ describe('admin billing edits on a sponsorship', () => {
     const row = await readSubscription(result.subscriptionId)
     expect(row.plan).toBe(issuedPlan)
     expect(row.seats).toBe(3)
+  })
+
+  it('still refuses a checkout onto a sponsored row when Stripe cannot be read to restore it', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    stripeFake.subscriptions.retrieve.mockRejectedValueOnce(new Error('Stripe unavailable'))
+
+    await expect(assertCheckoutRowNotSponsored(result.subscriptionId)).rejects.toThrow(
+      'sponsored plan'
+    )
   })
 
   it("restores an active sponsorship's plan and seats when a checkout wrote them after activation", async () => {

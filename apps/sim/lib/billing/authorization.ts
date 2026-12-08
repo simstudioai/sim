@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { subscription } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toStringOrNull } from '@sim/utils/coerce'
+import { toError } from '@sim/utils/errors'
 import { APIError } from 'better-auth/api'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { getAwsMarketplaceProducts } from '@/lib/billing/aws-marketplace/config'
@@ -359,7 +360,17 @@ export async function assertCheckoutRowNotSponsored(subscriptionId: string): Pro
   if (row && isSponsoredSubscription(row)) {
     logger.warn('Blocking checkout onto a sponsored subscription row', { subscriptionId })
     if (row.stripeSubscriptionId) {
-      await restoreSponsoredTermsFromStripe(subscriptionId, row.stripeSubscriptionId, row.metadata)
+      // A failed restore must not turn the refusal into a raw error; the row is logged for repair.
+      await restoreSponsoredTermsFromStripe(
+        subscriptionId,
+        row.stripeSubscriptionId,
+        row.metadata
+      ).catch((error: unknown) => {
+        logger.error('Could not restore sponsored plan and seats after a refused checkout', {
+          subscriptionId,
+          error: toError(error).message,
+        })
+      })
     }
     throw new APIError('FORBIDDEN', {
       message: 'This organization is on a sponsored plan. Contact support to change or extend it.',

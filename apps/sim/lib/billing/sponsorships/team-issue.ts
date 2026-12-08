@@ -406,13 +406,21 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
   // deletion webhook can land between the read above and the write. Either way the ended state
   // stands, and activation, workspace moves and member billing would move the owner into an
   // organization that no longer has coverage.
-  if (!activatedRow || !hasUsableSubscriptionStatus(live.status)) {
+  if (
+    !activatedRow ||
+    (TERMINAL_SUBSCRIPTION_STATUSES as readonly string[]).includes(live.status)
+  ) {
     logger.warn('Sponsored subscription ended before its issue finished; skipping activation', {
       operationId,
       subscriptionId: payload.subscriptionId,
       status: activatedRow ? live.status : 'ended locally',
     })
     return
+  }
+  // Not ended but not usable yet (past_due, unpaid, incomplete): retry rather than complete, or
+  // the sponsorship would never be activated, moved or invited.
+  if (!hasUsableSubscriptionStatus(live.status)) {
+    throw new Error(`Sponsored subscription is ${live.status}; retrying activation`)
   }
   await activateSubscription({
     idempotencyKey: `${kind.idempotencyPrefix}:${operationId}:activation`,
