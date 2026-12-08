@@ -1,36 +1,33 @@
 /**
- * Base styles for all email templates.
- * Colors are derived from globals.css light mode tokens.
+ * Base styles for all email templates, in the look of the sign-in pages
+ * (`packages/auth-ui/src/styles.module.css`) and the public website.
  */
 
-/** Color tokens from globals.css (light mode) */
+/** The shared ink palette. Translucent tokens are flattened onto white, since Outlook drops alpha. */
 export const colors = {
-  /** Page background, platform `--surface-2` */
+  /** Page background */
   background: '#ffffff',
-  /** Body copy and the CTA fill, platform `--text-primary` */
-  textPrimary: '#1a1a1a',
-  /** De-emphasized text inside a body block, platform `--text-secondary` */
-  textSecondary: '#525252',
-  /** Footer text, platform `--text-muted` */
-  textMuted: '#7a7a7a',
-  /** Borders and dividers, platform `--border` */
-  border: '#d8d8d8',
-  /** Fill for code boxes, platform `--surface-3` */
-  surfaceSubtle: '#f7f7f7',
-  /** Text on an inverse (dark) fill, e.g. the CTA, platform `--text-inverse` */
+  /** Body copy and the CTA fill: full ink */
+  textPrimary: '#0a0a0a',
+  /** De-emphasized text and the footer: 60% ink */
+  textSecondary: '#6c6c6c',
+  /** Borders and dividers: 12% black */
+  border: '#e0e0e0',
+  /** Fill for code boxes: 4% ink */
+  surfaceSubtle: '#f5f5f5',
+  /** Text on an ink fill, e.g. the CTA */
   textInverse: '#ffffff',
 }
 
 /** Typography settings */
 export const typography = {
   /**
-   * Mirrors the platform face and its fallback chain
-   * (`apps/sim/app/_styles/fonts/season/season.ts`). This matters more than the
-   * `<Font>` webfont in `EmailLayout` — Gmail and Outlook strip `@font-face`
-   * entirely, so for most recipients the fallback chain IS the rendered font.
+   * Geist, then system faces. The fallbacks matter more than the `<Font>` webfont in
+   * `EmailLayout`: Gmail and Outlook strip `@font-face` entirely, so for most recipients
+   * the fallback chain IS the rendered font.
    */
   fontFamily:
-    "'Season Sans', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif",
+    "Geist, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif",
   /**
    * Deliberately brand-free, for emails that must read as typed by a person
    * (the plain founder notes, the agent's thread replies). Carries the same
@@ -39,22 +36,13 @@ export const typography = {
    */
   systemFontFamily:
     '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-  /**
-   * `caption`/`base`/`md` are Sim's own scale from the `@theme` block in `app/_styles/globals.css`. `sm` is
-   * Tailwind's stock 14px — not a Sim token, but what `text-sm` resolves to in
-   * `chipGeometryClass`, so the CTA has to use it.
-   */
   fontSize: {
     caption: '12px',
     small: '13px',
     sm: '14px',
     base: '15px',
     md: '16px',
-    /**
-     * Display figure (OTP code). Deliberately above the platform
-     * scale — the app has no headline-numeral token because it has no surface
-     * that needs one.
-     */
+    /** The verification code */
     display: '24px',
   },
   lineHeight: {
@@ -73,7 +61,7 @@ export const fontWeight = {
   semibold: 600,
 } as const
 
-/** Platform `--radius` (`rounded-lg`) — the single radius the design system uses. */
+/** The sign-in pages' `--auth-control-radius` */
 const RADIUS = '8px'
 
 /** Spacing values */
@@ -114,10 +102,7 @@ export const baseStyles = {
     margin: `0 0 ${spacing.paragraphGap}px 0`,
   },
 
-  /**
-   * Primary CTA: the platform's primary Chip (`--text-primary` fill, `rounded-lg`,
-   * `text-sm`, normal weight), made taller and wider so it is easy to tap.
-   */
+  /** Primary CTA, taller than the app's buttons so it is easy to tap */
   button: {
     display: 'inline-block',
     backgroundColor: colors.textPrimary,
@@ -148,7 +133,7 @@ export const baseStyles = {
 
   /** Muted, since footer links are secondary to the message */
   footerLink: {
-    color: colors.textMuted,
+    color: colors.textSecondary,
     fontWeight: fontWeight.normal,
     textDecoration: 'underline',
     fontFamily: typography.fontFamily,
@@ -157,7 +142,7 @@ export const baseStyles = {
   footerText: {
     fontSize: typography.fontSize.caption,
     lineHeight: typography.lineHeight.caption,
-    color: colors.textMuted,
+    color: colors.textSecondary,
     fontFamily: typography.fontFamily,
     margin: 0,
   },

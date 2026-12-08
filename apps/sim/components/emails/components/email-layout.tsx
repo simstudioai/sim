@@ -48,19 +48,19 @@ export function EmailLayout({
       <Head>
         {/*
           `fallbackFontFamily` only accepts react-email's fixed union, so it
-          cannot express the platform's full chain (`system-ui`, `Segoe UI`,
+          cannot express the full chain (`system-ui`, `Segoe UI`,
           `Roboto`, …) — this is the closest allowed subset. The complete chain
           lives on `typography.fontFamily`, which is applied inline to every
           element and is what clients that strip `@font-face` actually use.
         */}
         <Font
-          fontFamily='Season Sans'
+          fontFamily='Geist'
           fallbackFontFamily={['Helvetica', 'Arial', 'sans-serif']}
           webFont={{
-            url: `${baseUrl}/brand/fonts/SeasonSansUprightsVF.woff2`,
+            url: `${baseUrl}/brand/fonts/geist-variable.woff2`,
             format: 'woff2',
           }}
-          fontWeight='300 800'
+          fontWeight='100 900'
           fontStyle='normal'
         />
       </Head>
