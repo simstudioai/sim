@@ -1,6 +1,6 @@
-import { Section, Text } from '@react-email/components'
+import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
-import { EmailButton, EmailLayout } from '@/components/emails/components'
+import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
 
 interface DeprecatedModelEmailProps {
   recipientName?: string
@@ -21,30 +21,20 @@ export function DeprecatedModelEmail({
   workflowLink,
 }: DeprecatedModelEmailProps) {
   return (
-    <EmailLayout preview={`${workflowName} uses a retired model`} showUnsubscribe={true}>
-      <Text style={baseStyles.greeting}>{recipientName ? `Hi ${recipientName},` : 'Hi,'}</Text>
-
+    <EmailLayout
+      preview={`${workflowName} uses a retired model`}
+      recipientName={recipientName}
+      showUnsubscribe={true}
+    >
       <Text style={baseStyles.paragraph}>
-        Your workflow {workflowName} uses {model}, which its provider has retired. Blocks that call
-        it will fail until you pick a different model.
+        The workflow <EmailStrong>{workflowName}</EmailStrong> uses {model}, which its provider has
+        retired. Blocks that call it will fail until you pick a different model.
       </Text>
-
-      <Section style={baseStyles.infoBox}>
-        <Text style={baseStyles.infoBoxTitle}>What to do</Text>
-        <Text style={baseStyles.infoBoxList}>
-          Open the workflow, select a current model in each block that uses {model}, and deploy
-          again if the workflow is deployed.
-        </Text>
-      </Section>
-
+      <Text style={baseStyles.paragraph}>
+        Open the workflow, select a current model in each block that uses {model}, and deploy again
+        if the workflow is deployed.
+      </Text>
       {workflowLink ? <EmailButton href={workflowLink}>Open workflow</EmailButton> : null}
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        Sent to the workflow's owner and workspace admins, at most once a month for each retired
-        model the workflow uses.
-      </Text>
     </EmailLayout>
   )
 }

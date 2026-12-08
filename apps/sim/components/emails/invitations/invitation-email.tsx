@@ -3,6 +3,7 @@ import { createLogger } from '@sim/logger'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { INVITATION_EXPIRY_DAYS } from '@/lib/invitations/expiry'
 
 interface InvitationEmailProps {
   inviterName?: string
@@ -38,18 +39,14 @@ export function InvitationEmail({
       preview={`You've been invited to join ${organizationName} on Sim`}
       showUnsubscribe={false}
     >
-      <Text style={baseStyles.greeting}>Hello,</Text>
       <Text style={baseStyles.paragraph}>
         <EmailStrong>{inviterName}</EmailStrong> invited you to join{' '}
         <EmailStrong>{organizationName}</EmailStrong> on Sim.
       </Text>
-
-      <EmailButton href={enhancedLink}>Accept Invitation</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        Invitation expires in 48 hours. If unexpected, you can ignore this email.
+      <EmailButton href={enhancedLink}>Accept invitation</EmailButton>
+      <Text style={baseStyles.paragraph}>
+        This invitation expires in {INVITATION_EXPIRY_DAYS} days. If you weren&apos;t expecting it,
+        you can ignore this email.
       </Text>
     </EmailLayout>
   )

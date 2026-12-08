@@ -5,36 +5,23 @@
 
 /** Color tokens from globals.css (light mode) */
 export const colors = {
-  /** Canvas behind the card — platform `--surface-1` (the sidebar/panel surface) */
-  bgOuter: '#fbfbfb',
-  /** Card/container background — platform `--surface-2` */
-  bgCard: '#ffffff',
-  /** Headings and emphasis — platform `--text-primary` */
+  /** Page background, platform `--surface-2` */
+  background: '#ffffff',
+  /** Body copy and the CTA fill, platform `--text-primary` */
   textPrimary: '#1a1a1a',
-  /** Body and value text — platform `--text-body` */
-  textBody: '#434343',
-  /** De-emphasized text inside a body block — platform `--text-secondary` */
+  /** De-emphasized text inside a body block, platform `--text-secondary` */
   textSecondary: '#525252',
-  /** Muted text (labels, footer) — platform `--text-muted` */
+  /** Footer text, platform `--text-muted` */
   textMuted: '#7a7a7a',
-  /** Borders and dividers — platform `--border` */
+  /** Borders and dividers, platform `--border` */
   border: '#d8d8d8',
-  /** Fill for info/code boxes on the white card — platform `--surface-3` */
+  /** Fill for code boxes, platform `--surface-3` */
   surfaceSubtle: '#f7f7f7',
-  /** Error surface fill — platform `--terminal-status-error-bg` */
-  errorBg: '#fef2f2',
-  /** Error surface border — platform `--error-muted` */
-  errorBorder: '#fecaca',
-  /** Text on an inverse (dark) fill, e.g. the CTA — platform `--text-inverse` */
+  /** Text on an inverse (dark) fill, e.g. the CTA, platform `--text-inverse` */
   textInverse: '#ffffff',
-  /** Footer background — matches the canvas */
-  footerBg: '#fbfbfb',
 }
 
-/**
- * Typography settings. Enforced against the platform sources by
- * `base.tokens.test.ts`.
- */
+/** Typography settings */
 export const typography = {
   /**
    * Mirrors the platform face and its fallback chain
@@ -62,10 +49,9 @@ export const typography = {
     small: '13px',
     sm: '14px',
     base: '15px',
-    /** Email body copy. Larger than the app's 15px `base` — the client default. */
     md: '16px',
     /**
-     * Display figure (OTP code, credit balance). Deliberately above the platform
+     * Display figure (OTP code). Deliberately above the platform
      * scale — the app has no headline-numeral token because it has no surface
      * that needs one.
      */
@@ -91,76 +77,46 @@ export const fontWeight = {
 const RADIUS = '8px'
 
 /** Spacing values */
-export const spacing = {
-  containerWidth: 600,
-  gutter: 40,
-  paragraphGap: 12,
-}
-
-/** Shared body-copy ramp. */
-const bodyText = {
-  fontSize: typography.fontSize.md,
-  lineHeight: typography.lineHeight.body,
-  color: colors.textBody,
-  fontWeight: fontWeight.normal,
-  fontFamily: typography.fontFamily,
-}
-
-/** Shared box geometry. */
-const boxGeometry = {
-  padding: '16px 18px',
-  borderRadius: RADIUS,
-  margin: '16px 0',
+const spacing = {
+  /** Outer width of the column, gutters included. */
+  containerWidth: 568,
+  gutter: 24,
+  paragraphGap: 16,
 }
 
 export const baseStyles = {
-  /** Main body wrapper with outer background */
   main: {
-    backgroundColor: colors.bgOuter,
+    backgroundColor: colors.background,
     fontFamily: typography.fontFamily,
-    padding: '32px 0',
+    margin: 0,
+    padding: 0,
   },
 
-  /** Main card container — white surface, chip-radius, hairline border on the near-white canvas */
+  /** The single column everything sits in. A max width only, so it shrinks to fit a phone. */
   container: {
     maxWidth: `${spacing.containerWidth}px`,
     margin: '0 auto',
-    backgroundColor: colors.bgCard,
-    border: `1px solid ${colors.border}`,
-    borderRadius: RADIUS,
-    overflow: 'hidden',
+    padding: `40px ${spacing.gutter}px`,
   },
 
-  /** Header section with logo */
-  header: {
-    padding: `32px ${spacing.gutter}px 16px ${spacing.gutter}px`,
-    textAlign: 'left' as const,
+  logo: {
+    display: 'block',
+    margin: '0 0 28px 0',
   },
 
-  /** Main content area with horizontal padding */
-  content: {
-    padding: `0 ${spacing.gutter}px 32px ${spacing.gutter}px`,
-  },
-
-  /** Standard paragraph text */
+  /** All body copy, including greetings, notes, and sign-offs */
   paragraph: {
-    ...bodyText,
-    margin: `${spacing.paragraphGap}px 0`,
-  },
-
-  /**
-   * The opening line of an email body — flush to the top, so it sits a fixed
-   * distance below the logo instead of inheriting the paragraph gap.
-   */
-  greeting: {
-    ...bodyText,
+    fontSize: typography.fontSize.base,
+    lineHeight: typography.lineHeight.body,
+    color: colors.textPrimary,
+    fontWeight: fontWeight.normal,
+    fontFamily: typography.fontFamily,
     margin: `0 0 ${spacing.paragraphGap}px 0`,
   },
 
   /**
-   * Primary CTA — the platform's primary Chip, transcribed for email:
-   * `chipPrimaryFillTokens` fill (`--text-primary`), `chipGeometryClass`
-   * geometry (`h-[30px]`, `rounded-lg`, `px-2`, `text-sm`) at normal weight.
+   * Primary CTA: the platform's primary Chip (`--text-primary` fill, `rounded-lg`,
+   * `text-sm`, normal weight), made taller and wider so it is easy to tap.
    */
   button: {
     display: 'inline-block',
@@ -168,12 +124,12 @@ export const baseStyles = {
     color: colors.textInverse,
     fontWeight: fontWeight.normal,
     fontSize: typography.fontSize.sm,
-    lineHeight: '30px',
-    padding: '0 8px',
+    lineHeight: '36px',
+    padding: '0 14px',
     borderRadius: RADIUS,
     textDecoration: 'none',
     textAlign: 'center' as const,
-    margin: '4px 0',
+    margin: '4px 0 20px 0',
     fontFamily: typography.fontFamily,
   },
 
@@ -184,16 +140,13 @@ export const baseStyles = {
     textDecoration: 'underline',
   },
 
-  /** Horizontal divider */
-  divider: {
+  footer: {
     borderTop: `1px solid ${colors.border}`,
-    margin: `16px 0`,
+    margin: '24px 0 0 0',
+    padding: '20px 0 0 0',
   },
 
-  /**
-   * Footer link — muted rather than {@link link}'s accent, since the footer sits
-   * outside the card and its links are secondary to the message.
-   */
+  /** Muted, since footer links are secondary to the message */
   footerLink: {
     color: colors.textMuted,
     fontWeight: fontWeight.normal,
@@ -201,123 +154,32 @@ export const baseStyles = {
     fontFamily: typography.fontFamily,
   },
 
-  /** Footer text style — used inside the footer's own centered table cells */
   footerText: {
     fontSize: typography.fontSize.caption,
     lineHeight: typography.lineHeight.caption,
     color: colors.textMuted,
     fontFamily: typography.fontFamily,
-    margin: '0 0 10px 0',
-  },
-
-  /**
-   * The closing fine-print line inside the card. Same ramp as
-   * {@link footerText}, but left-aligned — the card is left-aligned while the
-   * footer's own cells are not.
-   */
-  footnote: {
-    fontSize: typography.fontSize.caption,
-    lineHeight: typography.lineHeight.caption,
-    color: colors.textMuted,
-    fontFamily: typography.fontFamily,
-    margin: '0 0 10px 0',
-    textAlign: 'left' as const,
+    margin: 0,
   },
 
   /** Code/OTP container */
   codeContainer: {
-    margin: '12px 0',
+    margin: `0 0 ${spacing.paragraphGap}px 0`,
     padding: '12px 16px',
     backgroundColor: colors.surfaceSubtle,
     borderRadius: RADIUS,
-    border: `1px solid ${colors.border}`,
     textAlign: 'center' as const,
   },
 
   /** Code/OTP text */
   code: {
     fontSize: typography.fontSize.display,
+    lineHeight: '32px',
     fontWeight: fontWeight.semibold,
     letterSpacing: '3px',
     color: colors.textPrimary,
     fontFamily: typography.fontFamily,
     margin: 0,
-  },
-
-  /** Highlighted info box (e.g., "What you get with Pro") */
-  infoBox: {
-    ...boxGeometry,
-    backgroundColor: colors.surfaceSubtle,
-  },
-
-  /** Error-state variant of {@link infoBox} */
-  errorBox: {
-    ...boxGeometry,
-    backgroundColor: colors.errorBg,
-    border: `1px solid ${colors.errorBorder}`,
-  },
-
-  /** Info box title */
-  infoBoxTitle: {
-    fontSize: typography.fontSize.md,
-    lineHeight: typography.lineHeight.body,
-    fontWeight: fontWeight.semibold,
-    color: colors.textPrimary,
-    fontFamily: typography.fontFamily,
-    margin: '0 0 8px 0',
-  },
-
-  /**
-   * Info box body copy.
-   *
-   * `margin: 0` — so multi-row content must be ONE `Text` with `<br />` between
-   * rows, never several `Text` nodes, which would stack flush with no gap.
-   */
-  infoBoxList: {
-    fontSize: typography.fontSize.md,
-    lineHeight: '1.6',
-    color: colors.textBody,
-    fontFamily: typography.fontFamily,
-    margin: 0,
-  },
-
-  /** Muted caption inside an info box, above a {@link infoBoxValue} figure */
-  infoBoxLabel: {
-    fontSize: typography.fontSize.sm,
-    lineHeight: typography.lineHeight.caption,
-    color: colors.textMuted,
-    fontWeight: fontWeight.normal,
-    fontFamily: typography.fontFamily,
-    margin: 0,
-  },
-
-  /** The headline figure of a stat info box (e.g. a credit balance) */
-  infoBoxValue: {
-    fontSize: typography.fontSize.display,
-    lineHeight: '32px',
-    fontWeight: fontWeight.semibold,
-    color: colors.textPrimary,
-    fontFamily: typography.fontFamily,
-    margin: '4px 0 0 0',
-  },
-
-  /** Spacer row for vertical spacing in tables */
-  spacer: {
-    border: 0,
-    margin: 0,
-    padding: 0,
-    fontSize: '1px',
-    lineHeight: '1px',
-  },
-
-  /** Gutter cell for horizontal padding in tables */
-  gutter: {
-    border: 0,
-    margin: 0,
-    padding: 0,
-    fontSize: '1px',
-    lineHeight: '1px',
-    width: `${spacing.gutter}px`,
   },
 }
 
@@ -325,7 +187,7 @@ export const baseStyles = {
 export const plainEmailStyles = {
   body: {
     fontFamily: typography.systemFontFamily,
-    backgroundColor: colors.bgCard,
+    backgroundColor: colors.background,
     margin: '0',
     padding: '0',
   },

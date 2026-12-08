@@ -7,20 +7,19 @@ interface ResetPasswordEmailProps {
   resetLink?: string
 }
 
-export function ResetPasswordEmail({ username = '', resetLink = '' }: ResetPasswordEmailProps) {
+export function ResetPasswordEmail({ username, resetLink = '' }: ResetPasswordEmailProps) {
   return (
-    <EmailLayout preview={`Reset your Sim password`} showUnsubscribe={false}>
-      <Text style={baseStyles.greeting}>Hello {username},</Text>
+    <EmailLayout
+      preview={`Reset your Sim password`}
+      recipientName={username}
+      showUnsubscribe={false}
+    >
       <Text style={baseStyles.paragraph}>
-        A password reset was requested for your Sim account. Click below to set a new password.
+        We received a request to reset your Sim password. This link expires in 1 hour.
       </Text>
-
-      <EmailButton href={resetLink}>Reset Password</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        If you didn't request this, you can ignore this email. Link expires in 24 hours.
+      <EmailButton href={resetLink}>Reset password</EmailButton>
+      <Text style={baseStyles.paragraph}>
+        If you didn&apos;t request this, you can ignore this email.
       </Text>
     </EmailLayout>
   )

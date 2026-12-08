@@ -130,7 +130,6 @@ export async function renderHelpConfirmationEmail(
     HelpConfirmationEmail({
       type,
       attachmentCount,
-      submittedDate: new Date(),
     })
   )
 }
@@ -306,7 +305,6 @@ export async function renderCreditPurchaseEmail(params: {
       userName: params.userName,
       amount: params.amount,
       newBalance: params.newBalance,
-      purchaseDate: new Date(),
     })
   )
 }

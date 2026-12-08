@@ -1,7 +1,8 @@
 import { Fragment } from 'react'
-import { Section, Text } from '@react-email/components'
+import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
+import { INVITATION_EXPIRY_DAYS } from '@/lib/invitations/expiry'
 
 interface WorkspaceInvitation {
   workspaceId: string
@@ -30,17 +31,6 @@ const getPermissionLabel = (permission: string) => {
   }
 }
 
-const getRoleLabel = (role: string) => {
-  switch (role) {
-    case 'admin':
-      return 'Admin'
-    case 'member':
-      return 'Member'
-    default:
-      return role
-  }
-}
-
 const EMPTY_INVITATIONS: WorkspaceInvitation[] = []
 
 export function BatchInvitationEmail({
@@ -57,45 +47,27 @@ export function BatchInvitationEmail({
       preview={`You've been invited to join ${organizationName}${hasWorkspaces ? ` and ${workspaceInvitations.length} workspace(s)` : ''}`}
       showUnsubscribe={false}
     >
-      <Text style={baseStyles.greeting}>Hello,</Text>
       <Text style={baseStyles.paragraph}>
-        <EmailStrong>{inviterName}</EmailStrong> has invited you to join{' '}
-        <EmailStrong>{organizationName}</EmailStrong> on Sim.
+        <EmailStrong>{inviterName}</EmailStrong> invited you to join{' '}
+        <EmailStrong>{organizationName}</EmailStrong> on Sim{' '}
+        {organizationRole === 'admin'
+          ? 'as an admin. You can manage team members, billing, and workspace access.'
+          : 'as a member.'}
       </Text>
-
-      <Section style={baseStyles.infoBox}>
-        <Text style={baseStyles.infoBoxTitle}>Team role</Text>
-        <Text style={baseStyles.infoBoxList}>
-          {getRoleLabel(organizationRole)} —{' '}
-          {organizationRole === 'admin'
-            ? 'you can manage team members, billing, and workspace access.'
-            : 'you have access to shared team billing and can be invited to workspaces.'}
-        </Text>
-      </Section>
-
       {hasWorkspaces && (
-        <Section style={baseStyles.infoBox}>
-          <Text style={baseStyles.infoBoxTitle}>
-            Workspace access ({workspaceInvitations.length} workspace
-            {workspaceInvitations.length !== 1 ? 's' : ''})
-          </Text>
-          <Text style={baseStyles.infoBoxList}>
-            {workspaceInvitations.map((ws, index) => (
-              <Fragment key={ws.workspaceId}>
-                {index > 0 && <br />}
-                {ws.workspaceName} — {getPermissionLabel(ws.permission)}
-              </Fragment>
-            ))}
-          </Text>
-        </Section>
+        <Text style={baseStyles.paragraph}>
+          You&apos;ll have access to:
+          {workspaceInvitations.map((ws) => (
+            <Fragment key={ws.workspaceId}>
+              <br />• {ws.workspaceName}: {getPermissionLabel(ws.permission)}
+            </Fragment>
+          ))}
+        </Text>
       )}
-
-      <EmailButton href={acceptUrl}>Accept Invitation</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        Invitation expires in 7 days. If unexpected, you can ignore this email.
+      <EmailButton href={acceptUrl}>Accept invitation</EmailButton>
+      <Text style={baseStyles.paragraph}>
+        This invitation expires in {INVITATION_EXPIRY_DAYS} days. If you weren&apos;t expecting it,
+        you can ignore this email.
       </Text>
     </EmailLayout>
   )
