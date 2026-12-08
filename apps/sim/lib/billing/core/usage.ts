@@ -360,15 +360,67 @@ interface ResolvedUserUsageData {
   personalCreditBalance: number
 }
 
+/**
+ * Reads current-period usage from the ledger, less consumed weekly refresh credits: the pooled
+ * organization total for an org-scoped subscription, otherwise the user's own.
+ */
+async function readEffectiveUsage(
+  userId: string,
+  subscription: HighestPrioritySubscription,
+  executor: DbClient
+) {
+  const orgScoped = isOrgScopedSubscription(subscription, userId)
+  const billingEntity: BillingEntity =
+    orgScoped && subscription
+      ? { type: 'organization', id: subscription.referenceId }
+      : { type: 'user', id: userId }
+  const billingPeriod = resolveSubscriptionUsagePeriod(subscription) ?? {
+    ...defaultBillingPeriod(),
+    source: 'default' as const,
+    anchorDate: null,
+    interval: null,
+  }
+  const currentUsage = await getBillingPeriodUsageCost(
+    billingEntity,
+    billingPeriod,
+    undefined,
+    executor
+  )
+  const billingPeriodStart = billingPeriod.source === 'default' ? null : billingPeriod.start
+  const billingPeriodEnd = billingPeriod.source === 'default' ? null : billingPeriod.end
+
+  let weeklyRefreshConsumed = 0
+  if (subscription && isPaid(subscription.plan) && billingPeriodStart) {
+    const weeklyRefreshDollars = getSubscriptionWeeklyRefreshDollars(subscription)
+    if (weeklyRefreshDollars > 0) {
+      weeklyRefreshConsumed = await computeWeeklyRefreshConsumed(
+        {
+          billingEntity,
+          periodStart: billingPeriodStart,
+          periodEnd: billingPeriodEnd,
+          weeklyRefreshDollars,
+          seats: orgScoped ? subscription.seats || 1 : undefined,
+        },
+        executor
+      )
+    }
+  }
+
+  return {
+    effectiveUsage: Math.max(0, currentUsage - weeklyRefreshConsumed),
+    billingPeriodStart,
+    billingPeriodEnd,
+  }
+}
+
 /** Resolves comprehensive usage and the subscription that determined its billing scope. */
 async function getResolvedUserUsageData(
   userId: string,
-  executor: DbClient = db,
-  options: { initializeStats?: boolean } = {}
+  executor: DbClient = db
 ): Promise<ResolvedUserUsageData> {
   try {
     // Write — always on the primary regardless of executor routing.
-    if (options.initializeStats !== false) await ensureUserStatsExists(userId)
+    await ensureUserStatsExists(userId)
 
     const [userStatsData, subscription] = await Promise.all([
       // Read-your-write: must see the row ensureUserStatsExists may have just
@@ -382,82 +434,31 @@ async function getResolvedUserUsageData(
       getHighestPrioritySubscription(userId, { executor }),
     ])
 
-    // A side-effect-free read (initializeStats: false) reports a user with no stats row as the row
-    // initialization would create: the free limit, no carried cost and no credit.
-    const stats =
-      userStatsData[0] ??
-      (options.initializeStats === false
-        ? {
-            currentUsageLimit: getFreeTierLimit().toString(),
-            freeTierEligible: true,
-            lastPeriodCost: '0',
-            creditBalance: '0',
-          }
-        : null)
-    if (!stats) {
+    if (userStatsData.length === 0) {
       logger.error('User stats not found for userId', { userId })
       throw new Error(`User stats not found for userId: ${userId}`)
     }
+
+    const stats = userStatsData[0]
     const orgScoped = isOrgScopedSubscription(subscription, userId)
-    const billingPeriod = resolveSubscriptionUsagePeriod(subscription) ?? {
-      ...defaultBillingPeriod(),
-      source: 'default' as const,
-      anchorDate: null,
-      interval: null,
-    }
-
-    let currentUsage = orgScoped
-      ? 0
-      : await getBillingPeriodUsageCost(
-          { type: 'user', id: userId },
-          billingPeriod,
-          undefined,
-          executor
-        )
     let lastPeriodCost = toNumber(toDecimal(stats.lastPeriodCost))
-
     let limit: number
 
     if (orgScoped && subscription) {
       const orgLimit = await getOrgUsageLimit(subscription.referenceId, subscription, executor)
       limit = orgLimit.limit
-
       lastPeriodCost = await getOrgLastPeriodCost(subscription.referenceId, executor)
-      currentUsage = await getBillingPeriodUsageCost(
-        { type: 'organization', id: subscription.referenceId },
-        billingPeriod,
-        undefined,
-        executor
-      )
     } else {
       limit = stats.currentUsageLimit
         ? toNumber(toDecimal(stats.currentUsageLimit))
         : getFreeTierAllowance(stats.freeTierEligible)
     }
 
-    const billingPeriodStart = billingPeriod.source === 'default' ? null : billingPeriod.start
-    const billingPeriodEnd = billingPeriod.source === 'default' ? null : billingPeriod.end
-
-    let weeklyRefreshConsumed = 0
-    if (subscription && isPaid(subscription.plan) && billingPeriodStart) {
-      const weeklyRefreshDollars = getSubscriptionWeeklyRefreshDollars(subscription)
-      if (weeklyRefreshDollars > 0) {
-        weeklyRefreshConsumed = await computeWeeklyRefreshConsumed(
-          {
-            billingEntity: orgScoped
-              ? { type: 'organization', id: subscription.referenceId }
-              : { type: 'user', id: userId },
-            periodStart: billingPeriodStart,
-            periodEnd: billingPeriodEnd,
-            weeklyRefreshDollars,
-            seats: orgScoped ? subscription.seats || 1 : undefined,
-          },
-          executor
-        )
-      }
-    }
-
-    const effectiveUsage = Math.max(0, currentUsage - weeklyRefreshConsumed)
+    const { effectiveUsage, billingPeriodStart, billingPeriodEnd } = await readEffectiveUsage(
+      userId,
+      subscription,
+      executor
+    )
     const percentUsed = limit > 0 ? Math.min((effectiveUsage / limit) * 100, 100) : 0
     const isWarning = percentUsed >= 80
     const isExceeded = effectiveUsage >= limit
@@ -485,10 +486,15 @@ async function getResolvedUserUsageData(
 /** Get comprehensive usage data for a user. */
 export async function getUserUsageData(
   userId: string,
-  executor: DbClient = db,
-  options: { initializeStats?: boolean } = {}
+  executor: DbClient = db
 ): Promise<UsageData> {
-  return (await getResolvedUserUsageData(userId, executor, options)).usage
+  return (await getResolvedUserUsageData(userId, executor)).usage
+}
+
+/** The `currentUsage` {@link getUserUsageData} reports, without creating a missing stats row. */
+export async function getUserCurrentUsage(userId: string): Promise<number> {
+  const subscription = await getHighestPrioritySubscription(userId)
+  return (await readEffectiveUsage(userId, subscription, db)).effectiveUsage
 }
 
 /**

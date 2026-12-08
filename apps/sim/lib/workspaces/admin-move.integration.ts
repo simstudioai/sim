@@ -42,6 +42,7 @@ const userIds: string[] = []
 const organizationIds: string[] = []
 const workspaceIds: string[] = []
 const operationIds: string[] = []
+const customBlockIds: string[] = []
 
 async function createUser() {
   const id = generateId()
@@ -117,6 +118,7 @@ async function publishCustomBlock(organizationId: string, workflowId: string) {
   await db
     .insert(customBlock)
     .values({ id, organizationId, workflowId, type, name: `Block ${type}` })
+  customBlockIds.push(id)
   return { id, type }
 }
 
@@ -150,7 +152,7 @@ async function readWorkspace(id: string) {
 }
 
 afterAll(async () => {
-  const auditedIds = [...workspaceIds, ...organizationIds]
+  const auditedIds = [...workspaceIds, ...organizationIds, ...customBlockIds]
   if (auditedIds.length) await db.delete(auditLog).where(inArray(auditLog.resourceId, auditedIds))
   if (operationIds.length) await db.delete(outboxEvent).where(inArray(outboxEvent.id, operationIds))
   if (workspaceIds.length) {
