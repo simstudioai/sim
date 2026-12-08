@@ -174,7 +174,7 @@ export async function executeStagehandAgent(
       }
 
       const modelName =
-        input.provider === 'anthropic' ? 'anthropic/claude-sonnet-4-6' : 'openai/gpt-5'
+        input.provider === 'anthropic' ? 'anthropic/claude-sonnet-4-6' : 'openai/gpt-6.2-sol'
       const agent = stagehand.agent({
         model: { modelName, apiKey: input.apiKey },
         executionModel: { modelName, apiKey: input.apiKey },

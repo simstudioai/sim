@@ -48,4 +48,18 @@ describe('Stagehand session', () => {
     await expect(operation).rejects.toThrow('execution canceled')
     await vi.waitFor(() => expect(mocks.close).toHaveBeenCalledOnce())
   })
+
+  it('starts OpenAI sessions on a model that is not scheduled for shutdown', async () => {
+    const session = await createStagehandSession({
+      provider: 'openai',
+      apiKey: 'sk-test',
+      disableApi: true,
+    })
+    await session.close()
+
+    expect(mocks.instances[0].options.model).toEqual({
+      modelName: 'openai/gpt-6.2-sol',
+      apiKey: 'sk-test',
+    })
+  })
 })
