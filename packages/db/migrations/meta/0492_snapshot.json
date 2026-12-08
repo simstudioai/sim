@@ -8893,8 +8893,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "issuance_fingerprint": {
-          "name": "issuance_fingerprint",
+        "issuance_request": {
+          "name": "issuance_request",
           "type": "text",
           "primaryKey": false,
           "notNull": true

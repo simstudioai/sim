@@ -87,7 +87,7 @@ async function adminAuditActor(principal: Principal, executor: DbOrTx) {
 
 async function issue(input: IssueCreditGrantInput, principal: Principal): Promise<GrantResult> {
   const normalized = issueCreditGrantBodySchema.parse(input)
-  const fingerprint = JSON.stringify(normalized)
+  const request = JSON.stringify(normalized)
   return db.transaction(async (tx) => {
     const [created] = await tx
       .insert(emailCreditGrant)
@@ -96,7 +96,7 @@ async function issue(input: IssueCreditGrantInput, principal: Principal): Promis
         recipientEmail: normalized.recipientEmail,
         amount: toDecimal(normalized.amountCents).div(100).toString(),
         issuanceKey: normalized.issuanceKey,
-        issuanceFingerprint: fingerprint,
+        issuanceRequest: request,
         reason: normalized.reason,
         issuer: { ...toPrincipalActor(principal) },
       })
@@ -109,7 +109,7 @@ async function issue(input: IssueCreditGrantInput, principal: Principal): Promis
         .where(eq(emailCreditGrant.issuanceKey, normalized.issuanceKey))
         .limit(1)
       if (!existing) throw new Error('Grant issuance disappeared')
-      if (existing.issuanceFingerprint !== fingerprint)
+      if (existing.issuanceRequest !== request)
         throw new OrchestrationError(
           'conflict',
           'Issuance key already used with a different request'

@@ -26,7 +26,7 @@ async function award(organizationId: string, amount = '500', claimedAt = new Dat
     amount,
     remaining: amount,
     issuanceKey: id,
-    issuanceFingerprint: id,
+    issuanceRequest: id,
     status: 'claimed',
     organizationId,
     claimedOrganizationId: organizationId,

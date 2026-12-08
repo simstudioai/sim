@@ -2,7 +2,7 @@ CREATE TABLE "email_credit_grant" (
 	"id" text PRIMARY KEY NOT NULL,
 	"recipient_email" text NOT NULL,
 	"issuance_key" text NOT NULL,
-	"issuance_fingerprint" text NOT NULL,
+	"issuance_request" text NOT NULL,
 	"amount" numeric NOT NULL,
 	"remaining" numeric DEFAULT '0' NOT NULL,
 	"spent" numeric DEFAULT '0' NOT NULL,

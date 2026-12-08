@@ -2472,7 +2472,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'id',
     'recipientEmail',
     'issuanceKey',
-    'issuanceFingerprint',
+    'issuanceRequest',
     'amount',
     'remaining',
     'spent',

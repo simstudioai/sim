@@ -34,17 +34,17 @@ afterAll(async () => {
 
 describe('email grant migration invariants', () => {
   it('rejects spendable pending offers and non-conserving claimed balances', async () => {
-    await expect(connection`INSERT INTO email_credit_grant (id, recipient_email, issuance_key, issuance_fingerprint, amount, remaining, issuer)
+    await expect(connection`INSERT INTO email_credit_grant (id, recipient_email, issuance_key, issuance_request, amount, remaining, issuer)
       VALUES ('bad-pending', 'x@example.test', 'bad-pending', 'request', 500, 500, '{}')`).rejects.toMatchObject(
       { code: '23514' }
     )
-    await expect(connection`INSERT INTO email_credit_grant (id, recipient_email, issuance_key, issuance_fingerprint, amount, remaining, issuer, status, claimed_at, claimed_user_id, claimed_organization_id)
+    await expect(connection`INSERT INTO email_credit_grant (id, recipient_email, issuance_key, issuance_request, amount, remaining, issuer, status, claimed_at, claimed_user_id, claimed_organization_id)
       VALUES ('bad-sum', 'x@example.test', 'bad-sum', 'request', 500, 499, '{}', 'claimed', now(), 'u', 'o')`).rejects.toMatchObject(
       { code: '23514' }
     )
   })
   it('rejects non-finite and negative receipt amounts', async () => {
-    await connection`INSERT INTO email_credit_grant (id, recipient_email, issuance_key, issuance_fingerprint, amount, issuer)
+    await connection`INSERT INTO email_credit_grant (id, recipient_email, issuance_key, issuance_request, amount, issuer)
       VALUES ('finite', 'x@example.test', 'finite', 'request', 500, '{}')`
     for (const amount of ['Infinity', '-Infinity', 'NaN', '-1']) {
       await expect(
@@ -55,7 +55,7 @@ describe('email grant migration invariants', () => {
   it('retains a claimed receipt after target deletion and prevents cascading away its history', async () => {
     await connection`INSERT INTO organization VALUES ('org')`
     await connection`INSERT INTO "user" VALUES ('person')`
-    await connection`INSERT INTO email_credit_grant (id, recipient_email, issuance_key, issuance_fingerprint, amount, remaining, issuer, status, claimed_at, claimed_user_id, claimed_organization_id, claimant_user_id, organization_id)
+    await connection`INSERT INTO email_credit_grant (id, recipient_email, issuance_key, issuance_request, amount, remaining, issuer, status, claimed_at, claimed_user_id, claimed_organization_id, claimant_user_id, organization_id)
       VALUES ('claimed', 'x@example.test', 'claimed', 'request', 500, 500, '{}', 'claimed', now(), 'person', 'org', 'person', 'org')`
     await connection`INSERT INTO usage_credit_entry (id, grant_id, operation_id, kind, amount, actor) VALUES ('receipt', 'claimed', 'claim', 'claimed', 500, '{}')`
     await connection`DELETE FROM organization WHERE id = 'org'`

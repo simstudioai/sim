@@ -9836,7 +9836,7 @@ export const emailCreditGrant = pgTable(
     id: text('id').primaryKey(),
     recipientEmail: text('recipient_email').notNull(),
     issuanceKey: text('issuance_key').notNull(),
-    issuanceFingerprint: text('issuance_fingerprint').notNull(),
+    issuanceRequest: text('issuance_request').notNull(),
     amount: decimal('amount').notNull(),
     remaining: decimal('remaining').notNull().default('0'),
     spent: decimal('spent').notNull().default('0'),
