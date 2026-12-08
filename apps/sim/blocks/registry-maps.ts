@@ -108,6 +108,7 @@ import { FathomBlock, FathomBlockMeta, FathomV2Block } from '@/blocks/blocks/fat
 import { FileBlock, FileV2Block, FileV3Block, FileV4Block, FileV5Block } from '@/blocks/blocks/file'
 import { FindymailBlock, FindymailBlockMeta } from '@/blocks/blocks/findymail'
 import { FirecrawlBlock, FirecrawlBlockMeta } from '@/blocks/blocks/firecrawl'
+import { FlooBlock, FlooBlockMeta } from '@/blocks/blocks/floo'
 import {
   FirefliesBlock,
   FirefliesBlockMeta,
@@ -634,6 +635,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   file_v5: FileV5Block,
   findymail: FindymailBlock,
   firecrawl: FirecrawlBlock,
+  floo: FlooBlock,
   fireflies: FirefliesBlock,
   fireflies_v2: FirefliesV2Block,
   fireflies_v3: FirefliesV3Block,
@@ -1097,6 +1099,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   fathom: FathomBlockMeta,
   findymail: FindymailBlockMeta,
   firecrawl: FirecrawlBlockMeta,
+  floo: FlooBlockMeta,
   fireflies: FirefliesBlockMeta,
   fireflies_v2: FirefliesV2BlockMeta,
   fivetran: FivetranBlockMeta,

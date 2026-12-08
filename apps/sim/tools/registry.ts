@@ -1666,6 +1666,7 @@ import {
   findymailSearchTechnologiesTool,
   findymailVerifyEmailTool,
 } from '@/tools/findymail'
+import { flooCreateAppTool, flooListAppsTool, flooListDeploysTool } from '@/tools/floo'
 import {
   firecrawlAgentTool,
   firecrawlBatchScrapeStatusTool,
@@ -7274,6 +7275,9 @@ export const tools: Record<string, ExecutableToolConfig> = {
   file_update_folder: fileUpdateFolderTool,
   file_write: fileWriteTool,
   firecrawl_scrape: firecrawlScrapeTool,
+  floo_create_app: flooCreateAppTool,
+  floo_list_apps: flooListAppsTool,
+  floo_list_deploys: flooListDeploysTool,
   firecrawl_search: firecrawlSearchTool,
   firecrawl_crawl: firecrawlCrawlTool,
   firecrawl_crawl_status: firecrawlCrawlStatusTool,

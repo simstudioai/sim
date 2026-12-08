@@ -714,6 +714,21 @@ export function HubspotIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function FlooIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M2 7.5C5 4.8 8 4.8 12 7.5C16 10.2 19 10.2 22 7.5V11C19 13.7 16 13.7 12 11C8 8.3 5 8.3 2 11V7.5Z'
+        fill='currentColor'
+      />
+      <path
+        d='M2 14.5C5 11.8 8 11.8 12 14.5C16 17.2 19 17.2 22 14.5V18C19 20.7 16 20.7 12 18C8 15.3 5 15.3 2 18V14.5Z'
+        fill='currentColor'
+      />
+    </svg>
+  )
+}
+
 export function FirecrawlIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox='30.778 11.238 575.239 571.826' xmlns='http://www.w3.org/2000/svg' {...props}>
