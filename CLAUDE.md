@@ -82,3 +82,11 @@ bun run apps/sim/scripts/check-block-registry.ts origin/staging
 A generated artifact gets a `generate:<x>` / `check:<x>` pair in the root package.json; `bun run generate` and `check:audits` pick it up from there (`check:generators`), so never regenerate one from a test.
 
 Author a `packages/db` schema change or migration with the `db-migrate` skill and run `bun run check:migrations` (not in `check:audits`). Ratchet baselines (`scripts/*baseline.json`) only shrink: regenerate one with `--update` after removing violations. The one exception is `check:tool-registry-boundary`, whose module-count baseline is re-recorded with `--update-baseline` when growth is deliberate (see the `tool-registry-boundary` skill).
+
+## Tickets
+
+For Sim team members, when the Linear MCP is connected to Sim's workspace (team `SIM`). Everyone else: skip this section and use GitHub issues.
+
+- Before creating, picking up or updating a ticket, read the Linear document "How we use tickets" and follow it.
+- Claim a ticket before starting it, and put `Fixes SIM-123` in the PR description.
+- This repo is public: only the ticket ID goes in branches, commits, PRs, and code, never ticket text, customer names, or internal links.
