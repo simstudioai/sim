@@ -186,7 +186,7 @@ spec:
   {{- range $blocked }}
   {{- if contains ":" . }}
   {{- /* A block that covers all of 2000::/3 leaves no IPv6 to allow. */}}
-  {{- if regexMatch "^(0*|2000)::/[0-3]$" . }}
+  {{- if regexMatch "^(0*::/[0-2]|2000::/[0-3])$" . }}
   {{- $allowV6 = false }}
   {{- else if regexMatch "^[23][0-9a-fA-F]{3}:" . }}
   {{- $blockedV6 = append $blockedV6 . }}
