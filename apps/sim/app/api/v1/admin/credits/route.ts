@@ -180,14 +180,7 @@ export const POST = withRouteHandler(
         newCreditBalance = Number.parseFloat(stats?.creditBalance || '0')
       }
 
-      await setUsageLimitForCredits(
-        entityType,
-        entityId,
-        userSubscription,
-        seats,
-        newCreditBalance,
-        amount
-      )
+      await setUsageLimitForCredits(entityType, entityId, userSubscription, seats, newCreditBalance)
 
       let newUsageLimit: number
       if (entityType === 'organization') {

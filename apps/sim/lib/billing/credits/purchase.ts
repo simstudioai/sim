@@ -4,12 +4,12 @@ import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import { PRO_TRIAL_USAGE_LIMIT_DOLLARS } from '@/lib/billing/constants'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
-import { raiseSponsoredTeamLimitForCredit } from '@/lib/billing/organization'
+import { syncSponsoredTeamLimit } from '@/lib/billing/organization'
 import {
   getOrgIncludedUsageDollars,
   getPlanPricing,
-  isCreditFundedSponsorship,
   isSponsoredSubscription,
+  isSponsoredTeam,
   isTrialingSubscription,
   type OrgAllowanceInput,
 } from '@/lib/billing/subscriptions/utils'
@@ -21,32 +21,29 @@ const logger = createLogger('CreditPurchase')
  * Sets usage limit to planBase + creditBalance.
  * This ensures users can use their plan's included amount plus any prepaid credits. A personal
  * trial's base is its fixed allowance, not the plan's; a sponsored Enterprise pilot's credit waits
- * for a paid contract, so its limit stays at the plan base. A sponsored Team's limit follows its
- * close cycle instead: `addedCredit` is the credit just added, usable at once even while credit
- * owed for an unclosed period is held back.
+ * for a paid contract, so its limit stays at the plan base. A sponsored Team's limit is set
+ * exactly, after taking what an unclosed period owes from its credit.
  */
 export async function setUsageLimitForCredits(
   entityType: 'user' | 'organization',
   entityId: string,
   subscription: OrgAllowanceInput & { plan: string; status: string | null },
   seats: number | null,
-  creditBalance: number,
-  addedCredit: number
+  creditBalance: number
 ): Promise<void> {
   try {
-    if (entityType === 'organization' && isCreditFundedSponsorship(subscription)) {
-      if (await raiseSponsoredTeamLimitForCredit(entityId, addedCredit)) return
+    if (entityType === 'organization' && isSponsoredTeam(subscription)) {
+      if (await syncSponsoredTeamLimit(entityId)) return
       // The sponsorship stopped governing after the caller read it: raise the limit for the
       // subscription that governs now, never the ended sponsorship's cap.
       const governing = await getOrganizationSubscription(entityId, { onError: 'throw' })
-      if (!governing || isCreditFundedSponsorship(governing)) return
+      if (!governing || isSponsoredTeam(governing)) return
       return setUsageLimitForCredits(
         entityType,
         entityId,
         governing,
         governing.seats,
-        creditBalance,
-        addedCredit
+        creditBalance
       )
     }
     const planBase =
@@ -56,7 +53,7 @@ export async function setUsageLimitForCredits(
           ? PRO_TRIAL_USAGE_LIMIT_DOLLARS
           : getPlanPricing(subscription).basePrice
     const creditBalanceNum =
-      isSponsoredSubscription(subscription) && !isCreditFundedSponsorship(subscription)
+      isSponsoredSubscription(subscription) && !isSponsoredTeam(subscription)
         ? 0
         : Number(creditBalance)
     const newLimit = planBase + creditBalanceNum

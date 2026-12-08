@@ -27,8 +27,8 @@ import {
   getPlanPricing,
   getSubscriptionWeeklyRefreshDollars,
   hasPaidSubscriptionStatus,
-  isCreditFundedSponsorship,
   isHardCappedSubscription,
+  isSponsoredTeam,
   type OrgAllowanceInput,
   resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
@@ -187,10 +187,7 @@ export async function calculateSubscriptionOverage(
     measureCreditFunded?: boolean
   } = {}
 ): Promise<number> {
-  if (
-    isHardCappedSubscription(sub) &&
-    !(options.measureCreditFunded && isCreditFundedSponsorship(sub))
-  ) {
+  if (isHardCappedSubscription(sub) && !(options.measureCreditFunded && isSponsoredTeam(sub))) {
     logger.info('Enterprise plan has no overages', {
       subscriptionId: sub.id,
       plan: sub.plan,

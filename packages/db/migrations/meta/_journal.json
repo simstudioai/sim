@@ -3438,6 +3438,13 @@
       "when": 1796459539675,
       "tag": "0491_admin_service_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 492,
+      "version": "7",
+      "when": 1796773501241,
+      "tag": "0492_subscription_rollover_settlement",
+      "breakpoints": true
     }
   ]
 }

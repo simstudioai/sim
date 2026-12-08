@@ -455,6 +455,8 @@ export const GENERATED_SCHEMA_TABLES = {
     'stripeScheduleId',
     'metadata',
     'lastClosedPeriodStart',
+    'rolloverSettledPeriodStart',
+    'rolloverSettledAmount',
     'allowancePeriodStart',
     'allowanceSeats',
     'allowanceSeatMonths',

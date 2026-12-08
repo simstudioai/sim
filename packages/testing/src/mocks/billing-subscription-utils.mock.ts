@@ -71,8 +71,8 @@ function isSponsoredSubscription(subscription: { metadata?: unknown } | null | u
   return sponsored === true || sponsored === 'true'
 }
 
-function isCreditFundedSponsorship(subscription: SubscriptionLike | null | undefined): boolean {
-  return isSponsoredSubscription(subscription) && !isEnterprise(subscription?.plan)
+function isSponsoredTeam(subscription: SubscriptionLike | null | undefined): boolean {
+  return isSponsoredSubscription(subscription) && isTeam(subscription?.plan)
 }
 
 function isHardCappedSubscription(subscription: SubscriptionLike | null | undefined): boolean {
@@ -301,7 +301,7 @@ export const billingSubscriptionUtilsMockFns = {
   mockIsSelfServeEnterpriseMetadata: vi.fn(isSelfServeEnterpriseMetadata),
   mockIsEnterpriseSelfServe: vi.fn(isEnterpriseSelfServe),
   mockIsSponsoredSubscription: vi.fn(isSponsoredSubscription),
-  mockIsCreditFundedSponsorship: vi.fn(isCreditFundedSponsorship),
+  mockIsSponsoredTeam: vi.fn(isSponsoredTeam),
   mockIsHardCappedSubscription: vi.fn(isHardCappedSubscription),
   mockInvoicesOverage: vi.fn(invoicesOverage),
   mockGetOrgIncludedUsageDollars: vi.fn(getOrgIncludedUsageDollars),
@@ -347,7 +347,7 @@ export const billingSubscriptionUtilsMock = {
   isSelfServeEnterpriseMetadata: billingSubscriptionUtilsMockFns.mockIsSelfServeEnterpriseMetadata,
   isEnterpriseSelfServe: billingSubscriptionUtilsMockFns.mockIsEnterpriseSelfServe,
   isSponsoredSubscription: billingSubscriptionUtilsMockFns.mockIsSponsoredSubscription,
-  isCreditFundedSponsorship: billingSubscriptionUtilsMockFns.mockIsCreditFundedSponsorship,
+  isSponsoredTeam: billingSubscriptionUtilsMockFns.mockIsSponsoredTeam,
   isHardCappedSubscription: billingSubscriptionUtilsMockFns.mockIsHardCappedSubscription,
   invoicesOverage: billingSubscriptionUtilsMockFns.mockInvoicesOverage,
   getOrgIncludedUsageDollars: billingSubscriptionUtilsMockFns.mockGetOrgIncludedUsageDollars,

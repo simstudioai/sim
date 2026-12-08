@@ -267,10 +267,15 @@ import {
   IssuedSubscriptionError,
 } from '@/lib/billing/issued-subscriptions'
 import {
+  applySponsoredTeamLimitTx,
   ensureOrganizationForTeamSubscriptionTx,
+  measureSponsoredTeamOwed,
   syncSubscriptionUsageLimits,
 } from '@/lib/billing/organization'
-import { transferUserBetweenOrganizations } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrganizationMutationLock,
+  transferUserBetweenOrganizations,
+} from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { getPlanWeeklyRefreshDollars } from '@/lib/billing/plan-helpers'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
@@ -282,6 +287,7 @@ import {
 import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
+import type { DbTransaction } from '@/lib/db/types'
 import { POST as switchPlanRoute } from '@/app/api/billing/switch-plan/route'
 import { POST as addOrganizationMemberRoute } from '@/app/api/v1/admin/organizations/[id]/members/route'
 
@@ -879,7 +885,7 @@ describe('sponsoring an existing organization', () => {
     expect(await readOrganizationUsageLimit(organizationId)).toBeCloseTo(allowance + 500, 6)
 
     await addCredits('organization', organizationId, 300)
-    await setUsageLimitForCredits('organization', organizationId, row, row.seats, 800, 300)
+    await setUsageLimitForCredits('organization', organizationId, row, row.seats, 800)
     expect(await readOrganizationUsageLimit(organizationId)).toBeCloseTo(allowance + 800, 6)
   })
 
@@ -1205,7 +1211,7 @@ describe("closing a sponsored Team's billing period", () => {
       createdAt: new Date(closedStart.getTime() + DAY_MS),
     })
     const row = await readSubscription(result.subscriptionId)
-    return { ...result, row, allowance }
+    return { ...result, ownerId, row, allowance }
   }
 
   async function readCreditBalance(organizationId: string): Promise<number> {
@@ -1242,21 +1248,70 @@ describe("closing a sponsored Team's billing period", () => {
     expect(await readOverageInvoices(team.row.stripeSubscriptionId)).toHaveLength(0)
   })
 
-  it('holds back credit from the new limit at rollover until the elapsed period closes', async () => {
+  async function lockOrganizationRow(tx: DbTransaction, organizationId: string) {
+    await tx
+      .select({ id: organization.id })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+      .for('update')
+  }
+
+  async function recordLateUsage(
+    team: Awaited<ReturnType<typeof sponsoredTeamWithClosedUsage>>,
+    cost: number
+  ) {
+    const closedStart = team.row.lastClosedPeriodStart
+    if (!closedStart || !team.row.periodStart) throw new Error('period missing')
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: team.ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'a run that started before the rollover and finished after it',
+      cost: String(cost),
+      billingEntityType: 'organization',
+      billingEntityId: team.organizationId,
+      billingPeriodStart: closedStart,
+      billingPeriodEnd: team.row.periodStart,
+      createdAt: new Date(closedStart.getTime() + DAY_MS),
+    })
+  }
+
+  it('takes what the elapsed period owes from credit at the rollover', async () => {
     const team = await sponsoredTeamWithClosedUsage(100, 30)
 
     await syncSubscriptionUsageLimits(team.row)
-    const beforeClose = await readOrganizationUsageLimit(team.organizationId)
-    await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
 
-    expect(beforeClose).toBeCloseTo(team.allowance, 6)
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(70, 6)
     expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
       team.allowance + 70,
       6
     )
   })
 
-  it('makes purchased credit usable while the elapsed period is unclosed, without releasing what it owes', async () => {
+  it('takes nothing more at the close for what the rollover already settled', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+    await syncSubscriptionUsageLimits(team.row)
+
+    await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
+
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(70, 6)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
+      team.allowance + 70,
+      6
+    )
+  })
+
+  it('settles the rollover once when the sync runs again', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+
+    await syncSubscriptionUsageLimits(team.row)
+    await syncSubscriptionUsageLimits(team.row)
+
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(70, 6)
+  })
+
+  it('makes purchased credit fully usable while the elapsed period is unclosed', async () => {
     const team = await sponsoredTeamWithClosedUsage(100, 30)
     await syncSubscriptionUsageLimits(team.row)
 
@@ -1266,13 +1321,13 @@ describe("closing a sponsored Team's billing period", () => {
       team.organizationId,
       team.row,
       team.row.seats,
-      150,
-      50
+      120
     )
     const beforeClose = await readOrganizationUsageLimit(team.organizationId)
+    await syncSubscriptionUsageLimits(team.row)
     await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
 
-    expect(beforeClose).toBeCloseTo(team.allowance + 50, 6)
+    expect(beforeClose).toBeCloseTo(team.allowance + 120, 6)
     expect(await readCreditBalance(team.organizationId)).toBeCloseTo(120, 6)
     expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
       team.allowance + 120,
@@ -1280,7 +1335,181 @@ describe("closing a sponsored Team's billing period", () => {
     )
   })
 
-  it('makes a dashboard grant usable while the elapsed period is unclosed, without releasing what it owes', async () => {
+  it('settles only what usage recorded after the rollover adds', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+    await syncSubscriptionUsageLimits(team.row)
+    await recordLateUsage(team, 20)
+
+    await syncSubscriptionUsageLimits(team.row)
+
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(50, 6)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
+      team.allowance + 50,
+      6
+    )
+  })
+
+  it('releases nothing when an older measurement is applied after a newer one settled', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+    const stale = await measureSponsoredTeamOwed(team.organizationId)
+    await recordLateUsage(team, 20)
+    await syncSubscriptionUsageLimits(team.row)
+
+    await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, team.organizationId)
+      await lockOrganizationRow(tx, team.organizationId)
+      await applySponsoredTeamLimitTx(tx, team.organizationId, stale)
+    })
+
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(50, 6)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
+      team.allowance + 50,
+      6
+    )
+  })
+
+  it('settles nothing from a measurement of a period that has since closed', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+    const earlier = await measureSponsoredTeamOwed(team.organizationId)
+    await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
+    if (!team.row.periodStart) throw new Error('period missing')
+    await db
+      .update(subscription)
+      .set({ periodStart: new Date(team.row.periodStart.getTime() + 30 * DAY_MS) })
+      .where(eq(subscription.id, team.subscriptionId))
+
+    await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, team.organizationId)
+      await lockOrganizationRow(tx, team.organizationId)
+      await applySponsoredTeamLimitTx(tx, team.organizationId, earlier)
+    })
+
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(70, 6)
+  })
+
+  it('counts the rollover settlement when the close catches up after missed sweeps', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+    const closedStart = team.row.lastClosedPeriodStart
+    if (!closedStart) throw new Error('period missing')
+    await db
+      .update(subscription)
+      .set({ lastClosedPeriodStart: new Date(closedStart.getTime() - 30 * DAY_MS) })
+      .where(eq(subscription.id, team.subscriptionId))
+    const lagging = await readSubscription(team.subscriptionId)
+    await syncSubscriptionUsageLimits(lagging)
+
+    await closeElapsedBillingPeriod(lagging, { bypassSettlementGrace: true })
+
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(70, 6)
+  })
+
+  it("settles a later period's overage in full when an earlier period's settlement was never closed", async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+    await syncSubscriptionUsageLimits(team.row)
+    if (!team.row.periodStart) throw new Error('period missing')
+    const nextPeriodStart = new Date(team.row.periodStart.getTime() + 30 * DAY_MS)
+    await db
+      .update(subscription)
+      .set({ periodStart: nextPeriodStart })
+      .where(eq(subscription.id, team.subscriptionId))
+    const weekOfRefresh = getPlanWeeklyRefreshDollars(team.row.plan) * (team.row.seats ?? 1)
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: team.ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'the next period, also past its allowance',
+      cost: String(team.allowance + weekOfRefresh + 40),
+      billingEntityType: 'organization',
+      billingEntityId: team.organizationId,
+      billingPeriodStart: team.row.periodStart,
+      billingPeriodEnd: nextPeriodStart,
+      createdAt: new Date(team.row.periodStart.getTime() + DAY_MS),
+    })
+
+    await syncSubscriptionUsageLimits(await readSubscription(team.subscriptionId))
+
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(30, 6)
+  })
+
+  it("does not count an earlier period's settlement when closing a later period", async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+    await syncSubscriptionUsageLimits(team.row)
+    if (!team.row.periodStart) throw new Error('period missing')
+    const nextPeriodStart = new Date(team.row.periodStart.getTime() + 30 * DAY_MS)
+    await db
+      .update(subscription)
+      .set({ periodStart: nextPeriodStart })
+      .where(eq(subscription.id, team.subscriptionId))
+    const weekOfRefresh = getPlanWeeklyRefreshDollars(team.row.plan) * (team.row.seats ?? 1)
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: team.ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'the next period, also past its allowance',
+      cost: String(team.allowance + weekOfRefresh + 40),
+      billingEntityType: 'organization',
+      billingEntityId: team.organizationId,
+      billingPeriodStart: team.row.periodStart,
+      billingPeriodEnd: nextPeriodStart,
+      createdAt: new Date(team.row.periodStart.getTime() + DAY_MS),
+    })
+
+    await closeElapsedBillingPeriod(await readSubscription(team.subscriptionId), {
+      bypassSettlementGrace: true,
+    })
+
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(30, 6)
+  })
+
+  it('releases no credit while a close is pending and no measurement of it is at hand', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+    const before = await readOrganizationUsageLimit(team.organizationId)
+
+    const outcome = await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, team.organizationId)
+      await lockOrganizationRow(tx, team.organizationId)
+      return applySponsoredTeamLimitTx(tx, team.organizationId, null)
+    })
+
+    expect(outcome).toBe('unmeasured')
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(before, 6)
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(100, 6)
+  })
+
+  it('takes usage recorded after the last settle at the close', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+    await syncSubscriptionUsageLimits(team.row)
+    await recordLateUsage(team, 20)
+
+    await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
+
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(50, 6)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
+      team.allowance + 50,
+      6
+    )
+  })
+
+  it('absorbs what the credit cannot cover, so credit bought later funds only new usage', async () => {
+    const team = await sponsoredTeamWithClosedUsage(10, 30)
+    await syncSubscriptionUsageLimits(team.row)
+    const afterRollover = await readCreditBalance(team.organizationId)
+
+    await addCredits('organization', team.organizationId, 50)
+    await setUsageLimitForCredits('organization', team.organizationId, team.row, team.row.seats, 50)
+    await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
+
+    expect(afterRollover).toBe(0)
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(50, 6)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
+      team.allowance + 50,
+      6
+    )
+  })
+
+  it('makes a dashboard grant fully usable while the elapsed period is unclosed', async () => {
     const team = await sponsoredTeamWithClosedUsage(100, 30)
     await syncSubscriptionUsageLimits(team.row)
 
@@ -1293,12 +1522,27 @@ describe("closing a sponsored Team's billing period", () => {
     )
     await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
 
-    expect(granted.usageLimitDollars).toBeCloseTo(team.allowance + 10, 6)
+    expect(granted.usageLimitDollars).toBeCloseTo(team.allowance + 80, 6)
     expect(await readCreditBalance(team.organizationId)).toBeCloseTo(80, 6)
     expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
       team.allowance + 80,
       6
     )
+  })
+
+  it('settles the rollover when a dashboard grant arrives before the rollover sync', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+
+    const granted = await grantDashboardOrganizationBalance(
+      team.organizationId,
+      10,
+      'hackathon',
+      generateId(),
+      actor
+    )
+
+    expect(granted.usageLimitDollars).toBeCloseTo(team.allowance + 80, 6)
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(80, 6)
   })
 
   it('raises a replacement plan for purchased credit even when the purchase read the ended sponsorship', async () => {
@@ -1331,8 +1575,7 @@ describe("closing a sponsored Team's billing period", () => {
       team.organizationId,
       team.row,
       team.row.seats,
-      150,
-      50
+      150
     )
 
     expect(team.allowance).toBeGreaterThan(replacementAllowance)

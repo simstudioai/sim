@@ -1872,6 +1872,17 @@ export const subscription = pgTable(
      */
     lastClosedPeriodStart: timestamp('last_closed_period_start'),
     /**
+     * A sponsored Team's rollover settlement: how much of its elapsed, still unclosed period's
+     * overage has been dealt with, whether taken from prepaid credit or absorbed, and the
+     * `periodStart` that period ended at. Set when the period rolls over so the new period's limit
+     * never counts credit the elapsed period used; cycle close then takes only what was recorded
+     * since. Counts only while `rolloverSettledPeriodStart` equals the period being closed, so a
+     * settlement left from an earlier period is never mistaken for this one. Null on every other
+     * subscription.
+     */
+    rolloverSettledPeriodStart: timestamp('rollover_settled_period_start'),
+    rolloverSettledAmount: decimal('rollover_settled_amount'),
+    /**
      * Seat-months of usage an annual Team plan's current period includes. A seat added partway
      * through the year includes only the months left, matching Stripe's prorated charge, so a late
      * seat cannot buy a full year of credits. Valid only while `allowancePeriodStart` equals

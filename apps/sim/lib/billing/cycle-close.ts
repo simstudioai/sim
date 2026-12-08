@@ -28,8 +28,8 @@ import {
   getOrgIncludedUsageDollars,
   getPlanPricing,
   getSubscriptionWeeklyRefreshDollars,
-  isCreditFundedSponsorship,
   isHardCappedSubscription,
+  isSponsoredTeam,
   SETTLED_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toFixedString, toNumber } from '@/lib/billing/utils/decimal'
@@ -332,6 +332,87 @@ async function claimCloseMarker(
 }
 
 /**
+ * Where the close of the elapsed period before `periodStart` starts. The elapsed period's exact
+ * start comes from the ledger's own write-time stamps (its rows carry
+ * `billing_period_end == periodStart`, the renewal invariant), so the refresh window stays aligned
+ * with the stamped period even when anchor-day drift (Jan 31 to Feb 28) makes
+ * `periodStart - 1 interval` inexact. Money and bookkeeping cover exactly one period: a marker
+ * further back than one interval means missed sweeps, whose sub-threshold tails are forgiven
+ * rather than billed with multi-period math.
+ */
+async function resolveCloseFrom(
+  billingEntity: { type: 'organization' | 'user'; id: string },
+  periodStart: Date,
+  marker: Date,
+  billingInterval: string | null
+): Promise<Date> {
+  const [prevStamp] = await db
+    .select({
+      // mapWith(column) applies the timestamp decoder — a raw aggregate
+      // bypasses column mapping, so the driver would return a string here.
+      start: sql<Date | null>`max(${usageLog.billingPeriodStart})`.mapWith(
+        usageLog.billingPeriodStart
+      ),
+    })
+    .from(usageLog)
+    .where(
+      and(
+        eq(usageLog.billingEntityType, billingEntity.type),
+        eq(usageLog.billingEntityId, billingEntity.id),
+        eq(usageLog.billingPeriodEnd, periodStart),
+        // The elapsed period starts before it ends; stating it lets the backward scan of the
+        // covering period index skip the current period's entries, which its unique keys can't
+        // deduplicate, instead of walking all of them to reach the previous period.
+        lt(usageLog.billingPeriodStart, periodStart)
+      )
+    )
+  const expectedPrevStart = prevStamp?.start ?? minusOneInterval(periodStart, billingInterval)
+  return marker.getTime() < expectedPrevStart.getTime() ? expectedPrevStart : marker
+}
+
+/** An organization's usage past what its closed period included, from that period's ledger sum. */
+async function computeClosedOrgOverage(
+  sub: SubscriptionRow,
+  closedRange: { from: Date; to: Date },
+  closedLedgerUsage: number
+): Promise<number> {
+  const { totalOverage } = await computeOrgOverageAmount({
+    subscription: { ...sub, seats: sub.seats ?? null },
+    periodStart: closedRange.from,
+    periodEnd: closedRange.to,
+    organizationId: sub.referenceId,
+    pooledLedgerUsage: closedLedgerUsage,
+    includedUsage: closedPeriodIncludedUsage(sub, closedRange, true),
+  })
+  return totalOverage
+}
+
+/**
+ * What an organization subscription's elapsed, still unclosed period went past its allowance,
+ * measured exactly as its close will measure it. Null when no period is waiting to close. Reads
+ * the ledger, so callers measure before taking billing locks and check under them that the same
+ * period is still unclosed.
+ */
+export async function measureUnclosedOrgOverage(
+  sub: SubscriptionRow
+): Promise<{ periodStart: Date; overage: number } | null> {
+  const marker = sub.lastClosedPeriodStart
+  const periodStart = sub.periodStart
+  if (!marker || !periodStart || marker.getTime() >= periodStart.getTime()) return null
+  const billingEntity = { type: 'organization', id: sub.referenceId } as const
+  const closeFrom = await resolveCloseFrom(billingEntity, periodStart, marker, sub.billingInterval)
+  if (closeFrom.getTime() >= periodStart.getTime()) return { periodStart, overage: 0 }
+  const closedRange = { from: closeFrom, to: periodStart }
+  const usageByUser = await getStampedPeriodRangeUsageCostByUser(billingEntity, closedRange)
+  let closedLedgerUsage = 0
+  for (const cost of usageByUser.values()) closedLedgerUsage += cost
+  return {
+    periodStart,
+    overage: await computeClosedOrgOverage(sub, closedRange, closedLedgerUsage),
+  }
+}
+
+/**
  * Close the most recently elapsed billing period for one subscription.
  *
  * Runs when the durable `lastClosedPeriodStart` marker lags the subscription's
@@ -398,36 +479,7 @@ export async function closeElapsedBillingPeriod(
   const billingEntity = orgScoped
     ? ({ type: 'organization', id: sub.referenceId } as const)
     : ({ type: 'user', id: sub.referenceId } as const)
-  // The elapsed period's exact start, from the ledger's own write-time stamps
-  // (its rows carry `billing_period_end == periodStart` — the renewal
-  // invariant). Deriving the bound from stamps instead of calendar math keeps
-  // the refresh window aligned with the stamped period even when anchor-day
-  // drift (e.g. Jan 31 → Feb 28) makes `periodStart - 1 interval` inexact.
-  const [prevStamp] = await db
-    .select({
-      // mapWith(column) applies the timestamp decoder — a raw aggregate
-      // bypasses column mapping, so the driver would return a string here.
-      start: sql<Date | null>`max(${usageLog.billingPeriodStart})`.mapWith(
-        usageLog.billingPeriodStart
-      ),
-    })
-    .from(usageLog)
-    .where(
-      and(
-        eq(usageLog.billingEntityType, billingEntity.type),
-        eq(usageLog.billingEntityId, billingEntity.id),
-        eq(usageLog.billingPeriodEnd, periodStart),
-        // The elapsed period starts before it ends; stating it lets the backward scan of the
-        // covering period index skip the current period's entries, which its unique keys can't
-        // deduplicate, instead of walking all of them to reach the previous period.
-        lt(usageLog.billingPeriodStart, periodStart)
-      )
-    )
-  const expectedPrevStart = prevStamp?.start ?? minusOneInterval(periodStart, sub.billingInterval)
-  // Money and bookkeeping cover exactly one period. A marker further back
-  // than one interval means missed sweeps; those older periods' sub-threshold
-  // tails are forgiven (loudly) rather than billed with multi-period math.
-  const closeFrom = marker.getTime() < expectedPrevStart.getTime() ? expectedPrevStart : marker
+  const closeFrom = await resolveCloseFrom(billingEntity, periodStart, marker, sub.billingInterval)
   if (closeFrom.getTime() !== marker.getTime()) {
     logger.error('Cycle close skipped elapsed periods; forgiving their residual overage', {
       subscriptionId: sub.id,
@@ -480,18 +532,10 @@ export async function closeElapsedBillingPeriod(
   const billsClosedOverage = !isHardCappedSubscription(sub)
   // A sponsored Team invoices nothing, but its usage past the allowance spends the prepaid credit
   // its limit was raised by; leaving the credit unspent would let it buy the same usage again.
-  const spendsClosedOverageCredit = orgScoped && isCreditFundedSponsorship(sub)
+  const spendsClosedOverageCredit = orgScoped && isSponsoredTeam(sub)
   if (billsClosedOverage || spendsClosedOverageCredit) {
     if (orgScoped) {
-      const { totalOverage: computed } = await computeOrgOverageAmount({
-        subscription: { ...sub, seats: sub.seats ?? null },
-        periodStart: closeFrom,
-        periodEnd: periodStart,
-        organizationId: sub.referenceId,
-        pooledLedgerUsage: closedLedgerUsage,
-        includedUsage: closedPeriodIncludedUsage(sub, closedRange, true),
-      })
-      totalOverage = computed
+      totalOverage = await computeClosedOrgOverage(sub, closedRange, closedLedgerUsage)
     } else {
       const weeklyRefreshDollars = getSubscriptionWeeklyRefreshDollars(sub)
       let refreshConsumed = 0
@@ -578,7 +622,11 @@ export async function closeElapsedBillingPeriod(
       // committed makes this a no-op (its billedOverage reset must not be
       // mistaken for unbilled overage).
       const [current] = await tx
-        .select({ lastClosedPeriodStart: subscriptionTable.lastClosedPeriodStart })
+        .select({
+          lastClosedPeriodStart: subscriptionTable.lastClosedPeriodStart,
+          rolloverSettledPeriodStart: subscriptionTable.rolloverSettledPeriodStart,
+          rolloverSettledAmount: subscriptionTable.rolloverSettledAmount,
+        })
         .from(subscriptionTable)
         .where(eq(subscriptionTable.id, sub.id))
         .limit(1)
@@ -682,7 +730,15 @@ export async function closeElapsedBillingPeriod(
       }
 
       if (spendsClosedOverageCredit) {
-        creditsApplied = Math.min(orgCreditBalance, totalOverage)
+        // The rollover already took what this period owed when it was measured, recorded on the
+        // subscription for the period it settled, so the close takes only what runs recorded
+        // since. A settlement recorded for another period is not this one's.
+        const alreadySettled =
+          current?.rolloverSettledPeriodStart?.getTime() === periodStart.getTime()
+            ? toNumber(toDecimal(current.rolloverSettledAmount))
+            : 0
+        const unsettled = Math.max(0, totalOverage - alreadySettled)
+        creditsApplied = Math.min(orgCreditBalance, unsettled)
         const remainingCredit = toDecimal(orgCreditBalance).minus(creditsApplied)
         // The new period's limit is its allowance plus the credit left, exactly: spent credit
         // must not stay behind as headroom. Only the subscription that governs the organization
@@ -706,10 +762,10 @@ export async function closeElapsedBillingPeriod(
             updatedAt: new Date(),
           })
           .where(eq(organization.id, sub.referenceId))
-        if (totalOverage > creditsApplied) {
+        if (unsettled > creditsApplied) {
           logger.info('Sponsorship absorbed usage past its prepaid credit', {
             subscriptionId: sub.id,
-            unfunded: totalOverage - creditsApplied,
+            unfunded: unsettled - creditsApplied,
           })
         }
       }

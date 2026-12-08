@@ -132,15 +132,15 @@ export function isHardCappedSubscription(
 }
 
 /**
- * Whether a sponsored Team, whose usage past the allowance is never invoiced but is paid for from
- * prepaid credit: its limit is the allowance plus that credit, and cycle close spends the credit.
- * A sponsored Enterprise pilot's limit is set by its admin instead, and its credit waits for a
- * paid contract.
+ * Whether a sponsored Team. Its usage past the allowance is never invoiced but is paid for from
+ * prepaid credit: its limit is the allowance plus that credit, and that credit is spent on the
+ * overage. A sponsored Enterprise pilot is not one: its limit is set by its admin, and its credit
+ * waits for a paid contract.
  */
-export function isCreditFundedSponsorship(
+export function isSponsoredTeam(
   subscription: { plan?: string | null; metadata?: unknown } | null | undefined
 ): boolean {
-  return isSponsoredSubscription(subscription) && !isEnterprise(subscription?.plan)
+  return isSponsoredSubscription(subscription) && isTeam(subscription?.plan)
 }
 
 /** Whether spend past the plan's included usage is invoiced as overage. */

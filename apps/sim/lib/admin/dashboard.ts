@@ -50,7 +50,12 @@ import {
   parseWorkflowExecutionTimeoutSeconds,
   resolveEnterpriseWorkflowExecutionTimeoutFallbackSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
-import { raiseSponsoredTeamLimitForCreditTx } from '@/lib/billing/organization'
+import {
+  applySponsoredTeamLimitTx,
+  holdSponsoredTeamCreditTx,
+  measureSponsoredTeamOwed,
+  syncSponsoredTeamLimit,
+} from '@/lib/billing/organization'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import {
@@ -1437,6 +1442,8 @@ export async function grantDashboardOrganizationBalance(
   actor: AdminMutationActor
 ) {
   const normalizedReason = reason?.trim() || null
+  // Read before the locks: it sums the ledger, and the transaction checks the period it measured.
+  const sponsoredTeamOwed = await measureSponsoredTeamOwed(organizationId)
   const outcome = await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, organizationId)
     return executeTransactionallyIdempotent(tx, {
@@ -1506,12 +1513,14 @@ export async function grantDashboardOrganizationBalance(
             updatedAt: new Date(),
           })
           .where(eq(organization.id, organizationId))
-        // A sponsored Team's limit is exactly its allowance plus credit, minus any credit an
-        // unclosed period still owes; other paid plans keep any higher limit and add the grant.
-        const raisedSponsoredTeam =
-          !creditWaits &&
-          (await raiseSponsoredTeamLimitForCreditTx(tx, organizationId, amountDollars))
-        if (!creditWaits && !raisedSponsoredTeam) {
+        // A sponsored Team's limit is exactly its allowance plus credit once its rollover is
+        // settled; other paid plans keep any higher limit and add the grant.
+        const sponsoredTeam = creditWaits
+          ? 'not-governing'
+          : await applySponsoredTeamLimitTx(tx, organizationId, sponsoredTeamOwed)
+        // The period rolled after the measurement: hold all credit now, and settle it below.
+        if (sponsoredTeam === 'unmeasured') await holdSponsoredTeamCreditTx(tx, organizationId)
+        if (!creditWaits && sponsoredTeam === 'not-governing') {
           await tx
             .update(organization)
             .set({
@@ -1532,10 +1541,26 @@ export async function grantDashboardOrganizationBalance(
         return {
           prepaidBalanceDollars: Number(updated.creditBalance),
           usageLimitDollars: Number(updated.orgUsageLimit),
+          settlementPending: sponsoredTeam === 'unmeasured',
         }
       },
     })
   })
+  const { settlementPending, ...granted } = outcome.result
+  if (settlementPending) {
+    await syncSponsoredTeamLimit(organizationId)
+    const [settled] = await db
+      .select({
+        creditBalance: organization.creditBalance,
+        orgUsageLimit: organization.orgUsageLimit,
+      })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+    if (settled?.orgUsageLimit != null) {
+      granted.prepaidBalanceDollars = Number(settled.creditBalance)
+      granted.usageLimitDollars = Number(settled.orgUsageLimit)
+    }
+  }
   if (outcome.isFirstTime) {
     recordAudit({
       actorId: actor.id,
@@ -1548,7 +1573,7 @@ export async function grantDashboardOrganizationBalance(
       metadata: { amountDollars, reason: normalizedReason, operationId },
     })
   }
-  return outcome.result
+  return granted
 }
 
 export async function grantDashboardUserBalance(

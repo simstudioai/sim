@@ -15,10 +15,7 @@ import { restoreUserProSubscription } from '@/lib/billing/organizations/membersh
 import { isEnterprise, isPaid, isPro, isTeam } from '@/lib/billing/plan-helpers'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { getPaymentMethodId } from '@/lib/billing/stripe-payment-method'
-import {
-  ENTITLED_SUBSCRIPTION_STATUSES,
-  isCreditFundedSponsorship,
-} from '@/lib/billing/subscriptions/utils'
+import { ENTITLED_SUBSCRIPTION_STATUSES, isSponsoredTeam } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
 import { getBilledOverageForSubscription } from '@/lib/billing/webhooks/invoices'
@@ -522,7 +519,7 @@ export async function handleSubscriptionDeleted(
         // A sponsored Team invoices nothing, but its final period's usage past the allowance
         // spends prepaid credit exactly as a closed period's does; otherwise the credit outlives
         // the sponsorship and buys the same usage again.
-        const creditFunded = isCreditFundedSponsorship({ plan: subscription.plan, metadata })
+        const creditFunded = isSponsoredTeam({ plan: subscription.plan, metadata })
         const totalOverage = await calculateSubscriptionOverage(
           { ...subscription, ...settlementPeriod, metadata },
           { measureCreditFunded: creditFunded }

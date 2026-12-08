@@ -22,8 +22,8 @@ import {
   getEnterpriseSelfServeTerms,
   getOrgIncludedUsageDollars,
   getSubscriptionWeeklyRefreshDollars,
-  isCreditFundedSponsorship,
   isHardCappedSubscription,
+  isSponsoredTeam,
   resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
@@ -197,8 +197,7 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
     // configured limit; a sponsored Team includes its allowance, and its credit sits on top.
     const minimumBillingAmount = !entitledSubscription
       ? 0
-      : isHardCappedSubscription(entitledSubscription) &&
-          !isCreditFundedSponsorship(entitledSubscription)
+      : isHardCappedSubscription(entitledSubscription) && !isSponsoredTeam(entitledSubscription)
         ? (configuredLimit ?? 0)
         : getOrgIncludedUsageDollars(entitledSubscription)
     const totalUsageLimit =
