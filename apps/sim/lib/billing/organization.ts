@@ -567,14 +567,31 @@ export async function syncSubscriptionUsageLimits(subscription: SubscriptionData
           // sponsorship must not overwrite its replacement's limit.
           const applied = await db.transaction(async (tx) => {
             await acquireOrganizationMutationLock(tx, organizationId)
+            // Cycle close holds this row while it spends credit and moves the close marker, so
+            // the marker read below sees a close that committed while this waited.
+            await tx
+              .select({ id: organization.id })
+              .from(organization)
+              .where(eq(organization.id, organizationId))
+              .for('update')
             const governing = await getOrganizationSubscription(organizationId, {
               executor: tx,
               onError: 'throw',
             })
             if (governing?.id !== subscription.id) return false
+            // Until the elapsed period closes, part of the credit may already be owed for usage
+            // past its allowance. The new period gets its allowance alone until then; the close
+            // sets allowance plus whatever credit is left.
+            const closePending =
+              governing.lastClosedPeriodStart !== null &&
+              governing.periodStart !== null &&
+              governing.lastClosedPeriodStart.getTime() < governing.periodStart.getTime()
             await tx
               .update(organization)
-              .set({ orgUsageLimit: liveMinimum, updatedAt: new Date() })
+              .set({
+                orgUsageLimit: closePending ? planBase : liveMinimum,
+                updatedAt: new Date(),
+              })
               .where(eq(organization.id, organizationId))
             return true
           })

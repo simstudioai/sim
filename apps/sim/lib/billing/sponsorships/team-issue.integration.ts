@@ -1121,7 +1121,50 @@ describe("closing a sponsored Team's billing period", () => {
     expect(await readOverageInvoices(team.row.stripeSubscriptionId)).toHaveLength(0)
   })
 
-  it('spends credit on the final period when the sponsorship is deleted, without invoicing', async () => {
+  it('holds back credit from the new limit at rollover until the elapsed period closes', async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+
+    await syncSubscriptionUsageLimits(team.row)
+    const beforeClose = await readOrganizationUsageLimit(team.organizationId)
+    await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
+
+    expect(beforeClose).toBeCloseTo(team.allowance, 6)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
+      team.allowance + 70,
+      6
+    )
+  })
+
+  it("settles a replaced sponsorship's closed period without overwriting its replacement's limit", async () => {
+    const team = await sponsoredTeamWithClosedUsage(100, 30)
+    await db
+      .update(subscription)
+      .set({ status: 'canceled' })
+      .where(eq(subscription.id, team.subscriptionId))
+    await db.insert(subscription).values({
+      id: generateId(),
+      plan: 'team_25000',
+      referenceId: team.organizationId,
+      status: 'active',
+      seats: 2,
+      stripeCustomerId: `cus_${generateId()}`,
+      stripeSubscriptionId: `sub_replacement_${generateId()}`,
+      periodStart: new Date(Date.now() - DAY_MS),
+      periodEnd: new Date(Date.now() + 29 * DAY_MS),
+    })
+    await db
+      .update(organization)
+      .set({ orgUsageLimit: '99999' })
+      .where(eq(organization.id, team.organizationId))
+
+    await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
+
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(70, 6)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBe(99999)
+  })
+
+  /** A sponsored Team in its final period holding 100 in credit, its usage 30 past the plan. */
+  async function sponsoredTeamEndingWithUsage() {
     const ownerId = await createUser()
     const result = await issue(ownerId, 2)
     await runIssueOperation(result.operationId)
@@ -1153,13 +1196,29 @@ describe("closing a sponsored Team's billing period", () => {
       billingPeriodEnd: active.periodEnd,
       createdAt: new Date(active.periodStart.getTime() + 1000),
     })
-    const ending = await readSubscription(result.subscriptionId)
-
     await ensureUserStatsExists(ownerId)
+    return {
+      organizationId: result.organizationId,
+      ending: await readSubscription(result.subscriptionId),
+    }
+  }
+
+  it('spends credit on the final period when the sponsorship is deleted, without invoicing', async () => {
+    const { organizationId, ending } = await sponsoredTeamEndingWithUsage()
+
     await handleSubscriptionDeleted(ending, `evt_${generateId()}`)
 
-    expect(await readCreditBalance(result.organizationId)).toBeCloseTo(70, 6)
+    expect(await readCreditBalance(organizationId)).toBeCloseTo(70, 6)
     expect(await readOverageInvoices(ending.stripeSubscriptionId)).toHaveLength(0)
+  })
+
+  it('spends the final period credit once when the deletion is processed again', async () => {
+    const { organizationId, ending } = await sponsoredTeamEndingWithUsage()
+
+    await handleSubscriptionDeleted(ending, `evt_${generateId()}`)
+    await handleSubscriptionDeleted(ending, `evt_${generateId()}`)
+
+    expect(await readCreditBalance(organizationId)).toBeCloseTo(70, 6)
   })
 
   it('never invoices usage past the credit, and leaves the next limit at the allowance', async () => {

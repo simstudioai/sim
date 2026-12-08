@@ -12,7 +12,11 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { AVERAGE_MONTH_MS, BILLING_LOCK_TIMEOUT_MS } from '@/lib/billing/constants'
-import { computeOrgOverageAmount, isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
+import {
+  computeOrgOverageAmount,
+  getOrganizationSubscription,
+  isSubscriptionOrgScoped,
+} from '@/lib/billing/core/billing'
 import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
 import {
   COPILOT_USAGE_SOURCES,
@@ -681,12 +685,24 @@ export async function closeElapsedBillingPeriod(
         creditsApplied = Math.min(orgCreditBalance, totalOverage)
         const remainingCredit = toDecimal(orgCreditBalance).minus(creditsApplied)
         // The new period's limit is its allowance plus the credit left, exactly: spent credit
-        // must not stay behind as headroom.
+        // must not stay behind as headroom. Only the subscription that governs the organization
+        // sets it; a late close of an ended sponsorship still settles the credit but leaves its
+        // replacement's limit alone.
+        const governing = await getOrganizationSubscription(sub.referenceId, {
+          executor: tx,
+          onError: 'throw',
+        })
         await tx
           .update(organization)
           .set({
             creditBalance: toFixedString(remainingCredit),
-            orgUsageLimit: toFixedString(remainingCredit.plus(getOrgIncludedUsageDollars(sub))),
+            ...(governing?.id === sub.id
+              ? {
+                  orgUsageLimit: toFixedString(
+                    remainingCredit.plus(getOrgIncludedUsageDollars(sub))
+                  ),
+                }
+              : {}),
             updatedAt: new Date(),
           })
           .where(eq(organization.id, sub.referenceId))

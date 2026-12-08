@@ -23,6 +23,7 @@ import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
 import { getBilledOverageForSubscription } from '@/lib/billing/webhooks/invoices'
 import { sendPlanEndedEmail } from '@/lib/billing/webhooks/plan-notices'
+import { executeTransactionallyIdempotent } from '@/lib/core/idempotency/transaction'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { detachOrganizationWorkspaces } from '@/lib/workspaces/organization-workspaces'
 
@@ -254,17 +255,21 @@ export async function handleSubscriptionCreated(
 
 /**
  * Spends an organization's prepaid credit on its final-period overage and returns the overage now
- * covered: what threshold billing already collected this period plus the credit spent. The tracker
- * ends holding exactly that sum, under the same row locks threshold billing takes, so a replayed
- * deletion finds the credit already counted and spends nothing twice. When the tracker belongs to
- * an elapsed, forgiven period (`trackerIsCurrent` false) its collections count for nothing here and
+ * covered: what threshold billing already collected this period plus the credit spent. The result
+ * is stored as a receipt for the subscription's terminal period in the same transaction as the
+ * spend, so processing the deletion again (a retried webhook, whose bookkeeping already reset the
+ * tracker) returns the first answer and spends nothing twice. When the tracker belongs to an
+ * elapsed, forgiven period (`trackerIsCurrent` false) its collections count for nothing here and
  * are replaced, but the credit still covers the final period.
  */
-async function spendFinalPrepaidCredit(
-  organizationId: string,
-  totalOverage: number,
+async function spendFinalPrepaidCredit(params: {
+  organizationId: string
+  subscriptionId: string
+  periodStart: Date | null
+  totalOverage: number
   trackerIsCurrent: boolean
-): Promise<number> {
+}): Promise<number> {
+  const { organizationId, totalOverage, trackerIsCurrent } = params
   return db.transaction(async (tx) => {
     const [owner] = await tx
       .select({ userId: member.userId })
@@ -287,22 +292,33 @@ async function spendFinalPrepaidCredit(
       .where(eq(organization.id, organizationId))
       .for('update')
       .limit(1)
-    const collected = trackerIsCurrent ? toNumber(toDecimal(tracker?.billedOverageThisPeriod)) : 0
-    const credit = Math.min(
-      Math.max(0, totalOverage - collected),
-      toNumber(toDecimal(org?.creditBalance))
-    )
-    if (credit <= 0 || !tracker) return collected
-    await tx
-      .update(organization)
-      .set({ creditBalance: sql`GREATEST(0, ${organization.creditBalance} - ${credit})` })
-      .where(eq(organization.id, organizationId))
-    await tx
-      .update(userStats)
-      .set({ billedOverageThisPeriod: String(collected + credit) })
-      .where(eq(userStats.userId, owner.userId))
-    logger.info('Spent prepaid credit on final overage', { organizationId, credit })
-    return collected + credit
+    const settlement = `${params.subscriptionId}:${params.periodStart?.toISOString() ?? 'unbounded'}`
+    const { result } = await executeTransactionallyIdempotent(tx, {
+      namespace: 'final-period-prepaid-credit',
+      operationId: settlement,
+      requestFingerprint: settlement,
+      operation: async () => {
+        const collected = trackerIsCurrent
+          ? toNumber(toDecimal(tracker?.billedOverageThisPeriod))
+          : 0
+        const credit = Math.min(
+          Math.max(0, totalOverage - collected),
+          toNumber(toDecimal(org?.creditBalance))
+        )
+        if (credit <= 0 || !tracker) return collected
+        await tx
+          .update(organization)
+          .set({ creditBalance: sql`GREATEST(0, ${organization.creditBalance} - ${credit})` })
+          .where(eq(organization.id, organizationId))
+        await tx
+          .update(userStats)
+          .set({ billedOverageThisPeriod: String(collected + credit) })
+          .where(eq(userStats.userId, owner.userId))
+        logger.info('Spent prepaid credit on final overage', { organizationId, credit })
+        return collected + credit
+      },
+    })
+    return result
   })
 }
 
@@ -313,6 +329,7 @@ async function spendFinalPrepaidCredit(
  */
 async function invoiceFinalOverage(params: {
   subscription: { id: string; plan: string | null; referenceId: string }
+  periodStart: Date | null
   stripeSubscriptionId: string
   totalOverage: number
   /**
@@ -329,7 +346,13 @@ async function invoiceFinalOverage(params: {
   // An Enterprise contract's prepaid credit is part of what it already paid for, so it covers the
   // final period's usage before anything is invoiced.
   const billedOverage = isEnterprise(subscription.plan)
-    ? await spendFinalPrepaidCredit(subscription.referenceId, totalOverage, params.markerWasCurrent)
+    ? await spendFinalPrepaidCredit({
+        organizationId: subscription.referenceId,
+        subscriptionId: subscription.id,
+        periodStart: params.periodStart,
+        totalOverage,
+        trackerIsCurrent: params.markerWasCurrent,
+      })
     : params.markerWasCurrent
       ? await getBilledOverageForSubscription(subscription)
       : 0
@@ -505,16 +528,19 @@ export async function handleSubscriptionDeleted(
           { measureCreditFunded: creditFunded }
         )
         if (creditFunded) {
-          await spendFinalPrepaidCredit(
-            subscription.referenceId,
+          await spendFinalPrepaidCredit({
+            organizationId: subscription.referenceId,
+            subscriptionId: subscription.id,
+            periodStart: settlementPeriod.periodStart,
             totalOverage,
-            terminal.markerWasCurrent
-          )
+            trackerIsCurrent: terminal.markerWasCurrent,
+          })
         }
         const remainingOverage = creditFunded
           ? 0
           : await invoiceFinalOverage({
               subscription,
+              periodStart: settlementPeriod.periodStart,
               stripeSubscriptionId,
               totalOverage,
               markerWasCurrent: terminal.markerWasCurrent,
