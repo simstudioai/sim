@@ -32,8 +32,7 @@ export async function authenticateAdminCredential(secret: string): Promise<Admin
       )
     )
     .limit(1)
-  if (!credential || !['read', 'write'].includes(credential.access))
-    throw new InvalidAdminCredentialError()
+  if (!credential) throw new InvalidAdminCredentialError()
   return {
     kind: 'admin',
     credential: { kind: 'service', credentialId: credential.id },

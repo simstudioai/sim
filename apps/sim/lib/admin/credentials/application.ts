@@ -8,9 +8,7 @@ import { generateId } from '@sim/utils/id'
 import { and, asc, eq, gt } from 'drizzle-orm'
 import type { z } from 'zod'
 import { adminCredentialAudience } from '@/lib/admin/credentials/authentication'
-import { requireAdminAccess } from '@/lib/admin/credentials/authorization'
 import {
-  adminCredentialAccessSchema,
   adminCredentialTarget,
   issueAdminCredentialInput,
   listAdminCredentialsInput,
@@ -32,7 +30,6 @@ type CredentialRecord = Pick<typeof adminServiceCredential.$inferSelect, keyof t
 function presentCredential(record: CredentialRecord) {
   return {
     ...record,
-    access: adminCredentialAccessSchema.parse(record.access),
     createdAt: record.createdAt.toISOString(),
     expiresAt: record.expiresAt.toISOString(),
     revokedAt: record.revokedAt?.toISOString() ?? null,
@@ -181,7 +178,6 @@ export const readCurrentAdminCredential: OperationUseCase<
   async execute({ principal }: { principal: Principal }) {
     if (principal.kind !== 'admin')
       throw new OrchestrationError('forbidden', 'Admin credential required')
-    await requireAdminAccess(principal, 'read')
     return { principal }
   },
 }

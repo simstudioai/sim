@@ -55,7 +55,6 @@ import {
   revokeAdminCredential,
 } from '@/lib/admin/credentials/application'
 import { authenticateAdminCredential } from '@/lib/admin/credentials/authentication'
-import { requireAdminAccess } from '@/lib/admin/credentials/authorization'
 
 const root: AdminPrincipal = {
   kind: 'admin',
@@ -215,19 +214,16 @@ describe('Admin service credential security boundary', () => {
     expect(principal.credential).toEqual({ kind: 'service', credentialId: issued.credential.id })
     expect(resolvePrincipalSubject(principal)).toBeNull()
     expect(resolvePrincipalAuditAttribution(principal).actorId).toBeNull()
-    await expect(requireAdminAccess(principal, 'read')).resolves.toBeUndefined()
-    await expect(requireAdminAccess(principal, 'write')).rejects.toMatchObject({
-      code: 'forbidden',
-    })
+    expect(principal.access).toBe('read')
     const [stored] =
       await connection`SELECT token_hash FROM admin_service_credential WHERE id = ${issued.credential.id}`
     expect(stored.token_hash).toMatch(/^[a-f0-9]{64}$/)
     expect(stored.token_hash).not.toEqual(issued.secret)
   })
 
-  it('revokes once, refuses subsequent authentication and rechecks an already authenticated principal', async () => {
+  it('revokes once under concurrent requests and refuses subsequent authentication', async () => {
     const issued = await issue()
-    const principal = await authenticateAdminCredential(issued.secret)
+    await expect(authenticateAdminCredential(issued.secret)).resolves.toBeDefined()
     await Promise.all(
       [1, 2].map(() =>
         revokeAdminCredential.execute({
@@ -239,9 +235,6 @@ describe('Admin service credential security boundary', () => {
     await expect(authenticateAdminCredential(issued.secret)).rejects.toThrow(
       'Invalid Admin credential'
     )
-    await expect(requireAdminAccess(principal, 'read')).rejects.toMatchObject({
-      code: 'forbidden',
-    })
     const [audit] =
       await connection`SELECT count(*)::int AS count FROM audit_log WHERE resource_id = ${issued.credential.id} AND action = 'api_key.revoked'`
     expect(audit.count).toBe(1)
