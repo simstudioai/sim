@@ -62,6 +62,7 @@ export const providersUtilsMockFns = {
   mockUpdateOllamaCloudProviderModels: vi.fn(async (_models: string[]): Promise<void> => {}),
   mockUpdateTogetherProviderModels: vi.fn(async (_models: string[]): Promise<void> => {}),
   mockUpdateBasetenProviderModels: vi.fn(async (_models: string[]): Promise<void> => {}),
+  mockUpdateVercelAIGatewayProviderModels: vi.fn(async (_models: string[]): Promise<void> => {}),
   mockGetBaseModelProviders: vi.fn((): Record<string, string> => ({})),
   mockGetProviderFromModel: vi.fn((_model: string): string => 'openai'),
   mockGetProvider: vi.fn((_id: string): unknown => undefined),
@@ -172,6 +173,8 @@ export const providersUtilsMock = {
   updateOllamaCloudProviderModels: providersUtilsMockFns.mockUpdateOllamaCloudProviderModels,
   updateTogetherProviderModels: providersUtilsMockFns.mockUpdateTogetherProviderModels,
   updateBasetenProviderModels: providersUtilsMockFns.mockUpdateBasetenProviderModels,
+  updateVercelAIGatewayProviderModels:
+    providersUtilsMockFns.mockUpdateVercelAIGatewayProviderModels,
   getBaseModelProviders: providersUtilsMockFns.mockGetBaseModelProviders,
   getProviderFromModel: providersUtilsMockFns.mockGetProviderFromModel,
   getProvider: providersUtilsMockFns.mockGetProvider,

@@ -12,6 +12,7 @@ import {
   getOpenRouterEmbeddingModelsContract,
   getOpenRouterProviderModelsContract,
   getTogetherProviderModelsContract,
+  getVercelAIGatewayProviderModelsContract,
   getVllmProviderModelsContract,
   type ProviderModelsResponse,
 } from '@/lib/api/contracts/providers'
@@ -96,6 +97,11 @@ async function requestProviderModels(
       })
     case 'baseten':
       return requestJson(getBasetenProviderModelsContract, {
+        query: { workspaceId },
+        signal,
+      })
+    case 'vercel-ai-gateway':
+      return requestJson(getVercelAIGatewayProviderModelsContract, {
         query: { workspaceId },
         signal,
       })

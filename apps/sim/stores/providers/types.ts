@@ -7,6 +7,7 @@ export type ProviderName =
   | 'fireworks'
   | 'together'
   | 'baseten'
+  | 'vercel-ai-gateway'
   | 'base'
 
 export interface OpenRouterModelInfo {
