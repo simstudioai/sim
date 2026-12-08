@@ -5,7 +5,7 @@
  * Sim's control connections to the agent port). A closed relay still accepts TCP and says nothing,
  * as a service-mesh proxy does for a peer NetworkPolicy blocks.
  *
- * Needs `bun` on PATH and TCP 49984 free; reads neither PostgreSQL nor Redis.
+ * Needs `bun` on PATH and TCP 19984 free; reads neither PostgreSQL nor Redis.
  */
 import { connect, createServer, type Server, type Socket } from 'node:net'
 import path from 'node:path'
@@ -62,7 +62,7 @@ const AGENT_ENTRY = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../../../../sandbox-agent/src/main.ts'
 )
-const APP_GATE_PORT = 49984
+const APP_GATE_PORT = 19984
 /** Ends a create that can never pass; the gate stops at the create deadline. */
 const SHORT_LIFETIME_MS = 4_000
 
@@ -87,7 +87,7 @@ async function relay(isOpen: () => boolean, target: () => number): Promise<numbe
   return address.port
 }
 
-/** A free port for the agent's gate: both ends of a real gate listen on 49984, on two hosts. */
+/** A free port for the agent's gate: both ends of a real gate listen on 19984, on two hosts. */
 async function freePort(): Promise<number> {
   const server = createServer()
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))

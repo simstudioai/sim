@@ -1268,7 +1268,7 @@ sandbox:
     # Holds each new sandbox until its NetworkPolicy is seen to be enforced: some
     # CNIs allow all of a new pod's traffic for its first seconds.
     #   enforce  the app and the sandbox must be unable to reach each other on TCP
-    #            49984; a sandbox that still can after 30 seconds is refused
+    #            19984; a sandbox that still can after 30 seconds is refused
     #   ingress  checks only app to sandbox, for egress rules that deliberately
     #            allow the pod network
     #   off      no check: accepts that policy may not be enforced

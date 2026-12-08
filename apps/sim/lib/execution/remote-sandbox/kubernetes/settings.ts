@@ -197,7 +197,7 @@ function readIsolation(values: KubernetesSandboxEnv): KubernetesSandboxIsolation
   return { allowUnisolated: false, runtimeClassName }
 }
 
-export function readNetworkGate(value: string | undefined): NetworkGateMode {
+function readNetworkGate(value: string | undefined): NetworkGateMode {
   const raw = optional(value) ?? 'enforce'
   const mode = KUBERNETES_NETWORK_GATE_MODES.find((candidate) => candidate === raw)
   if (!mode) {

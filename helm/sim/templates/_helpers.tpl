@@ -1135,7 +1135,7 @@ sandbox pods (SANDBOX_NETWORK_GATE_PORT in @sim/sandbox-agent-protocol). Only th
 app's own policy names it: the sandbox policy must keep refusing it both ways.
 */}}
 {{- define "sim.sandbox.networkGatePort" -}}
-49984
+19984
 {{- end }}
 
 {{/*

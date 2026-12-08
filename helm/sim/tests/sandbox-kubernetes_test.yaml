@@ -1053,7 +1053,7 @@ tests:
                     kubernetes.io/metadata.name: sim-sandboxes
             ports:
               - protocol: TCP
-                port: 49984
+                port: 19984
       - contains:
           path: spec.egress
           content:
@@ -1063,7 +1063,7 @@ tests:
                     kubernetes.io/metadata.name: sim-sandboxes
             ports:
               - protocol: TCP
-                port: 49984
+                port: 19984
 
   - it: gates sandboxes on enforced policy by default, unisolated ones too
     template: deployment-app.yaml

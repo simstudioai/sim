@@ -26,9 +26,10 @@ export const SANDBOX_NETWORK_GATE_PORT_ENV = 'SIM_SANDBOX_NETWORK_GATE_PORT'
 /**
  * Port both halves of the network gate probe: Sim dials it on the sandbox, and the sandbox dials
  * it on Sim. The sandbox NetworkPolicy refuses it both ways, so a probe that gets through shows
- * the policy is not enforced.
+ * the policy is not enforced. Below Linux's ephemeral ports and Kubernetes NodePorts, so nothing
+ * takes it by chance.
  */
-export const SANDBOX_NETWORK_GATE_PORT = 49984
+export const SANDBOX_NETWORK_GATE_PORT = 19984
 
 /** How long one gate probe may take; one that has not got through by then counts as blocked. */
 export const SANDBOX_NETWORK_GATE_PROBE_TIMEOUT_MS = 500
