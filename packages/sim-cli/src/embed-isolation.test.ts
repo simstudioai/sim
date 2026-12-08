@@ -178,29 +178,34 @@ describe('embedded CLI output ownership', () => {
     const transport = async () => {
       throw new Error('a parse error must not reach the API')
     }
-    const [dryRun, workflowId, path, uploadPath, unrelated, switchValue] = await Promise.all([
-      runEmbeddedCli(
-        ['workflows', 'operations', 'apply', 'wf_1', '--dry-run', '--operations', '[{"op":"x"}]'],
-        { ...identity, transport }
-      ),
-      runEmbeddedCli(['logs', 'list', '--limit', '5', '--workflow-id=wf_1'], {
-        ...identity,
-        transport,
-      }),
-      runEmbeddedCli(['files', 'list', '--path', 'files/Reports', '--recursive'], {
-        ...identity,
-        transport,
-      }),
-      runEmbeddedCli(['files', 'upload', 'a.png', '--path', 'files/a.png'], {
-        ...identity,
-        transport,
-      }),
-      runEmbeddedCli(['logs', 'list', '--verbose-id'], { ...identity, transport }),
-      runEmbeddedCli(
-        ['workflows', 'operations', 'apply', 'wf_1', '--operations', '[]', '--dry-run=false'],
-        { ...identity, transport }
-      ),
-    ])
+    const [dryRun, workflowId, path, uploadPath, movePath, unrelated, switchValue] =
+      await Promise.all([
+        runEmbeddedCli(
+          ['workflows', 'operations', 'apply', 'wf_1', '--dry-run', '--operations', '[{"op":"x"}]'],
+          { ...identity, transport }
+        ),
+        runEmbeddedCli(['logs', 'list', '--limit', '5', '--workflow-id=wf_1'], {
+          ...identity,
+          transport,
+        }),
+        runEmbeddedCli(['files', 'list', '--path', 'files/Reports', '--recursive'], {
+          ...identity,
+          transport,
+        }),
+        runEmbeddedCli(['files', 'upload', 'a.png', '--path', 'files/a.png'], {
+          ...identity,
+          transport,
+        }),
+        runEmbeddedCli(['tables', 'move', '--table-ids', '["t_1"]', '--path', 'Archive'], {
+          ...identity,
+          transport,
+        }),
+        runEmbeddedCli(['logs', 'list', '--verbose-id'], { ...identity, transport }),
+        runEmbeddedCli(
+          ['workflows', 'operations', 'apply', 'wf_1', '--operations', '[]', '--dry-run=false'],
+          { ...identity, transport }
+        ),
+      ])
     expect(dryRun.exitCode).toBe(1)
     expect(dryRun.stderr).toContain(
       `Use --dry in place of --dry-run. Next: sim workflows operations apply wf_1 --operations '[{"op":"x"}]' --dry`
@@ -213,6 +218,8 @@ describe('embedded CLI output ownership', () => {
     )
     // An upload's path may carry the file's name, which --folder does not take.
     expect(uploadPath.stderr).not.toContain('in place of')
+    // A move's path may be the destination (--to), while its --folder names folders to move.
+    expect(movePath.stderr).not.toContain('in place of')
     expect(unrelated.stderr).not.toContain('in place of')
     // A switch takes no value, so no respelling of `--dry-run=false` would run.
     expect(switchValue.stderr).toContain("unknown option '--dry-run=false'")

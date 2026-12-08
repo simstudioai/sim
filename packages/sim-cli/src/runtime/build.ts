@@ -336,17 +336,23 @@ function takesOwnId(option: Option): boolean {
 }
 
 /**
+ * Flags beside which a `--path` may mean something other than a folder: the name it may carry
+ * (`files upload --name`), or the destination (`tables move --to`, whose `--folder` names the
+ * folders moved).
+ */
+const PATH_OTHER_READINGS = ['--name', '--to']
+
+/**
  * The flag of `command` an unknown one was meant as: a known guessed spelling, or an `-id`
- * spelling of a flag that takes that id (`--workflow-id` for `--workflow`). A `--path` on a
- * command that also takes `--name` (`files upload`) is not suggested, since the path may carry
- * that name.
+ * spelling of a flag that takes that id (`--workflow-id` for `--workflow`). A `--path` is not
+ * suggested where it may mean something other than the folder.
  */
 function meantFlag(command: Command, flag: string): string | undefined {
   const declared = (name: string) => command.options.find((option) => option.long === name)
   const guessed = GUESSED_FLAG_SPELLINGS.get(flag)
   if (guessed) {
     if (!declared(guessed)) return undefined
-    if (flag === '--path' && declared('--name')) return undefined
+    if (flag === '--path' && PATH_OTHER_READINGS.some(declared)) return undefined
     return guessed
   }
   if (!flag.endsWith('-id')) return undefined
@@ -360,8 +366,7 @@ function meantFlag(command: Command, flag: string): string | undefined {
  * a value typed on a flag meant as a switch (`--dry-run=false`), which no respelling keeps.
  */
 function respelledCommandLine(command: Command, token: string, meant: string): string | undefined {
-  const unknown = UNKNOWN_ARGUMENTS.get(command)
-  if (!unknown || unknown[0] !== token) return undefined
+  const unknown = UNKNOWN_ARGUMENTS.get(command) ?? []
   const operands = command.args.slice(0, command.args.length - unknown.length)
   const equals = token.indexOf('=')
   const option = command.options.find((candidate) => candidate.long === meant)
@@ -428,7 +433,7 @@ function parseErrorGuidance(command: Command, code: string | undefined): string[
       const respelled = meant ? respelledCommandLine(command, token, meant) : undefined
       const owners = siblingsDeclaring(command, flag)
       return [
-        ...(meant && respelled ? [`Use ${meant} in place of ${flag}. Next: ${respelled}`] : []),
+        ...(respelled ? [`Use ${meant} in place of ${flag}. Next: ${respelled}`] : []),
         optionList(command),
         ...(owners.length > 0 ? [`${flag} is an option of:`, ...owners] : []),
       ]
