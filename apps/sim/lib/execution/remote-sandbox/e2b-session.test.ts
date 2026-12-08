@@ -1057,4 +1057,18 @@ describe('E2B session reconnect hint', () => {
     await e2bProvider.findSessionSandbox?.(sessionKey, {})
     expect(connect.mock.calls.map(([sandboxId]) => sandboxId)).toEqual(['replacement'])
   })
+  it('does not reconnect to a workbench recovery terminated', async () => {
+    const plane = sharedPlane('retained')
+    await e2bProvider.findSessionSandbox?.(sessionKey, {})
+    getInfo.mockResolvedValueOnce({ metadata: { simSessionKey: sessionKey }, endAt: new Date() })
+    killPaused.mockResolvedValueOnce(true)
+    await e2bProvider.terminateSessionSandbox?.(
+      { sandboxId: 'retained', sessionKey },
+      new AbortController().signal
+    )
+    plane.live = ['replacement']
+    connect.mockClear()
+    await e2bProvider.findSessionSandbox?.(sessionKey, {})
+    expect(connect.mock.calls.map(([sandboxId]) => sandboxId)).toEqual(['replacement'])
+  })
 })

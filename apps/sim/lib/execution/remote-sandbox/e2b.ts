@@ -410,6 +410,8 @@ async function terminateE2BSessionSandbox(
   }
   signal.throwIfAborted()
   await Sandbox.kill(target.sandboxId, requestOptions)
+  if (sessionSandboxHints.get(target.sessionKey)?.sandboxId === target.sandboxId)
+    sessionSandboxHints.delete(target.sessionKey)
 }
 
 /** Joins what the stream callbacks observed with the streams the SDK returned, without repeating either. */
