@@ -382,12 +382,22 @@ async function getResolvedUserUsageData(
       getHighestPrioritySubscription(userId, { executor }),
     ])
 
-    if (userStatsData.length === 0) {
+    // A side-effect-free read (initializeStats: false) reports a user with no stats row as the row
+    // initialization would create: the free limit, no carried cost and no credit.
+    const stats =
+      userStatsData[0] ??
+      (options.initializeStats === false
+        ? {
+            currentUsageLimit: getFreeTierLimit().toString(),
+            freeTierEligible: true,
+            lastPeriodCost: '0',
+            creditBalance: '0',
+          }
+        : null)
+    if (!stats) {
       logger.error('User stats not found for userId', { userId })
       throw new Error(`User stats not found for userId: ${userId}`)
     }
-
-    const stats = userStatsData[0]
     const orgScoped = isOrgScopedSubscription(subscription, userId)
     const billingPeriod = resolveSubscriptionUsagePeriod(subscription) ?? {
       ...defaultBillingPeriod(),
