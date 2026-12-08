@@ -550,6 +550,19 @@ tests:
             ipBlock:
               cidr: 2000::/3
 
+  - it: allows no IPv6 when a block covers all of it
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.egress.clusterCidrs: ["::/1"]
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - lengthEqual:
+          path: spec.egress[1].to
+          count: 1
+
   - it: restricted egress profile allows only DNS and the allowlist
     template: sandbox-kubernetes.yaml
     set:

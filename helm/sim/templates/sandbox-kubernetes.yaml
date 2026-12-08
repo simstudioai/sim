@@ -182,9 +182,13 @@ spec:
   {{- $blocked := concat $sbx.egress.blockedCidrs $sbx.egress.clusterCidrs }}
   {{- $blockedV4 := list }}
   {{- $blockedV6 := list }}
+  {{- $allowV6 := true }}
   {{- range $blocked }}
   {{- if contains ":" . }}
-  {{- if regexMatch "^[23][0-9a-fA-F]{3}:" . }}
+  {{- /* A block that covers all of 2000::/3 leaves no IPv6 to allow. */}}
+  {{- if regexMatch "^(0*|2000)::/[0-3]$" . }}
+  {{- $allowV6 = false }}
+  {{- else if regexMatch "^[23][0-9a-fA-F]{3}:" . }}
   {{- $blockedV6 = append $blockedV6 . }}
   {{- end }}
   {{- else }}
@@ -207,6 +211,7 @@ spec:
           - {{ . | quote }}
           {{- end }}
         {{- end }}
+    {{- if $allowV6 }}
     - ipBlock:
         cidr: 2000::/3
         {{- with $blockedV6 }}
@@ -215,6 +220,7 @@ spec:
           - {{ . | quote }}
           {{- end }}
         {{- end }}
+    {{- end }}
   {{- else }}
   {{- with $sbx.egress.allowedCidrs }}
   # Operator allowlist
