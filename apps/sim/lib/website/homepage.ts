@@ -130,7 +130,8 @@ export function acceptsMarkdown(accept: string | null): boolean {
 /**
  * The content coding to send a client, from its `Accept-Encoding` (RFC 9110 §12.5.3): the
  * acceptable coding it weights highest, `br` on a tie, or `null` for the uncompressed body when it
- * accepts neither (`q=0`, or `*;q=0` with neither named) or weights `identity` higher.
+ * accepts neither (`q=0`, or `*;q=0` with neither named) or weights `identity` higher. A tie with
+ * `identity` sends the compressed body.
  */
 export function negotiateContentCoding(acceptEncoding: string | null): ContentCoding | null {
   if (!acceptEncoding) return null
@@ -144,7 +145,7 @@ export function negotiateContentCoding(acceptEncoding: string | null): ContentCo
     weights.set(coding, Number.isFinite(weight) ? weight : 0)
   }
   let chosen: ContentCoding | null = null
-  let chosenWeight = weights.get('identity') ?? 0
+  let chosenWeight = 0
   for (const coding of CONTENT_CODINGS) {
     const weight = weights.get(coding) ?? weights.get('*') ?? 0
     if (weight > chosenWeight) {
@@ -152,7 +153,7 @@ export function negotiateContentCoding(acceptEncoding: string | null): ContentCo
       chosenWeight = weight
     }
   }
-  return chosen
+  return chosenWeight >= (weights.get('identity') ?? 0) ? chosen : null
 }
 
 const gzipAsync = promisify(gzip)
