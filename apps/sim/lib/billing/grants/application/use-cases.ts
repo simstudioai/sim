@@ -2,10 +2,10 @@ import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import type { Principal, SessionPrincipal } from '@sim/auth/principal'
 import { toPrincipalActor } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { emailCreditGrant, member, organization, subscription, user } from '@sim/db/schema'
+import { emailCreditGrant, foldedEmail, member, organization, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm'
+import { and, asc, eq, gt } from 'drizzle-orm'
 import { requireAdminAccess } from '@/lib/admin/credentials/authorization'
 import {
   type EditCreditGrantInput,
@@ -14,6 +14,7 @@ import {
   type RemoveCreditGrantInput,
 } from '@/lib/api/contracts/credit-grants'
 import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
+import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { creditGrantOperations } from '@/lib/billing/grants/application/operations'
 import {
   appendGrantEntry,
@@ -24,8 +25,9 @@ import {
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isOrgPlan } from '@/lib/billing/plan-helpers'
 import {
-  ENTITLED_SUBSCRIPTION_STATUSES,
   getOrgIncludedUsageDollars,
+  invoicesOverage,
+  SETTLED_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
 import { Decimal, toDecimal } from '@/lib/billing/utils/decimal'
 import type { OperationUseCase } from '@/lib/core/application/operation'
@@ -50,6 +52,36 @@ async function verifiedEmail(principal: SessionPrincipal, executor: DbOrTx = db,
   if (!account?.verified)
     throw new OrchestrationError('forbidden', 'Verify your email before claiming credits')
   return normalizeEmail(account.email)
+}
+
+/**
+ * The audit_log actor for an Admin grant mutation. The dashboard adapter authenticates the human
+ * operator's email, so their row names them; service keys and bare root-key calls are named as
+ * credentials and never carry a human email, which only the dashboard adapter may assert.
+ */
+async function adminAuditActor(principal: Principal, executor: DbOrTx) {
+  if (principal.kind === 'admin' && principal.credential.kind === 'service')
+    return {
+      actorId: null,
+      actorName: `Admin service credential ${principal.credential.credentialId}`,
+      actorEmail: null,
+    }
+  const humanEmail =
+    principal.kind === 'admin' && principal.credential.kind === 'environment'
+      ? principal.credential.humanEmail
+      : undefined
+  if (!humanEmail) return { actorId: null, actorName: 'Admin API', actorEmail: null }
+  const email = normalizeEmail(humanEmail)
+  const [operator] = await executor
+    .select({ id: user.id, name: user.name })
+    .from(user)
+    .where(eq(foldedEmail(user.email), email))
+    .limit(1)
+  return {
+    actorId: operator?.id ?? null,
+    actorName: operator?.name ?? 'Admin dashboard',
+    actorEmail: email,
+  }
 }
 
 async function issue(input: IssueCreditGrantInput, principal: Principal): Promise<GrantResult> {
@@ -96,6 +128,23 @@ async function issue(input: IssueCreditGrantInput, principal: Principal): Promis
         revision: created.revision,
       },
     })
+    await recordAuditOnce(
+      `credit-grant-issued:${created.id}`,
+      {
+        ...(await adminAuditActor(principal, tx)),
+        action: AuditAction.CREDIT_ISSUED,
+        resourceType: AuditResourceType.BILLING,
+        resourceId: created.id,
+        description: `Issued a ${created.amount} USD email credit grant`,
+        metadata: {
+          amount: created.amount,
+          issuanceKey: created.issuanceKey,
+          actor: toPrincipalActor(principal),
+          reason: created.reason,
+        },
+      },
+      tx
+    )
     return { grant: grantValue(created) }
   })
 }
@@ -152,6 +201,24 @@ export const editCreditGrant: OperationUseCase<
           reason: normalized.reason,
           details: { before: grantValue(grant), after: grantValue(updated) },
         })
+        await recordAuditOnce(
+          `credit-grant-edited:${grant.id}:${input.operationId}`,
+          {
+            ...(await adminAuditActor(principal, tx)),
+            action: AuditAction.CREDIT_UPDATED,
+            resourceType: AuditResourceType.BILLING,
+            resourceId: grant.id,
+            metadata: {
+              amountBefore: grant.amount,
+              amountAfter: updated.amount,
+              recipientChanged: grant.recipientEmail !== updated.recipientEmail,
+              revision: updated.revision,
+              actor: toPrincipalActor(principal),
+              reason: normalized.reason,
+            },
+          },
+          tx
+        )
         return { grant: grantValue(updated) }
       }
     )
@@ -250,8 +317,7 @@ export const removeCreditGrant: OperationUseCase<
         await recordAuditOnce(
           `credit-grant-removal:${grant.id}:${input.operationId}`,
           {
-            actorId: null,
-            actorName: 'Admin',
+            ...(await adminAuditActor(principal, tx)),
             action: AuditAction.CREDIT_REMOVED,
             resourceType: AuditResourceType.BILLING,
             resourceId: grant.id,
@@ -315,21 +381,22 @@ async function claimCreditGrantTx(
       throw new OrchestrationError('conflict', 'Grant has already been claimed')
     return { grant: grantValue(grant) }
   }
-  const [sub] = await tx
-    .select()
-    .from(subscription)
-    .where(
-      and(
-        eq(subscription.referenceId, input.organizationId),
-        inArray(subscription.status, [...ENTITLED_SUBSCRIPTION_STATUSES])
-      )
-    )
-    .orderBy(desc(subscription.id))
-    .limit(1)
-  if (!sub || !isOrgPlan(sub.plan))
+  // Grants are spent only by overage settlement (threshold billing, cycle close, final
+  // settlement). A plan that never invoices overage would keep the raised usage limit every
+  // period without ever debiting the grant, so only a settled, overage-invoicing plan qualifies.
+  const sub = await getOrganizationSubscription(input.organizationId, {
+    executor: tx,
+    onError: 'throw',
+  })
+  if (
+    !sub ||
+    !isOrgPlan(sub.plan) ||
+    !(SETTLED_SUBSCRIPTION_STATUSES as readonly string[]).includes(sub.status ?? '') ||
+    !invoicesOverage(sub)
+  )
     throw new OrchestrationError(
       'conflict',
-      'An eligible Team or Enterprise organization is required'
+      'Credit grants need an active Team or self-serve Enterprise plan that bills usage overage'
     )
   const included = getOrgIncludedUsageDollars(sub)
   const floor = toDecimal(included).plus(org.creditBalance)

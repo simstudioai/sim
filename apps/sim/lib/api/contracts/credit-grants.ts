@@ -88,22 +88,58 @@ export const removeCreditGrantContract = defineRouteContract({
   body: removeBody,
   response: { mode: 'json', schema: grantResponse },
 })
+const bulkBody = z.object({ rows: z.array(z.unknown()).min(1).max(100) })
+const bulkResponse = z.object({
+  results: z.array(
+    z.discriminatedUnion('ok', [
+      z.object({ index: z.number(), ok: z.literal(true), grant }),
+      z.object({ index: z.number(), ok: z.literal(false), error: z.string() }),
+    ])
+  ),
+  processed: z.number(),
+})
 export const bulkIssueCreditGrantsContract = defineRouteContract({
   method: 'POST',
   path: '/api/v1/admin/credit-grants/bulk',
-  body: z.object({ rows: z.array(z.unknown()).min(1).max(100) }),
-  response: {
-    mode: 'json',
-    schema: z.object({
-      results: z.array(
-        z.discriminatedUnion('ok', [
-          z.object({ index: z.number(), ok: z.literal(true), grant }),
-          z.object({ index: z.number(), ok: z.literal(false), error: z.string() }),
-        ])
-      ),
-      processed: z.number(),
-    }),
-  },
+  body: bulkBody,
+  response: { mode: 'json', schema: bulkResponse },
+})
+
+/*
+ * The Admin dashboard adapter. Same operations and bodies as the service routes above, but
+ * authenticated as a human dashboard session so audit rows name the operator.
+ */
+export const dashboardIssueCreditGrantContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v1/admin/dashboard/credit-grants',
+  body: issueCreditGrantBodySchema,
+  response: { mode: 'json', schema: grantResponse },
+})
+export const dashboardListCreditGrantsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/v1/admin/dashboard/credit-grants',
+  query: page.extend({ email: email.optional() }),
+  response: { mode: 'json', schema: listResponse },
+})
+export const dashboardEditCreditGrantContract = defineRouteContract({
+  method: 'PATCH',
+  path: '/api/v1/admin/dashboard/credit-grants/[grantId]',
+  params,
+  body: editBody,
+  response: { mode: 'json', schema: grantResponse },
+})
+export const dashboardRemoveCreditGrantContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v1/admin/dashboard/credit-grants/[grantId]/revoke',
+  params,
+  body: removeBody,
+  response: { mode: 'json', schema: grantResponse },
+})
+export const dashboardBulkIssueCreditGrantsContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v1/admin/dashboard/credit-grants/bulk',
+  body: bulkBody,
+  response: { mode: 'json', schema: bulkResponse },
 })
 export const listRecipientCreditGrantsContract = defineRouteContract({
   method: 'GET',
