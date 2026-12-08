@@ -57,9 +57,9 @@ export const oddsApiIoGetValueBetsTool: ToolConfig<
   OddsApiIoGetValueBetsResponse
 > = {
   id: 'odds_api_io_get_value_bets',
-  name: 'Odds-API.io Get Value Bets',
+  name: 'Odds-API.io Get Above-Consensus Prices',
   description:
-    'List the current value bets for one bookmaker: selections whose price is above the market consensus, with the expected value of each. Refreshed every few seconds.',
+    'List the current prices at one bookmaker that sit above the market consensus, with the margin over consensus (expected value) of each. Refreshed every few seconds.',
   version: '1.0.0',
   effect: 'read',
   oauth: oddsApiIoOAuth,
@@ -102,17 +102,17 @@ export const oddsApiIoGetValueBetsTool: ToolConfig<
     headers: () => oddsApiIoHeaders(),
   },
   transformResponse: async (response) => {
-    const data = await readOddsApiIoJson(response, 'get value bets')
+    const data = await readOddsApiIoJson(response, 'get above-consensus prices')
     return { success: true, output: { valueBets: toArray(data).map(mapValueBet) } }
   },
   outputs: {
     valueBets: {
       type: 'array',
-      description: 'Value bets for the bookmaker',
+      description: 'Prices above the market consensus at the bookmaker',
       items: {
         type: 'object',
         properties: {
-          id: { type: 'string', description: 'Value bet ID', nullable: true },
+          id: { type: 'string', description: 'Entry ID', nullable: true },
           eventId: { type: 'number', description: 'Event ID', nullable: true },
           bookmaker: {
             type: 'string',
@@ -121,12 +121,12 @@ export const oddsApiIoGetValueBetsTool: ToolConfig<
           },
           betSide: {
             type: 'string',
-            description: 'Side to back (home, draw, away, over, under)',
+            description: 'Outcome priced above consensus (home, draw, away, over, under)',
             nullable: true,
           },
           expectedValue: {
             type: 'number',
-            description: 'Expected value of the selection as a fraction (0.05 = 5%)',
+            description: 'Margin over the consensus price as a fraction (0.05 = 5%)',
             nullable: true,
           },
           expectedValueUpdatedAt: {
@@ -144,7 +144,7 @@ export const oddsApiIoGetValueBetsTool: ToolConfig<
               home: { type: 'string', description: 'Consensus home price', nullable: true },
               draw: { type: 'string', description: 'Consensus draw price', nullable: true },
               away: { type: 'string', description: 'Consensus away price', nullable: true },
-              max: { type: 'number', description: 'Stake limit, when published', nullable: true },
+              max: { type: 'number', description: 'Maximum limit, when published', nullable: true },
             },
           },
           bookmakerOdds: {

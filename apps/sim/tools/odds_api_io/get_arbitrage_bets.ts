@@ -58,9 +58,9 @@ export const oddsApiIoGetArbitrageBetsTool: ToolConfig<
   OddsApiIoGetArbitrageBetsResponse
 > = {
   id: 'odds_api_io_get_arbitrage_bets',
-  name: 'Odds-API.io Get Arbitrage Bets',
+  name: 'Odds-API.io Get Price Gaps',
   description:
-    'List current arbitrage opportunities across the given bookmakers, with the legs, margin and stake split of each. Only opportunities where every leg is at one of the listed bookmakers are returned.',
+    'List markets where the best prices across the given bookmakers imply a combined probability below 100%, with the outcomes, margin and allocation of each. Only entries where every outcome is priced at one of the listed bookmakers are returned.',
   version: '1.0.0',
   effect: 'read',
   oauth: oddsApiIoOAuth,
@@ -82,7 +82,7 @@ export const oddsApiIoGetArbitrageBetsTool: ToolConfig<
       type: 'boolean',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Whether to include the event details of each opportunity',
+      description: 'Whether to include the event details of each entry',
     },
   },
   request: {
@@ -96,37 +96,38 @@ export const oddsApiIoGetArbitrageBetsTool: ToolConfig<
     headers: () => oddsApiIoHeaders(),
   },
   transformResponse: async (response) => {
-    const data = await readOddsApiIoJson(response, 'get arbitrage bets')
+    const data = await readOddsApiIoJson(response, 'get price gaps')
     return { success: true, output: { arbitrageBets: toArray(data).map(mapArbitrage) } }
   },
   outputs: {
     arbitrageBets: {
       type: 'array',
-      description: 'Arbitrage opportunities across the bookmakers',
+      description: 'Price gaps between the bookmakers',
       items: {
         type: 'object',
         properties: {
-          id: { type: 'string', description: 'Opportunity ID', nullable: true },
+          id: { type: 'string', description: 'Entry ID', nullable: true },
           eventId: { type: 'number', description: 'Event ID', nullable: true },
           market: { type: 'object', description: 'Market', properties: MARKET_PROPERTIES },
           profitMargin: {
             type: 'number',
-            description: 'Margin in percent when staking across all legs',
+            description: 'Margin in percent across all outcomes',
             nullable: true,
           },
           impliedProbability: {
             type: 'number',
-            description: 'Sum of the implied probabilities of the legs (below 1 for an arbitrage)',
+            description:
+              'Sum of the implied probabilities of the outcomes (below 1 for a price gap)',
             nullable: true,
           },
           totalStake: {
             type: 'number',
-            description: 'Total stake the optimal stakes are computed for',
+            description: 'Total amount the allocation is computed for',
             nullable: true,
           },
           legs: {
             type: 'array',
-            description: 'One leg per outcome',
+            description: 'One entry per outcome',
             items: {
               type: 'object',
               properties: {
@@ -154,16 +155,20 @@ export const oddsApiIoGetArbitrageBetsTool: ToolConfig<
           },
           optimalStakes: {
             type: 'array',
-            description: 'Stake split over the legs',
+            description: 'Allocation over the outcomes',
             items: {
               type: 'object',
               properties: {
                 bookmaker: { type: 'string', description: 'Bookmaker', nullable: true },
                 side: { type: 'string', description: 'Outcome', nullable: true },
-                stake: { type: 'number', description: 'Stake on this leg', nullable: true },
+                stake: {
+                  type: 'number',
+                  description: 'Amount allocated to this outcome',
+                  nullable: true,
+                },
                 potentialReturn: {
                   type: 'number',
-                  description: 'Return if this leg wins',
+                  description: 'Return if this outcome occurs',
                   nullable: true,
                 },
               },
@@ -171,7 +176,7 @@ export const oddsApiIoGetArbitrageBetsTool: ToolConfig<
           },
           updatedAt: {
             type: 'string',
-            description: 'When the opportunity was last updated',
+            description: 'When the entry was last updated',
             nullable: true,
           },
           event: { type: 'json', description: 'Event details, when requested', nullable: true },

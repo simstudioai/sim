@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-26",
+  "updatedAt": "2026-12-08",
   "integrations": [
     {
       "type": "onepassword",
@@ -19198,8 +19198,8 @@
       "type": "odds_api_io",
       "slug": "odds-api-io",
       "name": "Odds-API.io",
-      "description": "Sports odds from 500+ bookmakers across 37 sports",
-      "longDescription": "Pre-match and live sports odds from 500+ bookmakers across 37 sports. List sports, leagues and events, fetch odds for one or many events, pull historical results and closing lines, and run the value-bet, dropping-odds and arbitrage scanners.",
+      "description": "Sports odds data from 500+ bookmakers across 37 sports",
+      "longDescription": "Pre-match and live sports odds data from 500+ bookmakers across 37 sports. List sports, leagues and events, fetch odds for one or many events, pull historical results and closing lines, and scan for prices above the market consensus, dropping odds and price gaps between bookmakers.",
       "bgColor": "#C964CF",
       "iconName": "OddsApiIoIcon",
       "docsUrl": "https://docs.sim.ai/integrations/odds_api_io",
@@ -19225,7 +19225,7 @@
           "description": ""
         },
         {
-          "name": "Get Value Bets",
+          "name": "Get Above-Consensus Prices",
           "description": ""
         },
         {
@@ -19233,7 +19233,7 @@
           "description": ""
         },
         {
-          "name": "Get Arbitrage Bets",
+          "name": "Get Price Gaps",
           "description": ""
         },
         {
@@ -19264,7 +19264,7 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["data-analytics", "automation", "monitoring"],
-      "updatedAt": "2026-11-26"
+      "updatedAt": "2026-12-08"
     },
     {
       "type": "okta_v2",

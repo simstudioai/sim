@@ -1,10 +1,10 @@
 import { OddsApiIoIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
 import {
-  isToolCall,
   mapperOperation,
   parseOptionalBooleanInput,
   parseOptionalNumberInput,
+  toolCallArg,
 } from '@/blocks/utils'
 
 const GET_SPORTS = 'odds_api_io_get_sports'
@@ -63,10 +63,10 @@ const DATE_WAND_CONFIG = {
 export const OddsApiIoBlock: BlockConfig = {
   type: 'odds_api_io',
   name: 'Odds-API.io',
-  description: 'Sports odds from 500+ bookmakers across 37 sports',
+  description: 'Sports odds data from 500+ bookmakers across 37 sports',
   authMode: AuthMode.ApiKey,
   longDescription:
-    'Pre-match and live sports odds from 500+ bookmakers across 37 sports. List sports, leagues and events, fetch odds for one or many events, pull historical results and closing lines, and run the value-bet, dropping-odds and arbitrage scanners.',
+    'Pre-match and live sports odds data from 500+ bookmakers across 37 sports. List sports, leagues and events, fetch odds for one or many events, pull historical results and closing lines, and scan for prices above the market consensus, dropping odds and price gaps between bookmakers.',
   docsLink: 'https://docs.sim.ai/integrations/odds_api_io',
   category: 'tools',
   integrationType: IntegrationType.Analytics,
@@ -94,9 +94,11 @@ export const OddsApiIoBlock: BlockConfig = {
         ],
         [GET_HISTORICAL_EVENTS]: [{ text: 'List finished events in', field: 'league', core: true }],
         [GET_CLOSING_LINES]: [{ text: 'Get closing lines for', field: 'leagues', core: true }],
-        [GET_VALUE_BETS]: [{ text: 'Find value bets at', field: 'bookmaker', core: true }],
+        [GET_VALUE_BETS]: [
+          { text: 'Find prices above consensus at', field: 'bookmaker', core: true },
+        ],
         [GET_DROPPING_ODDS]: ['Find dropping odds', { text: 'in', field: 'sport' }],
-        [GET_ARBITRAGE_BETS]: [{ text: 'Find arbitrage across', field: 'bookmakers', core: true }],
+        [GET_ARBITRAGE_BETS]: [{ text: 'Find price gaps across', field: 'bookmakers', core: true }],
         [GET_BOOKMAKERS]: ['List bookmakers'],
       },
     },
@@ -112,9 +114,9 @@ export const OddsApiIoBlock: BlockConfig = {
         { label: 'Get Event', id: GET_EVENT },
         { label: 'Get Event Odds', id: GET_EVENT_ODDS },
         { label: 'Get Multi Odds', id: GET_MULTI_ODDS },
-        { label: 'Get Value Bets', id: GET_VALUE_BETS },
+        { label: 'Get Above-Consensus Prices', id: GET_VALUE_BETS },
         { label: 'Get Dropping Odds', id: GET_DROPPING_ODDS },
-        { label: 'Get Arbitrage Bets', id: GET_ARBITRAGE_BETS },
+        { label: 'Get Price Gaps', id: GET_ARBITRAGE_BETS },
         { label: 'Get Historical Events', id: GET_HISTORICAL_EVENTS },
         { label: 'Get Closing Lines', id: GET_CLOSING_LINES },
         { label: 'Get Sports', id: GET_SPORTS },
@@ -339,14 +341,15 @@ export const OddsApiIoBlock: BlockConfig = {
         const { searchStatus, includeInactiveLeagues, ...rest } = params
         // The dropdown and switch always hold a value, so on a tool call the model's own
         // `status` / `all` argument wins and the canvas field only fills in when it gave none.
-        const modelArg = (value: unknown) => (isToolCall(context) ? value : undefined)
         return {
           ...rest,
           status:
-            operation === SEARCH_EVENTS ? (modelArg(params.status) ?? searchStatus) : params.status,
+            operation === SEARCH_EVENTS
+              ? (toolCallArg(context, params.status) ?? searchStatus)
+              : params.status,
           all:
             operation === GET_LEAGUES
-              ? (modelArg(parseOptionalBooleanInput(params.all)) ??
+              ? (toolCallArg(context, parseOptionalBooleanInput(params.all)) ??
                 (includeInactiveLeagues === true ? true : undefined))
               : undefined,
           includeEventDetails: EVENT_DETAILS_OPERATIONS.includes(operation)
@@ -413,7 +416,7 @@ export const OddsApiIoBlock: BlockConfig = {
     valueBets: {
       type: 'array',
       description:
-        'Value bets (eventId, bookmaker, betSide, expectedValue, market, bookmakerOdds, event)',
+        'Prices above the market consensus (eventId, bookmaker, betSide, expectedValue, market, bookmakerOdds, event)',
     },
     droppingOdds: {
       type: 'array',
@@ -423,7 +426,7 @@ export const OddsApiIoBlock: BlockConfig = {
     arbitrageBets: {
       type: 'array',
       description:
-        'Arbitrage opportunities (eventId, market, profitMargin, legs, optimalStakes, event)',
+        'Price gaps between bookmakers (eventId, market, profitMargin, legs, optimalStakes, event)',
     },
     bookmakers: { type: 'array', description: 'Bookmakers (name, active)' },
   },
@@ -446,9 +449,9 @@ export const OddsApiIoBlockMeta = {
     },
     {
       icon: OddsApiIoIcon,
-      title: 'Odds-API.io value bet digest',
+      title: 'Odds-API.io above-consensus price digest',
       prompt:
-        'Create a scheduled workflow that pulls value bets for Bet365 with event details every hour, keeps selections with an expected value above 3%, has an agent write a short note per selection, and emails the digest through Gmail.',
+        'Create a scheduled workflow that pulls the prices above the market consensus at Bet365 with event details every hour, keeps the ones more than 3% above consensus, has an agent write a short note per price, and emails the digest through Gmail.',
       modules: ['scheduled', 'agent', 'workflows'],
       category: 'operations',
       tags: ['automation', 'reporting'],
@@ -468,16 +471,16 @@ export const OddsApiIoBlockMeta = {
       icon: OddsApiIoIcon,
       title: 'Odds-API.io closing line archive',
       prompt:
-        'Create a weekly scheduled workflow that fetches the closing lines for the last seven days of NBA games from DraftKings and FanDuel for the ML, Spread and Totals markets, paginates through every page, and appends one row per event, bookmaker and market to a Sim table for closing line value analysis.',
+        'Create a weekly scheduled workflow that fetches the closing lines for the last seven days of NBA games from DraftKings and FanDuel for the ML, Spread and Totals markets, paginates through every page, and appends one row per event, bookmaker and market to a Sim table for closing line analysis.',
       modules: ['scheduled', 'tables', 'workflows'],
       category: 'engineering',
       tags: ['data-analytics', 'automation'],
     },
     {
       icon: OddsApiIoIcon,
-      title: 'Odds-API.io arbitrage watcher',
+      title: 'Odds-API.io price gap watcher',
       prompt:
-        'Build a scheduled workflow that checks for arbitrage opportunities across Betfair, Unibet and 1xBet every five minutes, skips opportunities already seen using a Sim table keyed by the opportunity ID, and sends new ones with the legs, odds and stake split to a Slack channel.',
+        'Build a scheduled workflow that checks for price gaps between Betfair, Unibet and 1xBet every five minutes, skips gaps already seen using a Sim table keyed by their ID, and sends new ones with the outcomes, bookmakers and odds to a Slack channel.',
       modules: ['scheduled', 'tables', 'workflows'],
       category: 'operations',
       tags: ['monitoring', 'automation'],
@@ -494,7 +497,7 @@ export const OddsApiIoBlockMeta = {
     },
     {
       icon: OddsApiIoIcon,
-      title: 'Odds-API.io results settlement',
+      title: 'Odds-API.io results tracker',
       prompt:
         'Build a daily scheduled workflow that reads the fixtures a Sim table marks as open, gets each event by ID, writes the final scores and status back once the event is settled, and posts a summary of settled fixtures to Microsoft Teams.',
       modules: ['scheduled', 'tables', 'workflows'],
@@ -516,21 +519,21 @@ export const OddsApiIoBlockMeta = {
       description:
         'Monitor significant odds drops in a sport or league and report the market moves that matter.',
       content:
-        '# Track Dropping Odds\n\nSurface the selections whose price has shortened the most.\n\n## Steps\n1. Call Get Dropping Odds with a sport (and optionally leagues and markets).\n2. Choose the time window: since opening, or the last 12, 24 or 48 hours; set a minimum drop in percent to cut noise.\n3. Enable Include Event Details so every entry carries the teams, date and league.\n4. Compare opening and current odds and keep the entries whose drop exceeds your threshold.\n5. Store the event ID and bet side you have already reported so repeated runs only report new moves.\n\n## Output\nA list of market moves with teams, market, side, opening odds, current odds and drop percentage.\n\nReference: https://docs.odds-api.io',
+        '# Track Dropping Odds\n\nSurface the selections whose price has shortened the most.\n\n## Steps\n1. Call Get Dropping Odds with a sport (and optionally leagues and markets).\n2. Choose the time window: since opening, or the last 12, 24 or 48 hours; set a minimum drop in percent to cut noise.\n3. Enable Include Event Details so every entry carries the teams, date and league.\n4. Compare opening and current odds and keep the entries whose drop exceeds your threshold.\n5. Store the event ID and side you have already reported so repeated runs only report new moves.\n\n## Output\nA list of market moves with teams, market, side, opening odds, current odds and drop percentage.\n\nReference: https://docs.odds-api.io',
     },
     {
       name: 'build-closing-line-dataset',
       description:
-        'Collect closing odds and final scores for a league over a season for closing line value analysis.',
+        'Collect closing odds and final scores for a league over a season for closing line analysis.',
       content:
         '# Build a Closing Line Dataset\n\nAssemble the closing prices and results for every settled event in a league.\n\n## Steps\n1. Use Get Leagues to find the league slugs for the sport.\n2. Call Get Closing Lines with the sport, up to 10 league slugs, a date range of up to 366 days, the markets (e.g. ML,Spread,Totals) and up to 30 bookmakers.\n3. Page through the results with Limit and Skip; each page returns at most 100 events.\n4. For each event record the final scores and, per bookmaker and market, the closing line and prices.\n5. Use Get Historical Events when you only need results without odds.\n\n## Output\nOne row per event, bookmaker and market with closing odds, line and final score.\n\nReference: https://docs.odds-api.io',
     },
     {
-      name: 'scan-value-bets',
+      name: 'scan-above-consensus-prices',
       description:
-        'Pull the current value bets for a bookmaker and filter them by expected value, sport and league.',
+        'Pull the prices at one bookmaker that sit above the market consensus and filter them by margin, sport and league.',
       content:
-        '# Scan Value Bets\n\nList the selections priced above the market consensus at one bookmaker.\n\n## Steps\n1. Call Get Value Bets with the bookmaker name; optionally narrow by sport and league slugs.\n2. Enable Include Event Details to get the teams, date and league of each selection.\n3. Keep the selections whose expectedValue exceeds your threshold and compare the bookmaker price with the consensus market prices.\n4. Re-run regularly; the list is refreshed every few seconds and prices move.\n\n## Output\nSelections with event, market, side, bookmaker price, consensus price and expected value.\n\nReference: https://docs.odds-api.io',
+        '# Scan Above-Consensus Prices\n\nList the prices at one bookmaker that sit above the market consensus.\n\n## Steps\n1. Call Get Above-Consensus Prices with the bookmaker name; optionally narrow by sport and league slugs.\n2. Enable Include Event Details to get the teams, date and league of each price.\n3. Keep the entries whose expectedValue exceeds your threshold and compare the bookmaker price with the consensus market prices.\n4. Re-run regularly; the list is refreshed every few seconds and prices move.\n\n## Output\nPrices with event, market, side, bookmaker price, consensus price and margin over consensus.\n\nReference: https://docs.odds-api.io',
     },
   ],
 } as const satisfies BlockMeta
