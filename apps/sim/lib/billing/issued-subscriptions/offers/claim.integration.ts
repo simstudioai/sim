@@ -4,6 +4,8 @@
  *
  * Failure modes covered:
  * - a retried bulk issue creates offers twice, or a key is reused for another recipient;
+ * - a bulk issue refused for a reused key still issues and emails its other offers;
+ * - a retried keyed issue fails on checks that only a new offer needs;
  * - a guessed id, a wrong token, a resent offer's old token, an expired or revoked offer, or a
  *   signed-in account other than the recipient claims the offer;
  * - a recipient without a token claims on an email they never verified;
@@ -487,6 +489,46 @@ describe('issuing offers', () => {
     await expect(
       issueSubscriptionOffers({ offers: [teamTerms(second.email, { issuanceKey })], actor: ACTOR })
     ).rejects.toThrow(/already used for a different offer/)
+  })
+  it('issues nothing when one key in a bulk call was used for another recipient', async () => {
+    const first = await createUser()
+    const second = await createUser()
+    const fresh = await createUser()
+    const issuanceKey = `bulk-reuse-${generateId()}`
+    const [issued] = await issueSubscriptionOffers({
+      offers: [teamTerms(first.email, { issuanceKey })],
+      actor: ACTOR,
+    })
+    offerIds.push(issued.id)
+
+    await expect(
+      issueSubscriptionOffers({
+        offers: [teamTerms(fresh.email), teamTerms(second.email, { issuanceKey })],
+        actor: ACTOR,
+      })
+    ).rejects.toThrow(/already used for a different offer/)
+    const rows = await db
+      .select({ id: issuedSubscriptionOffer.id })
+      .from(issuedSubscriptionOffer)
+      .where(eq(issuedSubscriptionOffer.recipientEmail, fresh.email))
+    expect(rows).toEqual([])
+  })
+
+  it('returns a keyed offer again after its invitee joined another organization', async () => {
+    const recipient = await createUser()
+    const invitee = await createUser()
+    const terms = teamTerms(recipient.email, {
+      issuanceKey: `replay-${generateId()}`,
+      invitations: [{ email: invitee.email, role: 'member', permission: 'write' }],
+    })
+    const [issued] = await issueSubscriptionOffers({ offers: [terms], actor: ACTOR })
+    offerIds.push(issued.id)
+    const elsewhere = await offer(teamTerms(invitee.email))
+    expect(await accept(invitee, elsewhere.id, elsewhere.token)).toMatchObject({ success: true })
+
+    const [replayed] = await issueSubscriptionOffers({ offers: [terms], actor: ACTOR })
+
+    expect(replayed).toMatchObject({ id: issued.id, created: false })
   })
 })
 

@@ -276,18 +276,56 @@ export interface IssuedSubscriptionOffer extends AdminSubscriptionOffer {
   created: boolean
 }
 
+/** Refuses an issuance key already used for a different recipient, kind or plan. */
+function assertSameOffer(existing: SubscriptionOfferRow, terms: AdminSubscriptionOfferTerms): void {
+  if (
+    existing.recipientEmail !== normalizeEmail(terms.email) ||
+    existing.kind !== terms.kind ||
+    existing.plan !== terms.plan
+  ) {
+    throw new IssuedSubscriptionError(
+      `Issuance key ${terms.issuanceKey} was already used for a different offer`
+    )
+  }
+}
+
+async function readOffersByKey(
+  executor: Pick<typeof db, 'select'>,
+  keys: string[]
+): Promise<Map<string, SubscriptionOfferRow>> {
+  if (keys.length === 0) return new Map()
+  const rows = await executor
+    .select()
+    .from(issuedSubscriptionOffer)
+    .where(inArray(issuedSubscriptionOffer.issuanceKey, keys))
+  return new Map(rows.flatMap((row) => (row.issuanceKey ? [[row.issuanceKey, row]] : [])))
+}
+
 /**
  * Issues offers, up to 500 at once, each emailed to its recipient by the outbox once the call
- * commits. An offer with an issuance key an earlier call already used is returned as it is, so a
- * retried bulk call creates nothing twice; a key reused for a different recipient or plan is
- * refused.
+ * commits. An offer with an issuance key an earlier call already used is returned as it is,
+ * without re-checking terms that only a new offer needs, so a retried bulk call creates nothing
+ * twice. A key reused for a different recipient or plan refuses the whole call, and nothing in it
+ * is issued.
  */
 export async function issueSubscriptionOffers(params: {
   offers: AdminSubscriptionOfferTerms[]
   actor: SubscriptionOfferActor
 }): Promise<IssuedSubscriptionOffer[]> {
   const now = new Date()
-  const normalized = params.offers.map((terms, index) => {
+  const keys = params.offers.flatMap((terms) => (terms.issuanceKey ? [terms.issuanceKey] : []))
+  if (new Set(keys).size !== keys.length) {
+    throw new IssuedSubscriptionError('Each offer in one call needs its own issuance key')
+  }
+  const existingByKey = await readOffersByKey(db, keys)
+  const toCreate: Array<{ index: number; terms: AdminSubscriptionOfferTerms }> = []
+  params.offers.forEach((terms, index) => {
+    const existing = terms.issuanceKey ? existingByKey.get(terms.issuanceKey) : undefined
+    if (existing) assertSameOffer(existing, terms)
+    else toCreate.push({ index, terms })
+  })
+
+  const normalized = toCreate.map(({ index, terms }) => {
     try {
       return normalizeOfferTerms(terms, now)
     } catch (error) {
@@ -297,10 +335,6 @@ export async function issueSubscriptionOffers(params: {
       throw error
     }
   })
-  const keys = normalized.flatMap((terms) => (terms.issuanceKey ? [terms.issuanceKey] : []))
-  if (new Set(keys).size !== keys.length) {
-    throw new IssuedSubscriptionError('Each offer in one call needs its own issuance key')
-  }
   for (const terms of normalized) {
     await assertInvitationEligibility({
       executor: db,
@@ -310,49 +344,54 @@ export async function issueSubscriptionOffers(params: {
   }
 
   const prepared = await Promise.all(
-    normalized.map(async (terms) => {
+    normalized.map(async (terms, position) => {
       const id = generateId()
-      return { id, terms, ...(await mintClaimToken(id)) }
+      return { id, terms, index: toCreate[position].index, ...(await mintClaimToken(id)) }
     })
   )
-  const createdIds = await db.transaction(async (tx) => {
-    const inserted = await tx
-      .insert(issuedSubscriptionOffer)
-      .values(
-        prepared.map(({ id, terms, tokenHash }) => ({
-          ...terms,
-          id,
-          tokenHash,
-          status: 'open',
-          createdByActor: params.actor,
-          createdAt: now,
-          updatedAt: now,
-        }))
-      )
-      .onConflictDoNothing({
-        target: issuedSubscriptionOffer.issuanceKey,
-        where: isNotNull(issuedSubscriptionOffer.issuanceKey),
-      })
-      .returning({ id: issuedSubscriptionOffer.id })
+  const { createdIds, racedByKey } = await db.transaction(async (tx) => {
+    const inserted =
+      prepared.length === 0
+        ? []
+        : await tx
+            .insert(issuedSubscriptionOffer)
+            .values(
+              prepared.map(({ id, terms, tokenHash }) => ({
+                ...terms,
+                id,
+                tokenHash,
+                status: 'open',
+                createdByActor: params.actor,
+                createdAt: now,
+                updatedAt: now,
+              }))
+            )
+            .onConflictDoNothing({
+              target: issuedSubscriptionOffer.issuanceKey,
+              where: isNotNull(issuedSubscriptionOffer.issuanceKey),
+            })
+            .returning({ id: issuedSubscriptionOffer.id })
     const created = new Set(inserted.map((row) => row.id))
-    const emails = prepared
-      .filter(({ id }) => created.has(id))
-      .map(({ emailPayload }) => emailPayload)
-    await enqueueOutboxEvents(tx, SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE, emails)
-    return created
+    // A key another call claimed since the read above: checked here, so a mismatch rolls back.
+    const raced = prepared.filter(({ id }) => !created.has(id))
+    const racedRows = await readOffersByKey(
+      tx,
+      raced.flatMap(({ terms }) => (terms.issuanceKey ? [terms.issuanceKey] : []))
+    )
+    for (const { index } of raced) {
+      const terms = params.offers[index]
+      const existing = terms.issuanceKey ? racedRows.get(terms.issuanceKey) : undefined
+      if (!existing) throw new Error('Subscription offer with issuance key was not persisted')
+      assertSameOffer(existing, terms)
+    }
+    await enqueueOutboxEvents(
+      tx,
+      SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE,
+      prepared.filter(({ id }) => created.has(id)).map(({ emailPayload }) => emailPayload)
+    )
+    return { createdIds: created, racedByKey: racedRows }
   })
 
-  const reusedKeys = prepared
-    .filter(({ id }) => !createdIds.has(id))
-    .flatMap(({ terms }) => (terms.issuanceKey ? [terms.issuanceKey] : []))
-  const existingByKey = new Map<string, SubscriptionOfferRow>()
-  if (reusedKeys.length > 0) {
-    const rows = await db
-      .select()
-      .from(issuedSubscriptionOffer)
-      .where(inArray(issuedSubscriptionOffer.issuanceKey, reusedKeys))
-    for (const row of rows) if (row.issuanceKey) existingByKey.set(row.issuanceKey, row)
-  }
   const createdRows =
     createdIds.size === 0
       ? []
@@ -361,21 +400,14 @@ export async function issueSubscriptionOffers(params: {
           .from(issuedSubscriptionOffer)
           .where(inArray(issuedSubscriptionOffer.id, [...createdIds]))
   const createdById = new Map(createdRows.map((row) => [row.id, row]))
+  const preparedByIndex = new Map(prepared.map((entry) => [entry.index, entry]))
 
-  const results = prepared.map(({ id, terms }) => {
-    const createdRow = createdById.get(id)
+  const results = params.offers.map((terms, index) => {
+    const createdRow = createdById.get(preparedByIndex.get(index)?.id ?? '')
     if (createdRow) return { ...toSubscriptionOfferView(createdRow, now), created: true }
-    const existing = terms.issuanceKey ? existingByKey.get(terms.issuanceKey) : undefined
-    if (!existing) throw new Error(`Subscription offer with issuance key was not persisted`)
-    if (
-      existing.recipientEmail !== terms.recipientEmail ||
-      existing.kind !== terms.kind ||
-      existing.plan !== terms.plan
-    ) {
-      throw new IssuedSubscriptionError(
-        `Issuance key ${terms.issuanceKey} was already used for a different offer`
-      )
-    }
+    const key = terms.issuanceKey
+    const existing = key ? (existingByKey.get(key) ?? racedByKey.get(key)) : undefined
+    if (!existing) throw new Error('Subscription offer with issuance key was not persisted')
     return { ...toSubscriptionOfferView(existing, now), created: false }
   })
 

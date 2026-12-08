@@ -26,6 +26,7 @@ import {
   type SubscriptionOfferStatus,
   toSubscriptionOfferView,
 } from '@/lib/billing/issued-subscriptions/offers/issue'
+import { lockLegacyOwnerClaimState } from '@/lib/billing/issued-subscriptions/offers/legacy-owner-claim'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import {
   recordSponsoredTeamIssued,
@@ -383,6 +384,18 @@ export async function acceptSubscriptionOffer(
       }
       if (status === 'revoked') return failure('revoked')
       if (status === 'expired') return failure('expired')
+      if (row.kind === 'paid') {
+        // Until the old release drains, it can still revoke or accept the claim this was copied from.
+        const legacy = await lockLegacyOwnerClaimState(tx, row.id)
+        if (legacy === 'accepted') return failure('already-claimed')
+        if (legacy === 'revoked') {
+          await tx
+            .update(issuedSubscriptionOffer)
+            .set({ status: 'revoked', revokedAt: now, updatedAt: now })
+            .where(eq(issuedSubscriptionOffer.id, row.id))
+          return failure('revoked')
+        }
+      }
 
       await acquireUserBillingIdentityLock(tx, claimant.userId)
       const [membership] = await tx

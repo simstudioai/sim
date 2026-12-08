@@ -41,6 +41,8 @@ interface OfferRow {
   organizationId: string | null
   claimantUserId: string | null
   issueOperationId: string | null
+  /** The activation the claim queued at accept, which the offer points at until provisioning starts. */
+  activationEventId: string | null
   claimedAt: string | null
   createdByActor: string
   createdAt: string
@@ -129,14 +131,21 @@ export function mapOwnerClaim(event: OwnerClaimEvent, now: Date): OfferRow {
   let status: OfferStatus = 'open'
   let claim: Pick<
     OfferRow,
-    'organizationId' | 'claimantUserId' | 'issueOperationId' | 'claimedAt'
-  > = { organizationId: null, claimantUserId: null, issueOperationId: null, claimedAt: null }
+    'organizationId' | 'claimantUserId' | 'issueOperationId' | 'activationEventId' | 'claimedAt'
+  > = {
+    organizationId: null,
+    claimantUserId: null,
+    issueOperationId: null,
+    activationEventId: null,
+    claimedAt: null,
+  }
   if (revokedAt) {
     status = 'revoked'
   } else if (acceptance) {
     status = 'claimed'
     const text = (value: unknown, key: string) =>
       typeof value === 'string' && value ? value : fail(`acceptance.${key}`)
+    const activationEventId = text(acceptance.activationEventId, 'activationEventId')
     claim = {
       organizationId: text(acceptance.organizationId, 'organizationId'),
       claimantUserId: text(acceptance.ownerUserId, 'ownerUserId'),
@@ -145,7 +154,8 @@ export function mapOwnerClaim(event: OwnerClaimEvent, now: Date): OfferRow {
       issueOperationId:
         typeof payload.provisioningOperationId === 'string' && payload.provisioningOperationId
           ? payload.provisioningOperationId
-          : text(acceptance.activationEventId, 'activationEventId'),
+          : activationEventId,
+      activationEventId,
       claimedAt: isoDate(acceptance.acceptedAt) ?? fail('acceptance.acceptedAt'),
     }
   } else if (Date.parse(expiresAt) <= now.getTime()) {
@@ -230,7 +240,7 @@ export async function backfillIssuedSubscriptionOffers(
       const written = await sql.begin(async (tx) => {
         await tx`SELECT set_config('lock_timeout', '5s', true),
           set_config('statement_timeout', '30s', true)`
-        return tx<{ id: string; inserted: boolean }[]>`
+        const inserted = await tx<{ id: string; inserted: boolean }[]>`
           INSERT INTO issued_subscription_offer (
             id, recipient_email, kind, plan, seats, organization_name, usage_limit_credits,
             concurrency_limit, workflow_execution_timeout_seconds, invoice_amount_cents,
@@ -284,9 +294,29 @@ export async function backfillIssuedSubscriptionOffers(
             claimed_at = excluded.claimed_at,
             revoked_at = excluded.revoked_at,
             updated_at = now()
-          WHERE issued_subscription_offer.status = 'open' AND excluded.status <> 'open'
+          WHERE issued_subscription_offer.status = 'open'
+            AND excluded.status <> 'open'
+            AND issued_subscription_offer.token_hash = excluded.token_hash
           RETURNING id, (xmax = 0) AS inserted
         `
+        // An activation the old release ran after the first pass started provisioning, which only
+        // its own claim payload records; move the offer's pointer from the activation to it.
+        const repointed = await tx<{ id: string }[]>`
+          UPDATE issued_subscription_offer o
+          SET issue_operation_id = r.provisioning_operation_id, updated_at = now()
+          FROM unnest(
+            ${rows.map((row) => row.id)}::text[],
+            ${rows.map((row) => row.issueOperationId)}::text[],
+            ${rows.map((row) => row.activationEventId)}::text[]
+          ) AS r(id, provisioning_operation_id, activation_event_id)
+          WHERE o.id = r.id
+            AND o.status = 'claimed'
+            AND r.activation_event_id IS NOT NULL
+            AND o.issue_operation_id = r.activation_event_id
+            AND r.provisioning_operation_id <> r.activation_event_id
+          RETURNING o.id
+        `
+        return [...inserted, ...repointed.map((row) => ({ id: row.id, inserted: false }))]
       })
       const last = events[events.length - 1]
       cursor = { createdAt: last.created_at, id: last.id }
@@ -334,16 +364,33 @@ export async function backfillIssuedSubscriptionOffers(
 export async function verifyIssuedSubscriptionOffers(sql: Sql): Promise<void> {
   const startedAt = Date.now()
   logger.info('Owner claim backfill phase started', { phase: 'validation' })
-  const missing = await sql<{ id: string }[]>`
-    SELECT e.id FROM outbox_event e
-    WHERE e.event_type = ${ENTERPRISE_OWNER_CLAIM_EVENT_TYPE}
-      AND NOT EXISTS (SELECT 1 FROM issued_subscription_offer o WHERE o.id = e.id)
-    LIMIT 10
-  `
-  if (missing.length > 0) {
-    throw new Error(
-      `Owner claims without an offer row after the backfill: ${missing.map((row) => row.id).join(', ')}`
-    )
+  const heartbeat = setInterval(() => {
+    logger.info('Owner claim backfill still running', {
+      phase: 'validation',
+      elapsedMs: Date.now() - startedAt,
+    })
+  }, HEARTBEAT_MS)
+  try {
+    const missing = await sql<{ id: string }[]>`
+      SELECT e.id FROM outbox_event e
+      WHERE e.event_type = ${ENTERPRISE_OWNER_CLAIM_EVENT_TYPE}
+        AND NOT EXISTS (SELECT 1 FROM issued_subscription_offer o WHERE o.id = e.id)
+      LIMIT 10
+    `
+    if (missing.length > 0) {
+      throw new Error(
+        `Owner claims without an offer row after the backfill: ${missing.map((row) => row.id).join(', ')}`
+      )
+    }
+  } catch (error) {
+    logger.error('Owner claim backfill phase failed', {
+      phase: 'validation',
+      elapsedMs: Date.now() - startedAt,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    throw error
+  } finally {
+    clearInterval(heartbeat)
   }
   logger.info('Owner claim backfill phase completed', {
     phase: 'validation',

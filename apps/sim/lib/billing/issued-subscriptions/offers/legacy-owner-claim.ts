@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { issuedSubscriptionOffer, outboxEvent } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, count, desc, eq, gt } from 'drizzle-orm'
 import { z } from 'zod'
@@ -32,7 +33,9 @@ import {
   type OutboxHandler,
   type OutboxHandlerRegistry,
   patchOutboxEventPayload,
+  processOutboxEventById,
 } from '@/lib/core/outbox/service'
+import type { DbTransaction } from '@/lib/db/types'
 
 /**
  * Compatibility for the Enterprise owner claim, which offers replaced: the outbox handlers for
@@ -94,11 +97,15 @@ const sendLegacyOwnerClaimEmail: OutboxHandler<unknown> = async (rawPayload, con
   const payload = parsed.data
   if (payload.delivery || payload.acceptance || payload.revokedAt) return
   const [offer] = await db
-    .select({ status: issuedSubscriptionOffer.status })
+    .select({
+      status: issuedSubscriptionOffer.status,
+      tokenHash: issuedSubscriptionOffer.tokenHash,
+    })
     .from(issuedSubscriptionOffer)
     .where(eq(issuedSubscriptionOffer.id, context.eventId))
     .limit(1)
-  if (offer && offer.status !== 'open') return
+  // A resend replaced the token; the resend's own email carries the one that works.
+  if (offer && (offer.status !== 'open' || offer.tokenHash !== sha256Hex(payload.token))) return
   const claimExpiresAt = new Date(payload.expiresAt)
   if (claimExpiresAt.getTime() <= Date.now()) return
   await sendSubscriptionOfferEmail(
@@ -176,6 +183,54 @@ export const legacyOwnerClaimOutboxHandlers = {
   [ENTERPRISE_OWNER_CLAIM_EVENT_TYPE]: sendLegacyOwnerClaimEmail,
   [ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE]: activateLegacyOwnerClaim,
 } as const satisfies OutboxHandlerRegistry
+
+/** Puts a dead-lettered owner activation back in the queue; false when the id is not one. */
+async function resetDeadActivation(eventId: string): Promise<boolean> {
+  const reset = await db
+    .update(outboxEvent)
+    .set({
+      status: 'pending',
+      attempts: 0,
+      lastError: null,
+      availableAt: new Date(),
+      lockedAt: null,
+      processedAt: null,
+    })
+    .where(
+      and(
+        eq(outboxEvent.id, eventId),
+        eq(outboxEvent.eventType, ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE),
+        eq(outboxEvent.status, 'dead_letter')
+      )
+    )
+    .returning({ id: outboxEvent.id })
+  return reset.length > 0
+}
+
+/**
+ * The owner claim an offer was copied from, as the previous release last left it, locked so that
+ * release cannot revoke or accept it while the offer is being claimed. Null when the offer was
+ * not copied from a claim, or the claim is still open.
+ */
+export async function lockLegacyOwnerClaimState(
+  tx: DbTransaction,
+  offerId: string
+): Promise<'revoked' | 'accepted' | null> {
+  const [row] = await tx
+    .select({ payload: outboxEvent.payload })
+    .from(outboxEvent)
+    .where(
+      and(eq(outboxEvent.id, offerId), eq(outboxEvent.eventType, ENTERPRISE_OWNER_CLAIM_EVENT_TYPE))
+    )
+    .for('update')
+    .limit(1)
+  if (!row) return null
+  const parsed = legacyClaimPayloadSchema.safeParse(row.payload)
+  if (!parsed.success) throw new Error(`Enterprise owner claim ${offerId} has an invalid payload`)
+  if (parsed.data.revokedAt) return 'revoked'
+  if (parsed.data.acceptance) return 'accepted'
+  return null
+}
 
 /** The owner-claim body the `enterprise-owner-claims` admin routes still accept. */
 export interface LegacyOwnerClaimInput {
@@ -396,9 +451,15 @@ export async function retryLegacyOwnerClaim(
   if (offer.status === 'open') {
     await resendSubscriptionOffer(offerId, actor)
   } else if (offer.status === 'claimed' && row.issueOperationId) {
-    const provisioning = await getEnterpriseProvisioningById(row.issueOperationId)
-    if (provisioning?.status === 'dead_letter') {
-      await retryEnterpriseProvisioning(row.issueOperationId, readOfferActor(row))
+    // A claim the old release accepted points at its activation until that starts provisioning.
+    const activationRetried = await resetDeadActivation(row.issueOperationId)
+    if (activationRetried) {
+      await processOutboxEventById(row.issueOperationId, legacyOwnerClaimOutboxHandlers)
+    } else {
+      const provisioning = await getEnterpriseProvisioningById(row.issueOperationId)
+      if (provisioning?.status === 'dead_letter') {
+        await retryEnterpriseProvisioning(row.issueOperationId, readOfferActor(row))
+      }
     }
   } else if (offer.status !== 'claimed') {
     throw new IssuedSubscriptionError(`Owner invitation is ${offer.status}; create a new one`)
