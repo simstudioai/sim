@@ -610,7 +610,6 @@ describe('chargeConvertedTrial', () => {
       latest_invoice: {
         id: invoiceId,
         status: 'draft',
-        attempted: false,
         auto_advance: true,
         collection_method: 'charge_automatically',
         ...options.invoice,
@@ -636,15 +635,6 @@ describe('chargeConvertedTrial', () => {
     expect(stripeStub.invoices.pay.mock.calls).toEqual([[invoiceId]])
   })
 
-  it('charges, on a redelivery, an invoice an earlier delivery finalized but never charged', async () => {
-    const { event, invoiceId } = await convertedTrial({ invoice: { status: 'open' } })
-
-    await chargeConvertedTrial(event)
-
-    expect(stripeStub.invoices.finalizeInvoice).not.toHaveBeenCalled()
-    expect(stripeStub.invoices.pay.mock.calls).toEqual([[invoiceId]])
-  })
-
   it('charges nothing when credit settles the invoice as it is finalized', async () => {
     const { event, invoiceId } = await convertedTrial()
     stripeStub.invoices.finalizeInvoice.mockResolvedValue({ id: invoiceId, status: 'paid' })
@@ -654,26 +644,28 @@ describe('chargeConvertedTrial', () => {
     expect(stripeStub.invoices.pay).not.toHaveBeenCalled()
   })
 
-  it('accepts a declined card, which the payment-failed webhook blocks', async () => {
+  it.each([
+    [
+      'a declined card, which the payment-failed webhook blocks',
+      new Stripe.errors.StripeCardError({ type: 'card_error', message: 'Declined' }),
+    ],
+    [
+      'a refused charge, which Stripe collects later',
+      new Stripe.errors.StripeInvalidRequestError({
+        type: 'invalid_request_error',
+        message: 'Invoice is already paid',
+      }),
+    ],
+  ])('does not fail the webhook over %s', async (_, error) => {
     const { event } = await convertedTrial()
-    stripeStub.invoices.pay.mockRejectedValue(
-      new Stripe.errors.StripeCardError({ type: 'card_error', message: 'Declined' })
-    )
+    stripeStub.invoices.pay.mockRejectedValue(error)
 
     await expect(chargeConvertedTrial(event)).resolves.toBeUndefined()
-  })
-
-  it('fails, so the webhook retries, when Stripe could not attempt the charge', async () => {
-    const { event } = await convertedTrial()
-    stripeStub.invoices.pay.mockRejectedValue(
-      new Stripe.errors.StripeAPIError({ type: 'api_error', message: 'Unavailable' })
-    )
-
-    await expect(chargeConvertedTrial(event)).rejects.toThrow('Unavailable')
+    expect(stripeStub.invoices.pay).toHaveBeenCalledOnce()
   })
 
   it.each([
-    ['an invoice already tried', { invoice: { status: 'open' as const, attempted: true } }],
+    ['an invoice already finalized', { invoice: { status: 'open' as const } }],
     ['a draft whose collection is paused', { invoice: { auto_advance: false } }],
     ['an invoice the payer is sent', { invoice: { collection_method: 'send_invoice' as const } }],
     ['a past-due plan that recovered', { previousStatus: 'past_due' as const }],
@@ -683,6 +675,7 @@ describe('chargeConvertedTrial', () => {
 
     await chargeConvertedTrial(event)
 
+    expect(stripeStub.invoices.finalizeInvoice).not.toHaveBeenCalled()
     expect(stripeStub.invoices.pay).not.toHaveBeenCalled()
   })
 })
