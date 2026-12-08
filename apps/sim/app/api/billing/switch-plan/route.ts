@@ -27,6 +27,7 @@ import {
   hasUsableSubscriptionAccess,
   hasUsableSubscriptionStatus,
   isOrgScopedSubscription,
+  isSponsoredSubscription,
   isTrialingSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { canManageWorkspaceBilling } from '@/lib/billing/workspace-permissions'
@@ -97,6 +98,14 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
               ? 'Plan changes are paused while a payment dispute is open. Contact support to resolve it.'
               : 'Your last payment failed. Update your payment method under Settings > Billing, then change your plan.',
         },
+        { status: 400 }
+      )
+    }
+
+    // The plan, interval and allowance of a sponsorship are fixed by the admin who issued it.
+    if (isSponsoredSubscription(sub)) {
+      return NextResponse.json(
+        { error: 'Sponsored plan changes must be handled via support' },
         { status: 400 }
       )
     }

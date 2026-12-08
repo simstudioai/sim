@@ -1,9 +1,9 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { subscription, user } from '@sim/db/schema'
+import { member, subscription, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { count, eq } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { z } from 'zod'
 import { INVOICE_DAYS_UNTIL_DUE, MAX_CREDIT_TIER, PRO_CREDIT_TIER } from '@/lib/billing/constants'
@@ -21,11 +21,16 @@ import {
   resolveOwnerStripeCustomer,
   sponsorshipSubscriptionTerms,
 } from '@/lib/billing/issued-subscriptions'
+import {
+  acquireOrganizationMutationLock,
+  reapplyPaidOrgJoinBillingForExistingMemberTx,
+} from '@/lib/billing/organizations/membership'
 import { buildPlanName } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { activateSubscription } from '@/lib/billing/subscriptions/activation'
+import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
 import { enqueueOutboxEvent, type OutboxHandler } from '@/lib/core/outbox/service'
 
 const logger = createLogger('SponsoredTeamIssue')
@@ -134,6 +139,20 @@ export async function issueSponsoredTeam(
       .where(eq(subscription.referenceId, resolved.organizationId))
     if (existing.some((row) => isNonterminalSubscriptionStatus(row.status))) {
       throw new IssuedSubscriptionError('Organization already has a subscription')
+    }
+
+    // Sponsored seats never follow membership, so they must already cover everyone in the
+    // organization and every invitation that can still become a member.
+    const [members] = await tx
+      .select({ count: count() })
+      .from(member)
+      .where(eq(member.organizationId, resolved.organizationId))
+    const occupiedSeats =
+      (members?.count ?? 0) + (await countPendingSeatInvitations(resolved.organizationId, tx))
+    if (input.seats < occupiedSeats) {
+      throw new IssuedSubscriptionError(
+        `The organization already has ${occupiedSeats} members and pending invitations; sponsor at least ${occupiedSeats} seats`
+      )
     }
 
     await tx.insert(subscription).values({
@@ -324,6 +343,23 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
     idempotencyKey: `${kind.idempotencyPrefix}:${operationId}:activation`,
     stripeSubscription: live,
     subscription: activatedRow,
+  })
+
+  // Members of an existing organization joined before it was paid, so the join-time billing
+  // effects (a personal Pro stops renewing while covered) are applied now. Idempotent, and
+  // bounded by the seat cap, which already covers every member.
+  await db.transaction(async (tx) => {
+    await acquireOrganizationMutationLock(tx, payload.organizationId)
+    const members = await tx
+      .select({ userId: member.userId })
+      .from(member)
+      .where(eq(member.organizationId, payload.organizationId))
+      .orderBy(member.userId)
+    for (const { userId } of members) {
+      await reapplyPaidOrgJoinBillingForExistingMemberTx(tx, userId, payload.organizationId, {
+        sourceOperationId: operationId,
+      })
+    }
   })
 
   logger.info('Sponsored Team subscription issued', {

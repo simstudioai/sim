@@ -18,6 +18,7 @@ import { SubscriptionReferenceNotFoundError } from '@/lib/billing/subscriptions/
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getOrgIncludedUsageDollars,
+  isSponsoredSubscription,
   resolveBillingInterval,
   SETTLED_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
@@ -548,18 +549,27 @@ export async function syncSubscriptionUsageLimits(subscription: SubscriptionData
         const planBase = toDecimal(getOrgIncludedUsageDollars(priced)).toString()
         const liveMinimum = sql`${planBase}::numeric + ${organization.creditBalance}`
 
-        await db
-          .update(organization)
-          .set({
-            orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${liveMinimum})`,
-            updatedAt: new Date(),
-          })
-          .where(
-            and(
-              eq(organization.id, organizationId),
-              sql`coalesce(${organization.orgUsageLimit}, 0) < ${liveMinimum}`
+        if (isSponsoredSubscription(subscription)) {
+          // A sponsorship bills no overage, so its cap is exactly the allowance plus prepaid
+          // credit; headroom a previous paid plan left on the organization must not carry over.
+          await db
+            .update(organization)
+            .set({ orgUsageLimit: liveMinimum, updatedAt: new Date() })
+            .where(eq(organization.id, organizationId))
+        } else {
+          await db
+            .update(organization)
+            .set({
+              orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${liveMinimum})`,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(organization.id, organizationId),
+                sql`coalesce(${organization.orgUsageLimit}, 0) < ${liveMinimum}`
+              )
             )
-          )
+        }
 
         logger.info('Synchronized organization plan-plus-prepaid minimum', {
           organizationId,

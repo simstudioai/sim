@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { subscription } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { APIError } from 'better-auth/api'
-import { and, eq, isNotNull } from 'drizzle-orm'
+import { and, eq, isNotNull, notInArray } from 'drizzle-orm'
 import { getAwsMarketplaceProducts } from '@/lib/billing/aws-marketplace/config'
 import { holdsMarketplaceLicense } from '@/lib/billing/aws-marketplace/repository'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
@@ -15,9 +15,27 @@ import {
   EnterpriseIssuanceInProgressError,
 } from '@/lib/billing/enterprise-outbox'
 import { isEnterprise, isOrgPlan, isPro } from '@/lib/billing/plan-helpers'
-import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
+import {
+  isOrgScopedSubscription,
+  isSponsoredSubscription,
+  TERMINAL_SUBSCRIPTION_STATUSES,
+} from '@/lib/billing/subscriptions/utils'
 
 const logger = createLogger('BillingAuthorization')
+
+/** Whether the reference holds a live sponsorship, including one still being issued. */
+async function hasLiveSponsorship(referenceId: string): Promise<boolean> {
+  const rows = await db
+    .select({ metadata: subscription.metadata })
+    .from(subscription)
+    .where(
+      and(
+        eq(subscription.referenceId, referenceId),
+        notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
+      )
+    )
+  return rows.some(isSponsoredSubscription)
+}
 
 /**
  * Prevent a billing reference from starting a second Stripe Checkout while a
@@ -259,6 +277,22 @@ export async function authorizeSubscriptionReference(
 
   if (action === 'upgrade-subscription') {
     await assertNoBoundIncompleteSubscription(referenceId)
+  }
+
+  // A sponsorship ends on the date an admin set: restoring it would clear that end date, and a
+  // checkout during its issue would reuse its incomplete row.
+  if (
+    (action === 'restore-subscription' || action === 'upgrade-subscription') &&
+    (await hasLiveSponsorship(referenceId))
+  ) {
+    logger.warn('Blocking self-service change to a sponsored subscription', {
+      userId,
+      referenceId,
+      action,
+    })
+    throw new APIError('FORBIDDEN', {
+      message: 'This organization is on a sponsored plan. Contact support to change or extend it.',
+    })
   }
 
   if (action === 'upgrade-subscription' && (await hasPaidSubscription(referenceId))) {

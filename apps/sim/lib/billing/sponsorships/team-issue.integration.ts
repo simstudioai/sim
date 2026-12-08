@@ -9,12 +9,16 @@
  * - a retry after the Stripe create creates a second subscription;
  * - a sponsored organization is billed overage, can raise its own usage limit, grows its seats
  *   with membership, or admits members beyond the seats it was given;
- * - an Enterprise pilot pauses payment collection it does not have.
+ * - an Enterprise pilot pauses payment collection it does not have;
+ * - an organization admin restores the sponsorship (clearing its end date) or checks out over it;
+ * - an organization keeps a previous plan's higher usage limit under the sponsorship;
+ * - a sponsorship is issued with fewer seats than the organization already fills;
+ * - a member's personal Pro keeps renewing once the organization is sponsored.
  */
 import { db } from '@sim/db'
 import { member, organization, outboxEvent, subscription, usageLog, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, gte, inArray } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
@@ -132,6 +136,8 @@ vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   isBillingEnabled: true,
 }))
 
+import { APIError } from 'better-auth/api'
+import { authorizeSubscriptionReference } from '@/lib/billing/authorization'
 import { calculateSubscriptionOverage } from '@/lib/billing/core/billing'
 import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
 import { issueEnterpriseProvisioning } from '@/lib/billing/enterprise-provisioning'
@@ -142,9 +148,11 @@ import {
   issueSponsoredTeam,
   issueSponsoredTeamInStripe,
 } from '@/lib/billing/sponsorships/team-issue'
+import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 
 const DAY_MS = 86_400_000
+const testStartedAt = new Date()
 const userIds: string[] = []
 const organizationIds: string[] = []
 
@@ -238,8 +246,12 @@ afterAll(async () => {
       await db.delete(usageLog).where(inArray(usageLog.billingEntityId, organizationIds))
       await db.delete(organization).where(inArray(organization.id, organizationIds))
     }
-    await db.delete(outboxEvent).where(eq(outboxEvent.eventType, SPONSORED_TEAM_ISSUE_EVENT_TYPE))
-    if (userIds.length > 0) await db.delete(user).where(inArray(user.id, userIds))
+    // Activation and member billing enqueue their own follow-up events.
+    await db.delete(outboxEvent).where(gte(outboxEvent.createdAt, testStartedAt))
+    if (userIds.length > 0) {
+      await db.delete(subscription).where(inArray(subscription.referenceId, userIds))
+      await db.delete(user).where(inArray(user.id, userIds))
+    }
   } finally {
     restoreEnvironment()
   }
@@ -441,6 +453,85 @@ describe('a sponsored organization', () => {
     const issued = await issuedAndActive(3)
     expect((await validateSeatAvailability(issued.organizationId, 2)).canInvite).toBe(true)
     expect((await validateSeatAvailability(issued.organizationId, 3)).canInvite).toBe(false)
+  })
+})
+
+describe('self-service changes to a sponsorship', () => {
+  it('refuses a restore, which would clear the end date', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    await expect(
+      authorizeSubscriptionReference(ownerId, result.organizationId, 'restore-subscription')
+    ).rejects.toBeInstanceOf(APIError)
+  })
+
+  it('refuses a checkout while the sponsorship is still being issued', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await expect(
+      authorizeSubscriptionReference(
+        ownerId,
+        result.organizationId,
+        'upgrade-subscription',
+        'team_6000'
+      )
+    ).rejects.toBeInstanceOf(APIError)
+  })
+})
+
+describe('sponsoring an existing organization', () => {
+  it('caps usage at the sponsored allowance, dropping the higher limit a previous plan left', async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    await db
+      .update(organization)
+      .set({ orgUsageLimit: '99999' })
+      .where(eq(organization.id, organizationId))
+
+    const result = await issue(ownerId, 2)
+    await runIssueOperation(result.operationId)
+
+    const row = await readSubscription(result.subscriptionId)
+    const [org] = await db
+      .select({ orgUsageLimit: organization.orgUsageLimit })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+    expect(Number(org?.orgUsageLimit)).toBeCloseTo(getOrgIncludedUsageDollars(row), 6)
+  })
+
+  it('refuses fewer seats than the organization already fills', async () => {
+    const ownerId = await createUser()
+    const memberIds = [await createUser(), await createUser()]
+    await createOrganizationWith(ownerId, memberIds)
+
+    await expect(issue(ownerId, 2)).rejects.toThrow(
+      'The organization already has 3 members and pending invitations; sponsor at least 3 seats'
+    )
+    await expect(issue(ownerId, 3)).resolves.toMatchObject({ seats: 3 })
+  })
+
+  it("stops a member's personal Pro from renewing once the sponsorship is active", async () => {
+    const ownerId = await createUser()
+    const memberId = await createUser()
+    await createOrganizationWith(ownerId, [memberId])
+    const personalProId = generateId()
+    await db.insert(subscription).values({
+      id: personalProId,
+      plan: 'pro_6000',
+      referenceId: memberId,
+      status: 'active',
+      stripeCustomerId: `cus_${generateId()}`,
+      stripeSubscriptionId: `sub_personal_${generateId()}`,
+      periodStart: new Date(Date.now() - DAY_MS),
+      periodEnd: new Date(Date.now() + 29 * DAY_MS),
+      cancelAtPeriodEnd: false,
+    })
+
+    const result = await issue(ownerId, 2)
+    await runIssueOperation(result.operationId)
+
+    expect((await readSubscription(personalProId)).cancelAtPeriodEnd).toBe(true)
   })
 })
 
