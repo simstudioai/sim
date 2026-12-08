@@ -193,7 +193,10 @@ import {
   issueEnterpriseProvisioning,
 } from '@/lib/billing/enterprise-provisioning'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
-import { syncSubscriptionUsageLimits } from '@/lib/billing/organization'
+import {
+  ensureOrganizationForTeamSubscriptionTx,
+  syncSubscriptionUsageLimits,
+} from '@/lib/billing/organization'
 import { transferUserBetweenOrganizations } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
@@ -1003,6 +1006,39 @@ describe('an Enterprise pilot', () => {
   })
 })
 
+describe('personal plan conversion during a sponsorship', () => {
+  it("refuses to move the owner's personal Team plan into an organization whose sponsorship is still being issued", async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    expect((await readSubscription(result.subscriptionId)).status).toBe('incomplete')
+    const personalId = generateId()
+    await db.insert(subscription).values({
+      id: personalId,
+      plan: 'team_25000',
+      referenceId: ownerId,
+      status: 'active',
+      seats: 1,
+      stripeCustomerId: `cus_${generateId()}`,
+      stripeSubscriptionId: `sub_personal_${generateId()}`,
+    })
+
+    await expect(
+      db.transaction((tx) =>
+        ensureOrganizationForTeamSubscriptionTx(tx, {
+          id: personalId,
+          plan: 'team_25000',
+          referenceId: ownerId,
+          status: 'active',
+          seats: 1,
+          workspaceIdsToAttach: [],
+        })
+      )
+    ).rejects.toThrow('sponsorship')
+    const personal = await readSubscription(personalId)
+    expect(personal.referenceId).toBe(ownerId)
+  })
+})
+
 describe('admin billing edits on a sponsorship', () => {
   const actor = { id: null, name: 'admin-api', email: null }
 
@@ -1022,6 +1058,49 @@ describe('admin billing edits on a sponsorship', () => {
 
     expect(granted.prepaidBalanceDollars).toBe(50)
     expect(await readOrganizationUsageLimit(result.organizationId)).toBe(limitBefore)
+  })
+
+  it('raises the usage limit for a credit grant once the sponsorship has ended', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    const limitBefore = await readOrganizationUsageLimit(result.organizationId)
+    await db
+      .update(subscription)
+      .set({ status: 'canceled', endedAt: new Date() })
+      .where(eq(subscription.id, result.subscriptionId))
+
+    await grantDashboardOrganizationBalance(
+      result.organizationId,
+      50,
+      'after the hackathon',
+      generateId(),
+      actor
+    )
+
+    expect(await readOrganizationUsageLimit(result.organizationId)).toBeGreaterThanOrEqual(
+      limitBefore + 50
+    )
+  })
+
+  it('counts prepaid credit in a limit edit once the sponsorship has ended', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    await db
+      .update(subscription)
+      .set({ status: 'canceled', endedAt: new Date() })
+      .where(eq(subscription.id, result.subscriptionId))
+    await updateDashboardOrganizationLimits(result.organizationId, { usageLimitDollars: 0 }, actor)
+    const limitWithoutPrepaid = await readOrganizationUsageLimit(result.organizationId)
+    await db
+      .update(organization)
+      .set({ creditBalance: '50' })
+      .where(eq(organization.id, result.organizationId))
+
+    await updateDashboardOrganizationLimits(result.organizationId, { usageLimitDollars: 0 }, actor)
+
+    expect(await readOrganizationUsageLimit(result.organizationId)).toBe(limitWithoutPrepaid + 50)
   })
 
   it("sets a sponsored pilot's limit to what the admin asked, whatever prepaid it holds", async () => {
@@ -1084,6 +1163,27 @@ describe('admin billing edits on a sponsorship', () => {
     const row = await readSubscription(result.subscriptionId)
     expect(row.plan).toBe(issuedPlan)
     expect(row.seats).toBe(3)
+  })
+
+  it("restores an active sponsorship's plan and seats when a checkout wrote them after activation", async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    const issued = await readSubscription(result.subscriptionId)
+    expect(issued.status).toBe('active')
+    // Better Auth chose the row while it was still incomplete and wrote after activation.
+    await db
+      .update(subscription)
+      .set({ plan: 'team_25', seats: 9 })
+      .where(eq(subscription.id, result.subscriptionId))
+
+    await expect(assertCheckoutRowNotSponsored(result.subscriptionId)).rejects.toThrow(
+      'sponsored plan'
+    )
+
+    const row = await readSubscription(result.subscriptionId)
+    expect(row.plan).toBe(issued.plan)
+    expect(row.seats).toBe(issued.seats)
   })
 
   it('records a sponsorship that ended before a retried issue, without activating it', async () => {

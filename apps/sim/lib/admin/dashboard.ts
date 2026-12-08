@@ -59,6 +59,7 @@ import {
   transferOrganizationOwnership,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
+import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -1384,7 +1385,7 @@ export async function updateDashboardOrganizationLimits(
       .where(eq(member.organizationId, organizationId))
     const teamEconomics = getTeamOrganizationEconomics(subscriptionRow, memberCountRow?.value ?? 0)
     const planAllowance = teamEconomics?.planAllowanceDollars ?? 0
-    const prepaid = isSponsoredSubscription(subscriptionRow) ? 0 : Number(org.creditBalance)
+    const prepaid = (await hasLiveSponsorship(tx, organizationId)) ? 0 : Number(org.creditBalance)
     const configuredUsageLimit =
       values.usageLimitDollars ??
       (metadataNumber(metadata, 'usageLimitCredits') === null
@@ -1486,7 +1487,7 @@ export async function grantDashboardOrganizationBalance(
         const grantDollarDelta = toDecimal(amountDollars).toString()
         // A sponsorship freezes prepaid credit: the grant waits in the balance and becomes
         // spendable when the sponsorship ends, so it does not raise the limit now.
-        const sponsored = isSponsoredSubscription(subscriptionRow)
+        const sponsored = await hasLiveSponsorship(tx, organizationId)
         const usageLimitFallback = getOrganizationUsageLimitFallbackDollars({
           creditBalanceDollarsBeforeGrant: org.creditBalance,
           planAllowanceDollars,

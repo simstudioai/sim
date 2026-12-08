@@ -14,6 +14,7 @@ import { createOrganizationWithOwner } from '@/lib/billing/organizations/create-
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isOrgPlan, isPaid } from '@/lib/billing/plan-helpers'
+import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
 import { SubscriptionReferenceNotFoundError } from '@/lib/billing/subscriptions/errors'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -264,6 +265,9 @@ export async function ensureOrganizationForTeamSubscription(
           })
           throw new Error('Organization already has an active subscription')
         }
+        if (await hasLiveSponsorship(tx, membership.organizationId)) {
+          throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
+        }
 
         await tx
           .update(subscriptionTable)
@@ -336,6 +340,9 @@ export async function ensureOrganizationForTeamSubscription(
       .limit(1)
     if (existingOrgSub) {
       throw new Error('Organization already has an active subscription')
+    }
+    if (await hasLiveSponsorship(tx, orgId)) {
+      throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
     }
 
     await tx
@@ -449,6 +456,9 @@ export async function ensureOrganizationForTeamSubscriptionTx(
       .limit(1)
     if (existingOrganizationSubscription) {
       throw new Error('Organization already has an active subscription')
+    }
+    if (await hasLiveSponsorship(tx, organizationId)) {
+      throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
     }
   } else {
     await acquireUserBillingIdentityLock(tx, userId)
