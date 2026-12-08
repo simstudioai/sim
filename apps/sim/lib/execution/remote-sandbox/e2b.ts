@@ -16,6 +16,7 @@ import {
   isValidSandboxReleaseGeneration,
   SANDBOX_RELEASE_GENERATION_ERROR,
 } from '@sim/utils/sandbox-references'
+import { LRUCache } from 'lru-cache'
 import { env } from '@/lib/core/config/env'
 import { isTimeoutAbortReason } from '@/lib/core/execution-limits'
 import { recordSandboxProviderLimit } from '@/lib/core/execution-limits/metrics'
@@ -304,6 +305,24 @@ function templateFor(kind: SandboxKind, imageRef?: string): string {
 const E2B_SESSION_METADATA_KEY = 'simSessionKey'
 const E2B_SESSION_OWNERSHIP_KEY = 'simSessionOwnership'
 const E2B_SESSION_OWNERSHIP_VERSION = 'tracked-v1'
+
+/** The workbench a session lookup last chose on this replica, and that workbench's runtime cap. */
+interface SessionSandboxHint {
+  sandboxId: string
+  providerLimitAtMs: number
+}
+
+/**
+ * Lets a reused workbench reconnect directly instead of listing the session's sandboxes first. A
+ * hint only: other replicas create and reap workbenches, so a reconnect through it that fails for
+ * any reason drops it and runs the full lookup. Only a lookup records one, never a create, so a
+ * hint is always the oldest workbench a listing returned, the one every replica's lookup chooses.
+ * Expires with the workbench: the idle lease plus the paused retention.
+ */
+const sessionSandboxHints = new LRUCache<string, SessionSandboxHint>({
+  max: 10_000,
+  ttl: 20 * 60_000,
+})
 
 async function listAllSandboxes(paginator: SandboxPaginator): Promise<SandboxInfo[]> {
   const sandboxes = await paginator.nextItems()
@@ -1116,6 +1135,37 @@ export const e2bProvider: SandboxProvider = {
     const apiKey = env.E2B_API_KEY
     if (!apiKey) throw new Error('E2B_API_KEY is required when E2B is enabled')
     const { Sandbox } = await import('@e2b/code-interpreter')
+    const language = options.language ?? CodeLanguage.Python
+    const leaseMs = options.lifetimeMs === undefined ? 0 : e2bTimeoutMs(options.lifetimeMs)
+    const hint = sessionSandboxHints.get(key)
+    const hintedAtMs = Date.now()
+    const hintedTimeoutMs = Math.max(5 * 60_000, leaseMs)
+    // A lease that would reach the runtime cap needs the full lookup, which can reset the cap.
+    if (hint && hintedAtMs + hintedTimeoutMs < hint.providerLimitAtMs) {
+      try {
+        // Connect only ever extends a running sandbox's deadline (E2B's connect API: "TTL is only
+        // extended"), so the active deadline survives without reading it first.
+        const sandbox = await Sandbox.connect(hint.sandboxId, {
+          apiKey,
+          timeoutMs: hintedTimeoutMs,
+        })
+        sessionSandboxHints.set(key, hint)
+        return new E2BSandboxHandle(
+          sandbox,
+          language,
+          // A resume restarts the cap later, so the recorded one stays a lower bound.
+          hint.providerLimitAtMs,
+          key,
+          options.lifetimeMs === undefined ? undefined : hintedAtMs + hintedTimeoutMs
+        )
+      } catch (error) {
+        sessionSandboxHints.delete(key)
+        logger.info('Session workbench hint is stale; looking the workbench up', {
+          sandboxId: hint.sandboxId,
+          error: getErrorMessage(error),
+        })
+      }
+    }
     const candidates = await listAllSandboxes(
       Sandbox.list({
         apiKey,
@@ -1130,7 +1180,6 @@ export const e2bProvider: SandboxProvider = {
         'This workbench predates durable execution ownership and requires recovery before reuse'
       )
     }
-    const leaseMs = options.lifetimeMs === undefined ? 0 : e2bTimeoutMs(options.lifetimeMs)
     let resuming = candidate.state === 'paused'
     // E2B silently clamps any timeout to its continuous-runtime cap. A pause plus resume restarts
     // that count with memory, files, and processes intact, where a new workbench would lose them.
@@ -1158,9 +1207,10 @@ export const e2bProvider: SandboxProvider = {
     const providerLimitAtMs =
       (resuming ? requestedAtMs : candidate.startedAt.getTime()) + E2B_MAX_SANDBOX_LIFETIME_MS
     const sandbox = await Sandbox.connect(candidate.sandboxId, { apiKey, timeoutMs })
+    sessionSandboxHints.set(key, { sandboxId: candidate.sandboxId, providerLimitAtMs })
     return new E2BSandboxHandle(
       sandbox,
-      options.language ?? CodeLanguage.Python,
+      language,
       providerLimitAtMs,
       key,
       options.lifetimeMs === undefined ? undefined : requestedAtMs + timeoutMs
@@ -1204,6 +1254,8 @@ export const e2bProvider: SandboxProvider = {
     ) {
       return false
     }
+    if (sessionSandboxHints.get(sandbox.sessionKey)?.sandboxId === sandbox.sandboxId)
+      sessionSandboxHints.delete(sandbox.sessionKey)
     return Sandbox.kill(sandbox.sandboxId, requestOptions)
   },
   stopSessionProcess: stopE2BSessionProcess,
