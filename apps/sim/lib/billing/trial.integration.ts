@@ -665,6 +665,22 @@ describe('chargeConvertedTrial', () => {
   })
 
   it.each([
+    ['Stripe cannot return the subscription', stripeStub.subscriptions.retrieve],
+    ['a concurrent delivery already finalized the invoice', stripeStub.invoices.finalizeInvoice],
+  ])('leaves the charge to Stripe when %s', async (_, failingCall) => {
+    const { event } = await convertedTrial()
+    failingCall.mockRejectedValue(
+      new Stripe.errors.StripeInvalidRequestError({
+        type: 'invalid_request_error',
+        message: 'Refused',
+      })
+    )
+
+    await expect(chargeConvertedTrial(event)).resolves.toBeUndefined()
+    expect(stripeStub.invoices.pay).not.toHaveBeenCalled()
+  })
+
+  it.each([
     ['an invoice already finalized', { invoice: { status: 'open' as const } }],
     ['a draft whose collection is paused', { invoice: { auto_advance: false } }],
     ['an invoice the payer is sent', { invoice: { collection_method: 'send_invoice' as const } }],
