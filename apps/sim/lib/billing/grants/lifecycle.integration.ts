@@ -30,6 +30,7 @@ import { PATCH as editRoute } from '@/app/api/v1/admin/credit-grants/[grantId]/r
 import { POST as issueRoute, GET as listRoute } from '@/app/api/v1/admin/credit-grants/route'
 import { POST as dashboardRevokeRoute } from '@/app/api/v1/admin/dashboard/credit-grants/[grantId]/revoke/route'
 import { PATCH as dashboardEditRoute } from '@/app/api/v1/admin/dashboard/credit-grants/[grantId]/route'
+import { POST as dashboardBulkRoute } from '@/app/api/v1/admin/dashboard/credit-grants/bulk/route'
 import { POST as dashboardIssueRoute } from '@/app/api/v1/admin/dashboard/credit-grants/route'
 
 vi.mock('@/lib/core/config/env-flags', () => ({
@@ -243,6 +244,29 @@ describe('email credit grants', () => {
     expect(first.results.map((row) => row.ok)).toEqual([true, false])
     expect(await bulkIssueCreditGrants.execute({ principal: admin, input })).toEqual(first)
   })
+  it('accepts a full bulk import whose reasons use the whole multibyte allowance', async () => {
+    const rows = Array.from({ length: 100 }, () => ({
+      issuanceKey: generateId(),
+      recipientEmail: 'bulk-unicode@grant.test',
+      amountCents: 100,
+      reason: '€'.repeat(2000),
+    }))
+    const body = JSON.stringify({ rows })
+    expect(new TextEncoder().encode(body).byteLength).toBeGreaterThan(256000)
+    const response = await dashboardBulkRoute(
+      new NextRequest('http://localhost/api/v1/admin/dashboard/credit-grants/bulk', {
+        method: 'POST',
+        headers: { 'x-admin-key': ROOT_KEY, 'Content-Type': 'application/json' },
+        body,
+      })
+    )
+    expect(response.status).toBe(200)
+    const result = await response.json()
+    for (const row of result.results) if (row.ok) grantIds.push(row.grant.id)
+    expect(result.processed).toBe(100)
+    expect(result.results.every((row: { ok: boolean }) => row.ok)).toBe(true)
+  })
+
   it('deduplicates issuance permanently, rejects a changed retry, and allows intentional top-ups', async () => {
     const { email } = await fixture()
     const first = await issue(email)

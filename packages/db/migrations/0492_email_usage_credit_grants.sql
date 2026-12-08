@@ -35,7 +35,7 @@ CREATE TABLE "usage_credit_entry" (
 	"details" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"reason" text,
 	"created_at" timestamp DEFAULT now() NOT NULL,
-	CONSTRAINT "usage_credit_entry_amount_valid" CHECK ("usage_credit_entry"."amount" >= 0 AND "usage_credit_entry"."amount" <> 'NaN'::numeric),
+	CONSTRAINT "usage_credit_entry_amount_valid" CHECK ("usage_credit_entry"."amount" >= 0 AND "usage_credit_entry"."amount" < 'Infinity'::numeric),
 	CONSTRAINT "usage_credit_entry_kind_valid" CHECK ("usage_credit_entry"."kind" IN ('issued', 'edited', 'claimed', 'consumed', 'removed', 'revoked'))
 );
 --> statement-breakpoint

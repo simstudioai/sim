@@ -43,6 +43,15 @@ describe('email grant migration invariants', () => {
       { code: '23514' }
     )
   })
+  it('rejects non-finite and negative receipt amounts', async () => {
+    await connection`INSERT INTO email_credit_grant (id, recipient_email, issuance_key, issuance_fingerprint, amount, issuer)
+      VALUES ('finite', 'x@example.test', 'finite', 'request', 500, '{}')`
+    for (const amount of ['Infinity', '-Infinity', 'NaN', '-1']) {
+      await expect(
+        connection`INSERT INTO usage_credit_entry (id, grant_id, operation_id, kind, amount, actor) VALUES (${amount}, 'finite', ${amount}, 'consumed', ${amount}::numeric, '{}')`
+      ).rejects.toMatchObject({ code: '23514' })
+    }
+  })
   it('retains a claimed receipt after target deletion and prevents cascading away its history', async () => {
     await connection`INSERT INTO organization VALUES ('org')`
     await connection`INSERT INTO "user" VALUES ('person')`

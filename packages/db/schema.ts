@@ -9906,7 +9906,7 @@ export const usageCreditEntry = pgTable(
     index('usage_credit_entry_grant_idx').on(table.grantId, table.id),
     check(
       'usage_credit_entry_amount_valid',
-      sql`${table.amount} >= 0 AND ${table.amount} <> 'NaN'::numeric`
+      sql`${table.amount} >= 0 AND ${table.amount} < 'Infinity'::numeric`
     ),
     check(
       'usage_credit_entry_kind_valid',

@@ -5,6 +5,9 @@ import { defineInternalJsonRoute, internalOrchestrationErrorPolicy } from '@/lib
 import { creditGrantOperations } from '@/lib/billing/grants/application/operations'
 import { bulkIssueCreditGrants } from '@/lib/billing/grants/application/use-cases'
 
+// 100 rows whose 2,000-unit reasons are sent as \uXXXX escapes need about 1.5 MB.
+const BULK_MAX_BODY_BYTES = 2_000_000
+
 export const POST = defineInternalJsonRoute({
   contract: bulkIssueCreditGrantsContract,
   auth: adminApiAuth,
@@ -13,6 +16,6 @@ export const POST = defineInternalJsonRoute({
   errorPolicy: internalOrchestrationErrorPolicy,
   mapInput: ({ body }) => body,
   useCase: bulkIssueCreditGrants,
-  parseOptions: { maxBodyBytes: 256000 },
+  parseOptions: { maxBodyBytes: BULK_MAX_BODY_BYTES },
   staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
 })

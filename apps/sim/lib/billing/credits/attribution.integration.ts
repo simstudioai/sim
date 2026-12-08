@@ -47,6 +47,13 @@ async function balances(orgId: string, grantId: string) {
   }
 }
 
+async function receipts(grantId: string) {
+  const rows = await db.select().from(usageCreditEntry).where(eq(usageCreditEntry.grantId, grantId))
+  return rows
+    .map((row) => ({ kind: row.kind, amount: Number(row.amount), source: row.actor.source }))
+    .sort((a, b) => a.amount - b.amount)
+}
+
 afterAll(async () => {
   if (grantIds.length) {
     await db.delete(usageCreditEntry).where(inArray(usageCreditEntry.grantId, grantIds))
@@ -70,6 +77,11 @@ describe('organization credit attribution', () => {
     })
     await db.transaction((tx) => debitOrganizationCredits(tx, orgId, '300', 'cycle_close'))
     expect(await balances(orgId, newer)).toEqual({ balance: 49.9999999, remaining: 0, spent: 300 })
+    expect(await receipts(older)).toEqual([{ kind: 'consumed', amount: 200, source: 'threshold' }])
+    expect(await receipts(newer)).toEqual([
+      { kind: 'consumed', amount: 50.0000001, source: 'threshold' },
+      { kind: 'consumed', amount: 249.9999999, source: 'cycle_close' },
+    ])
   })
 
   it('serializes independent settlements without overdrawing or spending a grant twice', async () => {
@@ -81,6 +93,10 @@ describe('organization credit attribution', () => {
     ])
     expect(results.map(Number).reduce((a, b) => a + b, 0)).toBe(600)
     expect(await balances(orgId, grantId)).toEqual({ balance: 0, remaining: 0, spent: 500 })
+    expect((await receipts(grantId)).map(({ kind, amount }) => ({ kind, amount }))).toEqual([
+      { kind: 'consumed', amount: 100 },
+      { kind: 'consumed', amount: 400 },
+    ])
   })
 
   it('rolls back entries, grant counters and aggregate with its enclosing settlement', async () => {

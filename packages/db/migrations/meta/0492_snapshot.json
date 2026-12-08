@@ -27647,7 +27647,7 @@
       "checkConstraints": {
         "usage_credit_entry_amount_valid": {
           "name": "usage_credit_entry_amount_valid",
-          "value": "\"usage_credit_entry\".\"amount\" >= 0 AND \"usage_credit_entry\".\"amount\" <> 'NaN'::numeric"
+          "value": "\"usage_credit_entry\".\"amount\" >= 0 AND \"usage_credit_entry\".\"amount\" < 'Infinity'::numeric"
         },
         "usage_credit_entry_kind_valid": {
           "name": "usage_credit_entry_kind_valid",
