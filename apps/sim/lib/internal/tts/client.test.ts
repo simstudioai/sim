@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_TTS_TEXT_BYTES, synthesizeGoogle, synthesizeOpenAi } from '@/lib/internal/tts/client'
+import { getTtsFileExtension } from '@/lib/internal/tts/formats'
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -21,7 +22,8 @@ describe('TTS provider client', () => {
     })
 
     expect(result.audioBuffer).toEqual(Buffer.from('google-audio'))
-    expect(result).toMatchObject({ format: 'oggopus', mimeType: 'audio/mpeg' })
+    expect(result).toMatchObject({ format: 'oggopus', mimeType: 'audio/ogg' })
+    expect(getTtsFileExtension(result.format)).toBe('ogg')
   })
 
   it('rejects oversized text before serializing or contacting a provider', async () => {
