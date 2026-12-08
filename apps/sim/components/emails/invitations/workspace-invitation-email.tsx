@@ -1,19 +1,21 @@
 import { Text } from '@react-email/components'
+import { formatDateTime } from '@sim/utils/formatting'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
-import { INVITATION_EXPIRY_DAYS } from '@/lib/invitations/expiry'
 
 interface WorkspaceInvitationEmailProps {
   /** Workspaces this invitation grants access to (one entry per workspace). */
   workspaceNames?: string[]
   inviterName?: string
   invitationLink?: string
+  expiresAt: Date
 }
 
 export function WorkspaceInvitationEmail({
   workspaceNames = ['Workspace'],
   inviterName = 'Someone',
   invitationLink = '',
+  expiresAt,
 }: WorkspaceInvitationEmailProps) {
   const isMultiple = workspaceNames.length > 1
   const preview = isMultiple
@@ -41,8 +43,8 @@ export function WorkspaceInvitationEmail({
       <EmailButton href={invitationLink}>Accept invitation</EmailButton>
 
       <Text style={baseStyles.paragraph}>
-        This invitation expires in {INVITATION_EXPIRY_DAYS} days. If you weren&apos;t expecting it,
-        you can ignore this email.
+        This invitation expires on {formatDateTime(expiresAt, 'UTC')}. If you weren&apos;t expecting
+        it, you can ignore this email.
       </Text>
     </EmailLayout>
   )

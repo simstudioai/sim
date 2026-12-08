@@ -1,14 +1,15 @@
 import { Text } from '@react-email/components'
 import { createLogger } from '@sim/logger'
+import { formatDateTime } from '@sim/utils/formatting'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { INVITATION_EXPIRY_DAYS } from '@/lib/invitations/expiry'
 
 interface InvitationEmailProps {
   inviterName?: string
   organizationName?: string
   inviteLink?: string
+  expiresAt: Date
 }
 
 const logger = createLogger('InvitationEmail')
@@ -17,6 +18,7 @@ export function InvitationEmail({
   inviterName = 'A team member',
   organizationName = 'an organization',
   inviteLink = '',
+  expiresAt,
 }: InvitationEmailProps) {
   const baseUrl = getBaseUrl()
 
@@ -45,8 +47,8 @@ export function InvitationEmail({
       </Text>
       <EmailButton href={enhancedLink}>Accept invitation</EmailButton>
       <Text style={baseStyles.paragraph}>
-        This invitation expires in {INVITATION_EXPIRY_DAYS} days. If you weren&apos;t expecting it,
-        you can ignore this email.
+        This invitation expires on {formatDateTime(expiresAt, 'UTC')}. If you weren&apos;t expecting
+        it, you can ignore this email.
       </Text>
     </EmailLayout>
   )

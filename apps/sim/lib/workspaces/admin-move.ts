@@ -2658,6 +2658,7 @@ const sendMigratedInvitationLink: OutboxHandler<{
   const result = await sendInvitationEmail({
     invitationId: migrated.id,
     token: migrated.token,
+    expiresAt: migrated.expiresAt,
     kind: migrated.kind,
     email: migrated.email,
     inviterName: migrated.inviterName ?? migrated.inviterEmail ?? 'A workspace administrator',

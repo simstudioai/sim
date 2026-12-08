@@ -1,8 +1,8 @@
 import { Fragment } from 'react'
 import { Text } from '@react-email/components'
+import { formatDateTime } from '@sim/utils/formatting'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
-import { INVITATION_EXPIRY_DAYS } from '@/lib/invitations/expiry'
 
 interface WorkspaceInvitation {
   workspaceId: string
@@ -16,6 +16,7 @@ interface BatchInvitationEmailProps {
   organizationRole: 'admin' | 'member'
   workspaceInvitations: WorkspaceInvitation[]
   acceptUrl: string
+  expiresAt: Date
 }
 
 const getPermissionLabel = (permission: string) => {
@@ -39,6 +40,7 @@ export function BatchInvitationEmail({
   organizationRole = 'member',
   workspaceInvitations = EMPTY_INVITATIONS,
   acceptUrl,
+  expiresAt,
 }: BatchInvitationEmailProps) {
   const hasWorkspaces = workspaceInvitations.length > 0
 
@@ -66,8 +68,8 @@ export function BatchInvitationEmail({
       )}
       <EmailButton href={acceptUrl}>Accept invitation</EmailButton>
       <Text style={baseStyles.paragraph}>
-        This invitation expires in {INVITATION_EXPIRY_DAYS} days. If you weren&apos;t expecting it,
-        you can ignore this email.
+        This invitation expires on {formatDateTime(expiresAt, 'UTC')}. If you weren&apos;t expecting
+        it, you can ignore this email.
       </Text>
     </EmailLayout>
   )
