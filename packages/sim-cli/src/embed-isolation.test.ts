@@ -219,6 +219,33 @@ describe('embedded CLI output ownership', () => {
     expect(switchValue.stderr).not.toContain('in place of')
   })
 
+  it('respells an -id flag only as a flag that takes that id', async () => {
+    const transport = async () => {
+      throw new Error('a parse error must not reach the API')
+    }
+    const [sourceRunId, runId, folderId] = await Promise.all([
+      runEmbeddedCli(['workflows', 'run', 'wf_1', '--source-run-id', 'r_1'], {
+        ...identity,
+        transport,
+      }),
+      runEmbeddedCli(['workflows', 'source', 'apply', '--dir', 'd', '--run-id', 'r_123'], {
+        ...identity,
+        transport,
+      }),
+      runEmbeddedCli(['logs', 'follow', '--folder-id', 'fld_x'], { ...identity, transport }),
+    ])
+    expect(sourceRunId.stderr).toContain(
+      'Use --source-run in place of --source-run-id. Next: sim workflows run wf_1 --source-run r_1'
+    )
+    // --run dry-runs the draft and --folder takes a path, so neither is the id typed.
+    expect(runId.exitCode).toBe(1)
+    expect(runId.stderr).toContain("unknown option '--run-id'")
+    expect(runId.stderr).not.toContain('in place of')
+    expect(folderId.exitCode).toBe(1)
+    expect(folderId.stderr).toContain("unknown option '--folder-id'")
+    expect(folderId.stderr).not.toContain('in place of')
+  })
+
   it('answers a value typed where a flag belongs with the command line that takes it', async () => {
     const transport = async () => {
       throw new Error('a parse error must not reach the API')
