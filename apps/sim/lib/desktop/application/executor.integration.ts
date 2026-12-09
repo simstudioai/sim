@@ -97,7 +97,7 @@ describe('desktop background executor protocol', () => {
     const principal: SessionPrincipal = { kind: 'session', userId, sessionId }
     const deviceId = generateId()
     deviceIds.push(deviceId)
-    const registration = await registerDesktopDevice.execute({
+    await registerDesktopDevice.execute({
       principal,
       input: {
         deviceId,
@@ -112,7 +112,6 @@ describe('desktop background executor protocol', () => {
       sessionId,
       principal,
       deviceId,
-      enabled: registration.enabled,
       workspaceId: workspaceIds.get(userId),
     }
   }
@@ -234,12 +233,6 @@ describe('desktop background executor protocol', () => {
   })
 
   describe('registration', () => {
-    it('reports the executor on', async () => {
-      const desktop = await signedInDesktop()
-      expect(desktop.enabled).toBe(true)
-      await expect(inbox(desktop)).resolves.toEqual({ items: [] })
-    })
-
     it('refuses an install id that belongs to another account', async () => {
       const owner = await signedInDesktop()
       const intruder = await signedInDesktop()

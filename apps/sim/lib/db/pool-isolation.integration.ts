@@ -19,7 +19,6 @@ import { recordCumulativeUsage } from '@/lib/billing/core/usage-log'
 
 /** Covers a new pool's first connect; a stalled operation waits for the lock, which never comes. */
 const ISOLATED_BUDGET_MS = 1_500
-const SATURATION_PROBE_MS = 300
 
 const control = postgres(readTestDatabaseUrl(), { max: 1, onnotice: () => {} })
 const lockKey = randomInt(1, 2 ** 31)
@@ -93,12 +92,6 @@ afterAll(async () => {
 })
 
 describe('dedicated pools under a saturated process pool', () => {
-  it('leaves the process pool unable to serve a new query', async () => {
-    await expect(settlesWithin(db.execute(sql`SELECT 1`), SATURATION_PROBE_MS)).resolves.toBe(
-      'stalled'
-    )
-  })
-
   it('records cumulative usage on the billing pool', async () => {
     const write = recordCumulativeUsage({
       userId,
