@@ -1740,6 +1740,28 @@ describe('issuing against state that changed underneath it', () => {
     expect((await readSubscription(result.subscriptionId)).status).toBe('past_due')
   })
 
+  it('retries instead of restoring the period a renewal recorded while the issue read Stripe', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    const renewedStart = new Date('2031-01-01T00:00:00.000Z')
+    const renewedEnd = new Date('2031-02-01T00:00:00.000Z')
+    stripeFake.subscriptions.retrieve.mockImplementationOnce(async (id: string) => {
+      await db
+        .update(subscription)
+        .set({ periodStart: renewedStart, periodEnd: renewedEnd })
+        .where(eq(subscription.id, result.subscriptionId))
+      const found = stripeFake.state.subscriptions.find((sub) => sub.id === id)
+      if (!found) throw new Error(`No such subscription: ${id}`)
+      return found
+    })
+
+    await expect(runIssueOperation(result.operationId)).rejects.toThrow('changed while its issue')
+
+    const row = await readSubscription(result.subscriptionId)
+    expect(row.periodStart?.toISOString()).toBe(renewedStart.toISOString())
+    expect(row.periodEnd?.toISOString()).toBe(renewedEnd.toISOString())
+  })
+
   it('counts a sponsored row with no recorded status as a live sponsorship', async () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)

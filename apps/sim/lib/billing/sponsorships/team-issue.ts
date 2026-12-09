@@ -250,20 +250,46 @@ export async function issueSponsoredTeam(
   }
 }
 
+/** The columns {@link writeStripeFields} sets, which the Stripe webhooks also write. */
+const STRIPE_FIELDS = {
+  status: subscription.status,
+  stripeCustomerId: subscription.stripeCustomerId,
+  stripeSubscriptionId: subscription.stripeSubscriptionId,
+  periodStart: subscription.periodStart,
+  periodEnd: subscription.periodEnd,
+  cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+  cancelAt: subscription.cancelAt,
+  canceledAt: subscription.canceledAt,
+  endedAt: subscription.endedAt,
+  seats: subscription.seats,
+  billingInterval: subscription.billingInterval,
+}
+
+type ObservedStripeFields = Pick<typeof subscription.$inferSelect, keyof typeof STRIPE_FIELDS>
+
+/** Each Stripe field still holds what was observed: equal, or both null. */
+function stripeFieldsUnchanged(observed: ObservedStripeFields) {
+  return Object.entries(STRIPE_FIELDS).map(([field, column]) => {
+    const value = observed[field as keyof ObservedStripeFields]
+    return value === null ? isNull(column) : eq(column, value)
+  })
+}
+
 /**
  * Writes the Stripe fields onto the local row, as the Stripe plugin does when a checkout
  * completes, from a fresh read so a webhook that already synced newer state is not rolled back.
  * Seats come from Stripe and activation resyncs the plan from its price, which also undoes what a
  * refused checkout wrote onto the row while it was still `incomplete`. A row already canceled or
  * expired is left alone, since its deletion webhook is newer than this read; returns null then.
- * The write applies only while the row still holds `observedStatus`, read before Stripe was: a
- * webhook that recorded another status in between is newer than this read, so the issue retries
- * from a fresh one instead of rolling it back.
+ * The write applies only while every field it sets still holds what `observed` read before Stripe
+ * was: a webhook that recorded anything in between (another status, a renewal's period, a seat
+ * change) is newer than this read, so the issue retries from a fresh one instead of rolling it
+ * back.
  */
 async function writeStripeFields(
   subscriptionId: string,
   stripeSubscription: Stripe.Subscription,
-  observedStatus: string | null
+  observed: ObservedStripeFields
 ): Promise<typeof subscription.$inferSelect | null> {
   const item = stripeSubscription.items.data[0]
   if (!item) throw new Error('Sponsored Stripe subscription has no items')
@@ -292,9 +318,7 @@ async function writeStripeFields(
       and(
         eq(subscription.id, subscriptionId),
         notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES]),
-        observedStatus === null
-          ? isNull(subscription.status)
-          : eq(subscription.status, observedStatus)
+        ...stripeFieldsUnchanged(observed)
       )
     )
     .returning()
@@ -409,16 +433,13 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
   }
 
   const [observed] = await db
-    .select({ status: subscription.status })
+    .select(STRIPE_FIELDS)
     .from(subscription)
     .where(eq(subscription.id, payload.subscriptionId))
     .limit(1)
+  if (!observed) throw new Error('Sponsored subscription row not found')
   const live = await stripe.subscriptions.retrieve(stripeSubscription.id)
-  const activatedRow = await writeStripeFields(
-    payload.subscriptionId,
-    live,
-    observed?.status ?? null
-  )
+  const activatedRow = await writeStripeFields(payload.subscriptionId, live, observed)
   // A retry can recover a subscription that was canceled or expired since it was created, and a
   // deletion webhook can land between the read above and the write. Either way the ended state
   // stands, and activation, workspace moves and member billing would move the owner into an
