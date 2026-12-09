@@ -227,6 +227,7 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
 
 import { APIError } from 'better-auth/api'
 import { NextRequest } from 'next/server'
+import { issueAdminCredential } from '@/lib/admin/credentials/application'
 import {
   grantDashboardOrganizationBalance,
   updateDashboardEnterpriseSelfServe,
@@ -278,6 +279,7 @@ import {
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { getPlanWeeklyRefreshDollars } from '@/lib/billing/plan-helpers'
+import { issueSponsorship } from '@/lib/billing/sponsorships/application'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
 import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
 import {
@@ -358,6 +360,24 @@ async function issue(
   })
   organizationIds.push(result.organizationId)
   return result
+}
+
+/** Sponsored Team issues enqueued, and organizations joined, for this owner. */
+async function sponsorshipIssuesFor(ownerUserId: string): Promise<number> {
+  const enqueued = await db
+    .select({ id: outboxEvent.id })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, SPONSORED_TEAM_ISSUE_EVENT_TYPE),
+        sql`${outboxEvent.payload}->>'ownerUserId' = ${ownerUserId}`
+      )
+    )
+  const memberships = await db
+    .select({ id: member.id })
+    .from(member)
+    .where(eq(member.userId, ownerUserId))
+  return enqueued.length + memberships.length
 }
 
 /** Issues through the real Admin route, as the dashboard would. */
@@ -1822,6 +1842,55 @@ describe('issuing against state that changed underneath it', () => {
     } finally {
       await getRedisClient().flushdb()
     }
+  })
+
+  it('refuses a read-only Admin credential over HTTP and issues nothing', async () => {
+    const ownerId = await createUser()
+    const { secret } = await issueAdminCredential.execute({
+      principal: {
+        kind: 'admin',
+        credential: { kind: 'environment', humanEmail: 'operator@sim.test' },
+        access: 'write',
+      },
+      input: { name: 'Read-only sponsorship test', access: 'read', expiresInDays: 1 },
+    })
+
+    const response = await ISSUE_SPONSORSHIP(
+      new NextRequest('http://localhost/api/v1/admin/dashboard/sponsored-organizations', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          plan: 'pro_for_teams',
+          ownerUserId: ownerId,
+          organizationName: 'Read-only Team',
+          seats: 3,
+          endsAt: inDays(60),
+        }),
+      })
+    )
+
+    expect(response.status).toBe(403)
+    expect(await sponsorshipIssuesFor(ownerId)).toBe(0)
+  })
+
+  it('refuses a caller who is not a platform administrator and issues nothing', async () => {
+    const ownerId = await createUser()
+
+    const issuing = issueSponsorship.execute({
+      principal: createSessionPrincipal({ userId: ownerId }),
+      input: {
+        plan: 'pro_for_teams',
+        ownerUserId: ownerId,
+        organizationName: 'Self-issued Team',
+        seats: 3,
+        endsAt: inDays(60),
+        workspaceIds: [],
+        invitations: [],
+      },
+    })
+
+    await expect(issuing).rejects.toMatchObject({ code: 'forbidden' })
+    expect(await sponsorshipIssuesFor(ownerId)).toBe(0)
   })
 
   it('answers an issue the terms cannot satisfy with 400 and its reason over HTTP', async () => {
