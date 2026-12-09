@@ -9,6 +9,7 @@ import {
   ChipModalBody,
   ChipModalFooter,
   ChipModalHeader,
+  cn,
   OverflowText,
   Tooltip,
   toast,
@@ -228,9 +229,18 @@ export function SponsorshipEndingCallout({ actions }: { actions: SponsorshipActi
   )
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({
+  label,
+  children,
+  inModal = false,
+}: {
+  label: string
+  children: React.ReactNode
+  /** Adds the modal field gutter, so the row lines up with the modal header and footer. */
+  inModal?: boolean
+}) {
   return (
-    <div className='flex items-center justify-between gap-3'>
+    <div className={cn('flex items-center justify-between gap-3', inModal && 'px-2')}>
       <OverflowText label={label} className='text-[var(--text-body)] text-small' />
       {children}
     </div>
@@ -388,29 +398,27 @@ function ContinueModal({
         {`Continue on ${sponsorship.planName}`}
       </ChipModalHeader>
       <ChipModalBody>
-        <div className='flex flex-col gap-3 px-2'>
-          <Row label='Plan'>
-            <Value>{sponsorship.planName}</Value>
+        <Row inModal label='Plan'>
+          <Value>{sponsorship.planName}</Value>
+        </Row>
+        <Row inModal label='Seats'>
+          <Value>{String(sponsorship.seats)}</Value>
+        </Row>
+        {sponsorship.pricePerSeatDollars !== null && (
+          <Row inModal label='Price'>
+            <Value>{`$${sponsorship.pricePerSeatDollars} per user/month`}</Value>
           </Row>
-          <Row label='Seats'>
-            <Value>{String(sponsorship.seats)}</Value>
-          </Row>
-          {sponsorship.pricePerSeatDollars !== null && (
-            <Row label='Price'>
-              <Value>{`$${sponsorship.pricePerSeatDollars} per user/month`}</Value>
-            </Row>
-          )}
-          <Row label='First charge'>
-            <Value>
-              {sponsorship.monthlyTotalDollars === null
-                ? firstCharge
-                : `${firstCharge} · ${formatDollars(sponsorship.monthlyTotalDollars)}`}
-            </Value>
-          </Row>
-          <p className='pt-1 text-[var(--text-muted)] text-caption'>
-            {`Nothing is charged before ${firstCharge}. You can stop paid continuation until ${formatLongDate(sponsorship.endsAt)}.`}
-          </p>
-        </div>
+        )}
+        <Row inModal label='First charge'>
+          <Value>
+            {sponsorship.monthlyTotalDollars === null
+              ? firstCharge
+              : `${firstCharge} · ${formatDollars(sponsorship.monthlyTotalDollars)}`}
+          </Value>
+        </Row>
+        <p className='px-2 text-[var(--text-muted)] text-caption'>
+          {`Nothing is charged before ${firstCharge}. You can stop paid continuation until ${formatLongDate(sponsorship.endsAt)}.`}
+        </p>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
@@ -446,20 +454,18 @@ function PersonalModal({
         Keep the workspaces on a personal plan
       </ChipModalHeader>
       <ChipModalBody>
-        <div className='flex flex-col gap-3 px-2'>
-          <Row label={`On ${end}`}>
-            <Value>Workspaces move to your account</Value>
-          </Row>
-          <Row label='Members'>
-            <Value>Keep their access</Value>
-          </Row>
-          <Row label='Then'>
-            <Value>Choose Pro or Max for yourself</Value>
-          </Row>
-          <p className='pt-1 text-[var(--text-muted)] text-caption'>
-            {`A personal plan is available from this page after ${end}; it isn't available while the sponsorship covers you. Usage by everyone in those workspaces is billed to your plan.`}
-          </p>
-        </div>
+        <Row inModal label={`On ${end}`}>
+          <Value>Workspaces move to your account</Value>
+        </Row>
+        <Row inModal label='Members'>
+          <Value>Keep their access</Value>
+        </Row>
+        <Row inModal label='Then'>
+          <Value>Choose Pro or Max for yourself</Value>
+        </Row>
+        <p className='px-2 text-[var(--text-muted)] text-caption'>
+          {`A personal plan is available from this page after ${end}; it isn't available while the sponsorship covers you. Usage by everyone in those workspaces is billed to your plan.`}
+        </p>
       </ChipModalBody>
       <ChipModalFooter
         hideCancel
