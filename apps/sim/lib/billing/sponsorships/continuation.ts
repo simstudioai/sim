@@ -20,12 +20,6 @@ import { getEffectiveSeats } from '@/lib/billing/subscriptions/utils'
 /** Marks a Checkout setup session as saving the card a sponsorship continues on. */
 const SPONSORSHIP_CONTINUATION_PURPOSE = 'sponsorship-continuation'
 
-/**
- * The least time before the end date in which an owner can still change their choice here, so
- * the schedule is in Stripe before the sponsored phase ends.
- */
-const MIN_CHANGE_WINDOW_MS = 60 * 60 * 1000
-
 export interface SponsorshipSummary {
   kind: SponsorshipKind
   planName: string
@@ -74,17 +68,11 @@ export async function describeSponsorship(
   }
 }
 
-function assertOwnerCanChange(sponsorship: { kind: string; endsAt: Date }): void {
+function assertOwnerCanChange(sponsorship: { kind: string }): void {
   if (sponsorshipKind(sponsorship) === 'enterprise') {
     throw new SponsorshipLifecycleError(
       'forbidden',
       'An Enterprise sponsorship continues through your account team'
-    )
-  }
-  if (sponsorship.endsAt.getTime() - Date.now() < MIN_CHANGE_WINDOW_MS) {
-    throw new SponsorshipLifecycleError(
-      'conflict',
-      'The sponsorship ends within the hour; contact support to change how it ends'
     )
   }
 }

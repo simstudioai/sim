@@ -1384,6 +1384,43 @@ describe('the paid phase starting', () => {
     expect(await isSponsored(team.subscriptionId)).toBe(true)
   })
 
+  it('refuses a change once the end date passed while the paid phase runs unrecorded', async () => {
+    const team = await activeSponsoredTeam()
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    startPaidPhase(team.stripeSubscriptionId)
+    await db
+      .update(subscriptionSponsorship)
+      .set({ endsAt: new Date(Date.now() - 60_000) })
+      .where(eq(subscriptionSponsorship.subscriptionId, team.subscriptionId))
+
+    await expect(
+      extendSponsorship({ organizationId: team.organizationId, endsAt: inDays(90), actor: admin })
+    ).rejects.toMatchObject({ code: 'conflict' })
+    expect(stripeSubscription(team.stripeSubscriptionId).discounts).toEqual([])
+  })
+
+  it('applies nothing when a sync runs after the paid phase released its schedule', async () => {
+    const team = await activeSponsoredTeam()
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    startPaidPhase(team.stripeSubscriptionId)
+    const schedule = stripeSchedule(team.stripeSubscriptionId)
+    if (!schedule) throw new Error('no schedule')
+    await stripeFake.subscriptionSchedules.release(schedule.id)
+    const schedulesCreated = stripeFake.subscriptionSchedules.create.mock.calls.length
+    const appliedRevision = (await readLifecycle(team.subscriptionId)).appliedRevision
+
+    await runSync(team.subscriptionId)
+
+    const sub = stripeSubscription(team.stripeSubscriptionId)
+    expect(stripeFake.subscriptionSchedules.create).toHaveBeenCalledTimes(schedulesCreated)
+    expect(sub.schedule).toBeNull()
+    expect(sub.discounts).toEqual([])
+    expect(sub.metadata.sponsorshipEndsAt).toBeUndefined()
+    expect((await readLifecycle(team.subscriptionId)).appliedRevision).toBe(appliedRevision)
+  })
+
   it('stops further lifecycle changes once the row continued', async () => {
     const team = await activeSponsoredTeam()
     await continueOnCard(team.ownerId, team.organizationId)

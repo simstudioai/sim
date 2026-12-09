@@ -57,8 +57,16 @@ export class SponsorshipLifecycleError extends OrchestrationError {
 }
 
 /**
+ * The least time before the end date in which a sponsorship's lifecycle can still change, so the
+ * change is in Stripe before the sponsored phase ends. Past it, Stripe may already be running the
+ * paid phase, which a rewritten schedule would put back on the sponsorship coupon.
+ */
+const MIN_CHANGE_WINDOW_MS = 60 * 60 * 1000
+
+/**
  * Locks the organization, its live sponsorship and the subscription it sponsors. Refuses a
- * sponsorship still being issued and one an admin already ended.
+ * sponsorship still being issued, one an admin already ended, and one ending within
+ * {@link MIN_CHANGE_WINDOW_MS}.
  */
 export async function lockLiveSponsorship(
   tx: DbTransaction,
@@ -77,6 +85,12 @@ export async function lockLiveSponsorship(
   }
   if (live.sponsorship.endRequestedAt) {
     throw new SponsorshipLifecycleError('conflict', 'The sponsorship is already ending')
+  }
+  if (live.sponsorship.endsAt.getTime() - Date.now() < MIN_CHANGE_WINDOW_MS) {
+    throw new SponsorshipLifecycleError(
+      'conflict',
+      'The sponsorship ends within the hour; contact support to change how it ends'
+    )
   }
   return live
 }
@@ -479,6 +493,21 @@ export const syncSponsorshipInStripe: OutboxHandler<unknown> = async (rawPayload
       return
     }
     const { row, sponsorship } = read
+    // Once the end date passed, or the coupon is gone, the paid phase owns the subscription: a
+    // rewritten schedule would put it back on the sponsorship coupon.
+    if (sponsorship.endsAt.getTime() <= Date.now()) {
+      logger.info('Sponsorship sync skipped past the end date', { subscriptionId })
+      return
+    }
+    const live = await stripe.subscriptions.retrieve(read.row.stripeSubscriptionId, {
+      expand: ['discounts'],
+    })
+    if (!carriesSponsorshipCoupon(live)) {
+      logger.info('Sponsorship sync skipped a subscription off the sponsorship coupon', {
+        subscriptionId,
+      })
+      return
+    }
     const outcome = await applySponsorshipStripeTarget(
       stripe,
       read.row.stripeSubscriptionId,
