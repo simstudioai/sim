@@ -3,6 +3,7 @@ import { db } from '@sim/db'
 import type { subscription } from '@sim/db/schema'
 import type Stripe from 'stripe'
 import { SPONSORSHIP_SETUP_RETURN_PARAM } from '@/lib/api/contracts/sponsorship'
+import { isStripeResourceMissing } from '@/lib/billing/issued-subscriptions'
 import { getDisplayPlanName, getPlanTierDollars } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import {
@@ -152,7 +153,8 @@ async function verifySetupSession(
     session = await stripe.checkout.sessions.retrieve(setupSessionId, {
       expand: ['setup_intent.payment_method'],
     })
-  } catch {
+  } catch (error) {
+    if (!isStripeResourceMissing(error)) throw error
     throw new SponsorshipLifecycleError('validation', 'The card setup could not be found')
   }
   const metadata = session.metadata ?? {}
