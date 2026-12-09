@@ -26,9 +26,9 @@ CREATE TABLE IF NOT EXISTS "subscription_sponsorship" (
 	CONSTRAINT "subscription_sponsorship_kind_check" CHECK ("subscription_sponsorship"."kind" IS NOT NULL AND "subscription_sponsorship"."kind" IN ('team', 'enterprise')),
 	CONSTRAINT "subscription_sponsorship_seats_check" CHECK ("subscription_sponsorship"."seats" IS NOT NULL AND "subscription_sponsorship"."seats" >= 1),
 	CONSTRAINT "subscription_sponsorship_revision_check" CHECK ("subscription_sponsorship"."revision" IS NOT NULL AND "subscription_sponsorship"."revision" >= 0 AND "subscription_sponsorship"."applied_revision" IS NOT NULL AND "subscription_sponsorship"."applied_revision" >= 0 AND "subscription_sponsorship"."applied_revision" <= "subscription_sponsorship"."revision"),
-	CONSTRAINT "subscription_sponsorship_continuation_check" CHECK ("subscription_sponsorship"."continuation" IS NULL OR (jsonb_typeof("subscription_sponsorship"."continuation") = 'object'
+	CONSTRAINT "subscription_sponsorship_continuation_check" CHECK ("subscription_sponsorship"."continuation" IS NULL OR COALESCE(jsonb_typeof("subscription_sponsorship"."continuation") = 'object'
         AND "subscription_sponsorship"."continuation" ->> 'source' IN ('owner', 'admin')
-        AND jsonb_typeof("subscription_sponsorship"."continuation" -> CASE WHEN "subscription_sponsorship"."kind" = 'team' THEN 'card' ELSE 'contract' END) = 'object')),
+        AND jsonb_typeof("subscription_sponsorship"."continuation" -> CASE WHEN "subscription_sponsorship"."kind" = 'team' THEN 'card' ELSE 'contract' END) = 'object', false)),
 	CONSTRAINT "subscription_sponsorship_continued_at_check" CHECK ("subscription_sponsorship"."continued_at" IS NULL OR "subscription_sponsorship"."continuation" IS NOT NULL),
 	CONSTRAINT "subscription_sponsorship_rollover_check" CHECK (("subscription_sponsorship"."rollover_settled_period_start" IS NULL AND "subscription_sponsorship"."rollover_settled_amount" IS NULL)
         OR ("subscription_sponsorship"."rollover_settled_period_start" IS NOT NULL AND "subscription_sponsorship"."rollover_settled_amount" IS NOT NULL AND "subscription_sponsorship"."rollover_settled_amount" >= 0 AND "subscription_sponsorship"."kind" = 'team'))

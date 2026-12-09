@@ -1981,12 +1981,15 @@ export const subscriptionSponsorship = pgTable(
       'subscription_sponsorship_revision_check',
       sql`${table.revision} IS NOT NULL AND ${table.revision} >= 0 AND ${table.appliedRevision} IS NOT NULL AND ${table.appliedRevision} >= 0 AND ${table.appliedRevision} <= ${table.revision}`
     ),
-    /** A Team continues on the owner's card, an Enterprise pilot on its converted contract. */
+    /**
+     * A Team continues on the owner's card, an Enterprise pilot on its converted contract. A
+     * missing key reads as NULL, which COALESCE fails rather than lets through.
+     */
     continuationValid: check(
       'subscription_sponsorship_continuation_check',
-      sql`${table.continuation} IS NULL OR (jsonb_typeof(${table.continuation}) = 'object'
+      sql`${table.continuation} IS NULL OR COALESCE(jsonb_typeof(${table.continuation}) = 'object'
         AND ${table.continuation} ->> 'source' IN ('owner', 'admin')
-        AND jsonb_typeof(${table.continuation} -> CASE WHEN ${table.kind} = 'team' THEN 'card' ELSE 'contract' END) = 'object')`
+        AND jsonb_typeof(${table.continuation} -> CASE WHEN ${table.kind} = 'team' THEN 'card' ELSE 'contract' END) = 'object', false)`
     ),
     continuedNeedsContinuation: check(
       'subscription_sponsorship_continued_at_check',

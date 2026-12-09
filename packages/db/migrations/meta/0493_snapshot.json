@@ -1,5 +1,5 @@
 {
-  "id": "b75f4d0e-0695-4afd-8550-032f3b6f733e",
+  "id": "e649987b-cc4b-4d3b-8cf2-96ed2b410787",
   "prevId": "2ed3516f-a561-48c3-ae21-c9dbc00db079",
   "version": "7",
   "dialect": "postgresql",
@@ -26594,7 +26594,7 @@
         },
         "subscription_sponsorship_continuation_check": {
           "name": "subscription_sponsorship_continuation_check",
-          "value": "\"subscription_sponsorship\".\"continuation\" IS NULL OR (jsonb_typeof(\"subscription_sponsorship\".\"continuation\") = 'object'\n        AND \"subscription_sponsorship\".\"continuation\" ->> 'source' IN ('owner', 'admin')\n        AND jsonb_typeof(\"subscription_sponsorship\".\"continuation\" -> CASE WHEN \"subscription_sponsorship\".\"kind\" = 'team' THEN 'card' ELSE 'contract' END) = 'object')"
+          "value": "\"subscription_sponsorship\".\"continuation\" IS NULL OR COALESCE(jsonb_typeof(\"subscription_sponsorship\".\"continuation\") = 'object'\n        AND \"subscription_sponsorship\".\"continuation\" ->> 'source' IN ('owner', 'admin')\n        AND jsonb_typeof(\"subscription_sponsorship\".\"continuation\" -> CASE WHEN \"subscription_sponsorship\".\"kind\" = 'team' THEN 'card' ELSE 'contract' END) = 'object', false)"
         },
         "subscription_sponsorship_continued_at_check": {
           "name": "subscription_sponsorship_continued_at_check",
