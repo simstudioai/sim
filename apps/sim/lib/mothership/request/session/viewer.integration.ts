@@ -15,6 +15,20 @@ describe('chat stream reader presence', () => {
     await closeRedisConnection()
   })
 
+  it('counts a reader as attached once its hold resolves', async () => {
+    const streamId = generateId()
+    const release = await holdStreamViewer(streamId)
+    try {
+      expect(await hasStreamViewer(streamId)).toBe(true)
+    } finally {
+      release()
+    }
+  })
+
+  it('sees no reader on a stream nobody attached to', async () => {
+    expect(await hasStreamViewer(generateId())).toBe(false)
+  })
+
   it('keeps counting a stream while another reader stays attached', async () => {
     const streamId = generateId()
     const leaving = await holdStreamViewer(streamId)

@@ -1,7 +1,7 @@
 /**
  * A chunk read loads the full stored row, typed tag slots included, and both read surfaces present
  * it from that row: the internal route keeps every stored field and serializes the date slots,
- * while v2 projects only its own fields. Runs the real use cases against
+ * while v2 and the chunk listing project only their own fields. Runs the real use cases against
  * PostgreSQL.
  */
 import type { Principal } from '@sim/auth/principal'
@@ -17,7 +17,7 @@ import {
   seedKnowledgeAclFixture,
 } from '@/lib/knowledge/__integration__/seed-source-access-fixture'
 import { toInternalKnowledgeChunk } from '@/lib/knowledge/api/internal-route'
-import { readKnowledgeChunk } from '@/lib/knowledge/application/chunks'
+import { listKnowledgeChunks, readKnowledgeChunk } from '@/lib/knowledge/application/chunks'
 import { embeddingVectorValues } from '@/lib/knowledge/vector-columns'
 import { toV2KnowledgeChunk } from '@/app/api/v2/knowledge/utils'
 
@@ -84,6 +84,18 @@ describe('reading a chunk whose document carries date tags', () => {
       updatedAt: createdAt.toISOString(),
     })
     expect(getKnowledgeChunkContract.response.schema.parse(body)).toEqual(body)
+  })
+
+  it('leaves the projected listing without date slots', async () => {
+    const { chunks } = await listKnowledgeChunks.execute({
+      principal: reader,
+      input: { knowledgeBaseId: ids.knowledgeBaseId, documentId },
+    })
+    const [listed] = chunks.map(toInternalKnowledgeChunk)
+
+    expect(listed.id).toBe(chunkId)
+    expect(Object.keys(listed)).not.toContain('date1')
+    expect(Object.keys(listed)).not.toContain('date2')
   })
 
   it('keeps the v2 projection to its own fields', async () => {

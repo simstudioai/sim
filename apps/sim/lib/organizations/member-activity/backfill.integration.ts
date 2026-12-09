@@ -21,7 +21,10 @@ import {
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { backfillMemberActivityDay } from '@/lib/organizations/member-activity/backfill'
+import {
+  backfillDays,
+  backfillMemberActivityDay,
+} from '@/lib/organizations/member-activity/backfill'
 
 /** A day no other suite writes, since a backfilled day is replaced for every organization. */
 const DAY = '2025-03-17'
@@ -161,5 +164,12 @@ describe('member activity backfill', () => {
     expect(await counts()).toEqual(expected)
     await backfillMemberActivityDay(DAY)
     expect(await counts()).toEqual(expected)
+  })
+
+  it('covers the days from --since up to, not including, --before', () => {
+    expect(backfillDays(new Date(`${DAY}T00:00:00Z`), new Date('2025-03-19T00:00:00Z'))).toEqual([
+      DAY,
+      NEXT_DAY,
+    ])
   })
 })

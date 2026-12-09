@@ -21,7 +21,11 @@ import {
   readActivityWorkspace,
 } from '@/lib/billing/core/organization-activity-queries'
 import { summarizeActivityDays } from '@/lib/billing/core/organization-activity-summary'
-import { type UsageBucket, usageBucketTimestamps } from '@/lib/billing/core/usage-analytics'
+import {
+  resolveUsageAnalyticsWindow,
+  type UsageBucket,
+  usageBucketTimestamps,
+} from '@/lib/billing/core/usage-analytics'
 
 const schemaName = `activity_${generateId().replaceAll('-', '')}`
 const connection = postgres(databaseUrl, {
@@ -127,6 +131,27 @@ describe('organization activity SQL', () => {
     // `l3` (paused) and `l5` (running) can still change; completed, failed, and
     // cancelled runs cannot.
     expect(days.reduce((sum, [, activity]) => sum + activity.inFlight, 0)).toBe(2)
+  })
+
+  it('uses a half-open local calendar window across daylight saving time', () => {
+    const window = resolveUsageAnalyticsWindow({
+      preset: 'custom',
+      customStart: new Date('2026-03-08'),
+      customEnd: new Date('2026-03-09'),
+      timezone: 'America/Los_Angeles',
+      period: {
+        start: scope.start,
+        end: scope.end,
+        source: 'stripe',
+        anchorDate: null,
+        interval: null,
+      },
+    })
+    expect(window).toEqual({ kind: 'range', from: scope.start, to: scope.end })
+    expect(usageBucketTimestamps(window, 'day', 'America/Los_Angeles')).toEqual([
+      '2026-03-08T00:00:00',
+      '2026-03-09T00:00:00',
+    ])
   })
 
   it('scopes workspace summaries and rejects foreign workspace lookups', async () => {
