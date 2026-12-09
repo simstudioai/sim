@@ -20,7 +20,9 @@ import {
   USAGE_GATE_TTL_MS,
   usageAdmissionTtlMs,
 } from '@/lib/billing/core/usage-gate-cache'
-import { billingPolicy, type UsageCapEnforcement } from '@/lib/billing/subscriptions/policy'
+import { isPaid } from '@/lib/billing/plan-helpers'
+import type { UsageCapEnforcement } from '@/lib/billing/subscriptions/policy'
+import { isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
 import type { UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
@@ -71,11 +73,13 @@ export function runCapEnforcement(
   payer: BillingAttributionSnapshot | AccountBillingDecision
 ): UsageCapEnforcement {
   if ('payerSubscription' in payer) {
-    // A snapshot leaves the cap out when its plan and status alone decide it.
-    return (
-      payer.payerSubscription?.capEnforcement ??
-      billingPolicy(payer.payerSubscription, null).capEnforcement
-    )
+    const subscription = payer.payerSubscription
+    if (subscription?.capEnforcement !== undefined) return subscription.capEnforcement
+    // A snapshot minted before the field existed: a paid plan past its trial is left to
+    // admission, and every other payer is capped.
+    return subscription && isPaid(subscription.plan) && !isTrialingSubscription(subscription)
+      ? 'none'
+      : 'strict'
   }
   if (payer.payerCapEnforcement !== undefined) return payer.payerCapEnforcement
   const billed =

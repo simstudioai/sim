@@ -102,6 +102,7 @@ describe('resolveBillingAttribution', () => {
       },
       organizationId: 'org-b',
       payerSubscription: {
+        capEnforcement: 'none',
         id: 'sub-org-b',
         periodEnd: '2026-08-01T00:00:00.000Z',
         periodStart: '2026-07-01T00:00:00.000Z',

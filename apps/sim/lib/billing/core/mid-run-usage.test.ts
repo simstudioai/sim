@@ -11,7 +11,11 @@ const decision: AccountBillingDecision = {
   billingPeriod: { start: '2026-07-01T00:00:00.000Z', end: '2026-08-01T00:00:00.000Z' },
 }
 
-function attributed(plan: string | null, status = 'active'): BillingAttributionSnapshot {
+function attributed(
+  plan: string | null,
+  status = 'active',
+  capEnforcement?: 'strict' | 'none'
+): BillingAttributionSnapshot {
   return {
     payerSubscription: plan
       ? {
@@ -22,6 +26,7 @@ function attributed(plan: string | null, status = 'active'): BillingAttributionS
           seats: null,
           periodStart: null,
           periodEnd: null,
+          ...(capEnforcement ? { capEnforcement } : {}),
         }
       : null,
   } as BillingAttributionSnapshot
@@ -32,6 +37,21 @@ describe('runCapEnforcement', () => {
     { label: 'a free payer', payer: attributed(null), enforcement: 'strict' },
     { label: 'a trial', payer: attributed('pro_6000', 'trialing'), enforcement: 'strict' },
     { label: 'a paid plan', payer: attributed('pro_6000'), enforcement: 'none' },
+    {
+      label: 'a self-serve Enterprise contract',
+      payer: attributed('enterprise', 'active', 'none'),
+      enforcement: 'none',
+    },
+    {
+      label: 'an Enterprise contract admitted before the field existed',
+      payer: attributed('enterprise'),
+      enforcement: 'none',
+    },
+    {
+      label: 'a sponsorship on a paid plan',
+      payer: attributed('team_6000', 'active', 'strict'),
+      enforcement: 'strict',
+    },
   ])('judges $label on an attributed run', ({ payer, enforcement }) => {
     expect(runCapEnforcement(payer)).toBe(enforcement)
   })

@@ -21,9 +21,8 @@ import {
 } from '@/lib/billing/core/reporting-period'
 import type { BillingContext, BillingEntity } from '@/lib/billing/core/usage-log'
 import { parseWorkflowExecutionTimeoutSeconds } from '@/lib/billing/execution-timeout-defaults'
-import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
+import { isEnterprise } from '@/lib/billing/plan-helpers'
 import { billingPolicy, type UsageCapEnforcement } from '@/lib/billing/subscriptions/policy'
-import { isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import type { DbOrTx } from '@/lib/db/types'
@@ -61,11 +60,10 @@ export interface PayerSubscriptionSnapshot {
   readonly enterpriseConcurrencyLimit?: number
   readonly enterpriseWorkflowExecutionTimeoutSeconds?: number
   /**
-   * Present when the subscription's limit is a hard cap although the plan is paid and past its
-   * trial: a sponsorship or an Enterprise contract outside self-serve. The plan name alone cannot
-   * tell which {@link UsageCapEnforcement} mid-run checks give such a payer.
+   * The {@link UsageCapEnforcement} mid-run checks give this payer: the plan name alone cannot
+   * tell a sponsorship from a paid plan. Absent in snapshots minted before it existed.
    */
-  readonly capEnforcement?: Exclude<UsageCapEnforcement, 'none'>
+  readonly capEnforcement?: UsageCapEnforcement
 }
 
 export interface BillingPeriodSnapshot {
@@ -219,11 +217,7 @@ function serializeSubscription(
     ...(enterpriseWorkflowExecutionTimeoutSeconds !== null
       ? { enterpriseWorkflowExecutionTimeoutSeconds }
       : {}),
-    ...(capEnforcement !== 'none' &&
-    isPaid(subscription.plan) &&
-    !isTrialingSubscription(subscription)
-      ? { capEnforcement }
-      : {}),
+    capEnforcement,
   })
 }
 
@@ -388,7 +382,7 @@ export function assertBillingAttributionSnapshot(value: unknown): BillingAttribu
       throw new Error('Billing attribution Enterprise reporting-period anchor is invalid')
     }
     const capEnforcement = subscription.capEnforcement
-    if (capEnforcement !== undefined && capEnforcement !== 'strict') {
+    if (capEnforcement !== undefined && capEnforcement !== 'strict' && capEnforcement !== 'none') {
       throw new Error('Billing attribution cap enforcement is invalid')
     }
 
