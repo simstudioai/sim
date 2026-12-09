@@ -11,7 +11,6 @@ import {
 } from '@/lib/internal/rds/client'
 import type {
   RdsDeleteInput,
-  RdsExecuteInput,
   RdsInsertInput,
   RdsIntrospectInput,
   RdsQueryInput,
@@ -57,7 +56,7 @@ export function executeRdsQuery(input: RdsQueryInput, signal?: AbortSignal) {
   })
 }
 
-export function executeRdsStatement(input: RdsExecuteInput, signal?: AbortSignal) {
+export function executeRdsStatement(input: RdsQueryInput, signal?: AbortSignal) {
   return withRdsClient(input, async (client) => {
     const result = await executeStatement(
       client,

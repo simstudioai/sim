@@ -212,8 +212,6 @@ export function formatInternalOutputSelector(
   return path ? `${scopedBlockRef}${INTERNAL_OUTPUT_PATH_SEPARATOR}${path}` : scopedBlockRef
 }
 
-export const formatOutputSelector = formatInternalOutputSelector
-
 /** Creates the external block identity emitted by a selected child workflow. */
 export function scopeOutputBlockId(workflowId: string, childBlockId: string): string {
   if (childBlockId.includes(PUBLIC_OUTPUT_PATH_SEPARATOR)) {

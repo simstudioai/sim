@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { createLogger } from '@sim/logger'
-import { getFolderById } from '@/lib/folders/tree'
+import { collectWorkflowsInFolder, getFolderById } from '@/lib/folders/tree'
 import {
   downloadFile,
   exportFolderToZip,
@@ -13,7 +13,6 @@ import { useFolderMap } from '@/hooks/queries/folders'
 import { useWorkflowMap } from '@/hooks/queries/workflows'
 import { useFolderStore } from '@/stores/folders/store'
 import type { WorkflowFolder } from '@/stores/folders/types'
-import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 const logger = createLogger('useExportFolder')
 
@@ -30,37 +29,6 @@ interface UseExportFolderProps {
    * Optional callback after successful export
    */
   onSuccess?: () => void
-}
-
-interface CollectedWorkflow {
-  id: string
-  folderId: string | null
-}
-
-/**
- * Recursively collects all workflows within a folder and its subfolders.
- */
-function collectWorkflowsInFolder(
-  folderId: string,
-  workflows: Record<string, WorkflowMetadata>,
-  folders: Record<string, WorkflowFolder>
-): CollectedWorkflow[] {
-  const collectedWorkflows: CollectedWorkflow[] = []
-
-  for (const workflow of Object.values(workflows)) {
-    if (workflow.folderId === folderId) {
-      collectedWorkflows.push({ id: workflow.id, folderId: workflow.folderId ?? null })
-    }
-  }
-
-  for (const folder of Object.values(folders)) {
-    if (folder.parentId === folderId) {
-      const childWorkflows = collectWorkflowsInFolder(folder.id, workflows, folders)
-      collectedWorkflows.push(...childWorkflows)
-    }
-  }
-
-  return collectedWorkflows
 }
 
 /**

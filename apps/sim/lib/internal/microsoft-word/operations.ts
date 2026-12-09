@@ -8,7 +8,6 @@ import {
   uploadDocumentContent,
 } from '@/lib/internal/microsoft-word/client'
 import type {
-  MicrosoftWordAppendInput,
   MicrosoftWordCreateFromTemplateInput,
   MicrosoftWordCreateInput,
   MicrosoftWordExportPdfInput,
@@ -139,7 +138,7 @@ export async function executeMicrosoftWordUpdate(
 
 /** Appends paragraphs while preserving the rest of the document package. */
 export async function executeMicrosoftWordAppend(
-  input: MicrosoftWordAppendInput,
+  input: MicrosoftWordUpdateInput,
   context: MicrosoftWordOperationContext
 ) {
   throwIfAborted(context)

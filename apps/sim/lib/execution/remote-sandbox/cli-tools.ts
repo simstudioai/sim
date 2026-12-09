@@ -233,9 +233,6 @@ export const SANDBOX_CLI_TOOLS = {
   },
 } as const satisfies SandboxCliToolMetadataRegistry
 
-/** Every catalog entry is available for new sandbox selections. */
-export const SANDBOX_SELECTABLE_CLI_TOOL_IDS = SANDBOX_CLI_TOOL_IDS
-
 const SANDBOX_CLI_TOOL_ID_SET: ReadonlySet<string> = new Set(SANDBOX_CLI_TOOL_IDS)
 
 /** Returns a stable, duplicate-free list and rejects unknown ids. */

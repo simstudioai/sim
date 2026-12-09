@@ -121,20 +121,6 @@ export const CRUNCHBASE_DELETED_COLLECTIONS = [
   'press_references',
 ] as const
 
-/**
- * Collections the fields-metadata export covers.
- *
- * Predictions & Insights publishes all 43, so the union is every collection.
- */
-export const CRUNCHBASE_METADATA_COLLECTIONS = CRUNCHBASE_COLLECTIONS
-
-/**
- * Collections the autocomplete endpoint can be constrained to.
- *
- * Predictions & Insights publishes all 43, so the union is every collection.
- */
-export const CRUNCHBASE_AUTOCOMPLETE_COLLECTIONS = CRUNCHBASE_COLLECTIONS
-
 /** `limit` bounds the Search API documents (default 100). */
 export const SEARCH_LIMIT_MIN = 1
 export const SEARCH_LIMIT_MAX = 1000

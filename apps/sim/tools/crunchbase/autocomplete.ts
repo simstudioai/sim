@@ -8,7 +8,7 @@ import {
   appendCsvParam,
   assertCollections,
   CRUNCHBASE_API_BASE,
-  CRUNCHBASE_AUTOCOMPLETE_COLLECTIONS,
+  CRUNCHBASE_COLLECTIONS,
   clampLimit,
   crunchbaseError,
   crunchbaseHeaders,
@@ -71,7 +71,7 @@ export const crunchbaseAutocompleteTool: ToolConfig<
         'collection_ids',
         assertCollections(
           parseIdListParam(params.collectionIds, 'collectionIds'),
-          CRUNCHBASE_AUTOCOMPLETE_COLLECTIONS,
+          CRUNCHBASE_COLLECTIONS,
           'collectionIds'
         )
       )

@@ -1,4 +1,5 @@
 import type { FolderTreeNode, WorkflowFolder } from '@/stores/folders/types'
+import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 export function buildFolderTree(
   folders: Record<string, WorkflowFolder>,
@@ -100,4 +101,35 @@ export function getFolderPathNames(
   if (!folderId) return undefined
   const names = getFolderPath(folders, folderId).map((folder) => folder.name)
   return names.length > 0 ? names : undefined
+}
+
+interface CollectedWorkflow {
+  id: string
+  folderId: string | null
+}
+
+/**
+ * Recursively collects all workflows within a folder and its subfolders.
+ */
+export function collectWorkflowsInFolder(
+  folderId: string,
+  workflows: Record<string, WorkflowMetadata>,
+  folders: Record<string, WorkflowFolder>
+): CollectedWorkflow[] {
+  const collectedWorkflows: CollectedWorkflow[] = []
+
+  for (const workflow of Object.values(workflows)) {
+    if (workflow.folderId === folderId) {
+      collectedWorkflows.push({ id: workflow.id, folderId: workflow.folderId ?? null })
+    }
+  }
+
+  for (const folder of Object.values(folders)) {
+    if (folder.parentId === folderId) {
+      const childWorkflows = collectWorkflowsInFolder(folder.id, workflows, folders)
+      collectedWorkflows.push(...childWorkflows)
+    }
+  }
+
+  return collectedWorkflows
 }
