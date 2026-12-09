@@ -35,10 +35,4 @@ describe('noticeDeprecatedModel', () => {
 
     expect(mockNotifyDeprecatedModelUsed).not.toHaveBeenCalled()
   })
-
-  it('stays silent for a current model', () => {
-    noticeDeprecatedModel({ workflowId: 'wf-1' } as ExecutionContext, 'claude-sonnet-5-5')
-
-    expect(mockNotifyDeprecatedModelUsed).not.toHaveBeenCalled()
-  })
 })

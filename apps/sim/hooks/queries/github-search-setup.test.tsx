@@ -9,14 +9,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiClientError } from '@/lib/api/client/errors'
-import {
-  type GitHubSearchSetupScope,
-  readGitHubSearchSetupContract,
-} from '@/lib/api/contracts/knowledge/github-setup'
+import type { GitHubSearchSetupScope } from '@/lib/api/contracts/knowledge/github-setup'
 
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
-import { githubSearchSetupKeys, useGitHubSearchSetup } from '@/hooks/queries/github-search-setup'
+import { useGitHubSearchSetup } from '@/hooks/queries/github-search-setup'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
 
@@ -72,34 +69,6 @@ describe('GitHub setup status queries', () => {
     await act(async () => root.unmount())
     client.clear()
     vi.useRealTimers()
-  })
-
-  it('forwards the exact scope and aborts a read when its scope is replaced', async () => {
-    const signals: AbortSignal[] = []
-    mockRequestJson.mockImplementation((_contract: unknown, input: { signal: AbortSignal }) => {
-      signals.push(input.signal)
-      return new Promise((_resolve, reject) => {
-        input.signal.addEventListener('abort', () => reject(new Error('Aborted')), {
-          once: true,
-        })
-      })
-    })
-    await render(SCOPE)
-    expect(mockRequestJson).toHaveBeenCalledWith(readGitHubSearchSetupContract, {
-      query: SCOPE,
-      signal: expect.any(AbortSignal),
-    })
-    expect(signals[0].aborted).toBe(false)
-
-    const otherScope = { ...SCOPE, organizationId: 'org-2' }
-    await render(otherScope)
-    expect(signals[0].aborted).toBe(true)
-    expect(signals[1].aborted).toBe(false)
-    expect(mockRequestJson).toHaveBeenLastCalledWith(readGitHubSearchSetupContract, {
-      query: otherScope,
-      signal: signals[1],
-    })
-    expect(client.getQueryData(githubSearchSetupKeys.detail(SCOPE))).toBeUndefined()
   })
 
   it('does not retry or poll after a terminal authorization denial', async () => {

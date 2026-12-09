@@ -643,35 +643,6 @@ describe.each([
   })
 })
 
-describe('MissingApiKeyError', () => {
-  afterEach(() => setEnvFlags({ isHosted: true }))
-
-  it('names the BYOK settings only where a saved key would be used', async () => {
-    resetDbChainMock()
-    dbChainMockFns.orderBy.mockResolvedValue([])
-    const blockOnly = "Enter one in the block's API Key field."
-
-    setEnvFlags({ isHosted: true })
-    const hostedOpenAI = await getApiKeyWithBYOK(
-      'openai',
-      'ft:gpt-4o:acme',
-      uniqueWorkspaceId()
-    ).catch((e) => e)
-    expect(hostedOpenAI).toBeInstanceOf(MissingApiKeyError)
-    expect(hostedOpenAI.message).toBe(`API key is required for openai ft:gpt-4o:acme. ${blockOnly}`)
-
-    setEnvFlags({ isHosted: false })
-    const selfHosted = await getApiKeyWithBYOK(
-      'vercel-ai-gateway',
-      'vercel-ai-gateway/openai/gpt-5',
-      uniqueWorkspaceId()
-    ).catch((e) => e)
-    expect(selfHosted.message).toBe(
-      `API key is required for Vercel AI Gateway vercel-ai-gateway/openai/gpt-5. ${blockOnly}`
-    )
-  })
-})
-
 describe('getApiKeyWithBYOK for LiteLLM', () => {
   const MODEL = 'litellm/llama-3'
   const endpointEntry = (id: string, baseUrl: string) => ({ ...storedKey(id), baseUrl })

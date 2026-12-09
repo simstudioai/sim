@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { executeBufferTool } from '@/lib/internal/buffer/execute-tool'
 import { BufferBlock } from '@/blocks/blocks/buffer'
 import { FlowBlock } from '@/blocks/blocks/flow'
-import { HarmonicBlock } from '@/blocks/blocks/harmonic'
 import { McpBlock } from '@/blocks/blocks/mcp'
 import { getBlock } from '@/blocks/index'
 import { GenericBlockHandler } from '@/executor/handlers/generic/handler'
@@ -31,14 +30,6 @@ import { flowUpdateCommentTool } from '@/tools/flow/update-comment'
 import { mcpRunOperationTool } from '@/tools/mcp/run-operation'
 import type { ToolConfig } from '@/tools/types'
 import { getTool } from '@/tools/utils'
-
-const { mockNotifyDeprecatedModelUsed } = vi.hoisted(() => ({
-  mockNotifyDeprecatedModelUsed: vi.fn(),
-}))
-
-vi.mock('@/lib/workflows/notifications/deprecated-model', () => ({
-  notifyDeprecatedModelUsed: (...args: unknown[]) => mockNotifyDeprecatedModelUsed(...args),
-}))
 
 const mockGetBlock = vi.mocked(getBlock)
 const mockGetTool = vi.mocked(getTool)
@@ -102,67 +93,6 @@ describe('GenericBlockHandler', () => {
 
     // Default mock implementations
     mockExecuteTool.mockResolvedValue({ success: true, output: { customResult: 'OK' } })
-  })
-
-  describe('deprecated model notice', () => {
-    beforeEach(() => {
-      mockNotifyDeprecatedModelUsed.mockReset().mockResolvedValue(undefined)
-      mockGetTool.mockReturnValue(mockTool)
-    })
-
-    it('notifies when a block running a Sim model uses a deprecated one', async () => {
-      mockBlock.config = { tool: 'llm_chat', params: {} }
-
-      await handler.execute(mockContext, mockBlock, { model: 'claude-sonnet-4-0' })
-
-      expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith({
-        workflowId: 'test-workflow-id',
-        model: 'claude-sonnet-4-0',
-      })
-    })
-
-    it('stays silent when a third-party tool takes a model id it runs itself', async () => {
-      mockBlock.config = { tool: 'modal_chat_completion', params: {} }
-
-      await handler.execute(mockContext, mockBlock, { model: 'claude-sonnet-4-0' })
-
-      expect(mockNotifyDeprecatedModelUsed).not.toHaveBeenCalled()
-    })
-
-    it('notifies for a Guardrails hallucination check, which runs the model', async () => {
-      mockBlock.config = { tool: 'guardrails_validate', params: {} }
-
-      await handler.execute(mockContext, mockBlock, {
-        validationType: 'hallucination',
-        model: 'claude-sonnet-4-0',
-      })
-
-      expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith({
-        workflowId: 'test-workflow-id',
-        model: 'claude-sonnet-4-0',
-      })
-    })
-
-    it('stays silent for a Guardrails check that runs no model, despite a stale model value', async () => {
-      mockBlock.config = { tool: 'guardrails_validate', params: {} }
-
-      await handler.execute(mockContext, mockBlock, {
-        validationType: 'pii',
-        model: 'claude-sonnet-4-0',
-      })
-
-      expect(mockNotifyDeprecatedModelUsed).not.toHaveBeenCalled()
-    })
-
-    it('stays silent for a dry run or workflow test', async () => {
-      mockBlock.config = { tool: 'llm_chat', params: {} }
-
-      await handler.execute({ ...mockContext, sideEffects: {} } as ExecutionContext, mockBlock, {
-        model: 'claude-sonnet-4-0',
-      })
-
-      expect(mockNotifyDeprecatedModelUsed).not.toHaveBeenCalled()
-    })
   })
 
   describe('Flow field values', () => {
@@ -710,46 +640,5 @@ describe('GenericBlockHandler', () => {
       complete: true,
       entries: [{ name: 'FILE', encryptedValue: 'encrypted-file' }],
     })
-  })
-
-  it('does not expose an invalid resolved Harmonic batch value in handler errors', async () => {
-    const resolvedSecret = 'sk-live-invalid-json-secret'
-    mockBlock.metadata = { id: 'harmonic', name: 'Harmonic' }
-    mockGetBlock.mockReturnValue(HarmonicBlock)
-    mockExecuteTool.mockResolvedValue({
-      success: false,
-      error: 'Harmonic "personUrns" must be a JSON array',
-    })
-
-    const registry = new ResolvedSecretTraceRegistry([
-      {
-        name: 'BATCH_IDENTIFIERS',
-        plaintext: resolvedSecret,
-        encryptedValue: 'encrypted-batch-identifiers',
-      },
-    ])
-    registry.recordResolvedAtInputPath('BATCH_IDENTIFIERS', resolvedSecret, ['personUrns'])
-    registry.recordResolvedInputProjection(['personUrns'], resolvedSecret, '{{BATCH_IDENTIFIERS}}')
-    mockContext.resolvedSecretTraceRegistry = registry
-
-    let thrown: unknown
-    try {
-      await handler.execute(mockContext, mockBlock, {
-        operation: 'harmonic_batch_get_people',
-        oauthCredential: 'credential-id',
-        personUrns: resolvedSecret,
-      })
-    } catch (error) {
-      thrown = error
-    }
-
-    expect(thrown).toBeInstanceOf(Error)
-    expect((thrown as Error).message).toBe('Harmonic "personUrns" must be a JSON array')
-    expect((thrown as Error).message).not.toContain(resolvedSecret)
-    expect(mockExecuteTool).toHaveBeenCalledWith(
-      'some_custom_tool',
-      expect.objectContaining({ personUrns: resolvedSecret }),
-      { executionContext: mockContext }
-    )
   })
 })

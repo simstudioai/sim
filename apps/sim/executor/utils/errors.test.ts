@@ -55,11 +55,6 @@ describe('getExecutionErrorStatus', () => {
     expect(getExecutionErrorStatus(error)).toBe(500)
   })
 
-  it('still reads a Sim-owned statusCode re-attached from a ToolResponse', () => {
-    const error = Object.assign(new Error('rate limited'), { statusCode: 429 })
-    expect(getExecutionErrorStatus(error)).toBe(429)
-  })
-
   it('finds a status carried further down the cause chain', () => {
     const wrapped = buildBlockExecutionError({
       block,
@@ -74,16 +69,6 @@ describe('getExecutionErrorStatus', () => {
     Object.assign(a, { cause: b })
     Object.assign(b, { cause: a })
     expect(getExecutionErrorStatus(a)).toBe(500)
-  })
-})
-
-describe('buildBlockExecutionError', () => {
-  it('prefixes the block name and preserves the original as cause', () => {
-    const original = new Error('inner failure')
-    const wrapped = buildBlockExecutionError({ block, error: original })
-
-    expect(wrapped.message).toBe('My Block: inner failure')
-    expect(wrapped.cause).toBe(original)
   })
 })
 

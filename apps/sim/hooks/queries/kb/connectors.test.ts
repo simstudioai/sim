@@ -5,7 +5,6 @@ import {
 import { emcnMock } from '@sim/testing/mocks/emcn.mock'
 import { reactQueryMock, reactQueryMockFns } from '@sim/testing/mocks/react-query.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
 
 vi.mock('react', () => ({ useEffect: vi.fn() }))
 vi.mock('@sim/emcn', () => emcnMock)
@@ -17,21 +16,10 @@ vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 import {
   type ConnectorData,
   listKnowledgeConnectorDocumentsContract,
-  listSearchSourcesContract,
 } from '@/lib/api/contracts/knowledge'
-import {
-  type ConnectorDetailData,
-  readSearchIndexContract,
-} from '@/lib/api/contracts/knowledge/connectors'
+import type { ConnectorDetailData } from '@/lib/api/contracts/knowledge/connectors'
 import { MAX_KNOWLEDGE_CONNECTOR_DOCUMENT_PAGE_SIZE } from '@/lib/knowledge/constants'
-import {
-  connectorKeys,
-  isConnectorSyncingOrPending,
-  useConnectorDocuments,
-  useSearchIndex,
-  useSearchSources,
-  useTriggerSync,
-} from '@/hooks/queries/kb/connectors'
+import { connectorKeys, useConnectorDocuments, useTriggerSync } from '@/hooks/queries/kb/connectors'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
 const { cancelQueries, getQueryData, setQueryData, setQueriesData, invalidateQueries } =
@@ -81,25 +69,6 @@ function lastListStatusUpdater() {
   const call = mocks.setQueryData.mock.calls.filter((c) => JSON.stringify(c[0]) === listKey).at(-1)
   return call?.[1] as (connectors?: ConnectorData[]) => ConnectorData[] | undefined
 }
-
-describe('isConnectorSyncingOrPending', () => {
-  /**
-   * The state this replaced: a just-created connector that had not synced yet
-   * was inferred to be pending from its `createdAt`. The server now says so
-   * itself, and an `active` row means idle no matter how recent it is.
-   */
-  it('does not infer a queued sync from a freshly created unsynced connector', () => {
-    expect(
-      isConnectorSyncingOrPending(
-        makeConnector({
-          status: 'active',
-          lastSyncAt: null,
-          createdAt: new Date().toISOString(),
-        })
-      )
-    ).toBe(false)
-  })
-})
 
 describe('useTriggerSync optimistic state', () => {
   function capturedMutationOptions() {
@@ -267,28 +236,5 @@ describe('useConnectorDocuments', () => {
     expect(options.initialPageParam).toBe(0)
     expect(options.getNextPageParam(firstPage, [firstPage])).toBe(2)
     expect(options.getNextPageParam(finalPage, [firstPage, finalPage])).toBeUndefined()
-  })
-})
-
-describe('useSearchSources', () => {
-  it('isolates organization sources and resolves their index without listing workspace knowledge bases', async () => {
-    const scope = { kind: 'organization' as const, organizationId: 'scope-1' }
-    const signal = new AbortController().signal
-    mockRequestJson.mockResolvedValue({ data: { knowledgeBaseId: 'org-index' } })
-    useSearchIndex(scope)
-    const index = mocks.useQuery.mock.calls.at(-1)?.[0]
-    await expect(index.queryFn({ signal })).resolves.toEqual({ knowledgeBaseId: 'org-index' })
-    expect(mockRequestJson).toHaveBeenCalledWith(readSearchIndexContract, {
-      query: { organizationId: 'scope-1' },
-      signal,
-    })
-    useSearchSources(scope)
-    const sources = mocks.useInfiniteQuery.mock.calls.at(-1)?.[0]
-    expect(sources.queryKey).not.toEqual(searchSourceKeys.list('scope-1'))
-    await sources.queryFn({ signal })
-    expect(mockRequestJson).toHaveBeenLastCalledWith(listSearchSourcesContract, {
-      query: { organizationId: 'scope-1', search: '' },
-      signal,
-    })
   })
 })

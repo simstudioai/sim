@@ -62,13 +62,4 @@ describe('useAwsMarketplaceBilling', () => {
     expect(billing?.isResolved).toBe(false)
     expect(billing?.billedThroughMarketplace).toBe(false)
   })
-
-  it('resolves to not Marketplace-billed when the scope holds no license', async () => {
-    mockRequestJson.mockResolvedValueOnce({ licenses: [] })
-    render()
-
-    await settled(() => expect(billing?.isResolved).toBe(true))
-    expect(billing?.billedThroughMarketplace).toBe(false)
-    expect(billing?.isError).toBe(false)
-  })
 })

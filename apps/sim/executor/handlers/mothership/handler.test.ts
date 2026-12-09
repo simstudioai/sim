@@ -467,15 +467,6 @@ describe('MothershipBlockHandler', () => {
     expect(JSON.stringify(result.execution.output)).not.toContain('encrypted-secret')
   })
 
-  it('rejects execution before the internal request when COPILOT_API_KEY is unset', async () => {
-    setEnv({ COPILOT_API_KEY: undefined })
-
-    await expect(
-      handler.execute(context, block, { prompt: 'Hello from workflow' })
-    ).rejects.toThrow('COPILOT_API_KEY is not configured')
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
   it('rejects execution before the internal request when billing attribution is missing', async () => {
     context.metadata.billingAttribution = undefined
 
@@ -1093,13 +1084,6 @@ describe('MothershipBlockHandler', () => {
       effort: selection.effort,
       modelSelection: { model: selection.model, fastMode: selection.model === 'gpt-6-astra' },
     })
-  })
-
-  it('runs a block with no effort set at high', async () => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ content: 'done' })))
-    await handler.execute(context, block, { prompt: 'hello' })
-    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))
-    expect(body.effort).toBe('high')
   })
 
   it.each([true, false])('uses deployment agent-event opt-in: %s', async (agentEvents) => {

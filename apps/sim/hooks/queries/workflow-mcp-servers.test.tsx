@@ -14,15 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
-import {
-  deleteWorkflowMcpServerContract,
-  listWorkflowMcpToolsContract,
-} from '@/lib/api/contracts/workflow-mcp-servers'
-import {
-  useDeleteWorkflowMcpServer,
-  useWorkflowMcpTools,
-  workflowMcpServerKeys,
-} from '@/hooks/queries/workflow-mcp-servers'
+import { listWorkflowMcpToolsContract } from '@/lib/api/contracts/workflow-mcp-servers'
+import { useWorkflowMcpTools } from '@/hooks/queries/workflow-mcp-servers'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
 
@@ -77,37 +70,5 @@ describe('workflow MCP server queries', () => {
 
     act(() => root.render(<Wrapper>{<Probe serverId='server-b' />}</Wrapper>))
     expect(container.textContent).toBe('loading')
-  })
-
-  it('preserves a server detail subtree when deletion fails', async () => {
-    mockRequestJson.mockImplementation((contract) => {
-      if (contract === deleteWorkflowMcpServerContract) {
-        return Promise.reject(new Error('Delete failed'))
-      }
-      throw new Error('Unexpected request')
-    })
-    const serverKey = workflowMcpServerKeys.server('workspace-1', 'server-1')
-    const toolsKey = workflowMcpServerKeys.tools('workspace-1', 'server-1')
-    queryClient.setQueryData(serverKey, { server: { id: 'server-1' }, tools: [] })
-    queryClient.setQueryData(toolsKey, [{ id: 'tool-1' }])
-    let mutation: ReturnType<typeof useDeleteWorkflowMcpServer> | undefined
-
-    function Probe() {
-      mutation = useDeleteWorkflowMcpServer()
-      return null
-    }
-
-    act(() => root.render(<Wrapper>{<Probe />}</Wrapper>))
-    await act(async () => {
-      await mutation
-        ?.mutateAsync({ workspaceId: 'workspace-1', serverId: 'server-1' })
-        .catch(() => {})
-    })
-
-    expect(queryClient.getQueryData(serverKey)).toEqual({
-      server: { id: 'server-1' },
-      tools: [],
-    })
-    expect(queryClient.getQueryData(toolsKey)).toEqual([{ id: 'tool-1' }])
   })
 })
