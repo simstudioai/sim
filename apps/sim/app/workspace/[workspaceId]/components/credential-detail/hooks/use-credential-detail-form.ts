@@ -16,7 +16,7 @@ const logger = createLogger('CredentialDetailForm')
  * A second editable section rendered on the same detail page (e.g. a secret's
  * value), whose lifecycle is folded into the form's.
  */
-export interface CredentialDetailFormSection {
+interface CredentialDetailFormSection {
   isDirty: boolean
   isSaving: boolean
   /**

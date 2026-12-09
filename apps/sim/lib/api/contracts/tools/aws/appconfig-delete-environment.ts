@@ -26,12 +26,6 @@ export const awsAppConfigDeleteEnvironmentContract = defineRouteContract({
   body: DeleteEnvironmentSchema,
   response: { mode: 'json', schema: DeleteEnvironmentResponseSchema },
 })
-export type AwsAppConfigDeleteEnvironmentRequest = ContractBodyInput<
-  typeof awsAppConfigDeleteEnvironmentContract
->
 export type AwsAppConfigDeleteEnvironmentBody = ContractBody<
-  typeof awsAppConfigDeleteEnvironmentContract
->
-export type AwsAppConfigDeleteEnvironmentResponse = ContractJsonResponse<
   typeof awsAppConfigDeleteEnvironmentContract
 >

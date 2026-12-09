@@ -4,9 +4,9 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 const SECRET_USAGE_DEFAULT_LIMIT = 100
 const SECRET_USAGE_MAX_LIMIT = 500
 
-export const secretUsageScopeSchema = z.enum(['workspace', 'personal'])
+const secretUsageScopeSchema = z.enum(['workspace', 'personal'])
 
-export const secretUsageQuerySchema = z.object({
+const secretUsageQuerySchema = z.object({
   workspaceId: z.string().min(1, 'workspaceId is required'),
   name: z.string().min(1, 'Secret name is required'),
   scope: secretUsageScopeSchema,
@@ -18,7 +18,7 @@ export const secretUsageQuerySchema = z.object({
     .default(SECRET_USAGE_DEFAULT_LIMIT),
 })
 
-export const secretUsageEntrySchema = z.object({
+const secretUsageEntrySchema = z.object({
   id: z.string(),
   useCount: z.number().int().nonnegative(),
   lastUsedAt: z.string(),
@@ -58,12 +58,12 @@ const SECRET_REFERENCE_MAX_RESOURCES = 400
  * scan is name-based and the use case authorizes against what the name resolves to. A scope here
  * would be a caller-controlled assertion that nothing narrows by — a bypass, not an input.
  */
-export const secretReferencesQuerySchema = z.object({
+const secretReferencesQuerySchema = z.object({
   workspaceId: z.string().min(1, 'workspaceId is required'),
   name: z.string().min(1, 'Secret name is required'),
 })
 
-export const secretReferenceBlockSchema = z.object({
+const secretReferenceBlockSchema = z.object({
   blockId: z.string().min(1, 'blockId cannot be empty'),
   blockName: z.string(),
   blockType: z.string().min(1, 'blockType cannot be empty'),
@@ -71,7 +71,7 @@ export const secretReferenceBlockSchema = z.object({
   field: z.string().min(1, 'field cannot be empty'),
 })
 
-export const secretReferenceWorkflowSchema = z.object({
+const secretReferenceWorkflowSchema = z.object({
   workflowId: z.string().min(1, 'workflowId cannot be empty'),
   workflowName: z.string(),
   blocks: z
@@ -80,7 +80,7 @@ export const secretReferenceWorkflowSchema = z.object({
     .max(SECRET_REFERENCE_MAX_BLOCKS),
 })
 
-export const secretReferenceResourceSchema = z.object({
+const secretReferenceResourceSchema = z.object({
   id: z.string().min(1, 'resource id cannot be empty'),
   kind: z.enum(['custom-tool', 'mcp-server']),
   name: z.string(),
@@ -104,9 +104,5 @@ export const getSecretReferencesContract = defineRouteContract({
 })
 
 export type SecretUsageScope = z.output<typeof secretUsageScopeSchema>
-export type SecretUsageQuery = z.input<typeof secretUsageQuerySchema>
 export type SecretUsageEntryPayload = z.output<typeof secretUsageEntrySchema>
-export type SecretReferencesQuery = z.input<typeof secretReferencesQuerySchema>
-export type SecretReferenceWorkflowPayload = z.output<typeof secretReferenceWorkflowSchema>
-export type SecretReferenceBlockPayload = z.output<typeof secretReferenceBlockSchema>
 export type SecretReferenceResourcePayload = z.output<typeof secretReferenceResourceSchema>

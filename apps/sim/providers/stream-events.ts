@@ -65,7 +65,7 @@ function isTextDeltaTurn(value: unknown): value is TextDeltaTurn {
   return value === 'intermediate' || value === 'final'
 }
 
-export function isTextDeltaClassification(value: unknown): value is TextDeltaClassification {
+function isTextDeltaClassification(value: unknown): value is TextDeltaClassification {
   return isTextDeltaTurn(value) || value === 'pending'
 }
 

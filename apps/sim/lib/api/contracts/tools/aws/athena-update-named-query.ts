@@ -28,10 +28,4 @@ export const awsAthenaUpdateNamedQueryContract = defineRouteContract({
   body: UpdateNamedQuerySchema,
   response: { mode: 'json', schema: UpdateNamedQueryResponseSchema },
 })
-export type AwsAthenaUpdateNamedQueryRequest = ContractBodyInput<
-  typeof awsAthenaUpdateNamedQueryContract
->
 export type AwsAthenaUpdateNamedQueryBody = ContractBody<typeof awsAthenaUpdateNamedQueryContract>
-export type AwsAthenaUpdateNamedQueryResponse = ContractJsonResponse<
-  typeof awsAthenaUpdateNamedQueryContract
->

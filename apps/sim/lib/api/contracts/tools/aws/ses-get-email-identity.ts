@@ -61,8 +61,4 @@ export const awsSesGetEmailIdentityContract = defineRouteContract({
   body: GetEmailIdentitySchema,
   response: { mode: 'json', schema: GetEmailIdentityResponseSchema },
 })
-export type AwsSesGetEmailIdentityRequest = ContractBodyInput<typeof awsSesGetEmailIdentityContract>
 export type AwsSesGetEmailIdentityBody = ContractBody<typeof awsSesGetEmailIdentityContract>
-export type AwsSesGetEmailIdentityResponse = ContractJsonResponse<
-  typeof awsSesGetEmailIdentityContract
->

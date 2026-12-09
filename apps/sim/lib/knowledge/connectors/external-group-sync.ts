@@ -50,15 +50,15 @@ const logger = createLogger('ExternalGroupSync')
 
 /** Member rows written per statement while replacing a group's membership. */
 const MEMBER_WRITE_BATCH_SIZE = 500
-export const DIRECTORY_ERROR_PREFIX = 'Directory refresh failed: '
-export const DIRECTORY_WARNING_PREFIX = 'Directory refresh incomplete: '
+const DIRECTORY_ERROR_PREFIX = 'Directory refresh failed: '
+const DIRECTORY_WARNING_PREFIX = 'Directory refresh incomplete: '
 
 export type DirectoryRefreshResult =
   | { status: 'refreshed' | 'skipped' }
   | { status: 'partial'; notice: string }
 
 /** Directory workers replace only their notice, preserving content-sync diagnostics. */
-export function replaceDirectorySyncNotice(previous: string | null, notice: string | null) {
+function replaceDirectorySyncNotice(previous: string | null, notice: string | null) {
   const contentNotices = (previous ?? '')
     .split('\n')
     .filter(

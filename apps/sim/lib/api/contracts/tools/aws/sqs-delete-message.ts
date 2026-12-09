@@ -23,6 +23,4 @@ export const awsSqsDeleteMessageContract = defineRouteContract({
   body: DeleteMessageSchema,
   response: { mode: 'json', schema: DeleteMessageResponseSchema },
 })
-export type AwsSqsDeleteMessageRequest = ContractBodyInput<typeof awsSqsDeleteMessageContract>
 export type AwsSqsDeleteMessageBody = ContractBody<typeof awsSqsDeleteMessageContract>
-export type AwsSqsDeleteMessageResponse = ContractJsonResponse<typeof awsSqsDeleteMessageContract>

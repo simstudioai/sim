@@ -8,7 +8,7 @@ export const ROOT = SETUP_CONTEXT.root
 
 export type EnvTarget = 'sim' | 'realtime' | 'db' | 'root'
 
-export const ENV_PATHS: Record<EnvTarget, string> = {
+const ENV_PATHS: Record<EnvTarget, string> = {
   sim: path.join(ROOT, 'apps/sim/.env'),
   realtime: path.join(ROOT, 'apps/realtime/.env'),
   db: path.join(ROOT, 'packages/db/.env'),

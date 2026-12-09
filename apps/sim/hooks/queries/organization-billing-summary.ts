@@ -4,7 +4,7 @@ import { getOrganizationBillingSummaryContract } from '@/lib/api/contracts/organ
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { shouldRetrySettingsRead } from '@/hooks/queries/utils/settings-read-retry'
 
-export const ORGANIZATION_BILLING_SUMMARY_STALE_TIME = 30 * 1000
+const ORGANIZATION_BILLING_SUMMARY_STALE_TIME = 30 * 1000
 
 export function organizationBillingSummaryOptions(orgId: string) {
   return queryOptions({

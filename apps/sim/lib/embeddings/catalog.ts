@@ -222,7 +222,7 @@ export const BYOK_PROVIDER_IDS: Record<KeyedEmbeddingProvider, BYOKProviderId> =
  * (`ollama/mxbai-embed-large:335m`), matching how the OpenRouter transport
  * already namespaces ids it does not own.
  */
-export const OLLAMA_EMBEDDING_MODEL_PREFIX = 'ollama/'
+const OLLAMA_EMBEDDING_MODEL_PREFIX = 'ollama/'
 
 /**
  * Per-input token ceiling assumed for an Ollama model.

@@ -29,12 +29,6 @@ export const awsSesDeleteSuppressedDestinationContract = defineRouteContract({
   body: DeleteSuppressedDestinationSchema,
   response: { mode: 'json', schema: DeleteSuppressedDestinationResponseSchema },
 })
-export type AwsSesDeleteSuppressedDestinationRequest = ContractBodyInput<
-  typeof awsSesDeleteSuppressedDestinationContract
->
 export type AwsSesDeleteSuppressedDestinationBody = ContractBody<
-  typeof awsSesDeleteSuppressedDestinationContract
->
-export type AwsSesDeleteSuppressedDestinationResponse = ContractJsonResponse<
   typeof awsSesDeleteSuppressedDestinationContract
 >

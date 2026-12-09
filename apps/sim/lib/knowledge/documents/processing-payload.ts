@@ -89,7 +89,7 @@ export interface OrganizationDocumentProcessingBillingContext {
   billingAttribution: BillingAttributionSnapshot
 }
 
-export interface NonWorkspaceDocumentProcessingBillingContext {
+interface NonWorkspaceDocumentProcessingBillingContext {
   billingScope: 'non-workspace'
   actorUserId: string
   workspaceId: null

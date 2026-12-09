@@ -70,7 +70,7 @@ const CONNECTION_SUMMARIES_PER_ENROLLMENT = (CREDENTIAL_GROUP_PROVIDER_IDS.lengt
 
 type EnrollmentRow = typeof credentialGroupEnrollment.$inferSelect
 
-export type CredentialGroupEnrollmentStatus = EnrollmentRow['status']
+type CredentialGroupEnrollmentStatus = EnrollmentRow['status']
 
 export interface ListCredentialGroupEnrollmentFilters {
   optionId?: string

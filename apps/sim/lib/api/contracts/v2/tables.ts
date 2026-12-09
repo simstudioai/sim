@@ -108,7 +108,7 @@ import type { RowData } from '@/lib/table/types'
 /** Default page size when a row query/list `limit` is omitted. */
 export const V2_DEFAULT_ROW_LIMIT = 100
 /** Hard cap on an explicit page `limit`. Larger pulls use `limit=0` (query) or an export resource. */
-export const V2_MAX_ROW_LIMIT = 1000
+const V2_MAX_ROW_LIMIT = 1000
 /**
  * Hard cap on a page `limit` that also asks for the run-state sidecar.
  *
@@ -146,7 +146,7 @@ const OMIT_PRIVATE_PROVENANCE = { [PRIVATE_SECRET_PROVENANCE_FIELD]: true } as c
  * Import and delete jobs are also derived onto the table (one write job per table at a time).
  * Durable imports and exports have their own resource endpoints for complete lifecycle state.
  */
-export const v2TableJobStateSchema = z
+const v2TableJobStateSchema = z
   .object({
     id: z.string().nullable().describe('Background job identifier, or null when unavailable.'),
     type: z
@@ -165,9 +165,8 @@ export const v2TableJobStateSchema = z
     title: 'Table job state',
     description: 'Current background work associated with a table.',
   })
-export type V2TableJobState = z.output<typeof v2TableJobStateSchema>
 
-export const v2ApiTableSchema = z
+const v2ApiTableSchema = z
   .object({
     id: z.string().describe('Unique table identifier.'),
     webUrl: v2ResourceWebUrlSchema,
@@ -210,7 +209,7 @@ export type V2ApiTable = z.output<typeof v2ApiTableSchema>
  * cells carry their option NAME; cell values are user-defined, so the map is
  * `Record<string, unknown>`. Timestamps ISO.
  */
-export const v2RowDataSchema = z
+const v2RowDataSchema = z
   .record(
     z.string(),
     z.unknown().describe('User-defined cell value interpreted by its column definition.')
@@ -246,7 +245,7 @@ export const v2RowDataSchema = z
  * a documented string rather than an enum, and the loader projects `blockErrors`
  * through `normalizeBlockErrors` before it reaches here.
  */
-export const v2RowRunStateSchema = z
+const v2RowRunStateSchema = z
   .object({
     status: z
       .string()
@@ -300,9 +299,8 @@ export const v2ApiRowSchema = z
     title: 'Table row',
     description: 'A table row with user-defined cell values.',
   })
-export type V2ApiRow = z.output<typeof v2ApiRowSchema>
 
-export const v2DeleteTableDataSchema = z
+const v2DeleteTableDataSchema = z
   .object({
     id: z.string().describe('Identifier of the deleted table.'),
     deleted: z.literal(true).describe('Confirms that the table was deleted.'),
@@ -312,20 +310,18 @@ export const v2DeleteTableDataSchema = z
     title: 'Delete table data',
     description: 'Table deletion acknowledgement.',
   })
-export type V2DeleteTableData = z.output<typeof v2DeleteTableDataSchema>
 
 /** The table's full column list after a column mutation. */
-export const v2TableColumnsDataSchema = z
+const v2TableColumnsDataSchema = z
   .object({ columns: z.array(tableColumnSchema).describe('Current table columns.') })
   .meta({
     id: 'V2TableColumnsData',
     title: 'Table columns data',
     description: 'The table column list after a schema mutation.',
   })
-export type V2TableColumnsData = z.output<typeof v2TableColumnsDataSchema>
 
 /** Batch-insert payload. */
-export const v2BatchInsertRowsDataSchema = z
+const v2BatchInsertRowsDataSchema = z
   .object({
     rows: z.array(v2ApiRowSchema).describe('Inserted table rows.'),
     insertedCount: z.number().describe('Number of inserted rows.'),
@@ -335,17 +331,14 @@ export const v2BatchInsertRowsDataSchema = z
     title: 'Batch insert rows data',
     description: 'Rows created by a batch insert.',
   })
-export type V2BatchInsertRowsData = z.output<typeof v2BatchInsertRowsDataSchema>
 
-export const v2CreateSingleTableRowResponseSchema = v2DataResponse(v2ApiRowSchema).meta({
+const v2CreateSingleTableRowResponseSchema = v2DataResponse(v2ApiRowSchema).meta({
   id: 'V2CreateSingleTableRowResponse',
   title: 'Create single table row response',
   description: 'Response returned after inserting one table row.',
 })
 
-export const v2CreateBatchTableRowsResponseSchema = v2DataResponse(
-  v2BatchInsertRowsDataSchema
-).meta({
+const v2CreateBatchTableRowsResponseSchema = v2DataResponse(v2BatchInsertRowsDataSchema).meta({
   id: 'V2CreateBatchTableRowsResponse',
   title: 'Create batch table rows response',
   description: 'Response returned after inserting a batch of table rows.',
@@ -355,7 +348,7 @@ export const v2CreateBatchTableRowsResponseSchema = v2DataResponse(
  * Bulk update-by-filter payload. v2 always returns `updatedRowIds` (`[]` when
  * nothing matched) — v1 dropped the field on the zero-match branch.
  */
-export const v2UpdateRowsDataSchema = z
+const v2UpdateRowsDataSchema = z
   .object({
     updatedCount: z.number().describe('Number of updated rows.'),
     updatedRowIds: z.array(z.string()).describe('Identifiers of updated rows.'),
@@ -365,7 +358,6 @@ export const v2UpdateRowsDataSchema = z
     title: 'Update rows data',
     description: 'Result of a bulk row update.',
   })
-export type V2UpdateRowsData = z.output<typeof v2UpdateRowsDataSchema>
 
 /**
  * Bulk delete payload — one consistent shape for both id-based and
@@ -373,7 +365,7 @@ export type V2UpdateRowsData = z.output<typeof v2UpdateRowsDataSchema>
  * id-based delete (which has a requested set) and omitted for the filter-based
  * delete; v1 emitted two divergent shapes here.
  */
-export const v2DeleteRowsDataSchema = z
+const v2DeleteRowsDataSchema = z
   .object({
     deletedCount: z.number().describe('Number of deleted rows.'),
     deletedRowIds: z.array(z.string()).describe('Identifiers of deleted rows.'),
@@ -385,10 +377,9 @@ export const v2DeleteRowsDataSchema = z
     title: 'Delete rows data',
     description: 'Result of a bulk row deletion.',
   })
-export type V2DeleteRowsData = z.output<typeof v2DeleteRowsDataSchema>
 
 /** Single-row delete payload — mirrors every other v2 single-resource delete. */
-export const v2DeleteRowDataSchema = z
+const v2DeleteRowDataSchema = z
   .object({
     id: z.string().describe('Identifier of the deleted row.'),
     deleted: z.literal(true).describe('Confirms that the row was deleted.'),
@@ -398,10 +389,9 @@ export const v2DeleteRowDataSchema = z
     title: 'Delete row data',
     description: 'Row deletion acknowledgement.',
   })
-export type V2DeleteRowData = z.output<typeof v2DeleteRowDataSchema>
 
 /** Upsert payload — the row object matches every other v2 row endpoint. */
-export const v2UpsertRowDataSchema = z
+const v2UpsertRowDataSchema = z
   .object({
     row: v2ApiRowSchema.describe('The inserted or updated table row.'),
     operation: z.enum(['insert', 'update']).describe('Whether the row was inserted or updated.'),
@@ -411,9 +401,8 @@ export const v2UpsertRowDataSchema = z
     title: 'Upsert row data',
     description: 'Row returned by an upsert and the operation performed.',
   })
-export type V2UpsertRowData = z.output<typeof v2UpsertRowDataSchema>
 
-export const v2TableSortFields = ['name', 'createdAt', 'updatedAt'] as const
+const v2TableSortFields = ['name', 'createdAt', 'updatedAt'] as const
 
 export type V2TableSortBy = (typeof v2TableSortFields)[number]
 
@@ -429,10 +418,9 @@ export type V2TableSortBy = (typeof v2TableSortFields)[number]
  * `all` drops the `archived_at` predicate entirely and degrades to a full
  * workspace scan, and a caller that wants both sets can walk two pages.
  */
-export const v2TableScopeSchema = z.enum(['active', 'archived'])
-export type V2TableScope = z.output<typeof v2TableScopeSchema>
+const v2TableScopeSchema = z.enum(['active', 'archived'])
 
-export const v2ListTablesQuerySchema = z
+const v2ListTablesQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace whose tables should be listed.'),
     scope: v2TableScopeSchema
@@ -454,16 +442,13 @@ export const v2ListTablesQuerySchema = z
   })
   .strict()
 
-export type V2ListTablesQuery = z.output<typeof v2ListTablesQuerySchema>
-
-export const v2TableWorkspaceQuerySchema = v1ListTablesQuerySchema
+const v2TableWorkspaceQuerySchema = v1ListTablesQuerySchema
   .extend({
     workspaceId: v1ListTablesQuerySchema.shape.workspaceId.describe(
       'Workspace that owns the table.'
     ),
   })
   .strict()
-export type V2TableWorkspaceQuery = z.output<typeof v2TableWorkspaceQuerySchema>
 
 const v2TableColumnInputShape = {
   id: z.string().optional().describe('Optional client-provided column identifier.'),
@@ -502,7 +487,7 @@ function describeColumnFields(shape: Record<string, z.ZodType>): string {
  * inspecting existing rows — the same shape `unique` already had on this
  * surface — so a column added as required only constrains later writes.
  */
-export const v2TableColumnInputSchema = z
+const v2TableColumnInputSchema = z
   .object(v2TableColumnInputShape)
   .strict()
   .superRefine(refineColumnOptions)
@@ -538,8 +523,6 @@ export const v2CreateTableBodySchema = v1CreateTableBodySchema
     folderPath: v2FolderPathInputSchema.optional().describe('Folder in which to create the table.'),
   })
   .strict()
-
-export type V2CreateTableBody = z.input<typeof v2CreateTableBodySchema>
 
 /**
  * Table list. Keyset-paged over the active sort: `limit` (default 100, clamped
@@ -594,7 +577,7 @@ export const v2GetTableContract = defineRouteContract({
  * `.strict()`, so a caller sending `locks` gets a 400 naming the field instead
  * of a silent no-op that reads as success.
  */
-export const v2UpdateTableBodySchema = z
+const v2UpdateTableBodySchema = z
   .object({
     workspaceId: workspaceIdSchema,
     name: tableNameSchema.optional().describe('Replacement table name.'),
@@ -629,9 +612,8 @@ export const v2UpdateTableContract = defineRouteContract({
     schema: v2DataResponse(v2ApiTableSchema),
   },
 })
-export type V2UpdateTableBody = z.input<typeof v2UpdateTableBodySchema>
 
-export const v2DeleteTableFolderDataSchema = z
+const v2DeleteTableFolderDataSchema = z
   .object({
     path: v2FolderPathSchema.describe('Canonical path of the deleted folder.'),
     deleted: z.literal(true).describe('Confirms that the folder was deleted.'),
@@ -678,7 +660,7 @@ export const v2DeleteTableFolderContract = defineRouteContract({
   response: { mode: 'json', schema: v2DataResponse(v2DeleteTableFolderDataSchema) },
 })
 
-export const v2RestoreTableFolderBodySchema = z
+const v2RestoreTableFolderBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the archived folder.'),
     path: v2NonRootFolderPathInputSchema.describe(
@@ -686,9 +668,8 @@ export const v2RestoreTableFolderBodySchema = z
     ),
   })
   .strict()
-export type V2RestoreTableFolderBody = z.input<typeof v2RestoreTableFolderBodySchema>
 
-export const v2RestoreTableFolderDataSchema = z
+const v2RestoreTableFolderDataSchema = z
   .object({
     folder: v2FolderSchema.describe(
       'The restored folder, at the path it actually landed on — which is not always the path requested.'
@@ -711,7 +692,6 @@ export const v2RestoreTableFolderDataSchema = z
     title: 'Table folder restore result',
     description: 'The restored folder and the counts of items it brought back.',
   })
-export type V2TableFolderRestore = z.output<typeof v2RestoreTableFolderDataSchema>
 
 /**
  * Restores a soft-deleted table folder tree.
@@ -754,7 +734,7 @@ const v2AddedColumnInputShape = {
     .describe('Zero-based insertion position for the column.'),
 }
 
-export const v2CreateTableColumnBodySchema = z
+const v2CreateTableColumnBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the table.'),
     column: z
@@ -767,9 +747,7 @@ export const v2CreateTableColumnBodySchema = z
   })
   .strict()
 
-export type V2CreateTableColumnBody = z.input<typeof v2CreateTableColumnBodySchema>
-
-export const v2UpdateTableColumnBodySchema = z
+const v2UpdateTableColumnBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the table.'),
     columnName: columnNameSchema.describe('Current name of the column to update.'),
@@ -799,8 +777,6 @@ export const v2UpdateTableColumnBodySchema = z
   })
   .strict()
 
-export type V2UpdateTableColumnBody = z.input<typeof v2UpdateTableColumnBodySchema>
-
 /** `201`, like every other v2 create; the body is the table's full column set. */
 export const v2AddTableColumnContract = defineRouteContract({
   method: 'POST',
@@ -821,7 +797,7 @@ export const v2AddTableColumnContract = defineRouteContract({
  * a Table block's authored `filter`, `order`, and `data` name columns by name
  * and live in workflow state the rename does not rewrite.
  */
-export const v2UnmigratedTableBlockReferenceSchema = z
+const v2UnmigratedTableBlockReferenceSchema = z
   .object({
     workflowId: z.string().describe('Workflow holding the Table block.'),
     workflowName: z.string().describe('Display name of that workflow.'),
@@ -836,9 +812,8 @@ export const v2UnmigratedTableBlockReferenceSchema = z
     title: 'Unmigrated table block reference',
     description: 'A workflow Table block still configured against a renamed column.',
   })
-export type V2UnmigratedTableBlockReference = z.output<typeof v2UnmigratedTableBlockReferenceSchema>
 
-export const v2UpdateTableColumnDataSchema = v2TableColumnsDataSchema
+const v2UpdateTableColumnDataSchema = v2TableColumnsDataSchema
   .extend({
     unmigrated: z
       .array(v2UnmigratedTableBlockReferenceSchema)
@@ -852,7 +827,6 @@ export const v2UpdateTableColumnDataSchema = v2TableColumnsDataSchema
     description:
       'The table column list after the update, plus any workflow Table blocks a rename left pointing at the old column name.',
   })
-export type V2UpdateTableColumnData = z.output<typeof v2UpdateTableColumnDataSchema>
 
 export const v2UpdateTableColumnContract = defineRouteContract({
   method: 'PATCH',
@@ -872,8 +846,7 @@ export const v2UpdateTableColumnContract = defineRouteContract({
  * that misspells `columnName` must hear about it rather than get a 400 about a
  * missing field it believes it sent.
  */
-export const v2DeleteTableColumnBodySchema = deleteTableColumnBodySchema.strict()
-export type V2DeleteTableColumnBody = z.input<typeof v2DeleteTableColumnBodySchema>
+const v2DeleteTableColumnBodySchema = deleteTableColumnBodySchema.strict()
 
 export const v2DeleteTableColumnContract = defineRouteContract({
   method: 'DELETE',
@@ -894,7 +867,7 @@ export const v2DeleteTableColumnContract = defineRouteContract({
  * `(order_key, id)` keyset when possible and handles legacy rows without an order
  * key internally. Total row count is available as `rowCount` on the table.
  */
-export const v2TableRowsQuerySchema = tableRowsQueryBaseSchema
+const v2TableRowsQuerySchema = tableRowsQueryBaseSchema
   .pick({ workspaceId: true, limit: true })
   .extend({
     workspaceId: tableRowsQueryBaseSchema.shape.workspaceId.describe(
@@ -943,7 +916,6 @@ export const v2TableRowsQuerySchema = tableRowsQueryBaseSchema
       })
     }
   })
-export type V2TableRowsQuery = z.output<typeof v2TableRowsQuerySchema>
 
 /** Cursor-paginated row list. */
 export const v2ListTableRowsContract = defineRouteContract({
@@ -1030,7 +1002,6 @@ export const v2QueryRowsBodySchema = z
       })
     }
   })
-export type V2QueryRowsBody = z.input<typeof v2QueryRowsBodySchema>
 
 /**
  * Match count for a filtered read: the same `predicate` grammar as
@@ -1038,16 +1009,15 @@ export type V2QueryRowsBody = z.input<typeof v2QueryRowsBodySchema>
  * count has no page. Omitting `predicate` counts the whole table, which is also
  * what `rowCount` on the table resource reports.
  */
-export const v2QueryRowsCountBodySchema = z
+const v2QueryRowsCountBodySchema = z
   .object({
     workspaceId: workspaceIdSchema,
     predicate: predicateInputSchema.optional(),
   })
   .strict()
-export type V2QueryRowsCountBody = z.input<typeof v2QueryRowsCountBodySchema>
 
 /** Number of rows matching a predicate across the whole table, not one page. */
-export const v2QueryRowsCountDataSchema = z
+const v2QueryRowsCountDataSchema = z
   .object({
     totalCount: z
       .number()
@@ -1061,7 +1031,6 @@ export const v2QueryRowsCountDataSchema = z
     title: 'Query rows count data',
     description: 'Total number of table rows matching a predicate.',
   })
-export type V2QueryRowsCountData = z.output<typeof v2QueryRowsCountDataSchema>
 
 /**
  * Rich filtered/sorted row read with cursor pagination — the v2 read surface
@@ -1108,7 +1077,7 @@ export const v2QueryRowsCountContract = defineRouteContract({
  * union (`{ data: <row> }` for a single insert, `{ data: { rows,
  * insertedCount } }` for a batch).
  */
-export const v2InsertTableRowBodySchema = insertTableRowBodyBaseSchema
+const v2InsertTableRowBodySchema = insertTableRowBodyBaseSchema
   .omit({ position: true, ...OMIT_PRIVATE_PROVENANCE })
   .extend({
     data: v2RowDataSchema.describe('Row cells keyed by column name.'),
@@ -1116,7 +1085,7 @@ export const v2InsertTableRowBodySchema = insertTableRowBodyBaseSchema
   .strict()
   .refine(...rowAnchorMutexRefine)
 
-export const v2BatchInsertTableRowsBodySchema = v1BatchInsertTableRowsBodySchema
+const v2BatchInsertTableRowsBodySchema = v1BatchInsertTableRowsBodySchema
   .extend({
     rows: z
       .array(v2RowDataSchema)
@@ -1134,7 +1103,7 @@ export const v2BatchInsertTableRowsBodySchema = v1BatchInsertTableRowsBodySchema
  * the unactionable `Invalid input` — so the shapes are named here. The per-member
  * failures still ride along in `details`.
  */
-export const v2CreateTableRowsBodySchema = z.union(
+const v2CreateTableRowsBodySchema = z.union(
   [v2BatchInsertTableRowsBodySchema, v2InsertTableRowBodySchema],
   {
     error:
@@ -1167,14 +1136,13 @@ export const v2CreateTableRowsContract = defineRouteContract({
  * count `predicate`: a bare `{ field, op, value }` condition or an `all`/`any`
  * group, normalized to a group. The legacy `$`-operator dialect stays v1-only.
  */
-export const v2UpdateRowsByPredicateBodySchema = updateRowsByFilterBodySchema
+const v2UpdateRowsByPredicateBodySchema = updateRowsByFilterBodySchema
   .omit(OMIT_PRIVATE_PROVENANCE)
   .extend({
     filter: predicateInputSchema,
     data: v2RowDataSchema.describe('Row-data patch applied to every matching row.'),
   })
   .strict()
-export type V2UpdateRowsByPredicateBody = z.input<typeof v2UpdateRowsByPredicateBodySchema>
 
 /**
  * PATCH, not PUT: the body carries a row-data *patch* applied to every matching
@@ -1194,7 +1162,7 @@ export const v2UpdateRowsByFilterContract = defineRouteContract({
 })
 
 /** Bulk delete body — either row ids or a predicate filter, never both. */
-export const v2DeleteTableRowsBodySchema = z
+const v2DeleteTableRowsBodySchema = z
   .object({
     workspaceId: workspaceIdSchema,
     filter: predicateInputSchema.optional(),
@@ -1222,7 +1190,6 @@ export const v2DeleteTableRowsBodySchema = z
   .refine((data) => Boolean(data.filter) !== Boolean(data.rowIds), {
     message: 'Provide either filter or rowIds, but not both',
   })
-export type V2DeleteTableRowsBody = z.input<typeof v2DeleteTableRowsBodySchema>
 
 export const v2DeleteTableRowsContract = defineRouteContract({
   method: 'DELETE',
@@ -1236,7 +1203,7 @@ export const v2DeleteTableRowsContract = defineRouteContract({
   },
 })
 
-export const v2UpdateTableRowBodySchema = updateTableRowBodySchema
+const v2UpdateTableRowBodySchema = updateTableRowBodySchema
   .omit(OMIT_PRIVATE_PROVENANCE)
   .extend({
     data: v2RowDataSchema.describe('Partial row-data patch keyed by column name.'),
@@ -1250,7 +1217,7 @@ export const v2UpdateTableRowBodySchema = updateTableRowBodySchema
  * `PATCH /rows/[rowId]`, which merges. Send every column you want the row to
  * keep, or use PATCH when you only mean to change a subset.
  */
-export const v2UpsertTableRowBodySchema = upsertTableRowBodySchema
+const v2UpsertTableRowBodySchema = upsertTableRowBodySchema
   .omit(OMIT_PRIVATE_PROVENANCE)
   .extend({
     data: v2RowDataSchema.describe(
@@ -1265,7 +1232,7 @@ export const v2UpsertTableRowBodySchema = upsertTableRowBodySchema
  * table read/delete and the row delete, none of which return a row body for
  * `includeRunState` to shape.
  */
-export const v2GetTableRowQuerySchema = v2TableWorkspaceQuerySchema
+const v2GetTableRowQuerySchema = v2TableWorkspaceQuerySchema
   .extend({
     includeRunState: booleanQueryFlagSchema
       .optional()
@@ -1275,7 +1242,6 @@ export const v2GetTableRowQuerySchema = v2TableWorkspaceQuerySchema
       ),
   })
   .strict()
-export type V2GetTableRowQuery = z.output<typeof v2GetTableRowQuerySchema>
 
 /**
  * Heterogeneous bulk row update: one distinct patch per row, in one authorized
@@ -1326,7 +1292,6 @@ export const v2BulkUpdateRowsBodySchema = z
       .describe('One merge patch per row. Each row identifier may appear at most once.'),
   })
   .strict()
-export type V2BulkUpdateRowsBody = z.input<typeof v2BulkUpdateRowsBodySchema>
 
 /**
  * The bulk update is atomic on membership: a `rowId` naming no row in this table
@@ -1335,7 +1300,7 @@ export type V2BulkUpdateRowsBody = z.input<typeof v2BulkUpdateRowsBodySchema>
  * believes they exist, and a partially-applied batch it has to reconcile is
  * strictly worse than a refusal it can retry.
  */
-export const v2BulkUpdateRowsDataSchema = z
+const v2BulkUpdateRowsDataSchema = z
   .object({
     updatedCount: z.number().int().nonnegative().describe('Number of rows the batch updated.'),
     updatedRowIds: z.array(z.string()).describe('Identifiers of the rows the batch updated.'),
@@ -1346,7 +1311,6 @@ export const v2BulkUpdateRowsDataSchema = z
     title: 'Bulk update rows data',
     description: 'Rows affected by a heterogeneous bulk update.',
   })
-export type V2BulkUpdateRowsData = z.output<typeof v2BulkUpdateRowsDataSchema>
 
 export const v2BulkUpdateTableRowsContract = defineRouteContract({
   method: 'POST',
@@ -1411,8 +1375,7 @@ export const v2UpsertTableRowContract = defineRouteContract({
  * belong to. Present so every v2 mutation carries the same scope check the rest
  * of the surface applies through `resolveWorkspaceScope`.
  */
-export const v2WorkspaceScopedBodySchema = z.object({ workspaceId: workspaceIdSchema }).strict()
-export type V2WorkspaceScopedBody = z.input<typeof v2WorkspaceScopedBodySchema>
+const v2WorkspaceScopedBodySchema = z.object({ workspaceId: workspaceIdSchema }).strict()
 
 /**
  * Un-archives a table that `DELETE /api/v2/tables/{tableId}` archived, together
@@ -1459,7 +1422,7 @@ const v2TableViewPredicateOutputSchema = z
  * stable column ids so a rename cannot orphan a view; the route translates in
  * both directions, so a config reads back in the vocabulary it was written in.
  */
-export const v2TableViewConfigSchema = tableMetadataSchema
+const v2TableViewConfigSchema = tableMetadataSchema
   .extend({
     columnWidths: z
       .record(z.string(), z.number().positive())
@@ -1496,7 +1459,7 @@ export const v2TableViewConfigSchema = tableMetadataSchema
  * default, it is never an access boundary, and every row it hides stays
  * reachable by reading the table without it. Timestamps ISO-serialized.
  */
-export const v2ApiViewSchema = z
+const v2ApiViewSchema = z
   .object({
     id: z.string().describe('Unique saved-view identifier.'),
     tableId: z.string().describe('Table to which the view belongs.'),
@@ -1515,10 +1478,9 @@ export const v2ApiViewSchema = z
     title: 'Table view',
     description: 'A named saved presentation of table rows and columns.',
   })
-export type V2ApiView = z.output<typeof v2ApiViewSchema>
 
 /** Delete confirmation — the id of the view that was removed. */
-export const v2DeleteTableViewDataSchema = z
+const v2DeleteTableViewDataSchema = z
   .object({
     id: z.string().describe('Identifier of the deleted view.'),
     deleted: z.literal(true).describe('Confirms that the view was deleted.'),
@@ -1528,7 +1490,6 @@ export const v2DeleteTableViewDataSchema = z
     title: 'Delete table view data',
     description: 'Saved-view deletion acknowledgement.',
   })
-export type V2DeleteTableViewData = z.output<typeof v2DeleteTableViewDataSchema>
 
 /**
  * Every saved view on a table, oldest first. The create path enforces
@@ -1554,11 +1515,9 @@ export const v2ListTableViewsContract = defineRouteContract({
  * first-party table-metadata shape and still strips unknown keys; tightening it
  * belongs with that shared schema, not here.
  */
-export const v2CreateTableViewBodySchema = createTableViewBodySchema.strict()
-export type V2CreateTableViewBody = z.input<typeof v2CreateTableViewBodySchema>
+const v2CreateTableViewBodySchema = createTableViewBodySchema.strict()
 
-export const v2UpdateTableViewBodySchema = updateTableViewBodySchema.strict()
-export type V2UpdateTableViewBody = z.input<typeof v2UpdateTableViewBodySchema>
+const v2UpdateTableViewBodySchema = updateTableViewBodySchema.strict()
 
 export const v2CreateTableViewContract = defineRouteContract({
   method: 'POST',
@@ -1614,7 +1573,7 @@ export const v2DeleteTableViewContract = defineRouteContract({
  * groups are authored in the workflow builder, and the public surface exposes
  * them so a caller can discover the `groupIds` the run endpoints take.
  */
-export const v2WorkflowGroupSchema = z
+const v2WorkflowGroupSchema = z
   .object({
     id: z.string().describe('Unique workflow-group identifier.'),
     /** Backing workflow id for `manual` groups; `''` for enrichment groups. */
@@ -1661,7 +1620,6 @@ export const v2WorkflowGroupSchema = z
     title: 'Table workflow group',
     description: 'A workflow or enrichment producer and the columns it populates.',
   })
-export type V2WorkflowGroup = z.output<typeof v2WorkflowGroupSchema>
 
 /**
  * The table's workflow/enrichment groups. Bounded per table, so a single full
@@ -1737,7 +1695,7 @@ function refineGroupSource(
  *   fan out a metered run across every existing row. Callers opt in, or fire
  *   explicitly via `POST /tables/{tableId}/dispatches`.
  */
-export const v2AddWorkflowGroupBodySchema = z
+const v2AddWorkflowGroupBodySchema = z
   .object({
     workspaceId: workspaceIdSchema,
     group: addWorkflowGroupBodySchema.shape.group
@@ -1788,7 +1746,7 @@ export const v2AddWorkflowGroupBodySchema = z
 export type V2AddWorkflowGroupBody = z.input<typeof v2AddWorkflowGroupBodySchema>
 
 /** Update body. Omitted fields keep their stored values. */
-export const v2UpdateWorkflowGroupBodySchema = updateWorkflowGroupBodySchema
+const v2UpdateWorkflowGroupBodySchema = updateWorkflowGroupBodySchema
   .extend({
     newOutputColumns: z
       .array(v2WorkflowGroupOutputColumnSchema)
@@ -1796,17 +1754,15 @@ export const v2UpdateWorkflowGroupBodySchema = updateWorkflowGroupBodySchema
       .describe('Columns to add for new outputs.'),
   })
   .strict()
-export type V2UpdateWorkflowGroupBody = z.input<typeof v2UpdateWorkflowGroupBodySchema>
 
-export const v2DeleteWorkflowGroupBodySchema = deleteWorkflowGroupBodySchema.strict()
-export type V2DeleteWorkflowGroupBody = z.input<typeof v2DeleteWorkflowGroupBodySchema>
+const v2DeleteWorkflowGroupBodySchema = deleteWorkflowGroupBodySchema.strict()
 
 /**
  * Create and update both mutate the group *and* the table's columns, so both
  * are returned — otherwise a caller has to re-read the table to learn which
  * columns it just got.
  */
-export const v2WorkflowGroupDataSchema = z
+const v2WorkflowGroupDataSchema = z
   .object({
     group: v2WorkflowGroupSchema.describe('The created or updated workflow group.'),
     columns: z.array(tableColumnSchema).describe('Current table columns after the mutation.'),
@@ -1816,13 +1772,12 @@ export const v2WorkflowGroupDataSchema = z
     title: 'Workflow group data',
     description: 'A workflow group and the resulting table columns.',
   })
-export type V2WorkflowGroupData = z.output<typeof v2WorkflowGroupDataSchema>
 
 /**
  * Delete acknowledgement. Removing a group removes the columns it fed, so the
  * surviving column list is returned rather than left for the caller to guess.
  */
-export const v2DeleteWorkflowGroupDataSchema = z
+const v2DeleteWorkflowGroupDataSchema = z
   .object({
     id: z.string().describe('Identifier of the deleted workflow group.'),
     deleted: z.literal(true).describe('Confirms that the workflow group was deleted.'),
@@ -1833,7 +1788,6 @@ export const v2DeleteWorkflowGroupDataSchema = z
     title: 'Delete workflow group data',
     description: 'Workflow-group deletion acknowledgement and surviving columns.',
   })
-export type V2DeleteWorkflowGroupData = z.output<typeof v2DeleteWorkflowGroupDataSchema>
 
 export const v2AddWorkflowGroupContract = defineRouteContract({
   method: 'POST',
@@ -1878,17 +1832,16 @@ export const v2DeleteWorkflowGroupContract = defineRouteContract({
  * every other rows endpoint. The legacy `$`-operator dialect stays v1-only
  * across the whole v2 surface.
  */
-export const v2RunColumnBodySchema = runColumnBodyBaseSchema
+const v2RunColumnBodySchema = runColumnBodyBaseSchema
   .extend({ filter: predicateInputSchema.optional() })
   .strict()
   .refine(...runColumnScopeMutexRefine)
   .refine(...runColumnExcludeMutexRefine)
-export type V2RunColumnBody = z.input<typeof v2RunColumnBodySchema>
 
 /**
  * A table run request. A null dispatch ID does not guarantee successful cell execution.
  */
-export const v2RunColumnDataSchema = z
+const v2RunColumnDataSchema = z
   .object({
     dispatchId: z
       .string()
@@ -1902,7 +1855,6 @@ export const v2RunColumnDataSchema = z
     title: 'Run column data',
     description: 'Acknowledgement for a table column run.',
   })
-export type V2RunColumnData = z.output<typeof v2RunColumnDataSchema>
 
 /**
  * Creates a run dispatch: runs one or more workflow/enrichment groups across the table or a
@@ -1925,10 +1877,9 @@ export const v2CreateTableDispatchContract = defineRouteContract({
   },
 })
 
-export const v2RowEnrichmentParamsSchema = tableRowParamsSchema.extend({
+const v2RowEnrichmentParamsSchema = tableRowParamsSchema.extend({
   groupId: z.string().min(1).describe('Workflow or enrichment group to run.'),
 })
-export type V2RowEnrichmentParams = z.output<typeof v2RowEnrichmentParamsSchema>
 
 /**
  * The single-cell case of {@link v2CreateTableDispatchContract}: runs one group for
@@ -1948,7 +1899,7 @@ export const v2RunRowEnrichmentContract = defineRouteContract({
 })
 
 /** One provider's outcome inside an enrichment cascade. */
-export const v2EnrichmentProviderOutcomeSchema = z
+const v2EnrichmentProviderOutcomeSchema = z
   .object({
     id: z.string().describe('Provider identifier, e.g. `hunter`.'),
     label: z.string().describe('Human-readable provider name.'),
@@ -2028,7 +1979,7 @@ export type V2EnrichmentRunDetail = z.output<typeof v2EnrichmentRunDetailSchema>
  * `runState: null` with its output cells still present. A 404 means the table,
  * row, or group does not exist.
  */
-export const v2RowGroupEnrichmentSchema = z
+const v2RowGroupEnrichmentSchema = z
   .object({
     groupId: z.string().describe('Workflow or enrichment group this answers for.'),
     runState: v2RowRunStateSchema
@@ -2075,7 +2026,7 @@ export const v2GetRowEnrichmentContract = defineRouteContract({
  * `query` on this surface means a structured predicate and `search` means text, which is
  * why this is `/rows/search` and the predicate read is `/query`.
  */
-export const v2SearchRowsBodySchema = z
+const v2SearchRowsBodySchema = z
   .object({
     workspaceId: workspaceIdSchema,
     q: z
@@ -2087,7 +2038,6 @@ export const v2SearchRowsBodySchema = z
     sort: sortSpecSchema.optional().describe('Ordered table-row sort specification.'),
   })
   .strict()
-export type V2SearchRowsBody = z.input<typeof v2SearchRowsBodySchema>
 
 /**
  * One matching cell. `ordinal` is the row's 0-based index in the
@@ -2095,7 +2045,7 @@ export type V2SearchRowsBody = z.input<typeof v2SearchRowsBodySchema>
  * `POST /query` with the same predicate and sort would return. `column` is the
  * column NAME, matching how row `data` is keyed everywhere on the public wire.
  */
-export const v2RowMatchSchema = z
+const v2RowMatchSchema = z
   .object({
     ordinal: z.number().describe('Zero-based row index in the filtered and sorted view.'),
     rowId: z.string().describe('Identifier of the matching row.'),
@@ -2106,14 +2056,13 @@ export const v2RowMatchSchema = z
     title: 'Table row match',
     description: 'One matching cell returned by a table row search.',
   })
-export type V2RowMatch = z.output<typeof v2RowMatchSchema>
 
 /**
  * Match set. `truncated` is `true` when the search hit the server-side cap of
  * {@link TABLE_LIMITS.MAX_FIND_MATCHES} and more cells match than were returned
  * — narrow the predicate rather than paging, since matches have no cursor.
  */
-export const v2SearchRowsDataSchema = z
+const v2SearchRowsDataSchema = z
   .object({
     matches: z
       .array(v2RowMatchSchema)
@@ -2130,7 +2079,6 @@ export const v2SearchRowsDataSchema = z
     title: 'Search rows data',
     description: 'Matching table cells and truncation state.',
   })
-export type V2SearchRowsData = z.output<typeof v2SearchRowsDataSchema>
 
 export const v2SearchTableRowsContract = defineRouteContract({
   method: 'POST',
@@ -2156,17 +2104,14 @@ export const v2TableExportParamsSchema = z.object({
  * is in the path and is authorized before the child is looked at; an `exportId` belonging to
  * a different table answers `404`, exactly as an unknown id does.
  */
-export const v2NestedTableExportParamsSchema = tableIdParamsSchema.extend(
-  v2TableExportParamsSchema.shape
-)
-export type V2NestedTableExportParams = z.output<typeof v2NestedTableExportParamsSchema>
+const v2NestedTableExportParamsSchema = tableIdParamsSchema.extend(v2TableExportParamsSchema.shape)
 export const v2TableTransferWorkspaceQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the transfer resource.'),
   })
   .strict()
 
-export const v2TableOptionalUploadTokenHeadersSchema = v2OptionalUploadTokenHeadersSchema.extend({
+const v2TableOptionalUploadTokenHeadersSchema = v2OptionalUploadTokenHeadersSchema.extend({
   'upload-token': v2OptionalUploadTokenHeadersSchema.shape['upload-token'].describe(
     'Signed upload control token returned when an upload-backed import was created.'
   ),
@@ -2196,7 +2141,7 @@ export const v2TableUploadImportSourceSchema = z
     description: 'CSV file uploaded through signed transfer instructions.',
   })
 
-export const v2TableWorkspaceFileImportSourceSchema = z
+const v2TableWorkspaceFileImportSourceSchema = z
   .object({
     type: z.literal('workspace_file').describe('Workspace-file source discriminator.'),
     fileId: z.string().min(1).describe('Existing workspace file identifier.'),
@@ -2250,14 +2195,14 @@ const v2CsvColumnNameSchema = z
     `Column name must be ${TABLE_LIMITS.MAX_COLUMN_NAME_LENGTH} characters or less`
   )
 
-export const v2CsvImportMappingSchema = z
+const v2CsvImportMappingSchema = z
   .record(v2CsvHeaderSchema, v2CsvColumnNameSchema.nullable())
   .refine(
     (mapping) => Object.keys(mapping).length <= TABLE_LIMITS.MAX_COLUMNS_PER_TABLE,
     `mapping cannot contain more than ${TABLE_LIMITS.MAX_COLUMNS_PER_TABLE} entries`
   )
 
-export const v2CsvImportCreateColumnsSchema = z
+const v2CsvImportCreateColumnsSchema = z
   .array(v2CsvHeaderSchema)
   .max(
     TABLE_LIMITS.MAX_COLUMNS_PER_TABLE,
@@ -2320,7 +2265,7 @@ export type V2CreateTableImportBody = z.input<typeof v2CreateTableImportBodySche
  * runner has started it, so an import is never observable between creation and
  * `processing`.
  */
-export const v2TableImportStatusSchema = z.enum([
+const v2TableImportStatusSchema = z.enum([
   'uploading',
   'processing',
   'completed',
@@ -2328,7 +2273,6 @@ export const v2TableImportStatusSchema = z.enum([
   'canceled',
   'expired',
 ])
-export type V2TableImportStatus = z.output<typeof v2TableImportStatusSchema>
 
 /**
  * One record the CSV parser dropped. `line` locates it in the source file so the
@@ -2500,7 +2444,7 @@ export const v2CompleteTableImportContract = defineRouteContract({
   response: { mode: 'json', schema: v2DataResponse(v2TableImportSchema) },
 })
 
-export const v2TableExportStatusSchema = z.enum([
+const v2TableExportStatusSchema = z.enum([
   'queued',
   'processing',
   'completed',
@@ -2530,8 +2474,7 @@ export const v2TableExportSchema = z
 export type V2TableExport = z.output<typeof v2TableExportSchema>
 
 /** First-party export body narrowed to `.strict()` for the public surface. */
-export const v2CreateTableExportBodySchema = exportTableAsyncBodySchema.strict()
-export type V2CreateTableExportBody = z.input<typeof v2CreateTableExportBodySchema>
+const v2CreateTableExportBodySchema = exportTableAsyncBodySchema.strict()
 
 export const v2CreateTableExportContract = defineRouteContract({
   method: 'POST',
@@ -2582,7 +2525,7 @@ export const v2TableExportDownloadContract = defineRouteContract({
  * Cancel-runs body. Identical to the first-party shape except `filter`, which
  * v2 narrows to the typed predicate grammar shared by every rows endpoint.
  */
-export const v2CancelTableRunsBodySchema = cancelTableRunsBodyBaseSchema
+const v2CancelTableRunsBodySchema = cancelTableRunsBodyBaseSchema
   .extend({ filter: predicateInputSchema.optional() })
   .strict()
   .superRefine((value, ctx) => {
@@ -2590,17 +2533,15 @@ export const v2CancelTableRunsBodySchema = cancelTableRunsBodyBaseSchema
       ctx.addIssue({ code: 'custom', ...issue })
     }
   })
-export type V2CancelTableRunsBody = z.input<typeof v2CancelTableRunsBodySchema>
 
 /** How many in-flight cell runs the cancel actually stopped. */
-export const v2CancelTableRunsDataSchema = z
+const v2CancelTableRunsDataSchema = z
   .object({ cancelled: z.number().describe('Number of cell runs canceled.') })
   .meta({
     id: 'V2CancelTableRunsData',
     title: 'Cancel table runs data',
     description: 'Result of canceling in-flight table cell runs.',
   })
-export type V2CancelTableRunsData = z.output<typeof v2CancelTableRunsDataSchema>
 
 /**
  * Stops in-flight and pending workflow/enrichment cell runs — the counterpart
@@ -2628,13 +2569,7 @@ export const v2CancelTableRunsContract = defineRouteContract({
  * because v2 response schemas are parsed on the way out — so the resource read
  * declares the column's whole domain instead.
  */
-export const v2TableDispatchStatusSchema = z.enum([
-  'pending',
-  'dispatching',
-  'complete',
-  'canceled',
-])
-export type V2TableDispatchStatus = z.output<typeof v2TableDispatchStatusSchema>
+const v2TableDispatchStatusSchema = z.enum(['pending', 'dispatching', 'complete', 'canceled'])
 
 /**
  * One run dispatch: the unit `POST /tables/{tableId}/dispatches` creates and
@@ -2644,7 +2579,7 @@ export type V2TableDispatchStatus = z.output<typeof v2TableDispatchStatusSchema>
  * deliberately not published. It is a scheduler internal, and a field named
  * `cursor` on a v2 resource would be read as a pagination token.
  */
-export const v2TableRunDispatchSchema = z
+const v2TableRunDispatchSchema = z
   .object({
     id: z.string().describe('Unique dispatch identifier.'),
     tableId: z.string().describe('Table the dispatch runs against.'),
@@ -2710,10 +2645,9 @@ export const v2TableRunDispatchSchema = z
   })
 export type V2TableRunDispatch = z.output<typeof v2TableRunDispatchSchema>
 
-export const v2TableDispatchParamsSchema = tableIdParamsSchema.extend({
+const v2TableDispatchParamsSchema = tableIdParamsSchema.extend({
   dispatchId: z.string().min(1).describe('Unique table run-dispatch identifier.'),
 })
-export type V2TableDispatchParams = z.output<typeof v2TableDispatchParamsSchema>
 
 /**
  * Reads a dispatch by its returned ID. Creation can return a null ID when no
@@ -2804,7 +2738,7 @@ function refineV2BoundedTableSelection(
   }
 }
 
-export const v2MoveTablesBodySchema = z
+const v2MoveTablesBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns every selected item.'),
     tableIds: v2BulkTableIdListSchema.describe('Tables to move, by identifier.'),
@@ -2818,9 +2752,8 @@ export const v2MoveTablesBodySchema = z
   })
   .strict()
   .superRefine(refineV2BoundedTableSelection)
-export type V2MoveTablesBody = z.input<typeof v2MoveTablesBodySchema>
 
-export const v2BulkDeleteTablesBodySchema = z
+const v2BulkDeleteTablesBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns every selected item.'),
     tableIds: v2BulkTableIdListSchema.describe('Tables to archive, by identifier.'),
@@ -2830,7 +2763,6 @@ export const v2BulkDeleteTablesBodySchema = z
   })
   .strict()
   .superRefine(refineV2BoundedTableSelection)
-export type V2BulkDeleteTablesBody = z.input<typeof v2BulkDeleteTablesBodySchema>
 
 /**
  * One item the batch acted on. A folder is named by its canonical path, not its
@@ -2867,7 +2799,7 @@ const v2BulkTableSkippedSchema = z
   .array(v2BulkTableItemSchema)
   .describe('Items dropped because a selected folder already carries them.')
 
-export const v2MoveTablesDataSchema = z
+const v2MoveTablesDataSchema = z
   .object({
     moved: z.array(v2BulkTableItemSchema).describe('Items the batch moved.'),
     skipped: v2BulkTableSkippedSchema,
@@ -2880,9 +2812,8 @@ export const v2MoveTablesDataSchema = z
     title: 'Bulk move tables data',
     description: 'Per-item outcome of a bulk table and folder move.',
   })
-export type V2MoveTablesData = z.output<typeof v2MoveTablesDataSchema>
 
-export const v2BulkDeleteTablesDataSchema = z
+const v2BulkDeleteTablesDataSchema = z
   .object({
     deleted: z.array(v2BulkTableItemSchema).describe('Items the batch archived or deleted.'),
     skipped: v2BulkTableSkippedSchema,
@@ -2902,7 +2833,6 @@ export const v2BulkDeleteTablesDataSchema = z
     title: 'Bulk delete tables data',
     description: 'Per-item outcome of a bulk table and folder delete.',
   })
-export type V2BulkDeleteTablesData = z.output<typeof v2BulkDeleteTablesDataSchema>
 
 /**
  * Moves a mixed selection of tables and table folders in one authorized

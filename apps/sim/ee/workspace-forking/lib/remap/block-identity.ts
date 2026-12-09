@@ -23,7 +23,7 @@ export function deriveForkBlockId(targetWorkflowId: string, sourceBlockId: strin
 }
 
 /** A persisted counterpart: the target block id plus the workflow it belongs to. */
-export interface ForkBlockMapEntry {
+interface ForkBlockMapEntry {
   targetBlockId: string
   /** The target-side workflow the pair belongs to (childWorkflowId for parentToChild). */
   targetWorkflowId: string

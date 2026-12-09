@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { RawFileInputArraySchema } from '@/lib/uploads/utils/file-schemas'
 
-export const jiraParentReferenceSchema = z.union([
+const jiraParentReferenceSchema = z.union([
   z.string().min(1),
   z.object({ key: z.string().min(1) }).passthrough(),
   z.object({ id: z.string().min(1) }).passthrough(),

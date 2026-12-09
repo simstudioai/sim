@@ -42,7 +42,7 @@ export function isDesktopApp(): boolean {
 }
 
 /** True when the shell can serve read-only local-directory grants. */
-export function hasLocalFilesystem(): boolean {
+function hasLocalFilesystem(): boolean {
   return isDesktopApp()
 }
 
@@ -154,7 +154,7 @@ export function getDesktopUpdates(): SimDesktopApi['updates'] | undefined {
  * already running without having to ask. No output and no environment: only
  * enough to pick a terminal and notice when one is occupied.
  */
-export interface DesktopTerminalHint {
+interface DesktopTerminalHint {
   id: string
   cwd?: string
   running?: string

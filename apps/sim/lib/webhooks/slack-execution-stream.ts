@@ -98,7 +98,7 @@ function requireEvent(triggerInput: Record<string, unknown>): Record<string, unk
   return triggerInput.event
 }
 
-export function resolveSlackReplyTarget(triggerInput: Record<string, unknown>): SlackReplyTarget {
+function resolveSlackReplyTarget(triggerInput: Record<string, unknown>): SlackReplyTarget {
   const event = requireEvent(triggerInput)
   if (typeof event.channel !== 'string' || !event.channel) {
     throw new Error('Slack streaming trigger event is missing a channel')

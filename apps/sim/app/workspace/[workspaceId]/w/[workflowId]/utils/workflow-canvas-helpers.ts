@@ -303,7 +303,7 @@ export function computeClampedPositionUpdates(
 /**
  * Resolves parent-child selection conflicts by deselecting children whose parent is also selected.
  */
-export function resolveParentChildSelectionConflicts(
+function resolveParentChildSelectionConflicts(
   nodes: Node[],
   blocks: Record<string, { data?: { parentId?: string } }>
 ): Node[] {
@@ -344,7 +344,7 @@ export function getEdgeSelectionContextId(
   return null
 }
 
-export function resolveSelectionContextConflicts(
+function resolveSelectionContextConflicts(
   nodes: Node[],
   blocks: Record<string, { data?: { parentId?: string } }>,
   preferredContextId?: string | null

@@ -190,7 +190,7 @@ export function refreshMothershipChatDetail(queryClient: QueryClient, chatId: st
 
 /** Shared by the `useMothershipChats` hook and the workspace sidebar prefetch. */
 export const MOTHERSHIP_CHAT_LIST_STALE_TIME = 60 * 1000
-export const MOTHERSHIP_CHAT_HISTORY_STALE_TIME = 30 * 1000
+const MOTHERSHIP_CHAT_HISTORY_STALE_TIME = 30 * 1000
 
 function assertValid(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -314,7 +314,7 @@ export function mapChat(chat: MothershipChat): MothershipChatMetadata {
   }
 }
 
-export async function fetchMothershipChats(
+async function fetchMothershipChats(
   workspaceId: string,
   scope: MothershipChatScope = 'active',
   signal?: AbortSignal

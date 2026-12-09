@@ -120,7 +120,7 @@ export const checkTagTrigger = (text: string, cursorPosition: number): { show: b
  * @param cursorPosition - Current cursor position in the text
  * @returns The search term for filtering tags, or empty string if not in tag context
  */
-export const getTagSearchTerm = (text: string, cursorPosition: number): string => {
+const getTagSearchTerm = (text: string, cursorPosition: number): string => {
   if (cursorPosition <= 0) {
     return ''
   }

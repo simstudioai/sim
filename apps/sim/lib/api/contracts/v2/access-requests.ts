@@ -24,40 +24,28 @@ import {
 } from '@/lib/api/contracts/v2/shared'
 import { ACCESS_REQUEST_TARGET_KINDS } from '@/ee/access-requests/lib/targets'
 
-export const v2AccessRequestSchema = accessRequestRecordSchema.meta({ id: 'V2AccessRequest' })
-export type V2AccessRequest = z.output<typeof v2AccessRequestSchema>
-export const v2AccessRequestDiscoveryEntrySchema = accessRequestDiscoveryEntrySchema.meta({
+const v2AccessRequestSchema = accessRequestRecordSchema.meta({ id: 'V2AccessRequest' })
+const v2AccessRequestDiscoveryEntrySchema = accessRequestDiscoveryEntrySchema.meta({
   id: 'V2AccessRequestDiscoveryEntry',
 })
-export type V2AccessRequestDiscoveryEntry = z.output<typeof v2AccessRequestDiscoveryEntrySchema>
-export const v2AccessRequestPreviewSchema = z.discriminatedUnion('resolutionKind', [
+const v2AccessRequestPreviewSchema = z.discriminatedUnion('resolutionKind', [
   accessRequestPreviewResponseSchema.options[0].meta({ id: 'V2PermissionAccessRequestPreview' }),
   accessRequestPreviewResponseSchema.options[1].meta({ id: 'V2CreditLimitAccessRequestPreview' }),
 ])
-export type V2AccessRequestPreview = z.output<typeof v2AccessRequestPreviewSchema>
 
-export const v2OrganizationAccessRequestParamsSchema = z.object({
+const v2OrganizationAccessRequestParamsSchema = z.object({
   organizationId: organizationIdSchema.describe('Organization that owns the access requests.'),
 })
-export type V2OrganizationAccessRequestParams = z.input<
-  typeof v2OrganizationAccessRequestParamsSchema
->
-export const v2WorkspaceAccessRequestParamsSchema = z.object({
+const v2WorkspaceAccessRequestParamsSchema = z.object({
   workspaceId: workspaceIdSchema.describe('Workspace in which the acting user requests access.'),
 })
-export type V2WorkspaceAccessRequestParams = z.input<typeof v2WorkspaceAccessRequestParamsSchema>
-export const v2OrganizationAccessRequestDetailParamsSchema =
+const v2OrganizationAccessRequestDetailParamsSchema =
   v2OrganizationAccessRequestParamsSchema.extend(accessRequestParamsSchema.shape)
-export type V2OrganizationAccessRequestDetailParams = z.input<
-  typeof v2OrganizationAccessRequestDetailParamsSchema
->
-export const v2WorkspaceAccessRequestDetailParamsSchema =
-  v2WorkspaceAccessRequestParamsSchema.extend(accessRequestParamsSchema.shape)
-export type V2WorkspaceAccessRequestDetailParams = z.input<
-  typeof v2WorkspaceAccessRequestDetailParamsSchema
->
+const v2WorkspaceAccessRequestDetailParamsSchema = v2WorkspaceAccessRequestParamsSchema.extend(
+  accessRequestParamsSchema.shape
+)
 
-export const v2ListAccessRequestsQuerySchema = z
+const v2ListAccessRequestsQuerySchema = z
   .object({
     status: z
       .enum(ACCESS_REQUEST_STATUSES)
@@ -70,18 +58,14 @@ export const v2ListAccessRequestsQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum access requests to return per page.' }),
   })
   .strict()
-export type V2ListAccessRequestsQuery = z.input<typeof v2ListAccessRequestsQuerySchema>
-export const v2ListOrganizationAccessRequestsQuerySchema = v2ListAccessRequestsQuerySchema
+const v2ListOrganizationAccessRequestsQuerySchema = v2ListAccessRequestsQuerySchema
   .extend({
     search: v2SearchSchema.describe(
       'Case-insensitive substring match against the target label or requester name or email.'
     ),
   })
   .strict()
-export type V2ListOrganizationAccessRequestsQuery = z.input<
-  typeof v2ListOrganizationAccessRequestsQuerySchema
->
-export const v2DiscoverAccessRequestsQuerySchema = z
+const v2DiscoverAccessRequestsQuerySchema = z
   .object({
     search: v2SearchSchema.describe(
       'Case-insensitive substring match against the access item label.'
@@ -100,8 +84,7 @@ export const v2DiscoverAccessRequestsQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum access items to return per page.' }),
   })
   .strict()
-export type V2DiscoverAccessRequestsQuery = z.input<typeof v2DiscoverAccessRequestsQuerySchema>
-export const v2CreateAccessRequestBodySchema = createAccessRequestBodySchema
+const v2CreateAccessRequestBodySchema = createAccessRequestBodySchema
   .omit({ scope: true })
   .extend({
     target: createAccessRequestBodySchema.shape.target.describe(
@@ -112,7 +95,6 @@ export const v2CreateAccessRequestBodySchema = createAccessRequestBodySchema
     ),
   })
   .strict()
-export type V2CreateAccessRequestBody = z.input<typeof v2CreateAccessRequestBodySchema>
 export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [
   resolveAccessRequestBodySchema.options[0].extend({
     action: z
@@ -135,19 +117,15 @@ export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [
     ),
   }),
 ])
-export type V2ResolveAccessRequestBody = z.input<typeof v2ResolveAccessRequestBodySchema>
-export const v2AccessRequestSettingsSchema = accessRequestSettingsSchema.extend({
+const v2AccessRequestSettingsSchema = accessRequestSettingsSchema.extend({
   allowRequests: accessRequestSettingsSchema.shape.allowRequests.describe(
     'Allow new requests and approvals. Disabling requests preserves history and still allows cancellation and decline.'
   ),
 })
 
-export type V2AccessRequestSettings = z.input<typeof v2AccessRequestSettingsSchema>
-
-export const v2AccessRequestSettingsDataSchema = v2AccessRequestSettingsSchema.meta({
+const v2AccessRequestSettingsDataSchema = v2AccessRequestSettingsSchema.meta({
   id: 'V2AccessRequestSettings',
 })
-export type V2AccessRequestSettingsData = z.output<typeof v2AccessRequestSettingsDataSchema>
 
 export const v2DiscoverWorkspaceAccessRequestsContract = defineRouteContract({
   method: 'GET',

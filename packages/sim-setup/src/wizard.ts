@@ -12,7 +12,7 @@ import * as p from './prompter'
 import { glyph, theme } from './theme'
 import { signupUrl } from './urls'
 
-export type WizardMode = 'compose' | 'dev' | 'k8s'
+type WizardMode = 'compose' | 'dev' | 'k8s'
 
 export interface WizardFlags {
   quick: boolean

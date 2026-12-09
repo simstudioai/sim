@@ -88,7 +88,7 @@ function isConditionDriven(scope: LoopScope): boolean {
   )
 }
 
-export type LoopRoute = typeof EDGE.LOOP_CONTINUE | typeof EDGE.LOOP_EXIT
+type LoopRoute = typeof EDGE.LOOP_CONTINUE | typeof EDGE.LOOP_EXIT
 
 export interface LoopContinuationResult {
   shouldContinue: boolean

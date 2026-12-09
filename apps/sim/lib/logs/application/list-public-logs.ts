@@ -37,7 +37,7 @@ export interface ListPublicLogsInput {
   includeJobRuns: boolean
 }
 
-export interface PublicLogApplicationItem {
+interface PublicLogApplicationItem {
   log: PublicLogListRow
   executionData?: Record<string, unknown>
 }

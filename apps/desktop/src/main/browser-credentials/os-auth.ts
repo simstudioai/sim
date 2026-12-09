@@ -28,7 +28,7 @@ const AUTH_GRACE_MS = 30_000
  * either way lets one consent authorize an exposure the prompt never described.
  * Windows does not offer copy at all: Clipboard History keeps the text.
  */
-export type SecretOperation = 'reveal' | 'copy'
+type SecretOperation = 'reveal' | 'copy'
 
 /**
  * Proof of presence per credential AND operation.

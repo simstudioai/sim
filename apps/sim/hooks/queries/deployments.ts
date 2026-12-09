@@ -31,12 +31,12 @@ const logger = createLogger('DeploymentQueries')
 
 export type { ChatDetail, DeploymentVersionsResponse }
 
-export const DEPLOYMENT_INFO_STALE_TIME = 30 * 1000
-export const DEPLOYMENT_STATUS_REFETCH_INTERVAL = 5 * 1000
-export const DEPLOYED_WORKFLOW_STATE_STALE_TIME = 30 * 1000
-export const DEPLOYMENT_VERSIONS_STALE_TIME = 30 * 1000
-export const CHAT_DEPLOYMENT_STATUS_STALE_TIME = 30 * 1000
-export const CHAT_DETAIL_STALE_TIME = 30 * 1000
+const DEPLOYMENT_INFO_STALE_TIME = 30 * 1000
+const DEPLOYMENT_STATUS_REFETCH_INTERVAL = 5 * 1000
+const DEPLOYED_WORKFLOW_STATE_STALE_TIME = 30 * 1000
+const DEPLOYMENT_VERSIONS_STALE_TIME = 30 * 1000
+const CHAT_DEPLOYMENT_STATUS_STALE_TIME = 30 * 1000
+const CHAT_DETAIL_STALE_TIME = 30 * 1000
 
 /**
  * Query key factory for deployment-related queries
@@ -70,7 +70,7 @@ export function invalidateDeploymentQueries(queryClient: QueryClient, workflowId
   ])
 }
 
-export async function refetchDeploymentBoundary(queryClient: QueryClient, workflowId: string) {
+async function refetchDeploymentBoundary(queryClient: QueryClient, workflowId: string) {
   await invalidateDeploymentQueries(queryClient, workflowId)
   await Promise.all([
     queryClient.refetchQueries({ queryKey: deploymentKeys.info(workflowId) }),
@@ -217,10 +217,7 @@ async function fetchChatDeploymentStatus(
  * Hook to fetch chat deployment status for a workflow.
  * Returns whether a chat is deployed and basic deployment info.
  */
-export function useChatDeploymentStatus(
-  workflowId: string | null,
-  options?: { enabled?: boolean }
-) {
+function useChatDeploymentStatus(workflowId: string | null, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: deploymentKeys.chatStatus(workflowId),
     queryFn: ({ signal }) => fetchChatDeploymentStatus(workflowId!, signal),
@@ -243,7 +240,7 @@ async function fetchChatDetail(chatId: string, signal?: AbortSignal): Promise<Ch
  * Hook to fetch chat detail by chat ID.
  * Returns full chat configuration including customizations and auth settings.
  */
-export function useChatDetail(chatId: string | null, options?: { enabled?: boolean }) {
+function useChatDetail(chatId: string | null, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: deploymentKeys.chatDetail(chatId),
     queryFn: ({ signal }) => fetchChatDetail(chatId!, signal),

@@ -163,7 +163,7 @@ export const LIVE_SEARCH_SCOPE_FIELDS: Record<
 }
 
 /** Canonicalize pasted references without allowing them to select a request destination. */
-export function normalizePolicyResource(provider: string, value: string): string {
+function normalizePolicyResource(provider: string, value: string): string {
   const trimmed = value.trim()
   if (provider === 'coda') {
     if (trimmed.includes('://')) {

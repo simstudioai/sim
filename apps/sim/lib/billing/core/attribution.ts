@@ -43,7 +43,6 @@ import {
 
 export {
   BILLING_ACCOUNT_DECISION_HEADER,
-  BILLING_ACCOUNT_DECISION_HEADER_MAX_BYTES,
   BILLING_ATTRIBUTION_HEADER,
   BILLING_REQUEST_ID_HEADER,
   COPILOT_BILLING_PROTOCOL,
@@ -51,7 +50,7 @@ export {
 }
 export type { CopilotBillingProtocol }
 
-export interface PayerSubscriptionSnapshot {
+interface PayerSubscriptionSnapshot {
   readonly id: string
   readonly referenceId: string
   readonly plan: string
@@ -70,7 +69,7 @@ export interface PayerSubscriptionSnapshot {
   readonly capEnforcement?: UsageCapEnforcement
 }
 
-export interface BillingPeriodSnapshot {
+interface BillingPeriodSnapshot {
   readonly start: string
   readonly end: string
   readonly source?: UsagePeriodSource
@@ -880,7 +879,7 @@ export async function resolveBillingAttribution({
 }
 
 /** The organization payer is independent of the person making the request. */
-export async function resolveOrganizationBillingPayer(organizationId: string) {
+async function resolveOrganizationBillingPayer(organizationId: string) {
   /** The owner and the subscription are independent reads; neither waits on the other. */
   const [[owner], payerSubscription] = await Promise.all([
     db

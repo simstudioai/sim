@@ -64,7 +64,7 @@ import { RunSettingsSection } from './run-settings-section'
  * launch-workflow and add-inputs affordances and surface a back button to the
  * enrichments list.
  */
-export type WorkflowSidebarKind = 'manual' | 'enrichment'
+type WorkflowSidebarKind = 'manual' | 'enrichment'
 
 /**
  * Discriminates the three flows the workflow sidebar handles:
@@ -172,7 +172,7 @@ function configKey(config: WorkflowConfig): string {
   }
 }
 
-export interface WorkflowSidebarBodyProps extends Omit<WorkflowSidebarProps, 'config'> {
+interface WorkflowSidebarBodyProps extends Omit<WorkflowSidebarProps, 'config'> {
   config: WorkflowConfig
 }
 
@@ -182,7 +182,7 @@ export interface WorkflowSidebarBodyProps extends Omit<WorkflowSidebarProps, 'co
  * its own already-open panel — picking an enrichment swaps content in place
  * rather than cross-sliding a second panel over the list.
  */
-export function WorkflowSidebarBody({
+function WorkflowSidebarBody({
   config,
   onClose,
   allColumns,

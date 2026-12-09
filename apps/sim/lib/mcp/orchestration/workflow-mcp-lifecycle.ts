@@ -39,7 +39,7 @@ import { hasValidStartBlock } from '@/lib/workflows/triggers/utils.server'
 
 const logger = createLogger('WorkflowMcpOrchestration')
 
-export type WorkflowMcpOrchestrationErrorCode =
+type WorkflowMcpOrchestrationErrorCode =
   | 'not_found'
   | 'validation'
   | 'forbidden'

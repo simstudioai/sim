@@ -23,12 +23,6 @@ export const awsSqsCancelMessageMoveTaskContract = defineRouteContract({
   body: CancelMessageMoveTaskSchema,
   response: { mode: 'json', schema: CancelMessageMoveTaskResponseSchema },
 })
-export type AwsSqsCancelMessageMoveTaskRequest = ContractBodyInput<
-  typeof awsSqsCancelMessageMoveTaskContract
->
 export type AwsSqsCancelMessageMoveTaskBody = ContractBody<
-  typeof awsSqsCancelMessageMoveTaskContract
->
-export type AwsSqsCancelMessageMoveTaskResponse = ContractJsonResponse<
   typeof awsSqsCancelMessageMoveTaskContract
 >

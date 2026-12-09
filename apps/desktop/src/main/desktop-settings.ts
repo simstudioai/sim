@@ -18,7 +18,7 @@ import { app, Notification } from 'electron'
 import type { ConfigStore, DesktopSettings } from '@/main/config'
 import { isSafeInternalPath } from '@/main/config'
 
-export type DesktopAppearanceSettingKey = 'browserTheme' | 'terminalTheme'
+type DesktopAppearanceSettingKey = 'browserTheme' | 'terminalTheme'
 
 const PREFERENCE_KEYS: ReadonlySet<string> = new Set<DesktopPreferenceKey>([
   'notificationsEnabled',

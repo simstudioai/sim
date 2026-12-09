@@ -253,7 +253,7 @@ function buildDurationCondition(operator: ComparisonOperator, value: number): SQ
  * Builds SQL conditions for simple level filtering (used by export API).
  * Does not handle complex running/pending states.
  */
-export function buildSimpleLevelCondition(level: string): SQL | undefined {
+function buildSimpleLevelCondition(level: string): SQL | undefined {
   if (!level || level === 'all') return undefined
 
   const levels = level.split(',').filter(Boolean)

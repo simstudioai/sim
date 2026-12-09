@@ -22,7 +22,7 @@ function parseTimestamp(value: unknown): number | null {
   return Number.isFinite(timestamp) ? timestamp : null
 }
 
-export function normalizePublicHostname(value: unknown): string | null {
+function normalizePublicHostname(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const candidate = value
     .trim()

@@ -151,7 +151,7 @@ const MICROPHONE_SETTINGS_URLS: Partial<Record<NodeJS.Platform, string>> = {
 }
 
 /** Opens the native microphone privacy pane without accepting a renderer-provided URL. */
-export async function openMicrophoneSettings(
+async function openMicrophoneSettings(
   platform: NodeJS.Platform = process.platform
 ): Promise<boolean> {
   const settingsUrl = MICROPHONE_SETTINGS_URLS[platform]
@@ -181,7 +181,7 @@ function isDesktopToolCallId(raw: unknown): raw is string {
   return typeof raw === 'string' && raw.length >= 1 && raw.length <= 256
 }
 
-export interface OAuthConnectScope {
+interface OAuthConnectScope {
   sourceRequestId?: string
   workspaceId?: string
   credentialId?: string
@@ -194,7 +194,7 @@ export interface OAuthConnectScope {
  * scope must be an object whose ids are opaque tokens (they are embedded into
  * the /desktop/connect URL). Returns undefined for malformed payloads.
  */
-export function parseOAuthConnectScope(raw: unknown): OAuthConnectScope | undefined {
+function parseOAuthConnectScope(raw: unknown): OAuthConnectScope | undefined {
   if (raw === undefined || raw === null) {
     return {}
   }
@@ -241,7 +241,7 @@ export function parseOAuthConnectScope(raw: unknown): OAuthConnectScope | undefi
  * `NaN <= 0` is false, so a bare typeof check lets an unfinite value through
  * every downstream positivity guard untouched.
  */
-export function isPositiveFinite(value: unknown): value is number {
+function isPositiveFinite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
 }
 
@@ -252,12 +252,12 @@ export function isPositiveFinite(value: unknown): value is number {
  * `> 0` and floors to 0, and a zero-column pty is either a broken shell or a
  * spawn failure. The floor of one cell is applied here so every caller gets it.
  */
-export function toCellCount(value: unknown, fallback: number): number {
+function toCellCount(value: unknown, fallback: number): number {
   return isPositiveFinite(value) ? Math.max(1, Math.floor(value)) : fallback
 }
 
 /** Validates a renderer-reported panel rect (finite numbers or explicit null). */
-export function parsePanelBounds(
+function parsePanelBounds(
   raw: unknown
 ): { x: number; y: number; width: number; height: number } | null | undefined {
   if (raw === null) {
@@ -284,7 +284,7 @@ export function parsePanelBounds(
  * the panel falls back to the measured rect alone — an anchor is an
  * optimization, never a requirement.
  */
-export function parsePanelAnchor(raw: unknown): BrowserPanelAnchor | undefined {
+function parsePanelAnchor(raw: unknown): BrowserPanelAnchor | undefined {
   if (!isRecordLike(raw)) {
     return undefined
   }
@@ -327,7 +327,7 @@ function parseMenuAnchor(raw: unknown): { x: number; y: number } | null {
   return { x, y }
 }
 
-export function parseDesktopNotificationPayload(raw: unknown): DesktopNotificationPayload | null {
+function parseDesktopNotificationPayload(raw: unknown): DesktopNotificationPayload | null {
   if (typeof raw !== 'object' || raw === null) {
     return null
   }

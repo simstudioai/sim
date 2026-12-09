@@ -51,7 +51,7 @@ const OPERATION_HANDLERS: Record<EditWorkflowOperation['operation_type'], Operat
  * Topologically sort insert operations to ensure parents are created before children
  * Returns sorted array where parent inserts always come before child inserts
  */
-export function topologicalSortInserts(
+function topologicalSortInserts(
   inserts: EditWorkflowOperation[],
   adds: EditWorkflowOperation[]
 ): EditWorkflowOperation[] {

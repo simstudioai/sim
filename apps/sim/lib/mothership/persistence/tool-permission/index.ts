@@ -40,7 +40,7 @@ export function decisionSuppressesFuturePrompts(decision: ToolPermissionDecision
   )
 }
 
-export function isToolPermissionDecision(value: unknown): value is ToolPermissionDecision {
+function isToolPermissionDecision(value: unknown): value is ToolPermissionDecision {
   return (
     value === TOOL_PERMISSION_DECISION.allow ||
     value === TOOL_PERMISSION_DECISION.allow_chat ||
@@ -77,7 +77,7 @@ export function publishToolPermissionDecision(event: ToolPermissionEnvelope): vo
  * has to be recoverable from Postgres rather than only from a live pubsub
  * message.
  */
-export async function getToolPermissionDecision(
+async function getToolPermissionDecision(
   toolCallId: string
 ): Promise<ToolPermissionEnvelope | null> {
   const row = await getAsyncToolCall(toolCallId).catch((err) => {

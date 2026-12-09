@@ -39,6 +39,4 @@ export const awsDynamodbUpdateContract = defineRouteContract({
   body: UpdateSchema,
   response: { mode: 'json', schema: UpdateResponseSchema },
 })
-export type AwsDynamodbUpdateRequest = ContractBodyInput<typeof awsDynamodbUpdateContract>
 export type AwsDynamodbUpdateBody = ContractBody<typeof awsDynamodbUpdateContract>
-export type AwsDynamodbUpdateResponse = ContractJsonResponse<typeof awsDynamodbUpdateContract>

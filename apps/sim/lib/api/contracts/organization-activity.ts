@@ -9,16 +9,13 @@ import {
   ACTIVITY_SORTS,
 } from '@/lib/billing/core/organization-activity'
 
-export const organizationActivityBreakdownQuerySchema = organizationUsageSummaryQuerySchema.extend({
+const organizationActivityBreakdownQuerySchema = organizationUsageSummaryQuerySchema.extend({
   dimension: z.enum(ACTIVITY_DIMENSIONS).default('workspace'),
   sort: z.enum(ACTIVITY_SORTS).default('runs'),
   page: z.coerce.number().int().min(0).max(ACTIVITY_MAX_PAGE).default(0),
 })
-export type OrganizationActivityBreakdownQuery = z.input<
-  typeof organizationActivityBreakdownQuerySchema
->
 
-export const organizationActivityMetricsSchema = z.object({
+const organizationActivityMetricsSchema = z.object({
   workflowRuns: z.number().int().nonnegative(),
   completed: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
@@ -28,7 +25,7 @@ export const organizationActivityMetricsSchema = z.object({
   averageDurationMs: z.number().nonnegative().nullable(),
 })
 
-export const organizationActivitySummarySchema = z.object({
+const organizationActivitySummarySchema = z.object({
   workspace: z.object({ id: workspaceIdSchema, name: z.string() }).nullable(),
   totals: organizationActivityMetricsSchema,
   series: z
@@ -45,7 +42,7 @@ export const organizationActivitySummarySchema = z.object({
 })
 export type OrganizationActivitySummary = z.output<typeof organizationActivitySummarySchema>
 
-export const organizationActivityBreakdownSchema = z.object({
+const organizationActivityBreakdownSchema = z.object({
   rows: z
     .array(
       organizationActivityMetricsSchema.extend({

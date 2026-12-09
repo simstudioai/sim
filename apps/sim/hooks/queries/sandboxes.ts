@@ -24,7 +24,7 @@ export const sandboxKeys = {
 const SANDBOX_LIST_STALE_TIME = 30 * 1000
 
 /** Poll cadence while any sandbox is still building; see {@link useSandboxes}. */
-export const SANDBOX_BUILD_POLL_INTERVAL = 3 * 1000
+const SANDBOX_BUILD_POLL_INTERVAL = 3 * 1000
 
 /**
  * Bounds the build poll. A worker killed mid-build leaves a row `building` until
@@ -50,7 +50,7 @@ function getSandboxListQueryOptions(workspaceId: string) {
 }
 
 /** True while at least one sandbox has a build that has not reached a terminal state. */
-export function hasPendingBuild(sandboxes: readonly Sandbox[]): boolean {
+function hasPendingBuild(sandboxes: readonly Sandbox[]): boolean {
   return sandboxes.some(
     (sandbox) => sandbox.buildStatus === 'pending' || sandbox.buildStatus === 'building'
   )

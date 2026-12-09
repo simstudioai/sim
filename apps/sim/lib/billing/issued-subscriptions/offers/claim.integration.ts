@@ -18,7 +18,10 @@
  *   invitations than the offer and the claim chose;
  * - the table admits a claimed row without its claim, a claim window past the sponsorship, a paid
  *   offer without a price, or Enterprise limits on a Team offer;
- * - the admin routes act without the admin key, or accept terms the contract refuses.
+ * - the admin routes act without the admin key, or accept terms the contract refuses;
+ * - a claim's setup reads as ready before every chosen workspace moved (an archived one moving
+ *   first included), opens an archived workspace, hides a retrying or failed step, keeps an
+ *   ended issue pending forever, or fails on another claim's move.
  */
 import { db } from '@sim/db'
 import {
@@ -77,7 +80,12 @@ vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 
 import { NextRequest } from 'next/server'
 import type { AdminSubscriptionOfferTerms } from '@/lib/api/contracts/v1/admin/subscription-offers'
-import { ENTERPRISE_PROVISION_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
+import {
+  ENTERPRISE_PROVISION_EVENT_TYPE,
+  ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
+} from '@/lib/billing/enterprise-outbox-events'
+import { ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE } from '@/lib/billing/enterprise-owner-claim-events'
+import { enterpriseIssuanceOutboxHandlers } from '@/lib/billing/enterprise-provisioning'
 import {
   acceptSubscriptionOffer,
   getSubscriptionOfferDetails,
@@ -232,9 +240,12 @@ async function memberships(userId: string) {
     .where(eq(member.userId, userId))
 }
 
-async function personalWorkspace(ownerId: string, collaboratorIds: string[] = []) {
+async function personalWorkspace(
+  ownerId: string,
+  collaboratorIds: string[] = [],
+  workspaceId = generateId()
+) {
   const projectId = generateId()
-  const workspaceId = generateId()
   await db.insert(project).values({ id: projectId, name: 'Personal', ownerId })
   await db.insert(workspace).values({
     id: workspaceId,
@@ -295,6 +306,85 @@ async function runTeamIssue(operationId: string) {
       await db.update(outboxEvent).set({ payload }).where(eq(outboxEvent.id, event.id))
     },
   })
+}
+
+/** Marks an outbox step as the worker would leave it after running it. */
+async function setStep(eventId: string, status: string, lastError: string | null = null) {
+  await db.update(outboxEvent).set({ status, lastError }).where(eq(outboxEvent.id, eventId))
+}
+
+/** The workspace moves an issue operation scheduled, keyed by workspace. */
+async function workspaceMoves(operationId: string) {
+  const rows = await db
+    .select()
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE),
+        sql`${outboxEvent.payload} ->> 'provisioningOperationId' = ${operationId}`
+      )
+    )
+  return new Map(rows.map((row) => [(row.payload as { workspaceId: string }).workspaceId, row]))
+}
+
+/**
+ * Runs one scheduled workspace move as the outbox worker would, completing it. Throws when the
+ * handler defers it behind an earlier move, which the worker would leave pending.
+ */
+async function runWorkspaceMove(event: typeof outboxEvent.$inferSelect) {
+  let payload = event.payload as Record<string, unknown>
+  const result = await enterpriseIssuanceOutboxHandlers[ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE](
+    payload,
+    {
+      eventId: event.id,
+      eventType: event.eventType,
+      attempts: 0,
+      maxAttempts: 10,
+      signal: new AbortController().signal,
+      checkpointPayload: async (patch) => {
+        payload = { ...payload, ...patch }
+        await db.update(outboxEvent).set({ payload }).where(eq(outboxEvent.id, event.id))
+      },
+    }
+  )
+  if (result) throw new Error(`workspace move deferred: ${result.reason}`)
+  await setStep(event.id, 'completed')
+}
+
+async function archivedPersonalWorkspace(ownerId: string, workspaceId = generateId()) {
+  await personalWorkspace(ownerId, [], workspaceId)
+  await db.update(workspace).set({ archivedAt: new Date() }).where(eq(workspace.id, workspaceId))
+  return workspaceId
+}
+
+/** Claims a sponsored Team offer bringing `workspaceIds` and returns how to read its setup. */
+async function claimTeam(workspaceIds: (recipient: TestUser) => Promise<string[]>) {
+  const recipient = await createUser()
+  const chosen = await workspaceIds(recipient)
+  const issued = await offer(teamTerms(recipient.email))
+  const result = await accept(recipient, issued.id, issued.token, chosen)
+  if (!result.success) throw new Error(`accept failed: ${result.kind}`)
+  const claimed = await readOffer(issued.id)
+  if (!claimed.issueOperationId) throw new Error('claim incomplete')
+  const operationId = claimed.issueOperationId
+  return {
+    offerId: issued.id,
+    operationId,
+    setup: async () =>
+      (
+        await getSubscriptionOfferDetails({
+          offerId: issued.id,
+          token: issued.token,
+          userId: recipient.id,
+          userEmail: recipient.email,
+        })
+      )?.setup,
+    /** Runs the Stripe issue to completion, which schedules the workspace moves. */
+    issue: async () => {
+      await runTeamIssue(operationId)
+      await setStep(operationId, 'completed')
+    },
+  }
 }
 
 function adminRequest(
@@ -733,6 +823,93 @@ describe('refusals that leave the offer open', () => {
     expect(details?.acceptanceReview?.reason).toContain('ask the Sim team to update the offer')
     expect(claimed).toMatchObject({ success: false, kind: 'setup-blocked' })
     expect(JSON.stringify([details, claimed])).not.toContain(invitee.email)
+  })
+})
+
+describe('the setup a claim reports', () => {
+  it('stays pending until every chosen workspace has moved, then names the active one', async () => {
+    let active = ''
+    let archived = ''
+    const claim = await claimTeam(async (recipient) => {
+      // The selection is stored and moved in id order, so these ids put the archived workspace first.
+      archived = await archivedPersonalWorkspace(recipient.id, `a-${generateId()}`)
+      active = await personalWorkspace(recipient.id, [], `b-${generateId()}`)
+      return [active, archived]
+    })
+    expect(await claim.setup()).toEqual({ status: 'pending', workspaceId: null })
+
+    await claim.issue()
+    expect(await claim.setup()).toEqual({ status: 'pending', workspaceId: null })
+
+    const moves = await workspaceMoves(claim.operationId)
+    const archivedMove = moves.get(archived)
+    const activeMove = moves.get(active)
+    if (!archivedMove || !activeMove) throw new Error('workspace moves not scheduled')
+    await runWorkspaceMove(archivedMove)
+    expect(await claim.setup()).toEqual({ status: 'pending', workspaceId: null })
+
+    await runWorkspaceMove(activeMove)
+    expect(await claim.setup()).toEqual({ status: 'ready', workspaceId: active })
+  })
+
+  it('names no workspace to open when the claim brought only archived ones', async () => {
+    const claim = await claimTeam(async (recipient) => [
+      await archivedPersonalWorkspace(recipient.id),
+    ])
+    await claim.issue()
+    for (const move of (await workspaceMoves(claim.operationId)).values()) {
+      await runWorkspaceMove(move)
+    }
+    expect(await claim.setup()).toEqual({ status: 'ready', workspaceId: null })
+  })
+
+  it('reports failed when the issue completed without applying because the sponsorship ended', async () => {
+    const claim = await claimTeam(async (recipient) => [await personalWorkspace(recipient.id)])
+    await setStep(claim.operationId, 'completed')
+    expect(await claim.setup()).toEqual({ status: 'failed', workspaceId: null })
+  })
+
+  it('reports a backfilled claim still on its activation step as unfinished', async () => {
+    const claim = await claimTeam(async (recipient) => [await personalWorkspace(recipient.id)])
+    const activationId = generateId()
+    await db.insert(outboxEvent).values({
+      id: activationId,
+      eventType: ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE,
+      payload: { claimId: claim.offerId },
+    })
+    await db
+      .update(issuedSubscriptionOffer)
+      .set({ issueOperationId: activationId })
+      .where(eq(issuedSubscriptionOffer.id, claim.offerId))
+    expect(await claim.setup()).toEqual({ status: 'pending', workspaceId: null })
+
+    await setStep(activationId, 'pending', 'Stripe request timed out')
+    expect(await claim.setup()).toEqual({ status: 'retrying', workspaceId: null })
+
+    await setStep(activationId, 'dead_letter', 'Stripe rejected the subscription')
+    expect(await claim.setup()).toEqual({ status: 'failed', workspaceId: null })
+  })
+
+  it('reports retrying, then failed, as the Stripe issue fails and runs out of retries', async () => {
+    const claim = await claimTeam(async (recipient) => [await personalWorkspace(recipient.id)])
+    await setStep(claim.operationId, 'pending', 'Stripe request timed out')
+    expect(await claim.setup()).toEqual({ status: 'retrying', workspaceId: null })
+
+    await setStep(claim.operationId, 'dead_letter', 'Stripe rejected the subscription')
+    expect(await claim.setup()).toEqual({ status: 'failed', workspaceId: null })
+  })
+
+  it("reports failed when a workspace move runs out of retries, without failing another claim's setup", async () => {
+    const failing = await claimTeam(async (recipient) => [await personalWorkspace(recipient.id)])
+    const other = await claimTeam(async (recipient) => [await personalWorkspace(recipient.id)])
+    await failing.issue()
+    await other.issue()
+    const [failedMove] = (await workspaceMoves(failing.operationId)).values()
+    if (!failedMove) throw new Error('workspace move not scheduled')
+    await setStep(failedMove.id, 'dead_letter', 'Workspace move failed')
+
+    expect(await failing.setup()).toEqual({ status: 'failed', workspaceId: null })
+    expect(await other.setup()).toEqual({ status: 'pending', workspaceId: null })
   })
 })
 

@@ -25,5 +25,3 @@ interface ModalSubBlockProps {
 export const MODAL_REGISTRY: Readonly<Record<string, ComponentType<ModalSubBlockProps>>> = {
   'slack-setup-wizard': SlackSetupWizard,
 }
-
-export type ModalId = keyof typeof MODAL_REGISTRY

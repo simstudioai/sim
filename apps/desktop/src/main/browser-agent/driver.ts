@@ -854,20 +854,6 @@ export function initDriver(
   )
 }
 
-/** Safe recent download metadata for one chat; host paths never cross the bridge. */
-export function getDownloadsState(scopeId: string): BrowserDownloadsState {
-  return session.getBrowserDownloadsState(scopeId)
-}
-
-/** Opens one chat's recent downloads as a native menu above the browser page. */
-export function showDownloadsMenu(
-  scopeId: string,
-  ownerWindow: BrowserWindow,
-  anchor: { x: number; y: number }
-): boolean {
-  return session.showBrowserDownloadsMenu(scopeId, ownerWindow, anchor)
-}
-
 /** Opens the browser's native overflow menu above the embedded page. */
 export function showToolbarMenu(
   scopeId: string,
@@ -945,11 +931,6 @@ export function showToolbarMenu(
     y: Math.round(anchor.y),
   })
   return true
-}
-
-/** Reveals a completed browser download without opening the downloaded file. */
-export function showDownloadInFolder(scopeId: string, downloadId: string): boolean {
-  return session.showBrowserDownloadInFolder(scopeId, downloadId)
 }
 
 /** Activates a chat's isolated browser state and publishes its current header. */

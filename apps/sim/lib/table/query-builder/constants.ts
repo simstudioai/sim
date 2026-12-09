@@ -22,13 +22,6 @@ export const COMPARISON_OPERATORS = [
 ] as const
 
 /**
- * Operators that take no value — the filter is fully specified by column +
- * operator alone. The UI hides the value input and skips the value-required
- * check for these, and the converter serializes them to `{ $empty: bool }`.
- */
-export const VALUELESS_OPERATORS = new Set<string>(['isEmpty', 'isNotEmpty'])
-
-/**
  * Operators a `select` column supports (values are opaque option ids). A
  * multi-select cell holds several ids, so it asks about membership — equality
  * against the whole array can never be true.

@@ -23,7 +23,7 @@ export interface NativeConversationMessage {
 }
 
 /** Model arguments are kept separately from configured execution parameters and credentials. */
-export interface ConversationToolCall {
+interface ConversationToolCall {
   invocationId: string
   providerCallId?: string
   toolId: string

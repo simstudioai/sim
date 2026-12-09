@@ -3,7 +3,7 @@ import type { EmbeddingCatalogProvider, EmbeddingTaskType } from '@/lib/embeddin
 
 type EmbeddingToolProvider = EmbeddingCatalogProvider | 'openrouter'
 
-export const embeddingProviders = [
+const embeddingProviders = [
   'openai',
   'openrouter',
   'gemini',
@@ -12,7 +12,7 @@ export const embeddingProviders = [
   'ollama',
 ] as const satisfies readonly EmbeddingToolProvider[]
 
-export const embeddingTaskTypes = [
+const embeddingTaskTypes = [
   'document',
   'query',
   'similarity',

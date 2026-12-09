@@ -33,12 +33,6 @@ export const awsSecretsManagerUntagResourceContract = defineRouteContract({
   body: UntagResourceSchema,
   response: { mode: 'json', schema: UntagResourceResponseSchema },
 })
-export type AwsSecretsManagerUntagResourceRequest = ContractBodyInput<
-  typeof awsSecretsManagerUntagResourceContract
->
 export type AwsSecretsManagerUntagResourceBody = ContractBody<
-  typeof awsSecretsManagerUntagResourceContract
->
-export type AwsSecretsManagerUntagResourceResponse = ContractJsonResponse<
   typeof awsSecretsManagerUntagResourceContract
 >

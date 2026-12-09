@@ -7,13 +7,13 @@ import type {
 } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const oauthAccountSummarySchema = z.object({
+const oauthAccountSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
 })
 export type OAuthAccountSummary = z.output<typeof oauthAccountSummarySchema>
 
-export const oauthConnectionSchema = z.object({
+const oauthConnectionSchema = z.object({
   provider: z.string(),
   baseProvider: z.string(),
   featureType: z.string(),
@@ -24,7 +24,7 @@ export const oauthConnectionSchema = z.object({
 })
 export type OAuthConnection = z.output<typeof oauthConnectionSchema>
 
-export const disconnectOAuthBodySchema = z.object({
+const disconnectOAuthBodySchema = z.object({
   provider: z.string({ error: 'Provider is required' }).min(1, 'Provider is required'),
   providerId: z.string().optional(),
   accountId: z.string().optional(),
@@ -34,14 +34,14 @@ const firstQueryStringSchema = z
   .union([z.string(), z.array(z.string()).min(1)])
   .transform((value) => (Array.isArray(value) ? value[0] : value))
 
-export const connectedAccountsQuerySchema = z.object({
+const connectedAccountsQuerySchema = z.object({
   provider: firstQueryStringSchema
     .transform((value) => value || undefined)
     .pipe(z.string().min(1).optional())
     .optional(),
 })
 
-export const connectedAccountSchema = z.object({
+const connectedAccountSchema = z.object({
   id: z.string(),
   accountId: z.string(),
   providerId: z.string(),
@@ -49,7 +49,7 @@ export const connectedAccountSchema = z.object({
 })
 export type ConnectedAccount = z.output<typeof connectedAccountSchema>
 
-export const trelloTokenBodySchema = z.object({
+const trelloTokenBodySchema = z.object({
   token: z.string().min(1),
   state: z.string().min(1, 'state is required'),
 })
@@ -208,7 +208,7 @@ export const instagramCallbackContract = defineRouteContract({
   response: { mode: 'redirect' },
 })
 
-export const quickBooksCallbackQuerySchema = z
+const quickBooksCallbackQuerySchema = z
   .object({
     code: z
       .string()
@@ -233,7 +233,7 @@ export const quickBooksCallbackContract = defineRouteContract({
   response: { mode: 'redirect' },
 })
 
-export const authorizeOAuth2QuerySchema = z
+const authorizeOAuth2QuerySchema = z
   .object({
     draftId: oauthCredentialDraftIdSchema.optional(),
     providerId: z.string().min(1, 'providerId is required').optional(),
@@ -276,7 +276,3 @@ export const authorizeOAuth2Contract = defineRouteContract({
   query: authorizeOAuth2QuerySchema,
   response: { mode: 'redirect' },
 })
-
-export type StoreTrelloTokenBody = ContractBody<typeof storeTrelloTokenContract>
-export type StoreTrelloTokenBodyInput = ContractBodyInput<typeof storeTrelloTokenContract>
-export type StoreTrelloTokenResponse = ContractJsonResponse<typeof storeTrelloTokenContract>

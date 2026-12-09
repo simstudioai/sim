@@ -19,9 +19,7 @@ import { providerKeys } from '@/hooks/queries/providers'
 
 const logger = createLogger('BYOKKeysQueries')
 
-export type { BYOKKey }
-
-export const byokKeysKeys = {
+const byokKeysKeys = {
   all: ['byok-keys'] as const,
   lists: () => [...byokKeysKeys.all, 'list'] as const,
   list: (workspaceId?: string) => [...byokKeysKeys.lists(), workspaceId ?? ''] as const,
@@ -33,7 +31,7 @@ export const byokKeysKeys = {
     [...byokKeysKeys.inheritedStatuses(), workspaceId ?? ''] as const,
 }
 
-export const BYOK_KEY_LIST_STALE_TIME = 60 * 1000
+const BYOK_KEY_LIST_STALE_TIME = 60 * 1000
 
 async function fetchBYOKKeys(workspaceId: string, signal?: AbortSignal): Promise<BYOKKeysResponse> {
   const data = await requestJson(listByokKeysContract, {
@@ -43,7 +41,7 @@ async function fetchBYOKKeys(workspaceId: string, signal?: AbortSignal): Promise
   return { keys: data.keys ?? [] }
 }
 
-export function byokKeysQueryOptions(workspaceId: string) {
+function byokKeysQueryOptions(workspaceId: string) {
   return queryOptions({
     queryKey: byokKeysKeys.list(workspaceId),
     queryFn: ({ signal }) => fetchBYOKKeys(workspaceId, signal),

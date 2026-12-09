@@ -50,12 +50,6 @@ export const awsAthenaGetQueryRuntimeStatisticsContract = defineRouteContract({
   body: GetQueryRuntimeStatisticsSchema,
   response: { mode: 'json', schema: GetQueryRuntimeStatisticsResponseSchema },
 })
-export type AwsAthenaGetQueryRuntimeStatisticsRequest = ContractBodyInput<
-  typeof awsAthenaGetQueryRuntimeStatisticsContract
->
 export type AwsAthenaGetQueryRuntimeStatisticsBody = ContractBody<
-  typeof awsAthenaGetQueryRuntimeStatisticsContract
->
-export type AwsAthenaGetQueryRuntimeStatisticsResponse = ContractJsonResponse<
   typeof awsAthenaGetQueryRuntimeStatisticsContract
 >

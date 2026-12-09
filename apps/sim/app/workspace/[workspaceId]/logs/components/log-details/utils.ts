@@ -24,7 +24,7 @@ function tryParseMcpToolName(toolId: string): string | null {
   return toolName.length > 0 ? toolName : null
 }
 
-export const DEFAULT_BLOCK_COLOR = '#6b7280'
+const DEFAULT_BLOCK_COLOR = '#6b7280'
 
 export interface BlockIconAndColor {
   icon: React.ComponentType<{ className?: string }> | null

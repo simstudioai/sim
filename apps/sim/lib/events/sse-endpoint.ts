@@ -61,7 +61,7 @@ export const OPEN_DEADLINE_MS = 5_000
 export const MAX_CONNECTION_MS = 15 * 60 * 1000
 
 /** Spreads reconnects so connections opened together do not expire together. */
-export const MAX_CONNECTION_JITTER_MS = 60_000
+const MAX_CONNECTION_JITTER_MS = 60_000
 
 /** Time for a healthy client to connect its replacement before the old stream closes. */
 export const ROTATION_GRACE_MS = 30_000

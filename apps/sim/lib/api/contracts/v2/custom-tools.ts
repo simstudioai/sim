@@ -93,7 +93,7 @@ export const v2CustomToolSchema = z
   })
 export type V2CustomTool = z.output<typeof v2CustomToolSchema>
 
-export const v2CustomToolDeleteDataSchema = z
+const v2CustomToolDeleteDataSchema = z
   .object({
     id: z.string().describe('Identifier of the deleted custom tool.'),
     deleted: z.literal(true).describe('Whether the custom tool was deleted.'),
@@ -103,26 +103,21 @@ export const v2CustomToolDeleteDataSchema = z
     title: 'Delete custom tool data',
     description: 'Custom tool deletion acknowledgement.',
   })
-export type V2CustomToolDeleteData = z.output<typeof v2CustomToolDeleteDataSchema>
 
-export const v2CustomToolParamsSchema = z.object({
+const v2CustomToolParamsSchema = z.object({
   customToolId: nonEmptyIdSchema.describe('Unique custom tool identifier.'),
 })
-export type V2CustomToolParams = z.output<typeof v2CustomToolParamsSchema>
 
-export const v2CustomToolWorkspaceQuerySchema = z
+const v2CustomToolWorkspaceQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the custom tool.'),
   })
   .strict()
-export type V2CustomToolWorkspaceQuery = z.output<typeof v2CustomToolWorkspaceQuerySchema>
 
 /** A custom tool's natural name field is `title`, so that is what `search` matches. */
-export const v2CustomToolSortFields = ['title', 'createdAt', 'updatedAt'] as const
+const v2CustomToolSortFields = ['title', 'createdAt', 'updatedAt'] as const
 
-export type V2CustomToolSortBy = (typeof v2CustomToolSortFields)[number]
-
-export const v2ListCustomToolsQuerySchema = v2CustomToolWorkspaceQuerySchema
+const v2ListCustomToolsQuerySchema = v2CustomToolWorkspaceQuerySchema
   .extend({
     search: v2SearchSchema.describe('Case-insensitive substring match against the tool title.'),
     ...v2SortFields(v2CustomToolSortFields, { sortBy: 'createdAt', sortOrder: 'desc' }),
@@ -130,9 +125,7 @@ export const v2ListCustomToolsQuerySchema = v2CustomToolWorkspaceQuerySchema
   })
   .strict()
 
-export type V2ListCustomToolsQuery = z.output<typeof v2ListCustomToolsQuerySchema>
-
-export const v2CreateCustomToolBodySchema = z
+const v2CreateCustomToolBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace in which to create the custom tool.'),
     title: customToolTitleSchema.describe('Display title, unique within the workspace.'),
@@ -142,10 +135,9 @@ export const v2CreateCustomToolBodySchema = z
     ),
   })
   .strict()
-export type V2CreateCustomToolBody = z.input<typeof v2CreateCustomToolBodySchema>
 
 /** Update body. Omitted fields keep their stored values. */
-export const v2UpdateCustomToolBodySchema = z
+const v2UpdateCustomToolBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the custom tool.'),
     title: customToolTitleSchema.optional().describe('New display title for the tool.'),
@@ -162,7 +154,6 @@ export const v2UpdateCustomToolBodySchema = z
       })
     }
   })
-export type V2UpdateCustomToolBody = z.input<typeof v2UpdateCustomToolBodySchema>
 
 /**
  * Custom tool list, keyset-paginated over the active sort. Nothing capped the

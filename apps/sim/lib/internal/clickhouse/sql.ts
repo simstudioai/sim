@@ -370,7 +370,7 @@ function quoteString(value: string): string {
  * Validates and backtick-quotes a ClickHouse identifier, supporting
  * `database.table` qualified names.
  */
-export function sanitizeIdentifier(identifier: string): string {
+function sanitizeIdentifier(identifier: string): string {
   if (identifier.includes('.')) {
     return identifier
       .split('.')

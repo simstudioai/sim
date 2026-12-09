@@ -1,5 +1,1 @@
-export {
-  formatQuestionAnswerMessage,
-  parseQuestionAnswerMessage,
-  QuestionDisplay,
-} from './question'
+export { parseQuestionAnswerMessage, QuestionDisplay } from './question'

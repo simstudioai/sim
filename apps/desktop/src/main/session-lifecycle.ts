@@ -47,7 +47,7 @@ export function isSessionCookieName(name: string): boolean {
  * /login?fromLogout=true on sign-out). This is the fast path; the cookie
  * watcher below is the robust backstop for sign-out paths that don't use it.
  */
-export function isLogoutNavigation(rawUrl: string, appOrigin: string): boolean {
+function isLogoutNavigation(rawUrl: string, appOrigin: string): boolean {
   try {
     const url = new URL(rawUrl)
     return (
@@ -236,7 +236,7 @@ export function canRevokeIn(win: BrowserWindow, origin: string): boolean {
  * window is showing the offline page, and `/sign-out` is a no-op when the
  * cookie is already gone (the cookie-deletion backstop path).
  */
-export async function revokeAppSession(win: BrowserWindow, origin: string): Promise<void> {
+async function revokeAppSession(win: BrowserWindow, origin: string): Promise<void> {
   if (!canRevokeIn(win, origin)) {
     return
   }
@@ -301,7 +301,7 @@ export async function tearDownSession(
   completeAccountDataTeardown()
 }
 
-export interface SessionLifecycleDeps {
+interface SessionLifecycleDeps {
   appSession: Session
   origin: () => string
   events: EventRecorder

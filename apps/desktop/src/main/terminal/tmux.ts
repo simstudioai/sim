@@ -200,7 +200,7 @@ export function parseFormatLines(stdout: string, fields: number, frame: string):
  * the client is usually a direct child, but a wrapper (`exec tmux` from an rc
  * file, a login shell in between) can put it further down.
  */
-export function parseProcessParents(psOutput: string): Map<number, number> {
+function parseProcessParents(psOutput: string): Map<number, number> {
   const parents = new Map<number, number>()
   for (const line of psOutput.split('\n')) {
     const [pid, ppid] = line.trim().split(/\s+/)

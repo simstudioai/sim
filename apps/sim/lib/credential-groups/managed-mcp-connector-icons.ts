@@ -11,7 +11,7 @@ import {
 } from '@/components/icons'
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
 
-export const MANAGED_MCP_CONNECTOR_ICONS = {
+const MANAGED_MCP_CONNECTOR_ICONS = {
   fireflies: FirefliesIcon,
   granola: GranolaIcon,
   hex: HexIcon,

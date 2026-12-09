@@ -27,7 +27,7 @@ import type { DbOrTx } from '@/lib/db/types'
 import { evictMcpServerConnections } from '@/lib/mcp/connection-pool'
 
 /** Contributors retain control of their own grants even without organization or workspace membership. */
-export const personalOrganizationAccountOperations = {
+const personalOrganizationAccountOperations = {
   /**
    * permission-group-exempt: Contributors retain control of their own grants after organization membership ends.
    */

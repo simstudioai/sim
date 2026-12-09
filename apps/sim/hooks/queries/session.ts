@@ -5,7 +5,7 @@ import {
   extractSessionDataFromAuthClientResult,
 } from '@/lib/auth/session-response'
 
-export const SESSION_STALE_TIME = 5 * 60 * 1000
+const SESSION_STALE_TIME = 5 * 60 * 1000
 
 export const sessionKeys = {
   all: ['session'] as const,
@@ -41,7 +41,7 @@ export async function refreshSessionQuery(queryClient: QueryClient): Promise<App
   return fresh
 }
 
-export const IMPERSONATION_REFETCH_INTERVAL = 60 * 1000
+const IMPERSONATION_REFETCH_INTERVAL = 60 * 1000
 
 /**
  * Reads the current Better Auth session via the client SDK.

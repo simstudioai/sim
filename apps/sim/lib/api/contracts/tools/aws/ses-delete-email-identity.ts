@@ -29,10 +29,4 @@ export const awsSesDeleteEmailIdentityContract = defineRouteContract({
   body: DeleteEmailIdentitySchema,
   response: { mode: 'json', schema: DeleteEmailIdentityResponseSchema },
 })
-export type AwsSesDeleteEmailIdentityRequest = ContractBodyInput<
-  typeof awsSesDeleteEmailIdentityContract
->
 export type AwsSesDeleteEmailIdentityBody = ContractBody<typeof awsSesDeleteEmailIdentityContract>
-export type AwsSesDeleteEmailIdentityResponse = ContractJsonResponse<
-  typeof awsSesDeleteEmailIdentityContract
->

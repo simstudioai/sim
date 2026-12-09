@@ -83,7 +83,7 @@ const knowledgeDocumentUploadParamsSchema = knowledgeBaseParamsSchema.extend({
 
 const uploadKnowledgeDocumentQuerySchema = z.object({ workspaceId: workspaceIdSchema })
 
-export const knowledgeDocumentUploadMetadataBodySchema = z
+const knowledgeDocumentUploadMetadataBodySchema = z
   .object({ ...knowledgeDocumentUploadMetadataSchema.shape })
   .strict()
 export type KnowledgeDocumentUploadMetadataBody = z.input<

@@ -37,12 +37,6 @@ export const awsAppConfigListDeploymentStrategiesContract = defineRouteContract(
   body: ListDeploymentStrategiesSchema,
   response: { mode: 'json', schema: ListDeploymentStrategiesResponseSchema },
 })
-export type AwsAppConfigListDeploymentStrategiesRequest = ContractBodyInput<
-  typeof awsAppConfigListDeploymentStrategiesContract
->
 export type AwsAppConfigListDeploymentStrategiesBody = ContractBody<
-  typeof awsAppConfigListDeploymentStrategiesContract
->
-export type AwsAppConfigListDeploymentStrategiesResponse = ContractJsonResponse<
   typeof awsAppConfigListDeploymentStrategiesContract
 >

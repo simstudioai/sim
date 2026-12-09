@@ -62,7 +62,7 @@ function releaseRepositoryForChannel(channel: DesktopUpdateChannel): DesktopRele
 }
 
 /** The channel a specific version belongs to, from its prerelease tag. */
-export function channelOfVersion(version: string): DesktopUpdateChannel {
+function channelOfVersion(version: string): DesktopUpdateChannel {
   if (version.includes('-dev.') || version.includes('-alpha.')) return 'dev'
   if (version.includes('-staging.') || version.includes('-beta.')) return 'staging'
   return 'latest'
@@ -83,7 +83,7 @@ const PLATFORM_FEEDS: Record<DesktopUpdatePlatform, DesktopPlatformFeed> = {
 
 export const MANIFEST_ASSET_NAME = PLATFORM_FEEDS.mac.manifest
 export const WINDOWS_MANIFEST_ASSET_NAME = PLATFORM_FEEDS.windows.manifest
-export const MAX_DESKTOP_UPDATE_MANIFEST_BYTES = 256 * 1024
+const MAX_DESKTOP_UPDATE_MANIFEST_BYTES = 256 * 1024
 
 /** The subset of the GitHub releases API the feed needs. */
 export interface DesktopReleaseCandidate {
@@ -188,7 +188,7 @@ export const DESKTOP_RELEASES_PAGE_SIZE = 100
  * release is buried deeper than this is already unreachable to its clients,
  * and an unbounded walk would let an unrelated tag family stall the feed.
  */
-export const MAX_DESKTOP_RELEASE_PAGES = 5
+const MAX_DESKTOP_RELEASE_PAGES = 5
 
 interface DesktopReleaseAssets {
   manifest: string
@@ -281,7 +281,7 @@ async function resolveLatestRelease(
  * repository shares with web-app and SDK tags that carry no desktop artifact
  * at all.
  */
-export function selectInstallerAsset(
+function selectInstallerAsset(
   release: DesktopReleaseCandidate,
   repository: DesktopReleaseRepository,
   platform: DesktopUpdatePlatform

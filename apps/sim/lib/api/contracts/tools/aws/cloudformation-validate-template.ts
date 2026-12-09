@@ -37,12 +37,6 @@ export const awsCloudformationValidateTemplateContract = defineRouteContract({
   body: ValidateTemplateSchema,
   response: { mode: 'json', schema: ValidateTemplateResponseSchema },
 })
-export type AwsCloudformationValidateTemplateRequest = ContractBodyInput<
-  typeof awsCloudformationValidateTemplateContract
->
 export type AwsCloudformationValidateTemplateBody = ContractBody<
-  typeof awsCloudformationValidateTemplateContract
->
-export type AwsCloudformationValidateTemplateResponse = ContractJsonResponse<
   typeof awsCloudformationValidateTemplateContract
 >

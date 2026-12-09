@@ -59,7 +59,7 @@ export const forkMappableResourceTypeSchema = forkResourceTypeSchema.exclude([
 ])
 export type ForkMappableResourceType = z.infer<typeof forkMappableResourceTypeSchema>
 
-export const forkDirectionSchema = z.enum(['push', 'pull'])
+const forkDirectionSchema = z.enum(['push', 'pull'])
 
 /**
  * The remappable, copyable resource kinds a sync can copy into the target when they are
@@ -82,7 +82,7 @@ export const forkCopyableKindSchema = z.enum([
 ])
 export type ForkCopyableKind = z.infer<typeof forkCopyableKindSchema>
 
-export const forkLineageNodeSchema = z.object({
+const forkLineageNodeSchema = z.object({
   id: z.string(),
   name: z.string(),
   organizationId: z.string().nullable(),
@@ -95,7 +95,7 @@ export const forkLineageNodeSchema = z.object({
 })
 
 /** A live fork of this workspace, listed read-only on the Forks settings page. */
-export const forkLineageChildSchema = forkLineageNodeSchema.extend({
+const forkLineageChildSchema = forkLineageNodeSchema.extend({
   /** When the fork was created (ISO timestamp). */
   createdAt: z.string(),
 })
@@ -150,7 +150,7 @@ export const forkResourceSelectionSchema = z.object({
   workflowMcpServers: forkResourceIdList,
 })
 
-export const forkWorkspaceBodySchema = z.object({
+const forkWorkspaceBodySchema = z.object({
   name: z.string().min(1, 'Name is required').max(100, 'Name is too long').optional(),
   copy: forkResourceSelectionSchema.optional(),
 })
@@ -171,21 +171,18 @@ export const forkWorkspaceContract = defineRouteContract({
   },
 })
 export type ForkWorkspaceBody = z.input<typeof forkWorkspaceBodySchema>
-export type ForkWorkspaceResponse = z.output<typeof forkWorkspaceContract.response.schema>
 
-export const forkCopyableResourceSchema = z.object({ id: z.string(), label: z.string() })
-export type ForkCopyableResource = z.output<typeof forkCopyableResourceSchema>
+const forkCopyableResourceSchema = z.object({ id: z.string(), label: z.string() })
 
 /**
  * A copyable workspace file plus its folder grouping. `folderId`/`folderName` are null when
  * the file sits at the workspace root (or its folder was deleted). Files are the only copyable
  * kind that nests in the picker (folder ▸ file); every other kind stays flat at the top level.
  */
-export const forkCopyableFileSchema = forkCopyableResourceSchema.extend({
+const forkCopyableFileSchema = forkCopyableResourceSchema.extend({
   folderId: z.string().nullable(),
   folderName: z.string().nullable(),
 })
-export type ForkCopyableFile = z.output<typeof forkCopyableFileSchema>
 
 export const getForkResourcesContract = defineRouteContract({
   method: 'GET',
@@ -208,13 +205,13 @@ export const getForkResourcesContract = defineRouteContract({
 })
 export type GetForkResourcesResponse = z.output<typeof getForkResourcesContract.response.schema>
 
-export const forkMappingCandidateSchema = z.object({
+const forkMappingCandidateSchema = z.object({
   id: z.string(),
   label: z.string(),
   providerId: z.string().optional(),
 })
 
-export const forkMappingEntrySchema = z.object({
+const forkMappingEntrySchema = z.object({
   kind: forkRemapKindSchema,
   resourceType: forkMappableResourceTypeSchema,
   sourceId: z.string(),
@@ -241,7 +238,7 @@ export const forkMappingEntrySchema = z.object({
 })
 export type ForkMappingEntry = z.output<typeof forkMappingEntrySchema>
 
-export const getForkMappingQuerySchema = z.object({
+const getForkMappingQuerySchema = z.object({
   otherWorkspaceId: workspaceIdSchema,
   direction: forkDirectionSchema.default('push'),
 })
@@ -261,7 +258,6 @@ export const getForkMappingContract = defineRouteContract({
     }),
   },
 })
-export type GetForkMappingResponse = z.output<typeof getForkMappingContract.response.schema>
 
 /**
  * One dependent field's value in the stored mapping. The sync modal and the Forks
@@ -271,15 +267,14 @@ export type GetForkMappingResponse = z.output<typeof getForkMappingContract.resp
  * future sync without re-picking. `blockId` is the deterministic fork block id, so the
  * value lands on the right block.
  */
-export const forkDependentValueEntrySchema = z.object({
+const forkDependentValueEntrySchema = z.object({
   workflowId: nonEmptyIdSchema,
   blockId: nonEmptyIdSchema,
   subBlockKey: z.string().min(1, 'subBlockKey is required'),
   value: z.string(),
 })
-export type ForkDependentValueEntry = z.input<typeof forkDependentValueEntrySchema>
 
-export const updateForkMappingBodySchema = z.object({
+const updateForkMappingBodySchema = z.object({
   otherWorkspaceId: workspaceIdSchema,
   direction: forkDirectionSchema,
   entries: z
@@ -312,7 +307,7 @@ export const updateForkMappingContract = defineRouteContract({
 })
 export type UpdateForkMappingBody = z.input<typeof updateForkMappingBodySchema>
 
-export const forkUnmappedReferenceSchema = z.object({
+const forkUnmappedReferenceSchema = z.object({
   kind: forkRemapKindSchema,
   sourceId: z.string(),
   required: z.boolean(),
@@ -357,7 +352,7 @@ const forkWorkflowNamesSchema = z.object({
   /** Workflow name in the sync-partner workspace (differs from `currentName` after a rename). */
   otherName: z.string(),
 })
-export const forkWorkflowChangeSchema = z.discriminatedUnion('action', [
+const forkWorkflowChangeSchema = z.discriminatedUnion('action', [
   forkWorkflowNamesSchema.extend({
     action: z.enum(['update', 'create']),
     sourceWorkflowId: workflowIdSchema,
@@ -380,7 +375,7 @@ export const forkWorkflowChangeSchema = z.discriminatedUnion('action', [
  * block. Only fields the source actually had set are emitted (the active operation's),
  * so blocks aren't padded with every operation variant.
  */
-export const forkDependentReconfigSchema = z.object({
+const forkDependentReconfigSchema = z.object({
   /**
    * The remappable parent whose target swap makes this field reconfigurable. For
    * `custom-block` the "parent" IS the block itself: repointing it at another environment's
@@ -463,7 +458,7 @@ export type ForkDependentReconfig = z.output<typeof forkDependentReconfigSchema>
  * the modal cross-references {@link forkDependentReconfigSchema} per workflow to decide which
  * rows are expandable (have configurable dependents) vs. greyed (used here, nothing to tune).
  */
-export const forkResourceUsageSchema = z.object({
+const forkResourceUsageSchema = z.object({
   parentKind: forkRemapKindSchema,
   parentSourceId: z.string(),
   workflows: z.array(
@@ -503,7 +498,7 @@ const forkClearedRefBaseSchema = z.object({
  *    child follows its parent (a document under a knowledge base) the client drops it once that
  *    parent is mapped/copied, else it stays (credential label / table column).
  */
-export const forkClearedRefSchema = z.discriminatedUnion('cause', [
+const forkClearedRefSchema = z.discriminatedUnion('cause', [
   forkClearedRefBaseSchema.extend({
     cause: z.literal('reference'),
     /** The unmapped remappable resource (never `workflow`). */
@@ -546,7 +541,7 @@ export type ForkClearedRef = z.output<typeof forkClearedRefSchema>
  *    block. Blocking is what makes that visible; resolve by mapping it to the target
  *    environment's own published block.
  */
-export const forkSyncBlockerReasonSchema = z.enum([
+const forkSyncBlockerReasonSchema = z.enum([
   'unmapped-copyable',
   'source-deleted',
   'workflow-missing',
@@ -560,7 +555,7 @@ export type ForkSyncBlockerReason = z.output<typeof forkSyncBlockerReasonSchema>
  * `kind` is `workflow` for cross-workflow references. `sourceLabel` may fall back to `sourceId`
  * (the gate skips display-label loading); the modal's refreshed diff carries the labeled list.
  */
-export const forkSyncBlockerSchema = z.object({
+const forkSyncBlockerSchema = z.object({
   workflowName: z.string(),
   blockLabel: z.string(),
   fieldLabel: z.string(),
@@ -571,7 +566,7 @@ export const forkSyncBlockerSchema = z.object({
 })
 export type ForkSyncBlocker = z.output<typeof forkSyncBlockerSchema>
 
-export const getForkDiffQuerySchema = z.object({
+const getForkDiffQuerySchema = z.object({
   otherWorkspaceId: workspaceIdSchema,
   direction: forkDirectionSchema,
 })
@@ -604,7 +599,7 @@ export type ForkTriggerUrlChange = z.output<typeof forkTriggerUrlChangeSchema>
  * from its webhook row: a schedule, chat, manual or poller trigger never gets one, and no
  * declarative flag on the trigger definition separates them cleanly.
  */
-export const forkTriggerMappingSchema = z.object({
+const forkTriggerMappingSchema = z.object({
   /** The SOURCE block id - stable across the sync, and what a chosen mapping is keyed by. */
   sourceBlockId: z.string(),
   blockName: z.string(),
@@ -703,7 +698,7 @@ export const getForkDiffContract = defineRouteContract({
     }),
   },
 })
-export type GetForkDiffResponse = z.output<typeof getForkDiffContract.response.schema>
+type GetForkDiffResponse = z.output<typeof getForkDiffContract.response.schema>
 export type ForkWorkflowChange = z.output<typeof forkWorkflowChangeSchema>
 export type ForkCopyableUnmapped = GetForkDiffResponse['copyableUnmapped'][number]
 
@@ -713,12 +708,11 @@ export type ForkCopyableUnmapped = GetForkDiffResponse['copyableUnmapped'][numbe
  * draft holds the synced state but it was NOT redeployed (the prior version keeps
  * running), so nothing runs broken until the user reconfigures.
  */
-export const forkNeedsConfigurationSchema = z.object({
+const forkNeedsConfigurationSchema = z.object({
   workflowName: z.string(),
   /** Names of the blocks in the workflow that need a re-check (deduplicated). */
   blocks: z.array(z.string()).min(1),
 })
-export type ForkNeedsConfiguration = z.output<typeof forkNeedsConfigurationSchema>
 
 /**
  * Source resource ids (by kind) the user chose to copy into the target before the sync gate -
@@ -738,7 +732,7 @@ export const promoteCopyResourcesSchema = z.object({
 })
 export type PromoteCopyResources = z.input<typeof promoteCopyResourcesSchema>
 
-export const promoteForkBodySchema = z.object({
+const promoteForkBodySchema = z.object({
   otherWorkspaceId: workspaceIdSchema,
   direction: forkDirectionSchema,
   mappings: updateForkMappingBodySchema.shape.entries.optional(),
@@ -818,10 +812,9 @@ export const promoteForkContract = defineRouteContract({
   },
 })
 export type PromoteForkBody = z.input<typeof promoteForkBodySchema>
-export type PromoteForkResponse = z.output<typeof promoteForkContract.response.schema>
 
 /** Structured detail for a background job, surfaced in the Activity tab's expand row. */
-export const backgroundWorkMetadataSchema = z
+const backgroundWorkMetadataSchema = z
   .object({
     /** Display name of the user who performed the action (denormalized at write time). */
     actorName: z.string().optional(),
@@ -885,7 +878,7 @@ export const backgroundWorkMetadataSchema = z
     triggerUrlChanges: z.number().int().optional(),
   })
   .nullable()
-export const backgroundWorkItemSchema = z.object({
+const backgroundWorkItemSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
   workflowId: z.string().nullable(),
@@ -899,7 +892,7 @@ export const backgroundWorkItemSchema = z.object({
 })
 export type BackgroundWorkMetadata = z.output<typeof backgroundWorkMetadataSchema>
 /** Keyset pagination inputs, mirroring the audit log's (`auditLogsQuerySchema`). */
-export const getWorkspaceBackgroundWorkQuerySchema = z.object({
+const getWorkspaceBackgroundWorkQuerySchema = z.object({
   /** Opaque cursor from a prior page's `nextCursor`; omit for the first page. */
   cursor: z.string().optional(),
   limit: z
@@ -926,7 +919,7 @@ export type GetWorkspaceBackgroundWorkResponse = z.output<
   typeof getWorkspaceBackgroundWorkContract.response.schema
 >
 
-export const rollbackForkBodySchema = z.object({
+const rollbackForkBodySchema = z.object({
   otherWorkspaceId: workspaceIdSchema,
 })
 export const rollbackForkContract = defineRouteContract({
@@ -951,7 +944,6 @@ export const rollbackForkContract = defineRouteContract({
   },
 })
 export type RollbackForkBody = z.input<typeof rollbackForkBodySchema>
-export type RollbackForkResponse = z.output<typeof rollbackForkContract.response.schema>
 
 export const getForkAvailabilityContract = defineRouteContract({
   method: 'GET',
@@ -965,11 +957,8 @@ export const getForkAvailabilityContract = defineRouteContract({
     }),
   },
 })
-export type GetForkAvailabilityResponse = z.output<
-  typeof getForkAvailabilityContract.response.schema
->
 
-export const unlinkForkBodySchema = z.object({
+const unlinkForkBodySchema = z.object({
   otherWorkspaceId: workspaceIdSchema,
 })
 export const unlinkForkContract = defineRouteContract({
@@ -986,9 +975,8 @@ export const unlinkForkContract = defineRouteContract({
   },
 })
 export type UnlinkForkBody = z.input<typeof unlinkForkBodySchema>
-export type UnlinkForkResponse = z.output<typeof unlinkForkContract.response.schema>
 
-export const updateForkExcludedWorkflowsBodySchema = z.object({
+const updateForkExcludedWorkflowsBodySchema = z.object({
   /** Workflows to mark or unmark; ids outside the workspace are ignored. */
   workflowIds: z
     .array(z.string().min(1, 'workflowIds entries cannot be empty'))
@@ -1010,7 +998,7 @@ export const updateForkExcludedWorkflowsContract = defineRouteContract({
     }),
   },
 })
-export const updateForkSyncDefaultBodySchema = z.object({
+const updateForkSyncDefaultBodySchema = z.object({
   /**
    * True makes newly created workflows start outside fork sync (participation is opt-in);
    * false restores the default, where a workflow joins sync as soon as it is deployed.
@@ -1033,11 +1021,5 @@ export const updateForkSyncDefaultContract = defineRouteContract({
   },
 })
 export type UpdateForkSyncDefaultBody = z.input<typeof updateForkSyncDefaultBodySchema>
-export type UpdateForkSyncDefaultResponse = z.output<
-  typeof updateForkSyncDefaultContract.response.schema
->
 
 export type UpdateForkExcludedWorkflowsBody = z.input<typeof updateForkExcludedWorkflowsBodySchema>
-export type UpdateForkExcludedWorkflowsResponse = z.output<
-  typeof updateForkExcludedWorkflowsContract.response.schema
->

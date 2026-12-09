@@ -48,11 +48,11 @@ export function outputWriteFailure(
   }
 }
 
-export const OUTPUT_PATH_TOOLS: Set<string> = new Set([RunFunction.id, UserTable.id])
+const OUTPUT_PATH_TOOLS: Set<string> = new Set([RunFunction.id, UserTable.id])
 
 export type OutputFormat = 'json' | 'csv' | 'txt' | 'md' | 'html'
 
-export const EXT_TO_FORMAT: Record<string, OutputFormat> = {
+const EXT_TO_FORMAT: Record<string, OutputFormat> = {
   '.json': 'json',
   '.csv': 'csv',
   '.txt': 'txt',

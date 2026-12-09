@@ -41,7 +41,7 @@ interface AsanaPageResponse {
 /**
  * Minimal Asana task shape used by this connector.
  */
-export interface AsanaTask {
+interface AsanaTask {
   gid: string
   name: string
   notes?: string
@@ -64,7 +64,7 @@ interface AsanaWorkspace {
 /**
  * Asana project shape.
  */
-export interface AsanaProject {
+interface AsanaProject {
   gid: string
   name: string
   archived?: boolean
@@ -104,7 +104,7 @@ const TASK_DETAIL_OPT_FIELDS = `${TASK_OPT_FIELDS},projects.archived`
  * values (workspace gid, pagination offset) go through `URLSearchParams`, which
  * is where escaping actually matters.
  */
-export function buildProjectsPath(workspaceGid: string, offset?: string): string {
+function buildProjectsPath(workspaceGid: string, offset?: string): string {
   const params = new URLSearchParams({
     workspace: workspaceGid,
     archived: 'false',
@@ -123,7 +123,7 @@ export function buildProjectsPath(workspaceGid: string, offset?: string): string
  * opaque tokens it may change the encoding of, so they are never interpolated
  * unescaped.
  */
-export function buildTasksPath(projectGid: string, limit: number, offset?: string): string {
+function buildTasksPath(projectGid: string, limit: number, offset?: string): string {
   const params = new URLSearchParams({ project: projectGid, limit: String(limit) })
   if (offset) params.append('offset', offset)
   return `/tasks?${params.toString()}&opt_fields=${TASK_OPT_FIELDS}`
@@ -135,7 +135,7 @@ export function buildTasksPath(projectGid: string, limit: number, offset?: strin
  * re-checked client side. Fails open: a project is dropped only on an explicit
  * `archived === true`, never on a missing or non-boolean field.
  */
-export function isActiveProject(project: AsanaProject): boolean {
+function isActiveProject(project: AsanaProject): boolean {
   return project.archived !== true
 }
 
@@ -154,7 +154,7 @@ export function isActiveProject(project: AsanaProject): boolean {
  * too. Without this the listing would keep emitting the task while every
  * hydration returned `null`, stranding it as permanently empty.
  */
-export function isTaskUnderActiveProject(task: AsanaTask, pinnedProjectGid?: string): boolean {
+function isTaskUnderActiveProject(task: AsanaTask, pinnedProjectGid?: string): boolean {
   const projects = task.projects
   if (!Array.isArray(projects) || projects.length === 0) return true
   if (pinnedProjectGid && projects.some((project) => project?.gid === pinnedProjectGid)) return true

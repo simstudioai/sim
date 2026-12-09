@@ -58,7 +58,7 @@ import { forkSyncBlockerReasonFor } from '@/ee/workspace-forking/lib/promote/syn
  * the mapping view (`getForkMappingView`) skips documents — they ride their parent KB via the
  * reconfigure flow — so a `knowledge-document` mapping section is never reachable.
  */
-export type MappableMappingKind = Exclude<ForkMappingEntry['kind'], 'knowledge-document'>
+type MappableMappingKind = Exclude<ForkMappingEntry['kind'], 'knowledge-document'>
 
 /** Section label + display order per mapping kind (one mapping group per kind). */
 const MAPPING_SECTION: Record<MappableMappingKind, { label: string; order: number }> = {

@@ -33,6 +33,4 @@ export const awsSesGetAccountContract = defineRouteContract({
   body: GetAccountSchema,
   response: { mode: 'json', schema: GetAccountResponseSchema },
 })
-export type AwsSesGetAccountRequest = ContractBodyInput<typeof awsSesGetAccountContract>
 export type AwsSesGetAccountBody = ContractBody<typeof awsSesGetAccountContract>
-export type AwsSesGetAccountResponse = ContractJsonResponse<typeof awsSesGetAccountContract>

@@ -39,7 +39,7 @@ const logger = createLogger('TableBulkApplication')
 
 const TABLE_FOLDER_RESOURCE_TYPE = 'table' as const
 
-export type BulkTableItemKind = 'table' | 'folder'
+type BulkTableItemKind = 'table' | 'folder'
 
 export interface BulkTableItem {
   kind: BulkTableItemKind
@@ -47,12 +47,12 @@ export interface BulkTableItem {
   name: string
 }
 
-export interface BulkTableFailure extends BulkTableItem {
+interface BulkTableFailure extends BulkTableItem {
   reason: string
 }
 
 /** An id the batch could not resolve. No name, because nothing was found to name. */
-export interface BulkTableMissing {
+interface BulkTableMissing {
   kind: BulkTableItemKind
   id: string
 }
@@ -86,7 +86,7 @@ interface BulkTablesContext extends TableWorkspaceContext, BoundedTableSelection
  * Required on every input so a new surface must choose, in the same shape as
  * the row surfaces' `dataKeying`.
  */
-export type TableFolderKeying = 'ids' | 'paths'
+type TableFolderKeying = 'ids' | 'paths'
 
 interface BulkTablesSelectionInput {
   assertedWorkspaceId: string
@@ -113,11 +113,11 @@ interface BulkTablesOutcome {
   failed: BulkTableFailure[]
 }
 
-export interface BulkMoveTablesResult extends BulkTablesOutcome {
+interface BulkMoveTablesResult extends BulkTablesOutcome {
   moved: BulkTableItem[]
 }
 
-export interface BulkDeleteTablesResult extends BulkTablesOutcome {
+interface BulkDeleteTablesResult extends BulkTablesOutcome {
   deleted: BulkTableItem[]
   /** Totals across the explicit deletes and every folder cascade they triggered. */
   deletedItems: { tables: number; folders: number }

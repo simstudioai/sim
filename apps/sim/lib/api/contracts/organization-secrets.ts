@@ -9,7 +9,7 @@ import {
 
 const params = z.object({ id: organizationIdSchema })
 const sourceIdSchema = z.string().min(1, 'Source ID cannot be empty').max(255)
-export const genericSecretSourceSchema = z.object({
+const genericSecretSourceSchema = z.object({
   id: sourceIdSchema,
   mode: secretSourceModeSchema,
 })
@@ -17,7 +17,7 @@ export type GenericSecretSource = z.infer<typeof genericSecretSourceSchema>
 const sourceResponse = z.object({ source: genericSecretSourceSchema.nullable() })
 const successResponse = z.object({ success: z.literal(true) })
 
-export const configureSecretSourceBodySchema = z
+const configureSecretSourceBodySchema = z
   .object({
     sourceId: sourceIdSchema.nullable(),
     mode: secretSourceModeSchema,
@@ -46,13 +46,12 @@ export const removeSecretSourceContract = defineRouteContract({
   response: { mode: 'json', schema: successResponse },
 })
 
-export const secretEditorQuerySchema = z.object({ mode: secretSourceModeSchema })
-export const secretEditorResponseSchema = z.object({
+const secretEditorQuerySchema = z.object({ mode: secretSourceModeSchema })
+const secretEditorResponseSchema = z.object({
   source: genericSecretSourceSchema,
   variables: secretVariablesSchema,
 })
-export type SecretEditorResponse = z.output<typeof secretEditorResponseSchema>
-export const saveOrganizationSecretsBodySchema = secretChangesSchema
+const saveOrganizationSecretsBodySchema = secretChangesSchema
   .extend({
     sourceId: sourceIdSchema,
     mode: secretSourceModeSchema,

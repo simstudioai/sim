@@ -36,12 +36,6 @@ export const awsSecretsManagerTagResourceContract = defineRouteContract({
   body: TagResourceSchema,
   response: { mode: 'json', schema: TagResourceResponseSchema },
 })
-export type AwsSecretsManagerTagResourceRequest = ContractBodyInput<
-  typeof awsSecretsManagerTagResourceContract
->
 export type AwsSecretsManagerTagResourceBody = ContractBody<
-  typeof awsSecretsManagerTagResourceContract
->
-export type AwsSecretsManagerTagResourceResponse = ContractJsonResponse<
   typeof awsSecretsManagerTagResourceContract
 >

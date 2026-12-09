@@ -76,7 +76,7 @@ const attachableSchema = z
  * Both QuickBooks document downloads share one internal operation schema.
  * `documentKind` selects whether Intuit returns attachment bytes or a rendered PDF.
  */
-export const quickBooksDownloadDocumentBodySchema = z.discriminatedUnion('documentKind', [
+const quickBooksDownloadDocumentBodySchema = z.discriminatedUnion('documentKind', [
   quickBooksAuthSchema.extend({
     documentKind: z.literal('attachment'),
     attachmentId: boundedId,
@@ -301,7 +301,7 @@ const quickBooksMutationResponse = {
   schema: quickBooksMutationResponseSchema,
 } as const
 
-export const quickBooksCreateBillPaymentBodySchema = quickBooksAuthSchema.extend({
+const quickBooksCreateBillPaymentBodySchema = quickBooksAuthSchema.extend({
   vendorId: requiredQuickBooksId('vendorId'),
   totalAmount: z.number(),
   paymentType: z.enum(['check', 'credit_card'], {
@@ -317,7 +317,7 @@ export const quickBooksCreateBillPaymentBodySchema = quickBooksAuthSchema.extend
   requestId: optionalQuickBooksText('requestId', 256),
 })
 
-export const quickBooksUpdateBillBodySchema = quickBooksAuthSchema.extend({
+const quickBooksUpdateBillBodySchema = quickBooksAuthSchema.extend({
   billId: requiredQuickBooksId('billId'),
   syncToken: requiredQuickBooksId('syncToken'),
   vendorId: optionalQuickBooksId('vendorId'),
@@ -328,7 +328,7 @@ export const quickBooksUpdateBillBodySchema = quickBooksAuthSchema.extend({
   privateNote: optionalQuickBooksText('privateNote', 4000),
 })
 
-export const quickBooksUpdateBillPaymentBodySchema = quickBooksAuthSchema.extend({
+const quickBooksUpdateBillPaymentBodySchema = quickBooksAuthSchema.extend({
   billPaymentId: requiredQuickBooksId('billPaymentId'),
   syncToken: requiredQuickBooksId('syncToken'),
   vendorId: optionalQuickBooksId('vendorId'),
@@ -337,7 +337,7 @@ export const quickBooksUpdateBillPaymentBodySchema = quickBooksAuthSchema.extend
 })
 
 /** Credit memos and refund receipts share Intuit's sales-document update shape. */
-export const quickBooksUpdateSalesDocumentBodySchema = quickBooksAuthSchema.extend({
+const quickBooksUpdateSalesDocumentBodySchema = quickBooksAuthSchema.extend({
   transactionId: requiredQuickBooksId('transactionId'),
   syncToken: requiredQuickBooksId('syncToken'),
   customerId: optionalQuickBooksId('customerId'),
@@ -353,7 +353,7 @@ export const quickBooksUpdateSalesDocumentBodySchema = quickBooksAuthSchema.exte
   depositAccountId: optionalQuickBooksId('depositAccountId'),
 })
 
-export const quickBooksUpdateCustomerPaymentBodySchema = quickBooksAuthSchema.extend({
+const quickBooksUpdateCustomerPaymentBodySchema = quickBooksAuthSchema.extend({
   paymentId: requiredQuickBooksId('paymentId'),
   syncToken: requiredQuickBooksId('syncToken'),
   customerId: optionalQuickBooksId('customerId'),
@@ -367,7 +367,7 @@ export const quickBooksUpdateCustomerPaymentBodySchema = quickBooksAuthSchema.ex
   unapplyOmittedInvoices: z.boolean().optional(),
 })
 
-export const quickBooksUpdateEmployeeBodySchema = quickBooksAuthSchema.extend({
+const quickBooksUpdateEmployeeBodySchema = quickBooksAuthSchema.extend({
   employeeId: requiredQuickBooksId('employeeId'),
   syncToken: requiredQuickBooksId('syncToken'),
   displayName: optionalQuickBooksText('displayName', 1000),
@@ -381,7 +381,7 @@ export const quickBooksUpdateEmployeeBodySchema = quickBooksAuthSchema.extend({
   activeStatus: quickBooksActiveStatusSchema,
 })
 
-export const quickBooksUpdateItemBodySchema = quickBooksAuthSchema.extend({
+const quickBooksUpdateItemBodySchema = quickBooksAuthSchema.extend({
   itemId: requiredQuickBooksId('itemId'),
   syncToken: requiredQuickBooksId('syncToken'),
   name: optionalQuickBooksText('name', 1000),
@@ -395,7 +395,7 @@ export const quickBooksUpdateItemBodySchema = quickBooksAuthSchema.extend({
   activeStatus: quickBooksActiveStatusSchema,
 })
 
-export const quickBooksUpdatePurchaseBodySchema = quickBooksAuthSchema.extend({
+const quickBooksUpdatePurchaseBodySchema = quickBooksAuthSchema.extend({
   purchaseId: requiredQuickBooksId('purchaseId'),
   syncToken: requiredQuickBooksId('syncToken'),
   vendorId: optionalQuickBooksId('vendorId'),
@@ -404,7 +404,7 @@ export const quickBooksUpdatePurchaseBodySchema = quickBooksAuthSchema.extend({
   privateNote: optionalQuickBooksText('privateNote', 4000),
 })
 
-export const quickBooksUpdatePurchaseOrderBodySchema = quickBooksAuthSchema.extend({
+const quickBooksUpdatePurchaseOrderBodySchema = quickBooksAuthSchema.extend({
   purchaseOrderId: requiredQuickBooksId('purchaseOrderId'),
   syncToken: requiredQuickBooksId('syncToken'),
   vendorId: optionalQuickBooksId('vendorId'),
@@ -415,7 +415,7 @@ export const quickBooksUpdatePurchaseOrderBodySchema = quickBooksAuthSchema.exte
   privateNote: optionalQuickBooksText('privateNote', 4000),
 })
 
-export const quickBooksUpdateVendorBodySchema = quickBooksAuthSchema.extend({
+const quickBooksUpdateVendorBodySchema = quickBooksAuthSchema.extend({
   vendorId: requiredQuickBooksId('vendorId'),
   syncToken: requiredQuickBooksId('syncToken'),
   displayName: optionalQuickBooksText('displayName', 1000),
@@ -431,7 +431,7 @@ export const quickBooksUpdateVendorBodySchema = quickBooksAuthSchema.extend({
   activeStatus: quickBooksActiveStatusSchema,
 })
 
-export const quickBooksUpdateVendorCreditBodySchema = quickBooksAuthSchema.extend({
+const quickBooksUpdateVendorCreditBodySchema = quickBooksAuthSchema.extend({
   vendorCreditId: requiredQuickBooksId('vendorCreditId'),
   syncToken: requiredQuickBooksId('syncToken'),
   vendorId: optionalQuickBooksId('vendorId'),
@@ -524,31 +524,3 @@ export const quickBooksUpdateVendorCreditContract = defineRouteContract({
   body: quickBooksUpdateVendorCreditBodySchema,
   response: quickBooksMutationResponse,
 })
-
-export type QuickBooksCreateBillPaymentBody = ContractBody<
-  typeof quickBooksCreateBillPaymentContract
->
-export type QuickBooksUpdateBillBody = ContractBody<typeof quickBooksUpdateBillContract>
-export type QuickBooksUpdateBillPaymentBody = ContractBody<
-  typeof quickBooksUpdateBillPaymentContract
->
-export type QuickBooksUpdateCreditMemoBody = ContractBody<typeof quickBooksUpdateCreditMemoContract>
-export type QuickBooksUpdateCustomerPaymentBody = ContractBody<
-  typeof quickBooksUpdateCustomerPaymentContract
->
-export type QuickBooksUpdateEmployeeBody = ContractBody<typeof quickBooksUpdateEmployeeContract>
-export type QuickBooksUpdateItemBody = ContractBody<typeof quickBooksUpdateItemContract>
-export type QuickBooksUpdatePurchaseBody = ContractBody<typeof quickBooksUpdatePurchaseContract>
-export type QuickBooksUpdatePurchaseOrderBody = ContractBody<
-  typeof quickBooksUpdatePurchaseOrderContract
->
-export type QuickBooksUpdateRefundReceiptBody = ContractBody<
-  typeof quickBooksUpdateRefundReceiptContract
->
-export type QuickBooksUpdateVendorBody = ContractBody<typeof quickBooksUpdateVendorContract>
-export type QuickBooksUpdateVendorCreditBody = ContractBody<
-  typeof quickBooksUpdateVendorCreditContract
->
-export type QuickBooksMutationOperationResponse = ContractJsonResponse<
-  typeof quickBooksUpdateVendorContract
->

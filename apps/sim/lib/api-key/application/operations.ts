@@ -110,6 +110,3 @@ export const byokKeyOperations = {
     delegatedServices: ['copilot'],
   }),
 } as const
-
-export type ApiKeyOperation = (typeof apiKeyOperations)[keyof typeof apiKeyOperations]
-export type ByokKeyOperation = (typeof byokKeyOperations)[keyof typeof byokKeyOperations]

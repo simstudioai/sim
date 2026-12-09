@@ -35,25 +35,3 @@ export function executeCopilotTableUseCase<O extends TableOperation, I, R>(
 ): Promise<R> {
   return executeTableUseCase(context, useCase, input, options)
 }
-
-/** Resolve chat references with the authenticated actor and an exact table scope. */
-export function createCopilotChatTablePrincipal(context: {
-  userId: string
-  workspaceId: string
-  tableId: string
-  chatId?: string
-}) {
-  return createTrustedCopilotPrincipal(
-    {
-      userId: context.userId,
-      workspaceId: context.workspaceId,
-      chatId: context.chatId,
-      delegationId: `copilot-chat:${context.chatId ?? context.workspaceId}`,
-    },
-    {
-      audience: tableDelegationPolicy.audience,
-      ttlMs: COPILOT_APPLICATION_DELEGATION_TTL_MS,
-      resourceScope: { tableId: context.tableId },
-    }
-  )
-}

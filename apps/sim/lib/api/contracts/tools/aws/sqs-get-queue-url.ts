@@ -27,6 +27,4 @@ export const awsSqsGetQueueUrlContract = defineRouteContract({
   body: GetQueueUrlSchema,
   response: { mode: 'json', schema: GetQueueUrlResponseSchema },
 })
-export type AwsSqsGetQueueUrlRequest = ContractBodyInput<typeof awsSqsGetQueueUrlContract>
 export type AwsSqsGetQueueUrlBody = ContractBody<typeof awsSqsGetQueueUrlContract>
-export type AwsSqsGetQueueUrlResponse = ContractJsonResponse<typeof awsSqsGetQueueUrlContract>

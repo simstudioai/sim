@@ -1,6 +1,6 @@
 import type { ConversationProtocol } from '@/lib/memory/conversation-types'
 
-export const KIE_API_BASE_URL = 'https://api.kie.ai'
+const KIE_API_BASE_URL = 'https://api.kie.ai'
 
 /** Anthropic Messages-compatible base URL; the SDK appends `/v1/messages`. */
 export const KIE_CLAUDE_BASE_URL = `${KIE_API_BASE_URL}/claude`

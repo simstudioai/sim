@@ -38,6 +38,4 @@ export const awsIamGetRoleContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: GetRoleResponseSchema },
 })
-export type AwsIamGetRoleRequest = ContractBodyInput<typeof awsIamGetRoleContract>
 export type AwsIamGetRoleBody = ContractBody<typeof awsIamGetRoleContract>
-export type AwsIamGetRoleResponse = ContractJsonResponse<typeof awsIamGetRoleContract>

@@ -37,7 +37,7 @@ export const guardrailsPiiValidateBodySchema = z
   })
   .strict()
 
-export const detectedPiiEntitySchema = z
+const detectedPiiEntitySchema = z
   .object({
     type: z.string().min(1, 'Entity type cannot be empty').max(100),
     start: z.number().int().nonnegative(),
@@ -74,7 +74,6 @@ export const guardrailsMaskBatchContract = defineRouteContract({
   },
 })
 
-export type GuardrailsMaskBatchBody = z.input<typeof guardrailsMaskBatchBodySchema>
 export type GuardrailsMaskBatchResult = z.output<typeof guardrailsMaskBatchResponseSchema>
 
 /**

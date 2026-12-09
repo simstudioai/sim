@@ -39,7 +39,7 @@ function getCommandSearchableOptions(subBlock: SubBlockConfig): CommandSearchabl
   }
 }
 
-export function buildCommandSearchableOptionSearchValue(block: BlockConfig): string {
+function buildCommandSearchableOptionSearchValue(block: BlockConfig): string {
   const terms = new Set<string>()
 
   for (const subBlock of block.subBlocks) {

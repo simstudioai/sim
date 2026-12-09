@@ -24,7 +24,7 @@ export interface LiveAccount {
   scopes: string[]
 }
 
-export type NativeAccessReference = Pick<NativeDocument, 'id' | 'container' | 'kind'>
+type NativeAccessReference = Pick<NativeDocument, 'id' | 'container' | 'kind'>
 
 export interface NativeReadOptions {
   /** Trusted provider destination resolved from the saved connection. */

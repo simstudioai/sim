@@ -40,12 +40,6 @@ export const awsAthenaBatchGetPreparedStatementContract = defineRouteContract({
   body: BatchGetPreparedStatementSchema,
   response: { mode: 'json', schema: BatchGetPreparedStatementResponseSchema },
 })
-export type AwsAthenaBatchGetPreparedStatementRequest = ContractBodyInput<
-  typeof awsAthenaBatchGetPreparedStatementContract
->
 export type AwsAthenaBatchGetPreparedStatementBody = ContractBody<
-  typeof awsAthenaBatchGetPreparedStatementContract
->
-export type AwsAthenaBatchGetPreparedStatementResponse = ContractJsonResponse<
   typeof awsAthenaBatchGetPreparedStatementContract
 >

@@ -25,15 +25,12 @@ import type { EmbeddingProviderKind, TokenizerProviderId } from '@/lib/embedding
 
 export type { KbEmbeddingDimensions } from '@/lib/embeddings/catalog'
 export {
-  DEFAULT_KB_EMBEDDING_DIMENSIONS,
   isKbEmbeddingDimensions,
   KB_EMBEDDING_STORAGE_DIMENSIONS,
   MAX_KB_EMBEDDING_DIMENSIONS,
 } from '@/lib/embeddings/catalog'
 
 export const DEFAULT_EMBEDDING_MODEL = CATALOG_DEFAULT_EMBEDDING_MODEL
-
-export type { EmbeddingProviderKind, TokenizerProviderId }
 
 export interface EmbeddingModelInfo {
   provider: EmbeddingProviderKind
@@ -64,12 +61,11 @@ function toKbModelInfo(model: string): EmbeddingModelInfo {
  * onto their own server — and resolve through {@link getEmbeddingModelInfo}
  * instead.
  */
-export const SUPPORTED_EMBEDDING_MODELS: Partial<Record<string, EmbeddingModelInfo>> =
-  Object.fromEntries(
-    getKbEligibleModels()
-      .map((id) => [id, toKbModelInfo(id)] as const)
-      .filter(([, info]) => info.dimensions.length > 0)
-  )
+const SUPPORTED_EMBEDDING_MODELS: Partial<Record<string, EmbeddingModelInfo>> = Object.fromEntries(
+  getKbEligibleModels()
+    .map((id) => [id, toKbModelInfo(id)] as const)
+    .filter(([, info]) => info.dimensions.length > 0)
+)
 
 /**
  * Own-property lookup, not indexing: the record inherits from

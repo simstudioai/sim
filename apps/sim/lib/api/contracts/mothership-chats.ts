@@ -24,7 +24,7 @@ const dateStringSchema = z.string().refine((value) => !Number.isNaN(Date.parse(v
   message: 'Expected a valid date string',
 })
 
-export const mothershipChatScopeSchema = z.enum(['active', 'archived'])
+const mothershipChatScopeSchema = z.enum(['active', 'archived'])
 export type MothershipChatScope = z.output<typeof mothershipChatScopeSchema>
 
 const mothershipChatOwnerSchema = z.union([
@@ -32,13 +32,13 @@ const mothershipChatOwnerSchema = z.union([
   z.object({ organizationId: z.string().min(1), workspaceId: z.never().optional() }),
 ])
 
-export const listMothershipChatsQuerySchema = mothershipChatOwnerSchema.and(
+const listMothershipChatsQuerySchema = mothershipChatOwnerSchema.and(
   z.object({
     scope: mothershipChatScopeSchema.default('active'),
   })
 )
 
-export const mothershipChatParamsSchema = z.object({
+const mothershipChatParamsSchema = z.object({
   chatId: z.string().min(1),
 })
 
@@ -50,7 +50,7 @@ const setMothershipChatEffortBodySchema = z.object({
 })
 export type SetMothershipChatEffortBody = z.input<typeof setMothershipChatEffortBodySchema>
 
-export const updateMothershipChatBodySchema = z
+const updateMothershipChatBodySchema = z
   .object({
     title: z.string().trim().min(1).max(200).optional(),
     isUnread: z.boolean().optional(),
@@ -63,15 +63,13 @@ export const updateMothershipChatBodySchema = z
     }
   )
 
-export const createMothershipChatBodySchema = mothershipChatOwnerSchema.and(
+const createMothershipChatBodySchema = mothershipChatOwnerSchema.and(
   z.object({ mode: z.enum(['agent', 'assistant', 'plan']).optional() })
 )
-export type CreateMothershipChatBody = z.input<typeof createMothershipChatBodySchema>
 
-export const markMothershipChatReadBodySchema = z.object({
+const markMothershipChatReadBodySchema = z.object({
   chatId: z.string().min(1),
 })
-export type MarkMothershipChatReadBody = z.input<typeof markMothershipChatReadBodySchema>
 
 export const markMothershipChatReadContract = defineRouteContract({
   method: 'POST',
@@ -137,7 +135,7 @@ const mothershipExecuteMcpToolSchema = z
   })
   .passthrough()
 
-export const mothershipExecuteBodySchema = z.object({
+const mothershipExecuteBodySchema = z.object({
   useConversationHistory: z.boolean().optional(),
   effort: ChatPayloadSchema.shape.effort,
   modelSelection: ChatPayloadSchema.shape.modelSelection,
@@ -167,7 +165,6 @@ export const mothershipExecuteBodySchema = z.object({
     })
     .optional(),
 })
-export type MothershipExecuteBody = z.input<typeof mothershipExecuteBodySchema>
 
 export const mothershipEventsQuerySchema = mothershipChatOwnerSchema
 
@@ -191,7 +188,6 @@ export const adminMothershipQuerySchema = z
     endpoint: z.string().min(1, 'endpoint query param required'),
   })
   .passthrough()
-export type AdminMothershipQuery = z.output<typeof adminMothershipQuerySchema>
 
 const mothershipChatResourcesResponseSchema = z.object({
   success: z.literal(true),
@@ -221,7 +217,6 @@ export const addMothershipChatResourceBodySchema = z
       })
     }
   })
-export type AddMothershipChatResourceBody = z.input<typeof addMothershipChatResourceBodySchema>
 
 const reorderMothershipChatResourcesBodySchema = z.object({
   chatId: z.string().min(1),
@@ -331,7 +326,7 @@ export const mothershipChatAbortContract = defineRouteContract({
   },
 })
 
-export const mothershipChatSchema = z.object({
+const mothershipChatSchema = z.object({
   mode: z.enum(['agent', 'assistant', 'plan']),
   id: z.string(),
   title: z.string().nullable(),
@@ -405,10 +400,9 @@ export const restoreMothershipChatContract = defineRouteContract({
   },
 })
 
-export const forkMothershipChatBodySchema = z.object({
+const forkMothershipChatBodySchema = z.object({
   upToMessageId: z.string().min(1, 'upToMessageId is required'),
 })
-export type ForkMothershipChatBody = z.input<typeof forkMothershipChatBodySchema>
 
 export const forkMothershipChatContract = defineRouteContract({
   method: 'POST',
@@ -431,12 +425,12 @@ export const forkMothershipChatContract = defineRouteContract({
   },
 })
 
-export const createMothershipChatResponseSchema = z.object({
+const createMothershipChatResponseSchema = z.object({
   success: z.literal(true),
   id: z.string(),
 })
 
-export const mothershipExecuteResponseSchema = z
+const mothershipExecuteResponseSchema = z
   .object({
     content: z.string().optional(),
     model: z.literal('mothership'),
@@ -494,13 +488,12 @@ export const createMothershipChatContract = defineRouteContract({
   },
 })
 
-export const mothershipExecuteHeadersSchema = z.object({
+const mothershipExecuteHeadersSchema = z.object({
   'x-sim-mcp-delegation': z
     .string()
     .min(1, 'Signed MCP workflow provenance is required')
     .max(16384),
 })
-export type MothershipExecuteHeaders = z.input<typeof mothershipExecuteHeadersSchema>
 
 export const mothershipExecuteContract = defineRouteContract({
   method: 'POST',

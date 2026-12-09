@@ -66,7 +66,7 @@ const responseSchema: z.ZodType<JevEvaluationResult> = z.object({
   }),
 })
 
-export function parseJevJson(value: unknown, field: string): unknown {
+function parseJevJson(value: unknown, field: string): unknown {
   if (typeof value !== 'string') return value
   try {
     return JSON.parse(value)
@@ -75,7 +75,7 @@ export function parseJevJson(value: unknown, field: string): unknown {
   }
 }
 
-export function parseJevQuestions(questions: unknown) {
+function parseJevQuestions(questions: unknown) {
   const parsedQuestions = questionsSchema.safeParse(parseJevJson(questions, 'questions'))
   if (!parsedQuestions.success) {
     throw new Error(

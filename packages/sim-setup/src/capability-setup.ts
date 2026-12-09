@@ -81,7 +81,7 @@ function resolveHint(
 }
 
 /** Adds the standard status marker without discarding an option's explanatory hint. */
-export function markCurrentlyUsed(hint: string | undefined, current: boolean): string | undefined {
+function markCurrentlyUsed(hint: string | undefined, current: boolean): string | undefined {
   if (!current) return hint
   return hint ? `${hint} · Currently used` : 'Currently used'
 }
@@ -130,7 +130,7 @@ export function getCapabilitySetupFields(setup: CapabilitySetupDefinition): read
 }
 
 /** Expands the runtime providers and CLI-only actions into renderable options. */
-export function getCapabilitySetupOptions(
+function getCapabilitySetupOptions(
   setup: CapabilitySetupDefinition
 ): readonly ResolvedSetupOption[] {
   const definition = setup.definition
@@ -197,7 +197,7 @@ function getAvailableCapabilitySetupOptions(
 }
 
 /** Resolves the setup option representing the effective current configuration, if one exists. */
-export function resolveCurrentCapabilitySetupOptionId(
+function resolveCurrentCapabilitySetupOptionId(
   setup: CapabilitySetupDefinition,
   values: EnvCapabilityValues
 ): string | undefined {
@@ -241,7 +241,7 @@ export function resolveCurrentCapabilitySetupOptionId(
 }
 
 /** Applies selector and activation inference to the CLI-entered values. */
-export function getCapabilitySetupDraftValues(
+function getCapabilitySetupDraftValues(
   setup: CapabilitySetupDefinition,
   optionId: string,
   promptedValues: Readonly<Record<string, string>>
@@ -376,7 +376,7 @@ function shouldRenderPrompt(prompt: SetupPrompt, state: PromptState): boolean {
 }
 
 /** Formats current-value status without ever rendering the configured value. */
-export function formatCapabilitySetupFieldMessage(
+function formatCapabilitySetupFieldMessage(
   prompt: Extract<SetupPrompt, { type: 'field' }>,
   current: boolean,
   keepExisting = false

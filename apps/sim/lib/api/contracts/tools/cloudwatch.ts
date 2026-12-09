@@ -39,7 +39,7 @@ const optionalLimitSchema = z.preprocess(
   z.coerce.number().int().positive().optional()
 )
 
-export const cloudwatchLogGroupsBodySchema = z.object({
+const cloudwatchLogGroupsBodySchema = z.object({
   accessKeyId: z.string().min(1, 'AWS access key ID is required'),
   secretAccessKey: z.string().min(1, 'AWS secret access key is required'),
   region: awsRegionSchema,
@@ -47,7 +47,7 @@ export const cloudwatchLogGroupsBodySchema = z.object({
   limit: optionalLimitSchema.optional(),
 })
 
-export const cloudwatchLogStreamsBodySchema = cloudwatchLogGroupsBodySchema.extend({
+const cloudwatchLogStreamsBodySchema = cloudwatchLogGroupsBodySchema.extend({
   logGroupName: z.string().min(1, 'Log group name is required'),
 })
 

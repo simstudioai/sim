@@ -1,8 +1,8 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 export const MAX_RICH_MEMORY_PAGE_BYTES = 4 * 1024 * 1024
-export const MAX_PLAIN_MEMORY_READ_ROWS = 10_000
-export const MAX_PLAIN_MEMORY_READ_BYTES = 16 * 1024 * 1024
+const MAX_PLAIN_MEMORY_READ_ROWS = 10_000
+const MAX_PLAIN_MEMORY_READ_BYTES = 16 * 1024 * 1024
 
 /** One compatibility response shares this budget across every appended-message tail it reads. */
 export class PlainMemoryReadBudget {

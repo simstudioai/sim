@@ -52,11 +52,11 @@ async function mothershipGet(
   return res.json()
 }
 
-export const MOTHERSHIP_REQUESTS_STALE_TIME = 60 * 1000
-export const MOTHERSHIP_USER_BREAKDOWN_STALE_TIME = 60 * 1000
-export const MOTHERSHIP_LICENSE_LIST_STALE_TIME = 60 * 1000
+const MOTHERSHIP_REQUESTS_STALE_TIME = 60 * 1000
+const MOTHERSHIP_USER_BREAKDOWN_STALE_TIME = 60 * 1000
+const MOTHERSHIP_LICENSE_LIST_STALE_TIME = 60 * 1000
 
-export const mothershipKeys = {
+const mothershipKeys = {
   all: ['mothership-admin'] as const,
   requests: (env: MothershipEnv, start: string, end: string, userId?: string) =>
     [...mothershipKeys.all, 'requests', env, start, end, userId] as const,

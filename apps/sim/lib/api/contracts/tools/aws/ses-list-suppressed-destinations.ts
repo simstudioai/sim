@@ -51,12 +51,6 @@ export const awsSesListSuppressedDestinationsContract = defineRouteContract({
   body: ListSuppressedDestinationsSchema,
   response: { mode: 'json', schema: ListSuppressedDestinationsResponseSchema },
 })
-export type AwsSesListSuppressedDestinationsRequest = ContractBodyInput<
-  typeof awsSesListSuppressedDestinationsContract
->
 export type AwsSesListSuppressedDestinationsBody = ContractBody<
-  typeof awsSesListSuppressedDestinationsContract
->
-export type AwsSesListSuppressedDestinationsResponse = ContractJsonResponse<
   typeof awsSesListSuppressedDestinationsContract
 >

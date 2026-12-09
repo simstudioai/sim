@@ -37,7 +37,7 @@ export const COLUMN_TYPES = CELL_TYPES
 export type ColumnType = (typeof COLUMN_TYPES)[number]
 
 /** Which inline editor the grid mounts for a cell of this type. */
-export type ColumnCellEditor =
+type ColumnCellEditor =
   /** Single-line text input. Numeric types additionally set `inputMode`. */
   | 'text'
   /** Calendar + time picker. */

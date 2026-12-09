@@ -334,7 +334,7 @@ export function isTriggerModeSubBlock(subBlock: Pick<SubBlockConfig, 'mode'>): b
   return subBlock.mode === 'trigger' || subBlock.mode === 'trigger-advanced'
 }
 
-export function isTriggerConfigSubBlock(subBlock: Pick<SubBlockConfig, 'type'>): boolean {
+function isTriggerConfigSubBlock(subBlock: Pick<SubBlockConfig, 'type'>): boolean {
   return String(subBlock.type) === 'trigger-config'
 }
 
@@ -344,7 +344,7 @@ export function shouldUseSubBlockForTriggerModeCanonicalIndex(
   return isTriggerModeSubBlock(subBlock) || isTriggerConfigSubBlock(subBlock)
 }
 
-export function isPureTriggerBlockConfig(blockConfig?: TriggerVisibilityBlockConfig): boolean {
+function isPureTriggerBlockConfig(blockConfig?: TriggerVisibilityBlockConfig): boolean {
   return Boolean(blockConfig?.triggers?.enabled && blockConfig.category === 'triggers')
 }
 

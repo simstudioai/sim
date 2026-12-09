@@ -114,7 +114,7 @@ export function getIntegrationsForCredentialProvider(
  * integration. Derived from the catalog, so a new integration joining a family
  * is picked up with no edit here.
  */
-export function isFamilyServiceAccount(providerId: string): boolean {
+function isFamilyServiceAccount(providerId: string): boolean {
   return (
     SERVICE_ACCOUNT_PROVIDER_IDS.has(providerId) &&
     getIntegrationsForCredentialProvider(providerId).length > 1

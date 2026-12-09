@@ -21,7 +21,7 @@ export interface WorkflowOutputOption {
   menuPath: WorkflowOutputMenuSegment[]
 }
 
-export interface WorkflowOutputMenuSegment {
+interface WorkflowOutputMenuSegment {
   blockId: string
   blockName: string
   blockType: string

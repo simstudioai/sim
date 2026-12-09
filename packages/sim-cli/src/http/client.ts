@@ -571,7 +571,7 @@ export function formatApiErrorDetails(details: unknown): string[] {
  * Renews an OAuth login and returns the new pair; injected so the HTTP client
  * does not import the OAuth flow, which imports the client.
  */
-export type OAuthRefresher = (
+type OAuthRefresher = (
   profile: ResolvedProfile,
   current: StoredOAuthCredential
 ) => Promise<StoredOAuthCredential>

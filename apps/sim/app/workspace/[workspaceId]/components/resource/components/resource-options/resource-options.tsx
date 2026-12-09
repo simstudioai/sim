@@ -56,7 +56,7 @@ export interface FilterTag {
   onRemove: () => void
 }
 
-export interface SearchTag {
+interface SearchTag {
   label: string
   value: string
   onRemove: () => void
@@ -85,7 +85,7 @@ export interface SearchConfig {
  * - `toggle`: detail views (e.g. the table editor) that render their filter as a
  *   separate panel toggle the button instead of opening a popover.
  */
-export type FilterConfig =
+type FilterConfig =
   | { mode?: 'popover'; content: ReactNode; active?: boolean }
   | { mode: 'toggle'; active: boolean; onToggle: () => void }
 

@@ -82,16 +82,16 @@ export const UPLOAD_SESSION_PART_SIZE = 8 * 1024 * 1024
  * {@link UPLOAD_SESSION_PART_SIZE} but named separately so tuning part size for cloud
  * throughput cannot silently move the local proxy threshold.
  */
-export const UPLOAD_SESSION_LOCAL_PUT_MAX_BYTES = UPLOAD_SESSION_PART_SIZE
-export const UPLOAD_SESSION_MAX_PART_URLS = 100
-export const UPLOAD_SESSION_TTL_MS = 24 * 60 * 60 * 1000
-export const UPLOAD_SESSION_ASSET_MAX_BYTES = 5 * 1024 * 1024
+const UPLOAD_SESSION_LOCAL_PUT_MAX_BYTES = UPLOAD_SESSION_PART_SIZE
+const UPLOAD_SESSION_MAX_PART_URLS = 100
+const UPLOAD_SESSION_TTL_MS = 24 * 60 * 60 * 1000
+const UPLOAD_SESSION_ASSET_MAX_BYTES = 5 * 1024 * 1024
 
 const PROCESSING_LEASE_MS = 5 * 60 * 1000
 const CLEANUP_BATCH_SIZE = 100
 const TERMINAL_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 
-export type { UploadSessionPurpose, UploadSessionStatus, UploadTransferMethod }
+export type { UploadSessionPurpose, UploadSessionStatus }
 
 export type UploadSessionTransfer =
   | { method: 'put'; url: string; headers: Record<string, string>; expiresAt: string }

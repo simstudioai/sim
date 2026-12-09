@@ -21,7 +21,7 @@ const MAX_GRAPH_JSON_BYTES = 2 * 1024 * 1024
  *
  * @see https://learn.microsoft.com/en-us/graph/api/resources/driveitem
  */
-export function getContentTag(item: GraphDriveItem): string | undefined {
+function getContentTag(item: GraphDriveItem): string | undefined {
   return item.cTag ?? item.eTag
 }
 
@@ -168,7 +168,7 @@ const CONFLICT_MESSAGE =
   'The document changed in OneDrive or SharePoint after Sim read it, so the edit was not applied and no other change was overwritten. Run the operation again to edit the current version.'
 
 /** Raised instead of overwriting a document that changed since it was read. */
-export function documentChangedError(): GraphRequestError {
+function documentChangedError(): GraphRequestError {
   return new GraphRequestError(CONFLICT_MESSAGE, 409)
 }
 

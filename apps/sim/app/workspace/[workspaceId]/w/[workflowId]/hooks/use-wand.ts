@@ -73,7 +73,7 @@ function buildWandContextInfo({
   return contextInfo
 }
 
-export interface WandConfig {
+interface WandConfig {
   enabled: boolean
   prompt: string
   generationType?: GenerationType

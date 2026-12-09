@@ -55,8 +55,8 @@ export const invitationKeys = {
   mine: () => [...invitationKeys.all, 'mine'] as const,
 }
 
-export const WORKSPACE_INVITATION_LIST_STALE_TIME = 30 * 1000
-export const INVITATION_DETAILS_STALE_TIME = 30 * 1000
+const WORKSPACE_INVITATION_LIST_STALE_TIME = 30 * 1000
+const INVITATION_DETAILS_STALE_TIME = 30 * 1000
 
 async function fetchInvitationDetails(
   invitationId: string,
@@ -144,7 +144,7 @@ export function usePendingInvitations(workspaceId: string | undefined) {
   })
 }
 
-export const MY_INVITATIONS_STALE_TIME = 30 * 1000
+const MY_INVITATIONS_STALE_TIME = 30 * 1000
 
 async function fetchMyPendingInvitations(signal?: AbortSignal): Promise<MyInvitation[]> {
   const data = await requestJson(listMyInvitationsContract, { signal })

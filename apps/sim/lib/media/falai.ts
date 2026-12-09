@@ -120,7 +120,7 @@ export function getFalApiKey(): { apiKey: string; envVarName: string } {
   return keys[index]
 }
 
-export function getStringProp(
+function getStringProp(
   record: Record<string, unknown> | undefined,
   key: string
 ): string | undefined {
@@ -430,5 +430,3 @@ export async function downloadFalMedia(
   })
   return { buffer, contentType }
 }
-
-export { logger as falMediaLogger }

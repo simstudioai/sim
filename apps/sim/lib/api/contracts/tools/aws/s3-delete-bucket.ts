@@ -27,6 +27,4 @@ export const awsS3DeleteBucketContract = defineRouteContract({
   body: S3DeleteBucketSchema,
   response: { mode: 'json', schema: S3DeleteBucketResponseSchema },
 })
-export type AwsS3DeleteBucketRequest = ContractBodyInput<typeof awsS3DeleteBucketContract>
 export type AwsS3DeleteBucketBody = ContractBody<typeof awsS3DeleteBucketContract>
-export type AwsS3DeleteBucketResponse = ContractJsonResponse<typeof awsS3DeleteBucketContract>

@@ -91,7 +91,7 @@ type CostTraceSpan = Pick<TraceSpan, 'cost' | 'model' | 'tokens'> & {
   children?: CostTraceSpan[]
 }
 
-export interface CostSummaryModel {
+interface CostSummaryModel {
   input: number
   output: number
   total: number
@@ -105,7 +105,7 @@ export interface CostSummaryModel {
  * total cost but carry no `model`, so they live here rather than in `models`.
  * Summed per span name so the ledger has one row per integration.
  */
-export interface CostSummaryCharge {
+interface CostSummaryCharge {
   total: number
 }
 

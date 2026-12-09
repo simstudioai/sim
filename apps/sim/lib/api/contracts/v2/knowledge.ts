@@ -117,7 +117,7 @@ const v2KnowledgeChunkingConfigSchema = knowledgeBaseDataSchema.shape.chunkingCo
     description: 'How documents in a knowledge base are split into chunks before embedding.',
   })
 
-export const v2KnowledgeBaseSchema = knowledgeBaseDataSchema
+const v2KnowledgeBaseSchema = knowledgeBaseDataSchema
   .pick({
     id: true,
     name: true,
@@ -204,7 +204,6 @@ export const v2KnowledgeDeleteDataSchema = z
     title: 'Knowledge deletion data',
     description: 'Acknowledgement for a deleted knowledge base or document.',
   })
-export type V2KnowledgeDeleteData = z.output<typeof v2KnowledgeDeleteDataSchema>
 
 /**
  * Document core fields shared by the list item and the detail payload, reused
@@ -249,7 +248,7 @@ const v2KnowledgeDocumentCoreSchema = z
  * Document list item / upload acknowledgement. `createdAt` is the public rename
  * of the underlying `uploadedAt` column.
  */
-export const v2KnowledgeDocumentSummarySchema = v2KnowledgeDocumentCoreSchema
+const v2KnowledgeDocumentSummarySchema = v2KnowledgeDocumentCoreSchema
   .extend({
     createdAt: nullableWireDateSchema
       .describe('ISO 8601 timestamp when the document was uploaded, or null.')
@@ -278,7 +277,7 @@ export type V2KnowledgeDocumentSummary = z.output<typeof v2KnowledgeDocumentSumm
  * holds a value but has no definition in the knowledge base appears under its
  * raw slot name, matching how knowledge search projects the same columns.
  */
-export const v2KnowledgeDocumentTagsSchema = z
+const v2KnowledgeDocumentTagsSchema = z
   .record(
     z.string(),
     z
@@ -342,14 +341,13 @@ export const v2KnowledgeDocumentSchema = v2KnowledgeDocumentSummarySchema
     title: 'Knowledge document',
     description: 'Full document detail including processing state and connector provenance.',
   })
-export type V2KnowledgeDocument = z.output<typeof v2KnowledgeDocumentSchema>
 
 /**
  * A single vector/tag search hit. `metadata` is the document's display-named tag
  * map; values are user-defined and of mixed type (string/number/boolean/date),
  * so they are carried as `unknown` and serialized as-is.
  */
-export const v2KnowledgeSearchResultSchema = z
+const v2KnowledgeSearchResultSchema = z
   .object({
     knowledgeBaseId: z
       .string()
@@ -416,10 +414,9 @@ export const v2KnowledgeSearchResultSchema = z
     title: 'Knowledge search result',
     description: 'A matching document chunk returned by knowledge search.',
   })
-export type V2KnowledgeSearchResult = z.output<typeof v2KnowledgeSearchResultSchema>
 
 /** Search response payload — mirrors the v1 `data` object. */
-export const v2KnowledgeSearchDataSchema = z
+const v2KnowledgeSearchDataSchema = z
   .object({
     results: z
       .array(v2KnowledgeSearchResultSchema)
@@ -456,20 +453,17 @@ export const v2KnowledgeSearchDataSchema = z
     title: 'Knowledge search data',
     description: 'Results and execution context for a knowledge search.',
   })
-export type V2KnowledgeSearchData = z.output<typeof v2KnowledgeSearchDataSchema>
 
 /** Upload carries the workspace as a query param so auth runs before the multipart body is buffered. */
-export const v2UploadKnowledgeDocumentQuerySchema = z
+const v2UploadKnowledgeDocumentQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
   })
   .strict()
-export type V2UploadKnowledgeDocumentQuery = z.output<typeof v2UploadKnowledgeDocumentQuerySchema>
 
 export const v2KnowledgeBaseParamsSchema = knowledgeBaseParamsSchema.omit({ id: true }).extend({
   knowledgeBaseId: knowledgeBaseParamsSchema.shape.id.describe('Unique knowledge base identifier.'),
 })
-export type V2KnowledgeBaseParams = z.output<typeof v2KnowledgeBaseParamsSchema>
 
 export const v2KnowledgeDocumentParamsSchema = knowledgeDocumentParamsSchema
   .omit({ id: true })
@@ -481,15 +475,13 @@ export const v2KnowledgeDocumentParamsSchema = knowledgeDocumentParamsSchema
       'Unique knowledge document identifier.'
     ),
   })
-export type V2KnowledgeDocumentParams = z.output<typeof v2KnowledgeDocumentParamsSchema>
 
-export const v2KnowledgeDocumentUploadParamsSchema = v2KnowledgeBaseParamsSchema.extend({
+const v2KnowledgeDocumentUploadParamsSchema = v2KnowledgeBaseParamsSchema.extend({
   uploadId: z
     .string()
     .min(1, 'uploadId is required')
     .describe('Upload session identifier returned when the upload was created.'),
 })
-export type V2KnowledgeDocumentUploadParams = z.output<typeof v2KnowledgeDocumentUploadParamsSchema>
 
 const v2KnowledgeDocumentProcessingOptionsSchema =
   knowledgeDocumentUploadMetadataSchema.shape.processingOptions
@@ -508,7 +500,7 @@ const v2KnowledgeDocumentProcessingOptionsSchema =
     })
     .strict()
 
-export const v2KnowledgeDocumentUploadMetadataSchema = z
+const v2KnowledgeDocumentUploadMetadataSchema = z
   .object({
     tag1: knowledgeDocumentUploadMetadataSchema.shape.tag1.describe('Value for tag slot 1.'),
     tag2: knowledgeDocumentUploadMetadataSchema.shape.tag2.describe('Value for tag slot 2.'),
@@ -522,11 +514,8 @@ export const v2KnowledgeDocumentUploadMetadataSchema = z
       .describe('Optional processing recipe and language.'),
   })
   .strict()
-export type V2KnowledgeDocumentUploadMetadata = z.output<
-  typeof v2KnowledgeDocumentUploadMetadataSchema
->
 
-export const v2CreateKnowledgeDocumentUploadBodySchema = z
+const v2CreateKnowledgeDocumentUploadBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
     name: z
@@ -553,9 +542,6 @@ export const v2CreateKnowledgeDocumentUploadBodySchema = z
     ...v2KnowledgeDocumentUploadMetadataSchema.shape,
   })
   .strict()
-export type V2CreateKnowledgeDocumentUploadBody = z.input<
-  typeof v2CreateKnowledgeDocumentUploadBodySchema
->
 
 export const v2UploadKnowledgeDocumentFormSchema = z
   .object({
@@ -565,9 +551,8 @@ export const v2UploadKnowledgeDocumentFormSchema = z
       .describe('Document file to upload; the maximum size is 100 MiB.'),
   })
   .catchall(z.unknown().describe('Additional multipart form fields are ignored.'))
-export type V2UploadKnowledgeDocumentForm = z.input<typeof v2UploadKnowledgeDocumentFormSchema>
 
-export const v2KnowledgeDocumentUploadSchema = z
+const v2KnowledgeDocumentUploadSchema = z
   .object({
     id: z.string().describe('Upload session identifier.'),
     knowledgeBaseId: z.string().describe('Knowledge base that will own the document.'),
@@ -588,7 +573,7 @@ export const v2KnowledgeDocumentUploadSchema = z
   })
 export type V2KnowledgeDocumentUpload = z.output<typeof v2KnowledgeDocumentUploadSchema>
 
-export const v2CreateKnowledgeDocumentUploadDataSchema = z
+const v2CreateKnowledgeDocumentUploadDataSchema = z
   .object({
     session: v2KnowledgeDocumentUploadSchema,
     uploadToken: z
@@ -609,11 +594,8 @@ export const v2CreateKnowledgeDocumentUploadDataSchema = z
     title: 'Create knowledge document upload data',
     description: 'Upload session, signed control token, and transfer instructions.',
   })
-export type V2CreateKnowledgeDocumentUploadData = z.output<
-  typeof v2CreateKnowledgeDocumentUploadDataSchema
->
 
-export const v2KnowledgeBaseSortFields = ['name', 'createdAt', 'updatedAt'] as const
+const v2KnowledgeBaseSortFields = ['name', 'createdAt', 'updatedAt'] as const
 
 export type V2KnowledgeBaseSortBy = (typeof v2KnowledgeBaseSortFields)[number]
 
@@ -624,9 +606,7 @@ export type V2KnowledgeBaseSortBy = (typeof v2KnowledgeBaseSortFields)[number]
  * degrades to a full workspace scan, and a caller that wants both sets can walk
  * two pages.
  */
-export const v2KnowledgeBaseScopeSchema = z.enum(['active', 'archived'])
-
-export type V2KnowledgeBaseScope = z.output<typeof v2KnowledgeBaseScopeSchema>
+const v2KnowledgeBaseScopeSchema = z.enum(['active', 'archived'])
 
 /**
  * KB list query: v1's workspace scope plus the v2 search/sort convention, a
@@ -634,7 +614,7 @@ export type V2KnowledgeBaseScope = z.output<typeof v2KnowledgeBaseScopeSchema>
  * does not implement these, and advertising a param a route ignores is worse than
  * not having it.
  */
-export const v2ListKnowledgeBasesQuerySchema = z
+const v2ListKnowledgeBasesQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace whose knowledge bases should be listed.'),
     scope: v2KnowledgeBaseScopeSchema
@@ -650,8 +630,6 @@ export const v2ListKnowledgeBasesQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum knowledge bases to return per page.' }),
   })
   .strict()
-
-export type V2ListKnowledgeBasesQuery = z.output<typeof v2ListKnowledgeBasesQuerySchema>
 
 const v2KnowledgeChunkingConfigInputSchema = withChunkingConfigRules(
   chunkingConfigFieldsSchema
@@ -683,7 +661,7 @@ const v2KnowledgeChunkingConfigInputSchema = withChunkingConfigRules(
     'Chunking configuration applied when processing documents. On update this object is replaced wholesale rather than merged, so a caller preserving one key must read, modify, and write the whole object back.',
 })
 
-export const v2CreateKnowledgeBaseBodySchema = v1CreateKnowledgeBaseBodySchema
+const v2CreateKnowledgeBaseBodySchema = v1CreateKnowledgeBaseBodySchema
   .extend({
     workspaceId: workspaceIdSchema.describe('Workspace in which to create the knowledge base.'),
     name: v1CreateKnowledgeBaseBodySchema.shape.name
@@ -702,7 +680,7 @@ export const v2CreateKnowledgeBaseBodySchema = v1CreateKnowledgeBaseBodySchema
   })
   .strict()
 
-export const v2UpdateKnowledgeBaseBodySchema = z
+const v2UpdateKnowledgeBaseBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
     name: v1CreateKnowledgeBaseBodySchema.shape.name
@@ -785,7 +763,7 @@ export const v2GetKnowledgeBaseContract = defineRouteContract({
   },
 })
 
-export const v2ExportKnowledgeBaseQuerySchema = z
+const v2ExportKnowledgeBaseQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
     vectors: booleanQueryFlagSchema
@@ -796,8 +774,6 @@ export const v2ExportKnowledgeBaseQuerySchema = z
       ),
   })
   .strict()
-
-export type V2ExportKnowledgeBaseQuery = z.input<typeof v2ExportKnowledgeBaseQuerySchema>
 
 export const v2ExportKnowledgeBaseContract = defineRouteContract({
   method: 'GET',
@@ -1040,7 +1016,7 @@ export const v2DeleteKnowledgeBaseContract = defineRouteContract({
   },
 })
 
-export const v2DeleteKnowledgeFolderDataSchema = z
+const v2DeleteKnowledgeFolderDataSchema = z
   .object({
     path: v2FolderPathSchema.describe('Canonical path of the deleted folder.'),
     deleted: z.literal(true).describe('Confirms that the folder was deleted.'),
@@ -1091,7 +1067,7 @@ export const v2DeleteKnowledgeFolderContract = defineRouteContract({
   response: { mode: 'json', schema: v2DataResponse(v2DeleteKnowledgeFolderDataSchema) },
 })
 
-export const v2KnowledgeSearchTagFilterSchema = v1SearchTagFilterSchema
+const v2KnowledgeSearchTagFilterSchema = v1SearchTagFilterSchema
   /** `safeExtend` so the base schema's `between` rule survives the redescribe. */
   .safeExtend({
     tagName: v1SearchTagFilterSchema.shape.tagName
@@ -1124,7 +1100,7 @@ export const v2KnowledgeSearchTagFilterSchema = v1SearchTagFilterSchema
   })
 
 /** Maximum tag filters accepted on one document-list or search request. */
-export const MAX_V2_KNOWLEDGE_DOCUMENT_TAG_FILTERS = 10
+const MAX_V2_KNOWLEDGE_DOCUMENT_TAG_FILTERS = 10
 
 /**
  * Maximum `query` length accepted by knowledge search.
@@ -1136,7 +1112,7 @@ export const MAX_V2_KNOWLEDGE_DOCUMENT_TAG_FILTERS = 10
  * conversion the tokenizer's own fallback uses, which is generous enough that
  * nothing that could have been embedded whole is rejected.
  */
-export const MAX_V2_KNOWLEDGE_SEARCH_QUERY_LENGTH = 8192 * 4
+const MAX_V2_KNOWLEDGE_SEARCH_QUERY_LENGTH = 8192 * 4
 
 /**
  * Rebuilt from the v1 shape rather than extended from the v1 schema: v1 carries
@@ -1145,7 +1121,7 @@ export const MAX_V2_KNOWLEDGE_SEARCH_QUERY_LENGTH = 8192 * 4
  * a `superRefine` with a `path` — extending v1 would inherit the pathless issue
  * alongside it and report the same violation twice.
  */
-export const v2KnowledgeSearchBodySchema = z
+const v2KnowledgeSearchBodySchema = z
   .object({
     ...v1KnowledgeSearchBodySchema.shape,
     workspaceId: v1KnowledgeSearchBodySchema.shape.workspaceId.describe(
@@ -1242,7 +1218,6 @@ export const v2KnowledgeSearchBodySchema = z
       })
     }
   })
-export type V2KnowledgeSearchBody = z.input<typeof v2KnowledgeSearchBodySchema>
 
 export const v2SearchKnowledgeContract = defineRouteContract({
   method: 'POST',
@@ -1262,7 +1237,7 @@ const v2KnowledgeDocumentTagFiltersSchema = z
     `tagFilters cannot contain more than ${MAX_V2_KNOWLEDGE_DOCUMENT_TAG_FILTERS} filters`
   )
 
-export type V2KnowledgeDocumentTagFilters = z.output<typeof v2KnowledgeDocumentTagFiltersSchema>
+type V2KnowledgeDocumentTagFilters = z.output<typeof v2KnowledgeDocumentTagFiltersSchema>
 
 export type ParsedV2KnowledgeTagFilters =
   | { success: true; filters: V2KnowledgeDocumentTagFilters | undefined }
@@ -1310,7 +1285,7 @@ export function parseV2KnowledgeTagFiltersParam(
  * while the sibling `GET /knowledge?search=` answered 400, and the term reached
  * an unindexed filename `LIKE` scan with no length ceiling.
  */
-export const v2ListKnowledgeDocumentsQuerySchema = v1ListKnowledgeDocumentsQuerySchema
+const v2ListKnowledgeDocumentsQuerySchema = v1ListKnowledgeDocumentsQuerySchema
   .omit({ offset: true })
   .extend({
     workspaceId: v1ListKnowledgeDocumentsQuerySchema.shape.workspaceId.describe(
@@ -1336,7 +1311,6 @@ export const v2ListKnowledgeDocumentsQuerySchema = v1ListKnowledgeDocumentsQuery
       .meta({ examples: ['[{"tagName":"category","operator":"eq","value":"billing"}]'] }),
   })
   .strict()
-export type V2ListKnowledgeDocumentsQuery = z.output<typeof v2ListKnowledgeDocumentsQuerySchema>
 
 export const v2ListKnowledgeDocumentsContract = defineRouteContract({
   method: 'GET',
@@ -1571,7 +1545,7 @@ export const V2_WRITABLE_TAG_SLOTS = Object.keys(
  * exclusive with the field updates — the retry runs instead of them, so
  * accepting both would silently drop half the request.
  */
-export const v2UpdateKnowledgeDocumentBodySchema = z
+const v2UpdateKnowledgeDocumentBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
     filename: z
@@ -1618,7 +1592,7 @@ export const v2UpdateKnowledgeDocumentBodySchema = z
 export type V2UpdateKnowledgeDocumentBody = z.input<typeof v2UpdateKnowledgeDocumentBodySchema>
 
 /** Acknowledgement for a document requeued by `retryProcessing`. */
-export const v2KnowledgeDocumentProcessingSchema = z
+const v2KnowledgeDocumentProcessingSchema = z
   .object({
     id: z.string().describe('Identifier of the requeued document.'),
     queued: z.literal(true).describe('Confirms that processing was requeued.'),
@@ -1664,7 +1638,7 @@ export const v2UpdateKnowledgeDocumentContract = defineRouteContract({
 })
 
 /** Maximum documents addressable by identifier in one bulk request. */
-export const MAX_V2_BULK_KNOWLEDGE_DOCUMENTS = 100
+const MAX_V2_BULK_KNOWLEDGE_DOCUMENTS = 100
 
 /**
  * Bulk document body.
@@ -1675,7 +1649,7 @@ export const MAX_V2_BULK_KNOWLEDGE_DOCUMENTS = 100
  * entries, while `DELETE /api/v2/knowledge/{knowledgeBaseId}/documents/{documentId}` audits
  * every single deletion. Delete documents one request at a time.
  */
-export const v2BulkKnowledgeDocumentsBodySchema = z
+const v2BulkKnowledgeDocumentsBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
     operation: z
@@ -1727,10 +1701,9 @@ export const v2BulkKnowledgeDocumentsBodySchema = z
       })
     }
   })
-export type V2BulkKnowledgeDocumentsBody = z.input<typeof v2BulkKnowledgeDocumentsBodySchema>
 
 /** Bulk update outcome — one object, not a page. */
-export const v2BulkKnowledgeDocumentsDataSchema = z
+const v2BulkKnowledgeDocumentsDataSchema = z
   .object({
     operation: z.enum(['enable', 'disable']).describe('Operation that was applied.'),
     updatedCount: z
@@ -1866,7 +1839,6 @@ export const v2KnowledgeConnectorSyncLogSchema = z
     title: 'Knowledge connector sync log',
     description: 'One synchronization attempt for a knowledge connector.',
   })
-export type V2KnowledgeConnectorSyncLog = z.output<typeof v2KnowledgeConnectorSyncLogSchema>
 
 export const v2KnowledgeConnectorDetailSchema = v2KnowledgeConnectorSchema
   .extend({
@@ -1902,7 +1874,7 @@ export const v2KnowledgeConnectorDocumentSchema = z
   })
 export type V2KnowledgeConnectorDocument = z.output<typeof v2KnowledgeConnectorDocumentSchema>
 
-export const v2KnowledgeConnectorParamsSchema = knowledgeConnectorParamsSchema
+const v2KnowledgeConnectorParamsSchema = knowledgeConnectorParamsSchema
   .omit({ id: true })
   .extend({
     knowledgeBaseId: knowledgeConnectorParamsSchema.shape.id.describe(
@@ -1913,18 +1885,14 @@ export const v2KnowledgeConnectorParamsSchema = knowledgeConnectorParamsSchema
     ),
   })
   .strict()
-export type V2KnowledgeConnectorParams = z.output<typeof v2KnowledgeConnectorParamsSchema>
 
-export const v2KnowledgeConnectorWorkspaceQuerySchema = z
+const v2KnowledgeConnectorWorkspaceQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
   })
   .strict()
-export type V2KnowledgeConnectorWorkspaceQuery = z.output<
-  typeof v2KnowledgeConnectorWorkspaceQuerySchema
->
 
-export const v2KnowledgeConnectorSortFields = ['connectorType', 'createdAt', 'updatedAt'] as const
+const v2KnowledgeConnectorSortFields = ['connectorType', 'createdAt', 'updatedAt'] as const
 
 export const v2ListKnowledgeConnectorsQuerySchema = v2KnowledgeConnectorWorkspaceQuerySchema
   .extend({
@@ -1935,7 +1903,6 @@ export const v2ListKnowledgeConnectorsQuerySchema = v2KnowledgeConnectorWorkspac
     ...v2PaginationFields({ description: 'Maximum connectors to return per page.' }),
   })
   .strict()
-export type V2ListKnowledgeConnectorsQuery = z.output<typeof v2ListKnowledgeConnectorsQuerySchema>
 
 export const v2CreateKnowledgeConnectorBodySchema = z
   .object({
@@ -1970,9 +1937,8 @@ export const v2CreateKnowledgeConnectorBodySchema = z
       .describe('Scheduled synchronization interval in minutes; zero disables scheduling.'),
   })
   .strict()
-export type V2CreateKnowledgeConnectorBody = z.input<typeof v2CreateKnowledgeConnectorBodySchema>
 
-export const v2UpdateKnowledgeConnectorBodySchema = z
+const v2UpdateKnowledgeConnectorBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
     sourceConfig: z
@@ -2004,9 +1970,8 @@ export const v2UpdateKnowledgeConnectorBodySchema = z
       })
     }
   })
-export type V2UpdateKnowledgeConnectorBody = z.input<typeof v2UpdateKnowledgeConnectorBodySchema>
 
-export const v2DeleteKnowledgeConnectorQuerySchema = z
+const v2DeleteKnowledgeConnectorQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
     deleteDocuments: booleanQueryFlagSchema
@@ -2015,9 +1980,8 @@ export const v2DeleteKnowledgeConnectorQuerySchema = z
       .describe('Also permanently delete documents produced by this connector.'),
   })
   .strict()
-export type V2DeleteKnowledgeConnectorQuery = z.input<typeof v2DeleteKnowledgeConnectorQuerySchema>
 
-export const v2SyncKnowledgeConnectorBodySchema = z
+const v2SyncKnowledgeConnectorBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
     rehydrate: z
@@ -2027,9 +1991,8 @@ export const v2SyncKnowledgeConnectorBodySchema = z
       .describe('Re-fetch and re-index every existing connector document.'),
   })
   .strict()
-export type V2SyncKnowledgeConnectorBody = z.input<typeof v2SyncKnowledgeConnectorBodySchema>
 
-export const v2ListKnowledgeConnectorDocumentsQuerySchema = z
+const v2ListKnowledgeConnectorDocumentsQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
     includeExcluded: booleanQueryFlagSchema
@@ -2039,11 +2002,8 @@ export const v2ListKnowledgeConnectorDocumentsQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum connector documents to return per page.' }),
   })
   .strict()
-export type V2ListKnowledgeConnectorDocumentsQuery = z.output<
-  typeof v2ListKnowledgeConnectorDocumentsQuerySchema
->
 
-export const v2UpdateKnowledgeConnectorDocumentsBodySchema = z
+const v2UpdateKnowledgeConnectorDocumentsBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
     operation: z
@@ -2056,11 +2016,8 @@ export const v2UpdateKnowledgeConnectorDocumentsBodySchema = z
       .describe('Connector document identifiers to update.'),
   })
   .strict()
-export type V2UpdateKnowledgeConnectorDocumentsBody = z.input<
-  typeof v2UpdateKnowledgeConnectorDocumentsBodySchema
->
 
-export const v2KnowledgeConnectorDeleteDataSchema = z
+const v2KnowledgeConnectorDeleteDataSchema = z
   .object({
     id: z.string().min(1).describe('Deleted connector identifier.'),
     deleted: z.literal(true).describe('Whether the connector was deleted.'),
@@ -2073,9 +2030,8 @@ export const v2KnowledgeConnectorDeleteDataSchema = z
     title: 'Knowledge connector deletion data',
     description: 'Connector deletion acknowledgement and affected document counts.',
   })
-export type V2KnowledgeConnectorDeleteData = z.output<typeof v2KnowledgeConnectorDeleteDataSchema>
 
-export const v2KnowledgeConnectorSyncDataSchema = z
+const v2KnowledgeConnectorSyncDataSchema = z
   .object({
     id: z.string().min(1).describe('Connector queued for synchronization.'),
     syncTriggered: z.literal(true).describe('Whether synchronization was queued.'),
@@ -2086,9 +2042,8 @@ export const v2KnowledgeConnectorSyncDataSchema = z
     title: 'Knowledge connector sync data',
     description: 'Acknowledgement that connector synchronization was queued.',
   })
-export type V2KnowledgeConnectorSyncData = z.output<typeof v2KnowledgeConnectorSyncDataSchema>
 
-export const v2KnowledgeConnectorDocumentsUpdateDataSchema = z
+const v2KnowledgeConnectorDocumentsUpdateDataSchema = z
   .object({
     operation: z.enum(['restore', 'exclude']).describe('Operation that was applied.'),
     updatedCount: z.number().int().nonnegative().describe('Documents changed.'),
@@ -2100,9 +2055,6 @@ export const v2KnowledgeConnectorDocumentsUpdateDataSchema = z
     title: 'Knowledge connector documents update data',
     description: 'Outcome of restoring or excluding connector documents.',
   })
-export type V2KnowledgeConnectorDocumentsUpdateData = z.output<
-  typeof v2KnowledgeConnectorDocumentsUpdateDataSchema
->
 
 export const v2ListKnowledgeConnectorsContract = defineRouteContract({
   method: 'GET',
@@ -2175,13 +2127,11 @@ export const v2UpdateKnowledgeConnectorDocumentsContract = defineRouteContract({
   },
 })
 
-export const v2RestoreKnowledgeBaseBodySchema = z
+const v2RestoreKnowledgeBaseBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
   })
   .strict()
-
-export type V2RestoreKnowledgeBaseBody = z.input<typeof v2RestoreKnowledgeBaseBodySchema>
 
 /**
  * Restore is idempotent: restoring a knowledge base that is already active
@@ -2210,7 +2160,7 @@ export const v2RestoreKnowledgeBaseContract = defineRouteContract({
  * canonical context, so naming a file the caller cannot read fails that entry
  * rather than the request.
  */
-export const v2AddWorkspaceFilesToKnowledgeBaseBodySchema = z
+const v2AddWorkspaceFilesToKnowledgeBaseBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns both the files and the base.'),
     fileReferences: z
@@ -2226,11 +2176,7 @@ export const v2AddWorkspaceFilesToKnowledgeBaseBodySchema = z
   })
   .strict()
 
-export type V2AddWorkspaceFilesToKnowledgeBaseBody = z.input<
-  typeof v2AddWorkspaceFilesToKnowledgeBaseBodySchema
->
-
-export const v2AddedWorkspaceFileDocumentSchema = z
+const v2AddedWorkspaceFileDocumentSchema = z
   .object({
     documentId: z.string().describe('Identifier of the queued knowledge document.'),
     filename: z.string().describe('Filename recorded on the knowledge document.'),
@@ -2250,7 +2196,7 @@ export const v2AddedWorkspaceFileDocumentSchema = z
  * in `failed` when it names no readable file, exceeds the size limit, carries an
  * unsupported type, or carries secret provenance that blocks ingestion.
  */
-export const v2AddWorkspaceFilesToKnowledgeBaseDataSchema = z
+const v2AddWorkspaceFilesToKnowledgeBaseDataSchema = z
   .object({
     knowledgeBaseId: z.string().describe('Knowledge base the files were added to.'),
     added: z

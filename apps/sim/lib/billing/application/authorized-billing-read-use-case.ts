@@ -31,7 +31,7 @@ import {
   loadActiveWorkspaceApplicationContext,
 } from '@/lib/workspaces/application/context'
 
-export type BillingReadScope =
+type BillingReadScope =
   | { kind: 'account'; userId: string }
   | { kind: 'workspace'; workspace: ActiveWorkspaceApplicationContext }
 

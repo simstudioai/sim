@@ -29,9 +29,9 @@ import { SANDBOX_PROVIDER_IDS } from '@sim/utils/sandbox-references'
 import { SETUP_FEATURES, type SetupFeatureId } from './capability-config'
 
 export type SetupStatusFeatureId = Exclude<SetupFeatureId, 'chat' | 'integration'>
-export type CapabilityStatusState = 'default' | 'configured' | 'missing' | 'partial' | 'invalid'
+type CapabilityStatusState = 'default' | 'configured' | 'missing' | 'partial' | 'invalid'
 
-export interface CapabilityStatusIssue {
+interface CapabilityStatusIssue {
   state: Extract<CapabilityStatusState, 'missing' | 'partial' | 'invalid'>
   message: string
 }
@@ -52,13 +52,13 @@ type StorageProviderId =
   | (typeof STORAGE_CAPABILITY.providers)[number]['id']
 type LlmKeyPoolId = keyof typeof LLM_KEY_POOLS
 
-export interface EmailCapabilityStatus extends FeatureStatusBase<'email'> {
+interface EmailCapabilityStatus extends FeatureStatusBase<'email'> {
   strategy: 'fallback'
   providerIds: readonly EmailProviderId[]
   providers: readonly ProviderInspection<EmailProviderId>[]
 }
 
-export interface StorageCapabilityStatus extends FeatureStatusBase<'storage'> {
+interface StorageCapabilityStatus extends FeatureStatusBase<'storage'> {
   strategy: 'selected'
   providerId: StorageProviderId | null
   defaultProviderId: (typeof STORAGE_CAPABILITY)['defaultProvider']['id']
@@ -71,26 +71,25 @@ function isSandboxProviderId(value: string): value is SandboxProviderId {
   return SANDBOX_PROVIDER_IDS.some((id) => id === value)
 }
 
-export interface SandboxCapabilityStatus extends FeatureStatusBase<'sandbox'> {
+interface SandboxCapabilityStatus extends FeatureStatusBase<'sandbox'> {
   providerId: 'disabled' | SandboxProviderId | null
 }
 
-export interface JobsCapabilityStatus extends FeatureStatusBase<'jobs'> {
+interface JobsCapabilityStatus extends FeatureStatusBase<'jobs'> {
   providerId: 'database' | 'trigger-dev'
 }
 
-export interface KnowledgeCapabilityStatus extends FeatureStatusBase<'knowledge'> {
+interface KnowledgeCapabilityStatus extends FeatureStatusBase<'knowledge'> {
   providerId: 'local' | 'mistral' | 'azure-mistral' | null
 }
 
-export interface KnowledgeEmbeddingsCapabilityStatus
-  extends FeatureStatusBase<'knowledge-embeddings'> {
+interface KnowledgeEmbeddingsCapabilityStatus extends FeatureStatusBase<'knowledge-embeddings'> {
   strategy: 'fallback'
   providerIds: readonly KnowledgeEmbeddingsProviderId[]
   providers: readonly ProviderInspection<KnowledgeEmbeddingsProviderId>[]
 }
 
-export interface LlmKeyPoolStatus {
+interface LlmKeyPoolStatus {
   id: LlmKeyPoolId
   state: 'configured' | 'missing'
   configuredKeyCount: number
@@ -98,7 +97,7 @@ export interface LlmKeyPoolStatus {
   fallbackKeyConfigured: boolean
 }
 
-export interface LlmCapabilityStatus extends FeatureStatusBase<'llm'> {
+interface LlmCapabilityStatus extends FeatureStatusBase<'llm'> {
   pools: Readonly<Record<LlmKeyPoolId, LlmKeyPoolStatus>>
   configuredPoolCount: number
   configuredKeyCount: number
@@ -117,7 +116,7 @@ interface FeatureStatusById {
 
 export type EnvCapabilityFeatureStatuses = Pick<FeatureStatusById, SetupStatusFeatureId>
 
-export interface OAuthClientStatus {
+interface OAuthClientStatus {
   id: OAuthClientCapabilityId
   state: ProviderConfigurationState
   configuredFieldCount: number
@@ -126,7 +125,7 @@ export interface OAuthClientStatus {
   setupCommand: string
 }
 
-export interface OAuthClientStatuses {
+interface OAuthClientStatuses {
   clients: Readonly<Record<OAuthClientCapabilityId, OAuthClientStatus>>
   readyCount: number
   partialCount: number

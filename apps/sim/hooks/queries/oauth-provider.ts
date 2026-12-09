@@ -16,7 +16,7 @@ export const oauthProviderKeys = {
   authorizedAppsList: (search: string) => [...oauthProviderKeys.authorizedApps(), search] as const,
 }
 
-export const AUTHORIZED_APPS_STALE_TIME = 30 * 1000
+const AUTHORIZED_APPS_STALE_TIME = 30 * 1000
 
 interface UseAuthorizedAppsOptions {
   enabled?: boolean
@@ -54,7 +54,7 @@ export interface OAuthPublicClient {
   name: string | null
 }
 
-export const OAUTH_PUBLIC_CLIENT_STALE_TIME = 5 * 60 * 1000
+const OAUTH_PUBLIC_CLIENT_STALE_TIME = 5 * 60 * 1000
 
 /**
  * The Better Auth endpoints below are plugin catch-all routes, typed by the

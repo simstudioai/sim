@@ -11,7 +11,7 @@ import { PRIVATE_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-me
 import { MAX_FOLDER_PATH_SEGMENTS } from '@/lib/folders/paths'
 import { MAX_WORKSPACE_FILE_BULK_REQUEST_IDS } from '@/lib/workspace-files/limits'
 
-export const fileManageQuerySchema = z.object({
+const fileManageQuerySchema = z.object({
   userId: z.string().min(1).nullable().optional(),
   workspaceId: z.string().min(1).nullable().optional(),
 })
@@ -116,7 +116,7 @@ export const fileManageAppendBodySchema = z
   })
   .superRefine(validateFolderTarget)
 
-export const fileManageGetBodySchema = z
+const fileManageGetBodySchema = z
   .object({
     operation: z.literal('get'),
     workspaceId: z.string().min(1).optional(),
@@ -127,7 +127,7 @@ export const fileManageGetBodySchema = z
     message: 'Either fileId or fileInput is required for get operation',
   })
 
-export const fileManageMoveBodySchema = z.object({
+const fileManageMoveBodySchema = z.object({
   operation: z.literal('move'),
   workspaceId: z.string().min(1).optional(),
   fileId: z.string().min(1, 'fileId is required for move operation'),
@@ -144,9 +144,7 @@ export const fileManageMoveBodySchema = z.object({
   targetFolder: z.string().optional().default(''),
 })
 
-export type FileManageMoveBody = z.input<typeof fileManageMoveBodySchema>
-
-export const fileManageSharingBodySchema = z
+const fileManageSharingBodySchema = z
   .object({
     operation: z.literal('manage_sharing'),
     workspaceId: z.string().min(1).optional(),
@@ -161,9 +159,7 @@ export const fileManageSharingBodySchema = z
     message: 'Either fileId or fileInput is required for manage_sharing operation',
   })
 
-export type FileManageSharingBody = z.input<typeof fileManageSharingBodySchema>
-
-export const fileManageReadBodySchema = z
+const fileManageReadBodySchema = z
   .object({
     operation: z.literal('read'),
     /**
@@ -190,7 +186,7 @@ export const fileManageReadBodySchema = z
     { message: 'read requires fileId, fileInput, or folderPaths' }
   )
 
-export const fileManageContentBodySchema = z
+const fileManageContentBodySchema = z
   .object({
     operation: z.literal('content'),
     /**
@@ -226,7 +222,7 @@ export const fileManageContentBodySchema = z
     { message: 'content requires fileId, fileInput, or folderPaths' }
   )
 
-export const fileManageCompressBodySchema = z
+const fileManageCompressBodySchema = z
   .object({
     operation: z.literal('compress'),
     /**
@@ -279,7 +275,7 @@ const fileFolderDepthSchema = z
 export const DEFAULT_FILE_LIST_LIMIT = 200
 export const MAX_FILE_LIST_LIMIT = 1000
 
-export const fileManageListBodySchema = z.object({
+const fileManageListBodySchema = z.object({
   operation: z.literal('list'),
   workspaceId: z.string().min(1).optional(),
   path: v2FolderPathInputSchema.optional(),

@@ -189,7 +189,7 @@ export interface FlagSpec {
 }
 
 /** How a route path parameter is exposed as a required named option. */
-export interface PathFlagSpec {
+interface PathFlagSpec {
   /** Flag name, kebab-case, without `--`. Defaults to the kebab-cased path parameter. */
   name?: string
   /** Help placeholder without angle brackets. Defaults to `value`. */

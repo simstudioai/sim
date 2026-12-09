@@ -12,7 +12,7 @@ import {
 
 export type SessionPolicyResponse = OrganizationSessionPolicy
 
-export const SESSION_POLICY_STALE_TIME = 60 * 1000
+const SESSION_POLICY_STALE_TIME = 60 * 1000
 
 export const sessionPolicyKeys = {
   all: ['sessionPolicy'] as const,

@@ -43,7 +43,7 @@ export function isMultipartError(error: unknown): error is MultipartError {
   return error instanceof MultipartError
 }
 
-export interface MultipartFilePart {
+interface MultipartFilePart {
   /** The multipart field name that carried the file (expected: `file`). */
   fieldName: string
   filename: string

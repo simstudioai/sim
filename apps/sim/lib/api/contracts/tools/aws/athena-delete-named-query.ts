@@ -24,10 +24,4 @@ export const awsAthenaDeleteNamedQueryContract = defineRouteContract({
   body: DeleteNamedQuerySchema,
   response: { mode: 'json', schema: DeleteNamedQueryResponseSchema },
 })
-export type AwsAthenaDeleteNamedQueryRequest = ContractBodyInput<
-  typeof awsAthenaDeleteNamedQueryContract
->
 export type AwsAthenaDeleteNamedQueryBody = ContractBody<typeof awsAthenaDeleteNamedQueryContract>
-export type AwsAthenaDeleteNamedQueryResponse = ContractJsonResponse<
-  typeof awsAthenaDeleteNamedQueryContract
->

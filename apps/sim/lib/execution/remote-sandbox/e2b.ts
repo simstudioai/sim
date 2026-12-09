@@ -238,7 +238,7 @@ export function sandboxImageName(
 }
 
 /** Reads the active monotonic target encoded into an exact custom child reference. */
-export function sandboxImageGeneration(imageRef: string): number | undefined {
+function sandboxImageGeneration(imageRef: string): number | undefined {
   const match = imageRef.match(/-g(\d+)-[0-9a-f]+:[0-9a-f-]+$/i)
   if (!match) return undefined
   const generation = Number(match[1])

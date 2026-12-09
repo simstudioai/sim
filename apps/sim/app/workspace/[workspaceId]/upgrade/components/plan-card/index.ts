@@ -1,1 +1,1 @@
-export { UpgradePlanCard, type UpgradePlanCardProps } from './plan-card'
+export { UpgradePlanCard } from './plan-card'

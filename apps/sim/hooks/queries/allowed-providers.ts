@@ -12,7 +12,7 @@ export const allowedProvidersKeys = {
   blacklisted: () => [...allowedProvidersKeys.all, 'blacklisted'] as const,
 }
 
-export const BLACKLISTED_PROVIDERS_STALE_TIME = 5 * 60 * 1000
+const BLACKLISTED_PROVIDERS_STALE_TIME = 5 * 60 * 1000
 
 /**
  * Hook to fetch the list of blacklisted provider IDs from the server.

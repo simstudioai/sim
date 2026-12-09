@@ -7,7 +7,7 @@ const logger = createLogger('StripeClient')
 /**
  * Check if Stripe credentials are valid
  */
-export function hasValidStripeCredentials(): boolean {
+function hasValidStripeCredentials(): boolean {
   return !!env.STRIPE_SECRET_KEY
 }
 

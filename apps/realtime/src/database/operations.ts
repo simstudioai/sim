@@ -330,7 +330,7 @@ function isSubflowBlockType(blockType: string): blockType is SubflowType {
   return Object.values(SubflowType).includes(blockType as SubflowType)
 }
 
-export async function updateSubflowNodeList(dbOrTx: any, workflowId: string, parentId: string) {
+async function updateSubflowNodeList(dbOrTx: any, workflowId: string, parentId: string) {
   try {
     const childBlocks = await dbOrTx
       .select({ id: workflowBlocks.id })

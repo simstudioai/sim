@@ -23,7 +23,7 @@ import { fileOperations } from '@/lib/workspace-files/application/operations'
 import { resolveRenderedWorkspaceArtifact } from '@/lib/workspace-files/application/resolve-rendered-workspace-artifact'
 import { createFileReadReceipt, type FileReadReceipt } from '@/lib/workspace-files/read-receipt'
 
-export type DownloadWorkspaceFileInput = WorkspaceFileTargetInput
+type DownloadWorkspaceFileInput = WorkspaceFileTargetInput
 
 export interface DownloadWorkspaceFileResult {
   file: NonNullable<Awaited<ReturnType<typeof getWorkspaceFile>>>

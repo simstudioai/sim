@@ -30,7 +30,7 @@ const accessRequestIdParser = createParser({
   serialize: String,
 })
 
-export const accessRequestSearchParams = {
+const accessRequestSearchParams = {
   view: parseAsStringLiteral(['requests', 'catalog'] as const).withDefault('requests'),
   search: accessRequestSearchParser,
   requestId: accessRequestIdParser,

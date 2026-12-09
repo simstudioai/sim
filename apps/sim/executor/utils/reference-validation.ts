@@ -47,15 +47,14 @@ export interface EnvVarResolveOptions {
  * - `onMissing: 'keep'` - Unknown patterns pass through (e.g., Grafana's `{{instance}}`)
  * - `deep: false` - Only processes strings by default; set `true` for nested objects
  */
-export const ENV_VAR_RESOLVE_DEFAULTS: Required<
-  Omit<EnvVarResolveOptions, 'missingKeys' | 'onResolved'>
-> = {
-  resolveExactMatch: true,
-  allowEmbedded: true,
-  trimKeys: true,
-  onMissing: 'keep',
-  deep: false,
-} as const
+const ENV_VAR_RESOLVE_DEFAULTS: Required<Omit<EnvVarResolveOptions, 'missingKeys' | 'onResolved'>> =
+  {
+    resolveExactMatch: true,
+    allowEmbedded: true,
+    trimKeys: true,
+    onMissing: 'keep',
+    deep: false,
+  } as const
 
 /**
  * Resolve {{ENV_VAR}} references in values using provided env vars.

@@ -92,7 +92,7 @@ export const V2_WORKFLOW_NAME_MAX_LENGTH = 255
 /** The longest workflow description v2 create and update accept. */
 export const V2_WORKFLOW_DESCRIPTION_MAX_LENGTH = 50_000
 
-export const v2WorkflowRunIdSchema = runIdSchema
+const v2WorkflowRunIdSchema = runIdSchema
   .describe('Unique workflow run identifier.')
   .meta({ examples: ['run_8f14e45f-ceea-467f-a'] })
 
@@ -113,7 +113,7 @@ const X_RUN_ID_DESCRIPTION =
 const X_SIM_VIA_DESCRIPTION =
   'Comma-separated workflow identifiers naming the workflow-to-workflow call chain that led to this request. Each hop appends its own workflow id, and Sim sets it automatically; supply it yourself only when relaying an existing chain. A chain at the maximum depth is rejected with `409` and `error.details.code: "CALL_CHAIN_DEPTH_EXCEEDED"`.'
 
-export const v2ExecuteWorkflowHeadersSchema = z
+const v2ExecuteWorkflowHeadersSchema = z
   .object({
     'x-run-id': v2WorkflowRunIdSchema.optional().describe(X_RUN_ID_DESCRIPTION),
     'x-sim-via': z.string().optional().describe(X_SIM_VIA_DESCRIPTION),
@@ -124,9 +124,8 @@ export const v2ExecuteWorkflowHeadersSchema = z
     description:
       'Optional one-shot run-identifier claim and workflow call-chain marker for a workflow execution.',
   })
-export type V2ExecuteWorkflowHeaders = z.input<typeof v2ExecuteWorkflowHeadersSchema>
 
-export const v2WorkflowRunParamsSchema = z
+const v2WorkflowRunParamsSchema = z
   .object({
     workflowId: z.string().min(1, 'Invalid workflow ID').describe('Unique workflow identifier.'),
     runId: v2WorkflowRunIdSchema.describe('Unique workflow run identifier.'),
@@ -136,7 +135,6 @@ export const v2WorkflowRunParamsSchema = z
     title: 'Workflow run path parameters',
     description: 'Workflow and run selected by the request path.',
   })
-export type V2WorkflowRunParams = z.input<typeof v2WorkflowRunParamsSchema>
 
 /**
  * v2 workflows contracts. Request shapes are reused from v1 (the workflow-id
@@ -158,15 +156,7 @@ export type V2WorkflowRunParams = z.input<typeof v2WorkflowRunParamsSchema>
  * (the `sort_order` column the sidebar writes), kept as the default so a bare
  * list still returns workflows in the order the workspace put them in.
  */
-export const v2WorkflowSortFields = [
-  'position',
-  'name',
-  'createdAt',
-  'updatedAt',
-  'runCount',
-] as const
-
-export type V2WorkflowSortBy = (typeof v2WorkflowSortFields)[number]
+const v2WorkflowSortFields = ['position', 'name', 'createdAt', 'updatedAt', 'runCount'] as const
 
 /**
  * List query: v1's workspace/folder/deployment filters plus the v2 search and
@@ -179,11 +169,9 @@ export type V2WorkflowSortBy = (typeof v2WorkflowSortFields)[number]
  * entirely, so it can use neither of the workflow table's two partial indexes
  * and degrades to a full workspace scan. Mirrors `v2FileScopeSchema`.
  */
-export const v2WorkflowScopeSchema = z.enum(['active', 'archived'])
+const v2WorkflowScopeSchema = z.enum(['active', 'archived'])
 
-export type V2WorkflowScope = z.output<typeof v2WorkflowScopeSchema>
-
-export const v2ListWorkflowsQuerySchema = z
+const v2ListWorkflowsQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace whose workflows should be listed.'),
     scope: v2WorkflowScopeSchema
@@ -209,9 +197,7 @@ export const v2ListWorkflowsQuerySchema = z
     description: 'Workspace, folder, deployment, search, sorting, and pagination filters.',
   })
 
-export type V2ListWorkflowsQuery = z.output<typeof v2ListWorkflowsQuerySchema>
-
-export const v2WorkflowListItemSchema = z
+const v2WorkflowListItemSchema = z
   .object({
     id: z
       .string()
@@ -311,7 +297,7 @@ export const v2WorkflowApiInputSchema = z
   })
 export type V2WorkflowApiInputSchema = z.output<typeof v2WorkflowApiInputSchema>
 
-export const v2WorkflowDetailSchema = v2WorkflowListItemSchema
+const v2WorkflowDetailSchema = v2WorkflowListItemSchema
   .extend({
     /**
      * Workflow-scoped variables keyed by variable id. Each value is a structured
@@ -341,8 +327,6 @@ export const v2WorkflowDetailSchema = v2WorkflowListItemSchema
       'Workflow metadata, variables, saved draft trigger input fields, and the input schema of the active deployment.',
   })
 
-export type V2WorkflowDetail = z.output<typeof v2WorkflowDetailSchema>
-
 export const v2WorkflowIdParamsSchema = workflowIdParamsSchema
   .omit({ id: true })
   .extend({
@@ -356,7 +340,7 @@ export const v2WorkflowIdParamsSchema = workflowIdParamsSchema
     description: 'Workflow selected by the request path.',
   })
 
-export const v2DeploymentVersionParamsSchema = deploymentVersionParamsSchema
+const v2DeploymentVersionParamsSchema = deploymentVersionParamsSchema
   .omit({ id: true })
   .extend({
     workflowId: deploymentVersionParamsSchema.shape.id.describe('Unique workflow identifier.'),
@@ -376,7 +360,7 @@ export const v2DeploymentVersionParamsSchema = deploymentVersionParamsSchema
  * is a meaningful request, whereas activating or relabelling the already-active
  * version is not, so the other two keep the numeric-only schema.
  */
-export const v2DeploymentVersionOrActiveParamsSchema = deploymentVersionOrActiveParamsSchema
+const v2DeploymentVersionOrActiveParamsSchema = deploymentVersionOrActiveParamsSchema
   .omit({ id: true })
   .extend({
     workflowId: deploymentVersionOrActiveParamsSchema.shape.id.describe(
@@ -527,7 +511,7 @@ const v2WorkflowLintSchema = z
       'Advisory findings about a saved graph. Findings never block a write or a deploy; they tell a caller what will misbehave at run time.',
   })
 
-export const v2DeploymentStateSchema = z
+const v2DeploymentStateSchema = z
   .object({
     id: z
       .string()
@@ -567,7 +551,7 @@ export const v2DeploymentStateSchema = z
  * deployed a webhook-triggered workflow had no way to learn where to point the
  * sender.
  */
-export const v2DeployedWebhookSchema = z
+const v2DeployedWebhookSchema = z
   .object({
     blockId: z
       .string()
@@ -591,7 +575,6 @@ export const v2DeployedWebhookSchema = z
     title: 'Deployed webhook',
     description: 'The public delivery URL of one webhook the live deployment registered.',
   })
-export type V2DeployedWebhook = z.output<typeof v2DeployedWebhookSchema>
 
 /**
  * Read-only deployment state. Extends the shared state with `needsRedeployment`,
@@ -600,7 +583,7 @@ export type V2DeployedWebhook = z.output<typeof v2DeployedWebhookSchema>
  * construction — and with `isPublicApi`, which was write-only across the whole
  * surface until this read published it.
  */
-export const v2WorkflowDeploymentSchema = v2DeploymentStateSchema
+const v2WorkflowDeploymentSchema = v2DeploymentStateSchema
   .extend({
     needsRedeployment: z
       .boolean()
@@ -625,9 +608,7 @@ export const v2WorkflowDeploymentSchema = v2DeploymentStateSchema
       'Current deployment state of a workflow, including draft-versus-live drift and the most recent deployment attempt.',
   })
 
-export type V2WorkflowDeployment = z.output<typeof v2WorkflowDeploymentSchema>
-
-export const v2DeployWorkflowDataSchema = v2DeploymentStateSchema
+const v2DeployWorkflowDataSchema = v2DeploymentStateSchema
   .extend({
     version: z
       .number()
@@ -647,9 +628,8 @@ export const v2DeployWorkflowDataSchema = v2DeploymentStateSchema
     description:
       'Deployment accepted for asynchronous activation. Poll Get workflow deployment and match `latestDeploymentAttempt` to this attempt; an older version can remain live while it activates. List workflow versions reports `isActive`.',
   })
-export type V2DeployWorkflowData = z.output<typeof v2DeployWorkflowDataSchema>
 
-export const v2ArchivedWorkflowMcpToolSchema = z
+const v2ArchivedWorkflowMcpToolSchema = z
   .object({
     serverId: z.string().describe('Workflow-MCP server the tool is published on.'),
     toolName: z.string().describe('Name MCP clients called the tool by.'),
@@ -659,9 +639,8 @@ export const v2ArchivedWorkflowMcpToolSchema = z
     title: 'Archived workflow MCP tool',
     description: 'A workflow-MCP tool registration an undeploy took inactive.',
   })
-export type V2ArchivedWorkflowMcpTool = z.output<typeof v2ArchivedWorkflowMcpToolSchema>
 
-export const v2UndeployWorkflowDataSchema = v2DeploymentStateSchema
+const v2UndeployWorkflowDataSchema = v2DeploymentStateSchema
   .extend({
     archivedMcpTools: z
       .array(v2ArchivedWorkflowMcpToolSchema)
@@ -676,9 +655,7 @@ export const v2UndeployWorkflowDataSchema = v2DeploymentStateSchema
       'Deployment state after a successful undeploy. `isDeployed` is false and no workflow version is active. Undeploying also takes every MCP tool that published the workflow inactive; `archivedMcpTools` names them so the effect is not silent.',
   })
 
-export type V2UndeployWorkflowData = z.output<typeof v2UndeployWorkflowDataSchema>
-
-export const v2RollbackWorkflowDataSchema = v2DeploymentStateSchema
+const v2RollbackWorkflowDataSchema = v2DeploymentStateSchema
   .extend({
     version: z.number().int().positive().describe('Deployment version selected for re-activation.'),
   })
@@ -688,7 +665,6 @@ export const v2RollbackWorkflowDataSchema = v2DeploymentStateSchema
     description:
       'Rollback attempt accepted for processing. Activation is asynchronous; inspect `isDeployed` and `latestDeploymentAttempt` for current state.',
   })
-export type V2RollbackWorkflowData = z.output<typeof v2RollbackWorkflowDataSchema>
 
 /**
  * The same shape under an activation-shaped name.
@@ -699,13 +675,12 @@ export type V2RollbackWorkflowData = z.output<typeof v2RollbackWorkflowDataSchem
  * `RollbackResult` stays on rollback, where shipped clients already depend on
  * it; activate gets its own rather than renaming theirs.
  */
-export const v2ActivateWorkflowVersionDataSchema = v2RollbackWorkflowDataSchema.meta({
+const v2ActivateWorkflowVersionDataSchema = v2RollbackWorkflowDataSchema.meta({
   id: 'VersionActivationResult',
   title: 'Version activation result',
   description:
     'Activation attempt accepted for processing. Activation is asynchronous; inspect `isDeployed` and `latestDeploymentAttempt` for current state.',
 })
-export type V2ActivateWorkflowVersionData = z.output<typeof v2ActivateWorkflowVersionDataSchema>
 
 export const v2ListWorkflowsContract = defineRouteContract({
   method: 'GET',
@@ -734,7 +709,7 @@ export const v2GetWorkflowContract = defineRouteContract({
  * are a 409 rather than being silently deduplicated: a public caller that asked
  * for a name should learn it was taken, not discover "My Agent (2)" later.
  */
-export const v2CreateWorkflowBodySchema = z
+const v2CreateWorkflowBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace in which to create the workflow.'),
     name: z
@@ -765,10 +740,9 @@ export const v2CreateWorkflowBodySchema = z
       },
     ],
   })
-export type V2CreateWorkflowBody = z.input<typeof v2CreateWorkflowBodySchema>
 
 /** Update body. Omitted fields keep their stored values. */
-export const v2UpdateWorkflowBodySchema = z
+const v2UpdateWorkflowBodySchema = z
   .object({
     name: z
       .string()
@@ -807,9 +781,8 @@ export const v2UpdateWorkflowBodySchema = z
     description: 'Fields to update on an existing workflow.',
     examples: [{ name: 'Customer support and escalation', folderPath: '/Operations' }],
   })
-export type V2UpdateWorkflowBody = z.input<typeof v2UpdateWorkflowBodySchema>
 
-export const v2DeleteWorkflowDataSchema = z
+const v2DeleteWorkflowDataSchema = z
   .object({
     id: z.string().describe('Identifier of the archived workflow.'),
     /**
@@ -829,7 +802,6 @@ export const v2DeleteWorkflowDataSchema = z
     title: 'Delete workflow result',
     description: 'Confirmation that a workflow was archived.',
   })
-export type V2DeleteWorkflowData = z.output<typeof v2DeleteWorkflowDataSchema>
 
 const v2SeededBlockSchema = z
   .object({
@@ -849,7 +821,7 @@ const v2SeededBlockSchema = z
  * the whole graph, which would reintroduce the unbounded response
  * `GET /workflows/{workflowId}/state` exists to keep off the common path.
  */
-export const v2CreateWorkflowDataSchema = v2WorkflowListItemSchema
+const v2CreateWorkflowDataSchema = v2WorkflowListItemSchema
   .extend({
     blocks: z
       .array(v2SeededBlockSchema)
@@ -862,8 +834,6 @@ export const v2CreateWorkflowDataSchema = v2WorkflowListItemSchema
     title: 'Create workflow result',
     description: 'The created workflow and the blocks it was seeded with.',
   })
-
-export type V2CreateWorkflowData = z.output<typeof v2CreateWorkflowDataSchema>
 
 export const v2CreateWorkflowContract = defineRouteContract({
   method: 'POST',
@@ -900,16 +870,15 @@ export const v2DeleteWorkflowContract = defineRouteContract({
   },
 })
 
-export const v2WorkflowFolderSchema = v2FolderSchema
+const v2WorkflowFolderSchema = v2FolderSchema
   .extend({ locked: z.boolean().describe('Whether the folder is currently locked for mutation.') })
   .meta({
     id: 'WorkflowFolder',
     title: 'Workflow folder',
     description: 'A canonical workflow folder and its mutation lock state.',
   })
-export type V2WorkflowFolder = z.output<typeof v2WorkflowFolderSchema>
 
-export const v2DeleteWorkflowFolderDataSchema = z
+const v2DeleteWorkflowFolderDataSchema = z
   .object({
     path: v2FolderPathSchema.describe('Path of the deleted workflow folder.'),
     deleted: z.literal(true).describe('Confirms that the folder was deleted.'),
@@ -964,7 +933,7 @@ export const v2DeleteWorkflowFolderContract = defineRouteContract({
  * `createdBy`, which is a raw user id with no public resolution path —
  * `deployedBy` already carries the human-readable name.
  */
-export const v2WorkflowVersionSchema = deploymentVersionSchema
+const v2WorkflowVersionSchema = deploymentVersionSchema
   .omit({ createdBy: true })
   .extend({
     id: deploymentVersionSchema.shape.id.describe('Unique deployment-version identifier.'),
@@ -1001,7 +970,7 @@ export type V2WorkflowVersion = z.output<typeof v2WorkflowVersionSchema>
  * deploy and nothing prunes them, so the set is unbounded. The cursor is keyed
  * on the version number, which is dense and strictly descending.
  */
-export const v2ListWorkflowVersionsQuerySchema = z
+const v2ListWorkflowVersionsQuerySchema = z
   .object({
     ...v2PaginationFields({ description: 'Maximum deployment versions to return per page.' }),
   })
@@ -1011,7 +980,6 @@ export const v2ListWorkflowVersionsQuerySchema = z
     title: 'List workflow versions query',
     description: 'Pagination for deployment versions of a workflow.',
   })
-export type V2ListWorkflowVersionsQuery = z.output<typeof v2ListWorkflowVersionsQuerySchema>
 
 /**
  * Payload of the opaque cursor this list mints. A cursor is caller-controlled
@@ -1024,14 +992,13 @@ export const v2WorkflowVersionCursorSchema = z
     version: versionNumberSchema.describe('Version at which the next page begins.'),
   })
   .strict()
-export type V2WorkflowVersionCursor = z.output<typeof v2WorkflowVersionCursorSchema>
 
 /**
  * A single version plus the workflow state it pins. `state` is the deployed
  * graph snapshot — the same portable blob the internal deployment reader
  * serves — and is the thing a caller diffs before rolling back to it.
  */
-export const v2WorkflowVersionDetailSchema = z
+const v2WorkflowVersionDetailSchema = z
   .object({
     id: z.string().describe('Unique deployment-version identifier.'),
     version: z
@@ -1177,7 +1144,7 @@ export const v2RollbackWorkflowContract = defineRouteContract({
  * immutable by construction, so a metadata write can never change what the
  * version executes.
  */
-export const v2WorkflowVersionMetadataSchema = z
+const v2WorkflowVersionMetadataSchema = z
   .object({
     version: z
       .number()
@@ -1192,7 +1159,6 @@ export const v2WorkflowVersionMetadataSchema = z
     title: 'Workflow version metadata',
     description: 'Mutable label and release note of a deployment version.',
   })
-export type V2WorkflowVersionMetadata = z.output<typeof v2WorkflowVersionMetadataSchema>
 
 /**
  * Merge-patch shaped: an omitted key is unchanged, and `description: null`
@@ -1202,7 +1168,7 @@ export type V2WorkflowVersionMetadata = z.output<typeof v2WorkflowVersionMetadat
  * state. At least one key is required, because a body carrying neither is a
  * caller mistake that would otherwise answer `200` having changed nothing.
  */
-export const v2UpdateWorkflowVersionBodySchema = z
+const v2UpdateWorkflowVersionBodySchema = z
   .object({
     name: z
       .string()
@@ -1235,7 +1201,6 @@ export const v2UpdateWorkflowVersionBodySchema = z
     description: 'Merge-patch body for the mutable metadata of a deployment version.',
     examples: [{ name: 'Escalation routing', description: 'Adds the priority escalation branch.' }],
   })
-export type V2UpdateWorkflowVersionBody = z.input<typeof v2UpdateWorkflowVersionBodySchema>
 
 export const v2UpdateWorkflowVersionContract = defineRouteContract({
   method: 'PATCH',
@@ -1280,7 +1245,7 @@ export const v2ActivateWorkflowVersionContract = defineRouteContract({
  * collaborative editor reconciles against — the caller needs it to know its own
  * cached draft is stale.
  */
-export const v2RevertWorkflowVersionDataSchema = z
+const v2RevertWorkflowVersionDataSchema = z
   .object({
     id: z.string().describe('Unique workflow identifier.'),
     version: z
@@ -1297,7 +1262,6 @@ export const v2RevertWorkflowVersionDataSchema = z
     title: 'Revert workflow version result',
     description: 'The draft after it was overwritten by a deployment version.',
   })
-export type V2RevertWorkflowVersionData = z.output<typeof v2RevertWorkflowVersionDataSchema>
 
 /**
  * `version` accepts the literal `active` in addition to a version number, so a
@@ -1324,7 +1288,7 @@ export const v2RevertWorkflowVersionContract = defineRouteContract({
   },
 })
 
-export const v2WorkflowPublicApiSchema = z
+const v2WorkflowPublicApiSchema = z
   .object({
     id: z.string().describe('Unique workflow identifier.'),
     isPublicApi: z
@@ -1336,9 +1300,8 @@ export const v2WorkflowPublicApiSchema = z
     title: 'Workflow public API settings',
     description: 'Whether a deployed workflow is executable without an API key.',
   })
-export type V2WorkflowPublicApiSettings = z.output<typeof v2WorkflowPublicApiSchema>
 
-export const v2UpdateWorkflowPublicApiBodySchema = updatePublicApiBodySchema
+const v2UpdateWorkflowPublicApiBodySchema = updatePublicApiBodySchema
   .extend({
     isPublicApi: updatePublicApiBodySchema.shape.isPublicApi.describe(
       'Whether the deployed workflow should accept unauthenticated public API execution.'
@@ -1351,7 +1314,6 @@ export const v2UpdateWorkflowPublicApiBodySchema = updatePublicApiBodySchema
     description: 'Enable or disable unauthenticated public execution of the deployed workflow.',
     examples: [{ isPublicApi: true }],
   })
-export type V2UpdateWorkflowPublicApiBody = z.input<typeof v2UpdateWorkflowPublicApiBodySchema>
 
 export const v2UpdateWorkflowPublicApiContract = defineRouteContract({
   method: 'PATCH',
@@ -1657,7 +1619,7 @@ const MAX_RUN_OVERRIDES = 50
 /** Longest block selector a dry run resolves; a dotted one is tried at every dot. */
 const MAX_BLOCK_SELECTOR_LENGTH = 256
 
-export const v2WorkflowRunSelectionSchema = z.discriminatedUnion('source', [
+const v2WorkflowRunSelectionSchema = z.discriminatedUnion('source', [
   z
     .object({
       source: z.literal('deployment').describe('Execute a deployed workflow version.'),
@@ -1809,7 +1771,6 @@ export const v2WorkflowRunSelectionSchema = z.discriminatedUnion('source', [
     })
     .strict(),
 ])
-export type V2WorkflowRunSelection = z.input<typeof v2WorkflowRunSelectionSchema>
 
 /**
  * Strict public execute body. Async is body-selected (`async: true`) — v2 has
@@ -2290,12 +2251,11 @@ export const v2ExecuteWorkflowQueuedSchema = z
     description:
       'Receipt returned when a workflow run is queued, or is still running when `waitTimeoutSeconds` elapsed.',
   })
-export type V2ExecuteWorkflowQueued = z.output<typeof v2ExecuteWorkflowQueuedSchema>
 
 export const v2ExecuteWorkflowSyncResponseSchema = v2DataResponse(v2ExecuteWorkflowDataSchema)
 export const v2ExecuteWorkflowQueuedResponseSchema = v2DataResponse(v2ExecuteWorkflowQueuedSchema)
 
-export const v2ExecuteWorkflowSuccessSchema = z
+const v2ExecuteWorkflowSuccessSchema = z
   .union([v2ExecuteWorkflowSyncResponseSchema, v2ExecuteWorkflowQueuedResponseSchema])
   .meta({
     id: 'ExecuteWorkflowResponse',
@@ -2323,7 +2283,7 @@ export const v2ExecuteWorkflowContract = defineRouteContract({
 })
 
 /** Resume input is scoped to one pause context on the parent run. */
-export const v2ResumeWorkflowBodySchema = z
+const v2ResumeWorkflowBodySchema = z
   .object({
     contextId: z
       .string()
@@ -2340,7 +2300,7 @@ export const v2ResumeWorkflowBodySchema = z
   })
 export type V2ResumeWorkflowBody = z.input<typeof v2ResumeWorkflowBodySchema>
 
-export const v2ResumeWorkflowQueuedSchema = v2ExecuteWorkflowQueuedSchema
+const v2ResumeWorkflowQueuedSchema = v2ExecuteWorkflowQueuedSchema
   .omit({ executionTimeoutSeconds: true })
   .extend({
     queuePosition: z
@@ -2355,7 +2315,6 @@ export const v2ResumeWorkflowQueuedSchema = v2ExecuteWorkflowQueuedSchema
     title: 'Queued workflow resume',
     description: 'Receipt returned when a resumed workflow attempt is queued.',
   })
-export type V2ResumeWorkflowQueued = z.output<typeof v2ResumeWorkflowQueuedSchema>
 
 export const v2ResumeWorkflowDataSchema = v2ExecuteWorkflowDataSchema
   .omit({ executionTimeoutSeconds: true, sideEffects: true, overrides: true })
@@ -2375,14 +2334,13 @@ export const v2ResumeWorkflowDataSchema = v2ExecuteWorkflowDataSchema
 export const v2ResumeWorkflowSyncResponseSchema = v2DataResponse(v2ResumeWorkflowDataSchema)
 export const v2ResumeWorkflowQueuedResponseSchema = v2DataResponse(v2ResumeWorkflowQueuedSchema)
 
-export const v2ResumeWorkflowResponseSchema = z
+const v2ResumeWorkflowResponseSchema = z
   .union([v2ResumeWorkflowSyncResponseSchema, v2ResumeWorkflowQueuedResponseSchema])
   .meta({
     id: 'ResumeWorkflowResponse',
     title: 'Resume workflow response',
     description: 'A synchronous resumed run or an asynchronous queue receipt.',
   })
-export type V2ResumeWorkflowResponse = z.output<typeof v2ResumeWorkflowResponseSchema>
 
 export const v2ResumeWorkflowContract = defineRouteContract({
   method: 'POST',
@@ -2422,7 +2380,7 @@ export const v2WorkflowRunListStatusValueSchema = z
  * The single-run read additionally consults the async job queue by deterministic job id,
  * so a run accepted but not yet started reports `queued` rather than 404.
  */
-export const v2WorkflowRunStatusValueSchema = z
+const v2WorkflowRunStatusValueSchema = z
   .enum([...PERSISTED_WORKFLOW_EXECUTION_STATUSES, 'queued'])
   .describe(RUN_STATUS_DESCRIPTION)
 
@@ -2431,7 +2389,7 @@ export const v2WorkflowRunStatusValueSchema = z
  * purpose: the filter compares against the same projection, and `redacting` is a
  * sub-second window nothing can usefully page through.
  */
-export const v2WorkflowRunStatusFilterSchema = z.enum([
+const v2WorkflowRunStatusFilterSchema = z.enum([
   'pending',
   'running',
   'completed',
@@ -2440,7 +2398,7 @@ export const v2WorkflowRunStatusFilterSchema = z.enum([
   'paused',
 ])
 
-export const v2ListWorkflowRunsQuerySchema = z
+const v2ListWorkflowRunsQuerySchema = z
   .object({
     status: v2WorkflowRunStatusFilterSchema.optional().describe('Filter by run status.'),
     trigger: z
@@ -2482,9 +2440,7 @@ export const v2ListWorkflowRunsQuerySchema = z
       'Status, trigger, date-window, ordering, and pagination filters for workflow runs. Ordering uses the single `order` param rather than the v2 `sortBy` + `sortOrder` pair, because runs are sortable only by start time.',
   })
 
-export type V2ListWorkflowRunsQuery = z.output<typeof v2ListWorkflowRunsQuerySchema>
-
-export const v2WorkflowRunListItemSchema = z
+const v2WorkflowRunListItemSchema = z
   .object({
     runId: v2WorkflowRunIdSchema,
     workflowId: z.string().describe('Workflow that produced the run.'),
@@ -2561,7 +2517,6 @@ export const v2RunFileSchema = z
     title: 'Workflow run file',
     description: 'A file produced by a workflow run.',
   })
-export type V2RunFile = z.output<typeof v2RunFileSchema>
 
 /**
  * The polled run resource. `queued` is backfilled from the async job
@@ -2667,9 +2622,8 @@ export const v2WorkflowRunStatusSchema = z
     title: 'Workflow run status',
     description: 'Detailed current state of a workflow run.',
   })
-export type V2WorkflowRunStatus = z.output<typeof v2WorkflowRunStatusSchema>
 
-export const v2DownloadRunFileParamsSchema = z
+const v2DownloadRunFileParamsSchema = z
   .object({
     workflowId: z.string().min(1, 'Invalid workflow ID').describe('Unique workflow identifier.'),
     runId: v2WorkflowRunIdSchema.describe('Unique workflow run identifier.'),
@@ -2684,7 +2638,6 @@ export const v2DownloadRunFileParamsSchema = z
     title: 'Run file path parameters',
     description: 'Workflow, run, and run-produced file selected by the request path.',
   })
-export type V2DownloadRunFileParams = z.input<typeof v2DownloadRunFileParamsSchema>
 
 /**
  * Downloads one file a run produced.
@@ -2887,7 +2840,6 @@ export const v2CancelWorkflowRunDataSchema = z
     description:
       'Outcome of a workflow run cancellation request. Cancellation is best-effort: a run already in a terminal state is a `200` no-op, reported as `success: false` and `durablyRecorded: false` with an `already_*` reason naming the state observed.',
   })
-export type V2CancelWorkflowRunData = z.output<typeof v2CancelWorkflowRunDataSchema>
 
 export const v2CancelWorkflowRunContract = defineRouteContract({
   method: 'POST',
@@ -2900,7 +2852,7 @@ export const v2CancelWorkflowRunContract = defineRouteContract({
   },
 })
 
-export const v2WorkflowExportPayloadSchema = v1WorkflowExportPayloadSchema
+const v2WorkflowExportPayloadSchema = v1WorkflowExportPayloadSchema
   .extend({
     referenceManifest: workflowReferenceManifestSchema
       .optional()
@@ -2949,7 +2901,7 @@ export const v2WorkflowExportPayloadSchema = v1WorkflowExportPayloadSchema
       'Portable saved draft with registered credential fields cleared. Workspace bindings are cleared by default and retained when `includeWorkspaceBindings=true`.',
   })
 
-export const v2ImportWorkflowBaseBodySchema = v1ImportWorkflowBodySchema
+const v2ImportWorkflowBaseBodySchema = v1ImportWorkflowBodySchema
   .omit({ folderId: true, name: true, description: true })
   .extend({
     workspaceId: v1ImportWorkflowBodySchema.shape.workspaceId.describe(
@@ -3079,7 +3031,7 @@ export const v2ImportWorkflowBaseBodySchema = v1ImportWorkflowBodySchema
     ],
   })
 
-export const v2ImportWorkflowBodySchema = v2ImportWorkflowBaseBodySchema
+const v2ImportWorkflowBodySchema = v2ImportWorkflowBaseBodySchema
   .extend({
     requestId: z
       .string()
@@ -3124,7 +3076,7 @@ export const v2ImportWorkflowBodySchema = v2ImportWorkflowBaseBodySchema
     }
   })
 
-export const v2ImportBindingResolutionSchema = z.object({
+const v2ImportBindingResolutionSchema = z.object({
   kind: portableResourceKindSchema.describe('Resource or operation kind.'),
   sourceId: z
     .string()
@@ -3144,7 +3096,7 @@ export const v2ImportBindingResolutionSchema = z.object({
     'Registered source field occurrence addressed by this binding.'
   ),
 })
-export const v2ImportConfigurationFieldSchema = z.object({
+const v2ImportConfigurationFieldSchema = z.object({
   blockId: z
     .string()
     .min(1)
@@ -3244,8 +3196,6 @@ export const v2PreviewWorkflowImportContract = defineRouteContract({
     ),
   },
 })
-export type V2ImportWorkflowBody = z.input<typeof v2ImportWorkflowBodySchema>
-export type V2PreviewWorkflowImportBody = z.input<typeof v2ImportWorkflowBaseBodySchema>
 
 const v2ImportedBlockSchema = z
   .object({
@@ -3266,7 +3216,7 @@ const v2ImportedBlockSchema = z
  * landed without reading the whole graph back. An import that reported no
  * blocks was indistinguishable from one that imported an empty payload.
  */
-export const v2ImportWorkflowDataSchema = z
+const v2ImportWorkflowDataSchema = z
   .object({
     id: z
       .string()
@@ -3310,7 +3260,7 @@ export const v2ImportWorkflowDataSchema = z
       'Workflow created by an import operation, with the required workspace bindings it arrived without.',
   })
 
-export const v2ExportWorkflowQuerySchema = z
+const v2ExportWorkflowQuerySchema = z
   .object({
     includeReferences: booleanQueryFlagSchema
       .optional()
@@ -3330,7 +3280,6 @@ export const v2ExportWorkflowQuerySchema = z
     title: 'Export workflow query',
     description: 'Whether the export keeps workspace-scoped bindings.',
   })
-export type V2ExportWorkflowQuery = z.output<typeof v2ExportWorkflowQuerySchema>
 
 export const v2ExportWorkflowContract = defineRouteContract({
   method: 'GET',
@@ -3368,13 +3317,13 @@ export const MAX_WORKFLOW_GRAPH_EDGES = MAX_WORKFLOW_EDGES
  * Ceiling on one `POST /operations` batch: a bound on the request, the one transaction and the
  * report an atomic batch writes, not on a workflow's size. A larger edit splits into batches.
  */
-export const MAX_WORKFLOW_EDIT_OPERATIONS = 200
+const MAX_WORKFLOW_EDIT_OPERATIONS = 200
 /** Ceiling on the complete tool list assigned to one Agent block. */
 export const MAX_AGENT_TOOLS_PER_BLOCK = 100
 /** Ceiling on one `PATCH /variables` batch; mirrors the application use case's own cap. */
-export const MAX_WORKFLOW_VARIABLE_OPERATIONS = 100
+const MAX_WORKFLOW_VARIABLE_OPERATIONS = 100
 /** Ceiling on one bulk move; mirrors the application use case's own cap. */
-export const MAX_WORKFLOW_BULK_MOVES = 100
+const MAX_WORKFLOW_BULK_MOVES = 100
 
 const v2WorkflowBlockPositionSchema = z
   .object({
@@ -3616,8 +3565,8 @@ function workflowVariableSchema(id: string, mode: 'input' | 'stored' = 'input') 
     .meta({ id, title: 'Workflow variable', description: 'A workflow-scoped variable.' })
 }
 
-export const v2WorkflowBlockSchema = workflowBlockSchema('WorkflowBlock', 'stored')
-export const v2WorkflowEdgeSchema = workflowEdgeSchema('WorkflowEdge')
+const v2WorkflowBlockSchema = workflowBlockSchema('WorkflowBlock', 'stored')
+const v2WorkflowEdgeSchema = workflowEdgeSchema('WorkflowEdge')
 const v2WorkflowLoopSchema = workflowLoopSchema('WorkflowLoop')
 const v2WorkflowParallelSchema = workflowParallelSchema('WorkflowParallel')
 export const v2WorkflowVariableSchema = workflowVariableSchema('WorkflowVariable', 'stored')
@@ -3672,8 +3621,6 @@ export const v2WorkflowGraphSchema = z
     description:
       'The editable draft graph of a workflow: blocks, edges, derived loop and parallel containers, and variables.',
   })
-
-export type V2WorkflowGraph = z.output<typeof v2WorkflowGraphSchema>
 
 /**
  * Write-side graph elements.
@@ -3730,8 +3677,6 @@ export const v2ReplaceWorkflowStateBodySchema = z
     examples: [{ blocks: {}, edges: [] }],
   })
 
-export type V2ReplaceWorkflowStateBody = z.input<typeof v2ReplaceWorkflowStateBodySchema>
-
 const v2WorkflowGraphWriteResultSchema = z
   .object({
     id: z.string().describe('Identifier of the workflow whose draft graph was written.'),
@@ -3777,7 +3722,7 @@ const v2GraphWriteDryQuerySchema = foldDeprecatedName(
   'dry'
 )
 
-export const v2ReplaceWorkflowStateDataSchema = v2WorkflowGraphWriteResultSchema
+const v2ReplaceWorkflowStateDataSchema = v2WorkflowGraphWriteResultSchema
   .extend({
     lint: v2WorkflowLintSchema,
     dry: z
@@ -3792,7 +3737,6 @@ export const v2ReplaceWorkflowStateDataSchema = v2WorkflowGraphWriteResultSchema
     title: 'Replace workflow state result',
     description: 'Outcome of replacing a workflow draft graph, with its advisory findings.',
   })
-export type V2ReplaceWorkflowStateData = z.output<typeof v2ReplaceWorkflowStateDataSchema>
 
 export const v2GetWorkflowStateContract = defineRouteContract({
   method: 'GET',
@@ -3897,7 +3841,7 @@ export const v2ReplaceWorkflowStateContract = defineRouteContract({
  * engine's own union, so a new skip reason fails to compile until it is
  * published here.
  */
-export const v2WorkflowSkippedItemTypeSchema = z
+const v2WorkflowSkippedItemTypeSchema = z
   .enum(WORKFLOW_SKIPPED_ITEM_TYPES)
   .describe('Machine-readable reason the engine declined an operation.')
 
@@ -3921,8 +3865,6 @@ const v2WorkflowSkippedItemSchema = z
     title: 'Workflow skipped item',
     description: 'One operation the edit engine did not apply.',
   })
-
-export type V2WorkflowSkippedItem = z.output<typeof v2WorkflowSkippedItemSchema>
 
 /**
  * The envelope every block-configuring `params` shares, published because a
@@ -4170,7 +4112,7 @@ export const v2AgentMcpServerAdvancedSchema = z
   })
 
 /** One callable tool attached directly to an Agent block. */
-export const v2AgentToolSchema = z
+const v2AgentToolSchema = z
   .xor([
     v2AgentIntegrationToolSchema,
     v2AgentCustomToolSchema,
@@ -4183,10 +4125,9 @@ export const v2AgentToolSchema = z
     description:
       'A catalog integration operation, workspace custom tool, or MCP tool available to an Agent.',
   })
-export type V2AgentTool = z.input<typeof v2AgentToolSchema>
 
 /** The stored value of an Agent block's `tools` input. */
-export const v2AgentToolInputSchema = z
+const v2AgentToolInputSchema = z
   .array(v2AgentToolSchema)
   .max(MAX_AGENT_TOOLS_PER_BLOCK, `Agent tools cannot exceed ${MAX_AGENT_TOOLS_PER_BLOCK} entries`)
   .describe(
@@ -4197,7 +4138,6 @@ export const v2AgentToolInputSchema = z
     title: 'Agent tools input',
     description: 'The complete value stored in an Agent block’s `tools` input.',
   })
-export type V2AgentToolInput = z.input<typeof v2AgentToolInputSchema>
 
 const v2WorkflowOperationInputsSchema = z
   .intersection(
@@ -4317,7 +4257,7 @@ const v2WorkflowOperationBlockIdSchema = z
  * requires — `add` and `insert_into_subflow` cannot omit the block type and
  * name, and `delete` accepts no parameters at all.
  */
-export const v2WorkflowOperationSchema = z
+const v2WorkflowOperationSchema = z
   .discriminatedUnion(
     'operation_type',
     [
@@ -4376,8 +4316,6 @@ export const v2WorkflowOperationSchema = z
     title: 'Workflow edit operation',
     description: 'One semantic edit against a workflow graph.',
   })
-
-export type V2WorkflowOperation = z.input<typeof v2WorkflowOperationSchema>
 
 /**
  * The refusal of an operation whose `operation_type` names no kind: the kinds there are, and the
@@ -4465,8 +4403,6 @@ const v2ApplyWorkflowOperationsBodySchema = z
     ],
   })
 
-export type V2ApplyWorkflowOperationsBody = z.input<typeof v2ApplyWorkflowOperationsBodySchema>
-
 const v2WorkflowInputValidationErrorSchema = z
   .object({
     blockId: z.string().describe('Block whose input was rejected.'),
@@ -4526,8 +4462,6 @@ export const v2ApplyWorkflowOperationsDataSchema = v2WorkflowGraphWriteResultSch
     description: 'Outcome of a batch of semantic edits against a workflow graph.',
   })
 
-export type V2ApplyWorkflowOperationsData = z.output<typeof v2ApplyWorkflowOperationsDataSchema>
-
 export const v2ApplyWorkflowOperationsContract = defineRouteContract({
   method: 'POST',
   path: '/api/v2/workflows/[workflowId]/operations',
@@ -4540,7 +4474,7 @@ export const v2ApplyWorkflowOperationsContract = defineRouteContract({
   },
 })
 
-export const v2ApplyWorkflowVariablesBodySchema = z
+const v2ApplyWorkflowVariablesBodySchema = z
   .object({
     operations: z
       .array(
@@ -4601,9 +4535,7 @@ export const v2ApplyWorkflowVariablesBodySchema = z
     description: 'Additions, edits, and deletions against a workflow’s variables.',
   })
 
-export type V2ApplyWorkflowVariablesBody = z.input<typeof v2ApplyWorkflowVariablesBodySchema>
-
-export const v2ApplyWorkflowVariablesDataSchema = z
+const v2ApplyWorkflowVariablesDataSchema = z
   .object({
     id: z.string().describe('Identifier of the workflow whose variables were updated.'),
     variableCount: z.number().int().nonnegative().describe('Number of variables after the batch.'),
@@ -4617,8 +4549,6 @@ export const v2ApplyWorkflowVariablesDataSchema = z
     description: 'Outcome of a workflow variable update.',
   })
 
-export type V2ApplyWorkflowVariablesData = z.output<typeof v2ApplyWorkflowVariablesDataSchema>
-
 export const v2ApplyWorkflowVariablesContract = defineRouteContract({
   method: 'PATCH',
   path: '/api/v2/workflows/[workflowId]/variables',
@@ -4631,7 +4561,7 @@ export const v2ApplyWorkflowVariablesContract = defineRouteContract({
   },
 })
 
-export const v2DuplicateWorkflowBodySchema = z
+const v2DuplicateWorkflowBodySchema = z
   .object({
     name: z
       .string()
@@ -4651,8 +4581,6 @@ export const v2DuplicateWorkflowBodySchema = z
     description: 'Optional name and destination folder for the copy.',
     examples: [{ name: 'Customer support triage (copy)', folderPath: '/Operations' }],
   })
-
-export type V2DuplicateWorkflowBody = z.input<typeof v2DuplicateWorkflowBodySchema>
 
 export const v2DuplicateWorkflowContract = defineRouteContract({
   method: 'POST',
@@ -4678,7 +4606,7 @@ export const v2RestoreWorkflowContract = defineRouteContract({
   },
 })
 
-export const v2MoveWorkflowsBodySchema = z
+const v2MoveWorkflowsBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace holding every workflow in the batch.'),
     workflowIds: z
@@ -4704,9 +4632,7 @@ export const v2MoveWorkflowsBodySchema = z
     ],
   })
 
-export type V2MoveWorkflowsBody = z.input<typeof v2MoveWorkflowsBodySchema>
-
-export const v2MoveWorkflowsDataSchema = z
+const v2MoveWorkflowsDataSchema = z
   .object({
     moved: z.array(z.string()).describe('Workflows that were relocated.'),
     failed: z
@@ -4721,8 +4647,6 @@ export const v2MoveWorkflowsDataSchema = z
     title: 'Move workflows result',
     description: 'Which workflows moved and which did not.',
   })
-
-export type V2MoveWorkflowsData = z.output<typeof v2MoveWorkflowsDataSchema>
 
 export const v2MoveWorkflowsContract = defineRouteContract({
   method: 'POST',

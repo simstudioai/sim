@@ -41,10 +41,4 @@ export const awsSqsListMessageMoveTasksContract = defineRouteContract({
   body: ListMessageMoveTasksSchema,
   response: { mode: 'json', schema: ListMessageMoveTasksResponseSchema },
 })
-export type AwsSqsListMessageMoveTasksRequest = ContractBodyInput<
-  typeof awsSqsListMessageMoveTasksContract
->
 export type AwsSqsListMessageMoveTasksBody = ContractBody<typeof awsSqsListMessageMoveTasksContract>
-export type AwsSqsListMessageMoveTasksResponse = ContractJsonResponse<
-  typeof awsSqsListMessageMoveTasksContract
->

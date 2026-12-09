@@ -5,7 +5,7 @@ import { type Options, useQueryStates } from 'nuqs'
 import type { DefaultedSortParams, NullableSortParams, SortDirection } from '@/lib/url-state'
 
 /** The nullable active-sort shape the shared sort menu (`SortConfig`) consumes. */
-export interface ActiveSort {
+interface ActiveSort {
   column: string
   direction: SortDirection
 }

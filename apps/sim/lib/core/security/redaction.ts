@@ -6,7 +6,7 @@ import { escapeRegExp } from '@sim/utils/string'
 import { filterUserFileForDisplay, isUserFile } from '@/lib/core/utils/user-file'
 
 export const REDACTED_MARKER = '[REDACTED]'
-export const TRUNCATED_MARKER = '[TRUNCATED]'
+const TRUNCATED_MARKER = '[TRUNCATED]'
 
 const BYPASS_REDACTION_KEYS = new Set(['nextpagetoken'])
 
@@ -456,7 +456,7 @@ export function redactExactSensitiveValues(value: string, secrets: string[]): st
   return redactSensitiveValues(redactKnownSensitiveValues(value, secrets))
 }
 
-export function isLargeDataKey(key: string): boolean {
+function isLargeDataKey(key: string): boolean {
   return LARGE_DATA_KEYS.has(key)
 }
 

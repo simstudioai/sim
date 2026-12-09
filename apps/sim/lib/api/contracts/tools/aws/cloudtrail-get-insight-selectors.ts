@@ -58,12 +58,6 @@ export const awsCloudtrailGetInsightSelectorsContract = defineRouteContract({
   body: GetInsightSelectorsSchema,
   response: { mode: 'json', schema: GetInsightSelectorsResponseSchema },
 })
-export type AwsCloudtrailGetInsightSelectorsRequest = ContractBodyInput<
-  typeof awsCloudtrailGetInsightSelectorsContract
->
 export type AwsCloudtrailGetInsightSelectorsBody = ContractBody<
-  typeof awsCloudtrailGetInsightSelectorsContract
->
-export type AwsCloudtrailGetInsightSelectorsResponse = ContractJsonResponse<
   typeof awsCloudtrailGetInsightSelectorsContract
 >

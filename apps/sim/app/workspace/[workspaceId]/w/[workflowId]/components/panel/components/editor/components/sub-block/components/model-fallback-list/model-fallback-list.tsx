@@ -36,7 +36,7 @@ import { useProvidersStore } from '@/stores/providers/store'
 const CREATE_SECRET_VALUE = 'action-create-secret'
 
 /** The sibling values a preview renders against, since the store holds the live block's. */
-export interface FallbackListPreviewPrimary {
+interface FallbackListPreviewPrimary {
   model?: unknown
   reasoningEffort?: unknown
   thinkingLevel?: unknown

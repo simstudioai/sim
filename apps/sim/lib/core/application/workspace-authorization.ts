@@ -247,7 +247,7 @@ async function requireCapability(
  * does not, and should not: it answers only with facts about the credential
  * the caller already holds, so there is nothing there to withhold.
  */
-export async function requireCliAccessAllowed(
+async function requireCliAccessAllowed(
   clientId: string,
   userId: string,
   context: WorkspaceAuthorizationContext,
@@ -290,7 +290,7 @@ export async function requireUserCredentialCapabilities(
   }
 }
 
-export async function requirePersonalApiKeysAllowed(
+async function requirePersonalApiKeysAllowed(
   userId: string,
   context: WorkspaceAuthorizationContext,
   executor?: DbOrTx

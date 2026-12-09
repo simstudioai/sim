@@ -35,7 +35,7 @@ export function resolveAnalyticsBucket(query: AnalyticsQuery): AnalyticsBucket |
 }
 
 /** Matches PostgreSQL date_trunc in UTC, including Monday-start weeks and calendar months. */
-export function floorAnalyticsBucket(instant: string, bucket: AnalyticsBucket): Date {
+function floorAnalyticsBucket(instant: string, bucket: AnalyticsBucket): Date {
   const date = new Date(instant)
   date.setUTCMilliseconds(0)
   date.setUTCSeconds(0)

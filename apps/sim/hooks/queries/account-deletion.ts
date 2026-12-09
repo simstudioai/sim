@@ -7,7 +7,7 @@ import {
   getAccountDeletionPlanContract,
 } from '@/lib/api/contracts/user'
 
-export const accountDeletionKeys = {
+const accountDeletionKeys = {
   all: ['account-deletion'] as const,
   plan: () => [...accountDeletionKeys.all, 'plan'] as const,
 }
@@ -22,7 +22,7 @@ export const accountDeletionKeys = {
  * holds its confirm on `isFetching`, not `isLoading`, until fresh data lands;
  * `gcTime: 0` only evicts once the settings panel itself unmounts.
  */
-export const ACCOUNT_DELETION_PLAN_STALE_TIME = 0
+const ACCOUNT_DELETION_PLAN_STALE_TIME = 0
 
 async function fetchAccountDeletionPlan(signal?: AbortSignal): Promise<AccountDeletionPlan> {
   const data = await requestJson(getAccountDeletionPlanContract, { signal })

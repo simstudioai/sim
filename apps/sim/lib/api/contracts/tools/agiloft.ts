@@ -25,14 +25,14 @@ const agiloftFileOutputSchema = z.object({
   size: z.number(),
 })
 
-export const agiloftRetrieveResponseSchema = z.object({
+const agiloftRetrieveResponseSchema = z.object({
   success: z.literal(true),
   output: z.object({
     file: agiloftFileOutputSchema,
   }),
 })
 
-export const agiloftAttachResponseSchema = z.object({
+const agiloftAttachResponseSchema = z.object({
   success: z.literal(true),
   output: z.object({
     recordId: z.string(),
@@ -42,7 +42,7 @@ export const agiloftAttachResponseSchema = z.object({
   }),
 })
 
-export const agiloftRetrieveBodySchema = z.object({
+const agiloftRetrieveBodySchema = z.object({
   instanceUrl: z.string().min(1, 'Instance URL is required'),
   knowledgeBase: z.string().min(1, 'Knowledge base is required'),
   login: z.string().min(1, 'Login is required'),
@@ -53,7 +53,7 @@ export const agiloftRetrieveBodySchema = z.object({
   position: z.string().min(1, 'Position is required'),
 })
 
-export const agiloftAttachBodySchema = z.object({
+const agiloftAttachBodySchema = z.object({
   instanceUrl: z.string().min(1, 'Instance URL is required'),
   knowledgeBase: z.string().min(1, 'Knowledge base is required'),
   login: z.string().min(1, 'Login is required'),
@@ -87,11 +87,7 @@ export const agiloftAttachContract = defineRouteContract({
 })
 
 export type AgiloftRetrieveBody = ContractBody<typeof agiloftRetrieveContract>
-export type AgiloftRetrieveBodyInput = ContractBodyInput<typeof agiloftRetrieveContract>
-export type AgiloftRetrieveResponse = ContractJsonResponse<typeof agiloftRetrieveContract>
 export type AgiloftAttachBody = ContractBody<typeof agiloftAttachContract>
-export type AgiloftAttachBodyInput = ContractBodyInput<typeof agiloftAttachContract>
-export type AgiloftAttachResponse = ContractJsonResponse<typeof agiloftAttachContract>
 
 const agiloftBaseFields = {
   instanceUrl: z.string().min(1, 'Instance URL is required'),
@@ -101,12 +97,12 @@ const agiloftBaseFields = {
   table: z.string().min(1, 'Table is required'),
 } as const
 
-export const agiloftCreateRecordBodySchema = z.object({
+const agiloftCreateRecordBodySchema = z.object({
   ...agiloftBaseFields,
   data: z.string().min(1, 'Data is required'),
 })
 
-export const agiloftCreateRecordResponseSchema = z.object({
+const agiloftCreateRecordResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -125,16 +121,14 @@ export const agiloftCreateRecordContract = defineRouteContract({
 })
 
 export type AgiloftCreateRecordBody = ContractBody<typeof agiloftCreateRecordContract>
-export type AgiloftCreateRecordBodyInput = ContractBodyInput<typeof agiloftCreateRecordContract>
-export type AgiloftCreateRecordResponse = ContractJsonResponse<typeof agiloftCreateRecordContract>
 
-export const agiloftReadRecordBodySchema = z.object({
+const agiloftReadRecordBodySchema = z.object({
   ...agiloftBaseFields,
   recordId: z.string().min(1, 'Record ID is required'),
   fields: optionalText,
 })
 
-export const agiloftReadRecordResponseSchema = z.object({
+const agiloftReadRecordResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -153,16 +147,14 @@ export const agiloftReadRecordContract = defineRouteContract({
 })
 
 export type AgiloftReadRecordBody = ContractBody<typeof agiloftReadRecordContract>
-export type AgiloftReadRecordBodyInput = ContractBodyInput<typeof agiloftReadRecordContract>
-export type AgiloftReadRecordResponse = ContractJsonResponse<typeof agiloftReadRecordContract>
 
-export const agiloftUpdateRecordBodySchema = z.object({
+const agiloftUpdateRecordBodySchema = z.object({
   ...agiloftBaseFields,
   recordId: z.string().min(1, 'Record ID is required'),
   data: z.string().min(1, 'Data is required'),
 })
 
-export const agiloftUpdateRecordResponseSchema = z.object({
+const agiloftUpdateRecordResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -181,11 +173,9 @@ export const agiloftUpdateRecordContract = defineRouteContract({
 })
 
 export type AgiloftUpdateRecordBody = ContractBody<typeof agiloftUpdateRecordContract>
-export type AgiloftUpdateRecordBodyInput = ContractBodyInput<typeof agiloftUpdateRecordContract>
-export type AgiloftUpdateRecordResponse = ContractJsonResponse<typeof agiloftUpdateRecordContract>
 
 /** EWDelete requires a delete rule naming how dependent records are handled. */
-export const agiloftDeleteRecordBodySchema = z.object({
+const agiloftDeleteRecordBodySchema = z.object({
   ...agiloftBaseFields,
   recordId: z.string().min(1, 'Record ID is required'),
   deleteRule: z
@@ -202,7 +192,7 @@ export const agiloftDeleteRecordBodySchema = z.object({
   substituteIds: optionalText,
 })
 
-export const agiloftDeleteRecordResponseSchema = z.object({
+const agiloftDeleteRecordResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -221,10 +211,8 @@ export const agiloftDeleteRecordContract = defineRouteContract({
 })
 
 export type AgiloftDeleteRecordBody = ContractBody<typeof agiloftDeleteRecordContract>
-export type AgiloftDeleteRecordBodyInput = ContractBodyInput<typeof agiloftDeleteRecordContract>
-export type AgiloftDeleteRecordResponse = ContractJsonResponse<typeof agiloftDeleteRecordContract>
 
-export const agiloftLockRecordBodySchema = z.object({
+const agiloftLockRecordBodySchema = z.object({
   ...agiloftBaseFields,
   recordId: z.string().min(1, 'Record ID is required'),
   lockAction: z.enum(['lock', 'unlock', 'check'], {
@@ -236,7 +224,7 @@ export const agiloftLockRecordBodySchema = z.object({
     .transform((value) => value ?? undefined),
 })
 
-export const agiloftLockRecordResponseSchema = z.object({
+const agiloftLockRecordResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -259,15 +247,13 @@ export const agiloftLockRecordContract = defineRouteContract({
 })
 
 export type AgiloftLockRecordBody = ContractBody<typeof agiloftLockRecordContract>
-export type AgiloftLockRecordBodyInput = ContractBodyInput<typeof agiloftLockRecordContract>
-export type AgiloftLockRecordResponse = ContractJsonResponse<typeof agiloftLockRecordContract>
 
 /**
  * Search accepts a saved-search label (`search`), an ad hoc `query`, or both.
  * At least one must be present, otherwise the call degenerates into an
  * unbounded scan of the whole table.
  */
-export const agiloftSearchRecordsBodySchema = z
+const agiloftSearchRecordsBodySchema = z
   .object({
     ...agiloftBaseFields,
     query: optionalText,
@@ -286,7 +272,7 @@ export const agiloftSearchRecordsBodySchema = z
     }
   })
 
-export const agiloftSearchRecordsResponseSchema = z.object({
+const agiloftSearchRecordsResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -308,15 +294,13 @@ export const agiloftSearchRecordsContract = defineRouteContract({
 })
 
 export type AgiloftSearchRecordsBody = ContractBody<typeof agiloftSearchRecordsContract>
-export type AgiloftSearchRecordsBodyInput = ContractBodyInput<typeof agiloftSearchRecordsContract>
-export type AgiloftSearchRecordsResponse = ContractJsonResponse<typeof agiloftSearchRecordsContract>
 
-export const agiloftSelectRecordsBodySchema = z.object({
+const agiloftSelectRecordsBodySchema = z.object({
   ...agiloftBaseFields,
   where: z.string().min(1, 'Where clause is required'),
 })
 
-export const agiloftSelectRecordsResponseSchema = z.object({
+const agiloftSelectRecordsResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -336,16 +320,14 @@ export const agiloftSelectRecordsContract = defineRouteContract({
 })
 
 export type AgiloftSelectRecordsBody = ContractBody<typeof agiloftSelectRecordsContract>
-export type AgiloftSelectRecordsBodyInput = ContractBodyInput<typeof agiloftSelectRecordsContract>
-export type AgiloftSelectRecordsResponse = ContractJsonResponse<typeof agiloftSelectRecordsContract>
 
-export const agiloftAttachmentInfoBodySchema = z.object({
+const agiloftAttachmentInfoBodySchema = z.object({
   ...agiloftBaseFields,
   recordId: z.string().min(1, 'Record ID is required'),
   fieldName: z.string().min(1, 'Field name is required'),
 })
 
-export const agiloftAttachmentInfoResponseSchema = z.object({
+const agiloftAttachmentInfoResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -370,19 +352,15 @@ export const agiloftAttachmentInfoContract = defineRouteContract({
 })
 
 export type AgiloftAttachmentInfoBody = ContractBody<typeof agiloftAttachmentInfoContract>
-export type AgiloftAttachmentInfoBodyInput = ContractBodyInput<typeof agiloftAttachmentInfoContract>
-export type AgiloftAttachmentInfoResponse = ContractJsonResponse<
-  typeof agiloftAttachmentInfoContract
->
 
-export const agiloftRemoveAttachmentBodySchema = z.object({
+const agiloftRemoveAttachmentBodySchema = z.object({
   ...agiloftBaseFields,
   recordId: z.string().min(1, 'Record ID is required'),
   fieldName: z.string().min(1, 'Field name is required'),
   position: z.string().min(1, 'Position is required'),
 })
 
-export const agiloftRemoveAttachmentResponseSchema = z.object({
+const agiloftRemoveAttachmentResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -402,20 +380,14 @@ export const agiloftRemoveAttachmentContract = defineRouteContract({
 })
 
 export type AgiloftRemoveAttachmentBody = ContractBody<typeof agiloftRemoveAttachmentContract>
-export type AgiloftRemoveAttachmentBodyInput = ContractBodyInput<
-  typeof agiloftRemoveAttachmentContract
->
-export type AgiloftRemoveAttachmentResponse = ContractJsonResponse<
-  typeof agiloftRemoveAttachmentContract
->
 
-export const agiloftGetChoiceLineIdBodySchema = z.object({
+const agiloftGetChoiceLineIdBodySchema = z.object({
   ...agiloftBaseFields,
   fieldName: z.string().min(1, 'Field name is required'),
   value: z.string().min(1, 'Value is required'),
 })
 
-export const agiloftGetChoiceLineIdResponseSchema = z.object({
+const agiloftGetChoiceLineIdResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -433,20 +405,14 @@ export const agiloftGetChoiceLineIdContract = defineRouteContract({
 })
 
 export type AgiloftGetChoiceLineIdBody = ContractBody<typeof agiloftGetChoiceLineIdContract>
-export type AgiloftGetChoiceLineIdBodyInput = ContractBodyInput<
-  typeof agiloftGetChoiceLineIdContract
->
-export type AgiloftGetChoiceLineIdResponse = ContractJsonResponse<
-  typeof agiloftGetChoiceLineIdContract
->
 
-export const agiloftRunActionButtonBodySchema = z.object({
+const agiloftRunActionButtonBodySchema = z.object({
   ...agiloftBaseFields,
   recordId: z.string().min(1, 'Record ID is required'),
   actionButtonField: z.string().min(1, 'Action button field name is required'),
 })
 
-export const agiloftRunActionButtonResponseSchema = z.object({
+const agiloftRunActionButtonResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -465,16 +431,10 @@ export const agiloftRunActionButtonContract = defineRouteContract({
 })
 
 export type AgiloftRunActionButtonBody = ContractBody<typeof agiloftRunActionButtonContract>
-export type AgiloftRunActionButtonBodyInput = ContractBodyInput<
-  typeof agiloftRunActionButtonContract
->
-export type AgiloftRunActionButtonResponse = ContractJsonResponse<
-  typeof agiloftRunActionButtonContract
->
 
-export const agiloftSavedSearchBodySchema = z.object({ ...agiloftBaseFields })
+const agiloftSavedSearchBodySchema = z.object({ ...agiloftBaseFields })
 
-export const agiloftSavedSearchResponseSchema = z.object({
+const agiloftSavedSearchResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -500,8 +460,6 @@ export const agiloftSavedSearchContract = defineRouteContract({
 })
 
 export type AgiloftSavedSearchBody = ContractBody<typeof agiloftSavedSearchContract>
-export type AgiloftSavedSearchBodyInput = ContractBodyInput<typeof agiloftSavedSearchContract>
-export type AgiloftSavedSearchResponse = ContractJsonResponse<typeof agiloftSavedSearchContract>
 
 const agiloftCredentialFields = {
   instanceUrl: z.string().min(1, 'Instance URL is required'),
@@ -511,7 +469,7 @@ const agiloftCredentialFields = {
 } as const
 
 /** EWTable is KB-scoped; `table` narrows the result rather than selecting it. */
-export const agiloftListTablesBodySchema = z.object({
+const agiloftListTablesBodySchema = z.object({
   ...agiloftCredentialFields,
   table: optionalText,
   includeLinkedInfo: z
@@ -524,7 +482,7 @@ export const agiloftListTablesBodySchema = z.object({
     .transform((value) => value ?? undefined),
 })
 
-export const agiloftListTablesResponseSchema = z.object({
+const agiloftListTablesResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -557,10 +515,8 @@ export const agiloftListTablesContract = defineRouteContract({
 })
 
 export type AgiloftListTablesBody = ContractBody<typeof agiloftListTablesContract>
-export type AgiloftListTablesBodyInput = ContractBodyInput<typeof agiloftListTablesContract>
-export type AgiloftListTablesResponse = ContractJsonResponse<typeof agiloftListTablesContract>
 
-export const agiloftUpsertRecordBodySchema = z.object({
+const agiloftUpsertRecordBodySchema = z.object({
   ...agiloftBaseFields,
   match: z.string().min(1, 'A match field is required'),
   data: z.string().min(1, 'Data is required'),
@@ -570,7 +526,7 @@ export const agiloftUpsertRecordBodySchema = z.object({
     .transform((value) => value ?? undefined),
 })
 
-export const agiloftUpsertRecordResponseSchema = z.object({
+const agiloftUpsertRecordResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -591,15 +547,13 @@ export const agiloftUpsertRecordContract = defineRouteContract({
 })
 
 export type AgiloftUpsertRecordBody = ContractBody<typeof agiloftUpsertRecordContract>
-export type AgiloftUpsertRecordBodyInput = ContractBodyInput<typeof agiloftUpsertRecordContract>
-export type AgiloftUpsertRecordResponse = ContractJsonResponse<typeof agiloftUpsertRecordContract>
 
-export const agiloftAsyncStatusBodySchema = z.object({
+const agiloftAsyncStatusBodySchema = z.object({
   ...agiloftBaseFields,
   callbackId: z.string().min(1, 'Callback ID is required'),
 })
 
-export const agiloftAsyncStatusResponseSchema = z.object({
+const agiloftAsyncStatusResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -620,11 +574,9 @@ export const agiloftAsyncStatusContract = defineRouteContract({
 })
 
 export type AgiloftAsyncStatusBody = ContractBody<typeof agiloftAsyncStatusContract>
-export type AgiloftAsyncStatusBodyInput = ContractBodyInput<typeof agiloftAsyncStatusContract>
-export type AgiloftAsyncStatusResponse = ContractJsonResponse<typeof agiloftAsyncStatusContract>
 
 /** EWNLPSearch is knowledge-base scoped and takes no table. */
-export const agiloftNlpSearchBodySchema = z.object({
+const agiloftNlpSearchBodySchema = z.object({
   ...agiloftCredentialFields,
   nlpQuery: z.string().min(1, 'A natural language query is required'),
   fields: z.string().min(1, 'At least one field to return is required'),
@@ -632,7 +584,7 @@ export const agiloftNlpSearchBodySchema = z.object({
   limit: optionalText,
 })
 
-export const agiloftNlpSearchResponseSchema = z.object({
+const agiloftNlpSearchResponseSchema = z.object({
   success: z.boolean(),
   output: z
     .object({
@@ -652,5 +604,3 @@ export const agiloftNlpSearchContract = defineRouteContract({
 })
 
 export type AgiloftNlpSearchBody = ContractBody<typeof agiloftNlpSearchContract>
-export type AgiloftNlpSearchBodyInput = ContractBodyInput<typeof agiloftNlpSearchContract>
-export type AgiloftNlpSearchResponse = ContractJsonResponse<typeof agiloftNlpSearchContract>

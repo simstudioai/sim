@@ -11,7 +11,6 @@ export const CREDENTIAL_GROUP_WORKFLOW_CATALOG_LIMIT = 500
 export const CREDENTIAL_GROUP_WORKFLOW_NAME_MAX_LENGTH = 255
 /** Knowledge connectors one credential option may back at once. */
 export const CREDENTIAL_GROUP_KNOWLEDGE_CONNECTOR_ACCESS_LIMIT = 32
-export const ORGANIZATION_ACCOUNT_INDEXING_SOURCE_LIMIT = 100
 /** Live accounts one member may connect per provider; bounds a search's per-account fan-out. */
 export const CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT = 5
 /** Bounds on the sites recorded for one account, enforced wherever they are written or read. */

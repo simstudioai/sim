@@ -18,14 +18,11 @@ type ActiveCredentialMember = typeof credentialMember.$inferSelect
 type CredentialRecord = typeof credential.$inferSelect
 
 export type CredentialType = (typeof credentialTypeEnum.enumValues)[number]
-export type ManagedCredentialType = Extract<CredentialType, 'managed_oauth' | 'managed_mcp'>
+type ManagedCredentialType = Extract<CredentialType, 'managed_oauth' | 'managed_mcp'>
 
-export const MANAGED_CREDENTIAL_TYPES: readonly ManagedCredentialType[] = [
-  'managed_oauth',
-  'managed_mcp',
-]
+const MANAGED_CREDENTIAL_TYPES: readonly ManagedCredentialType[] = ['managed_oauth', 'managed_mcp']
 
-export function isManagedCredentialType(type: CredentialType): type is ManagedCredentialType {
+function isManagedCredentialType(type: CredentialType): type is ManagedCredentialType {
   return MANAGED_CREDENTIAL_TYPES.some((managed) => managed === type)
 }
 
@@ -159,7 +156,7 @@ export function isSharedCredentialType(type: CredentialType): boolean {
  * or — for shared credentials only — a workspace admin (workspace admins are
  * derived credential admins, but never for personal credentials).
  */
-export function deriveCredentialAdmin(params: {
+function deriveCredentialAdmin(params: {
   credentialType: CredentialType
   memberRole: ActiveCredentialMember['role'] | null | undefined
   workspaceCanAdmin: boolean

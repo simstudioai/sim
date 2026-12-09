@@ -39,7 +39,7 @@ export type SetupCondition =
   | { kind: 'any'; conditions: readonly SetupCondition[] }
   | { kind: 'not'; condition: SetupCondition }
 
-export interface SetupFieldPrompt {
+interface SetupFieldPrompt {
   type: 'field'
   key: string
   input: 'text' | 'secret'
@@ -51,7 +51,7 @@ export interface SetupFieldPrompt {
   when?: SetupCondition
 }
 
-export interface SetupConfirmPrompt {
+interface SetupConfirmPrompt {
   type: 'confirm'
   key: string
   message: string
@@ -59,7 +59,7 @@ export interface SetupConfirmPrompt {
   when?: SetupCondition
 }
 
-export interface SetupChoiceOption {
+interface SetupChoiceOption {
   id: string
   label: string
   hint?: string
@@ -68,7 +68,7 @@ export interface SetupChoiceOption {
   prompts?: readonly SetupPrompt[]
 }
 
-export interface SetupChoicePrompt {
+interface SetupChoicePrompt {
   type: 'choice'
   id: string
   message: string
@@ -80,7 +80,7 @@ export type SetupPrompt = SetupFieldPrompt | SetupConfirmPrompt | SetupChoicePro
 
 type ProviderId<TDefinition extends CapabilityDefinition> = TDefinition['providers'][number]['id']
 
-export interface ProviderSetupDefinition {
+interface ProviderSetupDefinition {
   hint?: SetupHint
   env?: Readonly<Record<string, string>>
   prompts: readonly SetupPrompt[]
@@ -785,7 +785,7 @@ export const JOBS_SETUP = defineCapabilitySetup(ASYNC_JOBS_CAPABILITY, {
   optionOrder: ['database', 'trigger-dev'],
 })
 
-export const KNOWLEDGE_SETUP = defineCapabilitySetup(OCR_CAPABILITY, {
+const KNOWLEDGE_SETUP = defineCapabilitySetup(OCR_CAPABILITY, {
   label: 'Knowledge and OCR',
   message: 'PDF OCR provider?',
   actions: {},
@@ -1088,7 +1088,7 @@ if (missingCapabilitySetups.length > 0) {
   )
 }
 
-export type CapabilitySetupId = (typeof CAPABILITY_SETUPS)[number]['definition']['id']
+type CapabilitySetupId = (typeof CAPABILITY_SETUPS)[number]['definition']['id']
 export type SetupFeatureId = CapabilitySetupId | 'chat' | 'llm' | 'integration'
 
 export const SETUP_FEATURES: readonly { id: SetupFeatureId; label: string }[] = [
@@ -1116,7 +1116,7 @@ type OAuthClientSetupFields = {
   >
 }
 
-export const OAUTH_CLIENT_SETUP_FIELDS = {
+const OAUTH_CLIENT_SETUP_FIELDS = {
   apollo: {
     APOLLO_CLIENT_ID: { input: 'text' },
     APOLLO_CLIENT_SECRET: { input: 'secret' },

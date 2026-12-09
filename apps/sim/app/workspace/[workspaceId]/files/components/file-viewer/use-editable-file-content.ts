@@ -31,7 +31,7 @@ const GENERATED_SOURCE_FILE_TYPES = GENERATED_DOCUMENT_SOURCE_TYPES
  * server content advanced past the pre-stream baseline. Only active during `reconciling` — a short
  * window ending the moment a fetch advances — so the cost is a few small GETs after an agent edit.
  */
-export const RECONCILING_REFETCH_INTERVAL_MS = 1500
+const RECONCILING_REFETCH_INTERVAL_MS = 1500
 
 /**
  * How long the reconcile polls at the fast cadence after a stream settles. A write that hasn't
@@ -40,10 +40,10 @@ export const RECONCILING_REFETCH_INTERVAL_MS = 1500
  * end up locked read-only with no automatic recovery (react-query pauses interval refetches in
  * background tabs by default, so a wedged doc left open does not poll unattended).
  */
-export const RECONCILING_REFETCH_WINDOW_MS = 45_000
+const RECONCILING_REFETCH_WINDOW_MS = 45_000
 
 /** Slow-poll cadence once the fast window has elapsed without the server content advancing. */
-export const RECONCILING_REFETCH_SLOW_INTERVAL_MS = 15_000
+const RECONCILING_REFETCH_SLOW_INTERVAL_MS = 15_000
 
 interface UseEditableFileContentOptions {
   file: WorkspaceFileRecord

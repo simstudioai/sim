@@ -28,7 +28,7 @@ function applyPrivateMode(
   }
 }
 
-export type DesktopEventName =
+type DesktopEventName =
   | 'app_launch'
   | 'update_check'
   | 'update_feed'

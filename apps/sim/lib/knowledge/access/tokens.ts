@@ -15,7 +15,7 @@ export const ACCESS_TOKEN_PATTERN =
   /^(ws|pub|link|u:[^\nA-Z]+@[^\nA-Z]+|[gs]:[^\n:]+:[^\n:]+:[^\n]+)$/
 
 /** Stands in for a provider that reports no tenant, so the token keeps four segments. */
-export const NO_TENANT_SEGMENT = '-'
+const NO_TENANT_SEGMENT = '-'
 
 /** The ACL of a document only the workspace's uploads path or a workspace-mode connector wrote. */
 export const WORKSPACE_ACL: readonly string[] = Object.freeze([WORKSPACE_ACCESS_TOKEN])

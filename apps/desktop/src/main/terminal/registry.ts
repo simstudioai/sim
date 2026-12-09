@@ -27,7 +27,7 @@ import { recordedRunState, stopRecordedRun } from '@/main/terminal/tmux'
 const RECORDED_RUN_GRACE_MS = 2_000
 
 /** Native PTYs and their headless xterm buffers are process-wide resources. */
-export const MAX_TERMINALS_PER_PROCESS = 48
+const MAX_TERMINALS_PER_PROCESS = 48
 
 /** Live terminal events tagged with the chat scope that owns their service. */
 export interface ScopedTerminalSink {

@@ -9,7 +9,7 @@ const booleanFlagSchema = (defaultValue: boolean) =>
 const nonEmptyRecordSchema = (message: string) =>
   z.record(z.string(), z.unknown()).refine((value) => Object.keys(value).length > 0, { message })
 
-export const clickhouseConnectionInputSchema = z.object({
+const clickhouseConnectionInputSchema = z.object({
   host: z.string().min(1, 'Host is required'),
   port: z.coerce.number().int().positive('Port must be a positive integer'),
   database: z.string().min(1, 'Database name is required'),

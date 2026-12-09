@@ -284,7 +284,7 @@ export interface EnterpriseInvitationProgress {
   failed: Array<{ eventId: string; email: string; error: string | null }>
 }
 
-export type EnterpriseFollowUpJobKind =
+type EnterpriseFollowUpJobKind =
   | 'member_reconciliation'
   | 'personal_subscription_cancellation'
   | 'migrated_invitation_email'
@@ -2298,7 +2298,7 @@ export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
   })
 }
 
-export const moveEnterpriseWorkspace: OutboxHandler<unknown> = async (rawPayload, context) => {
+const moveEnterpriseWorkspace: OutboxHandler<unknown> = async (rawPayload, context) => {
   const parsed = enterpriseWorkspaceMovePayloadSchema.safeParse(rawPayload)
   if (!parsed.success) throw new Error('Invalid Enterprise workspace-move outbox payload')
   const payload = parsed.data

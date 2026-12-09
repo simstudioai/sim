@@ -23,10 +23,4 @@ export const awsIamRemoveUserFromGroupContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: z.object({ message: z.string() }) },
 })
-export type AwsIamRemoveUserFromGroupRequest = ContractBodyInput<
-  typeof awsIamRemoveUserFromGroupContract
->
 export type AwsIamRemoveUserFromGroupBody = ContractBody<typeof awsIamRemoveUserFromGroupContract>
-export type AwsIamRemoveUserFromGroupResponse = ContractJsonResponse<
-  typeof awsIamRemoveUserFromGroupContract
->

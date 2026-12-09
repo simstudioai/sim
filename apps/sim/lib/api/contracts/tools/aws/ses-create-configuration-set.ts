@@ -78,12 +78,6 @@ export const awsSesCreateConfigurationSetContract = defineRouteContract({
   body: CreateConfigurationSetSchema,
   response: { mode: 'json', schema: CreateConfigurationSetResponseSchema },
 })
-export type AwsSesCreateConfigurationSetRequest = ContractBodyInput<
-  typeof awsSesCreateConfigurationSetContract
->
 export type AwsSesCreateConfigurationSetBody = ContractBody<
-  typeof awsSesCreateConfigurationSetContract
->
-export type AwsSesCreateConfigurationSetResponse = ContractJsonResponse<
   typeof awsSesCreateConfigurationSetContract
 >

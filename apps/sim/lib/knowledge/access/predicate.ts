@@ -193,7 +193,7 @@ export function knowledgeMetadataCandidateAccessCondition(
 }
 
 /** Every requirement clause must reach the caller, which preserves source permission intersections. */
-export function aclRequirementsSatisfied(tokens: SQL): SQL {
+function aclRequirementsSatisfied(tokens: SQL): SQL {
   return sql`NOT EXISTS (
       SELECT 1 FROM jsonb_array_elements(${document.aclRequirements}) AS required_clause(tokens)
       WHERE NOT (required_clause.tokens ?| ${tokens})
@@ -231,12 +231,12 @@ export function sourceAclFreshnessCutoff(): SQL {
 }
 
 /** A document readable by the whole workspace: the ACL is exactly the workspace token. */
-export function documentHasWorkspaceAcl(): SQL {
+function documentHasWorkspaceAcl(): SQL {
   return sql`${document.acl} = ARRAY['ws']::text[]`
 }
 
 /** A document carrying mirrored source permissions rather than the workspace token. */
-export function documentHasMirroredAcl(): SQL {
+function documentHasMirroredAcl(): SQL {
   return sql`${document.acl} <> ARRAY['ws']::text[]`
 }
 
@@ -277,6 +277,6 @@ function storedKnowledgeAccessCondition(
  * The token half of the stored access predicate: one spelling of the overlap, so the indexed
  * search probe's reach and the full predicate cannot drift.
  */
-export function aclOverlap(tokens: SQL): SQL {
+function aclOverlap(tokens: SQL): SQL {
   return sql`${document.acl} && ${tokens}`
 }

@@ -55,7 +55,7 @@ export type SSESource =
  * nothing (`Promise<void>`) — stay assignable, without the confusing
  * `void`-inside-a-`Promise` union that the precise type would require.
  */
-export type SSEStopSignal = unknown
+type SSEStopSignal = unknown
 
 /**
  * Options for {@link readSSELines} — the low-level line engine that delivers the

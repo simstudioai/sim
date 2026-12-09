@@ -24,12 +24,6 @@ export const awsAthenaDeletePreparedStatementContract = defineRouteContract({
   body: DeletePreparedStatementSchema,
   response: { mode: 'json', schema: DeletePreparedStatementResponseSchema },
 })
-export type AwsAthenaDeletePreparedStatementRequest = ContractBodyInput<
-  typeof awsAthenaDeletePreparedStatementContract
->
 export type AwsAthenaDeletePreparedStatementBody = ContractBody<
-  typeof awsAthenaDeletePreparedStatementContract
->
-export type AwsAthenaDeletePreparedStatementResponse = ContractJsonResponse<
   typeof awsAthenaDeletePreparedStatementContract
 >

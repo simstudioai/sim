@@ -41,7 +41,7 @@ export interface CatalogSubBlockOption {
 }
 
 /** Scalar a condition compares against. */
-export type CatalogConditionValue = string | number | boolean | Array<string | number | boolean>
+type CatalogConditionValue = string | number | boolean | Array<string | number | boolean>
 
 /**
  * A resolved visibility or requirement condition on a sub-block: "this field
@@ -61,7 +61,7 @@ export interface CatalogCondition {
 }
 
 /** Declarative dependency hint: which sibling fields must hold a value. */
-export type CatalogDependsOn = string[] | { all?: string[]; any?: string[] }
+type CatalogDependsOn = string[] | { all?: string[]; any?: string[] }
 
 /** A block configuration field, projected to serializable data. */
 export interface CatalogSubBlock {

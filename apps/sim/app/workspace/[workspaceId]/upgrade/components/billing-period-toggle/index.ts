@@ -1,1 +1,1 @@
-export { BillingPeriodToggle, type BillingPeriodToggleProps } from './billing-period-toggle'
+export { BillingPeriodToggle } from './billing-period-toggle'

@@ -1,4 +1,1 @@
-export {
-  ConnectOAuthModal,
-  type ConnectOAuthModalProps,
-} from './connect-oauth-modal'
+export { ConnectOAuthModal } from './connect-oauth-modal'

@@ -25,7 +25,7 @@ export function composeFileRequiresPostgresPassword(composeFile: string): boolea
 }
 
 /** Where a chosen `POSTGRES_PASSWORD` came from. */
-export type PostgresPasswordSource = 'generated' | 'legacy'
+type PostgresPasswordSource = 'generated' | 'legacy'
 
 export interface PostgresPasswordChoice {
   value: string
@@ -72,7 +72,7 @@ export function choosePostgresPassword(
 }
 
 /** Whether a Compose project already has a Postgres data volume, found by Compose's own labels. */
-export function composeDatabaseVolumeExists(project: string): boolean {
+function composeDatabaseVolumeExists(project: string): boolean {
   const result = spawnSync(
     'docker',
     [

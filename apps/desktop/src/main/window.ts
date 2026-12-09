@@ -93,7 +93,7 @@ export function resolvePermission(
  * prompt, so this resolves false and the renderer surfaces the "blocked"
  * message rather than the click doing nothing at all.
  */
-export async function ensureMicrophoneAccess(): Promise<boolean> {
+async function ensureMicrophoneAccess(): Promise<boolean> {
   if (process.platform !== 'darwin') {
     return true
   }
@@ -160,7 +160,7 @@ export function setupPermissionHandlers(session: Session, getAppOrigin: () => st
  * Drops persisted bounds that are malformed or implausibly small so a bad
  * settings file can never produce an unusable window.
  */
-export function sanitizeBounds(bounds: WindowBounds | undefined): WindowBounds | undefined {
+function sanitizeBounds(bounds: WindowBounds | undefined): WindowBounds | undefined {
   if (!bounds) {
     return undefined
   }
@@ -178,7 +178,7 @@ export function sanitizeBounds(bounds: WindowBounds | undefined): WindowBounds |
 }
 
 /** Keeps restored bounds fully visible within the display Electron matched to them. */
-export function fitBoundsToWorkArea(bounds: WindowBounds, workArea: Rectangle): WindowBounds {
+function fitBoundsToWorkArea(bounds: WindowBounds, workArea: Rectangle): WindowBounds {
   const width = Math.min(bounds.width, workArea.width)
   const height = Math.min(bounds.height, workArea.height)
   const x = Math.min(

@@ -48,7 +48,7 @@ export type ThresholdSettlementErrorCode =
   | 'provider_failure'
   | 'required_state_missing'
 
-export type ThresholdSettlementNoOpReason =
+type ThresholdSettlementNoOpReason =
   | 'already-settled'
   | 'below-threshold'
   | 'billing-blocked'

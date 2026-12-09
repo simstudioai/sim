@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /** Hover dwell before the card appears, so a cursor passing over the control doesn't trigger it. */
-export const PEEK_OPEN_DELAY_MS = 90
+const PEEK_OPEN_DELAY_MS = 90
 
 /** Grace period after the pointer leaves, so a small overshoot doesn't retract the card. */
-export const PEEK_CLOSE_DELAY_MS = 180
+const PEEK_CLOSE_DELAY_MS = 180
 
 /** Floor between pointer hit-tests, so a fast drag doesn't measure rects every event. */
-export const PEEK_POINTER_SAMPLE_MS = 16
+const PEEK_POINTER_SAMPLE_MS = 16
 
 /**
  * Slack around the trigger and the card when hit-testing the pointer. The trigger sits

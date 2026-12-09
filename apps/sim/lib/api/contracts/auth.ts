@@ -3,11 +3,11 @@ import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { ssoRegistrationInputSchema } from '@/lib/auth/sso/registration-input'
 
-export const ssoProvidersQuerySchema = z.object({
+const ssoProvidersQuerySchema = z.object({
   organizationId: z.string().min(1).optional(),
 })
 
-export const authProviderStatusResponseSchema = z.object({
+const authProviderStatusResponseSchema = z.object({
   githubAvailable: z.boolean(),
   googleAvailable: z.boolean(),
   microsoftAvailable: z.boolean(),
@@ -19,7 +19,7 @@ export const authProviderStatusResponseSchema = z.object({
   registrationDisabled: z.boolean(),
 })
 
-export const ssoRegistrationBodySchema = z.discriminatedUnion('providerType', [
+const ssoRegistrationBodySchema = z.discriminatedUnion('providerType', [
   ssoRegistrationInputSchema.options[0].omit({ organizationId: true }).extend({
     orgId: organizationIdSchema,
   }),

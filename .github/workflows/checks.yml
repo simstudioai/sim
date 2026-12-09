@@ -19,19 +19,24 @@ permissions:
 
 jobs:
   # Attribute changes before dependency installation or service startup. Unknown inputs run all.
+  #
+  # With the MERGE_QUEUE repo variable 'on' (see ci.yml), a pull request into staging or main
+  # sets the slow suites' flags to `false` here, so they skip and the `ci` gate accepts the skip;
+  # the merge group run (`merge_group` event, never deferred) runs them on the queued commit before
+  # it lands. The attribution itself and the uploaded ci-plan.json are unchanged.
   changes:
     name: changes
     runs-on: &runner-2vcpu ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      integration: ${{ steps.classify.outputs.integration }}
-      http: ${{ steps.classify.outputs.http }}
-      production: ${{ steps.classify.outputs.production }}
-      e2e_build: ${{ steps.classify.outputs.e2e_build }}
-      desktop_live: ${{ steps.classify.outputs.desktop_live }}
+      integration: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.integration }}
+      http: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.http }}
+      production: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.production }}
+      e2e_build: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.e2e_build }}
+      desktop_live: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.desktop_live }}
       test: ${{ steps.classify.outputs.test }}
       test_app: ${{ steps.classify.outputs.test_app }}
-      build: ${{ steps.classify.outputs.build }}
+      build: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.build }}
       http_matrix: ${{ steps.classify.outputs.http_matrix }}
       production_matrix: ${{ steps.classify.outputs.production_matrix }}
       test_matrix: ${{ steps.classify.outputs.test_matrix }}
@@ -52,9 +57,18 @@ jobs:
       - name: Attribute changes to CI tasks
         id: classify
         env:
-          BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || inputs.base }}
           CI_PLAN_PATH: ${{ runner.temp }}/ci-plan.json
         run: bash .github/scripts/ci-changes.sh "$BASE" >> "$GITHUB_OUTPUT"
+      - name: Defer slow suites to the merge queue
+        id: defer
+        env:
+          DEFER: ${{ github.event_name == 'pull_request' && vars.MERGE_QUEUE == 'on' && (github.base_ref == 'staging' || github.base_ref == 'main') }}
+        run: |
+          echo "slow=$DEFER" >> "$GITHUB_OUTPUT"
+          if [ "$DEFER" = "true" ]; then
+            echo "Build, e2e, integration and desktop-live run in the merge queue, not on this pull request." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload task attribution
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -722,12 +736,18 @@ jobs:
       # It is fetched by SHA at depth 1; the audits diff two tips and need no
       # common ancestry. An all-zero `before` means the branch is new and has no
       # predecessor to diff, so `HEAD~1` remains the fallback there.
+      #
+      # In the merge queue the base is the merge group's `base_sha`, the target branch tip the
+      # queued commit was built on, so the audits see every pull request in the group.
       - name: Resolve base ref for diff-based audits
         id: audit_base
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             git fetch --depth=1 origin "${{ github.base_ref }}"
             echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "merge_group" ]; then
+            git fetch --depth=1 origin "${{ github.event.merge_group.base_sha }}"
+            echo "ref=${{ github.event.merge_group.base_sha }}" >> "$GITHUB_OUTPUT"
           elif [ -n "${{ github.event.before }}" ] &&
                [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
             git fetch --depth=1 origin "${{ github.event.before }}"

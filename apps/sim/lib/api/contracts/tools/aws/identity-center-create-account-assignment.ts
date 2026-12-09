@@ -30,12 +30,6 @@ export const awsIdentityCenterCreateAccountAssignmentContract = defineRouteContr
   body: Schema,
   response: { mode: 'json', schema: identityCenterAssignmentStatusResponseSchema },
 })
-export type AwsIdentityCenterCreateAccountAssignmentRequest = ContractBodyInput<
-  typeof awsIdentityCenterCreateAccountAssignmentContract
->
 export type AwsIdentityCenterCreateAccountAssignmentBody = ContractBody<
-  typeof awsIdentityCenterCreateAccountAssignmentContract
->
-export type AwsIdentityCenterCreateAccountAssignmentResponse = ContractJsonResponse<
   typeof awsIdentityCenterCreateAccountAssignmentContract
 >

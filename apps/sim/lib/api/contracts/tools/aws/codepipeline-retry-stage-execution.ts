@@ -41,12 +41,6 @@ export const awsCodepipelineRetryStageExecutionContract = defineRouteContract({
   body: RetryStageExecutionSchema,
   response: { mode: 'json', schema: RetryStageExecutionResponseSchema },
 })
-export type AwsCodepipelineRetryStageExecutionRequest = ContractBodyInput<
-  typeof awsCodepipelineRetryStageExecutionContract
->
 export type AwsCodepipelineRetryStageExecutionBody = ContractBody<
-  typeof awsCodepipelineRetryStageExecutionContract
->
-export type AwsCodepipelineRetryStageExecutionResponse = ContractJsonResponse<
   typeof awsCodepipelineRetryStageExecutionContract
 >

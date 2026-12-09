@@ -212,7 +212,7 @@ export async function probeDownload(
  * new {@link DesktopProbe} status cannot compile with its hints silently
  * missing — which a `default` arm would have allowed.
  */
-export function describeProbe(
+function describeProbe(
   probe: DesktopProbe,
   appUrl: string
 ): { headline: string; hints: readonly string[] } {

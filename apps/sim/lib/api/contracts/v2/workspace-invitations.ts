@@ -8,11 +8,11 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 import { v2DataResponse } from '@/lib/api/contracts/v2/shared'
 import { workspacePermissionSchema } from '@/lib/api/contracts/workspaces'
 
-export const v2CreateWorkspaceInvitationsParamsSchema = z.object({
+const v2CreateWorkspaceInvitationsParamsSchema = z.object({
   workspaceId: workspaceIdSchema,
 })
 
-export const v2CreateWorkspaceInvitationsBodySchema = z
+const v2CreateWorkspaceInvitationsBodySchema = z
   .object({
     emails: z
       .array(
@@ -45,13 +45,3 @@ export const v2CreateWorkspaceInvitationsContract = defineRouteContract({
     schema: v2DataResponse(batchInvitationResultSchema.meta({ id: 'V2WorkspaceInvitationBatch' })),
   },
 })
-
-export type V2CreateWorkspaceInvitationsParams = z.input<
-  typeof v2CreateWorkspaceInvitationsParamsSchema
->
-export type V2CreateWorkspaceInvitationsBody = z.input<
-  typeof v2CreateWorkspaceInvitationsBodySchema
->
-export type V2CreateWorkspaceInvitationsResponse = z.output<
-  typeof v2CreateWorkspaceInvitationsContract.response.schema
->

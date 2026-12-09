@@ -49,7 +49,7 @@ export function toDomainResponse(
  * — rather than the apex — avoids colliding with the domain's SPF/DMARC/other
  * root TXT records and is the industry-standard placement.
  */
-export const SSO_CHALLENGE_HOST_PREFIX = '_sim-challenge'
+const SSO_CHALLENGE_HOST_PREFIX = '_sim-challenge'
 
 /** Prefix on the TXT record value, so the token is unambiguous among other TXT records. */
 const TXT_VALUE_PREFIX = 'sim-domain-verification='

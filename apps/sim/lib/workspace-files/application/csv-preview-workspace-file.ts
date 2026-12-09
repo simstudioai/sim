@@ -4,7 +4,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getCsvPreviewSlice } from '@/lib/file-parsers/csv-preview-slice'
 import { readWorkspaceFileContentRecord } from '@/lib/workspace-files/application/read-workspace-file-record'
 
-export interface CsvPreviewWorkspaceFileInput {
+interface CsvPreviewWorkspaceFileInput {
   fileId: string
   assertedWorkspaceId?: string
   key: string

@@ -20,19 +20,6 @@ import {
   webhookConfigBodySchema,
 } from '@/lib/data-drains/validation'
 
-export {
-  createDataDrainBodySchema,
-  dataDrainCadenceSchema,
-  dataDrainDestinationBodySchema,
-  dataDrainDestinationTypeSchema,
-  dataDrainOrgParamsSchema,
-  dataDrainParamsSchema,
-  dataDrainRunStatusSchema,
-  dataDrainRunTriggerSchema,
-  dataDrainSourceSchema,
-  updateDataDrainBodySchema,
-} from '@/lib/data-drains/validation'
-
 const drainDestinationResponseSchema = z.discriminatedUnion('destinationType', [
   z.object({
     destinationType: z.literal('sentinel'),
@@ -96,15 +83,15 @@ export type DataDrain = z.output<typeof dataDrainSchema>
 export type CreateDataDrainBody = z.input<typeof createDataDrainBodySchema>
 export type UpdateDataDrainBody = z.input<typeof updateDataDrainBodySchema>
 
-export const dataDrainListResponseSchema = z.object({
+const dataDrainListResponseSchema = z.object({
   drains: z.array(dataDrainSchema),
 })
 
-export const dataDrainResponseSchema = z.object({
+const dataDrainResponseSchema = z.object({
   drain: dataDrainSchema,
 })
 
-export const dataDrainRunSchema = z.object({
+const dataDrainRunSchema = z.object({
   id: z.string(),
   drainId: z.string(),
   status: dataDrainRunStatusSchema,
@@ -121,15 +108,15 @@ export const dataDrainRunSchema = z.object({
 
 export type DataDrainRun = z.output<typeof dataDrainRunSchema>
 
-export const dataDrainRunListResponseSchema = z.object({
+const dataDrainRunListResponseSchema = z.object({
   runs: z.array(dataDrainRunSchema),
 })
 
-export const runDataDrainResponseSchema = z.object({
+const runDataDrainResponseSchema = z.object({
   jobId: z.string(),
 })
 
-export const testDataDrainResponseSchema = z.object({
+const testDataDrainResponseSchema = z.object({
   ok: z.literal(true),
 })
 

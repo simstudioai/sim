@@ -68,15 +68,6 @@ export const SELF_HOST_UNLOCKS: ReadonlyArray<{
   }),
 ]
 
-export function getConfiguredMailProvider(vars: Map<string, string>): string {
-  const inspection = inspectCapability(EMAIL_CAPABILITY, vars)
-  return (
-    inspection.providerIds[0] ??
-    inspection.providers.find((provider) => provider.active)?.id ??
-    'console'
-  )
-}
-
 export const LOGIN_PROVIDERS = [
   { id: 'google', label: 'Google', idKey: 'GOOGLE_CLIENT_ID', secretKey: 'GOOGLE_CLIENT_SECRET' },
   { id: 'github', label: 'GitHub', idKey: 'GITHUB_CLIENT_ID', secretKey: 'GITHUB_CLIENT_SECRET' },

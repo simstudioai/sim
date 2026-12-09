@@ -14,7 +14,7 @@ export const gitHubSearchSetupScopeSchema = z
   .strict()
 export type GitHubSearchSetupScope = z.input<typeof gitHubSearchSetupScopeSchema>
 
-export const gitHubSearchSetupStatusSchema = z.discriminatedUnion('status', [
+const gitHubSearchSetupStatusSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('pending') }),
   z.object({
     status: z.literal('choosing'),
@@ -32,11 +32,10 @@ export const gitHubSearchSetupStatusSchema = z.discriminatedUnion('status', [
 ])
 export type GitHubSearchSetupStatus = z.output<typeof gitHubSearchSetupStatusSchema>
 
-export const startGitHubSearchSetupResponseSchema = z.object({
+const startGitHubSearchSetupResponseSchema = z.object({
   success: z.literal(true),
   url: z.string().url().max(8192),
 })
-export type StartGitHubSearchSetupResponse = z.output<typeof startGitHubSearchSetupResponseSchema>
 export const startGitHubSearchSetupBodySchema = gitHubSearchSetupScopeSchema.extend({
   intent: z.literal('install').optional(),
 })
@@ -48,11 +47,10 @@ export const startGitHubSearchSetupContract = defineRouteContract({
   response: { mode: 'json', schema: startGitHubSearchSetupResponseSchema },
 })
 
-export const readGitHubSearchSetupResponseSchema = z.object({
+const readGitHubSearchSetupResponseSchema = z.object({
   success: z.literal(true),
   data: gitHubSearchSetupStatusSchema,
 })
-export type ReadGitHubSearchSetupResponse = z.output<typeof readGitHubSearchSetupResponseSchema>
 export const readGitHubSearchSetupContract = defineRouteContract({
   method: 'GET',
   path: '/api/knowledge/github/setup',
@@ -60,8 +58,7 @@ export const readGitHubSearchSetupContract = defineRouteContract({
   response: { mode: 'json', schema: readGitHubSearchSetupResponseSchema },
 })
 
-export const cancelGitHubSearchSetupResponseSchema = z.object({ success: z.literal(true) })
-export type CancelGitHubSearchSetupResponse = z.output<typeof cancelGitHubSearchSetupResponseSchema>
+const cancelGitHubSearchSetupResponseSchema = z.object({ success: z.literal(true) })
 export const cancelGitHubSearchSetupContract = defineRouteContract({
   method: 'DELETE',
   path: '/api/knowledge/github/setup',
@@ -83,10 +80,9 @@ export const selectGitHubSearchSetupContract = defineRouteContract({
   response: { mode: 'json', schema: startGitHubSearchSetupResponseSchema },
 })
 
-export const continueGitHubSearchSetupQuerySchema = gitHubSearchSetupScopeSchema.extend({
+const continueGitHubSearchSetupQuerySchema = gitHubSearchSetupScopeSchema.extend({
   oauth: z.string().min(1).max(100).optional(),
 })
-export type ContinueGitHubSearchSetupQuery = z.input<typeof continueGitHubSearchSetupQuerySchema>
 export const continueGitHubSearchSetupContract = defineRouteContract({
   method: 'GET',
   path: '/api/knowledge/github/setup/continue',
@@ -99,7 +95,6 @@ export const completeGitHubSearchSetupQuerySchema = z.object({
   installation_id: githubInstallationIdSchema.optional(),
   setup_action: z.string().min(1).max(40).optional(),
 })
-export type CompleteGitHubSearchSetupQuery = z.input<typeof completeGitHubSearchSetupQuerySchema>
 export const completeGitHubSearchSetupContract = defineRouteContract({
   method: 'GET',
   path: '/api/knowledge/github/setup/callback',

@@ -3,7 +3,7 @@ import { noInputSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { v2DataResponse, v2TimestampSchema } from '@/lib/api/contracts/v2/shared'
 
-export const v2ApiKeyTypeSchema = z
+const v2ApiKeyTypeSchema = z
   .enum(['personal', 'workspace', 'oauth_access_token'])
   .describe(
     'Calling credential kind: a personal API key acting for its owner, a key bound to one workspace, or an OAuth access token acting for its user within granted scopes. Resource permissions and credential policies still apply.'
@@ -11,7 +11,7 @@ export const v2ApiKeyTypeSchema = z
 export type V2ApiKeyType = z.output<typeof v2ApiKeyTypeSchema>
 
 /** Facts about the calling credential itself. Nothing here is workspace data. */
-export const v2MetaSchema = z
+const v2MetaSchema = z
   .object({
     v2Enabled: z
       .boolean()
@@ -56,7 +56,6 @@ export const v2MetaSchema = z
     title: 'API status',
     description: 'Identity, API availability, and lifecycle facts about the calling credential.',
   })
-export type V2Meta = z.output<typeof v2MetaSchema>
 
 export const v2GetMetaContract = defineRouteContract({
   method: 'GET',

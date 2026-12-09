@@ -3,7 +3,7 @@
  * truth shared by the server-only validator (`validate-pii.ts`) and client
  * settings UI — keep no node-only imports here.
  */
-export const SUPPORTED_PII_ENTITIES = {
+const SUPPORTED_PII_ENTITIES = {
   // Common/Global
   CREDIT_CARD: 'Credit card number',
   CRYPTO: 'Cryptocurrency wallet address',
@@ -179,7 +179,7 @@ const GLOBAL_PII_ENTITIES: readonly PIIEntityType[] = [
  * the image — a stale entry only no-ops (redaction fails safe), it never leaks.
  * `/supportedentities` is the authoritative source if this ever needs to go live.
  */
-export const PII_ENTITIES_BY_LANGUAGE: Record<PIILanguage, ReadonlySet<PIIEntityType>> = {
+const PII_ENTITIES_BY_LANGUAGE: Record<PIILanguage, ReadonlySet<PIIEntityType>> = {
   en: new Set<PIIEntityType>([
     ...GLOBAL_PII_ENTITIES,
     'US_SSN',
@@ -232,7 +232,7 @@ export function isEntitySupportedForLanguage(
  * `NER_ENTITIES` in `apps/pii/server.py`. Typed as strings because ORGANIZATION
  * isn't a catalog `PIIEntityType`.
  */
-export const NER_PII_ENTITIES: ReadonlySet<string> = new Set<string>([
+const NER_PII_ENTITIES: ReadonlySet<string> = new Set<string>([
   'PERSON',
   'LOCATION',
   'NRP',
@@ -319,7 +319,7 @@ export const PII_STAGE_META: ReadonlyArray<{
 ]
 
 /** A fully-disabled stage policy for new drafts. */
-export function emptyStagePolicy(): PiiStagePolicy {
+function emptyStagePolicy(): PiiStagePolicy {
   return { enabled: false, entityTypes: [], language: DEFAULT_PII_LANGUAGE, customPatterns: [] }
 }
 
