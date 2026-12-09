@@ -1,13 +1,46 @@
 -- Issued subscriptions (sponsored Team, sponsored Enterprise, paid Enterprise).
--- "subscription" gains two nullable rollover-settlement columns, so cycle close spends a sponsored
--- Team's prepaid credit once per period; an older release ignores them.
+-- "subscription_sponsorship" holds a sponsorship's lifecycle (end date, revisions, continuation,
+-- rollover settlement), one row per sponsored subscription; an older release ignores it.
 -- "issued_subscription_offer" holds offers of an issued subscription to an email address, claimed
 -- through an emailed link. It replaces the Enterprise owner claim's outbox payloads as the claim
--- store; script migration 0038 copies those claims in. The table is new and empty: its foreign keys
--- take a brief SHARE ROW EXCLUSIVE on "organization" and "user", and its indexes are built on no
--- rows, so none needs CONCURRENTLY. Every statement is idempotent so a replay re-runs cleanly.
-ALTER TABLE "subscription" ADD COLUMN IF NOT EXISTS "rollover_settled_period_start" timestamp;--> statement-breakpoint
-ALTER TABLE "subscription" ADD COLUMN IF NOT EXISTS "rollover_settled_amount" numeric;--> statement-breakpoint
+-- store; script migration 0038 copies those claims in. Both tables are new and empty: their foreign
+-- keys take a brief SHARE ROW EXCLUSIVE on "subscription", "organization" and "user", and their
+-- indexes are built on no rows, so none needs CONCURRENTLY. Every statement is idempotent so a
+-- replay re-runs cleanly.
+CREATE TABLE IF NOT EXISTS "subscription_sponsorship" (
+	"subscription_id" text PRIMARY KEY NOT NULL,
+	"organization_id" text NOT NULL,
+	"kind" text NOT NULL,
+	"ends_at" timestamp NOT NULL,
+	"original_ends_at" timestamp NOT NULL,
+	"revision" integer DEFAULT 0 NOT NULL,
+	"applied_revision" integer DEFAULT 0 NOT NULL,
+	"continuation" jsonb,
+	"end_requested_at" timestamp,
+	"continued_at" timestamp,
+	"rollover_settled_period_start" timestamp,
+	"rollover_settled_amount" numeric,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "subscription_sponsorship_kind_check" CHECK ("subscription_sponsorship"."kind" IS NOT NULL AND "subscription_sponsorship"."kind" IN ('team', 'enterprise')),
+	CONSTRAINT "subscription_sponsorship_revision_check" CHECK ("subscription_sponsorship"."revision" IS NOT NULL AND "subscription_sponsorship"."revision" >= 0 AND "subscription_sponsorship"."applied_revision" IS NOT NULL AND "subscription_sponsorship"."applied_revision" >= 0 AND "subscription_sponsorship"."applied_revision" <= "subscription_sponsorship"."revision"),
+	CONSTRAINT "subscription_sponsorship_continuation_check" CHECK ("subscription_sponsorship"."continuation" IS NULL OR (jsonb_typeof("subscription_sponsorship"."continuation") = 'object'
+        AND "subscription_sponsorship"."continuation" ->> 'source' IN ('owner', 'admin')
+        AND jsonb_typeof("subscription_sponsorship"."continuation" -> CASE WHEN "subscription_sponsorship"."kind" = 'team' THEN 'card' ELSE 'contract' END) = 'object')),
+	CONSTRAINT "subscription_sponsorship_continued_at_check" CHECK ("subscription_sponsorship"."continued_at" IS NULL OR "subscription_sponsorship"."continuation" IS NOT NULL),
+	CONSTRAINT "subscription_sponsorship_rollover_check" CHECK (("subscription_sponsorship"."rollover_settled_period_start" IS NULL AND "subscription_sponsorship"."rollover_settled_amount" IS NULL)
+        OR ("subscription_sponsorship"."rollover_settled_period_start" IS NOT NULL AND "subscription_sponsorship"."rollover_settled_amount" IS NOT NULL AND "subscription_sponsorship"."rollover_settled_amount" >= 0 AND "subscription_sponsorship"."kind" = 'team'))
+);
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "subscription_sponsorship" ADD CONSTRAINT "subscription_sponsorship_subscription_id_subscription_id_fk" FOREIGN KEY ("subscription_id") REFERENCES "public"."subscription"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "subscription_sponsorship" ADD CONSTRAINT "subscription_sponsorship_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "subscription_sponsorship_organization_idx" ON "subscription_sponsorship" USING btree ("organization_id");--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "issued_subscription_offer" (
 	"id" text PRIMARY KEY NOT NULL,
 	"recipient_email" text NOT NULL,

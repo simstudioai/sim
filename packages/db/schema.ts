@@ -1872,17 +1872,6 @@ export const subscription = pgTable(
      */
     lastClosedPeriodStart: timestamp('last_closed_period_start'),
     /**
-     * A sponsored Team's rollover settlement: how much of its elapsed, still unclosed period's
-     * overage has been dealt with, whether taken from prepaid credit or absorbed, and the
-     * `periodStart` that period ended at. Set when the period rolls over so the new period's limit
-     * never counts credit the elapsed period used; cycle close then takes only what was recorded
-     * since. Counts only while `rolloverSettledPeriodStart` equals the period being closed, so a
-     * settlement left from an earlier period is never mistaken for this one. Null on every other
-     * subscription.
-     */
-    rolloverSettledPeriodStart: timestamp('rollover_settled_period_start'),
-    rolloverSettledAmount: decimal('rollover_settled_amount'),
-    /**
      * Seat-months of usage an annual Team plan's current period includes. A seat added partway
      * through the year includes only the months left, matching Stripe's prorated charge, so a late
      * seat cannot buy a full year of credits. Valid only while `allowancePeriodStart` equals
@@ -1918,6 +1907,98 @@ export const subscription = pgTable(
     ),
   })
 )
+
+/**
+ * A sponsorship of one subscription: an admin-issued, fully discounted Team or Enterprise plan that
+ * ends on a set date. The row is the source of truth for the sponsorship's lifecycle; the Stripe
+ * subscription carries the same terms (`sponsored`, `sponsorshipEndsAt` metadata, the 100% coupon
+ * and `cancel_at`) because the lifecycle sync writes them there. It is created in the transaction
+ * that writes the sponsored subscription row and outlives the sponsorship: once the paid phase
+ * starts, `continuedAt` is set and the subscription bills as an ordinary paid plan.
+ */
+export const subscriptionSponsorship = pgTable(
+  'subscription_sponsorship',
+  {
+    subscriptionId: text('subscription_id')
+      .primaryKey()
+      .references(() => subscription.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    /** `team` (Pro or Max for Teams) or `enterprise` (an Enterprise pilot). */
+    kind: text('kind').notNull(),
+    /** When the sponsored phase ends: Stripe's `cancel_at`, or the paid phase's start. */
+    endsAt: timestamp('ends_at').notNull(),
+    /** The end date it was issued with, so a moved date shows as extended. */
+    originalEndsAt: timestamp('original_ends_at').notNull(),
+    /** Bumped by every lifecycle change; the sync handler records the revision it applied. */
+    revision: integer('revision').notNull().default(0),
+    appliedRevision: integer('applied_revision').notNull().default(0),
+    /**
+     * How the sponsorship continues on paid at `endsAt`, or null when it simply ends:
+     * `{source, requestedAt, requestedByUserId, card?, contract?}`. A Team continues on the card
+     * its owner saved, an Enterprise pilot on the contract an admin converted it to.
+     */
+    continuation: jsonb('continuation').$type<SponsorshipContinuationRecord>(),
+    /** Set when an admin ended the sponsorship now; nothing is synced to Stripe after it. */
+    endRequestedAt: timestamp('end_requested_at'),
+    /** Set when the paid phase started; the subscription is an ordinary paid plan from then on. */
+    continuedAt: timestamp('continued_at'),
+    /**
+     * A sponsored Team's rollover settlement: how much of its elapsed, still unclosed period's
+     * overage has been dealt with, whether taken from prepaid credit or absorbed, and the
+     * `periodStart` that period ended at. Set when the period rolls over so the new period's limit
+     * never counts credit the elapsed period used; cycle close then takes only what was recorded
+     * since. Counts only while `rolloverSettledPeriodStart` equals the period being closed, so a
+     * settlement left from an earlier period is never mistaken for this one.
+     */
+    rolloverSettledPeriodStart: timestamp('rollover_settled_period_start'),
+    rolloverSettledAmount: decimal('rollover_settled_amount'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    /** Live-sponsorship lookups by organization, and `ON DELETE CASCADE` from it. */
+    organizationIdx: index('subscription_sponsorship_organization_idx').on(table.organizationId),
+    kindValid: check(
+      'subscription_sponsorship_kind_check',
+      sql`${table.kind} IS NOT NULL AND ${table.kind} IN ('team', 'enterprise')`
+    ),
+    revisionValid: check(
+      'subscription_sponsorship_revision_check',
+      sql`${table.revision} IS NOT NULL AND ${table.revision} >= 0 AND ${table.appliedRevision} IS NOT NULL AND ${table.appliedRevision} >= 0 AND ${table.appliedRevision} <= ${table.revision}`
+    ),
+    /** A Team continues on the owner's card, an Enterprise pilot on its converted contract. */
+    continuationValid: check(
+      'subscription_sponsorship_continuation_check',
+      sql`${table.continuation} IS NULL OR (jsonb_typeof(${table.continuation}) = 'object'
+        AND ${table.continuation} ->> 'source' IN ('owner', 'admin')
+        AND jsonb_typeof(${table.continuation} -> CASE WHEN ${table.kind} = 'team' THEN 'card' ELSE 'contract' END) = 'object')`
+    ),
+    continuedNeedsContinuation: check(
+      'subscription_sponsorship_continued_at_check',
+      sql`${table.continuedAt} IS NULL OR ${table.continuation} IS NOT NULL`
+    ),
+    /** Only a sponsored Team spends prepaid credit, so only it settles a rollover. */
+    rolloverSettlement: check(
+      'subscription_sponsorship_rollover_check',
+      sql`(${table.rolloverSettledPeriodStart} IS NULL AND ${table.rolloverSettledAmount} IS NULL)
+        OR (${table.rolloverSettledPeriodStart} IS NOT NULL AND ${table.rolloverSettledAmount} IS NOT NULL AND ${table.rolloverSettledAmount} >= 0 AND ${table.kind} = 'team')`
+    ),
+  })
+)
+
+/** A sponsorship's continuation as `subscription_sponsorship.continuation` stores it. */
+export interface SponsorshipContinuationRecord {
+  /** An owner's own choice, which the owner may withdraw, or an admin conversion, which they may not. */
+  source: 'owner' | 'admin'
+  requestedAt: string
+  requestedByUserId: string | null
+  /** The card the owner saved for a Team continuation. */
+  card?: { paymentMethodId: string; setupSessionId: string; label: string }
+  /** The contract an admin converted an Enterprise sponsorship to. */
+  contract?: { priceId: string; invoiceAmountCents: number; billingInterval: 'month' | 'year' }
+}
 
 /**
  * One seat true-up window of a self-serve Enterprise contract: a quarter of an annual term, or a

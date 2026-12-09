@@ -1,5 +1,5 @@
 {
-  "id": "02a6031a-e336-4f7e-aa40-6839ebe04d88",
+  "id": "106dddf5-4873-4cfa-8212-9a771b7cf1bb",
   "prevId": "0b6c5a3c-ec28-4c97-b324-5a69efc17458",
   "version": "7",
   "dialect": "postgresql",
@@ -26356,18 +26356,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "rollover_settled_period_start": {
-          "name": "rollover_settled_period_start",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rollover_settled_amount": {
-          "name": "rollover_settled_amount",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
         "allowance_period_start": {
           "name": "allowance_period_start",
           "type": "timestamp",
@@ -26434,6 +26422,171 @@
         "check_enterprise_metadata": {
           "name": "check_enterprise_metadata",
           "value": "plan != 'enterprise' OR metadata IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.subscription_sponsorship": {
+      "name": "subscription_sponsorship",
+      "schema": "",
+      "columns": {
+        "subscription_id": {
+          "name": "subscription_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_ends_at": {
+          "name": "original_ends_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "applied_revision": {
+          "name": "applied_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "continuation": {
+          "name": "continuation",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "end_requested_at": {
+          "name": "end_requested_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "continued_at": {
+          "name": "continued_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rollover_settled_period_start": {
+          "name": "rollover_settled_period_start",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rollover_settled_amount": {
+          "name": "rollover_settled_amount",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "subscription_sponsorship_organization_idx": {
+          "name": "subscription_sponsorship_organization_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "subscription_sponsorship_subscription_id_subscription_id_fk": {
+          "name": "subscription_sponsorship_subscription_id_subscription_id_fk",
+          "tableFrom": "subscription_sponsorship",
+          "tableTo": "subscription",
+          "columnsFrom": [
+            "subscription_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "subscription_sponsorship_organization_id_organization_id_fk": {
+          "name": "subscription_sponsorship_organization_id_organization_id_fk",
+          "tableFrom": "subscription_sponsorship",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "subscription_sponsorship_kind_check": {
+          "name": "subscription_sponsorship_kind_check",
+          "value": "\"subscription_sponsorship\".\"kind\" IS NOT NULL AND \"subscription_sponsorship\".\"kind\" IN ('team', 'enterprise')"
+        },
+        "subscription_sponsorship_revision_check": {
+          "name": "subscription_sponsorship_revision_check",
+          "value": "\"subscription_sponsorship\".\"revision\" IS NOT NULL AND \"subscription_sponsorship\".\"revision\" >= 0 AND \"subscription_sponsorship\".\"applied_revision\" IS NOT NULL AND \"subscription_sponsorship\".\"applied_revision\" >= 0 AND \"subscription_sponsorship\".\"applied_revision\" <= \"subscription_sponsorship\".\"revision\""
+        },
+        "subscription_sponsorship_continuation_check": {
+          "name": "subscription_sponsorship_continuation_check",
+          "value": "\"subscription_sponsorship\".\"continuation\" IS NULL OR (jsonb_typeof(\"subscription_sponsorship\".\"continuation\") = 'object'\n        AND \"subscription_sponsorship\".\"continuation\" ->> 'source' IN ('owner', 'admin')\n        AND jsonb_typeof(\"subscription_sponsorship\".\"continuation\" -> CASE WHEN \"subscription_sponsorship\".\"kind\" = 'team' THEN 'card' ELSE 'contract' END) = 'object')"
+        },
+        "subscription_sponsorship_continued_at_check": {
+          "name": "subscription_sponsorship_continued_at_check",
+          "value": "\"subscription_sponsorship\".\"continued_at\" IS NULL OR \"subscription_sponsorship\".\"continuation\" IS NOT NULL"
+        },
+        "subscription_sponsorship_rollover_check": {
+          "name": "subscription_sponsorship_rollover_check",
+          "value": "(\"subscription_sponsorship\".\"rollover_settled_period_start\" IS NULL AND \"subscription_sponsorship\".\"rollover_settled_amount\" IS NULL)\n        OR (\"subscription_sponsorship\".\"rollover_settled_period_start\" IS NOT NULL AND \"subscription_sponsorship\".\"rollover_settled_amount\" IS NOT NULL AND \"subscription_sponsorship\".\"rollover_settled_amount\" >= 0 AND \"subscription_sponsorship\".\"kind\" = 'team')"
         }
       },
       "isRLSEnabled": false
