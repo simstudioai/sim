@@ -3,7 +3,7 @@ import { db } from '@sim/db'
 import { adminServiceCredential } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { and, eq, gt, isNull } from 'drizzle-orm'
-import { env } from '@/lib/core/config/env'
+import { getBaseUrl } from '@/lib/core/utils/urls'
 
 export class InvalidAdminCredentialError extends Error {
   constructor() {
@@ -12,9 +12,12 @@ export class InvalidAdminCredentialError extends Error {
   }
 }
 
-/** Deployment identity is server configuration, never an incoming Host header. */
+/**
+ * Deployment identity is server configuration, never an incoming Host header. Read at runtime:
+ * `env.NEXT_PUBLIC_APP_URL` is inlined at build time, and the image is built with a placeholder.
+ */
 export function adminCredentialAudience(): string {
-  return new URL(env.NEXT_PUBLIC_APP_URL).origin
+  return new URL(getBaseUrl()).origin
 }
 
 /** Validates digest-only service authority with no credential cache. */
