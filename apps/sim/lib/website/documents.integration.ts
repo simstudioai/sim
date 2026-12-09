@@ -4,7 +4,7 @@
  */
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import {
   type DocumentFetchLimits,
   fetchWebsiteDocument,
@@ -48,8 +48,15 @@ function html(response: ServerResponse, headers: Record<string, string> = {}) {
   response.end(PAGE)
 }
 
-afterEach(async () => {
+afterEach(() => {
   vi.useRealTimers()
+})
+
+/**
+ * Every website stays up until the file ends: the document cache keys on the origin, and a port
+ * freed mid-file could be handed to a later test's website, which would then read this one's copy.
+ */
+afterAll(async () => {
   await Promise.all(closers.splice(0).map((close) => close()))
 })
 
@@ -306,7 +313,7 @@ describe('fetchWebsiteDocument', () => {
 
   it('reports an origin nothing listens on as unreachable', async () => {
     const upstream = await startUpstream((response) => html(response))
-    await Promise.all(closers.splice(0).map((close) => close()))
+    await closers.pop()?.()
     expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'unreachable',

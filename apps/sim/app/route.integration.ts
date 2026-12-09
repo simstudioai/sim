@@ -14,7 +14,7 @@ import { sendResponse as sendResponseEsm } from 'next/dist/esm/server/send-respo
 import { NodeNextRequest, NodeNextResponse } from 'next/dist/server/base-http/node'
 import { sendResponse as sendResponseCjs } from 'next/dist/server/send-response'
 import { NextRequest } from 'next/server'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { GET } from '@/app/route'
 
 vi.mock('@sim/logger', () => loggerMock)
@@ -144,10 +144,17 @@ const DECODERS: Record<string, (bytes: Buffer) => Buffer> = {
   gzip: gunzipSync,
 }
 
-afterEach(async () => {
+afterEach(() => {
   vi.useRealTimers()
   resetEnvFlagsMock()
   resetEnvMock()
+})
+
+/**
+ * Every website stays up until the file ends: the document cache keys on the origin, and a port
+ * freed mid-file could be handed to a later test's website, which would then read this one's copy.
+ */
+afterAll(async () => {
   await Promise.all(closers.splice(0).map((close) => close()))
 })
 

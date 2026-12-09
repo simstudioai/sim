@@ -9,7 +9,7 @@ import { envMock, resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { getMockLogger, loggerMock } from '@sim/testing/mocks/logger.mock'
 import { NextRequest } from 'next/server'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { GET } from '@/app/website-not-found/route'
 
 vi.mock('@sim/logger', () => loggerMock)
@@ -64,9 +64,16 @@ async function expectMinimalNotFound(response: Response) {
   expect(await response.text()).toContain('Page not found')
 }
 
-afterEach(async () => {
+afterEach(() => {
   resetEnvFlagsMock()
   resetEnvMock()
+})
+
+/**
+ * Every website stays up until the file ends: the document cache keys on the origin, and a port
+ * freed mid-file could be handed to a later test's website, which would then read this one's copy.
+ */
+afterAll(async () => {
   await Promise.all(closers.splice(0).map((close) => close()))
 })
 
