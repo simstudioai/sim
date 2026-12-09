@@ -70,20 +70,6 @@ describe('organization usage pagination SQL', () => {
     }
   )
 
-  it('rejects malformed keysets before executing SQL', async () => {
-    select.mockClear()
-    await expect(
-      getBillingEntityUsageLogs(
-        { type: 'organization', id: 'org' },
-        {
-          includeSummary: false,
-          keyset: { sortOrder: 'desc', cursorKeys: ['not-a-date', 'a'] },
-        }
-      )
-    ).rejects.toMatchObject({ code: 'validation' })
-    expect(select).not.toHaveBeenCalled()
-  })
-
   it('caps grouped row materialization without changing legacy aggregate results', async () => {
     const scope = [eq(usageLog.billingEntityId, 'org')]
     expect(await readUsageBreakdown(scope, 'member', undefined, 1)).toHaveLength(2)

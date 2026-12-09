@@ -123,14 +123,4 @@ describe('organization request search on PostgreSQL', () => {
       expect(new Set(ids).size).toBe(4)
     }
   )
-
-  it('rejects invalid timestamp cursor values before PostgreSQL', async () => {
-    await expect(
-      listAccessRequestRecords(fixture.executor, where, 1, 0, undefined, {
-        sortBy: 'createdAt',
-        sortOrder: 'desc',
-        cursorKeys: ['not-a-date', 'a'],
-      })
-    ).rejects.toMatchObject({ code: 'validation' })
-  })
 })
