@@ -29,14 +29,16 @@ export interface OAuthServiceMatch {
 /**
  * Looks up the OAuth service entry registered under the integration's
  * `oauthServiceId` — the service id its block declares on the `oauth-input`
- * subBlock, carried into the catalog at generation time. Returns `null` for
- * non-OAuth integrations or when no matching service is registered in
+ * subBlock, carried into the catalog at generation time. The service may take
+ * a service-account credential only (an API-key block such as Monaco), so the
+ * catalog's `authType` label is not consulted. Returns `null` for integrations
+ * without a credential picker or when no matching service is registered in
  * `OAUTH_PROVIDERS`.
  */
 export function resolveOAuthServiceForIntegration(
   integration: IntegrationMetadata
 ): OAuthServiceMatch | null {
-  if (integration.authType !== 'oauth' || !integration.oauthServiceId) return null
+  if (!integration.oauthServiceId) return null
   const service = getServiceConfigByServiceId(integration.oauthServiceId)
   if (!service) return null
   return {

@@ -57,7 +57,7 @@ function expectedEntry(block: BlockConfig): CatalogEntry {
     throw new Error(`Integration block "${block.type}" is missing integrationType`)
   }
   const authType = resolveAuthType(block)
-  const oauthServiceId = authType === 'oauth' ? resolveOAuthServiceId(block) : undefined
+  const oauthServiceId = resolveOAuthServiceId(block)
   if (authType === 'oauth' && !oauthServiceId) {
     throw new Error(`OAuth integration block "${block.type}" is missing an OAuth service ID`)
   }

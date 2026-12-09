@@ -13,6 +13,7 @@ import {
   resolveOAuthServiceForIntegration,
   resolveOAuthServiceForSlug,
 } from '@/lib/integrations/oauth-service'
+import { isServiceConnected, type ServiceProviderIdentity } from '@/lib/oauth/utils'
 import { captureEvent } from '@/lib/posthog/client'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import { unconnectedIntegrations } from '@/app/workspace/[workspaceId]/home/components/suggested-actions/connect-candidates'
@@ -37,8 +38,8 @@ const TYPE_BY_SLUG: ReadonlyMap<string, string> = new Map(
 
 /**
  * A scored suggestion candidate derived from the block template catalog (plus
- * a few generic table starters). `providerId` is set when the owning block is
- * an OAuth integration, enabling connectivity-aware scoring.
+ * a few generic table starters). `service` is set when the owning block
+ * connects through a saved credential, enabling connectivity-aware scoring.
  */
 interface Candidate {
   id: string
@@ -50,7 +51,7 @@ interface Candidate {
   modules: readonly ModuleTag[]
   featured: boolean
   popular: boolean
-  providerId: string | null
+  service: ServiceProviderIdentity | null
 }
 
 /** Generic table starters for workspaces without integration context. */
@@ -69,7 +70,7 @@ const TABLE_STARTERS: readonly Candidate[] = [
   modules: ['tables'] as const,
   featured: false,
   popular: true,
-  providerId: null,
+  service: null,
 }))
 
 /**
@@ -92,7 +93,7 @@ const CANDIDATES: readonly Candidate[] = (() => {
   for (const [blockType, meta] of Object.entries(getAllBlockMeta())) {
     const integration = integrationByType.get(blockType)
     if (!integration) continue
-    const providerId = resolveOAuthServiceForIntegration(integration)?.providerId ?? null
+    const service = resolveOAuthServiceForIntegration(integration)
     for (const [i, template] of (meta.templates ?? []).entries()) {
       out.push({
         id: `${blockType}-${i}`,
@@ -103,7 +104,7 @@ const CANDIDATES: readonly Candidate[] = (() => {
         modules: template.modules,
         featured: template.featured ?? false,
         popular: template.category === 'popular',
-        providerId,
+        service,
       })
     }
   }
@@ -114,7 +115,7 @@ const CANDIDATES: readonly Candidate[] = (() => {
 const TEMPLATE_COUNT_BY_TYPE: ReadonlyMap<string, number> = (() => {
   const counts = new Map<string, number>()
   for (const c of CANDIDATES) {
-    if (c.providerId) counts.set(c.blockType, (counts.get(c.blockType) ?? 0) + 1)
+    if (c.service) counts.set(c.blockType, (counts.get(c.blockType) ?? 0) + 1)
   }
   return counts
 })()
@@ -137,8 +138,8 @@ function scoreCandidate(c: Candidate, signals: Signals): number {
   let weight = 1
   if (c.featured) weight *= 3
   if (c.popular) weight *= 1.5
-  if (c.providerId) {
-    weight *= signals.connectedProviders.has(c.providerId) ? 4 : 0.4
+  if (c.service) {
+    weight *= isServiceConnected(signals.connectedProviders, c.service) ? 4 : 0.4
   }
   if (c.modules.includes('tables') && !signals.hasTables) weight *= 1.5
   if (c.modules.includes('knowledge-base') && signals.hasKnowledgeBases) weight *= 0.6

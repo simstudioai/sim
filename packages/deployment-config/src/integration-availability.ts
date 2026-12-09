@@ -29,26 +29,14 @@ const deploymentGatedIntegrationTypes = new Set(
 const integrationTypesByOAuthServiceId = new Map<string, readonly string[]>()
 /** Search authorization shares GitHub's integration policy while its workflow tools retain PAT auth. */
 integrationTypesByOAuthServiceId.set('github-repositories', ['github_v3'])
-/** Stored API-token credentials for api-key blocks are available without a deployment OAuth client. */
-const tokenCredentialIntegrationTypes = new Map([
-  ['coda', 'coda'],
-  ['gauge', 'gauge'],
-  ['higgsfield', 'higgsfield'],
-  ['monaco', 'monaco'],
-  ['flow', 'flow'],
-  ['claude-platform', 'managed_agent'],
-])
-for (const [serviceId, integrationType] of tokenCredentialIntegrationTypes) {
-  integrationTypesByOAuthServiceId.set(serviceId, [integrationType])
-}
-const tokenCredentialTypes = new Set(tokenCredentialIntegrationTypes.values())
 const previewServiceAccountProvidersByIntegrationType = new Map<string, string>()
 for (const integration of INTEGRATION_METADATA) {
-  if (integration.authType !== 'oauth' || !integration.oauthServiceId) continue
+  if (!integration.oauthServiceId) continue
   const serviceId = integration.oauthServiceId.toLowerCase()
   const current = integrationTypesByOAuthServiceId.get(serviceId) ?? []
   const integrationType = integration.type.toLowerCase()
   integrationTypesByOAuthServiceId.set(serviceId, [...current, integrationType])
+  if (integration.authType !== 'oauth') continue
 
   const serviceAccount = getServiceAccountMetadata(serviceId)
   if (serviceAccount?.deploymentRequirement !== 'preview-gated') continue
@@ -168,7 +156,9 @@ export function resolveIntegrationAvailability(
       name: integration.name,
       state: 'ready',
       oauthAvailable: false,
-      serviceAccountAvailable: tokenCredentialTypes.has(integration.type),
+      // An API-key block with a credential picker saves its key as a service-account
+      // credential, which needs no deployment OAuth client.
+      serviceAccountAvailable: Boolean(integration.oauthServiceId),
       missingFields: [],
     }
   })

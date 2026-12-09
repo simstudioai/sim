@@ -2793,6 +2793,11 @@ function isCredentialCardItemVisible(
   if (item.type === 'link') {
     return canEdit && Boolean(item.provider) && Boolean(item.value && isSafeHttpUrl(item.value))
   }
+  // A provider with no service-account setup renders no control, and a card made
+  // only of such rows would offer a Submit that reports a connect the user never saw.
+  if (item.type === 'service_account') {
+    return canEdit && Boolean(item.provider && resolveServiceAccountIntegration(item.provider))
+  }
   return canEdit
 }
 
