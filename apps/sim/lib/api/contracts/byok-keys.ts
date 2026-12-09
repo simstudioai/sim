@@ -116,6 +116,22 @@ export const byokOrganizationParamsSchema = z.object({
   id: organizationIdSchema,
 })
 
+/**
+ * Why an endpoint's base URL can't be saved, or null. The URL is stored in plaintext and listed to
+ * everyone who can read the BYOK keys, so it must not carry a secret: credentials and a query are refused (the
+ * server's key goes in the API key field, which is encrypted and masked), and so is a fragment,
+ * which an OpenAI-compatible base URL can't hold either.
+ */
+function byokEndpointUrlProblem(baseUrl: string): string | null {
+  // An unparseable URL is already reported by the field's own `.url()` check.
+  if (!URL.canParse(baseUrl)) return null
+  const url = new URL(baseUrl)
+  if (url.username || url.password || url.search || url.hash) {
+    return 'Base URL must not include credentials, a query or a fragment. Put the key in the API key field.'
+  }
+  return null
+}
+
 export const upsertByokKeyBodySchema = z
   .object({
     providerId: byokProviderIdSchema,
@@ -135,9 +151,8 @@ export const upsertByokKeyBodySchema = z
   })
   .superRefine((body, ctx) => {
     if (isByokEndpointProvider(body.providerId)) {
-      if (!body.baseUrl) {
-        ctx.addIssue({ code: 'custom', path: ['baseUrl'], message: 'Base URL is required' })
-      }
+      const problem = body.baseUrl ? byokEndpointUrlProblem(body.baseUrl) : 'Base URL is required'
+      if (problem) ctx.addIssue({ code: 'custom', path: ['baseUrl'], message: problem })
       return
     }
     if (body.baseUrl !== undefined) {
