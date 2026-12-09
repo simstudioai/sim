@@ -468,6 +468,9 @@ describe('POST /api/copilot/api-keys/validate billing protocols', () => {
       payerSubscriptionId: ACCOUNT_SUBSCRIPTION.id,
       payerBillsOverage: true,
       payerCapEnforcement: 'none',
+      payerPlan: ACCOUNT_SUBSCRIPTION.plan,
+      payerStatus: ACCOUNT_SUBSCRIPTION.status,
+      payerSponsorship: null,
     })
   })
 

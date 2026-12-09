@@ -302,6 +302,10 @@ async function checkAdmissionUsage(admission: AdmissionBillingDecision): Promise
           isPaid(subscription.plan) &&
           !isTrialingSubscription(subscription),
         payerCapEnforcement: policy.capEnforcement,
+        ...(subscription
+          ? { payerPlan: subscription.plan, payerStatus: subscription.status ?? null }
+          : {}),
+        payerSponsorship: policy.sponsorship,
       },
     }
   }

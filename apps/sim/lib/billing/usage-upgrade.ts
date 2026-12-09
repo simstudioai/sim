@@ -6,6 +6,11 @@ import type { AttributedUsageLimitsResult } from '@/lib/billing/core/attribution
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import type { BillingEntity } from '@/lib/billing/core/usage-log'
 import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
+import {
+  type BillingPolicySponsorship,
+  billingPolicy,
+  type UsageCapEnforcement,
+} from '@/lib/billing/subscriptions/policy'
 import { isOrgScopedSubscription, isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
 
 const logger = createLogger('UsageUpgrade')
@@ -16,26 +21,79 @@ const UPGRADE_PLAN_MESSAGE =
 const TRIAL_ALLOWANCE_MESSAGE =
   "You've used the credits included in your free trial. Usage resumes when your trial ends and your plan's full allowance starts, or start your paid plan now under Settings > Subscription."
 
+const SPONSORED_TEAM_MESSAGE =
+  "You've reached your organization's usage limit for this billing period. A sponsored plan's limit is fixed — ask an organization owner or admin to contact Sim about adding credit."
+
+const SPONSORED_PILOT_MESSAGE =
+  "You've reached your organization's usage limit for this pilot. A sponsored pilot's limit is fixed — ask an organization admin to contact Sim to raise it."
+
 const MEMBER_CAP_MESSAGE =
   "You've reached the usage limit your organization set for you this billing period. Only an organization owner or admin can raise it — please ask them to continue."
 
 /**
- * The payer a run is billed to, as the upgrade card needs it: its billing entity and its
- * subscription's plan and status. An attribution snapshot is one; a direct-v1 run's mid-run
- * verdict carries one.
+ * The payer a run is billed to, as the usage card needs it: its billing entity and its
+ * subscription's plan and status. An attribution snapshot is one, whose `capEnforcement` tells a
+ * sponsorship from a paid plan; a subscription row carries its `sponsorship` record instead.
  */
 export interface UsageUpgradePayer {
   readonly billingEntity: Readonly<BillingEntity>
-  readonly payerSubscription: { readonly plan: string; readonly status: string | null } | null
+  readonly payerSubscription: {
+    readonly plan: string
+    readonly status: string | null
+    readonly metadata?: unknown
+    readonly capEnforcement?: UsageCapEnforcement
+    readonly sponsorship?: BillingPolicySponsorship | null
+  } | null
 }
 
 /**
- * The upgrade card for a payer over its usage limit: a plan upgrade for a free payer, a limit
- * increase for a paid one, with copy naming who can raise an organization's limit. A personal
- * trial's allowance cannot be raised, so its card says usage resumes when the trial ends. A member
- * over the cap their organization set gets copy naming who can raise that cap. A known payer
- * decides the card without a query; otherwise the actor's current subscription decides, and a
- * lookup that fails falls back to the plan-upgrade card.
+ * The card for a payer over its usage limit, from what is known about the payer, with no read:
+ * a plan upgrade for a free payer; for a trial, which cannot raise its fixed allowance, word that
+ * usage resumes when it ends; for a sponsorship, whose limit only Sim raises by adding credit,
+ * whom to ask; and for any other paid plan a limit increase naming who can raise it.
+ */
+export function usageLimitCard(payer: UsageUpgradePayer | null): UsageUpgradePayload {
+  const subscription = payer?.payerSubscription ?? null
+  const plan = subscription?.plan
+  if (!plan || !isPaid(plan)) {
+    return { reason: 'usage_limit', action: 'upgrade_plan', message: UPGRADE_PLAN_MESSAGE }
+  }
+  const orgScoped = payer?.billingEntity.type === 'organization'
+  const enterprise = isEnterprise(plan)
+  if (sponsorshipOf(subscription)) {
+    return {
+      reason: 'usage_limit',
+      action: 'increase_limit',
+      message: enterprise ? SPONSORED_PILOT_MESSAGE : SPONSORED_TEAM_MESSAGE,
+    }
+  }
+  if (isTrialingSubscription(subscription)) {
+    return { reason: 'usage_limit', action: 'upgrade_plan', message: TRIAL_ALLOWANCE_MESSAGE }
+  }
+  return paidPayerUsageUpgrade(orgScoped, enterprise)
+}
+
+/**
+ * Whether a live sponsorship governs the payer: from its sponsorship record when it carries one,
+ * otherwise from an attribution's `capEnforcement`, which is strict for a paid plan outside its
+ * trial only under a sponsorship ({@link billingPolicy}).
+ */
+function sponsorshipOf(subscription: NonNullable<UsageUpgradePayer['payerSubscription']>): boolean {
+  if (subscription.sponsorship !== undefined) {
+    return billingPolicy(subscription, subscription.sponsorship).sponsorship !== null
+  }
+  return (
+    subscription.capEnforcement === 'strict' &&
+    isPaid(subscription.plan) &&
+    !isTrialingSubscription(subscription)
+  )
+}
+
+/**
+ * The upgrade card for a payer over its usage limit ({@link usageLimitCard}). A member over the
+ * cap their organization set gets copy naming who can raise that cap. A known payer decides the
+ * card without a query; otherwise the actor's current subscription decides, and a lookup that
+ * fails falls back to the plan-upgrade card.
  */
 export async function resolveUsageUpgradePayload(
   userId: string,
@@ -45,31 +103,22 @@ export async function resolveUsageUpgradePayload(
   if (scope === 'member') {
     return { reason: 'usage_limit', action: 'increase_limit', message: MEMBER_CAP_MESSAGE }
   }
-  let subscription: UsageUpgradePayer['payerSubscription'] = null
-  let orgScoped = false
+  if (payer) return usageLimitCard(payer)
   try {
-    if (payer) {
-      subscription = payer.payerSubscription
-      orgScoped = payer.billingEntity.type === 'organization'
-    } else {
-      const current = await getHighestPrioritySubscription(userId)
-      subscription = current
-      orgScoped = isOrgScopedSubscription(current, userId)
-    }
+    const current = await getHighestPrioritySubscription(userId)
+    return usageLimitCard({
+      billingEntity: {
+        type: isOrgScopedSubscription(current, userId) ? 'organization' : 'user',
+        id: current?.referenceId ?? userId,
+      },
+      payerSubscription: current,
+    })
   } catch (error) {
     logger.warn('Failed to determine subscription plan, defaulting to upgrade_plan', {
       error: getErrorMessage(error),
     })
+    return usageLimitCard(null)
   }
-
-  const plan = subscription?.plan
-  if (!plan || !isPaid(plan)) {
-    return { reason: 'usage_limit', action: 'upgrade_plan', message: UPGRADE_PLAN_MESSAGE }
-  }
-  if (!orgScoped && isTrialingSubscription(subscription)) {
-    return { reason: 'usage_limit', action: 'upgrade_plan', message: TRIAL_ALLOWANCE_MESSAGE }
-  }
-  return paidPayerUsageUpgrade(orgScoped, isEnterprise(plan))
 }
 
 /**

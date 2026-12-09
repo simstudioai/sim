@@ -22,7 +22,11 @@ import {
 import type { BillingContext, BillingEntity } from '@/lib/billing/core/usage-log'
 import { parseWorkflowExecutionTimeoutSeconds } from '@/lib/billing/execution-timeout-defaults'
 import { isEnterprise } from '@/lib/billing/plan-helpers'
-import { billingPolicy, type UsageCapEnforcement } from '@/lib/billing/subscriptions/policy'
+import {
+  billingPolicy,
+  type SponsorshipKind,
+  type UsageCapEnforcement,
+} from '@/lib/billing/subscriptions/policy'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import type { DbOrTx } from '@/lib/db/types'
@@ -124,6 +128,14 @@ export interface AccountBillingDecision {
    * existed, which judge by `payerBillsOverage`.
    */
   readonly payerCapEnforcement?: UsageCapEnforcement
+  /**
+   * The payer's plan and status at admission, and the live sponsorship governing it (null when
+   * none), so its usage card needs no read. Absent without a subscription, and in decisions
+   * minted before they existed.
+   */
+  readonly payerPlan?: string
+  readonly payerStatus?: string | null
+  readonly payerSponsorship?: SponsorshipKind | null
 }
 
 export interface ResolveBillingAttributionParams {
@@ -612,6 +624,22 @@ function assertAccountBillingDecision(value: unknown): AccountBillingDecision {
     throw new Error('Account billing decision must contain a valid cap enforcement')
   }
 
+  const { payerPlan, payerStatus, payerSponsorship } = value
+  if (payerPlan !== undefined && !isNonEmptyString(payerPlan)) {
+    throw new Error('Account billing decision must contain a valid payer plan')
+  }
+  if (payerStatus !== undefined && payerStatus !== null && typeof payerStatus !== 'string') {
+    throw new Error('Account billing decision must contain a valid payer status')
+  }
+  if (
+    payerSponsorship !== undefined &&
+    payerSponsorship !== null &&
+    payerSponsorship !== 'team' &&
+    payerSponsorship !== 'enterprise'
+  ) {
+    throw new Error('Account billing decision must contain a valid payer sponsorship')
+  }
+
   return Object.freeze({
     userId: value.userId,
     billingEntity: Object.freeze({
@@ -626,6 +654,9 @@ function assertAccountBillingDecision(value: unknown): AccountBillingDecision {
     ...(payerSubscriptionId !== undefined ? { payerSubscriptionId } : {}),
     ...(payerBillsOverage !== undefined ? { payerBillsOverage } : {}),
     ...(payerCapEnforcement !== undefined ? { payerCapEnforcement } : {}),
+    ...(payerPlan !== undefined ? { payerPlan } : {}),
+    ...(payerStatus !== undefined ? { payerStatus } : {}),
+    ...(payerSponsorship !== undefined ? { payerSponsorship } : {}),
   })
 }
 
