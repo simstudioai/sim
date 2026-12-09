@@ -61,7 +61,16 @@ export interface BillingPolicy {
     cancelAtPeriodEnd: boolean
     switchPlan: boolean
     portal: boolean
+    /** Whether a member's personal plan may move into the organization as its plan. */
+    attachPersonalPlan: boolean
+    /** Whether an admin may turn on Enterprise self-serve, which bills seats and usage past it. */
+    adminSelfServe: boolean
   }
+  /**
+   * Whether an admin may set the usage limit from the dashboard. A sponsored Team's limit is its
+   * allowance plus prepaid credit, and a pilot's is fixed by its terms.
+   */
+  adminLimitEditable: boolean
   /** How the limit is enforced mid-run ({@link UsageCapEnforcement}). */
   capEnforcement: UsageCapEnforcement
 }
@@ -75,16 +84,8 @@ export interface BillingPolicySubscription {
 
 /** The sponsorship fields the policy reads; a continued sponsorship no longer governs. */
 export interface BillingPolicySponsorship {
-  kind: string
+  kind: SponsorshipKind
   continuedAt: Date | null
-}
-
-/** The live sponsorship kind, or null when there is none or its paid phase already started. */
-function liveSponsorshipKind(
-  sponsorship: BillingPolicySponsorship | null | undefined
-): SponsorshipKind | null {
-  if (!sponsorship || sponsorship.continuedAt) return null
-  return sponsorship.kind === 'enterprise' ? 'enterprise' : 'team'
 }
 
 /**
@@ -95,7 +96,8 @@ export function billingPolicy(
   subscription: BillingPolicySubscription | null | undefined,
   sponsorship: BillingPolicySponsorship | null | undefined
 ): BillingPolicy {
-  const sponsored = liveSponsorshipKind(sponsorship)
+  // A sponsorship stops governing once its paid phase started.
+  const sponsored = sponsorship && !sponsorship.continuedAt ? sponsorship.kind : null
   const plan = subscription?.plan
   const enterprise = isEnterprise(plan)
     ? !sponsored && isSelfServeEnterpriseMetadata(subscription?.metadata)
@@ -131,7 +133,10 @@ export function billingPolicy(
       cancelAtPeriodEnd: unsponsored,
       switchPlan: unsponsored && enterprise === null,
       portal: unsponsored,
+      attachPersonalPlan: unsponsored,
+      adminSelfServe: unsponsored,
     },
+    adminLimitEditable: unsponsored,
     capEnforcement: !admitsOverage || sponsored !== null ? 'strict' : 'none',
   }
 }
@@ -150,4 +155,29 @@ export function planSwitchRefusal(
   return policy.sponsorship
     ? 'Sponsored plan changes must be handled via support'
     : 'Enterprise plan changes must be handled via support'
+}
+
+/**
+ * The seats a subscription holds while a sponsorship governs it: the ones the sponsorship was
+ * issued with, whatever an older release or a stale webhook left on the row. Null when no
+ * sponsorship governs, so the caller counts seats its own way.
+ */
+export function sponsoredSeatCount(
+  subscription: BillingPolicySubscription | null | undefined,
+  sponsorship: (BillingPolicySponsorship & { seats: number }) | null | undefined
+): number | null {
+  return billingPolicy(subscription, sponsorship).sponsorship && sponsorship
+    ? sponsorship.seats
+    : null
+}
+
+/**
+ * The quantity a sponsorship's Stripe item and subscription row carry: its seats, except an
+ * Enterprise pilot, which is billed one contract unit with its seats in its metadata.
+ */
+export function sponsoredStripeQuantity(sponsorship: {
+  kind: SponsorshipKind
+  seats: number
+}): number {
+  return sponsorship.kind === 'enterprise' ? 1 : sponsorship.seats
 }

@@ -13,7 +13,7 @@ import {
   SponsorshipLifecycleError,
   toContinuationView,
 } from '@/lib/billing/sponsorships/lifecycle'
-import { selectLiveSponsorship, sponsorshipKind } from '@/lib/billing/sponsorships/records'
+import { selectLiveSponsorship } from '@/lib/billing/sponsorships/records'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import type { SponsorshipKind } from '@/lib/billing/subscriptions/policy'
 
@@ -44,7 +44,7 @@ export async function describeSponsorship(
   const live = await selectLiveSponsorship(db, organizationId)
   if (!live || live.sponsorship.endRequestedAt) return null
   const { subscription: row, sponsorship } = live
-  const kind = sponsorshipKind(sponsorship)
+  const kind = sponsorship.kind
   const { seats } = sponsorship
   return {
     kind,
@@ -60,7 +60,7 @@ export async function describeSponsorship(
 }
 
 function assertOwnerCanChange(sponsorship: { kind: string }): void {
-  if (sponsorshipKind(sponsorship) === 'enterprise') {
+  if (sponsorship.kind === 'enterprise') {
     throw new SponsorshipLifecycleError(
       'forbidden',
       'An Enterprise sponsorship continues through your account team'

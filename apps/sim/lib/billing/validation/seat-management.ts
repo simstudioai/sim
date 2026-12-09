@@ -5,7 +5,11 @@ import { and, count, eq, gt, ne, sql } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { resolveEnterpriseMetadataIntent } from '@/lib/billing/enterprise-outbox'
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
-import { type BillingPolicySponsorship, billingPolicy } from '@/lib/billing/subscriptions/policy'
+import {
+  type BillingPolicySponsorship,
+  billingPolicy,
+  sponsoredSeatCount,
+} from '@/lib/billing/subscriptions/policy'
 import { getEffectiveSeats } from '@/lib/billing/subscriptions/utils'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
@@ -102,17 +106,16 @@ export async function resolveSeatCap(
   executor: DbOrTx = db
 ): Promise<{ seats: number; kind: SeatCapKind }> {
   const { sponsorship } = organizationSubscription
+  // A live sponsorship's seats are a fixed cap: the ones an admin set on it, whatever an older
+  // release, a stale webhook, or a contract change still in flight left elsewhere.
+  const sponsoredSeats = sponsoredSeatCount(organizationSubscription, sponsorship)
+  if (sponsoredSeats !== null) return { seats: sponsoredSeats, kind: 'fixed' }
   const policy = billingPolicy(organizationSubscription, sponsorship)
-  // A live sponsorship's seats are the ones it was issued with, whatever an older release or a
-  // stale webhook left on the subscription row.
-  const canonicalSeats =
-    policy.sponsorship && sponsorship
-      ? sponsorship.seats
-      : getEffectiveSeats(organizationSubscription)
+  const canonicalSeats = getEffectiveSeats(organizationSubscription)
   if (!isEnterprise(organizationSubscription.plan)) {
     return { seats: canonicalSeats, kind: policy.seats === 'fixed' ? 'fixed' : 'on-demand' }
   }
-  // An Enterprise pilot still honours a seat change in flight to Stripe; its cap is always fixed.
+  // An Enterprise contract still honours a seat change in flight to Stripe.
   const intent = await resolveEnterpriseMetadataIntent(
     executor,
     organizationSubscription.id,
@@ -120,7 +123,7 @@ export async function resolveSeatCap(
   )
   return {
     seats: intent.effectiveSeatCapacity ?? canonicalSeats,
-    kind: intent.seatsUncapped && !policy.sponsorship ? 'baseline' : 'fixed',
+    kind: intent.seatsUncapped ? 'baseline' : 'fixed',
   }
 }
 

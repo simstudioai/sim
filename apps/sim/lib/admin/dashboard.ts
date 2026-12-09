@@ -1202,7 +1202,7 @@ export async function updateDashboardEnterpriseSelfServe(
     // it on would hand out unbilled seats and usage.
     if (
       values.enabled &&
-      (await getOrganizationBillingPolicy(tx, organizationId)).policy.sponsorship
+      !(await getOrganizationBillingPolicy(tx, organizationId)).policy.changes.adminSelfServe
     ) {
       throw new Error('Sponsored pilots cannot use self-serve')
     }
@@ -1399,7 +1399,7 @@ export async function updateDashboardOrganizationLimits(
       .where(eq(member.organizationId, organizationId))
     const teamEconomics = getTeamOrganizationEconomics(subscriptionRow, memberCountRow?.value ?? 0)
     const planAllowance = teamEconomics?.planAllowanceDollars ?? 0
-    if ((await getOrganizationBillingPolicy(tx, organizationId)).policy.sponsorship) {
+    if (!(await getOrganizationBillingPolicy(tx, organizationId)).policy.adminLimitEditable) {
       throw new Error(SPONSORED_TEAM_LIMIT_EDIT_REFUSAL)
     }
     const prepaid = Number(org.creditBalance)

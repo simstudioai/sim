@@ -35,7 +35,6 @@ import {
   type SubscriptionSponsorship,
   selectLiveSponsorship,
   selectSponsorship,
-  sponsorshipKind,
 } from '@/lib/billing/sponsorships/records'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { hasUsableSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
@@ -130,17 +129,18 @@ export async function scheduleSponsorshipSync(
 }
 
 /**
- * Records an admin's seat change on a live sponsorship, under the organization lock the caller
- * holds: the sponsorship's seats are its cap, and the only writer of them after the issue. Moves
- * the revision and schedules the sync so Stripe follows. Refuses the change as the lifecycle
- * lock does when the sponsorship is ending or nearly over. Returns false when the subscription
- * has no live sponsorship.
+ * Records an admin's seat change on a live Enterprise pilot, under the organization lock the
+ * caller holds: the sponsorship's seats are the pilot's seat cap. Stripe bills a pilot one
+ * contract unit whatever its seats, so nothing is synced; the contract metadata the dashboard
+ * writes alongside carries the seats to Stripe. Refuses the change as the lifecycle lock does when
+ * the sponsorship is ending or nearly over. Does nothing when the subscription has no live
+ * sponsorship.
  */
 export async function recordSponsorshipSeatsTx(
   tx: DbTransaction,
   subscriptionId: string,
   seats: number
-): Promise<boolean> {
+): Promise<void> {
   const [live] = await tx
     .select({ subscription, sponsorship: subscriptionSponsorship })
     .from(subscriptionSponsorship)
@@ -148,16 +148,16 @@ export async function recordSponsorshipSeatsTx(
     .where(eq(subscriptionSponsorship.subscriptionId, subscriptionId))
     .for('update')
     .limit(1)
-  if (!live || live.sponsorship.continuedAt) return false
+  if (!live || live.sponsorship.continuedAt) return
+  if (live.sponsorship.kind !== 'enterprise') {
+    throw new Error('Only an Enterprise pilot records an admin seat change')
+  }
   assertSponsorshipChangeable(live)
-  const current = live.sponsorship
-  if (current.seats === seats) return true
+  if (live.sponsorship.seats === seats) return
   await tx
     .update(subscriptionSponsorship)
-    .set({ seats, revision: current.revision + 1, updatedAt: new Date() })
+    .set({ seats, updatedAt: new Date() })
     .where(eq(subscriptionSponsorship.subscriptionId, subscriptionId))
-  await scheduleSponsorshipSync(tx, subscriptionId)
-  return true
 }
 
 /**
@@ -442,7 +442,7 @@ export async function convertSponsorship(input: {
     throw new SponsorshipLifecycleError('not_found', 'Organization has no live sponsorship')
   }
   const current = live.subscription
-  const kind = sponsorshipKind(live.sponsorship)
+  const kind = live.sponsorship.kind
   if (kind === 'enterprise' && !input.enterprise) {
     throw new SponsorshipLifecycleError(
       'validation',
@@ -557,7 +557,7 @@ function buildPaidPhase(
 ): SponsorshipPaidPhase | null {
   const continuation = sponsorship.continuation
   if (!continuation) return null
-  if (sponsorshipKind(sponsorship) === 'enterprise') {
+  if (sponsorship.kind === 'enterprise') {
     const contract = continuation.contract
     if (!contract) throw new Error('An Enterprise continuation must carry its contract')
     const metadata = toRecord(row.metadata)
@@ -597,7 +597,7 @@ function buildStripeTarget(
   return {
     endsAt: sponsorship.endsAt,
     // An Enterprise pilot is billed one contract unit; its seats live in its metadata.
-    seats: sponsorshipKind(sponsorship) === 'enterprise' ? 1 : sponsorship.seats,
+    seats: sponsorship.kind === 'enterprise' ? 1 : sponsorship.seats,
     paid: buildPaidPhase(row, sponsorship),
     metadata: { sponsorshipEndsAt: sponsorship.endsAt.toISOString() },
   }

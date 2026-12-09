@@ -190,7 +190,7 @@ function queueSuccessfulExistingSubscriptionReconciliation(options: {
   existingMetadata?: Record<string, unknown>
   creditBalance?: string
   selfServeUsageLimit?: string
-  sponsorship?: { kind: string; continuedAt: Date | null }
+  sponsorship?: { kind: 'team' | 'enterprise'; continuedAt: Date | null }
   /** Whether the webhook writes the row for the first time, with no sponsorship yet recorded. */
   firstWrite?: boolean
 }) {

@@ -28,8 +28,22 @@ function sponsorship(
   return row
 }
 
-const allowed = { checkout: true, restore: true, cancelAtPeriodEnd: true, portal: true }
-const refused = { checkout: false, restore: false, cancelAtPeriodEnd: false, portal: false }
+const allowed = {
+  checkout: true,
+  restore: true,
+  cancelAtPeriodEnd: true,
+  portal: true,
+  attachPersonalPlan: true,
+  adminSelfServe: true,
+}
+const refused = {
+  checkout: false,
+  restore: false,
+  cancelAtPeriodEnd: false,
+  portal: false,
+  attachPersonalPlan: false,
+  adminSelfServe: false,
+}
 
 interface Row {
   label: string

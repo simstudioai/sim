@@ -24,6 +24,7 @@ import {
   type BillingPolicy,
   billingPolicy,
   type SponsorshipKind,
+  sponsoredStripeQuantity,
 } from '@/lib/billing/subscriptions/policy'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
 
@@ -357,13 +358,11 @@ async function restoreSponsoredTerms(
 ): Promise<void> {
   const live = await requireStripeClient().subscriptions.retrieve(stripeSubscriptionId)
   const { planFromStripe } = resolvePlanFromStripeSubscription(live)
-  // An Enterprise pilot is priced per customer, so no catalog price names its plan, and its row's
-  // seat column is always 1: its seats live in its contract metadata.
-  const enterprise = sponsorship.kind === 'enterprise'
-  const plan = planFromStripe ?? (enterprise ? 'enterprise' : null)
+  // An Enterprise pilot is priced per customer, so no catalog price names its plan.
+  const plan = planFromStripe ?? (sponsorship.kind === 'enterprise' ? 'enterprise' : null)
   await db
     .update(subscription)
-    .set({ ...(plan ? { plan } : {}), seats: enterprise ? 1 : sponsorship.seats })
+    .set({ ...(plan ? { plan } : {}), seats: sponsoredStripeQuantity(sponsorship) })
     .where(eq(subscription.id, subscriptionId))
 }
 
@@ -388,20 +387,18 @@ export async function assertCheckoutRowNotSponsored(subscriptionId: string): Pro
     .innerJoin(subscriptionSponsorship, eq(subscriptionSponsorship.subscriptionId, subscription.id))
     .where(eq(subscription.id, subscriptionId))
     .limit(1)
-  const kind = billingPolicy(null, row?.sponsorship).sponsorship
-  if (row && kind) {
+  if (row && billingPolicy(null, row.sponsorship).sponsorship) {
     logger.warn('Blocking checkout onto a sponsored subscription row', { subscriptionId })
     if (row.stripeSubscriptionId) {
       // A failed restore must not turn the refusal into a raw error; the row is logged for repair.
-      await restoreSponsoredTerms(subscriptionId, row.stripeSubscriptionId, {
-        kind,
-        seats: row.sponsorship.seats,
-      }).catch((error: unknown) => {
-        logger.error('Could not restore sponsored plan and seats after a refused checkout', {
-          subscriptionId,
-          error: toError(error).message,
-        })
-      })
+      await restoreSponsoredTerms(subscriptionId, row.stripeSubscriptionId, row.sponsorship).catch(
+        (error: unknown) => {
+          logger.error('Could not restore sponsored plan and seats after a refused checkout', {
+            subscriptionId,
+            error: toError(error).message,
+          })
+        }
+      )
     }
     throw new APIError('FORBIDDEN', {
       message: 'This organization is on a sponsored plan. Contact support to change or extend it.',

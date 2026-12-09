@@ -29,9 +29,8 @@ import {
   type SubscriptionSponsorship,
   sponsoredPhaseEnd,
   sponsoredTeamPeriod,
-  sponsorshipKind,
 } from '@/lib/billing/sponsorships/records'
-import { billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { billingPolicy, sponsoredSeatCount } from '@/lib/billing/subscriptions/policy'
 import {
   getOrgIncludedUsageDollars,
   getPlanPricing,
@@ -425,7 +424,7 @@ function closedLedgerRange(
  */
 function cutShortSponsorshipEnd(sub: SubscriptionRow, from: Date, periodEnd: Date): Date | null {
   const { sponsorship } = sub
-  if (!sponsorship || sponsorshipKind(sponsorship) !== 'team') return null
+  if (!sponsorship || sponsorship.kind !== 'team') return null
   // Stripe starts the next period on the end's whole second.
   const end = new Date(Math.floor(sponsoredPhaseEnd(sponsorship).getTime() / 1000) * 1000)
   return end.getTime() > from.getTime() && end.getTime() <= periodEnd.getTime() ? end : null
@@ -849,7 +848,7 @@ export async function closeElapsedBillingPeriod(
                     remainingCredit.plus(
                       getOrgIncludedUsageDollars({
                         ...sub,
-                        seats: sub.sponsorship?.seats ?? sub.seats,
+                        seats: sponsoredSeatCount(sub, sub.sponsorship) ?? sub.seats,
                       })
                     )
                   ),

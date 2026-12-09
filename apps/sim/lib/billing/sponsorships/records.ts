@@ -19,11 +19,6 @@ export interface LiveSponsorship {
 export const SPONSORED_TEAM_LIMIT_EDIT_REFUSAL =
   "A sponsored Team's usage limit is its allowance plus prepaid credit; grant credit to raise it"
 
-/** The sponsorship kind a sponsorship row records. */
-export function sponsorshipKind(sponsorship: { kind: string }): SponsorshipKind {
-  return sponsorship.kind === 'enterprise' ? 'enterprise' : 'team'
-}
-
 /**
  * Where the sponsored phase ended, or is to end: once the paid phase started, when Stripe started
  * it (`continuedAt`), which a change of end date that never reached Stripe leaves apart from the
@@ -46,7 +41,7 @@ export function sponsoredTeamPeriod(
   sponsorship: Pick<SubscriptionSponsorship, 'kind' | 'continuedAt'> | null,
   periodEnd: Date
 ): boolean {
-  if (!sponsorship || sponsorshipKind(sponsorship) !== 'team') return false
+  if (!sponsorship || sponsorship.kind !== 'team') return false
   if (!sponsorship.continuedAt) return true
   // Stripe periods start and end on whole seconds.
   return toSeconds(periodEnd) <= toSeconds(sponsorship.continuedAt)

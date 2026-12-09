@@ -24,7 +24,7 @@ import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/mem
 import { isEnterprise, isOrgPlan, isPaid } from '@/lib/billing/plan-helpers'
 import { type SubscriptionSponsorship, selectSponsorship } from '@/lib/billing/sponsorships/records'
 import { SubscriptionReferenceNotFoundError } from '@/lib/billing/subscriptions/errors'
-import { billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { billingPolicy, sponsoredSeatCount } from '@/lib/billing/subscriptions/policy'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getOrgIncludedUsageDollars,
@@ -274,7 +274,8 @@ export async function ensureOrganizationForTeamSubscription(
           throw new Error('Organization already has an active subscription')
         }
         if (
-          (await getOrganizationBillingPolicy(tx, membership.organizationId)).policy.sponsorship
+          !(await getOrganizationBillingPolicy(tx, membership.organizationId)).policy.changes
+            .attachPersonalPlan
         ) {
           throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
         }
@@ -351,7 +352,7 @@ export async function ensureOrganizationForTeamSubscription(
     if (existingOrgSub) {
       throw new Error('Organization already has an active subscription')
     }
-    if ((await getOrganizationBillingPolicy(tx, orgId)).policy.sponsorship) {
+    if (!(await getOrganizationBillingPolicy(tx, orgId)).policy.changes.attachPersonalPlan) {
       throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
     }
 
@@ -467,7 +468,9 @@ export async function ensureOrganizationForTeamSubscriptionTx(
     if (existingOrganizationSubscription) {
       throw new Error('Organization already has an active subscription')
     }
-    if ((await getOrganizationBillingPolicy(tx, organizationId)).policy.sponsorship) {
+    if (
+      !(await getOrganizationBillingPolicy(tx, organizationId)).policy.changes.attachPersonalPlan
+    ) {
       throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
     }
   } else {
@@ -633,7 +636,10 @@ async function writeSponsoredTeamLimitTx(
 ): Promise<void> {
   // The allowance covers the seats the sponsorship was issued with, not whatever the row drifted to.
   const planBase = toDecimal(
-    getOrgIncludedUsageDollars({ ...governing, seats: governing.sponsorship.seats })
+    getOrgIncludedUsageDollars({
+      ...governing,
+      seats: sponsoredSeatCount(governing, governing.sponsorship) ?? governing.seats,
+    })
   ).toString()
   await tx
     .update(organization)

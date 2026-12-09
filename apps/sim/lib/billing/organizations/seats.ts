@@ -5,7 +5,7 @@ import { createLogger } from '@sim/logger'
 import { and, count, desc, eq, getTableColumns, inArray } from 'drizzle-orm'
 import { syncSubscriptionUsageLimits } from '@/lib/billing/organization'
 import { isTeam } from '@/lib/billing/plan-helpers'
-import { billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { sponsoredSeatCount } from '@/lib/billing/subscriptions/policy'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import {
   enqueueSubscriptionSeatsSync,
@@ -128,11 +128,7 @@ export async function reconcileOrganizationSeats({
 
     // A live sponsorship's seats are fixed at what it was issued with: reconciling restores them
     // when they drifted (an older release, or a stale webhook) instead of following membership.
-    const sponsoredSeats =
-      billingPolicy(orgSubscription, orgSubscription.sponsorship).sponsorship &&
-      orgSubscription.sponsorship
-        ? orgSubscription.sponsorship.seats
-        : null
+    const sponsoredSeats = sponsoredSeatCount(orgSubscription, orgSubscription.sponsorship)
     const targetSeats = sponsoredSeats ?? (await countMemberSeats(tx, organizationId))
     const currentSeats = await readCommittedSeats(
       tx,

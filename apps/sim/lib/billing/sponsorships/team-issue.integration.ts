@@ -1057,14 +1057,12 @@ describe('an Enterprise pilot', () => {
       metadata: { ...terms, seats: '3' },
     })
     await insertPilotSponsorship(subscriptionId, organizationId, 3)
-    await db.insert(outboxEvent).values({
-      id: generateId(),
-      eventType: ENTERPRISE_METADATA_SYNC_EVENT_TYPE,
-      payload: {
-        subscriptionId,
-        revision: 1,
-        metadata: { ...terms, seats: '1' },
-      },
+    // The reduction is recorded on the sponsorship at once; its contract metadata reaches Stripe
+    // later, and the cap never waits for it.
+    await updateDashboardEnterpriseSeats(organizationId, 1, {
+      id: null,
+      name: 'admin-api',
+      email: null,
     })
     expect((await validateSeatAvailability(organizationId, 1)).canInvite).toBe(false)
   })
@@ -1139,7 +1137,8 @@ describe('an Enterprise pilot', () => {
       .select()
       .from(subscriptionSponsorship)
       .where(eq(subscriptionSponsorship.subscriptionId, pilotSubscriptionId))
-    expect(sponsorship).toMatchObject({ seats: 8, revision: 1 })
+    // Stripe bills a pilot one unit whatever its seats, so the change needs no sponsorship sync.
+    expect(sponsorship).toMatchObject({ seats: 8, revision: 0 })
   })
 
   it('refuses to turn on self-serve for a sponsored pilot', async () => {
