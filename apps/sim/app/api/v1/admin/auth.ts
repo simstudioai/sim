@@ -1,6 +1,6 @@
 import type { AdminPrincipal } from '@sim/auth/principal'
 import type { NextRequest } from 'next/server'
-import { adminApiAuth } from '@/lib/api/server/admin'
+import { adminDashboardAuth } from '@/lib/api/server/admin'
 import { InternalUnauthenticatedError } from '@/lib/api/server/routes/internal-json-route'
 import { env } from '@/lib/core/config/env'
 
@@ -14,7 +14,7 @@ export async function authenticateAdminRequest(request: NextRequest): Promise<Ad
     return { authenticated: false, error: 'Admin API is not configured', notConfigured: true }
   }
   try {
-    return { authenticated: true, principal: await adminApiAuth.authenticate(request) }
+    return { authenticated: true, principal: await adminDashboardAuth.authenticate(request) }
   } catch (error) {
     if (error instanceof InternalUnauthenticatedError) {
       return { authenticated: false, error: error.message }

@@ -56,6 +56,9 @@ import {
 } from '@/lib/admin/credentials/application'
 import { authenticateAdminCredential } from '@/lib/admin/credentials/authentication'
 
+/** Requests one Admin identity may make per minute across the Admin API. */
+const ADMIN_REQUESTS_PER_MINUTE = 120
+
 const root: AdminPrincipal = {
   kind: 'admin',
   credential: { kind: 'environment', humanEmail: 'operator@sim.test' },
@@ -171,6 +174,58 @@ describe('Admin service credential security boundary', () => {
       },
     })
     expect((await authenticateAdminRequest(request)).authenticated).toBe(true)
+  })
+
+  it('refuses a service credential past its budget on every Admin route, without running the handler', async () => {
+    const issued = await issue()
+    const bearer = { authorization: `Bearer ${issued.secret}` }
+    let handled = 0
+    const route = withAdminAuth(async () => {
+      handled++
+      return NextResponse.json({ data: null })
+    })
+    const request = () =>
+      new NextRequest('https://credentials-test.sim.invalid/api/v1/admin/users', {
+        headers: bearer,
+      })
+    for (let sent = 0; sent < ADMIN_REQUESTS_PER_MINUTE; sent++) {
+      expect((await route(request())).status).toBe(200)
+    }
+
+    const refused = await route(request())
+
+    expect(refused.status).toBe(429)
+    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0)
+    expect(await refused.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } })
+    expect(handled).toBe(ADMIN_REQUESTS_PER_MINUTE)
+    const current = await CURRENT(
+      new NextRequest(
+        'https://credentials-test.sim.invalid/api/v1/admin/service-credentials/current',
+        { headers: bearer }
+      )
+    )
+    expect(current.status).toBe(429)
+  })
+
+  it('gives each dashboard admin on the deployment key a budget of their own', async () => {
+    const route = withAdminAuth(async () => NextResponse.json({ data: null }))
+    const asAdmin = (email?: string) =>
+      route(
+        new NextRequest('https://credentials-test.sim.invalid/api/v1/admin/users', {
+          headers: {
+            'x-admin-key': 'local-integration-root-key-not-a-real-secret',
+            ...(email ? { 'x-admin-email': email } : {}),
+          },
+        })
+      )
+    for (let sent = 0; sent < ADMIN_REQUESTS_PER_MINUTE; sent++) {
+      expect((await asAdmin('busy-admin@sim.test')).status).toBe(200)
+    }
+
+    expect((await asAdmin('busy-admin@sim.test')).status).toBe(429)
+    expect((await asAdmin('BUSY-ADMIN@sim.test')).status).toBe(429)
+    expect((await asAdmin('other-admin@sim.test')).status).toBe(200)
+    expect((await asAdmin()).status).toBe(200)
   })
 
   it('refuses issued credentials once the deployment key is unset', async () => {
