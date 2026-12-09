@@ -416,6 +416,32 @@ const emailEvents = (enrollmentId: string) =>
       )
     )
 
+/**
+ * Delivers a request's first email and waits until the enrollment records it as sent. The request
+ * path delivers it detached, so a send that races it would not count as a reminder.
+ */
+async function deliverFirstRequestEmail(enrollmentId: string) {
+  const [event] = await db
+    .select({ id: outboxEvent.id })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, CONNECTION_REQUEST_EMAIL_EVENT),
+        sql`${outboxEvent.payload} ->> 'enrollmentId' = ${enrollmentId}`
+      )
+    )
+    .limit(1)
+  if (!event) throw new Error('Request enqueued no email')
+  await processOutboxEventById(event.id, credentialGroupConnectionRequestOutboxHandlers)
+  await vi.waitFor(async () => {
+    const [row] = await db
+      .select({ sentAt: credentialGroupEnrollment.sentAt })
+      .from(credentialGroupEnrollment)
+      .where(eq(credentialGroupEnrollment.id, enrollmentId))
+    expect(row?.sentAt).toBeInstanceOf(Date)
+  })
+}
+
 /** Moves every logged request for this address back past the one-day windows. */
 const ageRequests = (fixture: OrgFixture, email: string) =>
   db
@@ -870,6 +896,7 @@ describe('connection request emails', () => {
     await request(orgA, email)
     const [requested] = await enrollmentsFor(orgA, email)
     if (!requested) throw new Error('Request created no enrollment')
+    await deliverFirstRequestEmail(requested.id)
     await db
       .update(credentialGroupEnrollment)
       .set({ invitationExpiresAt: new Date(Date.now() - DAY_MS) })
