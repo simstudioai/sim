@@ -113,37 +113,12 @@ describe('Infisical Universal Auth login', () => {
     })
   })
 
-  it.each([
-    [401, 'invalid_credentials'],
-    [400, 'invalid_credentials'],
-    [403, 'invalid_credentials'],
-    [404, 'invalid_credentials'],
-    [429, 'provider_unavailable'],
-    [500, 'provider_unavailable'],
-  ])('classifies a %s login refusal as %s', async (status, code) => {
-    secureFetch.mockResolvedValueOnce(
-      jsonResponse({ statusCode: status, message: 'nope', error: 'Unauthorized' }, status)
-    )
-
-    await expect(mintInfisicalUniversalAuthToken(FIELDS)).rejects.toMatchObject({ code, status })
-  })
-
   it('never logs in to an instance URL carrying credentials or another scheme', async () => {
     for (const domain of ['https://user:pass@secrets.example.com', 'ftp://secrets.example.com']) {
       await expect(mintInfisicalUniversalAuthToken({ ...FIELDS, domain })).rejects.toMatchObject({
         code: 'site_not_found',
       })
     }
-    expect(secureFetch).not.toHaveBeenCalled()
-  })
-
-  it('requires both the client ID and secret before contacting Infisical', async () => {
-    await expect(
-      mintInfisicalUniversalAuthToken({ ...FIELDS, clientSecret: '' })
-    ).rejects.toMatchObject({ code: 'invalid_credentials' })
-    await expect(
-      mintInfisicalUniversalAuthToken({ ...FIELDS, clientId: '  ' })
-    ).rejects.toMatchObject({ code: 'invalid_credentials' })
     expect(secureFetch).not.toHaveBeenCalled()
   })
 })

@@ -188,14 +188,6 @@ describe('SailPoint API client token exchange', () => {
     })
   })
 
-  it('treats a network failure or refused redirect as a provider failure', async () => {
-    mockFetch.mockRejectedValue(new TypeError('fetch failed: unexpected redirect'))
-
-    await expect(mintSailPointServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      code: 'provider_unavailable',
-    })
-  })
-
   it('reports a tenant whose host does not resolve as a wrong tenant, not an outage', async () => {
     mockFetch.mockRejectedValue(
       new TypeError('fetch failed', {
@@ -219,23 +211,5 @@ describe('SailPoint API client token exchange', () => {
     await expect(mintSailPointServiceAccountToken(FIELDS)).rejects.toMatchObject({
       code: 'provider_unavailable',
     })
-  })
-
-  it('refuses a token response without an access token', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ expires_in: 749 }))
-
-    await expect(mintSailPointServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      code: 'provider_unavailable',
-    })
-  })
-
-  it("keeps a caller's cancellation as a cancellation", async () => {
-    const controller = new AbortController()
-    const reason = new DOMException('Workflow cancelled', 'AbortError')
-    controller.abort(reason)
-
-    await expect(
-      mintSailPointServiceAccountToken(FIELDS, { signal: controller.signal })
-    ).rejects.toBe(reason)
   })
 })

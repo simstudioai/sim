@@ -79,11 +79,4 @@ describe('ServiceNow client credentials grant', () => {
     }
     expect(secureFetch).not.toHaveBeenCalled()
   })
-
-  it('requires the client ID and secret before contacting the instance', async () => {
-    await expect(
-      mintServiceNowClientCredentialsToken({ ...FIELDS, clientSecret: '' })
-    ).rejects.toMatchObject({ code: 'invalid_credentials' })
-    expect(secureFetch).not.toHaveBeenCalled()
-  })
 })

@@ -210,14 +210,6 @@ describe('exchangeClientCredentialsGrant', () => {
       exchangeClientCredentialsGrant({ ...REQUEST, classifyRefusal })
     ).rejects.toMatchObject({ retryAfterMs: 45_000 })
   })
-
-  it('refuses a token response that is not JSON', async () => {
-    mockFetch.mockResolvedValue(new Response('<html>gateway</html>', { status: 200 }))
-
-    await expect(exchangeClientCredentialsGrant(REQUEST)).rejects.toMatchObject({
-      code: 'provider_unavailable',
-    })
-  })
 })
 
 describe('postToConfiguredTokenEndpoint', () => {

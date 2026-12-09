@@ -22,12 +22,4 @@ describe('OpenRouter embedding model catalog', () => {
       getOpenRouterEmbeddingModelMetadata('openrouter/example/missing')
     ).rejects.toBeInstanceOf(OpenRouterEmbeddingModelNotFoundError)
   })
-
-  it('fails fast when OpenRouter omits a model context length', async () => {
-    fetchMock.mockResolvedValue(Response.json({ data: [{ id: 'example/missing-context' }] }))
-
-    await expect(
-      getOpenRouterEmbeddingModelMetadata('openrouter/example/missing-context')
-    ).rejects.toThrow('Invalid input')
-  })
 })

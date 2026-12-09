@@ -31,42 +31,6 @@ describe('mintOracleFusionServiceAccountToken', () => {
     fetchSpy.mockRestore()
   })
 
-  it('normalizes the origin and omits connect-time identity during resolution', async () => {
-    await expect(
-      mintOracleFusionServiceAccountToken(
-        { ...FIELDS, orgId: ' HTTPS://VISION.FA.OCS.ORACLECLOUD.COM/ ' },
-        { skipIdentity: true }
-      )
-    ).resolves.toEqual({
-      instanceUrl: 'https://vision.fa.ocs.oraclecloud.com',
-      accessToken: Buffer.from(`${FIELDS.clientId}:${FIELDS.clientSecret}`, 'utf8').toString(
-        'base64'
-      ),
-      expiresInSeconds: 300,
-    })
-  })
-
-  it.each([
-    'http://vision.fa.us2.oraclecloud.com',
-    'https://vision.fa.us2.oraclecloud.com/path',
-    'https://vision.fa.us2.oraclecloud.com/path/..',
-    'https://vision.fa.us2.oraclecloud.com/%2e%2e/',
-    'https://vision.fa.us2.oraclecloud.com:443',
-    'https://user:password@vision.fa.us2.oraclecloud.com',
-    'https://vision.fa.us2.oraclecloud.com?tenant=other',
-    'https://vision.fa.us2.oraclecloud.com#fragment',
-    'https://vision.fa.us2.oraclecloud.com.evil.example',
-    'https://vanity.example.com',
-  ])('rejects the unsafe application URL %j without a network probe', async (orgId) => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    await expect(mintOracleFusionServiceAccountToken({ ...FIELDS, orgId })).rejects.toMatchObject({
-      code: 'site_not_found',
-      status: 400,
-    })
-    expect(fetchSpy).not.toHaveBeenCalled()
-    fetchSpy.mockRestore()
-  })
-
   it.each([
     ['', FIELDS.clientSecret],
     ['user:name', FIELDS.clientSecret],

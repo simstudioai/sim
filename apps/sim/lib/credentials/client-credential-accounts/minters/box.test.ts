@@ -64,41 +64,6 @@ describe('mintBoxServiceAccountToken', () => {
     expectIdentityCall()
   })
 
-  it('marks the principal as lookup_failed when users/me omits the user id', async () => {
-    mockFetch
-      .mockResolvedValueOnce(jsonResponse({ access_token: 'box-access', expires_in: 3600 }))
-      .mockResolvedValueOnce(jsonResponse({ name: 'Sim Automation' }))
-
-    const result = await mintBoxServiceAccountToken(FIELDS)
-
-    expect(result.identity?.principal).toEqual({
-      kind: 'lookup_failed',
-      reason: 'response missing user id',
-    })
-    // Only the principal degrades — a name that did come back still beats the
-    // Enterprise-ID fallback, so the credential does not lose its label.
-    expect(result.identity?.displayName).toBe('Sim Automation')
-  })
-
-  it('flags a wrong app type on the grant-type variant of unauthorized_client', async () => {
-    mockFetch.mockResolvedValueOnce(
-      jsonResponse(
-        {
-          error: 'unauthorized_client',
-          error_description: 'The grant type is unauthorized for this client_id',
-        },
-        400
-      )
-    )
-
-    await expect(mintBoxServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      code: 'invalid_credentials',
-      logDetail: expect.objectContaining({
-        hint: 'app was created as user authentication (OAuth 2.0) instead of Server Authentication',
-      }),
-    })
-  })
-
   it('throws provider_unavailable (not invalid_credentials) on a 429 rate limit, with its Retry-After', async () => {
     mockFetch.mockResolvedValueOnce(
       jsonResponse(

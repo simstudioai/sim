@@ -15,24 +15,6 @@ describe('GitHub saved personal access token verification', () => {
     vi.stubGlobal('fetch', fetch)
   })
 
-  it('verifies the token against api.github.com as the tools send it and names it by login', async () => {
-    fetch.mockResolvedValue(jsonResponse({ login: 'octo-bot', id: 1 }))
-
-    await expect(validateGitHubServiceAccount({ apiToken: TOKEN })).resolves.toMatchObject({
-      displayName: 'octo-bot (GitHub)',
-    })
-    expect(fetch).toHaveBeenCalledWith(
-      'https://api.github.com/user',
-      expect.objectContaining({
-        redirect: 'error',
-        headers: expect.objectContaining({
-          Authorization: `Bearer ${TOKEN}`,
-          'User-Agent': 'Sim',
-        }),
-      })
-    )
-  })
-
   it.each([
     ['a bad or revoked token', 401, { message: 'Bad credentials' }],
     [

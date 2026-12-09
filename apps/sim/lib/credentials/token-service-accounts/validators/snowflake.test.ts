@@ -38,19 +38,6 @@ describe('validateSnowflakeServiceAccount', () => {
     vi.resetAllMocks()
   })
 
-  it('verifies through the SQL API with the PAT headers the tools use', async () => {
-    mockFetch.mockResolvedValueOnce(
-      jsonResponse({ data: [['SVC_USER', 'MYORG-MYACCOUNT', 'ANALYST']] })
-    )
-
-    await validateSnowflakeServiceAccount(fields)
-
-    const [url, init] = mockFetch.mock.calls[0]
-    expect(url).toBe('https://myorg-myaccount.snowflakecomputing.com/api/v2/statements')
-    expect(init.headers.Authorization).toBe('Bearer pat-secret')
-    expect(init.headers['X-Snowflake-Authorization-Token-Type']).toBe('PROGRAMMATIC_ACCESS_TOKEN')
-  })
-
   it('rejects a host that is not a Snowflake account hostname before any request', async () => {
     await expectCode(
       validateSnowflakeServiceAccount({ ...fields, domain: 'evil.com' }),

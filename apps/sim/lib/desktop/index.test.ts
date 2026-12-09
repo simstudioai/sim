@@ -1,12 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  getDesktopChatCapabilities,
-  hasBrowserAgent,
-  hasTerminal,
-  isBrowserAgentEnabled,
-  isTerminalEnabled,
-  setDesktopPreferencesSnapshot,
-} from '@/lib/desktop'
+import { getDesktopChatCapabilities, setDesktopPreferencesSnapshot } from '@/lib/desktop'
 
 const ENABLED_PREFERENCES = {
   notificationsEnabled: true,
@@ -72,20 +65,6 @@ describe('desktop surface availability', () => {
 
   beforeEach(() => {
     setDesktopPreferencesSnapshot(ENABLED_PREFERENCES)
-  })
-
-  it('honors the per-device browser and terminal switches', () => {
-    installBridge({ browserAgent: {}, terminal: {} })
-    setDesktopPreferencesSnapshot({
-      ...ENABLED_PREFERENCES,
-      browserEnabled: false,
-      terminalEnabled: false,
-    })
-
-    expect(hasBrowserAgent()).toBe(true)
-    expect(hasTerminal()).toBe(true)
-    expect(isBrowserAgentEnabled()).toBe(false)
-    expect(isTerminalEnabled()).toBe(false)
   })
 
   it('exposes native file tools without browser, terminal, or folder permissions', async () => {

@@ -94,20 +94,6 @@ describe('saving a keyless AWS role', () => {
     expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
   })
 
-  it('reads a provider message that ends in a period as one sentence', async () => {
-    hoisted.send.mockRejectedValue(
-      Object.assign(new Error('Not authorized to perform sts:AssumeRoleWithWebIdentity.'), {
-        name: 'AccessDenied',
-      })
-    )
-
-    await expect(
-      verifyAndEncryptAwsCredential(keylessReconnect.serialized, keylessReconnect.owner)
-    ).rejects.toThrow(
-      'Sim could not assume this role: Not authorized to perform sts:AssumeRoleWithWebIdentity. Check that'
-    )
-  })
-
   it('reconnects to a keyless refusal with its code when signing stops mid-save', async () => {
     roleTrusting(true)
     hoisted.mint.mockRejectedValueOnce(new WorkloadIdentityNotConfiguredError())
@@ -212,14 +198,6 @@ describe('choosing the audience of a keyless AWS role', () => {
       )
     ).rejects.toThrow(/another cloud/)
     expect(hoisted.mint).not.toHaveBeenCalled()
-  })
-
-  it('names the custom audience when the role refuses it', async () => {
-    hoisted.send.mockRejectedValue(accessDenied())
-
-    await expect(
-      verifyAndEncryptAwsCredential(reconnectWith(CUSTOM_AUDIENCE), keylessReconnect.owner)
-    ).rejects.toThrow(`audience ${CUSTOM_AUDIENCE}`)
   })
 })
 

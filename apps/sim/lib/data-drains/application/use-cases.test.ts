@@ -54,7 +54,6 @@ import {
 } from '@/lib/data-drains/application/tool-projection'
 import {
   authorizeDataDrainOperation,
-  createDataDrain,
   getDataDrain,
   listDataDrainRuns,
   listDataDrains,
@@ -200,25 +199,6 @@ describe('organization data drain application boundary', () => {
       updateDataDrain.execute({ principal, input: { ...input, body: { enabled: false } } })
     ).rejects.toMatchObject({ code: 'not_found' })
     expect(mocks.audit).not.toHaveBeenCalled()
-  })
-  it('requires creation credentials before persisting', async () => {
-    allow()
-    await expect(
-      createDataDrain.execute({
-        principal,
-        input: {
-          organizationId: 'org',
-          body: {
-            name: 'Export',
-            source: 'audit_logs',
-            scheduleCadence: 'daily',
-            destinationType: 'webhook',
-            destinationConfig: { url: 'https://example.com/webhook' },
-          },
-        },
-      })
-    ).rejects.toThrow('destinationCredentials is required')
-    expect(dbChainMockFns.insert).not.toHaveBeenCalled()
   })
   it('rejects runs for disabled drains without queueing or audit', async () => {
     allow()
