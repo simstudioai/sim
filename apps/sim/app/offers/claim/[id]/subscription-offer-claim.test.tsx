@@ -67,7 +67,10 @@ const { invalidateQueries: mockInvalidateQueries } = reactQueryMockFns.mockQuery
 const { mockUseSession, mockSignOut } = authClientMockFns
 const { getSession: mockGetSession } = authClientMockFns.mockClient
 
-/** Runs the queryFn once when enabled; the polling interval is the real query's concern. */
+/** Each invalidation refetches every mounted query, as React Query does for active queries. */
+const refetchListeners = new Set<() => void>()
+
+/** Runs the queryFn when enabled and again on invalidation; polling is the real query's concern. */
 reactQueryMockFns.mockUseQuery.mockImplementation(
   (options: {
     queryKey: readonly unknown[]
@@ -79,8 +82,16 @@ reactQueryMockFns.mockUseQuery.mockImplementation(
       error: null,
       isPending: true,
     })
+    const [version, setVersion] = useState(0)
     const enabled = options.enabled !== false
     const key = JSON.stringify(options.queryKey)
+    useEffect(() => {
+      const refetch = () => setVersion((current) => current + 1)
+      refetchListeners.add(refetch)
+      return () => {
+        refetchListeners.delete(refetch)
+      }
+    }, [])
     useEffect(() => {
       if (!enabled) return
       let cancelled = false
@@ -95,7 +106,7 @@ reactQueryMockFns.mockUseQuery.mockImplementation(
       return () => {
         cancelled = true
       }
-    }, [enabled, key])
+    }, [enabled, key, version])
     return state
   }
 )
@@ -168,6 +179,14 @@ async function renderClaim(registrationDisabled = false): Promise<void> {
   await flush()
 }
 
+/** One polling interval: every mounted query reads again. */
+async function pollOnce(): Promise<void> {
+  act(() => {
+    for (const refetch of refetchListeners) refetch()
+  })
+  await flush()
+}
+
 function actionLabels(): string[] {
   return Array.from(container.querySelectorAll('button'), (button) => button.textContent ?? '')
 }
@@ -201,12 +220,15 @@ beforeEach(() => {
   listedWorkspaces = [{ id: 'workspace-1', organizationId: null }]
   mockClearUserData.mockResolvedValue(true)
   mockGetSession.mockResolvedValue({ data: null })
-  mockInvalidateQueries.mockResolvedValue(undefined)
+  mockInvalidateQueries.mockImplementation(async () => {
+    for (const refetch of refetchListeners) refetch()
+  })
   mockRequestJson.mockImplementation((contract: { method: string; path: string }) => {
     if (contract.path === '/api/subscription-offers/[id]') {
       return detailsError ? Promise.reject(detailsError) : Promise.resolve(details)
     }
     if (contract.path === '/api/subscription-offers/[id]/accept') {
+      details = { ...details, status: 'claimed', organizationId: ORGANIZATION_ID, workspaces: null }
       return Promise.resolve({
         success: true,
         organizationId: ORGANIZATION_ID,
@@ -309,6 +331,7 @@ describe('SubscriptionOfferClaim', () => {
       ]
       await renderClaim()
       await clickAction('Accept')
+      await pollOnce()
 
       expect(mockPush).not.toHaveBeenCalled()
     })

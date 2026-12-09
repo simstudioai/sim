@@ -193,14 +193,10 @@ export default function SubscriptionOfferClaim({
     (details?.status === 'claimed' ? details.organizationId : null)
   /**
    * A claim made here brings an active workspace unless every one chosen is archived (an empty
-   * choice creates one), so the wait holds for an active workspace to join.
+   * choice creates one), so the wait holds for an active workspace to join. Decided at submit:
+   * the refetched details of a claimed offer no longer list its workspaces.
    */
-  const awaitActiveWorkspace =
-    acceptOffer.variables !== undefined &&
-    (acceptOffer.variables.workspaceIds.length === 0 ||
-      (details?.workspaces ?? []).some(
-        (row) => !row.archived && acceptOffer.variables?.workspaceIds.includes(row.id)
-      ))
+  const [awaitActiveWorkspace, setAwaitActiveWorkspace] = useState(false)
   const setup = useClaimedOfferSetup(claimedOrganizationId, awaitActiveWorkspace).data ?? null
   const openedSetupRef = useRef(false)
 
@@ -386,6 +382,10 @@ export default function SubscriptionOfferClaim({
   }
 
   const accept = () => {
+    setAwaitActiveWorkspace(
+      selectedIds.size === 0 ||
+        (details?.workspaces ?? []).some((row) => !row.archived && selectedIds.has(row.id))
+    )
     acceptOffer.mutate(
       { offerId, token, workspaceIds: [...selectedIds] },
       {
