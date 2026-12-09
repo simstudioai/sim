@@ -4958,6 +4958,13 @@ function scopeTable(
   return `| Scope | ${header} |\n| ----- | ${'-'.repeat(header.length)} |\n${rows.join('\n')}\n\n`
 }
 
+/** Introduces the scopes a provider requests only behind a deployment variable. */
+const GATED_SCOPES_INTRO: Readonly<Record<string, string>> = {
+  slack:
+    'Requested only when `SLACK_EXTENDED_SCOPES` is enabled. Enable it only after Slack approves the app for these scopes:',
+  jira: "Used by the Jira block's board and sprint read actions, and requested only when `JIRA_SOFTWARE_READ_SCOPES` is enabled. Enable it only after adding these scopes to the Atlassian app:",
+}
+
 /**
  * Builds the "## OAuth Scopes" section for an OAuth integration: the redirect
  * URI and environment variables a self-hoster registers, every scope the
@@ -4984,7 +4991,9 @@ async function buildOAuthScopesSection(
 
   // Resolved with the flag on so the page does not depend on the generating environment.
   const gatedScopes =
-    service.providerId === 'slack' ? sources.getSlackApprovalGatedScopes(true) : []
+    service.providerId === 'slack'
+      ? sources.getSlackApprovalGatedScopes(true)
+      : (service.optionalScopes ?? [])
   const gated = new Set(gatedScopes)
   const requested =
     dataverse && environmentBound
@@ -5034,8 +5043,9 @@ async function buildOAuthScopesSection(
   }
 
   if (gatedScopes.length) {
-    section +=
-      'Requested only when `SLACK_EXTENDED_SCOPES` is enabled. Enable it only after Slack approves the app for these scopes:\n\n'
+    const intro = GATED_SCOPES_INTRO[service.providerId]
+    if (!intro) throw new Error(`Add ${service.providerId} to GATED_SCOPES_INTRO`)
+    section += `${intro}\n\n`
     section += scopeTable(gatedScopes, describe)
   }
 

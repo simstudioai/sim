@@ -92,5 +92,10 @@ describe('JiraBlock canvas requests', () => {
       startAt: undefined,
       maxResults: undefined,
     })
+    expect(sent({ operation: 'list_boards', ...leftovers })).toMatchObject({
+      name: undefined,
+      startAt: undefined,
+      maxResults: undefined,
+    })
   })
 })

@@ -195,7 +195,10 @@ import {
   ZoomIcon,
   ZoomInfoIcon,
 } from '@/components/icons'
-import { isSlackExtendedScopesEnabled } from '@/lib/core/config/env-flags'
+import {
+  isJiraSoftwareReadScopesEnabled,
+  isSlackExtendedScopesEnabled,
+} from '@/lib/core/config/env-flags'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
 import {
   SALESFORCE_ADDITIONAL_PROVIDER_IDS,
@@ -214,6 +217,13 @@ export function getSlackApprovalGatedScopes(enabled: boolean): readonly string[]
 }
 
 const SLACK_APPROVAL_GATED_SCOPES = getSlackApprovalGatedScopes(isSlackExtendedScopesEnabled)
+
+/** Scopes of the board and sprint read tools, requested once the Atlassian app has them. */
+const JIRA_SOFTWARE_READ_SCOPES = [
+  'read:board-scope:jira-software',
+  'read:project:jira',
+  'read:sprint:jira-software',
+]
 
 const JIRA_DEFAULT_TOOL_SCOPES = [
   'read:jira-user',
@@ -983,8 +993,13 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         icon: JiraIcon,
         baseProviderIcon: JiraIcon,
         serviceAccountProviderId: 'atlassian-service-account',
-        scopes: [...JIRA_DEFAULT_TOOL_SCOPES, 'write:sprint:jira-software'],
+        scopes: [
+          ...JIRA_DEFAULT_TOOL_SCOPES,
+          'write:sprint:jira-software',
+          ...(isJiraSoftwareReadScopesEnabled ? JIRA_SOFTWARE_READ_SCOPES : []),
+        ],
         defaultToolScopes: JIRA_DEFAULT_TOOL_SCOPES,
+        optionalScopes: JIRA_SOFTWARE_READ_SCOPES,
       },
     },
     defaultService: 'jira',

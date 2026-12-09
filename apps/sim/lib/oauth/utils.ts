@@ -289,6 +289,8 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
 
   // Jira scopes
   'write:sprint:jira-software': 'Create and update Jira Software sprints',
+  'read:sprint:jira-software': 'View Jira Software sprints',
+  'read:board-scope:jira-software': 'View Jira Software boards',
   'read:jira-user': 'View Jira user profiles, including email addresses',
   'read:jira-work': 'View Jira projects and issues, and search issues',
   'write:jira-work': 'Create, edit, and delete Jira issues, comments, and worklogs',

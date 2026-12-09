@@ -258,6 +258,16 @@ export const JiraBlock: BlockConfig = {
           { text: 'Move issues', field: 'sprintIssueKeys', core: true },
           { text: 'to sprint', field: 'sprintId', core: true },
         ],
+        list_boards: [
+          { text: 'List boards in', field: 'domain', core: true },
+          { text: ', for project', field: PROJECT_FIELD },
+          { text: ', matching', field: 'listQuery' },
+        ],
+        list_sprints: [
+          { text: 'List sprints of board', field: 'boardId', core: true },
+          { text: ', with state', field: 'sprintStateFilter' },
+        ],
+        get_sprint: [{ text: 'Read sprint', field: 'sprintId', core: true }],
       },
     },
   },
@@ -369,6 +379,9 @@ export const JiraBlock: BlockConfig = {
         { label: 'List Filters', id: 'list_filters' },
         { label: 'Update Sprint', id: 'update_sprint' },
         { label: 'Move Issues to Sprint', id: 'move_issues_to_sprint' },
+        { label: 'List Boards', id: 'list_boards' },
+        { label: 'List Sprints', id: 'list_sprints' },
+        { label: 'Get Sprint', id: 'get_sprint' },
       ],
       value: () => 'read',
     },
@@ -1300,7 +1313,7 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
       placeholder: 'Text to filter the results by',
       condition: {
         field: 'operation',
-        value: ['list_versions', 'list_components', 'list_labels', 'list_filters'],
+        value: ['list_versions', 'list_components', 'list_labels', 'list_filters', 'list_boards'],
       },
     },
     {
@@ -1337,12 +1350,51 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
       mode: 'advanced',
     },
     {
+      id: 'boardType',
+      title: 'Board Type',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'list_boards' },
+      mode: 'advanced',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Scrum', id: 'scrum' },
+        { label: 'Kanban', id: 'kanban' },
+        { label: 'Simple', id: 'simple' },
+      ],
+      value: () => '',
+    },
+    {
+      id: 'boardId',
+      title: 'Board ID',
+      type: 'short-input',
+      placeholder: 'Numeric board ID',
+      required: true,
+      condition: { field: 'operation', value: 'list_sprints' },
+    },
+    {
+      id: 'sprintStateFilter',
+      title: 'Sprint State',
+      type: 'dropdown',
+      condition: { field: 'operation', value: 'list_sprints' },
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Active', id: 'active' },
+        { label: 'Future', id: 'future' },
+        { label: 'Active and future', id: 'active,future' },
+        { label: 'Closed', id: 'closed' },
+      ],
+      value: () => '',
+    },
+    {
       id: 'sprintId',
       title: 'Sprint ID',
       type: 'short-input',
       placeholder: 'Numeric sprint ID',
       required: true,
-      condition: { field: 'operation', value: ['update_sprint', 'move_issues_to_sprint'] },
+      condition: {
+        field: 'operation',
+        value: ['update_sprint', 'move_issues_to_sprint', 'get_sprint'],
+      },
     },
     {
       id: 'sprintIssueKeys',
@@ -1435,6 +1487,8 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
           'list_labels',
           'find_assignable_users',
           'list_filters',
+          'list_boards',
+          'list_sprints',
         ],
       },
       mode: 'advanced',
@@ -1454,6 +1508,8 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
           'list_labels',
           'find_assignable_users',
           'list_filters',
+          'list_boards',
+          'list_sprints',
         ],
       },
       mode: 'advanced',
@@ -1526,6 +1582,9 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
       'jira_list_filters',
       'jira_update_sprint',
       'jira_move_issues_to_sprint',
+      'jira_list_boards',
+      'jira_list_sprints',
+      'jira_get_sprint',
     ],
     config: {
       tool: (params) => {
@@ -1630,6 +1689,12 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
             return 'jira_update_sprint'
           case 'move_issues_to_sprint':
             return 'jira_move_issues_to_sprint'
+          case 'list_boards':
+            return 'jira_list_boards'
+          case 'list_sprints':
+            return 'jira_list_sprints'
+          case 'get_sprint':
+            return 'jira_get_sprint'
           default:
             return 'jira_retrieve'
         }
@@ -2088,6 +2153,35 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
               rankAfterIssue: params.rankAfterIssue,
             }
           }
+          case 'list_boards': {
+            return {
+              ...baseParams,
+              projectId: effectiveProjectId || undefined,
+              type: blockFieldOrToolArg(context, params.boardType, params.type),
+              name: blockFieldOrToolArg(context, params.listQuery, params.name),
+              ...parsePage(params, context),
+            }
+          }
+          case 'list_sprints': {
+            return {
+              ...baseParams,
+              boardId: parseOptionalNumberInput(params.boardId, 'Board ID', {
+                integer: true,
+                min: 1,
+              }),
+              state: blockFieldOrToolArg(context, params.sprintStateFilter, params.state),
+              ...parsePage(params, context),
+            }
+          }
+          case 'get_sprint': {
+            return {
+              ...baseParams,
+              sprintId: parseOptionalNumberInput(params.sprintId, 'Sprint ID', {
+                integer: true,
+                min: 1,
+              }),
+            }
+          }
           default:
             return baseParams
         }
@@ -2227,7 +2321,7 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
     assignableQuery: { type: 'string', description: 'Start of a display name or email address' },
     listQuery: {
       type: 'string',
-      description: 'Text to filter listed versions, components, labels, or filters by',
+      description: 'Text to filter listed versions, components, labels, filters, or boards by',
     },
     versionStatus: {
       type: 'string',
@@ -2235,6 +2329,12 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
     },
     versionOrderBy: { type: 'string', description: 'Field to sort versions by' },
     filterOwnerId: { type: 'string', description: 'Account ID of the filter owner' },
+    boardType: { type: 'string', description: 'Board type: scrum, kanban, or simple' },
+    boardId: { type: 'string', description: 'Board ID' },
+    sprintStateFilter: {
+      type: 'string',
+      description: 'Comma-separated sprint states to list: future, active, closed',
+    },
     sprintId: { type: 'string', description: 'Sprint ID' },
     sprintIssueKeys: {
       type: 'string',
@@ -2438,6 +2538,16 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
       type: 'json',
       description: 'Saved filters [{id, name, description, jql, owner, favourite, viewUrl, self}]',
     },
+    boards: {
+      type: 'json',
+      description:
+        'Boards [{id, name, type, isPrivate, location: {displayName, projectId, projectKey, projectName, userAccountId}, self}]',
+    },
+    sprints: {
+      type: 'json',
+      description:
+        'Sprints [{id, self, state, name, originBoardId, goal, startDate, endDate, completeDate}]',
+    },
     sprintId: { type: 'number', description: 'Sprint the issues were moved to' },
     issueKeys: { type: 'json', description: 'Issues moved to the sprint' },
 
@@ -2464,7 +2574,7 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
     issue: { type: 'json', description: 'Complete raw issue object (read, webhook)' },
     sprint: {
       type: 'json',
-      description: 'Sprint object (create sprint, update sprint, sprint events)',
+      description: 'Sprint object (get sprint, create sprint, update sprint, sprint events)',
     },
     project: { type: 'json', description: 'Project object (for project events)' },
     version: { type: 'json', description: 'Version object (get version, version events)' },

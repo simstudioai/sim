@@ -489,6 +489,11 @@ export interface OAuthServiceConfig {
   scopes: string[]
   /** Operation fallback scopes; consent may request additional capabilities used by explicit tools. */
   defaultToolScopes?: string[]
+  /**
+   * Scopes only some tools need. Consent requests the ones also listed in `scopes`, but a
+   * connection without them stays valid, so adding one never asks connected accounts to reconnect.
+   */
+  optionalScopes?: string[]
   authType?: OAuthAuthType
   serviceAccountProviderId?: string
   /**
