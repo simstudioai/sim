@@ -24,7 +24,7 @@ export function SubscriptionOfferBanner() {
   const target = offer.organizationName ? ` for ${offer.organizationName}` : ''
   return (
     <Banner
-      text={`A ${SUBSCRIPTION_OFFER_PLAN_NAMES[offer.plan]} plan${target} is waiting for you.`}
+      text={`Your ${SUBSCRIPTION_OFFER_PLAN_NAMES[offer.plan]} plan${target} is waiting for you.`}
       actionLabel='Review offer'
       onAction={() => router.push(`/offers/claim/${encodeURIComponent(offer.id)}`)}
     />
