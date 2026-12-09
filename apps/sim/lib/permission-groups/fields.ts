@@ -20,6 +20,9 @@ const shareAuthType = z.enum(FILE_SHARE_AUTH_TYPES)
  *   skips the UI still reaches the API.
  * - `request`: controls access-request admission and approval, without granting use.
  * - `default`: a preference used when initializing a resource, without restricting access.
+ * - `grant`: widens what a role rule outside permission groups allows, and is read
+ *   by the code that applies that rule. Never a restriction, so access requests
+ *   cannot change it.
  *
  * Declared rather than inferred, because `ui-only` is the value an admin is
  * most likely to mistake for a control — twelve keys shipped that way.
@@ -33,7 +36,13 @@ const shareAuthType = z.enum(FILE_SHARE_AUTH_TYPES)
  * they share, and `check:permission-group-enforcement` is what keeps it honest
  * in both directions.
  */
-type PermissionGroupEnforcement = 'capability' | 'executor' | 'ui-only' | 'default' | 'request'
+type PermissionGroupEnforcement =
+  | 'capability'
+  | 'executor'
+  | 'ui-only'
+  | 'default'
+  | 'request'
+  | 'grant'
 
 /**
  * Which group a key's capability is actually read from when it is enforced.
@@ -217,6 +226,12 @@ const agentDefaultModelSchema = z
   .min(1)
   .nullable()
   .describe('Default model for new Agent blocks. Null uses the platform default.')
+
+const memberWorkspaceCreationSchema = z
+  .boolean()
+  .describe(
+    "Let members as well as owners and admins create organization workspaces. Read only from the organization's default group."
+  )
 
 /**
  * Every permission-group config key, in wire order.
@@ -540,6 +555,21 @@ export const PERMISSION_GROUP_FIELDS = {
     category: 'Tools',
     hint: "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it.",
   }),
+  /**
+   * Lets members, not just owners and admins, create organization workspaces where
+   * billing is on. Read only from the organization's default group, which also
+   * governs every workspace no other group targets, so a workspace a member
+   * creates is always governed. Off by default, so no organization's members
+   * gain anything until an admin turns it on.
+   */
+  allowMemberWorkspaceCreation: {
+    kind: 'preference',
+    writeSchema: memberWorkspaceCreationSchema.optional(),
+    readSchema: memberWorkspaceCreationSchema.default(false),
+    tolerantSchema: memberWorkspaceCreationSchema.catch(false),
+    default: false,
+    enforcement: 'grant',
+  },
 } satisfies Record<string, PermissionGroupField>
 
 export type PermissionGroupFields = typeof PERMISSION_GROUP_FIELDS
@@ -549,6 +579,7 @@ export type PermissionGroupRestrictionKey = {
   [K in PermissionGroupConfigKey]: PermissionGroupFields[K]['enforcement'] extends
     | 'default'
     | 'request'
+    | 'grant'
     ? never
     : K
 }[PermissionGroupConfigKey]
@@ -559,7 +590,8 @@ export const PERMISSION_GROUP_RESTRICTION_KEYS = (
 ).filter(
   (key): key is PermissionGroupRestrictionKey =>
     PERMISSION_GROUP_FIELDS[key].enforcement !== 'default' &&
-    PERMISSION_GROUP_FIELDS[key].enforcement !== 'request'
+    PERMISSION_GROUP_FIELDS[key].enforcement !== 'request' &&
+    PERMISSION_GROUP_FIELDS[key].enforcement !== 'grant'
 )
 
 type DerivedPermissionGroupConfig = {

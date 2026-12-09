@@ -7446,7 +7446,8 @@
                             "deniedPartialAccessProjectIssues": [],
                             "defaultAgentModel": null,
                             "deniedAccessRequests": [],
-                            "disableComputerUse": false
+                            "disableComputerUse": false,
+                            "allowMemberWorkspaceCreation": false
                           },
                           "isDefault": false,
                           "membershipMode": "inherit",
@@ -7608,7 +7609,8 @@
                           "deniedPartialAccessProjectIssues": [],
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
-                          "disableComputerUse": false
+                          "disableComputerUse": false,
+                          "allowMemberWorkspaceCreation": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7770,7 +7772,8 @@
                           "deniedPartialAccessProjectIssues": [],
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
-                          "disableComputerUse": false
+                          "disableComputerUse": false,
+                          "allowMemberWorkspaceCreation": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7940,7 +7943,8 @@
                           "deniedPartialAccessProjectIssues": [],
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
-                          "disableComputerUse": false
+                          "disableComputerUse": false,
+                          "allowMemberWorkspaceCreation": false
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -23685,6 +23689,11 @@
               "disableComputerUse": {
                 "type": "boolean",
                 "description": "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it."
+              },
+              "allowMemberWorkspaceCreation": {
+                "default": false,
+                "type": "boolean",
+                "description": "Let members as well as owners and admins create organization workspaces. Read only from the organization's default group."
               }
             },
             "required": [
@@ -23733,10 +23742,11 @@
               "deniedPartialAccessProjectIssues",
               "defaultAgentModel",
               "deniedAccessRequests",
-              "disableComputerUse"
+              "disableComputerUse",
+              "allowMemberWorkspaceCreation"
             ],
             "additionalProperties": false,
-            "description": "Resolved group settings. True disables a boolean capability; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
+            "description": "Resolved group settings. True disables a boolean capability; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection. allowMemberWorkspaceCreation, read only from the default group, lets members as well as owners and admins create organization workspaces."
           },
           "isDefault": {
             "type": "boolean",
@@ -23867,7 +23877,8 @@
                   "deniedPartialAccessProjectIssues": [],
                   "defaultAgentModel": null,
                   "deniedAccessRequests": [],
-                  "disableComputerUse": false
+                  "disableComputerUse": false,
+                  "allowMemberWorkspaceCreation": false
                 },
                 "isDefault": false,
                 "membershipMode": "inherit",
@@ -23946,7 +23957,8 @@
                 "deniedPartialAccessProjectIssues": [],
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
-                "disableComputerUse": false
+                "disableComputerUse": false,
+                "allowMemberWorkspaceCreation": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24234,6 +24246,10 @@
               "disableComputerUse": {
                 "type": "boolean",
                 "description": "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it."
+              },
+              "allowMemberWorkspaceCreation": {
+                "type": "boolean",
+                "description": "Let members as well as owners and admins create organization workspaces. Read only from the organization's default group."
               }
             },
             "additionalProperties": false,
@@ -24329,7 +24345,8 @@
                 "deniedPartialAccessProjectIssues": [],
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
-                "disableComputerUse": false
+                "disableComputerUse": false,
+                "allowMemberWorkspaceCreation": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24406,7 +24423,8 @@
                 "deniedPartialAccessProjectIssues": [],
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
-                "disableComputerUse": false
+                "disableComputerUse": false,
+                "allowMemberWorkspaceCreation": false
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24701,6 +24719,10 @@
               "disableComputerUse": {
                 "type": "boolean",
                 "description": "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it."
+              },
+              "allowMemberWorkspaceCreation": {
+                "type": "boolean",
+                "description": "Let members as well as owners and admins create organization workspaces. Read only from the organization's default group."
               }
             },
             "additionalProperties": false,
@@ -28428,6 +28450,11 @@
                   "disableComputerUse": {
                     "type": "boolean",
                     "description": "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it."
+                  },
+                  "allowMemberWorkspaceCreation": {
+                    "default": false,
+                    "type": "boolean",
+                    "description": "Let members as well as owners and admins create organization workspaces. Read only from the organization's default group."
                   }
                 },
                 "required": [
@@ -28476,7 +28503,8 @@
                   "deniedPartialAccessProjectIssues",
                   "defaultAgentModel",
                   "deniedAccessRequests",
-                  "disableComputerUse"
+                  "disableComputerUse",
+                  "allowMemberWorkspaceCreation"
                 ],
                 "additionalProperties": false
               },

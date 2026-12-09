@@ -166,6 +166,7 @@ const fixtures: readonly CoercionFixture[] = [
       deniedPartialAccessProjectIssues: ['project-a'],
       deniedAccessRequests: ['feature:hideTablesTab'],
       disableComputerUse: true,
+      allowMemberWorkspaceCreation: true,
     },
     expected: {
       allowedIntegrations: ['slack_v2'],
@@ -214,6 +215,7 @@ const fixtures: readonly CoercionFixture[] = [
       deniedAccessRequests: ['feature:hideTablesTab'],
       disableComputerUse: true,
       defaultAgentModel: null,
+      allowMemberWorkspaceCreation: true,
     },
   },
 ]
@@ -308,9 +310,11 @@ describe('permission group config key coverage', () => {
     )
   })
 
-  it('registers every boolean config key as a platform feature', () => {
+  it('registers every boolean restriction key as a platform feature', () => {
+    /** Grants, not restrictions: each has its own control in the group editor. */
+    const booleanGrantKeys = new Set(['allowMemberWorkspaceCreation'])
     const booleanKeys = Object.entries(DEFAULT_PERMISSION_GROUP_CONFIG)
-      .filter(([, value]) => typeof value === 'boolean')
+      .filter(([key, value]) => typeof value === 'boolean' && !booleanGrantKeys.has(key))
       .map(([key]) => key)
 
     expect([...PLATFORM_FEATURES.map((feature) => feature.configKey)].sort()).toEqual(
