@@ -43,7 +43,7 @@ function createPairingCode(): string {
 }
 
 /** Validates the auth service root and preserves any path prefix it carries. */
-export function normalizeAuthOrigin(origin: string): string {
+function normalizeAuthOrigin(origin: string): string {
   const value = origin.trim()
   let parsed: URL
   try {

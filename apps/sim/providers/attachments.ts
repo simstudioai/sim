@@ -24,7 +24,7 @@ import {
 } from '@/providers/models'
 import type { ProviderId } from '@/providers/types'
 
-export type AttachmentProvider =
+type AttachmentProvider =
   | 'openai'
   | 'anthropic'
   | 'google'
@@ -197,7 +197,7 @@ const PROVIDER_SUPPORTED_LABELS: Record<AttachmentProvider, string> = {
   alibaba: 'images through image_url message parts on multimodal models',
 }
 
-export function getAttachmentProvider(providerId: ProviderId | string): AttachmentProvider | null {
+function getAttachmentProvider(providerId: ProviderId | string): AttachmentProvider | null {
   if (providerId === 'openai' || providerId === 'azure-openai') return 'openai'
   if (providerId === 'anthropic' || providerId === 'azure-anthropic') return 'anthropic'
   if (providerId === 'google' || providerId === 'vertex') return 'google'

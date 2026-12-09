@@ -30,10 +30,4 @@ export const awsSqsStartMessageMoveTaskContract = defineRouteContract({
   body: StartMessageMoveTaskSchema,
   response: { mode: 'json', schema: StartMessageMoveTaskResponseSchema },
 })
-export type AwsSqsStartMessageMoveTaskRequest = ContractBodyInput<
-  typeof awsSqsStartMessageMoveTaskContract
->
 export type AwsSqsStartMessageMoveTaskBody = ContractBody<typeof awsSqsStartMessageMoveTaskContract>
-export type AwsSqsStartMessageMoveTaskResponse = ContractJsonResponse<
-  typeof awsSqsStartMessageMoveTaskContract
->

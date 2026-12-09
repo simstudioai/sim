@@ -26,7 +26,7 @@ export interface ListBillingLogsInput {
  * fewer rows on one scope than the other, and a caller reconciling spend needs
  * to know which set it received.
  */
-export type BillingLogsScope = 'user' | 'workspace'
+type BillingLogsScope = 'user' | 'workspace'
 
 export interface ListBillingLogsResult {
   usage: Awaited<ReturnType<typeof getUserUsageLogs>>

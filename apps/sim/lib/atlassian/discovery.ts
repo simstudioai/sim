@@ -82,7 +82,7 @@ export function createAtlassianDiscoveryCache() {
  * `>= 500` rather than `=== 500` matches `lib/knowledge/reranker.ts` and
  * `lib/embeddings/client.ts`, and covers the 502/507/52x an edge can emit.
  */
-export const ATLASSIAN_DISCOVERY_RETRY_OPTIONS: RetryOptions = {
+const ATLASSIAN_DISCOVERY_RETRY_OPTIONS: RetryOptions = {
   maxRetries: 3,
   initialDelayMs: 500,
   maxDelayMs: 8000,

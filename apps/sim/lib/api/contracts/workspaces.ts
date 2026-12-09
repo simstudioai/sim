@@ -5,10 +5,9 @@ import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contra
 import { createWorkspaceInputSchema } from '@/lib/workspaces/create-input'
 import { workspacePermissionUpdatesSchema } from '@/lib/workspaces/permissions/input'
 
-export const workspaceScopeSchema = z.enum(['active', 'archived', 'all'])
-export const workspaceModeSchema = z.enum(['personal', 'organization', 'grandfathered_shared'])
+const workspaceScopeSchema = z.enum(['active', 'archived', 'all'])
+const workspaceModeSchema = z.enum(['personal', 'organization', 'grandfathered_shared'])
 export const workspacePermissionSchema = z.enum(['admin', 'write', 'read'])
-export type WorkspaceMode = z.output<typeof workspaceModeSchema>
 export type WorkspacePermission = z.output<typeof workspacePermissionSchema>
 
 export const workspaceSchema = z.object({
@@ -51,7 +50,7 @@ export const workspaceSchema = z.object({
 
 export type Workspace = z.output<typeof workspaceSchema>
 
-export const workspaceCreationPolicySchema = z.object({
+const workspaceCreationPolicySchema = z.object({
   canCreate: z.boolean(),
   workspaceMode: workspaceModeSchema,
   organizationId: z.string().nullable(),
@@ -75,7 +74,7 @@ export const listWorkspacesQuerySchema = z.object({
 
 export type WorkspaceQueryScope = NonNullable<z.input<typeof listWorkspacesQuerySchema>['scope']>
 
-export const createWorkspaceBodySchema = createWorkspaceInputSchema
+const createWorkspaceBodySchema = createWorkspaceInputSchema
 
 export const workspaceParamsSchema = z.object({
   id: z.string().min(1),
@@ -95,7 +94,7 @@ export const updateWorkspaceBodySchema = z.object({
 
 export const deleteWorkspaceBodySchema = z.object({})
 
-export const workspaceUserSchema = z.object({
+const workspaceUserSchema = z.object({
   userId: z.string(),
   email: z.string(),
   name: z.string().nullable(),
@@ -108,17 +107,13 @@ export const workspaceUserSchema = z.object({
   isBilledAccount: z.boolean(),
 })
 
-export type WorkspaceUser = z.output<typeof workspaceUserSchema>
-
-export const workspacePermissionsViewerSchema = z.object({
+const workspacePermissionsViewerSchema = z.object({
   userId: z.string(),
   isAdmin: z.boolean(),
   permissionType: workspacePermissionSchema,
 })
 
-export type WorkspacePermissionsViewer = z.output<typeof workspacePermissionsViewerSchema>
-
-export const workspacePermissionsResponseSchema = z.object({
+const workspacePermissionsResponseSchema = z.object({
   users: z.array(workspaceUserSchema),
   total: z.number().int(),
   viewer: workspacePermissionsViewerSchema.optional(),
@@ -134,7 +129,7 @@ export type WorkspacePermissions = z.output<typeof workspacePermissionsResponseS
  */
 export const updateWorkspacePermissionsBodySchema = workspacePermissionUpdatesSchema
 
-export const workspaceMemberSchema = z.object({
+const workspaceMemberSchema = z.object({
   userId: z.string(),
   name: z.string(),
   image: z.string().nullable(),
@@ -209,7 +204,7 @@ export const getWorkspaceContract = defineRouteContract({
  * data. Feed to `getSubscriptionAccessState` to gate workspace features on the
  * owner's plan instead of the signed-in viewer's. No usage/credit data.
  */
-export const workspaceOwnerBillingSchema = z.object({
+const workspaceOwnerBillingSchema = z.object({
   plan: z.string(),
   status: z.string().nullable(),
   isPaid: z.boolean(),
@@ -230,7 +225,7 @@ export type WorkspaceOwnerBilling = z.output<typeof workspaceOwnerBillingSchema>
  * `@sim/deployment-config/enterprise-features`, resolved in `@/lib/core/config/env-flags`).
  * `sandboxes` is availability (entitlement and a ready provider), not the entitlement alone.
  */
-export const deploymentFeaturesSchema = z.object({
+const deploymentFeaturesSchema = z.object({
   accessControl: z.boolean(),
   auditLogs: z.boolean(),
   /** Optional for rolling compatibility with app versions that predate projecting it. */
@@ -290,7 +285,7 @@ export const deploymentShapeSchema = z.object({
 
 export type DeploymentShape = z.output<typeof deploymentShapeSchema>
 
-export const workspaceHostContextSchema = z.object({
+const workspaceHostContextSchema = z.object({
   workspace: z.object({
     id: nonEmptyIdSchema,
     name: z.string().min(1),
@@ -340,7 +335,7 @@ export const getWorkspaceHostContextContract = defineRouteContract({
   },
 })
 
-export const workspaceCreditAvailabilitySchema = z.object({
+const workspaceCreditAvailabilitySchema = z.object({
   remainingDollars: z.number().nonnegative().nullable(),
   scope: z.enum(['payer', 'member', 'effective']),
 })
@@ -357,7 +352,7 @@ export const getWorkspaceCreditAvailabilityContract = defineRouteContract({
   },
 })
 
-export const workspaceUsageGateSchema = z.object({
+const workspaceUsageGateSchema = z.object({
   isExceeded: z.boolean(),
   message: z.string().min(1).nullable(),
   scope: z.enum(['actor', 'payer', 'member']).nullable(),

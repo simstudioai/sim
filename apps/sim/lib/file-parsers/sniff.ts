@@ -188,14 +188,7 @@ export function sniffFileKind(buffer: Buffer, declaredExtension?: string): Sniff
 }
 
 /** The container family an extension promises, so a mismatch can be reconciled. */
-export type ExtensionFamily =
-  | 'pdf'
-  | 'word'
-  | 'sheet'
-  | 'presentation'
-  | 'opendocument'
-  | 'ole'
-  | 'text'
+type ExtensionFamily = 'pdf' | 'word' | 'sheet' | 'presentation' | 'opendocument' | 'ole' | 'text'
 
 const EXTENSION_FAMILIES: Record<string, ExtensionFamily> = {
   pdf: 'pdf',

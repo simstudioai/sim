@@ -56,7 +56,7 @@ type ChatAuthType = 'public' | 'password' | 'email' | 'sso'
 export const DEFAULT_PRIMARY_COLOR = 'var(--brand-hover)'
 export const DEFAULT_WELCOME_MESSAGE = 'Hi there! How can I help you today?'
 
-export interface WorkflowChatDeploymentInput {
+interface WorkflowChatDeploymentInput {
   workflowId: string
 }
 

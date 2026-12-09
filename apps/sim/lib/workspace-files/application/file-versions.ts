@@ -106,7 +106,7 @@ export interface RevertWorkspaceFileVersionInput extends FileVersionRef {
   expectedRevision?: string
 }
 
-export interface RevertWorkspaceFileVersionResult {
+interface RevertWorkspaceFileVersionResult {
   file: WorkspaceFileRecord
   version: WorkspaceFileVersionRecord
   /** False when the requested version was already current and nothing was written. */

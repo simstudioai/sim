@@ -5,9 +5,9 @@ import {
   getBlockVisibilityContract,
 } from '@/lib/api/contracts/block-visibility'
 
-export const BLOCK_VISIBILITY_STALE_TIME = 60 * 1000
+const BLOCK_VISIBILITY_STALE_TIME = 60 * 1000
 
-export const blockVisibilityKeys = {
+const blockVisibilityKeys = {
   all: ['block-visibility'] as const,
   lists: () => [...blockVisibilityKeys.all, 'list'] as const,
   list: (workspaceId?: string) => [...blockVisibilityKeys.lists(), workspaceId ?? ''] as const,

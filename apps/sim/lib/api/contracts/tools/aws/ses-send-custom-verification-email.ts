@@ -31,12 +31,6 @@ export const awsSesSendCustomVerificationEmailContract = defineRouteContract({
   body: SendCustomVerificationEmailSchema,
   response: { mode: 'json', schema: SendCustomVerificationEmailResponseSchema },
 })
-export type AwsSesSendCustomVerificationEmailRequest = ContractBodyInput<
-  typeof awsSesSendCustomVerificationEmailContract
->
 export type AwsSesSendCustomVerificationEmailBody = ContractBody<
-  typeof awsSesSendCustomVerificationEmailContract
->
-export type AwsSesSendCustomVerificationEmailResponse = ContractJsonResponse<
   typeof awsSesSendCustomVerificationEmailContract
 >

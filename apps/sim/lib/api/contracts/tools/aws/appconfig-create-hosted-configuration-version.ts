@@ -34,12 +34,6 @@ export const awsAppConfigCreateHostedConfigurationVersionContract = defineRouteC
   body: CreateHostedConfigurationVersionSchema,
   response: { mode: 'json', schema: CreateHostedConfigurationVersionResponseSchema },
 })
-export type AwsAppConfigCreateHostedConfigurationVersionRequest = ContractBodyInput<
-  typeof awsAppConfigCreateHostedConfigurationVersionContract
->
 export type AwsAppConfigCreateHostedConfigurationVersionBody = ContractBody<
-  typeof awsAppConfigCreateHostedConfigurationVersionContract
->
-export type AwsAppConfigCreateHostedConfigurationVersionResponse = ContractJsonResponse<
   typeof awsAppConfigCreateHostedConfigurationVersionContract
 >

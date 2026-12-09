@@ -32,6 +32,4 @@ export const awsSesGetTemplateContract = defineRouteContract({
   body: GetTemplateSchema,
   response: { mode: 'json', schema: GetTemplateResponseSchema },
 })
-export type AwsSesGetTemplateRequest = ContractBodyInput<typeof awsSesGetTemplateContract>
 export type AwsSesGetTemplateBody = ContractBody<typeof awsSesGetTemplateContract>
-export type AwsSesGetTemplateResponse = ContractJsonResponse<typeof awsSesGetTemplateContract>

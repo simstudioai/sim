@@ -92,10 +92,4 @@ export const awsCloudtrailDescribeQueryContract = defineRouteContract({
   body: DescribeQuerySchema,
   response: { mode: 'json', schema: DescribeQueryResponseSchema },
 })
-export type AwsCloudtrailDescribeQueryRequest = ContractBodyInput<
-  typeof awsCloudtrailDescribeQueryContract
->
 export type AwsCloudtrailDescribeQueryBody = ContractBody<typeof awsCloudtrailDescribeQueryContract>
-export type AwsCloudtrailDescribeQueryResponse = ContractJsonResponse<
-  typeof awsCloudtrailDescribeQueryContract
->

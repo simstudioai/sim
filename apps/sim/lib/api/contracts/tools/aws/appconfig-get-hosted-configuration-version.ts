@@ -31,12 +31,6 @@ export const awsAppConfigGetHostedConfigurationVersionContract = defineRouteCont
   body: GetHostedConfigurationVersionSchema,
   response: { mode: 'json', schema: GetHostedConfigurationVersionResponseSchema },
 })
-export type AwsAppConfigGetHostedConfigurationVersionRequest = ContractBodyInput<
-  typeof awsAppConfigGetHostedConfigurationVersionContract
->
 export type AwsAppConfigGetHostedConfigurationVersionBody = ContractBody<
-  typeof awsAppConfigGetHostedConfigurationVersionContract
->
-export type AwsAppConfigGetHostedConfigurationVersionResponse = ContractJsonResponse<
   typeof awsAppConfigGetHostedConfigurationVersionContract
 >

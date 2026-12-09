@@ -59,7 +59,7 @@ function collectTokenDecorations(
   }
 }
 
-export function buildDecorations(doc: ProseMirrorNode): DecorationSet {
+function buildDecorations(doc: ProseMirrorNode): DecorationSet {
   const decorations: Decoration[] = []
   doc.descendants((node, pos) => {
     if (node.type.name !== 'codeBlock') return

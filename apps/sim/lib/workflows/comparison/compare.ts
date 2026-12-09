@@ -43,12 +43,12 @@ interface FieldChange {
   newValue: unknown
 }
 
-export interface BlockFieldChange extends FieldChange {
+interface BlockFieldChange extends FieldChange {
   scope: 'block' | 'subblock'
 }
 
 /** The loop configuration fields a container diff compares, in the order they are reported. */
-export const LOOP_CONFIG_FIELDS = [
+const LOOP_CONFIG_FIELDS = [
   'loopType',
   'iterations',
   'forEachItems',
@@ -57,7 +57,7 @@ export const LOOP_CONFIG_FIELDS = [
 ] as const
 
 /** The parallel configuration fields a container diff compares, in the order they are reported. */
-export const PARALLEL_CONFIG_FIELDS = ['parallelType', 'count', 'distribution'] as const
+const PARALLEL_CONFIG_FIELDS = ['parallelType', 'count', 'distribution'] as const
 
 export type ContainerConfigField =
   | (typeof LOOP_CONFIG_FIELDS)[number]
@@ -67,7 +67,7 @@ export type ContainerConfigField =
  * A loop or parallel container present on both sides whose configuration or
  * membership differs. Added and removed containers are reported as blocks.
  */
-export interface ContainerChange {
+interface ContainerChange {
   id: string
   kind: 'loop' | 'parallel'
   name?: string
@@ -165,7 +165,7 @@ export function containerConfigFields(
 }
 
 /** Whether any counted section of a summary reports a difference. */
-export function summaryHasChanges(summary: Omit<WorkflowDiffSummary, 'hasChanges'>): boolean {
+function summaryHasChanges(summary: Omit<WorkflowDiffSummary, 'hasChanges'>): boolean {
   return (
     summary.addedBlocks.length > 0 ||
     summary.removedBlocks.length > 0 ||

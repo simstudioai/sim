@@ -70,7 +70,7 @@ function getActiveExecutionHandoffBlockIds(
  * The active destination always participates. A source participates only when
  * its outgoing edge has been taken and currently feeds an active destination.
  */
-export function isBlockInActiveExecutionHandoff({
+function isBlockInActiveExecutionHandoff({
   blockId,
   isExecuting,
   activeBlockIds,

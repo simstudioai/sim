@@ -49,12 +49,6 @@ export const awsCloudwatchPutLogGroupRetentionContract = defineRouteContract({
   body: PutLogGroupRetentionSchema,
   response: { mode: 'json', schema: PutLogGroupRetentionResponseSchema },
 })
-export type AwsCloudwatchPutLogGroupRetentionRequest = ContractBodyInput<
-  typeof awsCloudwatchPutLogGroupRetentionContract
->
 export type AwsCloudwatchPutLogGroupRetentionBody = ContractBody<
-  typeof awsCloudwatchPutLogGroupRetentionContract
->
-export type AwsCloudwatchPutLogGroupRetentionResponse = ContractJsonResponse<
   typeof awsCloudwatchPutLogGroupRetentionContract
 >

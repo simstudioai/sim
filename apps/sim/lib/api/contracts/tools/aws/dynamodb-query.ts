@@ -58,6 +58,4 @@ export const awsDynamodbQueryContract = defineRouteContract({
   body: QuerySchema,
   response: { mode: 'json', schema: QueryResponseSchema },
 })
-export type AwsDynamodbQueryRequest = ContractBodyInput<typeof awsDynamodbQueryContract>
 export type AwsDynamodbQueryBody = ContractBody<typeof awsDynamodbQueryContract>
-export type AwsDynamodbQueryResponse = ContractJsonResponse<typeof awsDynamodbQueryContract>

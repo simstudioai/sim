@@ -263,7 +263,7 @@ export function handleProviderReachabilityTest(
  * Format error response based on provider requirements.
  * Delegates to the provider handler registry.
  */
-export function formatProviderErrorResponse(
+function formatProviderErrorResponse(
   webhookRecord: { provider: string | null },
   error: string,
   status: number
@@ -294,7 +294,7 @@ function formatGenericTransientAdmissionResponse(
  * Check if a webhook event should be skipped based on provider-specific filtering.
  * Delegates to the provider handler registry.
  */
-export function shouldSkipWebhookEvent(
+function shouldSkipWebhookEvent(
   webhookRecord: { provider: string; providerConfig?: Record<string, unknown> },
   body: unknown,
   requestId: string
@@ -347,7 +347,7 @@ async function handleWebhookEventFilter(
 }
 
 /** Returns 200 OK for providers that validate URLs before the workflow is deployed */
-export function handlePreDeploymentVerification(
+function handlePreDeploymentVerification(
   webhookRecord: { provider: string },
   requestId: string
 ): NextResponse | null {
@@ -730,7 +730,7 @@ export async function checkWebhookPreprocessing(
   }
 }
 
-export type WebhookDispatchOutcome = 'queued' | 'ignored' | 'failed'
+type WebhookDispatchOutcome = 'queued' | 'ignored' | 'failed'
 
 export interface WebhookDispatchResult {
   outcome: WebhookDispatchOutcome

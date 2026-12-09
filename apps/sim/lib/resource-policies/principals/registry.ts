@@ -9,26 +9,17 @@ import type {
 import { workflowResourcePolicyPrincipalDefinition } from '@/lib/resource-policies/principals/workflow'
 import { workspaceResourcePolicyPrincipalDefinition } from '@/lib/resource-policies/principals/workspace'
 
-export const RESOURCE_POLICY_PRINCIPAL_DEFINITIONS = Object.freeze({
+const RESOURCE_POLICY_PRINCIPAL_DEFINITIONS = Object.freeze({
   credential_group_actor: credentialGroupActorResourcePolicyPrincipalDefinition,
   knowledge_connector: knowledgeConnectorResourcePolicyPrincipalDefinition,
   workflow: workflowResourcePolicyPrincipalDefinition,
   workspace: workspaceResourcePolicyPrincipalDefinition,
 } as const satisfies Record<ResourcePolicyPrincipalType, ResourcePolicyPrincipalDefinition>)
 
-export function getResourcePolicyPrincipalDefinition(
+function getResourcePolicyPrincipalDefinition(
   type: ResourcePolicyPrincipalType
 ): ResourcePolicyPrincipalDefinition {
   return RESOURCE_POLICY_PRINCIPAL_DEFINITIONS[type]
-}
-
-export function requireResourcePolicyPrincipalDefinition(
-  type: string
-): ResourcePolicyPrincipalDefinition {
-  if (!Object.hasOwn(RESOURCE_POLICY_PRINCIPAL_DEFINITIONS, type)) {
-    throw new Error(`Resource policy principal type ${type} is not registered`)
-  }
-  return RESOURCE_POLICY_PRINCIPAL_DEFINITIONS[type as ResourcePolicyPrincipalType]
 }
 
 export function matchResourcePolicyPrincipal(

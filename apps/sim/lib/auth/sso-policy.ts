@@ -14,7 +14,7 @@ import type { DbOrTx } from '@/lib/db/types'
 const logger = createLogger('SsoPolicy')
 
 /** How long an organization's sign-in requirement is served from process memory. */
-export const SSO_POLICY_CACHE_TTL_MS = 60 * 1000
+const SSO_POLICY_CACHE_TTL_MS = 60 * 1000
 
 /**
  * Serves the settings surface, which reads on the shared connection. Session creation runs inside

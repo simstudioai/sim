@@ -4,7 +4,7 @@ import { truncate } from '@sim/utils/string'
 import type { ExecutionMetadata } from '@/executor/execution/types'
 import type { ExecutionResumer } from '@/executor/types'
 
-export const RESUME_ADMISSION_RETRY_DELAY_MS = 60_000
+const RESUME_ADMISSION_RETRY_DELAY_MS = 60_000
 export const AUTOMATIC_RESUME_WAITING_REASON_MAX_LENGTH = 500
 export const MAX_AUTOMATIC_RESUME_ADMISSION_RETRIES = 3
 

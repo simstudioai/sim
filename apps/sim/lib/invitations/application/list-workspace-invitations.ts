@@ -4,7 +4,7 @@ import { listInvitationsForWorkspaces } from '@/lib/invitations/core'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 /** permission-group-exempt: administrators can inspect and revoke outstanding grants when sending is withheld. */
-export const listWorkspaceInvitationsOperation = defineWorkspaceOperation({
+const listWorkspaceInvitationsOperation = defineWorkspaceOperation({
   id: 'workspace_invitations.list',
   minimumRole: 'admin',
   capability: 'none',

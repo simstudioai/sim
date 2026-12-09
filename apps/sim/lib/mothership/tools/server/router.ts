@@ -45,13 +45,6 @@ import { getCredentialsServerTool } from '@/lib/mothership/tools/server/user/get
 import { listWorkspacesServerTool } from '@/lib/mothership/tools/server/workspace-list'
 import { workspacesServerTool } from '@/lib/mothership/tools/server/workspaces'
 
-export type ExecuteResponseSuccess = z.output<typeof ExecuteResponseSuccessSchema>
-
-const ExecuteResponseSuccessSchema = z.object({
-  success: z.literal(true),
-  result: z.unknown(),
-})
-
 const logger = createLogger('ServerToolRouter')
 
 const WRITE_ACTIONS: Record<string, string[]> = {

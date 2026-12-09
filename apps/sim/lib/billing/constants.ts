@@ -85,8 +85,6 @@ export const MAX_CREDIT_TIER = {
 
 export const CREDIT_TIERS = [PRO_CREDIT_TIER, MAX_CREDIT_TIER] as const
 
-export type CreditTier = (typeof CREDIT_TIERS)[number]
-
 /**
  * Credit allocation at which a paid plan enters the Max tier.
  *

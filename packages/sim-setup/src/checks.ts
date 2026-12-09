@@ -70,7 +70,7 @@ function mirrorBlocker(file: EnvFile, key: string, value: string): string | unde
 }
 
 export type CheckGroup = 'files' | 'schema' | 'consistency' | 'coherence' | 'live'
-export type CheckStatus = 'pass' | 'warn' | 'fail' | 'skip'
+type CheckStatus = 'pass' | 'warn' | 'fail' | 'skip'
 
 export interface Finding {
   group: CheckGroup
@@ -86,7 +86,7 @@ export interface Finding {
  * writes the three per-app files. Checking for the wrong one reports a healthy
  * install as broken, so the layout is derived and every check consults it.
  */
-export type EnvLayout = 'split' | 'root' | 'none'
+type EnvLayout = 'split' | 'root' | 'none'
 
 export interface CheckContext {
   env: Record<EnvTarget, EnvFile>

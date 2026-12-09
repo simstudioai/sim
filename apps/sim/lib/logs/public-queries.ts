@@ -164,7 +164,7 @@ function jobLogQuery() {
 }
 
 export type PublicWorkflowLogListRow = Awaited<ReturnType<typeof workflowLogQuery>>[number]
-export type PublicJobLogListRow = Awaited<ReturnType<typeof jobLogQuery>>[number]
+type PublicJobLogListRow = Awaited<ReturnType<typeof jobLogQuery>>[number]
 
 /**
  * One row of the public log sequence, tagged by which table it came from.
@@ -207,7 +207,7 @@ function mergeByKeyset(
 }
 
 /** The columns `GET /api/v2/logs` can order by. */
-export const PUBLIC_LOG_SORT_FIELDS = ['startedAt', 'durationMs', 'cost', 'status'] as const
+const PUBLIC_LOG_SORT_FIELDS = ['startedAt', 'durationMs', 'cost', 'status'] as const
 
 export type PublicLogSortField = (typeof PUBLIC_LOG_SORT_FIELDS)[number]
 

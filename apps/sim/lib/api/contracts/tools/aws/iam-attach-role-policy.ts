@@ -23,8 +23,4 @@ export const awsIamAttachRolePolicyContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: z.object({ message: z.string() }) },
 })
-export type AwsIamAttachRolePolicyRequest = ContractBodyInput<typeof awsIamAttachRolePolicyContract>
 export type AwsIamAttachRolePolicyBody = ContractBody<typeof awsIamAttachRolePolicyContract>
-export type AwsIamAttachRolePolicyResponse = ContractJsonResponse<
-  typeof awsIamAttachRolePolicyContract
->

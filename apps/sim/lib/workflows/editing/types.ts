@@ -96,9 +96,7 @@ export interface SkippedItem {
  * loop. See `createValidatedEdge` (builders.ts) and `resolvePendingConnections`
  * (engine.ts).
  */
-export const DEFERRED_SKIPPED_ITEM_TYPES: ReadonlySet<SkippedItemType> = new Set([
-  'invalid_edge_target',
-])
+const DEFERRED_SKIPPED_ITEM_TYPES: ReadonlySet<SkippedItemType> = new Set(['invalid_edge_target'])
 
 /** Whether a skipped item is a benign deferral (see DEFERRED_SKIPPED_ITEM_TYPES). */
 export function isDeferredSkippedItem(item: SkippedItem): boolean {
@@ -139,12 +137,6 @@ export interface EditWorkflowOperation {
   operation_type: 'add' | 'edit' | 'delete' | 'insert_into_subflow' | 'extract_from_subflow'
   block_id: string
   params?: Record<string, any>
-}
-
-export interface EditWorkflowParams {
-  operations: EditWorkflowOperation[]
-  workflowId: string
-  currentUserWorkflow?: string
 }
 
 export interface EdgeHandleValidationResult {

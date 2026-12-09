@@ -23,7 +23,7 @@ import { getInvitationById } from '@/lib/invitations/core'
 import { resendInvitationRecord, revokeInvitationRecord } from '@/lib/invitations/mutation-manager'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
-export const invitationManagementOperations = {
+const invitationManagementOperations = {
   /** permission-group-exempt: cancellation removes access and remains available when sends are withheld. */
   cancel: defineOrganizationOperation({
     id: 'organization_invitations.cancel',
@@ -248,11 +248,11 @@ interface InvitationActionContext {
   operation: ApplicationOperation
 }
 
-export interface WorkspaceInvitationActionInput extends ManageInvitationInput {
+interface WorkspaceInvitationActionInput extends ManageInvitationInput {
   workspaceId: string
 }
 
-export const workspaceInvitationManagementOperations = {
+const workspaceInvitationManagementOperations = {
   /** permission-group-exempt: cancellation withdraws an existing workspace grant. */
   cancel: defineWorkspaceOperation({
     id: 'workspace_invitations.cancel',

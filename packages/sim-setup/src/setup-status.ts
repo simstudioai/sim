@@ -31,7 +31,7 @@ interface CoreConfigurationIssue {
   detail?: string
 }
 
-export type SetupStatusSource = Omit<ConfigurationSource, 'values'>
+type SetupStatusSource = Omit<ConfigurationSource, 'values'>
 
 export interface SetupStatusReport {
   source: SetupStatusSource

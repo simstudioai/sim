@@ -18,7 +18,7 @@ import { fileOperations } from '@/lib/workspace-files/application/operations'
 
 const logger = createLogger('DeleteWorkspaceFile')
 
-export interface DeleteWorkspaceFileInput extends WorkspaceFileTargetInput {
+interface DeleteWorkspaceFileInput extends WorkspaceFileTargetInput {
   /**
    * Refuse the delete (`conflict`) unless the file still holds exactly this content, as reported
    * by the `revision` an earlier read or write returned.

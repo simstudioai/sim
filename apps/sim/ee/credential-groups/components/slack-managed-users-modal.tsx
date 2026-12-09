@@ -61,7 +61,7 @@ interface SlackManagedUsersMessage {
   slackBotCredentialId?: string
 }
 
-export function getSlackManagedUsersFailureNotification(reason?: string): {
+function getSlackManagedUsersFailureNotification(reason?: string): {
   message: string
   variant: 'error' | 'warning'
 } {

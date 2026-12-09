@@ -26,12 +26,6 @@ export const awsAppConfigDeleteConfigurationProfileContract = defineRouteContrac
   body: DeleteConfigurationProfileSchema,
   response: { mode: 'json', schema: DeleteConfigurationProfileResponseSchema },
 })
-export type AwsAppConfigDeleteConfigurationProfileRequest = ContractBodyInput<
-  typeof awsAppConfigDeleteConfigurationProfileContract
->
 export type AwsAppConfigDeleteConfigurationProfileBody = ContractBody<
-  typeof awsAppConfigDeleteConfigurationProfileContract
->
-export type AwsAppConfigDeleteConfigurationProfileResponse = ContractJsonResponse<
   typeof awsAppConfigDeleteConfigurationProfileContract
 >

@@ -21,7 +21,7 @@ import { defineAuthorizedWorkspaceFileUseCase } from '@/lib/workspace-files/appl
 import { resolveActiveWorkspaceFileContext } from '@/lib/workspace-files/application/file-context'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 
-export interface ReadWorkspaceFileContentInput {
+interface ReadWorkspaceFileContentInput {
   fileId: string
   assertedWorkspaceId?: string
   /** Optional post-authorization storage ceiling for bounded binary reads. */
@@ -33,7 +33,7 @@ export interface ReadWorkspaceFileContentInput {
   includeSecretProvenance?: boolean
 }
 
-export interface ReadWorkspaceFileContentResult {
+interface ReadWorkspaceFileContentResult {
   file: WorkspaceFileRecord
   content: Buffer
   secretProvenance?: WorkspaceFileSecretProvenance

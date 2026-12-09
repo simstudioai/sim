@@ -54,7 +54,7 @@ type ReadFileContentInput = ContractBody<typeof sshReadFileContentContract>
 type UploadFileInput = ContractBody<typeof sshUploadFileContract>
 type WriteFileContentInput = ContractBody<typeof sshWriteFileContentContract>
 
-export const MAX_SSH_FILE_BYTES = 50 * 1024 * 1024
+const MAX_SSH_FILE_BYTES = 50 * 1024 * 1024
 const MAX_SSH_UPLOAD_INPUT_BYTES = Math.ceil((MAX_SSH_FILE_BYTES * 4) / 3) + 4
 
 async function withClient<T>(

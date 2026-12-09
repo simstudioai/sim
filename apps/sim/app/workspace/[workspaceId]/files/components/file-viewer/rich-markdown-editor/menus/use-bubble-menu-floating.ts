@@ -9,7 +9,7 @@ import type { Editor } from '@tiptap/react'
  * side to flip to and leaves the toolbar clipped above the editor. Anchor that semantic selection to
  * the document's leading position; every ordinary selection keeps its complete range geometry.
  */
-export function bubbleMenuAnchorRange(selection: Selection): { from: number; to: number } {
+function bubbleMenuAnchorRange(selection: Selection): { from: number; to: number } {
   if (selection instanceof AllSelection) return { from: selection.from, to: selection.from }
   return { from: selection.from, to: selection.to }
 }

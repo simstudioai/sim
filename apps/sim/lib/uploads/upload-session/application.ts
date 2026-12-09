@@ -43,7 +43,7 @@ import {
   resolveUploadAttributionUserId,
 } from '@/app/api/files/uploads/purposes'
 
-export interface WorkspaceFileUploadCreateInput {
+interface WorkspaceFileUploadCreateInput {
   workspaceId: string
   name: string
   contentType: string
@@ -63,10 +63,6 @@ export interface UploadSessionControlInput {
 
 export interface InternalUploadSessionControlInput extends UploadSessionControlInput {
   partNumbers?: number[]
-}
-
-export interface UploadSessionCreateResult {
-  session: Awaited<ReturnType<typeof createUploadSession>>
 }
 
 /** Creates a workspace-file session after current principal authorization. */
@@ -110,7 +106,7 @@ export async function createInternalPurposeUploadSession(
 }
 
 /** Loads an internal session while binding workspace-file sessions to the principal. */
-export async function loadAuthorizedInternalUploadSession(
+async function loadAuthorizedInternalUploadSession(
   principal: Principal,
   input: UploadSessionControlInput
 ): Promise<UploadSessionRecord> {
@@ -213,7 +209,7 @@ export async function completeInternalUploadSession(
 }
 
 /** Loads and binds a workspace-file session to the fresh authenticated principal. */
-export async function loadAuthorizedWorkspaceUploadSession(
+async function loadAuthorizedWorkspaceUploadSession(
   principal: Principal,
   input: UploadSessionControlInput
 ): Promise<UploadSessionRecord> {
@@ -272,7 +268,7 @@ export async function readWorkspaceUploadSession(
 }
 
 /** Issues multipart URLs after current workspace authorization. */
-export async function issueWorkspaceUploadPartUrls(
+async function issueWorkspaceUploadPartUrls(
   principal: Principal,
   input: UploadSessionControlInput
 ): Promise<{ parts: Awaited<ReturnType<typeof createUploadPartUrls>> }> {
@@ -288,7 +284,7 @@ export async function issueWorkspaceUploadPartUrls(
 }
 
 /** Aborts an upload after current workspace authorization. */
-export async function abortWorkspaceUploadSession(
+async function abortWorkspaceUploadSession(
   principal: Principal,
   input: UploadSessionControlInput
 ): Promise<UploadSessionRecord> {
@@ -302,7 +298,7 @@ export async function abortWorkspaceUploadSession(
  * workspace-file registration. Completed retries use the durable session/file
  * result through the finalizer rather than registering a second file.
  */
-export async function completeWorkspaceUploadSession(
+async function completeWorkspaceUploadSession(
   principal: Principal,
   input: UploadSessionControlInput,
   request: OrchestrationRequestContext,
@@ -460,5 +456,3 @@ export function requestOrigin(request: OrchestrationRequestContext): string {
   if (host) return `${request.headers.get('x-forwarded-proto') ?? 'https'}://${host}`
   return request.url ? new URL(request.url).origin : getBaseUrl()
 }
-
-export type { UploadSessionTransfer }

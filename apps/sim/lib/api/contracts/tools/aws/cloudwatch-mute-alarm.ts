@@ -68,8 +68,4 @@ export const awsCloudwatchMuteAlarmContract = defineRouteContract({
   body: MuteAlarmSchema,
   response: { mode: 'json', schema: MuteAlarmResponseSchema },
 })
-export type AwsCloudwatchMuteAlarmRequest = ContractBodyInput<typeof awsCloudwatchMuteAlarmContract>
 export type AwsCloudwatchMuteAlarmBody = ContractBody<typeof awsCloudwatchMuteAlarmContract>
-export type AwsCloudwatchMuteAlarmResponse = ContractJsonResponse<
-  typeof awsCloudwatchMuteAlarmContract
->

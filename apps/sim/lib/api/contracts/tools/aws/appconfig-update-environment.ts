@@ -30,12 +30,6 @@ export const awsAppConfigUpdateEnvironmentContract = defineRouteContract({
   body: UpdateEnvironmentSchema,
   response: { mode: 'json', schema: UpdateEnvironmentResponseSchema },
 })
-export type AwsAppConfigUpdateEnvironmentRequest = ContractBodyInput<
-  typeof awsAppConfigUpdateEnvironmentContract
->
 export type AwsAppConfigUpdateEnvironmentBody = ContractBody<
-  typeof awsAppConfigUpdateEnvironmentContract
->
-export type AwsAppConfigUpdateEnvironmentResponse = ContractJsonResponse<
   typeof awsAppConfigUpdateEnvironmentContract
 >

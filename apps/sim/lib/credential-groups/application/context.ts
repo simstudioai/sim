@@ -23,7 +23,7 @@ export async function resolveCredentialGroupWorkspaceContext(workspaceId: string
   return workspace
 }
 
-export async function resolveCredentialGroupContext(
+async function resolveCredentialGroupContext(
   credentialGroupId: string
 ): Promise<CredentialGroupApplicationContext> {
   const group = await loadCredentialGroupCredentialListContext(credentialGroupId)

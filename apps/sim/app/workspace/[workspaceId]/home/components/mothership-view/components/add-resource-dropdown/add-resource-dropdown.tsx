@@ -87,7 +87,7 @@ interface ResourceFolderTreeItemsProps {
 }
 
 /** Renders a {@link buildResourceFolderTree} result as nested dropdown submenus. */
-export function ResourceFolderTreeItems({
+function ResourceFolderTreeItems({
   nodes,
   type,
   folderType,
@@ -169,7 +169,7 @@ const FOLDERED_SECTION_SPECS: readonly FolderedSectionSpec[] = [
  * specs so a new family cannot be added to one list and missed in the other —
  * which would render it twice, once as a submenu and again in the flat tail.
  */
-export const FOLDERED_RESOURCE_TYPES = new Set<MothershipResourceType>(
+const FOLDERED_RESOURCE_TYPES = new Set<MothershipResourceType>(
   FOLDERED_SECTION_SPECS.flatMap((spec) =>
     spec.folders.kind === 'group' ? [spec.type, spec.folders.type] : [spec.type]
   )

@@ -33,6 +33,4 @@ export const awsS3PresignedUrlContract = defineRouteContract({
   body: S3PresignedUrlSchema,
   response: { mode: 'json', schema: S3PresignedUrlResponseSchema },
 })
-export type AwsS3PresignedUrlRequest = ContractBodyInput<typeof awsS3PresignedUrlContract>
 export type AwsS3PresignedUrlBody = ContractBody<typeof awsS3PresignedUrlContract>
-export type AwsS3PresignedUrlResponse = ContractJsonResponse<typeof awsS3PresignedUrlContract>

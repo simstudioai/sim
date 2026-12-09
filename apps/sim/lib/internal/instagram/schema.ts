@@ -20,7 +20,7 @@ const instagramOptionalCaptionSchema = z
   .optional()
   .nullable()
 
-export const instagramAccessTokenSchema = z
+const instagramAccessTokenSchema = z
   .string()
   .min(1, 'Access token is required')
   .max(MAX_ACCESS_TOKEN_LENGTH, 'Access token is too long')
@@ -65,15 +65,15 @@ export const instagramDownloadMediaResponseSchema = z.discriminatedUnion('succes
 ])
 
 /** Canonical Sim file uploaded in basic mode or referenced from a prior block. */
-export const instagramMediaInputSchema = RawFileInputSchema
+const instagramMediaInputSchema = RawFileInputSchema
 
 /** Canonical Sim files uploaded in basic mode or referenced from prior blocks. */
-export const instagramCarouselMediaSchema = RawFileInputArraySchema.min(
+const instagramCarouselMediaSchema = RawFileInputArraySchema.min(
   2,
   'Carousels require at least 2 items'
 ).max(10, 'Carousels support at most 10 items')
 
-export const instagramPublishOutputSchema = z.object({
+const instagramPublishOutputSchema = z.object({
   containerId: z.string().min(1, 'Container ID is required'),
   mediaId: z.string().min(1, 'Media ID is required'),
   statusCode: z.string().min(1, 'Status code is required'),
@@ -150,8 +150,3 @@ export type InstagramPublishVideoBody = z.output<typeof instagramPublishVideoBod
 export type InstagramPublishReelBody = z.output<typeof instagramPublishReelBodySchema>
 export type InstagramPublishStoryBody = z.output<typeof instagramPublishStoryBodySchema>
 export type InstagramPublishCarouselBody = z.output<typeof instagramPublishCarouselBodySchema>
-export type InstagramPublishImageResponse = z.output<typeof instagramPublishResponseSchema>
-export type InstagramPublishVideoResponse = z.output<typeof instagramPublishResponseSchema>
-export type InstagramPublishReelResponse = z.output<typeof instagramPublishResponseSchema>
-export type InstagramPublishStoryResponse = z.output<typeof instagramPublishResponseSchema>
-export type InstagramPublishCarouselResponse = z.output<typeof instagramPublishResponseSchema>

@@ -1,13 +1,5 @@
+export { getInlineJobQueue, getJobQueue, shouldExecuteInline } from './config'
 export {
-  getAsyncBackendType,
-  getCurrentBackendType,
-  getInlineJobQueue,
-  getJobQueue,
-  resetJobQueueCache,
-  shouldExecuteInline,
-} from './config'
-export {
-  AsyncJobEnqueueError,
   isAsyncJobEnqueueError,
   JOB_PENDING_RETENTION_HOURS,
   JOB_RETENTION_HOURS,

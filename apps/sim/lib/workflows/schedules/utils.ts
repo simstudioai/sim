@@ -60,7 +60,7 @@ export interface BlockState {
   [key: string]: any
 }
 
-export const DAY_MAP: Record<string, number> = {
+const DAY_MAP: Record<string, number> = {
   MON: 1,
   TUE: 2,
   WED: 3,
@@ -470,5 +470,3 @@ export const parseCronToHumanReadable = (cronExpression: string, timezone?: stri
     return `Schedule: ${cronExpression}${timezone && timezone !== 'UTC' ? ` (${getTimezoneAbbreviation(timezone)})` : ''}`
   }
 }
-
-export type ScheduleType = 'minutes' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'custom'

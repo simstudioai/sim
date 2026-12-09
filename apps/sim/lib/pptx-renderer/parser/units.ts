@@ -23,16 +23,3 @@ export function angleToDeg(angle: number): number {
 export function pctToDecimal(pct: number): number {
   return pct / 100000
 }
-
-/** Points to pixels (at 96 DPI). */
-export function ptToPx(pt: number): number {
-  return (pt * 96) / 72
-}
-
-/**
- * Heuristic: detect whether a value is in EMU or points.
- * Values with abs > 20000 are almost certainly EMU (a single point = 12700 EMU).
- */
-export function detectUnit(value: number): 'emu' | 'point' {
-  return Math.abs(value) > 20000 ? 'emu' : 'point'
-}

@@ -50,8 +50,4 @@ export const awsCloudtrailListTagsContract = defineRouteContract({
   body: ListTagsSchema,
   response: { mode: 'json', schema: ListTagsResponseSchema },
 })
-export type AwsCloudtrailListTagsRequest = ContractBodyInput<typeof awsCloudtrailListTagsContract>
 export type AwsCloudtrailListTagsBody = ContractBody<typeof awsCloudtrailListTagsContract>
-export type AwsCloudtrailListTagsResponse = ContractJsonResponse<
-  typeof awsCloudtrailListTagsContract
->

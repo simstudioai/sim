@@ -7,7 +7,7 @@ import {
 import { SandboxBuildBudgetExceededError } from '@/lib/sandboxes/application/build-budget'
 import { v2CaughtOrchestrationError, v2Error } from '@/app/api/v2/lib/response'
 
-export const SANDBOX_NOT_FOUND_MESSAGE = 'Sandbox not found'
+const SANDBOX_NOT_FOUND_MESSAGE = 'Sandbox not found'
 
 /**
  * The failures the shared projection would flatten. A refused dependency or
@@ -16,7 +16,7 @@ export const SANDBOX_NOT_FOUND_MESSAGE = 'Sandbox not found'
  * rather than `v2RateLimitError`, whose `X-RateLimit-*` headers describe the
  * API-key bucket, which is not what refused this request.
  */
-export function renderSandboxError(error: unknown) {
+function renderSandboxError(error: unknown) {
   if (error instanceof SandboxBuildBudgetExceededError) {
     return v2Error('RATE_LIMITED', 'Sandbox build budget exceeded for this workspace', {
       headers: { 'Retry-After': String(error.retryAfterSeconds) },

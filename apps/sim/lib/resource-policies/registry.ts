@@ -1,9 +1,9 @@
 import type { ResourcePolicyConditionKey } from '@/lib/resource-policies/conditions'
 import type { ResourcePolicyPrincipalType } from '@/lib/resource-policies/principals'
 
-export const RESOURCE_POLICY_RESOURCE_TYPES = ['credential_group'] as const
+const RESOURCE_POLICY_RESOURCE_TYPES = ['credential_group'] as const
 export const CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION = 'credential_groups.credentials.use' as const
-export const RESOURCE_POLICY_ACTIONS = [CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION] as const
+const RESOURCE_POLICY_ACTIONS = [CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION] as const
 
 export type ResourcePolicyResourceType = (typeof RESOURCE_POLICY_RESOURCE_TYPES)[number]
 export type ResourcePolicyAction = (typeof RESOURCE_POLICY_ACTIONS)[number]
@@ -14,7 +14,7 @@ interface ResourcePolicyResourceDefinition {
   conditionKeys: readonly ResourcePolicyConditionKey[]
 }
 
-export const RESOURCE_POLICY_DEFINITIONS = Object.freeze({
+const RESOURCE_POLICY_DEFINITIONS = Object.freeze({
   credential_group: {
     actions: RESOURCE_POLICY_ACTIONS,
     principalTypes: ['credential_group_actor', 'knowledge_connector', 'workflow', 'workspace'],

@@ -4,7 +4,7 @@ import os from 'node:os'
 import { ROOT, readEnvFile } from './env-files'
 import { executableExists } from './executables'
 
-export const MANAGED_LABEL = 'managed-by=sim-setup'
+const MANAGED_LABEL = 'managed-by=sim-setup'
 export const DB_CONTAINER = 'sim-postgres'
 export const REDIS_CONTAINER = 'sim-redis'
 

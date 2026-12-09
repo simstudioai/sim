@@ -28,12 +28,6 @@ export const awsSqsChangeMessageVisibilityContract = defineRouteContract({
   body: ChangeMessageVisibilitySchema,
   response: { mode: 'json', schema: ChangeMessageVisibilityResponseSchema },
 })
-export type AwsSqsChangeMessageVisibilityRequest = ContractBodyInput<
-  typeof awsSqsChangeMessageVisibilityContract
->
 export type AwsSqsChangeMessageVisibilityBody = ContractBody<
-  typeof awsSqsChangeMessageVisibilityContract
->
-export type AwsSqsChangeMessageVisibilityResponse = ContractJsonResponse<
   typeof awsSqsChangeMessageVisibilityContract
 >

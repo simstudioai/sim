@@ -24,19 +24,17 @@ import {
 } from '@/lib/resource-policies/registry'
 import type { ResourcePolicyCodec } from '@/lib/resource-policies/types'
 
-export const CREDENTIAL_GROUP_WORKFLOW_ACCESS_SID = 'WorkflowCredentialAccess'
-export const CREDENTIAL_GROUP_ACTOR_ACCESS_SID = 'CredentialGroupActorCredentialAccess'
+const CREDENTIAL_GROUP_WORKFLOW_ACCESS_SID = 'WorkflowCredentialAccess'
+const CREDENTIAL_GROUP_ACTOR_ACCESS_SID = 'CredentialGroupActorCredentialAccess'
 /**
  * One statement per credential option, `KnowledgeConnectorCredentialAccess:<optionId>`,
  * naming the knowledge connectors that crawl with that option's credentials. The
  * option lives in the SID so statements stay addressable, and in the condition so
  * the evaluator enforces it.
  */
-export const CREDENTIAL_GROUP_KNOWLEDGE_CONNECTOR_ACCESS_SID_PREFIX =
-  'KnowledgeConnectorCredentialAccess:'
-export { CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION }
-export const CREDENTIAL_GROUP_WORKFLOW_MODE_CONDITION_KEY =
-  WORKFLOW_MODE_RESOURCE_POLICY_CONDITION_KEY
+const CREDENTIAL_GROUP_KNOWLEDGE_CONNECTOR_ACCESS_SID_PREFIX = 'KnowledgeConnectorCredentialAccess:'
+
+const CREDENTIAL_GROUP_WORKFLOW_MODE_CONDITION_KEY = WORKFLOW_MODE_RESOURCE_POLICY_CONDITION_KEY
 
 const canonicalIdSchema = z
   .string()
@@ -176,7 +174,7 @@ const credentialGroupAccessStatementSchema = z.union([
  * statement, then at most one workflow statement, then knowledge connector
  * statements sorted by option. Anything else is rejected rather than normalised.
  */
-export const credentialGroupWorkflowAccessPolicySchema = z
+const credentialGroupWorkflowAccessPolicySchema = z
   .object({
     version: z.literal(1),
     resource: z

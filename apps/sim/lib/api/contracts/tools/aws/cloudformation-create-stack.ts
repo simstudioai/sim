@@ -75,12 +75,6 @@ export const awsCloudformationCreateStackContract = defineRouteContract({
   body: CreateStackSchema,
   response: { mode: 'json', schema: CreateStackResponseSchema },
 })
-export type AwsCloudformationCreateStackRequest = ContractBodyInput<
-  typeof awsCloudformationCreateStackContract
->
 export type AwsCloudformationCreateStackBody = ContractBody<
-  typeof awsCloudformationCreateStackContract
->
-export type AwsCloudformationCreateStackResponse = ContractJsonResponse<
   typeof awsCloudformationCreateStackContract
 >

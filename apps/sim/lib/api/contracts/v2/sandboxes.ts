@@ -38,7 +38,7 @@ const CLI_TOOLS_DESCRIPTION =
   'Pinned managed CLI ids installed into the sandbox, at most 10, no duplicates.'
 const SYSTEM_PACKAGES_DESCRIPTION = 'Debian packages installed into the sandbox, one per entry.'
 
-export const v2SandboxSchema = z
+const v2SandboxSchema = z
   .object({
     id: z.string().describe('Unique sandbox identifier.'),
     name: z.string().describe('Display name, unique within the workspace.'),
@@ -72,9 +72,8 @@ export const v2SandboxSchema = z
     description:
       'A workspace sandbox: a reusable dependency set that Function blocks execute against.',
   })
-export type V2Sandbox = z.output<typeof v2SandboxSchema>
 
-export const v2SandboxDeleteDataSchema = z
+const v2SandboxDeleteDataSchema = z
   .object({
     id: z.string().describe('Identifier of the deleted sandbox.'),
     deleted: z.literal(true).describe('Whether the sandbox was deleted.'),
@@ -84,25 +83,20 @@ export const v2SandboxDeleteDataSchema = z
     title: 'Delete sandbox data',
     description: 'Sandbox deletion acknowledgement.',
   })
-export type V2SandboxDeleteData = z.output<typeof v2SandboxDeleteDataSchema>
 
-export const v2SandboxParamsSchema = z.object({
+const v2SandboxParamsSchema = z.object({
   sandboxId: nonEmptyIdSchema.describe('Unique sandbox identifier.'),
 })
-export type V2SandboxParams = z.output<typeof v2SandboxParamsSchema>
 
-export const v2SandboxWorkspaceQuerySchema = z
+const v2SandboxWorkspaceQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the sandbox.'),
   })
   .strict()
-export type V2SandboxWorkspaceQuery = z.output<typeof v2SandboxWorkspaceQuerySchema>
 
-export const v2SandboxSortFields = ['name', 'createdAt', 'updatedAt'] as const
+const v2SandboxSortFields = ['name', 'createdAt', 'updatedAt'] as const
 
-export type V2SandboxSortBy = (typeof v2SandboxSortFields)[number]
-
-export const v2ListSandboxesQuerySchema = v2SandboxWorkspaceQuerySchema
+const v2ListSandboxesQuerySchema = v2SandboxWorkspaceQuerySchema
   .extend({
     search: v2SearchSchema.describe('Case-insensitive substring match against the sandbox name.'),
     ...v2SortFields(v2SandboxSortFields, { sortBy: 'name', sortOrder: 'asc' }),
@@ -110,9 +104,7 @@ export const v2ListSandboxesQuerySchema = v2SandboxWorkspaceQuerySchema
   })
   .strict()
 
-export type V2ListSandboxesQuery = z.output<typeof v2ListSandboxesQuerySchema>
-
-export const v2CreateSandboxBodySchema = z
+const v2CreateSandboxBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace in which to create the sandbox.'),
     name: sandboxNameSchema.describe(
@@ -124,10 +116,9 @@ export const v2CreateSandboxBodySchema = z
     systemPackages: systemPackageListSchema.default([]).describe(SYSTEM_PACKAGES_DESCRIPTION),
   })
   .strict()
-export type V2CreateSandboxBody = z.input<typeof v2CreateSandboxBodySchema>
 
 /** Update body. Omitted fields keep their stored values; a supplied list replaces the whole list. */
-export const v2UpdateSandboxBodySchema = z
+const v2UpdateSandboxBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the sandbox.'),
     name: sandboxNameSchema
@@ -165,7 +156,6 @@ export const v2UpdateSandboxBodySchema = z
       })
     }
   })
-export type V2UpdateSandboxBody = z.input<typeof v2UpdateSandboxBodySchema>
 
 /**
  * Sandbox list, keyset-paginated over the active sort. The set is small per

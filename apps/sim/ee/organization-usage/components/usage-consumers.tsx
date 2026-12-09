@@ -146,7 +146,7 @@ const TRAILING_SLOT_CLASSES = {
  * `SettingsResourceRow` in `sim-settings-pages.md`. One definition, so the breakdown
  * rows, the `Other` row, and the events ledger cannot drift apart.
  */
-export const USAGE_ROW_CLASSES = 'flex w-full items-center gap-2.5 rounded-lg p-2 text-left'
+const USAGE_ROW_CLASSES = 'flex w-full items-center gap-2.5 rounded-lg p-2 text-left'
 
 interface UsageInfoProps {
   label: string

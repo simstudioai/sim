@@ -5,7 +5,7 @@ import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
 import { StatusBar, type StatusBarSegment } from '..'
 
-export interface WorkflowExecutionItem {
+interface WorkflowExecutionItem {
   workflowId: string
   workflowName: string
   segments: StatusBarSegment[]

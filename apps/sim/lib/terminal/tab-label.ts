@@ -13,7 +13,7 @@ export function terminalTooltip(tab: TerminalTabState): string {
  * transient command — it holds the terminal until it is quit, so there is
  * nothing to wait out.
  */
-export function namesItsCommand(tab: TerminalTabState, settled: ReadonlySet<string>): boolean {
+function namesItsCommand(tab: TerminalTabState, settled: ReadonlySet<string>): boolean {
   return Boolean(tab.running) && (tab.interactive || settled.has(tab.terminalId))
 }
 

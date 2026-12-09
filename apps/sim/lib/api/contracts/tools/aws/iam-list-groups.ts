@@ -39,6 +39,4 @@ export const awsIamListGroupsContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: ListGroupsResponseSchema },
 })
-export type AwsIamListGroupsRequest = ContractBodyInput<typeof awsIamListGroupsContract>
 export type AwsIamListGroupsBody = ContractBody<typeof awsIamListGroupsContract>
-export type AwsIamListGroupsResponse = ContractJsonResponse<typeof awsIamListGroupsContract>

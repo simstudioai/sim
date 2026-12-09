@@ -32,7 +32,7 @@ function canHoldIndicator(tool: ToolCallData, standaloneToolIds?: ReadonlySet<st
 }
 
 /** A run of consecutive calls the main lane renders together, as one activity group. */
-export interface ActivityRun {
+interface ActivityRun {
   tools: ToolCallData[]
 }
 

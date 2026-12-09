@@ -22,7 +22,7 @@ const DEFAULT_MAX_DEPTH = 3
 const DEFAULT_MAX_ROWS = 25
 
 /** Why a child run was not joined into the parent's trace. */
-export interface ChildTraceDropCounts {
+interface ChildTraceDropCounts {
   /** No child log row, or it carries no spans (in flight, pruned, never written). */
   missing: number
   /** Boundary sat deeper than `maxDepth`. */

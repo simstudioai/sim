@@ -30,12 +30,6 @@ export const awsIdentityCenterDeleteAccountAssignmentContract = defineRouteContr
   body: Schema,
   response: { mode: 'json', schema: identityCenterAssignmentStatusResponseSchema },
 })
-export type AwsIdentityCenterDeleteAccountAssignmentRequest = ContractBodyInput<
-  typeof awsIdentityCenterDeleteAccountAssignmentContract
->
 export type AwsIdentityCenterDeleteAccountAssignmentBody = ContractBody<
-  typeof awsIdentityCenterDeleteAccountAssignmentContract
->
-export type AwsIdentityCenterDeleteAccountAssignmentResponse = ContractJsonResponse<
   typeof awsIdentityCenterDeleteAccountAssignmentContract
 >

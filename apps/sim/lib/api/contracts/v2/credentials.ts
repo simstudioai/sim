@@ -29,13 +29,12 @@ import { WORKLOAD_IDENTITY_SERVICE_ACCOUNT_PROVIDER_ID_LIST } from '@/lib/creden
 import { SLACK_CUSTOM_BOT_PROVIDER_ID } from '@/lib/oauth/types'
 
 /** Public credentials are authenticated connections, never raw environment secrets. */
-export const v2CredentialTypeSchema = z
+const v2CredentialTypeSchema = z
   .enum(['oauth', 'service_account'])
   .describe('Authenticated connection type.')
-export type V2CredentialType = z.output<typeof v2CredentialTypeSchema>
 
 /** Public credential metadata. No token, key, or service-account payload is returned. */
-export const v2CredentialSchema = z
+const v2CredentialSchema = z
   .object({
     id: z.string().describe('Unique credential identifier.'),
     type: v2CredentialTypeSchema,
@@ -62,7 +61,7 @@ export const v2CredentialSchema = z
   })
 export type V2Credential = z.output<typeof v2CredentialSchema>
 
-export const v2CredentialProviderAuthorizationOptionSchema = z
+const v2CredentialProviderAuthorizationOptionSchema = z
   .object({
     providerId: z
       .string()
@@ -76,18 +75,15 @@ export const v2CredentialProviderAuthorizationOptionSchema = z
       .describe('Human-readable authorization-server label.'),
   })
   .strict()
-export type V2CredentialProviderAuthorizationOption = z.output<
-  typeof v2CredentialProviderAuthorizationOptionSchema
->
 
-export const v2CredentialProviderFieldOptionSchema = z
+const v2CredentialProviderFieldOptionSchema = z
   .object({
     value: z.string().min(1).max(255).describe('Submitted option value.'),
     label: z.string().min(1).max(255).describe('Human-readable option label.'),
   })
   .strict()
 
-export const v2CredentialProviderFieldSchema = z
+const v2CredentialProviderFieldSchema = z
   .object({
     id: z.string().min(1).max(255).describe('Exact create-body field name.'),
     label: z.string().min(1).max(255).describe('Human-readable field label.'),
@@ -127,7 +123,7 @@ const v2CredentialProviderBaseShape = {
     .describe('Whether this caller can connect the provider in the current deployment.'),
 } as const
 
-export const v2OAuthCredentialProviderSchema = z
+const v2OAuthCredentialProviderSchema = z
   .object({
     type: z.literal('oauth').describe('Browser-based OAuth connection method.'),
     ...v2CredentialProviderBaseShape,
@@ -146,7 +142,7 @@ export const v2OAuthCredentialProviderSchema = z
   })
   .strict()
 
-export const v2ServiceAccountCredentialProviderSchema = z
+const v2ServiceAccountCredentialProviderSchema = z
   .object({
     type: z.literal('service_account').describe('Direct service-account credential method.'),
     ...v2CredentialProviderBaseShape,
@@ -185,7 +181,7 @@ export const v2ServiceAccountCredentialProviderSchema = z
   })
   .strict()
 
-export const v2CredentialProviderSchema = z
+const v2CredentialProviderSchema = z
   .discriminatedUnion('type', [
     v2OAuthCredentialProviderSchema,
     v2ServiceAccountCredentialProviderSchema,
@@ -195,13 +191,12 @@ export const v2CredentialProviderSchema = z
     title: 'Credential provider',
     description: 'An OAuth or service-account connection method available to a workspace.',
   })
-export type V2CredentialProvider = z.output<typeof v2CredentialProviderSchema>
 
 /** A credential's natural name field is `displayName`, so that is what `search` matches. */
-export const v2CredentialSortFields = ['displayName', 'createdAt', 'updatedAt'] as const
+const v2CredentialSortFields = ['displayName', 'createdAt', 'updatedAt'] as const
 export type V2CredentialSortBy = (typeof v2CredentialSortFields)[number]
 
-export const v2ListCredentialsQuerySchema = z
+const v2ListCredentialsQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace whose credentials should be listed.'),
     type: v2CredentialTypeSchema.optional().describe('Restrict results to this credential type.'),
@@ -222,7 +217,6 @@ export const v2ListCredentialsQuerySchema = z
     }),
   })
   .strict()
-export type V2ListCredentialsQuery = z.output<typeof v2ListCredentialsQuerySchema>
 
 export const v2ListCredentialsContract = defineRouteContract({
   method: 'GET',
@@ -234,7 +228,7 @@ export const v2ListCredentialsContract = defineRouteContract({
   },
 })
 
-export const v2ListCredentialProvidersQuerySchema = z
+const v2ListCredentialProvidersQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe(
       'Workspace used to evaluate credential-provider availability and integration policy.'
@@ -244,7 +238,6 @@ export const v2ListCredentialProvidersQuerySchema = z
     ),
   })
   .strict()
-export type V2ListCredentialProvidersQuery = z.output<typeof v2ListCredentialProvidersQuerySchema>
 
 export const v2ListCredentialProvidersContract = defineRouteContract({
   method: 'GET',
@@ -386,15 +379,12 @@ const v2CreateCredentialConnectionByCredentialSchema = z
   })
   .strict()
 
-export const v2CreateCredentialConnectionBodySchema = z.union([
+const v2CreateCredentialConnectionBodySchema = z.union([
   v2CreateCredentialConnectionByProviderSchema,
   v2CreateCredentialConnectionByCredentialSchema,
 ])
-export type V2CreateCredentialConnectionBody = z.output<
-  typeof v2CreateCredentialConnectionBodySchema
->
 
-export const v2CredentialConnectionAuthorizationSchema = z
+const v2CredentialConnectionAuthorizationSchema = z
   .object({
     authorizationUrl: z
       .string()
@@ -412,16 +402,10 @@ export const v2CredentialConnectionAuthorizationSchema = z
     title: 'Credential connection authorization',
     description: 'A short-lived browser entrypoint for an OAuth connection flow.',
   })
-export type V2CredentialConnectionAuthorization = z.output<
-  typeof v2CredentialConnectionAuthorizationSchema
->
 
-export const v2CreateCredentialConnectionResponseSchema = v2DataResponse(
+const v2CreateCredentialConnectionResponseSchema = v2DataResponse(
   v2CredentialConnectionAuthorizationSchema
 )
-export type V2CreateCredentialConnectionResponse = z.output<
-  typeof v2CreateCredentialConnectionResponseSchema
->
 
 export const v2CreateCredentialConnectionContract = defineRouteContract({
   method: 'POST',
@@ -701,9 +685,6 @@ export const v2CreateServiceAccountCredentialBodySchema = z
       })
     }
   })
-export type V2CreateServiceAccountCredentialBody = z.input<
-  typeof v2CreateServiceAccountCredentialBodySchema
->
 
 export const v2CreateServiceAccountCredentialContract = defineRouteContract({
   method: 'POST',
@@ -726,25 +707,25 @@ export const v2CreateServiceAccountCredentialContract = defineRouteContract({
  * forced both to read "update or disconnect", so the disconnect reference
  * offered an update the route cannot perform.
  */
-export const v2UpdateCredentialParamsSchema = z
+const v2UpdateCredentialParamsSchema = z
   .object({
     credentialId: nonEmptyIdSchema.max(255).describe('Credential to update.'),
   })
   .strict()
 
-export const v2DeleteCredentialParamsSchema = z
+const v2DeleteCredentialParamsSchema = z
   .object({
     credentialId: nonEmptyIdSchema.max(255).describe('Credential to disconnect.'),
   })
   .strict()
 
-export const v2DeleteCredentialQuerySchema = z
+const v2DeleteCredentialQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace expected to own the credential.'),
   })
   .strict()
 
-export const v2CredentialDeleteDataSchema = z
+const v2CredentialDeleteDataSchema = z
   .object({
     id: nonEmptyIdSchema.describe('Disconnected credential identifier.'),
     deleted: z.literal(true).describe('Whether the credential was disconnected.'),
@@ -755,12 +736,11 @@ export const v2CredentialDeleteDataSchema = z
     description: 'Credential disconnection acknowledgement.',
   })
 
-export const v2UpdateCredentialQuerySchema = z
+const v2UpdateCredentialQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace expected to own the credential.'),
   })
   .strict()
-export type V2UpdateCredentialQuery = z.output<typeof v2UpdateCredentialQuerySchema>
 
 /**
  * Merge-patch semantics: an absent field is left unchanged, and `description:
@@ -904,7 +884,6 @@ export const v2UpdateCredentialBodySchema = z
       })
     }
   })
-export type V2UpdateCredentialBody = z.input<typeof v2UpdateCredentialBodySchema>
 
 /** Rotates secret material or renames a credential while preserving its ID. */
 export const v2UpdateCredentialContract = defineRouteContract({

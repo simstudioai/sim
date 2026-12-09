@@ -135,7 +135,7 @@ const WELL_KNOWN_FOLDERS: Record<string, string> = {
  * user deletion — excluding it would drop already-indexed conversations out of
  * the listing and make deletion reconciliation hard-delete live content.
  */
-export const DELETED_ITEMS_FOLDER = 'deleteditems'
+const DELETED_ITEMS_FOLDER = 'deleteditems'
 
 /**
  * Page size for the Deleted Items child-folder walk.
@@ -196,7 +196,7 @@ export interface OutlookMailFolder {
 /**
  * Resolves the configured folder, defaulting to the inbox.
  */
-export function resolveFolder(sourceConfig: Record<string, unknown>): string {
+function resolveFolder(sourceConfig: Record<string, unknown>): string {
   const folder = sourceConfig.folder
   if (typeof folder !== 'string') return 'inbox'
   const trimmed = folder.trim()
@@ -207,7 +207,7 @@ export function resolveFolder(sourceConfig: Record<string, unknown>): string {
  * Whether the sync targets the mailbox-wide `/me/messages` endpoint, which is
  * the only path that can surface Deleted Items content.
  */
-export function isAllMailSync(sourceConfig: Record<string, unknown>): boolean {
+function isAllMailSync(sourceConfig: Record<string, unknown>): boolean {
   return resolveFolder(sourceConfig) === 'all'
 }
 

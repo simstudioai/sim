@@ -13,7 +13,7 @@ import type { TableSummary } from '@/lib/table/types'
  * Only the query tool has a v2-exclusive id, which is why it is the only one
  * that gets a predicate-grammar branch.
  */
-export const FILTER_OPERATIONS = new Set([
+const FILTER_OPERATIONS = new Set([
   'table_query_rows',
   'table_update_rows_by_filter',
   'table_delete_rows_by_filter',
@@ -105,7 +105,7 @@ Example filter: {"field":"${stringCol.name}","op":"eq","value":"active"}`
 /**
  * Operations that need column info for data construction.
  */
-export const DATA_OPERATIONS = new Set([
+const DATA_OPERATIONS = new Set([
   'table_insert_row',
   'table_batch_insert_rows',
   'table_upsert_row',

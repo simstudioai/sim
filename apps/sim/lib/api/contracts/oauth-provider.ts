@@ -84,6 +84,3 @@ export const registerOAuthClientContract = defineRouteContract({
   body: registerOAuthClientBodySchema,
   response: { mode: 'json', schema: registerOAuthClientResponseSchema },
 })
-
-export type RegisterOAuthClientBody = z.input<typeof registerOAuthClientBodySchema>
-export type RegisterOAuthClientResponse = z.output<typeof registerOAuthClientResponseSchema>

@@ -12,21 +12,21 @@ import {
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const organizationCredentialSchema = workspaceCredentialSchema.extend({
+const organizationCredentialSchema = workspaceCredentialSchema.extend({
   workspaceId: z.null(),
   organizationId: organizationIdSchema,
   type: z.enum(['oauth', 'service_account']),
 })
 export type OrganizationCredential = z.output<typeof organizationCredentialSchema>
 
-export const organizationCredentialsQuerySchema = z.object({
+const organizationCredentialsQuerySchema = z.object({
   organizationId: organizationIdSchema,
   type: z.enum(['oauth', 'service_account']).optional(),
   providerId: z.string().min(1).max(255).optional(),
 })
 export type OrganizationCredentialsQuery = z.input<typeof organizationCredentialsQuerySchema>
 
-export const createOrganizationCredentialBodySchema = createCredentialFieldsSchema
+const createOrganizationCredentialBodySchema = createCredentialFieldsSchema
   .omit({ workspaceId: true })
   .extend({
     organizationId: organizationIdSchema,
@@ -37,7 +37,7 @@ export type CreateOrganizationCredentialBody = z.input<
   typeof createOrganizationCredentialBodySchema
 >
 
-export const createOrganizationCredentialDraftBodySchema = z
+const createOrganizationCredentialDraftBodySchema = z
   .object({
     ...createCredentialDraftBodySchema.shape,
     workspaceId: z.never().optional(),
@@ -57,7 +57,7 @@ export const listOrganizationCredentialsContract = defineRouteContract({
     schema: z.object({ credentials: z.array(organizationCredentialSchema) }),
   },
 })
-export const organizationOAuthCredentialsQuerySchema = organizationCredentialsQuerySchema.extend({
+const organizationOAuthCredentialsQuerySchema = organizationCredentialsQuerySchema.extend({
   purpose: z.literal('browsing').optional(),
 })
 export type OrganizationOAuthCredentialsQuery = z.input<

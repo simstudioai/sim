@@ -29,13 +29,13 @@ import {
  * and never create versions, so every version reads under the file's current name.
  */
 
-export const v2FileVersionSourceSchema = z
+const v2FileVersionSourceSchema = z
   .enum(['upload', 'user', 'api', 'copilot', 'workflow', 'collab', 'revert', 'unknown'])
   .describe(
     'What wrote this version: `upload` (the original upload), `user` (a save in the Sim editor), `api` (an API, CLI, or MCP write), `copilot` (Sim, the agent), `workflow` (a workflow run), `collab` (collaborative editing), `revert` (a revert to an earlier version), or `unknown` (content written before version history existed, or by a writer with no source of its own).'
   )
 
-export const v2FileVersionAuthorSchema = z
+const v2FileVersionAuthorSchema = z
   .object({
     id: z.string().describe('User identifier.'),
     email: z
@@ -97,11 +97,11 @@ export const v2FileVersionSchema = z
 
 export type V2FileVersion = z.output<typeof v2FileVersionSchema>
 
-export const v2FileVersionParamsSchema = v2FileParamsSchema.extend({
+const v2FileVersionParamsSchema = v2FileParamsSchema.extend({
   version: versionNumberPathSchema.describe('Version number.'),
 })
 
-export const v2FileVersionSortFields = ['version'] as const
+const v2FileVersionSortFields = ['version'] as const
 
 export const v2ListFileVersionsQuerySchema = z
   .object({
@@ -111,9 +111,7 @@ export const v2ListFileVersionsQuerySchema = z
   })
   .strict()
 
-export type V2ListFileVersionsQuery = z.output<typeof v2ListFileVersionsQuerySchema>
-
-export const v2FileVersionTextSchema = v2FileTextSchema
+const v2FileVersionTextSchema = v2FileTextSchema
   .extend({
     version: versionNumberSchema.describe('Version the text was extracted from.'),
   })
@@ -142,9 +140,7 @@ export const v2RevertFileVersionBodySchema = z
   })
   .strict()
 
-export type V2RevertFileVersionBody = z.input<typeof v2RevertFileVersionBodySchema>
-
-export const v2RevertFileVersionResultSchema = z
+const v2RevertFileVersionResultSchema = z
   .object({
     reverted: z
       .boolean()
@@ -165,8 +161,6 @@ export const v2RevertFileVersionResultSchema = z
     title: 'Revert file version result',
     description: 'The file and its current version after a revert.',
   })
-
-export type V2FileVersionRevertResult = z.output<typeof v2RevertFileVersionResultSchema>
 
 export const v2ListFileVersionsContract = defineRouteContract({
   method: 'GET',
@@ -229,8 +223,6 @@ export const v2DeleteFileVersionResultSchema = z
     title: 'Delete file version result',
     description: 'Deletion acknowledgement for one file version.',
   })
-
-export type V2FileVersionDeleteResult = z.output<typeof v2DeleteFileVersionResultSchema>
 
 /**
  * Permanently deletes one superseded version, for purging content from history before retention

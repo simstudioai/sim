@@ -95,7 +95,7 @@ function normalizeSubdomain(subdomain: string): string {
  * Builds the base URL for a Zendesk subdomain. The subdomain is validated to a
  * strict DNS label so it cannot be used to forge requests to arbitrary hosts.
  */
-export function buildBaseUrl(subdomain: string): string {
+function buildBaseUrl(subdomain: string): string {
   return `https://${normalizeSubdomain(subdomain)}.zendesk.com`
 }
 

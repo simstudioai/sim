@@ -32,12 +32,6 @@ export const awsCloudformationCancelUpdateStackContract = defineRouteContract({
   body: CancelUpdateStackSchema,
   response: { mode: 'json', schema: CancelUpdateStackResponseSchema },
 })
-export type AwsCloudformationCancelUpdateStackRequest = ContractBodyInput<
-  typeof awsCloudformationCancelUpdateStackContract
->
 export type AwsCloudformationCancelUpdateStackBody = ContractBody<
-  typeof awsCloudformationCancelUpdateStackContract
->
-export type AwsCloudformationCancelUpdateStackResponse = ContractJsonResponse<
   typeof awsCloudformationCancelUpdateStackContract
 >

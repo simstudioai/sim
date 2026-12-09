@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { userFileSchema } from '@/lib/api/contracts/primitives'
 import { MAX_REFERENCE_IMAGES } from '@/lib/media/image-catalog'
 
-export const imageProviders = ['openai', 'gemini', 'falai', 'higgsfield'] as const
+const imageProviders = ['openai', 'gemini', 'falai', 'higgsfield'] as const
 const MISSING_IMAGE_FIELDS_ERROR = 'Missing required fields: provider, apiKey, and prompt'
 const optionalNumberInput = (value: unknown) =>
   value === null || (typeof value === 'string' && value.trim() === '') ? undefined : value

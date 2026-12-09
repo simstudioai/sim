@@ -11,12 +11,12 @@ import { defineAuthorizedWorkspaceFileUseCase } from '@/lib/workspace-files/appl
 import { resolveActiveWorkspaceFileContext } from '@/lib/workspace-files/application/file-context'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 
-export interface ReadWorkspaceFileRecordInput {
+interface ReadWorkspaceFileRecordInput {
   fileId: string
   assertedWorkspaceId?: string
 }
 
-export interface ReadWorkspaceFileRecordResult {
+interface ReadWorkspaceFileRecordResult {
   file: WorkspaceFileRecord
 }
 

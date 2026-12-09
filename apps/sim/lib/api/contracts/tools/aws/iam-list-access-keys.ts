@@ -41,6 +41,4 @@ export const awsIamListAccessKeysContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: ListAccessKeysResponseSchema },
 })
-export type AwsIamListAccessKeysRequest = ContractBodyInput<typeof awsIamListAccessKeysContract>
 export type AwsIamListAccessKeysBody = ContractBody<typeof awsIamListAccessKeysContract>
-export type AwsIamListAccessKeysResponse = ContractJsonResponse<typeof awsIamListAccessKeysContract>

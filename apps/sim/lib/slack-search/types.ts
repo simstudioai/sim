@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 const id = z.string().min(1).max(200)
-export const slackSearchMessageSchema = z
+const slackSearchMessageSchema = z
   .object({
     appId: id,
     teamId: id,

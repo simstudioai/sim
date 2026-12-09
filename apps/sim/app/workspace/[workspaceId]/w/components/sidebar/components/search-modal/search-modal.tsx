@@ -117,7 +117,7 @@ const PALETTE_HALF_WIDTH = 'min(250px, 50% - 16px)'
  * exists purely to bound render cost when the combined lists are huge.
  * Currently disabled (Infinity); set a finite number to re-enable the bound.
  */
-export const MAX_BROWSE_RESULTS = Number.POSITIVE_INFINITY
+const MAX_BROWSE_RESULTS = Number.POSITIVE_INFINITY
 const MAX_SEARCH_RESULTS = 50
 
 /** Stable empty default so a pending folder map does not remount the memos below. */

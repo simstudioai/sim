@@ -43,7 +43,7 @@ interface McpServerFormData {
   hasOauthClientSecret?: boolean
 }
 
-export interface McpServerFormConfig {
+interface McpServerFormConfig {
   name: string
   transport: McpTransport
   url: string

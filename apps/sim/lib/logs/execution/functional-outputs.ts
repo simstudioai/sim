@@ -1,4 +1,4 @@
-export interface FunctionalTraceSpanSource {
+interface FunctionalTraceSpanSource {
   blockId?: string
   output?: unknown
   children?: FunctionalTraceSpanSource[]

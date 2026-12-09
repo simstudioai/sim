@@ -46,7 +46,7 @@ interface InlineEditorProps {
  * date columns keep their display parser for partial dates; other date-editor
  * types receive the untouched draft so their own safety rules are not erased.
  */
-export function dateEditorRawValue(
+function dateEditorRawValue(
   draft: string,
   column: ColumnDefinition,
   timeZone: string,

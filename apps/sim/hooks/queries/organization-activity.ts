@@ -10,9 +10,9 @@ import {
   organizationUsageKeys,
 } from '@/hooks/queries/utils/organization-usage-keys'
 
-export const ORGANIZATION_ACTIVITY_STALE_TIME = 60 * 1000
+const ORGANIZATION_ACTIVITY_STALE_TIME = 60 * 1000
 
-export const organizationActivityKeys = {
+const organizationActivityKeys = {
   all: (organizationId: string) =>
     [...organizationUsageKeys.all(organizationId), 'activity'] as const,
   summaries: (organizationId: string) =>

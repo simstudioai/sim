@@ -23,4 +23,3 @@ export const dashboardOperations = {
     minimumRole: 'write',
   }),
 } as const
-export type DashboardOperation = (typeof dashboardOperations)[keyof typeof dashboardOperations]

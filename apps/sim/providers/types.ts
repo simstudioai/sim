@@ -55,8 +55,6 @@ export interface ModelPricing extends ModelTokenPricing {
   updatedAt: string // Last updated date
 }
 
-export type ModelPricingMap = Record<string, ModelPricing>
-
 export interface ProviderConfig {
   id: string
   name: string
@@ -190,7 +188,7 @@ export interface Message {
 }
 
 /** Native evaluation values are validated against the selected provider's schema. */
-export interface EvaluationInput {
+interface EvaluationInput {
   state: unknown
   questions: unknown
 }
@@ -329,5 +327,3 @@ export class EmptyProviderInputError extends UserFailure {
     this.name = 'EmptyProviderInputError'
   }
 }
-
-export const providers: Record<string, ProviderConfig> = {}

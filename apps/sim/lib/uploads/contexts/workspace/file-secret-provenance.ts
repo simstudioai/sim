@@ -100,13 +100,6 @@ interface WorkspaceFileSecretProvenanceMetadataIdentity {
   secretProvenanceVersion: number | null
 }
 
-export interface WorkspaceFileSecretProvenanceEnvelope<T> {
-  value: T
-  file?: WorkspaceFileSecretProvenanceIdentity
-  contributingFiles?: readonly WorkspaceFileSecretProvenanceIdentity[]
-  view?: 'complete' | 'derived'
-}
-
 interface ModelSafeWorkspaceFileRow {
   key: string
   workspaceId: string | null

@@ -6,7 +6,7 @@ import {
   startPersonalCredentialConnectionContract,
 } from '@/lib/api/contracts/credentials'
 
-export const PERSONAL_CREDENTIAL_STALE_TIME = 30_000
+const PERSONAL_CREDENTIAL_STALE_TIME = 30_000
 
 export const personalCredentialKeys = {
   all: ['personal-credentials'] as const,

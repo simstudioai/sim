@@ -51,7 +51,7 @@ export interface SelectorOptionsResult {
   refetch(): void
 }
 
-export type SelectorLoadAllResult =
+type SelectorLoadAllResult =
   | { status: 'complete'; options: SelectorOption[] }
   | { status: 'partial' | 'error' | 'cancelled' }
 
@@ -96,7 +96,7 @@ function collectSelectorOptions(
   return { options, overflowed: false }
 }
 
-export function selectorScopeFromContext(
+function selectorScopeFromContext(
   context: SelectorClientContext,
   explicit?: SelectorScope
 ): SelectorScope | undefined {

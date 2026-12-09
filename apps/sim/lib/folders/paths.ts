@@ -30,7 +30,7 @@ export class FolderPathError extends OrchestrationError {
  * caller and drop a real incident out of 5xx alerting. `internal` also keeps the
  * diagnostic message off the wire.
  */
-export class FolderHierarchyError extends OrchestrationError {
+class FolderHierarchyError extends OrchestrationError {
   constructor(message: string) {
     super('internal', message)
     this.name = 'FolderHierarchyError'

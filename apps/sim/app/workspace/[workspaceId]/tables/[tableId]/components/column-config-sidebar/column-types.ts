@@ -8,7 +8,7 @@ import { ALL_COLUMN_TYPES, wouldExceedColumnTypeLimit } from '@/lib/table/column
  * "+ New column" dropdown to spawn a workflow group; the resulting columns are
  * stored as scalar types under the hood (none carry `'workflow'`).
  */
-export type SidebarColumnType = ColumnDefinition['type'] | 'workflow'
+type SidebarColumnType = ColumnDefinition['type'] | 'workflow'
 
 export interface ColumnTypeOption {
   type: SidebarColumnType
@@ -23,7 +23,7 @@ export interface ColumnTypeOption {
  * in every picker automatically. `workflow` is appended because it is a UI
  * affordance, not a storable type.
  */
-export const COLUMN_TYPE_OPTIONS: ColumnTypeOption[] = [
+const COLUMN_TYPE_OPTIONS: ColumnTypeOption[] = [
   ...ALL_COLUMN_TYPES.map((definition) => ({
     type: definition.id,
     label: definition.label,

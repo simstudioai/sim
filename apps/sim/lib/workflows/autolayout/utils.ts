@@ -431,7 +431,7 @@ export function prepareBlockMetrics(nodes: Map<string, GraphNode>): void {
 /**
  * Creates a bounding box from position and dimensions
  */
-export function createBoundingBox(
+function createBoundingBox(
   position: { x: number; y: number },
   dimensions: Pick<BlockMetrics, 'width' | 'height'>
 ): BoundingBox {

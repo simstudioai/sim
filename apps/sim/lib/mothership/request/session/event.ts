@@ -59,10 +59,6 @@ export function createEvent<TInput extends CreateEventInput>(
   } as CreateEventResult<TInput>
 }
 
-export function isEventRecord(value: unknown): value is PersistedStreamEventEnvelope {
-  return parsePersistedStreamEventEnvelope(value).ok
-}
-
 export function eventToStreamEvent<TEnvelope extends PersistedStreamEventEnvelope>(
   envelope: TEnvelope
 ): StreamEventFromEnvelope<TEnvelope> {

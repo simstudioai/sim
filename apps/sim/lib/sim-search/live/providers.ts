@@ -88,7 +88,7 @@ interface ManagedMcpProvider {
 }
 
 /** Native providers implement both reads; managed MCP retrieval is dispatched by account-session. */
-export const LIVE_SEARCH_PROVIDERS = {
+const LIVE_SEARCH_PROVIDERS = {
   hex: {
     transport: 'managed_mcp',
     guide: {

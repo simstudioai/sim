@@ -44,7 +44,7 @@ const optionalJsonObjectQuerySchema = <T>(label: string) =>
       return z.NEVER
     })
 
-export const v1TableRowsQuerySchema = tableRowsQueryBaseSchema.omit({ after: true }).extend({
+const v1TableRowsQuerySchema = tableRowsQueryBaseSchema.omit({ after: true }).extend({
   filter: optionalJsonObjectQuerySchema<Filter>('filter'),
   sort: optionalJsonObjectQuerySchema<Sort>('sort'),
 })
@@ -61,7 +61,7 @@ export const v1CreateTableBodySchema = createTableBodySchema.omit({
  * Public API insert row body — no caller-controlled `position`. Server places
  * new rows at the tail; ordering by index is an in-app affordance only.
  */
-export const v1InsertTableRowBodySchema = insertTableRowBodyBaseSchema
+const v1InsertTableRowBodySchema = insertTableRowBodyBaseSchema
   .omit({ position: true, [PRIVATE_SECRET_PROVENANCE_FIELD]: true })
   .refine(...rowAnchorMutexRefine)
 
@@ -79,28 +79,24 @@ export const v1BatchInsertTableRowsBodySchema = z.object({
     ),
 })
 
-export const v1CreateTableRowsBodySchema = z.union([
+const v1CreateTableRowsBodySchema = z.union([
   v1BatchInsertTableRowsBodySchema,
   v1InsertTableRowBodySchema,
 ])
 
-export const v1UpdateRowsByFilterBodySchema = updateRowsByFilterBodySchema.omit({
+const v1UpdateRowsByFilterBodySchema = updateRowsByFilterBodySchema.omit({
   [PRIVATE_SECRET_PROVENANCE_FIELD]: true,
 })
 
-export const v1UpdateTableRowBodySchema = updateTableRowBodySchema.omit({
+const v1UpdateTableRowBodySchema = updateTableRowBodySchema.omit({
   [PRIVATE_SECRET_PROVENANCE_FIELD]: true,
 })
 
-export const v1UpsertTableRowBodySchema = upsertTableRowBodySchema.omit({
+const v1UpsertTableRowBodySchema = upsertTableRowBodySchema.omit({
   [PRIVATE_SECRET_PROVENANCE_FIELD]: true,
 })
 
-export type V1ListTablesQuery = z.output<typeof v1ListTablesQuerySchema>
-export type V1TableRowsQuery = z.output<typeof v1TableRowsQuerySchema>
-export type V1InsertTableRowBody = z.output<typeof v1InsertTableRowBodySchema>
 export type V1BatchInsertTableRowsBody = z.output<typeof v1BatchInsertTableRowsBodySchema>
-export type V1CreateTableRowsBody = z.output<typeof v1CreateTableRowsBodySchema>
 
 const successResponseSchema = <T extends z.ZodType>(dataSchema: T) =>
   z.object({

@@ -22,6 +22,4 @@ export const awsSqsPurgeQueueContract = defineRouteContract({
   body: PurgeQueueSchema,
   response: { mode: 'json', schema: PurgeQueueResponseSchema },
 })
-export type AwsSqsPurgeQueueRequest = ContractBodyInput<typeof awsSqsPurgeQueueContract>
 export type AwsSqsPurgeQueueBody = ContractBody<typeof awsSqsPurgeQueueContract>
-export type AwsSqsPurgeQueueResponse = ContractJsonResponse<typeof awsSqsPurgeQueueContract>

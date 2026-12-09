@@ -190,7 +190,7 @@ export interface TrustedInteractiveCopilotExecutionContext extends TrustedCopilo
   copilotInteractionMode: 'interactive'
 }
 
-export class InteractiveCopilotExecutionRequiredError extends Error {
+class InteractiveCopilotExecutionRequiredError extends Error {
   constructor() {
     super('Live platform context is available only in an interactive Copilot session.')
     this.name = 'InteractiveCopilotExecutionRequiredError'

@@ -1,20 +1,20 @@
 import type { ZodType } from 'zod'
 
-export interface WorkflowResourcePolicyPrincipal {
+interface WorkflowResourcePolicyPrincipal {
   type: 'workflow'
   workflowId: string
 }
 
-export interface WorkspaceResourcePolicyPrincipal {
+interface WorkspaceResourcePolicyPrincipal {
   type: 'workspace'
   workspaceId: string
 }
 
-export interface CredentialGroupActorResourcePolicyPrincipal {
+interface CredentialGroupActorResourcePolicyPrincipal {
   type: 'credential_group_actor'
 }
 
-export interface KnowledgeConnectorResourcePolicyPrincipal {
+interface KnowledgeConnectorResourcePolicyPrincipal {
   type: 'knowledge_connector'
   connectorId: string
 }
@@ -38,7 +38,7 @@ export interface ResourcePolicyPrincipalEvaluationFacts {
   }
 }
 
-export type ResourcePolicyPrincipalSelector =
+type ResourcePolicyPrincipalSelector =
   | { type: 'catalog'; catalog: 'workflows' | 'workspaces' }
   | { type: 'internal' }
 

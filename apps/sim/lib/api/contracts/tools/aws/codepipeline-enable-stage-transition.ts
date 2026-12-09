@@ -42,12 +42,6 @@ export const awsCodepipelineEnableStageTransitionContract = defineRouteContract(
   body: EnableStageTransitionSchema,
   response: { mode: 'json', schema: EnableStageTransitionResponseSchema },
 })
-export type AwsCodepipelineEnableStageTransitionRequest = ContractBodyInput<
-  typeof awsCodepipelineEnableStageTransitionContract
->
 export type AwsCodepipelineEnableStageTransitionBody = ContractBody<
-  typeof awsCodepipelineEnableStageTransitionContract
->
-export type AwsCodepipelineEnableStageTransitionResponse = ContractJsonResponse<
   typeof awsCodepipelineEnableStageTransitionContract
 >

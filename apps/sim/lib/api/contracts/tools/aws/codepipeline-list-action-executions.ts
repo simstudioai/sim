@@ -59,12 +59,6 @@ export const awsCodepipelineListActionExecutionsContract = defineRouteContract({
   body: ListActionExecutionsSchema,
   response: { mode: 'json', schema: ListActionExecutionsResponseSchema },
 })
-export type AwsCodepipelineListActionExecutionsRequest = ContractBodyInput<
-  typeof awsCodepipelineListActionExecutionsContract
->
 export type AwsCodepipelineListActionExecutionsBody = ContractBody<
-  typeof awsCodepipelineListActionExecutionsContract
->
-export type AwsCodepipelineListActionExecutionsResponse = ContractJsonResponse<
   typeof awsCodepipelineListActionExecutionsContract
 >

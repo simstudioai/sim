@@ -30,7 +30,7 @@ export interface DownloadWorkflowRunFileInput {
   fileId: string
 }
 
-export interface DownloadWorkflowRunFileResult {
+interface DownloadWorkflowRunFileResult {
   file: UserFile
   stream: ReadableStream<Uint8Array>
   contentType: string

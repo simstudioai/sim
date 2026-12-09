@@ -27,12 +27,6 @@ export const awsAppConfigCreateApplicationContract = defineRouteContract({
   body: CreateApplicationSchema,
   response: { mode: 'json', schema: CreateApplicationResponseSchema },
 })
-export type AwsAppConfigCreateApplicationRequest = ContractBodyInput<
-  typeof awsAppConfigCreateApplicationContract
->
 export type AwsAppConfigCreateApplicationBody = ContractBody<
-  typeof awsAppConfigCreateApplicationContract
->
-export type AwsAppConfigCreateApplicationResponse = ContractJsonResponse<
   typeof awsAppConfigCreateApplicationContract
 >

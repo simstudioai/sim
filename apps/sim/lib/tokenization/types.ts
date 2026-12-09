@@ -44,21 +44,6 @@ export interface StreamingCostResult {
   method: 'tokenization' | 'provider_response'
 }
 
-export interface TokenizationInput {
-  /** Primary input text */
-  inputText: string
-  /** Generated output text */
-  outputText: string
-  /** Model identifier */
-  model: string
-  /** Optional system prompt */
-  systemPrompt?: string
-  /** Optional context */
-  context?: string
-  /** Optional message history */
-  messages?: Array<{ role: string; content: string }>
-}
-
 export interface ProviderTokenizationConfig {
   /** Average characters per token for this provider */
   avgCharsPerToken: number

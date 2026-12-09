@@ -158,7 +158,7 @@ export const v2McpServerSchema = z
 export type V2McpServer = z.output<typeof v2McpServerSchema>
 
 /** Delete acknowledgement — the id of the server that was deleted. */
-export const v2McpServerDeleteDataSchema = z
+const v2McpServerDeleteDataSchema = z
   .object({
     id: z.string().describe('Identifier of the deleted MCP server.'),
     deleted: z.literal(true).describe('Whether the server was deleted.'),
@@ -168,25 +168,20 @@ export const v2McpServerDeleteDataSchema = z
     title: 'Delete MCP server data',
     description: 'MCP server deletion acknowledgement.',
   })
-export type V2McpServerDeleteData = z.output<typeof v2McpServerDeleteDataSchema>
 
-export const v2McpServerParamsSchema = z.object({
+const v2McpServerParamsSchema = z.object({
   mcpServerId: nonEmptyIdSchema.describe('Unique MCP server identifier.'),
 })
-export type V2McpServerParams = z.output<typeof v2McpServerParamsSchema>
 
-export const v2McpServerWorkspaceQuerySchema = z
+const v2McpServerWorkspaceQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the MCP server.'),
   })
   .strict()
-export type V2McpServerWorkspaceQuery = z.output<typeof v2McpServerWorkspaceQuerySchema>
 
-export const v2McpServerSortFields = ['name', 'createdAt', 'updatedAt'] as const
+const v2McpServerSortFields = ['name', 'createdAt', 'updatedAt'] as const
 
-export type V2McpServerSortBy = (typeof v2McpServerSortFields)[number]
-
-export const v2ListMcpServersQuerySchema = v2McpServerWorkspaceQuerySchema
+const v2ListMcpServersQuerySchema = v2McpServerWorkspaceQuerySchema
   .extend({
     search: v2SearchSchema.describe('Case-insensitive substring match against the server name.'),
     ...v2SortFields(v2McpServerSortFields, { sortBy: 'createdAt', sortOrder: 'desc' }),
@@ -194,9 +189,7 @@ export const v2ListMcpServersQuerySchema = v2McpServerWorkspaceQuerySchema
   })
   .strict()
 
-export type V2ListMcpServersQuery = z.output<typeof v2ListMcpServersQuerySchema>
-
-export const v2CreateMcpServerBodySchema = z
+const v2CreateMcpServerBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace in which to register the server.'),
     name: z
@@ -274,13 +267,12 @@ export const v2CreateMcpServerBodySchema = z
       .meta({ writeOnly: true }),
   })
   .strict()
-export type V2CreateMcpServerBody = z.input<typeof v2CreateMcpServerBodySchema>
 
 /**
  * Update body. Every configuration field is optional; `workspaceId` stays
  * required so the request is tenant-scoped before the server id is resolved.
  */
-export const v2UpdateMcpServerBodySchema = v2CreateMcpServerBodySchema
+const v2UpdateMcpServerBodySchema = v2CreateMcpServerBodySchema
   .partial()
   .extend({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the MCP server.'),
@@ -291,7 +283,6 @@ export const v2UpdateMcpServerBodySchema = v2CreateMcpServerBodySchema
       ),
   })
   .strict()
-export type V2UpdateMcpServerBody = z.input<typeof v2UpdateMcpServerBodySchema>
 
 /**
  * A tool's argument schema, as the MCP server reports it.
@@ -358,7 +349,7 @@ const v2McpToolOutputSchema = z
   )
 
 /** One tool exposed by a registered MCP server. */
-export const v2McpToolSchema = z
+const v2McpToolSchema = z
   .object({
     name: z.string().describe('Tool name, as the MCP server reports it.'),
     description: z.string().optional().describe('Tool description reported by the server.'),
@@ -373,9 +364,8 @@ export const v2McpToolSchema = z
     title: 'MCP tool',
     description: 'A tool exposed by a registered MCP server.',
   })
-export type V2McpTool = z.output<typeof v2McpToolSchema>
 
-export const v2ListMcpServerToolsQuerySchema = v2McpServerWorkspaceQuerySchema
+const v2ListMcpServerToolsQuerySchema = v2McpServerWorkspaceQuerySchema
   .extend({
     refresh: booleanQueryFlagSchema
       .optional()
@@ -385,7 +375,6 @@ export const v2ListMcpServerToolsQuerySchema = v2McpServerWorkspaceQuerySchema
       ),
   })
   .strict()
-export type V2ListMcpServerToolsQuery = z.output<typeof v2ListMcpServerToolsQuerySchema>
 
 /**
  * MCP server list, keyset-paginated over the active sort.

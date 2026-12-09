@@ -17,7 +17,7 @@ import { MAX_INVITE_EMAILS } from '@/lib/invitations/limits'
 
 const nonnegativeInteger = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 
-export const enterpriseProvisionRequestSchema = z.object({
+const enterpriseProvisionRequestSchema = z.object({
   requestKey: z.string().min(1),
   ownerUserId: z.string().min(1),
   organizationId: z.string().min(1),
@@ -203,8 +203,6 @@ export const enterpriseWorkspaceMovePayloadSchema = z.object({
   sequence: z.number().int().min(0),
 })
 
-export type EnterpriseWorkspaceMovePayload = z.infer<typeof enterpriseWorkspaceMovePayloadSchema>
-
 export const enterpriseInvitePeoplePayloadSchema = z.object({
   /**
    * The operation that scheduled the invitation: an Enterprise issue, a sponsored Team issue, or
@@ -340,7 +338,7 @@ function sponsorshipMatches(
   )
 }
 
-export async function getLatestEnterpriseIssuanceForOrganization(
+async function getLatestEnterpriseIssuanceForOrganization(
   executor: DbOrTx,
   organizationId: string
 ) {

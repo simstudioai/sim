@@ -51,5 +51,3 @@ export function getWorkflowWithValues(workflowId: string, workspaceId: string) {
     },
   }
 }
-
-export type { WorkflowState } from '@/stores/workflows/workflow/types'

@@ -133,7 +133,7 @@ export interface UploadKnowledgeDocumentAdmissionInput {
   assertedOrganizationId?: string
 }
 
-export interface KnowledgeDocumentInput {
+interface KnowledgeDocumentInput {
   filename: string
   fileUrl: string
   fileSize: number
@@ -189,7 +189,7 @@ export interface UpdateKnowledgeDocumentInput extends ReadKnowledgeDocumentInput
   source?: string
 }
 
-export interface KnowledgeDocumentTagValueAssignment {
+interface KnowledgeDocumentTagValueAssignment {
   tagDefinitionId: string
   value: string | number | boolean | null
 }

@@ -30,12 +30,6 @@ export const awsIdentityCenterDescribeGroupContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: ResponseSchema },
 })
-export type AwsIdentityCenterDescribeGroupRequest = ContractBodyInput<
-  typeof awsIdentityCenterDescribeGroupContract
->
 export type AwsIdentityCenterDescribeGroupBody = ContractBody<
-  typeof awsIdentityCenterDescribeGroupContract
->
-export type AwsIdentityCenterDescribeGroupResponse = ContractJsonResponse<
   typeof awsIdentityCenterDescribeGroupContract
 >

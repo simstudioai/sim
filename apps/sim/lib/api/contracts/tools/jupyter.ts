@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const jupyterProxyBodySchema = z.object({
+const jupyterProxyBodySchema = z.object({
   serverUrl: z.string().min(1, 'Server URL is required'),
   token: z.string().min(1, 'Token is required'),
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
@@ -20,4 +20,3 @@ export const jupyterProxyContract = defineRouteContract({
 })
 
 export type JupyterProxyBody = ContractBodyInput<typeof jupyterProxyContract>
-export type JupyterProxyResponse = ContractJsonResponse<typeof jupyterProxyContract>

@@ -71,7 +71,7 @@ export interface UpdateWorkspaceFileShareResult {
   share: ShareRecord
 }
 
-export class WorkspaceFileShareNoopError extends Error {
+class WorkspaceFileShareNoopError extends Error {
   constructor() {
     super('Workspace file is not currently shared')
     this.name = 'WorkspaceFileShareNoopError'

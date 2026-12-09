@@ -12,7 +12,7 @@ import { v2DataResponse } from '@/lib/api/contracts/v2/shared'
  * conversation on the next turn.
  */
 
-export const v2ChatBodySchema = z.object({
+const v2ChatBodySchema = z.object({
   workspaceId: z
     .string()
     .min(1, 'workspaceId is required')
@@ -39,7 +39,7 @@ const v2ChatTokensSchema = z.object({
   total: z.number().optional(),
 })
 
-export const v2ChatResultSchema = z.object({
+const v2ChatResultSchema = z.object({
   content: z.string(),
   conversationId: z.string(),
   model: z.string().describe('Identifier of the agent that produced the reply.'),
@@ -60,6 +60,3 @@ export const v2ChatContract = defineRouteContract({
     schema: v2DataResponse(v2ChatResultSchema),
   },
 })
-
-export type V2ChatBody = z.input<typeof v2ChatBodySchema>
-export type V2ChatResult = z.output<typeof v2ChatResultSchema>

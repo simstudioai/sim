@@ -64,6 +64,4 @@ export const awsSqsReceiveMessageContract = defineRouteContract({
   body: ReceiveMessageSchema,
   response: { mode: 'json', schema: ReceiveMessageResponseSchema },
 })
-export type AwsSqsReceiveMessageRequest = ContractBodyInput<typeof awsSqsReceiveMessageContract>
 export type AwsSqsReceiveMessageBody = ContractBody<typeof awsSqsReceiveMessageContract>
-export type AwsSqsReceiveMessageResponse = ContractJsonResponse<typeof awsSqsReceiveMessageContract>

@@ -118,7 +118,7 @@ export interface PiCloudPlanRunParams extends PiContextualRunParams {
 }
 
 /** Optional post-creation Babysit configuration for Create PR. */
-export interface PiCloudBabysitOptions {
+interface PiCloudBabysitOptions {
   maxRounds: number
   reviewMentions: string[]
   executionId?: string

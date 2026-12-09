@@ -32,12 +32,6 @@ export const awsCloudformationDescribeStackDriftDetectionStatusContract = define
   body: DescribeStackDriftDetectionStatusSchema,
   response: { mode: 'json', schema: DescribeStackDriftDetectionStatusResponseSchema },
 })
-export type AwsCloudformationDescribeStackDriftDetectionStatusRequest = ContractBodyInput<
-  typeof awsCloudformationDescribeStackDriftDetectionStatusContract
->
 export type AwsCloudformationDescribeStackDriftDetectionStatusBody = ContractBody<
-  typeof awsCloudformationDescribeStackDriftDetectionStatusContract
->
-export type AwsCloudformationDescribeStackDriftDetectionStatusResponse = ContractJsonResponse<
   typeof awsCloudformationDescribeStackDriftDetectionStatusContract
 >

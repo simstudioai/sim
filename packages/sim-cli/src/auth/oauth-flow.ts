@@ -23,7 +23,7 @@ import { identityHeaders } from '../telemetry/client-info'
  */
 
 /** The client id migration `0323_oauth_provider` seeds; a public client, no secret. */
-export const OAUTH_CLIENT_ID = 'sim-cli'
+const OAUTH_CLIENT_ID = 'sim-cli'
 
 /**
  * Everything the CLI does, and nothing more: renew itself, and read and change
@@ -151,11 +151,11 @@ export function createPkce(): Pkce {
   }
 }
 
-export function buildRedirectUri(port: number): string {
+function buildRedirectUri(port: number): string {
   return `http://127.0.0.1:${port}${CALLBACK_PATH}`
 }
 
-export function buildAuthorizeUrl(
+function buildAuthorizeUrl(
   endpoint: string,
   args: { redirectUri: string; scopes: readonly string[]; pkce: Pkce }
 ): string {
@@ -331,7 +331,7 @@ export function grantsWriteAccess(scope: string): boolean {
 }
 
 /** Redeems an authorization code with its PKCE verifier. */
-export async function exchangeCode(
+async function exchangeCode(
   endpoint: string,
   args: { code: string; redirectUri: string; verifier: string; requestedScopes: readonly string[] },
   signal?: AbortSignal

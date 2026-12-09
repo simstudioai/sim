@@ -14,7 +14,7 @@ import {
 
 const logger = createLogger('WhatsAppMediaUpload')
 
-export interface UploadedWhatsAppMedia {
+interface UploadedWhatsAppMedia {
   mediaId: string
   fileName: string
   mimeType: string

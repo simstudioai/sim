@@ -1,8 +1,8 @@
 import { parsePublicUrl } from './urls'
 
-export type WizardMode = 'compose' | 'dev' | 'k8s'
+type WizardMode = 'compose' | 'dev' | 'k8s'
 
-export const LIFECYCLE_COMMANDS = [
+const LIFECYCLE_COMMANDS = [
   'start',
   'stop',
   'restart',
@@ -13,7 +13,7 @@ export const LIFECYCLE_COMMANDS = [
   'reset',
 ] as const
 
-export type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number]
+type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number]
 
 export type SetupInvocation =
   | { kind: 'help' }

@@ -127,7 +127,7 @@ export interface PrepareDeploymentV2Payload {
   checkpoints: DeploymentPreparationCheckpoints
 }
 
-export interface PrepareDeploymentWebhooksInput {
+interface PrepareDeploymentWebhooksInput {
   request: NextRequest
   workflowId: string
   workflow: Record<string, unknown>

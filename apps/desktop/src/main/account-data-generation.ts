@@ -19,7 +19,7 @@ let durableTeardownKind: AccountDataTeardownKind | null = null
 let durableTeardownOrigin: string | null = null
 const activeMutations = new Set<Promise<unknown>>()
 
-export class ExpiredAccountDataOperationError extends Error {
+class ExpiredAccountDataOperationError extends Error {
   constructor() {
     super('The account-data operation expired during teardown.')
     this.name = 'ExpiredAccountDataOperationError'

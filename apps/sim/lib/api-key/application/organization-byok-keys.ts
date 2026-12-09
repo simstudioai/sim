@@ -164,7 +164,7 @@ export interface OrganizationByokKeyProjection {
   updatedAt: Date
 }
 
-export interface OrganizationByokKeyMutationProjection {
+interface OrganizationByokKeyMutationProjection {
   id: string
   providerId: BYOKProviderId
   name: string | null

@@ -37,12 +37,6 @@ export const awsAppConfigListHostedConfigurationVersionsContract = defineRouteCo
   body: ListHostedConfigurationVersionsSchema,
   response: { mode: 'json', schema: ListHostedConfigurationVersionsResponseSchema },
 })
-export type AwsAppConfigListHostedConfigurationVersionsRequest = ContractBodyInput<
-  typeof awsAppConfigListHostedConfigurationVersionsContract
->
 export type AwsAppConfigListHostedConfigurationVersionsBody = ContractBody<
-  typeof awsAppConfigListHostedConfigurationVersionsContract
->
-export type AwsAppConfigListHostedConfigurationVersionsResponse = ContractJsonResponse<
   typeof awsAppConfigListHostedConfigurationVersionsContract
 >

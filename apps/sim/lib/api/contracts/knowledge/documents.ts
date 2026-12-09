@@ -24,7 +24,7 @@ import { DOCUMENT_PROCESSING_STATUSES } from '@/lib/knowledge/documents/types'
 import { getOperatorsForFieldType, isValidFilterValue } from '@/lib/knowledge/filters/types'
 import { knowledgeDocumentUploadMetadataSchema } from '@/lib/knowledge/upload-metadata'
 
-export const documentTagFilterSchema = z
+const documentTagFilterSchema = z
   .object({
     tagSlot: z.string().min(1),
     fieldType: z.enum(['text', 'number', 'date', 'boolean']),
@@ -127,7 +127,7 @@ const documentTagValueSchema = z
     `Tag values cannot exceed ${MAX_DOCUMENT_INDEXED_TEXT_LENGTH} characters`
   )
 
-export const createDocumentBodySchema = z.object({
+const createDocumentBodySchema = z.object({
   filename: z
     .string()
     .min(1, 'Filename is required')
@@ -148,7 +148,7 @@ export const createDocumentBodySchema = z.object({
   documentTagsData: z.string().optional(),
 })
 
-export const bulkCreateDocumentsBodySchema = z.object({
+const bulkCreateDocumentsBodySchema = z.object({
   documents: z
     .array(createDocumentBodySchema)
     .min(1, 'At least one document is required')
@@ -177,9 +177,6 @@ export const createKnowledgeDocumentsBodySchema = z
   .object({ bulk: z.boolean().default(false) })
   .passthrough()
   .pipe(createKnowledgeDocumentsBodyDiscriminatedUnion)
-export type CreateKnowledgeDocumentsBody = z.input<typeof createKnowledgeDocumentsBodySchema>
-export type BulkCreateDocumentsBody = z.input<typeof bulkCreateDocumentsBodySchema>
-export type SingleCreateDocumentBody = z.input<typeof singleCreateDocumentBodySchema>
 
 export const upsertDocumentBodySchema = z.object({
   documentId: z.string().optional(),
@@ -198,9 +195,8 @@ export const upsertDocumentBodySchema = z.object({
   workflowId: z.string().optional(),
   [PRIVATE_SECRET_PROVENANCE_FIELD]: privateSecretProvenanceBundleSchema.optional(),
 })
-export type UpsertDocumentBody = z.output<typeof upsertDocumentBodySchema>
 
-export const bulkCreateDocumentsResponseSchema = z.object({
+const bulkCreateDocumentsResponseSchema = z.object({
   total: z.number(),
   documentsCreated: z.array(
     z.object({
@@ -219,7 +215,7 @@ export const bulkCreateDocumentsResponseSchema = z.object({
     .passthrough(),
 })
 
-export const updateDocumentBodySchema = z.object({
+const updateDocumentBodySchema = z.object({
   filename: z
     .string()
     .min(1, 'Filename is required')
@@ -255,9 +251,9 @@ export const updateDocumentBodySchema = z.object({
   boolean3: z.string().optional(),
 })
 
-export const updateDocumentTagsBodySchema = z.record(z.string(), z.string())
+const updateDocumentTagsBodySchema = z.record(z.string(), z.string())
 
-export const bulkDocumentOperationBodySchema = z
+const bulkDocumentOperationBodySchema = z
   .object({
     operation: z.enum(['enable', 'disable', 'delete']),
     documentIds: z.array(z.string()).min(1).max(100).optional(),
@@ -268,7 +264,7 @@ export const bulkDocumentOperationBodySchema = z
     message: 'Either selectAll must be true or documentIds must be provided',
   })
 
-export const bulkDocumentOperationDataSchema = z.object({
+const bulkDocumentOperationDataSchema = z.object({
   operation: z.string().optional(),
   successCount: z.number(),
   failedCount: z.number().optional(),
@@ -327,10 +323,9 @@ export const documentDataSchema = z
   .strip()
 export type DocumentData = z.output<typeof documentDataSchema>
 
-export const documentsPaginationSchema = paginationSchema
-export type DocumentsPagination = z.output<typeof documentsPaginationSchema>
+const documentsPaginationSchema = paginationSchema
 
-export const knowledgeDocumentsDataSchema = z.object({
+const knowledgeDocumentsDataSchema = z.object({
   documents: z.array(documentDataSchema),
   pagination: documentsPaginationSchema,
 })
@@ -453,30 +448,3 @@ export const upsertKnowledgeDocumentContract = defineRouteContract({
     ),
   },
 })
-
-/** Bounded indexed text returned by Search's document reader. */
-export const readSearchDocumentResultSchema = z.object({
-  documentId: z.string().min(1),
-  knowledgeBaseId: z.string().min(1),
-  documentName: z.string().nullable(),
-  sourceUrl: z.string().nullable(),
-  chunks: z
-    .array(
-      z.object({
-        content: z.string().max(8000),
-        chunkIndex: z.number().int().min(0),
-        startOffset: z.number().int().min(0),
-        endOffset: z.number().int().min(0),
-        totalCharacters: z.number().int().min(0),
-      })
-    )
-    .max(8),
-  hasMore: z.boolean(),
-  next: z
-    .object({
-      startChunkIndex: z.number().int().min(0),
-      startOffset: z.number().int().min(0),
-    })
-    .nullable(),
-})
-export type ReadSearchDocumentResult = z.output<typeof readSearchDocumentResultSchema>

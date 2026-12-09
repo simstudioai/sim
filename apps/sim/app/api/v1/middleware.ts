@@ -112,7 +112,7 @@ interface AuthorizedRequest {
   rateLimit: RateLimitResult
 }
 
-export function requireRateLimitUserId(rateLimit: RateLimitResult): string {
+function requireRateLimitUserId(rateLimit: RateLimitResult): string {
   if (!rateLimit.allowed) {
     throw new Error('Cannot authorize a denied public API request')
   }
@@ -362,7 +362,7 @@ export type V1RouteCapability = StaticPermissionGroupCapability | 'none'
  * a caller cannot assert the withhold against a different one (the key
  * creator's) than the one the guard said was personal.
  */
-export async function resolveCapabilityRefusal(
+async function resolveCapabilityRefusal(
   rateLimit: RateLimitResult,
   workspaceId: string,
   capability: V1RouteCapability
@@ -398,7 +398,7 @@ export async function resolveCapabilityRefusal(
  * The group half of the same policy is NOT here — see
  * {@link resolvePersonalKeyGroupRefusal}.
  */
-export async function resolveWorkspaceScope(
+async function resolveWorkspaceScope(
   rateLimit: RateLimitResult,
   requestedWorkspaceId: string
 ): Promise<WorkspaceAccessError | null> {
@@ -619,7 +619,7 @@ function workspaceAccessErrorResponse(failure: WorkspaceAccessError): NextRespon
  * identify their human owner; shared workspace keys use the billed account as
  * the explicit system actor because the credential does not identify a human.
  */
-export async function resolveWorkspaceRequestActor(
+async function resolveWorkspaceRequestActor(
   rateLimit: RateLimitResult,
   workspaceId: string
 ): Promise<string | null> {

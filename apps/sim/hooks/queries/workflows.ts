@@ -53,7 +53,7 @@ const logger = createLogger('WorkflowQueries')
 export { type WorkflowQueryScope, workflowKeys } from '@/hooks/queries/utils/workflow-keys'
 
 export const WORKFLOW_STATE_STALE_TIME = 30 * 1000
-export const WORKFLOW_DEPLOYMENT_VERSION_STATE_STALE_TIME = 5 * 60 * 1000
+const WORKFLOW_DEPLOYMENT_VERSION_STATE_STALE_TIME = 5 * 60 * 1000
 
 /**
  * Projects the in-state slice of the workflow envelope into the canvas-facing

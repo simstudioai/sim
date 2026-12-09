@@ -27,7 +27,7 @@ const AUTH_GRACE_MS = 30_000
  * which Universal Clipboard syncs to the user's other devices. Ordering them
  * either way lets one consent authorize an exposure the prompt never described.
  */
-export type SecretOperation = 'reveal' | 'copy'
+type SecretOperation = 'reveal' | 'copy'
 
 /**
  * Proof of presence per credential AND operation.

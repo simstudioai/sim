@@ -127,7 +127,7 @@ interface SyncHistoryProps {
   isLoading: boolean
 }
 
-export function SyncHistory({ logs, isLoading }: SyncHistoryProps) {
+function SyncHistory({ logs, isLoading }: SyncHistoryProps) {
   if (isLoading)
     return <SettingsEmptyState variant='inline'>Loading sync history…</SettingsEmptyState>
   if (logs.length === 0)

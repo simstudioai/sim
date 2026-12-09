@@ -3,14 +3,7 @@ import { z } from 'zod'
 const MAX_LATEX_SOURCE_CHARS = 1_000_000
 const MAX_LATEX_RESOURCES = 25
 
-export const latexCompilers = [
-  'pdflatex',
-  'xelatex',
-  'lualatex',
-  'platex',
-  'uplatex',
-  'context',
-] as const
+const latexCompilers = ['pdflatex', 'xelatex', 'lualatex', 'platex', 'uplatex', 'context'] as const
 
 const latexResourceSchema = z
   .object({

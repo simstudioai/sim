@@ -58,9 +58,7 @@ export function getTriggersForSidebar(): BlockConfig[] {
 /**
  * Groups triggers by their immediate downstream blocks to identify disjoint paths
  */
-export function groupTriggersByPath<
-  T extends { type: string; subBlocks?: Record<string, unknown> },
->(
+function groupTriggersByPath<T extends { type: string; subBlocks?: Record<string, unknown> }>(
   candidates: StartBlockCandidate<T>[],
   edges: Array<{ source: string; target: string }>
 ): Array<StartBlockCandidate<T>[]> {

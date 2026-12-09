@@ -39,8 +39,6 @@ export const AGENT_STREAM_PROTOCOL_V1 = 'agent-events-v1' as const
 /** Additional capability for structured selected outputs in deployed chats. */
 export const CHAT_OUTPUT_PROTOCOL_V1 = 'chat-outputs-v1' as const
 
-export type AgentStreamProtocol = typeof AGENT_STREAM_PROTOCOL_V1
-
 /**
  * Answer text. The only frame legacy clients append to the answer.
  *
@@ -108,21 +106,6 @@ export interface ChatStreamStreamErrorFrame {
   event: 'stream_error'
   error: string
 }
-
-/**
- * Every JSON frame the public chat / simple SSE stream can carry (the stream
- * additionally ends with a literal `[DONE]` marker). The server emitters and
- * the chat client both consume this union so the two cannot drift.
- */
-export type ChatStreamFrame =
-  | ChatStreamChunkFrame
-  | ChatStreamOutputFrame
-  | ChatStreamChunkResetFrame
-  | ChatStreamThinkingFrame
-  | ChatStreamToolFrame
-  | ChatStreamFinalFrame
-  | ChatStreamErrorFrame
-  | ChatStreamStreamErrorFrame
 
 /**
  * Answer text frame: `{ blockId, chunk }` with no `event` discriminator.

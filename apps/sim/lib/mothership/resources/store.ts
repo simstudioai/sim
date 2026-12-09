@@ -28,7 +28,7 @@ const CHAT_RESOURCE_IDLE_TIMEOUT_MS = 5_000
  * Safe under pgBouncer transaction pooling: `SET LOCAL` is transaction-scoped
  * and clears at COMMIT/ROLLBACK before the session returns to the pool.
  */
-export async function setChatResourceTxTimeouts(trx: Pick<typeof db, 'execute'>): Promise<void> {
+async function setChatResourceTxTimeouts(trx: Pick<typeof db, 'execute'>): Promise<void> {
   await trx.execute(
     sql.raw(`SET LOCAL statement_timeout = '${CHAT_RESOURCE_STATEMENT_TIMEOUT_MS}ms'`)
   )

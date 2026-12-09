@@ -35,12 +35,6 @@ export const awsIdentityCenterDescribeUserContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: ResponseSchema },
 })
-export type AwsIdentityCenterDescribeUserRequest = ContractBodyInput<
-  typeof awsIdentityCenterDescribeUserContract
->
 export type AwsIdentityCenterDescribeUserBody = ContractBody<
-  typeof awsIdentityCenterDescribeUserContract
->
-export type AwsIdentityCenterDescribeUserResponse = ContractJsonResponse<
   typeof awsIdentityCenterDescribeUserContract
 >

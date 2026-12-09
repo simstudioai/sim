@@ -170,7 +170,7 @@ const TABLE_ENRICHMENTS_OPERATIONS = {
  * (`cli_<command path>`) resolve through {@link CLI_ACTIVITY_OVERRIDES} and
  * {@link CLI_ACTIVITY_OBJECTS}; a command not yet named keeps its own title.
  */
-export const TOOL_ACTIVITIES: Readonly<Record<string, ActivityPhrase | OperationActivity>> = {
+const TOOL_ACTIVITIES: Readonly<Record<string, ActivityPhrase | OperationActivity>> = {
   apply_file_edit: 'edited files',
   browser_batch: 'ran page actions',
   browser_click: 'clicked elements',

@@ -1,7 +1,7 @@
 import { filterUndefined, toRecord } from '@sim/utils/object'
 
 export const CHART_TONES = ['neutral', 'error', 'info'] as const
-export type ChartTone = (typeof CHART_TONES)[number]
+type ChartTone = (typeof CHART_TONES)[number]
 /** Tone colours for bands, lines, and their labels; neutral matches the axis labels. */
 export interface ChartTonePalette {
   tones: Record<ChartTone, string>

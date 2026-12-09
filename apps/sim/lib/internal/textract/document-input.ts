@@ -37,7 +37,7 @@ function documentTooLargeError(): TextractOperationError {
   )
 }
 
-export interface ResolvedDocument {
+interface ResolvedDocument {
   bytes: Buffer
   contentType: string
   isPdf: boolean

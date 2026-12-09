@@ -9,7 +9,7 @@ import {
   parseWorkflowExecutionTimeoutSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
 
-export const enterpriseSubscriptionMetadataSchema = z
+const enterpriseSubscriptionMetadataSchema = z
   .object({
     plan: z
       .string()
@@ -89,29 +89,7 @@ export interface UsageLimitInfo {
   organizationId: string | null
 }
 
-export interface BillingData {
-  currentPeriodCost: number
-  projectedCost: number
-  limit: number
-  billingPeriodStart: Date | null
-  billingPeriodEnd: Date | null
-  daysRemaining: number
-}
-
 // Utility Types
-export type PlanType = 'free' | 'pro' | 'team' | 'enterprise'
-export type SubscriptionStatus =
-  | 'active'
-  | 'canceled'
-  | 'past_due'
-  | 'unpaid'
-  | 'trialing'
-  | 'incomplete'
-  | 'incomplete_expired'
-export type BillingEntityType = 'user' | 'organization'
-export type BillingPeriodType = 'monthly' | 'annual'
-export type UsagePeriodStatus = 'active' | 'finalized' | 'billed'
-export type BillingStatusType = 'ok' | 'warning' | 'exceeded'
 
 // Error Types
 

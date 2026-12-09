@@ -21,7 +21,7 @@ import { announceUpdateIfAvailable } from './update/check'
 import { cliVersion } from './version'
 
 /** Root program description, shared by `--help` and the generated docs. */
-export const PROGRAM_DESCRIPTION = 'Talk to the Sim API from your terminal'
+const PROGRAM_DESCRIPTION = 'Talk to the Sim API from your terminal'
 
 const HELP_NOTES = `
 Profiles work like the AWS CLI: settings live in ~/.sim/config, keys in
@@ -66,7 +66,7 @@ Examples:
   $ sim whoami --profile dev
 `
 
-export const HELP_EPILOGUE = `${HELP_NOTES}${HELP_EXAMPLES}`
+const HELP_EPILOGUE = `${HELP_NOTES}${HELP_EXAMPLES}`
 
 /**
  * Printed above the root help when a coding agent runs the CLI.
@@ -76,7 +76,7 @@ export const HELP_EPILOGUE = `${HELP_NOTES}${HELP_EXAMPLES}`
  * left alone: an agent reading one has already found where its task lives, and
  * the note there is the same screen again on every call.
  */
-export const AGENT_DISCOVERY_NOTE = `=== AGENT COMMAND DISCOVERY ===
+const AGENT_DISCOVERY_NOTE = `=== AGENT COMMAND DISCOVERY ===
 Do not explore commands by chaining nested --help calls. Instead run:
   sim cli search "<describe the task you want to accomplish>"
 It returns the 5 best-matching commands, each with a one-line summary. Pick the

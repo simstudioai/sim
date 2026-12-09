@@ -304,30 +304,6 @@ export async function isProPlan(userId: string): Promise<boolean> {
 }
 
 /**
- * Check if user is on Team plan (direct or via organization)
- */
-export async function isTeamPlan(userId: string): Promise<boolean> {
-  try {
-    if (!isBillingEnabled) {
-      return true
-    }
-
-    const subscription = await getHighestPrioritySubscription(userId)
-    const isTeam =
-      subscription && (checkTeamPlan(subscription) || checkEnterprisePlan(subscription))
-
-    if (isTeam) {
-      logger.info('User has team-level plan', { userId, plan: subscription.plan })
-    }
-
-    return !!isTeam
-  } catch (error) {
-    logger.error('Error checking team plan status', { error, userId })
-    return false
-  }
-}
-
-/**
  * Check if user is on Enterprise plan (direct or via organization)
  */
 export async function isEnterprisePlan(userId: string): Promise<boolean> {
@@ -346,61 +322,6 @@ export async function isEnterprisePlan(userId: string): Promise<boolean> {
     return !!isEnterprise
   } catch (error) {
     logger.error('Error checking enterprise plan status', { error, userId })
-    return false
-  }
-}
-
-/**
- * Check if user is an admin or owner of an enterprise organization
- * Returns true if:
- * - User is a member of an enterprise organization AND
- * - User's role in that organization is 'owner' or 'admin'
- *
- * In non-production environments, returns true for convenience.
- */
-export async function isEnterpriseOrgAdminOrOwner(userId: string): Promise<boolean> {
-  try {
-    if (!isBillingEnabled) {
-      return true
-    }
-
-    const [memberRecord] = await db
-      .select({
-        organizationId: member.organizationId,
-        role: member.role,
-      })
-      .from(member)
-      .where(eq(member.userId, userId))
-      .limit(1)
-
-    if (!memberRecord) {
-      return false
-    }
-
-    if (memberRecord.role !== 'owner' && memberRecord.role !== 'admin') {
-      return false
-    }
-
-    const billingStatus = await getEffectiveBillingStatus(userId)
-    if (billingStatus.billingBlocked) {
-      return false
-    }
-
-    const orgSub = await getOrganizationSubscriptionUsable(memberRecord.organizationId)
-
-    const isEnterprise = orgSub && checkEnterprisePlan(orgSub)
-
-    if (isEnterprise) {
-      logger.info('User is enterprise org admin/owner', {
-        userId,
-        organizationId: memberRecord.organizationId,
-        role: memberRecord.role,
-      })
-    }
-
-    return !!isEnterprise
-  } catch (error) {
-    logger.error('Error checking enterprise org admin/owner status', { error, userId })
     return false
   }
 }

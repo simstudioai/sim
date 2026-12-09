@@ -1,1 +1,1 @@
-export { ActivityLog, type ActivityLogEntry, type ActivityLogProps } from './activity-log'
+export { ActivityLog, type ActivityLogEntry } from './activity-log'

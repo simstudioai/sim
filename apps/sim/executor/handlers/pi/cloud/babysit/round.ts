@@ -8,7 +8,7 @@ export const MAX_THREADS_PER_ROUND = 30
 export const MAX_ROUND_REPLY_LENGTH = 10_000
 const MAX_ROUND_SUMMARY_LENGTH = 10_000
 
-export const babysitThreadClassificationSchema = Type.Union([
+const babysitThreadClassificationSchema = Type.Union([
   Type.Literal('fixed'),
   Type.Literal('false_positive'),
   Type.Literal('already_addressed'),
@@ -24,7 +24,7 @@ const babysitThreadDecisionSchema = Type.Object(
 )
 
 /** Strict file contract written by Pi at the end of each fixing round. */
-export const babysitRoundSchema = Type.Object(
+const babysitRoundSchema = Type.Object(
   {
     threads: Type.Array(babysitThreadDecisionSchema, { maxItems: MAX_THREADS_PER_ROUND }),
     summary: Type.Optional(Type.String({ maxLength: MAX_ROUND_SUMMARY_LENGTH })),
@@ -33,7 +33,7 @@ export const babysitRoundSchema = Type.Object(
 )
 
 type BabysitRoundFile = Static<typeof babysitRoundSchema>
-export type BabysitThreadClassification = Static<typeof babysitThreadClassificationSchema>
+type BabysitThreadClassification = Static<typeof babysitThreadClassificationSchema>
 
 export interface BabysitRoundDecision {
   threadId: string

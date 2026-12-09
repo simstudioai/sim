@@ -5,7 +5,7 @@ import { registryFor, type SandboxLanguage } from '@/lib/execution/remote-sandbo
  * gets stored and reported on; the rendered copy is what the settings UI shows,
  * so a user never meets a raw pip traceback as the primary message.
  */
-export type SandboxBuildErrorCode =
+type SandboxBuildErrorCode =
   | 'package_not_found'
   | 'version_not_found'
   | 'resolution_conflict'
@@ -23,7 +23,7 @@ export interface SandboxBuildError {
 }
 
 /** How much installer output to keep as the disclosure detail. */
-export const BUILD_LOG_TAIL_CHARS = 4000
+const BUILD_LOG_TAIL_CHARS = 4000
 
 /**
  * Keeps the tail of installer output rather than the head: pip and npm print the

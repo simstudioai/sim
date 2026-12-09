@@ -352,15 +352,6 @@ export function buildWorkspaceFileFolderPathMap(
   return paths
 }
 
-function mapFolder(
-  folder: RawWorkspaceFileFolder,
-  paths: Map<string, string>
-): WorkspaceFileFolderRecord {
-  return workspaceFolderRecord(
-    mapFileFolder(folder, { entityType: 'workspace', entityId: folder.workspaceId }, paths)
-  )
-}
-
 function workspaceFolderRecord(folder: FileFolderRecord): WorkspaceFileFolderRecord {
   if (folder.owner.entityType !== 'workspace')
     throw new OrchestrationError('not_found', 'Folder not found')
@@ -537,30 +528,6 @@ export async function listFileFolders<O extends EditableFileOwner>(
     scope === 'archived' ? await selectFileFolderPathRows(owner, client) : rows
   )
   return rows.map((row) => mapFileFolder(row, owner, paths))
-}
-
-export async function getWorkspaceFileFolder(
-  workspaceId: string,
-  folderId: string,
-  options?: { includeDeleted?: boolean }
-): Promise<WorkspaceFileFolderRecord | null> {
-  const { includeDeleted = false } = options ?? {}
-  const folder = await getRawWorkspaceFileFolder(workspaceId, folderId, { includeDeleted })
-  if (!folder) return null
-
-  // Load all folders in one query to build the path map instead of chaining
-  // per-ancestor SELECTs inside buildWorkspaceFileFolderPath.
-  const allFolders = await db
-    .select()
-    .from(folderTable)
-    .where(
-      includeDeleted
-        ? and(eq(folderTable.workspaceId, workspaceId), isFileFolder)
-        : and(eq(folderTable.workspaceId, workspaceId), isFileFolder, isNull(folderTable.deletedAt))
-    )
-
-  const paths = buildWorkspaceFileFolderPathMap(allFolders)
-  return mapFolder(folder, paths)
 }
 
 async function getFileFolder<O extends EditableFileOwner>(

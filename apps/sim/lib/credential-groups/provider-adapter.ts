@@ -39,7 +39,7 @@ export interface VerifiedCredentialGroupGrant {
   refreshTokenExpiresAt: Date | null
 }
 
-export interface PreparedCredentialGroupAuthorization {
+interface PreparedCredentialGroupAuthorization {
   redirectUri: string
   codeVerifier?: string
   buildAuthorizationUrl(params: { state: string; nonce: string }): string | Promise<string>

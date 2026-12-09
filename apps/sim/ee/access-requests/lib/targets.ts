@@ -73,9 +73,9 @@ export interface AccessRequestTargetDescription {
   minimumRole: 'read' | 'write'
 }
 
-export type AccessRequestPolicyValue = boolean | string[] | null
+type AccessRequestPolicyValue = boolean | string[] | null
 
-export interface AccessRequestPolicyChange {
+interface AccessRequestPolicyChange {
   configKey: PermissionGroupRestrictionKey
   label: string
   before: AccessRequestPolicyValue

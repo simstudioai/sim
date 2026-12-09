@@ -58,7 +58,7 @@ function subBlockText(subBlocks: SubBlockValues, id: string): string | undefined
 }
 
 /** Whether a Table block's configuration binds it to `tableId`. */
-export function isTableBlockBoundTo(subBlocks: SubBlockValues, tableId: string): boolean {
+function isTableBlockBoundTo(subBlocks: SubBlockValues, tableId: string): boolean {
   return TABLE_ID_SUB_BLOCKS.some((id) => {
     const value = subBlockValue(subBlocks, id)
     return typeof value === 'string' && value.trim() === tableId

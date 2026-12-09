@@ -9,7 +9,7 @@ import { SiteDirectory, type SiteRecord } from '@/main/browser-sites/directory'
 
 let instance: SiteDirectory | null = null
 
-export function siteDirectory(): SiteDirectory {
+function siteDirectory(): SiteDirectory {
   if (!instance) {
     instance = new SiteDirectory(join(app.getPath('userData'), 'browser-sites.json'))
   }

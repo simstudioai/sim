@@ -5,7 +5,7 @@ import type { WorkflowGroup, WorkflowGroupDeploymentMode } from '@/lib/table/typ
  * deployed version: a per-cell run is a headless execution, and the draft is
  * whatever a collaborator happens to have on the canvas at that moment.
  */
-export const DEFAULT_WORKFLOW_GROUP_DEPLOYMENT_MODE: WorkflowGroupDeploymentMode = 'deployed'
+const DEFAULT_WORKFLOW_GROUP_DEPLOYMENT_MODE: WorkflowGroupDeploymentMode = 'deployed'
 
 /**
  * The mode a group effectively runs in. A stored group may predate the field

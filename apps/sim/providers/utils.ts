@@ -134,7 +134,7 @@ function buildProviderMetadata(providerId: ProviderId): ProviderMetadata {
   }
 }
 
-export const providers: Record<ProviderId, ProviderMetadata> = {
+const providers: Record<ProviderId, ProviderMetadata> = {
   ollama: buildProviderMetadata('ollama'),
   'ollama-cloud': buildProviderMetadata('ollama-cloud'),
   vllm: buildProviderMetadata('vllm'),
@@ -1453,10 +1453,10 @@ export function trackForcedToolUsage(
   }
 }
 
-export const MODELS_WITH_REASONING_EFFORT = getModelsWithReasoningEffort()
-export const MODELS_WITH_VERBOSITY = getModelsWithVerbosity()
-export const MODELS_WITH_THINKING = getModelsWithThinking()
-export const MODELS_WITH_PROMPT_CACHING = getModelsWithPromptCaching()
+const MODELS_WITH_REASONING_EFFORT = getModelsWithReasoningEffort()
+const MODELS_WITH_VERBOSITY = getModelsWithVerbosity()
+const MODELS_WITH_THINKING = getModelsWithThinking()
+const MODELS_WITH_PROMPT_CACHING = getModelsWithPromptCaching()
 export const MODELS_WITHOUT_MEMORY = getModelsWithoutMemory()
 
 /**

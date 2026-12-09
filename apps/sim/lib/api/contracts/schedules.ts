@@ -6,17 +6,14 @@ import {
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { SCHEDULE_DISABLE_REASONS } from '@/lib/workflows/schedules/disable-reasons'
 
-export const scheduleStatusSchema = z.enum(['active', 'disabled', 'completed'])
-export type ScheduleStatus = z.output<typeof scheduleStatusSchema>
+const scheduleStatusSchema = z.enum(['active', 'disabled', 'completed'])
 
 /** Why Sim turned a schedule off on its own. */
 export const scheduleDisableReasonSchema = z.enum(SCHEDULE_DISABLE_REASONS)
 
-export const scheduleSourceTypeSchema = z.enum(['workflow', 'job'])
-export type ScheduleSourceType = z.output<typeof scheduleSourceTypeSchema>
+const scheduleSourceTypeSchema = z.enum(['workflow', 'job'])
 
-export const scheduleLifecycleSchema = z.enum(['persistent', 'until_complete'])
-export type ScheduleLifecycle = z.output<typeof scheduleLifecycleSchema>
+const scheduleLifecycleSchema = z.enum(['persistent', 'until_complete'])
 
 /**
  * A `@`-mentioned resource or `/`-invoked skill captured with a scheduled
@@ -28,9 +25,7 @@ export const scheduleContextSchema = z
   .object({ kind: z.string().min(1), label: z.string() })
   .passthrough()
 
-export type ScheduleContext = z.output<typeof scheduleContextSchema>
-
-export const scheduleIdParamsSchema = z.object({
+const scheduleIdParamsSchema = z.object({
   id: z.string().min(1, 'Invalid schedule ID'),
 })
 
@@ -51,7 +46,7 @@ const workflowScheduleQuerySchema = z.object({
  * responses both spread the full row, so the schema describes every column
  * (with NOT NULL columns required and timestamps as ISO strings).
  */
-export const workflowScheduleRowSchema = z.object({
+const workflowScheduleRowSchema = z.object({
   id: z.string(),
   workflowId: z.string().nullable(),
   deploymentVersionId: z.string().nullable(),
@@ -106,37 +101,31 @@ export type WorkflowScheduleRow = z.output<typeof workflowScheduleRowSchema>
  * Workflow-backed rows carry the workflow name from `workflow` (NOT NULL
  * column); job-backed rows synthesize `null` server-side.
  */
-export const workspaceScheduleRowSchema = workflowScheduleRowSchema.extend({
+const workspaceScheduleRowSchema = workflowScheduleRowSchema.extend({
   workflowName: z.string().nullable(),
 })
 
 export type WorkspaceScheduleRow = z.output<typeof workspaceScheduleRowSchema>
 
-export const reactivateScheduleBodySchema = z.object({
+const reactivateScheduleBodySchema = z.object({
   action: z.literal('reactivate'),
 })
 
-export type ReactivateScheduleBody = z.input<typeof reactivateScheduleBodySchema>
-
-export const disableScheduleBodySchema = z.object({
+const disableScheduleBodySchema = z.object({
   action: z.literal('disable'),
 })
 
-export type DisableScheduleBody = z.input<typeof disableScheduleBodySchema>
-
-export const scheduleUpdateSchema = z.discriminatedUnion('action', [
+const scheduleUpdateSchema = z.discriminatedUnion('action', [
   reactivateScheduleBodySchema,
   disableScheduleBodySchema,
 ])
-
-export type ScheduleUpdate = z.input<typeof scheduleUpdateSchema>
 
 const messageResponseSchema = z.object({
   message: z.string(),
   nextRunAt: z.string().optional(),
 })
 
-export const executeSchedulesResponseSchema = z.object({
+const executeSchedulesResponseSchema = z.object({
   message: z.string(),
   status: z.literal('started'),
 })

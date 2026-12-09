@@ -51,12 +51,6 @@ export const awsCloudformationDescribeStackEventsContract = defineRouteContract(
   body: DescribeStackEventsSchema,
   response: { mode: 'json', schema: DescribeStackEventsResponseSchema },
 })
-export type AwsCloudformationDescribeStackEventsRequest = ContractBodyInput<
-  typeof awsCloudformationDescribeStackEventsContract
->
 export type AwsCloudformationDescribeStackEventsBody = ContractBody<
-  typeof awsCloudformationDescribeStackEventsContract
->
-export type AwsCloudformationDescribeStackEventsResponse = ContractJsonResponse<
   typeof awsCloudformationDescribeStackEventsContract
 >

@@ -13,7 +13,7 @@ import {
  */
 export const CSV_PREVIEW_MAX_ROWS = 1_000
 
-export const workspaceCsvPreviewParamsSchema = z.object({
+const workspaceCsvPreviewParamsSchema = z.object({
   id: workspaceIdSchema,
   fileId: z.string().min(1, 'File ID is required'),
 })
@@ -41,8 +41,6 @@ export const getWorkspaceCsvPreviewContract = defineRouteContract({
   response: { mode: 'json', schema: workspaceCsvPreviewResponseSchema },
 })
 
-export type WorkspaceCsvPreviewParams = ContractParamsInput<typeof getWorkspaceCsvPreviewContract>
-export type WorkspaceCsvPreviewQuery = ContractQueryInput<typeof getWorkspaceCsvPreviewContract>
 export type WorkspaceCsvPreviewResponse = ContractJsonResponse<
   typeof getWorkspaceCsvPreviewContract
 >

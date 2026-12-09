@@ -54,12 +54,6 @@ export const awsSecretsManagerDescribeSecretContract = defineRouteContract({
   body: DescribeSecretSchema,
   response: { mode: 'json', schema: DescribeSecretResponseSchema },
 })
-export type AwsSecretsManagerDescribeSecretRequest = ContractBodyInput<
-  typeof awsSecretsManagerDescribeSecretContract
->
 export type AwsSecretsManagerDescribeSecretBody = ContractBody<
-  typeof awsSecretsManagerDescribeSecretContract
->
-export type AwsSecretsManagerDescribeSecretResponse = ContractJsonResponse<
   typeof awsSecretsManagerDescribeSecretContract
 >

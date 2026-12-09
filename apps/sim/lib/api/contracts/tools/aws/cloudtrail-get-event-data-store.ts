@@ -66,12 +66,6 @@ export const awsCloudtrailGetEventDataStoreContract = defineRouteContract({
   body: GetEventDataStoreSchema,
   response: { mode: 'json', schema: GetEventDataStoreResponseSchema },
 })
-export type AwsCloudtrailGetEventDataStoreRequest = ContractBodyInput<
-  typeof awsCloudtrailGetEventDataStoreContract
->
 export type AwsCloudtrailGetEventDataStoreBody = ContractBody<
-  typeof awsCloudtrailGetEventDataStoreContract
->
-export type AwsCloudtrailGetEventDataStoreResponse = ContractJsonResponse<
   typeof awsCloudtrailGetEventDataStoreContract
 >

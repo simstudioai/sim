@@ -62,12 +62,6 @@ export const awsCloudtrailGetEventSelectorsContract = defineRouteContract({
   body: GetEventSelectorsSchema,
   response: { mode: 'json', schema: GetEventSelectorsResponseSchema },
 })
-export type AwsCloudtrailGetEventSelectorsRequest = ContractBodyInput<
-  typeof awsCloudtrailGetEventSelectorsContract
->
 export type AwsCloudtrailGetEventSelectorsBody = ContractBody<
-  typeof awsCloudtrailGetEventSelectorsContract
->
-export type AwsCloudtrailGetEventSelectorsResponse = ContractJsonResponse<
   typeof awsCloudtrailGetEventSelectorsContract
 >

@@ -31,12 +31,12 @@ export interface AcceptancePlanConversion {
   toPlan: string
 }
 
-export interface AcceptanceProvisioningPostCommitEffects {
+interface AcceptanceProvisioningPostCommitEffects {
   planConversions: AcceptancePlanConversion[]
   usageLimitUserIds: string[]
 }
 
-export type EnsureTeamOrganizationFailureCode = 'upgrade-required' | 'server-error'
+type EnsureTeamOrganizationFailureCode = 'upgrade-required' | 'server-error'
 
 export type EnsureTeamOrganizationResult =
   | {

@@ -15,12 +15,12 @@ const logger = createLogger('CopilotKeysQuery')
 /**
  * Query key factories for Copilot API keys
  */
-export const copilotKeysKeys = {
+const copilotKeysKeys = {
   all: ['copilot'] as const,
   keys: () => [...copilotKeysKeys.all, 'api-keys'] as const,
 }
 
-export const COPILOT_KEY_LIST_STALE_TIME = 30 * 1000
+const COPILOT_KEY_LIST_STALE_TIME = 30 * 1000
 
 /**
  * Copilot API key type (re-exported from the API contract).

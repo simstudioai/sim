@@ -31,10 +31,10 @@ export const MICROSOFT_GRAPH_MAX_PENDING_FOLDERS = 10_000
 export const MICROSOFT_GRAPH_MAX_ITEM_ID_BYTES = 512
 
 /** Maximum server-issued continuation URL accepted into a traversal cursor. */
-export const MICROSOFT_GRAPH_MAX_NEXT_LINK_BYTES = 16 * 1024
+const MICROSOFT_GRAPH_MAX_NEXT_LINK_BYTES = 16 * 1024
 
 /** Maximum serialized traversal state, before and after base64 encoding. */
-export const MICROSOFT_GRAPH_MAX_CURSOR_JSON_BYTES = 8 * 1024 * 1024
+const MICROSOFT_GRAPH_MAX_CURSOR_JSON_BYTES = 8 * 1024 * 1024
 export const MICROSOFT_GRAPH_MAX_CURSOR_ENCODED_BYTES = 12 * 1024 * 1024
 
 /** Parses an optional connector limit where zero or omission means unlimited. */
@@ -454,7 +454,7 @@ export const PIPELINE_PARSED_MIME_TYPES: ReadonlyMap<string, string> = new Map([
  * row, no log line. A library of `.docx` SOPs therefore synced as "success, 0
  * documents", which is indistinguishable from a wrong folder path.
  */
-export const CONNECTOR_INDEXABLE_EXTENSIONS: ReadonlySet<string> = new Set<string>([
+const CONNECTOR_INDEXABLE_EXTENSIONS: ReadonlySet<string> = new Set<string>([
   ...CONNECTOR_TEXT_EXTENSIONS,
   ...PIPELINE_PARSED_MIME_TYPES.keys(),
 ])
@@ -591,7 +591,7 @@ export function parseMultiValue(value: unknown): string[] {
  * Escapes a value for safe interpolation into a Google Drive `q` query string,
  * neutralizing backslashes and single quotes to prevent query injection.
  */
-export function escapeDriveQueryValue(value: string): string {
+function escapeDriveQueryValue(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
 }
 

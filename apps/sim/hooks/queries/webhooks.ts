@@ -8,9 +8,9 @@ import {
   type WebhookData,
 } from '@/lib/api/contracts/webhooks'
 
-export const WEBHOOK_DETAIL_STALE_TIME = 60 * 1000
+const WEBHOOK_DETAIL_STALE_TIME = 60 * 1000
 
-export const webhookKeys = {
+const webhookKeys = {
   all: ['webhooks'] as const,
   details: () => [...webhookKeys.all, 'detail'] as const,
   byBlock: (workflowId?: string, blockId?: string) =>

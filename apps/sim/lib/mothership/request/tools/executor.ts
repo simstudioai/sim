@@ -263,7 +263,7 @@ const TERMINAL_RUN_REPORT_HEADROOM_MS = 30_000
  * needs to reason about the failure. Name the tool, the elapsed time, and the
  * honest uncertainty; leave every informative message untouched.
  */
-export function enrichOpaqueToolError(
+function enrichOpaqueToolError(
   message: string,
   toolName: string,
   startTimeMs: number | undefined

@@ -13,7 +13,7 @@ import type { DbOrTx } from '@/lib/db/types'
 const logger = createLogger('SessionPolicy')
 
 /** How long a resolved org session policy is served from process memory. */
-export const SESSION_POLICY_CACHE_TTL_MS = 60 * 1000
+const SESSION_POLICY_CACHE_TTL_MS = 60 * 1000
 
 const HOUR_MS = 60 * 60 * 1000
 

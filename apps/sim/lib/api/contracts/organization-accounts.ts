@@ -123,7 +123,7 @@ export const updateOrganizationAccountsContract = defineRouteContract({
   body: updateCredentialGroupBodySchema,
   response: { mode: 'json', schema: organizationAccountsResponseSchema },
 })
-export const organizationAccountConnectionResponseSchema = z.object({
+const organizationAccountConnectionResponseSchema = z.object({
   invitationLink: z.string().url(),
   authorizationUrl: z.string().url().max(8192).optional(),
 })
@@ -183,7 +183,7 @@ const organizationAccountWorkspaceSchema = z.object({
   id: workspaceIdSchema,
   name: z.string().max(256),
 })
-export const organizationAccountWorkspaceAccessSchema = z.object({
+const organizationAccountWorkspaceAccessSchema = z.object({
   revision: z.number().int().positive(),
   grants: organizationAccountWorkspaceGrantsSchema,
 })
@@ -361,9 +361,6 @@ export const removeOrganizationAccountMcpProviderContract = defineRouteContract(
   params: organizationAccountsParamsSchema.extend({ connectorId: managedMcpConnectorIdSchema }),
   response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
 })
-export type OrganizationAccountPeoplePage = z.output<
-  typeof listOrganizationAccountPeopleContract.response.schema
->
 export type OrganizationAccountPeopleQuery = z.input<
   NonNullable<typeof listOrganizationAccountPeopleContract.query>
 >
@@ -437,11 +434,8 @@ export const getWorkspaceOrganizationAccountsContract = defineRouteContract({
     }),
   },
 })
-export type WorkspaceOrganizationAccounts = z.output<
-  typeof getWorkspaceOrganizationAccountsContract.response.schema
->
 
-export const personalOrganizationAccountSchema = z.object({
+const personalOrganizationAccountSchema = z.object({
   credentialId: z.string().min(1).max(128),
   displayName: z.string(),
   providerId: z.string().min(1),
@@ -464,12 +458,9 @@ export const listPersonalOrganizationAccountsContract = defineRouteContract({
     }),
   },
 })
-export const reconnectPersonalOrganizationAccountQuerySchema = z.object({
+const reconnectPersonalOrganizationAccountQuerySchema = z.object({
   oauthCompletionId: z.string().uuid().optional(),
 })
-export type ReconnectPersonalOrganizationAccountQuery = z.input<
-  typeof reconnectPersonalOrganizationAccountQuerySchema
->
 
 export const reconnectPersonalOrganizationAccountContract = defineRouteContract({
   method: 'POST',

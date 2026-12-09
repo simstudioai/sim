@@ -30,7 +30,7 @@ export function useNativeActiveTabIds(scopeId: string | null): NativeActiveTabId
 }
 
 /** One live desktop tab, as the strip needs to know it. */
-export interface DesktopTab {
+interface DesktopTab {
   id: string
   title: string
 }

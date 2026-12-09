@@ -108,7 +108,7 @@ export function canConnectPersonally(meta: ConnectorMeta): boolean {
  * credential the source does not have yet, so a selector's typed twin stands
  * in for it (Confluence's space key, Jira's project key).
  */
-export function personalSetupFields(meta: ConnectorMeta): ConnectorConfigField[] {
+function personalSetupFields(meta: ConnectorMeta): ConnectorConfigField[] {
   const capFieldIds = new Set(meta.permissionScopedListing?.capFieldIds ?? [])
   return meta.configFields.filter(
     (field) => field.required && field.type !== 'selector' && !capFieldIds.has(field.id)

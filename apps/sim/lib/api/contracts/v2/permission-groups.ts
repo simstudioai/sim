@@ -21,22 +21,17 @@ import {
 import { MAX_PERMISSION_GROUP_BULK_MEMBERS } from '@/lib/permission-groups/constants'
 import { permissionGroupConfigSchema } from '@/lib/permission-groups/fields'
 
-export const v2PermissionGroupOrganizationParamsSchema = z.object({
+const v2PermissionGroupOrganizationParamsSchema = z.object({
   organizationId: organizationIdSchema.describe('Organization that owns the permission groups.'),
 })
-export type V2PermissionGroupOrganizationParams = z.input<
-  typeof v2PermissionGroupOrganizationParamsSchema
->
-export const v2PermissionGroupParamsSchema = v2PermissionGroupOrganizationParamsSchema.extend({
+const v2PermissionGroupParamsSchema = v2PermissionGroupOrganizationParamsSchema.extend({
   groupId: nonEmptyIdSchema.describe('Permission group identifier.'),
 })
-export type V2PermissionGroupParams = z.input<typeof v2PermissionGroupParamsSchema>
-export const v2PermissionGroupMemberParamsSchema = v2PermissionGroupParamsSchema.extend({
+const v2PermissionGroupMemberParamsSchema = v2PermissionGroupParamsSchema.extend({
   userId: nonEmptyIdSchema.describe('User identifier of the member to remove.'),
 })
-export type V2PermissionGroupMemberParams = z.input<typeof v2PermissionGroupMemberParamsSchema>
 
-export const v2PermissionGroupSchema = z
+const v2PermissionGroupSchema = z
   .object({
     id: z.string().describe('Permission group identifier.'),
     organizationId: z.string().describe('Organization that owns the group.'),
@@ -68,9 +63,8 @@ export const v2PermissionGroupSchema = z
     description:
       'An organization permission group and its resolved settings for human callers. Workspace API keys use their workspace role and operation policy without a user permission group.',
   })
-export type V2PermissionGroup = z.output<typeof v2PermissionGroupSchema>
 
-export const v2PermissionGroupMemberSchema = z
+const v2PermissionGroupMemberSchema = z
   .object({
     id: z.string().describe('Membership assignment identifier.'),
     userId: z.string().describe('Organization member assigned to the group.'),
@@ -84,9 +78,8 @@ export const v2PermissionGroupMemberSchema = z
     title: 'Permission group member',
     description: 'An explicit permission-group membership assignment.',
   })
-export type V2PermissionGroupMember = z.output<typeof v2PermissionGroupMemberSchema>
 
-export const v2ListPermissionGroupsQuerySchema = z
+const v2ListPermissionGroupsQuerySchema = z
   .object({
     search: v2SearchSchema.describe('Case-insensitive substring match against the group name.'),
     ...v2SortFields(['name', 'createdAt', 'updatedAt'] as const, {
@@ -96,16 +89,12 @@ export const v2ListPermissionGroupsQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum permission groups to return per page.' }),
   })
   .strict()
-export type V2ListPermissionGroupsQuery = z.output<typeof v2ListPermissionGroupsQuerySchema>
-export const v2ListPermissionGroupMembersQuerySchema = z
+const v2ListPermissionGroupMembersQuerySchema = z
   .object({
     ...v2SortFields(['assignedAt', 'userId'] as const, { sortBy: 'assignedAt', sortOrder: 'asc' }),
     ...v2PaginationFields({ description: 'Maximum group members to return per page.' }),
   })
   .strict()
-export type V2ListPermissionGroupMembersQuery = z.output<
-  typeof v2ListPermissionGroupMembersQuerySchema
->
 
 const configPatchSchema = permissionGroupConfigSchema.strict()
 
@@ -123,7 +112,6 @@ export const v2CreatePermissionGroupBodySchema = createPermissionGroupBodySchema
     path: ['workspaceIds'],
     message: 'Select at least one workspace when the group targets specific workspaces',
   })
-export type V2CreatePermissionGroupBody = z.input<typeof v2CreatePermissionGroupBodySchema>
 export const v2UpdatePermissionGroupBodySchema = updatePermissionGroupBodySchema
   .safeExtend({
     config: configPatchSchema
@@ -136,13 +124,11 @@ export const v2UpdatePermissionGroupBodySchema = updatePermissionGroupBodySchema
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: 'At least one permission group field is required',
   })
-export type V2UpdatePermissionGroupBody = z.input<typeof v2UpdatePermissionGroupBodySchema>
-export const v2AddPermissionGroupMemberBodySchema = z
+const v2AddPermissionGroupMemberBodySchema = z
   .object({
     userId: nonEmptyIdSchema.describe('Existing organization member to add.'),
   })
   .strict()
-export type V2AddPermissionGroupMemberBody = z.input<typeof v2AddPermissionGroupMemberBodySchema>
 export const v2BulkAddPermissionGroupMembersBodySchema = z
   .object({
     userIds: z
@@ -174,9 +160,6 @@ export const v2BulkAddPermissionGroupMembersBodySchema = z
         message: 'Provide userIds or set addAllOrganizationMembers to true, but not both',
       })
   })
-export type V2BulkAddPermissionGroupMembersBody = z.input<
-  typeof v2BulkAddPermissionGroupMembersBodySchema
->
 
 export const v2ListPermissionGroupsContract = defineRouteContract({
   method: 'GET',

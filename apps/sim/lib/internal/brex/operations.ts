@@ -9,7 +9,7 @@ import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('BrexReceiptOperations')
-export const MAX_BREX_RECEIPT_BYTES = 50 * 1024 * 1024
+const MAX_BREX_RECEIPT_BYTES = 50 * 1024 * 1024
 
 export interface BrexReceiptOperationContext {
   userId: string

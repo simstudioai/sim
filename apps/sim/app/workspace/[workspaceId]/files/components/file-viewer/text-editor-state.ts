@@ -1,4 +1,4 @@
-export type TextEditorContentPhase = 'uninitialized' | 'ready' | 'streaming' | 'reconciling'
+type TextEditorContentPhase = 'uninitialized' | 'ready' | 'streaming' | 'reconciling'
 
 export interface TextEditorContentState {
   phase: TextEditorContentPhase

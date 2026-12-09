@@ -26,7 +26,7 @@ import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
-export interface AuthorizedAuditLogContext {
+interface AuthorizedAuditLogContext {
   organizationId: string
   workspaceId?: string
   orgMemberIds: string[]

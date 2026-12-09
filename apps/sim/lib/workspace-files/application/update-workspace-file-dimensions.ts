@@ -7,7 +7,7 @@ import { defineAuthorizedWorkspaceFileUseCase } from '@/lib/workspace-files/appl
 import { resolveActiveWorkspaceFileContext } from '@/lib/workspace-files/application/file-context'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 
-export interface UpdateWorkspaceFileDimensionsInput {
+interface UpdateWorkspaceFileDimensionsInput {
   fileId: string
   assertedWorkspaceId?: string
   key: string
@@ -15,7 +15,7 @@ export interface UpdateWorkspaceFileDimensionsInput {
   height: number
 }
 
-export interface UpdateWorkspaceFileDimensionsResult {
+interface UpdateWorkspaceFileDimensionsResult {
   success: boolean
 }
 

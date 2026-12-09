@@ -8,7 +8,7 @@ import type { StoredCustomToolRecord } from '@/lib/workflows/subblocks/display'
 import type { SubBlockConfig } from '@/blocks/types'
 import type { BlockState, SubBlockState } from '@/stores/workflows/workflow/types'
 
-export type WorkflowSearchMode = 'text' | 'resource' | 'all'
+type WorkflowSearchMode = 'text' | 'resource' | 'all'
 
 export type WorkflowSearchMatchKind =
   | 'text'

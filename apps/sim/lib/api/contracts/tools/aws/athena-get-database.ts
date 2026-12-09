@@ -28,6 +28,4 @@ export const awsAthenaGetDatabaseContract = defineRouteContract({
   body: GetDatabaseSchema,
   response: { mode: 'json', schema: GetDatabaseResponseSchema },
 })
-export type AwsAthenaGetDatabaseRequest = ContractBodyInput<typeof awsAthenaGetDatabaseContract>
 export type AwsAthenaGetDatabaseBody = ContractBody<typeof awsAthenaGetDatabaseContract>
-export type AwsAthenaGetDatabaseResponse = ContractJsonResponse<typeof awsAthenaGetDatabaseContract>

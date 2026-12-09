@@ -50,12 +50,6 @@ export const awsCodepipelinePutApprovalResultContract = defineRouteContract({
   body: PutApprovalResultSchema,
   response: { mode: 'json', schema: PutApprovalResultResponseSchema },
 })
-export type AwsCodepipelinePutApprovalResultRequest = ContractBodyInput<
-  typeof awsCodepipelinePutApprovalResultContract
->
 export type AwsCodepipelinePutApprovalResultBody = ContractBody<
-  typeof awsCodepipelinePutApprovalResultContract
->
-export type AwsCodepipelinePutApprovalResultResponse = ContractJsonResponse<
   typeof awsCodepipelinePutApprovalResultContract
 >

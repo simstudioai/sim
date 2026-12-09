@@ -36,10 +36,7 @@ export const v1ListAuditLogsQuerySchema = z.object({
   cursor: z.string().optional(),
 })
 
-export type V1ListAuditLogsQuery = z.output<typeof v1ListAuditLogsQuerySchema>
-export type V1AuditLogParams = z.output<typeof v1AuditLogParamsSchema>
-
-export const v1AdminAuditLogsQuerySchema = z.object({
+const v1AdminAuditLogsQuerySchema = z.object({
   action: optionalQueryString,
   resourceType: optionalQueryString,
   resourceId: optionalQueryString,
@@ -90,9 +87,6 @@ const v1GetAuditLogResponseSchema = z.object({
   data: v1AuditLogEntrySchema,
   limits: v1UserLimitsSchema,
 })
-
-export type V1AuditLogEntry = z.output<typeof v1AuditLogEntrySchema>
-export type AdminV1AuditLogEntry = z.output<typeof adminV1AuditLogEntrySchema>
 
 export const v1ListAuditLogsContract = defineRouteContract({
   method: 'GET',

@@ -24,7 +24,7 @@ export interface SafeDeploymentError {
   message: string
 }
 
-export interface DeploymentComponentReadiness {
+interface DeploymentComponentReadiness {
   status: DeploymentComponentStatus
   updatedAt: string
 }

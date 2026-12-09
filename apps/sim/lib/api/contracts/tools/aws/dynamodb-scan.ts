@@ -71,6 +71,4 @@ export const awsDynamodbScanContract = defineRouteContract({
   body: ScanSchema,
   response: { mode: 'json', schema: ScanResponseSchema },
 })
-export type AwsDynamodbScanRequest = ContractBodyInput<typeof awsDynamodbScanContract>
 export type AwsDynamodbScanBody = ContractBody<typeof awsDynamodbScanContract>
-export type AwsDynamodbScanResponse = ContractJsonResponse<typeof awsDynamodbScanContract>

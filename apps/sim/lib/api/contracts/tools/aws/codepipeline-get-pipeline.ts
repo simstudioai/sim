@@ -73,10 +73,4 @@ export const awsCodepipelineGetPipelineContract = defineRouteContract({
   body: GetPipelineSchema,
   response: { mode: 'json', schema: GetPipelineResponseSchema },
 })
-export type AwsCodepipelineGetPipelineRequest = ContractBodyInput<
-  typeof awsCodepipelineGetPipelineContract
->
 export type AwsCodepipelineGetPipelineBody = ContractBody<typeof awsCodepipelineGetPipelineContract>
-export type AwsCodepipelineGetPipelineResponse = ContractJsonResponse<
-  typeof awsCodepipelineGetPipelineContract
->

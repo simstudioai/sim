@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const auditLogsQuerySchema = z.object({
+const auditLogsQuerySchema = z.object({
   organizationId: organizationIdSchema,
   search: z
     .string()
@@ -40,9 +40,8 @@ export const auditLogsQuerySchema = z.object({
     .transform((value) => Math.min(Math.max(Number(value) || 50, 1), 100)),
   cursor: z.string().optional(),
 })
-export type AuditLogsQuery = z.output<typeof auditLogsQuerySchema>
 
-export const enterpriseAuditLogEntrySchema = z.object({
+const enterpriseAuditLogEntrySchema = z.object({
   id: z.string(),
   workspaceId: z.string().nullable(),
   actorId: z.string().nullable(),
@@ -57,9 +56,7 @@ export const enterpriseAuditLogEntrySchema = z.object({
   createdAt: z.string(),
 })
 
-export type EnterpriseAuditLogEntry = z.output<typeof enterpriseAuditLogEntrySchema>
-
-export const listAuditLogsResponseSchema = z.object({
+const listAuditLogsResponseSchema = z.object({
   success: z.boolean(),
   data: z.array(enterpriseAuditLogEntrySchema),
   nextCursor: z.string().optional(),
@@ -77,8 +74,7 @@ export const listAuditLogsContract = defineRouteContract({
   },
 })
 
-export const exportAuditLogsQuerySchema = auditLogsQuerySchema.omit({ limit: true, cursor: true })
-export type ExportAuditLogsQuery = z.output<typeof exportAuditLogsQuerySchema>
+const exportAuditLogsQuerySchema = auditLogsQuerySchema.omit({ limit: true, cursor: true })
 
 /**
  * Bounded CSV download, presented through a binary descriptor for browser downloads.
