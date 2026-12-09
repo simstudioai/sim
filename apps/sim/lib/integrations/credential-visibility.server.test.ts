@@ -124,7 +124,7 @@ describe('integration credential visibility', () => {
     // The CLI and the agent create a service-account credential only when this
     // answers true, so a block missing from the catalog's service mapping cannot be
     // set up anywhere but its own picker.
-    getIntegrationAvailabilityMock.mockReturnValue(resolveIntegrationAvailability({}))
+    getIntegrationAvailabilityMock.mockReturnValue([...resolveIntegrationAvailability({})])
     const services = getAllOAuthServices()
     const visibility = createIntegrationCredentialVisibility({
       allowedIntegrationTypes: null,

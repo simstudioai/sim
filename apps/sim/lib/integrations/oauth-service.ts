@@ -5,6 +5,7 @@ import {
 } from '@sim/deployment-config/integration-metadata'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
 import { getServiceConfigByServiceId } from '@/lib/oauth'
+import type { OAuthAuthType } from '@/lib/oauth/types'
 import type { ServiceAccountProviderId } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal'
 
 /**
@@ -17,6 +18,13 @@ export interface OAuthServiceMatch {
   requiredScopes: string[]
   serviceName: string
   serviceIcon: ComponentType<{ className?: string }>
+  /**
+   * `service_account` when the service has no OAuth flow and connects only through
+   * its service-account credential, so callers must not open `ConnectOAuthModal`.
+   */
+  authType: OAuthAuthType
+  /** Further provider ids whose credentials authenticate this service (`salesforce-sandbox`). */
+  additionalProviderIds?: readonly string[]
   /**
    * When set, the matched OAuth service also exposes a service-account flow
    * (e.g. Google services with `google-service-account`, Atlassian services
@@ -46,6 +54,10 @@ export function resolveOAuthServiceForIntegration(
     requiredScopes: service.scopes ?? [],
     serviceName: service.name,
     serviceIcon: service.icon as ComponentType<{ className?: string }>,
+    authType: service.authType ?? 'oauth',
+    ...(service.additionalProviderIds
+      ? { additionalProviderIds: service.additionalProviderIds }
+      : {}),
     serviceAccountProviderId: asServiceAccountProviderId(service.serviceAccountProviderId),
   }
 }

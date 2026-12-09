@@ -46,6 +46,9 @@ describe('resolveOAuthServiceForSlug', () => {
     const monaco = resolveOAuthServiceForSlug('monaco')
     expect(monaco?.providerId).toBe('monaco')
     expect(monaco?.serviceAccountProviderId).toBe('monaco-service-account')
+    // Callers branch on this to open the service-account flow instead of OAuth.
+    expect(monaco?.authType).toBe('service_account')
+    expect(resolveOAuthServiceForSlug('jira')?.authType).toBe('oauth')
   })
 
   it.concurrent('carries an oauthServiceId on every OAuth entry, and each one resolves', () => {

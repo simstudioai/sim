@@ -45,6 +45,17 @@ export interface ServiceAccountConnectTarget {
   hidden: boolean
 }
 
+/**
+ * Whether a provider's setup surface must stay hidden for this viewer: custom Slack bots
+ * follow the released `slack_v2` block, so a hosted kill switch hides them everywhere.
+ */
+export function isServiceAccountSetupHidden(serviceAccountProviderId: string): boolean {
+  const gatingBlockType = getServiceAccountGatingBlockType(serviceAccountProviderId)
+  if (!gatingBlockType) return false
+  const gatingBlock = getBlock(gatingBlockType)
+  return !gatingBlock || isHiddenUnder(overlayVisibility(), gatingBlock)
+}
+
 interface UseServiceAccountConnectTargetArgs {
   serviceAccountProviderId: ServiceAccountProviderId | undefined
   serviceName: string | undefined
@@ -65,15 +76,12 @@ export function useServiceAccountConnectTarget({
 
   const isSlackBot = serviceAccountProviderId === SLACK_CUSTOM_BOT_PROVIDER_ID
 
-  const hidden = useMemo(() => {
-    const gatingBlockType = serviceAccountProviderId
-      ? getServiceAccountGatingBlockType(serviceAccountProviderId)
-      : null
-    if (!gatingBlockType) return false
-    const gatingBlock = getBlock(gatingBlockType)
-    return !gatingBlock || isHiddenUnder(overlayVisibility(), gatingBlock)
+  const hidden = useMemo(
+    () =>
+      serviceAccountProviderId ? isServiceAccountSetupHidden(serviceAccountProviderId) : false,
     // blockOverlayVersion is read to re-evaluate when the overlay changes.
-  }, [serviceAccountProviderId, blockOverlayVersion])
+    [serviceAccountProviderId, blockOverlayVersion]
+  )
 
   return useMemo(() => {
     if (!serviceAccountProviderId || !serviceName || !serviceIcon) return null

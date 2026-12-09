@@ -5,7 +5,7 @@ import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadat
 import { ArrowRight, cn, OverflowText } from '@sim/emcn'
 import { Table } from '@sim/emcn/icons'
 import { stripVersionSuffix } from '@sim/utils/string'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { usePostHog } from 'posthog-js/react'
 import { HomeSection } from '@/components/home/home-section'
 import { GmailIcon, SlackIcon } from '@/components/icons'
@@ -23,6 +23,10 @@ import type {
   OAuthConnectTarget,
 } from '@/app/workspace/[workspaceId]/home/components/suggested-actions/types'
 import { weightedSample } from '@/app/workspace/[workspaceId]/home/components/suggested-actions/weighted-sample'
+import {
+  CONNECT_MODE,
+  CONNECT_QUERY_PARAM,
+} from '@/app/workspace/[workspaceId]/integrations/connect-route'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { getAllBlockMeta } from '@/blocks/registry'
 import type { ModuleTag } from '@/blocks/types'
@@ -238,6 +242,7 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
   const params = useParams<{ workspaceId?: string }>()
   const workspaceId = organizationId ? undefined : params.workspaceId
   const posthog = usePostHog()
+  const router = useRouter()
 
   const { data: credentials = EMPTY_CREDENTIALS } = useWorkspaceCredentials({
     workspaceId,
@@ -309,7 +314,14 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
       return
     }
     const target = resolveOAuthServiceForSlug(action.slug)
-    if (target) setOAuthTarget(target)
+    if (!target) return
+    if (target.authType === 'oauth') {
+      setOAuthTarget(target)
+      return
+    }
+    router.push(
+      `/workspace/${workspaceId}/integrations/${action.slug}?${CONNECT_QUERY_PARAM}=${CONNECT_MODE.serviceAccount}`
+    )
   }
 
   const handleToggleExpanded = () => {
