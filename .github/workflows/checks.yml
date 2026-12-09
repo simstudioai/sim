@@ -43,10 +43,22 @@ jobs:
       test_packages: ${{ steps.classify.outputs.test_packages }}
       typecheck_packages: ${{ steps.classify.outputs.typecheck_packages }}
     steps:
+      # The planner reads only git history, workspace manifests, root files and its own scripts, so
+      # it checks out just those (a blobless clone fetches only their contents): about 2 s instead
+      # of 14 s for the whole tree, on the path of every other job. Its output on 16 staging commits
+      # was identical to a full checkout's.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/*/
+            /.github/
+            /scripts/
+            **/package.json
+            **/turbo.json
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -290,6 +302,13 @@ jobs:
         if: matrix.group != 'project-files'
         working-directory: packages/db
         run: bun run db:migrate
+
+      # Installed here, inside the build wait below, instead of beside app startup in the suite step,
+      # where it held the browser groups 16-140 s (about 30 s typical) after their app was ready.
+      # The suite's own install then finds everything present and returns at once.
+      - name: Install Playwright browsers while the build runs
+        working-directory: apps/sim
+        run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}" --install-browsers
 
       # A failed or cancelled build fails this job here instead of leaving it waiting.
       # build (e2e)'s own bound.
