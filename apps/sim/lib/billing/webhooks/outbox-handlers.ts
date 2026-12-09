@@ -8,6 +8,7 @@ import { and, eq } from 'drizzle-orm'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
 import { getSubscriptionBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { carriesSponsorshipCoupon } from '@/lib/billing/issued-subscriptions'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isTeam } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import { scheduleSponsorshipSync } from '@/lib/billing/sponsorships/lifecycle'
@@ -19,6 +20,7 @@ import {
   type CancelAtPeriodEndSyncPayload,
   cancelAtPeriodEndSyncIdempotencyKey,
   readRecordedSyncValue,
+  recordCancelAtPeriodEnd,
   type SubscriptionSeatsSyncPayload,
 } from '@/lib/billing/webhooks/subscription-sync'
 import { type OutboxHandler, OutboxPermanentError } from '@/lib/core/outbox/service'
@@ -144,18 +146,35 @@ const stripeSyncCancelAtPeriodEnd: OutboxHandler<CancelAtPeriodEndSyncPayload> =
   payload,
   ctx
 ) => {
+  // The request is audited as requested, as it always was; whether Stripe applied it is logged
+  // below, so a request a sponsorship overrides is still on record.
+  await recordAdminCancellationAudit({ ...payload, timing: 'period_end' })
   // A sponsorship's end is its Stripe `cancel_at` (or its schedule), owned by the sponsorship
   // lifecycle. A period-end cancel written here would replace that end with the period's, so it
-  // is refused for good: the local flag goes back to what Stripe holds, and nothing is audited.
+  // is refused for good and the local flag goes back to what Stripe holds. Clearing the flag has
+  // nothing to apply to a sponsorship, so it completes.
   const found = await getSubscriptionBillingPolicy(db, payload.subscriptionId)
   if (found && !found.policy.changes.cancelAtPeriodEnd) {
-    await db
-      .update(subscriptionTable)
-      .set({ cancelAtPeriodEnd: false })
-      .where(eq(subscriptionTable.id, payload.subscriptionId))
-    logger.warn('Refusing to sync cancel_at_period_end onto a sponsored subscription', {
+    const desired = await readDesiredCancelAtPeriodEnd(ctx.eventId, payload.subscriptionId)
+    if (!desired) {
+      logger.info('Nothing to sync: a sponsored subscription is not cancelled at period end', {
+        eventId: ctx.eventId,
+        subscriptionId: payload.subscriptionId,
+      })
+      return
+    }
+    await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, found.subscription.referenceId)
+      await tx
+        .update(subscriptionTable)
+        .set({ cancelAtPeriodEnd: false })
+        .where(eq(subscriptionTable.id, payload.subscriptionId))
+      await recordCancelAtPeriodEnd(tx, payload.subscriptionId, false)
+    })
+    logger.warn('Refused to sync cancel_at_period_end onto a sponsored subscription', {
       eventId: ctx.eventId,
       subscriptionId: payload.subscriptionId,
+      stripeOutcome: 'refused',
     })
     throw new OutboxPermanentError(
       `Subscription ${payload.subscriptionId} is sponsored; its end belongs to the sponsorship`
@@ -204,8 +223,6 @@ const stripeSyncCancelAtPeriodEnd: OutboxHandler<CancelAtPeriodEndSyncPayload> =
       alreadySynced: !needsUpdate,
       reason: payload.reason,
     })
-    // Audited once Stripe holds the cancel, so the record never names one that did not happen.
-    if (desiredValue) await recordAdminCancellationAudit({ ...payload, timing: 'period_end' })
     return
   }
 
@@ -351,6 +368,8 @@ const stripeSyncSubscriptionSeats: OutboxHandler<SubscriptionSeatsSyncPayload> =
           syncOperationId,
         })
       }
+      // The sponsorship's schedule is never written here, whichever branch ran above.
+      return
     }
     if (priceNeedsChange || quantityNeedsChange) {
       await stripe.subscriptions.update(

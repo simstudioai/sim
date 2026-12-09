@@ -4,7 +4,10 @@ import { outboxEvent, subscription, subscriptionSponsorship } from '@sim/db/sche
 import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import type { AdminMutationActor } from '@/lib/admin/dashboard'
-import { PERIOD_END_CANCEL_REFUSAL } from '@/lib/billing/core/billing-policy'
+import {
+  getSubscriptionBillingPolicy,
+  PERIOD_END_CANCEL_REFUSAL,
+} from '@/lib/billing/core/billing-policy'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
@@ -323,6 +326,12 @@ export async function requestDashboardSubscriptionCancellation({
       }
       if (existingOperation.status === 'dead_letter') {
         if (existingOperation.eventType === OUTBOX_EVENT_TYPES.STRIPE_SYNC_CANCEL_AT_PERIOD_END) {
+          // A period-end cancel dead-letters when a sponsorship refused it; retrying it would set
+          // the flag the refusal cleared and dead-letter again.
+          const found = await getSubscriptionBillingPolicy(tx, existingOperation.subscriptionId)
+          if (found && !found.policy.changes.cancelAtPeriodEnd) {
+            throw new Error(PERIOD_END_CANCEL_REFUSAL)
+          }
           const [restoredSubscription] = await tx
             .update(subscription)
             .set({ cancelAtPeriodEnd: true })
