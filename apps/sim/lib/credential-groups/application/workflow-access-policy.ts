@@ -1,4 +1,5 @@
 import type { WorkflowExecutionAuthority } from '@sim/auth/principal'
+import { compareStrings } from '@sim/utils/string'
 import { z } from 'zod'
 import {
   CREDENTIAL_GROUP_KNOWLEDGE_CONNECTOR_ACCESS_LIMIT,
@@ -324,7 +325,7 @@ function requireKnowledgeConnectorAccess(
     if (connectorIds.size > 0) byOption.set(entry.credentialGroupOptionId, connectorIds)
   }
   return [...byOption.entries()]
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .sort(([left], [right]) => compareStrings(left, right))
     .map(([credentialGroupOptionId, connectorIds]) => ({
       credentialGroupOptionId,
       connectorIds: [...connectorIds].sort(),

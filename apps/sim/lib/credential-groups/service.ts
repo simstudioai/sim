@@ -21,7 +21,10 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { decodeCredentialGroupWorkflowAccessPolicy } from '@/lib/credential-groups/application/workflow-access-policy'
 import { getManagedMcpConnector } from '@/lib/credential-groups/managed-mcp-connectors'
 import { requireOrganizationAccountsSetup } from '@/lib/credential-groups/organization-setup'
-import { credentialGroupScopePolicyVersion } from '@/lib/credential-groups/provider-adapter'
+import {
+  credentialGroupScopePolicyVersion,
+  scopesEqual,
+} from '@/lib/credential-groups/provider-adapter'
 import { decryptCredentialGroupProviderConfiguration } from '@/lib/credential-groups/provider-configuration'
 import { getCredentialGroupProviderAdapter } from '@/lib/credential-groups/provider-registry'
 import {
@@ -74,15 +77,6 @@ async function listLinkedMcpServers(
       managedConnectorId: getManagedMcpConnector(row.managedConnectorId).id,
     }
   })
-}
-
-function scopesEqual(left: string[], right: string[]): boolean {
-  const normalizedLeft = [...new Set(left)].sort()
-  const normalizedRight = [...new Set(right)].sort()
-  return (
-    normalizedLeft.length === normalizedRight.length &&
-    normalizedLeft.every((scope, index) => scope === normalizedRight[index])
-  )
 }
 
 async function buildOption(

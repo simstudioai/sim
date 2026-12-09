@@ -382,7 +382,7 @@ type InternalJsonRouteOptions<
   }): InternalJsonResponseFinalization | Promise<InternalJsonResponseFinalization>
 } & InternalJsonPresenter<C, I, R, P>
 
-function createJsonErrorResponse(descriptor: JsonErrorResponseDescriptor): NextResponse {
+export function createJsonErrorResponse(descriptor: JsonErrorResponseDescriptor): NextResponse {
   return NextResponse.json(withRequestId(descriptor.body), {
     status: descriptor.status,
     headers: descriptor.headers,

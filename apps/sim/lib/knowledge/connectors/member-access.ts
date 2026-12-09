@@ -7,6 +7,7 @@ import {
   knowledgeConnector,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { compareStrings } from '@sim/utils/string'
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
@@ -146,7 +147,7 @@ function sameAccess(
       access
         .filter((entry) => entry.connectorIds.length > 0)
         .map((entry) => [entry.credentialGroupOptionId, [...entry.connectorIds].sort()])
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .sort(([a], [b]) => compareStrings(a, b))
     )
   return normalise(left) === normalise(right)
 }
