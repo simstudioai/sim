@@ -24,12 +24,12 @@ import {
   applySponsorshipStripeTarget,
   releaseContinuedSponsorshipSchedule,
   type SponsorshipPaidPhase,
-} from '@/lib/billing/issued-subscriptions/continuation'
+} from '@/lib/billing/sponsorships/stripe-schedule'
 import {
   carriesSponsorshipCoupon,
   ensureSponsorshipCoupon,
   sponsorshipSubscriptionTerms,
-} from '@/lib/billing/issued-subscriptions/sponsorship'
+} from '@/lib/billing/sponsorships/stripe-terms'
 
 const key = process.env.STRIPE_TEST_SECRET_KEY ?? ''
 const enabled = /^(sk|rk)_test_/.test(key)

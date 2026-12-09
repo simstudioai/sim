@@ -6,7 +6,7 @@ import {
   type SponsorshipSummary,
   startSponsorshipContinuationSetup,
   withdrawSponsorshipContinuation,
-} from '@/lib/billing/sponsorships/continuation'
+} from '@/lib/billing/sponsorships/owner-continuation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 

@@ -73,7 +73,6 @@ import {
   assertIssuanceSelection,
   assertIssuanceStillHolds,
   deferUntilWebhookAcknowledged,
-  ensureSponsorshipCoupon,
   findLocalIssuedSubscription,
   findStripeIssuedSubscription,
   getIssuanceSeatRequirement,
@@ -82,29 +81,32 @@ import {
   IssuedSubscriptionError,
   type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
-  isStripeResourceMissing,
   MAX_ISSUANCE_WORKSPACE_SELECTION,
   metadataString,
   normalizeIssuanceSelection,
   type OwnerMembershipSnapshot,
-  parseSponsorshipEnd,
   readOwnerMembershipSnapshot,
   resolveOwnerOrganizationTx,
   resolveOwnerStripeCustomer,
-  sponsorshipSubscriptionTerms,
 } from '@/lib/billing/issued-subscriptions'
 import {
   acquireOrganizationMutationLock,
   reapplyPaidOrgJoinBillingForExistingMemberTx,
 } from '@/lib/billing/organizations/membership'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
+import {
+  ensureSponsorshipCoupon,
+  isStripeResourceMissing,
+  parseSponsorshipEnd,
+  sponsorshipSubscriptionTerms,
+} from '@/lib/billing/sponsorships/stripe-terms'
 import { parseSponsoredTeamIssuePayload } from '@/lib/billing/sponsorships/team-payload'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import { withEnterpriseReconciliationLease } from '@/lib/billing/stripe-lease'
 import {
   isSelfServeEnterpriseMetadata,
   TERMINAL_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
-import { withEnterpriseReconciliationLease } from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   lockSubscriptionForSyncRetry,

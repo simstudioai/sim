@@ -51,12 +51,6 @@ import {
   parseWorkflowExecutionTimeoutSeconds,
   resolveEnterpriseWorkflowExecutionTimeoutFallbackSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
-import {
-  applySponsoredTeamLimitTx,
-  holdSponsoredTeamCreditTx,
-  measureSponsoredTeamOwed,
-  syncSponsoredTeamLimit,
-} from '@/lib/billing/organization'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import {
@@ -68,6 +62,12 @@ import {
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { recordSponsorshipSeatsTx } from '@/lib/billing/sponsorships/lifecycle'
 import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/records'
+import {
+  applySponsoredTeamLimitTx,
+  holdSponsoredTeamCreditTx,
+  measureSponsoredTeamOwed,
+  syncSponsoredTeamLimit,
+} from '@/lib/billing/sponsorships/team-limit'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,

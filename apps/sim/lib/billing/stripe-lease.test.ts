@@ -2,11 +2,11 @@ import { resetDbChainMock } from '@sim/testing'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   assertEnterpriseReconciliationLeaseHeld,
-  type EnterpriseReconciliationLease,
-  EnterpriseReconciliationLeaseLostError,
-  type EnterpriseReconciliationLeaseStore,
+  type StripeLease,
+  StripeLeaseLostError,
+  type StripeLeaseStore,
   withEnterpriseReconciliationLease,
-} from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
+} from '@/lib/billing/stripe-lease'
 import type { DbOrTx } from '@/lib/db/types'
 
 beforeEach(() => {
@@ -17,8 +17,8 @@ afterAll(() => {
   resetDbChainMock()
 })
 
-function inMemoryLeaseStore(): EnterpriseReconciliationLeaseStore {
-  let held: EnterpriseReconciliationLease | null = null
+function inMemoryLeaseStore(): StripeLeaseStore {
+  let held: StripeLease | null = null
   let nextToken = 0
 
   return {
@@ -107,6 +107,6 @@ describe('Enterprise Stripe reconciliation lease', () => {
         key: 'stripe-enterprise-reconciliation:sub_stale',
         token: 'superseded-token',
       })
-    ).rejects.toBeInstanceOf(EnterpriseReconciliationLeaseLostError)
+    ).rejects.toBeInstanceOf(StripeLeaseLostError)
   })
 })

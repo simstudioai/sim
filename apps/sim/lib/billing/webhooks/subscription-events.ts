@@ -1,8 +1,8 @@
 import type Stripe from 'stripe'
 import { handleSponsorshipContinuationStarted } from '@/lib/billing/sponsorships/lifecycle'
+import { SponsorshipStripeBusyError } from '@/lib/billing/stripe-lease'
 import { chargeConvertedTrial } from '@/lib/billing/trial'
 import { handleManualEnterpriseSubscription } from '@/lib/billing/webhooks/enterprise'
-import { SponsorshipStripeBusyError } from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
 import { reconcileSubscriptionSyncFromStripe } from '@/lib/billing/webhooks/subscription-sync'
 import { handleSubscriptionUsageUpdate } from '@/lib/billing/webhooks/subscription-usage'
 

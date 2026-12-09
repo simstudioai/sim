@@ -1,6 +1,6 @@
 import type Stripe from 'stripe'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
-import { SPONSORSHIP_COUPON_ID } from '@/lib/billing/issued-subscriptions/sponsorship'
+import { SPONSORSHIP_COUPON_ID } from '@/lib/billing/sponsorships/stripe-terms'
 
 /**
  * What a sponsorship's Stripe subscription should look like: sponsored until `endsAt`, then

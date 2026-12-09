@@ -11,17 +11,8 @@ import { eq } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { z } from 'zod'
 import {
-  applySponsorshipStripeTarget,
-  assertSponsorshipLength,
-  cancelSponsoredStripeSubscription,
-  carriesSponsorshipCoupon,
   IssuedSubscriptionError,
   isNonterminalSubscriptionStatus,
-  parseSponsorshipEnd,
-  releaseContinuedSponsorshipSchedule,
-  type SponsorshipPaidPhase,
-  type SponsorshipStripeTarget,
-  stripeHoldsSponsorshipTarget,
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { getPlanByName } from '@/lib/billing/plans'
@@ -36,14 +27,27 @@ import {
   selectLiveSponsorship,
   selectSponsorship,
 } from '@/lib/billing/sponsorships/records'
+import {
+  applySponsorshipStripeTarget,
+  cancelSponsoredStripeSubscription,
+  releaseContinuedSponsorshipSchedule,
+  type SponsorshipPaidPhase,
+  type SponsorshipStripeTarget,
+  stripeHoldsSponsorshipTarget,
+} from '@/lib/billing/sponsorships/stripe-schedule'
+import {
+  assertSponsorshipLength,
+  carriesSponsorshipCoupon,
+  parseSponsorshipEnd,
+} from '@/lib/billing/sponsorships/stripe-terms'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
-import { sponsoredStripeQuantity } from '@/lib/billing/subscriptions/policy'
-import { hasUsableSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
 import {
   assertSponsorshipStripeLeaseHeld,
   SponsorshipStripeBusyError,
   withSponsorshipStripeLease,
-} from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
+} from '@/lib/billing/stripe-lease'
+import { sponsoredStripeQuantity } from '@/lib/billing/subscriptions/policy'
+import { hasUsableSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   deferOutboxHandler,

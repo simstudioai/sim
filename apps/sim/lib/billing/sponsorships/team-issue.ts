@@ -12,7 +12,6 @@ import {
   assertIssuanceSelection,
   assertIssuanceStillHolds,
   enqueueIssuanceSetup,
-  ensureSponsorshipCoupon,
   findLocalIssuedSubscription,
   findStripeIssuedSubscription,
   type IssuanceInvitationSpec,
@@ -21,16 +20,19 @@ import {
   isNonterminalSubscriptionStatus,
   normalizeIssuanceSelection,
   type OwnerMembershipSnapshot,
-  parseSponsorshipEnd,
   readOwnerMembershipSnapshot,
   resolveOwnerOrganizationTx,
   resolveOwnerStripeCustomer,
-  sponsorshipSubscriptionTerms,
 } from '@/lib/billing/issued-subscriptions'
 import { buildPlanName } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import { insertSponsorship } from '@/lib/billing/sponsorships/records'
+import {
+  ensureSponsorshipCoupon,
+  parseSponsorshipEnd,
+  sponsorshipSubscriptionTerms,
+} from '@/lib/billing/sponsorships/stripe-terms'
 import {
   parseSponsoredTeamIssuePayload,
   type SponsoredTeamIssuePayload,

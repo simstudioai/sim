@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import { PRO_TRIAL_USAGE_LIMIT_DOLLARS } from '@/lib/billing/constants'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
-import { syncSponsoredTeamLimit } from '@/lib/billing/organization'
+import { syncSponsoredTeamLimit } from '@/lib/billing/sponsorships/team-limit'
 import { type BillingPolicySponsorship, billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   getOrgIncludedUsageDollars,

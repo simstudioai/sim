@@ -8,10 +8,7 @@ import {
   type EnterpriseProvisioningView,
   issueEnterpriseProvisioning,
 } from '@/lib/billing/enterprise-provisioning'
-import {
-  assertSponsorshipIssueEnabled,
-  IssuedSubscriptionError,
-} from '@/lib/billing/issued-subscriptions'
+import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
 import {
   convertSponsorship,
   type EnterpriseConversionTerms,
@@ -20,6 +17,7 @@ import {
   type SponsorshipAdminActor,
 } from '@/lib/billing/sponsorships/lifecycle'
 import { sponsorshipOperations } from '@/lib/billing/sponsorships/operations'
+import { assertSponsorshipIssueEnabled } from '@/lib/billing/sponsorships/stripe-terms'
 import {
   issueSponsoredTeam,
   type SponsoredTeamIssueResult,

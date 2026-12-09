@@ -34,7 +34,7 @@ vi.mock('@/lib/billing/issued-subscriptions', async (importOriginal) => ({
 
 vi.mock('@/lib/billing/stripe-client', () => stripeClientMock)
 
-vi.mock('@/lib/billing/webhooks/enterprise-reconciliation-lease', () => ({
+vi.mock('@/lib/billing/stripe-lease', () => ({
   assertEnterpriseReconciliationLeaseHeld: vi.fn(),
   withEnterpriseReconciliationLease: vi.fn(
     async (

@@ -138,9 +138,7 @@ import {
   IssuedSubscriptionError,
 } from '@/lib/billing/issued-subscriptions'
 import {
-  applySponsoredTeamLimitTx,
   ensureOrganizationForTeamSubscriptionTx,
-  measureSponsoredTeamOwed,
   syncSubscriptionUsageLimits,
 } from '@/lib/billing/organization'
 import {
@@ -156,6 +154,10 @@ import {
   issueSponsoredTeam,
   issueSponsoredTeamInStripe,
 } from '@/lib/billing/sponsorships/team-issue'
+import {
+  applySponsoredTeamLimitTx,
+  measureSponsoredTeamOwed,
+} from '@/lib/billing/sponsorships/team-limit'
 import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'

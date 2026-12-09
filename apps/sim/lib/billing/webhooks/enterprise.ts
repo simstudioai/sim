@@ -37,11 +37,16 @@ import {
 import {
   enqueueIssuanceSetup,
   getIssuanceSeatRequirement,
-  hasSponsorshipSubscriptionTerms,
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { insertSponsorship } from '@/lib/billing/sponsorships/records'
+import { hasSponsorshipSubscriptionTerms } from '@/lib/billing/sponsorships/stripe-terms'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import {
+  assertEnterpriseReconciliationLeaseHeld,
+  type StripeLease,
+  withEnterpriseReconciliationLease,
+} from '@/lib/billing/stripe-lease'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -49,11 +54,6 @@ import {
   isSelfServeEnterpriseMetadata,
 } from '@/lib/billing/subscriptions/utils'
 import { Decimal, toDecimal } from '@/lib/billing/utils/decimal'
-import {
-  assertEnterpriseReconciliationLeaseHeld,
-  type EnterpriseReconciliationLease,
-  withEnterpriseReconciliationLease,
-} from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
 import { enqueueOutboxEvent, patchOutboxEventPayload } from '@/lib/core/outbox/service'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import { sendEmail } from '@/lib/messaging/email/mailer'
@@ -123,7 +123,7 @@ function resolveSelfServeUsageLimit(params: {
 
 async function reconcileManualEnterpriseSubscription(
   eventSubscription: Stripe.Subscription,
-  reconciliationLease: EnterpriseReconciliationLease,
+  reconciliationLease: StripeLease,
   trigger: { eventType: string; created: boolean; previousStatus: string | null }
 ) {
   // Stripe does not promise webhook ordering. Read the current object before

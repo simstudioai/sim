@@ -114,9 +114,9 @@ import {
   issueSponsoredTeam,
   issueSponsoredTeamInStripe,
 } from '@/lib/billing/sponsorships/team-issue'
+import { withSponsorshipStripeLease } from '@/lib/billing/stripe-lease'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
-import { withSponsorshipStripeLease } from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import { billingOutboxHandlers } from '@/lib/billing/webhooks/outbox-handlers'
 import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'

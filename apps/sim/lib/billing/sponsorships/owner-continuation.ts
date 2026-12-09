@@ -3,7 +3,6 @@ import { db } from '@sim/db'
 import type { subscription } from '@sim/db/schema'
 import type Stripe from 'stripe'
 import { SPONSORSHIP_SETUP_RETURN_PARAM } from '@/lib/api/contracts/sponsorship'
-import { isStripeResourceMissing } from '@/lib/billing/issued-subscriptions'
 import { getDisplayPlanName, getPlanTierDollars } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import {
@@ -14,6 +13,7 @@ import {
   toContinuationView,
 } from '@/lib/billing/sponsorships/lifecycle'
 import { selectLiveSponsorship } from '@/lib/billing/sponsorships/records'
+import { isStripeResourceMissing } from '@/lib/billing/sponsorships/stripe-terms'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import type { SponsorshipKind } from '@/lib/billing/subscriptions/policy'
 

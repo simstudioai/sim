@@ -40,11 +40,9 @@ import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults
 import { parseWorkflowExecutionTimeoutSeconds } from '@/lib/billing/execution-timeout-defaults'
 import {
   assertInvitationEligibility,
-  assertSponsorshipIssueEnabled,
   type IssuanceInvitationSpec,
   IssuedSubscriptionError,
   issuanceInvitationSchema,
-  parseSponsorshipEnd,
 } from '@/lib/billing/issued-subscriptions'
 import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscriptions/offers/events'
 import {
@@ -52,6 +50,10 @@ import {
   revokeLegacyOwnerClaimState,
 } from '@/lib/billing/issued-subscriptions/offers/legacy-claim-state'
 import { formatSponsorshipDate } from '@/lib/billing/sponsorships/dates'
+import {
+  assertSponsorshipIssueEnabled,
+  parseSponsorshipEnd,
+} from '@/lib/billing/sponsorships/stripe-terms'
 import {
   enqueueOutboxEvent,
   enqueueOutboxEvents,
