@@ -400,12 +400,23 @@ function closedLedgerRange(
   return {
     from: closeFrom,
     to: periodStart,
-    byStampedStart: closesCutShortSponsorship(sub, periodStart),
+    byStampedStart: closesCutShortSponsorship(sub, closeFrom, periodStart),
   }
 }
 
-function closesCutShortSponsorship(sub: SubscriptionRow, periodStart: Date): boolean {
-  return Boolean(sub.sponsorship?.continuedAt) && closedPeriodWasSponsoredTeam(sub, periodStart)
+/**
+ * Whether the period from `from` to `periodEnd` is a sponsored Team's last one, cut short where
+ * the sponsorship ended: its end date falls inside it or ends it. That is a fact of the end date
+ * alone, whether the paid phase was accepted as a continuation, ran after an end request, or the
+ * subscription simply ended. A period that ends before the sponsorship does is not cut short, and
+ * the paid period, which starts at the end date, never is.
+ */
+function closesCutShortSponsorship(sub: SubscriptionRow, from: Date, periodEnd: Date): boolean {
+  const { sponsorship } = sub
+  if (!sponsorship || sponsorshipKind(sponsorship) !== 'team') return false
+  // Stripe starts the next period on the end date's whole second.
+  const end = Math.floor(sponsorship.endsAt.getTime() / 1000) * 1000
+  return end > from.getTime() && end <= periodEnd.getTime()
 }
 
 /**
@@ -452,7 +463,7 @@ export async function measureUnclosedOrgOverage(
     periodStart,
     marker,
     sub.billingInterval,
-    closesCutShortSponsorship(sub, periodStart)
+    closesCutShortSponsorship(sub, marker, periodStart)
   )
   if (closeFrom.getTime() >= periodStart.getTime()) return { periodStart, overage: 0 }
   const closedRange = closedLedgerRange(sub, closeFrom, periodStart)
@@ -549,7 +560,7 @@ export async function closeElapsedBillingPeriod(
     periodStart,
     marker,
     sub.billingInterval,
-    closesCutShortSponsorship(sub, periodStart)
+    closesCutShortSponsorship(sub, marker, periodStart)
   )
   if (closeFrom.getTime() !== marker.getTime()) {
     logger.error('Cycle close skipped elapsed periods; forgiving their residual overage', {

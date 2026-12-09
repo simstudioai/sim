@@ -1608,6 +1608,61 @@ describe('the paid phase starting', () => {
     expect(lifecycle.appliedRevision).toBeLessThan(lifecycle.revision)
   })
 
+  it('spends credit once on the last sponsored period when the paid phase started after an end request', async () => {
+    const team = await activeSponsoredTeam(3)
+    await grantDashboardOrganizationBalance(team.organizationId, 100, 'prize', generateId(), admin)
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    await endSponsorship({ organizationId: team.organizationId, actor: admin })
+    // The end's cancel has not landed when Stripe starts the paid phase anyway.
+    await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
+    expect((await readLifecycle(team.subscriptionId)).continuedAt).toBeNull()
+
+    // The renewal moved the row into the paid period, which starts where the sponsorship ended;
+    // the sponsored period before it is unclosed, and its rows carry the longer natural end.
+    const paidPeriodStart = new Date((await readLifecycle(team.subscriptionId)).endsAt)
+    const sponsoredPeriodStart = new Date(paidPeriodStart.getTime() - 30 * DAY_MS)
+    await db
+      .update(subscription)
+      .set({
+        periodStart: paidPeriodStart,
+        periodEnd: new Date(paidPeriodStart.getTime() + 30 * DAY_MS),
+        lastClosedPeriodStart: sponsoredPeriodStart,
+      })
+      .where(eq(subscription.id, team.subscriptionId))
+    const row = await readRow(team.subscriptionId)
+    const allowance = getOrgIncludedUsageDollars(row)
+    const weekOfRefresh = getPlanWeeklyRefreshDollars(row.plan) * (row.seats ?? 1)
+    // 50 past the allowance, which the $100 of credit funds once.
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: team.ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'sponsored usage past the allowance',
+      cost: String(allowance + weekOfRefresh + 50),
+      billingEntityType: 'organization',
+      billingEntityId: team.organizationId,
+      billingPeriodStart: sponsoredPeriodStart,
+      billingPeriodEnd: new Date(paidPeriodStart.getTime() + 10 * DAY_MS),
+      createdAt: new Date(sponsoredPeriodStart.getTime() + DAY_MS),
+    })
+
+    // The end's cancel lands, and Stripe reports the subscription deleted.
+    await runEnd(team.subscriptionId)
+    await db
+      .update(subscription)
+      .set({ status: 'canceled', endedAt: new Date() })
+      .where(eq(subscription.id, team.subscriptionId))
+    await handleSubscriptionDeleted(await readRow(team.subscriptionId), `evt_${generateId()}`)
+
+    const [org] = await db
+      .select({ creditBalance: organization.creditBalance })
+      .from(organization)
+      .where(eq(organization.id, team.organizationId))
+    expect(Number(org?.creditBalance)).toBeCloseTo(50, 6)
+  })
+
   it('leaves the row sponsored on an update that still carries the sponsorship coupon', async () => {
     const team = await activeSponsoredTeam()
     await continueOnCard(team.ownerId, team.organizationId)
