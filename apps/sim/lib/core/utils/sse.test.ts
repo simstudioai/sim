@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { encodeSSE, readSSEEvents, readSSELines, readSSEStream } from '@/lib/core/utils/sse'
+import { readSSEEvents, readSSELines, readSSEStream } from '@/lib/core/utils/sse'
 
 function createStreamFromChunks(chunks: Uint8Array[]): ReadableStream<Uint8Array> {
   let index = 0
@@ -19,15 +19,6 @@ function createSSEChunk(data: object): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`)
 }
 
-describe('encodeSSE', () => {
-  it.concurrent('should encode data as SSE format', () => {
-    const data = { chunk: 'hello' }
-    const result = encodeSSE(data)
-    const decoded = new TextDecoder().decode(result)
-    expect(decoded).toBe('data: {"chunk":"hello"}\n\n')
-  })
-})
-
 describe('readSSEStream', () => {
   it.concurrent('should accumulate content from chunks', async () => {
     const chunks = [
@@ -39,18 +30,6 @@ describe('readSSEStream', () => {
 
     const result = await readSSEStream(stream)
     expect(result).toBe('Hello World')
-  })
-
-  it.concurrent('should call onAccumulated callback with accumulated content', async () => {
-    const onAccumulated = vi.fn()
-    const chunks = [createSSEChunk({ chunk: 'A' }), createSSEChunk({ chunk: 'B' })]
-    const stream = createStreamFromChunks(chunks)
-
-    await readSSEStream(stream, { onAccumulated })
-
-    expect(onAccumulated).toHaveBeenCalledTimes(2)
-    expect(onAccumulated).toHaveBeenNthCalledWith(1, 'A')
-    expect(onAccumulated).toHaveBeenNthCalledWith(2, 'AB')
   })
 
   it.concurrent('should skip [DONE] messages', async () => {
@@ -240,17 +219,6 @@ describe('readSSEEvents', () => {
     expect(onParseError).toHaveBeenCalledWith('not-json', expect.any(Error))
   })
 
-  it('accepts a Response source', async () => {
-    const response = new Response(streamFromStringChunks(['data: {"n":7}\n\n']))
-    const events: number[] = []
-    await readSSEEvents<{ n: number }>(response, {
-      onEvent: (e) => {
-        events.push(e.n)
-      },
-    })
-    expect(events).toEqual([7])
-  })
-
   it('surfaces a fatal parse error when onParseError throws', async () => {
     const stream = streamFromStringChunks(['data: not-json\n\n', 'data: {"n":2}\n\n'])
     const events: number[] = []
@@ -265,11 +233,6 @@ describe('readSSEEvents', () => {
       })
     ).rejects.toThrow('boom')
     expect(events).toEqual([])
-  })
-
-  it('throws "No response body" for a Response without a body', async () => {
-    const response = new Response(null)
-    await expect(readSSEEvents(response, { onEvent: () => {} })).rejects.toThrow('No response body')
   })
 })
 

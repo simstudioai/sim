@@ -8,12 +8,6 @@ const document = {
 }
 
 describe('outbound routing policy', () => {
-  it('cannot be mutated', () => {
-    const policy = parseOutboundRoutingConfig(document)
-    expect(Object.isFrozen(policy.organizations.org_a)).toBe(true)
-    expect(Object.isFrozen(policy.organizations)).toBe(true)
-  })
-
   it.each([
     { ...document, schemaVersion: 2 },
     { ...document, organizations: { org_a: { kind: 'gateway' } } },

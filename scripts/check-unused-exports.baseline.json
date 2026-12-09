@@ -3962,8 +3962,6 @@
   "apps/sim/lib/core/async-jobs/config.ts#getCurrentBackendType",
   "apps/sim/lib/core/async-jobs/config.ts#resetJobQueueCache",
   "apps/sim/lib/core/async-jobs/index.ts#AsyncJobEnqueueError",
-  "apps/sim/lib/core/async-jobs/index.ts#JOB_MAX_LIFETIME_SECONDS",
-  "apps/sim/lib/core/async-jobs/index.ts#JOB_RETENTION_SECONDS",
   "apps/sim/lib/core/async-jobs/index.ts#getAsyncBackendType",
   "apps/sim/lib/core/async-jobs/index.ts#getCurrentBackendType",
   "apps/sim/lib/core/async-jobs/index.ts#resetJobQueueCache",

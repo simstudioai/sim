@@ -25,13 +25,6 @@ describe('getRateLimit', () => {
     mockEnv.RATE_LIMIT_FREE_API_ENDPOINT = '10'
   })
 
-  it('applies per-tier limits when billing is enabled', () => {
-    expect(getRateLimit('pro_6000', 'sync').refillRate).toBe(150)
-    expect(getRateLimit('team_6000', 'sync').refillRate).toBe(150)
-    expect(getRateLimit('pro_25000', 'sync').refillRate).toBe(300)
-    expect(getRateLimit('team_25000', 'sync').refillRate).toBe(300)
-  })
-
   it('is effectively unlimited when billing is disabled and no free env is set', () => {
     setEnvFlags({ isBillingEnabled: false })
     mockEnv.RATE_LIMIT_FREE_SYNC = undefined

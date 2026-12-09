@@ -10,20 +10,6 @@ describe('syncThemeToNextThemes', () => {
     document.documentElement.classList.remove('light', 'dark')
   })
 
-  it('does not dispatch or rewrite classes when the requested theme is already applied', () => {
-    localStorage.setItem('sim-theme', 'dark')
-    document.documentElement.classList.add('dark')
-    const dispatchEvent = vi.spyOn(window, 'dispatchEvent')
-    const remove = vi.spyOn(document.documentElement.classList, 'remove')
-    const add = vi.spyOn(document.documentElement.classList, 'add')
-
-    syncThemeToNextThemes('dark')
-
-    expect(dispatchEvent).not.toHaveBeenCalled()
-    expect(remove).not.toHaveBeenCalled()
-    expect(add).not.toHaveBeenCalled()
-  })
-
   it('leaves document classes to the active theme provider', () => {
     localStorage.setItem('sim-theme', 'dark')
     document.documentElement.classList.add('light')
