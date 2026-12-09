@@ -1,6 +1,6 @@
 /**
- * Scaling checks. A case times the same step at `n` and `8n` and bounds the ratio: linear work
- * grows about 8x (n log n about 10x), quadratic work 64x. The time is the CPU time of the test's
+ * Scaling checks. A case times the same step at `n` and `16n` and bounds the ratio: linear work
+ * grows about 16x (n log n about 20x), quadratic work 256x. The time is the CPU time of the test's
  * own thread, not wall clock: on a contended runner a long large-input call spans many scheduler
  * slices and absorbs the whole slowdown while a short small-input call often fits in one, which
  * skews a wall-clock ratio upward no matter how many runs it keeps the best of. The best of several
@@ -9,13 +9,14 @@
 import { expect } from 'vitest'
 
 /** How many times larger the second input is than the first. */
-const SCALE = 8
+const SCALE = 16
 
 /**
- * Linear growth is 8x; 20x leaves 2.5x room for allocation and GC noise on a slow runner and still
- * fails anything quadratic (64x) by a factor of three.
+ * Linear growth is 16x and n log n about 20x; 64x leaves 3-4x room for allocation, cache and GC
+ * noise on a slow runner and still fails anything quadratic (256x) by a factor of four. At 8x/20x a
+ * linear step measured 25x on CI, so the old margin failed linear code.
  */
-const MAX_GROWTH = 20
+const MAX_GROWTH = 64
 const RUNS = 5
 
 /** Repeats `run` for at least `MIN_SAMPLE_MS` of CPU time, so a coarse clock still times a fast step. */
@@ -51,7 +52,7 @@ function perRunMs(run: () => void): number {
 }
 
 /**
- * How much slower the step runs at `8n` than at `n`. `make(n)` builds the input untimed and
+ * How much slower the step runs at `16n` than at `n`. `make(n)` builds the input untimed and
  * returns the step. Small and large runs alternate, so a burst of machine load slows both sides
  * of the ratio instead of one; each side keeps its best run. A linear step stops as soon as its
  * ratio is under `MAX_GROWTH`, and a quadratic one never gets there.
@@ -70,7 +71,7 @@ function growth(make: (n: number) => () => void, n: number): number {
 }
 
 /**
- * Asserts the step `make(n)` returns grows linearly (or n log n) from `n` to `8n`, failing
+ * Asserts the step `make(n)` returns grows linearly (or n log n) from `n` to `16n`, failing
  * anything quadratic. `make` builds the input outside the timed step.
  */
 export function expectLinearGrowth(make: (n: number) => () => void, n: number): void {
