@@ -2121,6 +2121,11 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
   }
 
   if (!createdSubscription || request.pausePaymentCollection) {
+    // A recovered subscription may have been created without the sponsorship terms (by a release
+    // that predates sponsored issues), and the webhook would never match it. Setting them again is
+    // idempotent; an invoice already sent at full price is not undone here. The key differs from
+    // a plain retry's so a key such a release used with other parameters cannot collide.
+    const recoveredSponsorshipEndsAt = createdSubscription ? undefined : request.sponsorshipEndsAt
     stripeSubscription = await stripe.subscriptions.update(
       stripeSubscription.id,
       {
@@ -2129,11 +2134,17 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
           enterpriseRetryRevision: payload.retryRevision.toString(),
         },
         pause_collection: request.pausePaymentCollection ? { behavior: 'keep_as_draft' } : '',
+        ...(recoveredSponsorshipEndsAt
+          ? sponsorshipSubscriptionTerms(
+              await ensureSponsorshipCoupon(stripe),
+              new Date(recoveredSponsorshipEndsAt)
+            )
+          : {}),
       },
       {
         idempotencyKey: createdSubscription
           ? `enterprise:${context.eventId}:pause-collection`
-          : `enterprise:${context.eventId}:retry:${payload.retryRevision}`,
+          : `enterprise:${context.eventId}:retry:${payload.retryRevision}${recoveredSponsorshipEndsAt ? ':sponsorship' : ''}`,
       }
     )
   }
