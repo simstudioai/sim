@@ -432,7 +432,7 @@ export async function issueSubscriptionOffers(params: {
                 ...terms,
                 id,
                 tokenHash,
-                status: 'open',
+                status: 'open' as const,
                 createdByActor: params.actor,
                 createdAt: now,
                 updatedAt: now,
