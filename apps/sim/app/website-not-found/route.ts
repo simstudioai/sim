@@ -25,6 +25,7 @@ const MINIMAL_NOT_FOUND_HTML =
   '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found | Sim</title><h1>Page not found</h1><p><a href="/">Go to Sim</a></p></html>'
 
 const warnUnavailable = throttledWarning(logger, 'Website 404 page unavailable')
+const warnStale = throttledWarning(logger, 'Serving a stale website 404 page')
 
 /**
  * Sim Cloud's answer for a path no page, route or file matched, reached through the fallback
@@ -43,6 +44,7 @@ export const GET = withRouteHandler(
         headers: { ...NOT_FOUND_HEADERS, 'Content-Type': 'text/html; charset=utf-8' },
       })
     }
+    if (page.refreshFailure) warnStale({ reason: page.refreshFailure })
     const coding = negotiateContentCoding(request.headers.get('accept-encoding'))
     const { body, headers } = encodedBody(page, coding)
     return new Response(body, {
