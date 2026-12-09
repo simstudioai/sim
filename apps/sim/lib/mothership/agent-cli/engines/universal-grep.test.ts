@@ -654,6 +654,19 @@ describe('search authority and completeness', () => {
     expect(result.stderr).toMatch(/truncated|incomplete/i)
   })
 
+  it('succeeds with the files it read when the file-read limit stops the search', async () => {
+    const found = await runEngine('grep', ['needle'], runtimeWithFilePages(301, []), {
+      scope: 'files',
+    })
+    expect(found.exitCode).toBe(0)
+    expect(found.stdout).toContain('needle')
+    expect(found.stderr).toContain('searched the first 300 of 301 selected files')
+    const missing = await runEngine('grep', ['absent'], runtimeWithFilePages(301, []), {
+      scope: 'files',
+    })
+    expect(missing.exitCode).toBe(1)
+  })
+
   it('selects a named file before applying the file-read count limit', async () => {
     const requested: string[] = []
     const result = await runEngine('grep', ['needle'], runtimeWithFilePages(301, requested), {
