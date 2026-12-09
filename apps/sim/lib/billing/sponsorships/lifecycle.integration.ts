@@ -789,13 +789,10 @@ describe('extending a sponsorship', () => {
       extendSponsorship({ organizationId: team.organizationId, endsAt: inDays(-3), actor: admin })
     ).rejects.toBeInstanceOf(SponsorshipLifecycleError)
 
-    await extendSponsorship({
-      organizationId: team.organizationId,
-      endsAt: inDays(2),
-      actor: admin,
-    })
+    const endsAt = inDays(2)
+    await extendSponsorship({ organizationId: team.organizationId, endsAt, actor: admin })
     await runSync(team.subscriptionId)
-    expect(stripeSubscription(team.stripeSubscriptionId).cancel_at).toBe(toSeconds(inDays(2)))
+    expect(stripeSubscription(team.stripeSubscriptionId).cancel_at).toBe(toSeconds(endsAt))
   })
 
   it('is refused once the sponsorship was ended', async () => {
