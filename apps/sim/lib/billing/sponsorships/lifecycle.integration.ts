@@ -1238,6 +1238,51 @@ describe('the paid phase starting', () => {
     }
   )
 
+  it("keeps the paid Team's limit when the paid phase started after the close read the row", async () => {
+    const team = await activeSponsoredTeam(3)
+    await grantDashboardOrganizationBalance(team.organizationId, 100, 'prize', generateId(), admin)
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    const paidPeriodStart = new Date(toSeconds(team.endsAt) * 1000)
+    const sponsoredPeriodStart = new Date(paidPeriodStart.getTime() - 30 * DAY_MS)
+    await db
+      .update(subscription)
+      .set({ periodStart: paidPeriodStart, lastClosedPeriodStart: sponsoredPeriodStart })
+      .where(eq(subscription.id, team.subscriptionId))
+    const allowance = getOrgIncludedUsageDollars(await readRow(team.subscriptionId))
+    const weekOfRefresh = getPlanWeeklyRefreshDollars((await readRow(team.subscriptionId)).plan) * 3
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: team.ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'sponsored usage past the allowance',
+      cost: String(allowance + weekOfRefresh + 50),
+      billingEntityType: 'organization',
+      billingEntityId: team.organizationId,
+      billingPeriodStart: sponsoredPeriodStart,
+      billingPeriodEnd: paidPeriodStart,
+      createdAt: new Date(sponsoredPeriodStart.getTime() + DAY_MS),
+    })
+    // The sweep reads the row while still sponsored; the paid phase starts before its close runs,
+    // and the owner sets the paid Team's limit.
+    const staleRow = await readRow(team.subscriptionId)
+    await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
+    await db
+      .update(organization)
+      .set({ orgUsageLimit: '5000' })
+      .where(eq(organization.id, team.organizationId))
+
+    await closeElapsedBillingPeriod(staleRow, { bypassSettlementGrace: true })
+
+    const [org] = await db
+      .select({ creditBalance: organization.creditBalance, limit: organization.orgUsageLimit })
+      .from(organization)
+      .where(eq(organization.id, team.organizationId))
+    expect(Number(org?.creditBalance)).toBeCloseTo(50, 6)
+    expect(Number(org?.limit)).toBe(5000)
+  })
+
   it('gives the last sponsored period its sponsored seats after the paid Team shrank', async () => {
     const team = await activeSponsoredTeam(3)
     await grantDashboardOrganizationBalance(team.organizationId, 100, 'prize', generateId(), admin)

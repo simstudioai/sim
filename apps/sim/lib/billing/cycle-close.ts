@@ -839,13 +839,16 @@ export async function closeElapsedBillingPeriod(
           .update(organization)
           .set({
             creditBalance: toFixedString(remainingCredit),
-            ...(governing?.id === sub.id && policy.sponsorship === 'team'
+            // Read under the transaction, so a continuation committed since `sub` was read wins.
+            ...(governing?.id === sub.id &&
+            billingPolicy(governing, governing.sponsorship).sponsorship === 'team'
               ? {
                   orgUsageLimit: toFixedString(
                     remainingCredit.plus(
                       getOrgIncludedUsageDollars({
-                        ...sub,
-                        seats: sponsoredSeatCount(sub, sub.sponsorship) ?? sub.seats,
+                        ...governing,
+                        seats:
+                          sponsoredSeatCount(governing, governing.sponsorship) ?? governing.seats,
                       })
                     )
                   ),
