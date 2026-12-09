@@ -85,8 +85,6 @@ export const getReleaseByTagTool: ToolConfig<GetReleaseByTagParams, GetReleaseBy
 
   outputs: {
     ...RELEASE_OUTPUT_PROPERTIES,
-    tarball_url: { type: 'string', description: 'Source tarball URL', nullable: true },
-    zipball_url: { type: 'string', description: 'Source zipball URL', nullable: true },
     author: USER_OUTPUT,
     assets: {
       type: 'array',
