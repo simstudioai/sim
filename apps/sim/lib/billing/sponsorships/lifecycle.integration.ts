@@ -1483,6 +1483,43 @@ describe('the paid phase starting', () => {
     )
   })
 
+  it('lets the paid phase start only after a sync already writing Stripe finishes', async () => {
+    const team = await activeSponsoredTeam()
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    await extendSponsorship({
+      organizationId: team.organizationId,
+      endsAt: inDays(40),
+      actor: admin,
+    })
+
+    const original = stripeFake.subscriptionSchedules.update.getMockImplementation()
+    if (!original) throw new Error('fake has no schedule update implementation')
+    const writeEntered = createDeferred<void>()
+    const releaseWrite = createDeferred<void>()
+    stripeFake.subscriptionSchedules.update.mockImplementationOnce(async (id, params) => {
+      writeEntered.resolve()
+      await releaseWrite.promise
+      return original(id, params)
+    })
+    const sync = runSync(team.subscriptionId)
+    await writeEntered.promise
+    // The paid phase starts while the sync, past its checks, is writing the schedule.
+    const continuation = handleSponsorshipContinuationStarted(
+      startPaidPhase(team.stripeSubscriptionId)
+    )
+    await sleep(300)
+    releaseWrite.resolve()
+    await Promise.all([sync, continuation])
+
+    const sub = stripeSubscription(team.stripeSubscriptionId)
+    expect(sub.schedule).toBeNull()
+    expect(sub.discounts).toEqual([])
+    expect(await isSponsored(team.subscriptionId)).toBe(false)
+    const lifecycle = await readLifecycle(team.subscriptionId)
+    expect(lifecycle.appliedRevision).toBeLessThan(lifecycle.revision)
+  })
+
   it('leaves the row sponsored on an update that still carries the sponsorship coupon', async () => {
     const team = await activeSponsoredTeam()
     await continueOnCard(team.ownerId, team.organizationId)

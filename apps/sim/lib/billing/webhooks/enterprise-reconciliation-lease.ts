@@ -32,68 +32,71 @@ export class EnterpriseReconciliationLeaseLostError extends Error {
   }
 }
 
-function leaseKey(subscriptionId: string): string {
-  return `${LEASE_PREFIX}:${subscriptionId}`
+/** Leases that serialize a sponsorship's Stripe writes (its sync, paid-phase start and end). */
+const SPONSORSHIP_LEASE_PREFIX = 'stripe-sponsorship-terms'
+
+function databaseLeaseStore(prefix: string): EnterpriseReconciliationLeaseStore {
+  return {
+    async tryAcquire(subscriptionId) {
+      const key = `${prefix}:${subscriptionId}`
+      const token = generateId()
+      const now = new Date()
+      const staleBefore = new Date(now.getTime() - LEASE_TTL_MS)
+      const storedLease: StoredLease = {
+        kind: 'enterprise-reconciliation-lease',
+        token,
+      }
+
+      const acquired = await db
+        .insert(idempotencyKey)
+        .values({ key, result: storedLease, createdAt: now })
+        .onConflictDoUpdate({
+          target: [idempotencyKey.key],
+          set: { result: storedLease, createdAt: now },
+          // A crashed holder can be reclaimed, but a live holder cannot be
+          // displaced while it is between the Stripe read and the fenced write.
+          setWhere: lt(idempotencyKey.createdAt, staleBefore),
+        })
+        .returning({ key: idempotencyKey.key })
+
+      return acquired.length > 0 ? { key, token } : null
+    },
+
+    async assertHeld(tx, lease) {
+      const freshAfter = new Date(Date.now() - LEASE_TTL_MS)
+      const [held] = await tx
+        .select({ key: idempotencyKey.key })
+        .from(idempotencyKey)
+        .where(
+          and(
+            eq(idempotencyKey.key, lease.key),
+            sql`${idempotencyKey.result} ->> 'token' = ${lease.token}`,
+            gt(idempotencyKey.createdAt, freshAfter)
+          )
+        )
+        .for('update')
+        .limit(1)
+
+      if (!held) {
+        const subscriptionId = lease.key.slice(`${prefix}:`.length)
+        throw new EnterpriseReconciliationLeaseLostError(subscriptionId)
+      }
+    },
+
+    async release(lease) {
+      await db
+        .delete(idempotencyKey)
+        .where(
+          and(
+            eq(idempotencyKey.key, lease.key),
+            sql`${idempotencyKey.result} ->> 'token' = ${lease.token}`
+          )
+        )
+    },
+  }
 }
 
-const databaseLeaseStore: EnterpriseReconciliationLeaseStore = {
-  async tryAcquire(subscriptionId) {
-    const key = leaseKey(subscriptionId)
-    const token = generateId()
-    const now = new Date()
-    const staleBefore = new Date(now.getTime() - LEASE_TTL_MS)
-    const storedLease: StoredLease = {
-      kind: 'enterprise-reconciliation-lease',
-      token,
-    }
-
-    const acquired = await db
-      .insert(idempotencyKey)
-      .values({ key, result: storedLease, createdAt: now })
-      .onConflictDoUpdate({
-        target: [idempotencyKey.key],
-        set: { result: storedLease, createdAt: now },
-        // A crashed holder can be reclaimed, but a live holder cannot be
-        // displaced while it is between the Stripe read and the fenced write.
-        setWhere: lt(idempotencyKey.createdAt, staleBefore),
-      })
-      .returning({ key: idempotencyKey.key })
-
-    return acquired.length > 0 ? { key, token } : null
-  },
-
-  async assertHeld(tx, lease) {
-    const freshAfter = new Date(Date.now() - LEASE_TTL_MS)
-    const [held] = await tx
-      .select({ key: idempotencyKey.key })
-      .from(idempotencyKey)
-      .where(
-        and(
-          eq(idempotencyKey.key, lease.key),
-          sql`${idempotencyKey.result} ->> 'token' = ${lease.token}`,
-          gt(idempotencyKey.createdAt, freshAfter)
-        )
-      )
-      .for('update')
-      .limit(1)
-
-    if (!held) {
-      const subscriptionId = lease.key.slice(`${LEASE_PREFIX}:`.length)
-      throw new EnterpriseReconciliationLeaseLostError(subscriptionId)
-    }
-  },
-
-  async release(lease) {
-    await db
-      .delete(idempotencyKey)
-      .where(
-        and(
-          eq(idempotencyKey.key, lease.key),
-          sql`${idempotencyKey.result} ->> 'token' = ${lease.token}`
-        )
-      )
-  },
-}
+const enterpriseLeaseStore = databaseLeaseStore(LEASE_PREFIX)
 
 interface WithLeaseOptions {
   store?: EnterpriseReconciliationLeaseStore
@@ -113,7 +116,7 @@ export async function withEnterpriseReconciliationLease<T>(
   operation: (lease: EnterpriseReconciliationLease) => Promise<T>,
   options: WithLeaseOptions = {}
 ): Promise<T> {
-  const store = options.store ?? databaseLeaseStore
+  const store = options.store ?? enterpriseLeaseStore
   const now = options.now ?? Date.now
   const wait =
     options.wait ??
@@ -127,7 +130,7 @@ export async function withEnterpriseReconciliationLease<T>(
     lease = await store.tryAcquire(subscriptionId)
     if (lease) break
     if (now() >= deadline) {
-      throw new Error(`Timed out waiting to reconcile Enterprise subscription ${subscriptionId}`)
+      throw new Error(`Timed out waiting for the lease on Stripe subscription ${subscriptionId}`)
     }
     await wait(pollIntervalMs)
   }
@@ -143,5 +146,20 @@ export async function assertEnterpriseReconciliationLeaseHeld(
   tx: DbOrTx,
   lease: EnterpriseReconciliationLease
 ): Promise<void> {
-  await databaseLeaseStore.assertHeld(tx, lease)
+  await enterpriseLeaseStore.assertHeld(tx, lease)
+}
+
+/**
+ * Serializes every write of a sponsorship's terms to one Stripe subscription: the lifecycle sync,
+ * the paid-phase start and an end now. The same durable lease as the Enterprise reconciler, so no
+ * transaction is held across Stripe calls; a caller that cannot take it within the wait throws,
+ * and its outbox event or webhook retries rather than writing.
+ */
+export async function withSponsorshipStripeLease<T>(
+  stripeSubscriptionId: string,
+  operation: () => Promise<T>
+): Promise<T> {
+  return withEnterpriseReconciliationLease(stripeSubscriptionId, () => operation(), {
+    store: databaseLeaseStore(SPONSORSHIP_LEASE_PREFIX),
+  })
 }
