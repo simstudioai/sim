@@ -29,10 +29,10 @@ images:
     mirror: curlimages/curl:8.5.0
   - source: docker.io/simstudioai/copilot:main-REPLACE
     mirror: simstudioai/copilot:main-REPLACE
-  - source: ghcr.io/simstudioai/copilot-sandbox-doc:main-REPLACE
-    mirror: simstudioai/copilot-sandbox-doc:main-REPLACE
-  - source: ghcr.io/simstudioai/copilot-sandbox-shell:main-REPLACE
-    mirror: simstudioai/copilot-sandbox-shell:main-REPLACE
+  - source: docker.io/simstudioai/copilot:sandbox-doc-main-REPLACE
+    mirror: simstudioai/copilot:sandbox-doc-main-REPLACE
+  - source: docker.io/simstudioai/copilot:sandbox-shell-main-REPLACE
+    mirror: simstudioai/copilot:sandbox-shell-main-REPLACE
   - source: ghcr.io/simstudioai/migrations:v0.8.26
     mirror: simstudioai/migrations:v0.8.26
   - source: ghcr.io/simstudioai/pii:v0.8.26

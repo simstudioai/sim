@@ -46,6 +46,8 @@ interface RouteHandlerOptions {
    * logging), so each one is logged at info rather than as a server error.
    */
   degradedStatuses?: readonly number[]
+  /** Masks a credential in the URL before the path reaches logs, analytics, and monitoring. */
+  maskLoggedPath?: (pathname: string) => string
   clientAbortResponse?: (context: RouteHandlerErrorContext) => NextResponse | Response
   typedErrorResponse?: (context: RouteHandlerTypedErrorContext) => NextResponse | Response
   unhandledErrorResponse?: (context: RouteHandlerErrorContext) => NextResponse | Response
@@ -208,8 +210,9 @@ export function withRouteHandler<T>(
     const requestId = generateRequestId()
     const startTime = Date.now()
     const method = request?.method ?? 'UNKNOWN'
-    const path =
+    const pathname =
       request?.nextUrl?.pathname ?? new URL(request?.url ?? '/', 'http://localhost').pathname
+    const path = options.maskLoggedPath?.(pathname) ?? pathname
     const traceId = traceIdFromTraceparent(request?.headers?.get?.('traceparent'))
     const requestContext = {
       requestId,

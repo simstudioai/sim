@@ -27,7 +27,7 @@ export const workspaceOperations = {
     principalKinds: [...PUBLIC_API_PRINCIPAL_KINDS, 'delegated'],
     delegatedServices: ['copilot'],
   }),
-  // permission-group-exempt: names of people the caller already shares a workspace with; `hideOrgMemberDirectory` covers the organization-wide roster and its email addresses, which is the materially different disclosure
+  // permission-group-exempt: people granted access to a workspace the caller reaches; the use case enforces organization.member_directory for organization admins who only inherit access
   listPublicMembers: defineWorkspaceOperation({
     id: 'workspaces.members.list_public',
     oauthScope: 'api:read',
@@ -41,7 +41,7 @@ export const workspaceOperations = {
 } as const
 
 export const workspacePermissionOperations = {
-  /** permission-group-exempt: the roster describes the workspace the caller belongs to. */
+  /** permission-group-exempt: people granted access to the caller's workspace; the use case enforces organization.member_directory for organization admins who only inherit access. */
   read: defineWorkspaceOperation({
     id: 'workspaces.permissions.read',
     minimumRole: 'read',

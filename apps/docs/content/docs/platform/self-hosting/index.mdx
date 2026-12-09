@@ -12,8 +12,6 @@ Sim runs on your infrastructure as an app, a realtime server, PostgreSQL with pg
 | [Docker Compose](/platform/self-hosting/docker) | One host | PostgreSQL, Redis, and the scheduler |
 | [Kubernetes](/platform/self-hosting/kubernetes) | A cluster you operate, with replicas and autoscaling | PostgreSQL and Redis for evaluation, and the scheduled jobs |
 
-Railway has a community template that this repository does not maintain. Confirm it provides pgvector, the same secrets on app and realtime, Redis, and the scheduler; Railway Cron runs at most every five minutes, so it cannot run the every-minute jobs.
-
 On a single host, one command installs and starts Sim:
 
 ```bash

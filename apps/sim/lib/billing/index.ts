@@ -19,8 +19,6 @@ export {
 } from '@/lib/billing/core/subscription'
 export * from '@/lib/billing/core/usage'
 export {
-  checkUsageStatus,
-  getUserUsageData as getUsageData,
   getUserUsageLimit as getUsageLimit,
   updateUserUsageLimit as updateUsageLimit,
 } from '@/lib/billing/core/usage'

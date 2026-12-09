@@ -1,3 +1,4 @@
+import type { UserFile } from '@/executor/types'
 import type { ToolResponse } from '@/tools/types'
 
 export interface ImageGenerationParams {
@@ -18,6 +19,7 @@ export interface ImageGenerationParams {
   enableSafetyChecker?: boolean
   enableWebSearch?: boolean
   thinkingLevel?: string
+  referenceImages?: UserFile[]
 }
 
 export interface ImageGenerationResponse extends ToolResponse {

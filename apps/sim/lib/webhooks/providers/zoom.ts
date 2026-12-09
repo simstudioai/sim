@@ -90,7 +90,6 @@ async function resolveZoomChallengeSecrets(
         logger.warn('Failed to resolve Zoom webhook secret for challenge', {
           requestId,
           error: toError(error).message,
-          path,
         })
         return { secretToken: '' }
       }
@@ -180,7 +179,7 @@ export const zoomHandler: WebhookProviderHandler = {
       return null
     }
 
-    logger.info(`Zoom URL validation request received for path: ${path}`, { requestId })
+    logger.info('Zoom URL validation request received', { requestId })
 
     const signature = request.headers.get('x-zm-signature')
     const timestamp = request.headers.get('x-zm-request-timestamp')
@@ -215,10 +214,10 @@ export const zoomHandler: WebhookProviderHandler = {
       }
     }
 
-    logger.warn(
-      `Zoom challenge: no matching secret for path ${path} (${rows.length} webhook row(s))`,
-      { requestId }
-    )
+    logger.warn('Zoom challenge matched no webhook secret', {
+      requestId,
+      candidateCount: rows.length,
+    })
     return null
   },
 }

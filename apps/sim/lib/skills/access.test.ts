@@ -151,7 +151,10 @@ describe('listSkillEditors', () => {
       ])
     )
 
-    const editors = await listSkillEditors({ id: 's1', workspaceId: 'ws' })
+    const editors = await listSkillEditors(
+      { id: 's1', workspaceId: 'ws' },
+      { includeInheritedAdmins: true }
+    )
     const byUser = new Map(editors.map((e) => [e.userId, e]))
 
     expect(byUser.get('boss')).toMatchObject({
@@ -172,7 +175,10 @@ describe('listSkillEditors', () => {
       roster([{ userId: 'boss', permissionType: 'admin' }])
     )
 
-    const editors = await listSkillEditors({ id: 's1', workspaceId: 'ws' })
+    const editors = await listSkillEditors(
+      { id: 's1', workspaceId: 'ws' },
+      { includeInheritedAdmins: true }
+    )
 
     expect(editors).toHaveLength(1)
     expect(editors[0]).toMatchObject({ id: 'row-1', userId: 'boss', isWorkspaceAdmin: true })

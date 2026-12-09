@@ -520,6 +520,8 @@ function configure(
 ) {
   setEnv({
     SANDBOX_K8S_NAMESPACE: namespace,
+    // The stand-in agent has no gate; network-gate.integration.ts covers it with the real one.
+    SANDBOX_K8S_NETWORK_GATE: 'off',
     SANDBOX_K8S_RUNTIME_CLASS: isolation.runtimeClass ?? 'gvisor',
     SANDBOX_K8S_ALLOW_UNISOLATED: isolation.allowUnisolated ? 'true' : undefined,
     SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS: isolation.trustedHandlers,
@@ -1308,6 +1310,38 @@ describe('stopSessionProcess', () => {
     expect(agent.log).toEqual([])
     await vi.waitFor(() => expect(cluster.pods.has('pre-rotation')).toBe(false))
     await expect(stop()).resolves.toBeUndefined()
+  })
+})
+
+describe('terminateSessionSandbox', () => {
+  it("deletes the session's own pod and resolves only once it is gone", async () => {
+    seedPod({ name: 'workbench', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'chat' })
+    const sandboxes = configure()
+    await sandboxes.terminateSessionSandbox?.(
+      { sandboxId: 'workbench', sessionKey: 'chat' },
+      AbortSignal.timeout(5_000)
+    )
+    expect(cluster.pods.has('workbench')).toBe(false)
+    await expect(sandboxes.findSessionSandbox?.('chat', {})).resolves.toBeNull()
+  })
+
+  it('never deletes a pod of another session or not made by Sim', async () => {
+    seedPod({ name: 'other-session', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'x' })
+    seedPod({
+      name: 'not-ours',
+      createdAgoMs: HOUR_MS,
+      expiresInMs: HOUR_MS,
+      sessionKey: 'chat',
+      managed: false,
+    })
+    const sandboxes = configure()
+    for (const sandboxId of ['other-session', 'not-ours', 'missing']) {
+      await sandboxes.terminateSessionSandbox?.(
+        { sandboxId, sessionKey: 'chat' },
+        AbortSignal.timeout(5_000)
+      )
+    }
+    expect([...cluster.pods.keys()].sort()).toEqual(['not-ours', 'other-session'])
   })
 })
 

@@ -523,6 +523,21 @@ async function commitListingProject(
   )
 }
 
+/**
+ * Exact code search leaves forks out of a group unless `exclude_forks` is false, and every other
+ * search backend refuses the parameter with a 400, whatever its value.
+ */
+async function searchGroupCode(
+  request: (options?: Record<string, string>) => Promise<unknown>
+): Promise<unknown> {
+  try {
+    return await request({ exclude_forks: 'false' })
+  } catch (error) {
+    if (error instanceof NativeSearchError && error.httpStatus === 400) return request()
+    throw error
+  }
+}
+
 export async function searchGitLab(
   client: NativeClient,
   input: NativeSearchInput,
@@ -648,9 +663,8 @@ export async function searchGitLab(
       ['issues', 'merge_requests'].includes(kind) &&
       (hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters)))
   )
-  let response: unknown
-  try {
-    response = await client.json(
+  const request = (options: Record<string, string> = {}) =>
+    client.json(
       groupId !== undefined
         ? `/api/v4/groups/${groupId}/search`
         : listing
@@ -662,7 +676,7 @@ export async function searchGitLab(
         query: {
           scope: listing ? 'all' : scope,
           ...(ref && !listing && GITLAB_REF_SCOPES.has(scope) ? { ref } : {}),
-          ...(groupId !== undefined ? { exclude_forks: 'false', include_archived: 'true' } : {}),
+          ...(groupId !== undefined ? { include_archived: 'true' } : {}),
           ...(nativeText(input) ? { search: nativeText(input) } : {}),
           ...(listing && dates.start ? { updated_after: dates.start } : {}),
           ...(listing && dates.end ? { updated_before: dates.end } : {}),
@@ -671,9 +685,14 @@ export async function searchGitLab(
             : {}),
           per_page: String(input.limit),
           page,
+          ...options,
         },
       }
     )
+  let response: unknown
+  try {
+    response =
+      groupId !== undefined && kind === 'code' ? await searchGroupCode(request) : await request()
   } catch (error) {
     if (
       kind === 'commits' &&

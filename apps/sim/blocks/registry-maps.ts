@@ -327,6 +327,7 @@ import { OrganizationBlock } from '@/blocks/blocks/organization'
 import { OtterBlock, OtterBlockMeta, OtterV2Block } from '@/blocks/blocks/otter'
 import { OutlookBlock, OutlookBlockMeta } from '@/blocks/blocks/outlook'
 import { PagerDutyBlock, PagerDutyBlockMeta, PagerDutyV2Block } from '@/blocks/blocks/pagerduty'
+import { PalantirFoundryBlock, PalantirFoundryBlockMeta } from '@/blocks/blocks/palantir_foundry'
 import { ParallelBlock, ParallelBlockMeta } from '@/blocks/blocks/parallel'
 import { PeopleDataLabsBlock, PeopleDataLabsBlockMeta } from '@/blocks/blocks/peopledatalabs'
 import { PerplexityBlock, PerplexityBlockMeta } from '@/blocks/blocks/perplexity'
@@ -815,6 +816,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   outlook: OutlookBlock,
   pagerduty: PagerDutyBlock,
   pagerduty_v2: PagerDutyV2Block,
+  palantir_foundry: PalantirFoundryBlock,
   parallel_ai: ParallelBlock,
   peopledatalabs: PeopleDataLabsBlock,
   perplexity: PerplexityBlock,
@@ -1221,6 +1223,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   otter: OtterBlockMeta,
   outlook: OutlookBlockMeta,
   pagerduty: PagerDutyBlockMeta,
+  palantir_foundry: PalantirFoundryBlockMeta,
   parallel_ai: ParallelBlockMeta,
   peopledatalabs: PeopleDataLabsBlockMeta,
   perplexity: PerplexityBlockMeta,

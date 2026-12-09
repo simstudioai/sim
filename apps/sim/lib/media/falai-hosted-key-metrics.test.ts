@@ -23,7 +23,7 @@ vi.mock('@aws-sdk/client-cloudwatch', () => ({
   },
 }))
 
-import { runFalQueue } from '@/lib/media/falai'
+import { FalAccountRefusedError, runFalQueue } from '@/lib/media/falai'
 import { flushHostedKeyMetrics } from '@/lib/monitoring/metrics'
 
 function stubFalSubmit(status: number, body: unknown) {
@@ -53,37 +53,43 @@ describe('a fal submit the hosted account refuses', () => {
   })
 
   it.each([
-    [403, { detail: 'User is locked. Reason: Exhausted balance.' }],
-    [401, { detail: 'Invalid API key' }],
-  ])('records a hosted-key auth failure against the refused key for a %i', async (status, body) => {
+    [403, { detail: 'User is locked. Reason: Exhausted balance.' }, 'FALAI_API_KEY_2'],
+    [401, { detail: 'Invalid API key' }, 'FALAI_API_KEY_3'],
+  ])(
+    'records a hosted-key auth failure against the refused key for a %i',
+    async (status, body, key) => {
+      stubFalSubmit(status, body)
+
+      await expect(
+        runFalQueue('fal-ai/model', {}, 'key', {
+          tool: 'generate_audio',
+          envVarName: key,
+        })
+      ).rejects.toThrow(FalAccountRefusedError)
+
+      expect(await failedHostedKeyDimensions()).toEqual([
+        expect.objectContaining({
+          Provider: 'falai',
+          Tool: 'generate_audio',
+          Key: key,
+          Reason: 'auth',
+        }),
+      ])
+    }
+  )
+
+  it.each([
+    ['rejects the request input', 422, { detail: [{ msg: 'field required' }] }],
+    ['forbids only the endpoint called', 403, { detail: 'Forbidden' }],
+  ])('records nothing when fal %s', async (_case, status, body) => {
     stubFalSubmit(status, body)
-
-    await expect(
-      runFalQueue('fal-ai/model', {}, 'key', {
-        tool: 'generate_audio',
-        envVarName: 'FALAI_API_KEY_2',
-      })
-    ).rejects.toThrow(`Fal.ai API error: ${status}`)
-
-    expect(await failedHostedKeyDimensions()).toEqual([
-      expect.objectContaining({
-        Provider: 'falai',
-        Tool: 'generate_audio',
-        Key: 'FALAI_API_KEY_2',
-        Reason: 'auth',
-      }),
-    ])
-  })
-
-  it('records nothing when fal rejects the request input', async () => {
-    stubFalSubmit(422, { detail: [{ msg: 'field required' }] })
 
     await expect(
       runFalQueue('fal-ai/model', {}, 'key', {
         tool: 'generate_video',
         envVarName: 'FALAI_API_KEY_1',
       })
-    ).rejects.toThrow('Fal.ai API error: 422')
+    ).rejects.toThrow(`Fal.ai API error: ${status}`)
 
     expect(await failedHostedKeyDimensions()).toEqual([])
   })

@@ -101,7 +101,7 @@ Most platform restrictions refuse the protected operation at the server as well 
 | Logs | Execution Cost | Omits cost and token spend from governed logs and member exports. Organization-admin data drains are not projected this way. |
 | Collaboration | Invitations | Prevents workspace or organization invitations in the applicable scope. |
 | Collaboration | Workspace Creation | Prevents creating workspaces. |
-| Collaboration | Member Directory | Withholds other members' names and emails; organization owners and admins retain roster access. |
+| Collaboration | Member Directory | Withholds the organization roster's names and emails; organization owners and admins retain access. |
 | Credentials & Access | Integrations | Prevents viewing, adding, or removing integration connections. |
 | Credentials & Access | Secrets | Prevents reading, adding, or changing workspace environment variables. |
 | Credentials & Access | API Keys | Prevents listing, creating, or revoking workspace API keys. |
@@ -121,7 +121,7 @@ Restricting **Tool Auto-Approval** prevents remembering approval for future call
 
 #### Organization-level permissions
 
-**Workspace Creation** and **Member Directory** read only the organization default, because those actions have no workspace scope. Other groups show them as inactive with an **Organization** tag, and **Set shown to…** skips them. A newly created workspace uses the organization default until you add it to a workspace group.
+**Workspace Creation** and **Member Directory** read only the organization default, because those actions have no workspace scope. Other groups show them as inactive with an **Organization** tag, and **Set shown to…** skips them. With **Member Directory** withheld, people granted access to a workspace still see each other there, but not organization owners and admins who only inherit access to it. A newly created workspace uses the organization default until you add it to a workspace group.
 
 **Integrations**, **API Keys**, **Invitations**, **Personal API Keys**, **CLI Access**, and **OAuth App Access** use the selected workspace group for workspace operations. Account-level operations use the organization default: minting a personal key, sending organization invitations, approving CLI login, authorizing or refreshing OAuth, and account-level billing or audit reads.
 

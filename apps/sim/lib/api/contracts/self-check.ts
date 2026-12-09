@@ -10,6 +10,8 @@ const selfCheckQuerySchema = z
     sandbox: flagSchema,
     /** Checks the realtime server's health endpoint. */
     realtime: flagSchema,
+    /** Checks the Mothership's health endpoint, which answers only once its license is valid. */
+    mothership: flagSchema,
   })
   .strict()
 

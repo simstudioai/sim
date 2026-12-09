@@ -1359,6 +1359,10 @@
                 }
               }
             },
+            "networkGate": {
+              "enum": ["enforce", "ingress", "off", false],
+              "description": "Hold each new sandbox until its NetworkPolicy is seen to be enforced; an unquoted off is read as false"
+            },
             "allowUnisolated": {
               "type": "boolean",
               "description": "Run sandboxes on the shared node kernel (runc/crun or no RuntimeClass)"

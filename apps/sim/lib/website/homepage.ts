@@ -1,3 +1,5 @@
+import { promisify } from 'node:util'
+import { brotliCompress, gzip, constants as zlibConstants } from 'node:zlib'
 import { LRUCache } from 'lru-cache'
 import {
   isPayloadSizeLimitError,
@@ -58,6 +60,12 @@ const FORMATS: Record<HomepageFormat, { path: string; mediaType: string }> = {
   markdown: { path: '/index.md', mediaType: 'text/markdown' },
 }
 
+/** A content coding the homepage is also kept in, compressed once per fetched copy. */
+export type ContentCoding = 'br' | 'gzip'
+
+/** Preferred first when a client accepts several codings equally. */
+const CONTENT_CODINGS: readonly ContentCoding[] = ['br', 'gzip']
+
 interface WebsiteHomepage {
   body: string
   /** The website's page policy; Markdown is not rendered as a page and carries none. */
@@ -117,6 +125,57 @@ export function acceptsMarkdown(accept: string | null): boolean {
     const value = Number(quality.slice(2))
     return Number.isFinite(value) && value > 0
   })
+}
+
+/**
+ * The content coding to send a client, from its `Accept-Encoding` (RFC 9110 §12.5.3): the
+ * acceptable coding it weights highest, `br` on a tie, or `null` for the uncompressed body when it
+ * accepts neither (`q=0`, or `*;q=0` with neither named) or weights `identity` higher. A tie with
+ * `identity` sends the compressed body.
+ */
+export function negotiateContentCoding(acceptEncoding: string | null): ContentCoding | null {
+  if (!acceptEncoding) return null
+  const weights = new Map<string, number>()
+  for (const entry of acceptEncoding.split(',')) {
+    const [name, ...params] = entry.split(';').map((part) => part.trim().toLowerCase())
+    const coding = name === 'x-gzip' ? 'gzip' : name
+    if (!coding || weights.has(coding)) continue
+    const quality = params.find((param) => param.startsWith('q='))
+    const weight = quality === undefined ? 1 : Number(quality.slice(2))
+    weights.set(coding, Number.isFinite(weight) ? weight : 0)
+  }
+  let chosen: ContentCoding | null = null
+  let chosenWeight = 0
+  for (const coding of CONTENT_CODINGS) {
+    const weight = weights.get(coding) ?? weights.get('*') ?? 0
+    if (weight > chosenWeight) {
+      chosen = coding
+      chosenWeight = weight
+    }
+  }
+  return chosenWeight >= (weights.get('identity') ?? 0) ? chosen : null
+}
+
+const gzipAsync = promisify(gzip)
+const brotliAsync = promisify(brotliCompress)
+
+/**
+ * Compresses a fetched copy once, off the event loop, so serving it costs no compression. Brotli
+ * quality 9 is within about 2% of its maximum on the homepage at a small fraction of the time.
+ */
+async function encodeBody(text: string): Promise<Record<ContentCoding, Uint8Array<ArrayBuffer>>> {
+  const body = Buffer.from(text, 'utf8')
+  const [br, gzipped] = await Promise.all([
+    brotliAsync(body, {
+      params: {
+        [zlibConstants.BROTLI_PARAM_MODE]: zlibConstants.BROTLI_MODE_TEXT,
+        [zlibConstants.BROTLI_PARAM_QUALITY]: 9,
+        [zlibConstants.BROTLI_PARAM_SIZE_HINT]: body.byteLength,
+      },
+    }),
+    gzipAsync(body),
+  ])
+  return { br: new Uint8Array(br), gzip: new Uint8Array(gzipped) }
 }
 
 type HomepageFetchResult =
@@ -269,7 +328,12 @@ class HomepageFetchError extends Error {
   }
 }
 
-interface CachedHomepage extends WebsiteHomepage {
+/** A fetched copy, with its body in each content coding; a visitor's `Accept-Encoding` picks one. */
+interface EncodedHomepage extends WebsiteHomepage {
+  encodedBodies: Record<ContentCoding, Uint8Array<ArrayBuffer>>
+}
+
+interface CachedHomepage extends EncodedHomepage {
   fetchedAt: number
 }
 
@@ -308,6 +372,7 @@ const homepageCache = new LRUCache<string, CachedHomepage, HomepageCacheContext>
     lastRefreshFailure.delete(key)
     return {
       body: result.body,
+      encodedBodies: await encodeBody(result.body),
       contentSecurityPolicy: result.contentSecurityPolicy,
       robotsTag: result.robotsTag,
       fetchedAt: Date.now(),
@@ -316,7 +381,7 @@ const homepageCache = new LRUCache<string, CachedHomepage, HomepageCacheContext>
 })
 
 type HomepageResult =
-  | ({ ok: true; refreshFailure?: HomepageFetchFailure } & WebsiteHomepage)
+  | ({ ok: true; refreshFailure?: HomepageFetchFailure } & EncodedHomepage)
   | { ok: false; reason: HomepageFetchFailure | 'stale_expired' }
 
 function failureReason(error: unknown): HomepageFetchFailure {
@@ -362,6 +427,7 @@ export async function getWebsiteHomepage(
     ok: true,
     ...(refreshFailure ? { refreshFailure } : {}),
     body: cached.body,
+    encodedBodies: cached.encodedBodies,
     contentSecurityPolicy: cached.contentSecurityPolicy,
     robotsTag: cached.robotsTag,
   }

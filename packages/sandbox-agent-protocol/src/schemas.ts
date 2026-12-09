@@ -5,6 +5,7 @@ import {
   SANDBOX_AGENT_MAX_TIMEOUT_MS,
   SANDBOX_AGENT_PROTOCOL_VERSION,
 } from './constants'
+import { SANDBOX_NETWORK_GATE_NONCE } from './network-gate'
 import { sandboxAgentFilePathError, sandboxAgentPathError } from './paths'
 
 /** Closed set of error codes an agent response may carry. */
@@ -20,6 +21,7 @@ const SANDBOX_AGENT_ERROR_CODES = [
   'process_key_conflict',
   'too_many_processes',
   'method_not_allowed',
+  'network_gate_closed',
   'overloaded',
   'internal',
 ] as const
@@ -177,6 +179,32 @@ export const lifetimeRequestSchema = z.object({
 export const lifetimeResponseSchema = z.object({
   remainingMs: z.number().int().nonnegative(),
 })
+
+/**
+ * `POST /v1/network-gate`. `dial` has a latched agent send `nonce` to each target and answer once
+ * every attempt has ended; `open` unlatches it for good. With neither, it only reports the state.
+ */
+export const networkGateRequestSchema = z.object({
+  dial: z
+    .object({
+      nonce: z.string().regex(SANDBOX_NETWORK_GATE_NONCE),
+      targets: z
+        .array(
+          z.object({
+            host: z.union([z.ipv4(), z.ipv6()]),
+            port: z.number().int().min(1).max(65_535),
+          })
+        )
+        .max(4),
+    })
+    .optional(),
+  open: z.literal(true).optional(),
+})
+
+export type NetworkGateRequest = z.infer<typeof networkGateRequestSchema>
+
+/** Whether the gate is open: always true for an agent that did not start latched. */
+export const networkGateResponseSchema = z.object({ open: z.boolean() })
 
 /** `GET /v1/files/stat`. Symlinks are followed; `other` is a FIFO, socket, or device. */
 export const fileStatResponseSchema = z.object({

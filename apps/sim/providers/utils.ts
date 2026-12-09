@@ -174,6 +174,7 @@ export const providers: Record<ProviderId, ProviderMetadata> = {
   thinkingmachines: buildProviderMetadata('thinkingmachines'),
   minimax: buildProviderMetadata('minimax'),
   alibaba: buildProviderMetadata('alibaba'),
+  'vercel-ai-gateway': buildProviderMetadata('vercel-ai-gateway'),
 }
 
 export function updateOllamaProviderModels(models: string[]): void {
@@ -221,6 +222,12 @@ export async function updateBasetenProviderModels(models: string[]): Promise<voi
   providers.baseten.models = getProviderModels('baseten')
 }
 
+export async function updateVercelAIGatewayProviderModels(models: string[]): Promise<void> {
+  const { updateVercelAIGatewayModels } = await import('@/providers/models')
+  updateVercelAIGatewayModels(models)
+  providers['vercel-ai-gateway'].models = getProviderModels('vercel-ai-gateway')
+}
+
 export function getBaseModelProviders(): Record<string, ProviderId> {
   const allProviders = Object.entries(providers)
     .filter(
@@ -232,7 +239,8 @@ export function getBaseModelProviders(): Record<string, ProviderId> {
         providerId !== 'openrouter' &&
         providerId !== 'fireworks' &&
         providerId !== 'together' &&
-        providerId !== 'baseten'
+        providerId !== 'baseten' &&
+        providerId !== 'vercel-ai-gateway'
     )
     .reduce(
       (map, [providerId, config]) => {

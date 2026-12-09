@@ -1,5 +1,9 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { requirePrincipalSubjectUserId, resolvePrincipalAttribution } from '@sim/auth/principal'
+import {
+  requirePrincipalSubjectUserId,
+  resolvePrincipalAttribution,
+  resolvePrincipalSubjectUserId,
+} from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { skill, skillMember } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
@@ -30,6 +34,7 @@ import {
   type SkillSortBy,
 } from '@/lib/workflows/skills/operations'
 import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
+import { canViewInheritedAdmins } from '@/lib/workspaces/permissions/viewer'
 
 type SkillRow = typeof skill.$inferSelect
 type SkillWriteSource = 'api' | 'settings' | 'tool_input'
@@ -166,10 +171,10 @@ async function resolveSkillEditorTarget(
   context: SkillContext,
   target: SkillEditorTarget
 ): Promise<SkillEditor> {
-  const editors = await listSkillEditors({
-    id: context.skill.id,
-    workspaceId: context.workspaceId,
-  })
+  const editors = await listSkillEditors(
+    { id: context.skill.id, workspaceId: context.workspaceId },
+    { includeInheritedAdmins: true }
+  )
   const workspaceMembers = await getUsersWithPermissions(context.workspaceId)
   const member =
     target.kind === 'user_id'
@@ -436,14 +441,19 @@ export const listSkillEditorsUseCase = defineAuthorizedWorkspaceUseCase({
   resolveContext: ({ input }: { input: ListSkillEditorsInput }) =>
     resolveSkillEditorListContext(input),
   authorizationOptions,
-  async execute({ input, context }) {
+  async execute({ principal, input, context }) {
     if (isBuiltinSkillId(input.skillId)) {
       return { editors: [], hasMore: false, offset: input.offset ?? 0, limit: input.limit ?? 0 }
     }
-    const editors = await listSkillEditors({
-      id: context.skill.id,
-      workspaceId: context.workspaceId,
-    })
+    const editors = await listSkillEditors(
+      { id: context.skill.id, workspaceId: context.workspaceId },
+      {
+        includeInheritedAdmins: await canViewInheritedAdmins(
+          context.workspaceOrganizationId,
+          resolvePrincipalSubjectUserId(principal)
+        ),
+      }
+    )
     const direction = input.sortOrder === 'asc' ? 1 : -1
     const sorted = [...editors].sort((left, right) => {
       const leftValue = input.sortBy === 'email' ? (left.userEmail ?? '') : (left.userName ?? '')

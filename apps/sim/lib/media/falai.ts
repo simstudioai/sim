@@ -2,6 +2,8 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
+import { LRUCache } from 'lru-cache'
+import { isHosted } from '@/lib/core/config/env-flags'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
   secureFetchWithPinnedIP,
@@ -42,10 +44,56 @@ interface FalKeyUse {
 }
 
 /**
- * Statuses fal answers when the hosted account itself refuses the call (a revoked key, or an
- * account locked for an exhausted balance), so every generation fails until someone acts.
+ * Statuses fal answers only when the hosted account itself refuses the call (a revoked key, or
+ * an unpaid account), so every generation fails until someone acts.
  */
-const FAL_ACCOUNT_REFUSAL_STATUSES = new Set([401, 402, 403])
+const FAL_ACCOUNT_REFUSAL_STATUSES = new Set([401, 402])
+
+/**
+ * fal also answers 403 for an endpoint this key may not call (a key scope, a private app), which
+ * says nothing about the account. Only a 403 whose detail says the account is locked (an
+ * exhausted balance or an admin lock) refuses every generation.
+ */
+const FAL_ACCOUNT_LOCKED_DETAIL = /\buser is locked\b/i
+
+function isFalAccountRefusal(status: number, body: string): boolean {
+  if (FAL_ACCOUNT_REFUSAL_STATUSES.has(status)) return true
+  return status === 403 && FAL_ACCOUNT_LOCKED_DETAIL.test(body)
+}
+
+/**
+ * How long a key fal refused is answered locally instead of resubmitted. Short, so a topped-up
+ * or rotated account recovers on its own; it only spares fal an agent's back-to-back retries.
+ */
+const FAL_ACCOUNT_REFUSAL_COOLDOWN_MS = 60_000
+
+/** Refused keys by env var name, holding the status fal answered. */
+const refusedKeyCooldowns = new LRUCache<string, number>({
+  max: 256,
+  ttl: FAL_ACCOUNT_REFUSAL_COOLDOWN_MS,
+})
+
+const FAL_TOOL_SUBJECTS: Record<FalKeyUse['tool'], string> = {
+  generate_audio: 'Audio generation',
+  generate_video: 'Video generation',
+}
+
+/**
+ * The deployment's own Fal.ai account refused the call, so every generation fails until someone
+ * fixes the account. The message is written for the agent: it names whose key failed, says a
+ * retry cannot help, and leaves out fal's text, which describes the account (kept in the logs).
+ */
+export class FalAccountRefusedError extends Error {
+  constructor(status: number, tool: FalKeyUse['tool']) {
+    const subject = FAL_TOOL_SUBJECTS[tool]
+    super(
+      isHosted
+        ? `${subject} is temporarily unavailable: Sim's media provider account refused the request (HTTP ${status}). This is a problem on Sim's side, not with the request, and retrying will not help. Tell the user ${subject.toLowerCase()} is unavailable right now and to try again later.`
+        : `${subject} is unavailable: the Fal.ai API key configured for this deployment was refused (HTTP ${status}). Retrying will not help. Tell the user to ask the deployment's administrator to check the Fal.ai key and account balance.`
+    )
+    this.name = 'FalAccountRefusedError'
+  }
+}
 
 /**
  * Resolves a hosted Fal.ai API key from the numbered env pool
@@ -141,6 +189,8 @@ async function submitAndPollFalQueue(
 ): Promise<FalQueueResult> {
   // Only a submit already under way outlives its caller; a stopped call never starts one.
   queueSignal.throwIfAborted()
+  const cooldownStatus = refusedKeyCooldowns.get(keyUse.envVarName)
+  if (cooldownStatus !== undefined) throw new FalAccountRefusedError(cooldownStatus, keyUse.tool)
   const createResponse = await outboundFetch(`https://queue.fal.run/${endpoint}`, {
     method: 'POST',
     headers: {
@@ -152,19 +202,29 @@ async function submitAndPollFalQueue(
     signal: AbortSignal.timeout(FAL_SUBMIT_TIMEOUT_MS),
   })
   if (!createResponse.ok) {
-    if (FAL_ACCOUNT_REFUSAL_STATUSES.has(createResponse.status)) {
+    const { status } = createResponse
+    const err = await readResponseTextWithLimit(createResponse, {
+      maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
+      label: 'Fal.ai create error response',
+    }).catch(() => '')
+    if (isFalAccountRefusal(status, err)) {
       hostedKeyMetrics.recordFailed({
         provider: 'falai',
         tool: keyUse.tool,
         key: keyUse.envVarName,
         reason: 'auth',
       })
+      logger.error('Fal.ai refused the configured API key', {
+        provider: 'falai',
+        tool: keyUse.tool,
+        key: keyUse.envVarName,
+        status,
+        detail: err,
+      })
+      refusedKeyCooldowns.set(keyUse.envVarName, status)
+      throw new FalAccountRefusedError(status, keyUse.tool)
     }
-    const err = await readResponseTextWithLimit(createResponse, {
-      maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
-      label: 'Fal.ai create error response',
-    }).catch(() => '')
-    throw new Error(`Fal.ai API error: ${createResponse.status} - ${err}`)
+    throw new Error(`Fal.ai API error: ${status} - ${err}`)
   }
 
   const createData = await readResponseJsonWithLimit(createResponse, {

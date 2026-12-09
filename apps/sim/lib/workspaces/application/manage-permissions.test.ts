@@ -5,7 +5,7 @@ import {
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
-import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
+import { permissionsMock } from '@sim/testing/mocks/permissions.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
   workspaceContextMock,
@@ -39,7 +39,6 @@ const mocks = {
   ...hoisted,
   context: workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext,
   permission: workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission,
-  read: permissionsMockFns.mockGetWorkspacePermissionsForViewer,
 }
 
 const principal = createDelegatedPrincipal({
@@ -67,11 +66,6 @@ describe('workspace permission operations', () => {
       allowPersonalApiKeys: true,
     })
     mocks.permission.mockResolvedValue('admin')
-    mocks.read.mockResolvedValue({
-      users: [],
-      total: 0,
-      viewer: { userId: 'actor', isAdmin: true, permissionType: 'admin' },
-    })
     mocks.update.mockResolvedValue([change])
     mocks.reconcile.mockResolvedValue(undefined)
   })

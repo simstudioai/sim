@@ -174688,7 +174688,29 @@
         }
       ],
       "expressions": [],
-      "codeFences": [],
+      "codeFences": [
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "e98183a5cd9ed5f08ef913ca54e79bed60a90f5c0c74792002473a6ec6216f3d",
+          "bytes": 217,
+          "line": 73
+        },
+        {
+          "lang": "yaml",
+          "meta": null,
+          "sha256": "0f8e9078dba82b4e16e68d48738567676bcb778dc21e2eade77261983b5a3aba",
+          "bytes": 359,
+          "line": 83
+        },
+        {
+          "lang": "yaml",
+          "meta": null,
+          "sha256": "b583f7765891c42d25988c7bb15fa2a3a7b784ef0e91151ed1983a8942b01fc7",
+          "bytes": 334,
+          "line": 105
+        }
+      ],
       "links": [
         "/platform/self-hosting/sandboxes",
         "/platform/self-hosting/object-storage",

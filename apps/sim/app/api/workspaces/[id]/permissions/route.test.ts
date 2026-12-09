@@ -45,7 +45,6 @@ vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 
 import { ForbiddenOperationError } from '@/lib/core/application'
-import { getWorkspacePermissionsForViewer } from '@/lib/workspaces/permissions/utils'
 import { GET, PATCH } from '@/app/api/workspaces/[id]/permissions/route'
 
 const { mockSyncWorkspaceEnvCredentials } = credentialsEnvironmentMockFns
@@ -150,7 +149,7 @@ describe('workspace permissions route', () => {
     const response = await GET(createMockRequest('GET'), routeContext)
     expect(response.status).toBe(404)
     expect(await response.json()).toMatchObject({ error: 'Workspace not found or access denied' })
-    expect(getWorkspacePermissionsForViewer).not.toHaveBeenCalled()
+    expect(permissionsMockFns.mockGetWorkspaceWithOwner).not.toHaveBeenCalled()
   })
 
   describe('PATCH', () => {

@@ -793,7 +793,17 @@ Validate Copilot configuration
   {{- end -}}
   {{- if .Values.copilot.server.secret.create -}}
     {{- $useExternalSecrets := and .Values.externalSecrets .Values.externalSecrets.enabled -}}
-    {{- $required := list "INTERNAL_API_SECRET" "LICENSE_KEY" "COPILOT_INBOUND_API_KEY" "SIM_ENDPOINT" "REDIS_URL" -}}
+    {{- /* configmap-copilot.yaml defaults SIM_ENDPOINT while the chart runs the app, and REDIS_URL while it runs Redis; secrets-copilot.yaml falls back to the app's INTERNAL_API_SECRET. */ -}}
+    {{- $required := list "LICENSE_KEY" "COPILOT_INBOUND_API_KEY" -}}
+    {{- if or $useExternalSecrets (not (include "sim.nonEmptyEnv" (list .Values.app.env "INTERNAL_API_SECRET"))) -}}
+      {{- $required = prepend $required "INTERNAL_API_SECRET" -}}
+    {{- end -}}
+    {{- if not .Values.app.enabled -}}
+      {{- $required = append $required "SIM_ENDPOINT" -}}
+    {{- end -}}
+    {{- if not (include "sim.chartManagesRedis" .) -}}
+      {{- $required = append $required "REDIS_URL" -}}
+    {{- end -}}
     {{- range $key := $required -}}
       {{- $inEnv := and $env (index $env $key) (ne (index $env $key) "") -}}
       {{- $mapped := index $remoteRefs $key -}}
@@ -1117,6 +1127,24 @@ Kubernetes sandbox provider: the port the in-sandbox agent listens on
 */}}
 {{- define "sim.sandbox.agentPort" -}}
 49983
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the port the network gate probes between the app and
+sandbox pods (SANDBOX_NETWORK_GATE_PORT in @sim/sandbox-agent-protocol). Only the
+app's own policy names it: the sandbox policy must keep refusing it both ways.
+*/}}
+{{- define "sim.sandbox.networkGatePort" -}}
+19984
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the network gate mode. YAML reads an unquoted `off` as
+false, so both spell it; null, as `--reuse-values` from an older chart leaves it, is the default.
+*/}}
+{{- define "sim.sandbox.networkGate" -}}
+{{- $mode := .Values.sandbox.kubernetes.networkGate -}}
+{{- if kindIs "invalid" $mode }}enforce{{ else if eq (toString $mode) "false" }}off{{ else }}{{ $mode }}{{ end -}}
 {{- end }}
 
 {{/*
@@ -1459,6 +1487,8 @@ Kubernetes sandbox provider: env entries for the app container.
 - name: SANDBOX_K8S_ALLOW_UNISOLATED
   value: "true"
 {{- end }}
+- name: SANDBOX_K8S_NETWORK_GATE
+  value: {{ include "sim.sandbox.networkGate" . | quote }}
 {{- with include "sim.sandbox.defaultImageRegistry" . }}
 - name: SANDBOX_K8S_IMAGE_REGISTRY
   value: {{ . | quote }}
@@ -1505,5 +1535,17 @@ Usage: {{ include "sim.sandbox.podRequest" (dict "limit" "1" "unit" "cpu" "init"
 {{- else -}}
 {{- $half := max 1 (int64 (ceil (divf (round $limit 0) 2))) -}}
 {{- printf "%d" (max $half (int64 (round $init 0))) -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The `from` of the ingress-controller rules, or nothing for any source. Kubernetes rejects an empty
+peer (`- {}`), the documented any-source value, so one in the list drops `from` instead.
+*/}}
+{{- define "sim.networkPolicy.ingressFrom" -}}
+{{- $peers := default (list) .Values.networkPolicy.ingressFrom -}}
+{{- if and $peers (not (has (dict) $peers)) -}}
+from:
+  {{- toYaml $peers | nindent 2 }}
 {{- end -}}
 {{- end }}

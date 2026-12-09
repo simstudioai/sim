@@ -39,6 +39,7 @@ Read every entry between your current release and the target. Chart-only value c
 
 | Change | What to do |
 | --- | --- |
+| Kubernetes sandboxes are held until their NetworkPolicy is seen to be enforced, and refused where it is not. | Turn on enforcement first. If Sim uses a kubeconfig, set `SANDBOX_K8S_NETWORK_GATE`. See [Network gate](/platform/self-hosting/sandboxes#network-gate). |
 | Compose stores local uploads in the `sim_uploads` volume. Earlier files kept them inside the app container, where recreating it discards them. | Before switching to the new Compose file, [copy the uploads out](#keep-uploads-from-before-the-volume). `sim-setup update` asks before recreating a container that still holds uploads. |
 | Helm chart 1.21.0 serves realtime on the app host under `/socket.io`, derives `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL`, and requires object storage for more than one app replica. | Read the chart's "Upgrading to 1.21.0" notes, and remove a copied `BETTER_AUTH_URL: http://localhost:3000`. |
 

@@ -148,6 +148,17 @@ jobs:
                   -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
           done
 
+      - name: Check the sandbox node script
+        run: |
+          set -euo pipefail
+          script=helm/sim/examples/sandbox-node-eks-al2023.sh
+          shellcheck "$script"
+          command -v nft > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq nftables; }
+          sed -n '/^cat > .*firewall\.nft /,/^EOF$/p' "$script" | sed '1s# > /etc[^ ]*##' > "$RUNNER_TEMP/rules.sh"
+          vpc_cidrs=10.0.0.0/16 EXTRA_BLOCKED_CIDRS=203.0.113.0/24 bash -eu "$RUNNER_TEMP/rules.sh" > "$RUNNER_TEMP/firewall.nft"
+          grep -q 203.0.113.0/24 "$RUNNER_TEMP/firewall.nft"
+          sudo nft --check --file "$RUNNER_TEMP/firewall.nft"
+
       - name: Render every example values file
         run: |
           set -euo pipefail

@@ -997,6 +997,9 @@ jobs:
           SANDBOX_PROVIDER: kubernetes
           SANDBOX_K8S_NAMESPACE: ${{ env.SANDBOX_NAMESPACE }}
           SANDBOX_K8S_RUNTIME_CLASS: gvisor
+          # Off: the runner is the node, whose traffic to its pods bypasses NetworkPolicy.
+          # e2e-app runs the gate enforced, from the app's own pod.
+          SANDBOX_K8S_NETWORK_GATE: 'off'
           SANDBOX_K8S_AGENT_IMAGE: ${{ steps.agent.outputs.ref }}
           SANDBOX_K8S_FUNCTION_IMAGE: ${{ steps.function.outputs.ref }}
           SANDBOX_K8S_PI_IMAGE: ${{ steps.pi.outputs.ref }}
@@ -1176,7 +1179,9 @@ jobs:
       # boundary is open. Opens it the way a misconfigured cluster would: sandbox
       # pods may send and receive anything, and the app pod accepts the sandbox
       # namespace. Both lateral reach (the app pod) and a sibling sandbox's agent
-      # must then fail.
+      # must then fail. The network gate refuses such a sandbox before any code runs,
+      # which is checked first; the gate is then turned off to reach the self-check's
+      # own probes.
       - name: Self-check fails with the sandbox network boundary open
         run: |
           set -euo pipefail
@@ -1213,6 +1218,34 @@ jobs:
                         kubernetes.io/metadata.name: ${SANDBOX_NAMESPACE}
           EOF
           report="$RUNNER_TEMP/self-check-open-boundary.json"
+          # The policy controller applies policies asynchronously, so a first
+          # attempt may still find the boundary closed.
+          refused=false
+          for attempt in $(seq 1 3); do
+            sleep 10
+            curl -sS --max-time 170 -o "$report" -H "Authorization: Bearer ${E2E_CRON_SECRET}" \
+              'http://localhost:3000/api/cron/self-check?sandbox=1&realtime=0' || continue
+            if jq -e '[.checks[] | select(.name == "sandbox.execution") | .status] == ["fail"]' "$report" > /dev/null \
+              && kubectl logs --namespace "$RELEASE_NAMESPACE" deployment/sim-app --since 5m \
+                | grep 'NetworkPolicy is not enforced' > /dev/null; then
+              refused=true
+              break
+            fi
+          done
+          if [ "$refused" != true ]; then
+            jq . "$report" || true
+            echo "::error::The network gate let a sandbox run with the sandbox network boundary open"
+            exit 1
+          fi
+          kubectl set env --namespace "$RELEASE_NAMESPACE" deployment/sim-app SANDBOX_K8S_NETWORK_GATE=off
+          kubectl rollout status --namespace "$RELEASE_NAMESPACE" deployment/sim-app --timeout 5m
+          pkill -f 'kubectl port-forward' || true
+          nohup kubectl port-forward --namespace "$RELEASE_NAMESPACE" svc/sim-app 3000:3000 \
+            > "$RUNNER_TEMP/port-forward.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/api/health > /dev/null; then break; fi
+            sleep 2
+          done
           # The policy controller applies policies asynchronously, so each
           # attempt waits for it. Bounded to about 12 minutes in all, inside
           # the job's timeout.

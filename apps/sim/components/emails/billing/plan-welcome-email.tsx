@@ -24,23 +24,19 @@ export function PlanWelcomeEmail({ planName, userName, loginLink, trial }: PlanW
     : `Sim: Your ${planName} plan is active`
 
   return (
-    <EmailLayout preview={previewText} showUnsubscribe={true}>
-      <Text style={baseStyles.greeting}>{userName ? `Hi ${userName},` : 'Hi,'}</Text>
-      <Text style={baseStyles.paragraph}>
-        Welcome to <EmailStrong>{planName}</EmailStrong>! You're all set to build, test, and scale
-        your workflows.
-      </Text>
-
-      {trial && (
+    <EmailLayout preview={previewText} recipientName={userName} showUnsubscribe={true}>
+      {trial ? (
         <Text style={baseStyles.paragraph}>
-          Your free trial includes <EmailStrong>{trial.credits} credits</EmailStrong> and runs until{' '}
+          Your {planName} free trial has started. It includes {trial.credits} credits and runs until{' '}
           <EmailStrong>{trial.endsOn}</EmailStrong>. Your card is charged for {planName} when the
           trial ends unless you cancel before then in Settings → Subscription.
         </Text>
+      ) : (
+        <Text style={baseStyles.paragraph}>
+          Your {planName} plan is active. You can manage it in Settings → Subscription.
+        </Text>
       )}
-
       <EmailButton href={cta}>Open Sim</EmailButton>
-
       <Text style={baseStyles.paragraph}>
         Want help getting started?{' '}
         <Link href={`${baseUrl}/team`} style={baseStyles.link}>
@@ -48,10 +44,6 @@ export function PlanWelcomeEmail({ planName, userName, loginLink, trial }: PlanW
         </Link>{' '}
         with our team.
       </Text>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>Manage your subscription in Settings → Subscription.</Text>
     </EmailLayout>
   )
 }

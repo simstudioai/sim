@@ -22,7 +22,6 @@
 import { db } from '@sim/db'
 import { member, organization, subscription, user, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { generateShortId } from '@sim/utils/id'
 import { eq, or } from 'drizzle-orm'
 import {
   adminV1GetUserBillingContract,
@@ -30,7 +29,7 @@ import {
 } from '@/lib/api/contracts/v1/admin'
 import { parseRequest } from '@/lib/api/server'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
-import { getUserUsageData } from '@/lib/billing/core/usage'
+import { ensureUserStatsExists, getUserCurrentUsage } from '@/lib/billing/core/usage'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
@@ -81,8 +80,8 @@ export const GET = withRouteHandler(
       const [stats] = await db.select().from(userStats).where(eq(userStats.userId, userId)).limit(1)
 
       // Canonical current-period usage (attributed usage_log, refresh-adjusted)
-      // comes from the same helper users see.
-      const usage = await getUserUsageData(userId)
+      // comes from the same calculation users see.
+      const currentUsage = await getUserCurrentUsage(userId)
 
       const memberOrgs = await db
         .select({
@@ -114,7 +113,7 @@ export const GET = withRouteHandler(
         userEmail: userData.email,
         stripeCustomerId: userData.stripeCustomerId,
         currentUsageLimit: stats?.currentUsageLimit ?? null,
-        currentPeriodCost: usage.currentUsage.toString(),
+        currentPeriodCost: currentUsage.toString(),
         lastPeriodCost: stats?.lastPeriodCost ?? null,
         billedOverageThisPeriod: stats?.billedOverageThisPeriod ?? '0',
         storageUsedBytes: stats?.storageUsedBytes ?? 0,
@@ -196,7 +195,7 @@ export const PATCH = withRouteHandler(
         if (currentUsageLimit === null) {
           updateData.currentUsageLimit = null
         } else {
-          const { currentUsage } = await getUserUsageData(userId)
+          const currentUsage = await getUserCurrentUsage(userId)
           if (currentUsageLimit < currentUsage) {
             warnings.push(
               `New limit ($${currentUsageLimit.toFixed(2)}) is below current usage ($${currentUsage.toFixed(2)}). User may be immediately blocked.`
@@ -233,15 +232,10 @@ export const PATCH = withRouteHandler(
         return adminBadRequestResponse('No valid fields to update')
       }
 
-      if (existingStats) {
-        await db.update(userStats).set(updateData).where(eq(userStats.userId, userId))
-      } else {
-        await db.insert(userStats).values({
-          id: generateShortId(),
-          userId,
-          ...updateData,
-        })
-      }
+      // Only a valid update may create the stats row, and only through the identity-aware path,
+      // which withholds the free allowance from a returning deleted identity.
+      await ensureUserStatsExists(userId)
+      await db.update(userStats).set(updateData).where(eq(userStats.userId, userId))
 
       logger.info(`Admin API: Updated billing for user ${userId}`, {
         updated,

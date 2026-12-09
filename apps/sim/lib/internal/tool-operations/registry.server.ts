@@ -1431,6 +1431,11 @@ const SENDGRID_TOOL_IDS = ['sendgrid_send_mail'] as const
 
 const SMTP_TOOL_IDS = ['smtp_send_mail'] as const
 
+const PALANTIR_FOUNDRY_TOOL_IDS = [
+  'palantir_foundry_upload_attachment',
+  'palantir_foundry_upload_dataset_file',
+] as const
+
 const BOX_TOOL_IDS = ['box_upload_file'] as const
 
 const DROPBOX_TOOL_IDS = ['dropbox_upload'] as const
@@ -1916,6 +1921,9 @@ registerFamily(handlerLoaders, SENDGRID_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, SMTP_TOOL_IDS, async () => {
   return (await import('@/lib/internal/smtp/execute-tool')).executeSmtpTool
+})
+registerFamily(handlerLoaders, PALANTIR_FOUNDRY_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/palantir-foundry/execute-tool')).executePalantirFoundryTool
 })
 registerFamily(handlerLoaders, BOX_TOOL_IDS, async () => {
   return (await import('@/lib/internal/box/execute-tool')).executeBoxTool

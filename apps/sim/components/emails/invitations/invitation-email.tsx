@@ -1,5 +1,6 @@
 import { Text } from '@react-email/components'
 import { createLogger } from '@sim/logger'
+import { formatDateTime } from '@sim/utils/formatting'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -8,6 +9,7 @@ interface InvitationEmailProps {
   inviterName?: string
   organizationName?: string
   inviteLink?: string
+  expiresAt: Date
 }
 
 const logger = createLogger('InvitationEmail')
@@ -16,6 +18,7 @@ export function InvitationEmail({
   inviterName = 'A team member',
   organizationName = 'an organization',
   inviteLink = '',
+  expiresAt,
 }: InvitationEmailProps) {
   const baseUrl = getBaseUrl()
 
@@ -38,18 +41,14 @@ export function InvitationEmail({
       preview={`You've been invited to join ${organizationName} on Sim`}
       showUnsubscribe={false}
     >
-      <Text style={baseStyles.greeting}>Hello,</Text>
       <Text style={baseStyles.paragraph}>
         <EmailStrong>{inviterName}</EmailStrong> invited you to join{' '}
         <EmailStrong>{organizationName}</EmailStrong> on Sim.
       </Text>
-
-      <EmailButton href={enhancedLink}>Accept Invitation</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        Invitation expires in 48 hours. If unexpected, you can ignore this email.
+      <EmailButton href={enhancedLink}>Accept invitation</EmailButton>
+      <Text style={baseStyles.paragraph}>
+        This invitation expires on {formatDateTime(expiresAt, 'UTC')}. If you weren&apos;t expecting
+        it, you can ignore this email.
       </Text>
     </EmailLayout>
   )

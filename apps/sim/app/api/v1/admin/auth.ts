@@ -1,66 +1,24 @@
-/**
- * Admin API Authentication
- *
- * Authenticates admin API requests using the ADMIN_API_KEY environment variable.
- * Designed for self-hosted deployments where GitOps/scripted access is needed.
- *
- * Usage:
- *   curl -H "x-admin-key: your_admin_key" https://your-instance/api/v1/admin/...
- */
-
-import { createLogger } from '@sim/logger'
-import { safeCompare } from '@sim/security/compare'
+import type { AdminPrincipal } from '@sim/auth/principal'
 import type { NextRequest } from 'next/server'
+import { adminApiAuth } from '@/lib/api/server/admin'
+import { InternalUnauthenticatedError } from '@/lib/api/server/routes/internal-json-route'
 import { env } from '@/lib/core/config/env'
 
-const logger = createLogger('AdminAuth')
+type AdminAuthResult =
+  | { authenticated: true; principal: AdminPrincipal }
+  | { authenticated: false; error: string; notConfigured?: boolean }
 
-interface AdminAuthSuccess {
-  authenticated: true
-}
-
-interface AdminAuthFailure {
-  authenticated: false
-  error: string
-  notConfigured?: boolean
-}
-
-export type AdminAuthResult = AdminAuthSuccess | AdminAuthFailure
-
-/**
- * Authenticate an admin API request.
- *
- * @param request - The incoming Next.js request
- * @returns Authentication result with success status and optional error
- */
-export function authenticateAdminRequest(request: NextRequest): AdminAuthResult {
-  const adminKey = env.ADMIN_API_KEY
-
-  if (!adminKey) {
-    logger.warn('ADMIN_API_KEY environment variable is not set')
-    return {
-      authenticated: false,
-      error: 'Admin API is not configured. Set ADMIN_API_KEY environment variable.',
-      notConfigured: true,
-    }
+/** Both Admin adapters share deployment-key and service-key authentication. */
+export async function authenticateAdminRequest(request: NextRequest): Promise<AdminAuthResult> {
+  if (!env.ADMIN_API_KEY) {
+    return { authenticated: false, error: 'Admin API is not configured', notConfigured: true }
   }
-
-  const providedKey = request.headers.get('x-admin-key')
-
-  if (!providedKey) {
-    return {
-      authenticated: false,
-      error: 'Admin API key required. Provide x-admin-key header.',
+  try {
+    return { authenticated: true, principal: await adminApiAuth.authenticate(request) }
+  } catch (error) {
+    if (error instanceof InternalUnauthenticatedError) {
+      return { authenticated: false, error: error.message }
     }
+    throw error
   }
-
-  if (!safeCompare(providedKey, adminKey)) {
-    logger.warn('Invalid admin API key attempted', { keyPrefix: providedKey.slice(0, 8) })
-    return {
-      authenticated: false,
-      error: 'Invalid admin API key',
-    }
-  }
-
-  return { authenticated: true }
 }

@@ -41,6 +41,14 @@ export function normalizeIpAddress(value: string): string | null {
   return parseForwardedAddress(value)?.toString() ?? null
 }
 
+/**
+ * Groups an IP from {@link ClientIpResolver} by the network one client controls:
+ * IPv4 as is, IPv6 as its /64, inside which a single host can use any address.
+ */
+export function clientNetwork(ip: string): string {
+  return ipaddr.IPv6.isValid(ip) ? ipaddr.IPv6.networkAddressFromCIDR(`${ip}/64`).toString() : ip
+}
+
 function parseTrustedNetwork(value: string): TrustedNetwork {
   if (value.includes('/')) {
     if (!ipaddr.isValidCIDR(value)) {

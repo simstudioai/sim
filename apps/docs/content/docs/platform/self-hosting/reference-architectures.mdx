@@ -42,7 +42,7 @@ Each tab names the chart's example values file. Fetch it at your chart's `helm-c
 | S3 buckets | One per file purpose |
 | ElastiCache | Optional; the bundled Redis also works |
 
-**Identity.** Bind an IAM role to the ServiceAccount with IRSA. Grant it access to your buckets and to anything else you enable, such as Bedrock or SES. **Timeouts.** Raise the ALB idle timeout; see [Networking](/platform/self-hosting/networking#aws-alb-ingress). **Sandboxes.** EKS sandboxes run under Nitro Sandboxes; see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party). On Auto Mode they also need the `amazon-vpc-cni` ConfigMap that turns on NetworkPolicy enforcement ([Amazon EKS Auto Mode](/platform/self-hosting/sandboxes#amazon-eks-auto-mode)).
+**Identity.** Bind an IAM role to the ServiceAccount with IRSA. Grant it access to your buckets and to anything else you enable, such as Bedrock or SES. **Timeouts.** Raise the ALB idle timeout; see [Networking](/platform/self-hosting/networking#aws-alb-ingress). **Sandboxes.** EKS sandboxes run under Nitro Sandboxes, except in GovCloud (below); see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party). On Auto Mode they also need the `amazon-vpc-cni` ConfigMap that turns on NetworkPolicy enforcement ([Amazon EKS Auto Mode](/platform/self-hosting/sandboxes#amazon-eks-auto-mode)).
 
 #### AWS GovCloud (US)
 
@@ -58,7 +58,65 @@ The same chart runs in `us-gov-west-1` and `us-gov-east-1`. What changes:
 
 **Bedrock.** Give the IRSA role `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on the `us-gov` inference profiles and the models they route to. Claude models resolve to their `us-gov.` profiles. Enable model access in the linked commercial account first, then on the Bedrock **Model access** page in `us-gov-west-1`.
 
-**Chat.** Run the Mothership in the cluster with the chart's `copilot` values and route its models to Bedrock in the same Region. Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; see [Chat service](/platform/self-hosting/chat).
+**Sandboxes.** [Nitro Sandboxes are not available in GovCloud](https://docs.aws.amazon.com/eks/latest/userguide/eks-compute.html), so use gVisor on a dedicated managed node group (not Auto Mode, whose nodes cannot be customized). Network policies alone do not contain sandboxes on the VPC CNI: it applies them seconds after a pod starts and can briefly drop them later. The chart's [`sandbox-node-eks-al2023.sh`](https://github.com/simstudioai/sim/blob/main/helm/sim/examples/sandbox-node-eks-al2023.sh) adds a firewall on the node itself, and turns gVisor on only once the firewall is loaded.
+
+1. Turn on [network policy](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html) in the VPC CNI, with VPC CNI 1.22.3 or later. Sim refuses to run sandboxes without it.
+2. Create a security group for the sandbox nodes, and these inbound rules. Nothing else, your databases included, should allow the new group.
+
+   | On | From | Ports |
+   | --- | --- | --- |
+   | Sandbox nodes | Cluster security group | TCP 10250, 49983, 19984 |
+   | Cluster security group | Sandbox nodes | TCP 443, TCP and UDP 53 |
+
+3. Wrap the script as the multi-part user data that managed node groups need:
+
+   ```bash
+   { printf 'MIME-Version: 1.0\nContent-Type: multipart/mixed; boundary="SIM"\n\n--SIM\nContent-Type: text/x-shellscript; charset="us-ascii"\n\n'
+     cat sandbox-node-eks-al2023.sh
+     printf '\n--SIM--\n'; } > user-data.txt
+   ```
+
+4. Create a launch template with that user data, the security group, IMDSv2 required, and a metadata hop limit of 1. Leave the AMI unset.
+5. Create an x86_64 Amazon Linux 2023 node group from it, in private subnets, with the label `sim.ai/sandbox=true` and the taint `sim.ai/sandbox=true:NoSchedule`. Only sandboxes and host-network DaemonSets can run there.
+6. Set the values below, with your cluster's DNS address (`kubectl get svc -n kube-system kube-dns`). Then run `helm test` before enabling sandboxes for users.
+
+```yaml
+sandbox:
+  kubernetes:
+    enabled: true
+    runtimeClass:
+      preset: gvisor
+      create: true
+      scheduling:
+        nodeSelector:
+          sim.ai/sandbox: "true"
+        tolerations:
+          - key: sim.ai/sandbox
+            operator: Exists
+            effect: NoSchedule
+    egress:
+      dns:
+        - ipBlock:
+            cidr: 172.20.0.10/32
+```
+
+**Chat.** Run the Mothership in the cluster with the chart's `copilot` values and route every model to Bedrock in the same Region. The pods use the chart's ServiceAccount, so the IRSA role above covers them and no provider key is needed:
+
+```yaml
+copilot:
+  enabled: true
+  server:
+    envDefaults:
+      AWS_REGION: us-gov-west-1
+      AWS_USE_FIPS_ENDPOINT: "true"
+      COPILOT_ANTHROPIC_PROVIDER: bedrock
+      COPILOT_MODEL: claude-opus-5-5
+      COPILOT_SUBAGENT_MODEL: claude-opus-5-5
+      COPILOT_TITLE_MODEL: claude-haiku-5-5
+      COPILOT_SEARCH_MODEL: claude-sonnet-5-5
+```
+
+Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; see [Chat service](/platform/self-hosting/chat).
 
   </Tab>
   <Tab value="Azure (AKS)">

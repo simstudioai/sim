@@ -511,7 +511,7 @@ tests:
     template: sandbox-kubernetes.yaml
     set:
       <<: *enabled
-      sandbox.kubernetes.egress.clusterCidrs: ["198.18.0.0/15", "fd12::/64"]
+      sandbox.kubernetes.egress.clusterCidrs: ["198.18.0.0/15", "fd12::/64", "2600:1f18::/36"]
     documentSelector:
       path: kind
       value: NetworkPolicy
@@ -530,15 +530,38 @@ tests:
                   - 168.63.129.16/32
                   - 198.18.0.0/15
             - ipBlock:
-                cidr: ::/0
+                cidr: 2000::/3
                 except:
-                  - fc00::/7
-                  - fe80::/10
-                  - 64:ff9b::/96
-                  - 64:ff9b:1::/48
-                  - fd12::/64
+                  - 2600:1f18::/36
       - notExists:
           path: spec.egress[1].ports
+
+  - it: gives an IPv4 cluster no IPv6 exception, which breaks the VPC CNI's policy maps
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - equal:
+          path: spec.egress[1].to[1]
+          value:
+            ipBlock:
+              cidr: 2000::/3
+
+  - it: allows no IPv6 when a block covers all of it
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.egress.clusterCidrs: ["::/1"]
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - lengthEqual:
+          path: spec.egress[1].to
+          count: 1
 
   - it: restricted egress profile allows only DNS and the allowlist
     template: sandbox-kubernetes.yaml
@@ -1002,6 +1025,8 @@ tests:
             ports:
               - protocol: TCP
                 port: 49983
+              - protocol: TCP
+                port: 19984
       - contains:
           path: spec.egress
           content:
@@ -1013,6 +1038,61 @@ tests:
                 port: 443
               - protocol: TCP
                 port: 6443
+
+  - it: lets network gate probes through the app policy both ways, so only the sandbox policy can block them
+    template: networkpolicy.yaml
+    set:
+      <<: *enabled
+      networkPolicy.enabled: true
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: sim-sandboxes
+            ports:
+              - protocol: TCP
+                port: 19984
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: sim-sandboxes
+            ports:
+              - protocol: TCP
+                port: 49983
+              - protocol: TCP
+                port: 19984
+
+  - it: gates sandboxes on enforced policy by default, unisolated ones too
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      sandbox.kubernetes.enabled: true
+      sandbox.kubernetes.allowUnisolated: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_K8S_NETWORK_GATE
+            value: enforce
+
+  - it: turns the network gate off for an unquoted off, which YAML reads as false
+    template: deployment-app.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.networkGate: off
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_K8S_NETWORK_GATE
+            value: "off"
 
   - it: refuses an empty API server port list, which NetworkPolicy reads as every port
     template: networkpolicy.yaml

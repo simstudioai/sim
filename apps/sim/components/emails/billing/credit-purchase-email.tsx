@@ -1,6 +1,6 @@
-import { Section, Text } from '@react-email/components'
+import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
-import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
+import { EmailButton, EmailLayout } from '@/components/emails/components'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
@@ -9,50 +9,26 @@ interface CreditPurchaseEmailProps {
   userName?: string
   amount: number
   newBalance: number
-  purchaseDate?: Date
 }
 
-export function CreditPurchaseEmail({
-  userName,
-  amount,
-  newBalance,
-  purchaseDate = new Date(),
-}: CreditPurchaseEmailProps) {
-  const baseUrl = getBaseUrl()
-
-  const previewText = `Sim: ${dollarsToCredits(amount).toLocaleString()} credits added to your account`
+export function CreditPurchaseEmail({ userName, amount, newBalance }: CreditPurchaseEmailProps) {
+  const credits = dollarsToCredits(amount).toLocaleString()
 
   return (
-    <EmailLayout preview={previewText} showUnsubscribe={false}>
-      <Text style={baseStyles.greeting}>{userName ? `Hi ${userName},` : 'Hi,'}</Text>
+    <EmailLayout
+      preview={`Sim: ${credits} credits added to your account`}
+      recipientName={userName}
+      showUnsubscribe={false}
+    >
       <Text style={baseStyles.paragraph}>
-        Your credit purchase of{' '}
-        <EmailStrong>{dollarsToCredits(amount).toLocaleString()} credits</EmailStrong> has been
-        confirmed.
+        We added {credits} credits to your account. Your new balance is{' '}
+        {dollarsToCredits(newBalance).toLocaleString()} credits.
       </Text>
-
-      <Section style={baseStyles.infoBox}>
-        <Text style={baseStyles.infoBoxLabel}>Amount Added</Text>
-        <Text style={{ ...baseStyles.infoBoxValue, marginBottom: '16px' }}>
-          {dollarsToCredits(amount).toLocaleString()} credits
-        </Text>
-        <Text style={baseStyles.infoBoxLabel}>New Balance</Text>
-        <Text style={baseStyles.infoBoxValue}>
-          {dollarsToCredits(newBalance).toLocaleString()} credits
-        </Text>
-      </Section>
-
       <Text style={baseStyles.paragraph}>
-        Credits are applied automatically to your workflow executions.
+        Credits apply automatically to your workflow runs. You can see your balance in Settings →
+        Subscription.
       </Text>
-
-      <EmailButton href={`${baseUrl}${APP_ENTRY_PATH}`}>View Dashboard</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        Purchased on {purchaseDate.toLocaleDateString()}. View balance in Settings → Subscription.
-      </Text>
+      <EmailButton href={`${getBaseUrl()}${APP_ENTRY_PATH}`}>Open Sim</EmailButton>
     </EmailLayout>
   )
 }

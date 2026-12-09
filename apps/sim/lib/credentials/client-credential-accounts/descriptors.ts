@@ -143,6 +143,14 @@ export const HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID = 'helpscout-service-account'
 export const DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID = 'docusign-service-account' as const
 export const CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID = 'crowdstrike-service-account' as const
 export const DATADOG_SERVICE_ACCOUNT_PROVIDER_ID = 'datadog-service-account' as const
+export const PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID =
+  'palantir-foundry-service-account' as const
+
+/** How a Foundry credential signs in: an application's service user, or one user's own token. */
+export const FOUNDRY_AUTH_METHODS = {
+  clientCredentials: 'client_credentials',
+  userToken: 'user_token',
+} as const
 export const SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID = 'sailpoint-service-account' as const
 export const ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID = 'zoominfo-service-account' as const
 export const ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID = 'zendesk-service-account' as const
@@ -175,6 +183,7 @@ export type ClientCredentialAccountProviderId =
   | typeof DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DATADOG_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID
@@ -1241,6 +1250,58 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.oracle.com/en/cloud/saas/applications-common/26b/farca/Quick_Start.html',
     helpText:
       'The application URL is validated when saved. Oracle authenticates the integration user on the first product request.',
+  },
+  [PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Palantir Foundry',
+    connectNoun: 'credential',
+    fields: [
+      {
+        id: 'authMethod',
+        label: 'Authentication method',
+        placeholder: 'Select a method',
+        secret: false,
+        optional: true,
+        options: [
+          { value: FOUNDRY_AUTH_METHODS.clientCredentials, label: 'Application (recommended)' },
+          { value: FOUNDRY_AUTH_METHODS.userToken, label: 'Personal token (for testing)' },
+        ],
+      },
+      {
+        id: 'orgId',
+        label: 'Foundry URL',
+        placeholder: 'https://your-company.palantirfoundry.com',
+        secret: false,
+      },
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Enter the application client ID',
+        secret: false,
+        optional: true,
+        requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.clientCredentials],
+        hint: 'In Developer Console, create a backend service that uses application permissions. Its service user starts with no access, so grant it what your workflows need.',
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret',
+        placeholder: 'Enter the application client secret',
+        secret: true,
+        optional: true,
+        requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.clientCredentials],
+      },
+      {
+        id: 'apiToken',
+        label: 'Personal token',
+        placeholder: 'Enter your Foundry token',
+        secret: true,
+        optional: true,
+        requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.userToken],
+        hint: 'Create one in Foundry under Account > Settings > Tokens. Every call acts as you, with all of your access, until the token expires. Palantir advises against personal tokens in production.',
+      },
+    ],
+    defaultAuthMethod: FOUNDRY_AUTH_METHODS.clientCredentials,
+    docsUrl: 'https://docs.sim.ai/integrations/palantir_foundry',
   },
   [ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID,

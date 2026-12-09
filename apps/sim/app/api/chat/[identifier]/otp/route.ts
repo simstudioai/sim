@@ -7,7 +7,7 @@ import type { NextRequest } from 'next/server'
 import { getOtpSubject, renderOTPEmail } from '@/components/emails'
 import { requestChatEmailOtpContract, verifyChatEmailOtpContract } from '@/lib/api/contracts/chats'
 import { getValidationErrorMessage, parseRequest } from '@/lib/api/server'
-import { RateLimiter } from '@/lib/core/rate-limiter'
+import { enforceIpRateLimitWithIndependentBackstop, RateLimiter } from '@/lib/core/rate-limiter'
 import { isEmailAllowed } from '@/lib/core/security/deployment'
 import {
   generateOTP,
@@ -15,6 +15,7 @@ import {
   OTP_IP_RATE_LIMIT,
   OTP_RESOURCE_RATE_LIMIT,
   OTP_VERIFICATION_FAILED,
+  OTP_VERIFY_IP_RATE_LIMIT,
   storeOTP,
   verifyOTP,
 } from '@/lib/core/security/otp'
@@ -152,6 +153,14 @@ export const PUT = withRouteHandler(
     const { identifier } = await context.params
 
     try {
+      const limited = await enforceIpRateLimitWithIndependentBackstop(
+        'chat-otp-verify',
+        request,
+        OTP_VERIFY_IP_RATE_LIMIT,
+        identifier
+      )
+      if (limited) return limited
+
       const parsed = await parseRequest(verifyChatEmailOtpContract, request, context, {
         validationErrorResponse: (error) =>
           createCodedErrorResponse(getValidationErrorMessage(error, 'Invalid request'), 400),
@@ -190,7 +199,7 @@ export const PUT = withRouteHandler(
         return createCodedErrorResponse('This chat does not use email authentication', 400)
       }
       const allowed = isEmailAllowed(email, deployment.allowedEmails)
-      const verification = await verifyOTP('chat', deployment.id, email, otp)
+      const verification = await verifyOTP('chat', deployment.id, email, otp, getClientIp(request))
       if (verification === 'locked') {
         logger.warn('OTP invalidated after max failed attempts', { chatId: deployment.id })
       }

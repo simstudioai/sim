@@ -47,7 +47,11 @@ import {
   messageForOrchestrationError,
   statusForOrchestrationError,
 } from '@/lib/core/orchestration/types'
-import { enforceUserRateLimit, type TokenBucketConfig } from '@/lib/core/rate-limiter'
+import {
+  enforceResourceRateLimit,
+  enforceUserRateLimit,
+  type TokenBucketConfig,
+} from '@/lib/core/rate-limiter'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 
 export class InternalUnauthenticatedError extends Error {
@@ -134,9 +138,38 @@ interface InternalUserRateLimitPolicy {
   enforce(request: NextRequest, principal: Principal): Promise<NextResponse | null>
 }
 
-export type InternalRateLimitPolicy = InternalNoRateLimitPolicy | InternalUserRateLimitPolicy
+interface InternalPrincipalRateLimitPolicy {
+  readonly kind: 'principal'
+  readonly bucketName: string
+  enforce(request: NextRequest, principal: Principal): Promise<NextResponse | null>
+}
+
+export type InternalRateLimitPolicy =
+  | InternalNoRateLimitPolicy
+  | InternalUserRateLimitPolicy
+  | InternalPrincipalRateLimitPolicy
 
 export const internalRateLimits = {
+  principal({
+    bucketName,
+    subject,
+    config,
+  }: {
+    bucketName: string
+    subject(principal: Principal): string
+    config: TokenBucketConfig
+  }): InternalPrincipalRateLimitPolicy {
+    if (!bucketName.trim()) throw new Error('A principal rate-limit bucket name is required')
+    return {
+      kind: 'principal',
+      bucketName,
+      async enforce(_request, principal) {
+        const subjectId = subject(principal)
+        if (!subjectId.trim()) throw new Error('Principal rate-limit subject is required')
+        return enforceResourceRateLimit(bucketName, subjectId, config)
+      },
+    }
+  },
   none({ reason }: { reason: string }): InternalNoRateLimitPolicy {
     if (!reason.trim()) throw new Error('A rate-limit exemption reason is required')
     return {

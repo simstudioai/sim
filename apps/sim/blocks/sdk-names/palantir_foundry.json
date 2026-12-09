@@ -1,0 +1,45 @@
+{
+  "namespace": "palantirFoundry",
+  "methods": {
+    "palantir_foundry_aggregate_objects": "aggregateObjects",
+    "palantir_foundry_apply_action": "applyAction",
+    "palantir_foundry_apply_action_batch": "applyActionBatch",
+    "palantir_foundry_cancel_build": "cancelBuild",
+    "palantir_foundry_create_build": "createBuild",
+    "palantir_foundry_download_attachment": "downloadAttachment",
+    "palantir_foundry_download_dataset_file": "downloadDatasetFile",
+    "palantir_foundry_execute_query": "executeQuery",
+    "palantir_foundry_get_action_type": "getActionType",
+    "palantir_foundry_get_build": "getBuild",
+    "palantir_foundry_get_dataset": "getDataset",
+    "palantir_foundry_get_dataset_schema": "getDatasetSchema",
+    "palantir_foundry_get_latest_point": "getLatestTimeSeriesPoint",
+    "palantir_foundry_get_object": "getObject",
+    "palantir_foundry_get_object_type": "getObjectType",
+    "palantir_foundry_get_query_type": "getQuery",
+    "palantir_foundry_get_user": "getUser",
+    "palantir_foundry_list_action_types": "listActionTypes",
+    "palantir_foundry_list_attachments": "listAttachments",
+    "palantir_foundry_list_dataset_files": "listDatasetFiles",
+    "palantir_foundry_list_link_types": "listLinkTypes",
+    "palantir_foundry_list_linked_objects": "listLinkedObjects",
+    "palantir_foundry_list_object_edits": "listObjectEdits",
+    "palantir_foundry_list_object_types": "listObjectTypes",
+    "palantir_foundry_list_objects": "listObjects",
+    "palantir_foundry_list_ontologies": "listOntologies",
+    "palantir_foundry_list_query_types": "listQueries",
+    "palantir_foundry_list_schedule_runs": "listScheduleRuns",
+    "palantir_foundry_load_object_set": "loadObjectSet",
+    "palantir_foundry_read_dataset": "readDataset",
+    "palantir_foundry_run_schedule": "runSchedule",
+    "palantir_foundry_search_objects": "searchObjects",
+    "palantir_foundry_upload_attachment": "uploadAttachment",
+    "palantir_foundry_upload_dataset_file": "uploadDatasetFile",
+    "palantir_foundry_validate_action": "validateAction"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

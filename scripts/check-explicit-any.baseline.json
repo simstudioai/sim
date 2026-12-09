@@ -659,7 +659,6 @@
     "apps/sim/tools/linear/update_customer_request.ts": 1,
     "apps/sim/tools/linear/update_customer_status.ts": 1,
     "apps/sim/tools/linear/update_customer_tier.ts": 1,
-    "apps/sim/tools/linear/update_issue.ts": 1,
     "apps/sim/tools/linear/update_label.ts": 1,
     "apps/sim/tools/linear/update_notification.ts": 1,
     "apps/sim/tools/linear/update_project.ts": 1,

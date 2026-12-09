@@ -221,7 +221,7 @@ export async function calculateSubscriptionOverage(sub: {
     })
   } else {
     // Ledger sums are read for the exact reference user (not via
-    // `getUserUsageData`). Priority lookup prefers org over personal within
+    // `getUserCurrentUsage`). Priority lookup prefers org over personal within
     // tier, so during a cancel-at-period-end grace window it would return
     // pooled org usage instead of this user's personal period — overbilling
     // the final personal invoice. Ledger entity stamps already attribute

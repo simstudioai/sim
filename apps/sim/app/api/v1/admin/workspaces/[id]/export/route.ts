@@ -24,7 +24,7 @@ import { encodeFilenameForHeader } from '@/lib/uploads/server/delivery'
 import { exportWorkspaceToZip, sanitizePathSegment } from '@/lib/workflows/operations/import-export'
 import { loadWorkflowFromNormalizedTables } from '@/lib/workflows/persistence/utils'
 import { parseWorkflowVariables } from '@/lib/workflows/variables/parse'
-import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
+import { withFullAdminAuthParams } from '@/app/api/v1/admin/middleware'
 import {
   adminInternalErrorResponse,
   adminNotFoundResponse,
@@ -43,7 +43,7 @@ interface RouteParams {
 }
 
 export const GET = withRouteHandler(
-  withAdminAuthParams<RouteParams>(async (request, context) => {
+  withFullAdminAuthParams<RouteParams>(async (request, context) => {
     const parsed = await parseRequest(adminV1ExportWorkspaceContract, request, context)
     if (!parsed.success) return parsed.response
 

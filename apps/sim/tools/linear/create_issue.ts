@@ -1,58 +1,9 @@
 import { dryRunId } from '@/tools/dry-run'
+import { issueCreateInput } from '@/tools/linear/issues'
 import type { LinearCreateIssueParams, LinearCreateIssueResponse } from '@/tools/linear/types'
 import { ISSUE_EXTENDED_OUTPUT_PROPERTIES } from '@/tools/linear/types'
 import { linearAuthorizationHeader } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
-
-/** The `IssueCreateInput` a call sends: its title and team, and each optional field it sets. */
-function issueCreateInput(params: LinearCreateIssueParams): Record<string, unknown> {
-  if (!params.title || !params.title.trim()) {
-    throw new Error('Title is required to create a Linear issue')
-  }
-
-  const input: Record<string, unknown> = {
-    teamId: params.teamId,
-    title: params.title,
-  }
-
-  if (params.projectId != null && params.projectId !== '') {
-    input.projectId = params.projectId
-  }
-  if (params.description != null && params.description !== '') {
-    input.description = params.description
-  }
-  if (params.stateId != null && params.stateId !== '') {
-    input.stateId = params.stateId
-  }
-  if (params.assigneeId != null && params.assigneeId !== '') {
-    input.assigneeId = params.assigneeId
-  }
-  if (params.priority != null) {
-    input.priority = Number(params.priority)
-  }
-  if (params.estimate != null) {
-    input.estimate = Number(params.estimate)
-  }
-  if (Array.isArray(params.labelIds)) {
-    input.labelIds = params.labelIds
-  }
-  if (params.cycleId != null && params.cycleId !== '') {
-    input.cycleId = params.cycleId
-  }
-  if (params.parentId != null && params.parentId !== '') {
-    input.parentId = params.parentId
-  }
-  if (params.dueDate != null && params.dueDate !== '') {
-    input.dueDate = params.dueDate
-  }
-  if (Array.isArray(params.subscriberIds)) {
-    input.subscriberIds = params.subscriberIds
-  }
-  if (params.projectMilestoneId != null && params.projectMilestoneId !== '') {
-    input.projectMilestoneId = params.projectMilestoneId
-  }
-  return input
-}
 
 export const linearCreateIssueTool: ToolConfig<LinearCreateIssueParams, LinearCreateIssueResponse> =
   {
@@ -152,6 +103,24 @@ export const linearCreateIssueTool: ToolConfig<LinearCreateIssueParams, LinearCr
         visibility: 'user-or-llm',
         description: 'Project milestone ID to associate with the issue',
       },
+      delegateId: {
+        type: 'string',
+        required: false,
+        visibility: 'user-or-llm',
+        description: 'Agent user ID to delegate the issue to',
+      },
+      templateId: {
+        type: 'string',
+        required: false,
+        visibility: 'user-or-llm',
+        description: 'Issue template ID to apply. Other values override the template',
+      },
+      releaseIds: {
+        type: 'array',
+        required: false,
+        visibility: 'user-or-llm',
+        description: 'Array of release IDs to associate with the issue',
+      },
     },
 
     request: {
@@ -175,6 +144,15 @@ export const linearCreateIssueTool: ToolConfig<LinearCreateIssueParams, LinearCr
             success
             issue {
               id
+              identifier
+              priorityLabel
+              branchName
+              startedAt
+              creator {
+                id
+                name
+                email
+              }
               title
               description
               priority
@@ -231,11 +209,20 @@ export const linearCreateIssueTool: ToolConfig<LinearCreateIssueParams, LinearCr
 
     /**
      * A dry run's placeholder holds the fields the call sets on the issue it creates; its id, URL,
-     * times, and the state, assignee, labels and subscribers Linear resolves from ids stay
-     * placeholders.
+     * times, and the state, assignee, labels, subscribers and releases Linear resolves from
+     * ids stay placeholders, as does what a template adds.
      */
     dryRunOutput: (params) => {
-      const { stateId, assigneeId, labelIds, subscriberIds, ...fields } = issueCreateInput(params)
+      const {
+        stateId,
+        assigneeId,
+        delegateId,
+        templateId,
+        labelIds,
+        subscriberIds,
+        releaseIds,
+        ...fields
+      } = issueCreateInput(params)
       return { issue: { id: dryRunId('issue'), ...fields } }
     },
 
@@ -265,6 +252,11 @@ export const linearCreateIssueTool: ToolConfig<LinearCreateIssueParams, LinearCr
         output: {
           issue: {
             id: issue.id,
+            identifier: issue.identifier,
+            priorityLabel: issue.priorityLabel,
+            branchName: issue.branchName,
+            startedAt: issue.startedAt,
+            creator: issue.creator,
             title: issue.title,
             description: issue.description,
             priority: issue.priority,

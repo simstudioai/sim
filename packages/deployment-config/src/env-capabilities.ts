@@ -1117,6 +1117,8 @@ export function kubernetesQuantityValue(quantity: string): number | null {
 
 /** A namespace name as Kubernetes accepts it: a DNS-1123 label of at most 63 characters. */
 export const KUBERNETES_NAMESPACE_PATTERN = /^(?=.{1,63}$)[a-z0-9]([-a-z0-9]*[a-z0-9])?$/
+/** Values of `SANDBOX_K8S_NETWORK_GATE`; `enforce` is the default inside the cluster. */
+export const KUBERNETES_NETWORK_GATE_MODES = ['enforce', 'ingress', 'off'] as const
 /** A RuntimeClass name: a DNS-1123 subdomain, as the API server requires. */
 export const KUBERNETES_RUNTIME_CLASS_PATTERN =
   /^(?=.{1,253}$)[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/
@@ -1301,6 +1303,13 @@ export const SANDBOX_CAPABILITY = defineCapability({
             pattern: KUBERNETES_NAMESPACE_PATTERN,
             message:
               'must be a DNS-1123 label: at most 63 lowercase letters, digits, or hyphens, starting and ending with a letter or digit',
+          },
+        }),
+        envField('SANDBOX_K8S_NETWORK_GATE', {
+          validation: {
+            kind: 'pattern',
+            pattern: new RegExp(`^(?:${KUBERNETES_NETWORK_GATE_MODES.join('|')})$`),
+            message: `must be one of ${KUBERNETES_NETWORK_GATE_MODES.join(', ')}`,
           },
         }),
         envField('SANDBOX_K8S_AGENT_IMAGE'),

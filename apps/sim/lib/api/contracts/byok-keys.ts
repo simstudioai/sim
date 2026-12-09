@@ -17,6 +17,7 @@ export const byokProviderIdSchema = z.enum([
   'nebius',
   'ollama-cloud',
   'kie',
+  'vercel-ai-gateway',
   'thinkingmachines',
   'minimax',
   'alibaba',

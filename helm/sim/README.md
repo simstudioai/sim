@@ -338,6 +338,22 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ---
 
+## Upgrading to 1.24.2
+
+Covers 1.23.0–1.24.2; 1.22.3 is the previous published chart.
+
+* **`networkPolicy.enabled` with `ingress.enabled` installs again.** The default `networkPolicy.ingressFrom` (`- {}`, any source) rendered an empty peer, which Kubernetes rejects. It now renders a rule with no `from`. Earlier charts need an explicit `ingressFrom` peer.
+* **The Mothership (`copilot`) needs fewer values.** When empty, `copilot.server.env.SIM_ENDPOINT` defaults to the app's in-cluster Service, `REDIS_URL` to the bundled Redis, and `INTERNAL_API_SECRET` to the app's. Values you set still win. The bundled Redis's NetworkPolicy now admits the copilot pods.
+* **Chat's code-tool and document images moved to the private `docker.io/simstudioai/copilot` repository**, so the registry token for the Mothership image pulls them too. If you set `sandbox.kubernetes.images.mothership` or `.doc`, use the `sandbox-shell-main-<commit>` and `sandbox-doc-main-<commit>` tags from the Mothership release notes, or set `registry: ghcr.io` and the old `repository` to keep your pin. `global.imageRegistry` alone no longer moves these two images: set their `registry` to your mirror. The sandbox namespace's pull Secret must cover the registry they use.
+* **`helm test` also checks the Mothership** when `copilot.enabled` is true. Upgrade the app image with the chart: an older app rejects the new check.
+* **Kubernetes sandboxes refuse to run where NetworkPolicy is not enforced.** Each new sandbox is held until the app sees its policy working, which adds about a second to a start. If your CNI does not enforce NetworkPolicy, turn enforcement on before upgrading. If sandboxes are refused because your egress rules allow the pod network, add the pod CIDRs to `sandbox.kubernetes.egress.clusterCidrs`, or set `sandbox.kubernetes.networkGate: ingress` if that is intended. `networkGate: off` skips the check.
+* **A NetworkPolicy of your own on the app pods must allow TCP 19984 to and from the sandbox namespace.** The chart's does. Otherwise your policy blocks the check's probes, and an unenforced sandbox policy passes.
+* **Upgrade the app image with the chart.** A `sandbox.kubernetes.images.agent` pin must move to the new release's agent image, and a mirror needs that image first.
+* **Set `clusterCidrs` first if your pod addresses are public or global IPv6** (dual-stack clusters, for example). Sandboxes can reach those addresses today, so every sandbox is refused until `sandbox.kubernetes.egress.clusterCidrs` lists them.
+* **Set `SANDBOX_K8S_NETWORK_GATE` first if Sim uses a kubeconfig.** Without it, Sim stops creating, stopping, and cleaning up sandboxes.
+* **Session sandboxes started before the upgrade are not reused**, so files left only in a chat's workbench are lost. Upgrade while workbenches are idle.
+* **Kubernetes sandboxes on the self-managed VPC CNI: upgrade before using them.** The sandbox policy's IPv6 exceptions made that CNI's agent fail on IPv4 clusters and leave the policy half applied: sandboxes lost the internet or stopped starting, and blocked ranges could be missing. IPv6 egress now allows `2000::/3`, with no exceptions unless `clusterCidrs` or `blockedCidrs` name global IPv6 ranges. If sandboxes are already stuck, restart the `aws-node` pods on their nodes after upgrading.
+
 ## Upgrading to 1.22.3
 
 Covers 1.22.0–1.22.3; 1.21.0 is the previous published chart.

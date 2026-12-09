@@ -5,6 +5,7 @@
  */
 export * from './constants'
 export * from './ndjson'
+export * from './network-gate'
 export * from './paths'
 export * from './schemas'
 export * from './token'

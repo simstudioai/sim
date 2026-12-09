@@ -1,19 +1,20 @@
 /**
  * The Pro free trial against real PostgreSQL: which checkouts start a trial, how each card and
- * account is held to one trial (with Stripe stubbed at its client), and the trial's usage limit
- * from start through conversion.
+ * account is held to one trial (with Stripe stubbed at its client), the trial's usage limit from
+ * start through conversion, and the charge when it converts.
  */
 import { db } from '@sim/db'
 import { organization, subscription, trialCard, user, userStats } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
-import type Stripe from 'stripe'
+import Stripe from 'stripe'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { assertPersonalCheckoutAllowed } from '@/lib/billing/authorization'
 import { PRO_TRIAL_DAYS, PRO_TRIAL_USAGE_LIMIT_DOLLARS } from '@/lib/billing/constants'
 import { syncUsageLimitsFromSubscription, updateUserUsageLimit } from '@/lib/billing/core/usage'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import {
+  chargeConvertedTrial,
   enforceOneTrialPerCard,
   enforceOneTrialPerCardForCheckout,
   getProTrialCheckoutParams,
@@ -22,6 +23,7 @@ import { resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
 
 const { stripeStub } = vi.hoisted(() => ({
   stripeStub: {
+    invoices: { finalizeInvoice: vi.fn(), pay: vi.fn() },
     paymentMethods: { retrieve: vi.fn() },
     subscriptions: { retrieve: vi.fn(), update: vi.fn() },
   },
@@ -111,6 +113,8 @@ async function readLimit(userId: string): Promise<number> {
 }
 
 beforeEach(() => {
+  stripeStub.invoices.finalizeInvoice.mockReset()
+  stripeStub.invoices.pay.mockReset()
   stripeStub.paymentMethods.retrieve.mockReset()
   stripeStub.subscriptions.retrieve.mockReset()
   stripeStub.subscriptions.update.mockReset()
@@ -581,5 +585,113 @@ describe('a personal checkout during a Pro trial', () => {
     await addSubscription(userId, { status: 'active' })
 
     await expect(assertPersonalCheckoutAllowed(userId)).resolves.toBeUndefined()
+  })
+})
+
+describe('chargeConvertedTrial', () => {
+  /** A trial that just ran out: Stripe reports the plan active and holds its invoice as a draft. */
+  async function convertedTrial(
+    options: {
+      plan?: string
+      previousStatus?: Stripe.Subscription.Status
+      invoice?: Partial<Stripe.Invoice>
+    } = {}
+  ): Promise<{ event: Stripe.Event; invoiceId: string }> {
+    const stripeSubscriptionId = `sub_${generateId()}`
+    const invoiceId = `in_${generateId()}`
+    await addSubscription(await createUser(), {
+      status: 'active',
+      plan: options.plan,
+      stripeSubscriptionId,
+    })
+    stripeStub.subscriptions.retrieve.mockResolvedValue({
+      id: stripeSubscriptionId,
+      status: 'active',
+      latest_invoice: {
+        id: invoiceId,
+        status: 'draft',
+        auto_advance: true,
+        collection_method: 'charge_automatically',
+        ...options.invoice,
+      },
+    })
+    stripeStub.invoices.finalizeInvoice.mockResolvedValue({ id: invoiceId, status: 'open' })
+    const event = {
+      type: 'customer.subscription.updated',
+      data: {
+        object: { id: stripeSubscriptionId, status: 'active' },
+        previous_attributes: { status: options.previousStatus ?? 'trialing' },
+      },
+    } as Stripe.Event
+    return { event, invoiceId }
+  }
+
+  it("finalizes and charges the first paid period's draft invoice when the trial runs out", async () => {
+    const { event, invoiceId } = await convertedTrial()
+
+    await chargeConvertedTrial(event)
+
+    expect(stripeStub.invoices.finalizeInvoice.mock.calls).toEqual([[invoiceId]])
+    expect(stripeStub.invoices.pay.mock.calls).toEqual([[invoiceId]])
+  })
+
+  it('charges nothing when credit settles the invoice as it is finalized', async () => {
+    const { event, invoiceId } = await convertedTrial()
+    stripeStub.invoices.finalizeInvoice.mockResolvedValue({ id: invoiceId, status: 'paid' })
+
+    await chargeConvertedTrial(event)
+
+    expect(stripeStub.invoices.pay).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      'a declined card, which the payment-failed webhook blocks',
+      new Stripe.errors.StripeCardError({ type: 'card_error', message: 'Declined' }),
+    ],
+    [
+      'a refused charge, which Stripe collects later',
+      new Stripe.errors.StripeInvalidRequestError({
+        type: 'invalid_request_error',
+        message: 'Invoice is already paid',
+      }),
+    ],
+  ])('does not fail the webhook over %s', async (_, error) => {
+    const { event } = await convertedTrial()
+    stripeStub.invoices.pay.mockRejectedValue(error)
+
+    await expect(chargeConvertedTrial(event)).resolves.toBeUndefined()
+    expect(stripeStub.invoices.pay).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['Stripe cannot return the subscription', stripeStub.subscriptions.retrieve],
+    ['a concurrent delivery already finalized the invoice', stripeStub.invoices.finalizeInvoice],
+  ])('leaves the charge to Stripe when %s', async (_, failingCall) => {
+    const { event } = await convertedTrial()
+    failingCall.mockRejectedValue(
+      new Stripe.errors.StripeInvalidRequestError({
+        type: 'invalid_request_error',
+        message: 'Refused',
+      })
+    )
+
+    await expect(chargeConvertedTrial(event)).resolves.toBeUndefined()
+    expect(stripeStub.invoices.pay).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['an invoice already finalized', { invoice: { status: 'open' as const } }],
+    ['a draft whose collection is paused', { invoice: { auto_advance: false } }],
+    ['an invoice the payer is sent', { invoice: { collection_method: 'send_invoice' as const } }],
+    ['a past-due plan that recovered', { previousStatus: 'past_due' as const }],
+    ['a plan other than Pro', { plan: 'team_6000' }],
+  ])('leaves %s alone', async (_, options) => {
+    const { event } = await convertedTrial(options)
+
+    await chargeConvertedTrial(event)
+
+    expect(stripeStub.invoices.finalizeInvoice).not.toHaveBeenCalled()
+    expect(stripeStub.invoices.pay).not.toHaveBeenCalled()
   })
 })

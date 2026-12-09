@@ -32,7 +32,7 @@ spec:
               key: CRON_SECRET
               optional: true
         - name: SELF_CHECK_URL
-          value: "http://{{ include "sim.fullname" . }}-app:{{ .Values.app.service.port }}/api/cron/self-check?sandbox={{ ternary "1" "0" .Values.sandbox.kubernetes.enabled }}&realtime={{ ternary "1" "0" .Values.realtime.enabled }}"
+          value: "http://{{ include "sim.fullname" . }}-app:{{ .Values.app.service.port }}/api/cron/self-check?sandbox={{ ternary "1" "0" .Values.sandbox.kubernetes.enabled }}&realtime={{ ternary "1" "0" .Values.realtime.enabled }}{{ if .Values.copilot.enabled }}&mothership=1{{ end }}"
       command:
         - sh
         - -c

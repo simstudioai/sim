@@ -1,7 +1,12 @@
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import {
   executionLimitsMock,
   executionLimitsMockFns,
 } from '@sim/testing/mocks/execution-limits.mock'
+import {
+  fileUtilsServerMock,
+  fileUtilsServerMockFns,
+} from '@sim/testing/mocks/file-utils-server.mock'
 import {
   inputValidationMock,
   inputValidationMockFns,
@@ -10,6 +15,10 @@ import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { uploadsCopilotMock, uploadsCopilotMockFns } from '@sim/testing/mocks/uploads-copilot.mock'
 import { uploadsExecutionMock } from '@sim/testing/mocks/uploads-execution.mock'
 import { utilsHelpersMock, utilsHelpersMockFns } from '@sim/testing/mocks/utils-helpers.mock'
+import {
+  workspaceFileSecretProvenanceMock,
+  workspaceFileSecretProvenanceMockFns,
+} from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -34,14 +43,25 @@ vi.mock('@/lib/uploads/contexts/copilot', () => uploadsCopilotMock)
 
 vi.mock('@/lib/uploads/contexts/execution', () => uploadsExecutionMock)
 
+vi.mock('@/lib/uploads/utils/file.server', () => fileUtilsServerMock)
+
+vi.mock(
+  '@/lib/uploads/contexts/workspace/file-secret-provenance',
+  () => workspaceFileSecretProvenanceMock
+)
+
 const { mockSecureFetchWithPinnedIP, mockValidateUrlWithDNS } = inputValidationMockFns
 
+import { PRIVATE_MODEL_INPUT_PROVENANCE_HEADER } from '@/lib/execution/model-input-provenance'
 import { executeImageGeneration } from '@/lib/internal/image/operations'
 import { observeServiceCosts } from '@/lib/mothership/billing/service-observer'
 
 const { mockInterruptibleSleep } = utilsHelpersMockFns
 
 const { mockUploadCopilotFile } = uploadsCopilotMockFns
+
+const { mockDownloadFileFromStorage } = fileUtilsServerMockFns
+const { mockAreModelSafeWorkspaceFileKeys } = workspaceFileSecretProvenanceMockFns
 
 executionLimitsMockFns.mockGetMaxExecutionTimeout.mockReturnValue(9000)
 
@@ -86,6 +106,7 @@ describe('image operations', () => {
       .mockResolvedValueOnce(Response.json({ images: [{ url: inlineImage }] }))
 
     const response = await executeImageGeneration(falInput, {
+      headers: new Headers(),
       userId: 'user-1',
       requestId: 'request-1',
     })
@@ -115,6 +136,7 @@ describe('image operations', () => {
 
     await expect(
       executeImageGeneration(falInput, {
+        headers: new Headers(),
         userId: 'user-1',
         requestId: 'request-2',
         signal: controller.signal,
@@ -140,6 +162,7 @@ describe('image operations', () => {
     mockSecureFetchWithPinnedIP.mockResolvedValueOnce(Response.json({ status: 'FAILED' }))
 
     const response = await executeImageGeneration(falInput, {
+      headers: new Headers(),
       userId: 'user-1',
       requestId: 'foreign-queue',
     })
@@ -168,6 +191,7 @@ describe('image operations', () => {
     const response = await executeImageGeneration(
       { ...falInput, model: 'seedream-v4.5' },
       {
+        headers: new Headers(),
         userId: 'user-1',
         requestId: 'nested-queue',
       }
@@ -183,6 +207,7 @@ describe('image operations', () => {
       const response = await executeImageGeneration(
         { ...falInput, provider, model: '../unknown model' },
         {
+          headers: new Headers(),
           userId: 'user-1',
           requestId: 'malformed-model',
         }
@@ -217,6 +242,7 @@ describe('image operations', () => {
       executeImageGeneration(
         { ...falInput, useHostedCostTracking: true },
         {
+          headers: new Headers(),
           userId: 'user-1',
           requestId: 'completed-job',
           signal: controller.signal,
@@ -255,7 +281,7 @@ describe('image operations', () => {
         () =>
           executeImageGeneration(
             { ...falInput, useHostedCostTracking: true },
-            { userId: 'user', requestId: 'rejected' }
+            { headers: new Headers(), userId: 'user', requestId: 'rejected' }
           ),
         async (receipt) => {
           receipts.push(receipt)
@@ -309,6 +335,7 @@ describe('image operations', () => {
         )
         .mockResolvedValueOnce(binary)
       const response = await executeImageGeneration(falInput, {
+        headers: new Headers(),
         userId: 'user',
         requestId: 'large',
       })
@@ -337,7 +364,7 @@ describe('image operations', () => {
       () =>
         executeImageGeneration(
           { ...falInput, useHostedCostTracking: true },
-          { userId: 'user', requestId: 'queue-error' }
+          { headers: new Headers(), userId: 'user', requestId: 'queue-error' }
         ),
       async (receipt) => {
         receipts.push(receipt)
@@ -348,5 +375,138 @@ describe('image operations', () => {
     expect(receipts).toHaveLength(1)
     expect(receipts[0]).toContain('0.1 (billing_events)')
     expect(mockSecureFetchWithPinnedIP).toHaveBeenCalledTimes(1)
+  })
+})
+
+/** A 1x1 PNG, so the stored output and every sniffed reference read as a real image. */
+const PNG_BYTES = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64'
+)
+
+function referenceFile(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'reference-1',
+    name: 'reference.jpg',
+    url: '',
+    size: PNG_BYTES.length,
+    type: 'image/jpeg',
+    key: 'execution/workspace-1/workflow-1/execution-1/reference.jpg',
+    ...overrides,
+  }
+}
+
+const referenceAccess = {
+  principal: createSessionPrincipal(),
+  workspaceId: 'workspace-1',
+  workflowId: 'workflow-1',
+  executionId: 'execution-1',
+}
+
+function editInput(referenceImages = [referenceFile()]) {
+  return {
+    provider: 'openai' as const,
+    apiKey: 'openai-key',
+    model: 'gpt-image-2',
+    prompt: 'put this logo on a mug',
+    referenceImages,
+  }
+}
+
+describe('image operations with reference images', () => {
+  beforeEach(() => {
+    mocks.fetch.mockReset()
+    vi.stubGlobal('fetch', mocks.fetch)
+    mockAreModelSafeWorkspaceFileKeys.mockResolvedValue(true)
+    mockDownloadFileFromStorage.mockResolvedValue(PNG_BYTES)
+    mockUploadCopilotFile.mockResolvedValue({ url: 'https://sim.test/edited.png' })
+  })
+
+  it('sends readable references to OpenAI edits with the type read from their bytes', async () => {
+    mocks.fetch.mockResolvedValueOnce(
+      Response.json({ data: [{ b64_json: PNG_BYTES.toString('base64') }] })
+    )
+
+    const response = await executeImageGeneration(editInput(), {
+      headers: new Headers(),
+      userId: 'user-1',
+      requestId: 'edit',
+      referenceAccess,
+    })
+
+    expect(response.status).toBe(200)
+    const [url, init] = mocks.fetch.mock.calls[0]
+    expect(String(url)).toBe('https://api.openai.com/v1/images/edits')
+    expect(JSON.parse(String(init.body)).images).toEqual([
+      { image_url: `data:image/png;base64,${PNG_BYTES.toString('base64')}` },
+    ])
+  })
+
+  it.each([
+    {
+      name: "another workspace's run file",
+      input: editInput([
+        referenceFile({ key: 'execution/workspace-2/workflow-1/execution-1/reference.jpg' }),
+      ]),
+      access: referenceAccess,
+      status: 404,
+    },
+    {
+      name: 'a reference from a caller with no principal',
+      input: editInput(),
+      access: undefined,
+      status: 401,
+    },
+    {
+      name: 'a file not cleared to reach a model',
+      arrange: () => mockAreModelSafeWorkspaceFileKeys.mockResolvedValueOnce(false),
+      input: editInput(),
+      access: referenceAccess,
+      status: 400,
+    },
+    {
+      name: 'bytes that are not PNG, JPEG, or WebP, whatever type was declared',
+      arrange: () => mockDownloadFileFromStorage.mockResolvedValueOnce(Buffer.from('GIF89a....')),
+      input: editInput(),
+      access: referenceAccess,
+      status: 400,
+    },
+  ])('refuses $name without calling the provider', async ({ arrange, input, access, status }) => {
+    arrange?.()
+
+    const response = await executeImageGeneration(input, {
+      headers: new Headers(),
+      userId: 'user-1',
+      requestId: 'refused',
+      referenceAccess: access,
+    })
+
+    expect(response.status).toBe(status)
+    expect(mocks.fetch).not.toHaveBeenCalled()
+  })
+
+  it('refuses references over 14 MB together before reading any file', async () => {
+    const half = 7 * 1024 * 1024 + 1
+    const response = await executeImageGeneration(
+      editInput([referenceFile({ size: half }), referenceFile({ size: half })]),
+      { headers: new Headers(), userId: 'user-1', requestId: 'oversized', referenceAccess }
+    )
+
+    expect(response.status).toBe(413)
+    expect(mockDownloadFileFromStorage).not.toHaveBeenCalled()
+    expect(mocks.fetch).not.toHaveBeenCalled()
+  })
+
+  it('refuses invalid model input provenance before reading any file', async () => {
+    const response = await executeImageGeneration(editInput(), {
+      headers: new Headers({ [PRIVATE_MODEL_INPUT_PROVENANCE_HEADER]: 'unrecognized' }),
+      userId: 'user-1',
+      requestId: 'provenance',
+      referenceAccess,
+    })
+
+    expect(response.status).toBe(400)
+    expect(mockDownloadFileFromStorage).not.toHaveBeenCalled()
+    expect(mocks.fetch).not.toHaveBeenCalled()
   })
 })

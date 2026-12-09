@@ -209,6 +209,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   otter_v2: 'Otter.ai',
   outlook: 'Outlook',
   pagerduty_v2: 'PagerDuty',
+  palantir_foundry: 'Palantir Foundry',
   parallel: 'Parallel',
   parallel_ai: 'Parallel AI',
   peopledatalabs: 'People Data Labs',

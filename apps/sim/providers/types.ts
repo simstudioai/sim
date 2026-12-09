@@ -33,6 +33,7 @@ export type ProviderId =
   | 'thinkingmachines'
   | 'minimax'
   | 'alibaba'
+  | 'vercel-ai-gateway'
   | 'vllm'
   | 'litellm'
   | 'bedrock'

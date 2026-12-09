@@ -985,10 +985,11 @@ export async function saveTriggerWebhooksForDeploy({
         workflowId,
       })
       if (pathConflict) {
-        logger.warn(
-          `Webhook path conflict for "${triggerPath}": already owned by workflow ${pathConflict}`,
-          { requestId }
-        )
+        logger.warn('Webhook path conflict', {
+          requestId,
+          workflowId,
+          conflictingOwner: pathConflict,
+        })
         return {
           success: false,
           error: {

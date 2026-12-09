@@ -17,8 +17,13 @@ import {
   readResponseTextWithLimit,
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import { validateOpaqueModelInputProvenance } from '@/lib/execution/model-input-provenance'
+import {
+  assertUserFileContentAccess,
+  type ExecutionMaterializationContext,
+} from '@/lib/execution/payloads/materialization.server'
 import { MAX_REMOTE_IMAGE_BYTES } from '@/lib/internal/image/fetch'
-import { buildImageGenerationRequest } from '@/lib/internal/image/request'
+import { buildImageGenerationRequest, type ReferenceImageData } from '@/lib/internal/image/request'
 import type { ImageGenerationInput, ImageProvider } from '@/lib/internal/image/schema'
 import { cancelFalRequest } from '@/lib/media/falai'
 import { FalAIResultError, fetchFalAIResult } from '@/lib/media/falai-result'
@@ -28,16 +33,26 @@ import {
   higgsfieldFailureMessage,
   higgsfieldStatusUrl,
 } from '@/lib/media/higgsfield'
+import { MAX_REFERENCE_IMAGES_TOTAL_MB } from '@/lib/media/image-catalog'
 import { recordServiceMeteringFailure } from '@/lib/mothership/billing/service-observer'
 import type { FalAICostMetadata } from '@/lib/tools/falai-pricing'
 import { uploadCopilotFile } from '@/lib/uploads/contexts/copilot'
 import { uploadExecutionFile } from '@/lib/uploads/contexts/execution'
+import {
+  areModelSafeWorkspaceFileKeys,
+  MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE,
+} from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
+import { downloadFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { resolveStoredFileMetadata } from '@/lib/uploads/utils/stored-file-metadata'
+import { sniffImageContentType } from '@/lib/uploads/utils/validation'
 
 const logger = createLogger('ImageOperations')
 const MAX_IMAGE_BYTES = MAX_REMOTE_IMAGE_BYTES
 const MAX_IMAGE_JSON_BYTES = Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 256 * 1024
+const MAX_REFERENCE_IMAGE_BYTES = MAX_REFERENCE_IMAGES_TOTAL_MB * 1024 * 1024
+/** Formats every provider documents for input images. */
+const REFERENCE_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp'])
 
 interface GeneratedImageResult {
   buffer: Buffer
@@ -75,12 +90,18 @@ interface StoredImageResponse {
 }
 
 export interface ImageOperationContext {
+  headers: Headers
   userId: string
   workspaceId?: string
   workflowId?: string
   executionId?: string
   requestId: string
   signal?: AbortSignal
+  /**
+   * The caller's authority to read reference images: its principal and the run's file scope.
+   * Absent when the caller has no principal, which only a prompt-only request may lack.
+   */
+  referenceAccess?: ExecutionMaterializationContext
 }
 
 export async function executeImageGeneration(
@@ -96,6 +117,18 @@ export async function executeImageGeneration(
     const provider = body.provider as ImageProvider
     const { apiKey, model } = body
 
+    const referenceFiles = body.referenceImages ?? []
+    if (referenceFiles.length > 0) {
+      const provenance = validateOpaqueModelInputProvenance({
+        headers: context.headers,
+        payload: body,
+        isInternalRequest: true,
+      })
+      if (!provenance.success) {
+        return Response.json({ error: provenance.error }, { status: provenance.status })
+      }
+    }
+
     let prepared: ReturnType<typeof buildImageGenerationRequest>
     try {
       prepared = buildImageGenerationRequest(body)
@@ -103,7 +136,18 @@ export async function executeImageGeneration(
       return Response.json({ error: getErrorMessage(error) }, { status: 400 })
     }
 
-    logger.info(`Generating image with ${provider}, model: ${model || 'default'}`, { requestId })
+    if (referenceFiles.length > 0) {
+      const referenceImages = await readReferenceImages(referenceFiles, context)
+      if (referenceImages instanceof Response) return referenceImages
+      prepared = buildImageGenerationRequest(body, referenceImages)
+    }
+
+    logger.info('Generating image', {
+      requestId,
+      provider,
+      model: model || 'default',
+      referenceImages: referenceFiles.length,
+    })
 
     let imageResult: GeneratedImageResult
     if (provider === 'openai') {
@@ -252,6 +296,65 @@ async function bufferFromImageUrl(
     signal,
   })
   return { buffer, contentType }
+}
+
+/**
+ * Reads the reference images a request attaches, after checking that the caller's principal may
+ * read every file within its delegated scope and the run's file scope, and that each one may
+ * reach a model. The type comes from the bytes, since a stored file's
+ * type is whatever its uploader declared.
+ */
+async function readReferenceImages(
+  files: NonNullable<ImageGenerationInput['referenceImages']>,
+  context: ImageOperationContext
+): Promise<ReferenceImageData[] | Response> {
+  const declaredBytes = files.reduce((total, file) => total + file.size, 0)
+  if (declaredBytes > MAX_REFERENCE_IMAGE_BYTES) {
+    return Response.json(
+      { error: `Reference images must total ${MAX_REFERENCE_IMAGES_TOTAL_MB} MB or less` },
+      { status: 413 }
+    )
+  }
+
+  const access = context.referenceAccess
+  if (!access?.principal || !access.workspaceId) {
+    return Response.json(
+      { error: 'Reference images need a caller authorized in this workspace' },
+      { status: 401 }
+    )
+  }
+  try {
+    await Promise.all(files.map((file) => assertUserFileContentAccess(file, access)))
+  } catch (error) {
+    logger.warn('Reference image access denied', {
+      requestId: context.requestId,
+      error: getErrorMessage(error),
+    })
+    return Response.json({ error: 'File not found' }, { status: 404 })
+  }
+  if (!(await areModelSafeWorkspaceFileKeys(files.map((file) => file.key)))) {
+    return Response.json({ error: MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE }, { status: 400 })
+  }
+
+  const images: ReferenceImageData[] = []
+  let remainingBytes = MAX_REFERENCE_IMAGE_BYTES
+  for (const file of files) {
+    context.signal?.throwIfAborted()
+    const buffer = await downloadFileFromStorage(file, context.requestId, logger, {
+      maxBytes: remainingBytes,
+      signal: context.signal,
+    })
+    remainingBytes -= buffer.length
+    const mimeType = sniffImageContentType(buffer)
+    if (!mimeType || !REFERENCE_IMAGE_TYPES.has(mimeType)) {
+      return Response.json(
+        { error: `Reference image ${file.name} must be a PNG, JPEG, or WebP image` },
+        { status: 400 }
+      )
+    }
+    images.push({ mimeType, base64: buffer.toString('base64') })
+  }
+  return images
 }
 
 async function generateWithOpenAI(

@@ -8,6 +8,7 @@ import {
   executionPreprocessingMock,
   executionPreprocessingMockFns,
 } from '@sim/testing/mocks/execution-preprocessing.mock'
+import { loggerMock } from '@sim/testing/mocks/logger.mock'
 import { loggingSessionMock } from '@sim/testing/mocks/logging-session.mock'
 import { rateLimiterMock } from '@sim/testing/mocks/rate-limiter.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
@@ -568,6 +569,21 @@ describe('Webhook Trigger API Route', () => {
       status: 'ok',
       message: 'Webhook endpoint verified',
     })
+  })
+
+  it.each([
+    ['3f2a9c1e-7b4d-4e8a-9c21-5d6e7f8a9b0c', '3f2a9c1e[redacted]'],
+    ['leads', '[redacted]'],
+  ])('keeps the delivery URL credential out of the request context: %s', async (path, logged) => {
+    await POST(
+      createMockRequest('POST', {}, {}, `http://localhost:3000/api/webhooks/trigger/${path}`),
+      { params: Promise.resolve({ path }) }
+    )
+
+    expect(loggerMock.runWithRequestContext).toHaveBeenCalledWith(
+      expect.objectContaining({ path: `/api/webhooks/trigger/${logged}` }),
+      expect.any(Function)
+    )
   })
 
   describe('Non-path trigger providers', () => {

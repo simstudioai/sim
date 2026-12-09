@@ -1,5 +1,9 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { requirePrincipalSubjectUserId, type SessionPrincipal } from '@sim/auth/principal'
+import {
+  requirePrincipalSubjectUserId,
+  resolvePrincipalSubjectUserId,
+  type SessionPrincipal,
+} from '@sim/auth/principal'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { requireOrdinaryCredentialType } from '@/lib/credentials/access'
@@ -25,6 +29,7 @@ import {
 } from '@/lib/credentials/members'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { captureServerEvent } from '@/lib/posthog/server'
+import { canViewInheritedAdmins } from '@/lib/workspaces/permissions/viewer'
 
 interface CredentialMemberResourceInput {
   credentialId: string
@@ -46,15 +51,23 @@ export const listCredentialMembersUseCase = defineAuthorizedWorkspaceUseCase({
         throw new OrchestrationError('not_found', 'Credential not found')
       return { members: [], nextCursorKeys: null }
     }
+    const includeInheritedAdmins = await canViewInheritedAdmins(
+      context.workspaceOrganizationId,
+      resolvePrincipalSubjectUserId(principal)
+    )
     if (input.limit !== undefined) {
       return listCredentialMembersPage(context, {
         limit: input.limit,
         sortBy: input.sortBy ?? 'email',
         sortOrder: input.sortOrder ?? 'asc',
         cursorKeys: input.cursorKeys,
+        includeInheritedAdmins,
       })
     }
-    return { members: await listCredentialMembers(context.credential), nextCursorKeys: null }
+    return {
+      members: await listCredentialMembers(context.credential, { includeInheritedAdmins }),
+      nextCursorKeys: null,
+    }
   },
 })
 

@@ -174,6 +174,85 @@ describe('embedded CLI output ownership', () => {
     )
   })
 
+  it('answers a flag guessed under another spelling with the full command respelled', async () => {
+    const transport = async () => {
+      throw new Error('a parse error must not reach the API')
+    }
+    const [dryRun, workflowId, path, uploadPath, movePath, unrelated, switchValue] =
+      await Promise.all([
+        runEmbeddedCli(
+          ['workflows', 'operations', 'apply', 'wf_1', '--dry-run', '--operations', '[{"op":"x"}]'],
+          { ...identity, transport }
+        ),
+        runEmbeddedCli(['logs', 'list', '--limit', '5', '--workflow-id=wf_1'], {
+          ...identity,
+          transport,
+        }),
+        runEmbeddedCli(['files', 'list', '--path', 'files/Reports', '--recursive'], {
+          ...identity,
+          transport,
+        }),
+        runEmbeddedCli(['files', 'upload', 'a.png', '--path', 'files/a.png'], {
+          ...identity,
+          transport,
+        }),
+        runEmbeddedCli(['tables', 'move', '--table-ids', '["t_1"]', '--path', 'Archive'], {
+          ...identity,
+          transport,
+        }),
+        runEmbeddedCli(['logs', 'list', '--verbose-id'], { ...identity, transport }),
+        runEmbeddedCli(
+          ['workflows', 'operations', 'apply', 'wf_1', '--operations', '[]', '--dry-run=false'],
+          { ...identity, transport }
+        ),
+      ])
+    expect(dryRun.exitCode).toBe(1)
+    expect(dryRun.stderr).toContain(
+      `Use --dry in place of --dry-run. Next: sim workflows operations apply wf_1 --operations '[{"op":"x"}]' --dry`
+    )
+    expect(workflowId.stderr).toContain(
+      'Use --workflow in place of --workflow-id. Next: sim logs list --limit 5 --workflow wf_1'
+    )
+    expect(path.stderr).toContain(
+      "Use --folder in place of --path. Next: sim files list --recursive --folder 'files/Reports'"
+    )
+    // An upload's path may carry the file's name, which --folder does not take.
+    expect(uploadPath.stderr).not.toContain('in place of')
+    // A move's path may be the destination (--to), while its --folder names folders to move.
+    expect(movePath.stderr).not.toContain('in place of')
+    expect(unrelated.stderr).not.toContain('in place of')
+    // A switch takes no value, so no respelling of `--dry-run=false` would run.
+    expect(switchValue.stderr).toContain("unknown option '--dry-run=false'")
+    expect(switchValue.stderr).not.toContain('in place of')
+  })
+
+  it('respells an -id flag only as a flag that takes that id', async () => {
+    const transport = async () => {
+      throw new Error('a parse error must not reach the API')
+    }
+    const [sourceRunId, runId, folderId] = await Promise.all([
+      runEmbeddedCli(['workflows', 'run', 'wf_1', '--source-run-id', 'r_1'], {
+        ...identity,
+        transport,
+      }),
+      runEmbeddedCli(['workflows', 'source', 'apply', '--dir', 'd', '--run-id', 'r_123'], {
+        ...identity,
+        transport,
+      }),
+      runEmbeddedCli(['logs', 'follow', '--folder-id', 'fld_x'], { ...identity, transport }),
+    ])
+    expect(sourceRunId.stderr).toContain(
+      'Use --source-run in place of --source-run-id. Next: sim workflows run wf_1 --source-run r_1'
+    )
+    // --run dry-runs the draft and --folder takes a path, so neither is the id typed.
+    expect(runId.exitCode).toBe(1)
+    expect(runId.stderr).toContain("unknown option '--run-id'")
+    expect(runId.stderr).not.toContain('in place of')
+    expect(folderId.exitCode).toBe(1)
+    expect(folderId.stderr).toContain("unknown option '--folder-id'")
+    expect(folderId.stderr).not.toContain('in place of')
+  })
+
   it('answers a value typed where a flag belongs with the command line that takes it', async () => {
     const transport = async () => {
       throw new Error('a parse error must not reach the API')

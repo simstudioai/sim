@@ -9794,3 +9794,38 @@ export const copilotServiceUsage = pgTable(
     index('copilot_service_usage_pending_idx').on(t.nextAttemptAt).where(sql`delivered_at IS NULL`),
   ]
 )
+
+/** Platform service credentials are deployment-bound, actorless and never own customer data. */
+export const adminServiceCredential = pgTable(
+  'admin_service_credential',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    audience: text('audience').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    access: text('access', { enum: ['read', 'write'] }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    tokenHashUnique: uniqueIndex('admin_service_credential_token_hash_unique').on(table.tokenHash),
+    audienceIdIdx: index('admin_service_credential_audience_id_idx').on(table.audience, table.id),
+    hashCheck: check(
+      'admin_service_credential_hash_check',
+      sql`${table.tokenHash} ~ '^[a-f0-9]{64}$'`
+    ),
+    nameCheck: check(
+      'admin_service_credential_name_check',
+      sql`length(trim(${table.name})) BETWEEN 1 AND 120`
+    ),
+    expiryCheck: check(
+      'admin_service_credential_expiry_check',
+      sql`${table.expiresAt} > ${table.createdAt}`
+    ),
+    accessCheck: check(
+      'admin_service_credential_access_check',
+      sql`${table.access} IN ('read', 'write')`
+    ),
+  })
+)

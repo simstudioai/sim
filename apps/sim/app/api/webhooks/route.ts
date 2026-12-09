@@ -251,14 +251,14 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
 
           if (existingForBlock.length > 0) {
             finalPath = existingForBlock[0].path ?? ''
-            logger.info(`Reusing existing generated path for ${provider} trigger: ${finalPath}`)
+            logger.info(`Reusing existing generated path for ${provider} trigger`)
           }
         }
 
         // If still no path, generate a new dummy path (first-time save)
         if (!finalPath || finalPath.trim() === '') {
           finalPath = `${provider}-${generateId()}`
-          logger.info(`Generated webhook path for ${provider} trigger: ${finalPath}`)
+          logger.info(`Generated webhook path for ${provider} trigger`)
         }
       } else {
         logger.warn('Missing path for webhook creation', {
@@ -343,7 +343,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         workflowId,
       })
       if (conflictingOwner) {
-        logger.warn(`Webhook path conflict: ${finalPath}`)
+        logger.warn('Webhook path conflict', { workflowId, conflictingOwner })
         return NextResponse.json(
           { error: 'Webhook path already exists.', code: 'PATH_EXISTS' },
           { status: 409 }
@@ -598,7 +598,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
 
     try {
       if (targetWebhookId) {
-        logger.info(`Updating existing webhook for path: ${finalPath}`, {
+        logger.info('Updating existing webhook', {
           webhookId: targetWebhookId,
           provider,
           hasCredentialId: !!(configToSave as any)?.credentialId,
@@ -619,10 +619,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
           .where(eq(webhook.id, targetWebhookId))
           .returning()
         savedWebhook = updatedResult[0]
-        logger.info('Webhook updated successfully', {
-          webhookId: savedWebhook.id,
-          savedProviderConfig: savedWebhook.providerConfig,
-        })
+        logger.info('Webhook updated successfully', { webhookId: savedWebhook.id })
       } else {
         // Create a new webhook
         const webhookId = generateShortId()

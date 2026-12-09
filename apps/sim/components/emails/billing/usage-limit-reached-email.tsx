@@ -1,4 +1,4 @@
-import { Section, Text } from '@react-email/components'
+import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout } from '@/components/emails/components'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
@@ -27,7 +27,7 @@ function getLimitReachedCopy(
     return {
       preview: `Sim: You've used your ${planName} trial credits`,
       status: `You've used the credits included in your ${planName} free trial. ${PAUSED_PRODUCTS} are paused until your trial ends on ${trialEndsOn}, when your full ${planName} allowance starts.`,
-      action: 'View Billing',
+      action: 'View billing',
     }
   }
   if (scope === 'organization') {
@@ -35,14 +35,14 @@ function getLimitReachedCopy(
       preview: `Sim: You've reached your ${planName} usage limit`,
       status: `Your organization has reached its monthly usage limit on the ${planName} plan. ${PAUSED_PRODUCTS} are paused until the limit goes up.`,
       remedy: 'Raise the organization usage limit in billing settings to resume.',
-      action: 'Raise Organization Limit',
+      action: 'Raise organization limit',
     }
   }
   return {
     preview: `Sim: You've reached your ${planName} usage limit`,
     status: `You've reached your monthly usage limit on the ${planName} plan. ${PAUSED_PRODUCTS} are paused until the limit goes up.`,
     remedy: 'Raise your usage limit in billing settings, or upgrade your plan, to resume.',
-    action: 'Raise Usage Limit',
+    action: 'Raise usage limit',
   }
 }
 
@@ -63,28 +63,13 @@ export function UsageLimitReachedEmail({
   const copy = getLimitReachedCopy(planName, scope, trialEndsOn)
 
   return (
-    <EmailLayout preview={copy.preview} showUnsubscribe={true}>
-      <Text style={baseStyles.greeting}>{userName ? `Hi ${userName},` : 'Hi,'}</Text>
-
+    <EmailLayout preview={copy.preview} recipientName={userName} showUnsubscribe={true}>
       <Text style={baseStyles.paragraph}>{copy.status}</Text>
-
-      <Section style={baseStyles.infoBox}>
-        <Text style={baseStyles.infoBoxTitle}>Usage</Text>
-        <Text style={baseStyles.infoBoxList}>
-          {dollarsToCredits(currentUsage).toLocaleString()} of{' '}
-          {dollarsToCredits(limit).toLocaleString()} credits used
-        </Text>
-      </Section>
-
-      {copy.remedy && <Text style={baseStyles.paragraph}>{copy.remedy}</Text>}
-
-      <EmailButton href={ctaLink}>{copy.action}</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        Sent to the people who manage billing for this account.
+      <Text style={baseStyles.paragraph}>
+        Usage is at {dollarsToCredits(currentUsage).toLocaleString()} of{' '}
+        {dollarsToCredits(limit).toLocaleString()} credits.{copy.remedy && ` ${copy.remedy}`}
       </Text>
+      <EmailButton href={ctaLink}>{copy.action}</EmailButton>
     </EmailLayout>
   )
 }

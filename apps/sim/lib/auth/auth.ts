@@ -118,6 +118,7 @@ import {
   resolvePlanFromStripeSubscription,
 } from '@/lib/billing/plans'
 import {
+  chargeConvertedTrial,
   enforceOneTrialPerCard,
   enforceOneTrialPerCardForCheckout,
   getProTrialCheckoutParams,
@@ -1955,6 +1956,7 @@ export const auth = betterAuth({
                     await handleManualEnterpriseSubscription(event)
                     await reconcileSubscriptionSyncFromStripe(event)
                     await handleSubscriptionUsageUpdate(event)
+                    await chargeConvertedTrial(event)
                     break
                   }
                   case 'checkout.session.completed': {
