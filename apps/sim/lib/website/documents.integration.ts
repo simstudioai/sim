@@ -1,10 +1,10 @@
 /**
- * The website document fetch against a real loopback HTTP server: nothing between the helper and the
- * socket is mocked, so each refusal is the one a misbehaving website would trigger.
+ * The website document fetch against a real loopback HTTP server: nothing between the helper
+ * and the socket is mocked, so each refusal is the one a misbehaving website would trigger.
  */
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   type DocumentFetchLimits,
   fetchWebsiteDocument,
@@ -48,12 +48,8 @@ function html(response: ServerResponse, headers: Record<string, string> = {}) {
   response.end(PAGE)
 }
 
-beforeAll(() => {
-  // The unit setup stubs `fetch`; these tests use the real one against loopback servers.
-  vi.unstubAllGlobals()
-})
-
 afterEach(async () => {
+  vi.useRealTimers()
   await Promise.all(closers.splice(0).map((close) => close()))
 })
 
@@ -329,8 +325,8 @@ describe('getWebsiteDocument', () => {
     expect(await getWebsiteDocument(upstream.origin, 'home')).toEqual(failure)
     expect(upstream.requests).toHaveLength(1)
 
-    const later = Date.now() + 11_000
-    vi.spyOn(Date, 'now').mockReturnValue(later)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 11_000)
     expect(await getWebsiteDocument(upstream.origin, 'home')).toEqual(failure)
     expect(upstream.requests).toHaveLength(2)
   })

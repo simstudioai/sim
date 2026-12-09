@@ -5,12 +5,16 @@
  */
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
-import { getMockLogger } from '@sim/testing/mocks/logger.mock'
+import { envMock, resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { getMockLogger, loggerMock } from '@sim/testing/mocks/logger.mock'
 import { NextRequest } from 'next/server'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GET } from '@/app/website-not-found/route'
+
+vi.mock('@sim/logger', () => loggerMock)
+vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
+vi.mock('@/lib/core/config/env', () => envMock)
 
 const NOT_FOUND_PAGE = '<!doctype html><title>Not found</title><p>website 404</p>'
 const POLICY = "default-src 'none'; script-src 'self'"
@@ -59,11 +63,6 @@ async function expectMinimalNotFound(response: Response) {
   expect(response.headers.get('x-robots-tag')).toBe('noindex')
   expect(await response.text()).toContain('Page not found')
 }
-
-beforeAll(() => {
-  // The unit setup stubs `fetch`; these tests use the real one against loopback servers.
-  vi.unstubAllGlobals()
-})
 
 afterEach(async () => {
   resetEnvFlagsMock()
