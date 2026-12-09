@@ -26,16 +26,19 @@ import { jiraGetFieldsTool } from '@/tools/jira/get_fields'
 import { jiraGetProjectTool } from '@/tools/jira/get_project'
 import { jiraGetProjectStatusesTool } from '@/tools/jira/get_project_statuses'
 import { jiraGetRemoteLinksTool } from '@/tools/jira/get_remote_links'
+import { jiraGetSprintTool } from '@/tools/jira/get_sprint'
 import { jiraGetTransitionsTool } from '@/tools/jira/get_transitions'
 import { jiraGetUsersTool } from '@/tools/jira/get_users'
 import { jiraGetVersionTool } from '@/tools/jira/get_version'
 import { jiraGetWorklogsTool } from '@/tools/jira/get_worklogs'
+import { jiraListBoardsTool } from '@/tools/jira/list_boards'
 import { jiraListComponentsTool } from '@/tools/jira/list_components'
 import { jiraListFiltersTool } from '@/tools/jira/list_filters'
 import { jiraListIssueTypesTool } from '@/tools/jira/list_issue_types'
 import { jiraListLabelsTool } from '@/tools/jira/list_labels'
 import { jiraListLinkTypesTool } from '@/tools/jira/list_link_types'
 import { jiraListProjectsTool } from '@/tools/jira/list_projects'
+import { jiraListSprintsTool } from '@/tools/jira/list_sprints'
 import { jiraListVersionsTool } from '@/tools/jira/list_versions'
 import { jiraMoveIssuesToSprintTool } from '@/tools/jira/move_issues_to_sprint'
 import { jiraRemoveWatcherTool } from '@/tools/jira/remove_watcher'
@@ -99,5 +102,8 @@ export {
   jiraListFiltersTool,
   jiraUpdateSprintTool,
   jiraMoveIssuesToSprintTool,
+  jiraListBoardsTool,
+  jiraListSprintsTool,
+  jiraGetSprintTool,
   jiraBulkCreateIssuesTool,
 }

@@ -23,6 +23,7 @@ import {
   isHosted,
   isInboxEnabled,
   isInvitationsDisabled,
+  isJiraSoftwareReadScopesEnabled,
   isOrganizationsEnabled,
   isPiCloudEnabled,
   isPublicApiDisabled,
@@ -117,6 +118,7 @@ export function resolveDeploymentShape(): DeploymentShape {
     e2bEnabled: isPiCloudEnabled,
     remoteCodeEnabled: isRemoteSandboxEnabled,
     slackExtendedScopes: isSlackExtendedScopesEnabled,
+    jiraSoftwareReadScopes: isJiraSoftwareReadScopesEnabled,
     invitationsDisabled: isInvitationsDisabled,
     publicApiDisabled: isPublicApiDisabled,
     features: {

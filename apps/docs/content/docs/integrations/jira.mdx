@@ -10,9 +10,13 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Jira](https://www.atlassian.com/jira) to create, retrieve, update, delete, and bulk-read issues, search with JQL, assign issues, and move them through workflow transitions. The actions also manage comments, attachments, worklogs, issue links, remote links, watchers, and user lookups, read change history, versions, components, statuses, labels, and saved filters, and create, update, start, or complete sprints.
+Use [Jira](https://www.atlassian.com/jira) to create, retrieve, update, delete, and bulk-read issues, search with JQL, assign issues, and move them through workflow transitions. The actions also manage comments, attachments, worklogs, issue links, remote links, watchers, and user lookups, read change history, versions, components, statuses, labels, and saved filters, list boards and sprints, and create, update, start, or complete sprints.
 
-Update Sprint and Move Issues to Sprint need a numeric sprint ID, which Create Sprint and the sprint triggers return. Sprint actions need the `write:sprint:jira-software` scope: reconnect a Jira account connected before Sim requested it, or add the scope to a service-account token.
+To find a sprint ID, run List Boards, then List Sprints with the board ID. Create Sprint and the sprint triggers also return sprint IDs.
+
+Create Sprint, Update Sprint, and Move Issues to Sprint need the `write:sprint:jira-software` scope. An OAuth account connected before Sim requested it must reconnect; a service-account token needs the scope added.
+
+List Boards, List Sprints, and Get Sprint need the `read:board-scope:jira-software`, `read:project:jira`, and `read:sprint:jira-software` scopes. An OAuth account gets them by reconnecting once the deployment requests them; for a service account, add them to the token. Accounts that do not reconnect keep working for every other action.
 
 Connect an account with access to the target project. Trigger mode starts workflows from Jira webhook events; action permissions still depend on the connected account and the project's configuration.
 {/* MANUAL-CONTENT-END */}
@@ -70,6 +74,14 @@ Sim requests these scopes when someone connects a Jira account. For a self-hoste
 | `read:cmdb-type:jira` | View Assets object types |
 | `read:cmdb-attribute:jira` | View Assets object type attributes |
 | `write:sprint:jira-software` | Create and update Jira Software sprints |
+
+Used by the Jira block's board and sprint read actions, and requested only when `JIRA_SOFTWARE_READ_SCOPES` is enabled. Enable it only after adding these scopes to the Atlassian app:
+
+| Scope | Description |
+| ----- | ----------- |
+| `read:board-scope:jira-software` | View Jira Software boards |
+| `read:project:jira` | Read Jira projects |
+| `read:sprint:jira-software` | View Jira Software sprints |
 
 ## Use the block [#usage-instructions]
 
@@ -2110,6 +2122,116 @@ Move up to 50 Jira issues into an open or active sprint
 | `success` | boolean | Operation success status |
 | `sprintId` | number | Sprint the issues were moved to |
 | `issueKeys` | array | Moved issues |
+
+</ReferenceDetails>
+
+### Jira List Boards
+
+List Jira Software boards, optionally filtered by project, type, or name
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `projectId` | string | No | Only boards whose filter references this project ID or key |
+| `type` | string | No | Only boards of this type: scrum, kanban, or simple |
+| `name` | string | No | Only boards whose name fully or partially matches this text |
+| `startAt` | number | No | Index of the first item to return \(default: 0\) |
+| `maxResults` | number | No | Maximum number of boards to return per page \(default: 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `boards` | array | Boards the connected account can view |
+|   ↳ `id` | number | Board ID |
+|   ↳ `name` | string | Board name |
+|   ↳ `type` | string | Board type: scrum, kanban, or simple |
+|   ↳ `isPrivate` | boolean | Whether the board is private |
+|   ↳ `location` | object | Project or user the board belongs to |
+|     ↳ `displayName` | string | Location display name |
+|     ↳ `projectId` | number | Project ID |
+|     ↳ `projectKey` | string | Project key |
+|     ↳ `projectName` | string | Project name |
+|     ↳ `userAccountId` | string | Account ID of the user |
+|   ↳ `self` | string | REST API URL of the board |
+| `total` | number | Total number of matching items |
+| `startAt` | number | Pagination start index |
+| `maxResults` | number | Maximum results per page |
+| `isLast` | boolean | Whether this is the last page of results |
+
+</ReferenceDetails>
+
+### Jira List Sprints
+
+List the sprints of a Jira Software board, ordered by state: closed, active, then future
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `boardId` | number | Yes | Board ID |
+| `state` | string | No | Comma-separated sprint states to include: future, active, closed |
+| `startAt` | number | No | Index of the first sprint to return, starting at 0 |
+| `maxResults` | number | No | Maximum number of sprints to return per page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `sprints` | array | Sprints of the board |
+|   ↳ `id` | number | Sprint ID |
+|   ↳ `self` | string | REST API URL of the sprint |
+|   ↳ `state` | string | Sprint state: future, active, or closed |
+|   ↳ `name` | string | Sprint name |
+|   ↳ `originBoardId` | number | ID of the board the sprint was created on |
+|   ↳ `goal` | string | Sprint goal |
+|   ↳ `startDate` | string | Start timestamp |
+|   ↳ `endDate` | string | End timestamp |
+|   ↳ `completeDate` | string | Timestamp when the sprint was completed |
+| `total` | number | Total number of matching items |
+| `startAt` | number | Pagination start index |
+| `maxResults` | number | Maximum results per page |
+| `isLast` | boolean | Whether this is the last page of results |
+
+</ReferenceDetails>
+
+### Jira Get Sprint
+
+Get the name, state, goal, and dates of a Jira Software sprint
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `sprintId` | number | Yes | Sprint ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `sprint` | object | The sprint |
+|   ↳ `id` | number | Sprint ID |
+|   ↳ `self` | string | REST API URL of the sprint |
+|   ↳ `state` | string | Sprint state: future, active, or closed |
+|   ↳ `name` | string | Sprint name |
+|   ↳ `originBoardId` | number | ID of the board the sprint was created on |
+|   ↳ `goal` | string | Sprint goal |
+|   ↳ `startDate` | string | Start timestamp |
+|   ↳ `endDate` | string | End timestamp |
+|   ↳ `completeDate` | string | Timestamp when the sprint was completed |
 
 </ReferenceDetails>
 

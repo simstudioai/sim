@@ -1028,6 +1028,27 @@ export const SPRINT_PROPERTIES = {
   },
 } as const satisfies Record<string, OutputProperty>
 
+/** One entry of `GET /rest/agile/1.0/board`. */
+export const BOARD_ITEM_PROPERTIES = {
+  id: { type: 'number', description: 'Board ID' },
+  name: { type: 'string', description: 'Board name', optional: true },
+  type: { type: 'string', description: 'Board type: scrum, kanban, or simple', optional: true },
+  isPrivate: { type: 'boolean', description: 'Whether the board is private', optional: true },
+  location: {
+    type: 'object',
+    description: 'Project or user the board belongs to',
+    optional: true,
+    properties: {
+      displayName: { type: 'string', description: 'Location display name', optional: true },
+      projectId: { type: 'number', description: 'Project ID', optional: true },
+      projectKey: { type: 'string', description: 'Project key', optional: true },
+      projectName: { type: 'string', description: 'Project name', optional: true },
+      userAccountId: { type: 'string', description: 'Account ID of the user', optional: true },
+    },
+  },
+  self: { type: 'string', description: 'REST API URL of the board', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
 export interface JiraRetrieveParams {
   accessToken: string
   issueKey: string
@@ -2393,21 +2414,84 @@ export interface JiraUpdateSprintParams extends JiraConnectionParams {
   endDate?: string
 }
 
+export interface JiraRawSprint {
+  id?: number
+  self?: string
+  state?: string
+  name?: string
+  originBoardId?: number
+  goal?: string
+  startDate?: string
+  endDate?: string
+  completeDate?: string
+}
+
+export interface JiraSprint {
+  id: number
+  self: string | null
+  state: string | null
+  name: string | null
+  originBoardId: number | null
+  goal: string | null
+  startDate: string | null
+  endDate: string | null
+  completeDate: string | null
+}
+
 export interface JiraUpdateSprintResponse extends ToolResponse {
   output: {
     ts: string
-    sprint: {
-      id: number
-      self: string | null
-      state: string | null
-      name: string | null
-      originBoardId: number | null
-      goal: string | null
-      startDate: string | null
-      endDate: string | null
-      completeDate: string | null
-    }
+    sprint: JiraSprint
     success: boolean
+  }
+}
+
+export interface JiraListBoardsParams extends JiraPagedParams {
+  projectId?: string
+  type?: string
+  name?: string
+}
+
+export interface JiraListBoardsResponse extends ToolResponse {
+  output: {
+    ts: string
+    boards: Array<{
+      id: number
+      name: string | null
+      type: string | null
+      isPrivate: boolean | null
+      location: {
+        displayName: string | null
+        projectId: number | null
+        projectKey: string | null
+        projectName: string | null
+        userAccountId: string | null
+      } | null
+      self: string | null
+    }>
+  } & JiraPageOutput
+}
+
+export interface JiraListSprintsParams extends JiraPagedParams {
+  boardId: number
+  state?: string
+}
+
+export interface JiraListSprintsResponse extends ToolResponse {
+  output: {
+    ts: string
+    sprints: JiraSprint[]
+  } & JiraPageOutput
+}
+
+export interface JiraGetSprintParams extends JiraConnectionParams {
+  sprintId: number
+}
+
+export interface JiraGetSprintResponse extends ToolResponse {
+  output: {
+    ts: string
+    sprint: JiraSprint
   }
 }
 

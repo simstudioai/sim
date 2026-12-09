@@ -1,21 +1,14 @@
 import { filterUndefined } from '@sim/utils/object'
 import { type JiraCall, jiraRequest, readJiraResponse } from '@/tools/jira/request'
-import type { JiraUpdateSprintParams, JiraUpdateSprintResponse } from '@/tools/jira/types'
+import type {
+  JiraRawSprint,
+  JiraUpdateSprintParams,
+  JiraUpdateSprintResponse,
+} from '@/tools/jira/types'
 import { SPRINT_PROPERTIES, SUCCESS_OUTPUT, TIMESTAMP_OUTPUT } from '@/tools/jira/types'
+import { transformSprint } from '@/tools/jira/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
-
-interface RawSprint {
-  id?: number
-  self?: string
-  state?: string
-  name?: string
-  originBoardId?: number
-  goal?: string
-  startDate?: string
-  endDate?: string
-  completeDate?: string
-}
 
 function updateSprintCall(params: JiraUpdateSprintParams): JiraCall {
   const body = filterUndefined({
@@ -109,7 +102,7 @@ export const jiraUpdateSprintTool: ToolConfig<JiraUpdateSprintParams, JiraUpdate
   request: jiraRequest(updateSprintCall),
 
   transformResponse: async (response, params, context) => {
-    const data = await readJiraResponse<RawSprint, JiraUpdateSprintParams>(
+    const data = await readJiraResponse<JiraRawSprint, JiraUpdateSprintParams>(
       response,
       params,
       updateSprintCall,
@@ -120,17 +113,7 @@ export const jiraUpdateSprintTool: ToolConfig<JiraUpdateSprintParams, JiraUpdate
       success: true,
       output: {
         ts: new Date().toISOString(),
-        sprint: {
-          id: data?.id ?? Number(params?.sprintId),
-          self: data?.self ?? null,
-          state: data?.state ?? null,
-          name: data?.name ?? null,
-          originBoardId: data?.originBoardId ?? null,
-          goal: data?.goal ?? null,
-          startDate: data?.startDate ?? null,
-          endDate: data?.endDate ?? null,
-          completeDate: data?.completeDate ?? null,
-        },
+        sprint: transformSprint(data, Number(params?.sprintId)),
         success: true,
       },
     }

@@ -284,6 +284,7 @@ export const deploymentShapeSchema = z.object({
   e2bEnabled: z.boolean().optional(),
   remoteCodeEnabled: z.boolean().optional(),
   slackExtendedScopes: z.boolean().optional(),
+  jiraSoftwareReadScopes: z.boolean().optional(),
   invitationsDisabled: z.boolean().optional(),
   publicApiDisabled: z.boolean().optional(),
 })

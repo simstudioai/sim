@@ -15111,9 +15111,21 @@
         {
           "name": "Move Issues to Sprint",
           "description": "Move up to 50 Jira issues into an open or active sprint"
+        },
+        {
+          "name": "List Boards",
+          "description": "List Jira Software boards, optionally filtered by project, type, or name"
+        },
+        {
+          "name": "List Sprints",
+          "description": "List the sprints of a Jira Software board, ordered by state: closed, active, then future"
+        },
+        {
+          "name": "Get Sprint",
+          "description": "Get the name, state, goal, and dates of a Jira Software sprint"
         }
       ],
-      "operationCount": 50,
+      "operationCount": 53,
       "triggers": [
         {
           "id": "jira_issue_created",

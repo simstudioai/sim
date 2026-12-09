@@ -6,7 +6,7 @@ import {
   AttachmentDownloadBudget,
   rethrowAttachmentDownloadError,
 } from '@/lib/uploads/utils/attachment-download-budget'
-import type { JiraRawVersion, JiraVersion } from '@/tools/jira/types'
+import type { JiraRawSprint, JiraRawVersion, JiraSprint, JiraVersion } from '@/tools/jira/types'
 
 const logger = createLogger('JiraUtils')
 
@@ -179,6 +179,21 @@ export function transformUser(user: any): {
     avatarUrl: user.avatarUrls?.['48x48'] ?? null,
     accountType: user.accountType ?? null,
     timeZone: user.timeZone ?? null,
+  }
+}
+
+/** Transforms a raw Jira Software sprint; `id` stands in when Jira returns none. */
+export function transformSprint(sprint: JiraRawSprint | undefined, id: number): JiraSprint {
+  return {
+    id: sprint?.id ?? id,
+    self: sprint?.self ?? null,
+    state: sprint?.state ?? null,
+    name: sprint?.name ?? null,
+    originBoardId: sprint?.originBoardId ?? null,
+    goal: sprint?.goal ?? null,
+    startDate: sprint?.startDate ?? null,
+    endDate: sprint?.endDate ?? null,
+    completeDate: sprint?.completeDate ?? null,
   }
 }
 

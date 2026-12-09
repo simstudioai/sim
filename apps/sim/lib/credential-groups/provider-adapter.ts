@@ -13,6 +13,8 @@ export interface CredentialGroupProviderPolicy {
   providerId: string
   authorizationAppId: string
   requiredScopes: string[]
+  /** Scopes a tool may use when granted; a connection without them stays valid. */
+  optionalScopes?: string[]
   scopeVersion: number
 }
 
