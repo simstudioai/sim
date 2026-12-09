@@ -27,6 +27,7 @@ import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refre
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
 import {
   type SubscriptionSponsorship,
+  sponsoredPhaseEnd,
   sponsoredTeamPeriod,
   sponsorshipKind,
 } from '@/lib/billing/sponsorships/records'
@@ -410,16 +411,16 @@ function closedLedgerRange(
 
 /**
  * Whether the period from `from` to `periodEnd` is a sponsored Team's last one, cut short where
- * the sponsorship ended: its end date falls inside it or ends it. That is a fact of the end date
- * alone, whether the paid phase was accepted as a continuation, ran after an end request, or the
- * subscription simply ended. A period that ends before the sponsorship does is not cut short, and
- * the paid period, which starts at the end date, never is.
+ * the sponsored phase ended ({@link sponsoredPhaseEnd}): that end falls inside it or ends it,
+ * whether the paid phase was accepted as a continuation, ran after an end request, or the
+ * subscription simply ended. A period that ends before the sponsored phase does is not cut
+ * short, and the paid period, which starts at that end, never is.
  */
 function closesCutShortSponsorship(sub: SubscriptionRow, from: Date, periodEnd: Date): boolean {
   const { sponsorship } = sub
   if (!sponsorship || sponsorshipKind(sponsorship) !== 'team') return false
-  // Stripe starts the next period on the end date's whole second.
-  const end = Math.floor(sponsorship.endsAt.getTime() / 1000) * 1000
+  // Stripe starts the next period on the end's whole second.
+  const end = Math.floor(sponsoredPhaseEnd(sponsorship).getTime() / 1000) * 1000
   return end > from.getTime() && end <= periodEnd.getTime()
 }
 

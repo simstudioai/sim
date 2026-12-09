@@ -1986,6 +1986,61 @@ describe('the paid phase starting', () => {
     expect(Number(org?.creditBalance)).toBeCloseTo(50, 6)
   })
 
+  it('closes the periods up to a later paid-phase start as sponsored when a shortened end never reached Stripe', async () => {
+    const team = await activeSponsoredTeam(3)
+    await grantDashboardOrganizationBalance(team.organizationId, 100, 'prize', generateId(), admin)
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    // An admin moves the end earlier, but its sync never runs: Stripe starts the paid phase on
+    // the old, later date.
+    await extendSponsorship({
+      organizationId: team.organizationId,
+      endsAt: inDays(2),
+      actor: admin,
+    })
+    await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
+
+    const paidPeriodStart = new Date(toSeconds(team.endsAt) * 1000)
+    const sponsoredPeriodStart = new Date(paidPeriodStart.getTime() - 30 * DAY_MS)
+    await db
+      .update(subscription)
+      .set({ periodStart: paidPeriodStart, lastClosedPeriodStart: sponsoredPeriodStart })
+      .where(eq(subscription.id, team.subscriptionId))
+    const row = await readRow(team.subscriptionId)
+    const allowance = getOrgIncludedUsageDollars(row)
+    const weekOfRefresh = getPlanWeeklyRefreshDollars(row.plan) * (row.seats ?? 1)
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: team.ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'usage in a period Stripe still billed on the coupon',
+      // 150 past the allowance: credit funds 100, and a paid close would invoice the rest.
+      cost: String(allowance + weekOfRefresh + 150),
+      billingEntityType: 'organization',
+      billingEntityId: team.organizationId,
+      billingPeriodStart: sponsoredPeriodStart,
+      billingPeriodEnd: paidPeriodStart,
+      createdAt: new Date(sponsoredPeriodStart.getTime() + DAY_MS),
+    })
+
+    const closed = await closeElapsedBillingPeriod(row, { bypassSettlementGrace: true })
+
+    expect(closed.status).toBe('closed')
+    const [org] = await db
+      .select({ creditBalance: organization.creditBalance })
+      .from(organization)
+      .where(eq(organization.id, team.organizationId))
+    expect(Number(org?.creditBalance)).toBeCloseTo(0, 6)
+    const invoices = await db
+      .select({ id: outboxEvent.id })
+      .from(outboxEvent)
+      .where(
+        sql`${outboxEvent.eventType} = ${OUTBOX_EVENT_TYPES.STRIPE_THRESHOLD_OVERAGE_INVOICE} and ${outboxEvent.payload} ->> 'stripeSubscriptionId' = ${team.stripeSubscriptionId}`
+      )
+    expect(invoices).toHaveLength(0)
+  })
+
   it('closes the first paid period as paid when an extension never reached Stripe', async () => {
     const team = await activeSponsoredTeam(3)
     await continueOnCard(team.ownerId, team.organizationId)
@@ -1998,9 +2053,10 @@ describe('the paid phase starting', () => {
       actor: admin,
     })
     await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
+    // The paid phase is recorded where Stripe started it; the end date stays as the admin set it.
     const lifecycle = await readLifecycle(team.subscriptionId)
-    expect(lifecycle.continuedAt).not.toBeNull()
-    expect(toSeconds(lifecycle.endsAt)).toBe(toSeconds(team.endsAt))
+    expect(toSeconds(lifecycle.continuedAt ?? new Date(0))).toBe(toSeconds(team.endsAt))
+    expect(toSeconds(lifecycle.endsAt)).toBe(toSeconds(inDays(60)))
 
     const paidPeriodStart = new Date(toSeconds(team.endsAt) * 1000)
     const nextPeriodStart = new Date(paidPeriodStart.getTime() + 30 * DAY_MS)

@@ -25,20 +25,35 @@ export function sponsorshipKind(sponsorship: { kind: string }): SponsorshipKind 
 }
 
 /**
+ * Where the sponsored phase ended, or is to end: once the paid phase started, when Stripe started
+ * it (`continuedAt`), which a change of end date that never reached Stripe leaves apart from the
+ * recorded end; before that, the recorded end.
+ */
+export function sponsoredPhaseEnd(
+  sponsorship: Pick<SubscriptionSponsorship, 'continuedAt' | 'endsAt'>
+): Date {
+  return sponsorship.continuedAt ?? sponsorship.endsAt
+}
+
+/**
  * Whether a Team's billing period ending at `periodEnd` was sponsored, so its usage past the
  * allowance is paid from prepaid credit, never invoiced. Follows Stripe's actual boundary: until
- * the paid phase is recorded every period is sponsored, since Stripe still bills on the coupon
- * whatever end date is pending; after it, only a period ending by the paid phase's start (the
- * recorded end) is. The single answer for cycle close and the deletion settlement.
+ * the paid phase starts every period is sponsored, since Stripe still bills on the coupon whatever
+ * end date is pending; after it, only a period ending by the paid phase's start is. The single
+ * answer for cycle close and the deletion settlement.
  */
 export function sponsoredTeamPeriod(
-  sponsorship: Pick<SubscriptionSponsorship, 'kind' | 'continuedAt' | 'endsAt'> | null,
+  sponsorship: Pick<SubscriptionSponsorship, 'kind' | 'continuedAt'> | null,
   periodEnd: Date
 ): boolean {
   if (!sponsorship || sponsorshipKind(sponsorship) !== 'team') return false
   if (!sponsorship.continuedAt) return true
   // Stripe periods start and end on whole seconds.
-  return Math.floor(periodEnd.getTime() / 1000) <= Math.floor(sponsorship.endsAt.getTime() / 1000)
+  return toSeconds(periodEnd) <= toSeconds(sponsorship.continuedAt)
+}
+
+function toSeconds(date: Date): number {
+  return Math.floor(date.getTime() / 1000)
 }
 
 /**

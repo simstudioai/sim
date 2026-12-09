@@ -729,20 +729,12 @@ export const sponsorshipLifecycleOutboxHandlers = {
 
 /**
  * The sponsored phase's actual end once Stripe started the paid phase: the start of the
- * subscription's current period, which the paid phase opened. It can be earlier than the recorded
- * end date when an extension never reached Stripe.
+ * subscription's current period, which the paid phase opened. It differs from the recorded end
+ * date when a change of that date never reached Stripe.
  */
 function paidPhaseStart(live: Stripe.Subscription): Date | null {
   const start = live.items.data[0]?.current_period_start
   return start ? new Date(start * 1000) : null
-}
-
-/** Whether the paid phase began on an earlier second than the recorded end date. */
-function endedEarlier(actualEnd: Date | null, endsAt: Date): actualEnd is Date {
-  return (
-    actualEnd !== null &&
-    Math.floor(actualEnd.getTime() / 1000) < Math.floor(endsAt.getTime() / 1000)
-  )
 }
 
 /**
@@ -872,7 +864,7 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
     }
     // Before the row changes, so a retry after a failed release still releases.
     const releasedSchedule = await releaseContinuedSponsorshipSchedule(stripe, live)
-    const actualEnd = paidPhaseStart(live)
+    const paidStart = paidPhaseStart(live)
 
     const changed = await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, row.referenceId)
@@ -882,18 +874,17 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
       // An admin ended it, or the owner withdrew, while Stripe was being read: the end path wins.
       if (current.endRequestedAt || !current.continuation) return 'ended' as const
       // A Team's limit needs no change: its sponsorship already held it at the allowance plus
-      // prepaid credit, which is where a fresh paid Team starts. The sponsored phase ended when
-      // the paid phase actually began, which an extension that never reached Stripe can postdate;
-      // cycle close keys the last sponsored period on that end. The revision moves too, so a sync
-      // that read the sponsorship before records nothing.
-      const continuedAt = new Date()
+      // prepaid credit, which is where a fresh paid Team starts. `continuedAt` is when Stripe
+      // actually started the paid phase, which a change of end date that never reached Stripe
+      // leaves apart from `endsAt`; cycle close keys the last sponsored period on it. The
+      // revision moves too, so a sync that read the sponsorship before records nothing.
+      const now = new Date()
       await tx
         .update(subscriptionSponsorship)
         .set({
-          continuedAt,
-          ...(endedEarlier(actualEnd, current.endsAt) ? { endsAt: actualEnd } : {}),
+          continuedAt: paidStart ?? now,
           revision: current.revision + 1,
-          updatedAt: continuedAt,
+          updatedAt: now,
         })
         .where(eq(subscriptionSponsorship.subscriptionId, row.id))
       return true
