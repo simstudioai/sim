@@ -69,6 +69,11 @@ const MAX_SPONSORED_TEAM_SEATS = 500
 
 type SponsoredTeamTier = 'pro' | 'max'
 
+/** The tier a sponsored Team plan name issues at: Max for Teams is `max`, Pro for Teams `pro`. */
+export function sponsoredTeamTier(plan: 'pro_for_teams' | 'max_for_teams'): SponsoredTeamTier {
+  return plan === 'max_for_teams' ? 'max' : 'pro'
+}
+
 const TIER_CREDITS: Record<SponsoredTeamTier, number> = {
   pro: PRO_CREDIT_TIER.credits,
   max: MAX_CREDIT_TIER.credits,

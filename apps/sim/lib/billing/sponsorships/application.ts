@@ -21,6 +21,7 @@ import { assertSponsorshipIssueEnabled } from '@/lib/billing/sponsorships/stripe
 import {
   issueSponsoredTeam,
   type SponsoredTeamIssueResult,
+  sponsoredTeamTier,
 } from '@/lib/billing/sponsorships/team-issue'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -90,7 +91,7 @@ async function issue(
   const issued = await issueSponsoredTeam({
     ownerUserId: terms.ownerUserId,
     organizationName: terms.organizationName,
-    tier: terms.plan === 'max_for_teams' ? 'max' : 'pro',
+    tier: sponsoredTeamTier(terms.plan),
     seats: terms.seats,
     endsAt: terms.endsAt,
     workspaceIds: terms.workspaceIds,

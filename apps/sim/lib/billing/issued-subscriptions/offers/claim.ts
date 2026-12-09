@@ -36,6 +36,7 @@ import {
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import {
   recordSponsoredTeamIssued,
+  sponsoredTeamTier,
   startSponsoredTeamIssue,
 } from '@/lib/billing/sponsorships/team-issue'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
@@ -344,7 +345,7 @@ async function startOfferIssue(
     if (!row.endsAt) throw new Error(`Sponsored offer ${row.id} has no end date`)
     const result = await startSponsoredTeamIssue(tx, {
       ...common,
-      tier: row.plan === 'max_for_teams' ? 'max' : 'pro',
+      tier: sponsoredTeamTier(row.plan),
       endsAt: row.endsAt.toISOString(),
     })
     return { kind: 'team', result }
