@@ -1246,6 +1246,29 @@ describe('the sponsorship sync', () => {
     })
   })
 
+  it('records nothing while the paid phase Stripe holds is on other terms', async () => {
+    const team = await activeSponsoredTeam(3)
+    await continueOnCard(team.ownerId, team.organizationId)
+    const before = await readLifecycle(team.subscriptionId)
+    const original = stripeFake.subscriptionSchedules.update.getMockImplementation()
+    if (!original) throw new Error('fake has no schedule update implementation')
+    // The schedule lands at the right dates, but the paid phase on one seat.
+    stripeFake.subscriptionSchedules.update.mockImplementationOnce(async (id, params) =>
+      original(id, {
+        ...params,
+        phases: params.phases.map((phase, index) =>
+          index === 1
+            ? { ...phase, items: phase.items.map((item) => ({ ...item, quantity: 1 })) }
+            : phase
+        ),
+      })
+    )
+
+    await expect(runSync(team.subscriptionId)).rejects.toThrow('does not yet hold')
+
+    expect((await readLifecycle(team.subscriptionId)).appliedRevision).toBe(before.appliedRevision)
+  })
+
   it('leaves the latest change in Stripe when an older sync writes Stripe last', async () => {
     const team = await activeSponsoredTeam()
     const older = inDays(40)

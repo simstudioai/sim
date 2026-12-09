@@ -169,7 +169,11 @@ export async function applySponsorshipStripeTarget(
   return 'scheduled'
 }
 
-/** Whether Stripe holds `target`: its `cancel_at`, or its schedule's paid phase, at the end date. */
+/**
+ * Whether Stripe holds `target`: without a paid phase, no schedule and the subscription's
+ * `cancel_at` and item quantity; with one, the schedule's sponsored phase at the target seats
+ * and its paid phase starting at the end date on the paid price and quantity.
+ */
 export async function stripeHoldsSponsorshipTarget(
   stripe: Stripe,
   stripeSubscriptionId: string,
@@ -178,10 +182,27 @@ export async function stripeHoldsSponsorshipTarget(
   const subscription = await stripe.subscriptions.retrieve(stripeSubscriptionId)
   const scheduleId =
     typeof subscription.schedule === 'string' ? subscription.schedule : subscription.schedule?.id
-  if (!target.paid) return !scheduleId && subscription.cancel_at === toSeconds(target.endsAt)
+  if (!target.paid) {
+    return (
+      !scheduleId &&
+      subscription.cancel_at === toSeconds(target.endsAt) &&
+      subscription.items.data[0]?.quantity === target.seats
+    )
+  }
   if (!scheduleId) return false
   const schedule = await stripe.subscriptionSchedules.retrieve(scheduleId)
-  return schedule.phases[1]?.start_date === toSeconds(target.endsAt)
+  const [sponsored, paid] = schedule.phases
+  const paidItem = paid?.items[0]
+  return (
+    sponsored?.items[0]?.quantity === target.seats &&
+    paid?.start_date === toSeconds(target.endsAt) &&
+    priceId(paidItem?.price) === target.paid.priceId &&
+    paidItem?.quantity === target.paid.quantity
+  )
+}
+
+function priceId(price: string | { id: string } | undefined): string | undefined {
+  return typeof price === 'string' ? price : price?.id
 }
 
 /**
