@@ -4,6 +4,7 @@ import { foldedEmail, issuedSubscriptionOffer, member, user } from '@sim/db/sche
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { generateSecureToken } from '@sim/security/tokens'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { generateId } from '@sim/utils/id'
 import { compareStrings, normalizeEmail } from '@sim/utils/string'
 import {
@@ -72,6 +73,8 @@ import { sendEmail } from '@/lib/messaging/email/mailer'
 const logger = createLogger('SubscriptionOffers')
 
 const DAY_MS = 24 * 60 * 60 * 1000
+/** How many offers' invitees are checked against the database at once. */
+const ELIGIBILITY_CHECK_CONCURRENCY = 8
 /** A sponsored offer must leave at least this long to claim before its window closes. */
 const MIN_CLAIM_WINDOW_MS = 60 * 60 * 1000
 
@@ -404,24 +407,31 @@ export async function issueSubscriptionOffers(params: {
       throw error
     }
   })
-  await Promise.all(
-    normalized.map(async (terms, position) => {
+  // Every offer is checked, a few at a time, so the refusal names the lowest-numbered offer.
+  const refusals = await mapWithConcurrency(
+    normalized,
+    ELIGIBILITY_CHECK_CONCURRENCY,
+    async (terms) => {
       try {
         await assertInvitationEligibility({
           executor: db,
           organizationId: null,
           invitationEmails: terms.invitations.map((invitation) => invitation.email),
         })
+        return null
       } catch (error) {
-        if (error instanceof InvitationEligibilityError && params.offers.length > 1) {
-          throw new InvitationEligibilityError(
-            `Offer ${toCreate[position].index + 1}: ${error.message}`
-          )
-        }
+        if (error instanceof InvitationEligibilityError) return error
         throw error
       }
-    })
+    }
   )
+  const refused = refusals.findIndex((refusal) => refusal !== null)
+  const refusal = refusals[refused]
+  if (refusal) {
+    throw params.offers.length > 1
+      ? new InvitationEligibilityError(`Offer ${toCreate[refused].index + 1}: ${refusal.message}`)
+      : refusal
+  }
 
   const prepared = await Promise.all(
     normalized.map(async (terms, position) => {
@@ -668,7 +678,8 @@ export async function revokeSubscriptionOffer(
       )
     }
     const now = new Date()
-    // The old release still reads the owner claim this paid offer was copied from. Remove in SIM-941.
+    // The old release still reads the owner claim this paid offer was copied from.
+    // Remove in SIM-941.
     if (current.kind === 'paid') await revokeLegacyOwnerClaimState(tx, offerId, now)
     const [updated] = await tx
       .update(issuedSubscriptionOffer)

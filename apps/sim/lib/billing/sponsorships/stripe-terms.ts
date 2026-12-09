@@ -1,6 +1,7 @@
 import { toRecord } from '@sim/utils/object'
 import type Stripe from 'stripe'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions/owner-organization'
+import { toStripeSeconds, toWholeSecond } from '@/lib/billing/sponsorships/dates'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 
 /** Whether the `sponsored-subscriptions` flag lets sponsorships be issued. Remove in SIM-941. */
@@ -36,7 +37,7 @@ const MAX_SPONSORSHIP_MS = 2 * 366 * 24 * 60 * 60 * 1000
  */
 export function parseSponsorshipEnd(endsAt: string, now: Date = new Date()): Date {
   // Stripe dates are whole seconds, so the end is stored on one (the table checks it).
-  const end = new Date(Math.floor(new Date(endsAt).getTime() / 1000) * 1000)
+  const end = toWholeSecond(new Date(endsAt))
   if (!Number.isFinite(end.getTime())) {
     throw new IssuedSubscriptionError('Sponsorship end date is invalid')
   }
@@ -111,7 +112,7 @@ export function hasSponsorshipSubscriptionTerms(
   const discounts = stripeSubscription.discounts ?? []
   const [discount] = discounts
   return (
-    stripeSubscription.cancel_at === Math.floor(endsAt.getTime() / 1000) &&
+    stripeSubscription.cancel_at === toStripeSeconds(endsAt) &&
     discounts.length === 1 &&
     typeof discount === 'object' &&
     discount.coupon.id === SPONSORSHIP_COUPON_ID &&
@@ -154,6 +155,6 @@ export function sponsorshipSubscriptionTerms(
 ): Pick<Stripe.SubscriptionCreateParams, 'discounts' | 'cancel_at'> {
   return {
     discounts: [{ coupon: couponId }],
-    cancel_at: Math.floor(endsAt.getTime() / 1000),
+    cancel_at: toStripeSeconds(endsAt),
   }
 }

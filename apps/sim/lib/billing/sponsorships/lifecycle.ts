@@ -20,7 +20,7 @@ import {
   SPONSORSHIP_END_EVENT_TYPE,
   SPONSORSHIP_SYNC_EVENT_TYPE,
 } from '@/lib/billing/sponsorships/constants'
-import { SPONSORSHIP_CHANGE_WINDOW_MS } from '@/lib/billing/sponsorships/dates'
+import { SPONSORSHIP_CHANGE_WINDOW_MS, toWholeSecond } from '@/lib/billing/sponsorships/dates'
 import {
   type LiveSponsorship,
   type SubscriptionSponsorship,
@@ -105,7 +105,8 @@ export async function readChangeableSponsorship(organizationId: string): Promise
 
 /**
  * Refuses a change to a sponsorship still being issued, one an admin already ended, and one
- * ending within {@link SPONSORSHIP_CHANGE_WINDOW_MS}, whose Stripe terms may already be the paid phase's.
+ * ending within {@link SPONSORSHIP_CHANGE_WINDOW_MS}, whose Stripe terms may already be the
+ * paid phase's.
  */
 function assertSponsorshipChangeable(live: LiveSponsorship): void {
   if (
@@ -904,7 +905,7 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
         .update(subscriptionSponsorship)
         .set({
           // Stripe dates are whole seconds; the fallback is put on one too.
-          continuedAt: paidStart ?? new Date(Math.floor(now.getTime() / 1000) * 1000),
+          continuedAt: paidStart ?? toWholeSecond(now),
           revision: current.revision + 1,
           updatedAt: now,
         })

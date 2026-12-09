@@ -1,15 +1,14 @@
-import { db } from '@sim/db'
-import { idempotencyKey } from '@sim/db/schema'
-import { generateId } from '@sim/utils/id'
-import { and, eq, gt, lt, sql } from 'drizzle-orm'
-import type { DbOrTx } from '@/lib/db/types'
-
 /**
  * Durable leases that serialize writes to one Stripe subscription, kept as rows in the
  * idempotency-key table so no transaction or pooled connection is held while Stripe is called.
  * Each use has the same mechanism under its own key prefix: the Enterprise reconciler waits for
  * its lease, and a sponsorship's term writes never wait.
  */
+import { db } from '@sim/db'
+import { idempotencyKey } from '@sim/db/schema'
+import { generateId } from '@sim/utils/id'
+import { and, eq, gt, lt, sql } from 'drizzle-orm'
+import type { DbOrTx } from '@/lib/db/types'
 
 /** Leases that serialize the Enterprise reconciler's Stripe read and fenced local apply. */
 const ENTERPRISE_LEASE_PREFIX = 'stripe-enterprise-reconciliation'
@@ -177,10 +176,10 @@ export class SponsorshipStripeBusyError extends Error {
 
 /**
  * Serializes every write of a sponsorship's terms to one Stripe subscription: the lifecycle sync,
- * the paid-phase start and an end now. Same mechanism as the Enterprise reconciler's, own key. It
- * never waits: a caller that finds the lease held
- * throws {@link SponsorshipStripeBusyError} and retries later (the outbox defers, Stripe redelivers
- * the webhook), so no worker or webhook request sits blocked behind a slow Stripe write.
+ * the paid-phase start and an end now. Same mechanism as the Enterprise reconciler's, own key.
+ * It never waits: a caller that finds the lease held throws {@link SponsorshipStripeBusyError}
+ * and retries later (the outbox defers, Stripe redelivers the webhook), so no worker or webhook
+ * request sits blocked behind a slow Stripe write.
  */
 export async function withSponsorshipStripeLease<T>(
   stripeSubscriptionId: string,

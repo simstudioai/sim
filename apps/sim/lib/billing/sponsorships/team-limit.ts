@@ -120,7 +120,7 @@ async function writeSponsoredTeamLimitTx(
   governing: GoverningSponsoredTeam,
   credit: SQL
 ): Promise<void> {
-  // The allowance covers the seats the sponsorship was issued with, not whatever the row drifted to.
+  // The allowance covers the seats the sponsorship was issued with, whatever the row drifted to.
   const planBase = toDecimal(
     getOrgIncludedUsageDollars({
       ...governing,

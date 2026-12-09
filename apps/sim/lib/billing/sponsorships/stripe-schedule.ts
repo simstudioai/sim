@@ -1,5 +1,6 @@
 import type Stripe from 'stripe'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
+import { toStripeSeconds } from '@/lib/billing/sponsorships/dates'
 import { SPONSORSHIP_COUPON_ID } from '@/lib/billing/sponsorships/stripe-terms'
 
 /**
@@ -35,10 +36,6 @@ export interface SponsorshipPaidPhase {
 
 export type SponsorshipStripeOutcome = 'cancel_at' | 'scheduled' | 'released' | 'unchanged'
 
-function toSeconds(date: Date): number {
-  return Math.floor(date.getTime() / 1000)
-}
-
 function sponsoredPhase(
   subscription: Stripe.Subscription,
   startDate: number,
@@ -51,7 +48,7 @@ function sponsoredPhase(
   }
   return {
     start_date: startDate,
-    end_date: toSeconds(endsAt),
+    end_date: toStripeSeconds(endsAt),
     items: [{ price: item.price.id, quantity: seats }],
     discounts: [{ coupon: SPONSORSHIP_COUPON_ID }],
     collection_method: 'send_invoice',
@@ -64,7 +61,7 @@ function paidPhase(
   endsAt: Date
 ): Stripe.SubscriptionScheduleUpdateParams.Phase {
   return {
-    start_date: toSeconds(endsAt),
+    start_date: toStripeSeconds(endsAt),
     items: [{ price: paid.priceId, quantity: paid.quantity }],
     discounts: [],
     billing_cycle_anchor: 'phase_start',
@@ -126,9 +123,10 @@ export async function applySponsorshipStripeTarget(
       // Without a schedule the subscription's own item carries the sponsored seats.
       const item = subscription.items.data[0]
       const seatsDrifted = item !== undefined && item.quantity !== target.seats
-      if (subscription.cancel_at === toSeconds(target.endsAt) && !seatsDrifted) return 'unchanged'
+      if (subscription.cancel_at === toStripeSeconds(target.endsAt) && !seatsDrifted)
+        return 'unchanged'
       await stripe.subscriptions.update(stripeSubscriptionId, {
-        cancel_at: toSeconds(target.endsAt),
+        cancel_at: toStripeSeconds(target.endsAt),
         proration_behavior: 'none',
         ...(seatsDrifted && item ? { items: [{ id: item.id, quantity: target.seats }] } : {}),
       })
@@ -146,9 +144,9 @@ export async function applySponsorshipStripeTarget(
     // leave a forever-free subscription that never ends.
     await stripe.subscriptionSchedules.release(scheduleId, { preserve_cancel_date: true })
     const released = await stripe.subscriptions.retrieve(stripeSubscriptionId)
-    if (released.cancel_at !== toSeconds(target.endsAt)) {
+    if (released.cancel_at !== toStripeSeconds(target.endsAt)) {
       await stripe.subscriptions.update(stripeSubscriptionId, {
-        cancel_at: toSeconds(target.endsAt),
+        cancel_at: toStripeSeconds(target.endsAt),
         proration_behavior: 'none',
       })
     }
@@ -185,7 +183,7 @@ export async function stripeHoldsSponsorshipTarget(
   if (!target.paid) {
     return (
       !scheduleId &&
-      subscription.cancel_at === toSeconds(target.endsAt) &&
+      subscription.cancel_at === toStripeSeconds(target.endsAt) &&
       subscription.items.data[0]?.quantity === target.seats
     )
   }
@@ -195,7 +193,7 @@ export async function stripeHoldsSponsorshipTarget(
   const paidItem = paid?.items[0]
   return (
     sponsored?.items[0]?.quantity === target.seats &&
-    paid?.start_date === toSeconds(target.endsAt) &&
+    paid?.start_date === toStripeSeconds(target.endsAt) &&
     priceId(paidItem?.price) === target.paid.priceId &&
     paidItem?.quantity === target.paid.quantity
   )

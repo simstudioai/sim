@@ -9,6 +9,16 @@
  */
 export const SPONSORSHIP_CHANGE_WINDOW_MS = 60 * 60 * 1000
 
+/** A date on its whole second, as Stripe keeps dates and the sponsorship table stores them. */
+export function toWholeSecond(date: Date): Date {
+  return new Date(toStripeSeconds(date) * 1000)
+}
+
+/** A date as Stripe's Unix seconds. */
+export function toStripeSeconds(date: Date): number {
+  return Math.floor(date.getTime() / 1000)
+}
+
 /** A sponsorship date in UTC: `December 8, 2026` (long) or `Dec 8, 2026` (short). */
 export function formatSponsorshipDate(value: Date | string, style: 'long' | 'short' = 'long') {
   return new Date(value).toLocaleDateString('en-US', {

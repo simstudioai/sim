@@ -90,9 +90,9 @@ function invalidBillingProtocolResponse(requestId: string, span: Span): NextResp
  *
  * Nothing pays for a strict payer's spend past its limit ({@link runCapEnforcement}), so its
  * standing is read from the ledger on every callback, and a standing that cannot be read (a gate
- * that cannot answer, or a read that outlasts {@link USAGE_STANDING_TIMEOUT_MS}) pauses the run. Any other payer's admission is
- * cached per payer and actor (briefly once near the limit) and a refusal is always re-read, so
- * most steps cost no ledger read; a standing that cannot be read answers not-exceeded and leaves
+ * that cannot answer, or a read that outlasts {@link USAGE_STANDING_TIMEOUT_MS}) pauses the run.
+ * Any other payer's admission is cached per payer and actor (briefly once near the limit) and a
+ * refusal is always re-read, so most steps cost no ledger read; a standing that cannot be read answers not-exceeded and leaves
  * the refusal to the next step or re-check rather than ending a paying run on a database blip.
  * An exceeded verdict always pauses the run.
  */

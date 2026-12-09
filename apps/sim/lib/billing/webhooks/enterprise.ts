@@ -39,6 +39,7 @@ import {
   getIssuanceSeatRequirement,
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { toWholeSecond } from '@/lib/billing/sponsorships/dates'
 import { insertSponsorship } from '@/lib/billing/sponsorships/records'
 import { hasSponsorshipSubscriptionTerms } from '@/lib/billing/sponsorships/stripe-terms'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
@@ -72,8 +73,10 @@ function issuedSponsorshipEnd(
   sponsorshipEndsAt: unknown,
   stripeSubscription: Stripe.Subscription
 ): Date | null {
-  const end = typeof sponsorshipEndsAt === 'string' ? new Date(sponsorshipEndsAt) : null
-  if (!end || !Number.isFinite(end.getTime())) return null
+  const parsed = typeof sponsorshipEndsAt === 'string' ? new Date(sponsorshipEndsAt) : null
+  if (!parsed || !Number.isFinite(parsed.getTime())) return null
+  // Stored on its whole second, so a value carrying milliseconds still fits the table.
+  const end = toWholeSecond(parsed)
   return hasSponsorshipSubscriptionTerms(stripeSubscription, end) ? end : null
 }
 

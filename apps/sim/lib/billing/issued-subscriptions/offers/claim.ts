@@ -318,7 +318,6 @@ type IssueStart =
       result: Awaited<ReturnType<typeof startEnterpriseProvisioning>>
     }
 
-/** Starts the issue operation the offer's kind calls for, inside the claim's transaction. */
 /** The admin who issued the offer, as the issue operations record who requested them. */
 function offerRequestedBy(row: SubscriptionOfferRow) {
   const actor = readOfferActor(row)
@@ -329,6 +328,7 @@ function offerRequestedBy(row: SubscriptionOfferRow) {
   }
 }
 
+/** Starts the issue operation the offer's kind calls for, inside the claim's transaction. */
 async function startOfferIssue(
   tx: DbTransaction,
   row: SubscriptionOfferRow,
@@ -434,8 +434,8 @@ export async function acceptSubscriptionOffer(
         return failure('unavailable')
       }
       if (row.kind === 'paid') {
-        // Until the old release drains, it can still revoke or accept the claim this was copied from.
-        // Remove in SIM-941.
+        // Until the old release drains, it can still revoke or accept the claim this was copied
+        // from. Remove in SIM-941.
         const legacy = await lockLegacyOwnerClaimState(tx, row.id)
         if (legacy === 'accepted') return failure('already-claimed')
         if (legacy === 'revoked') {
