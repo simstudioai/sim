@@ -35,7 +35,10 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
-import { backfillIssuedSubscriptionOffers } from '@sim/db/script-migrations/0038_backfill_issued_subscription_offers'
+import {
+  backfillIssuedSubscriptionOffers,
+  verifyIssuedSubscriptionOffers,
+} from '@sim/db/script-migrations/0038_backfill_issued_subscription_offers'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { sha256Hex } from '@sim/security/hash'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
@@ -244,6 +247,23 @@ describe('backfilling owner claims into offers', () => {
 
     expect(third.get(laterRevoked)?.status).toBe('revoked')
     expect(third.get(open)?.updatedAt).toEqual(first.get(open)?.updatedAt)
+  })
+
+  it('fails validation naming a claim left without an offer row', async () => {
+    const owner = await createUser()
+    const orphan = await insertClaim(claimPayload(owner.email, 'orphan-token'))
+    // The oldest claim, so the failure names it first whatever other suites left behind.
+    await db
+      .update(outboxEvent)
+      .set({ createdAt: new Date('2000-01-01T00:00:00.000Z') })
+      .where(eq(outboxEvent.id, orphan))
+    await backfillIssuedSubscriptionOffers(sql)
+    await db.delete(issuedSubscriptionOffer).where(eq(issuedSubscriptionOffer.id, orphan))
+
+    await expect(verifyIssuedSubscriptionOffers(sql)).rejects.toThrow(
+      new RegExp(`owner claims have no offer row after the backfill; rerun it\\. First: ${orphan}`)
+    )
+    await backfillIssuedSubscriptionOffers(sql)
   })
 
   it('fails on an unreadable claim and names it', async () => {
@@ -797,10 +817,12 @@ describe('running the backfill in production', () => {
   it('reads each page in index order without sorting the remaining claims', async () => {
     const cursor = { createdAt: '2026-01-01 00:00:00', id: 'cursor' }
     const nodes = await sql.begin(async (tx) => {
-      // A near-empty test table makes a sequential or bitmap scan look cheapest; turning both off
-      // asks whether the index can serve the read in order, which is what a large table relies on.
+      // A near-empty test table makes a sequential or bitmap scan, or a full sort, look cheapest;
+      // turning them off asks only whether the index can serve the read in order, which is what a
+      // large table relies on. An incremental sort of ties stays allowed.
       await tx`SELECT set_config('enable_seqscan', 'off', true)`
       await tx`SELECT set_config('enable_bitmapscan', 'off', true)`
+      await tx`SELECT set_config('enable_sort', 'off', true)`
       const { string } = await readOwnerClaims(tx, cursor, 100).describe()
       const [row] = await tx.unsafe(`EXPLAIN (FORMAT JSON) ${string}`, [
         ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
