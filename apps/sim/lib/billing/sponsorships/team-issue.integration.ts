@@ -34,6 +34,8 @@
  */
 import { db } from '@sim/db'
 import {
+  adminServiceCredential,
+  auditLog,
   invitation,
   invitationWorkspaceGrant,
   member,
@@ -299,6 +301,7 @@ const DAY_MS = 86_400_000
 const testStartedAt = new Date()
 const userIds: string[] = []
 const organizationIds: string[] = []
+const adminCredentialIds: string[] = []
 const workspaceIds: string[] = []
 const projectIds: string[] = []
 
@@ -561,6 +564,12 @@ afterAll(async () => {
             sql`${outboxEvent.payload}::text ~ ${ownedIds.join('|')}`
           )
         )
+    }
+    if (adminCredentialIds.length > 0) {
+      await db.delete(auditLog).where(inArray(auditLog.resourceId, adminCredentialIds))
+      await db
+        .delete(adminServiceCredential)
+        .where(inArray(adminServiceCredential.id, adminCredentialIds))
     }
     if (userIds.length > 0) {
       await db.delete(subscription).where(inArray(subscription.referenceId, userIds))
@@ -1846,7 +1855,7 @@ describe('issuing against state that changed underneath it', () => {
 
   it('refuses a read-only Admin credential over HTTP and issues nothing', async () => {
     const ownerId = await createUser()
-    const { secret } = await issueAdminCredential.execute({
+    const { secret, credential } = await issueAdminCredential.execute({
       principal: {
         kind: 'admin',
         credential: { kind: 'environment', humanEmail: 'operator@sim.test' },
@@ -1854,6 +1863,7 @@ describe('issuing against state that changed underneath it', () => {
       },
       input: { name: 'Read-only sponsorship test', access: 'read', expiresInDays: 1 },
     })
+    adminCredentialIds.push(credential.id)
 
     const response = await ISSUE_SPONSORSHIP(
       new NextRequest('http://localhost/api/v1/admin/dashboard/sponsored-organizations', {
