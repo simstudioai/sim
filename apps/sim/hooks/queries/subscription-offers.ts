@@ -17,6 +17,8 @@ const SUBSCRIPTION_OFFER_STALE_TIME = 30 * 1000
 const PENDING_SUBSCRIPTION_OFFERS_STALE_TIME = 60 * 60 * 1000
 /** The claimed plan's setup runs in background steps a minute or so apart, so a few seconds is prompt. */
 const CLAIMED_OFFER_SETUP_POLL_INTERVAL = 5 * 1000
+/** Each setup check reads fresh: a cached "not yet" would hold the card after the move lands. */
+const CLAIMED_OFFER_SETUP_STALE_TIME = 0
 
 const subscriptionOfferKeys = {
   all: ['subscription-offers'] as const,
@@ -59,19 +61,30 @@ export function usePendingSubscriptionOffers(viewerId: string | null) {
   })
 }
 
+/** A claimed plan's setup once a workspace has joined: the active one to open, if any joined. */
+export interface ClaimedOfferSetup {
+  workspaceId: string | null
+}
+
 /**
- * The id of the viewer's first workspace in `organizationId`, or null until one has moved there.
- * A claim commits the organization at once, but its subscription and workspace moves finish in
- * background steps afterwards, so this polls until a workspace has joined.
+ * Null until one of the viewer's workspaces has moved into `organizationId`, then the first active
+ * one among them. A claim commits the organization at once, but its subscription and workspace
+ * moves finish in background steps afterwards, so this polls until a workspace has joined. With
+ * `awaitActive`, only an active workspace counts, for a claim that brings or creates one: an
+ * archived one moving first would otherwise end the wait before there is anything to open.
  */
-export function useClaimedOfferWorkspace(organizationId: string | null) {
+export function useClaimedOfferSetup(organizationId: string | null, awaitActive: boolean) {
   return useQuery({
     queryKey: subscriptionOfferKeys.setupWorkspace(organizationId ?? ''),
-    queryFn: async ({ signal }) => {
-      const data = await requestJson(listWorkspacesContract, { query: { scope: 'active' }, signal })
-      return data.workspaces.find((row) => row.organizationId === organizationId)?.id ?? null
+    queryFn: async ({ signal }): Promise<ClaimedOfferSetup | null> => {
+      const data = await requestJson(listWorkspacesContract, { query: { scope: 'all' }, signal })
+      const joined = data.workspaces.filter((row) => row.organizationId === organizationId)
+      const active = joined.find((row) => !row.archivedAt)
+      if (active) return { workspaceId: active.id }
+      return joined.length > 0 && !awaitActive ? { workspaceId: null } : null
     },
     enabled: Boolean(organizationId),
+    staleTime: CLAIMED_OFFER_SETUP_STALE_TIME,
     refetchInterval: (query) => (query.state.data ? false : CLAIMED_OFFER_SETUP_POLL_INTERVAL),
     retry: false,
   })

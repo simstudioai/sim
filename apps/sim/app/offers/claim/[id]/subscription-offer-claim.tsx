@@ -15,9 +15,10 @@ import { formatSponsorshipDate } from '@/lib/billing/sponsorships/dates'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { InviteLayout, InviteStatusCard } from '@/app/invite/components'
 import {
+  type ClaimedOfferSetup,
   refreshAfterOfferSetup,
   useAcceptSubscriptionOffer,
-  useClaimedOfferWorkspace,
+  useClaimedOfferSetup,
   useSubscriptionOfferDetails,
 } from '@/hooks/queries/subscription-offers'
 import { clearUserData } from '@/stores'
@@ -190,21 +191,30 @@ export default function SubscriptionOfferClaim({
   const claimedOrganizationId =
     acceptOffer.data?.organizationId ??
     (details?.status === 'claimed' ? details.organizationId : null)
-  const setupWorkspace = useClaimedOfferWorkspace(claimedOrganizationId)
-  const readyWorkspaceId = setupWorkspace.data ?? null
-  const openedWorkspaceRef = useRef(false)
+  /**
+   * A claim made here brings an active workspace unless every one chosen is archived (an empty
+   * choice creates one), so the wait holds for an active workspace to join.
+   */
+  const awaitActiveWorkspace =
+    acceptOffer.variables !== undefined &&
+    (acceptOffer.variables.workspaceIds.length === 0 ||
+      (details?.workspaces ?? []).some(
+        (row) => !row.archived && acceptOffer.variables?.workspaceIds.includes(row.id)
+      ))
+  const setup = useClaimedOfferSetup(claimedOrganizationId, awaitActiveWorkspace).data ?? null
+  const openedSetupRef = useRef(false)
 
-  const openWorkspace = async (workspaceId: string) => {
-    if (openedWorkspaceRef.current) return
-    openedWorkspaceRef.current = true
+  const openSetup = async (ready: ClaimedOfferSetup) => {
+    if (openedSetupRef.current) return
+    openedSetupRef.current = true
     await refreshAfterOfferSetup(queryClient)
-    router.push(`/workspace/${workspaceId}/home`)
+    router.push(ready.workspaceId ? `/workspace/${ready.workspaceId}/home` : '/')
   }
 
-  /** Accepting here waits on this card until the plan's first workspace has moved, then opens it. */
+  /** Accepting here waits on this card until the plan's setup has moved a workspace, then opens it. */
   useEffect(() => {
-    if (acceptOffer.isSuccess && readyWorkspaceId) void openWorkspace(readyWorkspaceId)
-  }, [acceptOffer.isSuccess, readyWorkspaceId])
+    if (acceptOffer.isSuccess && setup) void openSetup(setup)
+  }, [acceptOffer.isSuccess, setup])
 
   const switchAccount = async (path: '/login' | '/signup') => {
     const url = authLink(path, callbackUrl)
@@ -334,14 +344,14 @@ export default function SubscriptionOfferClaim({
   }
   if (acceptOffer.isSuccess || details.status === 'claimed') {
     const planName = SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]
-    const settingUp = Boolean(claimedOrganizationId) && !readyWorkspaceId
+    const settingUp = Boolean(claimedOrganizationId) && !setup
     return (
       <InviteLayout>
         <InviteStatusCard
           type='success'
-          title={readyWorkspaceId ? `${planName} is ready` : `${planName} is being set up`}
+          title={setup ? `${planName} is ready` : `${planName} is being set up`}
           description={
-            readyWorkspaceId
+            setup
               ? 'Your organization and its workspaces are ready.'
               : settingUp
                 ? 'Your organization is created. Your workspace opens here once the plan is ready, usually within a few minutes.'
@@ -349,12 +359,12 @@ export default function SubscriptionOfferClaim({
           }
           icon='success'
           actions={[
-            ...(readyWorkspaceId || settingUp
+            ...(setup?.workspaceId || settingUp
               ? [
                   {
                     label: 'Open workspace',
                     onClick: () => {
-                      if (readyWorkspaceId) void openWorkspace(readyWorkspaceId)
+                      if (setup) void openSetup(setup)
                     },
                     disabled: settingUp,
                     loading: settingUp,
