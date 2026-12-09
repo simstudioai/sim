@@ -63,10 +63,8 @@ import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/constants'
 import { recordSponsorshipSeatsTx } from '@/lib/billing/sponsorships/lifecycle'
 import {
-  applySponsoredTeamLimitTx,
-  holdSponsoredTeamCreditTx,
+  addSponsoredTeamCreditTx,
   measureSponsoredTeamOwed,
-  syncSponsoredTeamLimit,
 } from '@/lib/billing/sponsorships/team-limit'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
@@ -1440,6 +1438,17 @@ export async function updateDashboardOrganizationLimits(
   })
 }
 
+/** Measurements a grant takes before holding a sponsored Team's credit for the next sync. */
+const GRANT_MEASURE_ATTEMPTS = 3
+
+/** A sponsored Team's period rolled between a grant's measurement and its transaction. */
+class SponsoredGrantUnmeasuredError extends Error {
+  constructor() {
+    super('The sponsored Team period rolled while the grant measured it')
+    this.name = 'SponsoredGrantUnmeasuredError'
+  }
+}
+
 export async function grantDashboardOrganizationBalance(
   organizationId: string,
   amountDollars: number,
@@ -1448,128 +1457,127 @@ export async function grantDashboardOrganizationBalance(
   actor: AdminMutationActor
 ) {
   const normalizedReason = reason?.trim() || null
-  // Read before the locks: it sums the ledger, and the transaction checks the period it measured.
-  const sponsoredTeamOwed = await measureSponsoredTeamOwed(organizationId)
-  const outcome = await db.transaction(async (tx) => {
-    await acquireOrganizationMutationLock(tx, organizationId)
-    return executeTransactionallyIdempotent(tx, {
-      namespace: 'admin-credit-grant',
-      operationId,
-      requestFingerprint: JSON.stringify({
-        organizationId,
-        amountDollars,
-        reason: normalizedReason,
-      }),
-      operation: async () => {
-        const [org] = await tx
-          .select()
-          .from(organization)
-          .where(eq(organization.id, organizationId))
-          .for('update')
-          .limit(1)
-        if (!org) throw new Error('Organization not found')
-        const [subscriptionRow] = await tx
-          .select({
-            plan: subscription.plan,
-            metadata: subscription.metadata,
-            billingInterval: subscription.billingInterval,
-            periodStart: subscription.periodStart,
-            allowancePeriodStart: subscription.allowancePeriodStart,
-            allowanceSeatMonths: subscription.allowanceSeatMonths,
-          })
-          .from(subscription)
-          .where(eq(subscription.referenceId, organizationId))
-          .orderBy(
-            sql`case when ${subscription.status} in ('active', 'past_due') then 0 else 1 end`,
-            sql`coalesce(${subscription.endedAt}, ${subscription.canceledAt}, ${subscription.periodEnd}, ${subscription.periodStart}) desc nulls last`,
-            desc(subscription.id)
-          )
-          .limit(1)
-        const [memberCountRow] = await tx
-          .select({ value: count() })
-          .from(member)
-          .where(eq(member.organizationId, organizationId))
-        const teamEconomics = getTeamOrganizationEconomics(
-          subscriptionRow,
-          memberCountRow?.value ?? 0
-        )
-        const planAllowanceDollars = teamEconomics?.planAllowanceDollars ?? 0
-        const subscriptionMetadata = toRecord(subscriptionRow?.metadata)
-        const configuredUsageLimitCredits = metadataNumber(
-          subscriptionMetadata,
-          'usageLimitCredits'
-        )
-        const configuredUsageLimitDollars =
-          configuredUsageLimitCredits === null
-            ? null
-            : creditsToDollars(configuredUsageLimitCredits)
-        const grantDollarDelta = toDecimal(amountDollars).toString()
-        // A sponsored Enterprise pilot's credit waits for a paid contract, so its grant does not
-        // raise the admin-set limit; a sponsored Team's grant raises it like any paid Team's.
-        const creditWaits = !(await getOrganizationBillingPolicy(tx, organizationId)).policy
-          .creditCountsTowardLimit
-        const usageLimitFallback = getOrganizationUsageLimitFallbackDollars({
-          creditBalanceDollarsBeforeGrant: org.creditBalance,
-          planAllowanceDollars,
-          configuredUsageLimitDollars,
-        })
-        await tx
-          .update(organization)
-          .set({
-            creditBalance: sql`${organization.creditBalance} + ${grantDollarDelta}::numeric`,
-            updatedAt: new Date(),
-          })
-          .where(eq(organization.id, organizationId))
-        // A sponsored Team's limit is exactly its allowance plus credit once its rollover is
-        // settled; other paid plans keep any higher limit and add the grant.
-        const sponsoredTeam = creditWaits
-          ? 'not-governing'
-          : await applySponsoredTeamLimitTx(tx, organizationId, sponsoredTeamOwed, {
-              addedCredit: amountDollars,
-            })
-        // The period rolled after the measurement: hold all credit now, and settle it below.
-        if (sponsoredTeam === 'unmeasured') await holdSponsoredTeamCreditTx(tx, organizationId)
-        if (!creditWaits && sponsoredTeam === 'not-governing') {
-          await tx
-            .update(organization)
-            .set({
-              orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${usageLimitFallback}::numeric) + ${grantDollarDelta}::numeric`,
-            })
+  const grant = (
+    sponsoredTeamOwed: Awaited<ReturnType<typeof measureSponsoredTeamOwed>>,
+    holdIfUnmeasured: boolean
+  ) =>
+    db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, organizationId)
+      return executeTransactionallyIdempotent(tx, {
+        namespace: 'admin-credit-grant',
+        operationId,
+        requestFingerprint: JSON.stringify({
+          organizationId,
+          amountDollars,
+          reason: normalizedReason,
+        }),
+        operation: async () => {
+          const [org] = await tx
+            .select()
+            .from(organization)
             .where(eq(organization.id, organizationId))
-        }
-        const [updated] = await tx
-          .select({
-            creditBalance: organization.creditBalance,
-            orgUsageLimit: organization.orgUsageLimit,
+            .for('update')
+            .limit(1)
+          if (!org) throw new Error('Organization not found')
+          const [subscriptionRow] = await tx
+            .select({
+              plan: subscription.plan,
+              metadata: subscription.metadata,
+              billingInterval: subscription.billingInterval,
+              periodStart: subscription.periodStart,
+              allowancePeriodStart: subscription.allowancePeriodStart,
+              allowanceSeatMonths: subscription.allowanceSeatMonths,
+            })
+            .from(subscription)
+            .where(eq(subscription.referenceId, organizationId))
+            .orderBy(
+              sql`case when ${subscription.status} in ('active', 'past_due') then 0 else 1 end`,
+              sql`coalesce(${subscription.endedAt}, ${subscription.canceledAt}, ${subscription.periodEnd}, ${subscription.periodStart}) desc nulls last`,
+              desc(subscription.id)
+            )
+            .limit(1)
+          const [memberCountRow] = await tx
+            .select({ value: count() })
+            .from(member)
+            .where(eq(member.organizationId, organizationId))
+          const teamEconomics = getTeamOrganizationEconomics(
+            subscriptionRow,
+            memberCountRow?.value ?? 0
+          )
+          const planAllowanceDollars = teamEconomics?.planAllowanceDollars ?? 0
+          const subscriptionMetadata = toRecord(subscriptionRow?.metadata)
+          const configuredUsageLimitCredits = metadataNumber(
+            subscriptionMetadata,
+            'usageLimitCredits'
+          )
+          const configuredUsageLimitDollars =
+            configuredUsageLimitCredits === null
+              ? null
+              : creditsToDollars(configuredUsageLimitCredits)
+          const grantDollarDelta = toDecimal(amountDollars).toString()
+          // A sponsored Enterprise pilot's credit waits for a paid contract, so its grant does not
+          // raise the admin-set limit; a sponsored Team's grant raises it like any paid Team's.
+          const creditWaits = !(await getOrganizationBillingPolicy(tx, organizationId)).policy
+            .creditCountsTowardLimit
+          const usageLimitFallback = getOrganizationUsageLimitFallbackDollars({
+            creditBalanceDollarsBeforeGrant: org.creditBalance,
+            planAllowanceDollars,
+            configuredUsageLimitDollars,
           })
-          .from(organization)
-          .where(eq(organization.id, organizationId))
-        if (!updated || updated.orgUsageLimit === null) {
-          throw new Error('Organization disappeared during credit grant')
-        }
-        return {
-          prepaidBalanceDollars: Number(updated.creditBalance),
-          usageLimitDollars: Number(updated.orgUsageLimit),
-          settlementPending: sponsoredTeam === 'unmeasured',
-        }
-      },
-    })
-  })
-  const { settlementPending, ...granted } = outcome.result
-  if (settlementPending) {
-    await syncSponsoredTeamLimit(organizationId, { addedCredit: amountDollars })
-    const [settled] = await db
-      .select({
-        creditBalance: organization.creditBalance,
-        orgUsageLimit: organization.orgUsageLimit,
+          // A sponsored Team's grant, its pending period's settlement and its limit change together;
+          // other plans add the grant here, and paid ones keep any higher limit and add it on top.
+          const sponsoredTeam = creditWaits
+            ? 'not-governing'
+            : await addSponsoredTeamCreditTx(tx, organizationId, amountDollars, sponsoredTeamOwed, {
+                holdIfUnmeasured,
+              })
+          // The period rolled after it was measured: roll back and measure again.
+          if (sponsoredTeam === 'unmeasured') throw new SponsoredGrantUnmeasuredError()
+          if (sponsoredTeam === 'not-governing') {
+            await tx
+              .update(organization)
+              .set({
+                creditBalance: sql`${organization.creditBalance} + ${grantDollarDelta}::numeric`,
+                updatedAt: new Date(),
+              })
+              .where(eq(organization.id, organizationId))
+          }
+          if (!creditWaits && sponsoredTeam === 'not-governing') {
+            await tx
+              .update(organization)
+              .set({
+                orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${usageLimitFallback}::numeric) + ${grantDollarDelta}::numeric`,
+              })
+              .where(eq(organization.id, organizationId))
+          }
+          const [updated] = await tx
+            .select({
+              creditBalance: organization.creditBalance,
+              orgUsageLimit: organization.orgUsageLimit,
+            })
+            .from(organization)
+            .where(eq(organization.id, organizationId))
+          if (!updated || updated.orgUsageLimit === null) {
+            throw new Error('Organization disappeared during credit grant')
+          }
+          return {
+            prepaidBalanceDollars: Number(updated.creditBalance),
+            usageLimitDollars: Number(updated.orgUsageLimit),
+          }
+        },
       })
-      .from(organization)
-      .where(eq(organization.id, organizationId))
-    if (settled?.orgUsageLimit != null) {
-      granted.prepaidBalanceDollars = Number(settled.creditBalance)
-      granted.usageLimitDollars = Number(settled.orgUsageLimit)
+    })
+  let outcome: Awaited<ReturnType<typeof grant>> | null = null
+  for (let attempt = 1; !outcome; attempt++) {
+    // Read before the locks: it sums the ledger, and the grant checks the period it measured.
+    const sponsoredTeamOwed = await measureSponsoredTeamOwed(organizationId)
+    try {
+      outcome = await grant(sponsoredTeamOwed, attempt >= GRANT_MEASURE_ATTEMPTS)
+    } catch (error) {
+      if (!(error instanceof SponsoredGrantUnmeasuredError)) throw error
     }
   }
+  const granted = outcome.result
   if (outcome.isFirstTime) {
     recordAudit({
       actorId: actor.id,

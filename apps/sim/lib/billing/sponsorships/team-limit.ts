@@ -40,18 +40,6 @@ export async function measureSponsoredTeamOwed(
 }
 
 /**
- * How a sponsored Team's limit is set. `addedCredit` is the prepaid credit the caller just added
- * (a purchase or an admin grant; 0 when it added none). Credit added after the rollover funds only
- * new usage, so an unclosed period never takes it, and the limit rises by all of it. Required, so
- * no path that adds credit can leave it out. `onlySubscriptionId` changes nothing unless that
- * subscription is the one governing.
- */
-export interface SponsoredTeamLimitOptions {
-  addedCredit: number
-  onlySubscriptionId?: string
-}
-
-/**
  * What {@link applySponsoredTeamLimitTx} did: set the limit, found no sponsored Team governing
  * (or another subscription than the one asked about), or found a close pending that the
  * measurement it was given does not cover, in which case it changed nothing.
@@ -88,8 +76,8 @@ async function getGoverningSponsoredTeam(
  * (`rolloverSettledPeriodStart`, `rolloverSettledAmount`), and each call takes only what the period
  * owes beyond it: a repeat or an older measurement takes nothing, and a settlement left from an
  * earlier period counts as none. What the credit cannot cover is absorbed, since a sponsored Team
- * has no card to charge; credit added later funds only new usage, so `addedCredit` (credit just
- * added, such as a purchase) is left out of what the period may take.
+ * has no card to charge; credit added later funds only new usage, since every grant goes through
+ * {@link addSponsoredTeamCreditTx}.
  *
  * With a close pending and no measurement of that period, it changes nothing and reports
  * `unmeasured`: writing allowance plus credit then would release credit the period owes.
@@ -101,30 +89,43 @@ export async function applySponsoredTeamLimitTx(
   tx: DbTransaction,
   organizationId: string,
   measured: SponsoredTeamOwed | null,
-  { addedCredit, onlySubscriptionId }: SponsoredTeamLimitOptions
+  onlySubscriptionId?: string
 ): Promise<SponsoredTeamLimitOutcome> {
   const governing = await getGoverningSponsoredTeam(tx, organizationId)
   if (!governing) return 'not-governing'
   if (onlySubscriptionId !== undefined && governing.id !== onlySubscriptionId) {
     return 'not-governing'
   }
+  if (!(await settlePendingPeriodTx(tx, organizationId, governing, measured))) return 'unmeasured'
+  await writeSponsoredTeamLimitTx(tx, organizationId, governing, sql`${organization.creditBalance}`)
+  return 'applied'
+}
+
+/**
+ * Settles the governing sponsored Team's elapsed, unclosed period from its credit, when one waits
+ * to close. False, changing nothing, when the measurement given is not of that period.
+ */
+async function settlePendingPeriodTx(
+  tx: DbTransaction,
+  organizationId: string,
+  governing: GoverningSponsoredTeam,
+  measured: SponsoredTeamOwed | null
+): Promise<boolean> {
   const periodStart = governing.periodStart
   const closePending =
     governing.lastClosedPeriodStart !== null &&
     periodStart !== null &&
     governing.lastClosedPeriodStart.getTime() < periodStart.getTime()
-  if (closePending) {
-    if (
-      measured === null ||
-      measured.subscriptionId !== governing.id ||
-      measured.periodStart.getTime() !== periodStart.getTime()
-    ) {
-      return 'unmeasured'
-    }
-    await settleSponsoredRolloverTx(tx, organizationId, governing, measured.owed, addedCredit)
+  if (!closePending) return true
+  if (
+    measured === null ||
+    measured.subscriptionId !== governing.id ||
+    measured.periodStart.getTime() !== periodStart.getTime()
+  ) {
+    return false
   }
-  await writeSponsoredTeamLimitTx(tx, organizationId, governing, sql`${organization.creditBalance}`)
-  return 'applied'
+  await settleSponsoredRolloverTx(tx, organizationId, governing, measured.owed)
+  return true
 }
 
 async function writeSponsoredTeamLimitTx(
@@ -150,8 +151,7 @@ async function settleSponsoredRolloverTx(
   tx: DbTransaction,
   organizationId: string,
   governing: GoverningSponsoredTeam,
-  owed: number,
-  addedCredit: number
+  owed: number
 ): Promise<void> {
   const periodStart = governing.periodStart
   if (!periodStart) return
@@ -168,9 +168,7 @@ async function settleSponsoredRolloverTx(
     .where(eq(organization.id, organizationId))
     .limit(1)
   const balance = toDecimal(org?.creditBalance)
-  // Credit added since the rollover funds only new usage, so the period settles from the rest.
-  const heldBefore = Decimal.max(0, balance.minus(addedCredit))
-  const taken = Decimal.min(heldBefore, unsettled)
+  const taken = Decimal.min(balance, unsettled)
   await tx
     .update(organization)
     .set({ creditBalance: toFixedString(balance.minus(taken)) })
@@ -192,13 +190,79 @@ async function settleSponsoredRolloverTx(
   })
 }
 
+/**
+ * Adds prepaid credit to the organization a sponsored Team governs: the one entry every purchase
+ * and admin grant takes. In one transaction under the organization lock it settles the elapsed,
+ * unclosed period from the credit held before the grant (absorbing what that cannot cover, as
+ * {@link applySponsoredTeamLimitTx} does), adds the grant, and sets the limit to the allowance plus
+ * the new balance. Credit added after a rollover therefore funds only new usage, however many
+ * grants race, and the limit rises by all of it.
+ *
+ * `measured` is taken before the transaction, since it reads the ledger. When it is not of the
+ * period now waiting to close, the grant changes nothing and reports `unmeasured`, so the caller
+ * measures again; with `holdIfUnmeasured` it adds the grant and holds all credit instead
+ * (allowance only), leaving the settlement to the next sync. `not-governing` means no sponsored
+ * Team governs and nothing was added: the caller adds the credit its own way.
+ */
+export async function addSponsoredTeamCreditTx(
+  tx: DbTransaction,
+  organizationId: string,
+  amountDollars: number,
+  measured: SponsoredTeamOwed | null,
+  { holdIfUnmeasured = false }: { holdIfUnmeasured?: boolean } = {}
+): Promise<SponsoredTeamLimitOutcome> {
+  await lockOrganizationForSponsoredLimitTx(tx, organizationId)
+  const governing = await getGoverningSponsoredTeam(tx, organizationId)
+  if (!governing) return 'not-governing'
+  const settled = await settlePendingPeriodTx(tx, organizationId, governing, measured)
+  if (!settled && !holdIfUnmeasured) return 'unmeasured'
+  await tx
+    .update(organization)
+    .set({
+      creditBalance: sql`${organization.creditBalance} + ${toDecimal(amountDollars).toString()}::numeric`,
+      updatedAt: new Date(),
+    })
+    .where(eq(organization.id, organizationId))
+  await writeSponsoredTeamLimitTx(
+    tx,
+    organizationId,
+    governing,
+    settled ? sql`${organization.creditBalance}` : sql`0`
+  )
+  logger.info('Added prepaid credit to a sponsored Team', {
+    organizationId,
+    amountDollars,
+    settlementPending: !settled,
+  })
+  return 'applied'
+}
+
+/**
+ * {@link addSponsoredTeamCreditTx} in its own transaction, measuring again when the period rolled
+ * while it measured. Returns false, adding nothing, when no sponsored Team governs.
+ */
+export async function addSponsoredTeamCredit(
+  organizationId: string,
+  amountDollars: number
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= SPONSORED_TEAM_MEASURE_ATTEMPTS; attempt++) {
+    const measured = await measureSponsoredTeamOwed(organizationId)
+    const outcome = await db.transaction((tx) =>
+      addSponsoredTeamCreditTx(tx, organizationId, amountDollars, measured, {
+        holdIfUnmeasured: attempt === SPONSORED_TEAM_MEASURE_ATTEMPTS,
+      })
+    )
+    if (outcome !== 'unmeasured') return outcome === 'applied'
+  }
+  return false
+}
+
 /** Measurements a limit sync takes before holding all credit until a later sync settles it. */
 const SPONSORED_TEAM_MEASURE_ATTEMPTS = 3
 
 /**
  * Settles and sets the limit of the sponsored Team governing the organization, as
- * {@link applySponsoredTeamLimitTx} describes (with `addedCredit` left out of the settlement),
- * measuring again when the period rolled while it
+ * {@link applySponsoredTeamLimitTx} describes, measuring again when the period rolled while it
  * measured. If no measurement covers the pending close after a few attempts, it holds all credit
  * (allowance only) rather than release any the period owes; the next sync settles it. Returns
  * false, changing nothing, when no sponsored Team governs the organization or when one other than
@@ -206,14 +270,13 @@ const SPONSORED_TEAM_MEASURE_ATTEMPTS = 3
  */
 export async function syncSponsoredTeamLimit(
   organizationId: string,
-  options: SponsoredTeamLimitOptions
+  onlySubscriptionId?: string
 ): Promise<boolean> {
-  const { onlySubscriptionId } = options
   for (let attempt = 1; attempt <= SPONSORED_TEAM_MEASURE_ATTEMPTS; attempt++) {
     const measured = await measureSponsoredTeamOwed(organizationId)
     const outcome = await db.transaction(async (tx) => {
       await lockOrganizationForSponsoredLimitTx(tx, organizationId)
-      return applySponsoredTeamLimitTx(tx, organizationId, measured, options)
+      return applySponsoredTeamLimitTx(tx, organizationId, measured, onlySubscriptionId)
     })
     if (outcome !== 'unmeasured') return outcome === 'applied'
   }
@@ -232,7 +295,7 @@ export async function syncSponsoredTeamLimit(
  * when no sponsored Team governs the organization or when one other than `onlySubscriptionId`
  * does. Runs under the same locks as {@link applySponsoredTeamLimitTx}.
  */
-export async function holdSponsoredTeamCreditTx(
+async function holdSponsoredTeamCreditTx(
   tx: DbTransaction,
   organizationId: string,
   onlySubscriptionId?: string

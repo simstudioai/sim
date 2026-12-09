@@ -97,6 +97,7 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
 
 import { APIError } from 'better-auth/api'
 import { NextRequest } from 'next/server'
+import type Stripe from 'stripe'
 import { issueAdminCredential } from '@/lib/admin/credentials/application'
 import {
   grantDashboardOrganizationBalance,
@@ -161,6 +162,7 @@ import {
 } from '@/lib/billing/sponsorships/team-limit'
 import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
+import { handleInvoicePaymentSucceeded } from '@/lib/billing/webhooks/invoices'
 import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
 import { getRedisClient } from '@/lib/core/config/redis'
 import type { DbTransaction } from '@/lib/db/types'
@@ -489,6 +491,25 @@ afterAll(async () => {
     Object.assign(env, { SPONSORED_SUBSCRIPTIONS: previousSponsoredSubscriptions })
   }
 })
+
+/** A credit purchase as Stripe reports it paid, through the real invoice webhook. */
+async function purchaseCredit(organizationId: string, amountDollars: number) {
+  await handleInvoicePaymentSucceeded({
+    id: `evt_${generateId()}`,
+    type: 'invoice.payment_succeeded',
+    data: {
+      object: {
+        id: `in_${generateId()}`,
+        metadata: {
+          type: 'credit_purchase',
+          entityType: 'organization',
+          entityId: organizationId,
+          amountDollars: String(amountDollars),
+        },
+      },
+    },
+  } as Stripe.InvoicePaymentSucceededEvent)
+}
 
 describe('issuing a sponsored Team', () => {
   it('retries rather than completes when Stripe reports the new sponsorship as not yet usable', async () => {
@@ -886,8 +907,7 @@ describe('sponsoring an existing organization', () => {
     const allowance = getOrgIncludedUsageDollars(row)
     expect(await readOrganizationUsageLimit(organizationId)).toBeCloseTo(allowance + 500, 6)
 
-    await addCredits('organization', organizationId, 300)
-    await setUsageLimitForCredits('organization', organizationId, row, row.seats, 800, 300)
+    await purchaseCredit(organizationId, 300)
     expect(await readOrganizationUsageLimit(organizationId)).toBeCloseTo(allowance + 800, 6)
   })
 
@@ -1361,15 +1381,7 @@ describe("closing a sponsored Team's billing period", () => {
     const team = await sponsoredTeamWithClosedUsage(100, 30)
     await syncSubscriptionUsageLimits(team.row)
 
-    await addCredits('organization', team.organizationId, 50)
-    await setUsageLimitForCredits(
-      'organization',
-      team.organizationId,
-      team.row,
-      team.row.seats,
-      120,
-      50
-    )
+    await purchaseCredit(team.organizationId, 50)
     const beforeClose = await readOrganizationUsageLimit(team.organizationId)
     await syncSubscriptionUsageLimits(team.row)
     await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
@@ -1382,23 +1394,29 @@ describe("closing a sponsored Team's billing period", () => {
     )
   })
 
+  it('settles the elapsed period once when a purchase and a grant race, and keeps both', async () => {
+    // $0 of credit and $30 owed when the period rolled; a $10 purchase and a $10 grant land at once.
+    const team = await sponsoredTeamWithClosedUsage(0, 30)
+    const limitBefore = await readOrganizationUsageLimit(team.organizationId)
+
+    await Promise.all([
+      purchaseCredit(team.organizationId, 10),
+      grantDashboardOrganizationBalance(team.organizationId, 10, 'race', generateId(), actor),
+    ])
+
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(20, 6)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
+      team.allowance + 20,
+      6
+    )
+    expect(limitBefore).toBeLessThanOrEqual(team.allowance)
+  })
+
   it.each([
     [
       'a purchase',
-      async (team: {
-        organizationId: string
-        row: Awaited<ReturnType<typeof readSubscription>>
-      }) => {
-        await addCredits('organization', team.organizationId, 10)
-        // As the purchase webhook calls it: the balance after the purchase, and what it added.
-        await setUsageLimitForCredits(
-          'organization',
-          team.organizationId,
-          team.row,
-          team.row.seats,
-          10,
-          10
-        )
+      async (team: { organizationId: string }) => {
+        await purchaseCredit(team.organizationId, 10)
       },
     ],
     [
@@ -1470,7 +1488,7 @@ describe("closing a sponsored Team's billing period", () => {
     await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, team.organizationId)
       await lockOrganizationRow(tx, team.organizationId)
-      await applySponsoredTeamLimitTx(tx, team.organizationId, stale, { addedCredit: 0 })
+      await applySponsoredTeamLimitTx(tx, team.organizationId, stale)
     })
 
     expect(await readCreditBalance(team.organizationId)).toBeCloseTo(50, 6)
@@ -1493,7 +1511,7 @@ describe("closing a sponsored Team's billing period", () => {
     await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, team.organizationId)
       await lockOrganizationRow(tx, team.organizationId)
-      await applySponsoredTeamLimitTx(tx, team.organizationId, earlier, { addedCredit: 0 })
+      await applySponsoredTeamLimitTx(tx, team.organizationId, earlier)
     })
 
     expect(await readCreditBalance(team.organizationId)).toBeCloseTo(70, 6)
@@ -1582,7 +1600,7 @@ describe("closing a sponsored Team's billing period", () => {
     const outcome = await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, team.organizationId)
       await lockOrganizationRow(tx, team.organizationId)
-      return applySponsoredTeamLimitTx(tx, team.organizationId, null, { addedCredit: 0 })
+      return applySponsoredTeamLimitTx(tx, team.organizationId, null)
     })
 
     expect(outcome).toBe('unmeasured')
@@ -1609,15 +1627,7 @@ describe("closing a sponsored Team's billing period", () => {
     await syncSubscriptionUsageLimits(team.row)
     const afterRollover = await readCreditBalance(team.organizationId)
 
-    await addCredits('organization', team.organizationId, 50)
-    await setUsageLimitForCredits(
-      'organization',
-      team.organizationId,
-      team.row,
-      team.row.seats,
-      50,
-      50
-    )
+    await purchaseCredit(team.organizationId, 50)
     await closeElapsedBillingPeriod(team.row, { bypassSettlementGrace: true })
 
     expect(afterRollover).toBe(0)
@@ -1694,8 +1704,7 @@ describe("closing a sponsored Team's billing period", () => {
       team.organizationId,
       team.row,
       team.row.seats,
-      150,
-      50
+      150
     )
 
     expect(team.allowance).toBeGreaterThan(replacementAllowance)
