@@ -49,6 +49,6 @@ describe('sourceStatus', () => {
       }))
       return () => sourceStatus(files, server)
     }
-    expectLinearGrowth(met, 2_000, { wide: true })
+    expectLinearGrowth(met, 2_000)
   })
 })

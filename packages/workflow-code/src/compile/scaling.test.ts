@@ -2,7 +2,7 @@
  * Compile steps grow linearly with the workflow (see `growth` for how a case is measured).
  */
 
-import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
+import { expectLinearGrowth, SCALING_FACTOR } from '@sim/testing/helpers/scaling'
 import { describe, it } from 'vitest'
 import { SOURCE_LIMITS } from '../limits'
 import { TEST_CATALOG } from './catalog.test-helpers'
@@ -58,7 +58,7 @@ describe('compile scaling', () => {
     const knownKeys = new Set(['start', 'gone'])
     expectLinearGrowth(
       (n) => compileReading(n, n * 80, () => '$ref.gone.x', { knownKeys }),
-      Math.floor((SOURCE_LIMITS.maxBlocks - 40) / 8)
+      Math.floor((SOURCE_LIMITS.maxBlocks - 40) / SCALING_FACTOR)
     )
   })
 
