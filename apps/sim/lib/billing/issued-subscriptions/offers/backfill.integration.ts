@@ -779,7 +779,10 @@ describe('running the backfill in production', () => {
   it('reads each page in index order without sorting the remaining claims', async () => {
     const cursor = { createdAt: '2026-01-01 00:00:00', id: 'cursor' }
     const nodes = await sql.begin(async (tx) => {
+      // A near-empty test table makes a sequential or bitmap scan look cheapest; turning both off
+      // asks whether the index can serve the read in order, which is what a large table relies on.
       await tx`SELECT set_config('enable_seqscan', 'off', true)`
+      await tx`SELECT set_config('enable_bitmapscan', 'off', true)`
       const { string } = await readOwnerClaims(tx, cursor, 100).describe()
       const [row] = await tx.unsafe(`EXPLAIN (FORMAT JSON) ${string}`, [
         ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
