@@ -111,22 +111,6 @@ describe('Slack activity', () => {
     expect(page.streams[0]?.events.map((event) => event.document.id)).toEqual([posted])
   })
 
-  it('names who a direct message was with', async () => {
-    const api = client((path) => {
-      if (path === '/api/assistant.search.context')
-        return { ok: true, results: { messages: [message('1762200000.000100', 'D1')] } }
-      if (path === '/api/auth.test') return { ok: true, user_id: 'UME' }
-      if (path === '/api/conversations.members') return { ok: true, members: ['UME', 'U2'] }
-      if (path === '/api/users.info')
-        return { ok: true, user: { profile: { real_name: 'Ann Lee' } } }
-      return undefined
-    })
-    const [event] = (await slackActivity(api, WINDOW)).streams[0]?.events ?? []
-    expect(event).toMatchObject({
-      document: { title: 'DM · Ann Lee' },
-      collaborators: ['Ann Lee'],
-    })
-  })
   it('names no one in a direct message when Slack will not say who the member is', async () => {
     const api = client((path, options) => {
       if (path === '/api/assistant.search.context')

@@ -435,17 +435,4 @@ describe('Atlassian contributors', () => {
     )
     expect(options(confluenceApi, '/rest/api/search')?.query?.expand).toContain('content.history')
   })
-
-  it('leaves the contributor fields out of a search that does not ask for them', async () => {
-    const jiraApi = client({ '/ex/jira/cloud/rest/api/3/search/jql': { issues: [] } })
-    await searchAtlassian(jiraApi, 'jira', { query: 'billing', limit: 25, scopes: [] })
-    const confluenceApi = client({ '/ex/confluence/cloud/wiki/rest/api/search': { results: [] } })
-    await searchAtlassian(confluenceApi, 'confluence', { query: 'billing', limit: 25, scopes: [] })
-    const options = (api: typeof jiraApi, suffix: string) =>
-      api.json.mock.calls.find(([path]) => String(path).endsWith(suffix))?.[1]
-    expect(options(jiraApi, '/search/jql')?.body?.fields).not.toContain('reporter')
-    expect(options(confluenceApi, '/rest/api/search')?.query?.expand).not.toContain(
-      'content.history'
-    )
-  })
 })

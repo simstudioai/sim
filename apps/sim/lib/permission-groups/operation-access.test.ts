@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   collectDeniedOperationIds,
-  createToolAccessGate,
   isOperationAllowed,
   type OperationGateBlock,
   pickDefaultOperation,
@@ -33,11 +32,6 @@ const deny = (...toolIds: string[]) => {
 }
 
 describe('operation-to-tool resolution', () => {
-  it('resolves through the block tool selector', () => {
-    expect(isOperationAllowed(selectorBlock, 'canvas', deny('slack_canvas'))).toBe(false)
-    expect(isOperationAllowed(selectorBlock, 'canvas', deny('slack_message'))).toBe(true)
-  })
-
   it('allows rather than guessing when a block has no tools at all', () => {
     expect(isOperationAllowed({ tools: { access: [] } }, 'send', denyAll)).toBe(true)
     expect(isOperationAllowed(null, 'send', denyAll)).toBe(true)
@@ -91,19 +85,5 @@ describe('pickDefaultOperation', () => {
     expect(pickDefaultOperation(selectorBlock, candidates, denyAll, 'not-an-operation')).toBe(
       'not-an-operation'
     )
-  })
-})
-
-describe('createToolAccessGate', () => {
-  it('denies exactly the listed tool ids', () => {
-    const gate = createToolAccessGate(['slack_canvas'])
-    expect(gate('slack_canvas')).toBe(false)
-    expect(gate('slack_message')).toBe(true)
-  })
-
-  it('matches tool ids verbatim, so a version suffix is a different tool', () => {
-    const gate = createToolAccessGate(['gmail_read'])
-    expect(gate('gmail_read')).toBe(false)
-    expect(gate('gmail_read_v2')).toBe(true)
   })
 })

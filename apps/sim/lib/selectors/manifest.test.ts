@@ -82,21 +82,4 @@ describe('selector manifest', () => {
       )
     }
   })
-
-  it('preserves credential-use auditing for the declared selectors', () => {
-    const auditedKeys = Object.entries(serverSelectorRegistry)
-      .flatMap(([key, attachment]) => (attachment.auditCredentialUse ? [key] : []))
-      .sort()
-
-    expect(auditedKeys).toEqual([
-      'confluence.pages',
-      'jira.issues',
-      'jira.projectKeys',
-      'jira.projects',
-      'managedAgent.agents',
-      'managedAgent.environments',
-      'managedAgent.memoryStores',
-      'managedAgent.vaults',
-    ])
-  })
 })

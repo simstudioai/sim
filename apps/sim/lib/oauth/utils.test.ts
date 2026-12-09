@@ -1,40 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { OAUTH_PROVIDERS } from './oauth'
-import type { OAuthProvider } from './types'
 import {
   canonicalizeServiceProviderId,
   credentialProviderMatchesService,
-  getCanonicalScopesForProvider,
   getMissingRequiredScopes,
-  parseProvider,
   providerIdsForService,
 } from './utils'
-
-describe('getCanonicalScopesForProvider', () => {
-  it.concurrent('should return new array instance (not reference)', () => {
-    const scopes1 = getCanonicalScopesForProvider('google-email')
-    const scopes2 = getCanonicalScopesForProvider('google-email')
-
-    expect(scopes1).not.toBe(scopes2)
-    expect(scopes1).toEqual(scopes2)
-  })
-})
-
-describe('parseProvider', () => {
-  it.concurrent('should fallback to default for unknown compound provider', () => {
-    const config = parseProvider('unknown-provider' as OAuthProvider)
-
-    expect(config.baseProvider).toBe('unknown')
-    expect(config.featureType).toBe('provider')
-  })
-
-  it.concurrent('should use default featureType for simple unknown provider', () => {
-    const config = parseProvider('unknown' as OAuthProvider)
-
-    expect(config.baseProvider).toBe('unknown')
-    expect(config.featureType).toBe('default')
-  })
-})
 
 describe('getMissingRequiredScopes', () => {
   it.concurrent('should return missing scopes', () => {

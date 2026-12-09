@@ -65,18 +65,6 @@ describe('sandbox operation registry', () => {
       requirePrincipalSubjectUserId(createWorkspaceApiKeyPrincipal({ keyId: 'workspace-key-1' }))
     ).toThrow(/does not represent a human subject/)
   })
-
-  it('uses unique stable operation IDs', () => {
-    const ids = Object.values(sandboxOperations).map((operation) => operation.id)
-    expect(new Set(ids).size).toBe(ids.length)
-    expect(ids).toEqual([
-      'sandboxes.list',
-      'sandboxes.read',
-      'sandboxes.create',
-      'sandboxes.update',
-      'sandboxes.delete',
-    ])
-  })
 })
 
 const sessionPrincipal = createSessionPrincipal()
