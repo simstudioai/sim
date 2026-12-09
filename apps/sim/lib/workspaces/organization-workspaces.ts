@@ -40,6 +40,14 @@ export interface DetachOrganizationWorkspacesResult {
   auditEntries: Parameters<typeof recordAuditBatch>[0]
 }
 
+/** Joining the workspaces' collaborators would take the organization past its fixed seat cap. */
+export class OrganizationSeatLimitError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'OrganizationSeatLimitError'
+  }
+}
+
 export class WorkspaceOrganizationMembershipConflictError extends Error {
   conflicts: Array<{ userId: string; organizationId: string }>
 
@@ -377,6 +385,9 @@ export async function attachOwnedWorkspacesToOrganizationTx(
       role: userId === ownerMembership.userId ? 'owner' : 'member',
       skipSeatValidation: !seatCapIsFixed,
     })
+    if (!result.success && result.failureCode === 'no-seats-available') {
+      throw new OrganizationSeatLimitError(result.error || 'No available organization seats')
+    }
     if (!result.success) {
       throw new Error(result.error || 'Failed to sync workspace member into organization')
     }
