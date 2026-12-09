@@ -135,3 +135,19 @@ export function billingPolicy(
     capEnforcement: !admitsOverage || sponsored !== null ? 'strict' : 'none',
   }
 }
+
+/**
+ * Why a self-serve plan switch is refused, or null when the subscription may switch: a
+ * sponsorship's plan, interval and allowance are fixed by the admin who issued it, and an
+ * Enterprise contract's by its terms.
+ */
+export function planSwitchRefusal(
+  subscription: BillingPolicySubscription | null,
+  sponsorship: BillingPolicySponsorship | null
+): string | null {
+  const policy = billingPolicy(subscription, sponsorship)
+  if (policy.changes.switchPlan) return null
+  return policy.sponsorship
+    ? 'Sponsored plan changes must be handled via support'
+    : 'Enterprise plan changes must be handled via support'
+}

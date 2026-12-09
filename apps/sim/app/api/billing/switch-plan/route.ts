@@ -23,7 +23,7 @@ import { readSwitchBasis, recordPlanSwitch } from '@/lib/billing/core/plan-switc
 import { getPlanTierCredits, getPlanType, isEnterprise, isPro } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
-import { billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { planSwitchRefusal } from '@/lib/billing/subscriptions/policy'
 import {
   hasUsableSubscriptionAccess,
   hasUsableSubscriptionStatus,
@@ -104,19 +104,8 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       )
     }
 
-    // The plan, interval and allowance of a sponsorship are fixed by the admin who issued it, and
-    // an Enterprise contract's by its terms.
-    const policy = billingPolicy(sub, sub.sponsorship)
-    if (!policy.changes.switchPlan) {
-      return NextResponse.json(
-        {
-          error: policy.sponsorship
-            ? 'Sponsored plan changes must be handled via support'
-            : 'Enterprise plan changes must be handled via support',
-        },
-        { status: 400 }
-      )
-    }
+    const refusal = planSwitchRefusal(sub, sub.sponsorship)
+    if (refusal) return NextResponse.json({ error: refusal }, { status: 400 })
 
     if (isEnterprise(targetPlanName)) {
       return NextResponse.json(

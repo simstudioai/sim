@@ -32,12 +32,10 @@ import {
   adminV1GetSubscriptionContract,
 } from '@/lib/api/contracts/v1/admin'
 import { parseRequest } from '@/lib/api/server'
-import {
-  getSubscriptionBillingPolicy,
-  PERIOD_END_CANCEL_REFUSAL,
-} from '@/lib/billing/core/billing-policy'
+import { getAdminCancellableSubscription } from '@/lib/billing/core/billing-policy'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { enqueueCancelAtPeriodEndSync } from '@/lib/billing/webhooks/subscription-sync'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
 import {
@@ -97,22 +95,14 @@ export const DELETE = withRouteHandler(
     const reason = rawReason || 'Admin cancellation (no reason provided)'
 
     try {
-      const found = await getSubscriptionBillingPolicy(db, subscriptionId)
-      if (!found) {
-        return adminNotFoundResponse('Subscription')
-      }
-      const { subscription: existing, policy } = found
-
-      if (existing.status === 'canceled') {
-        return adminBadRequestResponse('Subscription is already canceled')
-      }
-
-      if (!existing.stripeSubscriptionId) {
-        return adminBadRequestResponse('Subscription has no Stripe subscription ID')
-      }
-
-      if (atPeriodEnd && !policy.changes.cancelAtPeriodEnd) {
-        return adminBadRequestResponse(PERIOD_END_CANCEL_REFUSAL)
+      let existing: Awaited<ReturnType<typeof getAdminCancellableSubscription>>
+      try {
+        existing = await getAdminCancellableSubscription(db, subscriptionId, atPeriodEnd)
+      } catch (error) {
+        if (!(error instanceof OrchestrationError)) throw error
+        return error.code === 'not_found'
+          ? adminNotFoundResponse('Subscription')
+          : adminBadRequestResponse(error.message)
       }
 
       if (atPeriodEnd) {

@@ -7,6 +7,7 @@ import {
 } from '@/lib/billing/sponsorships/records'
 import { type BillingPolicy, billingPolicy } from '@/lib/billing/subscriptions/policy'
 import { TERMINAL_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 
 type OrganizationSubscription = NonNullable<Awaited<ReturnType<typeof getOrganizationSubscription>>>
@@ -82,6 +83,32 @@ export async function getSubscriptionBillingPolicy(
  */
 export const PERIOD_END_CANCEL_REFUSAL =
   'This subscription is sponsored. Move its end date with the sponsorship extend action, or end it now.'
+
+/**
+ * The subscription an admin cancel acts on. Refuses, with an {@link OrchestrationError}, an unknown
+ * subscription (`not_found`), one already canceled or with no Stripe subscription, and a
+ * period-end cancel its policy refuses ({@link PERIOD_END_CANCEL_REFUSAL}) (`validation`).
+ */
+export async function getAdminCancellableSubscription(
+  executor: DbOrTx,
+  subscriptionId: string,
+  atPeriodEnd: boolean
+): Promise<typeof subscription.$inferSelect & { stripeSubscriptionId: string }> {
+  const found = await getSubscriptionBillingPolicy(executor, subscriptionId)
+  if (!found) throw new OrchestrationError('not_found', 'Subscription not found')
+  const { subscription: existing, policy } = found
+  if (existing.status === 'canceled') {
+    throw new OrchestrationError('validation', 'Subscription is already canceled')
+  }
+  const { stripeSubscriptionId } = existing
+  if (!stripeSubscriptionId) {
+    throw new OrchestrationError('validation', 'Subscription has no Stripe subscription ID')
+  }
+  if (atPeriodEnd && !policy.changes.cancelAtPeriodEnd) {
+    throw new OrchestrationError('validation', PERIOD_END_CANCEL_REFUSAL)
+  }
+  return { ...existing, stripeSubscriptionId }
+}
 
 /**
  * The policy for changes made through a Stripe customer's own tools, such as the billing portal.
