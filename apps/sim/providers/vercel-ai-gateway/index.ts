@@ -39,29 +39,33 @@ const GATEWAY_REASONING_LEVELS: ReadonlySet<string> = new Set([
 ])
 
 /**
- * `value` when the model declares it. `none` passes for any model with the field: the gateway
- * turns it into each upstream's off switch (thinking disabled, zero budget, lowest level). A
- * toggle model's `disabled` is that same switch; its `enabled` has no level, so it sends nothing.
+ * `value` when the model declares it. A toggle model's `disabled` maps to `none`, the gateway's off
+ * switch; its `enabled` has no level, so it sends nothing.
  */
 function pickDeclaredLevel(
   value: string | undefined,
   declared: readonly string[] | null | undefined
 ): string | undefined {
-  if (!value || !declared) return undefined
-  if (value === 'disabled' && declared.includes(value)) return 'none'
-  return value === 'none' || declared.includes(value) ? value : undefined
+  if (!value || !declared?.includes(value)) return undefined
+  return value === 'disabled' ? 'none' : value
 }
 
 /**
- * The level to send as `reasoning_effort`, which the gateway converts for each upstream. It
- * comes from the Agent block fields the upstream model declares: reasoning effort when set,
- * else thinking level. Unset, `auto`, toggles and undeclared levels send nothing, so the
- * upstream keeps its default.
+ * The level to send as `reasoning_effort`, which the gateway converts for each upstream (an effort
+ * on OpenAI, adaptive effort or a token budget on Claude, a thinking level or budget on Gemini).
+ * Reasoning effort wins when set, else thinking level. Thinking Level always offers `none`, and it
+ * goes through for any model that thinks: the gateway turns it into the upstream's off switch, or
+ * its lowest setting where thinking can't be turned off. Unset, `auto`, `enabled` and undeclared
+ * levels send nothing, so the upstream keeps its default. A declared level the gateway doesn't list
+ * for that id is adjusted by the gateway, never refused.
  */
 function resolveReasoningEffort(request: ProviderRequest): ReasoningEffort | undefined {
+  const thinkingLevels = getThinkingCapability(request.model)?.levels
   const level =
     pickDeclaredLevel(request.reasoningEffort, getReasoningEffortValuesForModel(request.model)) ??
-    pickDeclaredLevel(request.thinkingLevel, getThinkingCapability(request.model)?.levels)
+    (request.thinkingLevel === 'none' && thinkingLevels
+      ? 'none'
+      : pickDeclaredLevel(request.thinkingLevel, thinkingLevels))
   return level && GATEWAY_REASONING_LEVELS.has(level) ? (level as ReasoningEffort) : undefined
 }
 

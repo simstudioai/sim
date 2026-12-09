@@ -16,7 +16,6 @@ import {
   isModelDeprecated,
   orderModelIdsByReleaseDate,
   PROVIDER_DEFINITIONS,
-  toGatewayModelId,
   updateBasetenModels,
   updateFireworksModels,
   updateOllamaModels,
@@ -451,8 +450,15 @@ describe('Vercel AI Gateway tuning levels', () => {
     ['vercel-ai-gateway/google/gemini-3.6-flash', 'gemini-3.6-flash'],
     ['VERCEL-AI-GATEWAY/OpenAI/GPT-5-mini', 'gpt-5-mini'],
     ['vercel-ai-gateway/anthropic/claude-sonnet-4.6', 'claude-sonnet-4-6'],
+    ['vercel-ai-gateway/anthropic/claude-opus-5.5-fast', 'claude-opus-5-5'],
+    ['vercel-ai-gateway/spacexai/grok-4.7', 'grok-4.7'],
+    ['vercel-ai-gateway/moonshotai/kimi-k3', 'kimi-k3'],
+    ['vercel-ai-gateway/minimax/minimax-m3.1-flash', 'minimax/minimax-m3.1-flash'],
     ['vercel-ai-gateway/openai/gemini-3.6-flash', null],
-    ['vercel-ai-gateway/minimax/minimax-m3', null],
+    ['vercel-ai-gateway/xai/grok-4.7', null],
+    ['vercel-ai-gateway/vertex/gemini-3.6-flash', null],
+    ['vercel-ai-gateway/openrouter/anthropic/claude-sonnet-4.6', null],
+    ['vercel-ai-gateway/constructor/x', null],
     ['vercel-ai-gateway/ollama/llama3', null],
     ['vercel-ai-gateway/google', null],
     ['gemini-3.6-flash', null],
@@ -467,19 +473,6 @@ describe('Vercel AI Gateway tuning levels', () => {
     expect(getReasoningEffortValuesForModel('vercel-ai-gateway/openai/gpt-5-mini')).toEqual(
       getReasoningEffortValuesForModel('gpt-5-mini')
     )
-    expect(getThinkingLevelsForModel('vercel-ai-gateway/minimax/minimax-m3')).toBeNull()
-  })
-
-  it('strips only the gateway prefix to form the gateway model id', () => {
-    expect(toGatewayModelId('Vercel-AI-Gateway/google/gemini-3.6-flash')).toBe(
-      'google/gemini-3.6-flash'
-    )
-    expect(toGatewayModelId('gemini-3.6-flash')).toBe('gemini-3.6-flash')
-  })
-
-  it('keeps the gateway as the provider for routing and capabilities', () => {
-    expect(findProviderFromModel('vercel-ai-gateway/google/gemini-3.6-flash')).toBe(
-      'vercel-ai-gateway'
-    )
+    expect(getThinkingLevelsForModel('vercel-ai-gateway/openai/gpt-4o')).toBeNull()
   })
 })

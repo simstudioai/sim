@@ -12,3 +12,15 @@ export const REQUIRED_WHERE_SHOWN = Object.freeze({
   value: NO_MODEL_SELECTED,
   not: true,
 })
+
+/** Whether `required` is {@link REQUIRED_WHERE_SHOWN}, compared by value so a copy still counts. */
+export function isRequiredWhereShown(required: unknown): boolean {
+  if (typeof required !== 'object' || required === null) return false
+  const clause = required as Record<string, unknown>
+  return (
+    Object.keys(clause).length === 3 &&
+    clause.field === REQUIRED_WHERE_SHOWN.field &&
+    clause.value === REQUIRED_WHERE_SHOWN.value &&
+    clause.not === true
+  )
+}

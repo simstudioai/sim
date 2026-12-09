@@ -48,7 +48,12 @@ vi.mock('@/stores/providers/store', () => ({
   useProvidersStore: { getState: vi.fn() },
 }))
 
-import { getApiKeyWithBYOK, getBYOKKey, hasHostedModelKey } from '@/lib/api-key/byok'
+import {
+  getApiKeyWithBYOK,
+  getBYOKKey,
+  hasHostedModelKey,
+  MissingApiKeyError,
+} from '@/lib/api-key/byok'
 import { useProvidersStore } from '@/stores/providers/store'
 
 const mockDecryptSecret = encryptionMockFns.mockDecryptSecret
@@ -629,10 +634,41 @@ describe.each([
 
   it('never falls back to a platform key when neither key is present', async () => {
     dbChainMockFns.orderBy.mockResolvedValue([])
-    await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).rejects.toThrow(
-      `API key is required for ${name} ${model}`
+    const error = await getApiKeyWithBYOK(provider, model, uniqueWorkspaceId()).catch((e) => e)
+    expect(error).toBeInstanceOf(MissingApiKeyError)
+    expect(error.message).toBe(
+      `API key is required for ${name} ${model}. Add one under Settings → BYOK, or enter one in the block's API Key field.`
     )
     expect(mockGetRotatingApiKey).not.toHaveBeenCalled()
+  })
+})
+
+describe('MissingApiKeyError', () => {
+  afterEach(() => setEnvFlags({ isHosted: true }))
+
+  it('names the BYOK settings only where a saved key would be used', async () => {
+    resetDbChainMock()
+    dbChainMockFns.orderBy.mockResolvedValue([])
+    const blockOnly = "Enter one in the block's API Key field."
+
+    setEnvFlags({ isHosted: true })
+    const hostedOpenAI = await getApiKeyWithBYOK(
+      'openai',
+      'ft:gpt-4o:acme',
+      uniqueWorkspaceId()
+    ).catch((e) => e)
+    expect(hostedOpenAI).toBeInstanceOf(MissingApiKeyError)
+    expect(hostedOpenAI.message).toBe(`API key is required for openai ft:gpt-4o:acme. ${blockOnly}`)
+
+    setEnvFlags({ isHosted: false })
+    const selfHosted = await getApiKeyWithBYOK(
+      'vercel-ai-gateway',
+      'vercel-ai-gateway/openai/gpt-5',
+      uniqueWorkspaceId()
+    ).catch((e) => e)
+    expect(selfHosted.message).toBe(
+      `API key is required for Vercel AI Gateway vercel-ai-gateway/openai/gpt-5. ${blockOnly}`
+    )
   })
 })
 

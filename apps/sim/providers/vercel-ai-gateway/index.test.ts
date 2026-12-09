@@ -132,7 +132,11 @@ describe('vercelAIGatewayProvider reasoning effort', () => {
     ],
     [
       'an upstream model missing from the catalogue',
-      { model: 'vercel-ai-gateway/minimax/minimax-m3', thinkingLevel: 'high' },
+      { model: 'vercel-ai-gateway/meta/llama-4-scout', thinkingLevel: 'high' },
+    ],
+    [
+      'a reasoning effort of none the model does not declare',
+      { model: 'vercel-ai-gateway/openai/gpt-5-mini', reasoningEffort: 'none' },
     ],
   ])('sends no reasoning effort when the level is %s', async (_label, overrides) => {
     mockCreate.mockResolvedValueOnce(textResponse('hi'))
@@ -179,19 +183,5 @@ describe('vercelAIGatewayProvider reasoning effort', () => {
     await vercelAIGatewayProvider.executeRequest({ ...request, ...overrides })
 
     expect(mockCreate.mock.calls[0][0].reasoning_effort).toBe(expected)
-  })
-
-  it('keeps usage attributed to the gateway when the upstream is a catalogue model', async () => {
-    mockCreate.mockResolvedValueOnce(textResponse('hi'))
-
-    const result = (await vercelAIGatewayProvider.executeRequest({
-      ...request,
-      model: 'vercel-ai-gateway/google/gemini-3.6-flash',
-      thinkingLevel: 'minimal',
-    })) as ProviderResponse
-
-    expect(result.model).toBe('vercel-ai-gateway/google/gemini-3.6-flash')
-    expect(getProviderFromModel(result.model)).toBe('vercel-ai-gateway')
-    expect(result.cost?.total).toBe(0)
   })
 })

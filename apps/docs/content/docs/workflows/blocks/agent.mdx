@@ -52,7 +52,7 @@ Select a model beginning with `vercel-ai-gateway/` to run any chat model Vercel 
 
 Bring your own Vercel AI Gateway API key. On Sim Cloud, a workspace admin can add it under **Workspace settings → BYOK → Vercel AI Gateway**, and the Agent block's **API Key** field can then stay empty. A key entered there is used only when the workspace has no Vercel AI Gateway BYOK key. On self-hosted Sim, provide the key in the **API Key** field, using a [secret reference](/platform/credentials). Usage is billed by Vercel, not Sim, so gateway models have no Sim catalog pricing. Tools, structured outputs, and image input depend on the selected model.
 
-When Sim's catalog has the same model on its own provider, the block offers that model's **Thinking Level** or **Reasoning Effort**, and the gateway applies it upstream. For example, `vercel-ai-gateway/google/gemini-3.6-flash` takes Gemini 3.6 Flash's thinking levels, so `minimal` keeps replies fast. Leave the field unset to use the upstream model's default.
+When Sim's catalog has the same model on its own provider, the block offers that model's **Thinking Level** or **Reasoning Effort**, and the gateway applies it upstream. For example, `vercel-ai-gateway/google/gemini-3.6-flash` takes Gemini 3.6 Flash's thinking levels, so `minimal` keeps replies fast. Thinking Level `none` turns thinking off, or sets the lowest level on a model that always thinks. A level the gateway doesn't list for a model is adjusted to one it supports. Models Sim's catalog doesn't have run at the upstream's default.
 
 #### LiteLLM and other OpenAI-compatible servers
 

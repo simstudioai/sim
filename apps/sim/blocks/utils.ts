@@ -16,7 +16,7 @@ import type {
   OutputFieldDefinition,
   SubBlockConfig,
 } from '@/blocks/types'
-import { isBYOKOnlyProvider } from '@/providers/byok-only'
+import { runsOnHostedWorkspaceKey } from '@/providers/byok-only'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import {
   findProviderFromModel,
@@ -576,9 +576,9 @@ export function getApiKeyCondition() {
 /**
  * Whether the API Key field must be filled where it shows. It always must on self-hosted Sim,
  * decided without reading `values` so the workflow SDK catalog still marks the key required.
- * On hosted Sim a BYOK-only provider runs on the workspace's BYOK key, so the field is optional
- * there; it stays visible, and a key typed into it is used when the workspace has no BYOK key.
- * A run with no key anywhere fails with the provider's own error.
+ * On hosted Sim a provider that runs on the workspace's BYOK key ({@link runsOnHostedWorkspaceKey})
+ * needs nothing typed here; the field stays visible, and a key typed into it is used when the
+ * workspace has no BYOK key. A run with no key anywhere fails with the provider's own error.
  */
 export function getApiKeyRequiredCondition() {
   return (values?: Record<string, unknown>) => {
@@ -587,7 +587,9 @@ export function getApiKeyRequiredCondition() {
     // A reference after the namespace still names its provider; a bare reference names none.
     const literalProvider = model && !containsReference(model.split('/')[0])
     const provider = literalProvider ? findConfiguredModelProvider(model) : null
-    if (provider && isBYOKOnlyProvider(provider)) return { field: 'model', value: model, not: true }
+    if (provider && runsOnHostedWorkspaceKey(provider)) {
+      return { field: 'model', value: model, not: true }
+    }
     return REQUIRED_WHERE_SHOWN
   }
 }

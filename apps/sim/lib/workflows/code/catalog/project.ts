@@ -224,13 +224,27 @@ function projectConditionThunk(thunk: ConditionThunk, inputs: ConditionInputs): 
     : { condition: OPAQUE, visibleFor }
 }
 
+interface ProjectedRequired {
+  required: boolean | CatalogCondition
+  requiredForModel?: Record<string, boolean>
+}
+
+/**
+ * A `required` as data: evaluated when it reads no value; opaque when it reads values, expanded
+ * per model into `requiredForModel` when it reads the model (the agent API key, optional on hosted
+ * Sim for a provider that runs on the workspace's BYOK key).
+ */
 function projectRequired(
-  required: NonNullable<SubBlockConfig['required']>
-): boolean | CatalogCondition {
-  if (typeof required === 'boolean') return required
-  if (typeof required !== 'function') return copyClause(required)
-  const probe = probeThunk(required as ConditionThunk)
-  return probe.ok && probe.reads.size === 0 ? copyClause(probe.result) : OPAQUE
+  required: NonNullable<SubBlockConfig['required']>,
+  inputs: ConditionInputs
+): ProjectedRequired {
+  if (typeof required === 'boolean') return { required }
+  if (typeof required !== 'function') return { required: copyClause(required) }
+  const thunk = required as ConditionThunk
+  const probe = probeThunk(thunk)
+  if (probe.ok && probe.reads.size === 0) return { required: copyClause(probe.result) }
+  const perModel = projectVisibleForModel(thunk, inputs)
+  return perModel ? { required: OPAQUE, requiredForModel: perModel } : { required: OPAQUE }
 }
 
 function copyOptions(
@@ -335,7 +349,9 @@ function projectSubBlock(subBlock: SubBlockConfig, ctx: SubBlockContext): Catalo
   // A field this deployment hides (a hosted-key tool's API key on hosted Sim) never serializes,
   // so the runtime never requires it (`shouldSerializeSubBlock`).
   if (subBlock.required !== undefined && !isSubBlockHidden(subBlock)) {
-    projected.required = projectRequired(subBlock.required)
+    const { required, requiredForModel } = projectRequired(subBlock.required, ctx)
+    projected.required = required
+    if (requiredForModel) projected.requiredForModel = requiredForModel
   }
   if (subBlock.dependsOn) {
     projected.dependsOn = Array.isArray(subBlock.dependsOn)

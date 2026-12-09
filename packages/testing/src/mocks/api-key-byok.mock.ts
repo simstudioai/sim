@@ -33,6 +33,14 @@ export const apiKeyByokMockFns = {
   mockGetApiKeyWithBYOK: vi.fn(),
 }
 
+/** Stand-in for `MissingApiKeyError`, so `instanceof` checks against the mocked module work. */
+class MockMissingApiKeyError extends Error {
+  constructor(provider: string, model: string, providerName: string = provider) {
+    super(`API key is required for ${providerName} ${model}`)
+    this.name = 'MissingApiKeyError'
+  }
+}
+
 /**
  * Static mock module for `@/lib/api-key/byok`. Covers every runtime export.
  *
@@ -45,4 +53,5 @@ export const apiKeyByokMock = {
   getBYOKKey: apiKeyByokMockFns.mockGetBYOKKey,
   hasHostedModelKey: apiKeyByokMockFns.mockHasHostedModelKey,
   getApiKeyWithBYOK: apiKeyByokMockFns.mockGetApiKeyWithBYOK,
+  MissingApiKeyError: MockMissingApiKeyError,
 }

@@ -113,13 +113,19 @@ export function missingRequiredFields(
   return missing
 }
 
-/** Whether a field certainly needs a value: an opaque `required` function is not decided. */
+/**
+ * Whether a field certainly needs a value: an opaque `required` function is decided only per model
+ * (`requiredForModel`), for a model the block offers as a literal option.
+ */
 function isRequired(sub: CatalogSubBlock, values: ReadonlyMap<string, Value>): boolean {
   if (sub.defaultValue !== undefined || sub.valueDefault !== undefined) return false
   if (sub.hidden || sub.readOnly) return false
   if (sub.required === undefined || sub.required === false) return false
   if (sub.required === true) return true
-  if ('opaque' in sub.required) return false
+  if ('opaque' in sub.required) {
+    const model = values.get('model')
+    return typeof model === 'string' && sub.requiredForModel?.[model] === true
+  }
   return evaluateClause(sub.required, paramLookup(values)) === true
 }
 

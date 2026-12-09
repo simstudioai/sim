@@ -676,8 +676,8 @@ describe('getApiKeyRequiredCondition', () => {
   beforeEach(() => {
     resolver.mockReset()
     resolver.mockImplementation(((model: string) =>
-      model.startsWith('vercel-ai-gateway/')
-        ? 'vercel-ai-gateway'
+      model.includes('/')
+        ? model.split('/')[0]
         : 'anthropic') as unknown as typeof getProviderFromModel)
     mockGetHostedModels.mockReturnValue([])
   })
@@ -687,9 +687,11 @@ describe('getApiKeyRequiredCondition', () => {
     resolver.mockReturnValue('openai')
   })
 
-  it('leaves the key optional for a BYOK-only provider on hosted Sim', () => {
+  it('leaves the key optional on hosted Sim for every provider that runs on the workspace key', () => {
     setEnvFlags({ isHosted: true })
     expect(isRequired('vercel-ai-gateway/google/gemini-3.6-flash')).toBe(false)
+    expect(isRequired('together/meta-llama/Llama-3.3-70B-Instruct-Turbo')).toBe(false)
+    expect(isRequired('baseten/deepseek-ai/DeepSeek-V3.1')).toBe(false)
     expect(
       getApiKeyCondition()({ model: 'vercel-ai-gateway/google/gemini-3.6-flash' })
     ).not.toHaveProperty('not', true)
@@ -720,7 +722,7 @@ describe('getApiKeyRequiredCondition', () => {
     expect(isRequired('<start.model>')).toBe(true)
   })
 
-  it('still requires the key for a provider Sim serves on hosted Sim', () => {
+  it('still requires the key on hosted Sim for a provider that reads BYOK only for hosted models', () => {
     setEnvFlags({ isHosted: true })
     expect(isRequired('claude-sonnet-4-5')).toBe(true)
   })
@@ -739,7 +741,7 @@ describe('getModelCapabilityCondition gateway models', () => {
   })
 
   it('hides the field for an upstream the catalogue lacks, or without the option', () => {
-    expect(shows('vercel-ai-gateway/minimax/minimax-m3', true)).toBe(false)
+    expect(shows('vercel-ai-gateway/meta/llama-4-scout', true)).toBe(false)
     expect(shows('vercel-ai-gateway/google/gemini-3.6-flash', false)).toBe(false)
   })
 })

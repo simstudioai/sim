@@ -7275,24 +7275,70 @@ export function toGatewayModelId(modelId: string): string {
 }
 
 /**
+ * The Sim provider that serves each gateway vendor's models on its own first-party API. Only
+ * these are matched: hosts that resell other vendors' models (Bedrock, Vertex, Groq, Kie, …) are
+ * not upstreams, and the gateway names some vendors differently from Sim (`spacexai`, `moonshotai`).
+ */
+const GATEWAY_VENDOR_PROVIDERS: Readonly<Record<string, ProviderId>> = {
+  alibaba: 'alibaba',
+  anthropic: 'anthropic',
+  deepseek: 'deepseek',
+  google: 'google',
+  meta: 'meta',
+  minimax: 'minimax',
+  mistral: 'mistral',
+  moonshotai: 'kimi',
+  nvidia: 'nvidia',
+  openai: 'openai',
+  sakana: 'sakana',
+  spacexai: 'xai',
+  thinkingmachines: 'thinkingmachines',
+  zai: 'zai',
+}
+
+/** Speed tiers the gateway lists as their own ids (`claude-opus-5.5-fast`); same model, same levels. */
+const GATEWAY_SPEED_SUFFIX = /-(fast|highspeed)$/
+
+let gatewayCatalogIndex: Map<string, Map<string, string>> | null = null
+
+/** Per Sim provider, its catalogue ids keyed by lowercase id; built once, the static catalogue never changes. */
+function getGatewayCatalogIndex(): Map<string, Map<string, string>> {
+  if (gatewayCatalogIndex) return gatewayCatalogIndex
+  gatewayCatalogIndex = new Map()
+  for (const provider of new Set(Object.values(GATEWAY_VENDOR_PROVIDERS))) {
+    const ids = new Map<string, string>()
+    for (const model of PROVIDER_DEFINITIONS[provider].models)
+      ids.set(model.id.toLowerCase(), model.id)
+    gatewayCatalogIndex.set(provider, ids)
+  }
+  return gatewayCatalogIndex
+}
+
+/**
  * The catalogue model behind a Vercel AI Gateway id. A gateway id names its upstream
  * (`vercel-ai-gateway/google/gemini-3.6-flash`), and the gateway forwards one shared reasoning
  * setting to every upstream, so the model takes the tuning levels Sim declares for the same
- * model on its own provider. The gateway writes versions with dots where some catalogue ids use
- * dashes (`claude-sonnet-4.5`, `claude-sonnet-4-5`), so the dashed form is tried second. Null for
- * any other id, and for an upstream model the catalogue does not hold under that provider.
+ * model on the vendor's own provider ({@link GATEWAY_VENDOR_PROVIDERS}). Candidates, in order:
+ * the name as written, with dots as dashes (the gateway writes `claude-sonnet-4.5` where the
+ * catalogue has `claude-sonnet-4-5`), each also under the provider's prefix for catalogues that
+ * key ids as `minimax/<name>`, and all of that again without a `-fast` / `-highspeed` speed tier.
+ * Null for any other id, and for an upstream model the catalogue does not hold.
  */
 export function getGatewayCatalogModelId(modelId: string): string | null {
   const lowered = modelId.trim().toLowerCase()
   if (!lowered.startsWith(VERCEL_AI_GATEWAY_MODEL_PREFIX)) return null
   const [vendor, ...rest] = lowered.slice(VERCEL_AI_GATEWAY_MODEL_PREFIX.length).split('/')
   const name = rest.join('/')
-  if (!vendor || !name) return null
-  if ((DYNAMIC_MODEL_PROVIDERS as readonly string[]).includes(vendor)) return null
-  if (!Object.hasOwn(PROVIDER_DEFINITIONS, vendor)) return null
-  const catalogIds = new Set(PROVIDER_DEFINITIONS[vendor].models.map((m) => m.id.toLowerCase()))
-  for (const candidate of [name, name.replace(/\./g, '-')]) {
-    if (catalogIds.has(candidate)) return candidate
+  if (!vendor || !name || !Object.hasOwn(GATEWAY_VENDOR_PROVIDERS, vendor)) return null
+  const provider = GATEWAY_VENDOR_PROVIDERS[vendor]
+  const catalogIds = getGatewayCatalogIndex().get(provider)
+  if (!catalogIds) return null
+  const names = [name, name.replace(GATEWAY_SPEED_SUFFIX, '')]
+  for (const base of names) {
+    for (const candidate of [base, base.replace(/\./g, '-')]) {
+      const match = catalogIds.get(candidate) ?? catalogIds.get(`${provider}/${candidate}`)
+      if (match) return match
+    }
   }
   return null
 }
