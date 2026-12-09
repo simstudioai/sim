@@ -169,6 +169,7 @@ export const chatTool: ToolConfig<PerplexityChatParams, PerplexityChatResponse> 
     headers: (params) => ({
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
+      'X-Pplx-Integration': 'sim',
     }),
     body: (params) => {
       const messages: Array<{ role: string; content: string }> = []
