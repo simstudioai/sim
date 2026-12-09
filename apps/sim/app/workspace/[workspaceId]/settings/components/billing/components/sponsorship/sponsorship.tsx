@@ -7,9 +7,9 @@ import {
   ChipLink,
   ChipModal,
   ChipModalBody,
+  ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  cn,
   OverflowText,
   Tooltip,
   toast,
@@ -30,6 +30,8 @@ import {
 const logger = createLogger('SponsorshipBilling')
 
 const DAY_MS = 24 * 60 * 60 * 1000
+/** How long before the end the server stops accepting changes to how a sponsorship ends. */
+const CHANGE_WINDOW_MS = 60 * 60 * 1000
 /** From this many days before the end, the choice of how the sponsorship ends is prominent. */
 const ENDING_SOON_DAYS = 14
 const ACCOUNT_TEAM_HREF = 'mailto:sales@sim.ai?subject=Sponsorship'
@@ -39,6 +41,21 @@ function formatLongDate(iso: string): string {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+  })
+}
+
+/**
+ * The last moment the owner can change how the sponsorship ends, an hour before it ends, with the
+ * viewer's time zone named.
+ */
+function formatChangeCutoff(endsAt: string): string {
+  return new Date(new Date(endsAt).getTime() - CHANGE_WINDOW_MS).toLocaleString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
   })
 }
 
@@ -96,31 +113,38 @@ export function useSponsorshipActions(
   )
   const continueSponsorship = useContinueSponsorship()
   const withdraw = useWithdrawSponsorshipContinuation()
-  const confirmedRef = useRef(false)
+  const attemptedSessionRef = useRef<string | null>(null)
   const confirm = continueSponsorship.mutate
 
   useEffect(() => {
-    if (!setupSessionId || !organizationId || confirmedRef.current) return
-    confirmedRef.current = true
-    void setSetupSessionId(null, { history: 'replace', scroll: false })
-    confirm(
-      { organizationId, setupSessionId },
-      {
-        onSuccess: ({ data }) => {
-          const next = data.sponsorship
-          if (!next) return
-          toast.success(`Continuing on ${next.planName}`, {
-            description: `The first charge is on ${formatShortDate(next.endsAt)}.`,
-          })
-        },
-        onError: (error) => {
-          logger.error('Failed to confirm sponsorship continuation', { error })
-          toast.error("Couldn't continue on paid", {
-            description: getErrorMessage(error, 'Please try again in a moment.'),
-          })
-        },
-      }
-    )
+    if (!setupSessionId || !organizationId || attemptedSessionRef.current === setupSessionId) {
+      return
+    }
+    attemptedSessionRef.current = setupSessionId
+    // The session id stays in the URL until the continuation is confirmed, so a failed confirm
+    // can be retried; confirming the same setup again is idempotent on the server.
+    const confirmSetup = () =>
+      confirm(
+        { organizationId, setupSessionId },
+        {
+          onSuccess: ({ data }) => {
+            void setSetupSessionId(null, { history: 'replace', scroll: false })
+            const next = data.sponsorship
+            if (!next) return
+            toast.success(`Continuing on ${next.planName}`, {
+              description: `The first charge is on ${formatShortDate(next.endsAt)}.`,
+            })
+          },
+          onError: (error) => {
+            logger.error('Failed to confirm sponsorship continuation', { error })
+            toast.error("Couldn't continue on paid", {
+              description: getErrorMessage(error, 'Please try again in a moment.'),
+              action: { label: 'Try again', onClick: confirmSetup },
+            })
+          },
+        }
+      )
+    confirmSetup()
   }, [setupSessionId, organizationId, confirm, setSetupSessionId])
 
   const modals = { continueOpen, setContinueOpen, personalOpen, setPersonalOpen }
@@ -159,7 +183,11 @@ export function SponsoredBadge() {
 }
 
 /** The plan chip, disabled while sponsored, with the reason on hover. */
-export function SponsoredExplorePlansChip({ label }: { label: string }) {
+interface SponsoredExplorePlansChipProps {
+  label: string
+}
+
+export function SponsoredExplorePlansChip({ label }: SponsoredExplorePlansChipProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
@@ -176,7 +204,11 @@ export function SponsoredExplorePlansChip({ label }: { label: string }) {
   )
 }
 
-function AccountTeamLink({ primary }: { primary?: boolean }) {
+interface AccountTeamLinkProps {
+  primary?: boolean
+}
+
+function AccountTeamLink({ primary }: AccountTeamLinkProps) {
   return (
     <ChipLink href={ACCOUNT_TEAM_HREF} variant={primary ? 'primary' : undefined}>
       Talk to your account team
@@ -188,7 +220,11 @@ function AccountTeamLink({ primary }: { primary?: boolean }) {
  * The prominent notice in the sponsorship's last two weeks, while nothing continues it: where the
  * workspaces go, and the owner's way to keep them on a paid plan.
  */
-export function SponsorshipEndingCallout({ actions }: { actions: SponsorshipActions }) {
+interface SponsorshipEndingCalloutProps {
+  actions: SponsorshipActions
+}
+
+export function SponsorshipEndingCallout({ actions }: SponsorshipEndingCalloutProps) {
   const { sponsorship, isOwner } = actions
   const days = daysLeft(sponsorship.endsAt)
   if (sponsorship.continuation || days > ENDING_SOON_DAYS) return null
@@ -223,30 +259,34 @@ export function SponsorshipEndingCallout({ actions }: { actions: SponsorshipActi
   )
 }
 
-function Row({
-  label,
-  children,
-  inModal = false,
-}: {
+interface RowProps {
   label: string
   children: React.ReactNode
-  /** Adds the modal field gutter, so the row lines up with the modal header and footer. */
-  inModal?: boolean
-}) {
+}
+
+function Row({ label, children }: RowProps) {
   return (
-    <div className={cn('flex items-center justify-between gap-3', inModal && 'px-2')}>
+    <div className='flex items-center justify-between gap-3'>
       <OverflowText label={label} className='text-[var(--text-body)] text-small' />
       {children}
     </div>
   )
 }
 
-function Value({ children }: { children: string }) {
+interface ValueProps {
+  children: string
+}
+
+function Value({ children }: ValueProps) {
   return <span className='shrink-0 text-[var(--text-muted)] text-small'>{children}</span>
 }
 
 /** The end date, with "Extended" when an admin moved it, and the date it was issued with. */
-function EndRow({ sponsorship }: { sponsorship: OrganizationSponsorship }) {
+interface EndRowProps {
+  sponsorship: OrganizationSponsorship
+}
+
+function EndRow({ sponsorship }: EndRowProps) {
   const extended = sponsorship.endsAt !== sponsorship.originalEndsAt
   return (
     <Row label='Sponsorship ends'>
@@ -289,14 +329,16 @@ function firstChargeText(sponsorship: OrganizationSponsorship): string | null {
  * continuing, the card it continues on, and what happens after the end date. The choice is quiet
  * here until the ending callout takes it over in the last two weeks.
  */
-export function SponsorshipSubscriptionRows({
-  actions,
-  children,
-}: {
+interface SponsorshipSubscriptionRowsProps {
   actions: SponsorshipActions
   /** Plan rows that sit between the charge rows and the payment method, as weekly refresh. */
   children?: React.ReactNode
-}) {
+}
+
+export function SponsorshipSubscriptionRows({
+  actions,
+  children,
+}: SponsorshipSubscriptionRowsProps) {
   const { sponsorship, isOwner } = actions
   const continuation = sponsorship.continuation
   const endShort = formatShortDate(sponsorship.endsAt)
@@ -353,17 +395,14 @@ export function SponsorshipSubscriptionRows({
 }
 
 /** The consent dialog: the plan, seats, price and first charge, before Stripe saves the card. */
-function ContinueModal({
-  organizationId,
-  sponsorship,
-  open,
-  onOpenChange,
-}: {
+interface ContinueModalProps {
   organizationId: string
   sponsorship: OrganizationSponsorship
   open: boolean
   onOpenChange: (open: boolean) => void
-}) {
+}
+
+function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: ContinueModalProps) {
   const startSetup = useStartSponsorshipContinuation()
   const firstCharge = formatShortDate(sponsorship.endsAt)
 
@@ -392,27 +431,28 @@ function ContinueModal({
         {`Continue on ${sponsorship.planName}`}
       </ChipModalHeader>
       <ChipModalBody>
-        <Row inModal label='Plan'>
+        <ChipModalField type='custom' title='Plan'>
           <Value>{sponsorship.planName}</Value>
-        </Row>
-        <Row inModal label='Seats'>
+        </ChipModalField>
+        <ChipModalField type='custom' title='Seats'>
           <Value>{String(sponsorship.seats)}</Value>
-        </Row>
+        </ChipModalField>
         {sponsorship.pricePerSeatDollars !== null && (
-          <Row inModal label='Price'>
+          <ChipModalField type='custom' title='Price'>
             <Value>{`$${sponsorship.pricePerSeatDollars} per user/month`}</Value>
-          </Row>
+          </ChipModalField>
         )}
-        <Row inModal label='First charge'>
+        <ChipModalField
+          type='custom'
+          title='First charge'
+          hint={`Nothing is charged before ${firstCharge}. You can stop paid continuation until ${formatChangeCutoff(sponsorship.endsAt)}.`}
+        >
           <Value>
             {sponsorship.monthlyTotalDollars === null
               ? firstCharge
               : `${firstCharge} · ${formatDollars(sponsorship.monthlyTotalDollars)}`}
           </Value>
-        </Row>
-        <p className='px-2 text-[var(--text-muted)] text-caption'>
-          {`Nothing is charged before ${firstCharge}. You can stop paid continuation until ${formatLongDate(sponsorship.endsAt)}.`}
-        </p>
+        </ChipModalField>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
@@ -428,15 +468,13 @@ function ContinueModal({
 }
 
 /** Explains the personal path: let the sponsorship end, then choose a personal plan. */
-function PersonalModal({
-  sponsorship,
-  open,
-  onOpenChange,
-}: {
+interface PersonalModalProps {
   sponsorship: OrganizationSponsorship
   open: boolean
   onOpenChange: (open: boolean) => void
-}) {
+}
+
+function PersonalModal({ sponsorship, open, onOpenChange }: PersonalModalProps) {
   const end = formatLongDate(sponsorship.endsAt)
   return (
     <ChipModal
@@ -448,18 +486,19 @@ function PersonalModal({
         Keep the workspaces on a personal plan
       </ChipModalHeader>
       <ChipModalBody>
-        <Row inModal label={`On ${end}`}>
+        <ChipModalField type='custom' title={`On ${end}`}>
           <Value>Workspaces move to your account</Value>
-        </Row>
-        <Row inModal label='Members'>
+        </ChipModalField>
+        <ChipModalField type='custom' title='Members'>
           <Value>Keep their access</Value>
-        </Row>
-        <Row inModal label='Then'>
+        </ChipModalField>
+        <ChipModalField
+          type='custom'
+          title='Then'
+          hint={`A personal plan is available from this page after ${end}; it isn't available while the sponsorship covers you. Usage by everyone in those workspaces is billed to your plan.`}
+        >
           <Value>Choose Pro or Max for yourself</Value>
-        </Row>
-        <p className='px-2 text-[var(--text-muted)] text-caption'>
-          {`A personal plan is available from this page after ${end}; it isn't available while the sponsorship covers you. Usage by everyone in those workspaces is billed to your plan.`}
-        </p>
+        </ChipModalField>
       </ChipModalBody>
       <ChipModalFooter
         hideCancel
@@ -470,15 +509,13 @@ function PersonalModal({
 }
 
 /** The sponsorship's two dialogs, rendered once for the callout and the rows to share. */
-export function SponsorshipModals({
-  organizationId,
-  actions,
-  modals,
-}: {
+interface SponsorshipModalsProps {
   organizationId: string
   actions: SponsorshipActions
   modals: SponsorshipModalsState
-}) {
+}
+
+export function SponsorshipModals({ organizationId, actions, modals }: SponsorshipModalsProps) {
   return (
     <>
       {actions.sponsorship.kind === 'team' && (
