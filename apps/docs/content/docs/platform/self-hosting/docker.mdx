@@ -51,7 +51,7 @@ NEXT_PUBLIC_CHAT_DISABLED=true
 EOF
 ```
 
-- Compose derives `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL` and `DATABASE_URL` from `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`; setting either derived variable in `.env` has no effect.
+- Compose derives `DATABASE_URL` from `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`; setting it in `.env` has no effect.
 - Compose refuses to start without `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, or `POSTGRES_PASSWORD`. Keep the `POSTGRES_*` values URL-safe (letters, digits, `.`, `_`, `~`, `-`), because they are inserted into the database URL unescaped.
 - PostgreSQL applies its credentials only when it creates the volume; changing `.env` later does not change the password. See [Postgres on Compose](/platform/self-hosting/security#postgres-on-compose).
 - Without `CRON_SECRET` the scheduler prints what to set and exits; everything else runs. See [Background jobs](/platform/self-hosting/background-jobs).

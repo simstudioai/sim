@@ -72,7 +72,6 @@ app:
   # Production URLs (REQUIRED - update with your actual domain names)
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_URL: "https://simstudio.acme.com"
     # SOCKET_SERVER_URL is auto-detected (uses internal service http://sim-realtime:3002)
     NEXT_PUBLIC_SOCKET_URL: "https://simstudio-ws.acme.com"  # Public WebSocket URL for browsers
     
@@ -101,13 +100,7 @@ app:
     AWS_ACCESS_KEY_ID: ""                               # AWS access key (or use IRSA for EKS)
     AWS_SECRET_ACCESS_KEY: ""                           # AWS secret key (or use IRSA for EKS)
     S3_BUCKET_NAME: "workspace-files"         # Workspace files
-    S3_KB_BUCKET_NAME: "knowledge-base"       # Knowledge base documents
     S3_EXECUTION_FILES_BUCKET_NAME: "execution-files"  # Workflow execution outputs
-    S3_CHAT_BUCKET_NAME: "chat-files"         # Deployed chat assets
-    S3_COPILOT_BUCKET_NAME: "copilot-files"   # Copilot attachments
-    S3_PROFILE_PICTURES_BUCKET_NAME: "profile-pictures"  # User avatars
-    S3_OG_IMAGES_BUCKET_NAME: "og-images"                 # OpenGraph preview images
-    S3_WORKSPACE_LOGOS_BUCKET_NAME: "workspace-logos"     # Workspace logos
     # For S3-compatible storage (Cloudflare R2, MinIO, Backblaze B2) instead of AWS S3:
     #   S3_ENDPOINT: "https://<account>.r2.cloudflarestorage.com"  # custom endpoint; set AWS_REGION: "auto" for R2
     #   S3_FORCE_PATH_STYLE: "true"                                 # required for MinIO/Ceph; omit for AWS S3 and R2
@@ -135,9 +128,7 @@ realtime:
   
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_URL: "https://simstudio.acme.com"
     BETTER_AUTH_SECRET: ""  # Inherits app.env.BETTER_AUTH_SECRET when empty
-    ALLOWED_ORIGINS: "https://simstudio.acme.com"
     NODE_ENV: "production"
 
 # Database migrations

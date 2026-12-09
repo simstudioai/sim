@@ -15,7 +15,6 @@ function source(values: Record<string, string>): ConfigurationSource {
 const CORE_VALUES = {
   DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/sim',
   BETTER_AUTH_SECRET: 'a'.repeat(32),
-  BETTER_AUTH_URL: 'http://localhost:3000',
   NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
   ENCRYPTION_KEY: 'b'.repeat(64),
   INTERNAL_API_SECRET: 'c'.repeat(32),

@@ -99,29 +99,6 @@ function isNonCanonicalSimHostImpl(host: string): boolean {
   return hostname !== canonical && hostname.endsWith(`.${canonical}`)
 }
 
-function parseOriginListImpl(
-  raw: string | undefined | null,
-  onInvalid?: (value: string) => void
-): string[] {
-  if (!raw) return []
-  const seen = new Set<string>()
-  const origins: string[] = []
-  for (const candidate of raw.split(',')) {
-    const trimmed = candidate.trim()
-    if (!trimmed) continue
-    try {
-      const { origin } = new URL(trimmed)
-      if (!seen.has(origin)) {
-        seen.add(origin)
-        origins.push(origin)
-      }
-    } catch {
-      onInvalid?.(trimmed)
-    }
-  }
-  return origins
-}
-
 function isLocalhostUrlImpl(url: string): boolean {
   try {
     return LOCALHOST_HOSTNAMES_MOCK.has(new URL(url).hostname)
@@ -195,7 +172,6 @@ export const urlsMockFns = {
   mockGetEmailDomain: vi.fn(getEmailDomainImpl),
   mockIsLoopbackHostname: vi.fn(isLoopbackHostnameImpl),
   mockIsNonCanonicalSimHost: vi.fn(isNonCanonicalSimHostImpl),
-  mockParseOriginList: vi.fn(parseOriginListImpl),
   mockIsLocalhostUrl: vi.fn(isLocalhostUrlImpl),
   mockGetBrowserOrigin: vi.fn(getBrowserOriginImpl),
   mockIsSafeHttpUrl: vi.fn(isSafeHttpUrlImpl),
@@ -218,7 +194,6 @@ export function resetUrlsMock(): void {
   urlsMockFns.mockGetEmailDomain.mockReset().mockImplementation(getEmailDomainImpl)
   urlsMockFns.mockIsLoopbackHostname.mockReset().mockImplementation(isLoopbackHostnameImpl)
   urlsMockFns.mockIsNonCanonicalSimHost.mockReset().mockImplementation(isNonCanonicalSimHostImpl)
-  urlsMockFns.mockParseOriginList.mockReset().mockImplementation(parseOriginListImpl)
   urlsMockFns.mockIsLocalhostUrl.mockReset().mockImplementation(isLocalhostUrlImpl)
   urlsMockFns.mockGetBrowserOrigin.mockReset().mockImplementation(getBrowserOriginImpl)
   urlsMockFns.mockIsSafeHttpUrl.mockReset().mockImplementation(isSafeHttpUrlImpl)
@@ -249,7 +224,6 @@ export const urlsMock = {
   getEmailDomain: urlsMockFns.mockGetEmailDomain,
   isLoopbackHostname: urlsMockFns.mockIsLoopbackHostname,
   isNonCanonicalSimHost: urlsMockFns.mockIsNonCanonicalSimHost,
-  parseOriginList: urlsMockFns.mockParseOriginList,
   isLocalhostUrl: urlsMockFns.mockIsLocalhostUrl,
   getBrowserOrigin: urlsMockFns.mockGetBrowserOrigin,
   isSafeHttpUrl: urlsMockFns.mockIsSafeHttpUrl,

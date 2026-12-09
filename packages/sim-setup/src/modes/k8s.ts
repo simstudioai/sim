@@ -376,12 +376,17 @@ export async function runK8sMode(detection: Detection): Promise<void> {
 
   const releaseValues = existingReleaseValues(context)
   const reused = reusableSecrets(releaseValues)
-  const secrets = reused ?? {
-    BETTER_AUTH_SECRET: generateSecret(),
-    ENCRYPTION_KEY: generateSecret(),
-    INTERNAL_API_SECRET: generateSecret(),
-    CRON_SECRET: generateSecret(),
-    POSTGRES_PASSWORD: generateSecret().slice(0, 24),
+  const secrets = {
+    ...(reused ?? {
+      BETTER_AUTH_SECRET: generateSecret(),
+      ENCRYPTION_KEY: generateSecret(),
+      INTERNAL_API_SECRET: generateSecret(),
+      CRON_SECRET: generateSecret(),
+      POSTGRES_PASSWORD: generateSecret().slice(0, 24),
+    }),
+    // Outside the reuse set, so a release that predates it gains one without the others being
+    // regenerated. Plain-text API keys stored before it existed still validate.
+    API_ENCRYPTION_KEY: releaseValues?.app?.env?.API_ENCRYPTION_KEY || generateSecret(),
   }
   if (reused) p.log.step('Reusing secrets from the existing release')
 

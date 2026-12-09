@@ -966,8 +966,9 @@ is the source of truth there, and app.env (inlined in that mode) carries overrid
 
 {{/*
 BETTER_AUTH_URL for a component (dict "root" $ "component" "app"|"realtime") when the operator set
-it nowhere the chart can see: it follows NEXT_PUBLIC_APP_URL through dependent env expansion, which
-resolves against envFrom and every earlier env entry, so it is emitted last.
+it nowhere the chart can see. Current images ignore it; a realtime image older than the chart
+(an image.tag pin) refuses to start without it. It follows NEXT_PUBLIC_APP_URL through dependent
+env expansion, which resolves against envFrom and every earlier env entry, so it is emitted last.
 Never in existingSecret mode, where the pre-created Secret may hold it and an inline entry would
 mask it.
 */}}

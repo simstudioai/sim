@@ -9,10 +9,12 @@ const EnvSchema = z.object({
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.string({ error: 'REDIS_URL is required' }).url()
   ),
-  BETTER_AUTH_URL: z.string().url(),
   BETTER_AUTH_SECRET: z.string().min(32),
   INTERNAL_API_SECRET: z.string().min(32),
   NEXT_PUBLIC_APP_URL: z.string().url(),
+  /** Comma-separated public origins admitted besides NEXT_PUBLIC_APP_URL, shared with the app. */
+  TRUSTED_ORIGINS: z.string().optional(),
+  /** Deprecated name for TRUSTED_ORIGINS; both are read. */
   ALLOWED_ORIGINS: z.string().optional(),
   PORT: z.coerce.number().int().positive().default(3002),
   SIM_DB_ROLE: z.enum(['web', 'trigger', 'realtime']).optional(),

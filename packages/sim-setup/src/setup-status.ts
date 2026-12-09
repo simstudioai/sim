@@ -43,7 +43,7 @@ export interface SetupStatusReport {
 }
 
 const SECRET_KEYS = new Set(['BETTER_AUTH_SECRET', 'ENCRYPTION_KEY', 'INTERNAL_API_SECRET'])
-const URL_KEYS = new Set(['DATABASE_URL', 'BETTER_AUTH_URL', 'NEXT_PUBLIC_APP_URL'])
+const URL_KEYS = new Set(['DATABASE_URL', 'NEXT_PUBLIC_APP_URL'])
 const FEATURE_ORDER: readonly SetupStatusFeatureId[] = SETUP_FEATURES.flatMap((feature) =>
   feature.id === 'chat' || feature.id === 'integration' ? [] : [feature.id]
 )

@@ -11,17 +11,16 @@ Configure the deployment's public origin and shared session secret before choosi
 
 ```text
 BETTER_AUTH_SECRET=<openssl rand -hex 32>
-BETTER_AUTH_URL=https://sim.yourdomain.com
 NEXT_PUBLIC_APP_URL=https://sim.yourdomain.com
 ```
 
-Replace the secret placeholder with the output of `openssl rand -hex 32`. Use your exact public origin, including scheme, with no trailing slash. Production Compose derives `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL`; see [Docker](/platform/self-hosting/docker).
+Replace the secret placeholder with the output of `openssl rand -hex 32`. Use your exact public origin, including scheme, with no trailing slash. Auth and the realtime server both use it.
 
 <Callout type="warn">
   The app and realtime services must use the same `BETTER_AUTH_SECRET`. They share database sessions; a mismatch prevents authenticated socket connections. An incorrect public origin can cause rejected sign-in or redirect loops.
 </Callout>
 
-If the deployment serves additional origins, list them explicitly:
+If the deployment serves additional origins, list them explicitly. The app and the realtime server both trust them:
 
 ```bash
 TRUSTED_ORIGINS=https://www.example.com,https://app.example.com

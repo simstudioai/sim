@@ -19,7 +19,6 @@ export type EnvCapabilityValue = string | number | boolean | null | undefined
 export const CORE_CONFIGURATION_KEYS = [
   'DATABASE_URL',
   'BETTER_AUTH_SECRET',
-  'BETTER_AUTH_URL',
   'NEXT_PUBLIC_APP_URL',
   'ENCRYPTION_KEY',
   'INTERNAL_API_SECRET',

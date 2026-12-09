@@ -207,7 +207,11 @@ export const bedrockProvider: ProviderConfig = {
   ): Promise<ProviderResponse | StreamingExecution> => {
     const { credentials, credentialKey, createRequestHandler } =
       resolveBedrockClientCredentials(request)
-    const region = request.bedrockRegion || env.AWS_BEDROCK_REGION || 'us-east-1'
+    // GovCloud credentials cannot sign for a commercial Region, so GovCloud defaults to its own.
+    const region =
+      request.bedrockRegion ||
+      env.AWS_BEDROCK_REGION ||
+      (env.AWS_REGION?.startsWith('us-gov-') ? env.AWS_REGION : 'us-east-1')
 
     // The AWS SDK interpolates the region into the Bedrock endpoint hostname, so an
     // unvalidated value can redirect the signed request to an attacker-chosen host.

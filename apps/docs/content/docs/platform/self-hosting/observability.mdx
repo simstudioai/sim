@@ -143,15 +143,16 @@ Or point the app at a collector you already run:
 | Variable | Purpose |
 |---|---|
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Collector endpoint (OTLP over HTTP) |
-| `OTEL_EXPORTER_OTLP_HEADERS` | Auth headers, `key=value` comma-separated |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Auth headers, `key=value` comma-separated. Set a collector endpoint too: with headers and no endpoint, server telemetry is off, so the headers never reach the anonymous collector |
+| `OTEL_SERVICE_NAME` | Service name on server spans (default `mothership`) |
+| `OTEL_RESOURCE_ATTRIBUTES` | Extra resource attributes, such as `deployment.environment=prod` |
+| `OTEL_TRACES_SAMPLER_ARG` | Sampling ratio, `0`–`1` |
 | `TELEMETRY_ENDPOINT` | Legacy endpoint variable, still honored |
-| `TELEMETRY_SAMPLING_RATIO` | Sampling ratio, `0`–`1` |
-| `OTEL_TRACES_SAMPLER_ARG` | Sampling ratio, used only when `TELEMETRY_SAMPLING_RATIO` is unset |
-| `OTEL_DEPLOYMENT_ENVIRONMENT` | Environment label on emitted spans |
+| `TELEMETRY_SAMPLING_RATIO` | Legacy sampling ratio; wins over `OTEL_TRACES_SAMPLER_ARG` when both are set |
 
 The endpoint is resolved by precedence, first match wins: `OTEL_EXPORTER_OTLP_ENDPOINT`, then `TELEMETRY_ENDPOINT`, then the endpoint in `apps/sim/telemetry.config.ts`. This precedence governs the server SDK only — the `/api/telemetry` relay reads `TELEMETRY_ENDPOINT`, then the endpoint in `telemetry.config.ts`, and never `OTEL_EXPORTER_OTLP_ENDPOINT`. Sampling resolves the same way: `TELEMETRY_SAMPLING_RATIO`, then `OTEL_TRACES_SAMPLER_ARG`, defaulting to 1.0. Editing `telemetry.config.ts` only changes the last fallback, so an environment variable set anywhere in your stack silently wins over it.
 
-The app does not read `OTEL_SERVICE_NAME`: server spans use the literal service name `mothership`, even when Helm sets `sim-app`. Use `mothership` in collector filters.
+Server spans are named `mothership` unless `OTEL_SERVICE_NAME` is set; the Helm chart sets it to `sim-app`. Use that name in collector filters.
 
 If you enable the chart's Jaeger export, point `telemetry.jaeger.endpoint` at Jaeger's **OTLP gRPC port (4317)** — the collector exports over OTLP.
 

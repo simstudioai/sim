@@ -141,7 +141,7 @@
             "BETTER_AUTH_URL": {
               "type": "string",
               "anyOf": [{ "format": "uri" }, { "const": "" }],
-              "description": "Authentication service URL (default http://localhost:3000 via envDefaults; set explicitly here to override in Secret)"
+              "description": "Deprecated and ignored by current images, which use NEXT_PUBLIC_APP_URL"
             },
             "SOCKET_SERVER_URL": {
               "type": "string",
@@ -491,11 +491,11 @@
             "BETTER_AUTH_URL": {
               "type": "string",
               "anyOf": [{ "format": "uri" }, { "const": "" }],
-              "description": "Authentication service URL (default http://localhost:3000 via envDefaults; set explicitly here to override in Secret)"
+              "description": "Deprecated and ignored by current images, which use NEXT_PUBLIC_APP_URL"
             },
             "ALLOWED_ORIGINS": {
               "type": "string",
-              "description": "CORS allowed origins"
+              "description": "Deprecated: set TRUSTED_ORIGINS in app.env instead; both are read"
             },
             "NODE_ENV": {
               "type": "string",

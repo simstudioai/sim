@@ -24,7 +24,7 @@ On Compose, start with `npx sim-setup doctor` in the directory holding `.env`; i
 
 ## Sign-in fails or redirects to the wrong place
 
-The browser's origin must equal `NEXT_PUBLIC_APP_URL`, including scheme and port, and `BETTER_AUTH_URL` must match it. Compose and Helm derive `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL`, except in Helm's existing-Secret mode. Add other origins users reach (apex and `www`, aliases) to `TRUSTED_ORIGINS`. Behind a TLS-terminating proxy, forward `X-Forwarded-Proto`, and set `AUTH_TRUSTED_PROXIES`. A blank page after sign-in usually means the same mismatch; read the browser console. Realtime rejects every socket when its `BETTER_AUTH_SECRET` differs from the app's.
+The browser's origin must equal `NEXT_PUBLIC_APP_URL`, including scheme and port. Add other origins users reach (apex and `www`, aliases) to `TRUSTED_ORIGINS`. Behind a TLS-terminating proxy, forward `X-Forwarded-Proto`, and set `AUTH_TRUSTED_PROXIES`. A blank page after sign-in usually means the same mismatch; read the browser console. Realtime rejects every socket when its `BETTER_AUTH_SECRET` differs from the app's.
 
 ## Realtime and streaming
 

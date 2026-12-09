@@ -1,5 +1,6 @@
 import type { Server as HttpServer } from 'http'
 import { createLogger } from '@sim/logger'
+import { parseOriginList } from '@sim/utils/url'
 import { createAdapter } from '@socket.io/redis-adapter'
 import { createClient, type RedisClientType } from 'redis'
 import { Server } from 'socket.io'
@@ -25,8 +26,11 @@ function getAllowedOrigins(): string[] {
     getBaseUrl(),
     'http://localhost:3000',
     'http://localhost:3001',
-    ...(env.ALLOWED_ORIGINS?.split(',') || []),
-  ].filter((url): url is string => Boolean(url))
+    ...parseOriginList(
+      [env.TRUSTED_ORIGINS, env.ALLOWED_ORIGINS].filter(Boolean).join(','),
+      (value) => logger.warn('Ignoring invalid entry in TRUSTED_ORIGINS', { value })
+    ),
+  ].filter(Boolean)
 
   logger.info('Socket.IO CORS configuration:', { allowedOrigins })
 
