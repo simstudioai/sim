@@ -313,19 +313,6 @@ export const isSlackExtendedScopesEnabled = resolveServerSwitch(
 )
 
 /**
- * Whether the deployment's Atlassian app has the scopes that list Jira boards and sprints
- * (`read:board-scope:jira-software`, `read:project:jira`, `read:sprint:jira-software`).
- *
- * Off by default because Atlassian only accepts scopes already added to the app, so requesting
- * them early would break every new Jira connect and reconnect. Read from
- * `JIRA_SOFTWARE_READ_SCOPES`; it decides what consent requests, never which grants stay valid.
- */
-export const isJiraSoftwareReadScopesEnabled = resolveServerSwitch(
-  env.JIRA_SOFTWARE_READ_SCOPES,
-  'jiraSoftwareReadScopes'
-)
-
-/**
  * Is Trigger.dev enabled for async job processing
  */
 export const isTriggerDevEnabled = isTruthy(env.TRIGGER_DEV_ENABLED)

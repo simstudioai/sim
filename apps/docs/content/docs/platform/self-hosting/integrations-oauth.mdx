@@ -72,15 +72,7 @@ Configure Confluence and Jira with their respective OAuth credentials and callba
 
 Add the scopes listed for [Confluence](/integrations/confluence#oauth-scopes) and [Jira](/integrations/jira#oauth-scopes). A service-account credential for Search is configured separately.
 
-To let connected accounts use Jira's List Boards, List Sprints, and Get Sprint actions, follow this order:
-
-1. Add `read:board-scope:jira-software`, `read:project:jira`, and `read:sprint:jira-software` to the Jira OAuth app.
-2. Set `JIRA_SOFTWARE_READ_SCOPES=true` and restart Sim. If the variable is on before the app has the scopes, new Jira connections and reconnects can fail, because Atlassian accepts only scopes already added to the app.
-3. Reconnect the accounts that need these actions. Accounts that do not reconnect keep working for everything else.
-
-To roll back, turn off only `JIRA_SOFTWARE_READ_SCOPES` and restart Sim. Leave the scopes in the Atlassian app, because reconnected accounts already hold them.
-
-Service-account credentials do not need this variable; [add the scopes to the token](/integrations/atlassian-service-account#workflow-actions) instead.
+Jira's List Boards, List Sprints, and Get Sprint actions use `read:board-scope:jira-software`, `read:project:jira`, and `read:sprint:jira-software`. Sim requests them on every Jira connect, so add them to the Jira OAuth app before upgrading: Atlassian accepts only scopes already added to the app, so a connect that asks for a missing one fails. Accounts connected before these scopes were requested keep working for every other action; reconnect them to use the board and sprint actions. Service-account credentials need the scopes [on the token](/integrations/atlassian-service-account#workflow-actions) instead.
 
 ### GitHub Search
 

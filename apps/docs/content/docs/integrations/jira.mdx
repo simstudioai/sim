@@ -16,7 +16,7 @@ To find a sprint ID, run List Boards, then List Sprints with the board ID. Creat
 
 Create Sprint, Update Sprint, and Move Issues to Sprint need the `write:sprint:jira-software` scope. An OAuth account connected before Sim requested it must reconnect; a service-account token needs the scope added.
 
-List Boards, List Sprints, and Get Sprint need the `read:board-scope:jira-software`, `read:project:jira`, and `read:sprint:jira-software` scopes. An OAuth account gets them by reconnecting once the deployment requests them; for a service account, add them to the token. Accounts that do not reconnect keep working for every other action.
+List Boards, List Sprints, and Get Sprint need the `read:board-scope:jira-software`, `read:project:jira`, and `read:sprint:jira-software` scopes. Reconnect a Jira account connected before Sim requested them to use these three actions; it keeps working for everything else without reconnecting. For a service account, add the scopes to the token.
 
 Connect an account with access to the target project. Trigger mode starts workflows from Jira webhook events; action permissions still depend on the connected account and the project's configuration.
 {/* MANUAL-CONTENT-END */}
@@ -74,11 +74,6 @@ Sim requests these scopes when someone connects a Jira account. For a self-hoste
 | `read:cmdb-type:jira` | View Assets object types |
 | `read:cmdb-attribute:jira` | View Assets object type attributes |
 | `write:sprint:jira-software` | Create and update Jira Software sprints |
-
-Used by the Jira block's board and sprint read actions, and requested only when `JIRA_SOFTWARE_READ_SCOPES` is enabled. Enable it only after adding these scopes to the Atlassian app:
-
-| Scope | Description |
-| ----- | ----------- |
 | `read:board-scope:jira-software` | View Jira Software boards |
 | `read:project:jira` | Read Jira projects |
 | `read:sprint:jira-software` | View Jira Software sprints |

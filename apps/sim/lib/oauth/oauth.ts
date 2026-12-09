@@ -195,10 +195,7 @@ import {
   ZoomIcon,
   ZoomInfoIcon,
 } from '@/components/icons'
-import {
-  isJiraSoftwareReadScopesEnabled,
-  isSlackExtendedScopesEnabled,
-} from '@/lib/core/config/env-flags'
+import { isSlackExtendedScopesEnabled } from '@/lib/core/config/env-flags'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
 import {
   SALESFORCE_ADDITIONAL_PROVIDER_IDS,
@@ -218,7 +215,10 @@ export function getSlackApprovalGatedScopes(enabled: boolean): readonly string[]
 
 const SLACK_APPROVAL_GATED_SCOPES = getSlackApprovalGatedScopes(isSlackExtendedScopesEnabled)
 
-/** Scopes of the board and sprint read tools, requested once the Atlassian app has them. */
+/**
+ * Scopes of the board and sprint read tools. Optional, so an account connected before Sim requested
+ * them stays valid and only those tools ask for a reconnect.
+ */
 const JIRA_SOFTWARE_READ_SCOPES = [
   'read:board-scope:jira-software',
   'read:project:jira',
@@ -996,7 +996,7 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         scopes: [
           ...JIRA_DEFAULT_TOOL_SCOPES,
           'write:sprint:jira-software',
-          ...(isJiraSoftwareReadScopesEnabled ? JIRA_SOFTWARE_READ_SCOPES : []),
+          ...JIRA_SOFTWARE_READ_SCOPES,
         ],
         defaultToolScopes: JIRA_DEFAULT_TOOL_SCOPES,
         optionalScopes: JIRA_SOFTWARE_READ_SCOPES,
