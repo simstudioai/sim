@@ -456,6 +456,10 @@ describe('Enterprise webhook issuance correlation', () => {
       handleManualEnterpriseSubscription(eventFor(subscription))
     ).resolves.toBeUndefined()
 
+    // The webhook still reconciled: the pilot's limit is written at its allowance.
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({ orgUsageLimit: '120' })
+    )
     expect(dbChainMockFns.set).not.toHaveBeenCalledWith(expect.objectContaining({ seats: 12 }))
   })
 
