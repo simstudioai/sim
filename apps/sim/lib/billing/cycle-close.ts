@@ -477,15 +477,16 @@ export async function measureUnclosedOrgOverage(
 }
 
 /**
- * Whether the period ending at `periodEnd` was a sponsored Team. Every period is while the
- * sponsorship runs; once its paid phase started (`continuedAt`, set by
- * `handleSponsorshipContinuationStarted`), every period ending by its end date, when the paid
- * phase began, still was, so a sweep closing the last sponsored period after it spends credit.
+ * Whether the period ending at `periodEnd` was a sponsored Team: it ended by the sponsored phase's
+ * end. Once Stripe started a paid phase, that end is when the paid phase actually began
+ * (`handleSponsorshipContinuationStarted` records it), so the last sponsored period spends credit
+ * even when closed afterwards, and the first paid period never closes as sponsored.
  */
 function closedPeriodWasSponsoredTeam(sub: SubscriptionRow, periodEnd: Date): boolean {
   const { sponsorship } = sub
   if (!sponsorship || sponsorshipKind(sponsorship) !== 'team') return false
-  return !sponsorship.continuedAt || periodEnd.getTime() <= sponsorship.endsAt.getTime()
+  // Stripe periods start and end on whole seconds.
+  return Math.floor(periodEnd.getTime() / 1000) <= Math.floor(sponsorship.endsAt.getTime() / 1000)
 }
 
 /**

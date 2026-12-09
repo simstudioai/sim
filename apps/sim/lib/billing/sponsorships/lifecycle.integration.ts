@@ -48,6 +48,14 @@ interface FakeItem {
   price: { id: string; product: string; recurring: { interval: string } }
 }
 
+interface FakeInvoice {
+  id: string
+  subscription: string
+  status: 'draft' | 'open' | 'paid' | 'void'
+  total: number
+  lines: { data: Array<{ period: { start: number; end: number } }> }
+}
+
 interface FakePhase {
   start_date: number
   end_date?: number
@@ -117,6 +125,7 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
     prices: new Map<string, { id: string; product: string; unit_amount: number }>(),
     sessions: [] as FakeSession[],
     coupon: null as null | Record<string, unknown>,
+    invoices: [] as FakeInvoice[],
   }
   const page = <T>(data: T[]) => ({ data, has_more: false })
   // Ids stay unique across tests: rows from earlier tests keep the Stripe ids they were bound to.
@@ -154,12 +163,14 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
       state.prices = new Map()
       state.sessions = []
       state.coupon = null
+      state.invoices = []
       for (const group of [
         stripeFake.customers,
         stripeFake.coupons,
         stripeFake.subscriptions,
         stripeFake.subscriptionSchedules,
         stripeFake.prices,
+        stripeFake.invoices,
         stripeFake.checkout.sessions,
       ]) {
         for (const fn of Object.values(group)) fn.mockClear()
@@ -340,6 +351,23 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
         sub.status = 'canceled'
         sub.ended_at = Math.floor(Date.now() / 1000)
         return schedule
+      }),
+    },
+    invoices: {
+      list: vi.fn(async (params: { subscription: string }) =>
+        page(state.invoices.filter((invoice) => invoice.subscription === params.subscription))
+      ),
+      voidInvoice: vi.fn(async (id: string) => {
+        const invoice = state.invoices.find((candidate) => candidate.id === id)
+        if (!invoice || invoice.status !== 'open') throw stripeError('Only an open invoice voids')
+        invoice.status = 'void'
+        return invoice
+      }),
+      del: vi.fn(async (id: string) => {
+        const invoice = state.invoices.find((candidate) => candidate.id === id)
+        if (!invoice || invoice.status !== 'draft') throw stripeError('Only a draft deletes')
+        state.invoices = state.invoices.filter((candidate) => candidate.id !== id)
+        return { id, deleted: true }
       }),
     },
     prices: {
@@ -665,6 +693,9 @@ function startPaidPhase(stripeSubscriptionId: string): Stripe.Event {
   sub.collection_method = paid.collection_method ?? sub.collection_method
   sub.default_payment_method = paid.default_payment_method ?? null
   sub.cancel_at = null
+  // The paid phase opens a new billing period at its start.
+  sub.items.data[0].current_period_start = paid.start_date
+  sub.items.data[0].current_period_end = paid.start_date + 30 * 86_400
   return subscriptionUpdated(stripeSubscriptionId)
 }
 
@@ -1779,6 +1810,117 @@ describe('the paid phase starting', () => {
 
     expect((await readLifecycle(team.subscriptionId)).continuedAt).toBeNull()
     expect(await pendingEnd(team.subscriptionId)).not.toBeNull()
+  })
+
+  it('ends a sponsorship whose withdraw never reached Stripe when the paid phase starts', async () => {
+    const team = await activeSponsoredTeam()
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    // The owner withdraws; the sync that would remove the paid phase has not run.
+    await withdrawSponsorshipContinuationUseCase.execute({
+      principal: asOwner(team.ownerId),
+      input: { organizationId: team.organizationId },
+    })
+
+    await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
+
+    const lifecycle = await readLifecycle(team.subscriptionId)
+    expect(lifecycle.continuedAt).toBeNull()
+    expect(lifecycle.endRequestedAt).not.toBeNull()
+    expect(await pendingEnd(team.subscriptionId)).not.toBeNull()
+  })
+
+  it('voids what Stripe invoiced for a paid phase that started after an end request', async () => {
+    const team = await activeSponsoredTeam()
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    await endSponsorship({ organizationId: team.organizationId, actor: admin })
+    const paidPhaseStarted = startPaidPhase(team.stripeSubscriptionId)
+    const paidStart = toSeconds(team.endsAt)
+    stripeFake.state.invoices.push({
+      id: `in_${generateId()}`,
+      subscription: team.stripeSubscriptionId,
+      status: 'open',
+      total: 12_000,
+      lines: { data: [{ period: { start: paidStart, end: paidStart + 30 * 86_400 } }] },
+    })
+
+    await handleSponsorshipContinuationStarted(paidPhaseStarted)
+
+    expect(stripeFake.state.invoices[0]?.status).toBe('void')
+    expect((await readLifecycle(team.subscriptionId)).continuedAt).toBeNull()
+    await runEnd(team.subscriptionId)
+    expect(stripeSubscription(team.stripeSubscriptionId).status).toBe('canceled')
+  })
+
+  it('reports a change that could not reach Stripe before the sponsorship ended', async () => {
+    const team = await activeSponsoredTeam()
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    await withdrawSponsorshipContinuationUseCase.execute({
+      principal: asOwner(team.ownerId),
+      input: { organizationId: team.organizationId },
+    })
+    // The sync runs only after the end date passed.
+    await db
+      .update(subscriptionSponsorship)
+      .set({ endsAt: new Date(Date.now() - 60_000) })
+      .where(eq(subscriptionSponsorship.subscriptionId, team.subscriptionId))
+
+    await expect(runSync(team.subscriptionId)).rejects.toMatchObject({
+      name: 'OutboxPermanentError',
+    })
+  })
+
+  it('closes the first paid period as paid when an extension never reached Stripe', async () => {
+    const team = await activeSponsoredTeam(3)
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    // An extension commits, but its sync never runs before Stripe starts the paid phase on the
+    // original end date.
+    await extendSponsorship({
+      organizationId: team.organizationId,
+      endsAt: inDays(60),
+      actor: admin,
+    })
+    await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
+    const lifecycle = await readLifecycle(team.subscriptionId)
+    expect(lifecycle.continuedAt).not.toBeNull()
+    expect(toSeconds(lifecycle.endsAt)).toBe(toSeconds(team.endsAt))
+
+    const paidPeriodStart = new Date(toSeconds(team.endsAt) * 1000)
+    const nextPeriodStart = new Date(paidPeriodStart.getTime() + 30 * DAY_MS)
+    await db
+      .update(subscription)
+      .set({ periodStart: nextPeriodStart, lastClosedPeriodStart: paidPeriodStart })
+      .where(eq(subscription.id, team.subscriptionId))
+    const row = await readRow(team.subscriptionId)
+    const allowance = getOrgIncludedUsageDollars(row)
+    const weekOfRefresh = getPlanWeeklyRefreshDollars(row.plan) * (row.seats ?? 1)
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: team.ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'first paid period usage past the allowance',
+      cost: String(allowance + weekOfRefresh + 200),
+      billingEntityType: 'organization',
+      billingEntityId: team.organizationId,
+      billingPeriodStart: paidPeriodStart,
+      billingPeriodEnd: nextPeriodStart,
+      createdAt: new Date(paidPeriodStart.getTime() + DAY_MS),
+    })
+
+    const closed = await closeElapsedBillingPeriod(row, { bypassSettlementGrace: true })
+
+    expect(closed.status).toBe('closed')
+    const invoices = await db
+      .select({ id: outboxEvent.id })
+      .from(outboxEvent)
+      .where(
+        sql`${outboxEvent.eventType} = ${OUTBOX_EVENT_TYPES.STRIPE_THRESHOLD_OVERAGE_INVOICE} and ${outboxEvent.payload} ->> 'stripeSubscriptionId' = ${team.stripeSubscriptionId}`
+      )
+    expect(invoices).toHaveLength(1)
   })
 
   it('stops further lifecycle changes once the row continued', async () => {
