@@ -81,7 +81,10 @@ reactQueryMockFns.mockUseQuery.mockImplementation(
     queryKey: readonly unknown[]
     queryFn: (context: { signal?: AbortSignal }) => Promise<unknown>
     enabled?: boolean
-    refetchInterval?: number | false | ((query: { state: { data: unknown } }) => number | false)
+    refetchInterval?:
+      | number
+      | false
+      | ((query: { state: { data: unknown; error: unknown } }) => number | false)
   }) => {
     const [state, setState] = useState<{ data: unknown; error: unknown; isPending: boolean }>({
       data: undefined,
@@ -91,16 +94,16 @@ reactQueryMockFns.mockUseQuery.mockImplementation(
     const [version, setVersion] = useState(0)
     const enabled = options.enabled !== false
     const key = JSON.stringify(options.queryKey)
-    const latest = useRef({ options, data: state.data })
-    latest.current = { options, data: state.data }
+    const latest = useRef({ options, data: state.data, error: state.error })
+    latest.current = { options, data: state.data, error: state.error }
     useEffect(() => {
       const mounted: MountedQuery = {
         refetch: () => setVersion((current) => current + 1),
         polls: () => {
-          const { options: current, data } = latest.current
+          const { options: current, data, error } = latest.current
           const interval =
             typeof current.refetchInterval === 'function'
-              ? current.refetchInterval({ state: { data } })
+              ? current.refetchInterval({ state: { data, error } })
               : current.refetchInterval
           return current.enabled !== false && Boolean(interval)
         },
@@ -175,6 +178,8 @@ let detailsError: ApiClientError | null
 let claimedSetup: NonNullable<SubscriptionOfferDetails['setup']>
 /** Fails the next details read once the offer is claimed, as a dropped request would. */
 let failNextClaimedRead: boolean
+/** Rejects details reads once the offer is claimed, as a revoked session does. */
+let claimedReadSessionEnded: boolean
 
 function offerDetails(overrides: Partial<SubscriptionOfferDetails> = {}): SubscriptionOfferDetails {
   return {
@@ -251,6 +256,7 @@ beforeEach(() => {
   detailsError = null
   claimedSetup = { status: 'pending', workspaceId: null }
   failNextClaimedRead = false
+  claimedReadSessionEnded = false
   mockClearUserData.mockResolvedValue(true)
   mockGetSession.mockResolvedValue({ data: null })
   mockInvalidateQueries.mockImplementation(async () => {
@@ -259,6 +265,11 @@ beforeEach(() => {
   mockRequestJson.mockImplementation((contract: { method: string; path: string }) => {
     if (contract.path === '/api/subscription-offers/[id]') {
       if (detailsError) return Promise.reject(detailsError)
+      if (details.status === 'claimed' && claimedReadSessionEnded) {
+        return Promise.reject(
+          new ApiClientError({ status: 401, message: 'Unauthorized', body: {} })
+        )
+      }
       if (details.status === 'claimed' && failNextClaimedRead) {
         failNextClaimedRead = false
         return Promise.reject(new Error('Network request failed'))
@@ -363,6 +374,25 @@ describe('SubscriptionOfferClaim', () => {
       await pollOnce()
 
       expect(mockPush).toHaveBeenCalledWith('/workspace/workspace-1/home')
+    })
+
+    it('stops checking and offers sign-in when applying the plan ends the session', async () => {
+      await renderClaim()
+      await clickAction('Accept')
+      claimedReadSessionEnded = true
+      await pollOnce()
+      expect(actionLabels()).toEqual(['Sign in'])
+
+      const requestsBefore = mockRequestJson.mock.calls.length
+      await pollOnce()
+      expect(mockRequestJson.mock.calls.length).toBe(requestsBefore)
+
+      await clickAction('Sign in')
+      expect(mockSignOut).toHaveBeenCalledOnce()
+      expect(mockClearUserData).toHaveBeenCalledOnce()
+      expect(mockPush).toHaveBeenCalledWith(
+        `/login?invite_flow=true&callbackUrl=${encodeURIComponent('/offers/claim/offer-1?token=token-1')}`
+      )
     })
 
     it('opens the app when setup has no active workspace to open', async () => {

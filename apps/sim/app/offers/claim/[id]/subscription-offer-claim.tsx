@@ -16,6 +16,7 @@ import { formatSponsorshipDate } from '@/lib/billing/sponsorships/dates'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { InviteLayout, InviteStatusCard } from '@/app/invite/components'
 import {
+  isSessionEndedError,
   refreshAfterOfferSetup,
   useAcceptSubscriptionOffer,
   useSubscriptionOfferDetails,
@@ -336,6 +337,19 @@ export default function SubscriptionOfferClaim({
   }
   if (acceptOffer.isSuccess || details.status === 'claimed') {
     const planName = SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]
+    if (isSessionEndedError(detailsQuery.error)) {
+      return (
+        <InviteLayout>
+          <InviteStatusCard
+            type='login'
+            title='Sign in again'
+            description={`Applying your ${planName} plan signed you out. Sign in with the same account to open your workspace.`}
+            icon='userPlus'
+            actions={[{ label: 'Sign in', onClick: () => void switchAccount('/login') }]}
+          />
+        </InviteLayout>
+      )
+    }
     if (setup?.status === 'failed') {
       return (
         <InviteLayout>

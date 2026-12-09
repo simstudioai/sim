@@ -1,4 +1,5 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   acceptSubscriptionOfferContract,
@@ -27,6 +28,14 @@ const subscriptionOfferKeys = {
     [...subscriptionOfferKeys.details(), offerId, token ?? '', viewerId ?? ''] as const,
 }
 
+/**
+ * Whether an offer read failed because the viewer's session ended. Applying an Enterprise plan
+ * signs its owner out, so a claim page polling setup can lose its session mid-wait.
+ */
+export function isSessionEndedError(error: unknown): boolean {
+  return error instanceof ApiClientError && error.status === 401
+}
+
 export function useSubscriptionOfferDetails(
   offerId: string | undefined,
   token: string | null,
@@ -45,6 +54,7 @@ export function useSubscriptionOfferDetails(
     enabled: Boolean(offerId) && (options?.enabled ?? true),
     staleTime: SUBSCRIPTION_OFFER_STALE_TIME,
     refetchInterval: (query) => {
+      if (isSessionEndedError(query.state.error)) return false
       const setup = query.state.data?.setup
       if (!setup) return awaitingClaim ? CLAIMED_OFFER_SETUP_POLL_INTERVAL : false
       if (setup.status === 'ready') return false
