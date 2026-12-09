@@ -17,6 +17,7 @@ import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
 import {
   type EnterpriseProvisionPayload,
   enterpriseOperationMatchesStripeSubscription,
+  SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION,
 } from '@/lib/billing/enterprise-outbox'
 import {
   ensureSponsorshipCoupon,
@@ -41,8 +42,10 @@ describe.skipIf(!enabled)('sponsored Enterprise subscription against Stripe test
   let subscriptionId = ''
 
   function payload(request: Partial<EnterpriseProvisionPayload['request']> = {}) {
+    const sponsored = !('sponsorshipEndsAt' in request) || request.sponsorshipEndsAt !== undefined
     return {
-      version: 2,
+      // As production writes it: a sponsored issue is version 3, an unsponsored one version 2.
+      version: sponsored ? SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION : 2,
       retryRevision: 0,
       stripeProgress: {},
       request: {
