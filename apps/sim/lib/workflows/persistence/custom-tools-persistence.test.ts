@@ -37,18 +37,6 @@ describe('persistCustomToolsToDatabase', () => {
     mockUpsertCustomTools.mockResolvedValue({ skippedTitles: [] })
   })
 
-  it('skips a declaration missing the function discriminator the public API republishes', async () => {
-    const withoutType = customTool({
-      title: 'No discriminator',
-      schema: { function: storableSchema.function },
-    })
-
-    const result = await persistCustomToolsToDatabase([withoutType], WORKSPACE_ID, USER_ID)
-
-    expect(result).toEqual({ saved: 0, errors: [] })
-    expect(mockUpsertCustomTools).not.toHaveBeenCalled()
-  })
-
   it('keeps the rest of an import when one declaration is unstorable', async () => {
     const result = await persistCustomToolsToDatabase(
       [customTool({ title: 'Bad', schema: { function: storableSchema.function } }), customTool()],

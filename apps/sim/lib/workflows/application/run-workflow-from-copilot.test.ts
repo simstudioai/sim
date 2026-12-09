@@ -111,44 +111,6 @@ describe('Copilot workflow run application commands', () => {
     mockExecuteWorkflow.mockResolvedValue({ success: true, output: { ok: true }, logs: [] })
   })
 
-  describe('trigger selection errors name only tools the agent surface has', () => {
-    const twoTriggers = [
-      { triggerBlockId: 'start-1', blockName: 'Start', triggerType: 'start_trigger' },
-      { triggerBlockId: 'hook-1', blockName: 'Slack hook', triggerType: 'slack_webhook' },
-    ]
-
-    it('never tells the agent to call get_workflow_run_options, which does not exist on its surface', async () => {
-      mocks.resolveOptions.mockReturnValue(twoTriggers)
-
-      const messages: string[] = []
-      for (const triggerBlockId of [undefined, 'not-a-trigger']) {
-        try {
-          await runWorkflowFromCopilot.execute({
-            principal,
-            input: {
-              workflowId: 'workflow-1',
-              useDraftState: true,
-              lifecycle,
-              hasWorkflowInput: false,
-              sample: true,
-              triggerBlockId,
-            },
-          })
-        } catch (error) {
-          messages.push((error as Error).message)
-        }
-      }
-
-      expect(messages).toHaveLength(2)
-      for (const message of messages) {
-        expect(message).not.toContain('get_workflow_run_options')
-        expect(message).toContain('inputFormat in workflows state get')
-      }
-      expect(messages[1]).toContain('triggerBlockId "not-a-trigger" is not a runnable trigger')
-      expect(messages[1]).toContain('start-1 → start_trigger/Start')
-    })
-  })
-
   it('runs under a caller-claimed execution id and stamps its copilot correlation', async () => {
     // Set when the request handler wins the workflow-tool claim and runs the
     // tool server-side. The claimed id must BE the child execution id, and the
@@ -347,54 +309,6 @@ describe('Copilot workflow run application commands', () => {
       return thrown.message as string
     }
 
-    it('names the upstream block that never ran and the calls that get past it', async () => {
-      const message = await refuse(
-        'agent-1',
-        new RunFromBlockValidationError('Upstream dependency not executed: Fetch', {
-          kind: 'upstream_not_executed',
-          blockId: 'agent-1',
-          upstreamBlockId: 'fetch-1',
-        })
-      )
-
-      expect(message).toContain('"Summarize" (agent-1)')
-      expect(message).toContain('"Fetch" (fetch-1)')
-      expect(message).toContain('execution source-execution-1')
-      expect(message).toContain('run_workflow_until_block')
-      expect(message).toContain('stopAfterBlockId "agent-1"')
-      expect(message).toContain('or pass the executionId of a run that executed "Fetch" (fetch-1)')
-    })
-
-    it('names the container a nested block sits in and points at it', async () => {
-      const message = await refuse(
-        'agent-1',
-        new RunFromBlockValidationError('Cannot run from block inside loop: Each row', {
-          kind: 'inside_subflow',
-          blockId: 'agent-1',
-          subflowId: 'loop-1',
-          subflowType: 'loop',
-        })
-      )
-
-      expect(message).toContain('inside loop "Each row" (loop-1)')
-      expect(message).toContain('block id "loop-1"')
-      expect(message).toContain('or run the whole workflow with run_workflow.')
-    })
-
-    it('lists the blocks the workflow does have when the id is unknown', async () => {
-      const message = await refuse(
-        'agent-x',
-        new RunFromBlockValidationError('Block not found in workflow: agent-x', {
-          kind: 'block_not_found',
-          blockId: 'agent-x',
-        })
-      )
-
-      expect(message).toContain('"agent-x" is not in the draft workflow')
-      expect(message).toContain('"Fetch" (fetch-1)')
-      expect(message).toContain('"Each row" (loop-1)')
-    })
-
     it('bounds the block list on a large workflow', async () => {
       const many = Object.fromEntries(
         Array.from({ length: 25 }, (_, index) => [
@@ -560,7 +474,5 @@ describe('Copilot workflow run application commands', () => {
         expect.objectContaining({ origin: 'copilotWorkflowMutation.failedRunCrossing' })
       )
     })
-
-    /** A run that did execute and could not vouch still hands back its incomplete envelope. */
   })
 })

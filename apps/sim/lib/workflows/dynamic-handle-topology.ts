@@ -158,7 +158,7 @@ export function getAlwaysTakenBranchHandles(
   return stored.length > 0 ? getRouterRows(block.id, stored).map((row) => `router-${row.id}`) : []
 }
 
-export function getDynamicHandleTopologySignature(block: BlockState): string | null {
+function getDynamicHandleTopologySignature(block: BlockState): string | null {
   if (block.type === 'condition') {
     const rows = getConditionRows(block.id, block.subBlocks?.conditions?.value)
     return `condition:${rows.map((row) => row.id).join('|')}`

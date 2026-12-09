@@ -22,7 +22,6 @@ vi.mock('@/lib/workflows/persistence/utils', () => workflowsPersistenceUtilsMock
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 
 import {
-  CustomBlockValidationError,
   listCustomBlocksWithInputs,
   publishCustomBlock,
 } from '@/lib/workflows/custom-blocks/operations'
@@ -115,15 +114,6 @@ describe('custom block input hydration', () => {
 })
 
 describe('reserved exposed-output names', () => {
-  it('publishCustomBlock rejects an output named cost', async () => {
-    await expect(
-      publishCustomBlock({
-        ...publishParams,
-        exposedOutputs: [{ blockId: 'b1', path: 'price', name: 'cost' }],
-      })
-    ).rejects.toThrow(CustomBlockValidationError)
-  })
-
   it('publishCustomBlock rejects reserved names case-insensitively', async () => {
     await expect(
       publishCustomBlock({

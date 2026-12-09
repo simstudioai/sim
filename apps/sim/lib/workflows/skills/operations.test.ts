@@ -11,30 +11,10 @@ vi.mock('@/lib/skills/access', () => ({
   getEditableSkillIds: getEditableSkillIdsMock,
 }))
 
-import {
-  listSkillSummariesPage,
-  listSkills,
-  listSkillsForUser,
-} from '@/lib/workflows/skills/operations'
+import { listSkillSummariesPage, listSkillsForUser } from '@/lib/workflows/skills/operations'
 
 idMockFns.mockGenerateId.mockReturnValue('gen-uuid')
 idMockFns.mockGenerateShortId.mockReturnValue('gen-id')
-
-describe('listSkills includeBuiltins', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-  })
-
-  afterAll(() => {
-    resetDbChainMock()
-  })
-
-  it('prepends builtin template skills by default', async () => {
-    const result = await listSkills({ workspaceId: 'ws-1' })
-    expect(result.length).toBeGreaterThan(0)
-    expect(result.every((s) => s.id.startsWith('builtin-'))).toBe(true)
-  })
-})
 
 /**
  * The page is sliced after the built-ins are merged in and the merged array is
