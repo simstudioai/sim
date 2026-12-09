@@ -46,7 +46,7 @@ export const zendeskGetGroupsTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'get_groups')
+    const data = await readZendeskJson(response)
     const records = toArray(data.groups).map((record) =>
       pickDeclared(record, GROUP_OUTPUT_PROPERTIES)
     )

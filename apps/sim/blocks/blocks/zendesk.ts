@@ -973,7 +973,7 @@ Return ONLY the search query - no explanations.`,
       title: 'Verified',
       type: 'dropdown',
       options: [
-        { label: 'No change', id: '' },
+        { label: 'Default', id: '' },
         { label: 'Verified', id: 'true' },
         { label: 'Not verified', id: 'false' },
       ],
@@ -1303,8 +1303,6 @@ Return ONLY the JSON object - no explanations.`,
           apiToken,
           organizationName,
           commentPublic,
-          targetCommentPublic,
-          skipVerifyEmail,
           userFields,
           organizationFields,
           ...rest
@@ -1327,14 +1325,17 @@ Return ONLY the JSON object - no explanations.`,
           cleanParams.name = organizationName || toolCallArg(context, rest.name) || undefined
         }
 
-        // `customFields` is the block's ticket field; users and organizations have their own.
-        const customFields =
-          selectedOperation === 'create_user' || selectedOperation === 'update_user'
-            ? userFields
-            : selectedOperation === 'create_organization' ||
-                selectedOperation === 'update_organization'
-              ? organizationFields
-              : undefined
+        // A filled user or organization field replaces `customFields`. When it is blank, a ticket
+        // `customFields` value left in the block is still sent, so saved workflows do not change.
+        const filled = (value: unknown) =>
+          typeof value === 'string' && !value.trim() ? undefined : value
+        const fieldsByOperation: Record<string, unknown> = {
+          create_user: userFields,
+          update_user: userFields,
+          create_organization: organizationFields,
+          update_organization: organizationFields,
+        }
+        const customFields = filled(fieldsByOperation[selectedOperation])
         if (customFields) {
           cleanParams.customFields = failToolCallOnError(context, () =>
             JSON.stringify(parseZendeskFields(customFields))
@@ -1347,12 +1348,10 @@ Return ONLY the JSON object - no explanations.`,
             blockFieldOrToolArg(context, blockValue, toolValue) || undefined
           cleanParams.userEmail = field(rest.upsertEmail, rest.userEmail)
           cleanParams.externalId = field(rest.upsertExternalId, rest.externalId)
-          cleanParams.customFields = field(userFields, rest.customFields)
+          cleanParams.customFields = field(filled(userFields), rest.customFields)
         }
 
         cleanParams.commentPublic = parseOptionalBooleanInput(commentPublic)
-        cleanParams.targetCommentPublic = parseOptionalBooleanInput(targetCommentPublic)
-        cleanParams.skipVerifyEmail = parseOptionalBooleanInput(skipVerifyEmail)
         return cleanParams
       },
     },

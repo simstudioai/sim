@@ -59,14 +59,14 @@ export const zendeskAddTicketTagsTool: ToolConfig<
     method: 'PUT',
     headers: zendeskJsonHeaders,
     body: (params) => {
-      const tags = splitZendeskList(params.ticketTags)
+      const tags = splitZendeskList(params.ticketTags, 'ticketTags')
       if (tags.length === 0) throw new Error('ticketTags must name at least one tag')
       return { tags }
     },
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'add_ticket_tags')
+    const data = await readZendeskJson(response)
     const tags = toArray<string>(data.tags)
     return { success: true, output: { tags, success: true } }
   },

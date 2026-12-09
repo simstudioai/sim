@@ -54,7 +54,7 @@ export const zendeskGetTicketMetricsTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'get_ticket_metrics')
+    const data = await readZendeskJson(response)
     return {
       success: true,
       output: {

@@ -870,7 +870,7 @@ Update an existing user in Zendesk
 | --------- | ---- | -------- | ----------- |
 | `userId` | string | Yes | User ID to update as a numeric string \(e.g., "12345"\) |
 | `name` | string | No | New user full name \(e.g., "John Smith"\) |
-| `userEmail` | string | No | New user email address \(e.g., "john@example.com"\) |
+| `userEmail` | string | No | Email address to add as a secondary email; the primary email stays the same \(e.g., "john@example.com"\) |
 | `role` | string | No | User role: "end-user", "agent", or "admin" |
 | `phone` | string | No | User phone number \(e.g., "+1-555-123-4567"\) |
 | `organizationId` | string | No | Organization ID as a numeric string \(e.g., "67890"\) |
@@ -1191,7 +1191,7 @@ Update an existing organization in Zendesk
 | --------- | ---- | -------- | ----------- |
 | `organizationId` | string | Yes | Organization ID to update as a numeric string \(e.g., "12345"\) |
 | `name` | string | No | New organization name \(e.g., "Acme Corporation"\) |
-| `domainNames` | string | No | Comma-separated domain names \(e.g., "acme.com, acme.org"\) |
+| `domainNames` | string | No | Comma-separated domain names that replace all existing ones \(e.g., "acme.com, acme.org"\) |
 | `details` | string | No | Organization details text |
 | `notes` | string | No | Organization notes text |
 | `tags` | string | No | Comma-separated tags \(e.g., "enterprise, priority"\) |
@@ -1516,26 +1516,25 @@ Get the reply, wait, and resolution times of a ticket
 |   ↳ `assignee_stations` | number | Number of assignees the ticket had |
 |   ↳ `group_stations` | number | Number of groups the ticket passed through |
 |   ↳ `reply_time_in_minutes` | object | Minutes to the first reply |
-|     ↳ `business` | number | Time within business hours |
-|     ↳ `calendar` | number | Time in calendar hours |
-|   ↳ `reply_time_in_seconds` | object | Seconds to the first reply |
-|     ↳ `business` | number | Time within business hours |
-|     ↳ `calendar` | number | Time in calendar hours |
+|     ↳ `business` | number | Minutes during business hours |
+|     ↳ `calendar` | number | Minutes during calendar hours |
+|   ↳ `reply_time_in_seconds` | object | Seconds to the first reply. Only available for Messaging tickets |
+|     ↳ `calendar` | number | Seconds during calendar hours |
 |   ↳ `first_resolution_time_in_minutes` | object | Minutes to the first resolution |
-|     ↳ `business` | number | Time within business hours |
-|     ↳ `calendar` | number | Time in calendar hours |
+|     ↳ `business` | number | Minutes during business hours |
+|     ↳ `calendar` | number | Minutes during calendar hours |
 |   ↳ `full_resolution_time_in_minutes` | object | Minutes to the full resolution |
-|     ↳ `business` | number | Time within business hours |
-|     ↳ `calendar` | number | Time in calendar hours |
+|     ↳ `business` | number | Minutes during business hours |
+|     ↳ `calendar` | number | Minutes during calendar hours |
 |   ↳ `agent_wait_time_in_minutes` | object | Minutes the agent spent waiting |
-|     ↳ `business` | number | Time within business hours |
-|     ↳ `calendar` | number | Time in calendar hours |
+|     ↳ `business` | number | Minutes during business hours |
+|     ↳ `calendar` | number | Minutes during calendar hours |
 |   ↳ `requester_wait_time_in_minutes` | object | Minutes the requester spent waiting |
-|     ↳ `business` | number | Time within business hours |
-|     ↳ `calendar` | number | Time in calendar hours |
+|     ↳ `business` | number | Minutes during business hours |
+|     ↳ `calendar` | number | Minutes during calendar hours |
 |   ↳ `on_hold_time_in_minutes` | object | Minutes spent on hold |
-|     ↳ `business` | number | Time within business hours |
-|     ↳ `calendar` | number | Time in calendar hours |
+|     ↳ `business` | number | Minutes during business hours |
+|     ↳ `calendar` | number | Minutes during calendar hours |
 |   ↳ `initially_assigned_at` | string | When the ticket was first assigned \(ISO 8601 format\) |
 |   ↳ `assigned_at` | string | When the ticket was assigned \(ISO 8601 format\) |
 |   ↳ `solved_at` | string | When the ticket was solved \(ISO 8601 format\) |
@@ -1672,7 +1671,7 @@ List the tickets in a view
 
 ### Get Macros from Zendesk
 
-List the macros available to the signed-in user
+List the macros available to the signed-in user. Admins also get the personal macros of agents and other admins
 
 <ReferenceDetails>
 
@@ -1985,7 +1984,7 @@ List the tickets a user requested, is assigned, is CC'd on, or follows
 
 ### Create or Update User in Zendesk
 
-Create a user, or update the one that already has the same email or external ID. New users are end users
+Create a user, or update the one that already has the same email or external ID. New users are end users. Requires an admin, or an agent whose custom role can manage users
 
 <ReferenceDetails>
 
@@ -1994,7 +1993,7 @@ Create a user, or update the one that already has the same email or external ID.
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `name` | string | Yes | User full name \(e.g., "John Smith"\) |
-| `userEmail` | string | No | Email address that identifies the user. Required unless externalId is set |
+| `userEmail` | string | No | Email address that identifies the user. Required unless externalId is set. On an existing user, a new address is added as a secondary email and the primary email stays the same |
 | `externalId` | string | No | ID from your system that identifies the user. Required unless userEmail is set |
 | `phone` | string | No | User phone number \(e.g., "+1-555-123-4567"\) |
 | `organizationId` | string | No | Organization ID as a numeric string \(e.g., "67890"\) |
@@ -2123,7 +2122,7 @@ List the users in an organization
 
 ### Get Job Status from Zendesk
 
-Check the progress and results of a bulk or merge job
+Check the progress and results of a bulk or merge job. Zendesk keeps job data for one day
 
 <ReferenceDetails>
 

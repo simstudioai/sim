@@ -5,6 +5,7 @@ import {
   buildZendeskUrl,
   handleZendeskError,
   JOB_STATUS_OUTPUT,
+  parseZendeskBoolean,
   ZENDESK_CREDENTIAL_PARAMS,
   zendeskAuthorization,
 } from '@/tools/zendesk/types'
@@ -16,7 +17,7 @@ export interface ZendeskMergeTicketsParams {
   targetTicketId: string
   sourceTicketIds: string
   targetComment?: string
-  targetCommentPublic?: boolean
+  targetCommentPublic?: boolean | string
 }
 
 export interface ZendeskMergeTicketsResponse {
@@ -105,7 +106,8 @@ export const zendeskMergeTicketsTool: ToolConfig<
       const body: any = { ids }
       if (params.targetComment) {
         body.target_comment = params.targetComment
-        body.target_comment_is_public = params.targetCommentPublic !== false
+        body.target_comment_is_public =
+          parseZendeskBoolean(params.targetCommentPublic, 'targetCommentPublic') ?? true
       }
       return body
     },

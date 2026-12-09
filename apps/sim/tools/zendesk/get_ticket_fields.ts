@@ -47,7 +47,7 @@ export const zendeskGetTicketFieldsTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'get_ticket_fields')
+    const data = await readZendeskJson(response)
     const records = toArray(data.ticket_fields).map((record) =>
       pickDeclared(record, TICKET_FIELD_OUTPUT_PROPERTIES)
     )

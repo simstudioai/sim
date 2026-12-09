@@ -55,7 +55,7 @@ export const zendeskGetOrganizationUsersTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'get_organization_users')
+    const data = await readZendeskJson(response)
     const records = toArray<Record<string, unknown>>(data.users)
     return zendeskListOutput('users', records, extractCursorPagingInfo(data))
   },

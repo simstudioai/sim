@@ -55,6 +55,9 @@ export const zendeskGetArticleTool: ToolConfig<ZendeskGetArticleParams, ZendeskG
 
     request: {
       url: (params) => {
+        if (params.articleLocale?.trim() === '*') {
+          throw new Error('articleLocale must be a single locale, such as "en-us"')
+        }
         const locale = params.articleLocale
           ? `/${safeUrlPathSegment(params.articleLocale, 'articleLocale')}`
           : ''
@@ -68,7 +71,7 @@ export const zendeskGetArticleTool: ToolConfig<ZendeskGetArticleParams, ZendeskG
     },
 
     transformResponse: async (response: Response) => {
-      const data = await readZendeskJson(response, 'get_article')
+      const data = await readZendeskJson(response)
       return {
         success: true,
         output: { article: pickDeclared(data.article, ARTICLE_PROPERTIES), success: true },

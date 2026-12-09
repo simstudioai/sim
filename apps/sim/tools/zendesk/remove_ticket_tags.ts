@@ -52,7 +52,7 @@ export const zendeskRemoveTicketTagsTool: ToolConfig<
 
   request: {
     url: (params) => {
-      const tags = splitZendeskList(params.ticketTags)
+      const tags = splitZendeskList(params.ticketTags, 'ticketTags')
       if (tags.length === 0) throw new Error('ticketTags must name at least one tag')
       const path = `/tickets/${safeUrlPathSegment(params.ticketId, 'ticketId')}/tags`
       return `${buildZendeskUrl(params.subdomain, path)}?${new URLSearchParams({ tags: tags.join(',') })}`
@@ -62,7 +62,7 @@ export const zendeskRemoveTicketTagsTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'remove_ticket_tags')
+    const data = await readZendeskJson(response)
     const tags = toArray<string>(data.tags)
     return { success: true, output: { tags, success: true } }
   },

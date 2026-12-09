@@ -83,8 +83,10 @@ export const zendeskAddTicketCommentTool: ToolConfig<
     method: 'PUT',
     headers: zendeskJsonHeaders,
     body: (params) => {
-      const body = String(params.commentBody ?? '')
-      if (!body.trim()) throw new Error('commentBody is required')
+      const body = params.commentBody
+      if (typeof body !== 'string' || !body.trim()) {
+        throw new Error('commentBody must be non-empty text')
+      }
       return {
         ticket: {
           comment: { body, public: isPublicComment(params.commentVisibility) },
@@ -94,7 +96,7 @@ export const zendeskAddTicketCommentTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'add_ticket_comment')
+    const data = await readZendeskJson(response)
     const ticket = toRecord(data.ticket)
     const audit = toRecord(data.audit)
     return {

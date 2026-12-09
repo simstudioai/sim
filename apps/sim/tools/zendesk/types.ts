@@ -68,7 +68,10 @@ export const ZENDESK_CREDENTIAL_PARAMS = {
   },
 } satisfies ToolConfig['params']
 
-/** The sign-in and account inputs a saved Zendesk credential replaces. */
+/**
+ * The sign-in inputs and subdomain of a Zendesk account, with the hidden params a saved credential
+ * fills in place of the email and API token.
+ */
 export const ZENDESK_ACCOUNT_PARAMS = {
   ...ZENDESK_CREDENTIAL_PARAMS,
   email: {
@@ -91,7 +94,7 @@ export const ZENDESK_ACCOUNT_PARAMS = {
   },
 } satisfies ToolConfig['params']
 
-/** Cursor paging inputs for endpoints built with {@link cursorPageQuery}. */
+/** Paging inputs for endpoints built with {@link cursorPageQuery}. */
 export const ZENDESK_CURSOR_PARAMS = {
   perPage: {
     type: 'string',
@@ -181,10 +184,29 @@ export function cursorPageQuery(params: ZendeskPaginationParams): URLSearchParam
   return query
 }
 
-/** Splits a comma-separated input, or an array a model passed in its place, into its entries. */
-export function splitZendeskList(value: unknown): string[] {
-  const entries = Array.isArray(value) ? value : String(value ?? '').split(',')
-  return entries.map((entry) => String(entry).trim()).filter(Boolean)
+/** Splits a comma-separated input, or an array passed in its place, into its entries. */
+export function splitZendeskList(value: unknown, name: string): string[] {
+  const entries: unknown[] = Array.isArray(value) ? value : [value ?? '']
+  return entries
+    .flatMap((entry) => {
+      if (typeof entry !== 'string' && typeof entry !== 'number') {
+        throw new Error(`${name} must be a comma-separated list of text values`)
+      }
+      return String(entry).split(',')
+    })
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+}
+
+/**
+ * Reads an optional boolean that API callers may send as text. Anything unrecognized throws,
+ * because these flags decide whether a customer is contacted.
+ */
+export function parseZendeskBoolean(value: unknown, name: string): boolean | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  if (value === true || value === 'true') return true
+  if (value === false || value === 'false') return false
+  throw new Error(`${name} must be true or false`)
 }
 
 /** Parses custom fields given as a JSON object or its string form. */
@@ -210,17 +232,12 @@ export function pickDeclared(
   return Object.fromEntries(Object.keys(properties).map((key) => [key, source[key] ?? null]))
 }
 
-/** Reads a response body, throwing Zendesk's own message when the request failed. */
-export async function readZendeskJson(
-  response: Response,
-  operation: string
-): Promise<Record<string, unknown>> {
-  const data = await response.json()
-  if (!response.ok) handleZendeskError(data, response.status, operation)
-  return data
+/** Reads a successful response body; the tool executor has already thrown on a failed one. */
+export async function readZendeskJson(response: Response): Promise<Record<string, unknown>> {
+  return toRecord(await response.json())
 }
 
-/** The output of a cursor-paged list, with its records under `key`. */
+/** The output of a paged list, with its records under `key`. */
 export function zendeskListOutput<T extends string>(
   key: T,
   records: Record<string, unknown>[],
@@ -793,12 +810,12 @@ export const AUDIT_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
- * A ticket metric duration.
+ * A ticket metric duration in minutes.
  * @see https://developer.zendesk.com/api-reference/ticketing/tickets/ticket_metrics/#json-format
  */
-const METRIC_TIME_OUTPUT_PROPERTIES = {
-  business: { type: 'number', description: 'Time within business hours', optional: true },
-  calendar: { type: 'number', description: 'Time in calendar hours', optional: true },
+const METRIC_MINUTES_OUTPUT_PROPERTIES = {
+  business: { type: 'number', description: 'Minutes during business hours', optional: true },
+  calendar: { type: 'number', description: 'Minutes during calendar hours', optional: true },
 } as const satisfies Record<string, OutputProperty>
 
 /**
@@ -833,43 +850,45 @@ export const TICKET_METRIC_OUTPUT_PROPERTIES = {
     type: 'object',
     description: 'Minutes to the first reply',
     optional: true,
-    properties: METRIC_TIME_OUTPUT_PROPERTIES,
+    properties: METRIC_MINUTES_OUTPUT_PROPERTIES,
   },
   reply_time_in_seconds: {
     type: 'object',
-    description: 'Seconds to the first reply',
+    description: 'Seconds to the first reply. Only available for Messaging tickets',
     optional: true,
-    properties: METRIC_TIME_OUTPUT_PROPERTIES,
+    properties: {
+      calendar: { type: 'number', description: 'Seconds during calendar hours', optional: true },
+    },
   },
   first_resolution_time_in_minutes: {
     type: 'object',
     description: 'Minutes to the first resolution',
     optional: true,
-    properties: METRIC_TIME_OUTPUT_PROPERTIES,
+    properties: METRIC_MINUTES_OUTPUT_PROPERTIES,
   },
   full_resolution_time_in_minutes: {
     type: 'object',
     description: 'Minutes to the full resolution',
     optional: true,
-    properties: METRIC_TIME_OUTPUT_PROPERTIES,
+    properties: METRIC_MINUTES_OUTPUT_PROPERTIES,
   },
   agent_wait_time_in_minutes: {
     type: 'object',
     description: 'Minutes the agent spent waiting',
     optional: true,
-    properties: METRIC_TIME_OUTPUT_PROPERTIES,
+    properties: METRIC_MINUTES_OUTPUT_PROPERTIES,
   },
   requester_wait_time_in_minutes: {
     type: 'object',
     description: 'Minutes the requester spent waiting',
     optional: true,
-    properties: METRIC_TIME_OUTPUT_PROPERTIES,
+    properties: METRIC_MINUTES_OUTPUT_PROPERTIES,
   },
   on_hold_time_in_minutes: {
     type: 'object',
     description: 'Minutes spent on hold',
     optional: true,
-    properties: METRIC_TIME_OUTPUT_PROPERTIES,
+    properties: METRIC_MINUTES_OUTPUT_PROPERTIES,
   },
   initially_assigned_at: {
     type: 'string',

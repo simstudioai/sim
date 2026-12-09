@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ZendeskV2Block } from '@/blocks/blocks/zendesk'
 import { zendeskAddTicketCommentTool } from '@/tools/zendesk/add_ticket_comment'
+import { zendeskAddTicketTagsTool } from '@/tools/zendesk/add_ticket_tags'
 import { zendeskCreateOrUpdateUserTool } from '@/tools/zendesk/create_or_update_user'
 import { zendeskMergeTicketsTool } from '@/tools/zendesk/merge_tickets'
 
@@ -33,6 +34,29 @@ describe('Zendesk block', () => {
       )
     expect(visibility('')).toMatchObject({ target_comment_is_public: true })
     expect(visibility('false')).toMatchObject({ target_comment_is_public: false })
+    expect(() => visibility('internal')).toThrow('targetCommentPublic')
+  })
+
+  it('keeps a merge comment internal when a direct caller sends "false" as text', () => {
+    expect(
+      zendeskMergeTicketsTool.request.body?.({
+        targetTicketId: '1',
+        sourceTicketIds: '2',
+        targetComment: 'For agents',
+        targetCommentPublic: 'false',
+      } as never)
+    ).toMatchObject({ target_comment_is_public: false })
+  })
+
+  it('refuses an object where comment or tag text belongs', () => {
+    expect(() =>
+      zendeskAddTicketCommentTool.request.body?.({ commentBody: { text: 'Hi' } } as never)
+    ).toThrow('commentBody')
+    for (const ticketTags of [{ name: 'vip' }, [{ name: 'vip' }]]) {
+      expect(() => zendeskAddTicketTagsTool.request.body?.({ ticketTags } as never)).toThrow(
+        'ticketTags'
+      )
+    }
   })
 
   it('ignores values other operations left behind when creating or updating a user', () => {

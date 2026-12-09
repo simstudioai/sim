@@ -56,7 +56,7 @@ export const zendeskGetTicketAuditsTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'get_ticket_audits')
+    const data = await readZendeskJson(response)
     const records = toArray(data.audits).map((record) =>
       pickDeclared(record, AUDIT_OUTPUT_PROPERTIES)
     )

@@ -66,7 +66,7 @@ export const zendeskGetViewsTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'get_views')
+    const data = await readZendeskJson(response)
     const records = toArray(data.views).map((record) =>
       pickDeclared(record, VIEW_OUTPUT_PROPERTIES)
     )

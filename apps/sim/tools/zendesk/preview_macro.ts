@@ -60,7 +60,7 @@ export const zendeskPreviewMacroTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'preview_macro')
+    const data = await readZendeskJson(response)
     const result = toRecord(data.result)
     return {
       success: true,

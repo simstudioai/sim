@@ -31,7 +31,8 @@ export const zendeskGetMacrosTool: ToolConfig<
 > = {
   id: 'zendesk_get_macros',
   name: 'Get Macros from Zendesk',
-  description: 'List the macros available to the signed-in user',
+  description:
+    'List the macros available to the signed-in user. Admins also get the personal macros of agents and other admins',
   version: '1.0.0',
   effect: 'read',
 
@@ -67,7 +68,7 @@ export const zendeskGetMacrosTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'get_macros')
+    const data = await readZendeskJson(response)
     const records = toArray(data.macros).map((record) =>
       pickDeclared(record, MACRO_OUTPUT_PROPERTIES)
     )

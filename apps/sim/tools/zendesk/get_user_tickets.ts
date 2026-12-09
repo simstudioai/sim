@@ -71,7 +71,7 @@ export const zendeskGetUserTicketsTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'get_user_tickets')
+    const data = await readZendeskJson(response)
     const records = toArray<Record<string, unknown>>(data.tickets)
     return zendeskListOutput('tickets', records, extractCursorPagingInfo(data))
   },

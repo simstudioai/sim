@@ -3,6 +3,7 @@ import { ZENDESK_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import {
   buildZendeskUrl,
+  parseZendeskBoolean,
   parseZendeskFields,
   readZendeskJson,
   USER_OUTPUT_PROPERTIES,
@@ -17,7 +18,7 @@ interface ZendeskCreateOrUpdateUserParams extends ZendeskAccountParams {
   externalId?: string
   phone?: string
   organizationId?: string
-  skipVerifyEmail?: boolean
+  skipVerifyEmail?: boolean | string
   customFields?: string
 }
 
@@ -34,7 +35,7 @@ export const zendeskCreateOrUpdateUserTool: ToolConfig<
   id: 'zendesk_create_or_update_user',
   name: 'Create or Update User in Zendesk',
   description:
-    'Create a user, or update the one that already has the same email or external ID. New users are end users',
+    'Create a user, or update the one that already has the same email or external ID. New users are end users. Requires an admin, or an agent whose custom role can manage users',
   version: '1.0.0',
   effect: 'write',
 
@@ -52,7 +53,8 @@ export const zendeskCreateOrUpdateUserTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Email address that identifies the user. Required unless externalId is set',
+      description:
+        'Email address that identifies the user. Required unless externalId is set. On an existing user, a new address is added as a secondary email and the primary email stays the same',
     },
     externalId: {
       type: 'string',
@@ -100,14 +102,15 @@ export const zendeskCreateOrUpdateUserTool: ToolConfig<
       if (params.externalId) user.external_id = params.externalId
       if (params.phone) user.phone = params.phone
       if (params.organizationId) user.organization_id = params.organizationId
-      if (params.skipVerifyEmail === true) user.skip_verify_email = true
+      if (parseZendeskBoolean(params.skipVerifyEmail, 'skipVerifyEmail'))
+        user.skip_verify_email = true
       if (params.customFields) user.user_fields = parseZendeskFields(params.customFields)
       return { user }
     },
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'create_or_update_user')
+    const data = await readZendeskJson(response)
     const user = toRecord(data.user)
     return {
       success: true,

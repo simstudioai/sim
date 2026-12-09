@@ -27,7 +27,8 @@ export const zendeskGetJobStatusTool: ToolConfig<
 > = {
   id: 'zendesk_get_job_status',
   name: 'Get Job Status from Zendesk',
-  description: 'Check the progress and results of a bulk or merge job',
+  description:
+    'Check the progress and results of a bulk or merge job. Zendesk keeps job data for one day',
   version: '1.0.0',
   effect: 'read',
 
@@ -54,7 +55,7 @@ export const zendeskGetJobStatusTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'get_job_status')
+    const data = await readZendeskJson(response)
     const job = toRecord(data.job_status)
     return {
       success: true,

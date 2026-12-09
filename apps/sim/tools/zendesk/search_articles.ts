@@ -100,9 +100,9 @@ export const zendeskSearchArticlesTool: ToolConfig<
   request: {
     url: (params) => {
       const query = new URLSearchParams({ query: params.articleQuery })
-      const categories = splitZendeskList(params.articleCategoryIds)
-      const sections = splitZendeskList(params.articleSectionIds)
-      const labels = splitZendeskList(params.articleLabels)
+      const categories = splitZendeskList(params.articleCategoryIds, 'articleCategoryIds')
+      const sections = splitZendeskList(params.articleSectionIds, 'articleSectionIds')
+      const labels = splitZendeskList(params.articleLabels, 'articleLabels')
       if (params.articleLocale) query.append('locale', params.articleLocale)
       if (categories.length > 0) query.append('category', categories.join(','))
       if (sections.length > 0) query.append('section', sections.join(','))
@@ -116,7 +116,7 @@ export const zendeskSearchArticlesTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'search_articles')
+    const data = await readZendeskJson(response)
     const records = toArray(data.results).map((record) =>
       pickDeclared(record, ARTICLE_RESULT_PROPERTIES)
     )

@@ -31905,7 +31905,7 @@
         },
         {
           "name": "Get Macros",
-          "description": "List the macros available to the signed-in user"
+          "description": "List the macros available to the signed-in user. Admins also get the personal macros of agents and other admins"
         },
         {
           "name": "Preview Macro",
@@ -31929,7 +31929,7 @@
         },
         {
           "name": "Create or Update User",
-          "description": "Create a user, or update the one that already has the same email or external ID. New users are end users"
+          "description": "Create a user, or update the one that already has the same email or external ID. New users are end users. Requires an admin, or an agent whose custom role can manage users"
         },
         {
           "name": "Get Organization Users",
@@ -31937,7 +31937,7 @@
         },
         {
           "name": "Get Job Status",
-          "description": "Check the progress and results of a bulk or merge job"
+          "description": "Check the progress and results of a bulk or merge job. Zendesk keeps job data for one day"
         },
         {
           "name": "Search Help Center Articles",

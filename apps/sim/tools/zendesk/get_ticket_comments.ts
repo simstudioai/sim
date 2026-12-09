@@ -68,7 +68,7 @@ export const zendeskGetTicketCommentsTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    const data = await readZendeskJson(response, 'get_ticket_comments')
+    const data = await readZendeskJson(response)
     const records = toArray(data.comments).map((comment) => ({
       ...pickDeclared(comment, COMMENT_OUTPUT_PROPERTIES),
       attachments: toArray(toRecord(comment).attachments).map((attachment) =>
