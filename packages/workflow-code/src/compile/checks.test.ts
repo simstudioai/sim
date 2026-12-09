@@ -1154,19 +1154,25 @@ describe('hints that name the fix', () => {
     )
   })
 
-  it('tells a use of a top-level value const to write the value there', () => {
+  it.each([
+    ['a literal', "const URL = 'https://x'"],
+    ['an SDK value call', "const URL = ref('start.url')"],
+    ['a destructuring', "const { URL } = { URL: 'https://x' }"],
+  ])('tells a use of a top-level const holding %s to write the value there', (_, declaration) => {
     const result = compileWorkflow({
       entry: {
         path: 'workflow.ts',
-        text: source("const a = api('A', { url: URL })").replace(
-          '\n\nexport default',
-          "\n\nconst URL = 'https://x'\n\nexport default"
-        ),
+        text: source("const a = api('A', { url: URL })")
+          .replace('import { agent', 'import { ref, agent')
+          .replace('\n\nexport default', `\n\n${declaration}\n\nexport default`),
       },
       files: new Map(),
       catalog: TEST_CATALOG,
       sdkMajor: 1,
     })
+    expect(findings(result, 'E_UNSUPPORTED_SYNTAX')[0]?.hint).toBe(
+      "Constants aren't supported in a workflow file, at the top level or in the workflow body; write the value where it's used."
+    )
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
       'URL is a const that holds a value, which a workflow file cannot name: write the value here.'
     )

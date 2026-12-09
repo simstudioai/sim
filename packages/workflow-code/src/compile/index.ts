@@ -68,6 +68,7 @@ import {
   checkUnresolvedTags,
   compileJsonLiteral,
   objectEntries,
+  SDK_VALUE_FUNCTIONS,
 } from './values'
 
 /** One compile: the entry file, the code files it may read, and what the server knows. */
@@ -217,16 +218,38 @@ export interface StoredEdgeRef {
 const WORKFLOW_OPTIONS = ['description', 'variables']
 
 /**
- * Whether a top-level declaration names only values, not blocks: no declarator calls an SDK
- * export. Moving it into the workflow body would not help, since a value const is refused there
+ * Whether a top-level declaration names only values, not blocks: no declarator calls an SDK block
+ * builder. Moving it into the workflow body would not help, since a value const is refused there
  * too; its names go in `valueConsts` so each later use says to write the value there.
  */
 function declaresValues(declaration: VariableDeclaration, scope: Scope): boolean {
   return declaration.declarations.every(({ init }) => {
     if (init?.type !== 'CallExpression') return true
-    const root = calleePath(init.callee)?.root
-    return root === undefined || lookup(scope, root)?.kind !== 'sdk'
+    const path = calleePath(init.callee)
+    const binding = path ? lookup(scope, path.root) : null
+    if (!path || binding?.kind !== 'sdk') return true
+    return path.rest.length === 0 && SDK_VALUE_FUNCTIONS.has(binding.name)
   })
+}
+
+/** The names a declaration pattern binds: `a`, `{ a, b: c, ...d }`, `[a, b = 1, ...c]`. */
+function boundNames(pattern: Node | null): string[] {
+  switch (pattern?.type) {
+    case 'Identifier':
+      return [pattern.name]
+    case 'ObjectPattern':
+      return pattern.properties.flatMap((property) =>
+        boundNames(property.type === 'RestElement' ? property : property.value)
+      )
+    case 'ArrayPattern':
+      return pattern.elements.flatMap(boundNames)
+    case 'AssignmentPattern':
+      return boundNames(pattern.left)
+    case 'RestElement':
+      return boundNames(pattern.argument)
+    default:
+      return []
+  }
 }
 
 /** Module scope: the SDK's named imports. */
@@ -745,7 +768,7 @@ function compileEntry(
       continue
     valueDeclarations.add(statement)
     for (const { id } of statement.declarations) {
-      if (id.type === 'Identifier') ctx.valueConsts.add(id.name)
+      for (const name of boundNames(id)) ctx.valueConsts.add(name)
     }
   }
   for (const directive of ast.program.directives)
