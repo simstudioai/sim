@@ -105,7 +105,7 @@ export const zendeskSearchTool: ToolConfig<ZendeskSearchParams, ZendeskSearchRes
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Results per page as a number string (default: "100", max: "100")',
+      description: 'Results per page as a number string (max: "1000"; Zendesk recommends "100")',
     },
     pageAfter: {
       type: 'string',

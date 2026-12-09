@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { jiraAddWatcherTool } from '@/tools/jira/add_watcher'
+import { jiraBulkRetrieveTool } from '@/tools/jira/bulk_read'
 import { jiraCreateIssueLinkTool } from '@/tools/jira/create_issue_link'
 import { jiraCreateSprintTool } from '@/tools/jira/create_sprint'
 import { prepareToolRequest } from '@/tools/request-transport'
@@ -15,6 +16,12 @@ describe('Jira tools with a service-account credential', () => {
       accountId: '5b10ac8d82e05b22cc7d4ef5',
     })
     expect(request.body).toBe('"5b10ac8d82e05b22cc7d4ef5"')
+  })
+
+  it('reads issues in bulk without site discovery', () => {
+    expect(prepareToolRequest(jiraBulkRetrieveTool, { ...connection, projectId: 'PROJ' }).url).toBe(
+      'https://api.atlassian.com/ex/jira/cloud-1/rest/api/3/project/PROJ'
+    )
   })
 
   it('creates issue links and sprints without site discovery', () => {

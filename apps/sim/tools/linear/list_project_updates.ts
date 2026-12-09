@@ -2,7 +2,7 @@ import type {
   LinearListProjectUpdatesParams,
   LinearListProjectUpdatesResponse,
 } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListProjectUpdatesTool: ToolConfig<
@@ -31,7 +31,7 @@ export const linearListProjectUpdatesTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of updates to return (default: 50)',
+      description: 'Number of updates to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -78,8 +78,7 @@ export const linearListProjectUpdatesTool: ToolConfig<
       `,
       variables: {
         projectId: params.projectId,
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
+        ...linearPage(params),
       },
     }),
   },

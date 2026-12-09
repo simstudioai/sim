@@ -723,7 +723,7 @@ Return ONLY the JSON array - no explanations.`,
         enabled: true,
         prompt: `Generate a Zendesk search query based on the user's description.
 Use Zendesk search syntax for precise results:
-- type:ticket, type:user, type:organization - filter by type
+- type:ticket, type:user, type:organization - filter by type (Search ignores type: and uses Resource Type)
 - status:open, status:pending, status:solved - ticket status
 - priority:urgent, priority:high - ticket priority
 - assignee:name - assigned to specific agent

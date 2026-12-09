@@ -3,7 +3,7 @@ import type {
   LinearListWorkflowStatesResponse,
 } from '@/tools/linear/types'
 import { PAGE_INFO_OUTPUT, WORKFLOW_STATE_OUTPUT_PROPERTIES } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListWorkflowStatesTool: ToolConfig<
@@ -32,7 +32,7 @@ export const linearListWorkflowStatesTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of states to return (default: 50)',
+      description: 'Number of states to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -88,8 +88,7 @@ export const linearListWorkflowStatesTool: ToolConfig<
         `,
         variables: {
           filter: Object.keys(filter).length > 0 ? filter : undefined,
-          first: params.first ? Number(params.first) : 50,
-          after: params.after?.trim() || undefined,
+          ...linearPage(params),
         },
       }
     },

@@ -462,7 +462,7 @@ Merge multiple tickets into a target ticket
 | --------- | ---- | -------- | ----------- |
 | `targetTicketId` | string | Yes | Target ticket ID as a numeric string \(tickets will be merged into this one, e.g., "12345"\) |
 | `sourceTicketIds` | string | Yes | Comma-separated source ticket IDs to merge \(e.g., "111, 222, 333"\) |
-| `targetComment` | string | No | Comment text to add to the target ticket after merge, posted as a public reply unless targetCommentPublic is false |
+| `targetComment` | string | No | Comment text to add to the target ticket after merge, posted as a public reply unless targetCommentPublic is false. Zendesk keeps it private when any merged ticket is private or came from X, Facebook or a Channel framework integration |
 | `targetCommentPublic` | boolean | No | Set to false to add the target comment as an internal note \(default: true\) |
 
 #### Output
@@ -1253,7 +1253,7 @@ Unified search across tickets, users, and organizations in Zendesk
 | --------- | ---- | -------- | ----------- |
 | `query` | string | Yes | Search query string using Zendesk search syntax \(e.g., "status:open priority:urgent"\). The resource type comes from filterType; a "type:" keyword in the query is dropped |
 | `filterType` | string | Yes | Resource type to search for: "ticket", "user", "organization", or "group" |
-| `perPage` | string | No | Results per page as a number string \(default: "100", max: "100"\) |
+| `perPage` | string | No | Results per page as a number string \(max: "1000"; Zendesk recommends "100"\) |
 | `pageAfter` | string | No | Cursor from a previous response to fetch the next page of results |
 
 #### Output

@@ -1,6 +1,6 @@
 import type { LinearListLabelsParams, LinearListLabelsResponse } from '@/tools/linear/types'
 import { LABEL_FULL_OUTPUT_PROPERTIES, PAGE_INFO_OUTPUT } from '@/tools/linear/types'
-import { containsText, linearAuthorizationHeader } from '@/tools/linear/utils'
+import { containsText, linearAuthorizationHeader, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListLabelsTool: ToolConfig<LinearListLabelsParams, LinearListLabelsResponse> = {
@@ -26,7 +26,7 @@ export const linearListLabelsTool: ToolConfig<LinearListLabelsParams, LinearList
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of labels to return (default: 50)',
+      description: 'Number of labels to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -90,8 +90,7 @@ export const linearListLabelsTool: ToolConfig<LinearListLabelsParams, LinearList
         `,
         variables: {
           filter: Object.keys(filter).length > 0 ? filter : undefined,
-          first: params.first ? Number(params.first) : 50,
-          after: params.after?.trim() || undefined,
+          ...linearPage(params),
         },
       }
     },
