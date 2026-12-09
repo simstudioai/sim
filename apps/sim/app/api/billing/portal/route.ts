@@ -5,7 +5,10 @@ import { eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { billingPortalBodySchema } from '@/lib/api/contracts/subscription'
 import { getSession } from '@/lib/auth'
-import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
+import {
+  getOrganizationBillingPolicy,
+  getStripeCustomerBillingPolicy,
+} from '@/lib/billing/core/billing-policy'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -69,6 +72,18 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         .limit(1)
 
       stripeCustomerId = rows.length > 0 ? rows[0].customer || null : null
+    }
+
+    // The owner's personal customer can be the one behind the organization's sponsorship, so the
+    // customer's own policy is checked whichever context opened the portal.
+    if (
+      stripeCustomerId &&
+      !(await getStripeCustomerBillingPolicy(db, stripeCustomerId)).changes.portal
+    ) {
+      return NextResponse.json(
+        { error: 'This account has a sponsored plan. Manage it from the billing page.' },
+        { status: 403 }
+      )
     }
 
     if (!stripeCustomerId) {

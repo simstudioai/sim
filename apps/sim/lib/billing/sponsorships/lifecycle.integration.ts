@@ -1723,6 +1723,20 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
     expect(response.status).toBe(403)
   })
 
+  it("refuses the owner's personal billing portal, whose customer holds the sponsorship", async () => {
+    const team = await activeSponsoredTeam()
+    authMockFns.mockGetSession.mockResolvedValueOnce({ user: { id: team.ownerId } })
+    const response = await billingPortalRoute(
+      new NextRequest('http://localhost/api/billing/portal', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ context: 'user' }),
+      }),
+      createRouteContext({})
+    )
+    expect(response.status).toBe(403)
+  })
+
   it('dead-letters a period-end cancel synced onto a sponsored subscription and undoes it locally', async () => {
     const team = await activeSponsoredTeam()
     // A period-end cancel committed through the ordinary path (an older admin request, or a

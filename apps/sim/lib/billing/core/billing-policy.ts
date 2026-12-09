@@ -1,11 +1,12 @@
 import { subscription, subscriptionSponsorship } from '@sim/db/schema'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull, notInArray, or } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import {
   type SubscriptionSponsorship,
   selectLiveSponsorship,
 } from '@/lib/billing/sponsorships/records'
 import { type BillingPolicy, billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { TERMINAL_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import type { DbOrTx } from '@/lib/db/types'
 
 type OrganizationSubscription = NonNullable<Awaited<ReturnType<typeof getOrganizationSubscription>>>
@@ -81,3 +82,31 @@ export async function getSubscriptionBillingPolicy(
  */
 export const PERIOD_END_CANCEL_REFUSAL =
   'This subscription is sponsored. Move its end date with the sponsorship extend action, or end it now.'
+
+/**
+ * The policy for changes made through a Stripe customer's own tools, such as the billing portal.
+ * One customer can hold an organization's sponsored subscription and its owner's personal one, so
+ * a live sponsorship on any of the customer's subscriptions governs, whichever reference opened
+ * the session. Starts from the sponsorships, which are few, rather than scanning subscriptions.
+ */
+export async function getStripeCustomerBillingPolicy(
+  executor: DbOrTx,
+  stripeCustomerId: string
+): Promise<BillingPolicy> {
+  const [row] = await executor
+    .select({ subscription, sponsorship: subscriptionSponsorship })
+    .from(subscriptionSponsorship)
+    .innerJoin(subscription, eq(subscription.id, subscriptionSponsorship.subscriptionId))
+    .where(
+      and(
+        eq(subscription.stripeCustomerId, stripeCustomerId),
+        isNull(subscriptionSponsorship.continuedAt),
+        or(
+          isNull(subscription.status),
+          notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
+        )
+      )
+    )
+    .limit(1)
+  return billingPolicy(row?.subscription ?? null, row?.sponsorship ?? null)
+}
