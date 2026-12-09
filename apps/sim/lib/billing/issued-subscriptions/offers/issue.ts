@@ -6,7 +6,18 @@ import { sha256Hex } from '@sim/security/hash'
 import { generateSecureToken } from '@sim/security/tokens'
 import { generateId } from '@sim/utils/id'
 import { compareStrings, normalizeEmail } from '@sim/utils/string'
-import { and, desc, eq, gt, inArray, isNotNull, lt, lte, or, type SQL } from 'drizzle-orm'
+import {
+  and,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  inArray,
+  isNotNull,
+  lte,
+  or,
+  type SQL,
+} from 'drizzle-orm'
 import { z } from 'zod'
 import { getEmailSubject, renderSubscriptionOfferEmail } from '@/components/emails'
 import { SUBSCRIPTION_OFFER_PLAN_NAMES } from '@/lib/api/contracts/subscription-offers'
@@ -15,6 +26,16 @@ import type {
   AdminSubscriptionOfferReview,
   AdminSubscriptionOfferTerms,
 } from '@/lib/api/contracts/v1/admin/subscription-offers'
+import {
+  type CursorKey,
+  type KeysetKey,
+  keysetAfter,
+  keysetOrderBy,
+  keysetPage,
+  preciseTimestampKey,
+  preciseTimestampText,
+  textKey,
+} from '@/lib/api/list-query'
 import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults'
 import { parseWorkflowExecutionTimeoutSeconds } from '@/lib/billing/execution-timeout-defaults'
 import {
@@ -532,17 +553,29 @@ export async function reviewSubscriptionOffer(
   }
 }
 
-function encodeOfferCursor(row: SubscriptionOfferRow): string {
-  return Buffer.from(`${row.createdAt.toISOString()}|${row.id}`).toString('base64url')
+type ListedOfferRow = SubscriptionOfferRow & { createdAtCursor: string }
+
+/** Newest first; ties within a microsecond fall to the id. */
+const OFFER_LIST_KEYS: readonly KeysetKey<ListedOfferRow>[] = [
+  preciseTimestampKey(issuedSubscriptionOffer.createdAt, (row) => row.createdAtCursor),
+  textKey(issuedSubscriptionOffer.id, (row) => row.id),
+]
+
+function encodeOfferCursor(keys: CursorKey[]): string {
+  return Buffer.from(JSON.stringify(keys)).toString('base64url')
 }
 
-function decodeOfferCursor(cursor: string): { createdAt: Date; id: string } {
-  const [createdAt, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|')
-  const date = new Date(createdAt ?? '')
-  if (!id || !Number.isFinite(date.getTime())) {
-    throw new IssuedSubscriptionError('Cursor is invalid')
+/** The keyset that resumes the list after the cursor's row, or a refusal for a cursor it cannot read. */
+function resumeOfferList(cursor: string): SQL {
+  let keys: unknown
+  try {
+    keys = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
+  } catch {
+    keys = null
   }
-  return { createdAt: date, id }
+  const after = Array.isArray(keys) ? keysetAfter(OFFER_LIST_KEYS, keys, 'desc') : null
+  if (!after) throw new IssuedSubscriptionError('Cursor is invalid')
+  return after
 }
 
 /** Offers newest first, filtered by kind and by status as {@link effectiveOfferStatus} reads it. */
@@ -570,30 +603,21 @@ export async function listSubscriptionOffers(params: {
   } else if (params.status) {
     conditions.push(eq(issuedSubscriptionOffer.status, params.status))
   }
-  if (params.cursor) {
-    const cursor = decodeOfferCursor(params.cursor)
-    const before = or(
-      lt(issuedSubscriptionOffer.createdAt, cursor.createdAt),
-      and(
-        eq(issuedSubscriptionOffer.createdAt, cursor.createdAt),
-        lt(issuedSubscriptionOffer.id, cursor.id)
-      )
-    )
-    if (before) conditions.push(before)
-  }
+  if (params.cursor) conditions.push(resumeOfferList(params.cursor))
   const rows = await db
-    .select()
+    .select({
+      ...getTableColumns(issuedSubscriptionOffer),
+      createdAtCursor: preciseTimestampText(issuedSubscriptionOffer.createdAt),
+    })
     .from(issuedSubscriptionOffer)
     .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(desc(issuedSubscriptionOffer.createdAt), desc(issuedSubscriptionOffer.id))
+    .orderBy(...keysetOrderBy(OFFER_LIST_KEYS, 'desc'))
     .limit(params.limit + 1)
-  const page = rows.slice(0, params.limit)
-  const last = page.at(-1)
-  const hasMore = rows.length > params.limit
+  const page = keysetPage(OFFER_LIST_KEYS, rows, params.limit)
   return {
-    data: page.map((row) => toSubscriptionOfferView(row, now)),
-    hasMore,
-    ...(hasMore && last ? { nextCursor: encodeOfferCursor(last) } : {}),
+    data: page.data.map((row) => toSubscriptionOfferView(row, now)),
+    hasMore: page.nextCursorKeys !== null,
+    ...(page.nextCursorKeys ? { nextCursor: encodeOfferCursor(page.nextCursorKeys) } : {}),
   }
 }
 
