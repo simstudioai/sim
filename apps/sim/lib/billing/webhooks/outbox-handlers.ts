@@ -155,30 +155,38 @@ const stripeSyncCancelAtPeriodEnd: OutboxHandler<CancelAtPeriodEndSyncPayload> =
   // nothing to apply to a sponsorship, so it completes.
   const found = await getSubscriptionBillingPolicy(db, payload.subscriptionId)
   if (found && !found.policy.changes.cancelAtPeriodEnd) {
-    const desired = await readDesiredCancelAtPeriodEnd(ctx.eventId, payload.subscriptionId)
-    if (!desired) {
+    // Decided again under the organization lock every cancel writer takes: a paid phase recorded
+    // since makes the cancel valid, and it must not be cleared.
+    const refused = await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, found.subscription.referenceId)
+      const current = await getSubscriptionBillingPolicy(tx, payload.subscriptionId)
+      if (!current || current.policy.changes.cancelAtPeriodEnd) return false
+      const desired = await readDesiredCancelAtPeriodEnd(ctx.eventId, payload.subscriptionId)
+      if (!desired) return 'nothing-to-apply' as const
+      await tx
+        .update(subscriptionTable)
+        .set({ cancelAtPeriodEnd: false })
+        .where(eq(subscriptionTable.id, payload.subscriptionId))
+      await recordCancelAtPeriodEnd(tx, payload.subscriptionId, false)
+      return true
+    })
+    if (refused === 'nothing-to-apply') {
       logger.info('Nothing to sync: a sponsored subscription is not cancelled at period end', {
         eventId: ctx.eventId,
         subscriptionId: payload.subscriptionId,
       })
       return
     }
-    await db.transaction(async (tx) => {
-      await acquireOrganizationMutationLock(tx, found.subscription.referenceId)
-      await tx
-        .update(subscriptionTable)
-        .set({ cancelAtPeriodEnd: false })
-        .where(eq(subscriptionTable.id, payload.subscriptionId))
-      await recordCancelAtPeriodEnd(tx, payload.subscriptionId, false)
-    })
-    logger.warn('Refused to sync cancel_at_period_end onto a sponsored subscription', {
-      eventId: ctx.eventId,
-      subscriptionId: payload.subscriptionId,
-      stripeOutcome: 'refused',
-    })
-    throw new OutboxPermanentError(
-      `Subscription ${payload.subscriptionId} is sponsored; its end belongs to the sponsorship`
-    )
+    if (refused) {
+      logger.warn('Refused to sync cancel_at_period_end onto a sponsored subscription', {
+        eventId: ctx.eventId,
+        subscriptionId: payload.subscriptionId,
+        stripeOutcome: 'refused',
+      })
+      throw new OutboxPermanentError(
+        `Subscription ${payload.subscriptionId} is sponsored; its end belongs to the sponsorship`
+      )
+    }
   }
   const stripe = requireStripeClient()
 
