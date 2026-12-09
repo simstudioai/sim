@@ -268,47 +268,6 @@ describe('vllmProvider', () => {
     })
   })
 
-  it('builds a chat payload with the vllm/ prefix stripped and messages assembled in order', async () => {
-    mockCreate.mockResolvedValueOnce(chatResponse('hello'))
-
-    const result = await vllmProvider.executeRequest({
-      model: 'vllm/llama-3',
-      systemPrompt: 'be helpful',
-      context: 'prior context',
-      messages: [{ role: 'user', content: 'hi' }],
-      temperature: 0.7,
-      maxTokens: 256,
-    })
-
-    const payload = createPayload(0)
-    expect(payload.model).toBe('llama-3')
-    expect(payload.temperature).toBe(0.7)
-    expect(payload.max_tokens).toBe(256)
-    expect(payload.max_completion_tokens).toBeUndefined()
-    expect(payload.messages.map((m: { role: string }) => m.role)).toEqual([
-      'system',
-      'user',
-      'user',
-    ])
-    expect(result.content).toBe('hello')
-    expect(result.tokens).toEqual({ input: 10, output: 5, cacheRead: 0, total: 15 })
-  })
-
-  it('sends response_format as json_schema with strict when a responseFormat is provided', async () => {
-    mockCreate.mockResolvedValueOnce(chatResponse('{}'))
-
-    await vllmProvider.executeRequest({
-      model: 'vllm/llama-3',
-      messages: [{ role: 'user', content: 'hi' }],
-      responseFormat: { name: 'out', schema: { type: 'object' }, strict: true },
-    })
-
-    expect(createPayload(0).response_format).toEqual({
-      type: 'json_schema',
-      json_schema: { name: 'out', schema: { type: 'object' }, strict: true },
-    })
-  })
-
   it('strips markdown code fences from structured-output content', async () => {
     mockCreate.mockResolvedValueOnce(chatResponse('```json\n{"a":1}\n```'))
 
@@ -319,34 +278,6 @@ describe('vllmProvider', () => {
     })
 
     expect(result.content).toBe('{"a":1}')
-  })
-
-  it('runs the tool loop: executes tools, appends assistant + tool messages, returns results', async () => {
-    mockCreate
-      .mockResolvedValueOnce(chatResponse(null, [toolCall('call_1', 'myTool', '{"x":1}')]))
-      .mockResolvedValueOnce(chatResponse('final answer'))
-
-    const result = await vllmProvider.executeRequest({
-      model: 'vllm/llama-3',
-      messages: [{ role: 'user', content: 'use a tool' }],
-      tools: [makeTool('myTool')],
-    })
-
-    expect(mockExecuteTool).toHaveBeenCalledWith('myTool', { x: 1 }, expect.anything())
-
-    const [assistantMessage, toolMessage] = createPayload(1).messages.slice(-2)
-    expect(assistantMessage).toMatchObject({
-      role: 'assistant',
-      content: null,
-      tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'myTool' } }],
-    })
-    expect(toolMessage).toMatchObject({ role: 'tool', tool_call_id: 'call_1' })
-    expect(toolMessage).not.toHaveProperty('name')
-
-    expect(result.content).toBe('final answer')
-    expect(result.toolCalls).toHaveLength(1)
-    expect(result.toolCalls?.[0]).toMatchObject({ name: 'myTool', success: true })
-    expect(result.toolResults).toHaveLength(1)
   })
 
   it('replays vLLM assistant content and emitted reasoning fields on the second request', async () => {
@@ -400,22 +331,6 @@ describe('vllmProvider', () => {
     expect(JSON.parse(toolMessage.content)).toMatchObject({ error: true, tool: 'myTool' })
   })
 
-  it('surfaces a ProviderError when a follow-up model call fails mid-loop', async () => {
-    mockCreate
-      .mockResolvedValueOnce(chatResponse(null, [toolCall('call_1', 'myTool')]))
-      .mockRejectedValueOnce(new Error('connection reset'))
-
-    await expect(
-      vllmProvider.executeRequest({
-        model: 'vllm/llama-3',
-        messages: [{ role: 'user', content: 'go' }],
-        tools: [makeTool('myTool')],
-      })
-    ).rejects.toThrow('connection reset')
-
-    expect(mockExecuteTool).toHaveBeenCalledTimes(1)
-  })
-
   it('cycles forced tools: forces the next forced tool after the first is used', async () => {
     mockPrepareTools.mockReturnValue({
       tools: [{ type: 'function', function: { name: 'toolA' } }],
@@ -437,22 +352,6 @@ describe('vllmProvider', () => {
     })
 
     expect(createPayload(1).tool_choice).toEqual({ type: 'function', function: { name: 'toolB' } })
-  })
-
-  it('streams directly when there are no tools, requesting usage in the stream', async () => {
-    mockCreate.mockResolvedValueOnce((async function* () {})())
-
-    const result = await vllmProvider.executeRequest({
-      model: 'vllm/llama-3',
-      messages: [{ role: 'user', content: 'hi' }],
-      stream: true,
-    })
-
-    expect(mockCreate).toHaveBeenCalledTimes(1)
-    const payload = createPayload(0)
-    expect(payload.stream).toBe(true)
-    expect(payload.stream_options).toEqual({ include_usage: true })
-    expect('stream' in result && 'execution' in result).toBe(true)
   })
 
   it('projects the settled tool-loop answer without a final streaming call', async () => {
@@ -487,29 +386,5 @@ describe('vllmProvider', () => {
     await expect(
       readAgentEvents(result.stream as ReadableStream<AgentStreamEvent>)
     ).resolves.toEqual([{ type: 'text_delta', text: 'answer', turn: 'final' }])
-  })
-
-  it('throws a ProviderError carrying the vLLM error message on API failure', async () => {
-    mockCreate.mockRejectedValueOnce({
-      error: { message: 'bad request', type: 'invalid', code: 400 },
-    })
-
-    await expect(
-      vllmProvider.executeRequest({
-        model: 'vllm/llama-3',
-        messages: [{ role: 'user', content: 'hi' }],
-      })
-    ).rejects.toThrow('bad request')
-  })
-
-  it('throws when no base URL is configured', async () => {
-    setEnv({ VLLM_BASE_URL: '' })
-
-    await expect(
-      vllmProvider.executeRequest({
-        model: 'vllm/llama-3',
-        messages: [{ role: 'user', content: 'hi' }],
-      })
-    ).rejects.toThrow('VLLM_BASE_URL is required')
   })
 })

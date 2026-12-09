@@ -2386,10 +2386,6 @@
     "TS2352": 1,
     "TS2493": 1
   },
-  "apps/sim/providers/__fixtures__/anthropic/fixtures.test.ts": {
-    "TS2339": 1,
-    "TS2345": 7
-  },
   "apps/sim/providers/anthropic/core.test.ts": {
     "TS2353": 3,
     "TS2740": 5

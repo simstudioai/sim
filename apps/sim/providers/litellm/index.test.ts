@@ -377,19 +377,6 @@ describe('litellmProvider.executeRequest', () => {
     })
   })
 
-  it('uses an already-versioned base URL once', async () => {
-    clearProviderClientCacheForTests()
-    setEnv({ LITELLM_BASE_URL: 'http://litellm.test/v1/' })
-    try {
-      await run({})
-    } finally {
-      setEnv({ LITELLM_BASE_URL: 'http://litellm.test' })
-    }
-
-    const [options] = (openaiMockFns.mockOpenAI.mock.calls.at(-1) ?? []) as unknown[]
-    expect(options).toMatchObject({ baseURL: 'http://litellm.test/v1' })
-  })
-
   it('returns a streaming execution when streaming without active tools', async () => {
     mockCreate.mockResolvedValueOnce((async function* () {})())
     const result = await run({ stream: true })

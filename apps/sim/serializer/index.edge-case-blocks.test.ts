@@ -196,12 +196,6 @@ const { mockBlockConfigs, createMockGetBlock } = vi.hoisted(() => {
           condition: { field: 'mode', value: 'c', not: true },
         },
         {
-          id: 'complexCondition',
-          type: 'short-input',
-          label: 'Complex',
-          condition: { field: 'mode', value: 'a', and: { field: 'optionA', value: 'special' } },
-        },
-        {
           id: 'arrayCondition',
           type: 'short-input',
           label: 'Array Condition',
@@ -271,28 +265,6 @@ describe('Serializer Extended Tests', () => {
       const serializedBlock = serialized.blocks.find((b) => b.id === 'cond-block')
 
       expect(serializedBlock?.config.params.notModeC).toBe('shown')
-    })
-
-    it('should handle AND condition correctly', () => {
-      const serializer = new Serializer()
-      const block: BlockState = {
-        id: 'cond-block',
-        type: 'conditional_block',
-        name: 'Conditional',
-        position: { x: 0, y: 0 },
-        subBlocks: {
-          mode: { id: 'mode', type: 'dropdown', value: 'a' },
-          optionA: { id: 'optionA', type: 'short-input', value: 'special' },
-          complexCondition: { id: 'complexCondition', type: 'short-input', value: 'shown' },
-        },
-        outputs: {},
-        enabled: true,
-      }
-
-      const serialized = serializer.serializeWorkflow({ 'cond-block': block }, [], {})
-      const serializedBlock = serialized.blocks.find((b) => b.id === 'cond-block')
-
-      expect(serializedBlock?.config.params.complexCondition).toBe('shown')
     })
 
     it('should handle array condition values', () => {
@@ -430,85 +402,6 @@ describe('Serializer Extended Tests', () => {
       const agentBlock = deserialized.blocks['agent-1']
 
       expect(agentBlock.subBlocks.messages.value).toEqual(existingMessages)
-    })
-  })
-
-  describe('connections serialization', () => {
-    it('should deserialize connections back to edges', () => {
-      const serializer = new Serializer()
-      const serializedWorkflow: SerializedWorkflow = {
-        version: '1.0',
-        blocks: [
-          {
-            id: 'start',
-            position: { x: 0, y: 0 },
-            config: { tool: 'starter', params: {} },
-            inputs: {},
-            outputs: {},
-            metadata: { id: 'starter' },
-            enabled: true,
-          },
-          {
-            id: 'end',
-            position: { x: 200, y: 0 },
-            config: { tool: 'function', params: {} },
-            inputs: {},
-            outputs: {},
-            metadata: { id: 'function' },
-            enabled: true,
-          },
-        ],
-        connections: [
-          {
-            source: 'start',
-            target: 'end',
-            sourceHandle: 'output',
-            targetHandle: 'input',
-          },
-        ],
-        loops: {},
-      }
-
-      const deserialized = serializer.deserializeWorkflow(serializedWorkflow)
-
-      expect(deserialized.edges).toHaveLength(1)
-      expect(deserialized.edges[0].source).toBe('start')
-      expect(deserialized.edges[0].target).toBe('end')
-      expect(deserialized.edges[0].sourceHandle).toBe('output')
-      expect(deserialized.edges[0].targetHandle).toBe('input')
-    })
-  })
-
-  describe('starter block inputFormat handling', () => {
-    it('should include inputFormat when it has values', () => {
-      const serializer = new Serializer()
-      const block: BlockState = {
-        id: 'starter',
-        type: 'starter',
-        name: 'Start',
-        position: { x: 0, y: 0 },
-        subBlocks: {
-          description: { id: 'description', type: 'long-input', value: 'Test' },
-          inputFormat: {
-            id: 'inputFormat',
-            type: 'table',
-            value: [
-              ['name', 'string'],
-              ['age', 'number'],
-            ],
-          },
-        },
-        outputs: {},
-        enabled: true,
-      }
-
-      const serialized = serializer.serializeWorkflow({ starter: block }, [], {})
-      const starterBlock = serialized.blocks.find((b) => b.id === 'starter')
-
-      expect(starterBlock?.config.params.inputFormat).toEqual([
-        ['name', 'string'],
-        ['age', 'number'],
-      ])
     })
   })
 

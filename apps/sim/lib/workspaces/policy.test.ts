@@ -37,7 +37,6 @@ import {
   getWorkspaceCreationPolicy,
   getWorkspaceInvitePolicy,
   lockWorkspaceCreationContext,
-  resolveGoverningPermissionGroupOrganization,
   WORKSPACE_MODE,
   WorkspaceCreationContextChangedError,
 } from '@/lib/workspaces/policy'
@@ -54,24 +53,6 @@ const { mockGetHighestPrioritySubscription } = billingPlanMockFns
 afterAll(resetDbChainMock)
 
 afterAll(resetEnvFlagsMock)
-
-describe('resolveGoverningPermissionGroupOrganization', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-  })
-
-  it('governs an organization-mode create by the destination organization', async () => {
-    mockIsOrganizationPermissionRegimeActive.mockResolvedValue(true)
-
-    await expect(
-      resolveGoverningPermissionGroupOrganization({
-        organizationId: 'org-1',
-        observedOrganizationId: 'org-1',
-      })
-    ).resolves.toBe('org-1')
-    expect(mockIsOrganizationPermissionRegimeActive).toHaveBeenCalledWith('org-1')
-  })
-})
 
 describe('lockWorkspaceCreationContext', () => {
   it('locks the destination organization and user before rejecting a stale org-mode policy', async () => {

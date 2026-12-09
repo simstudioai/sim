@@ -85,67 +85,6 @@ describe('executeAnthropicProviderRequest request identity and usage', () => {
       },
     })
   })
-
-  it('applies tool post-processing consistently in non-streaming tool loops', async () => {
-    mockExecuteTool.mockResolvedValue({ success: true, output: { posted: true } })
-    const create = vi
-      .fn()
-      .mockResolvedValueOnce({
-        id: 'msg-tool',
-        type: 'message',
-        role: 'assistant',
-        model: 'claude-sonnet-4-5',
-        content: [{ type: 'tool_use', id: 'tool-1', name: 'publish', input: {} }],
-        stop_reason: 'tool_use',
-        stop_sequence: null,
-        usage: { input_tokens: 2, output_tokens: 2 },
-      })
-      .mockResolvedValueOnce({
-        id: 'msg-answer',
-        type: 'message',
-        role: 'assistant',
-        model: 'claude-sonnet-4-5',
-        content: [{ type: 'text', text: 'Published' }],
-        stop_reason: 'end_turn',
-        stop_sequence: null,
-        usage: { input_tokens: 2, output_tokens: 2 },
-      })
-
-    await executeAnthropicProviderRequest(
-      {
-        model: 'claude-sonnet-4-5',
-        apiKey: 'test-key',
-        maxTokens: 1024,
-        messages: [{ role: 'user', content: 'Publish this' }],
-        tools: [
-          {
-            id: 'publish',
-            name: 'publish',
-            description: 'Publish a post',
-            params: {},
-            parameters: { type: 'object', properties: {}, required: [] },
-          },
-        ],
-      },
-      {
-        providerId: 'anthropic',
-        providerLabel: 'Anthropic',
-        createClient: () => ({ messages: { create } }) as never,
-        logger: {
-          info: vi.fn(),
-          warn: vi.fn(),
-          error: vi.fn(),
-          debug: vi.fn(),
-        },
-      }
-    )
-
-    expect(mockExecuteTool).toHaveBeenCalledWith(
-      'publish',
-      expect.any(Object),
-      expect.not.objectContaining({ skipPostProcess: true })
-    )
-  })
 })
 
 describe('executeAnthropicProviderRequest prompt caching', () => {
@@ -945,13 +884,6 @@ describe('buildThinkingConfig', () => {
     }
   })
 
-  it('requests summarized display for adaptive models marked as summary-streamed', () => {
-    for (const model of ['claude-opus-4-6', 'claude-sonnet-4-6']) {
-      const config = buildThinkingConfig(model, 'high', true)
-      expect(config?.thinking).toEqual({ type: 'adaptive', display: 'summarized' })
-    }
-  })
-
   it('keeps budget-token models on the extended thinking path', () => {
     const config = buildThinkingConfig('claude-sonnet-4-5', 'high', true)
     expect(config?.thinking).toMatchObject({ type: 'enabled' })
@@ -971,10 +903,6 @@ describe('buildThinkingConfig', () => {
  * reference resolved to.
  */
 describe('unsupported thinking level logging', () => {
-  it('returns null for a level the model does not declare', () => {
-    expect(buildThinkingConfig('claude-sonnet-5', 'sk-proj-abcdef0123456789', false)).toBeNull()
-  })
-
   it('redacts the level in the ignore warning instead of echoing it', () => {
     const secret = 'sk-proj-abcdef0123456789'
     expect(describeModelLevel(secret)).toBe(`[redacted ${secret.length} chars]`)

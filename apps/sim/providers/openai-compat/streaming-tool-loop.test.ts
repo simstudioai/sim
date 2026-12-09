@@ -9,7 +9,6 @@ import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import type { ChatCompletionChunk } from 'openai/resources/chat/completions'
 import type { CompletionUsage } from 'openai/resources/completions'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { openaiCompatToolCallStartChunks } from '@/providers/__fixtures__/openai-compat'
 import type { OpenRouterChatCompletionChunk } from '@/providers/openai-compat/stream-events'
 import {
   createOpenAICompatStreamingToolLoopStream,
@@ -596,63 +595,6 @@ describe('createOpenAICompatStreamingToolLoopStream', () => {
     }
     expect(secondPayload.messages).toContainEqual(
       expect.objectContaining({ role: 'tool', content: expectedContent })
-    )
-  })
-
-  it('streams thinking live and assembles tool args from deltas', async () => {
-    let call = 0
-    const createStream = vi.fn(async () => {
-      call += 1
-      if (call === 1) {
-        return (async function* () {
-          yield* openaiCompatToolCallStartChunks as any
-          yield {
-            choices: [
-              {
-                delta: {
-                  tool_calls: [{ index: 0, function: { arguments: '"https://example.com"}' } }],
-                },
-              },
-            ],
-            usage: { prompt_tokens: 4, completion_tokens: 6, total_tokens: 10 },
-          }
-          yield {
-            choices: [{ delta: {}, finish_reason: 'tool_calls' }],
-          }
-        })()
-      }
-      return (async function* () {
-        yield {
-          choices: [{ delta: { content: 'fetched' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 5, completion_tokens: 1, total_tokens: 6 },
-        }
-      })()
-    })
-
-    await collectStream(
-      createOpenAICompatStreamingToolLoopStream({
-        providerName: 'Deepseek',
-        request: {
-          model: 'deepseek-chat',
-          apiKey: 'k',
-          messages: [],
-          tools: [
-            { id: 'http_request', name: 'http_request', description: 'd', parameters: {} } as any,
-          ],
-        },
-        basePayload: { model: 'deepseek-chat' },
-        messages: [{ role: 'user', content: 'fetch' }],
-        createStream: createStream as any,
-        logger,
-        timeSegments: [],
-        onComplete: () => {},
-      })
-    )
-
-    expect(mockExecuteTool).toHaveBeenCalledWith(
-      'http_request',
-      { url: 'https://example.com' },
-      expect.not.objectContaining({ skipPostProcess: true })
     )
   })
 

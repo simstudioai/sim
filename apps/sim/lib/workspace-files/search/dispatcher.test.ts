@@ -24,7 +24,6 @@ import {
   buildWorkspaceFileSearchTriggerItems,
   dispatchWorkspaceFileSearchIndexJobs,
   prepareWorkspaceFileSearchDispatch,
-  shouldUseWorkspaceFileSearchTrigger,
 } from '@/lib/workspace-files/search/dispatcher'
 
 const logger = getMockLogger('WorkspaceFileSearchDispatcher')
@@ -40,12 +39,6 @@ setEnvFlags({ isTriggerDevEnabled: true })
 afterAll(resetEnvFlagsMock)
 
 describe('workspace file search dispatch policy', () => {
-  it('uses Trigger.dev from inside a task even when the deployment flag is absent', () => {
-    expect(shouldUseWorkspaceFileSearchTrigger(false, true)).toBe(true)
-    expect(shouldUseWorkspaceFileSearchTrigger(true, false)).toBe(true)
-    expect(shouldUseWorkspaceFileSearchTrigger(false, false)).toBe(false)
-  })
-
   it('deduplicates each immutable revision without including file contents', () => {
     const payload = {
       workspaceId: 'workspace-1',

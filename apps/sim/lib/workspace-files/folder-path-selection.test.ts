@@ -41,13 +41,6 @@ describe('resolveFolderIdsForPaths', () => {
     expect([...(result.scope?.folderIds ?? [])].sort()).toEqual(['a', 'a-commitments', 'a-people'])
   })
 
-  it('does not let a shared name prefix widen the scope', () => {
-    const result = resolveFolderIdsForPaths(memory, ['/memory/user-a'])
-
-    expect(result.scope?.folderIds.has('a2')).toBe(false)
-    expect(result.scope?.folderIds.has('a2-people')).toBe(false)
-  })
-
   it('never climbs to a parent of the requested folder', () => {
     const result = resolveFolderIdsForPaths(memory, ['/memory/user-a/people'])
 

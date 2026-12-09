@@ -149,13 +149,8 @@ export const FUNCTION_BASE_PYTHON_PACKAGE_IMPORTS = [
   { distribution: 'pytimeparse', importName: 'pytimeparse' },
 ] as const
 
-/** Distribution names installed only when Daytona reconstructs E2B's base. */
-export const FUNCTION_BASE_PYTHON_PACKAGES = FUNCTION_BASE_PYTHON_PACKAGE_IMPORTS.map(
-  ({ distribution }) => distribution
-)
-
 /** Pinned packages required by the Function contract but absent from E2B's current base. */
-export const FUNCTION_E2B_PYTHON_PACKAGE_CONTRACT = [
+const FUNCTION_E2B_PYTHON_PACKAGE_CONTRACT = [
   { package: 'SQLAlchemy', version: '2.0.51' },
   { package: 'parsedatetime', version: '2.6' },
   { package: 'python-slugify', version: '8.0.4' },

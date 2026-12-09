@@ -73,7 +73,6 @@ export const providersUtilsMockFns = {
     (_schema: unknown, _schemaName?: string): string => 'SCHEMA_INSTRUCTIONS'
   ),
   mockGenerateStructuredOutputInstructions: vi.fn((_responseFormat: unknown): string => ''),
-  mockExtractAndParseJSON: vi.fn((content: string): unknown => JSON.parse(content)),
   mockBuildBlockToolParamsTransform: vi.fn(),
   mockTransformBlockTool: vi.fn(),
   mockCalculateCost: vi.fn((..._args: unknown[]): MockCost => ({ input: 0, output: 0, total: 0 })),
@@ -184,7 +183,6 @@ export const providersUtilsMock = {
   generateSchemaInstructions: providersUtilsMockFns.mockGenerateSchemaInstructions,
   generateStructuredOutputInstructions:
     providersUtilsMockFns.mockGenerateStructuredOutputInstructions,
-  extractAndParseJSON: providersUtilsMockFns.mockExtractAndParseJSON,
   buildBlockToolParamsTransform: providersUtilsMockFns.mockBuildBlockToolParamsTransform,
   transformBlockTool: providersUtilsMockFns.mockTransformBlockTool,
   calculateCost: providersUtilsMockFns.mockCalculateCost,

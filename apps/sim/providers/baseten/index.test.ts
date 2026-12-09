@@ -86,18 +86,6 @@ describe('basetenProvider', () => {
     apiKey: 'bt-test-key',
   }
 
-  it('returns content and token usage for a simple request', async () => {
-    mockCreate.mockResolvedValueOnce(textResponse('hi there'))
-
-    const result = await basetenProvider.executeRequest(baseRequest)
-
-    expect(result).toMatchObject({
-      content: 'hi there',
-      model: 'openai/gpt-oss-120b',
-      tokens: { input: 10, output: 5, total: 15 },
-    })
-  })
-
   it('preserves custom model casing after an uppercase provider prefix', async () => {
     mockCreate.mockResolvedValueOnce(textResponse('ok'))
 

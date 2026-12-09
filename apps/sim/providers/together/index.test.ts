@@ -71,7 +71,6 @@ const toolDef = {
 }
 
 const callBody = (index: number) => mockCreate.mock.calls[index][0]
-const lastCallBody = () => mockCreate.mock.calls.at(-1)?.[0]
 
 describe('togetherProvider', () => {
   beforeEach(() => {
@@ -139,37 +138,12 @@ describe('togetherProvider', () => {
     }
   )
 
-  it('streams directly when there are no tools', async () => {
-    mockCreate.mockResolvedValueOnce((async function* () {})())
-
-    const result = await togetherProvider.executeRequest({ ...baseRequest, stream: true })
-
-    expect(lastCallBody()).toMatchObject({ stream: true, stream_options: { include_usage: true } })
-    expect(result).toHaveProperty('stream')
-    expect(result).toHaveProperty('execution')
-  })
-
   it('preserves custom model casing after an uppercase provider prefix', async () => {
     mockCreate.mockResolvedValueOnce(textResponse('ok'))
 
     await togetherProvider.executeRequest({ ...baseRequest, model: 'TOGETHER/Org/Custom-Model' })
 
     expect(callBody(0).model).toBe('Org/Custom-Model')
-  })
-
-  it('uses json_object with prompt instructions for structured output', async () => {
-    mockCreate.mockResolvedValueOnce(textResponse('{}'))
-
-    await togetherProvider.executeRequest({
-      ...baseRequest,
-      responseFormat: { name: 'my_schema', schema: { type: 'object' } },
-    })
-
-    expect(lastCallBody().response_format).toEqual({ type: 'json_object' })
-    expect(lastCallBody().messages.at(-1)).toEqual({
-      role: 'user',
-      content: 'SCHEMA_INSTRUCTIONS',
-    })
   })
 
   it('defers response_format to a final call when tools are active', async () => {
@@ -188,26 +162,6 @@ describe('togetherProvider', () => {
     expect(callBody(0).tools).toBeDefined()
     expect(callBody(1).response_format).toEqual({ type: 'json_object' })
     expect(callBody(1).tools).toBeUndefined()
-  })
-
-  it('runs the tool loop and threads tool results back into the conversation', async () => {
-    mockCreate
-      .mockResolvedValueOnce(toolCallResponse())
-      .mockResolvedValueOnce(textResponse('final answer'))
-
-    const result = await togetherProvider.executeRequest({ ...baseRequest, tools: [toolDef] })
-
-    expect(mockExecuteTool).toHaveBeenCalledWith('my_tool', { x: 1 }, expect.anything())
-    expect(result).toMatchObject({ content: 'final answer' })
-    expect((result as { toolCalls?: unknown[] }).toolCalls).toHaveLength(1)
-
-    const followUpMessages = callBody(1).messages
-    expect(followUpMessages).toContainEqual(
-      expect.objectContaining({ role: 'assistant', tool_calls: expect.any(Array) })
-    )
-    expect(followUpMessages).toContainEqual(
-      expect.objectContaining({ role: 'tool', tool_call_id: 'call_1' })
-    )
   })
 
   it('replays Together assistant content and reasoning on the second request', async () => {

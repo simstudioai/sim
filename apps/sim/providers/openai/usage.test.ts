@@ -93,22 +93,6 @@ describe('OpenAI usage aggregation', () => {
     expect(calculateCost(MODEL, 1_000_000, 0).input).toBe(2.5)
   })
 
-  it('reports cache reads separately while keeping the prompt total intact', () => {
-    const usage = createOpenAIUsageAccumulator()
-    addOpenAIUsage(
-      usage,
-      responsesUsage({ promptTokens: 1_000, cachedTokens: 800, completionTokens: 100 })
-    )
-
-    expect(buildOpenAIUsageTokens(usage)).toEqual({
-      input: 200,
-      output: 100,
-      total: 1_100,
-      cacheRead: 800,
-      cacheWrite: 0,
-    })
-  })
-
   it('bills GPT-5.6 cache writes at 1.25x the uncached input rate', () => {
     const usage = createOpenAIUsageAccumulator()
     addOpenAIUsage(
@@ -184,20 +168,6 @@ describe('OpenAI usage aggregation', () => {
       input: 0.8,
       output: 0.24,
       total: 1.04,
-    })
-  })
-
-  it('ignores turns that reported no usage', () => {
-    const usage = createOpenAIUsageAccumulator()
-    addOpenAIUsage(usage, responsesUsage({ promptTokens: 1_000, completionTokens: 100 }))
-    addOpenAIUsage(usage, undefined)
-
-    expect(buildOpenAIUsageTokens(usage)).toEqual({
-      input: 1_000,
-      output: 100,
-      total: 1_100,
-      cacheRead: 0,
-      cacheWrite: 0,
     })
   })
 

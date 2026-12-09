@@ -1,5 +1,4 @@
 import { createLogger, type Logger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { omit } from '@sim/utils/object'
 import {
   buildCanonicalIndex,
@@ -423,43 +422,6 @@ ${fieldDescriptions}
 
 Your response MUST be valid JSON and include all the specified fields with their correct types.
 Each metric should be an object containing 'score' (number) and 'reasoning' (string).`
-}
-
-export function extractAndParseJSON(content: string): any {
-  const trimmed = content.trim()
-
-  const firstBrace = trimmed.indexOf('{')
-  const lastBrace = trimmed.lastIndexOf('}')
-
-  if (firstBrace === -1 || lastBrace === -1) {
-    throw new Error('No JSON object found in content')
-  }
-
-  const jsonStr = trimmed.slice(firstBrace, lastBrace + 1)
-
-  try {
-    return JSON.parse(jsonStr)
-  } catch (_error) {
-    const cleaned = jsonStr
-      .replace(/\n/g, ' ')
-      .replace(/\s+/g, ' ')
-      .replace(/,\s*([}\]])/g, '$1')
-
-    try {
-      return JSON.parse(cleaned)
-    } catch (innerError) {
-      logger.error('Failed to parse JSON response', {
-        contentLength: content.length,
-        extractedLength: jsonStr.length,
-        cleanedLength: cleaned.length,
-        error: getErrorMessage(innerError, 'Unknown error'),
-      })
-
-      throw new Error(
-        `Failed to parse JSON after cleanup: ${getErrorMessage(innerError, 'Unknown error')}`
-      )
-    }
-  }
 }
 
 /**
