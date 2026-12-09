@@ -16,10 +16,13 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { formatDate } from '@sim/utils/formatting'
 import { useQueryState } from 'nuqs'
 import type { OrganizationSponsorship } from '@/lib/api/contracts/sponsorship'
 import { SPONSORSHIP_SETUP_RETURN_PARAM } from '@/lib/api/contracts/sponsorship'
+import {
+  formatSponsorshipChangeCutoff,
+  formatSponsorshipDate,
+} from '@/lib/billing/sponsorships/dates'
 import { sponsorshipSetupReturnParam } from '@/app/workspace/[workspaceId]/settings/components/billing/search-params'
 import {
   useContinueSponsorship,
@@ -30,38 +33,9 @@ import {
 const logger = createLogger('SponsorshipBilling')
 
 const DAY_MS = 24 * 60 * 60 * 1000
-/** How long before the end the server stops accepting changes to how a sponsorship ends. */
-const CHANGE_WINDOW_MS = 60 * 60 * 1000
 /** From this many days before the end, the choice of how the sponsorship ends is prominent. */
 const ENDING_SOON_DAYS = 14
 const ACCOUNT_TEAM_HREF = 'mailto:sales@sim.ai?subject=Sponsorship'
-
-function formatLongDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
-}
-
-/**
- * The last moment the owner can change how the sponsorship ends, an hour before it ends, with the
- * viewer's time zone named.
- */
-function formatChangeCutoff(endsAt: string): string {
-  return new Date(new Date(endsAt).getTime() - CHANGE_WINDOW_MS).toLocaleString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  })
-}
-
-function formatShortDate(iso: string): string {
-  return formatDate(new Date(iso))
-}
 
 function formatDollars(dollars: number): string {
   return `$${dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -73,7 +47,7 @@ function daysLeft(endsAt: string): number {
 
 /** The header subtitle for a sponsored plan, with the price it continues at once chosen. */
 export function sponsoredPriceText(sponsorship: OrganizationSponsorship): string {
-  const until = `Sponsored until ${formatShortDate(sponsorship.endsAt)}`
+  const until = `Sponsored until ${formatSponsorshipDate(sponsorship.endsAt, 'short')}`
   if (sponsorship.continuation && sponsorship.pricePerSeatDollars !== null) {
     return `${until}, then $${sponsorship.pricePerSeatDollars} per user/month`
   }
@@ -132,7 +106,7 @@ export function useSponsorshipActions(
             const next = data.sponsorship
             if (!next) return
             toast.success(`Continuing on ${next.planName}`, {
-              description: `The first charge is on ${formatShortDate(next.endsAt)}.`,
+              description: `The first charge is on ${formatSponsorshipDate(next.endsAt, 'short')}.`,
             })
           },
           onError: (error) => {
@@ -228,7 +202,7 @@ export function SponsorshipEndingCallout({ actions }: SponsorshipEndingCalloutPr
   const { sponsorship, isOwner } = actions
   const days = daysLeft(sponsorship.endsAt)
   if (sponsorship.continuation || days > ENDING_SOON_DAYS) return null
-  const end = formatLongDate(sponsorship.endsAt)
+  const end = formatSponsorshipDate(sponsorship.endsAt)
   const isTeam = sponsorship.kind === 'team'
   return (
     <div className='flex items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3'>
@@ -303,11 +277,11 @@ function EndRow({ sponsorship }: EndRowProps) {
               </span>
             </Tooltip.Trigger>
             <Tooltip.Content>
-              <p>{`Originally ${formatShortDate(sponsorship.originalEndsAt)}`}</p>
+              <p>{`Originally ${formatSponsorshipDate(sponsorship.originalEndsAt, 'short')}`}</p>
             </Tooltip.Content>
           </Tooltip.Root>
         )}
-        <Value>{formatShortDate(sponsorship.endsAt)}</Value>
+        <Value>{formatSponsorshipDate(sponsorship.endsAt, 'short')}</Value>
       </span>
     </Row>
   )
@@ -316,7 +290,7 @@ function EndRow({ sponsorship }: EndRowProps) {
 function firstChargeText(sponsorship: OrganizationSponsorship): string | null {
   const continuation = sponsorship.continuation
   if (!continuation) return null
-  const date = formatShortDate(sponsorship.endsAt)
+  const date = formatSponsorshipDate(sponsorship.endsAt, 'short')
   if (continuation.contract) {
     return `${date} · ${formatDollars(continuation.contract.invoiceAmountCents / 100)}`
   }
@@ -341,7 +315,7 @@ export function SponsorshipSubscriptionRows({
 }: SponsorshipSubscriptionRowsProps) {
   const { sponsorship, isOwner } = actions
   const continuation = sponsorship.continuation
-  const endShort = formatShortDate(sponsorship.endsAt)
+  const endShort = formatSponsorshipDate(sponsorship.endsAt, 'short')
   const calloutShown = !continuation && daysLeft(sponsorship.endsAt) <= ENDING_SOON_DAYS
   const firstCharge = firstChargeText(sponsorship)
   const isTeam = sponsorship.kind === 'team'
@@ -404,7 +378,7 @@ interface ContinueModalProps {
 
 function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: ContinueModalProps) {
   const startSetup = useStartSponsorshipContinuation()
-  const firstCharge = formatShortDate(sponsorship.endsAt)
+  const firstCharge = formatSponsorshipDate(sponsorship.endsAt, 'short')
 
   const handleConfirm = () => {
     const returnUrl = new URL(window.location.href)
@@ -445,7 +419,7 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
         <ChipModalField
           type='custom'
           title='First charge'
-          hint={`Nothing is charged before ${firstCharge}. You can stop paid continuation until ${formatChangeCutoff(sponsorship.endsAt)}.`}
+          hint={`Nothing is charged before ${firstCharge}. You can stop paid continuation until ${formatSponsorshipChangeCutoff(sponsorship.endsAt)}.`}
         >
           <Value>
             {sponsorship.monthlyTotalDollars === null
@@ -475,7 +449,7 @@ interface PersonalModalProps {
 }
 
 function PersonalModal({ sponsorship, open, onOpenChange }: PersonalModalProps) {
-  const end = formatLongDate(sponsorship.endsAt)
+  const end = formatSponsorshipDate(sponsorship.endsAt)
   return (
     <ChipModal
       open={open}

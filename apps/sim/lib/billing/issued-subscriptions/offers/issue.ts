@@ -51,6 +51,7 @@ import {
   retireLegacyOwnerClaimToken,
   revokeLegacyOwnerClaimState,
 } from '@/lib/billing/issued-subscriptions/offers/legacy-claim-state'
+import { formatSponsorshipDate } from '@/lib/billing/sponsorships/dates'
 import {
   enqueueOutboxEvent,
   enqueueOutboxEvents,
@@ -744,14 +745,7 @@ export async function sendSubscriptionOfferEmail(
   const html = await renderSubscriptionOfferEmail({
     planName: offerPlanName(row.plan),
     organizationName: row.organizationName,
-    sponsoredUntil: row.endsAt
-      ? row.endsAt.toLocaleDateString('en-US', {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-          timeZone: 'UTC',
-        })
-      : null,
+    sponsoredUntil: row.endsAt ? formatSponsorshipDate(row.endsAt) : null,
     inviteLink: subscriptionOfferClaimLink(row.id, token),
     expiresInDays: Math.max(1, Math.round((row.claimExpiresAt.getTime() - Date.now()) / DAY_MS)),
   })

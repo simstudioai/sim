@@ -9,6 +9,7 @@ import {
   type SubscriptionOfferDetails,
 } from '@/lib/api/contracts/subscription-offers'
 import { client, useSession } from '@/lib/auth/client'
+import { formatSponsorshipDate } from '@/lib/billing/sponsorships/dates'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { InviteLayout, InviteStatusCard } from '@/app/invite/components'
 import {
@@ -55,16 +56,6 @@ function apiErrorField(error: unknown, field: 'error' | 'message'): string | nul
   return typeof value === 'string' ? value : null
 }
 
-/** A date as the offer email states it, in UTC so every recipient reads the same day. */
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    timeZone: 'UTC',
-  })
-}
-
 interface OfferSummaryProps {
   details: SubscriptionOfferDetails
   selected: Set<string>
@@ -101,7 +92,7 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
         {details.endsAt && (
           <span className='flex justify-between gap-4'>
             <span>Sponsored until</span>
-            <strong>{formatDate(details.endsAt)}</strong>
+            <strong>{formatSponsorshipDate(details.endsAt)}</strong>
           </span>
         )}
         <span className='mt-2 flex justify-between gap-4'>
