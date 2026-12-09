@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { subscription, subscriptionSponsorship } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
+import { getPostgresErrorCode, toError } from '@sim/utils/errors'
 import { APIError } from 'better-auth/api'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { getAwsMarketplaceProducts } from '@/lib/billing/aws-marketplace/config'
@@ -230,10 +230,18 @@ const SELF_SERVE_CHANGES: Partial<Record<string, keyof BillingPolicy['changes']>
  * so a sponsorship whose issue is in flight is seen.
  */
 async function readOrganizationChanges(organizationId: string): Promise<BillingPolicy['changes']> {
-  return db.transaction(async (tx) => {
-    await acquireOrganizationMutationLock(tx, organizationId)
-    return (await getOrganizationBillingPolicy(tx, organizationId)).policy.changes
-  })
+  try {
+    return await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, organizationId)
+      return (await getOrganizationBillingPolicy(tx, organizationId)).policy.changes
+    })
+  } catch (error) {
+    // The organization lock timed out behind another change: a retry, not a server error.
+    if (getPostgresErrorCode(error) !== '55P03') throw error
+    throw new APIError('SERVICE_UNAVAILABLE', {
+      message: "The organization's billing is being changed. Please try again in a moment.",
+    })
+  }
 }
 
 /**
