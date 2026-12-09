@@ -22,7 +22,7 @@ import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { getEffectiveSeats } from '@/lib/billing/subscriptions/utils'
 
 /** Marks a Checkout setup session as saving the card a sponsorship continues on. */
-export const SPONSORSHIP_CONTINUATION_PURPOSE = 'sponsorship-continuation'
+const SPONSORSHIP_CONTINUATION_PURPOSE = 'sponsorship-continuation'
 
 /**
  * The least time before the end date in which an owner can still change their choice here, so

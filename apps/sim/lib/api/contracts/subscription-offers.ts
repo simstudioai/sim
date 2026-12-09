@@ -88,6 +88,3 @@ export const listPendingSubscriptionOffersContract = defineRouteContract({
 })
 
 export type SubscriptionOfferDetails = z.output<typeof subscriptionOfferDetailsSchema>
-export type PendingSubscriptionOffer = z.output<
-  typeof listPendingSubscriptionOffersContract.response.schema
->['offers'][number]

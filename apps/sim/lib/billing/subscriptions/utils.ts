@@ -77,7 +77,7 @@ export function formatTrialEndDate(trialEnd: Date): string {
  * Whether a payer's limit admits spend past it: a paid plan outside its trial. Every other payer's
  * limit is a hard cap. Whether that spend is then invoiced is {@link invoicesOverage}.
  */
-export function billsOverage(
+function billsOverage(
   subscription: { plan?: string | null; status?: string | null } | null | undefined
 ): boolean {
   return isPaid(subscription?.plan) && !isTrialingSubscription(subscription)
