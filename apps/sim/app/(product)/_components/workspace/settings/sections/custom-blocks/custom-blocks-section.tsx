@@ -7,12 +7,12 @@ import { Icon } from '@sim/emcn/icon'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   ResourceList,
   SectionStack,
-  SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
@@ -139,9 +139,10 @@ export default function CustomBlocksSection({ workspaceId }: WorkspaceSettingsSe
           return (
             <>
               {blocks.length > 0 && (
-                <SectionToolbar
-                  grow={
+                <ControlBar
+                  search={
                     <SearchField
+                      variant='quiet'
                       label='Search custom blocks'
                       placeholder='Search custom blocks…'
                       value={search}

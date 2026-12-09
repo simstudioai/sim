@@ -5,13 +5,10 @@ import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  ActionRow,
-  SectionStack,
-  SectionToolbar,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { ActionRow, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 
 /** A row's one visible action: a link to the source's records or a command. */
@@ -86,9 +83,10 @@ export function SourcesList({
     <SectionStack>
       <SettingsPageHeader />
       {searchable && (
-        <SectionToolbar
-          grow={
+        <ControlBar
+          search={
             <SearchField
+              variant='quiet'
               label='Search sources'
               placeholder='Search sources…'
               value={search}

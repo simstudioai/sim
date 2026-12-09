@@ -1,11 +1,9 @@
 'use client'
 
 import { SearchField } from '@sim/emcn/search-field'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
-import {
-  SectionStack,
-  SectionToolbar,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
   SettingsSection,
@@ -60,9 +58,10 @@ export function BlocksTab({
     .sort((a, b) => compareText(a.name, b.name))
   return (
     <SectionStack>
-      <SectionToolbar
-        grow={
+      <ControlBar
+        search={
           <SearchField
+            variant='quiet'
             label='Search blocks'
             placeholder='Search blocks…'
             value={search}
@@ -71,7 +70,7 @@ export function BlocksTab({
         }
       >
         <StatusFilter value={status} onChange={onStatusChange} />
-      </SectionToolbar>
+      </ControlBar>
       {core.length === 0 && tools.length === 0 && (
         <SettingsList title='Blocks' empty={{ title: 'No matching blocks' }} />
       )}

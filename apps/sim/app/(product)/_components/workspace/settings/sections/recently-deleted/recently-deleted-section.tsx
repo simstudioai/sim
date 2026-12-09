@@ -12,11 +12,9 @@ import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  SectionStack,
-  SectionToolbar,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
   SettingsSection,
@@ -311,9 +309,10 @@ export default function RecentlyDeletedSection({ workspaceId }: WorkspaceSetting
   return (
     <SectionStack>
       <SettingsPageHeader />
-      <SectionToolbar
-        grow={
+      <ControlBar
+        search={
           <SearchField
+            variant='quiet'
             label='Search deleted items'
             placeholder='Search deleted items…'
             value={searchTerm}
@@ -327,7 +326,7 @@ export default function RecentlyDeletedSection({ workspaceId }: WorkspaceSetting
           align='end'
           actions={sortActions({ columns: SORT_COLUMNS, sort, dir, onSort })}
         />
-      </SectionToolbar>
+      </ControlBar>
       <Tabs
         label='Deleted item types'
         current={tab}

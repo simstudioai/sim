@@ -12,6 +12,7 @@ import { OverflowText } from '@sim/emcn/overflow-text'
 import type { LoadMoreState } from '@sim/emcn/scroll-area/use-load-more'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { LinkEditor } from '@/app/(product)/_components/links-page/link-editor'
 import { accessLabel, LinkNameCell } from '@/app/(product)/_components/links-page/link-name-cell'
 import {
@@ -20,7 +21,6 @@ import {
   type RowActions,
 } from '@/app/(product)/_components/links-page/link-row-menu'
 import styles from '@/app/(product)/_components/links-page/links-page.module.css'
-import { SectionToolbar } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   type LinkRecord,
@@ -135,10 +135,11 @@ export function LinksPage({ organizationId }: LinksPageProps) {
 
   return (
     <div className={styles.page}>
-      <SectionToolbar
-        grow={
+      <ControlBar
+        search={
           searchable && (
             <SearchField
+              variant='quiet'
               label='Search links'
               placeholder='Search links…'
               value={links.search}
@@ -164,7 +165,7 @@ export function LinksPage({ organizationId }: LinksPageProps) {
         <Button variant='primary' iconLeft='I074' onClick={links.startCreate}>
           New link
         </Button>
-      </SectionToolbar>
+      </ControlBar>
       {links.status === 'error' ? (
         <FailureNotice message={links.error ?? 'Failed to load links'} onRetry={links.retry} />
       ) : unsettled ? null : links.rows.length === 0 ? (

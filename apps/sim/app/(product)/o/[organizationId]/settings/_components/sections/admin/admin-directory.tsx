@@ -8,12 +8,9 @@ import { Menu } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
-import {
-  ActionRow,
-  SectionStack,
-  SectionToolbar,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { ActionRow, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { AdminConsole, DirectoryUser } from '@/app/(product)/_lib/data/admin-model'
 import { AddUserDialog } from '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/add-user-dialog'
@@ -210,9 +207,10 @@ function DirectorySearch({ initial, searching, onSearch, onAdd }: DirectorySearc
         onSearch(input.trim())
       }}
     >
-      <SectionToolbar
-        grow={
+      <ControlBar
+        search={
           <SearchField
+            variant='quiet'
             label='Search users'
             placeholder='Search by email or paste a user ID…'
             value={input}
@@ -226,7 +224,7 @@ function DirectorySearch({ initial, searching, onSearch, onAdd }: DirectorySearc
         <Button size='sm' onClick={onAdd}>
           Add user
         </Button>
-      </SectionToolbar>
+      </ControlBar>
     </form>
   )
 }

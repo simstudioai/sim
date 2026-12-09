@@ -9,10 +9,8 @@ import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
-import {
-  ActionRow,
-  SectionToolbar,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
+import { ActionRow } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type AccessRequestTarget,
@@ -199,16 +197,21 @@ export function PermissionGrid({
   if (!items.length) return <EmptyState title={emptyLabel} />
   return (
     <>
-      <SectionToolbar
-        grow={
-          <SearchField label={searchLabel} placeholder={searchLabel} onValueChange={setSearch} />
+      <ControlBar
+        search={
+          <SearchField
+            variant='quiet'
+            label={searchLabel}
+            placeholder={searchLabel}
+            onValueChange={setSearch}
+          />
         }
       >
         <PermissionBulkSelect
           targets={filtered.map((item) => targetFor(item.id))}
           controls={controls}
         />
-      </SectionToolbar>
+      </ControlBar>
       {!filtered.length && <EmptyState title='No matching items' />}
       <div ref={scrollRef} className={styles.grid}>
         {filtered.map((item) => (

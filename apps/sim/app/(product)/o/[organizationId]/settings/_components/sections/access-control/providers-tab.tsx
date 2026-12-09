@@ -4,12 +4,9 @@ import { Combobox } from '@sim/emcn/combobox'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
-import {
-  FieldStack,
-  SectionStack,
-  SectionToolbar,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { FieldStack, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   agentDefaultModelIds,
@@ -132,9 +129,10 @@ export function ProvidersTab({
           />
         </FieldStack>
       </SettingsSection>
-      <SectionToolbar
-        grow={
+      <ControlBar
+        search={
           <SearchField
+            variant='quiet'
             label='Search providers'
             placeholder='Search providers…'
             value={search}
@@ -147,7 +145,7 @@ export function ProvidersTab({
           targets={filtered.map((id) => ({ kind: 'provider', id }))}
           controls={controls}
         />
-      </SectionToolbar>
+      </ControlBar>
       <SettingsList
         title='Providers'
         empty={filtered.length === 0 ? { title: 'No matching providers' } : undefined}

@@ -7,10 +7,10 @@ import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { SearchField } from '@sim/emcn/search-field'
 import { toast } from '@/lib/toast/sink'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import {
   DetailHeader,
   ResourceList,
-  SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import {
@@ -102,9 +102,10 @@ function PasswordList({ credentials, onOpen }: PasswordListProps) {
 
   return (
     <>
-      <SectionToolbar
-        grow={
+      <ControlBar
+        search={
           <SearchField
+            variant='quiet'
             label='Search passwords'
             placeholder='Search passwords…'
             value={searchTerm}

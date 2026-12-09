@@ -15,6 +15,7 @@ import { Select } from '@sim/emcn/select'
 import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import {
@@ -71,10 +72,15 @@ export function ProviderConnections({ source, data, href, update }: ProviderProp
         backHref={href()}
       />
       {total > 0 && (
-        <SearchField
-          label='Search connections'
-          placeholder={labels.searchPlaceholder}
-          onValueChange={setQuery}
+        <ControlBar
+          search={
+            <SearchField
+              variant='quiet'
+              label='Search connections'
+              placeholder={labels.searchPlaceholder}
+              onValueChange={setQuery}
+            />
+          }
         />
       )}
       <SettingsList

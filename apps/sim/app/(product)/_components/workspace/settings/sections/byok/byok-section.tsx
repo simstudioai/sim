@@ -4,12 +4,9 @@ import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { useQueryState } from 'nuqs'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  Muted,
-  SectionStack,
-  SectionToolbar,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { Muted, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import {
@@ -156,9 +153,10 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
   return (
     <SectionStack>
       <SettingsPageHeader />
-      <SectionToolbar
-        grow={
+      <ControlBar
+        search={
           <SearchField
+            variant='quiet'
             label='Search providers'
             placeholder='Search providers…'
             value={searchTerm}
@@ -177,7 +175,7 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
             }
           />
         )}
-      </SectionToolbar>
+      </ControlBar>
       {description && <Muted>{description}</Muted>}
       {!isOrganizationScope && inheritedStatus.isError && (
         <FailureNotice

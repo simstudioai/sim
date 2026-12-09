@@ -7,8 +7,8 @@ import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { toast } from '@/lib/toast/sink'
 import { ReviewModal } from '@/app/(product)/_components/access-requests/review-modal'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
-import { SectionToolbar } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
   SettingsSection,
@@ -64,10 +64,11 @@ export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
           />
         </SettingsSurface>
       )}
-      <SectionToolbar
-        grow={
+      <ControlBar
+        search={
           (list.rows.length > 0 || Boolean(list.query)) && (
             <SearchField
+              variant='quiet'
               label='Search requests'
               placeholder='Search requests…'
               value={list.search}
@@ -86,7 +87,7 @@ export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
             )
           }
         />
-      </SectionToolbar>
+      </ControlBar>
       {list.searching || list.loading ? (
         <SettingsSection title='Requests' />
       ) : list.error ? (

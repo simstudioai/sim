@@ -30,11 +30,12 @@ export function FormFieldset({ disabled, children }: ChildrenProps & { disabled:
 }
 
 interface SectionToolbarProps {
-  /** Takes the free width: usually the search field. */
+  /** Takes the free width: a status line or summary. */
   grow?: ReactNode
   children?: ReactNode
 }
 
+/** A section's status and actions on one row. A list's search, filters and sort go in `ControlBar`. */
 export function SectionToolbar({ grow, children }: SectionToolbarProps) {
   return (
     <div className={styles.toolbar}>

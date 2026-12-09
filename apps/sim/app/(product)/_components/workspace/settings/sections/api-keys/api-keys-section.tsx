@@ -8,12 +8,10 @@ import { SearchField } from '@sim/emcn/search-field'
 import { StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  SectionStack,
-  SectionToolbar,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import {
   SettingsRow,
@@ -149,9 +147,10 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
         {(data) => (
           <>
             {data.workspaceKeys.length + data.personalKeys.length > 0 && (
-              <SectionToolbar
-                grow={
+              <ControlBar
+                search={
                   <SearchField
+                    variant='quiet'
                     label='Search API keys'
                     placeholder='Search API keys…'
                     value={search}

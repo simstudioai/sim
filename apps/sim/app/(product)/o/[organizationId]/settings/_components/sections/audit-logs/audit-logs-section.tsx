@@ -11,6 +11,7 @@ import { LoadMoreFooter } from '@sim/emcn/scroll-area/load-more-footer'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { toast } from '@/lib/toast/sink'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
@@ -19,7 +20,6 @@ import {
   Preformatted,
   RowStack,
   SectionStack,
-  SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
@@ -188,10 +188,11 @@ export default function AuditLogsSection({ organization }: SettingsSectionProps)
   return (
     <SectionStack>
       <SettingsPageHeader />
-      <SectionToolbar
-        grow={
+      <ControlBar
+        search={
           searchable && (
             <SearchField
+              variant='quiet'
               label='Search audit logs'
               placeholder='Search audit logs…'
               value={feed.search}
@@ -255,7 +256,7 @@ export default function AuditLogsSection({ organization }: SettingsSectionProps)
         >
           {exporting ? 'Exporting…' : 'Export'}
         </Button>
-      </SectionToolbar>
+      </ControlBar>
       {feed.entries.length > 0 ? (
         <SettingsSection title='Audit events'>
           <AuditEntryList entries={feed.entries} />

@@ -7,6 +7,7 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { useAuthorizedAppsList } from '@/app/(product)/_lib/shared/account'
 
 const TITLE = 'Authorized apps'
@@ -32,11 +33,16 @@ export function AuthorizedApps() {
     )
   return (
     <>
-      <SearchField
-        label='Search authorized apps'
-        placeholder='Search authorized apps…'
-        value={list.search}
-        onValueChange={list.setSearch}
+      <ControlBar
+        search={
+          <SearchField
+            variant='quiet'
+            label='Search authorized apps'
+            placeholder='Search authorized apps…'
+            value={list.search}
+            onValueChange={list.setSearch}
+          />
+        }
       />
       {list.status === 'pending' ? null : list.apps.length === 0 ? (
         <EmptyState

@@ -1,11 +1,9 @@
 'use client'
 
 import { SearchField } from '@sim/emcn/search-field'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
-import {
-  SectionStack,
-  SectionToolbar,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   CHAT_DEPLOY_AUTH_TYPE_OPTIONS,
@@ -101,9 +99,10 @@ export function PlatformTab({
   )
   return (
     <SectionStack>
-      <SectionToolbar
-        grow={
+      <ControlBar
+        search={
           <SearchField
+            variant='quiet'
             label='Search features'
             placeholder='Search features…'
             value={search}
@@ -116,7 +115,7 @@ export function PlatformTab({
           targets={editable.map((feature) => ({ kind: 'feature', configKey: feature.configKey }))}
           controls={controls}
         />
-      </SectionToolbar>
+      </ControlBar>
       {sections.length === 0 && (
         <SettingsList title='Features' empty={{ title: 'No matching features' }} />
       )}

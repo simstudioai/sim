@@ -10,6 +10,7 @@ import { Tooltip } from '@sim/emcn/tooltip'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import {
   ActionRow,
@@ -179,11 +180,16 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
           </>
         )}
         {(Boolean(listed?.length) || search !== '') && (
-          <SearchField
-            label='Search connections'
-            placeholder={labels.searchPlaceholder}
-            value={search}
-            onValueChange={setSearch}
+          <ControlBar
+            search={
+              <SearchField
+                variant='quiet'
+                label='Search connections'
+                placeholder={labels.searchPlaceholder}
+                value={search}
+                onValueChange={setSearch}
+              />
+            }
           />
         )}
         {availability.integrationAvailabilityError && (

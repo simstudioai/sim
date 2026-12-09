@@ -15,6 +15,7 @@ import { SearchField } from '@sim/emcn/search-field'
 import { InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import {
   NewRow,
   SavedRow,
@@ -35,10 +36,7 @@ import styles from '@/app/(product)/_components/secrets-editor/secrets-editor.mo
 import { useServerDraft } from '@/app/(product)/_components/secrets-editor/use-server-draft'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
-import {
-  SectionStack,
-  SectionToolbar,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   clearPendingCredentialCreateRequest,
   createEmptyEnvVar,
@@ -344,9 +342,10 @@ export function SecretRows({
       )}
       {refreshFailure}
       {!allEmpty && (
-        <SectionToolbar
-          grow={
+        <ControlBar
+          search={
             <SearchField
+              variant='quiet'
               label='Search secrets'
               placeholder='Search secrets…'
               value={searchTerm}

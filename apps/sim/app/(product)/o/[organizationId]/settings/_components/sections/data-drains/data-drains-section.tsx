@@ -3,12 +3,12 @@
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { SearchField } from '@sim/emcn/search-field'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   ResourceList,
   SectionStack,
-  SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
@@ -78,9 +78,10 @@ export default function DataDrainsSection({ organization }: SettingsSectionProps
     <SectionStack>
       <SettingsPageHeader />
       {drains && drains.length > 0 && (
-        <SectionToolbar
-          grow={
+        <ControlBar
+          search={
             <SearchField
+              variant='quiet'
               label='Search data drains'
               placeholder='Search data drains…'
               value={search}

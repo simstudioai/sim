@@ -6,12 +6,12 @@ import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { SearchField } from '@sim/emcn/search-field'
+import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   ResourceList,
   SectionStack,
-  SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
@@ -129,9 +129,10 @@ export default function WorkflowMcpServersSection({ workspaceId }: WorkspaceSett
         {(loaded) => (
           <>
             {loaded.length > 0 && (
-              <SectionToolbar
-                grow={
+              <ControlBar
+                search={
                   <SearchField
+                    variant='quiet'
                     label='Search servers'
                     placeholder='Search servers…'
                     value={search}
