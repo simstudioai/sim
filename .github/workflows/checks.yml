@@ -256,13 +256,14 @@ jobs:
   # Starts beside build (e2e) rather than after it: checkout, install, services and migrations
   # (about a minute on a hosted runner) overlap the build, and the job then waits for the build's
   # artifact. The wait and the suite each carry their own bound, so a slow build never shortens
-  # the suite's: the job's bound is their sum plus setup, download and teardown.
+  # the suite's: the job's bound is their sum plus a typical setup, download and teardown. The
+  # download's own 5-minute bound only names a stalled download; the job budget does not reserve it.
   e2e:
     name: e2e (${{ matrix.group }})
     needs: changes
     if: needs.changes.outputs.http == 'true'
     runs-on: ubuntu-24.04
-    # Wait 9 + suite 11 + about 4 for the rest. Measured: p95 9.0 min, slowest 13.3 apart from the
+    # Wait 9 + suite 11 + about 4 for setup (p95 1.3), download (p99 1.1) and teardown. Measured: p95 9.0 min, slowest 13.3 apart from the
     # stalled download.
     timeout-minutes: 24
     permissions:
