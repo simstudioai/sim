@@ -425,8 +425,7 @@ function closedLedgerRange(
 function cutShortSponsorshipEnd(sub: SubscriptionRow, from: Date, periodEnd: Date): Date | null {
   const { sponsorship } = sub
   if (!sponsorship || sponsorship.kind !== 'team') return null
-  // Stripe starts the next period on the end's whole second.
-  const end = new Date(Math.floor(sponsoredPhaseEnd(sponsorship).getTime() / 1000) * 1000)
+  const end = sponsoredPhaseEnd(sponsorship)
   return end.getTime() > from.getTime() && end.getTime() <= periodEnd.getTime() ? end : null
 }
 

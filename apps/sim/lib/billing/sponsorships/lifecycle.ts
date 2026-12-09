@@ -748,7 +748,7 @@ async function voidPaidPhaseInvoices(
   stripe: Stripe,
   params: { subscriptionId: string; stripeSubscriptionId: string; sponsoredUntil: Date }
 ): Promise<void> {
-  const until = Math.floor(params.sponsoredUntil.getTime() / 1000)
+  const until = params.sponsoredUntil.getTime() / 1000
   const invoices = await stripe.invoices.list({
     subscription: params.stripeSubscriptionId,
     limit: 20,
@@ -882,7 +882,8 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
       await tx
         .update(subscriptionSponsorship)
         .set({
-          continuedAt: paidStart ?? now,
+          // Stripe dates are whole seconds; the fallback is put on one too.
+          continuedAt: paidStart ?? new Date(Math.floor(now.getTime() / 1000) * 1000),
           revision: current.revision + 1,
           updatedAt: now,
         })

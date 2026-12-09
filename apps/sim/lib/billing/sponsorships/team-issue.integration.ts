@@ -211,7 +211,8 @@ async function createOrganizationWith(ownerId: string, memberIds: string[] = [])
 }
 
 function inDays(days: number): string {
-  return new Date(Date.now() + days * DAY_MS).toISOString()
+  // On a whole second, as Stripe and the sponsorship table keep dates.
+  return new Date(Math.floor((Date.now() + days * DAY_MS) / 1000) * 1000).toISOString()
 }
 
 async function issue(
@@ -353,7 +354,7 @@ async function insertPilotSponsorship(
   organizationId: string,
   seats: number
 ) {
-  const endsAt = new Date(Date.now() + 90 * DAY_MS)
+  const endsAt = new Date(inDays(90))
   await db.insert(subscriptionSponsorship).values({
     subscriptionId,
     organizationId,

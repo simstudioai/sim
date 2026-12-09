@@ -29,7 +29,8 @@ const MAX_SPONSORSHIP_MS = 2 * 366 * 24 * 60 * 60 * 1000
  * than two years away.
  */
 export function parseSponsorshipEnd(endsAt: string, now: Date = new Date()): Date {
-  const end = new Date(endsAt)
+  // Stripe dates are whole seconds, so the end is stored on one (the table checks it).
+  const end = new Date(Math.floor(new Date(endsAt).getTime() / 1000) * 1000)
   if (!Number.isFinite(end.getTime())) {
     throw new IssuedSubscriptionError('Sponsorship end date is invalid')
   }

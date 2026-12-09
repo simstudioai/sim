@@ -43,12 +43,7 @@ export function sponsoredTeamPeriod(
 ): boolean {
   if (!sponsorship || sponsorship.kind !== 'team') return false
   if (!sponsorship.continuedAt) return true
-  // Stripe periods start and end on whole seconds.
-  return toSeconds(periodEnd) <= toSeconds(sponsorship.continuedAt)
-}
-
-function toSeconds(date: Date): number {
-  return Math.floor(date.getTime() / 1000)
+  return periodEnd.getTime() <= sponsorship.continuedAt.getTime()
 }
 
 /**

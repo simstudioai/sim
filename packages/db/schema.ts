@@ -1940,8 +1940,13 @@ export const subscriptionSponsorship = pgTable(
     endsAt: timestamp('ends_at').notNull(),
     /** The end date it was issued with, so a moved date shows as extended. */
     originalEndsAt: timestamp('original_ends_at').notNull(),
-    /** Bumped by every lifecycle change; the sync handler records the revision it applied. */
+    /** Bumped by every lifecycle change that the sponsorship sync must carry to Stripe. */
     revision: integer('revision').notNull().default(0),
+    /**
+     * The last revision the sync saw Stripe hold. Diagnostic: nothing reads it to decide what to
+     * write; a change still above it once the sponsorship ended is reported as never reaching
+     * Stripe (the sync's too-late error).
+     */
     appliedRevision: integer('applied_revision').notNull().default(0),
     /**
      * How the sponsorship continues on paid at `endsAt`, or null when it simply ends:
@@ -1976,6 +1981,11 @@ export const subscriptionSponsorship = pgTable(
     seatsValid: check(
       'subscription_sponsorship_seats_check',
       sql`${table.seats} IS NOT NULL AND ${table.seats} >= 1`
+    ),
+    /** Stripe dates are whole seconds, so the end date is stored on one. */
+    endsAtWholeSecond: check(
+      'subscription_sponsorship_ends_at_check',
+      sql`date_trunc('second', ${table.endsAt}) = ${table.endsAt}`
     ),
     revisionValid: check(
       'subscription_sponsorship_revision_check',

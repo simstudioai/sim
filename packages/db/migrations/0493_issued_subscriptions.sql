@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS "subscription_sponsorship" (
 	"updated_at" timestamp DEFAULT now() NOT NULL,
 	CONSTRAINT "subscription_sponsorship_kind_check" CHECK ("subscription_sponsorship"."kind" IS NOT NULL AND "subscription_sponsorship"."kind" IN ('team', 'enterprise')),
 	CONSTRAINT "subscription_sponsorship_seats_check" CHECK ("subscription_sponsorship"."seats" IS NOT NULL AND "subscription_sponsorship"."seats" >= 1),
+	CONSTRAINT "subscription_sponsorship_ends_at_check" CHECK (date_trunc('second', "subscription_sponsorship"."ends_at") = "subscription_sponsorship"."ends_at"),
 	CONSTRAINT "subscription_sponsorship_revision_check" CHECK ("subscription_sponsorship"."revision" IS NOT NULL AND "subscription_sponsorship"."revision" >= 0 AND "subscription_sponsorship"."applied_revision" IS NOT NULL AND "subscription_sponsorship"."applied_revision" >= 0 AND "subscription_sponsorship"."applied_revision" <= "subscription_sponsorship"."revision"),
 	CONSTRAINT "subscription_sponsorship_continuation_check" CHECK ("subscription_sponsorship"."continuation" IS NULL OR COALESCE(jsonb_typeof("subscription_sponsorship"."continuation") = 'object'
         AND "subscription_sponsorship"."continuation" ->> 'source' IN ('owner', 'admin')

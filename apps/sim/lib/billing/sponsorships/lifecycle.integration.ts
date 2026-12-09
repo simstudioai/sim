@@ -153,8 +153,13 @@ async function createUser(): Promise<string> {
   return id
 }
 
+/** A date `ms` from now on a whole second, as Stripe and the sponsorship table keep dates. */
+function fromNow(ms: number): Date {
+  return new Date(Math.floor((Date.now() + ms) / 1000) * 1000)
+}
+
 function inDays(days: number): string {
-  return new Date(Date.now() + days * DAY_MS).toISOString()
+  return fromNow(days * DAY_MS).toISOString()
 }
 
 function toSeconds(iso: string): number {
@@ -680,7 +685,7 @@ describe('an owner continuing on paid', () => {
 
   it('is refused within the last hour, when Stripe may already be ending the sponsorship', async () => {
     const team = await activeSponsoredTeam()
-    const soon = new Date(Date.now() + 30 * 60 * 1000)
+    const soon = fromNow(30 * 60 * 1000)
     await db
       .update(subscriptionSponsorship)
       .set({ endsAt: soon })
@@ -1495,7 +1500,7 @@ describe('the paid phase starting', () => {
     startPaidPhase(team.stripeSubscriptionId)
     await db
       .update(subscriptionSponsorship)
-      .set({ endsAt: new Date(Date.now() - 60_000) })
+      .set({ endsAt: fromNow(-60_000) })
       .where(eq(subscriptionSponsorship.subscriptionId, team.subscriptionId))
 
     await expect(
@@ -1660,7 +1665,7 @@ describe('the paid phase starting', () => {
     // The sync runs only after the end date passed.
     await db
       .update(subscriptionSponsorship)
-      .set({ endsAt: new Date(Date.now() - 60_000) })
+      .set({ endsAt: fromNow(-60_000) })
       .where(eq(subscriptionSponsorship.subscriptionId, team.subscriptionId))
 
     await expect(runSync(team.subscriptionId)).rejects.toMatchObject({
@@ -1680,7 +1685,7 @@ describe('the paid phase starting', () => {
     })
     await db
       .update(subscriptionSponsorship)
-      .set({ endsAt: new Date(Date.now() - 20 * DAY_MS) })
+      .set({ endsAt: fromNow(-20 * DAY_MS) })
       .where(eq(subscriptionSponsorship.subscriptionId, team.subscriptionId))
 
     const closedStart = new Date(Date.now() - 15 * DAY_MS)
