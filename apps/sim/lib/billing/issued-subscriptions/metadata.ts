@@ -16,6 +16,7 @@ export interface IssuedSubscriptionKind {
   label: string
 }
 
+/** Stripe or row metadata as a record; anything that is not an object reads as empty. */
 export function metadataRecord(value: unknown): Record<string, unknown> {
   return isRecordLike(value) ? (value as Record<string, unknown>) : {}
 }
@@ -31,6 +32,10 @@ export function isNonterminalSubscriptionStatus(status: string | null | undefine
   return !status || !TERMINAL_STATUSES.has(status)
 }
 
+/**
+ * The organization a Stripe subscription's metadata names: its `referenceId` when set, otherwise
+ * its `organizationId`. Null when the one it reads is not a non-empty string.
+ */
 export function subscriptionOrganizationId(metadata: unknown): string | null {
   const record = metadataRecord(metadata)
   const value = record.referenceId ?? record.organizationId
