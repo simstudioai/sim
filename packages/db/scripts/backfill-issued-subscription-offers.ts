@@ -5,9 +5,19 @@ import postgres from 'postgres'
 /**
  * Second pass of script migration 0038, run once the release before offers has drained: copies
  * owner claims that release created, accepted or revoked after the migrate step. Idempotent.
+ * Refuses without `--previous-release-drained`:
+ * `bun run db:backfill-issued-subscription-offers -- --previous-release-drained`.
  * Remove in SIM-941.
  */
 const logger = createLogger('IssuedSubscriptionOfferBackfill', { enabled: true, logLevel: 'INFO' })
+
+/** The operator's acknowledgement that the release before offers has drained (SIM-941). */
+const DRAINED_FLAG = '--previous-release-drained'
+if (!process.argv.includes(DRAINED_FLAG)) {
+  throw new Error(
+    `Refusing to backfill: pass ${DRAINED_FLAG} once the release before offers has fully drained (SIM-941). Run before that and its owner claims can still change after this pass.`
+  )
+}
 
 const url = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL
 if (!url) throw new Error('Missing MIGRATION_DATABASE_URL or DATABASE_URL')
