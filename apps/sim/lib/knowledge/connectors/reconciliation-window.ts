@@ -59,22 +59,23 @@ const WINDOW_COLUMNS = sql.raw(
  * implies, is only ever evaluated over the window.
  *
  * The window is found by a recursive keyset walk that asks for one row at a time
- * (`id > previous ORDER BY connector_id, id LIMIT 1`), so every step is an ordered probe of the v2
- * index that stops at its first row. Ordering by `id` alone also lets the planner walk the primary
- * key and filter out other connectors' rows, betting the `LIMIT 1` finds a match early; with many
- * other documents ahead of the connector's first one it read thousands of rows per step. The
- * connector id is fixed, so leading with it changes no result and leaves only the v2 index able
- * to serve the order. A single `ORDER BY id LIMIT` over the connector leaves the planner free to
- * read every document of the connector through another connector index and sort them, which it
- * prefers whenever the connector is small next to the random reads of an ordered walk; one row
- * per step never is.
+ * (`id > previous ORDER BY connector_id, id LIMIT 1`), so every step is a bounded probe of
+ * `doc_connector_reconciliation_v2_idx` that stops at its first row. Two parts of the shape keep
+ * the planner on that index, each checked with EXPLAIN on a generic plan:
+ * - The connector is matched by range (`>= id AND <= id`), not equality. Equality fixes the
+ *   column, so PostgreSQL drops it from the sort order and `ORDER BY id` alone lets it walk the
+ *   primary key, filtering out every other connector's documents ahead of this one's first: one
+ *   step read 15,082 rows to return one. A range keeps `connector_id, id` as the order, which only
+ *   the v2 index provides.
+ * - `user_excluded = false` and `archived_at IS NULL` are written as literals: as bound parameters
+ *   the generic plan cannot prove the partial index's predicate and scans the whole table.
+ *
+ * A single `ORDER BY id LIMIT` over the connector leaves the planner free to read every document
+ * of the connector through another connector index and sort them, which it prefers whenever the
+ * connector is small next to the random reads of an ordered walk; one row per step never is.
  */
 function ownedWindow(connectorId: string, afterId: string | undefined): SQL {
-  const owned = and(
-    eq(document.connectorId, connectorId),
-    eq(document.userExcluded, false),
-    isNull(document.archivedAt)
-  )
+  const owned = sql`${document.connectorId} >= ${connectorId} AND ${document.connectorId} <= ${connectorId} AND ${document.userExcluded} = false AND ${document.archivedAt} IS NULL`
   return sql`
     WITH ${document} AS MATERIALIZED (
       WITH RECURSIVE walk AS (
