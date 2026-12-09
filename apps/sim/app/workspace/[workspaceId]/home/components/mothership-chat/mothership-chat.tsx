@@ -89,6 +89,7 @@ import type {
   WorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/types'
 import { useOptionalWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 import type { ChatContext } from '@/stores/panel'
 import { shouldShowAssistantMessageActions } from './message-actions-visibility'
@@ -366,6 +367,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   onAnimatingChange,
 }: AssistantMessageRowProps) {
   const hasActionReview = useHasAssistantActionReview()
+  useCustomBlockOverlayVersion()
   const permissions = useOptionalWorkspacePermissionsContext()
   const canEdit = permissions?.userPermissions.canEdit ?? false
   const blocks = message.contentBlocks ?? EMPTY_BLOCKS

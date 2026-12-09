@@ -14,6 +14,7 @@ import { formatUsageUpgradeTag } from '@/lib/billing/usage-upgrade'
 import type {
   ContentSegment,
   CredentialItemData,
+  CredentialTagData,
   IndexOfCache,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags'
 import {
@@ -27,6 +28,9 @@ import {
   parseSpecialTags,
   SPECIAL_TAG_NAMES,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags'
+import { getBlock } from '@/blocks'
+import { SlackV2Block } from '@/blocks/blocks/slack'
+import { hydrateBlockVisibility } from '@/blocks/visibility/client'
 
 /**
  * What a reader actually sees: the renderer concatenates adjacent text segments
@@ -100,6 +104,23 @@ describe('parseCredentialTagBody', () => {
     expect(
       credentialTagHasVisibleCard([{ type: 'service_account', provider: 'spotify' }], true)
     ).toBe(false)
+  })
+
+  it('hides a service-account setup card whose gating block is kill-switched', () => {
+    vi.mocked(getBlock).mockReturnValue(SlackV2Block)
+    const slackBot: CredentialTagData = [{ type: 'service_account', provider: 'slack' }]
+    expect(credentialTagHasVisibleCard(slackBot, true)).toBe(true)
+    hydrateBlockVisibility({
+      revealed: new Set(),
+      disabled: new Set(['slack_v2']),
+      previewTagged: new Set(),
+    })
+    try {
+      expect(credentialTagHasVisibleCard(slackBot, true)).toBe(false)
+    } finally {
+      hydrateBlockVisibility({ revealed: new Set(), disabled: new Set(), previewTagged: new Set() })
+      vi.mocked(getBlock).mockReset()
+    }
   })
 
   it.each(['secret_input', 'service_account', 'sim_key'] as const)(
