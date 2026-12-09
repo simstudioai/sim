@@ -1,0 +1,5 @@
+{
+  "title": "TypeSafe",
+  "pages": ["jev-latest", "jev-1-13-0", "jev-preview"],
+  "labels": { "jev-latest": "Jev Latest", "jev-1-13-0": "Jev 1.13.0", "jev-preview": "Jev Preview" }
+}

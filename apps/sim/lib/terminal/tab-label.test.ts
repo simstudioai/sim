@@ -24,18 +24,9 @@ chmod +x ~/.bot/bin/cli-mock && echo '--- smoke test ---' && ~/.bot/bin/cli-mock
     expect(tooltip).toBe('/Users/ada — cli-mock')
     expect(tooltip).not.toContain('const carts')
   })
-
-  it('preserves the working-directory tooltip for idle terminals', () => {
-    expect(terminalTooltip(idleTab)).toBe('/Users/ada/sim')
-    expect(terminalTooltip({ ...idleTab, cwd: null })).toBe('Terminal')
-  })
 })
 
 describe('terminalTabTitle', () => {
-  it('names an idle shell after its directory', () => {
-    expect(terminalTabTitle(idleTab, new Set())).toBe('sim')
-  })
-
   it('names a shell after a command only once it has settled', () => {
     const building = { ...idleTab, running: 'bun run build' }
     expect(terminalTabTitle(building, new Set())).toBe('sim')

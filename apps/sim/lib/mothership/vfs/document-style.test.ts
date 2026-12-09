@@ -108,17 +108,6 @@ describe('extractDocumentStyle', () => {
     expect(summary?.theme?.fonts).toEqual({ major: 'Calibri Light', minor: 'Calibri' })
   })
 
-  it('extracts theme data from a well-formed pptx', async () => {
-    mockLoadAsync.mockResolvedValue(fakeArchive({ 'ppt/theme/theme1.xml': THEME_XML }))
-
-    const summary = await extractDocumentStyle(
-      buildZip([{ name: 'ppt/theme/theme1.xml', content: THEME_XML }]),
-      'pptx'
-    )
-
-    expect(summary?.theme?.fonts.minor).toBe('Calibri')
-  })
-
   it('never hands JSZip an archive declaring more expansion than the guard allows', async () => {
     // JSZip would also fail this archive — but only after inflating the entry,
     // which is the memory cost the guard exists to avoid. Asserting on the

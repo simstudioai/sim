@@ -4,7 +4,7 @@ import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
-import { auditMock } from '@sim/testing/mocks/audit.mock'
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import {
   billingAttributionMock,
   billingAttributionMockFns,
@@ -21,6 +21,10 @@ import {
   blockVisibilityMock,
   blockVisibilityMockFns,
 } from '@sim/testing/mocks/block-visibility.mock'
+import {
+  credentialsAccessMock,
+  credentialsAccessMockFns,
+} from '@sim/testing/mocks/credentials-access.mock'
 import {
   customBlockOperationsMock,
   customBlockOperationsMockFns,
@@ -49,6 +53,8 @@ vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 
 vi.mock('@sim/audit', () => auditMock)
+
+vi.mock('@/lib/credentials/access', () => credentialsAccessMock)
 
 vi.mock('@/lib/integrations/principal-scope.server', () => ({
   allowedIntegrationTypes: hoisted.allowedIntegrationTypes,
@@ -111,6 +117,7 @@ const TOOL_METADATA: Record<string, Record<string, unknown>> = {
   slack_message: {
     id: 'slack_message',
     name: 'Slack Send Message',
+    effect: 'write',
     params: {
       accessToken: { type: 'string', required: true, visibility: 'hidden' },
       text: { type: 'string', required: true, visibility: 'user-or-llm' },
@@ -120,6 +127,7 @@ const TOOL_METADATA: Record<string, Record<string, unknown>> = {
   firecrawl_scrape: {
     id: 'firecrawl_scrape',
     name: 'Firecrawl Scrape',
+    effect: 'read',
     params: {
       url: { type: 'string', required: true, visibility: 'user-or-llm' },
       apiKey: { type: 'string', required: true, visibility: 'user-only' },
@@ -258,6 +266,15 @@ function run(input: Partial<Parameters<typeof executeToolForCaller.execute>[0]['
   })
 }
 
+function usableCredentialIn(workspaceId: string) {
+  return {
+    credential: { id: 'credential-1', workspaceId, type: 'service_account' },
+    member: { role: 'member' },
+    hasWorkspaceAccess: true,
+    isAdmin: false,
+  }
+}
+
 describe('executeToolForCaller', () => {
   afterAll(resetEnvFlagsMock)
 
@@ -286,6 +303,9 @@ describe('executeToolForCaller', () => {
     mocks.resolveBillingAttribution.mockResolvedValue({ workspaceId: WORKSPACE_ID })
     mocks.checkUsageLimits.mockResolvedValue({ isExceeded: false })
     environmentUtilsMockFns.mockGetEffectiveDecryptedEnv.mockResolvedValue({})
+    credentialsAccessMockFns.mockGetCredentialActorContext.mockResolvedValue(
+      usableCredentialIn(WORKSPACE_ID)
+    )
   })
 
   it.each<PersonalApiKeyPrincipal | SessionPrincipal>([principal, createSessionPrincipal()])(
@@ -413,6 +433,86 @@ describe('executeToolForCaller', () => {
       code: 'validation',
       message: expect.stringContaining('input.accessKeyId'),
     })
+  })
+
+  describe('audit trail', () => {
+    const sendSlack = () =>
+      run({ toolId: 'slack_message', credentialId: 'credential-1', input: { text: 'secret plan' } })
+
+    it('records a tool that changes something outside Sim, without copying its input', async () => {
+      await sendSlack()
+
+      expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
+      const entry = auditMockFns.mockRecordAudit.mock.calls[0][0]
+      expect(entry).toMatchObject({
+        workspaceId: WORKSPACE_ID,
+        actorId: 'user-1',
+        action: 'tool.executed',
+        resourceType: 'tool',
+        resourceId: 'slack_message',
+        resourceName: 'Slack Send Message',
+        metadata: {
+          toolId: 'slack_message',
+          status: 'succeeded',
+          effect: 'write',
+          credentialId: 'credential-1',
+        },
+      })
+      expect(JSON.stringify(entry)).not.toContain('secret plan')
+    })
+
+    it.each([
+      ['the provider rejected', 'channel_not_found'],
+      ['Sim refused inside the run', 'Tool slack_message is not allowed by your permission group'],
+      ['a parser echoed the input back', 'Invalid JSON near "secret plan"'],
+    ])('records a write %s as failed, without its error text', async (_case, error) => {
+      mocks.executeRegistryTool.mockResolvedValue({ success: false, error })
+
+      await sendSlack()
+
+      const entry = auditMockFns.mockRecordAudit.mock.calls[0][0]
+      expect(entry).toMatchObject({
+        description: 'Ran Slack Send Message (failed)',
+        metadata: { status: 'failed' },
+      })
+      expect(JSON.stringify(entry)).not.toContain(error)
+    })
+
+    it('records a read as a read, without copying its input', async () => {
+      await run({ input: { url: 'https://example.com/private-report' } })
+
+      expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
+      const entry = auditMockFns.mockRecordAudit.mock.calls[0][0]
+      expect(entry).toMatchObject({
+        action: 'tool.executed',
+        resourceId: 'firecrawl_scrape',
+        description: 'Ran Firecrawl Scrape',
+        metadata: { toolId: 'firecrawl_scrape', status: 'succeeded', effect: 'read' },
+      })
+      expect(JSON.stringify(entry)).not.toContain('private-report')
+    })
+
+    it('records nothing for a call refused before it dispatched', async () => {
+      await expect(run({ toolId: 'slack_message', input: { text: 'hi' } })).rejects.toMatchObject({
+        code: 'validation',
+      })
+
+      expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
+    })
+  })
+
+  it('refuses a credential from another workspace the caller can use', async () => {
+    credentialsAccessMockFns.mockGetCredentialActorContext.mockResolvedValue(
+      usableCredentialIn('workspace-a')
+    )
+
+    await expect(
+      run({ toolId: 'slack_message', credentialId: 'credential-1', input: { text: 'hi' } })
+    ).rejects.toMatchObject({
+      code: 'forbidden',
+      message: expect.stringContaining('credential you can use in this workspace'),
+    })
+    expect(mocks.executeRegistryTool).not.toHaveBeenCalled()
   })
 
   it('requires a credential for an OAuth tool before it dispatches', async () => {

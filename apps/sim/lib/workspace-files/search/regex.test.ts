@@ -160,21 +160,5 @@ describe('analyzeFileSearchRegex', () => {
     ])('accepts %s', (source) => {
       expect(() => analyzeFileSearchRegex(source)).not.toThrow()
     })
-
-    it('accepts every pattern it admits as a JavaScript RegExp too', () => {
-      const accepted = [
-        'error \\d+',
-        'TODO\\(.*\\)',
-        '^import .*from',
-        '\\bfixme\\b',
-        'level=(?:warn|error)',
-        'status: [0-9]{3} failed',
-        'cache.*?miss',
-        'a\\-b\\.c[^\\]]xyz',
-      ]
-      for (const source of accepted) {
-        expect(() => new RegExp(source)).not.toThrow()
-      }
-    })
   })
 })

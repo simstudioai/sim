@@ -68,10 +68,8 @@ interface PlatformFeatureMeta {
   /** See {@link PermissionGroupCapabilityScope}. */
   readonly scope: PermissionGroupCapabilityScope
   /**
-   * What the key withholds, in one or two short sentences. Read twice — as the
-   * editor's hint and as the prose `getActivePermissionGroupRestrictions`
-   * reports for an active restriction — so it states the restriction rather
-   * than what remains permitted, which reads backwards in the second place.
+   * What the key withholds, in one or two short sentences, shown as the
+   * editor's hint. It states the restriction rather than what remains permitted.
    *
    * It must describe the *access* withheld, never a surface hidden. Every key
    * with `enforcement: 'capability'` refuses at the API, so a hint that says

@@ -1,6 +1,7 @@
 import { UPSTASH_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import type { UpstashRedisDeleteParams, UpstashRedisDeleteResponse } from '@/tools/upstash/types'
+import { upstashPathSegment } from '@/tools/upstash/utils'
 
 export const upstashRedisDeleteTool: ToolConfig<
   UpstashRedisDeleteParams,
@@ -10,6 +11,7 @@ export const upstashRedisDeleteTool: ToolConfig<
   name: 'Upstash Redis Delete',
   description: 'Delete a key from Upstash Redis.',
   version: '1.0.0',
+  effect: 'write',
   oauth: UPSTASH_CREDENTIAL_OAUTH,
 
   params: {
@@ -34,7 +36,7 @@ export const upstashRedisDeleteTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `${params.restUrl}/del/${encodeURIComponent(params.key)}`,
+    url: (params) => `${params.restUrl}/del/${upstashPathSegment(params.key, 'key')}`,
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.restToken}`,

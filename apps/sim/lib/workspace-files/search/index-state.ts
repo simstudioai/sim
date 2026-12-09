@@ -6,10 +6,12 @@ import {
   workspaceFileSearchRevision,
   workspaceFiles,
 } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, or, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
 import {
+  FILE_SEARCH_BUILD_ABANDONED_REASON,
   FILE_SEARCH_BUILD_LEASE_MS,
   FILE_SEARCH_CHUNK_BYTES,
   FILE_SEARCH_CLEANUP_BATCH_BUILDS,
@@ -17,6 +19,7 @@ import {
   FILE_SEARCH_CLEANUP_BUDGET_MS,
   FILE_SEARCH_CLEANUP_MAX_BATCHES,
   FILE_SEARCH_CLEANUP_MIN_BATCH_MS,
+  FILE_SEARCH_INDEX_MAX_ABANDONED_BUILDS,
   FILE_SEARCH_INDEX_TRANSACTION_LIMITS,
   FILE_SEARCH_MAX_DEPENDENCIES,
 } from '@/lib/workspace-files/search/constants'
@@ -40,6 +43,8 @@ export type FileSearchRevision = FileSearchOwnerScope & {
 }
 
 export type FileSearchBuild = FileSearchRevision & { id: string }
+
+const logger = createLogger('WorkspaceFileSearchIndexState')
 
 function revisionFilter(revision: FileSearchRevision) {
   return and(
@@ -143,6 +148,12 @@ async function lockBuild(tx: DbTransaction, build: FileSearchBuild): Promise<boo
  * A new attempt replaces the build token, never another attempt's chunks. Beginning also completes
  * the claim's handoff: the run the claim was waiting for evidently exists, even if the dispatcher
  * never recorded enqueueing it.
+ *
+ * The run stamps `build_started_at` while it is inside the build and clears it however it leaves,
+ * except when killed (out of memory, past its maximum duration), which skips every hook. So a stamp
+ * found here is a killed predecessor, whether Trigger.dev retried it or the stale-claim reaper
+ * released its claim; at {@link FILE_SEARCH_INDEX_MAX_ABANDONED_BUILDS} of them the revision is
+ * marked failed instead of handed another run.
  */
 export async function beginFileSearchBuild(
   revision: FileSearchRevision,
@@ -175,8 +186,30 @@ export async function beginFileSearchBuild(
       .limit(1)
     if (!state || state.status !== 'pending') return null
     if (dispatchToken && state.dispatchedAt?.toISOString() !== dispatchToken) return null
-    const build = { ...revision, id: generateId() }
     const now = new Date()
+    const abandonedBuilds = state.abandonedBuilds + (state.buildStartedAt ? 1 : 0)
+    if (abandonedBuilds >= FILE_SEARCH_INDEX_MAX_ABANDONED_BUILDS) {
+      await tx
+        .update(workspaceFileSearchRevision)
+        .set({
+          status: 'failed',
+          buildId: null,
+          failureReason: FILE_SEARCH_BUILD_ABANDONED_REASON,
+          abandonedBuilds,
+          buildStartedAt: null,
+          handoffExpiresAt: null,
+          updatedAt: now,
+        })
+        .where(revisionFilter(revision))
+      logger.warn('Workspace file search revision failed after repeated killed builds', {
+        owner: resolveFileSearchOwner(revision),
+        fileId: revision.fileId,
+        abandonedBuilds,
+      })
+      return null
+    }
+    const build = { ...revision, id: generateId() }
+    const claim = state.dispatchedAt ?? now
     await tx.insert(workspaceFileSearchBuild).values({
       id: build.id,
       fileId: build.fileId,
@@ -192,13 +225,33 @@ export async function beginFileSearchBuild(
         chunkCount: 0,
         indexedBytes: 0,
         lineCount: 0,
-        dispatchedAt: state.dispatchedAt ?? now,
+        dispatchedAt: claim,
+        buildStartedAt: now,
+        abandonedBuilds,
         handoffExpiresAt: null,
         updatedAt: now,
       })
       .where(revisionFilter(revision))
     return build
   })
+}
+
+/**
+ * Clears the build stamp when a run leaves its build without publishing it (fenced, excluded early,
+ * or throwing for a retry), so the next run does not count it as killed. Publishing clears it
+ * itself. Locks only the revision row.
+ */
+export async function endFileSearchBuildClaim(build: FileSearchBuild): Promise<void> {
+  await db
+    .update(workspaceFileSearchRevision)
+    .set({ buildStartedAt: null })
+    .where(
+      and(
+        revisionFilter(build),
+        eq(workspaceFileSearchRevision.status, 'pending'),
+        eq(workspaceFileSearchRevision.buildId, build.id)
+      )
+    )
 }
 
 /** Records the selected artifact before extraction so repeated render receipts preserve this build. */
@@ -215,6 +268,10 @@ export async function bindFileSearchBuildArtifact(
       .update(workspaceFileSearchBuild)
       .set({ artifactKey })
       .where(eq(workspaceFileSearchBuild.id, build.id))
+    await tx
+      .update(workspaceFileSearchRevision)
+      .set({ lastBuildArtifactKey: artifactKey })
+      .where(and(revisionFilter(build), eq(workspaceFileSearchRevision.buildId, build.id)))
     return true
   })
 }
@@ -318,6 +375,7 @@ export async function publishFileSearchBuild(
       .set({
         status: publication.status,
         buildId: build.id,
+        buildStartedAt: null,
         failureReason: publication.status === 'skipped' ? publication.failureReason : null,
         lineCount: publication.status === 'ready' ? publication.lineCount : 0,
         indexedBytes: publication.status === 'ready' ? publication.indexedBytes : 0,

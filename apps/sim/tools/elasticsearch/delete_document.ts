@@ -4,6 +4,7 @@ import type {
 } from '@/tools/elasticsearch/types'
 import { buildAuthHeaders, buildBaseUrl } from '@/tools/elasticsearch/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const deleteDocumentTool: ToolConfig<
   ElasticsearchDeleteDocumentParams,
@@ -13,6 +14,7 @@ export const deleteDocumentTool: ToolConfig<
   name: 'Elasticsearch Delete Document',
   description: 'Delete a document from Elasticsearch by ID.',
   version: '1.0.0',
+  effect: 'write',
 
   params: {
     deploymentType: {
@@ -77,7 +79,14 @@ export const deleteDocumentTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = buildBaseUrl(params)
-      let url = `${baseUrl}/${encodeURIComponent(params.index)}/_doc/${encodeURIComponent(params.documentId)}`
+      let url = `${baseUrl}/${safeUrlPathSegment(params.index, 'index', { allowSeparators: true })}/_doc/${safeUrlPathSegment(
+        params.documentId,
+        'documentId',
+        {
+          allowSeparators: true,
+          preserveWhitespace: true,
+        }
+      )}`
 
       if (params.refresh) {
         url += `?refresh=${params.refresh}`

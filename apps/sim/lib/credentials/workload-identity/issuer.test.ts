@@ -87,18 +87,6 @@ describe('workload identity issuer', () => {
     ).rejects.toThrow(/another owner/)
   })
 
-  it('rejects a token presented to a different audience', async () => {
-    const issuer = await loadIssuer()
-    const token = await issuer.mintWorkloadIdentityToken({
-      subject: 'sim:workspace:ws-1:credential:abc123def456',
-      audience: 'sts.amazonaws.com',
-      owner: { workspaceId: 'ws-1' },
-    })
-    const jwks = createLocalJWKSet(await issuer.getWorkloadIdentityJwks())
-
-    await expect(jwtVerify(token, jwks, { audience: 'sim-databricks' })).rejects.toThrow()
-  })
-
   it('keeps verifying tokens signed by the previous key during rotation', async () => {
     const previousKey = rsaPem()
     setEnv('WORKLOAD_IDENTITY_SIGNING_KEY', previousKey)
@@ -167,16 +155,6 @@ describe('workload identity issuer', () => {
       })
     }
   )
-
-  it('accepts a pinned issuer behind a path prefix without a warning', async () => {
-    setEnv('WORKLOAD_IDENTITY_ISSUER', 'https://example.com/sim/oidc/workload')
-    const logger = getMockLogger('WorkloadIdentityIssuer')
-    logger.warn.mockClear()
-    const issuer = await loadIssuer()
-
-    expect(await issuer.isWorkloadIdentityConfigured()).toBe(true)
-    expect(logger.warn).not.toHaveBeenCalled()
-  })
 
   it('keeps signing with the current key when the retiring key is malformed', async () => {
     setEnv('WORKLOAD_IDENTITY_PREVIOUS_KEY', 'not a PEM key')

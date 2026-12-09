@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
-import type { ContractJsonResponse } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { ssoRegistrationInputSchema } from '@/lib/auth/sso/registration-input'
 
@@ -12,6 +11,11 @@ export const authProviderStatusResponseSchema = z.object({
   githubAvailable: z.boolean(),
   googleAvailable: z.boolean(),
   microsoftAvailable: z.boolean(),
+  /**
+   * Whether `REGISTRATION_MODE` closes self-serve registration. The app reads the
+   * deployment shape instead; kept so a tab still running an older client keeps
+   * parsing this response during a rolling deploy.
+   */
   registrationDisabled: z.boolean(),
 })
 
@@ -125,5 +129,3 @@ export const getAuthProvidersContract = defineRouteContract({
     schema: authProviderStatusResponseSchema,
   },
 })
-
-export type AuthProviderStatusResponse = ContractJsonResponse<typeof getAuthProvidersContract>

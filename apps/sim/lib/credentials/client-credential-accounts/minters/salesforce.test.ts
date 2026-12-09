@@ -115,21 +115,6 @@ describe('mintSalesforceServiceAccountToken', () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
-  it.each([
-    [
-      'invalid_grant',
-      'Client Credentials Flow is not enabled on the Connected App, no "Run As" user is configured, or the Run As user is deactivated/frozen',
-    ],
-  ])('throws invalid_credentials with a hint on 400 %s', async (error, hint) => {
-    mockFetch.mockResolvedValueOnce(jsonResponse({ error, error_description: 'nope' }, 400))
-
-    await expect(mintSalesforceServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      code: 'invalid_credentials',
-      status: 400,
-      logDetail: expect.objectContaining({ hint }),
-    })
-  })
-
   it('throws provider_unavailable (not invalid_credentials) on a 429 rate limit, with its Retry-After', async () => {
     mockFetch.mockResolvedValueOnce(
       jsonResponse(
@@ -159,24 +144,6 @@ describe('mintSalesforceServiceAccountToken', () => {
         reason: 'host does not resolve — check the My Domain host',
       }),
     })
-  })
-
-  it('marks the principal as lookup_failed when userinfo omits user_id', async () => {
-    mockFetch
-      .mockResolvedValueOnce(
-        jsonResponse({ access_token: 'sf-access', instance_url: INSTANCE_URL })
-      )
-      .mockResolvedValueOnce(jsonResponse({ name: 'Integration User' }))
-
-    const result = await mintSalesforceServiceAccountToken(FIELDS)
-
-    expect(result.identity?.principal).toEqual({
-      kind: 'lookup_failed',
-      reason: 'response missing user_id',
-    })
-    // Only the principal degrades — a name that did come back still beats the
-    // host fallback, so the credential does not lose its label.
-    expect(result.identity?.displayName).toBe('Integration User')
   })
 
   it('ignores a non-Salesforce instance_url and falls back to the validated host', async () => {

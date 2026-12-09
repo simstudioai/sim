@@ -10,7 +10,7 @@ export const SimWorkspaceEventBlock: BlockConfig = {
   type: 'sim_workspace_event',
   name: 'Sim Workspace Events',
   description:
-    'Run this workflow when workspace events occur: run errors or successes, deployments, and alert conditions like latency or cost spikes.',
+    'Run this workflow when workspace events occur: run errors or successes, deployments, schedules Sim turns off, and alert conditions like latency or cost spikes.',
   category: 'triggers',
   icon: SimTriggerIcon,
   bgColor: '#33C482',

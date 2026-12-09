@@ -1,6 +1,7 @@
 import type { PolymarketSeries } from '@/tools/polymarket/types'
 import { buildGammaUrl, handlePolymarketError } from '@/tools/polymarket/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export interface PolymarketGetSeriesByIdParams {
   seriesId: string // Series ID (required)
@@ -21,6 +22,7 @@ export const polymarketGetSeriesByIdTool: ToolConfig<
   name: 'Get Series by ID from Polymarket',
   description: 'Retrieve a specific series (related market group) by ID from Polymarket',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     seriesId: {
@@ -32,7 +34,7 @@ export const polymarketGetSeriesByIdTool: ToolConfig<
   },
 
   request: {
-    url: (params) => buildGammaUrl(`/series/${params.seriesId.trim()}`),
+    url: (params) => buildGammaUrl(`/series/${safeUrlPathSegment(params.seriesId, 'seriesId')}`),
     method: 'GET',
     headers: () => ({
       'Content-Type': 'application/json',

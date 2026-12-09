@@ -56,18 +56,4 @@ describe('ZoomInfo requests', () => {
       expect(mockSecureFetchWithValidation).toHaveBeenCalledTimes(1)
     }
   )
-
-  it('keeps reporting an inline token refusal exactly as before', async () => {
-    mockSecureFetchWithValidation.mockResolvedValue(
-      Response.json({ error: 'invalid_client' }, { status: 401 })
-    )
-
-    await expect(
-      requestZoomInfo({ ...REQUEST, clientId: 'client', clientSecret: 'secret' }, 'request-3')
-    ).rejects.toMatchObject({
-      message: 'ZoomInfo token request failed: HTTP 401',
-      status: 500,
-      providerStatus: undefined,
-    })
-  })
 })

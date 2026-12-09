@@ -84,22 +84,6 @@ describe('Copilot Workflow application adapter', () => {
     })
   })
 
-  it('supports workspace-scoped operations without inventing workflow scope', async () => {
-    const execute = vi.fn().mockResolvedValue({ ok: true })
-    await executeCopilotWorkflowUseCase(
-      trustedContext,
-      { operation: workflowOperations.create, execute },
-      { workspaceId: 'workspace-1', name: 'New workflow' }
-    )
-
-    expect(execute).toHaveBeenCalledWith({
-      principal: expect.objectContaining({
-        resourceScope: { chatId: 'chat-1', executionId: 'execution-1' },
-      }),
-      input: { workspaceId: 'workspace-1', name: 'New workflow' },
-    })
-  })
-
   it('rejects forged contexts and unregistered operations before execution', () => {
     const execute = vi.fn()
     expect(() =>

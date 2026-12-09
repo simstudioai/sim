@@ -14,32 +14,14 @@ export const helpFormBodySchema = z.object({
   type: z.enum(['bug', 'feedback', 'feature_request', 'other']),
 })
 
-export const integrationRequestBodySchema = z.object({
-  integrationName: z
-    .string()
-    .trim()
-    .min(1, 'Integration name is required')
-    .max(200)
-    .regex(NO_EMAIL_HEADER_CONTROL_CHARS_REGEX, 'Invalid characters'),
-  email: z.string().email('A valid email is required'),
-  useCase: z.string().max(2000).optional(),
-})
-export type IntegrationRequestBody = z.input<typeof integrationRequestBodySchema>
-
-export const integrationRequestResponseSchema = z.object({
-  success: z.literal(true),
-  message: z.string(),
-})
-
-export const integrationRequestContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/help/integration-request',
-  body: integrationRequestBodySchema,
-  response: {
-    mode: 'json',
-    schema: integrationRequestResponseSchema,
-  },
-})
+/**
+ * The in-app path a help request was sent from. Context only: a value that fails this is
+ * dropped from the report rather than failing the request.
+ */
+export const helpReportPageSchema = z
+  .string()
+  .max(2048)
+  .regex(/^\/[^\s\u0000-\u001F\u007F]*$/)
 
 export const getAllowedProvidersContract = defineRouteContract({
   method: 'GET',

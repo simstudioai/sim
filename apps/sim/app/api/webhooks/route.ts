@@ -14,6 +14,7 @@ import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { listWebhooksContract, upsertWebhookContract } from '@/lib/api/contracts/webhooks'
 import { parseRequest } from '@/lib/api/server'
+import { unavailableFailureResponse } from '@/lib/api/server/orchestration-response'
 import { getSession } from '@/lib/auth'
 import { authorizeCredentialUseForAuth } from '@/lib/auth/credential-access'
 import { AuthType } from '@/lib/auth/hybrid'
@@ -250,14 +251,14 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
 
           if (existingForBlock.length > 0) {
             finalPath = existingForBlock[0].path ?? ''
-            logger.info(`Reusing existing generated path for ${provider} trigger: ${finalPath}`)
+            logger.info(`Reusing existing generated path for ${provider} trigger`)
           }
         }
 
         // If still no path, generate a new dummy path (first-time save)
         if (!finalPath || finalPath.trim() === '') {
           finalPath = `${provider}-${generateId()}`
-          logger.info(`Generated webhook path for ${provider} trigger: ${finalPath}`)
+          logger.info(`Generated webhook path for ${provider} trigger`)
         }
       } else {
         logger.warn('Missing path for webhook creation', {
@@ -342,7 +343,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         workflowId,
       })
       if (conflictingOwner) {
-        logger.warn(`Webhook path conflict: ${finalPath}`)
+        logger.warn('Webhook path conflict', { workflowId, conflictingOwner })
         return NextResponse.json(
           { error: 'Webhook path already exists.', code: 'PATH_EXISTS' },
           { status: 409 }
@@ -569,6 +570,11 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
           }
         }
       } catch (err) {
+        const unavailable = unavailableFailureResponse(err)
+        if (unavailable) {
+          logger.warn('External webhook subscription unavailable during an egress outage')
+          return unavailable
+        }
         const isConfigurationError = err instanceof WebhookDeploymentConfigurationError
         if (isConfigurationError) {
           logger.warn('Rejected webhook trigger configuration', {
@@ -592,7 +598,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
 
     try {
       if (targetWebhookId) {
-        logger.info(`Updating existing webhook for path: ${finalPath}`, {
+        logger.info('Updating existing webhook', {
           webhookId: targetWebhookId,
           provider,
           hasCredentialId: !!(configToSave as any)?.credentialId,
@@ -613,10 +619,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
           .where(eq(webhook.id, targetWebhookId))
           .returning()
         savedWebhook = updatedResult[0]
-        logger.info('Webhook updated successfully', {
-          webhookId: savedWebhook.id,
-          savedProviderConfig: savedWebhook.providerConfig,
-        })
+        logger.info('Webhook updated successfully', { webhookId: savedWebhook.id })
       } else {
         // Create a new webhook
         const webhookId = generateShortId()
@@ -746,6 +749,8 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
             err
           )
           await revertSavedWebhook(savedWebhook, existingWebhook, requestId)
+          const unavailable = unavailableFailureResponse(err)
+          if (unavailable) return unavailable
           return NextResponse.json(
             {
               error: `Failed to configure ${provider} webhook`,
@@ -807,6 +812,13 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
   } catch (error: any) {
     if (error instanceof WorkflowLockedError) {
       return NextResponse.json({ error: error.message }, { status: error.status })
+    }
+    const unavailable = unavailableFailureResponse(error)
+    if (unavailable) {
+      logger.warn('Webhook save stopped by an egress outage', {
+        error: getErrorMessage(error, 'Unknown error'),
+      })
+      return unavailable
     }
 
     logger.error('Error creating/updating webhook', {

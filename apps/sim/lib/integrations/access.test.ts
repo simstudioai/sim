@@ -17,6 +17,7 @@ function accessOf(
     deploymentAllowlist?: string[] | null
     availability?: IntegrationAvailabilityResponse[]
     credentialGroupsEnabled?: boolean
+    organizationSearchEnabled?: boolean
     groupConfig?: PermissionGroupConfig
   }
 ): IntegrationAccess {
@@ -28,6 +29,7 @@ function accessOf(
       availability: policy.availability ?? [],
       visibility: null,
       credentialGroupsEnabled: policy.credentialGroupsEnabled ?? true,
+      organizationSearchEnabled: policy.organizationSearchEnabled ?? true,
       groupConfig: policy.groupConfig,
     })
   )
@@ -72,5 +74,10 @@ describe('resolveIntegrationAccess', () => {
 
   it('denies credential groups where the feature is off, even when unrestricted', () => {
     expect(accessOf('credential_group', { credentialGroupsEnabled: false })).toBe('denied')
+  })
+
+  it('denies Organization Search outside an organization with Search, even when unrestricted', () => {
+    expect(accessOf('organization', { organizationSearchEnabled: false })).toBe('denied')
+    expect(accessOf('organization', { organizationSearchEnabled: true })).toBe('available')
   })
 })

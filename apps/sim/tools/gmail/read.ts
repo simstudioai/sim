@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
   AttachmentDownloadBudget,
   readAttachmentJson,
@@ -26,6 +27,7 @@ export const gmailReadTool: ToolConfig<GmailReadParams, GmailToolResponse> = {
   name: 'Gmail Read',
   description: 'Read emails from Gmail',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -163,7 +165,7 @@ export const gmailReadTool: ToolConfig<GmailReadParams, GmailToolResponse> = {
         try {
           // Get the first message details
           const messageId = data.messages[0].id
-          const messageResponse = await fetch(
+          const messageResponse = await outboundFetch(
             `${GMAIL_API_BASE}/messages/${encodeURIComponent(messageId)}?format=full`,
             {
               headers: {
@@ -210,7 +212,7 @@ export const gmailReadTool: ToolConfig<GmailReadParams, GmailToolResponse> = {
           const messages: GmailMessage[] = []
           for (const msg of data.messages.slice(0, maxResults)) {
             context?.signal?.throwIfAborted()
-            const messageResponse = await fetch(
+            const messageResponse = await outboundFetch(
               `${GMAIL_API_BASE}/messages/${encodeURIComponent(msg.id)}?format=full`,
               {
                 headers: { Authorization: `Bearer ${params?.accessToken || ''}` },
@@ -349,6 +351,7 @@ export const gmailReadV2Tool: ToolConfig<GmailReadParams, GmailReadV2Response> =
   name: 'Gmail Read',
   description: 'Read emails from Gmail.',
   version: '2.0.0',
+  effect: 'read',
   oauth: gmailReadTool.oauth,
   params: gmailReadTool.params,
   request: gmailReadTool.request,

@@ -14,6 +14,7 @@ export const linearCreateWorkflowStateTool: ToolConfig<
   name: 'Linear Create Workflow State',
   description: 'Create a new workflow state (status) in Linear',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -35,9 +36,9 @@ export const linearCreateWorkflowStateTool: ToolConfig<
     },
     color: {
       type: 'string',
-      required: false,
+      required: true,
       visibility: 'user-or-llm',
-      description: 'State color (hex format)',
+      description: 'State color (hex format, e.g. #5E6AD2)',
     },
     type: {
       type: 'string',

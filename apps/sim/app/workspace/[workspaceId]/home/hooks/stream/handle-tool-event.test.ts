@@ -31,9 +31,6 @@ function toolEnv(payload: Record<string, unknown>): PersistedStreamEventEnvelope
   } as unknown as PersistedStreamEventEnvelope
 }
 
-const toolCall = (id: string, name = 'my_tool') =>
-  toolEnv({ phase: 'call', executor: 'go', mode: 'sync', toolCallId: id, toolName: name })
-
 const toolResult = (id: string, success: boolean, name = 'my_tool') =>
   toolEnv({
     phase: 'result',
@@ -135,34 +132,6 @@ describe('tool events (dispatch → model + side effects)', () => {
       expect(toolNode(ctx, 'computer-complete').result).toBeDefined()
     }
   )
-
-  it('redelivers an unsettled computer call through the replay-safe native executor after reconnect', () => {
-    const deps = makeStreamLoopDeps()
-    const ctx = createStreamLoopContext(deps)
-    dispatchStreamEvent(
-      ctx,
-      toStreamBatchEvent(
-        toolEnv({
-          phase: 'call',
-          executor: 'client',
-          mode: 'async',
-          toolCallId: 'computer-recovery',
-          toolName: 'computer',
-          arguments: { action: 'list_apps' },
-        })
-      ).event
-    )
-    expect(deps.startClientComputerTool).toHaveBeenCalledOnce()
-  })
-
-  it('buffers a result that arrives before its call, then applies it', () => {
-    const ctx = createStreamLoopContext(makeStreamLoopDeps())
-    dispatchStreamEvent(ctx, toolResult('tc-2', true))
-    expect(ctx.state.model.nodes.has('tc-2')).toBe(false)
-
-    dispatchStreamEvent(ctx, toolCall('tc-2'))
-    expect(toolNode(ctx, 'tc-2').status).toBe('success')
-  })
 
   // The client starts terminal/browser/workflow tools straight off the call
   // frame rather than waiting for the server to dispatch them, so a permission
@@ -308,44 +277,6 @@ describe('tool events (dispatch → model + side effects)', () => {
 
     expect(toolNode(ctx, 'term-2').status).toBe('skipped')
     expect(startClientTerminalTool).not.toHaveBeenCalled()
-  })
-
-  it('does not surface a resource when the agent merely reads one', () => {
-    // Reading is navigation, not intent to show. Surfacing here made every
-    // grep/read hop add a resource, switch the active one out from under the
-    // user, and pop the collapsed panel open. Create/edit and the explicit
-    // open_resource tool are the only things that should open the panel.
-    const addResource = vi.fn(() => true)
-    const onResourceEventRef = ref<((resourceId: string) => void) | undefined>(vi.fn())
-    const ctx = createStreamLoopContext(makeStreamLoopDeps({ addResource, onResourceEventRef }))
-
-    dispatchStreamEvent(
-      ctx,
-      toolEnv({
-        phase: 'call',
-        executor: 'sim',
-        mode: 'async',
-        toolCallId: 'read-1',
-        toolName: 'read',
-        arguments: { path: 'workflows/My%20Workflow/meta.json' },
-      })
-    )
-    dispatchStreamEvent(
-      ctx,
-      toolEnv({
-        phase: 'result',
-        executor: 'sim',
-        mode: 'async',
-        toolCallId: 'read-1',
-        toolName: 'read',
-        success: true,
-        status: 'success',
-        result: { output: { id: 'wf-1', name: 'My Workflow' } },
-      })
-    )
-
-    expect(addResource).not.toHaveBeenCalled()
-    expect(onResourceEventRef.current).not.toHaveBeenCalled()
   })
 
   it('routes an ordinary read call to the desktop only for an explicit user-local path', () => {

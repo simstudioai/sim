@@ -1,13 +1,14 @@
 import {
   closeSync,
   fstatSync,
+  fsyncSync,
   mkdirSync,
   openSync,
   readSync,
   renameSync,
   writeFileSync,
 } from 'node:fs'
-import { mkdir, open, rename, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, open, rename, unlink } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { sleep } from '@sim/utils/helpers'
 import { backoffWithJitter } from '@sim/utils/retry'
@@ -152,6 +153,10 @@ export function renameReplacingSync(
 /**
  * Crash-safe JSON writes for the small encrypted stores in userData.
  *
+ * The temp file is synced before the rename publishes it: without that, a
+ * power loss can leave the renamed path pointing at a file whose contents
+ * never reached disk, which reads back as zero bytes.
+ *
  * Every one of them (local-filesystem grants, the credential vault, the site
  * directory) had written this same temp-file-then-rename sequence by hand, and
  * they had already drifted: two scoped the temporary file by pid and the third
@@ -161,7 +166,13 @@ export function renameReplacingSync(
 export async function writeJsonFileAtomically(filePath: string, value: unknown): Promise<void> {
   await mkdir(dirname(filePath), { recursive: true })
   const temporaryPath = temporaryPathFor(filePath)
-  await writeFile(temporaryPath, JSON.stringify(value), { mode: FILE_MODE })
+  const handle = await open(temporaryPath, 'w', FILE_MODE)
+  try {
+    await handle.writeFile(JSON.stringify(value))
+    await handle.sync()
+  } finally {
+    await handle.close()
+  }
   await renameReplacing(temporaryPath, filePath)
 }
 
@@ -179,7 +190,13 @@ export function writeJsonFileAtomicallySync(
 ): void {
   mkdirSync(dirname(filePath), { recursive: true })
   const temporaryPath = temporaryPathFor(filePath)
-  writeFileSync(temporaryPath, JSON.stringify(value, null, indent), { mode: FILE_MODE })
+  const descriptor = openSync(temporaryPath, 'w', FILE_MODE)
+  try {
+    writeFileSync(descriptor, JSON.stringify(value, null, indent))
+    fsyncSync(descriptor)
+  } finally {
+    closeSync(descriptor)
+  }
   renameReplacingSync(temporaryPath, filePath)
 }
 

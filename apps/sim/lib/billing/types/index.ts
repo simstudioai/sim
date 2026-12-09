@@ -43,6 +43,13 @@ export const enterpriseSubscriptionMetadataSchema = z
       (value) => parseWorkflowExecutionTimeoutSeconds(value) ?? undefined,
       z.number().int().positive().max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS).optional()
     ),
+    /** Opts the contract into self-serve billing. Stripe metadata holds strings, so only `'true'` enables it. */
+    selfServe: z
+      .string()
+      .optional()
+      .transform((value) => value === 'true'),
+    /** The contract rate for each seat past `seats`, in cents per seat per month. */
+    seatPriceCents: z.coerce.number().int().positive().optional(),
   })
   .refine(
     (metadata) => metadata.invoiceAmountCents !== undefined || metadata.monthlyPrice !== undefined,
@@ -63,17 +70,6 @@ export function parseEnterpriseSubscriptionMetadata(
 ): EnterpriseSubscriptionMetadata | null {
   const result = enterpriseSubscriptionMetadataSchema.safeParse(value)
   return result.success ? result.data : null
-}
-
-export interface UsageData {
-  currentUsage: number
-  limit: number
-  percentUsed: number
-  isWarning: boolean
-  isExceeded: boolean
-  billingPeriodStart: Date | null
-  billingPeriodEnd: Date | null
-  lastPeriodCost: number
 }
 
 export interface UsageLimitInfo {

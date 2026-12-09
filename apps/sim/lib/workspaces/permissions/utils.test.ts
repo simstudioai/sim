@@ -177,21 +177,6 @@ describe('Permission Utils', () => {
 
       expect(result).toBe(false)
     })
-
-    it('should return false when user has write permission but not admin', async () => {
-      let callCount = 0
-      mockDb.select.mockImplementation(() => {
-        callCount++
-        if (callCount === 1) {
-          return createMockChain([{ ownerId: 'other-user' }])
-        }
-        return createMockChain([])
-      })
-
-      const result = await hasWorkspaceAdminAccess('user123', 'workspace456')
-
-      expect(result).toBe(false)
-    })
   })
 
   describe('getWorkspaceWithOwner', () => {

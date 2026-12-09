@@ -12,6 +12,7 @@ export const spotifyRemoveTracksFromPlaylistTool: ToolConfig<
   name: 'Spotify Remove Tracks from Playlist',
   description: 'Remove one or more tracks from a Spotify playlist.',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -36,7 +37,7 @@ export const spotifyRemoveTracksFromPlaylistTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `https://api.spotify.com/v1/playlists/${params.playlistId}/tracks`,
+    url: (params) => `https://api.spotify.com/v1/playlists/${params.playlistId}/items`,
     method: 'DELETE',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,
@@ -44,7 +45,7 @@ export const spotifyRemoveTracksFromPlaylistTool: ToolConfig<
     }),
     body: (params) => {
       const uris = params.uris.split(',').map((uri) => ({ uri: uri.trim() }))
-      return { tracks: uris }
+      return { items: uris }
     },
   },
 

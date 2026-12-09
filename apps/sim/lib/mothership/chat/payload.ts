@@ -30,6 +30,7 @@ import {
 } from '@/lib/mothership/assistant/tool-policy'
 import { getBlockVisibilityForCopilot } from '@/lib/mothership/block-visibility'
 import type { AssistantImageContent } from '@/lib/mothership/chat/assistant-images'
+import { ASSISTANT_CONTEXT_KINDS } from '@/lib/mothership/chat/context-limits'
 import { buildUploadedFileContext } from '@/lib/mothership/chat/upload-context'
 import { buildWorkspaceInventory } from '@/lib/mothership/chat/workspace-inventory'
 import { computeEntitlements } from '@/lib/mothership/entitlements'
@@ -41,7 +42,6 @@ import {
   WORKFLOW_RUN_WAIT_TIMEOUT_CAPABILITY,
   WORKFLOW_TOOL_WAIT_TIMEOUT_CAPABILITY,
 } from '@/lib/mothership/generated/protocol'
-import type { VfsSnapshotV1 } from '@/lib/mothership/generated/vfs-snapshot-v1'
 import { getToolEntry } from '@/lib/mothership/tool-executor/router'
 import { getCopilotToolDescription } from '@/lib/mothership/tools/descriptions'
 import { listOrganizationSecretNames } from '@/lib/organization-secrets/application/use-cases'
@@ -88,7 +88,6 @@ interface BuildPayloadParams {
   assistantFast?: boolean
   assistantSearch?: WorkspaceSearchFilters
   workspaceContext?: string
-  vfs?: VfsSnapshotV1
   userPermission?: string
   /** Plan/flag-gated org capabilities (e.g. "custom-blocks") the mothership gates tools/prompts on. */
   userTimezone?: string
@@ -102,6 +101,7 @@ interface BuildPayloadParams {
   computerUse?: boolean
   /** The desktop shell's operating system, so commands and paths are written for it. */
   desktopPlatform?: DesktopPlatform
+  computerUseAppCommands?: boolean
   terminals?: Array<{
     id: string
     cwd?: string
@@ -340,7 +340,7 @@ async function buildIntegrationToolSchemaVariant(
         ...(options.personalAccountsOnly && toolConfig.assistant
           ? {
               assistant: {
-                effect: toolConfig.assistant.effect,
+                effect: toolConfig.effect,
                 version: toolConfig.assistant.version,
               },
             }
@@ -468,7 +468,7 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
 
   const allContexts = isAssistant
     ? [
-        ...(contexts ?? []).filter((context) => context.type === 'browser_page'),
+        ...(contexts ?? []).filter((context) => ASSISTANT_CONTEXT_KINDS.has(context.type)),
         ...(params.workspaceContext
           ? [
               {
@@ -515,13 +515,12 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
     !isAssistant && params.principal && params.workspaceId
       ? await buildWorkspaceInventory(params.principal, params.workspaceId)
       : undefined
-  const entitlements = isAssistant
-    ? []
-    : await computeEntitlements({
-        principal: params.principal,
-        workspaceId: params.workspaceId,
-        organizationId: params.organizationId,
-      })
+  const entitlements = await computeEntitlements({
+    principal: params.principal,
+    workspaceId: params.workspaceId,
+    organizationId: params.organizationId,
+    assistant: isAssistant,
+  })
   return {
     entitlements,
     message,
@@ -561,6 +560,7 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
             terminal: params.terminalCapable === true,
             computerUse,
             ...(params.desktopPlatform ? { platform: params.desktopPlatform } : {}),
+            computerUseAppCommands: computerUse && params.computerUseAppCommands === true,
             terminals: params.terminalCapable ? (params.terminals ?? []).slice(0, 20) : [],
             browserSessions: params.browser ? (params.browserSessions ?? []).slice(0, 20) : [],
           },

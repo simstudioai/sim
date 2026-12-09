@@ -1,5 +1,6 @@
 import type { CalcomDeleteScheduleParams, CalcomDeleteScheduleResponse } from '@/tools/calcom/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const deleteScheduleTool: ToolConfig<
   CalcomDeleteScheduleParams,
@@ -9,6 +10,7 @@ export const deleteScheduleTool: ToolConfig<
   name: 'Cal.com Delete Schedule',
   description: 'Delete a schedule from Cal.com',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -32,7 +34,7 @@ export const deleteScheduleTool: ToolConfig<
 
   request: {
     url: (params: CalcomDeleteScheduleParams) =>
-      `https://api.cal.com/v2/schedules/${encodeURIComponent(params.scheduleId)}`,
+      `https://api.cal.com/v2/schedules/${safeUrlPathSegment(params.scheduleId, 'scheduleId')}`,
     method: 'DELETE',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

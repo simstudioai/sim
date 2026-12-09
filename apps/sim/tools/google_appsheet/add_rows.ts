@@ -2,7 +2,11 @@ import type {
   GoogleAppsheetAddParams,
   GoogleAppsheetAddResponse,
 } from '@/tools/google_appsheet/types'
-import { buildAppsheetActionUrl, readAppsheetResponseBody } from '@/tools/google_appsheet/utils'
+import {
+  appsheetResponseRows,
+  buildAppsheetActionUrl,
+  readAppsheetResponseBody,
+} from '@/tools/google_appsheet/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const googleAppsheetAddRowsTool: ToolConfig<
@@ -14,6 +18,7 @@ export const googleAppsheetAddRowsTool: ToolConfig<
   description:
     'Add new rows to an AppSheet table. The key column value must be provided explicitly, or omitted when its Initial value expression generates it automatically (e.g. UNIQUEID()).',
   version: '1.0.0',
+  effect: 'write',
 
   params: {
     apiKey: {
@@ -70,7 +75,7 @@ export const googleAppsheetAddRowsTool: ToolConfig<
       throw new Error(data.error?.message || data.message || 'Failed to add AppSheet rows')
     }
 
-    const rows = data.Rows ?? data.rows ?? []
+    const rows = appsheetResponseRows(data)
 
     return {
       success: true,

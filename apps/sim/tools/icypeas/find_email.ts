@@ -1,4 +1,5 @@
 import { sleep } from '@sim/utils/helpers'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { icypeasHosting } from '@/tools/icypeas/hosting'
 import type {
   IcypeasFindEmailOutput,
@@ -55,6 +56,7 @@ export const icypeasFindEmailTool: ToolConfig<IcypeasFindEmailParams, IcypeasFin
   description:
     'Find a professional email address from a first name, last name, and company domain or name. Submits the search and polls until a result is available. Costs 1 credit per found email (https://www.icypeas.com/pricing).',
   version: '1.0.0',
+  effect: 'write',
 
   hosting: icypeasHosting<IcypeasFindEmailParams>((_params, output) => {
     const status = output.status as string | undefined
@@ -142,14 +144,17 @@ export const icypeasFindEmailTool: ToolConfig<IcypeasFindEmailParams, IcypeasFin
       await sleep(POLL_INTERVAL_MS)
       elapsed += POLL_INTERVAL_MS
 
-      const pollResponse = await fetch('https://app.icypeas.com/api/bulk-single-searchs/read', {
-        method: 'POST',
-        headers: {
-          Authorization: params.apiKey,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ id: searchId }),
-      })
+      const pollResponse = await outboundFetch(
+        'https://app.icypeas.com/api/bulk-single-searchs/read',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: params.apiKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ id: searchId }),
+        }
+      )
 
       if (!pollResponse.ok) {
         const errorText = await pollResponse.text()

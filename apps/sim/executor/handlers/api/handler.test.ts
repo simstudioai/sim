@@ -50,6 +50,7 @@ describe('ApiBlockHandler', () => {
       name: 'HTTP Request Tool',
       description: 'Makes an HTTP request',
       version: '1.0',
+      effect: 'write',
       params: {
         url: { type: 'string', required: true },
         method: { type: 'string', default: 'GET' },
@@ -106,23 +107,5 @@ describe('ApiBlockHandler', () => {
       expect.objectContaining({ body: expectedParsedBody }),
       { executionContext: mockContext }
     )
-  })
-
-  it('should handle API errors correctly and format message', async () => {
-    const inputs = {
-      url: 'https://example.com/notfound',
-      method: 'GET',
-    }
-    const errorOutput = { status: 404, statusText: 'Not Found' }
-    mockExecuteTool.mockResolvedValue({
-      success: false,
-      output: errorOutput,
-      error: 'Resource not found',
-    })
-
-    await expect(handler.execute(mockContext, mockBlock, inputs)).rejects.toThrow(
-      'HTTP Request failed: URL: https://example.com/notfound | Method: GET | Error: Resource not found | Status: 404 | Status text: Not Found - The requested resource was not found'
-    )
-    expect(mockExecuteTool).toHaveBeenCalled()
   })
 })

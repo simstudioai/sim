@@ -1,7 +1,10 @@
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { NextResponse } from 'next/server'
 import { RateLimitError, RateLimiter, type TokenBucketConfig } from '@/lib/core/rate-limiter'
 import { getClientIp } from '@/lib/core/utils/request'
 
+const logger = createLogger('CredentialGroupRateLimit')
 const rateLimiter = new RateLimiter()
 
 const CREDENTIAL_GROUP_INVITATION_RATE_LIMIT = {
@@ -87,8 +90,9 @@ export async function enforcePublicCredentialGroupIpRateLimit(
 }
 
 /**
- * Applies the OAuth-start IP bucket when resolvable and otherwise defers to the
- * mandatory per-enrollment OAuth budget applied after invitation authentication.
+ * Applies the OAuth-start IP bucket when resolvable and otherwise defers. Only a start that did
+ * not authenticate uses it: a signed-in start is bounded by its enrollment's OAuth budget instead,
+ * so people behind one office or carrier address do not share a bucket.
  */
 export async function enforcePublicCredentialGroupOAuthStartIpRateLimit(request: {
   headers: { get(name: string): string | null }
@@ -108,6 +112,35 @@ export async function enforceCredentialGroupEnrollmentOAuthRateLimit(
   return result.allowed
     ? null
     : rateLimitResponse(result.retryAfterMs, PUBLIC_OAUTH_START_RATE_LIMIT.refillIntervalMs)
+}
+
+const CONNECT_LINK_USER_RATE_LIMIT: TokenBucketConfig = {
+  maxTokens: 20,
+  refillRate: 20,
+  refillIntervalMs: 15 * 60_000,
+}
+
+/**
+ * Bounds how many connections one signed-in person can start from connect links (the POST that
+ * enrolls and mints a link), wherever they open them from. Opening the page is bounded per IP.
+ * Fails closed, but tells an outage of the limiter (`unavailable`) apart from a person who really
+ * is over the limit (`limited`), so neither is told the other.
+ */
+export async function checkCredentialGroupConnectUserRateLimit(
+  userId: string
+): Promise<'allowed' | 'limited' | 'unavailable'> {
+  try {
+    const result = await rateLimiter.checkRateLimitDirectOrThrow(
+      `credential-group-connect:user:${userId}`,
+      CONNECT_LINK_USER_RATE_LIMIT
+    )
+    return result.allowed ? 'allowed' : 'limited'
+  } catch (error) {
+    logger.error('Credential group connect rate limit unavailable', {
+      error: getErrorMessage(error),
+    })
+    return 'unavailable'
+  }
 }
 
 export class CredentialGroupInvitationRateLimitError extends RateLimitError {

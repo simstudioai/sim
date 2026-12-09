@@ -44,16 +44,16 @@ describe('createHandoffManager', () => {
       'state'
     ) as string
 
-    expect(manager.consume('z'.repeat(32), 'login')).toBe(false)
-    expect(manager.consume(state, 'login')).toBe(true)
-    expect(manager.consume(state, 'login')).toBe(false)
+    expect(manager.consumeLogin('z'.repeat(32))).toBeNull()
+    expect(manager.consumeLogin(state)).toEqual({})
+    expect(manager.consumeLogin(state)).toBeNull()
 
     await manager.begin()
     const secondState = new URL(vi.mocked(deps.openExternal).mock.calls[1][0]).searchParams.get(
       'state'
     ) as string
     nowValue += 31 * 60 * 1000
-    expect(manager.consume(secondState, 'login')).toBe(false)
+    expect(manager.consumeLogin(secondState)).toBeNull()
     manager.clear()
   })
 
@@ -106,9 +106,13 @@ describe('createHandoffManager', () => {
     // has open via a no-CORS GET. Tearing the one-shot server down before
     // checking the state let any of them cancel the sign-in.
     const wrongState = await fetch(
-      `${base}/auth/callback?token=${VALID_TOKEN}&state=${'z'.repeat(32)}`
+      `${base}/auth/callback?token=${VALID_TOKEN}&state=${'z'.repeat(32)}`,
+      { redirect: 'manual' }
     )
-    expect(wrongState.status).toBe(403)
+    // A superseded or expired browser tab lands on a page that says to start
+    // again from the app, not a bare error.
+    expect(wrongState.status).toBe(302)
+    expect(wrongState.headers.get('location')).toBe('https://sim.ai/desktop/done?kind=stale')
     expect(received).toHaveLength(0)
 
     const ok = await fetch(`${base}/auth/callback?token=${VALID_TOKEN}&state=${state}`, {
@@ -158,8 +162,24 @@ describe('createHandoffManager', () => {
     const state = new URL(vi.mocked(deps.openExternal).mock.calls[0][0]).searchParams.get(
       'state'
     ) as string
-    expect(manager.consume(state, 'login')).toBe(false)
-    expect(manager.consume(state, 'connect')).toBe(true)
+    expect(manager.consumeLogin(state)).toBeNull()
+    expect(manager.consumeConnect(state)).toEqual({})
+  })
+})
+
+describe('login handoff intent', () => {
+  it('asks the browser for the chosen provider and returns to the requested page', async () => {
+    const deps = makeDeps()
+    const manager = createHandoffManager(deps, makeCallbacks())
+    await manager.begin({ provider: 'google', returnPath: '/invite/abc' })
+    const landing = new URL(vi.mocked(deps.openExternal).mock.calls[0][0])
+    expect(landing.pathname).toBe('/desktop/auth')
+    expect(landing.searchParams.get('provider')).toBe('google')
+    // The return path never rides the browser URL; the app keeps it.
+    expect(landing.searchParams.has('returnPath')).toBe(false)
+    expect(manager.consumeLogin(landing.searchParams.get('state') as string)).toEqual({
+      returnPath: '/invite/abc',
+    })
   })
 })
 
@@ -171,14 +191,16 @@ describe('login handoff landing', () => {
   })
 
   it.each(['darwin', 'win32'] as const)(
-    'lands on the app entry after redeeming the login token on %s',
+    'lands on the page the sign-in started from on %s',
     async (platform) => {
       Object.defineProperty(process, 'platform', { value: platform, configurable: true })
       const win = new BrowserWindow()
       vi.mocked(win.webContents.getURL).mockReturnValue('https://sim.ai/login')
       vi.mocked(win.webContents.executeJavaScript).mockResolvedValue(200)
       const flow = createAuthFlow({
-        handoff: { consume: () => true } as unknown as ReturnType<typeof createHandoffManager>,
+        handoff: {
+          consumeLogin: () => ({ returnPath: '/invite/abc' }),
+        } as unknown as ReturnType<typeof createHandoffManager>,
         origin: () => 'https://sim.ai',
         events: makeEvents(),
         ensureMainWindow: async () => win,
@@ -186,7 +208,7 @@ describe('login handoff landing', () => {
 
       await flow.handleCallback({ token: VALID_TOKEN, state: _VALID_STATE })
 
-      expect(win.loadURL).toHaveBeenCalledExactlyOnceWith('https://sim.ai/home')
+      expect(win.loadURL).toHaveBeenCalledExactlyOnceWith('https://sim.ai/invite/abc')
     }
   )
 })

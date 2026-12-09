@@ -1,8 +1,7 @@
-import { Section, Text } from '@react-email/components'
+import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout } from '@/components/emails/components'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
-import { getBrandConfig } from '@/ee/whitelabeling'
 
 interface UsageThresholdEmailProps {
   userName?: string
@@ -11,6 +10,8 @@ interface UsageThresholdEmailProps {
   currentUsage: number
   limit: number
   ctaLink: string
+  /** Set during a free trial, whose allowance is fixed until the trial ends on this date. */
+  trialEndsOn?: string
 }
 
 export function UsageThresholdEmail({
@@ -20,36 +21,30 @@ export function UsageThresholdEmail({
   currentUsage,
   limit,
   ctaLink,
+  trialEndsOn,
 }: UsageThresholdEmailProps) {
-  const brand = getBrandConfig()
-
-  const previewText = `${brand.name}: You're at ${percentUsed}% of your ${planName} monthly budget`
+  const copy = trialEndsOn
+    ? {
+        preview: `Sim: You're at ${percentUsed}% of your ${planName} trial credits`,
+        status: `You're approaching the credits included in your ${planName} free trial.`,
+        remedy: `Your full ${planName} allowance starts when your trial ends on ${trialEndsOn}.`,
+        action: 'View billing',
+      }
+    : {
+        preview: `Sim: You're at ${percentUsed}% of your ${planName} monthly budget`,
+        status: `You're approaching your monthly budget on the ${planName} plan.`,
+        remedy: 'To avoid interruptions, raise your monthly limit.',
+        action: 'Review limits',
+      }
 
   return (
-    <EmailLayout preview={previewText} showUnsubscribe={true}>
-      <Text style={baseStyles.greeting}>{userName ? `Hi ${userName},` : 'Hi,'}</Text>
-
+    <EmailLayout preview={copy.preview} recipientName={userName} showUnsubscribe={true}>
       <Text style={baseStyles.paragraph}>
-        You're approaching your monthly budget on the {planName} plan.
+        {copy.status} You&apos;ve used {dollarsToCredits(currentUsage).toLocaleString()} of{' '}
+        {dollarsToCredits(limit).toLocaleString()} credits ({percentUsed}%).
       </Text>
-
-      <Section style={baseStyles.infoBox}>
-        <Text style={baseStyles.infoBoxTitle}>Usage</Text>
-        <Text style={baseStyles.infoBoxList}>
-          {dollarsToCredits(currentUsage).toLocaleString()} of{' '}
-          {dollarsToCredits(limit).toLocaleString()} credits used ({percentUsed}%)
-        </Text>
-      </Section>
-
-      <Text style={baseStyles.paragraph}>
-        To avoid interruptions, consider increasing your monthly limit.
-      </Text>
-
-      <EmailButton href={ctaLink}>Review Limits</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>One-time notification at 80% usage.</Text>
+      <Text style={baseStyles.paragraph}>{copy.remedy}</Text>
+      <EmailButton href={ctaLink}>{copy.action}</EmailButton>
     </EmailLayout>
   )
 }

@@ -133,16 +133,6 @@ export class EdgeManager {
     return node !== undefined && this.countActiveIncomingEdges(node) > 0
   }
 
-  restoreIncomingEdge(targetNodeId: string, sourceNodeId: string): void {
-    const targetNode = this.dag.nodes.get(targetNodeId)
-    if (!targetNode) {
-      logger.warn('Cannot restore edge - target node not found', { targetNodeId })
-      return
-    }
-
-    targetNode.incomingEdges.add(sourceNodeId)
-  }
-
   clearDeactivatedEdges(): void {
     this.deactivatedEdges.clear()
     this.nodesWithActivatedEdge.clear()

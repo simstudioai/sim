@@ -47,6 +47,8 @@ export const authMockFns = {
  */
 export const authMock = {
   getSession: authMockFns.mockGetSession,
+  /** The real check revokes sessions of members who still owe two-factor; tests pass sessions through. */
+  enforceTwoFactorRequirement: async <T>(session: T): Promise<T> => session,
   auth: {
     handler: authMockFns.mockHandler,
     api: {

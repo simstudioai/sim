@@ -1,0 +1,15 @@
+{
+  "title": "Baseten",
+  "pages": [
+    "moonshotai-kimi-k3-1-pro",
+    "deepseek-ai-deepseek-v4-1-flash-1017",
+    "zai-org-glm-5-3",
+    "zai-org-glm-5-3-flash"
+  ],
+  "labels": {
+    "moonshotai-kimi-k3-1-pro": "Moonshot AI Kimi K3.1 Pro",
+    "deepseek-ai-deepseek-v4-1-flash-1017": "DeepSeek AI DeepSeek V4.1 Flash 1017",
+    "zai-org-glm-5-3": "Zai Org GLM 5.3",
+    "zai-org-glm-5-3-flash": "Zai Org GLM 5.3 Flash"
+  }
+}

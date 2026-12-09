@@ -26,8 +26,9 @@ export const SHARED_KEYS = [
   'DATABASE_URL',
   'BETTER_AUTH_SECRET',
   'INTERNAL_API_SECRET',
-  'BETTER_AUTH_URL',
   'NEXT_PUBLIC_APP_URL',
+  'REDIS_URL',
+  'TRUSTED_ORIGINS',
 ] as const
 
 export const SECRET_KEYS = [

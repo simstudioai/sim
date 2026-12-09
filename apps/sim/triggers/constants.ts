@@ -1,19 +1,4 @@
 /**
- * System subblock IDs that are part of the trigger UI infrastructure
- * and should NOT be aggregated into triggerConfig or validated as user fields.
- *
- * These subblocks provide UI/UX functionality but aren't configuration data.
- */
-export const SYSTEM_SUBBLOCK_IDS: string[] = [
-  'triggerCredentials', // OAuth credentials subblock
-  'triggerInstructions', // Setup instructions text
-  'webhookUrlDisplay', // Webhook URL display
-  'samplePayload', // Example payload display
-  'setupScript', // Setup script code (e.g., Apps Script)
-  'scheduleInfo', // Schedule status display (next run, last run)
-]
-
-/**
  * Trigger-related subblock IDs that represent runtime metadata. They should remain
  * in the workflow state but must not be modified or cleared by diff operations.
  *
@@ -58,13 +43,7 @@ export const TRIGGER_ROUTING_FIELD = 'triggerRouting'
  */
 export const MAX_CONSECUTIVE_FAILURES = 100
 
-/**
- * Set of webhook provider names that use polling-based triggers.
- * Mirrors the `polling: true` flag on TriggerConfig entries.
- * Used to route execution: polling providers use the full job queue
- * (Trigger.dev), non-polling providers execute inline.
- */
-export const POLLING_PROVIDERS = new Set([
+const POLLING_PROVIDER_IDS = [
   'gmail',
   'google-calendar',
   'google-drive',
@@ -73,7 +52,18 @@ export const POLLING_PROVIDERS = new Set([
   'imap',
   'outlook',
   'rss',
-])
+] as const
+
+/** A polling provider. `POLLING_HANDLERS` must key exactly these, which its type enforces. */
+export type PollingProvider = (typeof POLLING_PROVIDER_IDS)[number]
+
+/**
+ * Set of webhook provider names that use polling-based triggers.
+ * Mirrors the `polling: true` flag on TriggerConfig entries.
+ * Used to route execution: polling providers use the full job queue
+ * (Trigger.dev), non-polling providers execute inline.
+ */
+export const POLLING_PROVIDERS = new Set<string>(POLLING_PROVIDER_IDS)
 
 export function isPollingWebhookProvider(provider: string | null): boolean {
   return provider !== null && POLLING_PROVIDERS.has(provider)

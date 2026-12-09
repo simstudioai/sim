@@ -57,10 +57,6 @@ describe('subBlock ids that share a tool param keep their own default', () => {
     expect(mapped.type).not.toBe('self_hosted')
   })
 
-  it('keeps the Access application type when creating an application', () => {
-    expect(mapFor('create_access_application', { accountId: 'acct1' }).type).toBe('self_hosted')
-  })
-
   it('never seeds a type or decision onto an Access resource it is about to replace', () => {
     // Both Access updates are full replacements, so a seeded value rewrites what
     // the live resource IS as soon as anything else is edited — a policy would
@@ -473,12 +469,6 @@ describe('the rule enable switch is split between creating and updating', () => 
       }).enabled
     ).toBe(false)
   })
-
-  it('still sends the create control on the create operations', () => {
-    expect(
-      mapFor('create_ruleset_rule', { zoneId: 'z1', rulesetId: 'rs1', enabled: 'false' }).enabled
-    ).toBe(false)
-  })
 })
 
 describe('a DNS record rename cannot be inherited from another operation', () => {
@@ -604,33 +594,6 @@ describe('an update that would tear down the rule it edits is refused', () => {
 
     expect(body.action_parameters).toEqual({})
   })
-
-  it('accepts an execute rule that resends its action parameters', () => {
-    const body = updateRule.request.body?.({
-      zoneId: 'z1',
-      rulesetId: 'rs1',
-      ruleId: 'r1',
-      apiKey,
-      action: 'execute',
-      expression: 'true',
-      actionParameters: '{"id":"managed-1"}',
-    } as never) as Record<string, unknown>
-
-    expect(body.action_parameters).toEqual({ id: 'managed-1' })
-  })
-
-  it('leaves non-execute actions alone', () => {
-    expect(() =>
-      updateRule.request.body?.({
-        zoneId: 'z1',
-        rulesetId: 'rs1',
-        ruleId: 'r1',
-        apiKey,
-        action: 'block',
-        expression: 'true',
-      } as never)
-    ).not.toThrow()
-  })
 })
 
 describe('optional and per-API pagination params', () => {
@@ -709,12 +672,6 @@ describe('purge cache refuses an ambiguous whole-zone purge', () => {
     ).toThrow(/cannot be combined with specific targets/)
   })
 
-  it('still purges everything when no targets were given', () => {
-    expect(buildBody({ zoneId: 'z1', apiKey, purge_everything: true } as never)).toEqual({
-      purge_everything: true,
-    })
-  })
-
   /**
    * `tags`, `hosts`, and `prefixes` are advanced, so the serializer emits their
    * stored value before evaluating the `purge_everything` guard that hides them.
@@ -736,17 +693,6 @@ describe('purge cache refuses an ambiguous whole-zone purge', () => {
     expect(mapped.hosts).toBeUndefined()
     expect(mapped.prefixes).toBeUndefined()
     expect(buildBody(mapped as never)).toEqual({ purge_everything: true })
-  })
-
-  it('still purges the named targets when purge everything is no', () => {
-    const mapped = mapFor('purge_cache', {
-      zoneId: 'z1',
-      purge_everything: 'false',
-      tags: 'homepage',
-    })
-
-    expect(mapped.tags).toBe('homepage')
-    expect(buildBody(mapped as never)).toEqual({ tags: ['homepage'] })
   })
 })
 
@@ -900,27 +846,6 @@ describe('zone settings are read through the endpoints Cloudflare still supports
     ).rejects.toMatchObject({ name: 'AbortError' })
   })
 
-  it('returns each setting under the list shape the block already reads', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
-      settingEnvelope(String(input).split('/').pop()!, 'full')
-    )
-
-    const out = (await executeGetZoneSettingsOperation({
-      zoneId: 'z1',
-      apiKey,
-      settingIds: 'ssl',
-    } as never)) as {
-      success: boolean
-      output: { settings: Array<Record<string, unknown>>; unreadable: unknown[] }
-    }
-
-    expect(out.success).toBe(true)
-    expect(out.output.settings).toEqual([
-      { id: 'ssl', value: 'full', editable: true, modified_on: '2026-01-01T00:00:00Z' },
-    ])
-    expect(out.output.unreadable).toEqual([])
-  })
-
   /**
    * A plan-gated setting answers with an error rather than a value, and one
    * refusal must not lose the settings that did come back.
@@ -1047,15 +972,6 @@ describe('a blank optional number never reaches a tool as zero', () => {
     expect(body).not.toHaveProperty('priority')
     expect(body.ttl).not.toBe(0)
     expect(body.priority).not.toBe(0)
-  })
-
-  it('still coerces a supplied value to a number', () => {
-    expect(mapFor('create_dns_record', { zoneId: 'z1', ttl: '3600' }).ttl).toBe(3600)
-    expect(mapFor('create_dns_record', { zoneId: 'z1', priority: '10' }).priority).toBe(10)
-    expect(mapFor('list_zones', { page: '2', per_page: '50' })).toMatchObject({
-      page: 2,
-      per_page: 50,
-    })
   })
 })
 

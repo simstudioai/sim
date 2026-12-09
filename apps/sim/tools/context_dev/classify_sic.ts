@@ -22,6 +22,7 @@ export const contextDevClassifySicTool: ToolConfig<
   name: 'Context.dev Classify SIC',
   description: 'Classify a brand into SIC industry codes from its domain or company name.',
   version: '1.0.0',
+  effect: 'read',
 
   hosting: contextDevHosting<ContextDevClassifySicParams>(),
 
@@ -72,7 +73,7 @@ export const contextDevClassifySicTool: ToolConfig<
       appendParam(url.searchParams, 'type', params.type)
       appendParam(url.searchParams, 'minResults', params.minResults)
       appendParam(url.searchParams, 'maxResults', params.maxResults)
-      appendParam(url.searchParams, 'timeoutMS', params.timeoutMS)
+      appendParam(url.searchParams, 'timeoutOpts[milliseconds]', params.timeoutMS)
       return url.toString()
     },
     headers: (params) => contextDevHeaders(params.apiKey),

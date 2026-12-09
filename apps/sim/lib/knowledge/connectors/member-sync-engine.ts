@@ -28,6 +28,7 @@ import {
   type BillingAttributionSnapshot,
 } from '@/lib/billing/core/attribution'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
+import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import {
@@ -89,6 +90,7 @@ import {
   CONNECTOR_AUTO_DISABLED_ERROR,
   CONNECTOR_FAILURE_BACKOFF_CAP_MINUTES,
   connectorFailureBackoffMinutes,
+  EGRESS_RETRY_DELAY_MS,
   IMAGES_DEFERRED_NOTICE,
   MAX_CONSECUTIVE_FAILURES,
   MEMBER_CHANGE_FEED_FULL_RECRAWL_MINUTES,
@@ -351,11 +353,11 @@ export function buildMemberSyncFailureUpdate(
 }
 
 /**
- * The connector row written after the database, not the source, failed a members-mode run. The
- * members-mode counterpart of `buildSyncDatabaseRetryUpdate`: the breaker keeps only the source
- * failures already counted, and the retry waits the delay `resolveDatabaseRetryDelayMs` chose.
+ * The connector row written after the database or the organization's egress route, not the source,
+ * failed a members-mode run. The members-mode counterpart of `buildSyncTransientRetryUpdate`: the
+ * breaker keeps only the source failures already counted, and the retry waits `retryDelayMs`.
  */
-export function buildMemberSyncDatabaseRetryUpdate(
+export function buildMemberSyncTransientRetryUpdate(
   now: Date,
   previousFailures: number | null | undefined,
   errorMessage: string,
@@ -376,14 +378,14 @@ export function buildMemberSyncDatabaseRetryUpdate(
  * Whether a members-mode run moved the sync forward: it completed a member, or wrote documents.
  * `docsDeleted` holds the document lifecycle's purges, which the run log records as `docs_purged`.
  */
-export function memberRunMadeProgress(result: MemberSyncResult): boolean {
+function memberRunMadeProgress(result: MemberSyncResult): boolean {
   return result.membersCompleted + result.docsAdded + result.docsUpdated + result.docsDeleted > 0
 }
 
 /**
  * The connector row a failed members-mode run writes. A deterministic capacity rejection waits for
- * an operator, a transient database failure retries without touching the breaker, and anything
- * else climbs the ladder toward auto-disable.
+ * an operator, a transient database failure or an organization egress outage retries without
+ * touching the breaker, and anything else climbs the ladder toward auto-disable.
  */
 export async function resolveMemberSyncFailureUpdate(
   error: unknown,
@@ -410,7 +412,7 @@ export async function resolveMemberSyncFailureUpdate(
     }
   }
   if (getTransientDatabaseFailure(error)) {
-    return buildMemberSyncDatabaseRetryUpdate(
+    return buildMemberSyncTransientRetryUpdate(
       now,
       failure.previousFailures,
       failure.errorMessage,
@@ -421,6 +423,15 @@ export async function resolveMemberSyncFailureUpdate(
         previousFailures: failure.previousFailures,
         madeProgress: failure.madeProgress,
       })
+    )
+  }
+  const classified = asOrchestrationError(error)
+  if (classified?.code === 'unavailable') {
+    return buildMemberSyncTransientRetryUpdate(
+      now,
+      failure.previousFailures,
+      classified.message,
+      EGRESS_RETRY_DELAY_MS
     )
   }
   return buildMemberSyncFailureUpdate(
@@ -436,7 +447,7 @@ export async function resolveMemberSyncFailureUpdate(
  * jitter, so they are due whenever the connector's own (jittered) run lands.
  * Null on a manual-only connector: with its next manual run.
  */
-export function memberNextAttemptAt(now: Date, syncIntervalMinutes: number): Date | null {
+function memberNextAttemptAt(now: Date, syncIntervalMinutes: number): Date | null {
   const interval = effectiveConnectorSyncIntervalMinutes('members', syncIntervalMinutes)
   return interval > 0 ? new Date(now.getTime() + interval * 60_000) : null
 }

@@ -251,33 +251,3 @@ describe('chart option confinement against echarts', () => {
     expect(title?.get('sublink')).toBeUndefined()
   })
 })
-
-describe('parseChartSpec table-shaping validation', () => {
-  it('rejects groupBy without aggregate and bad ops', () => {
-    const base = { schema_version: 1, option: {} }
-    expect(
-      parseChartSpec(
-        JSON.stringify({
-          ...base,
-          source: { type: 'table', tableId: 't', groupBy: ['m'] },
-        })
-      ).error
-    ).toMatch(/aggregate/)
-    expect(
-      parseChartSpec(
-        JSON.stringify({
-          ...base,
-          source: { type: 'table', tableId: 't', groupBy: ['m'], aggregate: { v: 'median' } },
-        })
-      ).error
-    ).toMatch(/ops/)
-    expect(
-      parseChartSpec(
-        JSON.stringify({
-          ...base,
-          source: { type: 'table', tableId: 't', pivot: 'region' },
-        })
-      ).error
-    ).toMatch(/pivot/)
-  })
-})

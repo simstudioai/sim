@@ -45,8 +45,6 @@ describe('the root version flag', () => {
     expect(out).not.toContain(cliVersion())
     expect(code).toBe('commander.error')
   })
-
-  /** `[unused]` was a user-visible placeholder that read like a mistake. */
 })
 
 /**

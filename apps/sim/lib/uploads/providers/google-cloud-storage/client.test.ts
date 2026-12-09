@@ -58,12 +58,9 @@ import {
   deleteFromGcs,
   deleteGcsObjectVersion,
   downloadFromGcs,
-  getGcsClient,
   getGcsPresignedUploadUrl,
-  initiateGcsMultipartUpload,
   listGcsMultipartParts,
   resetGcsClientForTesting,
-  uploadGcsPart,
   uploadToGcs,
 } from '@/lib/uploads/providers/google-cloud-storage/client'
 
@@ -83,14 +80,6 @@ describe('GCS Client', () => {
     setEnv({ GCS_CREDENTIALS_JSON: undefined })
     mockGetAccessToken.mockResolvedValue('test-access-token')
     resetGcsClientForTesting()
-  })
-
-  describe('getGcsClient', () => {
-    it('should reject invalid credentials JSON', async () => {
-      setEnv({ GCS_CREDENTIALS_JSON: 'not-json' })
-
-      await expect(getGcsClient()).rejects.toThrow('GCS_CREDENTIALS_JSON is not valid JSON')
-    })
   })
 
   describe('uploadToGcs', () => {
@@ -278,22 +267,6 @@ describe('GCS Client', () => {
       ])
       expect(mockFetch.mock.calls[1][0]).toContain(
         'uploadId=provider-upload-1&part-number-marker=1'
-      )
-    })
-
-    it('should throw when the initiate response has no UploadId', async () => {
-      mockFetch.mockResolvedValueOnce(new Response('<Empty/>', { status: 200 }))
-
-      await expect(
-        initiateGcsMultipartUpload({ fileName: 'x.csv', contentType: 'text/csv', fileSize: 1 })
-      ).rejects.toThrow('no UploadId in response')
-    })
-
-    it('should throw when a part upload returns no ETag', async () => {
-      mockFetch.mockResolvedValueOnce(new Response(null, { status: 200 }))
-
-      await expect(uploadGcsPart('key.csv', 'upload-123', 1, Buffer.from('data'))).rejects.toThrow(
-        'no ETag'
       )
     })
 

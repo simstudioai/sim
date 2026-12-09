@@ -24,7 +24,7 @@ Historical visibility depends on current workspace ownership and stored organiza
 
 ## Export and integrate
 
-Download CSV from the viewer, paginate the API, or use an audit-log drain for continuous delivery. CSV includes resource, workspace, and actor IDs; IP address; user agent; surface; and per-action metadata. The JSON API omits IP addresses and user agents.
+Download CSV from the viewer, paginate the API, or use an audit-log drain for continuous delivery. To send events to Microsoft Sentinel, Datadog, or Splunk, see [Send logs to a SIEM](/platform/enterprise/siem). CSV includes resource, workspace, and actor IDs; IP address; user agent; surface; and per-action metadata. The JSON API omits IP addresses and user agents.
 
 CSV is capped at **10,000 rows or 64 MiB**. An oversized record can also stop it early. `X-Export-Truncated: 1` indicates a partial download; narrow the filters and export again. CSV export is itself an audited operation.
 
@@ -103,8 +103,11 @@ Events use identifiers such as `resource.action`. These categories are represent
 | Organization | `organization.updated`, `org_member.added`, `org_member.role_changed`, `organization.sso_provider.updated` |
 | Links | `sim_link.created`, `sim_link.updated`, `sim_link.deleted` |
 | Exports and drains | `audit_logs.exported`, `data_drain.created`, `data_drain.updated`, `data_drain.ran`, `data_drain.tested` |
+| Integration tools | `tool.executed` |
 
-Authentication failures and password-reset requests use an anonymous actor and record the target account separately. Impersonation and administrative session revocations identify the operator and target organization. Table-row mutations record summaries and counts without copying row contents.
+A built-in integration tool run directly through the v2 API or Sim's MCP server, for example from Claude Code or Cursor, records `tool.executed`, whether it reads something, such as searching a mailbox, or changes something, such as sending a message or creating an issue. A failed call is recorded too, whether the provider rejected it or Sim refused it, for example because an admin denied the tool. Error text is not stored, because it can repeat the tool's input. The entry names the person, the tool (`resourceId`, such as `slack_message`), whether it succeeded or failed (`metadata.status`), whether the tool reads or writes (`metadata.effect`), and the credential used (`metadata.credentialId`), and its surface is `mcp` for calls made through the MCP server. Tool inputs, outputs, and error messages are not copied into the entry.
+
+Authentication failures and password-reset requests use an anonymous actor and record the target account separately. Impersonation and administrative session revocations identify the operator and target organization. Table-row mutations record summaries and counts without copying row contents. A workflow or workspace written from source by the CLI (`workflow.created`, `workflow.updated` or `workspace.updated`) records `metadata.client` as `cli` and, when the source directory is in a git repository and `git` can read them, `metadata.gitSha` (the commit checked out) and `metadata.repo` (the `origin` remote URL, with any credentials removed). Either may be absent, for example `repo` in a repository with no `origin`.
 
 When a workflow run makes the same kind of change to a table many times in quick succession, such as inserting rows in a loop, the repeats are merged into one `table.updated` entry. The merged entry keeps every row ID in `metadata.rowIds`, sums the counts, and records in `metadata.rollup` how many changes it covers and when the first and last happened. The actor of any workflow-made entry names the workflow (`metadata.actor.workflowId`) and the run (`metadata.actor.executionId`). Credential use by a workflow run is merged the same way: one `credential.accessed` entry per credential, counting the repeats, that names the workflow (`metadata.workflowId`) and the run (`metadata.executionId`).
 
@@ -118,7 +121,6 @@ On billing-disabled deployments, enable audit logs through enterprise configurat
 
 ```bash
 AUDIT_LOGS_ENABLED=true
-NEXT_PUBLIC_AUDIT_LOGS_ENABLED=true
 ```
 
 Explicit feature values take precedence over the enterprise master setting. Billing-enabled self-hosted deployments retain the Enterprise gate. See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
@@ -137,5 +139,6 @@ This endpoint returns events across the deployment, including IP addresses and u
 ## Related docs
 
 - [Data drains](/platform/enterprise/data-drains)
+- [Send logs to a SIEM](/platform/enterprise/siem)
 - [Permission groups](/platform/enterprise/access-control)
 - [Audit-log CLI](/cli/audit-logs)

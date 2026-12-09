@@ -11,6 +11,8 @@ import { SignJWT } from 'jose'
 import { LRUCache } from 'lru-cache'
 import { z } from 'zod'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import {
   MICROSOFT_CLOUD_IDS,
@@ -231,7 +233,8 @@ function federationMismatchMessage(config: MicrosoftAppConfig): string {
  * AADSTS70021 (no matching federated identity record) is documented in the
  * workload identity federation considerations, and AADSTS700213 (no matching
  * record for the presented subject, issuer, or audience) in the August 2024
- * breaking-changes entry; any other keyless refusal still names the mismatch.
+ * breaking-changes entry; AADSTS53003 is a Conditional Access block; any other keyless
+ * refusal still names the mismatch.
  * @see https://learn.microsoft.com/en-us/entra/identity-platform/reference-error-codes
  * @see https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-considerations
  * @see https://learn.microsoft.com/en-us/entra/identity-platform/reference-breaking-changes
@@ -250,6 +253,8 @@ function entraFailureMessage(aadsts: number | undefined, config: MicrosoftAppCon
       return 'Microsoft Entra could not verify the signed assertion. Upload this certificate (the .cer or .pem public part) to the app registration’s Certificates tab.'
     case 7000112:
       return 'This app registration is disabled in the tenant.'
+    case 53003:
+      return 'A Conditional Access policy in this tenant blocked the sign-in. Ask a tenant admin to exclude this app from the policy, such as a location-based policy for workload identities.'
     case 500011:
       return config.environmentUrl
         ? 'Microsoft Entra does not recognize this Dataverse environment in the tenant. Check the environment URL.'
@@ -411,7 +416,7 @@ async function requestEntraToken(
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   let response: Response
   try {
-    response = await fetch(tokenEndpoint(config), {
+    response = await outboundFetch(tokenEndpoint(config), {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
       body,
@@ -419,8 +424,9 @@ async function requestEntraToken(
       redirect: 'error',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
-  } catch {
+  } catch (error) {
     signal?.throwIfAborted()
+    if (isUnavailableFailure(error)) throw error
     throw new MicrosoftAppCredentialError('Could not reach Microsoft Entra. Try again.', 502)
   }
   const payload = (await response.json().catch(() => ({}))) as {
@@ -450,7 +456,7 @@ async function requestEntraToken(
 }
 
 async function getJson(url: string, token: string): Promise<{ status: number; body: unknown }> {
-  const response = await fetch(url, {
+  const response = await outboundFetch(url, {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/json',
@@ -566,6 +572,7 @@ async function assertFederationPinsSubject(
       error.status !== undefined &&
       providerFailureCode(error.status) === 'invalid_credentials'
     if (refused) return
+    if (isUnavailableFailure(error)) throw error
     throw new MicrosoftAppCredentialError(
       'Sim could not confirm this app trusts only this credential. Try again.'
     )
@@ -657,7 +664,12 @@ export async function verifyAndEncryptMicrosoftAppCredential(
     config.authType === 'federated' ? assertFederationPinsSubject(config, owner) : undefined,
   ])
   if (verified.status === 'rejected') {
-    if (verified.reason instanceof MicrosoftAppCredentialError) throw verified.reason
+    if (
+      verified.reason instanceof MicrosoftAppCredentialError ||
+      isUnavailableFailure(verified.reason)
+    ) {
+      throw verified.reason
+    }
     throw new MicrosoftAppCredentialError(
       `Could not verify the Microsoft app credential: ${getErrorMessage(verified.reason, 'Unknown error')}`
     )

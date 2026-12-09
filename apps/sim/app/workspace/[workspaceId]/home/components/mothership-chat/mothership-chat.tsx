@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react'
 import {
+  Chip,
   type ClipboardContent,
   cn,
   overflowFadeSizeClass,
@@ -20,14 +21,17 @@ import {
   scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
+import { Calendar, Clock, TextQuote } from '@sim/emcn/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/react-virtual'
+import { useParams } from 'next/navigation'
 import {
   AssistantActionReviewMessage,
   useHasAssistantActionReview,
 } from '@/components/assistant-actions'
-import { ComputerUseActivity } from '@/components/computer-use/activity'
 import { SMOOTH_CHASE_RATE } from '@/lib/core/utils/smooth-bottom-chase'
+import { parseAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
+import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import type { TurnOrigin } from '@/lib/mothership/generated/protocol'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
@@ -50,12 +54,19 @@ import {
   parseLastQuestionTag,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import type { SearchIntegrationConnectionProps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
+import { watchLabel } from '@/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity'
+import {
+  JumpToLatest,
+  MothershipChatSkeleton,
+} from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
 import {
   prepareCopyableMarkdown,
   toCopyableMarkdown,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/copyable-markdown'
+import { quoteSourceAttributes } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/quote-selection'
 import { nextSizerFloor } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/sizer-floor'
 import { useChatFind } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/use-chat-find'
+import { useQuoteSelection } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/use-quote-selection'
 import { QueuedMessages } from '@/app/workspace/[workspaceId]/home/components/queued-messages'
 import {
   UserInput,
@@ -63,6 +74,7 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/user-input'
 import type { ModelSelectorOptions } from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
 import { UserMessageContent } from '@/app/workspace/[workspaceId]/home/components/user-message-content'
+import { useResourceNameRevision } from '@/app/workspace/[workspaceId]/home/hooks/use-tool-resource-titles'
 import {
   fetchWorkspaceResourceRef,
   readCachedWorkspaceResourceRef,
@@ -77,9 +89,9 @@ import type {
   WorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/types'
 import { useOptionalWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 import type { ChatContext } from '@/stores/panel'
-import { MothershipChatSkeleton } from './components/mothership-chat-skeleton'
 import { shouldShowAssistantMessageActions } from './message-actions-visibility'
 
 interface MothershipChatProps {
@@ -203,39 +215,73 @@ interface UserMessageRowProps {
   rowClassName: string
   bubbleClassName: string
   attachmentWidthClassName: string
+  /** Index of each loaded message by id, to tell whether a quote's source can be shown. */
+  messageIndexById: ReadonlyMap<string, number>
+  onQuoteSelect: (sourceMessageId: string) => void
+}
+
+type SentQuote = ChatMessageContext & { text: string; sourceMessageId: string }
+
+function isSentQuote(context: ChatMessageContext): context is SentQuote {
+  return context.kind === 'chat_quote' && Boolean(context.text && context.sourceMessageId)
+}
+
+/** Label every quote carries into the composer; repeats are numbered on insert. */
+const QUOTE_LABEL = 'Quote'
+
+function preventSelectionLoss(event: React.PointerEvent) {
+  event.preventDefault()
+}
+
+function describeAutomatedTurn(
+  origin: TurnOrigin,
+  content: string,
+  workspaceId?: string
+): { label: string; text: string; note?: string } {
+  const turn = parseAutomatedTurn(origin, content)
+  if (turn?.origin === 'task') {
+    return {
+      label: 'Background task',
+      text: watchLabel(turn.task, workspaceId),
+      note: turn.task.note || undefined,
+    }
+  }
+  if (turn?.origin === 'job') return { label: `Scheduled job · ${turn.run}`, text: turn.title }
+  return origin === 'task'
+    ? { label: 'Background task', text: 'Task finished' }
+    : { label: 'Scheduled job', text: 'Run started' }
 }
 
 /**
- * A turn automation opened, never a user bubble — the user did not type it: a muted system chip
- * with one line. A background-task notification (mothership 21-background-tasks.md §6.4) shows
- * its outcome line; a scheduled job's run shows the brief's first line (the job and its run).
+ * A turn automation opened (mothership 21-background-tasks.md §6.4): a message in the user's
+ * lane, labeled with what sent it. A background task shows the same line as its watch row; a
+ * scheduled job shows its title and run.
  */
 interface AutomatedTurnRowProps {
   origin: TurnOrigin
   content: string
   rowClassName: string
+  bubbleClassName: string
 }
 
 const AutomatedTurnRow = memo(function AutomatedTurnRow({
   origin,
   content,
   rowClassName,
+  bubbleClassName,
 }: AutomatedTurnRowProps) {
-  const lines = content.split('\n').filter((line) => line.length > 0)
-  const summary =
-    origin === 'task'
-      ? (lines.find((line) => line.startsWith('Task ')) ?? lines[lines.length - 1] ?? '').replace(
-          /^Task [0-9a-f-]+ /,
-          ''
-        )
-      : (lines[0] ?? '').replace(/^Job: /, '')
+  const params = useParams<{ workspaceId?: string }>()
+  useResourceNameRevision()
+  const { label, text, note } = describeAutomatedTurn(origin, content, params?.workspaceId)
+  const Icon = origin === 'task' ? Clock : Calendar
   return (
-    <div className={cn('flex w-full justify-center', rowClassName)}>
-      <div className='max-w-[85%] rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1 text-[12px] text-[var(--text-secondary)]'>
-        <span className='mr-1.5 font-medium text-[var(--text-primary)]'>
-          {origin === 'task' ? 'Background task' : 'Scheduled job'}
-        </span>
-        {summary}
+    <div className={rowClassName}>
+      <div className='flex items-center gap-1.5 text-[var(--text-muted)] text-caption'>
+        <Icon className='size-[12px] text-[var(--text-icon)]' />
+        {label}
+      </div>
+      <div className={bubbleClassName} title={note}>
+        <UserMessageContent content={text} />
       </div>
     </div>
   )
@@ -248,10 +294,32 @@ const UserMessageRow = memo(function UserMessageRow({
   rowClassName,
   bubbleClassName,
   attachmentWidthClassName,
+  messageIndexById,
+  onQuoteSelect,
 }: UserMessageRowProps) {
   const hasAttachments = Boolean(attachments?.length)
+  const quotes = contexts?.filter(isSentQuote) ?? []
   return (
     <div className={rowClassName}>
+      {quotes.map((quote) => {
+        const canShowSource = messageIndexById.has(quote.sourceMessageId)
+        return (
+          <button
+            key={quote.label}
+            type='button'
+            disabled={!canShowSource}
+            onClick={() => onQuoteSelect(quote.sourceMessageId)}
+            className={cn(
+              'flex min-w-0 items-start gap-1.5 text-left text-[var(--text-muted)] text-caption transition-colors',
+              canShowSource && 'cursor-pointer hover-hover:text-[var(--text-body)]',
+              attachmentWidthClassName
+            )}
+          >
+            <TextQuote className='mt-[3px] size-[12px] shrink-0 text-[var(--text-icon)]' />
+            <span className='line-clamp-2 min-w-0 break-words'>{quote.text}</span>
+          </button>
+        )
+      })}
       {hasAttachments && (
         <ChatMessageAttachments
           attachments={attachments ?? []}
@@ -299,6 +367,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   onAnimatingChange,
 }: AssistantMessageRowProps) {
   const hasActionReview = useHasAssistantActionReview()
+  useCustomBlockOverlayVersion()
   const permissions = useOptionalWorkspacePermissionsContext()
   const canEdit = permissions?.userPermissions.canEdit ?? false
   const blocks = message.contentBlocks ?? EMPTY_BLOCKS
@@ -753,7 +822,12 @@ export function MothershipChat({
     scrollElementRef,
     virtualizer,
   })
-  const { ref: autoScrollRef } = useAutoScroll(isStreamActive || lastRowAnimating, find.isOpen)
+  const {
+    ref: autoScrollRef,
+    release: releaseAutoScroll,
+    follow: followAutoScroll,
+    isAtLatest,
+  } = useAutoScroll(isStreamActive || lastRowAnimating, find.isOpen)
   const setScrollElement = useCallback(
     (el: HTMLDivElement | null) => {
       scrollElementRef.current = el
@@ -833,6 +907,49 @@ export function MothershipChat({
     if (!tail) return false
     return handleEditQueued(tail.id)
   }, [handleEditQueued])
+
+  /** Keyed on ids alone so streamed content never rebuilds the index or re-renders user rows. */
+  const messageIdsKey = messages.map((message) => message.id).join('\u0000')
+  const messageIndexById = useMemo(
+    () =>
+      new Map(messageIdsKey ? messageIdsKey.split('\u0000').map((id, index) => [id, index]) : []),
+    [messageIdsKey]
+  )
+  const showQuoteSource = useCallback(
+    (sourceMessageId: string) => {
+      const index = messageIndexById.get(sourceMessageId)
+      if (index === undefined) return
+      releaseAutoScroll()
+      virtualizer.scrollToIndex(index, { align: 'start' })
+    },
+    [messageIndexById, releaseAutoScroll, virtualizer]
+  )
+
+  /** A keyboard jump moves focus to the default composer, or the chat when a surface brings its own. */
+  const jumpToLatest = (fromKeyboard: boolean) => {
+    virtualizer.scrollToIndex(lastIndex, { align: 'end' })
+    followAutoScroll()
+    if (!fromKeyboard) return
+    if (userInputRef.current) userInputRef.current.focus()
+    else containerRef.current?.focus()
+  }
+
+  /** Quotes attach to the default composer; a surface that brings its own composer opts out. */
+  const { pendingQuote, clearPendingQuote, replyChipRef } = useQuoteSelection({
+    enabled: !composer && !isLoading,
+    sizerRef,
+    scrollElementRef,
+  })
+  const handleReplyToSelection = () => {
+    if (!pendingQuote) return
+    userInputRef.current?.attachQuote({
+      kind: 'chat_quote',
+      label: QUOTE_LABEL,
+      ...pendingQuote.quote,
+    })
+    window.getSelection()?.removeAllRanges()
+    clearPendingQuote()
+  }
 
   /**
    * A drag-selection that overshoots a message's last line crosses the row
@@ -966,10 +1083,17 @@ export function MothershipChat({
                 const index = virtualItem.index
                 const msg = messages[index]
                 const isLast = index === lastIndex
+                // A live reply's id is client-only until the refetch swaps in the
+                // persisted one, so a quote taken from it could never find its source.
+                const isQuotable =
+                  msg.role === 'assistant'
+                    ? !isLiveAssistantMessageId(msg.id)
+                    : !msg.origin && !interactionPairing.hiddenUserByIndex[index]
                 return (
                   <div
                     key={virtualItem.key}
                     data-index={index}
+                    {...(isQuotable ? quoteSourceAttributes(msg) : {})}
                     ref={virtualizer.measureElement}
                     /* Positioned with a real `top`, NOT `top-0` + translateY:
                        text selection maps a drag's start point to a text
@@ -996,7 +1120,8 @@ export function MothershipChat({
                           <AutomatedTurnRow
                             origin={msg.origin}
                             content={msg.content}
-                            rowClassName={styles.rowGap}
+                            rowClassName={cn(styles.userRow, styles.rowGap)}
+                            bubbleClassName={styles.userBubble}
                           />
                         ) : (
                           <UserMessageRow
@@ -1006,6 +1131,8 @@ export function MothershipChat({
                             rowClassName={cn(styles.userRow, styles.rowGap)}
                             bubbleClassName={styles.userBubble}
                             attachmentWidthClassName={styles.attachmentWidth}
+                            messageIndexById={messageIndexById}
+                            onQuoteSelect={showQuoteSource}
                           />
                         )
                       ) : (
@@ -1030,16 +1157,40 @@ export function MothershipChat({
                   </div>
                 )
               })}
+              {pendingQuote && (
+                <Chip
+                  ref={replyChipRef}
+                  variant='border-shadow'
+                  leftIcon={TextQuote}
+                  onPointerDown={preventSelectionLoss}
+                  onClick={handleReplyToSelection}
+                  className={cn(
+                    '-translate-x-1/2 absolute z-10 select-none',
+                    pendingQuote.side === 'above' && '-translate-y-full'
+                  )}
+                  style={{ top: pendingQuote.y, left: pendingQuote.left }}
+                >
+                  Reply
+                </Chip>
+              )}
             </div>
           )}
         </div>
+
+        <JumpToLatest
+          chatId={chatId}
+          scrollElementRef={scrollElementRef}
+          contentRef={sizerRef}
+          enabled={hasMessages && !initialScrollBlocked}
+          isAtLatest={isAtLatest}
+          onJump={jumpToLatest}
+        />
 
         <ComposerScrollArea
           className={cn(styles.footer, animateInput && 'animate-slide-in-bottom')}
           onAnimationEnd={animateInput ? onInputAnimationEnd : undefined}
         >
           <div className={styles.footerInner}>
-            <ComputerUseActivity />
             <QueuedMessages
               messageQueue={messageQueue}
               editingQueuedId={editingQueuedId}

@@ -1,4 +1,5 @@
 import type { ComponentType, JSX, SVGProps } from 'react'
+import type { EnterpriseFeature } from '@sim/deployment-config/enterprise-features'
 import type {
   OutputCondition,
   OutputFieldDefinition,
@@ -38,8 +39,8 @@ export enum IntegrationType {
 
 /**
  * Human-readable label for each canonical integration category. Used by every
- * UI surface that renders a category name — landing /integrations grid,
- * workspace integrations page, dropdowns, etc.
+ * UI surface that renders a category name — the workspace integrations page,
+ * dropdowns, etc.
  */
 export const INTEGRATION_TYPE_LABELS: Record<IntegrationType, string> = {
   [IntegrationType.AI]: 'AI',
@@ -369,6 +370,15 @@ export interface SubBlockConfig {
         reactiveCondition?: SubBlockConfig['reactiveCondition']
         defaultChecked?: boolean
         description?: string
+        /**
+         * Picker-only text shown in place of `label`. `label` stays the option's published
+         * name (block catalog, Copilot); a model option keeps its exact id there.
+         */
+        displayLabel?: string
+        /** Muted secondary text after the label in a picker, such as the host serving a model. */
+        detail?: string
+        /** Extra terms a picker's search matches. Never rendered. */
+        searchTerms?: readonly string[]
       }[]
     /**
      * Options DERIVED from the block's own values — no I/O. Receives the block's current
@@ -388,10 +398,21 @@ export interface SubBlockConfig {
         reactiveCondition?: SubBlockConfig['reactiveCondition']
         defaultChecked?: boolean
         description?: string
+        /**
+         * Picker-only text shown in place of `label`. `label` stays the option's published
+         * name (block catalog, Copilot); a model option keeps its exact id there.
+         */
+        displayLabel?: string
+        /** Muted secondary text after the label in a picker, such as the host serving a model. */
+        detail?: string
+        /** Extra terms a picker's search matches. Never rendered. */
+        searchTerms?: readonly string[]
       }[])
   min?: number
   max?: number
   columns?: string[]
+  /** Limits a `workflow-output-selector` to blocks of one type, each selecting `path`. */
+  outputFilter?: { blockType: string; path: string }
   placeholder?: string
   /**
    * Conceals the stored value in the editor until the field is focused.
@@ -411,12 +432,31 @@ export interface SubBlockConfig {
   hideFromCopilot?: boolean
   hideDividerBefore?: boolean // Visually group this field with the preceding visible subblock
   showWhenEnvSet?: string // Show this subblock only when a named NEXT_PUBLIC_ env var is truthy; comma-separated means any of them
+  /**
+   * Show this subblock only when the deployment shape turns on this enterprise feature.
+   * Read through `getDeploymentShape()`, so it follows the server-resolved shape in the
+   * browser and the deployment's own configuration on the server.
+   */
+  showWhenFeature?: EnterpriseFeature
   hideWhenHosted?: boolean // Hide this subblock when running on hosted sim
   hideWhenEnvSet?: string // Hide this subblock when the named NEXT_PUBLIC_ env var is truthy
   description?: string
   tooltip?: string // Tooltip text displayed via info icon next to the title
   modalId?: string // Registry key when type is 'modal'; see sub-block/components/modal-registry.ts
-  value?: (params: Record<string, any>) => string
+  /**
+   * Default value. Returning `undefined` (for example when the default depends on an operation
+   * the caller did not pass) defers to the field's own default, such as a dropdown's first option.
+   * The value is stored as returned, so it has the type the field stores: a boolean for a
+   * `switch`, a number for a `slider`, text otherwise.
+   */
+  value?: (params: Record<string, any>) => string | number | boolean | undefined
+  /**
+   * Where `value()` may run. `'viewer'` marks a default read from the viewer's own environment
+   * (the schedule timezone is the person's browser zone): only the editor evaluates it. Server-side
+   * creation, the serializer's null fallback and the source catalog leave the field unset rather
+   * than freeze the host's environment into a block, its run params or the catalog hash.
+   */
+  valueScope?: 'viewer'
   grouped?: boolean
   scrollable?: boolean
   maxHeight?: number
@@ -506,6 +546,8 @@ export interface SubBlockConfig {
   acceptedTypes?: string
   multiple?: boolean
   maxSize?: number
+  /** Combined size limit in MB for every file on a multi-file upload; it also caps each file. */
+  maxTotalSize?: number
   /**
    * When true, FileUpload checks for S3/Blob and warns / disables new uploads if missing.
    * Used by providers (e.g. Instagram) that need a Meta-fetchable public HTTPS URL.
@@ -611,6 +653,12 @@ export type CanvasSentence = readonly CanvasSentenceClause[]
 export interface BlockToolParamsContext {
   /** Operation selected by the configuring surface. */
   operation?: string
+  /**
+   * Ids of the values the tool row itself stores non-empty (as stored, before canonical
+   * resolution). A model argument never overrides one of these, so a mapper can tell a pinned
+   * value from one the model chose when two params name the same thing.
+   */
+  pinnedParams?: ReadonlySet<string>
 }
 
 export interface BlockConfig {
@@ -698,6 +746,13 @@ export interface BlockConfig {
       url: string
     }
   }
+  /**
+   * Text outputs the block writes only when it fails into an error edge, beside the `error`
+   * every failed block writes (`BlockExecutor.handleBlockError`). A reference to one is valid
+   * exactly where `<block.error>` is: a successful run resolves it empty, and workflow source
+   * checks it against the block's `onError` edge as it does `error`.
+   */
+  errorOutputs?: Record<string, { type: 'string'; description: string }>
   hideFromToolbar?: boolean
   /**
    * For published custom blocks only: the bound source workflow's id. Discovery

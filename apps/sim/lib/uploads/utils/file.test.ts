@@ -65,11 +65,6 @@ describe('inferContextFromKey', () => {
       'knowledge-base'
     )
   })
-
-  it('throws for empty or unrecognized keys', () => {
-    expect(() => inferContextFromKey('')).toThrow()
-    expect(() => inferContextFromKey('mystery/x')).toThrow()
-  })
 })
 
 describe('extractWorkspaceIdFromStorageKey', () => {

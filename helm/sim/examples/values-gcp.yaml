@@ -11,9 +11,11 @@
 #   - (optional) GPU node pool with accelerator labels for Ollama
 #
 # Install:
-#   helm install sim ./helm/sim \
+#   # Examples are not in the chart package: fetch them at the chart's release tag.
+#   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-gcp.yaml"
+#   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
 #     --namespace sim --create-namespace \
-#     --values ./helm/sim/examples/values-gcp.yaml \
+#     --values values-gcp.yaml \
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
 #     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
 #     --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
@@ -68,20 +70,19 @@ app:
   # Production URLs (REQUIRED - update with your actual domain names)
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_URL: "https://simstudio.acme.com"
     # SOCKET_SERVER_URL is auto-detected (uses internal service http://sim-realtime:3002)
     NEXT_PUBLIC_SOCKET_URL: "https://simstudio-ws.acme.com"  # Public WebSocket URL for browsers
     
-    # Security settings (REQUIRED - replace with your own secure secrets)
-    # Generate using: openssl rand -hex 32
-    BETTER_AUTH_SECRET: "your-secure-production-auth-secret-here"
-    ENCRYPTION_KEY: "your-secure-production-encryption-key-here"
-    INTERNAL_API_SECRET: "your-secure-production-internal-api-secret-here"
-    CRON_SECRET: "your-secure-production-cron-secret-here"
+    # Security settings (REQUIRED - pass with --set or an external secret manager;
+    # the install fails while any is empty). Generate using: openssl rand -hex 32
+    BETTER_AUTH_SECRET: ""
+    ENCRYPTION_KEY: ""
+    INTERNAL_API_SECRET: ""
+    CRON_SECRET: ""
 
     # Optional: API Key Encryption (RECOMMENDED for production)
     # Generate 64-character hex string using: openssl rand -hex 32
-    API_ENCRYPTION_KEY: "your-64-char-hex-api-encryption-key-here"  # Optional but recommended
+    API_ENCRYPTION_KEY: ""  # Optional but recommended
     
     NODE_ENV: "production"
     NEXT_TELEMETRY_DISABLED: "1"
@@ -95,13 +96,6 @@ app:
     STORAGE_PROVIDER: "gcs"
     GCS_PROJECT_ID: "your-project-id"
     GCS_BUCKET_NAME: "myorg-sim-workspace-files"          # Workspace files (enables GCS)
-    GCS_KB_BUCKET_NAME: "myorg-sim-knowledge-base"        # Knowledge base documents
-    GCS_EXECUTION_FILES_BUCKET_NAME: "myorg-sim-execution-files"  # Workflow execution outputs
-    GCS_CHAT_BUCKET_NAME: "myorg-sim-chat-files"          # Deployed chat assets
-    GCS_COPILOT_BUCKET_NAME: "myorg-sim-copilot-files"    # Copilot attachments
-    GCS_PROFILE_PICTURES_BUCKET_NAME: "myorg-sim-profile-pictures"  # User avatars
-    GCS_OG_IMAGES_BUCKET_NAME: "myorg-sim-og-images"      # OpenGraph preview images
-    GCS_WORKSPACE_LOGOS_BUCKET_NAME: "myorg-sim-workspace-logos"    # Workspace logos
 
     # Email via the Gmail API (Google-native transactional mail)
     # Requires a Google Workspace domain: grant the service account domain-wide
@@ -115,8 +109,8 @@ app:
 realtime:
   enabled: true
   # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
-  # adapter, and the chart bundles Redis by default. Only keep this at 1 if you
-  # set redis.enabled=false without supplying app.env.REDIS_URL.
+  # adapter. Sim requires Redis — the chart bundles it unless you set
+  # redis.enabled=false and supply REDIS_URL yourself.
   replicaCount: 1
 
   # Node selector for realtime pods
@@ -134,9 +128,7 @@ realtime:
   
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_SECRET: "your-secure-production-auth-secret-here"
-    ALLOWED_ORIGINS: "https://simstudio.acme.com"
+    BETTER_AUTH_SECRET: ""  # Inherits app.env.BETTER_AUTH_SECRET when empty
     NODE_ENV: "production"
 
 # Database migrations
@@ -163,7 +155,7 @@ postgresql:
   # Database authentication (REQUIRED - set secure credentials)
   auth:
     username: postgres
-    password: "your-secure-postgres-password"
+    password: ""  # Set via --set flag or external secret manager
     database: simstudio
   
   # Resource allocation optimized for GKE

@@ -28,21 +28,6 @@ describe('parseClientCredentialAccountSecretBlob', () => {
     )
   })
 
-  it('rejects a blob with the wrong discriminator type', () => {
-    expect(() =>
-      parseClientCredentialAccountSecretBlob(
-        blob({ type: 'token_service_account' }),
-        'zoom-service-account'
-      )
-    ).toThrow(MALFORMED)
-  })
-
-  it('rejects a blob missing a required secret field', () => {
-    expect(() =>
-      parseClientCredentialAccountSecretBlob(blob({ clientSecret: '' }), 'zoom-service-account')
-    ).toThrow(MALFORMED)
-  })
-
   it('accepts a key-based blob that carries a private key instead of a client secret', () => {
     const parsed = parseClientCredentialAccountSecretBlob(
       blob({

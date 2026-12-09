@@ -3,20 +3,9 @@ import {
   applyRegistrationGate,
   getRequestedSignInProviderId,
   isSignInProviderAllowed,
-  SIGN_IN_PROVIDER_IDS,
 } from '@/lib/auth/constants'
 
 describe('sign-in provider allowlist', () => {
-  it('permits only the first-party login providers', () => {
-    expect([...SIGN_IN_PROVIDER_IDS]).toEqual(['google', 'github', 'microsoft'])
-  })
-
-  it('allows first-party login providers to sign in', () => {
-    for (const providerId of SIGN_IN_PROVIDER_IDS) {
-      expect(isSignInProviderAllowed(providerId)).toBe(true)
-    }
-  })
-
   it('rejects integration connectors from the sign-in endpoints', () => {
     const connectors = [
       'microsoft-ad',

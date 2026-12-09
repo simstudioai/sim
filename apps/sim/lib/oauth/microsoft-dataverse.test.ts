@@ -50,16 +50,6 @@ describe('Microsoft Dataverse OAuth environment binding', () => {
     expect(() => normalizeMicrosoftDataverseEnvironmentUrl(input)).toThrow()
   })
 
-  it('builds the exact environment-specific delegated grant', () => {
-    expect(getMicrosoftDataverseOAuthScopes('https://contoso.crm4.dynamics.com/')).toEqual([
-      'openid',
-      'profile',
-      'email',
-      'https://contoso.api.crm4.dynamics.com/.default',
-      'offline_access',
-    ])
-  })
-
   it('round-trips the flow-bound environment through absolute and relative callback URLs', () => {
     const absolute = bindMicrosoftDataverseEnvironmentToOAuthCallback(
       'https://sim.test/workspace?existing=1',

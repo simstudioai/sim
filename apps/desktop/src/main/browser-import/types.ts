@@ -15,7 +15,7 @@ export interface BrowserProfile {
   id: string
   /** The profile directory, used to tell unnamed profiles apart. */
   directory: string
-  /** The name the user gave this profile, or empty when they never named it. */
+  /** The name the user gave this profile, else its signed-in account, else empty. */
   label: string
   /** Which browser it belongs to, carrying that browser's Keychain item. */
   source: BrowserSource

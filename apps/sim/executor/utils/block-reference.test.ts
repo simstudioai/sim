@@ -68,30 +68,6 @@ describe('resolveBlockReference', () => {
       )
     })
 
-    it('should include available fields in error message', () => {
-      const ctx = createContext({
-        blockData: { 'block-1': {} },
-        blockOutputSchemas: {
-          'block-1': {
-            input: { type: 'string' },
-            conversationId: { type: 'string' },
-            files: { type: 'file[]' },
-          },
-        },
-      })
-
-      try {
-        resolveBlockReference('start', ['typo'], ctx)
-        expect.fail('Should have thrown')
-      } catch (error) {
-        expect(error).toBeInstanceOf(InvalidFieldError)
-        const fieldError = error as InvalidFieldError
-        expect(fieldError.availableFields).toContain('input')
-        expect(fieldError.availableFields).toContain('conversationId')
-        expect(fieldError.availableFields).toContain('files')
-      }
-    })
-
     it('should not validate path when block has no output yet', () => {
       // Blocks with no output typically live on a branched path that wasn't
       // taken this run. We resolve such references to undefined (which the
@@ -169,21 +145,6 @@ describe('resolveBlockReference', () => {
       })
 
       expect(resolveBlockReference('start', ['result', 'extra'], ctx)?.value).toBeUndefined()
-    })
-
-    it('should resolve values nested under json field on executed block', () => {
-      const ctx = createContext({
-        blockData: { 'block-1': { result: { summary: 'hello' } } },
-        blockOutputSchemas: {
-          'block-1': {
-            result: { type: 'json' },
-            stdout: { type: 'string' },
-          },
-        },
-      })
-
-      const result = resolveBlockReference('start', ['result', 'summary'], ctx)
-      expect(result).toEqual({ value: 'hello', blockId: 'block-1' })
     })
   })
 

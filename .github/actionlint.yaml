@@ -1,0 +1,6 @@
+# Runner labels actionlint cannot know: GitHub larger runners defined for this
+# organization. Workflows that pick one through a CI_PROVIDER expression were never
+# checked; a workflow that names one directly is.
+self-hosted-runner:
+  labels:
+    - linux-x64-8-core

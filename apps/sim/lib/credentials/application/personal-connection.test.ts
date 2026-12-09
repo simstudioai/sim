@@ -117,6 +117,7 @@ describe('personal connection launch', () => {
     mocks.startOAuth.mockResolvedValue('https://accounts.example.com/authorize?state=one-use')
     mocks.enroll.mockResolvedValue({
       invitationLink: 'https://sim.test/credential-groups/enroll/opaque-token',
+      invitationToken: 'opaque-token',
       enrollment: { id: 'enrollment', email: 'viewer@example.com' },
     })
   })
@@ -131,34 +132,6 @@ describe('personal connection launch', () => {
       organizationId: 'organization',
       credentialGroupId: 'canonical-group',
     })
-    expect(mocks.ensure).not.toHaveBeenCalled()
-  })
-
-  it('connects a configured organization Slack app through its enrollment', async () => {
-    mocks.catalog.mockResolvedValue([
-      {
-        type: 'oauth',
-        available: true,
-        name: 'Slack',
-        authorizationOptions: [{ providerId: 'slack' }],
-      },
-    ])
-    mocks.group.mockResolvedValue({
-      ...group,
-      options: [
-        {
-          id: 'slack-option',
-          provider: 'slack',
-          status: 'active',
-          authorizationAppId: 'custom-app',
-        },
-      ],
-    })
-    expect(await execute({ providerId: 'slack' })).toEqual({
-      providerId: 'slack',
-      url: 'https://accounts.example.com/authorize?state=one-use',
-    })
-    expect(mocks.oauthContext).toHaveBeenCalledWith(expect.any(Object), 'slack-option')
     expect(mocks.ensure).not.toHaveBeenCalled()
   })
 

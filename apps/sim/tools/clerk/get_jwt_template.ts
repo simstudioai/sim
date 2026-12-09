@@ -7,6 +7,7 @@ import type {
 } from '@/tools/clerk/types'
 import { CLERK_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('ClerkGetJwtTemplate')
 
@@ -18,6 +19,7 @@ export const clerkGetJwtTemplateTool: ToolConfig<
   name: 'Get JWT Template from Clerk',
   description: 'Retrieve a single custom JWT template by ID from Clerk',
   version: '1.0.0',
+  effect: 'read',
   oauth: CLERK_CREDENTIAL_OAUTH,
 
   params: {
@@ -36,7 +38,8 @@ export const clerkGetJwtTemplateTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `https://api.clerk.com/v1/jwt_templates/${params.templateId?.trim()}`,
+    url: (params) =>
+      `https://api.clerk.com/v1/jwt_templates/${safeUrlPathSegment(params.templateId, 'templateId')}`,
     method: 'GET',
     headers: (params) => {
       if (!params.secretKey) {

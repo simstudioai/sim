@@ -23,6 +23,7 @@ function makeDeps(platform: NodeJS.Platform = 'darwin', origin = 'https://sim.ai
     openFolderAccess: vi.fn(),
     newWindow: vi.fn(),
     newChat: vi.fn(),
+    openQuickChat: vi.fn(),
     handleFocusedResourceShortcut: vi.fn(() => false),
     toggleSidebar: vi.fn(),
     openSearch: vi.fn(),

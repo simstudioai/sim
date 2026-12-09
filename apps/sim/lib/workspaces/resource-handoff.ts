@@ -13,7 +13,8 @@ import {
   workspaceFiles,
 } from '@sim/db/schema'
 import { ORG_ADMIN_ROLES } from '@sim/platform-authz/workspace'
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, type Column, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
+import { textArrayLiteral } from '@/lib/db/arrays'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   handoffProjectsForWorkspaceDepartureTx,
@@ -26,20 +27,31 @@ import {
   reassignWorkflowOwnershipForWorkspaceMemberRemovalTx,
 } from '@/lib/workspaces/utils'
 
-/** Finds surviving containers from ownership references, including departures predating handoff. */
-export async function listSharedResourceWorkspaceIdsForUser(executor: DbOrTx, userId: string) {
+/**
+ * Finds surviving containers from ownership references, including departures predating handoff.
+ * `workspaceIds` limits the scan to those workspaces. A departure passes the ones it leaves: an
+ * unscoped scan reads every row the user ever created, under the departure's Project lock.
+ */
+export async function listSharedResourceWorkspaceIdsForUser(
+  executor: DbOrTx,
+  userId: string,
+  workspaceIds?: readonly string[]
+) {
+  if (workspaceIds?.length === 0) return []
+  const within = (column: Column): SQL =>
+    workspaceIds ? sql` AND ${column} = ANY(${textArrayLiteral(workspaceIds)})` : sql``
   const rows = await executor.execute<{ workspaceId: string }>(sql`
     SELECT DISTINCT "workspaceId" FROM (
-      SELECT ${workflow.workspaceId} AS "workspaceId" FROM ${workflow} WHERE ${workflow.userId} = ${userId}
-      UNION ALL SELECT ${folder.workspaceId} FROM ${folder} WHERE ${folder.userId} = ${userId}
-      UNION ALL SELECT ${userTableDefinitions.workspaceId} FROM ${userTableDefinitions} WHERE ${userTableDefinitions.createdBy} = ${userId}
-      UNION ALL SELECT ${knowledgeBase.workspaceId} FROM ${knowledgeBase} WHERE ${knowledgeBase.userId} = ${userId}
+      SELECT ${workflow.workspaceId} AS "workspaceId" FROM ${workflow} WHERE ${workflow.userId} = ${userId}${within(workflow.workspaceId)}
+      UNION ALL SELECT ${folder.workspaceId} FROM ${folder} WHERE ${folder.userId} = ${userId}${within(folder.workspaceId)}
+      UNION ALL SELECT ${userTableDefinitions.workspaceId} FROM ${userTableDefinitions} WHERE ${userTableDefinitions.createdBy} = ${userId}${within(userTableDefinitions.workspaceId)}
+      UNION ALL SELECT ${knowledgeBase.workspaceId} FROM ${knowledgeBase} WHERE ${knowledgeBase.userId} = ${userId}${within(knowledgeBase.workspaceId)}
       UNION ALL SELECT ${workspaceFiles.workspaceId} FROM ${workspaceFiles}
-        WHERE ${workspaceFiles.userId} = ${userId} AND ${inArray(workspaceFiles.context, WORKSPACE_SHARED_FILE_CONTEXTS)} AND ${workspaceFiles.chatId} IS NULL
-      UNION ALL SELECT ${workspaceFile.workspaceId} FROM ${workspaceFile} WHERE ${workspaceFile.uploadedBy} = ${userId}
+        WHERE ${workspaceFiles.userId} = ${userId} AND ${inArray(workspaceFiles.context, WORKSPACE_SHARED_FILE_CONTEXTS)} AND ${workspaceFiles.chatId} IS NULL${within(workspaceFiles.workspaceId)}
+      UNION ALL SELECT ${workspaceFile.workspaceId} FROM ${workspaceFile} WHERE ${workspaceFile.uploadedBy} = ${userId}${within(workspaceFile.workspaceId)}
       UNION ALL SELECT ${workflowMcpServer.workspaceId} FROM ${workflowMcpServer}
-        WHERE ${workflowMcpServer.createdBy} = ${userId} AND NOT ${workflowMcpServer.isPublic}
-      UNION ALL SELECT ${workflow.workspaceId} FROM ${chat} JOIN ${workflow} ON ${workflow.id} = ${chat.workflowId} WHERE ${chat.userId} = ${userId}
+        WHERE ${workflowMcpServer.createdBy} = ${userId} AND NOT ${workflowMcpServer.isPublic}${within(workflowMcpServer.workspaceId)}
+      UNION ALL SELECT ${workflow.workspaceId} FROM ${chat} JOIN ${workflow} ON ${workflow.id} = ${chat.workflowId} WHERE ${chat.userId} = ${userId}${within(workflow.workspaceId)}
     ) owned WHERE "workspaceId" IS NOT NULL
     ORDER BY "workspaceId"
   `)
@@ -155,7 +167,7 @@ export async function reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx
     .orderBy(asc(workspace.id))
     .for('no key update')
 
-  const owned = new Set(await listSharedResourceWorkspaceIdsForUser(tx, departingUserId))
+  const owned = new Set(await listSharedResourceWorkspaceIdsForUser(tx, departingUserId, ids))
   const unresolved: string[] = []
   for (const row of rows) {
     if (

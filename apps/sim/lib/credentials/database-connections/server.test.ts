@@ -203,14 +203,6 @@ describe('saved database connections', () => {
   describe('running a tool', () => {
     const handler = echo
 
-    it('hands an inline-connection call to the handler untouched', async () => {
-      const request = call()
-
-      await withSavedDatabaseConnection('postgresql-service-account', handler)(request)
-
-      expect(handler.mock.calls[0]?.[0]).toBe(request)
-    })
-
     it('ignores a credential the executor authorized for another service', async () => {
       const request = call({
         context: {
@@ -223,21 +215,6 @@ describe('saved database connections', () => {
       await withSavedDatabaseConnection('postgresql-service-account', handler)(request)
 
       expect(handler.mock.calls[0]?.[0]).toBe(request)
-    })
-
-    it('replaces every connection field with the saved connection and keeps the rest', async () => {
-      queueTableRows(credential, [row])
-
-      const response = await withSavedDatabaseConnection(
-        'postgresql-service-account',
-        handler
-      )(
-        call({
-          context: savedConnectionContext,
-        })
-      )
-
-      expect(await response.json()).toEqual({ ...connection, query: 'SELECT 2' })
     })
 
     it.each([

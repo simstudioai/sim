@@ -29,7 +29,7 @@ import { encodeFilenameForHeader } from '@/lib/uploads/server/delivery'
 import { exportFolderToZip, sanitizePathSegment } from '@/lib/workflows/operations/import-export'
 import { loadWorkflowFromNormalizedTables } from '@/lib/workflows/persistence/utils'
 import { parseWorkflowVariables } from '@/lib/workflows/variables/parse'
-import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
+import { withFullAdminAuthParams } from '@/app/api/v1/admin/middleware'
 import {
   adminInternalErrorResponse,
   adminNotFoundResponse,
@@ -102,7 +102,7 @@ function collectSubfolders(
 }
 
 export const GET = withRouteHandler(
-  withAdminAuthParams<RouteParams>(async (request, context) => {
+  withFullAdminAuthParams<RouteParams>(async (request, context) => {
     const parsed = await parseRequest(adminV1ExportFolderContract, request, context)
     if (!parsed.success) return parsed.response
 

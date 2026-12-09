@@ -1,3 +1,4 @@
+import { spotifyLibraryUrl } from '@/tools/spotify/utils'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 interface SpotifyRemoveSavedAlbumsParams {
@@ -17,6 +18,7 @@ export const spotifyRemoveSavedAlbumsTool: ToolConfig<
   name: 'Spotify Remove Saved Albums',
   description: "Remove albums from the user's library.",
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -34,17 +36,10 @@ export const spotifyRemoveSavedAlbumsTool: ToolConfig<
   },
 
   request: {
-    url: () => 'https://api.spotify.com/v1/me/albums',
+    url: (params) => spotifyLibraryUrl(params.albumIds, 'album', { maxIds: 20 }),
     method: 'DELETE',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,
-      'Content-Type': 'application/json',
-    }),
-    body: (params) => ({
-      ids: params.albumIds
-        .split(',')
-        .map((id) => id.trim())
-        .slice(0, 20),
     }),
   },
 

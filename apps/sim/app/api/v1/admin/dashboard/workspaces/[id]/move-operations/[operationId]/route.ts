@@ -4,7 +4,7 @@ import { adminDashboardWorkspaceMoveOperationContract } from '@/lib/api/contract
 import { parseRequest } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { getWorkspaceMoveOperation, WorkspaceMoveError } from '@/lib/workspaces/admin-move'
-import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
+import { withFullAdminAuthParams } from '@/app/api/v1/admin/middleware'
 import { adminBadRequestResponse, adminInternalErrorResponse } from '@/app/api/v1/admin/responses'
 
 interface RouteParams {
@@ -13,7 +13,7 @@ interface RouteParams {
 }
 
 export const GET = withRouteHandler(
-  withAdminAuthParams<RouteParams>(async (request, context) => {
+  withFullAdminAuthParams<RouteParams>(async (request, context) => {
     const parsed = await parseRequest(
       adminDashboardWorkspaceMoveOperationContract,
       request,

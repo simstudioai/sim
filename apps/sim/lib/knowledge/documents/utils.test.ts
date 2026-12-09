@@ -27,24 +27,6 @@ function headers(entries: Record<string, string>) {
   return { get: (name: string) => entries[name.toLowerCase()] ?? null }
 }
 
-/** Builds a minimal SecureFetchResponse-shaped object for tests. */
-function _fakeResponse(
-  status: number,
-  options: { headers?: Record<string, string>; body?: string } = {}
-) {
-  const headers = options.headers ?? {}
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    statusText: `status-${status}`,
-    headers: { get: (name: string) => headers[name.toLowerCase()] ?? null },
-    body: null,
-    text: async () => options.body ?? '',
-    json: async () => JSON.parse(options.body ?? '{}'),
-    arrayBuffer: async () => new ArrayBuffer(0),
-  }
-}
-
 const FAST_RETRY = { initialDelayMs: 1, maxDelayMs: 2, maxRetries: 3, retryBudgetMs: 1_000 }
 
 describe('readBoundedHttpErrorPayload', () => {

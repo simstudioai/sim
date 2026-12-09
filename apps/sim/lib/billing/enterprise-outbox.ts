@@ -1,14 +1,17 @@
 import { outboxEvent } from '@sim/db/schema'
-import { isRecordLike } from '@sim/utils/object'
+import { toRecord } from '@sim/utils/object'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { z } from 'zod'
 import { MAX_BILLING_CONCURRENCY_LIMIT } from '@/lib/billing/concurrency-defaults'
+import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
 import {
   ENTERPRISE_METADATA_SYNC_EVENT_TYPE,
   ENTERPRISE_PROVISION_EVENT_TYPE,
 } from '@/lib/billing/enterprise-outbox-events'
 import { MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS } from '@/lib/billing/execution-timeout-defaults'
+import { hasSponsorshipSubscriptionTerms } from '@/lib/billing/sponsorships/stripe-terms'
+import { isSelfServeEnterpriseMetadata } from '@/lib/billing/subscriptions/utils'
 import type { DbOrTx } from '@/lib/db/types'
 import { MAX_INVITE_EMAILS } from '@/lib/invitations/limits'
 
@@ -49,28 +52,48 @@ export const enterpriseProvisionRequestSchema = z.object({
     .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS)
     .optional(),
   pausePaymentCollection: z.boolean().default(false),
+  /** Set when the contract is issued as a sponsorship (a pilot) ending at this time. */
+  sponsorshipEndsAt: z.string().datetime().optional(),
   logoutOwnerOnApply: z.boolean().default(false),
 })
 
-export const enterpriseProvisionPayloadSchema = z.object({
-  version: z.union([z.literal(1), z.literal(2)]),
-  request: enterpriseProvisionRequestSchema,
-  retryRevision: nonnegativeInteger,
-  stripeProgress: z
-    .object({
-      customerId: z.string().min(1).optional(),
-      productId: z.string().min(1).optional(),
-      priceId: z.string().min(1).optional(),
-      subscriptionId: z.string().min(1).optional(),
-    })
-    .default({}),
-  applicationResult: z
-    .object({
-      appliedAt: z.string().datetime(),
-      subscriptionId: z.string().min(1),
-    })
-    .optional(),
-})
+/**
+ * Version 3 marks a sponsored issue (`request.sponsorshipEndsAt` set). Releases that only know
+ * versions 1 and 2 strip the unknown field and would bill the pilot at full price, so they must
+ * fail to parse it and leave the event for a worker that understands sponsorships.
+ */
+export const SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION = 3
+
+export const enterpriseProvisionPayloadSchema = z
+  .object({
+    version: z.union([
+      z.literal(1),
+      z.literal(2),
+      z.literal(SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION),
+    ]),
+    request: enterpriseProvisionRequestSchema,
+    retryRevision: nonnegativeInteger,
+    stripeProgress: z
+      .object({
+        customerId: z.string().min(1).optional(),
+        productId: z.string().min(1).optional(),
+        priceId: z.string().min(1).optional(),
+        subscriptionId: z.string().min(1).optional(),
+      })
+      .default({}),
+    applicationResult: z
+      .object({
+        appliedAt: z.string().datetime(),
+        subscriptionId: z.string().min(1),
+      })
+      .optional(),
+  })
+  .refine(
+    (payload) =>
+      (payload.version === SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION) ===
+      (payload.request.sponsorshipEndsAt !== undefined),
+    { message: 'Sponsored Enterprise issues use payload version 3, and only they do' }
+  )
 
 export type EnterpriseProvisionPayload = z.infer<typeof enterpriseProvisionPayloadSchema>
 export type EnterpriseProvisionRequest = EnterpriseProvisionPayload['request']
@@ -159,7 +182,7 @@ export function enterpriseMetadataIntentMatchesStripeSubscription(
   return (
     !stripeSubscription.schedule &&
     stripeSubscription.collection_method === 'send_invoice' &&
-    stripeSubscription.days_until_due === 30 &&
+    stripeSubscription.days_until_due === INVOICE_DAYS_UNTIL_DUE &&
     items.length === 1 &&
     (items[0]?.quantity ?? 1) === 1 &&
     price?.currency === 'usd' &&
@@ -183,7 +206,11 @@ export const enterpriseWorkspaceMovePayloadSchema = z.object({
 export type EnterpriseWorkspaceMovePayload = z.infer<typeof enterpriseWorkspaceMovePayloadSchema>
 
 export const enterpriseInvitePeoplePayloadSchema = z.object({
-  source: z.enum(['enterprise', 'admin']).default('enterprise'),
+  /**
+   * The operation that scheduled the invitation: an Enterprise issue, a sponsored Team issue, or
+   * an admin invitation operation. The first two wait for their workspace sweep.
+   */
+  source: z.enum(['enterprise', 'sponsored-team', 'admin']).default('enterprise'),
   provisioningOperationId: z.string().min(1),
   organizationId: z.string().min(1),
   ownerUserId: z.string().min(1),
@@ -273,7 +300,7 @@ export function enterpriseOperationMatchesStripeSubscription(
     items.length === 1 &&
     (item?.quantity ?? 1) === 1 &&
     stripeSubscription.collection_method === 'send_invoice' &&
-    stripeSubscription.days_until_due === 30 &&
+    stripeSubscription.days_until_due === INVOICE_DAYS_UNTIL_DUE &&
     price?.currency === 'usd' &&
     price.unit_amount === request.invoiceAmountCents &&
     price.recurring?.interval === request.billingInterval &&
@@ -289,7 +316,27 @@ export function enterpriseOperationMatchesStripeSubscription(
     (request.workflowExecutionTimeoutSeconds === undefined ||
       stripeMetadataInteger(metadata, 'workflowExecutionTimeoutSeconds') ===
         request.workflowExecutionTimeoutSeconds) &&
-    paymentCollectionMatches
+    paymentCollectionMatches &&
+    sponsorshipMatches(request.sponsorshipEndsAt, stripeSubscription)
+  )
+}
+
+/**
+ * A sponsored pilot must carry its marker, its end date, the 100% coupon and `cancel_at`, and a
+ * paid contract none of the marker, so changed terms cannot be applied as either.
+ */
+function sponsorshipMatches(
+  sponsorshipEndsAt: string | undefined,
+  stripeSubscription: Stripe.Subscription
+): boolean {
+  const metadata = stripeSubscription.metadata ?? {}
+  if (sponsorshipEndsAt === undefined) {
+    return metadata.sponsored === undefined && metadata.sponsorshipEndsAt === undefined
+  }
+  return (
+    metadata.sponsored === 'true' &&
+    metadata.sponsorshipEndsAt === sponsorshipEndsAt &&
+    hasSponsorshipSubscriptionTerms(stripeSubscription, new Date(sponsorshipEndsAt))
   )
 }
 
@@ -350,14 +397,17 @@ export async function assertNoCompetingEnterpriseIssuance(
   }
 }
 
-function metadataRecord(value: unknown): Record<string, unknown> {
-  return isRecordLike(value) ? (value as Record<string, unknown>) : {}
-}
-
 function positiveInteger(value: unknown): number | null {
   const parsed =
     typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : Number.NaN
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
+}
+
+/** The metadata Stripe holds once an intent is delivered: a null value clears its key. */
+export function deliveredEnterpriseMetadata(
+  metadata: Record<string, unknown>
+): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(metadata).filter(([, value]) => value != null))
 }
 
 export interface EnterpriseMetadataIntentState {
@@ -366,6 +416,12 @@ export interface EnterpriseMetadataIntentState {
   desiredTerms: EnterpriseMetadataSyncPayload['terms'] | null
   hasUnappliedIntent: boolean
   effectiveSeatCapacity: number | null
+  /**
+   * Whether the contract's seats are a baseline members may outgrow (self-serve, trued up) rather
+   * than a cap. Holds only when both the applied terms and any pending change are self-serve, so a
+   * change turning self-serve off caps seats from the moment it is requested.
+   */
+  seatsUncapped: boolean
   configurationUpdate: {
     id: string
     status: 'pending' | 'processing' | 'failed'
@@ -388,7 +444,7 @@ export async function resolveEnterpriseMetadataIntent(
   subscriptionId: string,
   appliedMetadataValue: unknown
 ): Promise<EnterpriseMetadataIntentState> {
-  const appliedMetadata = metadataRecord(appliedMetadataValue)
+  const appliedMetadata = toRecord(appliedMetadataValue)
   const appliedSeats = positiveInteger(appliedMetadata.seats)
   const appliedRevision = positiveInteger(appliedMetadata.simConfigRevision) ?? 0
   const [latest] = await executor
@@ -412,6 +468,7 @@ export async function resolveEnterpriseMetadataIntent(
     )
     .limit(1)
 
+  const appliedSelfServe = isSelfServeEnterpriseMetadata(appliedMetadata)
   if (!latest) {
     return {
       latestRevision: appliedRevision,
@@ -419,6 +476,7 @@ export async function resolveEnterpriseMetadataIntent(
       desiredTerms: null,
       hasUnappliedIntent: false,
       effectiveSeatCapacity: appliedSeats,
+      seatsUncapped: appliedSelfServe,
       configurationUpdate: null,
     }
   }
@@ -455,6 +513,10 @@ export async function resolveEnterpriseMetadataIntent(
     desiredTerms: hasUnappliedIntent ? (parsed.data.terms ?? null) : null,
     hasUnappliedIntent,
     effectiveSeatCapacity,
+    seatsUncapped:
+      appliedSelfServe &&
+      (!hasUnappliedIntent ||
+        isSelfServeEnterpriseMetadata(deliveredEnterpriseMetadata(parsed.data.metadata))),
     configurationUpdate: operationApplied
       ? null
       : {

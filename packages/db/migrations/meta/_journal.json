@@ -3193,6 +3193,272 @@
       "when": 1794503347845,
       "tag": "0456_aws_marketplace_usage_metering",
       "breakpoints": true
+    },
+    {
+      "idx": 457,
+      "version": "7",
+      "when": 1794602584430,
+      "tag": "0457_workload_identity_pending_subject",
+      "breakpoints": true
+    },
+    {
+      "idx": 458,
+      "version": "7",
+      "when": 1794618933317,
+      "tag": "0458_workspace_files_active_updated_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 459,
+      "version": "7",
+      "when": 1794693371836,
+      "tag": "0459_inbox_task_sender_authenticated",
+      "breakpoints": true
+    },
+    {
+      "idx": 460,
+      "version": "7",
+      "when": 1795044513365,
+      "tag": "0460_permission_imports",
+      "breakpoints": true
+    },
+    {
+      "idx": 461,
+      "version": "7",
+      "when": 1795057212936,
+      "tag": "0461_permission_import_subject_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 462,
+      "version": "7",
+      "when": 1795059305210,
+      "tag": "0462_workflow_activity_rollup",
+      "breakpoints": true
+    },
+    {
+      "idx": 463,
+      "version": "7",
+      "when": 1795059338803,
+      "tag": "0463_workflow_execution_logs_late_end_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 464,
+      "version": "7",
+      "when": 1795070323624,
+      "tag": "0464_activity_rollup_maintenance_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 465,
+      "version": "7",
+      "when": 1795078639607,
+      "tag": "0465_activity_rollup_correction_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 466,
+      "version": "7",
+      "when": 1795086561892,
+      "tag": "0466_workspace_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 467,
+      "version": "7",
+      "when": 1795151802047,
+      "tag": "0467_workflow_edges_block_fk_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 468,
+      "version": "7",
+      "when": 1795223641227,
+      "tag": "0468_retire_legacy_search_and_contracts",
+      "breakpoints": true
+    },
+    {
+      "idx": 469,
+      "version": "7",
+      "when": 1795263216402,
+      "tag": "0469_staged_blob_consumed_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 470,
+      "version": "7",
+      "when": 1795345308196,
+      "tag": "0470_contract_whitelabel_and_rate_limit_bucket",
+      "breakpoints": true
+    },
+    {
+      "idx": 471,
+      "version": "7",
+      "when": 1795435350407,
+      "tag": "0471_pro_trial_card",
+      "breakpoints": true
+    },
+    {
+      "idx": 472,
+      "version": "7",
+      "when": 1795516972777,
+      "tag": "0472_trial_card_user_id_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 473,
+      "version": "7",
+      "when": 1795546763493,
+      "tag": "0473_enterprise_self_serve",
+      "breakpoints": true
+    },
+    {
+      "idx": 474,
+      "version": "7",
+      "when": 1795562373761,
+      "tag": "0474_annual_seat_allowance",
+      "breakpoints": true
+    },
+    {
+      "idx": 475,
+      "version": "7",
+      "when": 1795720476745,
+      "tag": "0475_search_mcp_people_tool",
+      "breakpoints": true
+    },
+    {
+      "idx": 476,
+      "version": "7",
+      "when": 1795865830754,
+      "tag": "0476_embedding_search_autovacuum",
+      "breakpoints": true
+    },
+    {
+      "idx": 477,
+      "version": "7",
+      "when": 1796099847002,
+      "tag": "0477_member_activity_daily",
+      "breakpoints": true
+    },
+    {
+      "idx": 478,
+      "version": "7",
+      "when": 1796099868313,
+      "tag": "0478_search_mcp_invocation_created_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 479,
+      "version": "7",
+      "when": 1796102980255,
+      "tag": "0479_search_mcp_parity_tools",
+      "breakpoints": true
+    },
+    {
+      "idx": 480,
+      "version": "7",
+      "when": 1796114203212,
+      "tag": "0480_people_directory_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 481,
+      "version": "7",
+      "when": 1796115749040,
+      "tag": "0481_copilot_messages_chat_user_created_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 482,
+      "version": "7",
+      "when": 1796146234563,
+      "tag": "0482_copilot_messages_chat_user_seq_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 483,
+      "version": "7",
+      "when": 1796185278105,
+      "tag": "0483_people_directory_issues",
+      "breakpoints": true
+    },
+    {
+      "idx": 484,
+      "version": "7",
+      "when": 1796189656712,
+      "tag": "0484_schedule_disabled_reason_drain_15m",
+      "breakpoints": true
+    },
+    {
+      "idx": 485,
+      "version": "7",
+      "when": 1796198849284,
+      "tag": "0485_file_search_killed_builds",
+      "breakpoints": true
+    },
+    {
+      "idx": 486,
+      "version": "7",
+      "when": 1796246820564,
+      "tag": "0486_splunk_data_drain",
+      "breakpoints": true
+    },
+    {
+      "idx": 487,
+      "version": "7",
+      "when": 1796250373250,
+      "tag": "0487_search_integration_daily",
+      "breakpoints": true
+    },
+    {
+      "idx": 488,
+      "version": "7",
+      "when": 1796283260143,
+      "tag": "0488_people_manager_matching",
+      "breakpoints": true
+    },
+    {
+      "idx": 489,
+      "version": "7",
+      "when": 1796319577103,
+      "tag": "0489_two_factor",
+      "breakpoints": true
+    },
+    {
+      "idx": 490,
+      "version": "7",
+      "when": 1796334996916,
+      "tag": "0490_credential_group_connect",
+      "breakpoints": true
+    },
+    {
+      "idx": 491,
+      "version": "7",
+      "when": 1796459539675,
+      "tag": "0491_admin_service_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 492,
+      "version": "7",
+      "when": 1796790319341,
+      "tag": "0492_byok_base_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 493,
+      "version": "7",
+      "when": 1796796135180,
+      "tag": "0493_issued_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 494,
+      "version": "7",
+      "when": 1796848590546,
+      "tag": "0494_api_query_indexes",
+      "breakpoints": true
     }
   ]
 }

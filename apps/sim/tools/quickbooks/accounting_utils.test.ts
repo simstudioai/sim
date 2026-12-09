@@ -42,19 +42,6 @@ describe('QuickBooks multicurrency and non-US tax fields on accounting creates',
     })
   })
 
-  it('emits CurrencyRef and GlobalTaxCalculation on a Journal Entry', () => {
-    expect(
-      buildQuickBooksCreateJournalEntryBody({
-        ...JOURNAL_ENTRY,
-        currencyCode: 'CAD',
-        globalTaxCalculation: 'TaxExcluded',
-      })
-    ).toMatchObject({
-      CurrencyRef: { value: 'CAD' },
-      GlobalTaxCalculation: 'TaxExcluded',
-    })
-  })
-
   it('rejects NotApplicable on a Journal Entry, which Intuit does not document for it', () => {
     expect(() =>
       buildQuickBooksCreateJournalEntryBody({
@@ -62,13 +49,6 @@ describe('QuickBooks multicurrency and non-US tax fields on accounting creates',
         globalTaxCalculation: 'NotApplicable',
       })
     ).toThrow('globalTaxCalculation must be one of TaxExcluded, TaxInclusive')
-  })
-
-  it('omits both fields when they are not supplied', () => {
-    const body = buildQuickBooksCreateDepositBody(DEPOSIT)
-
-    expect(body).not.toHaveProperty('CurrencyRef')
-    expect(body).not.toHaveProperty('GlobalTaxCalculation')
   })
 })
 

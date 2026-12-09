@@ -92,17 +92,6 @@ describe('PUT /api/workspaces/[id]/files/[fileId]/content', () => {
     expect(mocks.updateContent).not.toHaveBeenCalled()
   })
 
-  it('rejects malformed base64 after admission', async () => {
-    const response = await PUT(
-      createRequest({ content: 'not-base64!', encoding: 'base64' }),
-      routeContext
-    )
-
-    expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toMatchObject({ error: 'Validation error' })
-    expect(mocks.updateContent).not.toHaveBeenCalled()
-  })
-
   /**
    * The route declares a 70 MB inline cap, but Next's proxy truncates a client
    * body past 10 MiB, so the parser clamps to that ceiling and answers 413

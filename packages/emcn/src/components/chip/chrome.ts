@@ -23,7 +23,7 @@ export const chipFieldSurfaceClass = `${chipRadiusClass} ${chipFilledSurfaceToke
  * The raised "border + drop shadow" ring of the `border-shadow` chip variant: a
  * 1px hairline ring plus a soft drop shadow, in both light and dark. Single
  * source for the variant ({@link chipVariants}) and for any non-chip surface
- * that must read as the same raised card (e.g. a landing media panel) — compose
+ * that must read as the same raised card — compose
  * it with `rounded-lg` + a fill rather than re-deriving the shadow literal.
  */
 export const chipBorderShadowRing =

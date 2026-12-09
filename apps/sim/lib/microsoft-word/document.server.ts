@@ -2,7 +2,10 @@ import { escapeRegExp } from '@sim/utils/string'
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx'
 import JSZip from 'jszip'
 import { DocxParser } from '@/lib/file-parsers/docx-parser'
-import { assertOoxmlArchiveWithinLimits } from '@/lib/file-parsers/zip-guard'
+import {
+  assertOoxmlArchiveWithinLimits,
+  WORDPROCESSING_OOXML_LIMITS,
+} from '@/lib/file-parsers/zip-guard'
 
 /** MIME type Microsoft Graph reports for `.docx` drive items. */
 export const DOCX_MIME_TYPE =
@@ -253,7 +256,7 @@ async function isEmptyWordPackage(buffer: Buffer): Promise<boolean> {
   // rejected it as a zip bomb. Without this the rescue reads `word/document.xml`
   // into a string with no size cap, making the guard the trigger for the expansion
   // it prevents. Kept outside the catch so the rejection propagates.
-  assertOoxmlArchiveWithinLimits(buffer)
+  assertOoxmlArchiveWithinLimits(buffer, WORDPROCESSING_OOXML_LIMITS)
 
   try {
     const zip = await JSZip.loadAsync(buffer)

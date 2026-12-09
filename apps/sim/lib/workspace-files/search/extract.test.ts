@@ -30,21 +30,6 @@ describe('extractIndexText', () => {
     mockIsSupportedFileType.mockReturnValue(true)
   })
 
-  it('indexes parser output for a structured format', async () => {
-    const signal = new AbortController().signal
-    mockParseBuffer.mockResolvedValue({ content: 'hello world', metadata: { truncated: true } })
-
-    await expect(
-      extractIndexText({ buffer: FENCED_JSON, kind: 'stored' }, 'data.json', signal)
-    ).resolves.toEqual({ text: 'hello world', partial: true })
-    expect(mockParseBuffer).toHaveBeenCalledWith(FENCED_JSON, 'json', {
-      signal,
-      pdfTextMode: 'complete',
-      contentMode: 'complete',
-      maxTextBytes: FILE_SEARCH_MAX_EXTRACTED_BYTES,
-    })
-  })
-
   it('indexes the raw text when the parser rejects a text file', async () => {
     mockParseBuffer.mockRejectedValue(
       new FileParserError('invalid_format', "Invalid JSON: Unexpected token '`'")

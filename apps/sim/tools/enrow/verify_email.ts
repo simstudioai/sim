@@ -1,4 +1,5 @@
 import { sleep } from '@sim/utils/helpers'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { enrowHosting } from '@/tools/enrow/hosting'
 import type {
   EnrowVerifyEmailParams,
@@ -41,6 +42,7 @@ export const enrowVerifyEmailTool: ToolConfig<EnrowVerifyEmailParams, EnrowVerif
   description:
     'Verify the deliverability of an email address using the Enrow async verifier. Submits a verification request and polls until the result is ready. Costs 0.25 credits per verification. (https://docs.enrow.io/api-reference/email-verifier/verify-single)',
   version: '1.0.0',
+  effect: 'read',
 
   hosting: enrowHosting<EnrowVerifyEmailParams>((_params, output) => {
     // 0.25 credits per completed verification. Bill only when the job resolved
@@ -112,7 +114,7 @@ export const enrowVerifyEmailTool: ToolConfig<EnrowVerifyEmailParams, EnrowVerif
       await sleep(POLL_INTERVAL_MS)
       elapsed += POLL_INTERVAL_MS
 
-      const pollResponse = await fetch(
+      const pollResponse = await outboundFetch(
         `https://api.enrow.io/email/verify/single?id=${encodeURIComponent(jobId)}`,
         {
           headers: {

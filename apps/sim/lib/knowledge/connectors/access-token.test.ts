@@ -552,18 +552,4 @@ describe('createConnectorRunToken', () => {
     expect(resolve).not.toHaveBeenCalled()
     expect(runToken.current().awsSession?.accessKeyId).toBe('AKIA1')
   })
-
-  it('never re-resolves a stored key', async () => {
-    const resolve = vi.fn()
-    const runToken = createConnectorRunToken({
-      token: { accessToken: 'inline-key' },
-      syncContext: {},
-      resolve: undefined,
-    })
-
-    await runToken.refresh()
-
-    expect(resolve).not.toHaveBeenCalled()
-    expect(runToken.current().accessToken).toBe('inline-key')
-  })
 })

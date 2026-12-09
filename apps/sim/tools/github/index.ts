@@ -1,5 +1,6 @@
 import { addAssigneesTool, addAssigneesV2Tool } from '@/tools/github/add_assignees'
 import { addLabelsTool, addLabelsV2Tool } from '@/tools/github/add_labels'
+import { addSubIssueTool } from '@/tools/github/add_sub_issue'
 import { cancelWorkflowRunTool, cancelWorkflowRunV2Tool } from '@/tools/github/cancel_workflow_run'
 import { checkStarTool, checkStarV2Tool } from '@/tools/github/check_star'
 import { closeIssueTool, closeIssueV2Tool } from '@/tools/github/close_issue'
@@ -11,6 +12,7 @@ import {
   createCommentReactionTool,
   createCommentReactionV2Tool,
 } from '@/tools/github/create_comment_reaction'
+import { createCommitStatusTool } from '@/tools/github/create_commit_status'
 import { createFileTool, createFileV2Tool } from '@/tools/github/create_file'
 import { createGistTool, createGistV2Tool } from '@/tools/github/create_gist'
 import { createIssueTool, createIssueV2Tool } from '@/tools/github/create_issue'
@@ -18,6 +20,7 @@ import {
   createIssueReactionTool,
   createIssueReactionV2Tool,
 } from '@/tools/github/create_issue_reaction'
+import { createLabelTool } from '@/tools/github/create_label'
 import { createMilestoneTool, createMilestoneV2Tool } from '@/tools/github/create_milestone'
 import { createPRTool, createPRV2Tool } from '@/tools/github/create_pr'
 import { createPRReviewTool, createPRReviewV2Tool } from '@/tools/github/create_pr_review'
@@ -38,16 +41,21 @@ import {
 import { deleteMilestoneTool, deleteMilestoneV2Tool } from '@/tools/github/delete_milestone'
 import { deleteProjectTool, deleteProjectV2Tool } from '@/tools/github/delete_project'
 import { deleteReleaseTool, deleteReleaseV2Tool } from '@/tools/github/delete_release'
+import { downloadArtifactTool } from '@/tools/github/download_artifact'
 import { forkGistTool, forkGistV2Tool } from '@/tools/github/fork_gist'
 import { forkRepoTool, forkRepoV2Tool } from '@/tools/github/fork_repo'
+import { generateReleaseNotesTool } from '@/tools/github/generate_release_notes'
+import { getAuthenticatedUserTool } from '@/tools/github/get_authenticated_user'
 import { getBranchTool, getBranchV2Tool } from '@/tools/github/get_branch'
 import {
   getBranchProtectionTool,
   getBranchProtectionV2Tool,
 } from '@/tools/github/get_branch_protection'
 import { getCommitTool, getCommitV2Tool } from '@/tools/github/get_commit'
+import { getCommitStatusTool } from '@/tools/github/get_commit_status'
 import { getFileContentTool, getFileContentV2Tool } from '@/tools/github/get_file_content'
 import { getGistTool, getGistV2Tool } from '@/tools/github/get_gist'
+import { getGitTreeTool } from '@/tools/github/get_git_tree'
 import { getIssueTool, getIssueV2Tool } from '@/tools/github/get_issue'
 import { getLatestReleaseTool, getLatestReleaseV2Tool } from '@/tools/github/get_latest_release'
 import { getMilestoneTool, getMilestoneV2Tool } from '@/tools/github/get_milestone'
@@ -55,34 +63,50 @@ import { getPRFilesTool, getPRFilesV2Tool } from '@/tools/github/get_pr_files'
 import { getProjectTool, getProjectV2Tool } from '@/tools/github/get_project'
 import { getReadmeTool, getReadmeV2Tool } from '@/tools/github/get_readme'
 import { getReleaseTool, getReleaseV2Tool } from '@/tools/github/get_release'
+import { getReleaseByTagTool } from '@/tools/github/get_release_by_tag'
 import { getTreeTool, getTreeV2Tool } from '@/tools/github/get_tree'
+import { getUserTool } from '@/tools/github/get_user'
 import { getWorkflowTool, getWorkflowV2Tool } from '@/tools/github/get_workflow'
 import { getWorkflowRunTool, getWorkflowRunV2Tool } from '@/tools/github/get_workflow_run'
 import { issueCommentTool, issueCommentV2Tool } from '@/tools/github/issue_comment'
 import { jobLogsTool } from '@/tools/github/job_logs'
 import { latestCommitTool, latestCommitV2Tool } from '@/tools/github/latest_commit'
 import { listBranchesTool, listBranchesV2Tool } from '@/tools/github/list_branches'
+import { listCheckRunsTool } from '@/tools/github/list_check_runs'
+import { listCommitPullsTool } from '@/tools/github/list_commit_pulls'
 import { listCommitsTool, listCommitsV2Tool } from '@/tools/github/list_commits'
 import { listForksTool, listForksV2Tool } from '@/tools/github/list_forks'
 import { listGistsTool, listGistsV2Tool } from '@/tools/github/list_gists'
 import { listIssueCommentsTool, listIssueCommentsV2Tool } from '@/tools/github/list_issue_comments'
 import { listIssuesTool, listIssuesV2Tool } from '@/tools/github/list_issues'
+import { listLabelsTool } from '@/tools/github/list_labels'
 import { listMilestonesTool, listMilestonesV2Tool } from '@/tools/github/list_milestones'
+import { listMyReposTool } from '@/tools/github/list_my_repos'
+import { listOrgReposTool } from '@/tools/github/list_org_repos'
 import { listPRCommentsTool, listPRCommentsV2Tool } from '@/tools/github/list_pr_comments'
+import { listPRCommitsTool } from '@/tools/github/list_pr_commits'
+import { listPRReviewsTool } from '@/tools/github/list_pr_reviews'
 import { listProjectsTool, listProjectsV2Tool } from '@/tools/github/list_projects'
 import { listPRsTool, listPRsV2Tool } from '@/tools/github/list_prs'
 import { listReleasesTool, listReleasesV2Tool } from '@/tools/github/list_releases'
 import { listReviewThreadsTool } from '@/tools/github/list_review_threads'
 import { listStargazersTool, listStargazersV2Tool } from '@/tools/github/list_stargazers'
+import { listSubIssuesTool } from '@/tools/github/list_sub_issues'
 import { listTagsTool, listTagsV2Tool } from '@/tools/github/list_tags'
+import { listWorkflowArtifactsTool } from '@/tools/github/list_workflow_artifacts'
+import { listWorkflowJobsTool } from '@/tools/github/list_workflow_jobs'
 import { listWorkflowRunsTool, listWorkflowRunsV2Tool } from '@/tools/github/list_workflow_runs'
 import { listWorkflowsTool, listWorkflowsV2Tool } from '@/tools/github/list_workflows'
 import { mergePRTool, mergePRV2Tool } from '@/tools/github/merge_pr'
 import { prTool, prV2Tool } from '@/tools/github/pr'
+import { removeAssigneesTool } from '@/tools/github/remove_assignees'
 import { removeLabelTool, removeLabelV2Tool } from '@/tools/github/remove_label'
+import { removeSubIssueTool } from '@/tools/github/remove_sub_issue'
+import { replyPRCommentTool } from '@/tools/github/reply_pr_comment'
 import { replyReviewThreadTool } from '@/tools/github/reply_review_thread'
 import { repoInfoTool, repoInfoV2Tool } from '@/tools/github/repo_info'
 import { requestReviewersTool, requestReviewersV2Tool } from '@/tools/github/request_reviewers'
+import { rerunFailedJobsTool } from '@/tools/github/rerun_failed_jobs'
 import { rerunWorkflowTool, rerunWorkflowV2Tool } from '@/tools/github/rerun_workflow'
 import { resolveReviewThreadTool } from '@/tools/github/resolve_review_thread'
 import { searchCodeTool, searchCodeV2Tool } from '@/tools/github/search_code'
@@ -106,6 +130,7 @@ import { updateGistTool, updateGistV2Tool } from '@/tools/github/update_gist'
 import { updateIssueTool, updateIssueV2Tool } from '@/tools/github/update_issue'
 import { updateMilestoneTool, updateMilestoneV2Tool } from '@/tools/github/update_milestone'
 import { updatePRTool, updatePRV2Tool } from '@/tools/github/update_pr'
+import { updatePRBranchTool } from '@/tools/github/update_pr_branch'
 import { updateProjectTool, updateProjectV2Tool } from '@/tools/github/update_project'
 import { updateReleaseTool, updateReleaseV2Tool } from '@/tools/github/update_release'
 
@@ -309,3 +334,29 @@ export const githubGetLatestReleaseV2Tool = getLatestReleaseV2Tool
 // New exports - Pull request review tools
 export const githubCreatePRReviewTool = createPRReviewTool
 export const githubCreatePRReviewV2Tool = createPRReviewV2Tool
+
+export const githubListCheckRunsTool = listCheckRunsTool
+export const githubGetCommitStatusTool = getCommitStatusTool
+export const githubCreateCommitStatusTool = createCommitStatusTool
+export const githubListWorkflowJobsTool = listWorkflowJobsTool
+export const githubRerunFailedJobsTool = rerunFailedJobsTool
+export const githubListWorkflowArtifactsTool = listWorkflowArtifactsTool
+export const githubDownloadArtifactTool = downloadArtifactTool
+export const githubListPRReviewsTool = listPRReviewsTool
+export const githubListPRCommitsTool = listPRCommitsTool
+export const githubUpdatePRBranchTool = updatePRBranchTool
+export const githubReplyPRCommentTool = replyPRCommentTool
+export const githubListLabelsTool = listLabelsTool
+export const githubCreateLabelTool = createLabelTool
+export const githubRemoveAssigneesTool = removeAssigneesTool
+export const githubListSubIssuesTool = listSubIssuesTool
+export const githubAddSubIssueTool = addSubIssueTool
+export const githubRemoveSubIssueTool = removeSubIssueTool
+export const githubGetReleaseByTagTool = getReleaseByTagTool
+export const githubGenerateReleaseNotesTool = generateReleaseNotesTool
+export const githubGetGitTreeTool = getGitTreeTool
+export const githubListOrgReposTool = listOrgReposTool
+export const githubListMyReposTool = listMyReposTool
+export const githubGetAuthenticatedUserTool = getAuthenticatedUserTool
+export const githubGetUserTool = getUserTool
+export const githubListCommitPullsTool = listCommitPullsTool

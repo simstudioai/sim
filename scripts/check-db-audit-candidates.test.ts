@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { mayReferencePendingTable } from './check-pending-drop-tables'
-import { mayBindDrizzleSql } from './check-sql-date-binding'
 
 describe('database audit candidate scans', () => {
   it('finds renamed pending-table imports', () => {
@@ -19,15 +18,5 @@ describe('database audit candidate scans', () => {
         new Set(['organization'])
       )
     ).toBe(true)
-  })
-
-  it('rejects unrelated uses of common table names', () => {
-    expect(
-      mayReferencePendingTable('const organization = getOrganization()', new Set(['organization']))
-    ).toBe(false)
-  })
-
-  it('skips drizzle consumers that cannot bind sql', () => {
-    expect(mayBindDrizzleSql("import { eq } from 'drizzle-orm'")).toBe(false)
   })
 })

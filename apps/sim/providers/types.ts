@@ -31,6 +31,9 @@ export type ProviderId =
   | 'baseten'
   | 'nebius'
   | 'thinkingmachines'
+  | 'minimax'
+  | 'alibaba'
+  | 'vercel-ai-gateway'
   | 'vllm'
   | 'litellm'
   | 'bedrock'
@@ -120,8 +123,6 @@ export interface ProviderResponse {
     total: number
     pricing: ModelPricing
   }
-  /** Interaction ID returned by the Interactions API (used for multi-turn deep research) */
-  interactionId?: string
 }
 
 export type ToolUsageControl = 'auto' | 'force' | 'none'
@@ -239,6 +240,12 @@ export interface ProviderRequest {
   blockNameMapping?: Record<string, string>
   isCopilotRequest?: boolean
   isBYOK?: boolean
+  /**
+   * The OpenAI-compatible server stored with the workspace's (or its organization's) BYOK entry,
+   * set only by server-side key resolution in `executeProviderRequest`, which discards any value
+   * a caller supplied. Untrusted: validated and pinned before every connection.
+   */
+  byokBaseUrl?: string
   azureEndpoint?: string
   azureApiVersion?: string
   vertexProject?: string
@@ -278,8 +285,6 @@ export interface ProviderRequest {
    * require the billing attribution header (e.g. knowledge search) receive it.
    */
   billingAttribution?: BillingAttributionSnapshot
-  /** Previous interaction ID for multi-turn Interactions API requests (deep research follow-ups) */
-  previousInteractionId?: string
   abortSignal?: AbortSignal
 }
 

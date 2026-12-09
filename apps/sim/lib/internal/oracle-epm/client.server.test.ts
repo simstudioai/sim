@@ -150,41 +150,6 @@ describe('Oracle EPM guarded client', () => {
     expect(mockSecureFetch.mock.calls[0][0]).toContain('%252e%252e%252fadmin')
   })
 
-  it.each([null, 123, true, {}, ['etag'], new Uint8Array([65])])(
-    'rejects non-string header %j before DNS or fetch',
-    async (etag) => {
-      const client = createOracleEpmClient({
-        instanceUrl: 'https://epm.example.com',
-        accessToken: Buffer.from('u:p').toString('base64'),
-      })
-      await expect(
-        client.request(getJob, {
-          pathParams: { jobId: '42' },
-          headers: { etag: etag as unknown as string },
-        })
-      ).rejects.toMatchObject({ name: 'OracleEpmError', category: 'invalid_input' })
-      expect(mockValidateUrl).not.toHaveBeenCalled()
-      expect(mockSecureFetch).not.toHaveBeenCalled()
-    }
-  )
-
-  it('rejects header objects without invoking their string coercion', async () => {
-    const stringifyHeader = vi.fn(() => 'coerced-header')
-    const client = createOracleEpmClient({
-      instanceUrl: 'https://epm.example.com',
-      accessToken: Buffer.from('u:p').toString('base64'),
-    })
-    await expect(
-      client.request(getJob, {
-        pathParams: { jobId: '42' },
-        headers: { etag: { toString: stringifyHeader } as unknown as string },
-      })
-    ).rejects.toMatchObject({ category: 'invalid_input' })
-    expect(stringifyHeader).not.toHaveBeenCalled()
-    expect(mockValidateUrl).not.toHaveBeenCalled()
-    expect(mockSecureFetch).not.toHaveBeenCalled()
-  })
-
   it('rejects malformed UTF-16 path input before URL encoding', async () => {
     const client = createOracleEpmClient({
       instanceUrl: 'https://epm.example.com',

@@ -1,3 +1,4 @@
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { JiraListProjectsParams, JiraListProjectsResponse } from '@/tools/jira/types'
 import { TIMESTAMP_OUTPUT } from '@/tools/jira/types'
 import { getJiraCloudId, parseAtlassianErrorMessage } from '@/tools/jira/utils'
@@ -34,11 +35,12 @@ function buildSearchUrl(cloudId: string, params: JiraListProjectsParams): string
 
 export const jiraListProjectsTool: ToolConfig<JiraListProjectsParams, JiraListProjectsResponse> = {
   id: 'jira_list_projects',
-  assistant: { effect: 'read', version: 1 },
+  assistant: { version: 1 },
   name: 'Jira List Projects',
   description:
     'List Jira projects visible to the user, with optional name/key filtering and pagination. Returns each project with id, key, name, and type.',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -101,7 +103,7 @@ export const jiraListProjectsTool: ToolConfig<JiraListProjectsParams, JiraListPr
 
   transformResponse: async (response: Response, params?: JiraListProjectsParams) => {
     const fetchProjects = async (cloudId: string) => {
-      const projectsResponse = await fetch(buildSearchUrl(cloudId, params!), {
+      const projectsResponse = await outboundFetch(buildSearchUrl(cloudId, params!), {
         method: 'GET',
         headers: {
           Accept: 'application/json',

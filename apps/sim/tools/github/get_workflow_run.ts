@@ -1,3 +1,4 @@
+import { githubPathSegment, githubRepoPath } from '@/tools/github/request-path'
 import type { GetWorkflowRunParams, WorkflowRunResponse } from '@/tools/github/types'
 import {
   HEAD_COMMIT_OUTPUT,
@@ -15,6 +16,7 @@ export const getWorkflowRunTool: ToolConfig<GetWorkflowRunParams, WorkflowRunRes
   description:
     'Get detailed information about a specific workflow run by ID. Returns status, conclusion, timing, and links to the run.',
   version: '1.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -46,7 +48,7 @@ export const getWorkflowRunTool: ToolConfig<GetWorkflowRunParams, WorkflowRunRes
 
   request: {
     url: (params) =>
-      `https://api.github.com/repos/${params.owner}/${params.repo}/actions/runs/${params.run_id}`,
+      `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/actions/runs/${githubPathSegment(params.run_id, 'run_id')}`,
     method: 'GET',
     headers: (params) => ({
       Accept: 'application/vnd.github+json',
@@ -108,6 +110,7 @@ export const getWorkflowRunV2Tool: ToolConfig<GetWorkflowRunParams, any> = {
   name: getWorkflowRunTool.name,
   description: getWorkflowRunTool.description,
   version: '2.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
   params: getWorkflowRunTool.params,
   request: getWorkflowRunTool.request,

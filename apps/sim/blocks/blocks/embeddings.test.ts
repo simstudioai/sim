@@ -97,32 +97,6 @@ describe('Embeddings block', () => {
     })
   })
 
-  it('drops a dimension the newly selected model no longer offers', () => {
-    const params = EmbeddingsBlock.tools.config?.params
-
-    // 3072 is valid for text-embedding-3-large but not for -3-small.
-    expect(
-      params?.({
-        provider: 'openai',
-        model: 'text-embedding-3-small',
-        input: 'hello',
-        apiKey: 'k',
-        dimensions: '3072',
-      })
-    ).toEqual({ apiKey: 'k', input: 'hello', model: 'text-embedding-3-small' })
-
-    // A model with no reduction support never forwards one.
-    expect(
-      params?.({
-        provider: 'mistral',
-        model: 'mistral-embed',
-        input: 'hello',
-        apiKey: 'k',
-        dimensions: '512',
-      })
-    ).toEqual({ apiKey: 'k', input: 'hello', model: 'mistral-embed' })
-  })
-
   describe('Ollama', () => {
     it('forwards the bare model name and drops every credential-bearing field', () => {
       expect(

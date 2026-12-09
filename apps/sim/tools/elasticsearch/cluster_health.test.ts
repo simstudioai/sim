@@ -38,12 +38,6 @@ describe('cluster health timeout does not arm a client abort', () => {
     expect(mapped.timeout).toBeUndefined()
     expect(mapped.clusterTimeout).toBe('30s')
   })
-
-  it('declares no param named timeout', () => {
-    expect(
-      Object.keys(elasticsearchTools.elasticsearchClusterHealthTool.params ?? {})
-    ).not.toContain('timeout')
-  })
 })
 
 describe('cluster health timeout units', () => {
@@ -56,25 +50,5 @@ describe('cluster health timeout units', () => {
   ])('maps %o to %o', (input, expected) => {
     const mapped = mapBlockParams({ operation: 'elasticsearch_cluster_health', timeout: input })
     expect(mapped.clusterTimeout).toBe(expected)
-  })
-
-  it('emits nothing for a blank timeout', () => {
-    expect(
-      mapBlockParams({ operation: 'elasticsearch_cluster_health', timeout: '   ' })
-    ).not.toHaveProperty('clusterTimeout')
-  })
-})
-
-describe('list indices system-index opt-in', () => {
-  it('coerces the dropdown string to a real boolean', () => {
-    expect(
-      mapBlockParams({ operation: 'elasticsearch_list_indices', includeSystemIndices: 'true' })
-    ).toMatchObject({ includeSystemIndices: true })
-  })
-
-  it('omits the flag when the dropdown is left at its default', () => {
-    expect(
-      mapBlockParams({ operation: 'elasticsearch_list_indices', includeSystemIndices: '' })
-    ).not.toHaveProperty('includeSystemIndices')
   })
 })

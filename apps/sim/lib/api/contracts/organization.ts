@@ -9,7 +9,6 @@ import {
 import { organizationBillingDataSchema } from '@/lib/api/contracts/subscription'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { memberCreditLimitUpdateSchema } from '@/lib/billing/application/usage-limit-validation'
-import { HEX_COLOR_REGEX } from '@/lib/branding'
 import {
   organizationRosterSchema as domainOrganizationRosterSchema,
   rosterMemberSchema as domainRosterMemberSchema,
@@ -188,6 +187,33 @@ export const organizationSsoPolicyResponseSchema = z.object({
   data: organizationSsoPolicyDataSchema,
 })
 
+const updateOrganizationTwoFactorPolicyBodySchema = z.object({
+  requireTwoFactor: z.boolean(),
+})
+
+const organizationTwoFactorPolicyDataSchema = z.object({
+  /** The stored setting. */
+  requireTwoFactor: z.boolean(),
+  /** Whether the organization's plan includes the requirement (always true when self-hosted). */
+  isEntitled: z.boolean(),
+  /** Whether sign-in actually enforces it — false once the organization leaves Enterprise. */
+  isEnforced: z.boolean(),
+  /**
+   * Members who have not set up two-factor and would be asked to on their next sign-in. Shown to
+   * owners and admins only; null for everyone else.
+   */
+  membersWithoutTwoFactor: z.number().int().nonnegative().nullable(),
+  /** Whether the caller has two-factor set up, which turning the requirement on needs. */
+  viewerHasTwoFactor: z.boolean(),
+})
+
+export type OrganizationTwoFactorPolicy = z.output<typeof organizationTwoFactorPolicyDataSchema>
+
+const organizationTwoFactorPolicyResponseSchema = z.object({
+  success: z.boolean(),
+  data: organizationTwoFactorPolicyDataSchema,
+})
+
 export { MAX_ORGANIZATION_DOMAINS } from '@/lib/organizations/domain-validation'
 
 export const organizationDomainParamsSchema = z.object({
@@ -236,46 +262,6 @@ export const revokeOrganizationSessionsResponseSchema = z.object({
   data: z.object({
     revokedSessions: z.number().int().min(0),
   }),
-})
-
-export const updateOrganizationWhitelabelBodySchema = z.object({
-  brandName: z
-    .string()
-    .trim()
-    .max(64, 'Brand name must be 64 characters or fewer')
-    .nullable()
-    .optional(),
-  logoUrl: z.string().min(1).nullable().optional(),
-  wordmarkUrl: z.string().min(1).nullable().optional(),
-  primaryColor: z
-    .string()
-    .regex(HEX_COLOR_REGEX, 'Primary color must be a valid hex color (e.g. #33c482)')
-    .nullable()
-    .optional(),
-  primaryHoverColor: z
-    .string()
-    .regex(HEX_COLOR_REGEX, 'Primary hover color must be a valid hex color')
-    .nullable()
-    .optional(),
-  accentColor: z
-    .string()
-    .regex(HEX_COLOR_REGEX, 'Accent color must be a valid hex color')
-    .nullable()
-    .optional(),
-  accentHoverColor: z
-    .string()
-    .regex(HEX_COLOR_REGEX, 'Accent hover color must be a valid hex color')
-    .nullable()
-    .optional(),
-  supportEmail: z
-    .string()
-    .email('Support email must be a valid email address')
-    .nullable()
-    .optional(),
-  documentationUrl: z.string().url('Documentation URL must be a valid URL').nullable().optional(),
-  termsUrl: z.string().url('Terms URL must be a valid URL').nullable().optional(),
-  privacyUrl: z.string().url('Privacy URL must be a valid URL').nullable().optional(),
-  hidePoweredBySim: z.boolean().optional(),
 })
 
 export const transferOwnershipBodySchema = z.object({
@@ -607,6 +593,27 @@ export const updateOrganizationSsoPolicyContract = defineRouteContract({
   },
 })
 
+export const getOrganizationTwoFactorPolicyContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/two-factor-policy',
+  params: organizationParamsSchema,
+  response: {
+    mode: 'json',
+    schema: organizationTwoFactorPolicyResponseSchema,
+  },
+})
+
+export const updateOrganizationTwoFactorPolicyContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/organizations/[id]/two-factor-policy',
+  params: organizationParamsSchema,
+  body: updateOrganizationTwoFactorPolicyBodySchema,
+  response: {
+    mode: 'json',
+    schema: organizationTwoFactorPolicyResponseSchema,
+  },
+})
+
 export const revokeOrganizationSessionsContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations/[id]/sessions/revoke',
@@ -658,62 +665,6 @@ export const removeOrganizationDomainContract = defineRouteContract({
   },
 })
 
-// Read shape mirrors `OrganizationWhitelabelSettings` from
-// `@/lib/branding/types`. All fields are optional (nullable on the way in
-// for the PUT contract, but stored without nulls on the way out — the
-// route deletes keys that are explicitly cleared).
-export const organizationWhitelabelSettingsResponseSchema = z.object({
-  brandName: z.string().optional(),
-  logoUrl: z.string().optional(),
-  wordmarkUrl: z.string().optional(),
-  primaryColor: z.string().optional(),
-  primaryHoverColor: z.string().optional(),
-  accentColor: z.string().optional(),
-  accentHoverColor: z.string().optional(),
-  supportEmail: z.string().optional(),
-  documentationUrl: z.string().optional(),
-  termsUrl: z.string().optional(),
-  privacyUrl: z.string().optional(),
-  hidePoweredBySim: z.boolean().optional(),
-})
-
-const organizationWhitelabelEnvelopeResponseSchema = z.object({
-  success: z.boolean(),
-  data: organizationWhitelabelSettingsResponseSchema,
-})
-
-/**
- * The read also carries the entitlement the update enforces, so the settings page can gate on it
- * without a separate billing read. It sits beside `data` rather than inside it: `data` keeps the
- * settings shape clients already parse, so a client from before this field reads the same response.
- * It is optional so a client reading a server from before this field still parses the settings.
- */
-const organizationWhitelabelReadResponseSchema =
-  organizationWhitelabelEnvelopeResponseSchema.extend({
-    isEnterprise: z.boolean().optional(),
-  })
-
-export const getOrganizationWhitelabelContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/organizations/[id]/whitelabel',
-  params: organizationParamsSchema,
-  response: {
-    mode: 'json',
-    schema: organizationWhitelabelReadResponseSchema,
-  },
-})
-
-export const updateOrganizationWhitelabelContract = defineRouteContract({
-  method: 'PUT',
-  path: '/api/organizations/[id]/whitelabel',
-  params: organizationParamsSchema,
-  body: updateOrganizationWhitelabelBodySchema,
-  response: {
-    mode: 'json',
-    schema: organizationWhitelabelEnvelopeResponseSchema,
-  },
-})
-
 export const createOrganizationContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations',
@@ -738,6 +689,7 @@ const organizationPlanSeatsResponseSchema = z.object({
     usedSeats: z.number().int().nonnegative(),
     membersTotal: z.number().int().nonnegative(),
     hasEnterprisePlan: z.boolean(),
+    seatCapKind: z.enum(['fixed', 'baseline', 'on-demand']).nullable(),
   }),
 })
 
@@ -773,9 +725,61 @@ export const organizationBillingSummarySchema = z.object({
   blockedByOrgOwner: z.boolean(),
   upgradeWorkspaceId: workspaceIdSchema.nullable(),
   userRole: z.enum(['admin', 'owner']),
+  /** Whether the organization holds a sponsorship, so the page reads its terms. */
+  sponsored: z.boolean(),
+  enterpriseSelfServe: z
+    .object({
+      contractSeats: z.number().int().min(0),
+      seatPriceCents: z.number().int().positive(),
+      includedUsage: z.number().min(0),
+      peakExtraSeats: z.number().int().min(0),
+    })
+    .nullable(),
 })
 
 export type OrganizationBillingSummary = z.output<typeof organizationBillingSummarySchema>
+
+/**
+ * Marks the billing page Stripe returns to after the customer saves a payment method, so the page
+ * keeps checking until the webhook has switched the contract to automatic payment.
+ */
+export const AUTO_PAY_RETURN_PARAM = 'autopay'
+
+const enterprisePaymentMethodSchema = z.object({
+  collectionMethod: z.enum(['charge_automatically', 'send_invoice']),
+  paymentMethod: z
+    .object({
+      type: z.enum(['card', 'us_bank_account', 'other']),
+      label: z.string(),
+    })
+    .nullable(),
+})
+
+/** How a self-serve Enterprise contract pays; organization admins and owners only. */
+export const getOrganizationPaymentMethodContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/payment-method',
+  params: organizationParamsSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      success: z.literal(true),
+      data: enterprisePaymentMethodSchema,
+    }),
+  },
+})
+
+/** Opens Stripe's page that saves a payment method and turns on auto-pay for the contract. */
+export const startOrganizationAutoPayContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/payment-method',
+  params: organizationParamsSchema,
+  body: z.object({ returnUrl: z.string().url() }),
+  response: {
+    mode: 'json',
+    schema: z.object({ url: z.string().url() }),
+  },
+})
 
 export const getOrganizationBillingSummaryContract = defineRouteContract({
   method: 'GET',

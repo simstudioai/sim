@@ -33,23 +33,6 @@ beforeEach(() => {
   mocks.authorize.mockResolvedValue(true)
 })
 
-it.each(['jira', 'confluence'])(
-  'moves legacy %s Accounts links to current Sources settings',
-  async (connectorType) => {
-    await expect(
-      OrganizationProviderPage({
-        params: Promise.resolve({ organizationId: 'org-1', connectorType }),
-        searchParams: Promise.resolve({
-          view: 'accounts',
-          'credential-group-people': 'alex+qa@example.com',
-        }),
-      })
-    ).rejects.toThrow('NEXT_REDIRECT')
-    const url = new URL(mockRedirect.mock.lastCall![0], 'https://example.com')
-    expect(url.pathname).toBe('/o/org-1/settings/integrations')
-  }
-)
-
 it('authorizes organization settings before redirecting a legacy link', async () => {
   mocks.authorize.mockResolvedValue(false)
   await expect(

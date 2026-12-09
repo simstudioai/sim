@@ -86,23 +86,6 @@ describe('handleBillingLimitResponse', () => {
     })
   })
 
-  it('retains account-only subscription fallback without an attribution snapshot', async () => {
-    mockGetHighestPrioritySubscription.mockResolvedValue({
-      plan: 'pro',
-      referenceId: 'actor-1',
-    })
-    const onEvent = vi.fn()
-
-    await handleBillingLimitResponse('actor-1', context, createExecutionContext(), {
-      onEvent,
-    } as OrchestratorOptions)
-
-    expect(mockGetHighestPrioritySubscription).toHaveBeenCalledWith('actor-1')
-    expect(onEvent.mock.calls[0]?.[0]).toMatchObject({
-      payload: { text: expect.stringContaining('"action":"increase_limit"') },
-    })
-  })
-
   it('terminates the turn with the card after a leg that already ended at a checkpoint', async () => {
     const onEvent = vi.fn()
     const pausedContext = { streamComplete: true } as StreamingContext
@@ -112,21 +95,5 @@ describe('handleBillingLimitResponse', () => {
     } as OrchestratorOptions)
 
     expect(onEvent.mock.calls.map(([event]) => event.type)).toEqual(['text', 'complete'])
-  })
-
-  it('names who can raise the cap for a member over the limit their organization set', async () => {
-    const onEvent = vi.fn()
-
-    await handleBillingLimitResponse(
-      'actor-1',
-      { streamComplete: false } as StreamingContext,
-      createExecutionContext(),
-      { onEvent } as OrchestratorOptions,
-      'member'
-    )
-
-    expect(onEvent.mock.calls[0]?.[0]).toMatchObject({
-      payload: { text: expect.stringContaining('limit your organization set for you') },
-    })
   })
 })

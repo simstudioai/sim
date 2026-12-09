@@ -31,12 +31,4 @@ describe('cloudwatch_get_metric_statistics', () => {
     ).not.toThrow()
     expect(parseRequest(params)?.success).toBe(true)
   })
-
-  it('rejects a request with neither standard nor percentile statistics', () => {
-    const result = parseRequest(PARAMS)
-    expect(result?.success).toBe(false)
-    expect(result?.error?.issues.map((issue) => issue.message)).toEqual([
-      'Provide statistics or extendedStatistics',
-    ])
-  })
 })

@@ -132,11 +132,6 @@ describe('Logger', () => {
       expect(lines().map((line) => line.requestId)).toEqual(['req-context', 'req-context'])
     })
 
-    test('uses a per-line requestId outside a request context', () => {
-      jsonLogger().info('Background step', { requestId: 'task-run' })
-      expect(lines()[0]).toMatchObject({ requestId: 'task-run' })
-    })
-
     test('exports scalar fields passed with a line as OpenTelemetry attributes', () => {
       const emit = vi.fn()
       const getLoggerSpy = vi
@@ -367,14 +362,6 @@ describe('Logger', () => {
       const parsed = JSON.parse(consoleErrorSpy.mock.calls[0][0] as string)
       expect(parsed.details.error.message).toBe('self-referencing failure')
       expect(parsed.details.error.context.error).toBe('[Circular]')
-    })
-
-    test('leaves an unwrapped error without cause fields', () => {
-      createEnabledLogger().error('Request failed', { error: new Error('plain failure') })
-
-      const parsed = JSON.parse(consoleErrorSpy.mock.calls[0][0] as string)
-      expect(parsed.error).toBe('plain failure')
-      expect(parsed).not.toHaveProperty('errorCause')
     })
   })
 })

@@ -18,17 +18,22 @@ import {
 } from '@/lib/execution/non-retryable-error'
 import { processCodeFailure } from '@/lib/execution/remote-sandbox/code-failure'
 import {
-  appendStreamedSandboxOutput,
+  throwIfLaunchIndeterminate,
+  timedOutCommandResult,
+} from '@/lib/execution/remote-sandbox/command-process'
+import {
   assertSandboxProcessOutputWithinLimit,
+  createStreamedOutputCollector,
   isSandboxOutputLimitError,
   MAX_SANDBOX_OUTPUT_BYTES,
   MAX_SANDBOX_PROCESS_OUTPUT_BYTES,
   SandboxOutputFileError,
   SandboxOutputLimitError,
   SandboxProcessOutputBudget,
-  tailStreamedSandboxOutput,
+  type StreamedOutputCollector,
 } from '@/lib/execution/remote-sandbox/output-limits'
 import { resolveSandboxDirectoryEntryPath } from '@/lib/execution/remote-sandbox/paths'
+import { assertSafeProcessEnvironment } from '@/lib/execution/remote-sandbox/process-environment'
 import type {
   CreateSandboxOptions,
   RunCommandOptions,
@@ -57,21 +62,6 @@ function toSeconds(timeoutMs: number): number {
 function isDaytonaExecutionTimeout(error: unknown): boolean {
   if (typeof error !== 'object' || error === null || !('name' in error)) return false
   return error.name === 'DaytonaTimeoutError' || error.name === 'TimeoutError'
-}
-
-const ENVIRONMENT_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
-
-function assertSafeProcessEnvironment(envs: Record<string, string> | undefined): void {
-  for (const [name, value] of Object.entries(envs ?? {})) {
-    if (!ENVIRONMENT_NAME_PATTERN.test(name)) {
-      throw new Error(
-        'Sandbox environment variable names must start with a letter or underscore and contain only letters, numbers, and underscores'
-      )
-    }
-    if (value.includes('\0')) {
-      throw new Error('Sandbox environment variable values may not contain null bytes')
-    }
-  }
 }
 
 function snapshotFor(kind: SandboxKind, imageRef?: string): string {
@@ -258,10 +248,6 @@ class DaytonaSandboxHandle implements SandboxHandle {
         : new DOMException('Execution cancelled', 'AbortError')
     }
     const sessionId = `sim-${generateShortId(12)}`
-    // Declared outside the try so the catch can return whatever streamed before a
-    // failure, rather than blanking the output.
-    let stdout = ''
-    let stderr = ''
     let sessionCreated = false
     const outputBudget = new SandboxProcessOutputBudget(
       options.maxOutputBytes ?? MAX_SANDBOX_PROCESS_OUTPUT_BYTES
@@ -271,15 +257,12 @@ class DaytonaSandboxHandle implements SandboxHandle {
     // stdout but not stderr still has stderr fully bounded. The failover must not change behavior.
     const retainStdout = options.onStdout === undefined
     const retainStderr = options.onStderr === undefined
+    // Declared outside the try so the catch can return whatever streamed before a
+    // failure, rather than blanking the output.
+    const stdout = createStreamedOutputCollector(retainStdout)
+    const stderr = createStreamedOutputCollector(retainStderr)
     let observedStdoutLength = 0
     let observedStderrLength = 0
-    // The appender keeps the accumulator under twice the tail so it is not re-cut on every chunk,
-    // which leaves it anywhere in that band when the stream ends. E2B tails the value it returns,
-    // so the final cut has to happen here too or a stream finishing between one and two tails comes
-    // back longer on Daytona than on E2B — a failover divergence, which is what this adapter pair
-    // must never have.
-    const finalStdout = () => (retainStdout ? stdout : tailStreamedSandboxOutput(stdout))
-    const finalStderr = () => (retainStderr ? stderr : tailStreamedSandboxOutput(stderr))
     let commandDispatched = false
     try {
       await this.sandbox.process.createSession(sessionId)
@@ -310,9 +293,7 @@ class DaytonaSandboxHandle implements SandboxHandle {
         )
       } catch (error) {
         if (options.signal?.aborted || isDaytonaExecutionTimeout(error)) throw error
-        if (options.atMostOnce) {
-          throw new SandboxLaunchIndeterminateError('Daytona', { cause: error })
-        }
+        throwIfLaunchIndeterminate('Daytona', error, options.atMostOnce)
         throw error
       }
       const commandId = started?.cmdId ?? started?.commandId
@@ -372,14 +353,7 @@ class DaytonaSandboxHandle implements SandboxHandle {
       const appendInitialStdout = (chunk: string): void => {
         if (!options.atMostOnce || releaseRequested) {
           if (!retainStdout) observedStdoutLength += chunk.length
-          appendOutput(
-            chunk,
-            (value) => {
-              stdout = retainStdout ? stdout + value : appendStreamedSandboxOutput(stdout, value)
-            },
-            retainStdout,
-            options.onStdout
-          )
+          appendOutput(chunk, stdout.append, retainStdout, options.onStdout)
           return
         }
 
@@ -402,14 +376,7 @@ class DaytonaSandboxHandle implements SandboxHandle {
           },
           (chunk: string) => {
             if (!retainStderr) observedStderrLength += chunk.length
-            appendOutput(
-              chunk,
-              (value) => {
-                stderr = retainStderr ? stderr + value : appendStreamedSandboxOutput(stderr, value)
-              },
-              retainStderr,
-              options.onStderr
-            )
+            appendOutput(chunk, stderr.append, retainStderr, options.onStderr)
           }
         )
         .then(() => 'done' as const)
@@ -458,20 +425,18 @@ class DaytonaSandboxHandle implements SandboxHandle {
         throw new SandboxLaunchIndeterminateError('Daytona', { cause: handshakeError })
       }
       if (outcome === 'timeout') {
-        return {
-          stdout: finalStdout(),
-          stderr: finalStderr() || `Command timed out after ${options.timeoutMs}ms`,
-          exitCode: 124,
-          timedOut: true,
-        }
+        return timedOutCommandResult(
+          { stdout: stdout.result(), stderr: stderr.result() },
+          options.timeoutMs
+        )
       }
       if (outcome === 'error') {
         if (outputBudget.error) throw outputBudget.error
         const timedOut = isDaytonaExecutionTimeout(streamError)
         if (timedOut) {
           return {
-            stdout: finalStdout(),
-            stderr: finalStderr() || getErrorMessage(streamError),
+            stdout: stdout.result(),
+            stderr: stderr.result() || getErrorMessage(streamError),
             exitCode: 124,
             timedOut,
           }
@@ -484,8 +449,8 @@ class DaytonaSandboxHandle implements SandboxHandle {
           sessionId,
           commandId,
         })
-        let recoveredStdout = ''
-        let recoveredStderr = ''
+        const recoveredStdout = createStreamedOutputCollector(retainStdout)
+        const recoveredStderr = createStreamedOutputCollector(retainStderr)
         let recoveredStdoutPrefix = ''
         let stdoutReplayRemaining = retainStdout ? 0 : observedStdoutLength
         let stderrReplayRemaining = retainStderr ? 0 : observedStderrLength
@@ -519,16 +484,7 @@ class DaytonaSandboxHandle implements SandboxHandle {
             const [suffix, remaining] = skipObservedReplay(chunk, stdoutReplayRemaining)
             stdoutReplayRemaining = remaining
             if (!suffix) return
-            appendRecoveredOutput(
-              suffix,
-              (value) => {
-                recoveredStdout = retainStdout
-                  ? recoveredStdout + value
-                  : appendStreamedSandboxOutput(recoveredStdout, value)
-              },
-              retainStdout,
-              options.onStdout
-            )
+            appendRecoveredOutput(suffix, recoveredStdout.append, retainStdout, options.onStdout)
             return
           }
 
@@ -564,16 +520,7 @@ class DaytonaSandboxHandle implements SandboxHandle {
               const [suffix, remaining] = skipObservedReplay(chunk, stderrReplayRemaining)
               stderrReplayRemaining = remaining
               if (!suffix) return
-              appendRecoveredOutput(
-                suffix,
-                (value) => {
-                  recoveredStderr = retainStderr
-                    ? recoveredStderr + value
-                    : appendStreamedSandboxOutput(recoveredStderr, value)
-                },
-                retainStderr,
-                options.onStderr
-              )
+              appendRecoveredOutput(suffix, recoveredStderr.append, retainStderr, options.onStderr)
             }
           )
           .then(() => 'done' as const)
@@ -616,28 +563,31 @@ class DaytonaSandboxHandle implements SandboxHandle {
             : new DOMException('Execution cancelled', 'AbortError')
         }
         if (recoveryOutcome === 'timeout') {
-          return {
-            stdout: finalStdout(),
-            stderr: finalStderr() || `Command timed out after ${options.timeoutMs}ms`,
-            exitCode: 124,
-            timedOut: true,
-          }
+          return timedOutCommandResult(
+            { stdout: stdout.result(), stderr: stderr.result() },
+            options.timeoutMs
+          )
         }
         if (recoveryOutcome === 'error') {
           if (recoveryOutputBudget.error) throw recoveryOutputBudget.error
           throw new SandboxLaunchIndeterminateError('Daytona', { cause: recoveryStreamError })
         }
 
-        const mergeRecoveredStream = (existing: string, recovered: string, retain: boolean) => {
-          if (!retain) {
-            return appendStreamedSandboxOutput(existing, recovered)
+        const mergeRecoveredStream = (
+          existing: StreamedOutputCollector,
+          recovered: StreamedOutputCollector,
+          retain: boolean
+        ) => {
+          // A retained replay that starts with what was already seen is the whole stream again.
+          if (retain && recovered.value.startsWith(existing.value)) {
+            existing.value = recovered.value
+          } else {
+            existing.append(recovered.value)
           }
-          const recoveredIncludesExisting = recovered.startsWith(existing)
-          return recoveredIncludesExisting ? recovered : existing + recovered
         }
-        stdout = mergeRecoveredStream(stdout, recoveredStdout, retainStdout)
-        stderr = mergeRecoveredStream(stderr, recoveredStderr, retainStderr)
-        assertSandboxProcessOutputWithinLimit([stdout, stderr], options.maxOutputBytes)
+        mergeRecoveredStream(stdout, recoveredStdout, retainStdout)
+        mergeRecoveredStream(stderr, recoveredStderr, retainStderr)
+        assertSandboxProcessOutputWithinLimit([stdout.value, stderr.value], options.maxOutputBytes)
       }
 
       const finished = await this.sandbox.process.getSessionCommand(sessionId, commandId)
@@ -647,9 +597,9 @@ class DaytonaSandboxHandle implements SandboxHandle {
       const exitCode = finished.exitCode
       if (typeof exitCode !== 'number' || !Number.isFinite(exitCode)) {
         if (options.atMostOnce) throw new SandboxLaunchIndeterminateError('Daytona')
-        return { stdout: finalStdout(), stderr: finalStderr(), exitCode: 0 }
+        return { stdout: stdout.result(), stderr: stderr.result(), exitCode: 0 }
       }
-      return { stdout: finalStdout(), stderr: finalStderr(), exitCode }
+      return { stdout: stdout.result(), stderr: stderr.result(), exitCode }
     } catch (error) {
       if (isSandboxOutputLimitError(error)) {
         void this.kill().catch(() => {})
@@ -663,8 +613,8 @@ class DaytonaSandboxHandle implements SandboxHandle {
       }
       if (isDaytonaExecutionTimeout(error)) {
         return {
-          stdout: finalStdout(),
-          stderr: finalStderr() || getErrorMessage(error),
+          stdout: stdout.result(),
+          stderr: stderr.result() || getErrorMessage(error),
           exitCode: 124,
           timedOut: true,
         }
@@ -676,7 +626,11 @@ class DaytonaSandboxHandle implements SandboxHandle {
         throw error
       }
       if (operation === 'code') throw error
-      return { stdout: finalStdout(), stderr: finalStderr() || getErrorMessage(error), exitCode: 1 }
+      return {
+        stdout: stdout.result(),
+        stderr: stderr.result() || getErrorMessage(error),
+        exitCode: 1,
+      }
     } finally {
       if (sessionCreated) {
         try {

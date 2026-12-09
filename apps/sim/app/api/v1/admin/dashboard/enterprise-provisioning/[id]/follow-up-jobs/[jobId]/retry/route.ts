@@ -2,10 +2,8 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { toDashboardProvisioning } from '@/lib/admin/dashboard'
 import { adminDashboardRetryEnterpriseFollowUpJobContract } from '@/lib/api/contracts/v1/admin/dashboard'
 import { parseRequest } from '@/lib/api/server'
-import {
-  EnterpriseProvisioningError,
-  retryEnterpriseFollowUpJob,
-} from '@/lib/billing/enterprise-provisioning'
+import { retryEnterpriseFollowUpJob } from '@/lib/billing/enterprise-provisioning'
+import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { getAdminAuditActor } from '@/app/api/v1/admin/dashboard/actor'
 import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
@@ -41,7 +39,7 @@ export const POST = withRouteHandler(
       )
     } catch (error) {
       return adminBadRequestResponse(
-        error instanceof EnterpriseProvisioningError
+        error instanceof IssuedSubscriptionError
           ? error.message
           : getErrorMessage(error, 'Failed to retry Enterprise follow-up job')
       )

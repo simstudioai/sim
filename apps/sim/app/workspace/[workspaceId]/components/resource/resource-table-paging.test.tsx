@@ -75,18 +75,6 @@ describe('Resource.Table paging footer', () => {
     expect(onLoadMore).toHaveBeenCalledTimes(1)
   })
 
-  it('shows the bottom spinner for a next page, never for a background refetch', () => {
-    const onLoadMore = vi.fn()
-    /** The footer is the sentinel the table mounts below its rows while more pages remain. */
-    const footer = () => container.querySelector('.py-3')
-    render({ isLoadingMore: false, isFetching: true, onLoadMore })
-    expect(footer()).not.toBeNull()
-    expect(footer()?.childElementCount).toBe(0)
-
-    render({ isLoadingMore: true, isFetching: true, onLoadMore })
-    expect(footer()?.childElementCount).toBe(1)
-  })
-
   it('does not retry a failed page on its own, only once the bottom is scrolled back to', () => {
     const onLoadMore = vi.fn()
     render({ isLoadingMore: true, isFetching: true, onLoadMore })

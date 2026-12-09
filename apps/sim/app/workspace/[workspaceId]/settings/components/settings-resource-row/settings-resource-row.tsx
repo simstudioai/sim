@@ -18,7 +18,7 @@ import {
  * tile/text chrome per consumer. The tile force-sizes any `<svg>`/`<img>` it
  * contains to 20px, so callers pass their raw icon node without pre-sizing it.
  */
-interface SettingsResourceRowProps {
+interface SettingsResourceRowBaseProps {
   /**
    * Icon node centered in the tile; a `<svg>` is normalized to 20px, an `<img>` to
    * 20px (or the full tile when `iconFill`). Omit it for rows whose resource has no
@@ -64,21 +64,6 @@ interface SettingsResourceRowProps {
    */
   badge?: ReactNode
   /**
-   * Makes the whole row activatable via a control with a stretched hit area. `trailing`
-   * stacks above it, so interactive trailing controls (menus, chips) keep
-   * working — never nest an interactive `trailing` inside a caller-supplied
-   * wrapper `<button>`, which is invalid HTML.
-   */
-  onClick?: () => void
-  /**
-   * Navigates on activation instead of calling `onClick`. Prefer this over
-   * `onClick` + `router.push` so the row keeps real link semantics — prefetch,
-   * middle-click, open-in-new-tab.
-   */
-  href?: string
-  /** Accessible name for the activatable cluster. Required alongside `onClick`/`href`. */
-  clickLabel?: string
-  /**
    * Appends the canonical navigation chevron after `trailing`. Set it on rows that
    * open a detail page; leave it off for rows whose `onClick` performs an action
    * in place. The row owns the glyph so callers never pick an arrow themselves.
@@ -95,6 +80,17 @@ interface SettingsResourceRowProps {
   /** Renders the row as unavailable without an activation target. */
   disabled?: boolean
 }
+
+/**
+ * How the row activates: `href` renders a real link (prefer it over `onClick` + `router.push`),
+ * `onClick` a button; either stretches its hit area under `trailing`, so never wrap the row in
+ * a `<button>`. An activatable row names its control with `clickLabel`.
+ */
+type SettingsResourceRowActivation =
+  | { clickLabel: string; onClick?: () => void; href?: string }
+  | { clickLabel?: undefined; onClick?: undefined; href?: undefined }
+
+type SettingsResourceRowProps = SettingsResourceRowBaseProps & SettingsResourceRowActivation
 
 /** The one navigation chevron for every settings resource row. */
 export const RESOURCE_ROW_ARROW_CLASSES = 'size-4 shrink-0 text-[var(--text-icon)]'

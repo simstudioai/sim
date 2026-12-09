@@ -36,6 +36,7 @@ import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
 import { addCredits } from '@/lib/billing/credits/balance'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import { isPaid } from '@/lib/billing/plan-helpers'
+import { addSponsoredTeamCredit } from '@/lib/billing/sponsorships/team-limit'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getEffectiveSeats,
@@ -114,7 +115,6 @@ export const POST = withRouteHandler(
 
       let entityType: 'user' | 'organization'
       let entityId: string
-      const plan = userSubscription.plan
       let seats: number | null = null
 
       // Route admin credits to the subscription's entity (org if org-scoped).
@@ -162,7 +162,10 @@ export const POST = withRouteHandler(
         }
       }
 
-      await addCredits(entityType, entityId, amount)
+      // A sponsored Team's credit, its pending period's settlement and its limit change together.
+      const sponsoredTeam =
+        entityType === 'organization' && (await addSponsoredTeamCredit(entityId, amount))
+      if (!sponsoredTeam) await addCredits(entityType, entityId, amount)
 
       let newCreditBalance: number
       if (entityType === 'organization') {
@@ -181,7 +184,15 @@ export const POST = withRouteHandler(
         newCreditBalance = Number.parseFloat(stats?.creditBalance || '0')
       }
 
-      await setUsageLimitForCredits(entityType, entityId, plan, seats, newCreditBalance)
+      if (!sponsoredTeam) {
+        await setUsageLimitForCredits(
+          entityType,
+          entityId,
+          userSubscription,
+          seats,
+          newCreditBalance
+        )
+      }
 
       let newUsageLimit: number
       if (entityType === 'organization') {

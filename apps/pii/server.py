@@ -8,9 +8,10 @@ single PII_URL serves both.
 
 import json
 import logging
+import threading
 import time
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from typing import Any
 
 import regex as regex_module
@@ -52,6 +53,8 @@ from presidio_analyzer.predefined_recognizers import (
 from presidio_anonymizer import AnonymizerEngine
 from presidio_anonymizer.entities import OperatorConfig
 from pydantic import BaseModel, model_validator
+from spacy.tokenizer import Tokenizer
+from spacy.tokens import Doc
 
 # Languages served. Each needs its spaCy model installed in the image; the
 # es/it/pl/fi predefined recognizers (ES_NIF, IT_FISCAL_CODE, PL_PESEL, ...)
@@ -152,12 +155,61 @@ def _register_common_recognizers(analyzer: AnalyzerEngine) -> None:
         analyzer.registry.add_recognizer(recognizer_cls())
 
 
+# spaCy's tokenizer peels a whitespace-free run one prefix or suffix at a time and
+# searches the whole run again for each, so a long run such as minified JSON costs
+# time quadratic in its length (about 4.5s for a 100,000-character array of small
+# objects). That work holds the GIL throughout, so the worker misses uvicorn's 5s
+# health ping and is killed with every request it is serving. A run at least this
+# long is instead split in linear time into single symbols and words, keeping
+# word characters joined by `.`, `,` or `:` together as spaCy does (`1,2,3`,
+# `example.com`) so NER does not read each piece of a number as its own entity.
+# Shorter runs tokenize as before.
+TOKENIZER_RUN_CHARS = 100
+_LONG_RUN = regex_module.compile(rf"(?<!\S)\S{{{TOKENIZER_RUN_CHARS},}}")
+_RUN_PIECE = regex_module.compile(r"\w+(?:[.,:]\w+)*|\W")
+
+
+class LongRunTokenizer:
+    """spaCy tokenizer that splits runs of TOKENIZER_RUN_CHARS or more non-space
+    characters in linear time and leaves the rest to spaCy's own tokenizer. The
+    Doc's text is the input unchanged, because Presidio runs its pattern
+    recognizers on `doc.text`."""
+
+    def __init__(self, tokenizer: Tokenizer) -> None:
+        self.tokenizer = tokenizer
+
+    def __call__(self, text: str) -> Doc:
+        if not _LONG_RUN.search(text):
+            return self.tokenizer(text)
+        words: list[str] = []
+        spaces: list[bool] = []
+        start = 0
+        for run in _LONG_RUN.finditer(text):
+            self._tokenize_into(text[start : run.start()], words, spaces)
+            pieces = _RUN_PIECE.findall(run.group())
+            words.extend(pieces)
+            spaces.extend([False] * len(pieces))
+            start = run.end()
+            # spaCy attaches one following space to the token before it.
+            if text.startswith(" ", start):
+                spaces[-1] = True
+                start += 1
+        self._tokenize_into(text[start:], words, spaces)
+        return Doc(self.tokenizer.vocab, words=words, spaces=spaces)
+
+    def _tokenize_into(self, text: str, words: list[str], spaces: list[bool]) -> None:
+        for token in self.tokenizer(text):
+            words.append(token.text)
+            spaces.append(bool(token.whitespace_))
+
+
 def build_analyzer() -> AnalyzerEngine:
     nlp_engine = NlpEngineProvider(nlp_configuration=NLP_CONFIGURATION).create_engine()
     for nlp in getattr(nlp_engine, "nlp", {}).values():
         for pipe in NER_ONLY_DISABLE:
             if pipe in nlp.pipe_names:
                 nlp.disable_pipe(pipe)
+        nlp.tokenizer = LongRunTokenizer(nlp.tokenizer)
     analyzer = AnalyzerEngine(nlp_engine=nlp_engine, supported_languages=SUPPORTED_LANGUAGES)
     _register_common_recognizers(analyzer)
     return analyzer
@@ -184,7 +236,6 @@ batch_analyzer: BatchAnalyzerEngine
 anonymizer: AnonymizerEngine
 NER_ENTITIES: frozenset
 _BLANK_ARTIFACTS: dict
-_NLP_MAX_LENGTH: dict
 
 # Every entity the spaCy NER recognizers can actually produce. A request touching
 # any of these must run spaCy; a request naming only non-NER (regex/checksum)
@@ -228,19 +279,22 @@ def _regex_only(entities: list[str] | None, score_threshold: float | None) -> bo
     )
 
 
-# spaCy refuses (error E088) any text longer than its model's `max_length`, so a
-# longer text runs NER in windows of this many characters, following spaCy's
-# guidance to segment long documents (it sizes NER memory at roughly 1GB per
-# 100,000 characters of one text).
+# A text longer than this runs NER in windows of this many characters, following
+# spaCy's guidance to segment long documents. One NER pass costs memory that grows
+# with the text's length (about 3GB for 900,000 characters), enough to get a worker
+# OOM-killed, so no pass sees more than one window. That also keeps every pass under
+# spaCy's `max_length`, which it refuses with error E088.
 NER_WINDOW_CHARS = 100_000
 # How much of the previous window each window repeats. Far longer than any entity
 # spaCy tags, so an entity cut by one window's edge lies whole inside the next.
 NER_WINDOW_OVERLAP = 1_000
 
-
-def _exceeds_nlp_length(text: str, language: str) -> bool:
-    limit = _NLP_MAX_LENGTH.get(language)
-    return limit is not None and len(text) > limit
+# One NER pass (a batch, a short text, or one window) at a time per worker. FastAPI
+# runs these sync endpoints on a threadpool, so without it a worker runs one pass per
+# request in flight and their memory adds up until it is OOM-killed. A long text
+# takes it per window, so it interleaves with other requests. Regex-only requests
+# never take it.
+_NER_SLOT = threading.Lock()
 
 
 def _window_entities(
@@ -265,7 +319,7 @@ def _analyze_long(
     return_decision_process: bool = False,
     ad_hoc_recognizers: list[PatternRecognizer] | None = None,
 ) -> list[RecognizerResult]:
-    """Analyze a text longer than spaCy's `max_length`.
+    """Analyze a text longer than NER_WINDOW_CHARS.
 
     Pattern, checksum, and custom recognizers have no length limit, so they run
     once over the whole text (against blank NLP artifacts, as the regex-only path
@@ -291,13 +345,15 @@ def _analyze_long(
         return results
     step = NER_WINDOW_CHARS - NER_WINDOW_OVERLAP
     for start in range(0, len(text), step):
-        for result in analyzer.analyze(
-            text=text[start : start + NER_WINDOW_CHARS],
-            language=language,
-            entities=window_entities,
-            score_threshold=score_threshold,
-            return_decision_process=return_decision_process,
-        ):
+        with _NER_SLOT:
+            window_results = analyzer.analyze(
+                text=text[start : start + NER_WINDOW_CHARS],
+                language=language,
+                entities=window_entities,
+                score_threshold=score_threshold,
+                return_decision_process=return_decision_process,
+            )
+        for result in window_results:
             results.append(
                 RecognizerResult(
                     result.entity_type,
@@ -327,7 +383,7 @@ def _analyze_one(
     ad_hoc_recognizers: list[PatternRecognizer] | None = None,
 ):
     regex_only = _regex_only(entities, score_threshold)
-    if not regex_only and _exceeds_nlp_length(text, language):
+    if not regex_only and len(text) > NER_WINDOW_CHARS:
         return _analyze_long(
             text, language, entities, score_threshold, return_decision_process, ad_hoc_recognizers
         )
@@ -335,15 +391,16 @@ def _analyze_one(
     # otherwise analyze() computes artifacts (runs spaCy) as usual. Custom-pattern
     # recognizers are regex-based, so they run fine against the blank artifacts.
     nlp_artifacts = _BLANK_ARTIFACTS.get(language) if regex_only else None
-    return analyzer.analyze(
-        text=text,
-        language=language,
-        entities=entities or None,
-        score_threshold=score_threshold,
-        return_decision_process=return_decision_process,
-        nlp_artifacts=nlp_artifacts,
-        ad_hoc_recognizers=ad_hoc_recognizers or None,
-    )
+    with nullcontext() if regex_only else _NER_SLOT:
+        return analyzer.analyze(
+            text=text,
+            language=language,
+            entities=entities or None,
+            score_threshold=score_threshold,
+            return_decision_process=return_decision_process,
+            nlp_artifacts=nlp_artifacts,
+            ad_hoc_recognizers=ad_hoc_recognizers or None,
+        )
 
 
 # Presidio's BatchAnalyzerEngine defaults nlp.pipe to batch_size=1, so a 2000-text
@@ -358,9 +415,10 @@ def _analyze_many(
     score_threshold: float | None,
     ad_hoc_recognizers: list[PatternRecognizer] | None = None,
 ):
-    """Analyze many texts, skipping the spaCy pass for regex-only requests and
-    analyzing any text longer than spaCy's `max_length` on its own (see
-    `_analyze_long`)."""
+    """Analyze many texts, skipping the spaCy pass for regex-only requests. A text
+    longer than NER_WINDOW_CHARS is analyzed on its own (see `_analyze_long`); the
+    rest share NER passes of at most NER_WINDOW_CHARS in total, since a batched pass
+    costs memory for every character in it, like one long text."""
     if _regex_only(entities, score_threshold):
         blank = _BLANK_ARTIFACTS.get(language)
         return [
@@ -374,20 +432,32 @@ def _analyze_many(
             )
             for text in texts
         ]
-    long_indices = {i for i, text in enumerate(texts) if _exceeds_nlp_length(text, language)}
-    short_indices = [i for i in range(len(texts)) if i not in long_indices]
+    long_indices: list[int] = []
+    batches: list[list[int]] = []
+    batch_chars = 0
+    for i, text in enumerate(texts):
+        if len(text) > NER_WINDOW_CHARS:
+            long_indices.append(i)
+            continue
+        if not batches or batch_chars + len(text) > NER_WINDOW_CHARS:
+            batches.append([])
+            batch_chars = 0
+        batches[-1].append(i)
+        batch_chars += len(text)
     results: list[list[RecognizerResult]] = [[] for _ in texts]
-    short_results = batch_analyzer.analyze_iterator(
-        texts=[texts[i] for i in short_indices],
-        language=language,
-        batch_size=NLP_BATCH_SIZE,
-        entities=entities or None,
-        score_threshold=score_threshold,
-        ad_hoc_recognizers=ad_hoc_recognizers or None,
-    )
-    for i, per_text in zip(short_indices, short_results):
-        results[i] = list(per_text)
-    for i in sorted(long_indices):
+    for batch in batches:
+        with _NER_SLOT:
+            batch_results = batch_analyzer.analyze_iterator(
+                texts=[texts[i] for i in batch],
+                language=language,
+                batch_size=NLP_BATCH_SIZE,
+                entities=entities or None,
+                score_threshold=score_threshold,
+                ad_hoc_recognizers=ad_hoc_recognizers or None,
+            )
+            for i, per_text in zip(batch, batch_results):
+                results[i] = list(per_text)
+    for i in long_indices:
         results[i] = _analyze_long(
             texts[i], language, entities, score_threshold, ad_hoc_recognizers=ad_hoc_recognizers
         )
@@ -396,7 +466,7 @@ def _analyze_many(
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    global analyzer, batch_analyzer, anonymizer, NER_ENTITIES, _BLANK_ARTIFACTS, _NLP_MAX_LENGTH
+    global analyzer, batch_analyzer, anonymizer, NER_ENTITIES, _BLANK_ARTIFACTS
     logger.info("building analyzer (spacy)")
     analyzer = build_analyzer()
     batch_analyzer = BatchAnalyzerEngine(analyzer_engine=analyzer)
@@ -422,10 +492,6 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     _BLANK_ARTIFACTS = {
         language: analyzer.nlp_engine.process_text("", language)
         for language in SUPPORTED_LANGUAGES
-    }
-    _NLP_MAX_LENGTH = {
-        language: nlp.max_length
-        for language, nlp in getattr(analyzer.nlp_engine, "nlp", {}).items()
     }
     yield
 
@@ -686,8 +752,10 @@ def run_anonymize(
     )
 
 
+# Async so it answers on the event loop: requests queued on _NER_SLOT hold
+# threadpool threads, and the load balancer's health check must not wait behind them.
 @app.get("/health")
-def health() -> dict[str, str]:
+async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
@@ -825,9 +893,10 @@ def redact_batch(req: RedactBatchRequest) -> dict[str, list[str]]:
             ).text
         )
     logger.info(
-        "redact_batch lang=%s texts=%d entities=%s nlp=%s spans=%d duration_ms=%.1f",
+        "redact_batch lang=%s texts=%d chars=%d entities=%s nlp=%s spans=%d duration_ms=%.1f",
         req.language,
         len(req.texts),
+        sum(map(len, req.texts)),
         len(entities) if entities else "all",
         "skip" if _regex_only(entities, req.score_threshold) else "full",
         total_spans,

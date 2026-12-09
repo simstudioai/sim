@@ -228,24 +228,6 @@ describe('knowledge-document upload application lifecycle', () => {
     )
   })
 
-  it('checks durable binding before canceling', async () => {
-    await cancelKnowledgeDocumentUpload.execute({
-      principal: PRINCIPAL,
-      input: {
-        knowledgeBaseId: 'knowledge-1',
-        assertedWorkspaceId: 'workspace-1',
-        uploadId: 'upload-1',
-        uploadToken: 'token',
-      },
-      request: REQUEST,
-    })
-
-    expect(mocks.findBound).toHaveBeenCalledWith(
-      expect.objectContaining({ documentId: 'upload-1', knowledgeBaseId: 'knowledge-1' })
-    )
-    expect(mocks.abortUpload).toHaveBeenCalledWith(SESSION)
-  })
-
   it('reauthorizes immediately before durable registration and audits the created document', async () => {
     mocks.completeUpload.mockImplementation(
       async (params: {

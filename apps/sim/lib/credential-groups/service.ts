@@ -159,6 +159,7 @@ async function toCredentialGroup(
   )
   return {
     id: row.id,
+    publicId: row.publicId,
     workspaceId: row.workspaceId,
     ...(row.organizationId ? { organizationId: row.organizationId } : {}),
     name: row.name,

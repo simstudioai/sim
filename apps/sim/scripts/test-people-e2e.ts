@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { Page } from '@playwright/test'
 import { assertDisposableTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -18,6 +19,21 @@ import postgres from 'postgres'
  * are made in SQL to prove the database keeps profiles and reporting lines consistent.
  */
 const logger = createLogger('PeopleE2E')
+
+/**
+ * Answers the cookie consent card whenever it appears, the way a visitor would. It shows only
+ * where the visitor's jurisdiction asks for consent, after the page loads, and on a phone-width
+ * viewport it docks over the chart's controls, so taps beneath it would never land.
+ */
+async function answerConsentPrompt(page: Page) {
+  const prompt = page.getByRole('region', { name: 'Cookie preferences' })
+  await page.addLocatorHandler(prompt, () =>
+    prompt
+      .getByRole('button', { name: /^(Reject all|Accept all)$/ })
+      .first()
+      .click()
+  )
+}
 
 function requiredEnvironment(name: string): string {
   const value = process.env[name]
@@ -209,12 +225,33 @@ async function run() {
         [{ ...outsider, orgId }, 404],
       ] as const) {
         await api(subject, '/sync', { expected: denial })
+        await api(subject, '/sync/issues', { expected: denial })
+        await api(subject, '/sync/issues/export', { expected: denial })
         await api(subject, '/sync', { method: 'PUT', body: credentials, expected: denial })
         await api(subject, '/sync/run', { method: 'POST', expected: denial })
         await api(subject, '/sync', { method: 'DELETE', expected: denial })
       }
       await api(owner, '/sync', { method: 'PUT', body: credentials, expected: 400 })
       assert.equal((await api(owner, '/sync', {})).sync, null)
+      assert.deepEqual(await api(owner, '/sync/issues', {}), { kept: [], skipped: [] })
+      const exported = await fetch(
+        new URL(`/api/organizations/${owner.orgId}/people/sync/issues/export`, baseUrl),
+        {
+          headers: {
+            'User-Agent': 'Sim-local-people-E2E',
+            Origin: baseUrl.origin,
+            Cookie: `better-auth.session_token=${owner.cookie}`,
+          },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(120_000),
+        }
+      )
+      requestCount++
+      assert.equal(exported.status, 200)
+      assert.match(exported.headers.get('content-type') ?? '', /^text\/csv/)
+      assert.match(exported.headers.get('content-disposition') ?? '', /^attachment; filename="/)
+      assert.equal(exported.headers.get('x-export-truncated'), '0')
+      assert.equal((await exported.text()).split('\n')[0].split(',')[0], 'Category')
     }
   )
 
@@ -509,7 +546,7 @@ async function run() {
   )
 
   await check('large teams page in name order and shrink after offboarding', async () => {
-    const read = (page: number) => api(lead, `/chart?page=${page}`, {})
+    const read = (page: number) => api(lead, `/chart?page=${page}&size=4`, {})
     const second = await read(2)
     assert.equal(second.totalReports, 6)
     assert.deepEqual(
@@ -551,10 +588,17 @@ async function run() {
       const { chromium, expect: browserExpect } = await import('@playwright/test')
       const expect = browserExpect.configure({ timeout: 60_000 })
       await Promise.all([seedBrowserWorkspace(lead), seedBrowserWorkspace(outsider)])
+      const felix = teammates[3]
+      for (let n = 1; n <= 51; n++) {
+        const crew = await seedMember(teamOrg, 'member', `Crew ${String(n).padStart(2, '0')}`)
+        await sql`insert into member_profile (member_id, manager_member_id)
+          values (${crew.memberId}, ${felix.memberId})`
+      }
       const browser = await chromium.launch()
       try {
         await mkdir(screenshotDir, { recursive: true })
         const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+        await answerConsentPrompt(page)
         page.setDefaultTimeout(60_000)
         await page
           .context()
@@ -593,11 +637,7 @@ async function run() {
           .not.toBe(lightCardColor)
         await page.screenshot({ path: join(screenshotDir, 'desktop-dark.png') })
         await page.emulateMedia({ colorScheme: 'light' })
-        await page.getByRole('button', { name: 'Next reports' }).focus()
-        await page.keyboard.press('Enter')
-        await page.getByRole('button', { name: 'Explore Lena Ali' }).waitFor()
-        await expect(page.getByRole('button', { name: 'Previous reports' })).toBeFocused()
-        await page.keyboard.press('Enter')
+        await expect(page.getByRole('button', { name: 'Next reports' })).toHaveCount(0)
         const amara = page.getByRole('button', { name: 'Explore Amara Cole' })
         await amara.focus()
         await page.keyboard.press('Enter')
@@ -701,14 +741,52 @@ async function run() {
           .and(page.locator('a[href*="search=Amara"]'))
         await backToResults.click()
         await expect(directorySearch).toHaveValue('Amara')
+        const largeTeam = new URL(path, baseUrl)
+        largeTeam.searchParams.set('focus', felix.memberId)
+        await page.goto(largeTeam.href)
+        await expect(focused('Felix Ward')).toBeVisible()
+        assert.deepEqual(
+          await page
+            .locator('.react-flow__node :is(a, button):not([aria-label^="Open"])')
+            .evaluateAll((cards) =>
+              cards.slice(0, 3).map((card) => card.getAttribute('aria-label'))
+            ),
+          ['Explore Maya Chen', 'View profile for Felix Ward', 'Explore Crew 01'],
+          'Cards are reached from the top of the chart down'
+        )
+        await page.getByRole('button', { name: 'Next reports' }).focus()
+        await page.keyboard.press('Enter')
+        await page.getByRole('button', { name: 'Explore Crew 51' }).waitFor()
+        await expect(page.getByRole('button', { name: 'Previous reports' })).toBeFocused()
+        await page.keyboard.press('Enter')
+        const lastCrew = page.getByRole('button', { name: 'Explore Crew 50' })
+        await expect(lastCrew).not.toBeInViewport()
+        await lastCrew.focus()
+        await expect(lastCrew).toBeInViewport({ ratio: 0.99 })
+        // Drag a card so the last one hangs over the chart's top edge, then press what still shows.
+        const pane = await page.getByRole('application').boundingBox()
+        const box = await lastCrew.boundingBox()
+        assert(pane && box, 'The chart and its last card are laid out')
+        const grab = { x: box.x + box.width / 3, y: box.y + box.height - 8 }
+        await page.mouse.move(grab.x, grab.y)
+        await page.mouse.down()
+        await page.mouse.move(grab.x, pane.y + box.height / 2, { steps: 10 })
+        await page.mouse.up()
+        await expect(focused('Felix Ward')).toHaveCount(1)
+        const clipped = await lastCrew.boundingBox()
+        assert(clipped && clipped.y < pane.y, 'Dragging a card pans the chart')
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+        await page.mouse.down()
+        await page.mouse.up()
+        await expect(focused('Crew 50')).toBeVisible()
         const chartOrigin = new URL(path, baseUrl)
         chartOrigin.searchParams.set('view', 'chart')
-        chartOrigin.searchParams.set('focus', lead.memberId)
+        chartOrigin.searchParams.set('focus', felix.memberId)
         chartOrigin.searchParams.set('page', '2')
         chartOrigin.searchParams.set('search', 'Amara')
         chartOrigin.searchParams.set('department', 'Engineering')
         await page.goto(chartOrigin.href)
-        await focused('Maya Chen').click()
+        await focused('Felix Ward').click()
         await page
           .getByRole('link', { name: 'People', exact: true })
           .and(page.locator('a[href*="department=Engineering"]'))
@@ -720,7 +798,7 @@ async function run() {
               ([key, value]) => url.searchParams.get(key) === value
             )
         )
-        await expect(page.getByRole('button', { name: 'Explore Lena Ali' })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Explore Crew 51' })).toBeVisible()
         await page.goto(new URL(`${path}?search=Amara`, baseUrl).href)
         await directorySearch.fill('')
         await page.waitForURL(
@@ -734,6 +812,7 @@ async function run() {
         await expect(focused('Maya Chen')).toBeVisible()
 
         const empty = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+        await answerConsentPrompt(empty)
         empty.setDefaultTimeout(60_000)
         await empty
           .context()
@@ -756,6 +835,7 @@ async function run() {
           hasTouch: true,
           viewport: { width: 390, height: 844 },
         })
+        await answerConsentPrompt(mobile)
         mobile.setDefaultTimeout(60_000)
         await mobile
           .context()
@@ -769,16 +849,33 @@ async function run() {
         for (const width of [390, 320]) {
           await mobile.setViewportSize({ width, height: 844 })
           await expect(mobile.getByRole('button', { name: 'Explore Amara Cole' })).toBeVisible()
-          await expect(mobile.getByRole('button', { name: 'Explore Ben Ortega' })).toHaveCount(0)
-          await mobile.getByRole('button', { name: 'Next reports' }).tap()
-          await expect(mobile.getByRole('button', { name: 'Explore Ben Ortega' })).toBeVisible()
           await mobile.getByRole('button', { name: 'Fit chart' }).tap()
           await mobile.screenshot({ path: join(screenshotDir, `mobile-${width}.png`) })
           assert(
             await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
           )
-          await mobile.getByRole('button', { name: 'Previous reports' }).tap()
         }
+        const firstReport = mobile.getByRole('button', { name: 'Explore Amara Cole' })
+        const start = await firstReport.boundingBox()
+        assert(start, 'The first report is laid out')
+        const touch = await mobile.context().newCDPSession(mobile)
+        const x = start.x + start.width / 3
+        const y = start.y + start.height / 2
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{ x, y }],
+        })
+        for (const moved of [20, 40, 60])
+          await touch.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x, y: y - moved }],
+          })
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        await expect
+          .poll(async () => (await firstReport.boundingBox())?.y, {
+            message: 'Swiping a card pans the chart',
+          })
+          .toBeLessThan(start.y - 30)
         await mobile.getByRole('button', { name: 'Explore Amara Cole' }).tap()
         await mobile.getByRole('button', { name: 'Explore June Evans' }).tap()
         const trail = mobile.getByRole('navigation', { name: 'Reporting path' })
@@ -808,6 +905,7 @@ async function run() {
           await sql`insert into people_directory_sync (organization_id, source, source_target, next_sync_at)
           values (${teamOrg}, 'okta', 'draft.okta.com', now() + interval '1 hour')`
           const page = await browser.newPage()
+          await answerConsentPrompt(page)
           page.setDefaultTimeout(60_000)
           await page
             .context()

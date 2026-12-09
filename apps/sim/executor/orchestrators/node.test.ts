@@ -125,30 +125,6 @@ describe('NodeExecutionOrchestrator parallel sentinel batching', () => {
     expect(parallelOrchestrator.prepareCurrentBatch).not.toHaveBeenCalled()
   })
 
-  it('prepares a batch continuation when parallel end selects parallel_continue', async () => {
-    const endNode = createSentinelNode('parallel-parallel-1-sentinel-end', 'end')
-    const dag: DAG = {
-      nodes: new Map([[endNode.id, endNode]]),
-      loopConfigs: new Map(),
-      parallelConfigs: new Map(),
-    }
-    const state = createState()
-    const parallelOrchestrator = {
-      getParallelScope: vi.fn(),
-      prepareForBatchContinuation: vi.fn(),
-    }
-    const orchestrator = createOrchestrator(dag, state, parallelOrchestrator)
-
-    await orchestrator.handleNodeCompletion(createContext(), endNode.id, {
-      selectedRoute: EDGE.PARALLEL_CONTINUE,
-    })
-
-    expect(state.setBlockOutput).toHaveBeenCalledWith(endNode.id, {
-      selectedRoute: EDGE.PARALLEL_CONTINUE,
-    })
-    expect(parallelOrchestrator.prepareForBatchContinuation).toHaveBeenCalledWith('parallel-1')
-  })
-
   it('marks terminal parallel exit output as final when only the continue back edge remains', async () => {
     const endNode = createSentinelNode('parallel-parallel-1-sentinel-end', 'end')
     endNode.outgoingEdges.set('continue', {

@@ -1,0 +1,101 @@
+---
+title: Chat service
+description: Connect self-hosted Sim to the Sim-hosted Chat service, or run the Mothership in your own cluster
+---
+
+import { Tab, Tabs } from '@/components/ui/tabs'
+import { Callout } from '@/components/ui/callout'
+
+Chat, the Sim Chat workflow block, and Inbox run on a separate service, the Mothership. A self-hosted Sim connects either to the Mothership Sim hosts or to one you run beside it.
+
+| | Sim-hosted Mothership | Your own Mothership |
+| --- | --- | --- |
+| You run | Sim only | Sim, the Mothership, its PostgreSQL database, Redis, and model provider accounts |
+| From Sim you need | An API key you create yourself | A runtime license, a registry token for the private images, and the release bundle. [Contact us](https://www.sim.ai/enterprise) |
+| Model inference | Sim's model providers | The providers you configure, such as Amazon Bedrock in your own account |
+
+## Connection settings
+
+These are set on **Sim**, not on the Mothership.
+
+| Variable | Description |
+| --- | --- |
+| `COPILOT_API_KEY` | Sim-hosted: the customer API key issued to your account. Your own: the Mothership's `COPILOT_INBOUND_API_KEY`. A runtime license is never an API key |
+| `SIM_AGENT_API_URL` | The Mothership origin as the Sim server reaches it. Defaults to `https://www.copilot.sim.ai`, the Sim-hosted service |
+| `MOTHERSHIP_SIM_TRANSPORT` | How the Mothership reaches Sim. `direct`: it calls Sim at its own `SIM_ENDPOINT`. `checkpoint`: Sim collects workspace tool calls by polling the Mothership over outbound HTTPS, so the Sim-hosted service needs no route into Sim. A Mothership you run still reaches `SIM_ENDPOINT` for account validation and usage reporting with either transport. Self-hosted Sim defaults to `checkpoint` |
+| `INTERNAL_API_SECRET` | Sim's existing secret. Your own Mothership uses the same value |
+
+## Use the Sim-hosted service
+
+1. Sign in to [sim.ai](https://www.sim.ai) with an account on a paid plan or with credits (Chat refuses a free account's key) and create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys). The page exists only on Sim Cloud, not on your deployment.
+2. Set `COPILOT_API_KEY` to it, keep the other defaults, and recreate the app. On Compose, `npx sim-setup add chat` writes it for you.
+3. Remove `NEXT_PUBLIC_CHAT_DISABLED`, or set it to `false`.
+
+Chat attachments also need the Chat attachments bucket; see [Object storage](/platform/self-hosting/object-storage).
+
+## Hide Chat
+
+Without a Mothership, set `NEXT_PUBLIC_CHAT_DISABLED=true` on the app. Workspaces then open on their first workflow, with no chats list or editor Chat panel. `npx sim-setup` sets it when you skip the Chat key.
+
+## Run the Mothership
+
+<Tabs items={['Helm', 'Docker']}>
+  <Tab value="Helm">
+
+The chart's `copilot` values deploy the Mothership, its own PostgreSQL (bundled, or external through `copilot.database`), and a migrations Job. Start from `helm/sim/examples/values-copilot.yaml`.
+
+| Value | Notes |
+| --- | --- |
+| `copilot.enabled` | `true` |
+| `copilot.server.image.tag` or `.digest` | Required. The image is versioned apart from the chart: pin the `main-<commit>` tag from the Mothership release notes |
+| `copilot.server.imagePullSecrets` | A `docker.io` pull Secret with username `simstudioai` and the registry token from Sim. Applies to the Mothership pods only |
+| `copilot.server.env.LICENSE_KEY` | The runtime license, beginning `lic-` |
+| `copilot.server.env.COPILOT_INBOUND_API_KEY` | A random value, for example `openssl rand -hex 32` |
+| `copilot.postgresql.auth.password` | A password for the bundled database, or use `copilot.database` |
+| Provider credentials | For the models you route, for example `OPENAI_API_KEY` and `ANTHROPIC_API_KEY_1`. Claude on Bedrock signs with the pod's AWS identity and needs no key |
+
+Left empty, `INTERNAL_API_SECRET` is the app's (map it when you use External Secrets), `SIM_ENDPOINT` is the app's in-cluster Service, and `REDIS_URL` is the bundled Redis. Set `copilot.server.env.REDIS_URL` when you run Redis outside the chart.
+
+The image is Linux amd64 only, so set `copilot.server.nodeSelector` to `kubernetes.io/arch: amd64` on a cluster with Arm nodes.
+
+With the Mothership enabled, the chart points the app at it: `SIM_AGENT_API_URL` is the in-cluster Service, `MOTHERSHIP_SIM_TRANSPORT` is `direct`, and `COPILOT_API_KEY` comes from the Mothership's Secret. A key you set in `app.env` or map through `externalSecrets.remoteRefs.app` wins. With `app.secrets.existingSecret`, the chart sets none of them, so store them in that Secret. The app's NetworkPolicy also allows traffic to and from the Mothership pods.
+
+Each Mothership pod gets 120 seconds to hand its in-flight chats to another replica on shutdown (`copilot.server.terminationGracePeriodSeconds`). Keep it about 30 seconds above the Mothership's `COPILOT_SHUTDOWN_HANDOFF_MS`.
+
+  </Tab>
+  <Tab value="Docker">
+
+Run the image from the release bundle as its `ENTERPRISE.md` describes, with a dedicated PostgreSQL 16+ database and Redis 7+, then set the [connection settings](#connection-settings) on Sim: `SIM_AGENT_API_URL` to the Mothership origin, `COPILOT_API_KEY` to its `COPILOT_INBOUND_API_KEY`, and `MOTHERSHIP_SIM_TRANSPORT=direct` when the Mothership can reach Sim.
+
+  </Tab>
+</Tabs>
+
+Model routing, provider hosts (Anthropic, Amazon Bedrock, OpenAI, Azure OpenAI, and others), and every Mothership setting are documented in `ENTERPRISE.md` in the release bundle.
+
+## Code tools and documents
+
+Chat's code tools and document generation run in Sim's [sandbox provider](/platform/self-hosting/sandboxes), whichever Mothership you use. On Kubernetes they need two private images, pulled with a registry token from Sim. A token issued for your own Mothership already covers them; with the Sim-hosted service, [contact us](https://www.sim.ai/enterprise) for one. See [Images](/platform/self-hosting/sandboxes#images). Without them the rest of Chat works, and those two features report that they are not configured.
+
+## Network access
+
+<Callout type="warn">
+  Running the Mothership yourself does not make Chat offline, and air-gapped installs are not supported. It validates its runtime license with `www.license.copilot.sim.ai` over HTTPS at startup and every hour. If that service is unreachable, a running Mothership keeps serving, but a new or restarted pod does not start. An invalid or expired license stops it.
+</Callout>
+
+| From | To | Why |
+| --- | --- | --- |
+| Sim | The Mothership origin | Chat requests, with long-lived streaming responses |
+| The Mothership | `SIM_ENDPOINT` | Account validation and usage reporting with either transport, and workspace tools with `direct` |
+| The Mothership | `www.license.copilot.sim.ai:443` | Runtime license and usage reporting |
+| The Mothership | Your model providers | Inference |
+| Your nodes | `docker.io` | Pulling the private image, unless you mirror it |
+
+For AWS GovCloud (US), see [Reference architectures](/platform/self-hosting/reference-architectures#aws-govcloud-us).
+
+Chat content goes to the model providers you configure. Each request also reports a user ID, a request ID, and its source to Sim's license service; that report contains no prompts, tool data, or provider credentials.
+
+## Verify
+
+With the Helm chart, `helm test` confirms the app reaches the Mothership, which answers only once its license is valid.
+
+Open a new chat in a test workspace, ask it to list a workspace resource, and have it create a test workflow. Then reload the browser during a longer response and confirm the chat recovers. A health check alone does not exercise the license, provider credentials, or the connection back to Sim.

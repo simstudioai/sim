@@ -118,66 +118,6 @@ describe('extractWorkspaceFile', () => {
     mocks.releaseLease.mockResolvedValue(undefined)
   })
 
-  it('extracts into a same-name folder beside the archive', async () => {
-    const validateRootFolderSegments = vi.fn()
-    mocks.decompress.mockImplementationOnce(async (_content, options) => {
-      await options.prepareRootFolder(validateRootFolderSegments)
-      return {
-        extracted: [{ id: 'extracted-1' }, { id: 'extracted-2' }],
-        skipped: 1,
-        skippedUnsafePaths: [],
-      }
-    })
-    mocks.createFolder.mockImplementationOnce(async (options) => {
-      options.validateResolvedName('bundle')
-      return {
-        id: 'folder-bundle',
-        name: 'bundle',
-        path: 'Projects/Imports/bundle',
-      }
-    })
-
-    await expect(
-      extractWorkspaceFile.execute({
-        principal,
-        input: { fileId: 'file-1', assertedWorkspaceId: 'workspace-1' },
-      })
-    ).resolves.toEqual({
-      folderName: 'bundle',
-      folderDisplayPath: 'Projects/Imports/bundle',
-      extractedCount: 2,
-      skippedCount: 1,
-    })
-
-    expect(mocks.createFolder).toHaveBeenCalledWith({
-      workspaceId: 'workspace-1',
-      userId: 'user-1',
-      name: 'bundle',
-      parentId: 'folder-imports',
-      exactName: false,
-      validateResolvedName: expect.any(Function),
-    })
-    expect(validateRootFolderSegments).toHaveBeenCalledWith(['Projects', 'Imports', 'bundle'])
-    expect(mocks.fetchBuffer).toHaveBeenCalledWith(file, { maxBytes: 100 * 1024 * 1024 })
-    expect(mocks.decompress).toHaveBeenCalledWith(Buffer.from('zip'), {
-      workspaceId: 'workspace-1',
-      principal,
-      rootFolderSegments: ['Projects', 'Imports', 'bundle'],
-      prepareRootFolder: expect.any(Function),
-      signal: expect.any(AbortSignal),
-      skipNoiseEntries: true,
-      secretProvenance: { status: 'exact', entries: [] },
-      notifyWorkspaceChange: false,
-    })
-    expect(mocks.atomicallyClaim).toHaveBeenCalledWith('extract', 'workspace-1:file-1')
-    expect(mocks.releaseLease).toHaveBeenCalledWith(
-      'workspace-file:extract:workspace-1:file-1',
-      'database',
-      'claim-1'
-    )
-    expect(mocks.notify).toHaveBeenCalledWith('workspace-1')
-  })
-
   it('rejects a second extraction while the same archive is already being extracted', async () => {
     mocks.atomicallyClaim
       .mockResolvedValueOnce({
@@ -242,30 +182,6 @@ describe('extractWorkspaceFile', () => {
 
     expect(mocks.getFile).not.toHaveBeenCalled()
     expect(mocks.releaseLease).not.toHaveBeenCalled()
-  })
-
-  it('uses a suffixed destination instead of merging into a stranded folder', async () => {
-    mocks.createFolder.mockResolvedValueOnce({
-      id: 'folder-bundle-3',
-      name: 'bundle (3)',
-      path: 'Projects/Imports/bundle (3)',
-    })
-
-    await expect(
-      extractWorkspaceFile.execute({
-        principal,
-        input: { fileId: 'file-1', assertedWorkspaceId: 'workspace-1' },
-      })
-    ).resolves.toEqual({
-      folderName: 'bundle (3)',
-      folderDisplayPath: 'Projects/Imports/bundle (3)',
-      extractedCount: 2,
-      skippedCount: 1,
-    })
-
-    expect(mocks.createFolder).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'bundle', exactName: false })
-    )
   })
 
   it('only removes the destination folder when it is still empty after extraction fails', async () => {

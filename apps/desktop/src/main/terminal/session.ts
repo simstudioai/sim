@@ -34,8 +34,8 @@ import {
   buildShellLaunch,
   createNonce,
   detectShell,
+  localeEnv,
   ShellIntegrationParser,
-  type ShellMarker,
   shellKind,
 } from '@/main/terminal/shell-integration'
 import { resolveShellPath } from '@/main/terminal/shell-path'
@@ -436,7 +436,13 @@ export class TerminalSession {
     // the agent is refused separately via NO_SHELL_INTEGRATION.
     const launch = shell ? buildShellLaunch(shell, integrationDir, nonce, env) : null
 
-    const shellEnv = { ...env, ...launch?.env, TERM: 'xterm-256color', TERM_PROGRAM: 'Sim' }
+    const shellEnv = {
+      ...env,
+      ...localeEnv(env, Intl.DateTimeFormat().resolvedOptions().locale),
+      ...launch?.env,
+      TERM: 'xterm-256color',
+      TERM_PROGRAM: 'Sim',
+    }
     const pty = spawnTerminalPty({
       platform,
       shellPath,
@@ -915,36 +921,55 @@ export class TerminalSession {
     }
   }
 
-  /**
-   * Applies the chunk's text and markers in the order the shell wrote them, so output between a
-   * command's start and finish markers is captured even when all three arrive in one chunk.
-   */
   private handleData(chunk: string): void {
-    for (const segment of this.parser.parse(chunk)) {
-      if (segment.kind === 'text') this.handleText(segment.text)
-      else this.applyMarker(segment)
-    }
-  }
+    const { text, markers, offsets } = this.parser.parse(chunk)
 
-  private handleText(text: string): void {
-    this.lastOutputAt = Date.now()
-    this.trackAltScreen(text)
-    this.scrollback += text
-    if (this.scrollback.length > MAX_SCROLLBACK_CHARS + TRIM_SLACK_CHARS) {
-      this.scrollback = this.scrollback.slice(-MAX_SCROLLBACK_CHARS)
-    }
-    if (this.pendingCommand?.capturing) {
-      this.pendingCommand.lastActivityAt = Date.now()
-      this.captureOutput(this.pendingCommand, text)
-      if (text.includes(ALT_SCREEN_ENTER)) {
-        this.resolveInteractiveCommand()
+    if (text) {
+      this.lastOutputAt = Date.now()
+      this.scrollback += text
+      if (this.scrollback.length > MAX_SCROLLBACK_CHARS + TRIM_SLACK_CHARS) {
+        this.scrollback = this.scrollback.slice(-MAX_SCROLLBACK_CHARS)
       }
     }
-    this.pendingOutput += text
-    this.scheduleFlush()
+
+    // Text is applied in stream order, so a command keeps only the output between its own start
+    // and end markers, and a screen switch lands on whichever command was running when it came.
+    let from = 0
+    let enteredFullScreen = false
+    markers.forEach((marker, index) => {
+      enteredFullScreen = this.applyText(text.slice(from, offsets[index])) || enteredFullScreen
+      from = offsets[index]
+      this.applyMarker(marker)
+    })
+    enteredFullScreen = this.applyText(text.slice(from)) || enteredFullScreen
+    // Judged once the whole read is applied: a program that opened and closed the alternate
+    // screen and finished within it already has its result, and one that left it is not holding it.
+    if (enteredFullScreen && this.pendingCommand?.capturing && this.altScreen) {
+      this.resolveInteractiveCommand()
+    }
+
+    if (text) {
+      this.pendingOutput += text
+      this.scheduleFlush()
+    }
   }
 
-  private applyMarker(marker: ShellMarker): void {
+  /**
+   * Follows the screen switches in `text` and adds it to the running command's output; true when
+   * that command entered the alternate screen.
+   */
+  private applyText(text: string): boolean {
+    if (!text) return false
+    this.trackAltScreen(text)
+    if (!this.pendingCommand?.capturing) return false
+    this.pendingCommand.lastActivityAt = Date.now()
+    this.captureOutput(this.pendingCommand, text)
+    return text.includes(ALT_SCREEN_ENTER)
+  }
+
+  private applyMarker(
+    marker: ReturnType<ShellIntegrationParser['parse']>['markers'][number]
+  ): void {
     switch (marker.kind) {
       case 'startup':
         if (this.startupBegunAt === null) {

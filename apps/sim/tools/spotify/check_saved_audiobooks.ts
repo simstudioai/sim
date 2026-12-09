@@ -1,3 +1,4 @@
+import { readSpotifyLibraryChecks, spotifyLibraryUrl } from '@/tools/spotify/utils'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 interface SpotifyCheckSavedAudiobooksParams {
@@ -17,6 +18,7 @@ export const spotifyCheckSavedAudiobooksTool: ToolConfig<
   name: 'Spotify Check Saved Audiobooks',
   description: 'Check if audiobooks are saved in library.',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -34,22 +36,24 @@ export const spotifyCheckSavedAudiobooksTool: ToolConfig<
   },
 
   request: {
-    url: (params) => {
-      const ids = params.audiobookIds
-        .split(',')
-        .map((id) => id.trim())
-        .slice(0, 50)
-        .join(',')
-      return `https://api.spotify.com/v1/me/audiobooks/contains?ids=${ids}`
-    },
+    url: (params) =>
+      spotifyLibraryUrl(params.audiobookIds, 'audiobook', { contains: true, maxIds: 50 }),
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,
     }),
   },
 
-  transformResponse: async (response): Promise<SpotifyCheckSavedAudiobooksResponse> => {
-    const results = await response.json()
+  transformResponse: async (
+    response,
+    params,
+    context
+  ): Promise<SpotifyCheckSavedAudiobooksResponse> => {
+    const results = await readSpotifyLibraryChecks(
+      response,
+      params && { params, ids: params.audiobookIds, type: 'audiobook', maxIds: 50 },
+      context?.signal
+    )
     return { success: true, output: { results } }
   },
 

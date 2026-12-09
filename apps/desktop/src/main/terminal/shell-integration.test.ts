@@ -6,28 +6,46 @@ import { describe, expect, it } from 'vitest'
 import {
   buildShellLaunch,
   detectShell,
+  localeEnv,
   ShellIntegrationParser,
+  type ShellMarker,
 } from '@/main/terminal/shell-integration'
 
 const NONCE = 'testnonce'
+
+/**
+ * Whether bash can run a temp home's startup files here. The generated rc reads /etc/profile as a
+ * macOS login shell does, and on some CI images an interactive shell's /etc/profile moves HOME or never
+ * returns, so a temp home's files would never run whatever the rc did.
+ */
+function bashKeepsHome(): boolean {
+  if (!existsSync('/bin/bash')) return false
+  const home = mkdtempSync(join(tmpdir(), 'sim-shell-home-'))
+  const result = spawnSync(
+    '/bin/bash',
+    ['-i', '-c', '[ -r /etc/profile ] && . /etc/profile >/dev/null 2>&1; printf %s "$HOME"'],
+    { env: { PATH: '/usr/bin:/bin', HOME: home }, input: '', encoding: 'utf8' }
+  )
+  return result.stdout === home
+}
+const BASH_KEEPS_HOME = bashKeepsHome()
 
 function osc(body: string): string {
   return `\u001b]633;${body}\u0007`
 }
 
 describe('ShellIntegrationParser', () => {
-  it('extracts command lifecycle markers in order around the text between them', () => {
+  it('extracts command lifecycle markers and strips them from the display stream', () => {
     const parser = new ShellIntegrationParser(NONCE)
-    const segments = parser.parse(
-      `${osc(`E;npm test;${NONCE}`)}${osc(`C;${NONCE}`)}output here${osc(`D;0;${NONCE}`)}$ `
+    const { text, markers } = parser.parse(
+      `${osc(`E;npm test;${NONCE}`)}${osc(`C;${NONCE}`)}output here${osc(`D;0;${NONCE}`)}`
     )
 
-    expect(segments).toEqual([
+    expect(text).toBe('output here')
+    expect(markers).toEqual([
       { kind: 'command-line', command: 'npm test' },
       { kind: 'output-start' },
-      { kind: 'text', text: 'output here' },
       { kind: 'output-end', exitCode: 0 },
-      { kind: 'text', text: '$ ' },
     ])
   })
 
@@ -35,10 +53,16 @@ describe('ShellIntegrationParser', () => {
     const parser = new ShellIntegrationParser(NONCE)
     // A file rendered with `cat` can contain a literal finish sequence. Acting
     // on it would hand the agent a fabricated exit code, so it must be inert.
-    // It is still removed from the display stream.
-    expect(parser.parse(`BEFORE${osc('D;0;attacker')}AFTER`)).toEqual([
-      { kind: 'text', text: 'BEFOREAFTER' },
-    ])
+    const { markers } = parser.parse(`BEFORE${osc('D;0;attacker')}AFTER`)
+
+    expect(markers).toEqual([])
+  })
+
+  it('still removes forged sequences from the display stream', () => {
+    const parser = new ShellIntegrationParser(NONCE)
+    const { text } = parser.parse(`BEFORE${osc('D;0;attacker')}AFTER`)
+
+    expect(text).toBe('BEFOREAFTER')
   })
 
   it('reassembles sequences split across chunks', () => {
@@ -46,65 +70,62 @@ describe('ShellIntegrationParser', () => {
     const full = `hello${osc(`D;7;${NONCE}`)}world`
     const split = full.length - 8
 
-    expect(parser.parse(full.slice(0, split))).toEqual([{ kind: 'text', text: 'hello' }])
-    expect(parser.parse(full.slice(split))).toEqual([
-      { kind: 'output-end', exitCode: 7 },
-      { kind: 'text', text: 'world' },
-    ])
+    const first = parser.parse(full.slice(0, split))
+    const second = parser.parse(full.slice(split))
+
+    expect(first.markers).toEqual([])
+    expect(second.markers).toEqual([{ kind: 'output-end', exitCode: 7 }])
+    expect(first.text + second.text).toBe('helloworld')
   })
 
   it('unescapes semicolons and newlines in command lines', () => {
     const parser = new ShellIntegrationParser(NONCE)
-    expect(parser.parse(osc(`E;echo a\\x3bb\\x0ac;${NONCE}`))).toEqual([
-      { kind: 'command-line', command: 'echo a;b\nc' },
-    ])
+    const { markers } = parser.parse(osc(`E;echo a\\x3bb\\x0ac;${NONCE}`))
+
+    expect(markers).toEqual([{ kind: 'command-line', command: 'echo a;b\nc' }])
   })
 
   it('tracks the working directory', () => {
     const parser = new ShellIntegrationParser(NONCE)
-    expect(parser.parse(osc(`P;Cwd=/tmp/some dir;${NONCE}`))).toEqual([
-      { kind: 'cwd', cwd: '/tmp/some dir' },
-    ])
+    const { markers } = parser.parse(osc(`P;Cwd=/tmp/some dir;${NONCE}`))
+
+    expect(markers).toEqual([{ kind: 'cwd', cwd: '/tmp/some dir' }])
   })
 
   it('reads an escaped backslash as one, so a Windows cwd survives intact', () => {
     const parser = new ShellIntegrationParser(NONCE)
     // A folder named x3b: its escaped form must not decode the `\x3b` into a `;`.
-    expect(parser.parse(osc(`P;Cwd=C:\\\\Users\\\\x3b;${NONCE}`))).toEqual([
-      { kind: 'cwd', cwd: 'C:\\Users\\x3b' },
-    ])
+    const { markers } = parser.parse(osc(`P;Cwd=C:\\\\Users\\\\x3b;${NONCE}`))
+
+    expect(markers).toEqual([{ kind: 'cwd', cwd: 'C:\\Users\\x3b' }])
   })
 
   it("recognises the startup marker sent before the user's startup files", () => {
     const parser = new ShellIntegrationParser(NONCE)
-    expect(parser.parse(`${osc(`SimStartup;${NONCE}`)}loading`)).toEqual([
-      { kind: 'startup' },
-      { kind: 'text', text: 'loading' },
-    ])
+    const { text, markers } = parser.parse(`${osc(`SimStartup;${NONCE}`)}loading`)
+
+    expect(text).toBe('loading')
+    expect(markers).toEqual([{ kind: 'startup' }])
   })
 
   it('accepts ST as well as BEL as a terminator', () => {
     const parser = new ShellIntegrationParser(NONCE)
-    expect(parser.parse(`a\u001b]633;A;${NONCE}\u001b\\b`)).toEqual([
-      { kind: 'text', text: 'a' },
-      { kind: 'prompt-start' },
-      { kind: 'text', text: 'b' },
-    ])
+    const { text, markers } = parser.parse(`a\u001b]633;A;${NONCE}\u001b\\b`)
+
+    expect(text).toBe('ab')
+    expect(markers).toEqual([{ kind: 'prompt-start' }])
   })
 
   it('releases an unterminated sequence rather than buffering without bound', () => {
     const parser = new ShellIntegrationParser(NONCE)
     const runaway = `\u001b]633;${'x'.repeat(9000)}`
-    expect(parser.parse(runaway)).toEqual([{ kind: 'text', text: runaway }])
+    const { text } = parser.parse(runaway)
+
+    expect(text).toBe(runaway)
   })
 })
 
 describe('detectShell', () => {
-  it('recognises the shells we can instrument', () => {
-    expect(detectShell('/bin/zsh')).toBe('zsh')
-    expect(detectShell('/usr/local/bin/bash')).toBe('bash')
-  })
-
   it('recognises Windows shells by their executable names', () => {
     expect(detectShell('C:\\Program Files\\PowerShell\\7\\pwsh.exe')).toBe('pwsh')
     expect(detectShell('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\PowerShell.exe')).toBe(
@@ -112,11 +133,6 @@ describe('detectShell', () => {
     )
     expect(detectShell('C:\\Program Files\\Git\\bin\\bash.exe')).toBe('bash')
     expect(detectShell('C:\\Windows\\System32\\cmd.exe')).toBeNull()
-  })
-
-  it('returns null for shells without hooks, leaving the terminal uninstrumented', () => {
-    expect(detectShell('/usr/bin/fish')).toBeNull()
-    expect(detectShell('/bin/sh')).toBeNull()
   })
 })
 
@@ -181,7 +197,7 @@ describe('startup marker', () => {
     }
   )
 
-  it.skipIf(!existsSync('/bin/bash'))("bash sends it before the user's files", () => {
+  it.skipIf(!BASH_KEEPS_HOME)("bash sends it before the user's files", () => {
     const home = userHome('.bashrc')
     const env = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home }
     const launch = buildShellLaunch('bash', mkdtempSync(join(tmpdir(), 'sim-bash-')), NONCE, env)
@@ -197,38 +213,129 @@ describe('startup marker', () => {
 })
 
 /**
- * The user's PROMPT_COMMAND runs inside ours, in a real bash, with a typed command and `exit`
- * fed on stdin. Whatever the user's value, each typed command must be reported exactly once,
- * framed by its own markers, and nothing the user's PROMPT_COMMAND runs may read as a command.
+ * The generated bash rc against a real bash, with a temp home standing in for the user's files.
+ * Lines are fed on stdin to an interactive shell, which runs PROMPT_COMMAND and the DEBUG trap the
+ * way it does at a terminal.
  */
-describe.skipIf(!existsSync('/bin/bash'))("bash with the user's PROMPT_COMMAND", () => {
-  const MARKER = new RegExp(`\u001b\\]633;([^\u0007]*);${NONCE}\u0007`, 'g')
-
-  function markersFor(promptCommand: string): string[] {
+describe.skipIf(!existsSync('/bin/bash'))('bash integration', () => {
+  function runBash(
+    files: Record<string, string>,
+    input: string,
+    // Linux's startup reads no /etc/profile, which on some CI images moves HOME off the temp home.
+    platform: NodeJS.Platform = 'linux'
+  ) {
     const home = mkdtempSync(join(tmpdir(), 'sim-shell-home-'))
-    writeFileSync(
-      join(home, '.bashrc'),
-      `PROMPT_COMMAND=$'${promptCommand.replace(/\n/g, '\\n')}'\n`
-    )
-    const env = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home }
-    const launch = buildShellLaunch('bash', mkdtempSync(join(tmpdir(), 'sim-bash-')), NONCE, env)
-    const { stdout } = spawnSync('/bin/bash', launch.args, {
+    for (const [name, content] of Object.entries(files)) writeFileSync(join(home, name), content)
+    const env = { PATH: '/usr/bin:/bin', HOME: home }
+    const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
+    Object.defineProperty(process, 'platform', { value: platform })
+    let launch: ReturnType<typeof buildShellLaunch>
+    try {
+      launch = buildShellLaunch('bash', mkdtempSync(join(tmpdir(), 'sim-bash-')), NONCE, env)
+    } finally {
+      if (realPlatform) Object.defineProperty(process, 'platform', realPlatform)
+    }
+    const stdout = spawnSync('/bin/bash', launch.args, {
       env: { ...env, ...launch.env },
-      input: 'echo hi\nexit\n',
+      input: `${input}exit\n`,
       encoding: 'utf8',
-    })
-    return [...stdout.matchAll(MARKER)]
-      .map((match) => match[1])
-      .filter((body) => body !== 'SimStartup' && !body.startsWith('P;'))
+    }).stdout
+    const { text, markers } = new ShellIntegrationParser(NONCE).parse(stdout)
+    return { text, markers }
   }
 
-  it.each([
-    ['ends in a semicolon', 'history -a; '],
-    ['ends in a newline', 'true\n'],
-    ['holds several commands', 'a=1;b=2'],
-    ['is empty', ''],
-    ['is a single command', 'true'],
-  ])('reports only the typed commands when it %s', (_case, promptCommand) => {
-    expect(markersFor(promptCommand)).toEqual(['A', 'E;echo hi', 'C', 'D;0', 'A', 'E;exit', 'C'])
+  const commandLines = (markers: ShellMarker[]) =>
+    markers.flatMap((marker) => (marker.kind === 'command-line' ? [marker.command] : []))
+
+  it("reports only the user's commands when their PROMPT_COMMAND runs hooks at the prompt", () => {
+    const { markers } = runBash(
+      {
+        '.bashrc': '__user_hook() { __hook_ran=1; }\nPROMPT_COMMAND="__user_hook;"\n',
+      },
+      'echo one\n\necho two\n'
+    )
+
+    expect(commandLines(markers)).toEqual(['echo one', 'echo two', 'exit'])
+    expect(markers.filter((marker) => marker.kind === 'output-end')).toHaveLength(2)
+  })
+
+  it("keeps the user's own DEBUG trap running", () => {
+    const { text, markers } = runBash(
+      { '.bashrc': "trap '__user_trap=$BASH_COMMAND' DEBUG\n" },
+      'echo "trap=$__user_trap"\n'
+    )
+
+    expect(text).toContain('trap=echo "trap=$__user_trap"')
+    expect(commandLines(markers)).toEqual(['echo "trap=$__user_trap"', 'exit'])
+  })
+
+  it("keeps the last command's status for the next line", () => {
+    const { text } = runBash(
+      { '.bashrc': '__user_hook() { :; }\nPROMPT_COMMAND=__user_hook\n' },
+      'false\necho "status=$?"\n'
+    )
+
+    expect(text).toContain('status=1')
+  })
+
+  const loginAndRcFiles = {
+    '.bash_profile': 'export FROM_PROFILE=1\n[ -f ~/.bashrc ] && . ~/.bashrc\n',
+    '.bashrc': 'RC_RUNS=$((RC_RUNS + 1))\n',
+  }
+
+  it.skipIf(!BASH_KEEPS_HOME)(
+    "runs the login files a macOS terminal's bash would, reading .bashrc once",
+    () => {
+      const { text } = runBash(
+        loginAndRcFiles,
+        'echo "profile=$FROM_PROFILE rc=$RC_RUNS path=$PATH"\n',
+        'darwin'
+      )
+
+      expect(text).toContain('profile=1 rc=1')
+      // /etc/profile's path_helper puts the system paths on PATH, as it does in Terminal.
+      if (existsSync('/usr/libexec/path_helper')) expect(text).toMatch(/path=.*\/usr\/sbin/)
+    }
+  )
+
+  it.skipIf(!BASH_KEEPS_HOME)(
+    'still reads .bashrc on macOS when the user has no login files',
+    () => {
+      const { text } = runBash(
+        { '.bashrc': 'RC_RUNS=$((RC_RUNS + 1))\n' },
+        'echo "rc=$RC_RUNS"\n',
+        'darwin'
+      )
+
+      expect(text).toContain('rc=1')
+    }
+  )
+
+  it('reads only .bashrc on Linux, whose terminals start non-login shells', () => {
+    const { text } = runBash(loginAndRcFiles, 'echo "profile=$FROM_PROFILE rc=$RC_RUNS"\n', 'linux')
+
+    expect(text).toContain('profile= rc=1')
+  })
+})
+
+describe.skipIf(process.platform !== 'darwin')('the locale the shell starts with on macOS', () => {
+  const charCount = (env: Record<string, string>) =>
+    spawnSync('/bin/sh', ['-c', "printf 'é' | wc -m"], { env, encoding: 'utf8' }).stdout.trim()
+
+  it('is UTF-8 when the app was opened without one, as from Finder', () => {
+    const env = { PATH: '/usr/bin:/bin' }
+
+    expect(charCount({ ...env, ...localeEnv(env, 'en-US') })).toBe('1')
+  })
+
+  it("falls back to a locale the system has when the app's language has no match", () => {
+    const env = { PATH: '/usr/bin:/bin' }
+
+    expect(charCount({ ...env, ...localeEnv(env, 'xx-QQ') })).toBe('1')
+  })
+
+  it('leaves a locale the user already set alone', () => {
+    expect(localeEnv({ LC_ALL: 'C' }, 'en-US')).toEqual({})
+    expect(localeEnv({ LANG: 'fr_FR.UTF-8' }, 'en-US')).toEqual({})
   })
 })

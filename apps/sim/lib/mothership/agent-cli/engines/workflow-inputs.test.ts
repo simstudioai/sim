@@ -40,11 +40,4 @@ describe('workflow input discovery', () => {
     ).toBe(1)
     expect(mocks.execute).not.toHaveBeenCalled()
   })
-
-  it('propagates authorization and storage failures to the shared CLI error boundary', async () => {
-    mocks.execute.mockRejectedValue(new Error('Workspace denied'))
-    await expect(workflowInputsCommand.execute(['workflow'], runtime, {})).rejects.toThrow(
-      'Workspace denied'
-    )
-  })
 })

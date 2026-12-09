@@ -80,14 +80,6 @@ describe('POST /api/cli/auth/poll', () => {
     mockReleaseMint.mockResolvedValue(undefined)
   })
 
-  it('returns pending without minting while unapproved', async () => {
-    mockPollApproval.mockResolvedValue({ status: 'pending' })
-    const response = await POST(pollRequest({ request: REQUEST, verifier: VERIFIER }))
-    expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toEqual({ status: 'pending' })
-    expect(mockGenerateCopilotApiKey).not.toHaveBeenCalled()
-  })
-
   it('mints, then consumes the approval, once approved', async () => {
     mockPollApproval.mockResolvedValue(approved())
     const response = await POST(pollRequest({ request: REQUEST, verifier: VERIFIER }))

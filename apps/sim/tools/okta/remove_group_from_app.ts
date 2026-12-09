@@ -7,6 +7,7 @@ import type {
 import { oktaHeaders, throwOktaError } from '@/tools/okta/utils'
 import { OKTA_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('OktaRemoveGroupFromApp')
 
@@ -19,6 +20,7 @@ export const oktaRemoveGroupFromAppTool: ToolConfig<
   description:
     'Unassign a group from an Okta application. Destructive: every member who had access only through this group loses access to the app.',
   version: '1.0.0',
+  effect: 'write',
   oauth: OKTA_CREDENTIAL_OAUTH,
 
   params: {
@@ -51,7 +53,7 @@ export const oktaRemoveGroupFromAppTool: ToolConfig<
   request: {
     url: (params) => {
       const domain = validateOktaDomain(params.domain)
-      return `https://${domain}/api/v1/apps/${encodeURIComponent(params.appId.trim())}/groups/${encodeURIComponent(params.groupId.trim())}`
+      return `https://${domain}/api/v1/apps/${safeUrlPathSegment(params.appId, 'appId')}/groups/${safeUrlPathSegment(params.groupId, 'groupId')}`
     },
     method: 'DELETE',
     headers: (params) => oktaHeaders(params.apiKey),

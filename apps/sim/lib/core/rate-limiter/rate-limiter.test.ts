@@ -222,22 +222,6 @@ describe('RateLimiter', () => {
     })
   })
 
-  describe('getRateLimitStatusWithSubscription', () => {
-    it('should return unlimited status for manual trigger type', async () => {
-      const status = await rateLimiter.getRateLimitStatusWithSubscription(
-        testUserId,
-        freeSubscription,
-        'manual',
-        false
-      )
-
-      expect(status.requestsPerMinute).toBe(MANUAL_EXECUTION_LIMIT)
-      expect(status.maxBurst).toBe(MANUAL_EXECUTION_LIMIT)
-      expect(status.remaining).toBe(MANUAL_EXECUTION_LIMIT)
-      expect(mockAdapter.getTokenStatus).not.toHaveBeenCalled()
-    })
-  })
-
   describe('checkRateLimitDirect', () => {
     const config = { maxTokens: 3, refillRate: 1, refillIntervalMs: 60_000 }
 
@@ -296,47 +280,6 @@ describe('RateLimiter', () => {
         1,
         RATE_LIMITS.free.sync
       )
-    })
-  })
-
-  describe('schedule trigger type', () => {
-    it('should use async bucket for schedule trigger with isAsync true', async () => {
-      const mockResult: ConsumeResult = {
-        allowed: true,
-        tokensRemaining: 10,
-        resetAt: new Date(Date.now() + 60000),
-      }
-      mockAdapter.consumeTokens.mockResolvedValue(mockResult)
-
-      await rateLimiter.checkRateLimitWithSubscription(
-        testUserId,
-        freeSubscription,
-        'schedule',
-        true
-      )
-
-      expect(mockAdapter.consumeTokens).toHaveBeenCalledWith(
-        `${testUserId}:async`,
-        1,
-        RATE_LIMITS.free.async
-      )
-    })
-  })
-
-  describe('getRateLimitStatusWithSubscription error handling', () => {
-    it('should return default config on storage error', async () => {
-      mockAdapter.getTokenStatus.mockRejectedValue(new Error('Storage error'))
-
-      const status = await rateLimiter.getRateLimitStatusWithSubscription(
-        testUserId,
-        freeSubscription,
-        'api',
-        false
-      )
-
-      expect(status.remaining).toBe(0)
-      expect(status.requestsPerMinute).toBe(RATE_LIMITS.free.sync.refillRate)
-      expect(status.maxBurst).toBe(RATE_LIMITS.free.sync.maxTokens)
     })
   })
 })

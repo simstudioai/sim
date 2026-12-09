@@ -40,7 +40,7 @@ export async function pollProvider(providerName: string): Promise<PollSummary> {
     activeWebhooks,
     async (entry) => {
       if (isPollBackedOff(entry.webhook.providerConfig, tickStartedAt)) {
-        logger.debug(`Backing off webhook ${entry.webhook.id} after source fetch failures`)
+        logger.debug(`Backing off webhook ${entry.webhook.id} after failed polls`)
         return 'skipped'
       }
       if (entry.workflow.workspaceId && refusedWorkspaces.has(entry.workflow.workspaceId)) {

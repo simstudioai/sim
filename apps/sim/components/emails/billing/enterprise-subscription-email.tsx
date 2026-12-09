@@ -1,8 +1,7 @@
-import { Link, Section, Text } from '@react-email/components'
+import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
-import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
+import { EmailButton, EmailLayout } from '@/components/emails/components'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { getBrandConfig } from '@/ee/whitelabeling'
 
 interface EnterpriseSubscriptionEmailProps {
   userName?: string
@@ -10,42 +9,23 @@ interface EnterpriseSubscriptionEmailProps {
 }
 
 export function EnterpriseSubscriptionEmail({
-  userName = 'Valued User',
+  userName,
   loginLink,
 }: EnterpriseSubscriptionEmailProps) {
-  const brand = getBrandConfig()
   const baseUrl = getBaseUrl()
   const effectiveLoginLink = loginLink || `${baseUrl}/login`
 
   return (
     <EmailLayout
-      preview={`Your Enterprise Plan is now active on ${brand.name}`}
+      preview={`Your Enterprise Plan is now active on Sim`}
+      recipientName={userName}
       showUnsubscribe={false}
     >
-      <Text style={baseStyles.greeting}>Hello {userName},</Text>
       <Text style={baseStyles.paragraph}>
-        Your <EmailStrong>Enterprise Plan</EmailStrong> is now active. You have full access to
-        advanced features and increased capacity for your workflows.
+        Your Enterprise plan is now active. You can invite teammates to your organization and start
+        building.
       </Text>
-
-      <Section style={baseStyles.infoBox}>
-        <Text style={baseStyles.infoBoxTitle}>Next steps</Text>
-        <Text style={baseStyles.infoBoxList}>
-          • Invite teammates to your organization
-          <br />• Start building your workflows
-        </Text>
-      </Section>
-
-      <EmailButton href={effectiveLoginLink}>Open {brand.name}</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        Questions? Reply to this email or contact us at{' '}
-        <Link href={`mailto:${brand.supportEmail}`} style={baseStyles.link}>
-          {brand.supportEmail}
-        </Link>
-      </Text>
+      <EmailButton href={effectiveLoginLink}>Open Sim</EmailButton>
     </EmailLayout>
   )
 }

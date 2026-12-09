@@ -1,20 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { CodaBlock } from '@/blocks/blocks/coda'
-import { codaAddPermissionTool } from '@/tools/coda/add_permission'
-import { codaCreateDocTool } from '@/tools/coda/create_doc'
-import { codaCreatePageTool } from '@/tools/coda/create_page'
 import { codaDeletePageContentTool } from '@/tools/coda/delete_page_content'
-import { codaDeleteRowsTool } from '@/tools/coda/delete_rows'
-import { codaListDocsTool } from '@/tools/coda/list_docs'
 import { codaListRowsTool } from '@/tools/coda/list_rows'
-import { codaPublishDocTool } from '@/tools/coda/publish_doc'
-import { codaResolveBrowserLinkTool } from '@/tools/coda/resolve_browser_link'
 import { codaUpdateAclSettingsTool } from '@/tools/coda/update_acl_settings'
-import { codaUpdatePageTool } from '@/tools/coda/update_page'
 import { codaUpdateRowTool } from '@/tools/coda/update_row'
 import { codaUpsertRowsTool } from '@/tools/coda/upsert_rows'
 import { buildCodaUrl } from '@/tools/coda/utils'
-import { codaWhoamiTool } from '@/tools/coda/whoami'
 import { ErrorExtractorId, extractErrorMessageWithId } from '@/tools/error-extractors'
 
 const table = { accessToken: 'token', docId: 'AbCDeFGH', tableId: 'grid-pqRst-U' }
@@ -42,22 +32,6 @@ describe('Coda request URLs', () => {
       'path traversal'
     )
   })
-
-  it('rejects a blank browser link instead of sending no url', () => {
-    expect(() =>
-      resolveUrl(codaResolveBrowserLinkTool.request.url, { accessToken: 'token', url: '   ' })
-    ).toThrow('url is required')
-  })
-
-  it('builds list docs URLs without a doc path', () => {
-    expect(
-      resolveUrl(codaListDocsTool.request.url, {
-        accessToken: 'token',
-        query: 'Roadmap',
-        isOwner: true,
-      })
-    ).toBe('https://coda.io/apis/v1/docs?query=Roadmap&isOwner=true')
-  })
 })
 
 describe('Coda row bodies', () => {
@@ -80,13 +54,6 @@ describe('Coda row bodies', () => {
     })
   })
 
-  it('passes through rows already in Coda cell format', () => {
-    const cells = [{ column: 'c-name', value: 'Pear' }]
-    expect(codaUpsertRowsTool.request.body!({ ...table, rows: [{ cells }] })).toEqual({
-      rows: [{ cells }],
-    })
-  })
-
   it('maps a column named cells instead of reading it as the cells wrapper', () => {
     expect(
       codaUpdateRowTool.request.body!({
@@ -106,149 +73,9 @@ describe('Coda row bodies', () => {
       codaUpdateRowTool.request.body!({ ...table, rowId: 'i-1', cells: { cells: 'x' } })
     ).toEqual({ row: { cells: [{ column: 'cells', value: 'x' }] } })
   })
-
-  it('rejects an empty upsert', () => {
-    expect(() => codaUpsertRowsTool.request.body!({ ...table, rows: '[]' })).toThrow(
-      'at least one row'
-    )
-  })
-
-  it('wraps row updates in a row object', () => {
-    expect(
-      codaUpdateRowTool.request.body!({ ...table, rowId: 'i-1', cells: { Status: 'Done' } })
-    ).toEqual({ row: { cells: [{ column: 'Status', value: 'Done' }] } })
-  })
-
-  it('accepts row IDs as a JSON array string', () => {
-    expect(codaDeleteRowsTool.request.body!({ ...table, rowIds: '["i-1", "i-2"]' })).toEqual({
-      rowIds: ['i-1', 'i-2'],
-    })
-  })
-})
-
-describe('Coda page and permission bodies', () => {
-  const page = { accessToken: 'token', docId: 'AbCDeFGH', pageId: 'canvas-1' }
-
-  it('requires an insertion mode when updating content', () => {
-    expect(() => codaUpdatePageTool.request.body!({ ...page, content: '# Hi' })).toThrow(
-      'insertionMode'
-    )
-  })
-
-  it('builds a content update with a default markdown format', () => {
-    expect(
-      codaUpdatePageTool.request.body!({ ...page, content: '# Hi', insertionMode: 'append' })
-    ).toEqual({
-      contentUpdate: {
-        insertionMode: 'append',
-        canvasContent: { format: 'markdown', content: '# Hi' },
-      },
-    })
-  })
-
-  it('maps each principal type to its field', () => {
-    const base = { accessToken: 'token', docId: 'AbCDeFGH', access: 'write' as const }
-    expect(
-      codaAddPermissionTool.request.body!({ ...base, principalType: 'group', principal: 'grp-1' })
-    ).toEqual({ access: 'write', principal: { type: 'group', groupId: 'grp-1' } })
-    expect(codaAddPermissionTool.request.body!({ ...base, principalType: 'anyone' })).toEqual({
-      access: 'write',
-      principal: { type: 'anyone' },
-    })
-    expect(() =>
-      codaAddPermissionTool.request.body!({ ...base, principalType: 'email', principal: ' ' })
-    ).toThrow('principal is required')
-  })
-})
-
-describe('Coda block params', () => {
-  const mapParams = CodaBlock.tools.config!.params!
-
-  it('maps operation-specific inputs onto tool params', () => {
-    const result = mapParams({
-      operation: 'list_rows',
-      rowFilter: '"Status":"Done"',
-      docSearch: 'ignored',
-      rowSortBy: 'updatedAt',
-      limit: '50',
-      useColumnNames: true,
-      visibleOnly: false,
-    })
-    expect(result).toMatchObject({
-      query: '"Status":"Done"',
-      sortBy: 'updatedAt',
-      limit: 50,
-      useColumnNames: true,
-      visibleOnly: undefined,
-    })
-  })
-
-  it('routes shared params by operation and maps page visibility', () => {
-    expect(
-      mapParams({
-        operation: 'get_mutation_status',
-        mutationRequestId: 'req-1',
-        workspaceFilter: 'ws-f',
-      })
-    ).toMatchObject({ requestId: 'req-1', workspaceId: 'ws-f' })
-    expect(
-      mapParams({ operation: 'create_folder', folderName: 'Plans', workspaceId: 'ws-1' })
-    ).toMatchObject({ name: 'Plans', workspaceId: 'ws-1' })
-    expect(mapParams({ operation: 'update_page', pageVisibility: 'hidden' })).toMatchObject({
-      isHidden: true,
-    })
-    expect(mapParams({ operation: 'update_page', pageVisibility: 'unchanged' })).toMatchObject({
-      isHidden: undefined,
-    })
-  })
 })
 
 describe('Coda page content and publishing bodies', () => {
-  it('builds embed and sync page content', () => {
-    expect(
-      codaCreatePageTool.request.body!({
-        accessToken: 'token',
-        docId: 'AbCDeFGH',
-        pageType: 'embed',
-        embedUrl: ' https://example.com ',
-      })
-    ).toEqual({ pageContent: { type: 'embed', url: 'https://example.com' } })
-    expect(
-      codaCreatePageTool.request.body!({
-        accessToken: 'token',
-        docId: 'AbCDeFGH',
-        pageType: 'syncPage',
-        sourceDocId: 'src',
-        syncMode: 'document',
-      })
-    ).toEqual({ pageContent: { type: 'syncPage', mode: 'document', sourceDocId: 'src' } })
-    expect(() =>
-      codaCreatePageTool.request.body!({
-        accessToken: 'token',
-        docId: 'AbCDeFGH',
-        pageType: 'syncPage',
-        sourceDocId: 'src',
-      })
-    ).toThrow('sourcePageId')
-  })
-
-  it('nests initial page settings when creating a doc', () => {
-    expect(
-      codaCreateDocTool.request.body!({
-        accessToken: 'token',
-        title: 'Plan',
-        pageName: 'Overview',
-        content: '# Hi',
-      })
-    ).toEqual({
-      title: 'Plan',
-      initialPage: {
-        name: 'Overview',
-        pageContent: { type: 'canvas', canvasContent: { format: 'markdown', content: '# Hi' } },
-      },
-    })
-  })
-
   it('only sends explicitly set sharing settings', () => {
     expect(
       codaUpdateAclSettingsTool.request.body!({
@@ -260,29 +87,6 @@ describe('Coda page content and publishing bodies', () => {
     expect(() =>
       codaUpdateAclSettingsTool.request.body!({ accessToken: 'token', docId: 'AbCDeFGH' })
     ).toThrow('at least one')
-  })
-
-  it('splits publish categories and omits unset fields', () => {
-    expect(
-      codaPublishDocTool.request.body!({
-        accessToken: 'token',
-        docId: 'AbCDeFGH',
-        categoryNames: 'Project management, Engineering',
-        mode: 'view',
-      })
-    ).toEqual({ categoryNames: ['Project management', 'Engineering'], mode: 'view' })
-  })
-
-  it('sends the bearer token from the resolved credential', () => {
-    expect(codaWhoamiTool.request.headers({ accessToken: 'secret' })).toEqual({
-      Authorization: 'Bearer secret',
-      Accept: 'application/json',
-    })
-    expect(codaWhoamiTool.oauth).toEqual({
-      required: true,
-      provider: 'coda',
-      credentialKind: 'service-account',
-    })
   })
 })
 

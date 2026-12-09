@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
+/** The longest item JSON a 1Password operation accepts; a real item is a few kilobytes. */
+const MAX_ITEM_JSON_LENGTH = 256_000
+
 export const onePasswordCredentialsBodySchema = z.object({
   connectionMode: z.enum(['service_account', 'connect']).nullish(),
   serviceAccountToken: z.string().nullish(),
@@ -28,15 +31,15 @@ export const onePasswordCreateItemBodySchema = onePasswordGetVaultBodySchema.ext
   category: z.string().min(1, 'Category is required'),
   title: z.string().nullish(),
   tags: z.string().nullish(),
-  fields: z.string().nullish(),
+  fields: z.string().max(MAX_ITEM_JSON_LENGTH).nullish(),
 })
 
 export const onePasswordUpdateItemBodySchema = onePasswordGetItemBodySchema.extend({
-  operations: z.string().min(1, 'Patch operations are required'),
+  operations: z.string().min(1, 'Patch operations are required').max(MAX_ITEM_JSON_LENGTH),
 })
 
 export const onePasswordReplaceItemBodySchema = onePasswordGetItemBodySchema.extend({
-  item: z.string().min(1, 'Item JSON is required'),
+  item: z.string().min(1, 'Item JSON is required').max(MAX_ITEM_JSON_LENGTH),
 })
 
 export const onePasswordResolveSecretBodySchema = onePasswordCredentialsBodySchema.extend({

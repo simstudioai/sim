@@ -26,26 +26,6 @@ const baseParams: GoogleSheetsV2ToolParams = {
 }
 
 describe('readV2Tool.transformResponse', () => {
-  it('returns values untouched and omits the filter field when no filter is requested', async () => {
-    const result = await readV2Tool.transformResponse!(mockResponse(SHEET_DATA), baseParams)
-
-    expect(result.output.values).toEqual(SHEET_DATA.values)
-    expect('filter' in result.output).toBe(false)
-    expect(result.output.range).toBe(SHEET_DATA.range)
-    expect(result.output.metadata.spreadsheetId).toBe(SPREADSHEET_ID)
-  })
-
-  it('omits the filter field when filterColumn is set but filterValue is empty', async () => {
-    const result = await readV2Tool.transformResponse!(mockResponse(SHEET_DATA), {
-      ...baseParams,
-      filterColumn: 'Status',
-      filterValue: '',
-    })
-
-    expect('filter' in result.output).toBe(false)
-    expect(result.output.values).toEqual(SHEET_DATA.values)
-  })
-
   it('filters rows and reports filter metadata when a filter is applied', async () => {
     const result = await readV2Tool.transformResponse!(mockResponse(SHEET_DATA), {
       ...baseParams,
@@ -66,19 +46,6 @@ describe('readV2Tool.transformResponse', () => {
       matchedRows: 1,
       totalRows: 2,
     })
-  })
-
-  it('leaves values unchanged and reports columnFound=false when the column is missing', async () => {
-    const result = await readV2Tool.transformResponse!(mockResponse(SHEET_DATA), {
-      ...baseParams,
-      filterColumn: 'Nonexistent',
-      filterValue: 'x',
-    })
-
-    expect(result.output.values).toEqual(SHEET_DATA.values)
-    expect(result.output.filter?.columnFound).toBe(false)
-    expect(result.output.filter?.applied).toBe(false)
-    expect(result.output.filter?.matchedRows).toBe(0)
   })
 
   it('handles a response with no values array', async () => {

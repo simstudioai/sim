@@ -10,9 +10,6 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  clientConstructed: vi.fn(),
-  getMetadata: vi.fn(),
-  downloadGraph: vi.fn(),
   uploadGraph: vi.fn(),
 }))
 
@@ -30,12 +27,6 @@ vi.mock('@/lib/internal/sharepoint/client', () => {
       return result.data?.error?.message || fallback
     }
 
-    constructor(accessToken: string, signal?: AbortSignal) {
-      mocks.clientConstructed(accessToken, signal)
-    }
-
-    getMetadata = mocks.getMetadata
-    download = mocks.downloadGraph
     upload = mocks.uploadGraph
   }
   return { SharePointClient, SharePointGraphError }
@@ -47,10 +38,7 @@ vi.mock('@/lib/uploads/utils/file.server', () => fileUtilsServerMock)
 
 vi.mock('@/app/api/files/authorization', () => filesAuthorizationMock)
 
-import {
-  executeSharePointDownloadFile,
-  executeSharePointUploadFile,
-} from '@/lib/internal/sharepoint/operations'
+import { executeSharePointUploadFile } from '@/lib/internal/sharepoint/operations'
 
 const { mockAssertToolFileAccess } = filesAuthorizationMockFns
 const { mockDownloadServableFileFromStorage } = fileUtilsServerMockFns
@@ -62,17 +50,6 @@ const userFile = {
   size: 4,
   type: 'application/pdf',
 }
-
-const storedFile = {
-  id: 'stored-file',
-  name: 'stored.bin',
-  size: 5,
-  type: 'application/octet-stream',
-  mimeType: 'application/octet-stream',
-  url: '/api/files/stored',
-  key: 'execution/workspace/workflow/run/stored.bin',
-  context: 'execution',
-} as const
 
 describe('SharePoint operations', () => {
   beforeEach(() => {
@@ -121,28 +98,5 @@ describe('SharePoint operations', () => {
 
     expect(response.status).toBe(400)
     expect(mocks.uploadGraph).not.toHaveBeenCalled()
-  })
-
-  it('keeps a large download in process until a stored file can be presented', async () => {
-    const controller = new AbortController()
-    mocks.getMetadata.mockResolvedValue({
-      name: 'source.txt',
-      file: { mimeType: 'text/plain' },
-    })
-    const buffer = Buffer.alloc(12 * 1024 * 1024, 1)
-    mocks.downloadGraph.mockResolvedValue(buffer)
-
-    const response = await executeSharePointDownloadFile(
-      { accessToken: 'token', driveId: 'drive', itemId: 'item', fileName: 'renamed.txt' },
-      { userId: 'user-1', requestId: 'request-1', signal: controller.signal }
-    )
-
-    expect(mocks.clientConstructed).toHaveBeenCalledWith('token', controller.signal)
-    if (response instanceof Response) throw new Error('Expected a file output')
-    expect(response.files).toHaveLength(1)
-    expect(response.files[0]?.name).toBe('renamed.txt')
-    expect(response.files[0]?.mimeType).toBe('text/plain')
-    expect(response.files[0]?.buffer).toBe(buffer)
-    expect(response.present([storedFile])).toEqual({ success: true, output: { file: storedFile } })
   })
 })

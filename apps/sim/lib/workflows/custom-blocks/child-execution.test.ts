@@ -64,14 +64,6 @@ describe('admitCustomBlockChildExecution', () => {
     expect(error.message).not.toContain('Account frozen')
     expect(error.message).not.toContain('support')
   })
-
-  it('takes no concurrency reservation', async () => {
-    mockCheckAttributedUsageLimits.mockResolvedValue({ isExceeded: false })
-
-    await admitCustomBlockChildExecution(attribution)
-
-    expect(mockCheckAttributedUsageLimits).toHaveBeenCalledTimes(1)
-  })
 })
 
 describe('createChildCancellationSignal', () => {

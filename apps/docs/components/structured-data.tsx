@@ -1,3 +1,4 @@
+import type { IntegrationFaq } from '@/lib/integrations/seo'
 import { serializeJsonLd } from '@/lib/json-ld'
 import { DOCS_BASE_URL, SIM_SITE_URL } from '@/lib/urls'
 
@@ -7,6 +8,8 @@ interface StructuredDataProps {
   url: string
   dateModified?: string
   breadcrumb?: Array<{ name: string; url: string }>
+  /** The page's FAQ, rendered in its body; emitted as FAQPage structured data. */
+  faqs?: readonly IntegrationFaq[]
 }
 
 export function StructuredData({
@@ -15,6 +18,7 @@ export function StructuredData({
   url,
   dateModified,
   breadcrumb,
+  faqs,
 }: StructuredDataProps) {
   const baseUrl = DOCS_BASE_URL
   const structuredDataId = encodeURIComponent(url)
@@ -69,6 +73,17 @@ export function StructuredData({
     })),
   }
 
+  const faqStructuredData = faqs &&
+    faqs.length > 0 && {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqs.map(({ question, answer }) => ({
+        '@type': 'Question',
+        name: question,
+        acceptedAnswer: { '@type': 'Answer', text: answer },
+      })),
+    }
+
   return (
     <>
       <script
@@ -78,6 +93,13 @@ export function StructuredData({
           __html: serializeJsonLd(articleStructuredData),
         }}
       />
+      {faqStructuredData && (
+        <script
+          id={`faq-json-ld-${structuredDataId}`}
+          type='application/ld+json'
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqStructuredData) }}
+        />
+      )}
       {breadcrumbStructuredData && (
         <script
           id={`breadcrumb-json-ld-${structuredDataId}`}

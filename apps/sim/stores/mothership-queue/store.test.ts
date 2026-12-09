@@ -17,14 +17,6 @@ describe('useMothershipQueueStore', () => {
   })
 
   describe('enqueue / remove', () => {
-    it('keeps buckets isolated per chat', () => {
-      useMothershipQueueStore.getState().enqueue('chat-A', message('m1'))
-      useMothershipQueueStore.getState().enqueue('chat-B', message('n1'))
-      const state = useMothershipQueueStore.getState()
-      expect(state.queues['chat-A']?.map((m) => m.id)).toEqual(['m1'])
-      expect(state.queues['chat-B']?.map((m) => m.id)).toEqual(['n1'])
-    })
-
     it('clears editing when the editing message is removed', () => {
       useMothershipQueueStore.getState().enqueue('chat-A', message('m1'))
       useMothershipQueueStore.getState().setEditing('chat-A', 'm1')

@@ -42,6 +42,7 @@ interface NativeDirectoryBridge {
     ino: bigint,
     directory: boolean
   ) => Promise<number>
+  volumeId: (path: string) => Promise<string | null>
 }
 
 let bridge: NativeDirectoryBridge | undefined
@@ -100,3 +101,13 @@ export async function openPosixNativeFile(
  */
 export const openNativeFile =
   process.platform === 'win32' ? openWin32NativeFile : openPosixNativeFile
+
+/**
+ * The UUID of the volume holding `path` (not following a final link), or null where the file
+ * system reports none. Always null on Linux, and on Windows, where no native module is built and
+ * the device number Node reports is already the volume serial number.
+ */
+export function readVolumeId(path: string): Promise<string | null> {
+  if (process.platform === 'win32') return Promise.resolve(null)
+  return nativeBridge().volumeId(path)
+}

@@ -14,6 +14,7 @@ export const linearCreateProjectStatusTool: ToolConfig<
   name: 'Linear Create Project Status',
   description: 'Create a new project status in Linear',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -31,8 +32,7 @@ export const linearCreateProjectStatusTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description:
-        'Status type: "backlog", "planned", "started", "paused", "completed", or "canceled"',
+      description: 'Status type: "backlog", "planned", "started", "completed", or "canceled"',
     },
     color: {
       type: 'string',

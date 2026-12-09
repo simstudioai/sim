@@ -21,14 +21,23 @@ export function restoreSkillTriggerText(text: string): string {
 }
 
 /**
+ * A quote renders as a card above the prompt rather than as an inline token, so
+ * no text keys it: it stays attached until its card is removed or the prompt is
+ * sent, whatever the user does to the text.
+ */
+export function isDetachedContext(context: ChatContext): boolean {
+  return context.kind === 'chat_quote'
+}
+
+/**
  * Extracts mention tokens from contexts for display/matching
- * Filters out current_workflow contexts and builds prefixed labels
+ * Filters out current_workflow and detached contexts and builds prefixed labels
  * @param contexts - Array of chat contexts
  * @returns Array of prefixed token strings (e.g., "@workflow", "/web")
  */
 export function extractContextTokens(contexts: ChatContext[]): string[] {
   return contexts
-    .filter((c) => c.kind !== 'current_workflow' && c.label)
+    .filter((c) => c.kind !== 'current_workflow' && !isDetachedContext(c) && c.label)
     .map((c) => {
       const prefix =
         c.kind === 'skill' || c.kind === 'mcp'
@@ -42,21 +51,23 @@ export function extractContextTokens(contexts: ChatContext[]): string[] {
 
 /**
  * Returns only contexts whose exact inline token still exists in the current
- * message. This is shared by the reactive cleanup effect and the synchronous
- * submit path so deleting a chip immediately excludes its structured context.
+ * message, plus every detached context. This is shared by the render-time prune
+ * in `useContextManagement` and the synchronous submit path so deleting a chip
+ * immediately excludes its structured context.
  */
 export function filterContextsPresentInMessage(
   contexts: ChatContext[],
   message: string
 ): ChatContext[] {
   if (contexts.length === 0) return contexts
-  if (!message) return []
 
   const tokens = contexts.map((context) => extractContextTokens([context])[0] ?? '')
   const presentTokens = new Set(
     computeMentionHighlightRanges(message, tokens.filter(Boolean)).map((range) => range.token)
   )
-  const filtered = contexts.filter((_context, index) => presentTokens.has(tokens[index]))
+  const filtered = contexts.filter(
+    (context, index) => isDetachedContext(context) || presentTokens.has(tokens[index])
+  )
 
   return filtered.length === contexts.length ? contexts : filtered
 }
@@ -243,6 +254,12 @@ export function areContextsEqual(c: ChatContext, context: ChatContext): boolean 
       const ctx = context as McpContext
       return c.serverId === ctx.serverId
     }
+    case 'chat_quote':
+      return (
+        context.kind === 'chat_quote' &&
+        c.sourceMessageId === context.sourceMessageId &&
+        c.text === context.text
+      )
     default:
       return false
   }

@@ -63,7 +63,8 @@ function requireWorkflowExecutionPrincipal(principal: Principal): WorkflowExecut
   return executionPrincipal
 }
 
-function requireCurrentWorkflow(principal: Principal): WorkflowExecutionAuthority {
+/** The workflow whose run holds this executor delegation. */
+export function requireCurrentWorkflow(principal: Principal): WorkflowExecutionAuthority {
   if (principal.kind !== 'delegated' || principal.serviceId !== 'executor') {
     throw new Error('Credential Group use requires an executor delegation')
   }

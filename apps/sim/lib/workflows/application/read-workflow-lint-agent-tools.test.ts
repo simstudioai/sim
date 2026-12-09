@@ -46,7 +46,7 @@ vi.mock('@/lib/skills/application/use-cases', () => ({
 vi.mock('@/lib/mcp/application/use-cases', () => mcpUseCasesMock)
 vi.mock('@/lib/table/service', () => tableServiceMock)
 vi.mock('@/lib/secrets/application/use-cases', () => secretsUseCasesMock)
-vi.mock('@/blocks/utils', () => ({ getModelOptions: vi.fn(() => []) }))
+vi.mock('@/blocks/utils', () => ({ MODEL_OPTION_SOURCES: new Map() }))
 vi.mock('@/tools/utils', () => toolsUtilsMock)
 
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -280,15 +280,6 @@ describe('standalone agent-tool reference diagnostics', () => {
     expect(result.unresolvedReferences).toEqual([
       expect.objectContaining({ kind: 'mcp-tool', reason: expect.stringContaining('enabled') }),
     ])
-    expect(mocks.discover).not.toHaveBeenCalled()
-  })
-
-  it('does not claim a readable MCP registration proves connectivity or tool availability', async () => {
-    setGraph('mcp-tool', ['available'])
-    const result = await readWorkflowLint.execute({ principal, input: { workflowId: 'parent' } })
-    expect(result.notes).toContain(
-      'MCP checks cover saved server access and enabled state; live connectivity and tool availability were not checked.'
-    )
     expect(mocks.discover).not.toHaveBeenCalled()
   })
 

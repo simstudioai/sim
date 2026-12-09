@@ -2,6 +2,7 @@ import type {
   KetchSetSubscriptionsParams,
   KetchSetSubscriptionsResponse,
 } from '@/tools/ketch/types'
+import { readKetchErrorMessage } from '@/tools/ketch/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const setSubscriptionsTool: ToolConfig<
@@ -13,6 +14,7 @@ export const setSubscriptionsTool: ToolConfig<
   description:
     'Update subscription preferences for a data subject. Sets topic and control statuses for email, SMS, and other contact methods.',
   version: '1.0.0',
+  effect: 'write',
 
   params: {
     organizationCode: {
@@ -78,13 +80,7 @@ export const setSubscriptionsTool: ToolConfig<
 
   transformResponse: async (response: Response) => {
     if (!response.ok) {
-      let errorMessage = `Request failed with status ${response.status}`
-      try {
-        const data = await response.json()
-        errorMessage = data.message ?? data.error ?? errorMessage
-      } catch {
-        // No JSON body in error response
-      }
+      const errorMessage = await readKetchErrorMessage(response)
       return {
         success: false,
         output: {

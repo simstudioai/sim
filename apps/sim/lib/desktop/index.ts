@@ -173,6 +173,7 @@ export interface DesktopChatCapabilities {
     terminal?: true
     computerUse?: true
     platform?: DesktopPlatform
+    computerUseAppCommands?: true
     browserSessions?: BrowserKnownSession[]
     terminals?: DesktopTerminalHint[]
     /** The desktop's background executor, offered to run this turn's desktop tools. */
@@ -256,6 +257,9 @@ export async function getDesktopChatCapabilities(
             ...(terminal ? { terminal: true as const } : {}),
             ...(computerUse ? { computerUse: true as const } : {}),
             ...(platform ? { platform } : {}),
+            ...(computerUse && bridge?.computerUse?.appCommands === true
+              ? { computerUseAppCommands: true as const }
+              : {}),
             ...(terminals.length > 0 ? { terminals } : {}),
             ...(browserSessions.length > 0 ? { browserSessions } : {}),
             ...(executorDevice

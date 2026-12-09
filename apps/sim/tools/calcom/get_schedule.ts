@@ -1,12 +1,14 @@
 import type { CalcomGetScheduleParams, CalcomGetScheduleResponse } from '@/tools/calcom/types'
 import { SCHEDULE_DATA_OUTPUT_PROPERTIES } from '@/tools/calcom/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const getScheduleTool: ToolConfig<CalcomGetScheduleParams, CalcomGetScheduleResponse> = {
   id: 'calcom_get_schedule',
   name: 'Cal.com Get Schedule',
   description: 'Get a specific schedule by ID from Cal.com',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -30,7 +32,7 @@ export const getScheduleTool: ToolConfig<CalcomGetScheduleParams, CalcomGetSched
 
   request: {
     url: (params: CalcomGetScheduleParams) =>
-      `https://api.cal.com/v2/schedules/${encodeURIComponent(params.scheduleId)}`,
+      `https://api.cal.com/v2/schedules/${safeUrlPathSegment(params.scheduleId, 'scheduleId')}`,
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

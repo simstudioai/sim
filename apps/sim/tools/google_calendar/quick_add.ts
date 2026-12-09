@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
   CALENDAR_API_BASE,
   type GoogleCalendarApiEventResponse,
@@ -20,6 +21,7 @@ export const quickAddTool: ToolConfig<
   name: 'Google Calendar Quick Add',
   description: 'Create events from natural language text',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -113,7 +115,7 @@ export const quickAddTool: ToolConfig<
 
           const updateUrl = `${CALENDAR_API_BASE}/calendars/${safeUrlPathSegment(calendarId, 'calendarId')}/events/${safeUrlPathSegment(eventId, 'eventId')}${updateQueryParams.toString() ? `?${updateQueryParams.toString()}` : ''}`
 
-          const updateResponse = await fetch(updateUrl, {
+          const updateResponse = await outboundFetch(updateUrl, {
             method: 'PATCH',
             headers: {
               Authorization: `Bearer ${params.accessToken}`,
@@ -208,6 +210,7 @@ export const quickAddV2Tool: ToolConfig<
   name: 'Google Calendar Quick Add',
   description: 'Create events from natural language text.',
   version: '2.0.0',
+  effect: 'write',
   oauth: quickAddTool.oauth,
   params: quickAddTool.params,
   request: quickAddTool.request,
@@ -244,7 +247,7 @@ export const quickAddV2Tool: ToolConfig<
 
           const updateUrl = `${CALENDAR_API_BASE}/calendars/${safeUrlPathSegment(calendarId, 'calendarId')}/events/${safeUrlPathSegment(eventId, 'eventId')}${updateQueryParams.toString() ? `?${updateQueryParams.toString()}` : ''}`
 
-          const updateResponse = await fetch(updateUrl, {
+          const updateResponse = await outboundFetch(updateUrl, {
             method: 'PATCH',
             headers: {
               Authorization: `Bearer ${params.accessToken}`,

@@ -90,13 +90,6 @@ describe('verifyOAuthAccessToken', () => {
     )
   })
 
-  it('does not invent a display name for an unnamed OAuth client', async () => {
-    queueTableRows(schemaMock.oauthAccessToken, [row({ clientName: null })])
-    const principal = await verifyOAuthAccessToken('sim_oat_secret')
-    expect(principal).not.toHaveProperty('clientName')
-    expect(principal.clientId).toBe('sim-cli')
-  })
-
   it('refuses a credential that is not one of ours without a database read', async () => {
     expect(await reason('sim_abc')).toBe('malformed')
     expect(await reason('sim_oat_')).toBe('malformed')

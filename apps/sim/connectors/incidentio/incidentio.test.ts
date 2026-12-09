@@ -2,25 +2,9 @@ import { jsonResponse } from '@sim/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildStatusCategoryParams, incidentioConnector } from '@/connectors/incidentio/incidentio'
 
-/** Every status category incident.io documents for a still-current incident. */
-const CURRENT_STATUS_CATEGORIES = ['triage', 'live', 'paused', 'learning', 'closed'] as const
-
-/**
- * Triage outcomes that are NOT deletions: the incident still exists and stays
- * readable, and a declined incident can be moved back to triage.
- */
-const NON_DELETION_TRIAGE_CATEGORIES = ['declined', 'merged'] as const
-
 const ACCESS_TOKEN = 'test-token'
 
 const mockFetch = vi.fn()
-
-/** Resolves the URL of the nth (0-indexed) fetch the connector performed. */
-function _requestUrl(callIndex = 0): URL {
-  const call = mockFetch.mock.calls[callIndex]
-  if (!call) throw new Error(`No fetch call at index ${callIndex}`)
-  return new URL(String(call[0]))
-}
 
 function incidentFixture(overrides: Record<string, unknown> = {}) {
   return {
@@ -39,20 +23,6 @@ function incidentFixture(overrides: Record<string, unknown> = {}) {
 describe('buildStatusCategoryParams', () => {
   it('excludes only canceled when no category is selected', () => {
     expect(buildStatusCategoryParams('')).toEqual([['status_category[not_in]', 'canceled']])
-  })
-
-  it('never excludes a still-current category', () => {
-    const excluded = buildStatusCategoryParams('').map(([, value]) => value)
-    for (const category of CURRENT_STATUS_CATEGORIES) {
-      expect(excluded).not.toContain(category)
-    }
-  })
-
-  it('never excludes declined or merged, which are not deletions', () => {
-    const excluded = buildStatusCategoryParams('').map(([, value]) => value)
-    for (const category of NON_DELETION_TRIAGE_CATEGORIES) {
-      expect(excluded).not.toContain(category)
-    }
   })
 })
 

@@ -13,6 +13,7 @@ export const assignOnboardingTool: InternalToolConfig<
   description:
     'Create or update an onboarding plan assignment for a worker. Sets up onboarding stages and manages the assignment lifecycle.',
   version: '1.0.0',
+  effect: 'write',
 
   params: {
     tenantUrl: {
@@ -43,7 +44,7 @@ export const assignOnboardingTool: InternalToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Worker ID to assign the onboarding plan to',
+      description: 'Workday ID (WID) of the person to assign the onboarding plan to',
     },
     onboardingPlanId: {
       type: 'string',

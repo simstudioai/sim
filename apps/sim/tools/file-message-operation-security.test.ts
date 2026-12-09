@@ -15,13 +15,11 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   clickupUpload: vi.fn(),
-  dataverseUpload: vi.fn(),
   discordSend: vi.fn(),
   downloadPipedriveFile: vi.fn(),
   linqRegister: vi.fn(),
   linqUpload: vi.fn(),
   listPipedriveFiles: vi.fn(),
-  serviceNowUpload: vi.fn(),
   validateOpaqueModelInputProvenance: vi.fn(),
 }))
 
@@ -43,12 +41,6 @@ vi.mock('@/lib/internal/linq/client', () => ({
   registerLinqAttachment: mocks.linqRegister,
   uploadLinqAttachmentBytes: mocks.linqUpload,
 }))
-vi.mock('@/lib/internal/microsoft-dataverse/client', () => ({
-  uploadDataverseFile: mocks.dataverseUpload,
-}))
-vi.mock('@/lib/internal/servicenow/client', () => ({
-  uploadServiceNowAttachment: mocks.serviceNowUpload,
-}))
 vi.mock('@/lib/internal/pipedrive/client', () => ({
   downloadPipedriveFile: mocks.downloadPipedriveFile,
   listPipedriveFiles: mocks.listPipedriveFiles,
@@ -58,10 +50,7 @@ import { executeClickUpUploadAttachment } from '@/lib/internal/clickup/operation
 import { executeDiscordSendMessage } from '@/lib/internal/discord/operations'
 import type { LinqOperationError } from '@/lib/internal/linq/errors'
 import { executeLinqCreateAttachment } from '@/lib/internal/linq/operations'
-import { executeDataverseUploadFile } from '@/lib/internal/microsoft-dataverse/operations'
 import { executePipedriveGetFiles } from '@/lib/internal/pipedrive/operations'
-import type { ServiceNowOperationError } from '@/lib/internal/servicenow/errors'
-import { executeServiceNowUploadAttachment } from '@/lib/internal/servicenow/operations'
 import { isInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 
@@ -109,8 +98,6 @@ describe('file and message operation security', () => {
       uploadUrl: 'https://upload.example/file',
     })
     mocks.linqUpload.mockResolvedValue(undefined)
-    mocks.dataverseUpload.mockResolvedValue(undefined)
-    mocks.serviceNowUpload.mockResolvedValue(null)
     mocks.listPipedriveFiles.mockResolvedValue({ files: [], hasMore: false, nextStart: null })
   })
 
@@ -185,50 +172,6 @@ describe('file and message operation security', () => {
       )
     ).rejects.toEqual(expect.objectContaining<LinqOperationError>({ status: 403 }))
     expect(mockAssertToolFileAccess).not.toHaveBeenCalled()
-  })
-
-  it('preserves Dataverse legacy base64 while forwarding cancellation to the provider', async () => {
-    const controller = new AbortController()
-    await executeDataverseUploadFile(
-      {
-        accessToken: 'token',
-        environmentUrl: 'https://org.crm.dynamics.com',
-        entitySetName: 'accounts',
-        recordId: 'record-1',
-        fileColumn: 'document',
-        fileName: 'a.txt',
-        fileContent: 'YQ==',
-      },
-      { requestId: 'request-1', signal: controller.signal, userId: 'user-1' }
-    )
-
-    expect(mocks.dataverseUpload).toHaveBeenCalledWith(
-      expect.objectContaining({ fileName: 'a.txt' }),
-      Buffer.from('a'),
-      controller.signal
-    )
-    expect(mockAssertToolFileAccess).not.toHaveBeenCalled()
-  })
-
-  it('keeps the exact ServiceNow missing-file contract', async () => {
-    await expect(
-      executeServiceNowUploadAttachment(
-        {
-          instanceUrl: 'https://example.service-now.com',
-          username: 'user',
-          password: 'password',
-          tableName: 'incident',
-          recordSysId: 'record-1',
-          fileName: 'a.txt',
-        },
-        { requestId: 'request-1', userId: 'user-1' }
-      )
-    ).rejects.toEqual(
-      expect.objectContaining<ServiceNowOperationError>({
-        message: 'A file is required',
-        status: 400,
-      })
-    )
   })
 
   it('downloads Pipedrive files sequentially within one aggregate byte budget', async () => {

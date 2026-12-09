@@ -6,10 +6,8 @@ import {
   getServiceAccountGatingBlockType,
 } from '@/lib/credentials/service-account-provider-ids'
 /**
- * Imported from the module rather than the `@/lib/integrations` barrel: the
- * barrel builds `POPULAR_WORKFLOWS` by calling `getAllBlockMeta()` at module
- * load, so importing it from a leaf component drags the whole block registry
- * into that component's graph.
+ * Imported from the module rather than the `@/lib/integrations` barrel, which
+ * re-exports from `@/blocks/types` and would widen this leaf component's graph.
  */
 import {
   getServiceAccountFamilyIcon,
@@ -54,6 +52,18 @@ interface UseServiceAccountConnectTargetArgs {
 }
 
 /**
+ * Whether a service-account provider's setup surface is hidden under the current
+ * block visibility. Reads the overlay without subscribing to it, so a component
+ * that calls it during render also calls `useCustomBlockOverlayVersion()`.
+ */
+export function isServiceAccountSetupHidden(providerId: string | undefined): boolean {
+  const gatingBlockType = providerId ? getServiceAccountGatingBlockType(providerId) : null
+  if (!gatingBlockType) return false
+  const gatingBlock = getBlock(gatingBlockType)
+  return !gatingBlock || isHiddenUnder(overlayVisibility(), gatingBlock)
+}
+
+/**
  * Derives the connect-control label and block visibility for a service-account
  * provider. Shared by the integrations detail page and the chat's inline
  * connect button so the two can't drift on either the wording or the gate.
@@ -63,19 +73,10 @@ export function useServiceAccountConnectTarget({
   serviceName,
   serviceIcon,
 }: UseServiceAccountConnectTargetArgs): ServiceAccountConnectTarget | null {
-  const blockOverlayVersion = useCustomBlockOverlayVersion()
+  useCustomBlockOverlayVersion()
 
   const isSlackBot = serviceAccountProviderId === SLACK_CUSTOM_BOT_PROVIDER_ID
-
-  const hidden = useMemo(() => {
-    const gatingBlockType = serviceAccountProviderId
-      ? getServiceAccountGatingBlockType(serviceAccountProviderId)
-      : null
-    if (!gatingBlockType) return false
-    const gatingBlock = getBlock(gatingBlockType)
-    return !gatingBlock || isHiddenUnder(overlayVisibility(), gatingBlock)
-    // blockOverlayVersion is read to re-evaluate when the overlay changes.
-  }, [serviceAccountProviderId, blockOverlayVersion])
+  const hidden = isServiceAccountSetupHidden(serviceAccountProviderId)
 
   return useMemo(() => {
     if (!serviceAccountProviderId || !serviceName || !serviceIcon) return null

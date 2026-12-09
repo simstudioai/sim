@@ -3,7 +3,7 @@ import type {
   LinearListCustomerStatusesResponse,
 } from '@/tools/linear/types'
 import { CUSTOMER_STATUS_OUTPUT_PROPERTIES, PAGE_INFO_OUTPUT } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListCustomerStatusesTool: ToolConfig<
@@ -14,6 +14,7 @@ export const linearListCustomerStatusesTool: ToolConfig<
   name: 'Linear List Customer Statuses',
   description: 'List all customer statuses in Linear',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -25,7 +26,7 @@ export const linearListCustomerStatusesTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of statuses to return (default: 50)',
+      description: 'Number of statuses to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -70,8 +71,7 @@ export const linearListCustomerStatusesTool: ToolConfig<
         }
       `,
       variables: {
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
+        ...linearPage(params),
       },
     }),
   },

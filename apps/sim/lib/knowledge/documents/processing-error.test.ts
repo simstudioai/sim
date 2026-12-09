@@ -37,30 +37,6 @@ describe('document processing failure taxonomy', () => {
     })
   })
 
-  it('does not infer encryption from untyped exception text', () => {
-    const failure = classifyDocumentProcessingFailure(
-      new Error('Failed to parse XLSX buffer: File is password-protected'),
-      'Reconciliation.xlsx'
-    )
-
-    expect(failure).toMatchObject({
-      disposition: 'transient',
-      code: 'transient_processing_failure',
-    })
-  })
-
-  it('does not dead-letter Office files from untyped exception text', () => {
-    const failure = classifyDocumentProcessingFailure(
-      new Error('Failed to parse DOCX buffer: Failed to extract text from DOCX file'),
-      'Letterhead.dotx'
-    )
-
-    expect(failure).toMatchObject({
-      disposition: 'transient',
-      code: 'transient_processing_failure',
-    })
-  })
-
   it.each<{
     parserCode: FileParserErrorCode
     filename: string

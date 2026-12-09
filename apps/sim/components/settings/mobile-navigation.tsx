@@ -42,7 +42,7 @@ export function SettingsMobileNavigation<Section extends SettingsSection>({
         <button
           type='button'
           aria-label='Sim home'
-          onClick={() => requestLeave(() => router.push(LANDING_HREF))}
+          onClick={() => requestLeave(() => window.location.assign(LANDING_HREF))}
           className='flex min-h-11 shrink-0 items-center px-2 transition-opacity hover-hover:opacity-70'
         >
           <SimWordmark />

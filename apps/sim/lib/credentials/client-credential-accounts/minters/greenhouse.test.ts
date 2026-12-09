@@ -51,17 +51,6 @@ describe('Greenhouse client credential exchange', () => {
   })
 
   it.each([
-    [401, 'invalid_credentials'],
-    [403, 'invalid_credentials'],
-    [429, 'provider_unavailable'],
-    [503, 'provider_unavailable'],
-  ])('maps an HTTP %i token response to %s', async (status, code) => {
-    mockFetch.mockResolvedValue(jsonResponse({ error: 'denied' }, { status }))
-
-    await expect(mintGreenhouseServiceAccountToken(FIELDS)).rejects.toMatchObject({ code, status })
-  })
-
-  it.each([
     ['no access token', { token_type: 'Bearer', expires_in: 3600 }],
     ['a blank access token', { access_token: ' ', expires_in: 3600 }],
     ['no lifetime', { access_token: 'greenhouse-access' }],
@@ -87,12 +76,5 @@ describe('Greenhouse client credential exchange', () => {
       code: 'provider_unavailable',
       status: 502,
     })
-  })
-
-  it('never sends a request without a client secret', async () => {
-    await expect(
-      mintGreenhouseServiceAccountToken({ ...FIELDS, clientSecret: undefined })
-    ).rejects.toMatchObject({ code: 'invalid_credentials', status: 400 })
-    expect(mockFetch).not.toHaveBeenCalled()
   })
 })

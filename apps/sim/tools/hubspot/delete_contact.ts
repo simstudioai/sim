@@ -4,6 +4,7 @@ import type {
   HubSpotDeleteContactResponse,
 } from '@/tools/hubspot/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('HubSpotDeleteContact')
 
@@ -15,6 +16,7 @@ export const hubspotDeleteContactTool: ToolConfig<
   name: 'Delete Contact from HubSpot',
   description: 'Archive a contact in HubSpot by ID (moves it to the recycling bin)',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -37,7 +39,8 @@ export const hubspotDeleteContactTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `https://api.hubapi.com/crm/v3/objects/contacts/${params.contactId.trim()}`,
+    url: (params) =>
+      `https://api.hubapi.com/crm/v3/objects/contacts/${safeUrlPathSegment(params.contactId, 'contactId')}`,
     method: 'DELETE',
     headers: (params) => {
       if (!params.accessToken) {

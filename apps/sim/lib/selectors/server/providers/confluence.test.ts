@@ -58,28 +58,6 @@ describe('Confluence server selector adapters', () => {
 
   afterAll(() => vi.unstubAllGlobals())
 
-  it('hydrates page details through the bounded provider reader without requesting page bodies', async () => {
-    mockFetch.mockResolvedValueOnce(
-      new Response(JSON.stringify({ id: 'page-1', title: 'Architecture' }), { status: 200 })
-    )
-
-    await expect(
-      confluenceSelectorAttachments['confluence.pages'].execute(pageDetailArgs())
-    ).resolves.toEqual({
-      kind: 'detail',
-      item: { id: 'page-1', label: 'Architecture' },
-    })
-
-    const requestedUrl = String(mockFetch.mock.calls[0]?.[0])
-    expect(requestedUrl).toBe(
-      'https://api.atlassian.com/ex/confluence/cloud-1/wiki/api/v2/pages/page-1'
-    )
-    expect(requestedUrl).not.toContain('body-format')
-    expect(mockResolveCredentialBundle).toHaveBeenCalledWith(
-      expect.objectContaining({ scopes: ['read:page:confluence'] })
-    )
-  })
-
   it('rejects an oversized page detail response before parsing it', async () => {
     mockFetch.mockResolvedValueOnce(
       new Response('{}', {

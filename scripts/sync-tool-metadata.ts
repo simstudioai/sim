@@ -18,7 +18,7 @@
  * or an id check don't pay for it:
  *
  *   tools/generated/tool-ids.ts        every registered tool id
- *   tools/generated/tool-metadata.ts   id -> { name, description, version, params, oauth }
+ *   tools/generated/tool-metadata.ts   id -> { name, description, version, effect, params, oauth }
  *   tools/generated/tool-outputs.ts    id -> outputs
  *
  * Ids are their own artifact because resolving a possibly-unversioned tool name
@@ -32,6 +32,9 @@
  * Usage:
  *   bun run scripts/sync-tool-metadata.ts           # write artifacts
  *   bun run scripts/sync-tool-metadata.ts --check    # fail (exit 1) if stale
+ *
+ * Both modes also fail when a registry key differs from its tool's `id` or is not snake_case
+ * (`assertRegistryIds`).
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
@@ -64,6 +67,7 @@ const METADATA_FIELDS = [
   'name',
   'description',
   'version',
+  'effect',
   'params',
   'oauth',
   'personalToken',
@@ -129,7 +133,30 @@ function normalizeParams(toolId: string, params: ToolConfig['params'] | undefine
   return normalized
 }
 
+const SNAKE_CASE_TOOL_ID = /^[a-z0-9]+(_[a-z0-9]+)*$/
+
+/**
+ * Every registry key must equal its tool's `id`, in `snake_case` (`service_action`). Blocks,
+ * the executor, and these artifacts all look a tool up by its key while logs, usage, and the
+ * tool itself report `tool.id`, so a mismatch splits one tool into two names; `resolveToolId`
+ * strips a `_vN` suffix, which only works on snake_case ids.
+ */
+function assertRegistryIds(registry: ToolRecord) {
+  const errors: string[] = []
+  for (const [key, tool] of Object.entries(registry)) {
+    if (tool && tool.id !== key) errors.push(`"${key}" registers a tool whose id is "${tool.id}"`)
+    if (!SNAKE_CASE_TOOL_ID.test(key)) errors.push(`"${key}" is not snake_case`)
+  }
+  if (errors.length > 0) {
+    throw new Error(
+      `Tool registry ids are inconsistent:\n  ${errors.join('\n  ')}\n` +
+        'Key each tool in apps/sim/tools/registry.ts by its own snake_case `id` (service_action).'
+    )
+  }
+}
+
 function build(registry: ToolRecord) {
+  assertRegistryIds(registry)
   const metadata: Record<string, unknown> = {}
   const outputs: Record<string, unknown> = {}
 
@@ -157,7 +184,7 @@ function build(registry: ToolRecord) {
           tool.oauth?.authoritativeParams?.some((name) => name === field.name) ||
           field.name === tool.personalToken?.tokenParam ||
           field.name === tool.personalToken?.hostParam ||
-          (field.editable && (field.target || tool.assistant.effect !== 'write'))
+          (field.editable && (field.target || tool.effect !== 'write'))
         ) {
           throw new Error(`${toolId}: Assistant review cannot edit authority or targets`)
         }

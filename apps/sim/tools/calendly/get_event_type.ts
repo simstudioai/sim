@@ -14,6 +14,7 @@ export const getEventTypeTool: ToolConfig<
   name: 'Calendly Get Event Type',
   description: 'Get detailed information about a specific event type',
   version: '1.0.0',
+  effect: 'read',
   oauth: CALENDLY_CREDENTIAL_OAUTH,
 
   params: {
@@ -34,7 +35,7 @@ export const getEventTypeTool: ToolConfig<
 
   request: {
     url: (params: CalendlyGetEventTypeParams) => {
-      const uuid = toUuid(params.eventTypeUuid)
+      const uuid = toUuid(params.eventTypeUuid, 'eventTypeUuid')
       return `https://api.calendly.com/event_types/${uuid}`
     },
     method: 'GET',

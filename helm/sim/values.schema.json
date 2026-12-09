@@ -40,6 +40,15 @@
           "minimum": 1,
           "description": "Number of app replicas"
         },
+        "storage": {
+          "type": "object",
+          "properties": {
+            "allowLocalWithReplicas": {
+              "type": "boolean",
+              "description": "Allow more than one app replica (or autoscaling) with uploads on each pod's filesystem; they are not shared and are lost on restart"
+            }
+          }
+        },
         "resources": {
           "type": "object",
           "properties": {
@@ -132,7 +141,7 @@
             "BETTER_AUTH_URL": {
               "type": "string",
               "anyOf": [{ "format": "uri" }, { "const": "" }],
-              "description": "Authentication service URL (default http://localhost:3000 via envDefaults; set explicitly here to override in Secret)"
+              "description": "Deprecated and ignored by current images, which use NEXT_PUBLIC_APP_URL"
             },
             "SOCKET_SERVER_URL": {
               "type": "string",
@@ -199,6 +208,10 @@
             "AWS_SES_REGION": {
               "type": "string",
               "description": "AWS region for SES (e.g., 'us-east-1'). Credentials are resolved via the standard AWS provider chain (env vars, IRSA, EC2/ECS task role, SSO)."
+            },
+            "AWS_BEDROCK_REGION": {
+              "type": "string",
+              "description": "Region for Agent blocks on Bedrock that name none (default 'us-east-1'; e.g. 'us-gov-west-1' in AWS GovCloud)."
             },
             "AZURE_ACS_CONNECTION_STRING": {
               "type": "string",
@@ -300,6 +313,24 @@
               "type": "string",
               "description": "Ollama local LLM server URL (leave empty if not using Ollama)"
             },
+            "VLLM_BASE_URL": {
+              "type": "string",
+              "anyOf": [{ "format": "uri" }, { "const": "" }],
+              "description": "vLLM or LM Studio OpenAI-compatible URL; a trailing /v1 is optional (leave empty if not using vLLM)"
+            },
+            "VLLM_API_KEY": {
+              "type": "string",
+              "description": "Optional bearer token for the vLLM endpoint"
+            },
+            "LITELLM_BASE_URL": {
+              "type": "string",
+              "anyOf": [{ "format": "uri" }, { "const": "" }],
+              "description": "LiteLLM proxy base URL, OpenAI-compatible (leave empty if not using LiteLLM)"
+            },
+            "LITELLM_API_KEY": {
+              "type": "string",
+              "description": "Optional bearer token for the LiteLLM proxy"
+            },
             "ELEVENLABS_API_KEY": {
               "type": "string",
               "description": "ElevenLabs API key for text-to-speech in deployed chat"
@@ -384,39 +415,6 @@
               "type": "string",
               "description": "Manual execution bypass value"
             },
-            "NEXT_PUBLIC_BRAND_NAME": {
-              "type": "string",
-              "description": "Custom brand name"
-            },
-            "NEXT_PUBLIC_BRAND_LOGO_URL": {
-              "type": "string",
-              "description": "Custom logo URL (leave empty for default)"
-            },
-            "NEXT_PUBLIC_BRAND_FAVICON_URL": {
-              "type": "string",
-              "description": "Custom favicon URL (leave empty for default)"
-            },
-            "NEXT_PUBLIC_CUSTOM_CSS_URL": {
-              "type": "string",
-              "description": "Custom stylesheet URL (leave empty for none)"
-            },
-            "NEXT_PUBLIC_SUPPORT_EMAIL": {
-              "type": "string",
-              "anyOf": [{ "format": "email" }, { "const": "" }],
-              "description": "Support email address (default help@sim.ai via envDefaults; set explicitly here to override in Secret)"
-            },
-            "NEXT_PUBLIC_DOCUMENTATION_URL": {
-              "type": "string",
-              "description": "Documentation URL"
-            },
-            "NEXT_PUBLIC_TERMS_URL": {
-              "type": "string",
-              "description": "Terms of service URL"
-            },
-            "NEXT_PUBLIC_PRIVACY_URL": {
-              "type": "string",
-              "description": "Privacy policy URL"
-            },
             "ALLOWED_LOGIN_EMAILS": {
               "type": "string",
               "description": "Comma-separated list of allowed email addresses for login"
@@ -493,11 +491,11 @@
             "BETTER_AUTH_URL": {
               "type": "string",
               "anyOf": [{ "format": "uri" }, { "const": "" }],
-              "description": "Authentication service URL (default http://localhost:3000 via envDefaults; set explicitly here to override in Secret)"
+              "description": "Deprecated and ignored by current images, which use NEXT_PUBLIC_APP_URL"
             },
             "ALLOWED_ORIGINS": {
               "type": "string",
-              "description": "CORS allowed origins"
+              "description": "Deprecated: set TRUSTED_ORIGINS in app.env instead; both are read"
             },
             "NODE_ENV": {
               "type": "string",
@@ -510,11 +508,11 @@
     },
     "redis": {
       "type": "object",
-      "description": "In-cluster Redis for pub/sub, the Socket.IO adapter, and the idempotency/progress stores. Disable and set app.env.REDIS_URL to use a managed instance.",
+      "description": "In-cluster Redis. Sim requires Redis (rate limiting, pub/sub, the Socket.IO adapter, and the idempotency/progress stores). Disable only when you supply REDIS_URL for a managed instance via app.env, realtime.env, a top-level extraEnvVars entry, a pre-created app Secret, or externalSecrets.remoteRefs.app.",
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Deploy the bundled Redis. Skipped automatically when app.env.REDIS_URL is set or a secret-manager mode is active."
+          "description": "Deploy the bundled Redis. Skipped automatically when app.env.REDIS_URL is set. Setting false requires REDIS_URL from app.env, realtime.env, a top-level extraEnvVars entry, app.secrets.existingSecret, or externalSecrets.remoteRefs.app (or app/realtime envDefaults covering each enabled component); the chart fails to render otherwise."
         },
         "image": {
           "type": "object",
@@ -915,35 +913,20 @@
           }
         },
         "timeoutSeconds": { "type": "integer", "minimum": 1 },
-        "resources": { "type": "object" }
-      }
-    },
-    "sharedStorage": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "type": "boolean",
-          "description": "Enable shared storage"
-        },
-        "volumes": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["name", "size"],
-            "properties": {
-              "name": {
-                "type": "string",
-                "minLength": 1,
-                "description": "Volume name"
-              },
-              "size": {
-                "type": "string",
-                "pattern": "^[0-9]+[KMGT]i$",
-                "description": "Volume size (e.g., 100Gi)"
-              }
+        "selfCheck": {
+          "type": "object",
+          "description": "Authenticated self-check: the test pod calls the app's /api/cron/self-check with the cron secret",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "timeoutSeconds": {
+              "type": "integer",
+              "minimum": 30,
+              "description": "Self-check request timeout; should exceed the app's 270 s sandbox budget when sandbox.kubernetes.enabled"
             }
           }
-        }
+        },
+        "resources": { "type": "object" }
       }
     },
     "copilot": {
@@ -964,13 +947,21 @@
             "image": {
               "type": "object",
               "properties": {
+                "registry": {
+                  "type": "string",
+                  "description": "Registry for the copilot image, overriding global.imageRegistry unless global.useRegistryForAllImages is true"
+                },
                 "repository": {
                   "type": "string",
                   "description": "Copilot image repository"
                 },
                 "tag": {
                   "type": "string",
-                  "description": "Copilot image tag"
+                  "description": "Copilot image tag: the main-<commit> tag from the Mothership release notes (required unless digest is set)"
+                },
+                "digest": {
+                  "type": "string",
+                  "description": "Copilot image digest; wins over tag"
                 },
                 "pullPolicy": {
                   "type": "string",
@@ -989,6 +980,11 @@
             "nodeSelector": {
               "type": "object",
               "additionalProperties": { "type": "string" }
+            },
+            "terminationGracePeriodSeconds": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Pod stop grace period; keep about 30s above the worker's COPILOT_SHUTDOWN_HANDOFF_MS (75000 by default)"
             },
             "env": {
               "type": "object",
@@ -1102,6 +1098,8 @@
             "image": {
               "type": "object",
               "properties": {
+                "registry": { "type": "string" },
+                "digest": { "type": "string" },
                 "repository": { "type": "string" },
                 "tag": { "type": "string" },
                 "pullPolicy": { "type": "string" }
@@ -1207,8 +1205,8 @@
           "properties": {
             "host": {
               "type": "string",
-              "format": "hostname",
-              "description": "Realtime service hostname"
+              "anyOf": [{ "format": "hostname" }, { "const": "" }],
+              "description": "Realtime service hostname; empty serves realtime on ingress.app.host"
             }
           }
         },
@@ -1263,7 +1261,7 @@
     },
     "branding": {
       "type": "object",
-      "description": "Whitelabel branding configuration (logos, names, colors)"
+      "description": "Removed in chart 1.12.0 and ignored; still accepted so older values files validate."
     },
     "certManager": {
       "type": "object",
@@ -1295,11 +1293,370 @@
     },
     "monitoring": {
       "type": "object",
-      "description": "Prometheus Operator ServiceMonitor configuration"
+      "description": "Removed in chart 1.13.0 and ignored; still accepted so older values files validate."
     },
     "networkPolicy": {
       "type": "object",
       "description": "NetworkPolicy toggles and custom ingress/egress rules"
+    },
+    "sandbox": {
+      "type": "object",
+      "description": "Sandbox providers that run on this cluster",
+      "additionalProperties": false,
+      "properties": {
+        "kubernetes": {
+          "type": "object",
+          "description": "Kubernetes sandbox provider: sandbox pods in a dedicated namespace under a VM or gVisor RuntimeClass",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "namespace": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+                  "maxLength": 63
+                },
+                "create": {
+                  "type": "boolean"
+                },
+                "labels": {
+                  "type": "object"
+                },
+                "annotations": {
+                  "type": "object"
+                }
+              }
+            },
+            "runtimeClass": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "preset": {
+                  "type": "string",
+                  "enum": ["", "isolated-sandbox", "gvisor", "kata", "custom"]
+                },
+                "name": {
+                  "type": "string",
+                  "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$",
+                  "maxLength": 253
+                },
+                "create": {
+                  "type": "boolean"
+                },
+                "handler": {
+                  "type": "string"
+                },
+                "scheduling": {
+                  "type": "object"
+                },
+                "overhead": {
+                  "type": "object"
+                }
+              }
+            },
+            "networkGate": {
+              "enum": ["enforce", "ingress", "off", false],
+              "description": "Hold each new sandbox until its NetworkPolicy is seen to be enforced; an unquoted off is read as false"
+            },
+            "allowUnisolated": {
+              "type": "boolean",
+              "description": "Run sandboxes on the shared node kernel (runc/crun or no RuntimeClass)"
+            },
+            "images": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "agent": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "registry": {
+                      "type": "string"
+                    },
+                    "repository": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "digest": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "function": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "registry": {
+                      "type": "string"
+                    },
+                    "repository": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "digest": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "pi": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "registry": {
+                      "type": "string"
+                    },
+                    "repository": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "digest": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "mothership": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "registry": {
+                      "type": "string"
+                    },
+                    "repository": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "digest": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "doc": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "registry": {
+                      "type": "string"
+                    },
+                    "repository": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "digest": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "imagePullSecret": {
+              "type": "string"
+            },
+            "resources": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cpu": {
+                  "type": "string",
+                  "pattern": "^([0-9]*[1-9][0-9]*(\\.[0-9]+)?|[0-9]+\\.[0-9]*[1-9][0-9]*)(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$"
+                },
+                "memory": {
+                  "type": "string",
+                  "pattern": "^([0-9]*[1-9][0-9]*(\\.[0-9]+)?|[0-9]+\\.[0-9]*[1-9][0-9]*)(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$"
+                },
+                "ephemeralStorage": {
+                  "type": "string",
+                  "pattern": "^([0-9]*[1-9][0-9]*(\\.[0-9]+)?|[0-9]+\\.[0-9]*[1-9][0-9]*)(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$"
+                }
+              }
+            },
+            "nodeSelector": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "tolerations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "operator": {
+                    "type": "string",
+                    "enum": ["Exists", "Equal"]
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": ["NoSchedule", "PreferNoSchedule", "NoExecute"]
+                  },
+                  "tolerationSeconds": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "quota": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "pods": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "cpu": {
+                  "type": "string",
+                  "pattern": "^(([0-9]*[1-9][0-9]*(\\.[0-9]+)?|[0-9]+\\.[0-9]*[1-9][0-9]*)(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?)?$"
+                },
+                "memory": {
+                  "type": "string",
+                  "pattern": "^(([0-9]*[1-9][0-9]*(\\.[0-9]+)?|[0-9]+\\.[0-9]*[1-9][0-9]*)(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?)?$"
+                },
+                "ephemeralStorage": {
+                  "type": "string",
+                  "pattern": "^(([0-9]*[1-9][0-9]*(\\.[0-9]+)?|[0-9]+\\.[0-9]*[1-9][0-9]*)(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?)?$"
+                }
+              }
+            },
+            "limitRange": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "admissionPolicy": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "egress": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "profile": {
+                  "type": "string",
+                  "enum": ["internet", "restricted"]
+                },
+                "dns": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                },
+                "blockedCidrs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "clusterCidrs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "allowedCidrs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "extraRules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            "apiServerEgress": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cidrs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "ports": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  }
+                }
+              }
+            },
+            "warmCapacity": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "sandboxes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "image": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "registry": { "type": "string" },
+                    "repository": { "type": "string", "minLength": 1 },
+                    "tag": { "type": "string" },
+                    "digest": { "type": "string" }
+                  }
+                }
+              }
+            },
+            "prePull": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "priorityClassName": {
+                  "type": "string"
+                },
+                "resources": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "podAnnotations": {
       "type": "object",
@@ -1316,6 +1673,10 @@
     "serviceAccount": {
       "type": "object",
       "description": "ServiceAccount creation, name, and annotations (e.g. Workload Identity)"
+    },
+    "sharedStorage": {
+      "type": "object",
+      "description": "Removed in chart 1.13.0; still accepted so older values files validate, but enabled=true with volumes fails the render (see templates/removed-values.yaml)."
     },
     "tolerations": {
       "type": "array",

@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { GmailMessage, GmailSearchParams, GmailToolResponse } from '@/tools/gmail/types'
 import {
   createMessagesSummary,
@@ -18,6 +19,7 @@ export const gmailSearchTool: ToolConfig<GmailSearchParams, GmailToolResponse> =
   name: 'Gmail Search',
   description: 'Search emails in Gmail',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -97,7 +99,7 @@ export const gmailSearchTool: ToolConfig<GmailSearchParams, GmailToolResponse> =
         context?.signal?.throwIfAborted()
         const batch = await Promise.all(
           listed.slice(i, i + MESSAGE_FETCH_CONCURRENCY).map(async (msg) => {
-            const messageResponse = await fetch(
+            const messageResponse = await outboundFetch(
               `${GMAIL_API_BASE}/messages/${safeUrlPathSegment(msg.id, 'messageId')}?format=full`,
               {
                 headers: {
@@ -238,6 +240,7 @@ export const gmailSearchV2Tool: ToolConfig<GmailSearchParams, GmailSearchV2Respo
   name: 'Gmail Search',
   description: 'Search emails in Gmail.',
   version: '2.0.0',
+  effect: 'read',
   oauth: gmailSearchTool.oauth,
   params: gmailSearchTool.params,
   request: gmailSearchTool.request,

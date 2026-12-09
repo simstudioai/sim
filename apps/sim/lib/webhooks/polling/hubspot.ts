@@ -1,6 +1,7 @@
 import type { Logger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { pollingIdempotency } from '@/lib/core/idempotency/service'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
   getProviderConfig,
   type PollingProviderHandler,
@@ -8,11 +9,14 @@ import {
   type PollWebhookContext,
 } from '@/lib/webhooks/polling/types'
 import {
+  isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
-  PollAdmissionRefusedError,
+  PollFetchError,
+  readPollRetryAfterMs,
+  recordPollSourceFailure,
   resolveOAuthCredential,
-  skipAdmissionRefusedPoll,
+  skipUncountedPollFailure,
   throwIfAdmissionRefused,
   updateWebhookProviderConfig,
 } from '@/lib/webhooks/polling/utils'
@@ -199,6 +203,7 @@ export const hubspotPollingHandler: PollingProviderHandler = {
   async pollWebhook(ctx: PollWebhookContext): Promise<PollOutcome> {
     const { webhookData, requestId, logger } = ctx
     const webhookId = webhookData.id
+    const pollStartedAt = Date.now()
 
     try {
       const accessToken = await resolveOAuthCredential(webhookData, 'hubspot', requestId)
@@ -209,11 +214,15 @@ export const hubspotPollingHandler: PollingProviderHandler = {
       }
       return await pollSearchBased(ctx, config, accessToken)
     } catch (error) {
-      if (error instanceof PollAdmissionRefusedError) {
-        return skipAdmissionRefusedPoll(logger, webhookId)
-      }
-      logger.error(`Error processing HubSpot webhook ${webhookId}:`, error)
-      await markWebhookFailed(webhookId, logger)
+      const skipped = skipUncountedPollFailure(error, logger, webhookId)
+      if (skipped) return skipped
+      await recordPollSourceFailure(
+        webhookData,
+        pollStartedAt,
+        error,
+        `Error processing HubSpot webhook ${webhookId}:`,
+        logger
+      )
       return 'failure'
     }
   },
@@ -459,7 +468,7 @@ async function pollListMembership(
       )
       processedCount++
     } catch (error) {
-      if (error instanceof PollAdmissionRefusedError && processedCount === 0) throw error
+      if (isUncountedPollFailure(error) && processedCount === 0) throw error
       failedCount++
       logger.error(
         `Error processing HubSpot list membership ${member.recordId}:`,
@@ -676,7 +685,7 @@ async function fetchHubSpotChanges(args: FetchArgs): Promise<HubSpotSearchResult
   }
 
   do {
-    const response = await fetch(url, {
+    const response = await outboundFetch(url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -692,7 +701,11 @@ async function fetchHubSpotChanges(args: FetchArgs): Promise<HubSpotSearchResult
         objectType,
         error: errorBody,
       })
-      throw new Error(`HubSpot search API ${response.status}: ${errorBody.slice(0, 500)}`)
+      throw new PollFetchError(
+        `HubSpot search API ${response.status}: ${errorBody.slice(0, 500)}`,
+        response.status,
+        readPollRetryAfterMs(response.headers.get('retry-after'), errorBody)
+      )
     }
 
     const data = (await response.json()) as HubSpotSearchResponse
@@ -839,7 +852,7 @@ async function processRecords(
           snapshot.values.set(record.id, propertyValue ?? null)
         }
       } catch (error) {
-        if (error instanceof PollAdmissionRefusedError && processedCount === 0) throw error
+        if (isUncountedPollFailure(error) && processedCount === 0) throw error
         failedCount++
         cursorFrozen = true
         logger.error(
@@ -923,13 +936,17 @@ async function fetchListMembershipPages(
     const params = new URLSearchParams({ limit: String(HUBSPOT_PAGE_LIMIT) })
     if (after) params.set('after', after)
     const url = `https://api.hubapi.com/crm/v3/lists/${encodeURIComponent(listId)}/memberships/join-order?${params.toString()}`
-    const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } })
+    const response = await outboundFetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => '')
       logger.error(`HubSpot list memberships fetch failed ${response.status}: ${errorText}`)
-      throw new Error(
-        `HubSpot list memberships fetch ${response.status}: ${errorText.slice(0, 500)}`
+      throw new PollFetchError(
+        `HubSpot list memberships fetch ${response.status}: ${errorText.slice(0, 500)}`,
+        response.status,
+        readPollRetryAfterMs(response.headers.get('retry-after'), errorText)
       )
     }
 

@@ -245,7 +245,7 @@ export function defineAuthorizedWorkspaceUseCase<
 
   /**
    * Everything that runs before the business transaction: allowed-principal
-   * check, canonical load, asserted-scope comparison, current workspace and
+   * check, canonical load, asserted-scope comparison, and current workspace and
    * resource access checks.
    *
    * `execute` and `authorize` share it rather than each spelling it out, so a

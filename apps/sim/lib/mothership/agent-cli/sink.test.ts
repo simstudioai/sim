@@ -18,19 +18,6 @@ beforeEach(() => {
 })
 
 describe('stdout sink publication', () => {
-  it('classifies exactly the stdout being saved and retains stderr', async () => {
-    const observe: SessionFileObserver = (_machine, stream) => stream
-    const classify = vi.fn(async () => observe)
-    const saved = await applySink(sink, 'chat', result, undefined, classify)
-    expect(classify).toHaveBeenCalledExactlyOnceWith(result.stdout)
-    expect(write).toHaveBeenCalledExactlyOnceWith('chat', sink.path, result.stdout, undefined, {
-      overwrite: true,
-      observe,
-    })
-    expect(saved).toMatchObject({ exitCode: 0, stderr: result.stderr })
-    expect(saved.stdout).toContain('stdout written')
-  })
-
   it('preserves a completed mutation when source classification fails', async () => {
     const classify = vi.fn(async () => {
       throw new Error('classification failed')

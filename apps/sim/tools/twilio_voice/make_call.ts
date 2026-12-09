@@ -12,6 +12,7 @@ export const makeCallTool: ToolConfig<TwilioMakeCallParams, TwilioCallOutput> = 
   name: 'Twilio Voice Make Call',
   description: 'Make an outbound phone call using Twilio Voice API.',
   version: '1.0.0',
+  effect: 'write',
   oauth: TWILIO_CREDENTIAL_OAUTH,
 
   params: {
@@ -196,7 +197,7 @@ export const makeCallTool: ToolConfig<TwilioMakeCallParams, TwilioCallOutput> = 
         direction: data.direction,
         from: data.from,
         to: data.to,
-        duration: data.duration,
+        duration: data.duration ? Number.parseInt(data.duration, 10) : undefined,
         price: data.price,
         priceUnit: data.price_unit,
       },

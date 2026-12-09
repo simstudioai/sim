@@ -34,6 +34,7 @@ describe('payload builders align with the shared field constants', () => {
       durationMs: null,
       cost: null,
       finalOutput: null,
+      schedule: null,
       triggeringRun: {
         runId: 'exec-1',
         durationMs: 1000,

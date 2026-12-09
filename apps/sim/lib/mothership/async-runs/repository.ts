@@ -62,12 +62,12 @@ import {
   supportsSimToolExecution,
 } from '@/lib/mothership/async-runs/lifecycle'
 import { TOOL_WATCHDOG_RESUME_GRACE_MS } from '@/lib/mothership/constants'
-import { TraceAttr } from '@/lib/mothership/generated/trace-attributes-v1'
-import { TraceSpan } from '@/lib/mothership/generated/trace-spans-v1'
 import {
   traceMothershipQuery,
   traceMothershipTransaction,
 } from '@/lib/mothership/observability/database'
+import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
+import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import {
   isDurableStreamRun,
   parseRecordedSecretAuthority,
@@ -604,7 +604,7 @@ export async function recordRunBillingAdmission(
 
 /**
  * The secret authority a turn was admitted with, for a lane that rebuilds its tool context from
- * Go's request instead of inheriting the turn's. Headless runs record it at admission; an
+ * the worker's request instead of inheriting the turn's. Headless runs record it at admission; an
  * interactive chat narrows it only in assistant mode, so its saved request decides. Anything
  * else — no run, another user's or chat's run, an unrecorded headless run — mounts nothing.
  */
@@ -1532,9 +1532,15 @@ export async function recordSimSandboxProcess(
         ) {
           throw new Error('Sandbox command admission is closed or unavailable')
         }
-        const { id, sandboxId, sessionKey } = input.process
+        const { id, sandboxId, sessionKey, providerId } = input.process
         const entry = JSON.stringify({
-          [id]: { sandboxId, sessionKey, settled: false, ownerToken: input.ownerToken },
+          [id]: {
+            sandboxId,
+            sessionKey,
+            settled: false,
+            ownerToken: input.ownerToken,
+            ...(providerId ? { providerId } : {}),
+          },
         })
         const [row] = await tx
           .update(copilotAsyncToolCalls)
@@ -1617,7 +1623,15 @@ export async function getUnsettledStreamSandboxProcesses(
         Object.entries(processes).flatMap(([id, process]) =>
           process.settled
             ? []
-            : [{ id, sandboxId: process.sandboxId, sessionKey: process.sessionKey, toolCallId }]
+            : [
+                {
+                  id,
+                  sandboxId: process.sandboxId,
+                  sessionKey: process.sessionKey,
+                  ...(process.providerId ? { providerId: process.providerId } : {}),
+                  toolCallId,
+                },
+              ]
         )
       )
     }
@@ -1818,6 +1832,7 @@ export async function prepareWorkbenchAccess(
                 id,
                 sandboxId: process.sandboxId,
                 sessionKey: process.sessionKey,
+                ...(process.providerId ? { providerId: process.providerId } : {}),
                 toolCallId: row.toolCallId,
               },
             ]
@@ -1836,6 +1851,33 @@ export async function prepareWorkbenchAccess(
       processes,
     }
   })
+}
+
+/**
+ * Whether another tool execution in the owner's chat may still hold a live workbench handle:
+ * started, neither settled nor revoked, and still leased. A handler that has lost its lease has
+ * aborted its own work. Workflow tools never touch the workbench.
+ */
+export async function hasOtherLiveWorkbenchExecution(
+  owner: SimToolExecutionOwner
+): Promise<boolean> {
+  const rows = await db
+    .select({ executableName: copilotAsyncToolCalls.executableName })
+    .from(copilotAsyncToolCalls)
+    .innerJoin(copilotRuns, eq(copilotAsyncToolCalls.runId, copilotRuns.id))
+    .where(
+      and(
+        sql`${copilotRuns.chatId} = (SELECT owned.chat_id FROM ${copilotRuns} owned WHERE owned.id = ${owner.runId}::uuid AND owned.user_id = ${owner.userId})`,
+        eq(copilotRuns.userId, owner.userId),
+        ne(copilotAsyncToolCalls.toolCallId, owner.toolCallId),
+        isNotNull(copilotAsyncToolCalls.executionStartedAt),
+        isNull(copilotAsyncToolCalls.executionSettledAt),
+        isNull(copilotAsyncToolCalls.executionRevokedAt),
+        isNull(copilotAsyncToolCalls.clientWorkflowExecutionId),
+        sql`${copilotAsyncToolCalls.executionLeaseExpiresAt} > clock_timestamp()`
+      )
+    )
+  return rows.some((row) => !(row.executableName && isWorkflowToolName(row.executableName)))
 }
 
 /** A missing/pre-versioned run is not a proof of quiescence. */

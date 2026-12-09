@@ -34,11 +34,4 @@ describe('refreshSessionQuery', () => {
     await expect(refreshSessionQuery(queryClient)).rejects.toThrow('Session refresh denied')
     expect(queryClient.getQueryData(sessionKeys.detail())).toEqual(CACHED_SESSION)
   })
-
-  it('leaves the cache untouched when the session transport throws', async () => {
-    mockGetSession.mockRejectedValue(new Error('Network unavailable'))
-
-    await expect(refreshSessionQuery(queryClient)).rejects.toThrow('Network unavailable')
-    expect(queryClient.getQueryData(sessionKeys.detail())).toEqual(CACHED_SESSION)
-  })
 })

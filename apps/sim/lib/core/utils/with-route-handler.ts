@@ -15,6 +15,7 @@ import { ADMISSION_RETRY_AFTER_SECONDS } from '@/lib/core/admission/transient-fa
 import { FILE_DELIVERY_CSP_PATH_PATTERN, getMainCSPPolicy } from '@/lib/core/security/csp'
 import { HttpError } from '@/lib/core/utils/http-error'
 import { generateRequestId } from '@/lib/core/utils/request'
+import { readResponseError } from '@/lib/core/utils/response-error'
 import { MAX_CALL_CHAIN_DEPTH, parseCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
 import { trackInFlightRequest } from '@/lib/monitoring/in-flight-requests'
 import { withPermissionGroupScope } from '@/lib/permission-groups/request-scope.server'
@@ -40,6 +41,18 @@ interface RouteHandlerTypedErrorContext {
 }
 
 interface RouteHandlerOptions {
+  /**
+   * 5xx statuses the route returns on purpose as a degraded answer (with its own throttled
+   * logging), so each one is logged at info rather than as a server error.
+   */
+  degradedStatuses?: readonly number[]
+  /**
+   * 4xx statuses that are the route's ordinary answer (a missing page served on purpose), so each
+   * one is logged at info rather than as a client error.
+   */
+  expectedStatuses?: readonly number[]
+  /** Masks a credential in the URL before the path reaches logs, analytics, and monitoring. */
+  maskLoggedPath?: (pathname: string) => string
   clientAbortResponse?: (context: RouteHandlerErrorContext) => NextResponse | Response
   typedErrorResponse?: (context: RouteHandlerTypedErrorContext) => NextResponse | Response
   unhandledErrorResponse?: (context: RouteHandlerErrorContext) => NextResponse | Response
@@ -125,7 +138,7 @@ function applyResponseHeaders(
 /**
  * Extracts the 32-hex trace id from a W3C `traceparent` header
  * (`00-<trace-id>-<span-id>-<flags>`) so cross-service log lines can be
- * grepped by the same trace id the Go copilot logs. Returns undefined for
+ * grepped by the trace id their spans share. Returns undefined for
  * absent or malformed headers and the all-zero (invalid) trace id.
  */
 function traceIdFromTraceparent(header: string | null | undefined): string | undefined {
@@ -202,8 +215,9 @@ export function withRouteHandler<T>(
     const requestId = generateRequestId()
     const startTime = Date.now()
     const method = request?.method ?? 'UNKNOWN'
-    const path =
+    const pathname =
       request?.nextUrl?.pathname ?? new URL(request?.url ?? '/', 'http://localhost').pathname
+    const path = options.maskLoggedPath?.(pathname) ?? pathname
     const traceId = traceIdFromTraceparent(request?.headers?.get?.('traceparent'))
     const requestContext = {
       requestId,
@@ -273,10 +287,14 @@ export function withRouteHandler<T>(
       const status = response?.status ?? 0
       const duration = Date.now() - startTime
 
-      if (status >= 500) {
-        logger.error('Server error response', { status, duration })
+      if (status >= 500 && options.degradedStatuses?.includes(status)) {
+        logger.info('Degraded response', { status, duration })
+      } else if (status >= 500) {
+        logger.error('Server error response', { status, duration, ...readResponseError(response) })
+      } else if (status >= 400 && options.expectedStatuses?.includes(status)) {
+        logger.info('Expected client error response', { status, duration })
       } else if (status >= 400) {
-        logger.warn('Client error response', { status, duration })
+        logger.warn('Client error response', { status, duration, ...readResponseError(response) })
       } else if (status > 0) {
         logger.info('OK', { status, duration })
       }

@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { ZENDESK_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import {
   buildZendeskUrl,
   handleZendeskError,
@@ -41,6 +42,7 @@ export const zendeskUpdateOrganizationTool: ToolConfig<
   name: 'Update Organization in Zendesk',
   description: 'Update an existing organization in Zendesk',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: ZENDESK_CREDENTIAL_OAUTH,
 
@@ -80,7 +82,8 @@ export const zendeskUpdateOrganizationTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Comma-separated domain names (e.g., "acme.com, acme.org")',
+      description:
+        'Comma-separated domain names that replace all existing ones (e.g., "acme.com, acme.org")',
     },
     details: {
       type: 'string',
@@ -109,7 +112,11 @@ export const zendeskUpdateOrganizationTool: ToolConfig<
   },
 
   request: {
-    url: (params) => buildZendeskUrl(params.subdomain, `/organizations/${params.organizationId}`),
+    url: (params) =>
+      buildZendeskUrl(
+        params.subdomain,
+        `/organizations/${safeUrlPathSegment(params.organizationId, 'organizationId')}`
+      ),
     method: 'PUT',
     headers: (params) => ({
       Authorization: zendeskAuthorization(params),

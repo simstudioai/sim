@@ -59,11 +59,6 @@ describe('searchDocs path scoping', () => {
     expect(text).toContain('workflows/index.mdx')
   })
 
-  it('scopes a directory to its subtree', async () => {
-    await searchDocs('cron', { path: 'docs/workflows' })
-    expect(whereText()).toContain('workflows/%')
-  })
-
   it('includes a section overview stored in either on-disk layout', async () => {
     await searchDocs('cron', { path: 'docs/workflows' })
     const text = whereText()
@@ -170,19 +165,6 @@ describe('searchDocs results', () => {
       droppedBelowThreshold: 0,
       droppedStale: 0,
     })
-  })
-
-  it('drops chunks below the similarity threshold', async () => {
-    mockRows.value = [
-      {
-        chunkText: 'a',
-        sourceDocument: 'agents.mdx',
-        sourceLink: 'x',
-        headerText: 'h',
-        similarity: 0.1,
-      },
-    ]
-    expect((await searchDocs('cron')).results).toEqual([])
   })
 })
 

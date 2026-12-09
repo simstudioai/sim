@@ -22,6 +22,7 @@ export const contextDevScrapeFontsTool: ToolConfig<
   name: 'Context.dev Scrape Fonts',
   description: 'Extract the font families, usage stats, and font files used by a domain.',
   version: '1.0.0',
+  effect: 'read',
 
   hosting: contextDevHosting<ContextDevScrapeFontsParams>(),
 
@@ -58,7 +59,7 @@ export const contextDevScrapeFontsTool: ToolConfig<
       const url = new URL(`${CONTEXT_DEV_BASE_URL}/web/fonts`)
       appendParam(url.searchParams, 'domain', params.domain)
       appendParam(url.searchParams, 'maxAgeMs', params.maxAgeMs)
-      appendParam(url.searchParams, 'timeoutMS', params.timeoutMS)
+      appendParam(url.searchParams, 'timeoutOpts[milliseconds]', params.timeoutMS)
       return url.toString()
     },
     headers: (params) => contextDevHeaders(params.apiKey),

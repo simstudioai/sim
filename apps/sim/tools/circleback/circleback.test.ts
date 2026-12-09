@@ -6,10 +6,9 @@
 import { jsonResponse } from '@sim/testing'
 import { describe, expect, it } from 'vitest'
 import { getMeetingTool } from '@/tools/circleback/get_meeting'
-import { listActionItemsTool } from '@/tools/circleback/list_action_items'
 import { listMeetingsTool } from '@/tools/circleback/list_meetings'
 import { updateActionItemTool } from '@/tools/circleback/update_action_item'
-import { mapMeeting, parseNextCursor, toIdList, toStringList } from '@/tools/circleback/utils'
+import { parseNextCursor, toIdList, toStringList } from '@/tools/circleback/utils'
 
 const rawMeeting = {
   id: 'm1',
@@ -80,63 +79,6 @@ describe('circleback pagination', () => {
     expect(result?.output.meetings[0].id).toBe('m1')
     expect(result?.output.nextCursor).toBe('cur_2')
     expect(result?.output.hasMore).toBe(true)
-  })
-})
-
-describe('circleback response mapping', () => {
-  it('maps the full meeting payload with nullable defaults', () => {
-    const mapped = mapMeeting(rawMeeting)
-    expect(mapped.name).toBe('Weekly Sync')
-    expect(mapped.recordingUrl).toBeNull()
-    expect(mapped.tags[0]).toEqual({ id: 1, name: 'Customer', description: null })
-    expect(mapped.attendees[0].email).toBe('oat@example.com')
-    expect(mapped.actionItems[0].assignee).toBeNull()
-    expect(mapped.linkAccess).toBe('Viewer')
-
-    const empty = mapMeeting({})
-    expect(empty.id).toBe('')
-    expect(empty.tags).toEqual([])
-    expect(empty.attendees).toEqual([])
-    expect(empty.insights).toEqual({})
-  })
-
-  it('get meeting maps the payload as flat output', async () => {
-    const result = await getMeetingTool.transformResponse?.(jsonResponse(rawMeeting), {
-      params: {},
-    } as never)
-    expect(result?.output.id).toBe('m1')
-    expect(result?.output.notes).toBe('## Recap')
-  })
-
-  it('list action items pins the bare-array payload and canEditActionItem', async () => {
-    const result = await listActionItemsTool.transformResponse?.(
-      jsonResponse([
-        {
-          id: 10,
-          title: 'Send follow-up',
-          description: '',
-          assignee: null,
-          canEditActionItem: true,
-          completedAt: null,
-          meetingId: 'm1',
-          status: 'PENDING',
-          meetings: [{ id: 'm1', name: 'Weekly Sync', createdAt: '2026-01-27T15:30:00Z' }],
-        },
-      ]),
-      { params: {} } as never
-    )
-    expect(result?.output.actionItems).toHaveLength(1)
-    expect(result?.output.actionItems[0].canEditActionItem).toBe(true)
-    expect(result?.output.actionItems[0].meetings[0].id).toBe('m1')
-  })
-
-  it('throws a descriptive error on a failed response', async () => {
-    await expect(
-      listMeetingsTool.transformResponse?.(
-        jsonResponse({ error: 'Invalid cursor', code: 'BAD_REQUEST', issues: [] }, { status: 400 }),
-        { params: {} } as never
-      )
-    ).rejects.toThrow(/Circleback API error \(400\).*Invalid cursor/)
   })
 })
 

@@ -333,6 +333,32 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
     })
   })
 
+  it('names where a paused run waits: the run to resume and each pause point', async () => {
+    mockExecuteWorkflowCore.mockResolvedValueOnce({
+      success: true,
+      status: 'paused',
+      output: {},
+      pausePoints: [
+        { contextId: 'ctx-1', pauseKind: 'human', resumeStatus: 'paused' },
+        { contextId: 'ctx-2', pauseKind: 'time', resumeStatus: 'paused' },
+      ],
+      metadata: { duration: 5 },
+    })
+
+    const body = await (await callExecute({ input: {} })).json()
+
+    expect(body.data).toMatchObject({
+      status: 'paused',
+      paused: {
+        runId: 'execution-123',
+        points: [
+          { contextId: 'ctx-1', kind: 'human', status: 'paused' },
+          { contextId: 'ctx-2', kind: 'time', status: 'paused' },
+        ],
+      },
+    })
+  })
+
   it('streams an immediate heartbeat and the same sync result when NDJSON is accepted', async () => {
     vi.useFakeTimers()
     try {
@@ -382,6 +408,7 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
           status: 'completed',
           output: { result: 'done' },
           blockOutputs: null,
+          paused: null,
           error: null,
           startedAt: '2026-07-31T00:00:00.000Z',
           endedAt: '2026-07-31T00:00:01.000Z',
@@ -424,7 +451,7 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
     })
 
     const response = await callExecute(
-      { run: { source: 'manual' }, input: { hello: 'world' } },
+      { run: { source: 'draft' }, input: { hello: 'world' } },
       { Accept: 'application/x-ndjson' }
     )
 
@@ -482,6 +509,10 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
       blockName: 'Send Email',
       blockType: 'gmail',
     })
+    // An agent reads the head of an oversized run, so the error precedes the unbounded output.
+    const keys = Object.keys(body.data)
+    expect(keys.indexOf('error')).toBeLessThan(keys.indexOf('output'))
+    expect(keys.indexOf('durationMs')).toBeLessThan(keys.indexOf('output'))
   })
 
   it('queues async runs and returns a 202 receipt with the v2 runs statusUrl', async () => {
@@ -547,7 +578,7 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
 
     const res = await callExecute({
       input: { event: 'created' },
-      run: { source: 'manual', entry: { type: 'trigger', blockId: 'slack-trigger' } },
+      run: { source: 'draft', entry: { type: 'trigger', blockId: 'slack-trigger' } },
     })
 
     expect(res.status).toBe(200)
@@ -559,11 +590,48 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
           input: { event: 'created' },
           mode: 'sync',
           triggerBlockId: 'slack-trigger',
-          useMockPayload: false,
+          sample: false,
         }),
       })
     )
     expect(mockExecuteWorkflowCore).not.toHaveBeenCalled()
+  })
+
+  describe('names used before the draft-run rename', () => {
+    it('keeps the draft-run limits for source manual: no async, no input beside the sample', async () => {
+      authenticatePersonalKey()
+
+      const asyncResponse = await callExecute({ run: { source: 'manual' }, async: true })
+      expect(asyncResponse.status).toBe(400)
+      expect((await asyncResponse.json()).error.message).toBe(
+        'A draft run does not support async mode'
+      )
+
+      const withInput = await callExecute({
+        input: { event: 'created' },
+        run: { source: 'manual', entry: { type: 'trigger', useMockPayload: true } },
+      })
+      expect(withInput.status).toBe(400)
+      expect((await withInput.json()).error.message).toBe(
+        'input and run.entry.sample cannot be combined'
+      )
+      expect(mockExecuteManualTrigger).not.toHaveBeenCalled()
+      expect(mockExecuteWorkflowCore).not.toHaveBeenCalled()
+    })
+
+    it('refuses useMockPayload and sample that disagree, before dispatch', async () => {
+      authenticatePersonalKey()
+
+      const response = await callExecute({
+        run: { source: 'draft', entry: { type: 'trigger', sample: true, useMockPayload: false } },
+      })
+
+      expect(response.status).toBe(400)
+      expect(JSON.stringify(await response.json())).toContain(
+        'useMockPayload is the deprecated name of sample'
+      )
+      expect(mockExecuteManualTrigger).not.toHaveBeenCalled()
+    })
   })
 
   it('dispatches an OAuth manual trigger run through the same manual operation', async () => {
@@ -582,7 +650,7 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
       keyExpiresAt: new Date('2099-01-01T00:00:00.000Z'),
     })
 
-    const response = await callOAuthExecute({ run: { source: 'manual' } })
+    const response = await callOAuthExecute({ run: { source: 'draft' } })
 
     expect(response.status).toBe(200)
     expect(mockExecuteManualTrigger).toHaveBeenCalledWith(
@@ -595,7 +663,7 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
   it('returns the typed workspace-key denial for manual execution', async () => {
     mockExecuteManualTrigger.mockRejectedValueOnce(new WorkspaceApiKeyAuthorizationError())
 
-    const response = await callExecute({ run: { source: 'manual' } })
+    const response = await callExecute({ run: { source: 'draft' } })
 
     expect(response.status).toBe(403)
     expect((await response.json()).error.details.code).toBe('WORKSPACE_KEY_OPERATION_NOT_PERMITTED')
@@ -606,7 +674,7 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
 
     const res = await callExecute({
       run: {
-        source: 'manual',
+        source: 'draft',
         entry: { type: 'block', blockId: 'agent-1', sourceRunId: 'source-run-1' },
       },
     })
@@ -634,7 +702,7 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
       }),
     })
 
-    const response = await callExecute({ run: { source: 'manual' }, stream: true })
+    const response = await callExecute({ run: { source: 'draft' }, stream: true })
 
     expect(response.status).toBe(200)
     expect(response.headers.get('Content-Type')).toContain('text/event-stream')
@@ -732,19 +800,19 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
   it('rejects async manual execution and conflicting mock input before dispatch', async () => {
     authenticatePersonalKey()
 
-    const asyncResponse = await callExecute({ run: { source: 'manual' }, async: true })
+    const asyncResponse = await callExecute({ run: { source: 'draft' }, async: true })
     expect(asyncResponse.status).toBe(400)
     expect((await asyncResponse.json()).error.message).toBe(
-      'Manual execution does not support async mode'
+      'A draft run does not support async mode'
     )
 
     const conflictingInput = await callExecute({
       input: { event: 'created' },
-      run: { source: 'manual', entry: { type: 'trigger', useMockPayload: true } },
+      run: { source: 'draft', entry: { type: 'trigger', sample: true } },
     })
     expect(conflictingInput.status).toBe(400)
     expect((await conflictingInput.json()).error.message).toBe(
-      'input and run.entry.useMockPayload cannot be combined'
+      'input and run.entry.sample cannot be combined'
     )
     expect(mockExecuteManualTrigger).not.toHaveBeenCalled()
   })
@@ -1005,13 +1073,24 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
     dbChainMockFns.limit.mockReset()
     queuePublicWorkflowReads()
 
-    const response = await callPublicExecute({ run: { source: 'manual' } })
+    const response = await callPublicExecute({ run: { source: 'draft' } })
 
     expect(response.status).toBe(401)
     expect((await response.json()).error.message).toBe(
-      'Manual execution requires an OAuth access token or personal API key'
+      'A draft run requires an OAuth access token or personal API key'
     )
     expect(mockExecuteManualTrigger).not.toHaveBeenCalled()
+  })
+
+  it('never permits a run named source manual on the anonymous public path', async () => {
+    dbChainMockFns.limit.mockReset()
+    queuePublicWorkflowReads()
+
+    const response = await callPublicExecute({ run: { source: 'manual' } })
+
+    expect(response.status).toBe(401)
+    expect(mockExecuteManualTrigger).not.toHaveBeenCalled()
+    expect(mockExecuteWorkflowCore).not.toHaveBeenCalled()
   })
 
   it('returns not found when a public workflow disappears before authorization', async () => {
@@ -1352,7 +1431,7 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
       authenticatePersonalKey()
 
       const response = await callExecute({
-        run: { source: 'manual', stopAfterBlockId: 'agent-1' },
+        run: { source: 'draft', stopAfterBlockId: 'agent-1' },
         waitTimeoutSeconds: 30,
       })
 

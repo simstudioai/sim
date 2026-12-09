@@ -3,7 +3,7 @@ import type {
   SalesforceDeleteTaskResponse,
 } from '@/tools/salesforce/types'
 import { SOBJECT_DELETE_OUTPUT_PROPERTIES } from '@/tools/salesforce/types'
-import { extractErrorMessage, getInstanceUrl, requireId } from '@/tools/salesforce/utils'
+import { extractErrorMessage, getInstanceUrl, idPathSegment } from '@/tools/salesforce/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const salesforceDeleteTaskTool: ToolConfig<
@@ -14,6 +14,7 @@ export const salesforceDeleteTaskTool: ToolConfig<
   name: 'Delete Task from Salesforce',
   description: 'Delete a task',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -46,7 +47,7 @@ export const salesforceDeleteTaskTool: ToolConfig<
 
   request: {
     url: (params) => {
-      const taskId = requireId(params.taskId, 'Task ID')
+      const taskId = idPathSegment(params.taskId, 'Task ID')
       return `${getInstanceUrl(params.idToken, params.instanceUrl)}/services/data/v59.0/sobjects/Task/${taskId}`
     },
     method: 'DELETE',

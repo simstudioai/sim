@@ -402,20 +402,4 @@ describe('ffmpeg server tool input admission', () => {
     expect(fetchWorkspaceFileBufferMock).toHaveBeenCalledTimes(1)
     expect(runFfmpegOperationMock).not.toHaveBeenCalled()
   })
-
-  it('hands the caller cancellation signal to the transcode', async () => {
-    const controller = new AbortController()
-
-    await ffmpegServerTool.execute(
-      { operation: 'convert', inputs: { files: [{ path: 'files/input.mp4' }] } },
-      { ...context, abortSignal: controller.signal }
-    )
-
-    expect(runFfmpegOperationMock).toHaveBeenCalledWith(
-      'convert',
-      expect.anything(),
-      expect.anything(),
-      { signal: controller.signal }
-    )
-  })
 })

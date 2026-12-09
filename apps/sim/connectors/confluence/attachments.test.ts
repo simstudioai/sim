@@ -1,8 +1,5 @@
 import { getAllMockLoggers } from '@sim/testing/mocks/logger.mock'
-import JSZip from 'jszip'
-import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import * as XLSX from 'xlsx'
 import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { listConfluenceAttachments } from '@/connectors/confluence/attachments'
 import { confluenceConnector } from '@/connectors/confluence/confluence'
@@ -91,75 +88,6 @@ async function get(
 ) {
   return confluenceConnector.getDocument('token', config, externalId, { ...CONTEXT })
 }
-
-const ROUNDTRIP_TEXT = 'Confluence attachment text'
-const OOXML_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
-const PACKAGE_RELS_NS = 'xmlns="http://schemas.openxmlformats.org/package/2006/relationships"'
-const PRESENTATION_NS =
-  'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
-
-async function pdfBytes(): Promise<Buffer> {
-  const document = await PDFDocument.create()
-  const font = await document.embedFont(StandardFonts.Helvetica)
-  document.addPage().drawText(ROUNDTRIP_TEXT, { font, size: 14 })
-  return Buffer.from(await document.save())
-}
-
-async function docxBytes(): Promise<Buffer> {
-  const zip = new JSZip()
-  zip.file(
-    '[Content_Types].xml',
-    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
-  )
-  zip.file(
-    '_rels/.rels',
-    `<Relationships ${PACKAGE_RELS_NS}><Relationship Id="rId1" Type="${OOXML_REL}/officeDocument" Target="word/document.xml"/></Relationships>`
-  )
-  zip.file(
-    'word/document.xml',
-    `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${ROUNDTRIP_TEXT}</w:t></w:r></w:p></w:body></w:document>`
-  )
-  return zip.generateAsync({ type: 'nodebuffer' })
-}
-
-/** One slide resolved through `p:sldIdLst`, the order the presentation walker follows. */
-async function pptxBytes(): Promise<Buffer> {
-  const zip = new JSZip()
-  zip.file(
-    '[Content_Types].xml',
-    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'
-  )
-  zip.file(
-    'ppt/presentation.xml',
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation ${PRESENTATION_NS}><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>`
-  )
-  zip.file(
-    'ppt/_rels/presentation.xml.rels',
-    `<Relationships ${PACKAGE_RELS_NS}><Relationship Id="rId1" Type="${OOXML_REL}/slide" Target="slides/slide1.xml"/></Relationships>`
-  )
-  zip.file(
-    'ppt/slides/slide1.xml',
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ${PRESENTATION_NS}><p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="1" name="s"/><p:cNvSpPr/></p:nvSpPr><p:txBody><a:bodyPr/><a:p><a:r><a:t>${ROUNDTRIP_TEXT}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`
-  )
-  return zip.generateAsync({ type: 'nodebuffer' })
-}
-
-async function xlsxBytes(): Promise<Buffer> {
-  const book = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(
-    book,
-    XLSX.utils.aoa_to_sheet([['Note'], [ROUNDTRIP_TEXT]]),
-    'Sheet1'
-  )
-  return XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer
-}
-
-const _ROUNDTRIP_FIXTURES = {
-  pdf: pdfBytes,
-  docx: docxBytes,
-  pptx: pptxBytes,
-  xlsx: xlsxBytes,
-} as const
 
 beforeEach(() => {
   fetchMock.mockReset()

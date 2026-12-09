@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type ChipSelectOption, chipSelectOptionMatchesSearch } from './chip-select'
-
-const _GOOGLE_CLOUD_OPTION: ChipSelectOption = {
-  label: 'Google Cloud CLI',
-  value: 'google-cloud-cli',
-  searchTerms: ['gcloud', 'bq', 'gsutil'],
-}
+import { chipSelectOptionMatchesSearch } from './chip-select'
 
 describe('chipSelectOptionMatchesSearch', () => {
   it('does not expose unrelated options through another option alias', () => {

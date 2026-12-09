@@ -25,6 +25,10 @@ import { editContentServerTool } from '@/lib/mothership/tools/server/files/edit-
 import { workspaceFileServerTool } from '@/lib/mothership/tools/server/files/workspace-file'
 import { validateGeneratedToolPayload } from '@/lib/mothership/tools/server/generated-schema'
 import { generateImageServerTool } from '@/lib/mothership/tools/server/image/generate-image'
+import { listMyChatHistoryServerTool } from '@/lib/mothership/tools/server/knowledge/chat-history'
+import { searchExpertsServerTool } from '@/lib/mothership/tools/server/knowledge/experts'
+import { listMyActivityServerTool } from '@/lib/mothership/tools/server/knowledge/my-activity'
+import { searchPeopleServerTool } from '@/lib/mothership/tools/server/knowledge/people'
 import {
   readDocumentServerTool,
   searchWorkspaceServerTool,
@@ -79,6 +83,10 @@ const baseServerToolRegistry: Record<string, BaseServerTool> = {
   [settingsServerTool.name]: settingsServerTool,
   [openResourceServerTool.name]: openResourceServerTool,
   [readDocumentServerTool.name]: readDocumentServerTool,
+  [searchPeopleServerTool.name]: searchPeopleServerTool,
+  [listMyChatHistoryServerTool.name]: listMyChatHistoryServerTool,
+  [listMyActivityServerTool.name]: listMyActivityServerTool,
+  [searchExpertsServerTool.name]: searchExpertsServerTool,
   // The streamed file-writing pair: prepare opens the write (live preview),
   // apply continues it. The preview machinery keys off these exact names.
   [workspaceFileServerTool.name]: withFileTabFlag(workspaceFileServerTool),
@@ -134,7 +142,7 @@ export async function routeExecution(
     `User stop signal aborted ${toolName} before payload normalization`
   )
 
-  // Go injects chatId/workspaceId and may wrap the model's args inside a
+  // The worker injects chatId/workspaceId and may wrap the model's args inside a
   // nested "args" object. Unwrap that before validation so the generated
   // JSON Schema sees the flat tool contract shape.
   let normalizedPayload = payload ?? {}
@@ -166,7 +174,7 @@ export async function routeExecution(
   const result = await tool.execute(args, context)
 
   // Validate output if tool declares a schema; otherwise fall back to the
-  // generated JSON schema contract emitted from Go.
+  // generated JSON schema contract.
   return tool.outputSchema
     ? tool.outputSchema.parse(result)
     : validateGeneratedToolPayload(toolName, 'resultSchema', result)

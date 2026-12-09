@@ -8,6 +8,7 @@ export const updateSupplierTool: InternalToolConfig<UpdateSupplierParams, SapS4H
   description:
     'Update fields on an A_Supplier entity in SAP S/4HANA Cloud (API_BUSINESS_PARTNER). Uses HTTP MERGE (OData v2 partial update) — only the fields you provide are written; existing values are preserved. A_Supplier is limited to modifiable fields such as PostingIsBlocked, PurchasingIsBlocked, PaymentIsBlockedForSupplier, DeletionIndicator, and SupplierAccountGroup; company-code/purchasing-org segments must be updated via the `to_SupplierCompany` / `to_SupplierPurchasingOrg` deep-update endpoints. If-Match defaults to a wildcard - for safe concurrent updates pass the ETag from a prior GET to avoid lost updates.',
   version: '1.0.0',
+  effect: 'write',
   params: {
     subdomain: {
       type: 'string',
@@ -112,50 +113,38 @@ export const updateSupplierTool: InternalToolConfig<UpdateSupplierParams, SapS4H
     data: {
       type: 'json',
       description:
-        'Null on 204 success, or OData v2 envelope with updated entity at output.data.d when SAP returns a representation',
+        'Null on 204 No Content (the usual response), or the updated A_Supplier entity when SAP returns one',
       properties: {
-        d: {
-          type: 'json',
-          description: 'A_Supplier entity (when SAP returns a representation)',
+        Supplier: {
+          type: 'string',
+          description: 'Supplier key (up to 10 characters)',
           optional: true,
-          properties: {
-            Supplier: {
-              type: 'string',
-              description: 'Supplier key (up to 10 characters)',
-              optional: true,
-            },
-            SupplierName: { type: 'string', description: 'Supplier name', optional: true },
-            SupplierAccountGroup: {
-              type: 'string',
-              description: 'Supplier account group',
-              optional: true,
-            },
-            BusinessPartner: {
-              type: 'string',
-              description: 'Linked BusinessPartner key',
-              optional: true,
-            },
-            PaymentIsBlockedForSupplier: {
-              type: 'boolean',
-              description: 'Payment block flag',
-              optional: true,
-            },
-            PostingIsBlocked: {
-              type: 'boolean',
-              description: 'Posting block flag',
-              optional: true,
-            },
-            PurchasingIsBlocked: {
-              type: 'boolean',
-              description: 'Purchasing block flag',
-              optional: true,
-            },
-            DeletionIndicator: {
-              type: 'boolean',
-              description: 'Central deletion flag',
-              optional: true,
-            },
-          },
+        },
+        SupplierName: { type: 'string', description: 'Supplier name', optional: true },
+        SupplierAccountGroup: {
+          type: 'string',
+          description: 'Supplier account group',
+          optional: true,
+        },
+        PaymentIsBlockedForSupplier: {
+          type: 'boolean',
+          description: 'Payment block flag',
+          optional: true,
+        },
+        PostingIsBlocked: {
+          type: 'boolean',
+          description: 'Posting block flag',
+          optional: true,
+        },
+        PurchasingIsBlocked: {
+          type: 'boolean',
+          description: 'Purchasing block flag',
+          optional: true,
+        },
+        DeletionIndicator: {
+          type: 'boolean',
+          description: 'Central deletion flag',
+          optional: true,
         },
       },
     },

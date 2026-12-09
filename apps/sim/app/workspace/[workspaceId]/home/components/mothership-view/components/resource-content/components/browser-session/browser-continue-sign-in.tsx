@@ -1,14 +1,19 @@
 'use client'
 
+import type { BrowserBringBackResult, BrowserPendingSignIn } from '@sim/desktop-bridge'
 import {
   Chip,
+  DropdownMenu,
+  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
 } from '@sim/emcn'
-import { X } from '@sim/emcn/icons'
+import { ChevronDown, X } from '@sim/emcn/icons'
+import { importErrorMessage } from '@/components/browser-import/browser-import-dialog'
 import { BrowserNotice } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-notice'
 import type { ContinueSignInController } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/use-continue-sign-in'
 
@@ -18,13 +23,14 @@ interface BrowserContinueSignInMenuItemsProps {
   afterClose: (action: () => void) => () => void
 }
 
-/** "Continue in Chrome", or a picker when several browser profiles can take the page. */
+/** "Continue in Chrome", or a picker when several browsers or profiles can take the page. */
 export function BrowserContinueSignInMenuItems({
   controller,
   afterClose,
 }: BrowserContinueSignInMenuItemsProps) {
-  const { canContinue, profiles, continueIn } = controller
+  const { canContinue, profiles, replacesPending, continueIn } = controller
   if (!canContinue) return null
+  const suffix = replacesPending ? ' instead' : ''
 
   return (
     <>
@@ -32,10 +38,11 @@ export function BrowserContinueSignInMenuItems({
       {profiles.length === 1 ? (
         <DropdownMenuItem onSelect={afterClose(() => void continueIn(profiles[0]))}>
           Continue in {profiles[0].label}
+          {suffix}
         </DropdownMenuItem>
       ) : (
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Continue in Browser</DropdownMenuSubTrigger>
+          <DropdownMenuSubTrigger>Continue in another browser{suffix}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             {profiles.map((profile) => (
               <DropdownMenuItem
@@ -52,6 +59,47 @@ export function BrowserContinueSignInMenuItems({
   )
 }
 
+/**
+ * What the notice says about a handoff. A failed or empty bring-back explains
+ * itself first; once something came back, the reloaded page shows whether the
+ * sign-in took, so the notice only offers to bring it back again.
+ */
+function pendingMessage(
+  { site, browserLabel, broughtBack }: BrowserPendingSignIn,
+  importing: boolean,
+  outcome: BrowserBringBackResult | null
+): string {
+  if (importing) return `Checking ${browserLabel} for your ${site} sign-in…`
+  if (outcome?.error === 'keychain-unavailable') {
+    return `Sim couldn’t read ${browserLabel}’s sign-ins. Try again and choose Always Allow when macOS asks.`
+  }
+  if (outcome?.error === 'unknown') {
+    return `Couldn’t bring the session back from ${browserLabel}. Try again.`
+  }
+  if (outcome?.error === 'nothing-imported') {
+    return `Couldn’t import a usable ${site} sign-in from ${browserLabel}.`
+  }
+  if (outcome?.error) return importErrorMessage(outcome.error)
+  if (outcome?.cookiesImported === 0) {
+    return `No ${site} sign-in found in ${browserLabel} yet. Finish signing in there (choose “Stay signed in” if offered), then try again.`
+  }
+  if (broughtBack) {
+    return `Brought back ${site} from ${browserLabel}. Still signed out? Finish signing in there, then bring it back again.`
+  }
+  return `Finish signing in to ${site} in ${browserLabel}, then bring the session back. If macOS asks about ${browserLabel} Safe Storage, choose Always Allow.`
+}
+
+/** After a failed or empty bring-back the next one is a retry. */
+function bringBackLabel(
+  { browserLabel, broughtBack }: BrowserPendingSignIn,
+  importing: boolean,
+  outcome: BrowserBringBackResult | null
+): string {
+  if (importing) return `Checking ${browserLabel}…`
+  if (outcome && (outcome.error || outcome.cookiesImported === 0)) return 'Try again'
+  return broughtBack ? 'Bring back again' : 'Bring session back'
+}
+
 interface BrowserContinueSignInNoticeProps {
   controller: ContinueSignInController
 }
@@ -62,6 +110,7 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
     pending,
     starting,
     importing,
+    bringBackOutcome,
     hintVisible,
     profiles,
     continueIn,
@@ -73,15 +122,20 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
   if (pending) {
     return (
       <BrowserNotice
-        message={`Finish signing in to ${pending.site} in ${pending.browserLabel}, then bring the session back. macOS may ask to allow access to ${pending.browserLabel} Safe Storage.`}
+        message={pendingMessage(pending, importing, bringBackOutcome)}
         actions={
           <>
-            <Chip variant='primary' disabled={importing} onClick={() => void bringBack()}>
-              {importing ? 'Bringing back…' : 'Bring session back'}
+            {/* aria-disabled, not disabled: disabling the focused chip would drop keyboard focus. */}
+            <Chip
+              variant='primary'
+              aria-disabled={importing}
+              aria-busy={importing}
+              className='aria-disabled:pointer-events-none aria-disabled:opacity-60'
+              onClick={() => void bringBack()}
+            >
+              {bringBackLabel(pending, importing, bringBackOutcome)}
             </Chip>
-            <Chip disabled={importing} onClick={cancel}>
-              Cancel
-            </Chip>
+            <Chip onClick={cancel}>{pending.broughtBack ? 'Done' : 'Cancel'}</Chip>
           </>
         }
       />
@@ -89,15 +143,34 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
   }
 
   if (!hintVisible) return null
-  const [profile] = profiles
+  const [onlyChoice] = profiles
   return (
     <BrowserNotice
-      message={`Signing in with a passkey? Finish in ${profile.browserLabel} and bring the session back.`}
+      message={`Signing in with a passkey? Finish in ${
+        profiles.length === 1 ? onlyChoice.browserLabel : 'your own browser'
+      } and bring the session back.`}
       actions={
         <>
-          <Chip disabled={starting} onClick={() => void continueIn(profile)}>
-            Continue in {profile.label}
-          </Chip>
+          {profiles.length === 1 ? (
+            <Chip disabled={starting} onClick={() => void continueIn(onlyChoice)}>
+              Continue in {onlyChoice.label}
+            </Chip>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Chip rightIcon={ChevronDown} disabled={starting}>
+                  Choose browser
+                </Chip>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end'>
+                {profiles.map((profile) => (
+                  <DropdownMenuItem key={profile.id} onSelect={() => void continueIn(profile)}>
+                    {profile.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <Chip leftIcon={X} aria-label='Dismiss sign-in hint' onClick={dismissHint} />
         </>
       }

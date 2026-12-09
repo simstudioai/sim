@@ -3,6 +3,7 @@ import type {
   GoogleBigQueryCreateDatasetResponse,
 } from '@/tools/google_bigquery/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const googleBigQueryCreateDatasetTool: ToolConfig<
   GoogleBigQueryCreateDatasetParams,
@@ -12,6 +13,7 @@ export const googleBigQueryCreateDatasetTool: ToolConfig<
   name: 'BigQuery Create Dataset',
   description: 'Create a new dataset in a Google BigQuery project',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -59,7 +61,7 @@ export const googleBigQueryCreateDatasetTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `https://bigquery.googleapis.com/bigquery/v2/projects/${encodeURIComponent(params.projectId)}/datasets`,
+      `https://bigquery.googleapis.com/bigquery/v2/projects/${safeUrlPathSegment(params.projectId, 'projectId')}/datasets`,
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,
@@ -68,7 +70,7 @@ export const googleBigQueryCreateDatasetTool: ToolConfig<
     body: (params) => {
       const body: Record<string, unknown> = {
         datasetReference: {
-          projectId: params.projectId,
+          projectId: String(params.projectId).trim(),
           datasetId: params.datasetId.trim(),
         },
       }

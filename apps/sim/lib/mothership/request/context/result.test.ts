@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MothershipStreamV1ToolOutcome } from '@/lib/mothership/generated/mothership-stream-v1'
-import { RunFunction } from '@/lib/mothership/generated/tool-catalog-v1'
 import { buildToolCallSummaries } from '@/lib/mothership/request/context/result'
-import { TraceCollector } from '@/lib/mothership/request/trace'
 import type { StreamingContext } from '@/lib/mothership/request/types'
 
 function makeContext(): StreamingContext {
@@ -28,7 +26,6 @@ function makeContext(): StreamingContext {
     streamComplete: false,
     wasAborted: false,
     errors: [],
-    trace: new TraceCollector(),
     toolPermissions: {
       enabled: false,
       autoAllowed: new Set(),
@@ -51,21 +48,6 @@ describe('buildToolCallSummaries', () => {
 
     expect(summaries).toHaveLength(1)
     expect(summaries[0]?.status).toBe('pending')
-  })
-
-  it.concurrent('keeps executing tools as executing when no result exists yet', () => {
-    const context = makeContext()
-    context.toolCalls.set('tool-2', {
-      id: 'tool-2',
-      name: RunFunction.id,
-      status: 'executing',
-      startTime: 1,
-    })
-
-    const summaries = buildToolCallSummaries(context)
-
-    expect(summaries).toHaveLength(1)
-    expect(summaries[0]?.status).toBe('executing')
   })
 
   it.concurrent(

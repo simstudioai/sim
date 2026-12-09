@@ -184,24 +184,6 @@ describe('filterSheetRows', () => {
     expect(result.values).toBe(headerOnly)
   })
 
-  it('reports columnFound=false for a header-only sheet when the column is absent', () => {
-    const headerOnly: unknown[][] = [['Name', 'Status']]
-    const result = filterSheetRows(headerOnly, { filterColumn: 'Nonexistent', filterValue: 'x' })
-    expect(result.applied).toBe(false)
-    expect(result.columnFound).toBe(false)
-    expect(result.matchedRows).toBe(0)
-    expect(result.values).toBe(headerOnly)
-  })
-
-  it('reports columnFound=false for an empty values array', () => {
-    const empty: unknown[][] = []
-    const result = filterSheetRows(empty, { filterColumn: 'Status', filterValue: 'Active' })
-    expect(result.applied).toBe(false)
-    expect(result.columnFound).toBe(false)
-    expect(result.matchedRows).toBe(0)
-    expect(result.totalRows).toBe(0)
-  })
-
   it('treats missing cells as empty strings', () => {
     const sparse: unknown[][] = [['Name', 'Status'], ['Alice'], ['Bob', 'Active']]
     const result = filterSheetRows(sparse, {

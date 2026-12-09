@@ -5,22 +5,18 @@ description: Replicas, connection pooling, autoscaling, and where the limits act
 
 import { Callout } from '@/components/ui/callout'
 
-Configure shared storage, Redis, and database capacity before adding replicas. Measure your execution workload before choosing memory limits or autoscaling targets.
+Configure shared storage and database capacity, and size Redis, before adding replicas. Measure your execution workload before choosing memory limits or autoscaling targets.
 
 ## Prerequisites before scaling past one replica
 
-<Callout type="error">
-  Verify Redis connectivity before raising `replicaCount`. If you disable or remove bundled Redis, supply a working `REDIS_URL` for app and realtime. Process-local fallbacks do not deliver cross-pod events; see [Redis](/platform/self-hosting/redis).
-</Callout>
-
-You also need shared object storage — local-disk storage is per-pod, so a file uploaded through one replica is invisible to the others. See [Object Storage](/platform/self-hosting/object-storage).
+Every replica must reach the same [Redis](/platform/self-hosting/redis), and uploads need shared [object storage](/platform/self-hosting/object-storage): local storage is per pod, and the chart refuses more than one app replica without it.
 
 ## What scales how
 
 | Component | Scaling | Notes |
 |---|---|---|
-| **app** | Horizontal | Stateless once object storage is configured. **Requires Redis** past one replica |
-| **realtime** | Horizontal | **Requires Redis** past one replica (Socket.IO adapter) |
+| **app** | Horizontal | Stateless once object storage is configured. All replicas share one Redis |
+| **realtime** | Horizontal | All replicas share one Redis (Socket.IO adapter) |
 | **postgresql** | Vertical + read replicas | The eventual bottleneck |
 | **redis** | Vertical / HA pair | Coordination only; small |
 | **cronjobs** | Fixed | One call per tick regardless of replica count |
@@ -39,7 +35,7 @@ app:
       cpu: 1000m
 ```
 
-The `resources` block above is the chart's default — it is shown so the numbers are visible, not because it changes anything. Only `replicaCount` needs setting unless you are raising the ceiling.
+The `resources` block above is the chart's default — it is shown so the numbers are visible, not because it changes anything. Only `replicaCount` needs setting unless you are raising the ceiling. More than one replica needs object storage (S3, Azure Blob, or GCS via `STORAGE_PROVIDER`), or the chart fails to render; `app.storage.allowLocalWithReplicas=true` opts out and keeps uploads on each pod, lost on restart.
 
 The app orchestrates workflows, and local JavaScript runs in Node child workers inside its container. Those workers and in-memory file parsing share the pod's memory limit. OOMKills can terminate in-flight runs.
 
@@ -64,7 +60,7 @@ Requires `metrics-server`. When enabled, the chart omits `spec.replicas` so the 
   Scale-down terminates pods that may be running workflows. Set a conservative `minReplicas`, and consider a `behavior` block with a long `stabilizationWindowSeconds` on scale-down so long executions are not repeatedly interrupted.
 </Callout>
 
-Realtime gets the same HPA unless you disable it — and again, only scale it past one replica with Redis configured:
+Realtime gets the same HPA unless you disable it; its replicas bridge events through the shared Redis:
 
 ```yaml
 autoscaling:
@@ -84,7 +80,6 @@ Each process can open more than one database pool. Budget the sum of active pool
 |---|---|---|---|
 | `web` | 10 | 4 | Main app pool |
 | `realtime` | 5 | 3 | Realtime process |
-| `trigger` | 5 | 2 | Trigger.dev worker process |
 | `exec` | 10 | 4 | Execution subpool profile; current `dbFor` client opens a primary pool |
 | `cleanup` | 5 | 2 | Cleanup subpool profile; current `dbFor` client opens a primary pool |
 | `search` | 5 | 0 | File-search subpool |
@@ -110,7 +105,6 @@ Reads fall back to the primary when unset. Per-role overrides exist if different
 | `DATABASE_REPLICA_URL` | Default for all roles |
 | `DATABASE_REPLICA_URL_WEB` | The web app |
 | `DATABASE_REPLICA_URL_REALTIME` | The realtime service |
-| `DATABASE_REPLICA_URL_TRIGGER` | Trigger.dev workers |
 
 Read replicas can lag. Recently written logs may briefly be absent from reads routed to a replica. Monitor replication lag and use the primary where immediate visibility is required.
 
@@ -128,7 +122,7 @@ Embeddings, logs, and table data grow with usage and retention, not just member 
 
 ## Execution concurrency
 
-`SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` (default `30`) bounds scheduled executions across the default database-backed queue. The other three `*_EXECUTION_CONCURRENCY_LIMIT` variables apply only to Trigger.dev and are inert on a default self-host — see [Background Jobs](/platform/self-hosting/background-jobs#concurrency).
+`SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` (default `30`) bounds scheduled executions across the deployment; see [Environment variables](/platform/self-hosting/environment-variables#networking--limits).
 
 Adding replicas does not multiply this shared cap. If the queue is full, consider raising it only with memory and database headroom. If memory is exhausted, reduce concurrency or add capacity before raising the limit.
 

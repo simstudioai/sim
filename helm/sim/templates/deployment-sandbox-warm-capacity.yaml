@@ -1,0 +1,86 @@
+{{- /*
+  Spare room for warmCapacity.sandboxes sandboxes, held by placeholder pods the
+  scheduler evicts the moment a sandbox needs the space (the cluster-autoscaler
+  overprovisioning pattern). A sandbox then starts on a running node while the
+  evicted placeholder, pending again, makes the node autoscaler add the next one.
+  Each placeholder is shaped like one sandbox pod: the same requests and limits,
+  RuntimeClass (whose overhead and scheduling it inherits), node selector, and
+  tolerations, so evicting one always frees enough for a sandbox. It lives in the
+  release namespace so it never counts against the sandbox quota, which is
+  checked at admission and is not freed by preemption.
+*/}}
+{{- if and .Values.sandbox.kubernetes.enabled (gt (int .Values.sandbox.kubernetes.warmCapacity.sandboxes) 0) }}
+{{- include "sim.sandbox.validate" . }}
+{{- $sbx := .Values.sandbox.kubernetes }}
+{{- $name := printf "%s-%s-sandbox-warm-capacity" .Release.Namespace (include "sim.fullname" .) }}
+{{- /*
+  -10 is the lowest priority cluster-autoscaler still adds nodes for (its
+  --expendable-pods-priority-cutoff default); a sandbox pod, at the default 0,
+  preempts it. Karpenter and EKS Auto Mode provision for it like any pod.
+*/}}
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "sim.labels" . | nindent 4 }}
+    app.kubernetes.io/component: sandbox-warm-capacity
+value: -10
+globalDefault: false
+preemptionPolicy: Never
+description: "Placeholder pods holding spare room for Sim sandboxes; any default-priority pod preempts them."
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sim.fullname" . }}-sandbox-warm-capacity
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "sim.labels" . | nindent 4 }}
+    app.kubernetes.io/component: sandbox-warm-capacity
+spec:
+  replicas: {{ $sbx.warmCapacity.sandboxes }}
+  # A surge placeholder during a rollout would make the autoscaler add a node for nothing.
+  strategy:
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "sim.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: sandbox-warm-capacity
+  template:
+    metadata:
+      labels:
+        {{- include "sim.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: sandbox-warm-capacity
+    spec:
+      priorityClassName: {{ $name }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with include "sim.sandbox.runtimeClassName" . }}
+      runtimeClassName: {{ . | quote }}
+      {{- end }}
+      {{- include "sim.podSecurityContext" (dict) | nindent 6 }}
+      {{- include "sim.nodeSelector" $sbx | nindent 6 }}
+      {{- include "sim.tolerations" $sbx | nindent 6 }}
+      terminationGracePeriodSeconds: 0
+      containers:
+        - name: placeholder
+          image: {{ include "sim.image" (dict "imageRoot" $sbx.warmCapacity.image "global" .Values.global "chartAppVersion" "") }}
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              cpu: {{ $sbx.resources.cpu | toString | quote }}
+              memory: {{ $sbx.resources.memory | toString | quote }}
+              ephemeral-storage: {{ $sbx.resources.ephemeralStorage | toString | quote }}
+            requests:
+              cpu: {{ include "sim.sandbox.podRequest" (dict "limit" $sbx.resources.cpu "unit" "cpu" "init" "10m") | quote }}
+              memory: {{ include "sim.sandbox.podRequest" (dict "limit" $sbx.resources.memory "unit" "bytes" "init" "32Mi") | quote }}
+              ephemeral-storage: {{ include "sim.sandbox.podRequest" (dict "limit" $sbx.resources.ephemeralStorage "unit" "bytes" "init" "32Mi") | quote }}
+          {{- include "sim.containerSecurityContext" (dict "securityContext" (dict "readOnlyRootFilesystem" true)) | nindent 10 }}
+{{- end }}

@@ -295,6 +295,7 @@ import {
   MistralParseV3Block,
 } from '@/blocks/blocks/mistral_parse'
 import { ModalBlock, ModalBlockMeta } from '@/blocks/blocks/modal'
+import { MonacoBlock, MonacoBlockMeta } from '@/blocks/blocks/monaco'
 import { MondayBlock, MondayBlockMeta } from '@/blocks/blocks/monday'
 import { MongoDBBlock, MongoDBBlockMeta } from '@/blocks/blocks/mongodb'
 import { MothershipBlock } from '@/blocks/blocks/mothership'
@@ -320,10 +321,13 @@ import {
   OracleFusionFinancialsBlock,
   OracleFusionFinancialsBlockMeta,
 } from '@/blocks/blocks/oracle_fusion_financials'
+import { OracleP6Block, OracleP6BlockMeta } from '@/blocks/blocks/oracle_p6'
 import { OracleDatabaseBlock, OracleDatabaseBlockMeta } from '@/blocks/blocks/oracledb'
+import { OrganizationBlock } from '@/blocks/blocks/organization'
 import { OtterBlock, OtterBlockMeta, OtterV2Block } from '@/blocks/blocks/otter'
 import { OutlookBlock, OutlookBlockMeta } from '@/blocks/blocks/outlook'
 import { PagerDutyBlock, PagerDutyBlockMeta, PagerDutyV2Block } from '@/blocks/blocks/pagerduty'
+import { PalantirFoundryBlock, PalantirFoundryBlockMeta } from '@/blocks/blocks/palantir_foundry'
 import { ParallelBlock, ParallelBlockMeta } from '@/blocks/blocks/parallel'
 import { PeopleDataLabsBlock, PeopleDataLabsBlockMeta } from '@/blocks/blocks/peopledatalabs'
 import { PerplexityBlock, PerplexityBlockMeta } from '@/blocks/blocks/perplexity'
@@ -510,10 +514,10 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   api_trigger: ApiTriggerBlock,
   apify: ApifyBlock,
   apify_v2: ApifyV2Block,
-  appconfig: AppConfigBlock,
-  appconfig_v2: AppConfigV2Block,
   apollo: ApolloBlock,
   apollo_v2: ApolloV2Block,
+  appconfig: AppConfigBlock,
+  appconfig_v2: AppConfigV2Block,
   arxiv: ArxivBlock,
   asana: AsanaBlock,
   ashby: AshbyBlock,
@@ -630,9 +634,6 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   file_v4: FileV4Block,
   file_v5: FileV5Block,
   findymail: FindymailBlock,
-  zerobounce: ZeroBounceBlock,
-  neverbounce: NeverBounceBlock,
-  millionverifier: MillionVerifierBlock,
   firecrawl: FirecrawlBlock,
   fireflies: FirefliesBlock,
   fireflies_v2: FirefliesV2Block,
@@ -778,11 +779,13 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   microsoft_planner: MicrosoftPlannerBlock,
   microsoft_teams: MicrosoftTeamsBlock,
   microsoft_word: MicrosoftWordBlock,
+  millionverifier: MillionVerifierBlock,
   mintlify: MintlifyBlock,
   mistral_parse: MistralParseBlock,
   mistral_parse_v2: MistralParseV2Block,
   mistral_parse_v3: MistralParseV3Block,
   modal: ModalBlock,
+  monaco: MonacoBlock,
   monday: MondayBlock,
   mongodb: MongoDBBlock,
   mothership: MothershipBlock,
@@ -792,6 +795,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   mysql_v2: MySQLV2Block,
   neo4j: Neo4jBlock,
   netsuite: NetSuiteBlock,
+  neverbounce: NeverBounceBlock,
   new_relic: NewRelicBlock,
   new_relic_v2: NewRelicV2Block,
   note: NoteBlock,
@@ -804,12 +808,15 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   onepassword: OnePasswordBlock,
   openai: OpenAIBlock,
   oracle_fusion_financials: OracleFusionFinancialsBlock,
+  oracle_p6: OracleP6Block,
   oracledb: OracleDatabaseBlock,
+  organization: OrganizationBlock,
   otter: OtterBlock,
   otter_v2: OtterV2Block,
   outlook: OutlookBlock,
   pagerduty: PagerDutyBlock,
   pagerduty_v2: PagerDutyV2Block,
+  palantir_foundry: PalantirFoundryBlock,
   parallel_ai: ParallelBlock,
   peopledatalabs: PeopleDataLabsBlock,
   perplexity: PerplexityBlock,
@@ -996,6 +1003,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   zendesk_v2: ZendeskV2Block,
   zep: ZepBlock,
   zep_v2: ZepV2Block,
+  zerobounce: ZeroBounceBlock,
   zoho_desk: ZohoDeskBlock,
   zoom: ZoomBlock,
   zoominfo: ZoomInfoBlock,
@@ -1011,9 +1019,9 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
  * has a corresponding entry in `packages/deployment-config/src/integrations.json`. Blocks
  * absent from the catalog (core blocks like `agent`/`api`, superseded base
  * versions, and hidden tools) carry no meta because the only consumers are
- * integration surfaces: `getTemplatesForBlock` (the two integration detail
- * pages) and `getAllBlockMeta()` → `POPULAR_WORKFLOWS` (landing integrations
- * index). The toolbar and search modal read block *configs*, not metas.
+ * integration surfaces: `getTemplatesForBlock` (the integration detail pages)
+ * and `getAllBlockMeta()` (suggested actions). The toolbar and search modal
+ * read block *configs*, not metas.
  */
 export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   affinity: AffinityBlockMeta,
@@ -1025,8 +1033,8 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   algolia: AlgoliaBlockMeta,
   amplitude: AmplitudeBlockMeta,
   apify: ApifyBlockMeta,
-  appconfig: AppConfigBlockMeta,
   apollo: ApolloBlockMeta,
+  appconfig: AppConfigBlockMeta,
   arxiv: ArxivBlockMeta,
   asana: AsanaBlockMeta,
   ashby: AshbyBlockMeta,
@@ -1193,6 +1201,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   mintlify: MintlifyBlockMeta,
   mistral_parse: MistralParseBlockMeta,
   modal: ModalBlockMeta,
+  monaco: MonacoBlockMeta,
   monday: MondayBlockMeta,
   mongodb: MongoDBBlockMeta,
   mssql: MSSQLBlockMeta,
@@ -1209,10 +1218,12 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   onepassword: OnePasswordBlockMeta,
   openai: OpenAIBlockMeta,
   oracle_fusion_financials: OracleFusionFinancialsBlockMeta,
+  oracle_p6: OracleP6BlockMeta,
   oracledb: OracleDatabaseBlockMeta,
   otter: OtterBlockMeta,
   outlook: OutlookBlockMeta,
   pagerduty: PagerDutyBlockMeta,
+  palantir_foundry: PalantirFoundryBlockMeta,
   parallel_ai: ParallelBlockMeta,
   peopledatalabs: PeopleDataLabsBlockMeta,
   perplexity: PerplexityBlockMeta,

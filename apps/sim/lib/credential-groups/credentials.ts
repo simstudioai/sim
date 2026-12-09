@@ -487,6 +487,7 @@ export async function loadScopedAccountsCredentialListContext(
   const [row] = await db
     .select({
       credentialGroupId: credentialGroup.id,
+      publicId: credentialGroup.publicId,
       workspaceId: credentialGroup.workspaceId,
       organizationId: credentialGroup.organizationId,
       name: credentialGroup.name,

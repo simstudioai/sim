@@ -57,17 +57,6 @@ describe('prepareImageForVision', () => {
     expect((await sharp(image.buffer).metadata()).width).toBe(1568)
   })
 
-  it('uses the existing guarded HEIC decoder when native decoding fails', async () => {
-    const jpeg = await raster().jpeg().toBuffer()
-    transcode.mockResolvedValue(jpeg)
-    const source = Buffer.from('0000ftypheic0000')
-    expect(await prepareImageForVision(source)).toMatchObject({
-      buffer: jpeg,
-      mediaType: 'image/jpeg',
-    })
-    expect(transcode).toHaveBeenCalledWith(source)
-  })
-
   it('transcodes known HEVC brands even when native container metadata succeeds', async () => {
     const source = await raster().avif().toBuffer()
     source.write('heic', 8, 'ascii')

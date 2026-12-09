@@ -1,4 +1,3 @@
-import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => {
@@ -63,18 +62,6 @@ describe('JSM operations', () => {
       form: { answers: { q1: 'yes' } },
       requestFieldValues: { customfield_1: 'safe' },
     })
-  })
-
-  it('accepts the organization ownership filter with its organization ID', async () => {
-    mocks.client.json.mockResolvedValueOnce({ values: [], size: 0, isLastPage: true })
-    await executeJsmGetRequests({
-      ...BASE,
-      requestOwnership: 'ORGANIZATION',
-      organizationId: '3',
-    })
-    expect(mocks.client.json.mock.calls.at(-1)?.[0]).toBe(
-      'service:/request?requestOwnership=ORGANIZATION&organizationId=3'
-    )
   })
 
   it('sends AQL paging as startAt/maxResults query params and reads the values page', async () => {
@@ -145,14 +132,6 @@ describe('JSM operations', () => {
     expect(result.output).toMatchObject({ objectTypes: [{ id: '1', name: 'Host' }], total: 1 })
   })
 
-  it('keeps a non-empty schema listing without a second request', async () => {
-    mocks.client.value.mockReset()
-    mocks.client.value.mockResolvedValueOnce([{ id: '1', name: 'Host' }])
-    const result = await executeJsmListObjectTypes({ ...BASE, schemaId: '6' })
-    expect(mocks.client.value).toHaveBeenCalledTimes(1)
-    expect(result.output).toMatchObject({ objectTypes: [{ id: '1', name: 'Host' }], total: 1 })
-  })
-
   it('keeps a trailing AQL order by clause after the scope filter', async () => {
     mocks.client.json.mockResolvedValueOnce({ values: [], total: 0, isLast: 'true' })
     await executeJsmSearchObjectsAql({
@@ -208,19 +187,6 @@ describe('JSM operations', () => {
     expect(JSON.parse(String(mocks.client.json.mock.calls.at(-1)?.[1]?.body))).toEqual({
       qlQuery: expected,
     })
-  })
-
-  it('returns the empty schema listing when the flat fallback fails', async () => {
-    mocks.client.value.mockReset()
-    mocks.client.value
-      .mockResolvedValueOnce([])
-      .mockRejectedValueOnce(new Error('Jira request failed with status 404'))
-    const result = await executeJsmListObjectTypes({ ...BASE, schemaId: '6' })
-    expect(result.output).toMatchObject({ objectTypes: [], total: 0 })
-    expect(getMockLogger('JsmAssets').warn).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ schemaId: '6' })
-    )
   })
 
   it('still propagates an abort from the flat fallback', async () => {

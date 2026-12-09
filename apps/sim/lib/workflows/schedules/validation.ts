@@ -18,6 +18,12 @@ import {
 export interface ScheduleValidationResult {
   isValid: boolean
   error?: string
+  /**
+   * Why an invalid schedule is invalid: `missing` when a field its type needs is empty (a draft
+   * not filled in yet), `invalid` when the values written cannot schedule (a malformed cron
+   * expression, an unknown timezone, an out-of-range interval).
+   */
+  reason?: 'missing' | 'invalid'
   scheduleType?: string
   cronExpression?: string
   nextRunAt?: Date
@@ -35,7 +41,10 @@ function isValidTimeValue(value: string | null | undefined): boolean {
  * Check if a schedule type has valid configuration
  * Uses raw block values to avoid false positives from default parsing
  */
-function hasValidScheduleConfig(scheduleType: string | undefined, block: BlockState): boolean {
+export function hasValidScheduleConfig(
+  scheduleType: string | undefined,
+  block: BlockState
+): boolean {
   switch (scheduleType) {
     case 'minutes': {
       const rawValue = getSubBlockValue(block, 'minutesInterval')
@@ -75,6 +84,16 @@ function hasValidScheduleConfig(scheduleType: string | undefined, block: BlockSt
   }
 }
 
+/** The fields each schedule type reads its timing from. */
+const SCHEDULE_CONFIG_FIELDS: Record<string, string[]> = {
+  minutes: ['minutesInterval'],
+  hourly: ['hourlyMinute'],
+  daily: ['dailyTime'],
+  weekly: ['weeklyDay', 'weeklyDayTime'],
+  monthly: ['monthlyDay', 'monthlyTime'],
+  custom: ['cronExpression'],
+}
+
 /**
  * Get human-readable error message for missing schedule configuration
  */
@@ -94,6 +113,27 @@ function getMissingConfigError(scheduleType: string): string {
       return 'Cron expression is required for custom schedules'
     default:
       return 'Schedule type is required'
+  }
+}
+
+/**
+ * Get human-readable error message for schedule configuration that is filled in but cannot
+ * schedule (an out-of-range number or a time that is not HH:MM)
+ */
+function getInvalidConfigError(scheduleType: string): string {
+  switch (scheduleType) {
+    case 'minutes':
+      return 'Minutes interval must be between 1 and 1440 for minute-based schedules'
+    case 'hourly':
+      return 'Minute value must be between 0 and 59 for hourly schedules'
+    case 'daily':
+      return 'Time must be HH:MM for daily schedules'
+    case 'weekly':
+      return 'Time must be HH:MM for weekly schedules'
+    case 'monthly':
+      return 'Day must be between 1 and 31 and time must be HH:MM for monthly schedules'
+    default:
+      return getMissingConfigError(scheduleType)
   }
 }
 
@@ -118,15 +158,24 @@ export function validateScheduleBlock(block: BlockState): ScheduleValidationResu
     return {
       isValid: false,
       error: 'Schedule type is required',
+      reason: 'missing',
     }
   }
 
   const hasValidConfig = hasValidScheduleConfig(scheduleType, block)
 
   if (!hasValidConfig) {
+    const fields = SCHEDULE_CONFIG_FIELDS[scheduleType] ?? []
+    const missing =
+      fields.length === 0 ||
+      fields.some((id) => {
+        const value: unknown = block.subBlocks[id]?.value
+        return value === undefined || value === null || value === ''
+      })
     return {
       isValid: false,
-      error: getMissingConfigError(scheduleType),
+      error: missing ? getMissingConfigError(scheduleType) : getInvalidConfigError(scheduleType),
+      reason: missing ? 'missing' : 'invalid',
       scheduleType,
     }
   }
@@ -146,6 +195,7 @@ export function validateScheduleBlock(block: BlockState): ScheduleValidationResu
       return {
         isValid: false,
         error: `Invalid cron expression: ${validation.error}`,
+        reason: 'invalid',
         scheduleType,
       }
     }
@@ -163,6 +213,7 @@ export function validateScheduleBlock(block: BlockState): ScheduleValidationResu
     return {
       isValid: false,
       error: getErrorMessage(error, 'Failed to generate schedule'),
+      reason: 'invalid',
       scheduleType,
     }
   }

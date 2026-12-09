@@ -12,6 +12,7 @@ export const getOrganizationsTool: InternalToolConfig<
   name: 'Get Workday Organizations',
   description: 'Retrieve organizations, departments, and cost centers from Workday.',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     tenantUrl: {
@@ -48,7 +49,7 @@ export const getOrganizationsTool: InternalToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Maximum number of organizations to return (default: 20)',
+      description: 'Maximum number of organizations to return, 1-999 (default: 20)',
     },
     offset: {
       type: 'number',

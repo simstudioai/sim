@@ -60,6 +60,7 @@ describe.skipIf(!fixtureFile)('federated self-hosted GitLab Search', () => {
   let connectorId: string
   let issueIid: number
   let confidentialIid: number
+  let mergeRequestIid: number
   let sourceRevision: number
   const people: Record<string, FixturePerson> = {}
   const providerUserIds: number[] = []
@@ -100,12 +101,17 @@ describe.skipIf(!fixtureFile)('federated self-hosted GitLab Search', () => {
     throw new Error('Disposable GitLab membership did not converge')
   }
 
-  function search(person: FixturePerson, kind: 'issues' | 'code' | 'wiki' | 'merge_requests') {
+  function search(
+    person: FixturePerson,
+    kind: 'issues' | 'code' | 'wiki' | 'merge_requests' | 'commits',
+    involving?: string
+  ) {
     return searchLiveKnowledge.execute({
       principal: principal(person),
       input: {
         organizationId: ids.organizationId,
         query: QUERY,
+        ...(involving ? { involving } : {}),
         topK: 20,
         filters: { source: 'gitlab' },
         nativeQueries: [
@@ -226,17 +232,20 @@ describe.skipIf(!fixtureFile)('federated self-hosted GitLab Search', () => {
     await api(`/projects/${projectId}/repository/files/fixture.md`, 'POST', {
       branch: 'main',
       content: `${QUERY} repository content.`,
-      commit_message: 'Create disposable federated fixture',
+      commit_message: `${QUERY} create disposable federated fixture`,
     })
     await api(`/projects/${projectId}/wikis`, 'POST', {
       title: `${QUERY} wiki`,
       content: `${QUERY} wiki content.`,
       format: 'markdown',
     })
+    const assignee = people.reporter
+    if (!assignee) throw new Error('Expected the reporter fixture')
     issueIid = (
       await api<{ iid: number }>(`/projects/${projectId}/issues`, 'POST', {
         title: `${QUERY} normal issue`,
         description: `${QUERY} normal issue body.`,
+        assignee_ids: [assignee.id],
       })
     ).iid
     confidentialIid = (
@@ -255,11 +264,20 @@ describe.skipIf(!fixtureFile)('federated self-hosted GitLab Search', () => {
       content: `${QUERY} proposed content.`,
       commit_message: 'Update disposable federated fixture',
     })
-    await api(`/projects/${projectId}/merge_requests`, 'POST', {
-      source_branch: 'fixture-change',
-      target_branch: 'main',
-      title: `${QUERY} merge request`,
-      description: `${QUERY} proposed content.`,
+    mergeRequestIid = (
+      await api<{ iid: number }>(`/projects/${projectId}/merge_requests`, 'POST', {
+        source_branch: 'fixture-change',
+        target_branch: 'main',
+        title: `${QUERY} merge request`,
+        description: `${QUERY} proposed content.`,
+      })
+    ).iid
+    await api(`/projects/${projectId}/merge_requests/${mergeRequestIid}/notes`, 'POST', {
+      body: 'Reviewed: ship it',
+    })
+    await api(`/projects/${projectId}/merge_requests/${mergeRequestIid}/notes`, 'POST', {
+      body: 'Internal: hold for the security review',
+      internal: true,
     })
     await db.insert(organizationSearchIntegration).values({
       organizationId: ids.organizationId,
@@ -300,7 +318,7 @@ describe.skipIf(!fixtureFile)('federated self-hosted GitLab Search', () => {
     for (const result of cleanup) if (result.status === 'rejected') throw result.reason
   }, 120_000)
 
-  it.each(['issues', 'code', 'wiki', 'merge_requests'] as const)(
+  it.each(['issues', 'code', 'wiki', 'merge_requests', 'commits'] as const)(
     'searches and reads %s from the configured HTTPS instance with current permissions',
     async (kind) => {
       const result = await search(people.reporter!, kind)
@@ -323,6 +341,33 @@ describe.skipIf(!fixtureFile)('federated self-hosted GitLab Search', () => {
     },
     120_000
   )
+
+  it('reads a merge request with its review discussion and diff, without internal notes', async () => {
+    const reporter = people.reporter
+    if (!reporter) throw new Error('Expected the reporter fixture')
+    const row = (await search(reporter, 'merge_requests')).results.find(
+      (result) => decodeLiveReference(result.documentId).id === String(mergeRequestIid)
+    )
+    if (!row) throw new Error('Expected the fixture merge request')
+    const content = (await read(reporter, row.documentId)).chunks
+      .map((chunk) => chunk.content)
+      .join('\n')
+    expect(content).toContain('Reviewed: ship it')
+    expect(content).toContain('### fixture.md (modified)')
+    expect(content).toContain(`+${QUERY} proposed content.`)
+    expect(content).not.toContain('security review')
+  }, 120_000)
+
+  it('filters issues to the person by their verified email', async () => {
+    const reporter = people.reporter
+    const guest = people.guest
+    if (!reporter || !guest) throw new Error('Expected the person fixtures')
+    const assigned = await search(reporter, 'issues', reporter.email)
+    expect(assigned.results.map((row) => decodeLiveReference(row.documentId).id)).toEqual([
+      String(issueIid),
+    ])
+    expect((await search(reporter, 'issues', guest.email)).results).toEqual([])
+  }, 120_000)
 
   it('keeps references reader-bound and rechecks confidentiality before reads', async () => {
     const reporter = await search(people.reporter!, 'code')

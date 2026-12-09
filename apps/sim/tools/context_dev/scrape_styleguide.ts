@@ -22,6 +22,7 @@ export const contextDevScrapeStyleguideTool: ToolConfig<
   description:
     "Extract a domain's design system: colors, typography, spacing, shadows, and UI components.",
   version: '1.0.0',
+  effect: 'read',
 
   hosting: contextDevHosting<ContextDevScrapeStyleguideParams>(),
 
@@ -58,7 +59,7 @@ export const contextDevScrapeStyleguideTool: ToolConfig<
       const url = new URL(`${CONTEXT_DEV_BASE_URL}/web/styleguide`)
       appendParam(url.searchParams, 'domain', params.domain)
       appendParam(url.searchParams, 'maxAgeMs', params.maxAgeMs)
-      appendParam(url.searchParams, 'timeoutMS', params.timeoutMS)
+      appendParam(url.searchParams, 'timeoutOpts[milliseconds]', params.timeoutMS)
       return url.toString()
     },
     headers: (params) => contextDevHeaders(params.apiKey),

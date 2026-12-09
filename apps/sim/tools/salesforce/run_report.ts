@@ -5,7 +5,7 @@ import type {
   SalesforceRunReportResponse,
 } from '@/tools/salesforce/types'
 import { RUN_REPORT_OUTPUT_PROPERTIES } from '@/tools/salesforce/types'
-import { extractErrorMessage, getInstanceUrl } from '@/tools/salesforce/utils'
+import { extractErrorMessage, getInstanceUrl, idPathSegment } from '@/tools/salesforce/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('SalesforceReports')
@@ -22,6 +22,7 @@ export const salesforceRunReportTool: ToolConfig<
   name: 'Run Report in Salesforce',
   description: 'Execute a report and retrieve the results',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -61,7 +62,7 @@ export const salesforceRunReportTool: ToolConfig<
       // Default to including detail rows (Salesforce's own API default is false);
       // report runs in a workflow almost always want the underlying rows.
       const includeDetails = params.includeDetails !== 'false'
-      return `${instanceUrl}/services/data/v59.0/analytics/reports/${params.reportId}?includeDetails=${includeDetails}`
+      return `${instanceUrl}/services/data/v59.0/analytics/reports/${idPathSegment(params.reportId, 'Report ID')}?includeDetails=${includeDetails}`
     },
     // Use GET for simple report runs, POST only when filters are provided
     method: (params) => (params.filters ? 'POST' : 'GET'),

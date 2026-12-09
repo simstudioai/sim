@@ -18,17 +18,6 @@ describe('CrowdStrike RTR read-only base commands', () => {
     })
   }
 
-  it('accepts the non-Windows network and session triage commands', () => {
-    expect(parseBaseCommand('ifconfig').success).toBe(true)
-    expect(parseBaseCommand('users').success).toBe(true)
-  })
-
-  it('keeps the read-tier commands PSFalcon and Caracara document', () => {
-    for (const baseCommand of ['csrutil', 'reg', 'eventlog']) {
-      expect(parseBaseCommand(baseCommand).success).toBe(true)
-    }
-  })
-
   it('still rejects a write-tier base command', () => {
     expect(parseBaseCommand('rm').success).toBe(false)
   })

@@ -7,7 +7,10 @@ import {
 import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
-import { FILE_SEARCH_ARTIFACT_READY_LOCK_TIMEOUT_MS } from '@/lib/workspace-files/search/constants'
+import {
+  FILE_SEARCH_ARTIFACT_READY_LOCK_TIMEOUT_MS,
+  FILE_SEARCH_BUILD_ABANDONED_REASON,
+} from '@/lib/workspace-files/search/constants'
 import { lockFileSearchInputs } from '@/lib/workspace-files/search/index-state'
 import { lockFileSearchOwners } from '@/lib/workspace-files/search/owner-policy'
 import {
@@ -50,9 +53,21 @@ function artifactRevisionCondition(input: FileSearchArtifactCompletion, owner: E
 }
 
 /**
+ * A revision stopped by killed builds, for the artifact those builds read: rendering that artifact
+ * again must not hand it more runs.
+ */
+function stoppedForArtifact(artifactKey: string) {
+  return and(
+    eq(workspaceFileSearchRevision.status, 'failed'),
+    eq(workspaceFileSearchRevision.failureReason, FILE_SEARCH_BUILD_ABANDONED_REASON),
+    eq(workspaceFileSearchRevision.lastBuildArtifactKey, artifactKey)
+  )
+}
+
+/**
  * Lock-free form of {@link markFileSearchArtifactReadyInTx}'s no-op test: the file's current
  * revision is already built from this artifact, published (ready or skipped) or still under a live
- * build lease.
+ * build lease, or it was stopped by killed builds that read this artifact.
  */
 async function isFileSearchArtifactCurrent(
   input: FileSearchArtifactCompletion,
@@ -61,20 +76,25 @@ async function isFileSearchArtifactCurrent(
   const [current] = await db
     .select({ fileId: workspaceFileSearchRevision.fileId })
     .from(workspaceFileSearchRevision)
-    .innerJoin(
+    .leftJoin(
       workspaceFileSearchBuild,
       eq(workspaceFileSearchBuild.id, workspaceFileSearchRevision.buildId)
     )
     .where(
       and(
         artifactRevisionCondition(input, owner),
-        eq(workspaceFileSearchBuild.artifactKey, input.artifactKey),
         or(
-          inArray(workspaceFileSearchRevision.status, ['ready', 'skipped']),
           and(
-            eq(workspaceFileSearchRevision.status, 'pending'),
-            sql`${workspaceFileSearchBuild.expiresAt} > clock_timestamp()`
-          )
+            eq(workspaceFileSearchBuild.artifactKey, input.artifactKey),
+            or(
+              inArray(workspaceFileSearchRevision.status, ['ready', 'skipped']),
+              and(
+                eq(workspaceFileSearchRevision.status, 'pending'),
+                sql`${workspaceFileSearchBuild.expiresAt} > clock_timestamp()`
+              )
+            )
+          ),
+          stoppedForArtifact(input.artifactKey)
         )
       )
     )
@@ -117,7 +137,17 @@ export async function markFileSearchArtifactReadyInTx(
   }
   if (!(await lockFileSearchInputs(tx, revision, input.dependencies, input.file.key))) return false
   const predicate = artifactRevisionCondition(input, owner)
-  const [state] = await tx.select().from(workspaceFileSearchRevision).where(predicate).limit(1)
+  const [state] = await tx
+    .select({
+      buildId: workspaceFileSearchRevision.buildId,
+      status: workspaceFileSearchRevision.status,
+      stopped: sql<boolean>`coalesce(${stoppedForArtifact(input.artifactKey)}, false)`,
+    })
+    .from(workspaceFileSearchRevision)
+    .where(predicate)
+    .limit(1)
+  if (state?.stopped) return false
+  let buildLive = false
   if (state?.buildId) {
     const [build] = await tx
       .select({
@@ -134,11 +164,16 @@ export async function markFileSearchArtifactReadyInTx(
         (state.status === 'pending' && build.live))
     )
       return false
+    buildLive = build?.live === true
     await tx
       .update(workspaceFileSearchBuild)
       .set({ expiresAt: sql`clock_timestamp()` })
       .where(eq(workspaceFileSearchBuild.id, state.buildId))
   }
+  // A stamp left by a build that is no longer live marks a killed run, which the next begin counts
+  // against this artifact; a live build is only superseded, and a different artifact means the
+  // inputs changed, which earns a fresh count.
+  const sameArtifact = sql`${workspaceFileSearchRevision.lastBuildArtifactKey} = ${input.artifactKey}`
   const now = new Date()
   await tx
     .insert(workspaceFileSearchRevision)
@@ -154,13 +189,18 @@ export async function markFileSearchArtifactReadyInTx(
         buildId: null,
         dispatchedAt: null,
         handoffExpiresAt: null,
+        buildStartedAt: buildLive
+          ? null
+          : sql`CASE WHEN ${sameArtifact} THEN ${workspaceFileSearchRevision.buildStartedAt} END`,
+        abandonedBuilds: sql`CASE WHEN ${sameArtifact} THEN ${workspaceFileSearchRevision.abandonedBuilds} ELSE 0 END`,
         failureReason: null,
         lineCount: 0,
         indexedBytes: 0,
         chunkCount: 0,
         updatedAt: now,
       },
-      setWhere: predicate,
+      // A run that stopped the revision after this transaction read it must not be undone.
+      setWhere: and(predicate, sql`NOT coalesce(${stoppedForArtifact(input.artifactKey)}, false)`),
     })
   // The dispatcher stamps queue rows with the transaction clock and claims rows touched since.
   await tx

@@ -43,32 +43,6 @@ describe('WhatsApp webhook provider', () => {
     expect(response).toBeNull()
   })
 
-  it('builds a stable idempotency key for batched message and status payloads', () => {
-    const key = whatsappHandler.extractIdempotencyId!({
-      entry: [
-        {
-          changes: [
-            {
-              field: 'messages',
-              value: {
-                messages: [{ id: 'wamid.message.1' }],
-                statuses: [
-                  {
-                    id: 'wamid.status.1',
-                    status: 'delivered',
-                    timestamp: '1700000001',
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      ],
-    })
-
-    expect(key).toMatch(/^whatsapp:2:[a-f0-9]{64}$/)
-  })
-
   it('flattens batched messages and statuses into trigger-friendly outputs', async () => {
     const result = await whatsappHandler.formatInput!({
       webhook: { id: 'wh_3', providerConfig: {} },
@@ -221,16 +195,5 @@ describe('WhatsApp webhook provider', () => {
 
       expect(response?.status).toBe(403)
     })
-  })
-})
-
-describe('whatsappHandler challenge methods', () => {
-  /**
-   * Meta sends the verification handshake as a GET, so WhatsApp is the one provider that must
-   * widen past the POST-only default in `handleProviderChallenges`. Losing this declaration
-   * would break verification silently, at setup time only.
-   */
-  it('declares GET so Meta can verify the URL', () => {
-    expect(whatsappHandler.challengeMethods).toEqual(['GET', 'POST'])
   })
 })

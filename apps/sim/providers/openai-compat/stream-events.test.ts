@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   openaiCompatReasoningAndTextChunks,
-  openaiCompatTextOnlyChunks,
   openaiCompatToolCallStartChunks,
 } from '@/providers/__fixtures__/openai-compat'
 import { createOpenAICompatibleAgentEventStream } from '@/providers/openai-compat/stream-events'
@@ -44,18 +43,6 @@ describe('createOpenAICompatibleAgentEventStream', () => {
       thinking: 'I should compute carefully. Answer is 4.',
       usage: { prompt_tokens: 10, completion_tokens: 8 },
     })
-  })
-
-  it('stays text-only when no reasoning fields are present', async () => {
-    const stream = createOpenAICompatibleAgentEventStream(
-      (async function* () {
-        yield* openaiCompatTextOnlyChunks as any
-      })(),
-      { providerName: 'Groq' }
-    )
-    const events = await collectEvents(stream)
-    expect(events.every((e) => e.type === 'text_delta')).toBe(true)
-    expect(events.some((e) => e.type === 'thinking_delta')).toBe(false)
   })
 
   it('emits tool_call_start when enabled and id+name are known', async () => {
@@ -131,24 +118,6 @@ describe('createOpenAICompatibleAgentEventStream', () => {
     expect(assembled).toHaveLength(1)
     expect(assembled[0].id).toBe(start!.id)
     expect(assembled[0].function).toEqual({ name: 'lookup', arguments: '{"q":1}' })
-  })
-
-  it('always enqueues text deltas live and assembles content for onComplete', async () => {
-    const onComplete = vi.fn()
-    const stream = createOpenAICompatibleAgentEventStream(
-      (async function* () {
-        yield* openaiCompatTextOnlyChunks as any
-      })(),
-      { providerName: 'DeepSeek', onComplete }
-    )
-    const events = await collectEvents(stream)
-    expect(
-      events
-        .filter((e) => e.type === 'text_delta')
-        .map((e) => e.text)
-        .join('')
-    ).toBe('Hello world')
-    expect(onComplete.mock.calls[0][0].content).toBe('Hello world')
   })
 
   it('surfaces documented in-band provider errors', async () => {

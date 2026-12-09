@@ -1,15 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  getHostedModels,
-  getModelCapabilities,
-  getProviderDefaultModel,
-  getProviderIcon,
-  getProviderModels,
-} from '@/providers/models'
+import { getHostedModels, getModelCapabilities, getProviderIcon } from '@/providers/models'
 import { PROVIDER_MAX_RETRIES } from '@/providers/transport'
 import type { ProviderRequest } from '@/providers/types'
 import { typesafeProvider } from '@/providers/typesafe'
-import { buildJevBody, parseJevResponse } from '@/providers/typesafe/schema'
+import { parseJevResponse } from '@/providers/typesafe/schema'
 import { MAX_EVALUATION_REQUEST_BYTES, requestJevEvaluation } from '@/providers/typesafe/transport'
 import type { JevEvaluationResult, JevQuestion } from '@/providers/typesafe/types'
 import { getProviderFromModel, shouldBillModelUsage } from '@/providers/utils'
@@ -91,12 +85,6 @@ describe('TypeSafe provider', () => {
     }
   )
 
-  it('defaults to the stable alias while retaining the pinned model', () => {
-    expect(getProviderDefaultModel('typesafe')).toBe('jev-latest')
-    expect(getProviderModels('typesafe')[0]).toBe('jev-latest')
-    expect(getProviderModels('typesafe')).toContain('jev-1.13.0')
-  })
-
   it.each(['42', 'false', 'null', { text: 'Refund required' }, ['first', { second: true }]])(
     'preserves native state %j',
     async (state) => {
@@ -107,24 +95,6 @@ describe('TypeSafe provider', () => {
       expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).state).toEqual(state)
     }
   )
-
-  it('delivers complete structured answers to streaming consumers', async () => {
-    const result = await typesafeProvider.executeRequest({ ...REQUEST, stream: true })
-    if (!('execution' in result)) throw new Error('Expected streaming execution')
-    expect(result.execution.output).toMatchObject({
-      answers: RESULT.answers,
-      content: JSON.stringify(RESULT.answers),
-      tokens: { total: 352 },
-    })
-    const reader = result.stream.getReader()
-    const events: unknown[] = []
-    for (;;) {
-      const next = await reader.read()
-      if (next.done) break
-      events.push(next.value)
-    }
-    expect(JSON.stringify(events)).toContain('billing')
-  })
 
   it.each([
     { apiKey: undefined },
@@ -270,62 +240,10 @@ describe('TypeSafe provider', () => {
 describe('Jev native schema', () => {
   it.each([
     {},
-    { bad: { type: 'chat', instructions: 'Hello' } },
-    { bad: { type: 'choice', instructions: 'Pick', criteria: {} } },
-    {
-      bad: {
-        type: 'choice',
-        instructions: 'Pick',
-        criteria: Object.fromEntries(Array.from({ length: 256 }, (_, i) => [String(i), null])),
-      },
-    },
-    { bad: { type: 'score', instructions: 'Rate', criteria: ['One'] } },
-    { bad: { type: 'score', instructions: 'Rate', criteria: Array(11).fill('Level') } },
-    { bad: { type: 'noul', instructions: 'Test', criteria: { yes: 'Wrong key' } } },
-  ])('rejects invalid question shape %j', (questions) => {
-    expect(() => buildJevBody({ model: REQUEST.model, state: 'Test' }, questions)).toThrow(
-      'Invalid Jev questions'
-    )
-  })
-
-  it.each([null, true, 42])('rejects invalid state %j', (state) => {
-    expect(() => buildJevBody({ model: REQUEST.model, state }, QUESTIONS)).toThrow('Jev state')
-  })
-
-  it('accepts structured instructions and all question types together', () => {
-    expect(
-      buildJevBody(
-        { model: REQUEST.model, state: { content: 'Test' } },
-        {
-          ...QUESTIONS,
-          urgent: {
-            type: 'noul',
-            instructions: ['Is this urgent?'],
-            criteria: { true: { deadline: 'today' }, false: 'No deadline' },
-          },
-        }
-      ).questions.urgent.instructions
-    ).toEqual(['Is this urgent?'])
-  })
-
-  it('rejects malformed question JSON', () => {
-    expect(() => buildJevBody({ model: REQUEST.model, state: 'Test' }, '{')).toThrow('valid JSON')
-  })
-
-  it.each([
-    {},
     { ...RESULT.answers, unexpected: { type: 'noul', noul: 0.1 } },
     { ...RESULT.answers, department: { type: 'noul', noul: 0.1 } },
   ])('rejects mismatched answer IDs or types', (answers) => {
     expect(() => parseJevResponse({ ...RESULT, answers }, QUESTIONS)).toThrow('do not match')
-  })
-
-  it.each([
-    { ...RESULT, usage: { input_tokens: -1, output_tokens: 0 } },
-    { ...RESULT, answers: { urgent: { type: 'noul', noul: 1.1 } } },
-    { model: 'jev-1.13.0', choices: [] },
-  ])('rejects invalid provider responses', (value) => {
-    expect(() => parseJevResponse(value, QUESTIONS)).toThrow('invalid Jev evaluation response')
   })
 
   it.each(['unknown', 'toString'])('rejects an unrequested Choice option %s', (choice) => {

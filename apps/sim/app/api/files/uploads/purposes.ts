@@ -255,6 +255,8 @@ async function principalUserId(principal: Principal, workspaceId?: string): Prom
         'forbidden',
         'Resource delegation cannot create workspace uploads'
       )
+    case 'admin':
+      throw new UploadSessionError('forbidden', 'Admin credentials cannot create uploads')
     case 'slack_app':
     case 'slack_installation':
       throw new UploadSessionError('forbidden', 'Slack installations cannot create uploads')

@@ -1,6 +1,11 @@
+import {
+  ENTERPRISE_FEATURE_KEYS,
+  ENTERPRISE_FEATURES,
+  ENTERPRISE_MASTER_ENV_VAR,
+} from '@sim/deployment-config/enterprise-features'
 import { createEgressPolicy } from '@sim/security/egress'
 import { getErrorMessage } from '@sim/utils/errors'
-import { KNOWLEDGE_EMBEDDINGS_SETUP } from './capability-config'
+import { KNOWLEDGE_EMBEDDINGS_SETUP, type SetupDeployment } from './capability-config'
 import {
   type CapabilitySetupContext,
   type EnvCapabilitySetupTransition,
@@ -20,7 +25,7 @@ import {
 } from './env-files'
 import * as p from './prompter'
 import { link, theme } from './theme'
-import { FLAG_TWINS, LOGIN_PROVIDERS, SELF_HOST_UNLOCKS } from './twins'
+import { LOGIN_PROVIDERS, SELF_HOST_UNLOCKS } from './twins'
 
 /** Where the Chat key is minted when SIM_CLI_AUTH_ORIGIN is unset. */
 const DEFAULT_CLI_AUTH_ORIGIN = 'https://www.sim.ai'
@@ -146,9 +151,19 @@ export function mothershipOverride(): Record<string, string> {
   return { SIM_AGENT_API_URL: agentUrl }
 }
 
+/**
+ * The `OLLAMA_URL` for an Ollama found on this host's :11434. Inside a Compose
+ * container `localhost` is the container itself, so Compose reaches the host
+ * through the `host.docker.internal` alias its app service declares.
+ */
+function ollamaUrlFor(deployment: SetupDeployment): string {
+  return deployment === 'compose' ? 'http://host.docker.internal:11434' : 'http://localhost:11434'
+}
+
 export async function promptLlmKeys(
   detection: Detection,
-  custom: boolean
+  custom: boolean,
+  deployment: SetupDeployment
 ): Promise<Record<string, string>> {
   const values: Record<string, string> = {}
   if (detection.shellLlmKeys.length > 0) {
@@ -168,7 +183,16 @@ export async function promptLlmKeys(
       message: 'Ollama is running on :11434 — wire it up for local models?',
       initialValue: true,
     })
-    if (useOllama) values.OLLAMA_URL = 'http://localhost:11434'
+    if (useOllama) {
+      values.OLLAMA_URL = ollamaUrlFor(deployment)
+      if (deployment === 'compose') {
+        p.log.info(
+          theme.muted(
+            'On Linux, bind Ollama to the Docker bridge address the app container reaches through host.docker.internal (usually OLLAMA_HOST=172.17.0.1:11434). Ollama has no authentication: listen on 0.0.0.0 only behind a firewall that blocks port 11434 from outside.'
+          )
+        )
+      }
+    }
   }
   if (custom && Object.keys(values).length === 0 && detection.shellLlmKeys.length === 0) {
     p.log.info(
@@ -298,14 +322,14 @@ export async function promptSecurity(vars: Map<string, string>): Promise<Securit
   return { sim, mirrorToRealtime }
 }
 
-/** Self-host feature unlocks — always writes BOTH members of each twin pair. */
+/** Self-host feature unlocks. Each is one server variable; the browser reads the projected shape. */
 export async function promptUnlocks(vars: Map<string, string>): Promise<Record<string, string>> {
   const selected = await p.multiselect({
     message: 'Unlock self-host features? (bypasses hosted plan gating)',
     options: SELF_HOST_UNLOCKS.map((unlock) => ({
       value: unlock.server,
       label: unlock.label,
-      hint: unlock.hint || undefined,
+      hint: unlock.hint,
     })),
     initialValues: SELF_HOST_UNLOCKS.filter((u) => isTruthy(vars.get(u.server))).map(
       (u) => u.server
@@ -313,22 +337,24 @@ export async function promptUnlocks(vars: Map<string, string>): Promise<Record<s
   })
   if (selected.length === 0) return {}
   const flags = new Set(selected)
-  if (flags.has('ENTERPRISE_ENABLED')) {
+  if (flags.has(ENTERPRISE_MASTER_ENV_VAR)) {
     p.log.info(
       theme.muted(
         'The enterprise switch covers every feature below — pick individual ones only to override it.'
       )
     )
   }
-  if (flags.has('ACCESS_CONTROL_ENABLED') && !flags.has('ORGANIZATIONS_ENABLED')) {
-    flags.add('ORGANIZATIONS_ENABLED')
-    p.log.info(theme.muted('Access control requires organizations — enabling both.'))
+  for (const key of ENTERPRISE_FEATURE_KEYS) {
+    const feature = ENTERPRISE_FEATURES[key]
+    if (!flags.has(feature.envVar)) continue
+    for (const implied of feature.implies ?? []) {
+      const required = ENTERPRISE_FEATURES[implied]
+      if (flags.has(required.envVar)) continue
+      flags.add(required.envVar)
+      p.log.info(
+        theme.muted(`${feature.label} requires ${required.label.toLowerCase()} — enabling both.`)
+      )
+    }
   }
-  const values: Record<string, string> = {}
-  for (const server of flags) {
-    values[server] = 'true'
-    const twin = FLAG_TWINS.find((pair) => pair.server === server)
-    if (twin) values[twin.client] = 'true'
-  }
-  return values
+  return Object.fromEntries([...flags].map((server) => [server, 'true']))
 }

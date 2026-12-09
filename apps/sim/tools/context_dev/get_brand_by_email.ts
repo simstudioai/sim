@@ -23,6 +23,7 @@ export const contextDevGetBrandByEmailTool: ToolConfig<
   description:
     'Retrieve brand data from a work email address. Free/disposable emails are rejected (422).',
   version: '1.0.0',
+  effect: 'read',
 
   hosting: contextDevHosting<ContextDevGetBrandByEmailParams>(),
 
@@ -73,7 +74,7 @@ export const contextDevGetBrandByEmailTool: ToolConfig<
       appendParam(url.searchParams, 'force_language', params.forceLanguage)
       appendParam(url.searchParams, 'maxSpeed', params.maxSpeed)
       appendParam(url.searchParams, 'maxAgeMs', params.maxAgeMs)
-      appendParam(url.searchParams, 'timeoutMS', params.timeoutMS)
+      appendParam(url.searchParams, 'timeoutOpts[milliseconds]', params.timeoutMS)
       return url.toString()
     },
     headers: (params) => contextDevHeaders(params.apiKey),

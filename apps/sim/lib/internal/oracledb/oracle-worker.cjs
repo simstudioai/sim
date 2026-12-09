@@ -573,7 +573,6 @@ if (require.main === module) {
 module.exports = {
   _test: {
     buildConnectionOptions,
-    buildConnectString,
     assertSupportedColumns,
     consumeResultSet,
     createFetchTypeHandler,

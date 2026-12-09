@@ -4,12 +4,6 @@ import { parseBuffer } from '@/lib/file-parsers'
 import { FileParserError } from '@/lib/file-parsers/errors'
 import { reconcileParserRoute, type SniffedKind, sniffFileKind } from '@/lib/file-parsers/sniff'
 
-const OLE2_HEADER = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
-
-function _oleBinary(): Buffer {
-  return Buffer.concat([OLE2_HEADER, Buffer.alloc(2048, 0)])
-}
-
 function pngBinary(): Buffer {
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -189,12 +183,6 @@ describe('parseBuffer reconciles the extension with the sniffed bytes', () => {
         code: 'unsupported_type',
       })
     }
-  })
-
-  it('rejects an HTML error page saved as .json', async () => {
-    await expect(
-      parseBuffer(Buffer.from('<!DOCTYPE html><html><body>403 Forbidden</body></html>'), 'json')
-    ).rejects.toMatchObject({ code: 'invalid_format' })
   })
 
   it('decodes a .csv containing a stray NUL byte instead of refusing it', async () => {

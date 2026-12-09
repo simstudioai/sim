@@ -171,7 +171,8 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
   const { integrationAvailability, isLoading: permissionConfigLoading } = usePermissionConfig()
   const { chatEnabled } = useDeploymentShape()
   const availability = integrationAvailability.get(integration.type.toLowerCase())
-  const oauthAvailable = Boolean(oauthService) && (availability?.oauthAvailable ?? true)
+  const oauthAvailable =
+    oauthService?.authType === 'oauth' && (availability?.oauthAvailable ?? true)
   const [oauthOpen, setOAuthOpen] = useState(false)
   const [personalTokenOpen, setPersonalTokenOpen] = useState(false)
   const isGitLab = integration.slug === 'gitlab'

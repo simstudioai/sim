@@ -3,7 +3,7 @@ import { compile } from '@mdx-js/mdx'
 import rehypeShiki from '@shikijs/rehype'
 import Slugger from 'github-slugger'
 import type { Element, Root as HtmlRoot } from 'hast'
-import type { Root } from 'mdast'
+import type { Root, RootContent } from 'mdast'
 import type { MdxjsEsm } from 'mdast-util-mdxjs-esm'
 import { toString as mdastToString } from 'mdast-util-to-string'
 import remarkGfm from 'remark-gfm'
@@ -11,6 +11,7 @@ import { visit } from 'unist-util-visit'
 import type { VFile } from 'vfile'
 import { serializeMarkdown } from '@/lib/content/markdown'
 import type { DocsHeading } from '@/lib/content/types'
+import { getIntegrationCatalogContent, type IntegrationFaq } from '@/lib/integrations/seo'
 import { simShikiOptions } from '@/lib/shiki-theme'
 
 const COMPONENT_IMPORTS: Record<string, readonly string[]> = {
@@ -49,6 +50,8 @@ const HTML_ELEMENTS = new Set([
 interface CompileContext {
   source: string
   description: string
+  /** Questions appended to the page as its FAQ section (integration pages and their index). */
+  faqs: readonly IntegrationFaq[]
   headings: DocsHeading[]
   markdown: string
   links: string[]
@@ -83,8 +86,72 @@ function checkImports(node: MdxjsEsm, allowed: Set<string>, source: string) {
   }
 }
 
+const text = (value: string) => ({ type: 'text' as const, value })
+
+/**
+ * The integrations index's catalog, as Markdown: every integration by category, each linking to
+ * its page. Expanded in place of `<IntegrationCatalog />` before headings, anchors and links are
+ * collected, so the catalog is in the table of contents, the anchor and link checks, the Markdown
+ * copy and search like authored content.
+ */
+function integrationCatalogNodes(): RootContent[] {
+  const { intro, categories } = getIntegrationCatalogContent()
+  return [
+    { type: 'paragraph', children: [text(intro)] },
+    ...categories.flatMap((category): RootContent[] => [
+      {
+        type: 'heading',
+        depth: 3,
+        children: [
+          text(`${category.label} (${category.integrations.length}) [#category-${category.id}]`),
+        ],
+      },
+      {
+        type: 'list',
+        ordered: false,
+        spread: false,
+        children: category.integrations.map((integration) => ({
+          type: 'listItem' as const,
+          spread: false,
+          children: [
+            {
+              type: 'paragraph' as const,
+              children: [
+                {
+                  type: 'link' as const,
+                  url: integration.path,
+                  children: [text(integration.name)],
+                },
+                text(`: ${integration.description}`),
+              ],
+            },
+          ],
+        })),
+      },
+    ]),
+  ]
+}
+
+/** A page's FAQ, as Markdown, so it reaches the Markdown copy and search as well as the page. */
+function faqNodes(faqs: readonly IntegrationFaq[]): RootContent[] {
+  if (faqs.length === 0) return []
+  return [
+    { type: 'heading', depth: 2, children: [text('Frequently asked questions [#faq]')] },
+    ...faqs.flatMap(({ question, answer }): RootContent[] => [
+      { type: 'heading', depth: 3, children: [text(question)] },
+      { type: 'paragraph', children: [text(answer)] },
+    ]),
+  ]
+}
+
 function catalogPlugin(context: CompileContext) {
   return (tree: Root) => {
+    tree.children = tree.children.flatMap((node) =>
+      node.type === 'mdxJsxFlowElement' && node.name === 'IntegrationCatalog'
+        ? integrationCatalogNodes()
+        : [node]
+    )
+    tree.children.push(...faqNodes(context.faqs))
     const slugger = new Slugger()
     const ids = new Set<string>()
     const allowed = new Set<string>()
@@ -230,10 +297,16 @@ function staticImages() {
 }
 
 /** Compiles trusted repository MDX once at build time; no evaluators or compilers ship to the browser. */
-export async function compileDocument(source: string, body: string, description: string) {
+export async function compileDocument(
+  source: string,
+  body: string,
+  description: string,
+  faqs: readonly IntegrationFaq[] = []
+) {
   const context: CompileContext = {
     source,
     description,
+    faqs,
     headings: [],
     markdown: '',
     links: [],

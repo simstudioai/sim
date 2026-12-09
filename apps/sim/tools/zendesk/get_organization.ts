@@ -1,5 +1,6 @@
 import { ZENDESK_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import {
   buildZendeskUrl,
   handleZendeskError,
@@ -32,6 +33,7 @@ export const zendeskGetOrganizationTool: ToolConfig<
   name: 'Get Single Organization from Zendesk',
   description: 'Get a single organization by ID from Zendesk',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: ZENDESK_CREDENTIAL_OAUTH,
 
@@ -64,7 +66,11 @@ export const zendeskGetOrganizationTool: ToolConfig<
   },
 
   request: {
-    url: (params) => buildZendeskUrl(params.subdomain, `/organizations/${params.organizationId}`),
+    url: (params) =>
+      buildZendeskUrl(
+        params.subdomain,
+        `/organizations/${safeUrlPathSegment(params.organizationId, 'organizationId')}`
+      ),
     method: 'GET',
     headers: (params) => ({
       Authorization: zendeskAuthorization(params),

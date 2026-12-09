@@ -1,4 +1,5 @@
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import {
   WORDPRESS_COM_API_BASE,
   type WordPressGetCurrentUserParams,
@@ -13,6 +14,7 @@ export const getCurrentUserTool: ToolConfig<
   name: 'WordPress Get Current User',
   description: 'Get information about the currently authenticated WordPress.com user',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -30,7 +32,8 @@ export const getCurrentUserTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `${WORDPRESS_COM_API_BASE}/${params.siteId}/users/me`,
+    url: (params) =>
+      `${WORDPRESS_COM_API_BASE}/${safeUrlPathSegment(params.siteId, 'siteId')}/users/me?context=edit`,
     method: 'GET',
     headers: (params) => ({
       'Content-Type': 'application/json',

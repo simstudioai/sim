@@ -1,0 +1,25 @@
+{
+  "title": "Fireworks",
+  "pages": [
+    "glm-5-3",
+    "minimax-m3-1-flash",
+    "hy4-flash",
+    "deepseek-v4-1-flash-1017",
+    "deepseek-v4-1-flash",
+    "glm-5-3-flash",
+    "glm-5-2",
+    "kimi-k3-1-pro",
+    "kimi-k3"
+  ],
+  "labels": {
+    "glm-5-3": "GLM 5.3",
+    "minimax-m3-1-flash": "MiniMax M3.1 Flash",
+    "hy4-flash": "Hy4 Flash",
+    "deepseek-v4-1-flash-1017": "DeepSeek V4.1 Flash 1017",
+    "deepseek-v4-1-flash": "DeepSeek V4.1 Flash",
+    "glm-5-3-flash": "GLM 5.3 Flash",
+    "glm-5-2": "GLM 5.2",
+    "kimi-k3-1-pro": "Kimi K3.1 Pro",
+    "kimi-k3": "Kimi K3"
+  }
+}

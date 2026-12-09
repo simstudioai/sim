@@ -1,21 +1,22 @@
 # values-production.yaml
 #
 # When to use: generic production deployment on any cluster. Enables HA
-# (replicaCount > 1, PDB), NetworkPolicy, HPA, ServiceMonitor, and
-# PSS-restricted security defaults.
+# (replicaCount > 1, PDB), NetworkPolicy, HPA, and PSS-restricted security
+# defaults.
 #
 # Prerequisites:
 #   - A premium StorageClass with reclaimPolicy: Retain
 #   - cert-manager (for TLS) or pre-provisioned certs
 #   - ingress-nginx (or equivalent) for ingress
 #   - metrics-server in the cluster (HPA)
-#   - (recommended) Prometheus Operator for ServiceMonitor
 #   - (recommended) External Secrets Operator — see values-external-secrets.yaml
 #
 # Install:
-#   helm install sim ./helm/sim \
+#   # Examples are not in the chart package: fetch them at the chart's release tag.
+#   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-production.yaml"
+#   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
 #     --namespace sim --create-namespace \
-#     --values ./helm/sim/examples/values-production.yaml \
+#     --values values-production.yaml \
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
 #     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
 #     --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
@@ -46,27 +47,36 @@ app:
   # Production URLs (REQUIRED - update with your actual domain names)
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.acme.ai"
-    BETTER_AUTH_URL: "https://sim.acme.ai"
-    NEXT_PUBLIC_SOCKET_URL: "https://sim-ws.acme.ai"
+    # Realtime is served on the app host under /socket.io; leave NEXT_PUBLIC_SOCKET_URL unset.
+
+    # Object storage (required with more than one app replica).
+    # Credentials: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY here, or a pod
+    # identity (IRSA / EKS Pod Identity) via serviceAccount.annotations.
+    STORAGE_PROVIDER: "s3"
+    AWS_REGION: "us-east-1"                  # EDIT
+    S3_BUCKET_NAME: "acme-sim-workspace-files"  # EDIT
+    # EDIT: execution files need their own bucket; every other purpose uses
+    # S3_BUCKET_NAME unless you set its S3_*_BUCKET_NAME.
+    S3_EXECUTION_FILES_BUCKET_NAME: "acme-sim-execution-files"
     
-    # Security settings (REQUIRED - replace with your own secure secrets)
-    # Generate using: openssl rand -hex 32
-    BETTER_AUTH_SECRET: "your-production-auth-secret-here"
-    ENCRYPTION_KEY: "your-production-encryption-key-here"
-    INTERNAL_API_SECRET: "your-production-internal-api-secret-here"
-    CRON_SECRET: "your-production-cron-secret-here"
+    # Security settings (REQUIRED - pass with --set or an external secret manager;
+    # the install fails while any is empty). Generate using: openssl rand -hex 32
+    BETTER_AUTH_SECRET: ""
+    ENCRYPTION_KEY: ""
+    INTERNAL_API_SECRET: ""
+    CRON_SECRET: ""
 
     # Optional: API Key Encryption (RECOMMENDED for production)
     # Generate 64-character hex string using: openssl rand -hex 32
-    API_ENCRYPTION_KEY: "your-64-char-hex-api-encryption-key-here"  # Optional but recommended
+    API_ENCRYPTION_KEY: ""  # Optional but recommended
     
     # Email verification (set to true if you want to require email verification)
     EMAIL_VERIFICATION_ENABLED: "false"
     
     # Optional third-party service integrations (configure as needed)
-    RESEND_API_KEY: "your-resend-api-key"
-    GOOGLE_CLIENT_ID: "your-google-client-id"
-    GOOGLE_CLIENT_SECRET: "your-google-client-secret"
+    RESEND_API_KEY: ""
+    GOOGLE_CLIENT_ID: ""
+    GOOGLE_CLIENT_SECRET: ""
     # DISABLE_GOOGLE_AUTH: "true"                      # Uncomment to hide Google OAuth login
     # DISABLE_GITHUB_AUTH: "true"                      # Uncomment to hide GitHub OAuth login
 
@@ -74,10 +84,8 @@ app:
 realtime:
   enabled: true
   # Safe to scale: Socket.IO bridges events across pods through its Redis
-  # adapter, and the chart bundles Redis by default (redis.enabled). If you
-  # set redis.enabled=false without supplying app.env.REDIS_URL, drop this
-  # back to 1 and disable autoscaling.realtime below — multi-replica realtime
-  # without Redis silently drops cross-pod collaboration updates.
+  # adapter. Sim requires Redis — the chart bundles it (redis.enabled) unless
+  # you supply REDIS_URL for a managed instance.
   replicaCount: 2
 
   resources:
@@ -90,9 +98,7 @@ realtime:
   
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.acme.ai"
-    BETTER_AUTH_URL: "https://sim.acme.ai"
-    BETTER_AUTH_SECRET: "your-production-auth-secret-here"
-    ALLOWED_ORIGINS: "https://sim.acme.ai"
+    BETTER_AUTH_SECRET: ""  # Inherits app.env.BETTER_AUTH_SECRET when empty
 
 # Database migrations
 migrations:
@@ -112,7 +118,7 @@ postgresql:
   # Database authentication (REQUIRED - set secure credentials)
   auth:
     username: postgres
-    password: "your-secure-postgres-password"
+    password: ""  # Set via --set flag or external secret manager
     database: simstudio
   
   # Resource allocation for production workloads
@@ -157,16 +163,10 @@ ingress:
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
   
-  # Main application
+  # Main application. Realtime is routed on this host under /socket.io
+  # (ingress.realtime defaults).
   app:
     host: sim.acme.ai
-    paths:
-      - path: /
-        pathType: Prefix
-  
-  # Realtime service
-  realtime:
-    host: sim-ws.acme.ai
     paths:
       - path: /
         pathType: Prefix
@@ -183,9 +183,8 @@ certManager:
 # Horizontal Pod Autoscaler (automatically scales pods based on CPU/memory usage)
 autoscaling:
   enabled: true
-  # Realtime scales with the app because Redis is available by default. Set
-  # this to false if you run without Redis (redis.enabled=false and no
-  # app.env.REDIS_URL) — multi-replica realtime would drop cross-pod events.
+  # Realtime scales with the app; Redis (always required) bridges its
+  # cross-pod events. Set false to pin realtime at realtime.replicaCount.
   realtime:
     enabled: true
   minReplicas: 2
@@ -216,32 +215,9 @@ podDisruptionBudget:
   maxUnavailable: 1  
   unhealthyPodEvictionPolicy: AlwaysAllow 
 
-# Monitoring integration with Prometheus
-monitoring:
-  serviceMonitor:
-    enabled: true
-    labels:
-      monitoring: "prometheus"
-    interval: 15s
-    scrapeTimeout: 10s
-
 # Network policies (restricts pod-to-pod communication for security)
 networkPolicy:
   enabled: true
-
-# Shared storage for data sharing between pods (enterprise feature)
-sharedStorage:
-  enabled: true
-  storageClass: "managed-csi-premium"
-  volumes:
-    - name: output-share
-      size: 100Gi
-      accessModes:
-        - ReadWriteMany
-    - name: model-share
-      size: 200Gi
-      accessModes:
-        - ReadWriteMany
 
 # Telemetry and observability (comprehensive monitoring and tracing)
 telemetry:

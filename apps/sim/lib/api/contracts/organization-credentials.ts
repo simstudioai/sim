@@ -90,7 +90,7 @@ export const createOrganizationCredentialDraftContract = defineRouteContract({
   },
 })
 
-export const updateOrganizationCredentialBodySchema = updateCredentialByIdBodySchema.safeExtend({
+const updateOrganizationCredentialBodySchema = updateCredentialByIdBodySchema.safeExtend({
   organizationId: organizationIdSchema,
 })
 export type UpdateOrganizationCredentialBody = z.input<

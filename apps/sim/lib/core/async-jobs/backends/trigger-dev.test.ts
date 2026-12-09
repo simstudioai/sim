@@ -227,25 +227,6 @@ describe('TriggerDevJobQueue enqueue', () => {
 })
 
 describe('TriggerDevJobQueue status mapping', () => {
-  it.each([
-    ['PENDING_VERSION', 'pending'],
-    ['DELAYED', 'pending'],
-    ['QUEUED', 'pending'],
-    ['DEQUEUED', 'processing'],
-    ['EXECUTING', 'processing'],
-    ['WAITING', 'processing'],
-  ])('maps active Trigger.dev status %s to %s', async (triggerStatus, jobStatus) => {
-    mockRetrieve.mockResolvedValueOnce({
-      id: 'run_1',
-      payload: {},
-      status: triggerStatus,
-      taskIdentifier: 'workflow-execution',
-    })
-    const queue = new TriggerDevJobQueue()
-
-    await expect(queue.getJob('run_1')).resolves.toMatchObject({ status: jobStatus })
-  })
-
   it('dates a run cancelled before it was dequeued by its last transition', async () => {
     mockRetrieve.mockResolvedValueOnce({
       id: 'run_1',

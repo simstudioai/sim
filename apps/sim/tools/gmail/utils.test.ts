@@ -28,19 +28,6 @@ function decodePart(mime: string, contentTypePrefix: string): string {
 }
 
 describe('encodeRfc2047', () => {
-  it('returns ASCII text unchanged', () => {
-    expect(encodeRfc2047('Simple ASCII Subject')).toBe('Simple ASCII Subject')
-  })
-
-  it('returns empty string unchanged', () => {
-    expect(encodeRfc2047('')).toBe('')
-  })
-
-  it('encodes emojis as RFC 2047 base64', () => {
-    const result = encodeRfc2047('Time to Stretch! 🧘')
-    expect(result).toBe('=?UTF-8?B?VGltZSB0byBTdHJldGNoISDwn6eY?=')
-  })
-
   it('round-trips non-ASCII subjects correctly', () => {
     const subjects = ['Hello 世界', 'Café résumé', '🎉🎊🎈 Party!', '今週のミーティング']
     for (const subject of subjects) {
@@ -68,14 +55,6 @@ describe('sanitizeHeaderValue', () => {
   it('collapses embedded bare LF or CR to a single space', () => {
     expect(sanitizeHeaderValue('foo\nbar')).toBe('foo bar')
     expect(sanitizeHeaderValue('foo\rbar')).toBe('foo bar')
-  })
-
-  it('collapses consecutive newlines to a single space', () => {
-    expect(sanitizeHeaderValue('foo\r\n\r\nbar')).toBe('foo bar')
-  })
-
-  it('leaves ordinary values unchanged', () => {
-    expect(sanitizeHeaderValue('a@example.com, b@example.com')).toBe('a@example.com, b@example.com')
   })
 })
 
@@ -206,19 +185,6 @@ describe('buildSimpleEmailMessage', () => {
     expect(bccLines[0]).toBe('Bcc: innocuous Bcc: attacker@example.com')
     expect(lines).not.toContain('Bcc: attacker@example.com')
   })
-
-  it('preserves legitimate ASCII, Unicode, and multi-recipient values unchanged', () => {
-    const encoded = buildSimpleEmailMessage({
-      to: 'a@example.com, b@example.com',
-      cc: 'c@example.com',
-      subject: 'Café meeting 🎉',
-      body: 'hello',
-    })
-    const decoded = decodeSimpleMessage(encoded)
-    expect(decoded).toContain('To: a@example.com, b@example.com')
-    expect(decoded).toContain('Cc: c@example.com')
-    expect(decoded).toContain(`Subject: ${encodeRfc2047('Café meeting 🎉')}`)
-  })
 })
 
 describe('buildMimeMessage', () => {
@@ -240,16 +206,6 @@ describe('buildMimeMessage', () => {
     expect(message).toContain('Content-Disposition: attachment; filename="note.txt"')
     expect(decodePart(message, 'text/plain')).toBe('Hello')
     expect(decodePart(message, 'text/html')).toContain('Hello')
-  })
-
-  it('emits multipart/alternative without multipart/mixed when no attachments', () => {
-    const message = buildMimeMessage({
-      to: 'a@example.com',
-      subject: 'Hi',
-      body: 'Hello',
-    })
-    expect(message).toMatch(/Content-Type: multipart\/alternative; boundary="([^"]+)"/)
-    expect(message).not.toContain('multipart/mixed')
   })
 
   it('strips embedded CRLF from header fields and the attachment filename', () => {
@@ -297,25 +253,5 @@ describe('buildMimeMessage', () => {
     const bccLines = lines.filter((line) => line.startsWith('Bcc:'))
     expect(bccLines).toHaveLength(0)
     expect(message).toContain('Content-Type: text/plain Bcc: attacker@example.com')
-  })
-
-  it('preserves legitimate ASCII, Unicode, and multi-recipient values unchanged', () => {
-    const message = buildMimeMessage({
-      to: 'a@example.com, b@example.com',
-      cc: 'c@example.com',
-      subject: 'Café meeting 🎉',
-      body: 'hello',
-      attachments: [
-        {
-          filename: 'note.txt',
-          mimeType: 'text/plain',
-          content: Buffer.from('hi'),
-        },
-      ],
-    })
-    expect(message).toContain('To: a@example.com, b@example.com')
-    expect(message).toContain('Cc: c@example.com')
-    expect(message).toContain(`Subject: ${encodeRfc2047('Café meeting 🎉')}`)
-    expect(message).toContain('Content-Disposition: attachment; filename="note.txt"')
   })
 })

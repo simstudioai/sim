@@ -63,6 +63,8 @@ interface FixtureCookie {
   isSecure?: number
   sameSite?: number
   path?: string
+  creationUtc?: bigint
+  lastUpdateUtc?: bigint
 }
 
 let directory: string
@@ -75,10 +77,18 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true })
 })
 
-async function writeCookieDatabase(cookies: FixtureCookie[]): Promise<string> {
+/**
+ * A cookie database in Chromium's shape. `schema` 18 added `last_update_utc`;
+ * the default is an older one without it.
+ */
+async function writeCookieDatabase(
+  cookies: FixtureCookie[],
+  { schema = 17 }: { schema?: 17 | 18 } = {}
+): Promise<string> {
   const { DatabaseSync } = await import('node:sqlite')
   const path = join(directory, 'Cookies')
   const database = new DatabaseSync(path)
+  const lastUpdate = schema >= 18
   database.exec(`
     CREATE TABLE cookies (
       creation_utc INTEGER NOT NULL, host_key TEXT NOT NULL, name TEXT NOT NULL,
@@ -86,16 +96,18 @@ async function writeCookieDatabase(cookies: FixtureCookie[]): Promise<string> {
       is_secure INTEGER NOT NULL, is_httponly INTEGER NOT NULL,
       has_expires INTEGER NOT NULL, is_persistent INTEGER NOT NULL,
       samesite INTEGER NOT NULL, encrypted_value BLOB
+      ${lastUpdate ? ', last_update_utc INTEGER NOT NULL' : ''}
     )
   `)
   const insert = database.prepare(`
     INSERT INTO cookies (creation_utc, host_key, name, value, path, expires_utc,
-      is_secure, is_httponly, has_expires, is_persistent, samesite, encrypted_value)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      is_secure, is_httponly, has_expires, is_persistent, samesite, encrypted_value
+      ${lastUpdate ? ', last_update_utc' : ''})
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${lastUpdate ? ', ?' : ''})
   `)
   for (const cookie of cookies) {
     insert.run(
-      chromeTime(NOW_SECONDS - 100),
+      cookie.creationUtc ?? chromeTime(NOW_SECONDS - 100),
       cookie.hostKey,
       cookie.name,
       cookie.value ?? '',
@@ -106,7 +118,8 @@ async function writeCookieDatabase(cookies: FixtureCookie[]): Promise<string> {
       cookie.hasExpires ?? 1,
       cookie.isPersistent ?? 1,
       cookie.sameSite ?? 1,
-      cookie.encryptedValue ?? null
+      cookie.encryptedValue ?? null,
+      ...(lastUpdate ? [cookie.lastUpdateUtc ?? 0n] : [])
     )
   }
   database.close()
@@ -217,6 +230,35 @@ describe.skipIf(!sqliteAvailable)('readBrowserCookies', () => {
     expect(result.cookies.map(({ name }) => name).sort()).toEqual(['domain', 'host'])
     expect(result.rowsSeen).toBe(2)
     expect(result.skipped['decrypt-failed']).toBe(0)
+  })
+
+  it('reports when an in-scope cookie last changed, ignoring other sites', async () => {
+    const scope = { domain: 'example.com', exact: false }
+    const cookies: FixtureCookie[] = [
+      { hostKey: '.example.com', name: 'consent', creationUtc: chromeTime(NOW_SECONDS - 500) },
+      {
+        hostKey: 'console.example.com',
+        name: 'session',
+        creationUtc: chromeTime(NOW_SECONDS - 400),
+        lastUpdateUtc: chromeTime(NOW_SECONDS - 10),
+      },
+      { hostKey: 'other.com', name: 'tracker', creationUtc: chromeTime(NOW_SECONDS - 1) },
+    ].map((cookie) => ({ ...cookie, encryptedValue: encryptV10(Buffer.from('v')) }))
+
+    const current = await readBrowserCookies(
+      await writeCookieDatabase(cookies, { schema: 18 }),
+      KEY,
+      { nowSeconds: NOW_SECONDS, scope }
+    )
+    expect(current.newestChange).toBe(chromeTime(NOW_SECONDS - 10))
+
+    await rm(join(directory, 'Cookies'))
+    const legacy = await readBrowserCookies(await writeCookieDatabase(cookies), KEY, {
+      nowSeconds: NOW_SECONDS,
+      scope,
+    })
+    expect(legacy.cookies).toHaveLength(2)
+    expect(legacy.newestChange).toBe(chromeTime(NOW_SECONDS - 400))
   })
 
   it('reports an unrecognised schema rather than guessing', async () => {

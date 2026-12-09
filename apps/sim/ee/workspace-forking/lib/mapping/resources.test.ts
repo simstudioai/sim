@@ -1,10 +1,4 @@
-import {
-  dbChainMock,
-  dbChainMockFns,
-  queueTableRows,
-  resetDbChainMock,
-  schemaMock,
-} from '@sim/testing'
+import { dbChainMock, dbChainMockFns, resetDbChainMock } from '@sim/testing'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/lib/db/types'
 import {
@@ -71,30 +65,6 @@ describe('listForkResourceCandidates', () => {
       { id: '/Reports/Q3%20Results', label: 'Reports / Q3 Results' },
     ])
     expect(result['env-var']).toEqual([{ id: 'API_KEY', label: 'API_KEY' }])
-  })
-})
-
-describe('custom-block mapping candidates', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-  })
-
-  it('keys candidates by BLOCK TYPE and labels them with the source workspace', async () => {
-    // A placed block references `custom_block_<slug>`, not `custom_block.id`, so the mapping
-    // must key by type — the same rule `file` follows with storage keys. Both environments'
-    // blocks usually share a name, so the workspace suffix is what makes the pick legible.
-    queueTableRows(schemaMock.workspace, [{ organizationId: 'org-1' }])
-    queueTableRows(schemaMock.customBlock, [
-      { id: 'custom_block_prod01', name: 'Invoice Parser', sourceWorkspaceName: 'Impl (prod)' },
-      { id: 'custom_block_uat001', name: 'Invoice Parser', sourceWorkspaceName: 'Impl (uat)' },
-    ])
-
-    const result = await listForkResourceCandidates(executor, 'ws-1')
-
-    expect(result['custom-block']).toEqual([
-      { id: 'custom_block_prod01', label: 'Invoice Parser (Impl (prod))' },
-      { id: 'custom_block_uat001', label: 'Invoice Parser (Impl (uat))' },
-    ])
   })
 })
 

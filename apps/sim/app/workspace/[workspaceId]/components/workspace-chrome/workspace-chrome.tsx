@@ -269,8 +269,8 @@ export function WorkspaceChrome({
         handleSidebarToggle()
         return
       }
-      // The shell's View > Search claims `Mod+K` before the renderer sees it, so
-      // this must mirror the `open-search` global command — a toggle, not an open.
+      // The shell's View > Search menu item mirrors the `open-search` global
+      // command, so it toggles rather than opens.
       if (command === 'open-search') {
         const searchModal = useSearchModalStore.getState()
         searchModal.setOpen(!searchModal.isOpen)

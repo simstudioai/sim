@@ -1,7 +1,18 @@
 'use client'
 
-import type { BrowserImportProfile, BrowserPendingSignIn } from '@sim/desktop-bridge'
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type {
+  BrowserBringBackResult,
+  BrowserImportProfile,
+  BrowserPendingSignIn,
+} from '@sim/desktop-bridge'
+import {
+  type MutationState,
+  type QueryClient,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { getDesktopBridge } from '@/lib/desktop'
 
 /** Local browser data read through the desktop shell, never the server. */
@@ -10,10 +21,9 @@ const browserImportKeys = {
   profiles: () => [...browserImportKeys.all, 'profiles'] as const,
   pendingSignIns: () => [...browserImportKeys.all, 'pending-sign-in'] as const,
   pendingSignIn: (scopeId: string) => [...browserImportKeys.pendingSignIns(), scopeId] as const,
+  bringBack: (scopeId: string) => [...browserImportKeys.all, 'bring-back', scopeId] as const,
 }
 
-/** Browsers are rarely installed or removed mid-session. */
-const BROWSER_IMPORT_PROFILES_STALE_TIME = 5 * 60 * 1000
 /** The shell owns a pending sign-in, and every change to it goes through the hooks below. */
 const PENDING_SIGN_IN_STALE_TIME = Number.POSITIVE_INFINITY
 
@@ -29,7 +39,12 @@ export function supportsContinueSignIn(): boolean {
   )
 }
 
-/** Browser profiles the shell can import from; empty when there are none. */
+/**
+ * Browser profiles the shell can import from; empty when there are none.
+ * Re-read whenever a surface mounts or the import dialog opens: the list is
+ * ordered by the default browser, which the user can change at any time, and
+ * reading it is cheap. Window focus alone does not re-read it.
+ */
 export function useBrowserImportProfiles(enabled: boolean) {
   return useQuery({
     queryKey: browserImportKeys.profiles(),
@@ -40,7 +55,8 @@ export function useBrowserImportProfiles(enabled: boolean) {
       return listProfiles()
     },
     enabled,
-    staleTime: BROWSER_IMPORT_PROFILES_STALE_TIME,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
   })
 }
 
@@ -73,7 +89,9 @@ export function useStartSignInHandoff(scopeId: string) {
       return continueSignIn(profileId, scopeId)
     },
     onSuccess: ({ pending }) => {
-      if (pending) queryClient.setQueryData(browserImportKeys.pendingSignIn(scopeId), pending)
+      if (!pending) return
+      queryClient.setQueryData(browserImportKeys.pendingSignIn(scopeId), pending)
+      clearBringBacks(queryClient, scopeId)
     },
     // A failed or superseded launch can still retire the chat's previous
     // handoff, so the shell's answer replaces whatever the cache last held.
@@ -81,23 +99,52 @@ export function useStartSignInHandoff(scopeId: string) {
   })
 }
 
+/**
+ * Forgets the chat's bring-backs once its handoff is replaced or finished, one
+ * still running included, so the last handoff's outcome never shows under the next.
+ */
+function clearBringBacks(queryClient: QueryClient, scopeId: string) {
+  const cache = queryClient.getMutationCache()
+  for (const mutation of cache.findAll({
+    mutationKey: browserImportKeys.bringBack(scopeId),
+    exact: true,
+  })) {
+    cache.remove(mutation)
+  }
+}
+
+/**
+ * Brings the chat's pending sign-in back. `latest` is the chat's newest
+ * bring-back, running or settled, whichever panel instance started it, so a
+ * check still running after a remount keeps showing as one.
+ */
 export function useBringSignInBack(scopeId: string) {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async () => {
+  const mutationKey = browserImportKeys.bringBack(scopeId)
+  const { mutateAsync } = useMutation({
+    mutationKey,
+    mutationFn: async (): Promise<BrowserBringBackResult> => {
       const bringSignInBack = browserImport()?.bringSignInBack
       if (!bringSignInBack) throw new Error('Browser import is not available on this device.')
       return bringSignInBack(scopeId)
     },
-    onSuccess: () => invalidatePendingSignIns(queryClient),
+    onSettled: () => invalidatePendingSignIns(queryClient),
   })
+  const states = useMutationState({
+    filters: { mutationKey, exact: true },
+    select: (mutation) => mutation.state as MutationState<BrowserBringBackResult>,
+  })
+  return { bringBack: mutateAsync, latest: states.at(-1) }
 }
 
 export function useCancelSignInHandoff(scopeId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async () => browserImport()?.cancelSignIn?.(scopeId),
-    onSuccess: () => queryClient.setQueryData(browserImportKeys.pendingSignIn(scopeId), null),
+    onSuccess: () => {
+      queryClient.setQueryData(browserImportKeys.pendingSignIn(scopeId), null)
+      clearBringBacks(queryClient, scopeId)
+    },
     onSettled: () => invalidatePendingSignIns(queryClient),
   })
 }

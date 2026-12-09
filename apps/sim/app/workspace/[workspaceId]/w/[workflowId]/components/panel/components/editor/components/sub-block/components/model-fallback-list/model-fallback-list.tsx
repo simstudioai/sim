@@ -30,6 +30,7 @@ import { getModelOptions } from '@/blocks/utils'
 import { usePersonalEnvironment, useWorkspaceEnvironment } from '@/hooks/queries/environment'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
+import { clusterOpenModelHosts } from '@/providers/open-models'
 import { useProvidersStore } from '@/stores/providers/store'
 
 const CREATE_SECRET_VALUE = 'action-create-secret'
@@ -57,6 +58,8 @@ interface ViableModelOption {
   label: string
   value: string
   icon?: React.ComponentType<{ className?: string }>
+  detail?: string
+  searchTerms?: readonly string[]
 }
 
 interface FallbackRowProps {
@@ -302,15 +305,17 @@ export function ModelFallbackList({
    */
   const viableOptions = useMemo(
     (): ViableModelOption[] =>
-      getModelOptions()
-        .filter(
+      clusterOpenModelHosts(
+        getModelOptions().filter(
           (option) => isModelUsable(option.id) && isViableFallbackModel(option.id, primaryModel)
         )
-        .map((option) => ({
-          label: option.label,
-          value: option.id,
-          ...(option.icon ? { icon: option.icon } : {}),
-        })),
+      ).map((option) => ({
+        label: option.displayLabel ?? option.label,
+        value: option.id,
+        ...(option.icon ? { icon: option.icon } : {}),
+        ...(option.detail ? { detail: option.detail } : {}),
+        ...(option.searchTerms ? { searchTerms: option.searchTerms } : {}),
+      })),
     [primaryModel, isModelUsable, providers, deploymentShape]
   )
 

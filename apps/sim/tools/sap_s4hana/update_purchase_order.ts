@@ -11,6 +11,7 @@ export const updatePurchaseOrderTool: InternalToolConfig<
   description:
     'Update fields on an A_PurchaseOrder header in SAP S/4HANA Cloud (API_PURCHASEORDER_PROCESS_SRV). Uses HTTP MERGE (OData v2 partial update) — only the fields you provide are written; existing values are preserved. Header-only — line-item changes are not supported via deep update on the header (SAP KBA 2833338); use the A_PurchaseOrderItem entity directly to modify items. If-Match defaults to a wildcard - for safe concurrent updates pass the ETag from a prior GET to avoid lost updates.',
   version: '1.0.0',
+  effect: 'write',
   params: {
     subdomain: {
       type: 'string',
@@ -115,38 +116,30 @@ export const updatePurchaseOrderTool: InternalToolConfig<
     data: {
       type: 'json',
       description:
-        'Null on 204 success, or OData v2 envelope with updated A_PurchaseOrder at output.data.d',
+        'Null on 204 No Content (the usual response), or the updated A_PurchaseOrder entity when SAP returns one',
       properties: {
-        d: {
-          type: 'json',
-          description: 'Updated A_PurchaseOrder entity (if returned)',
+        PurchaseOrder: {
+          type: 'string',
+          description: 'Purchase order number',
           optional: true,
-          properties: {
-            PurchaseOrder: {
-              type: 'string',
-              description: 'Purchase order number',
-              optional: true,
-            },
-            PurchaseOrderType: {
-              type: 'string',
-              description: 'PO document type',
-              optional: true,
-            },
-            CompanyCode: { type: 'string', description: 'Company code', optional: true },
-            PurchasingGroup: { type: 'string', description: 'Purchasing group', optional: true },
-            Supplier: { type: 'string', description: 'Supplier key', optional: true },
-            NetAmount: { type: 'string', description: 'Net amount', optional: true },
-            DocumentCurrency: {
-              type: 'string',
-              description: 'Document currency',
-              optional: true,
-            },
-            LastChangeDateTime: {
-              type: 'string',
-              description: 'Last change timestamp',
-              optional: true,
-            },
-          },
+        },
+        PurchaseOrderType: {
+          type: 'string',
+          description: 'PO document type',
+          optional: true,
+        },
+        CompanyCode: { type: 'string', description: 'Company code', optional: true },
+        PurchasingGroup: { type: 'string', description: 'Purchasing group', optional: true },
+        Supplier: { type: 'string', description: 'Supplier key', optional: true },
+        DocumentCurrency: {
+          type: 'string',
+          description: 'Document currency',
+          optional: true,
+        },
+        LastChangeDateTime: {
+          type: 'string',
+          description: 'Last change timestamp',
+          optional: true,
         },
       },
     },

@@ -32,6 +32,7 @@ export const slackSetStatusTool: ToolConfig<SlackSetStatusParams, SlackSetStatus
   description:
     'Set or clear the assistant thread status indicator (the loading shimmer) on a Slack AI app thread. Pass an empty status to clear it.',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -112,7 +113,7 @@ export const slackSetStatusTool: ToolConfig<SlackSetStatusParams, SlackSetStatus
     if (!data.ok) {
       if (data.error === 'missing_scope') {
         throw new Error(
-          'Missing required permissions. Please reconnect your Slack account with the necessary scopes (assistant:write).'
+          'Missing required permissions. Please reconnect your Slack account with the necessary scopes (chat:write).'
         )
       }
       if (data.error === 'invalid_auth') {

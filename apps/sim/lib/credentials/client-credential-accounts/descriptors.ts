@@ -136,12 +136,21 @@ export const FIVETRAN_SERVICE_ACCOUNT_PROVIDER_ID = 'fivetran-service-account' a
 export const NETSUITE_SERVICE_ACCOUNT_PROVIDER_ID = 'netsuite-service-account' as const
 export const ORACLE_EPM_SERVICE_ACCOUNT_PROVIDER_ID = 'oracle-epm-service-account' as const
 export const ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID = 'oracle-fusion-service-account' as const
+export const ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID = 'oracle-p6-service-account' as const
 export const GREENHOUSE_SERVICE_ACCOUNT_PROVIDER_ID = 'greenhouse-service-account' as const
 export const JAMA_SERVICE_ACCOUNT_PROVIDER_ID = 'jama-service-account' as const
 export const HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID = 'helpscout-service-account' as const
 export const DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID = 'docusign-service-account' as const
 export const CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID = 'crowdstrike-service-account' as const
 export const DATADOG_SERVICE_ACCOUNT_PROVIDER_ID = 'datadog-service-account' as const
+export const PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID =
+  'palantir-foundry-service-account' as const
+
+/** How a Foundry credential signs in: an application's service user, or one user's own token. */
+export const FOUNDRY_AUTH_METHODS = {
+  clientCredentials: 'client_credentials',
+  userToken: 'user_token',
+} as const
 export const SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID = 'sailpoint-service-account' as const
 export const ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID = 'zoominfo-service-account' as const
 export const ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID = 'zendesk-service-account' as const
@@ -167,12 +176,14 @@ export type ClientCredentialAccountProviderId =
   | typeof FIVETRAN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ORACLE_EPM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GREENHOUSE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof JAMA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DATADOG_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID
@@ -275,7 +286,7 @@ const SALESFORCE_AUTH_METHOD_OPTIONS: ReadonlyArray<ClientCredentialAccountOptio
  * branch existed — whose stored blob carries no `authMethod` — keep minting
  * exactly as they did.
  */
-export const SALESFORCE_DEFAULT_AUTH_METHOD = 'client_credentials'
+const SALESFORCE_DEFAULT_AUTH_METHOD = 'client_credentials'
 
 /** A Salesforce username is an email-shaped login, not necessarily a real mailbox. */
 export const SALESFORCE_USERNAME_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -1239,6 +1250,97 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.oracle.com/en/cloud/saas/applications-common/26b/farca/Quick_Start.html',
     helpText:
       'The application URL is validated when saved. Oracle authenticates the integration user on the first product request.',
+  },
+  [PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Palantir Foundry',
+    connectNoun: 'credential',
+    fields: [
+      {
+        id: 'authMethod',
+        label: 'Authentication method',
+        placeholder: 'Select a method',
+        secret: false,
+        optional: true,
+        options: [
+          { value: FOUNDRY_AUTH_METHODS.clientCredentials, label: 'Application (recommended)' },
+          { value: FOUNDRY_AUTH_METHODS.userToken, label: 'Personal token (for testing)' },
+        ],
+      },
+      {
+        id: 'orgId',
+        label: 'Foundry URL',
+        placeholder: 'https://your-company.palantirfoundry.com',
+        secret: false,
+      },
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Enter the application client ID',
+        secret: false,
+        optional: true,
+        requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.clientCredentials],
+        hint: 'In Developer Console, create a backend service that uses application permissions. Its service user starts with no access, so grant it what your workflows need.',
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret',
+        placeholder: 'Enter the application client secret',
+        secret: true,
+        optional: true,
+        requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.clientCredentials],
+      },
+      {
+        id: 'apiToken',
+        label: 'Personal token',
+        placeholder: 'Enter your Foundry token',
+        secret: true,
+        optional: true,
+        requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.userToken],
+        hint: 'Create one in Foundry under Account > Settings > Tokens. Every call acts as you, with all of your access, until the token expires. Palantir advises against personal tokens in production.',
+      },
+    ],
+    defaultAuthMethod: FOUNDRY_AUTH_METHODS.clientCredentials,
+    docsUrl: 'https://docs.sim.ai/integrations/palantir_foundry',
+  },
+  [ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Oracle Primavera P6',
+    connectNoun: 'P6 user',
+    fields: [
+      {
+        id: 'orgId',
+        label: 'P6 web services URL',
+        placeholder: 'https://p6.example.com/p6ws',
+        secret: false,
+        hintPattern: /^https:\/\//i,
+        hintMessage: 'Expected the HTTPS URL of your P6 EPPM web services.',
+        hint: 'The address your P6 web services are deployed at, usually ending in /p6ws. It must be reachable from Sim over https.',
+      },
+      {
+        id: 'clientId',
+        label: 'Database name',
+        placeholder: 'PMDB',
+        secret: false,
+        hint: 'The P6 database to sign in to, as listed on the P6 sign-in page or by your P6 administrator.',
+      },
+      {
+        id: 'username',
+        label: 'Username',
+        placeholder: 'Enter the P6 username',
+        secret: false,
+      },
+      {
+        id: 'clientSecret',
+        label: 'Password',
+        placeholder: 'Enter the P6 password',
+        secret: true,
+        preserveWhitespace: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/oracle_p6',
+    helpText:
+      'Sim signs in to check these details when you save. Use a dedicated P6 user with web services access and only the project security your workflows need.',
   },
 }
 

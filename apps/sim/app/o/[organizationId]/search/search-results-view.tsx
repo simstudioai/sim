@@ -12,6 +12,7 @@ import { OrganizationLanding } from '@/app/o/[organizationId]/components/organiz
 import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { KnowledgeSearchResults } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results'
+import { SourceOpenSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import {
   SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
   SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
@@ -24,7 +25,10 @@ interface SearchResultsViewProps {
   onSearchChange?: (search: SearchResource) => void
 }
 
-/** Standalone Search uses the original centered field and docked results layout. */
+/**
+ * Standalone Search uses the original centered field and docked results layout. Its results and
+ * the recently viewed sources under the field both count opens toward the `search` surface.
+ */
 export function SearchResultsView({
   composer,
   query,
@@ -41,40 +45,44 @@ export function SearchResultsView({
     enabled: searching,
   })
   return (
-    <div className='flex h-full min-h-0 flex-col bg-[var(--bg)]'>
-      {searching ? (
-        <>
-          <div className={cn(PAGE_COLUMN_CLASS, SIDEBAR_DIVIDER_PAD_ABOVE_CLASS, 'shrink-0 pt-8')}>
-            {composer}
-          </div>
-          <div
-            ref={scrollContainerRef}
-            className={cn(
-              SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
-              SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-              scrollFadeClass,
-              overflowFadeSizeClass,
-              'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]'
-            )}
-            {...scrollFadeAttributes(scrollEdges)}
-          >
-            {/* The rows carry their own `px-2`; this gutter brings each row's mark under the
-                field's own search glyph, so results read as a column hanging from the field. */}
-            <div ref={scrollContentRef} className={cn(PAGE_COLUMN_CLASS, 'px-8')}>
-              <KnowledgeSearchResults
-                scope={scope}
-                query={query}
-                onSummarize={onSummarize}
-                onSearchChange={onSearchChange}
-              />
+    <SourceOpenSurfaceProvider surface='search'>
+      <div className='flex h-full min-h-0 flex-col bg-[var(--bg)]'>
+        {searching ? (
+          <>
+            <div
+              className={cn(PAGE_COLUMN_CLASS, SIDEBAR_DIVIDER_PAD_ABOVE_CLASS, 'shrink-0 pt-8')}
+            >
+              {composer}
             </div>
-          </div>
-        </>
-      ) : (
-        <OrganizationLanding heading={`Search ${organization.name}`}>
-          {composer}
-        </OrganizationLanding>
-      )}
-    </div>
+            <div
+              ref={scrollContainerRef}
+              className={cn(
+                SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
+                SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
+                scrollFadeClass,
+                overflowFadeSizeClass,
+                'min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]'
+              )}
+              {...scrollFadeAttributes(scrollEdges)}
+            >
+              {/* The rows carry their own `px-2`; this gutter brings each row's mark under the
+                field's own search glyph, so results read as a column hanging from the field. */}
+              <div ref={scrollContentRef} className={cn(PAGE_COLUMN_CLASS, 'px-8')}>
+                <KnowledgeSearchResults
+                  scope={scope}
+                  query={query}
+                  onSummarize={onSummarize}
+                  onSearchChange={onSearchChange}
+                />
+              </div>
+            </div>
+          </>
+        ) : (
+          <OrganizationLanding heading={`Search ${organization.name}`}>
+            {composer}
+          </OrganizationLanding>
+        )}
+      </div>
+    </SourceOpenSurfaceProvider>
   )
 }

@@ -186,8 +186,7 @@ and — on activatable rows only — the hover band. Never hand-roll any of it, 
   overlay. Prefer `href` when the destination is a route, so the row keeps
   prefetch, middle-click, and open-in-new-tab. Always pass `clickLabel` with
   either — the overlay holds no text, so it is the control's *only* accessible
-  name. The prop is optional in the type (nothing enforces it), so omitting it
-  ships a nameless button rather than failing the build.
+  name. The props type requires it whenever `onClick` or `href` is set.
 - `navigable` — appends the one canonical chevron. Set it on rows that open a
   detail page; leave it off when `onClick` acts in place (revealing a folder).
   Never import an arrow yourself: `lucide-react` and `@sim/emcn/icons` ship

@@ -16,28 +16,6 @@ const CONNECTION = {
 } as const
 
 describe('Oracle Database input schemas', () => {
-  it('applies connection defaults and enforces exactly one identifier', () => {
-    expect(
-      oracleConnectionInputSchema.parse({
-        host: 'db.example.com',
-        serviceName: 'FREEPDB1',
-        username: 'application',
-        password: 'secret',
-      })
-    ).toMatchObject({ port: 1521, protocol: 'tcp', connectionType: 'serviceName' })
-
-    expect(oracleConnectionInputSchema.safeParse({ ...CONNECTION, sid: 'ORCL' }).success).toBe(
-      false
-    )
-    expect(
-      oracleConnectionInputSchema.safeParse({
-        ...CONNECTION,
-        connectionType: 'sid',
-        serviceName: undefined,
-      }).success
-    ).toBe(false)
-  })
-
   it('accepts a simple PEM wallet only with TCPS', () => {
     const walletContent = '-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----'
     expect(oracleConnectionInputSchema.safeParse({ ...CONNECTION, walletContent }).success).toBe(

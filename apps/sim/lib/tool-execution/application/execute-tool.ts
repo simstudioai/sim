@@ -1,6 +1,8 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { authorizeCredentialUseForAuth } from '@/lib/auth/credential-access'
 import { resolveBillingAttribution, toBillingContext } from '@/lib/billing/core/attribution'
 import { checkExecutionUsageLimits } from '@/lib/billing/core/usage-gate-cache'
 import { recordUsage } from '@/lib/billing/core/usage-log'
@@ -35,7 +37,6 @@ import { getTool } from '@/tools/utils'
 const logger = createLogger('ExecuteToolUseCase')
 
 const DEFAULT_TIMEOUT_SECONDS = 120
-
 export interface ExecuteToolInput {
   workspaceId: string
   toolId: string
@@ -297,6 +298,16 @@ function assertRequiredCallerInputsPresent(
  * under `enforceCredentialAccess`, injects a hosted API key where Sim supplies
  * one, applies the `deniedTools` denylist against the resolved id, and projects
  * secrets out of the result.
+ *
+ * Every call that dispatched is audited as `tool.executed`, reads included, so
+ * an admin can answer who read a mailbox or a repository through a coding agent,
+ * not only who changed something. `metadata.effect` separates reads from writes;
+ * a tool without a declared effect counts as a write, as it does everywhere else.
+ * A failed call is recorded too: a write the provider rejected may have partly
+ * applied, and one Sim refused inside the run, such as a tool the admin denied,
+ * is an attempt an admin needs to see. The error text is not kept, since a
+ * provider or parser error can echo the caller's input. Inputs and outputs are
+ * never copied into the entry; they can hold message bodies and secrets.
  */
 export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
   operation: toolExecutionOperations.execute,
@@ -359,6 +370,21 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
     const userId = principalUserId(principal)
     if (!userId) {
       throw new OrchestrationError('forbidden', 'Tool execution requires an acting user')
+    }
+
+    // The executor authorizes credentials with no workflow, so only this ties the credential
+    // to the workspace whose allowedIntegrations and deniedTools govern the call.
+    if (input.credentialId) {
+      const access = await authorizeCredentialUseForAuth(
+        { success: true, userId },
+        { credentialId: input.credentialId, workspaceId: context.workspaceId }
+      )
+      if (!access.ok) {
+        throw new OrchestrationError(
+          'forbidden',
+          'credentialId is not a credential you can use in this workspace'
+        )
+      }
     }
 
     const registry = mustClassifyContent(principal)
@@ -486,6 +512,23 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
       error: result.success ? null : { message: result.error ?? `${toolId} did not succeed` },
     }
   },
+  projectAudit: ({ input, result }) => {
+    const tool = getTool(result.toolId)
+    const toolName = tool?.name ?? result.toolId
+    return {
+      action: AuditAction.TOOL_EXECUTED,
+      resourceType: AuditResourceType.TOOL,
+      resourceId: result.toolId,
+      resourceName: toolName,
+      description: `Ran ${toolName}${result.status === 'failed' ? ' (failed)' : ''}`,
+      metadata: {
+        toolId: result.toolId,
+        status: result.status,
+        effect: tool?.effect === 'read' ? 'read' : 'write',
+        ...(input.credentialId ? { credentialId: input.credentialId } : {}),
+      },
+    }
+  },
 })
 
 /**
@@ -493,9 +536,10 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
  *
  * `@/tools` computes the cost and hands it back on `output.cost.total`, but it
  * writes no ledger row: a workflow run bills through the execution ledger and
- * Copilot bills through Go's `_serviceCost`, and this surface is neither. Its
- * own doc comment says so — "any new caller of executeTool that is not Copilot
- * must arrange its own metering" — and this is that arrangement.
+ * Copilot bills through service receipts recorded by `recordServiceCost`, and
+ * this surface is neither. Its own doc comment says so — "any new caller of
+ * executeTool that is not Copilot must arrange its own metering" — and this is
+ * that arrangement.
  *
  * The provider already ran and already charged Sim's key by the time this runs,
  * so a metering failure must not destroy the caller's result: it is logged for

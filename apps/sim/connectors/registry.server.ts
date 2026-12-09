@@ -49,6 +49,7 @@ import { outlookConnector } from '@/connectors/outlook'
 import { pagerdutyConnector } from '@/connectors/pagerduty'
 import { planeConnector } from '@/connectors/plane'
 import { redditConnector } from '@/connectors/reddit'
+import type { ConnectorId } from '@/connectors/registry'
 import { rootlyConnector } from '@/connectors/rootly'
 import { s3Connector } from '@/connectors/s3'
 import { salesforceConnector } from '@/connectors/salesforce'
@@ -59,8 +60,9 @@ import { sharepointConnector } from '@/connectors/sharepoint'
 import { slackConnector } from '@/connectors/slack'
 import { trelloConnector } from '@/connectors/trello'
 import { typeformConnector } from '@/connectors/typeform'
-import type { ConnectorRegistry } from '@/connectors/types'
+import type { ConnectorConfig, ConnectorRegistry } from '@/connectors/types'
 import { webflowConnector } from '@/connectors/webflow'
+import { websiteConnector } from '@/connectors/website'
 import { wordpressConnector } from '@/connectors/wordpress'
 import { workdayConnector } from '@/connectors/workday'
 import { xConnector } from '@/connectors/x'
@@ -139,6 +141,7 @@ export const CONNECTOR_REGISTRY: ConnectorRegistry = {
   trello: trelloConnector,
   typeform: typeformConnector,
   webflow: webflowConnector,
+  website: websiteConnector,
   wordpress: wordpressConnector,
   workday: workdayConnector,
   x: xConnector,
@@ -146,4 +149,4 @@ export const CONNECTOR_REGISTRY: ConnectorRegistry = {
   zendesk: zendeskConnector,
   zoho_desk: zohoDeskConnector,
   zoom: zoomConnector,
-}
+} satisfies Record<ConnectorId, ConnectorConfig>

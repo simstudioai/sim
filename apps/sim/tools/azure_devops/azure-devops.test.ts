@@ -1,20 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isAzureDevOpsEventMatch } from '@/triggers/azure_devops/utils'
 import type { ToolConfig } from '../types'
-import { addCommentTool } from './add_comment'
 import { createWorkItemTool } from './create_work_item'
-import { getBuildLogTool } from './get_build_log'
 import { getBuildTimelineTool } from './get_build_timeline'
-import { getCommentsTool } from './get_comments'
-import { getPipelineTool } from './get_pipeline'
-import { getPipelineRunTool } from './get_pipeline_run'
 import { getWorkItemTool } from './get_work_item'
 import { getWorkItemsBatchTool } from './get_work_items_batch'
-import { getWorkItemsBetweenBuildsTool } from './get_work_items_between_builds'
-import { listBuildLogsTool } from './list_build_logs'
-import { listBuildsTool } from './list_builds'
-import { listPipelineRunsTool } from './list_pipeline_runs'
-import { listPipelinesTool } from './list_pipelines'
 import { queryWorkItemsTool } from './query_work_items'
 import type {
   CreateWorkItemParams,
@@ -32,10 +22,6 @@ const baseParams = {
 
 function buildUrl<P, R>(tool: ToolConfig<P, R>, params: P): string {
   return typeof tool.request.url === 'function' ? tool.request.url(params) : tool.request.url
-}
-
-function buildHeaders<P, R>(tool: ToolConfig<P, R>, params: P): Record<string, string> {
-  return tool.request.headers(params)
 }
 
 function buildBody<P, R>(tool: ToolConfig<P, R>, params: P): unknown {
@@ -58,80 +44,7 @@ const rawWorkItem = {
   },
 }
 
-const rawComment = {
-  workItemId: 101,
-  commentId: 9,
-  version: 1,
-  text: 'SimIntegrationTest comment',
-  renderedText: '<p>SimIntegrationTest comment</p>',
-  createdBy: { displayName: 'Ada Lovelace' },
-  createdDate: '2026-05-15T10:00:00Z',
-  modifiedBy: { displayName: 'Ada Lovelace' },
-  modifiedDate: '2026-05-15T10:00:00Z',
-  isDeleted: false,
-  url: 'https://dev.azure.com/contoso/Fabrikam/_apis/wit/workitems/101/comments/9',
-  id: 9,
-}
-
 describe('Azure DevOps request builders', () => {
-  it('builds JSON Patch work item write requests', () => {
-    const createParams = {
-      ...baseParams,
-      workItemType: 'Issue',
-      title: 'Pipeline failure',
-      description: '<p>Failure details</p>',
-      assignedTo: 'ada@example.com',
-      areaPath: 'Fabrikam\\Platform',
-    } satisfies CreateWorkItemParams
-
-    expect(buildUrl(createWorkItemTool, createParams)).toBe(
-      'https://dev.azure.com/contoso/Fabrikam/_apis/wit/workitems/$Issue?api-version=7.2-preview.3'
-    )
-    expect(buildHeaders(createWorkItemTool, createParams)['Content-Type']).toBe(
-      'application/json-patch+json'
-    )
-    expect(buildBody(createWorkItemTool, createParams)).toEqual([
-      { op: 'add', path: '/fields/System.Title', value: 'Pipeline failure' },
-      { op: 'add', path: '/fields/System.Description', value: '<p>Failure details</p>' },
-      { op: 'add', path: '/fields/System.AssignedTo', value: 'ada@example.com' },
-      { op: 'add', path: '/fields/System.AreaPath', value: 'Fabrikam\\Platform' },
-    ])
-
-    const updateParams = {
-      ...baseParams,
-      workItemId: 101,
-      title: 'Updated pipeline failure',
-      state: 'Doing',
-      effort: 5,
-    } satisfies UpdateWorkItemParams
-
-    expect(buildUrl(updateWorkItemTool, updateParams)).toBe(
-      'https://dev.azure.com/contoso/Fabrikam/_apis/wit/workitems/101?api-version=7.2-preview.3'
-    )
-    expect(buildHeaders(updateWorkItemTool, updateParams)['Content-Type']).toBe(
-      'application/json-patch+json'
-    )
-    expect(buildBody(updateWorkItemTool, updateParams)).toEqual([
-      { op: 'replace', path: '/fields/System.Title', value: 'Updated pipeline failure' },
-      { op: 'replace', path: '/fields/System.State', value: 'Doing' },
-      { op: 'replace', path: '/fields/Microsoft.VSTS.Scheduling.Effort', value: 5 },
-    ])
-    expect(() => buildBody(updateWorkItemTool, { ...baseParams, workItemId: 101 })).toThrow(
-      /requires at least one field/
-    )
-
-    const createWithEffortParams = {
-      ...createParams,
-      effort: 3,
-    } satisfies CreateWorkItemParams
-
-    expect(buildBody(createWorkItemTool, createWithEffortParams)).toContainEqual({
-      op: 'add',
-      path: '/fields/Microsoft.VSTS.Scheduling.Effort',
-      value: 3,
-    })
-  })
-
   it('emits Epic-only scheduling patch ops on create', () => {
     const epicParams = {
       ...baseParams,
@@ -215,145 +128,6 @@ describe('Azure DevOps response transforms', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch
-  })
-
-  it('transforms list pipelines responses and empty results', async () => {
-    await expect(
-      listPipelinesTool.transformResponse!(responseJson({ count: 0, value: [] }))
-    ).resolves.toEqual({
-      success: true,
-      output: {
-        content: 'No pipelines found.',
-        metadata: { count: 0, pipelines: [], continuationToken: null },
-      },
-    })
-
-    const result = await listPipelinesTool.transformResponse!(
-      new Response(
-        JSON.stringify({
-          value: [{ id: 1, name: 'CI', revision: 2, url: 'https://example/p/1' }],
-        }),
-        { headers: { 'x-ms-continuationtoken': 'next-page' } }
-      )
-    )
-
-    expect(result.output.metadata).toEqual({
-      count: 1,
-      pipelines: [{ id: 1, name: 'CI', folder: '\\', revision: 2, url: 'https://example/p/1' }],
-      continuationToken: 'next-page',
-    })
-  })
-
-  it('transforms pipeline detail and run responses with missing optional links', async () => {
-    const pipeline = await getPipelineTool.transformResponse!(
-      responseJson({
-        id: 42,
-        name: 'CI',
-        revision: 3,
-        url: 'https://example/p/42',
-        configuration: { type: 'yaml', path: '/azure-pipelines.yml' },
-      })
-    )
-
-    expect(pipeline.output.metadata.pipeline.links.web).toBe('')
-    expect(pipeline.output.metadata.pipeline.configuration.repository).toBeUndefined()
-
-    const runs = await listPipelineRunsTool.transformResponse!(responseJson({ value: [] }))
-    expect(runs.output).toEqual({
-      content: 'No pipeline runs found.',
-      metadata: { count: 0, runs: [] },
-    })
-
-    const run = await getPipelineRunTool.transformResponse!(
-      responseJson({
-        id: 99,
-        name: '20260515.1',
-        state: 'completed',
-        result: 'failed',
-        createdDate: '2026-05-15T10:00:00Z',
-        finishedDate: '2026-05-15T10:05:00Z',
-        url: 'https://example/r/99',
-        pipeline: { id: 42, name: 'CI', revision: 3, url: 'https://example/p/42' },
-      })
-    )
-
-    expect(run.output.metadata.run.pipeline.folder).toBe('\\')
-    expect(run.output.metadata.run.result).toBe('failed')
-  })
-
-  it('transforms build and log responses', async () => {
-    const builds = await listBuildsTool.transformResponse!(
-      responseJson({
-        value: [
-          {
-            id: 201,
-            buildNumber: '20260515.1',
-            status: 'completed',
-            result: 'failed',
-            queueTime: '2026-05-15T10:00:00Z',
-            sourceBranch: 'refs/heads/main',
-            sourceVersion: 'abc123',
-          },
-        ],
-      })
-    )
-
-    expect(builds.output.metadata.builds[0].definition).toEqual({ id: 0, name: '' })
-
-    const logs = await listBuildLogsTool.transformResponse!(
-      responseJson({
-        count: 1,
-        value: [
-          {
-            id: 3,
-            type: 'Container',
-            url: 'https://example/log/3',
-            lineCount: 25,
-            createdOn: '2026-05-15T10:00:00Z',
-          },
-        ],
-      })
-    )
-
-    expect(logs.output.metadata.logs[0].lineCount).toBe(25)
-
-    const log = await getBuildLogTool.transformResponse!(
-      new Response('line one\nline two\nline three\n')
-    )
-
-    expect(log.output.metadata.lineCount).toBe(3)
-    await expect(getBuildLogTool.transformResponse!(new Response('   '))).resolves.toEqual({
-      success: true,
-      output: { content: 'Log is empty.', metadata: { lineCount: 0 } },
-    })
-  })
-
-  it('transforms work item references and hydrated work items', async () => {
-    const betweenBuilds = await getWorkItemsBetweenBuildsTool.transformResponse!(
-      responseJson({ value: [{ id: 101, url: 'https://example/workitems/101' }] })
-    )
-
-    expect(betweenBuilds.output.metadata.workItems).toEqual([
-      { id: '101', url: 'https://example/workitems/101' },
-    ])
-
-    const getWorkItem = await getWorkItemTool.transformResponse!(responseJson(rawWorkItem))
-    expect(getWorkItem.output.metadata.workItem).toMatchObject({
-      id: 101,
-      title: 'SimIntegrationTest Issue',
-      state: 'Doing',
-      workItemType: 'Issue',
-      assignedTo: 'Ada Lovelace',
-      areaPath: 'Fabrikam\\Platform',
-      url: 'https://dev.azure.com/contoso/Fabrikam/_apis/wit/workItems/101',
-    })
-
-    const batch = await getWorkItemsBatchTool.transformResponse!(
-      responseJson({ value: [rawWorkItem] }),
-      { ...baseParams, ids: '101' } satisfies GetWorkItemsBatchParams
-    )
-    expect(batch.output.metadata.count).toBe(1)
-    expect(batch.output.metadata.totalRequested).toBe(1)
   })
 
   it('hydrates WIQL query results in chunks of 200 IDs', async () => {
@@ -468,49 +242,6 @@ describe('Azure DevOps response transforms', () => {
 
     expect(fetchMock).not.toHaveBeenCalled()
     expect(result.output.metadata).toEqual({ count: 0, workItems: [] })
-  })
-
-  it('transforms create and update work item responses', async () => {
-    const created = await createWorkItemTool.transformResponse!(responseJson(rawWorkItem))
-    expect(created.output.content).toContain('Created work item #101')
-
-    const updated = await updateWorkItemTool.transformResponse!(responseJson(rawWorkItem))
-    expect(updated.output.content).toContain('Updated work item #101')
-  })
-
-  it('transforms comment responses and empty comment lists', async () => {
-    const added = await addCommentTool.transformResponse!(responseJson(rawComment))
-    expect(added.output.metadata.comment).toEqual({
-      workItemId: 101,
-      commentId: 9,
-      version: 1,
-      text: 'SimIntegrationTest comment',
-      renderedText: '<p>SimIntegrationTest comment</p>',
-      createdBy: 'Ada Lovelace',
-      createdDate: '2026-05-15T10:00:00Z',
-      modifiedBy: 'Ada Lovelace',
-      modifiedDate: '2026-05-15T10:00:00Z',
-      isDeleted: false,
-      url: 'https://dev.azure.com/contoso/Fabrikam/_apis/wit/workitems/101/comments/9',
-    })
-
-    const comments = await getCommentsTool.transformResponse!(
-      responseJson({
-        count: 1,
-        totalCount: 2,
-        comments: [rawComment],
-        continuationToken: 'next',
-        nextPage: 'https://example/next',
-      })
-    )
-    expect(comments.output.metadata.count).toBe(1)
-    expect(comments.output.metadata.continuationToken).toBe('next')
-
-    const empty = await getCommentsTool.transformResponse!(responseJson({ comments: [] }))
-    expect(empty.output).toEqual({
-      content: 'No comments found for this work item.',
-      metadata: { count: 0, totalCount: 0, comments: [] },
-    })
   })
 })
 

@@ -1,3 +1,5 @@
+import { ADMISSION_REJECTION_CODE } from '@/lib/core/admission/rejection'
+
 export const ADMISSION_RETRY_AFTER_SECONDS = 5
 
 export const ADMISSION_ERROR_CODE = {
@@ -9,7 +11,9 @@ export const ADMISSION_ERROR_CODE = {
 } as const
 
 export interface AdmissionErrorDescriptor {
-  readonly code: (typeof ADMISSION_ERROR_CODE)[keyof typeof ADMISSION_ERROR_CODE]
+  readonly code:
+    | (typeof ADMISSION_ERROR_CODE)[keyof typeof ADMISSION_ERROR_CODE]
+    | typeof ADMISSION_REJECTION_CODE.USAGE_LIMIT_EXCEEDED
   readonly statusCode: number
   /** Whether unattended callers may automatically retry this failure. */
   readonly retryable: boolean
@@ -47,12 +51,33 @@ export const ADMISSION_ERROR_DESCRIPTOR = {
   },
 } as const satisfies Record<keyof typeof ADMISSION_ERROR_CODE, AdmissionErrorDescriptor>
 
-export type ReservationDenialReason = 'payer_concurrency' | 'payer_headroom' | 'member_headroom'
+/**
+ * Why an atomic reservation was denied. `*_headroom` means the base charges left
+ * under the limit are all held by runs in flight, so a later run can be admitted
+ * as they settle. `*_limit_reached` means not even one base charge fits in what
+ * is left of the limit, so nothing is admitted until a person raises the limit
+ * or the period resets: the same verdict as the usage-limit check, under its code.
+ * A payer whose concurrency is also full is reported as `payer_concurrency`.
+ */
+export type ReservationDenialReason =
+  | 'payer_concurrency'
+  | 'payer_headroom'
+  | 'member_headroom'
+  | 'payer_limit_reached'
+  | 'member_limit_reached'
+
+const RESERVATION_LIMIT_REACHED = {
+  code: ADMISSION_REJECTION_CODE.USAGE_LIMIT_EXCEEDED,
+  statusCode: 402,
+  retryable: false,
+} as const satisfies AdmissionErrorDescriptor
 
 export const RESERVATION_DENIAL_DESCRIPTOR = {
   payer_concurrency: ADMISSION_ERROR_DESCRIPTOR.RESERVATION_CONCURRENCY,
   payer_headroom: ADMISSION_ERROR_DESCRIPTOR.RESERVATION_PAYER_HEADROOM,
   member_headroom: ADMISSION_ERROR_DESCRIPTOR.RESERVATION_MEMBER_HEADROOM,
+  payer_limit_reached: RESERVATION_LIMIT_REACHED,
+  member_limit_reached: RESERVATION_LIMIT_REACHED,
 } as const satisfies Record<ReservationDenialReason, AdmissionErrorDescriptor>
 
 /**

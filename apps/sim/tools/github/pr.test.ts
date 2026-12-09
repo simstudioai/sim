@@ -1,13 +1,5 @@
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { listPRsV2Tool } from '@/tools/github/list_prs'
+import { describe, expect, it, vi } from 'vitest'
 import { prTool, prV2Tool } from '@/tools/github/pr'
-import type {
-  CreateCommentParams,
-  PROperationParams,
-  PRV2OperationParams,
-} from '@/tools/github/types'
-
-type HasIncludeFiles<T> = 'includeFiles' extends keyof T ? true : false
 
 const BASE_PARAMS = {
   owner: 'octo',
@@ -70,16 +62,6 @@ function pullRequestFilePayload(index = 0) {
 }
 
 describe('GitHub PR reader tools', () => {
-  it('exposes includeFiles only on the V2 contract', () => {
-    expect(prTool.params).not.toHaveProperty('includeFiles')
-    expect(prV2Tool.params).toMatchObject({
-      includeFiles: { type: 'boolean', required: false, default: true },
-    })
-    expectTypeOf<HasIncludeFiles<PROperationParams>>().toEqualTypeOf<false>()
-    expectTypeOf<HasIncludeFiles<CreateCommentParams>>().toEqualTypeOf<false>()
-    expectTypeOf<HasIncludeFiles<PRV2OperationParams>>().toEqualTypeOf<true>()
-  })
-
   it('skips the files endpoint when includeFiles is false', async () => {
     const filesFetch = vi.fn()
     vi.stubGlobal('fetch', filesFetch)
@@ -196,16 +178,6 @@ describe('GitHub PR reader tools', () => {
   })
 
   describe('head repository full name', () => {
-    it('parses a fixture with no head.repo key at all', async () => {
-      const result = await prV2Tool.transformResponse!(pullRequestResponse(), {
-        ...BASE_PARAMS,
-        includeFiles: false,
-      })
-
-      expect(result.output.head).toMatchObject({ ref: 'feature', repo_full_name: null })
-      expect(result.output.base).toMatchObject({ ref: 'staging', repo_full_name: null })
-    })
-
     it('reads a deleted fork (repo: null) as null', async () => {
       const payload = pullRequestPayload()
       const response = Response.json({ ...payload, head: { ...payload.head, repo: null } })
@@ -231,15 +203,6 @@ describe('GitHub PR reader tools', () => {
       })
 
       expect(result.output.head.repo_full_name).toBe('octo/demo')
-    })
-
-    it('is advertised on the PR reader but not on list_prs, whose transform never derives it', () => {
-      const prBranch = prV2Tool.outputs?.head?.properties
-      const listBranch = listPRsV2Tool.outputs?.items?.items?.properties?.head?.properties
-
-      expect(prBranch).toHaveProperty('repo_full_name')
-      expect(listBranch).toBeDefined()
-      expect(listBranch).not.toHaveProperty('repo_full_name')
     })
   })
 

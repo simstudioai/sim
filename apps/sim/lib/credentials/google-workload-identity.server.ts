@@ -3,6 +3,8 @@ import { toRecord } from '@sim/utils/object'
 import { LRUCache } from 'lru-cache'
 import { z } from 'zod'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import {
   GOOGLE_DELEGATION_SERVICE_NAMES,
@@ -273,7 +275,7 @@ async function postJson(
 ): Promise<{ status: number; payload: Record<string, unknown> }> {
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await outboundFetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...headers },
       body: JSON.stringify(body),
@@ -281,7 +283,8 @@ async function postJson(
       redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
-  } catch {
+  } catch (error) {
+    if (isUnavailableFailure(error)) throw error
     throw new GoogleWorkloadIdentityError('Could not reach Google Cloud. Try again.')
   }
   const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>
@@ -291,18 +294,19 @@ async function postJson(
 /**
  * The HTTP status of a bearer-authorized GET, with the same redirect and
  * timeout guards as {@link postJson}. The body is discarded unread.
- * Undefined when Google could not be reached.
+ * Undefined when Google could not be reached; an unavailable egress route throws.
  */
 async function getStatus(url: string, bearer: string): Promise<number | undefined> {
   try {
-    const response = await fetch(url, {
+    const response = await outboundFetch(url, {
       headers: { Authorization: `Bearer ${bearer}`, Accept: 'application/json' },
       redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
     void response.body?.cancel().catch(() => undefined)
     return response.status
-  } catch {
+  } catch (error) {
+    if (isUnavailableFailure(error)) throw error
     return undefined
   }
 }
@@ -381,15 +385,29 @@ async function exchangeSubjectToken(
 }
 
 /**
+ * Whether Google refused the call under a VPC Service Controls perimeter: the
+ * error names a `vpcServiceControlsUniqueIdentifier` or a `VPC_SERVICE_CONTROLS`
+ * violation. Granting IAM roles cannot fix that, so it gets its own message.
+ * @see https://cloud.google.com/vpc-service-controls/docs/troubleshooting
+ */
+function isVpcServiceControlsDenial(payload: Record<string, unknown>): boolean {
+  return /vpcServiceControlsUniqueIdentifier|VPC_SERVICE_CONTROLS/.test(JSON.stringify(payload))
+}
+
+/**
  * Copy for an IAM Credentials refusal. Signing needs a role the impersonation
  * role lacks, so a refused signature always names the token-creator role.
  */
 function iamFailureMessage(
   status: number,
+  payload: Record<string, unknown>,
   config: GoogleWorkloadIdentityConfig,
   action: 'impersonate' | 'sign'
 ) {
   if (isProviderOutage(status)) return 'Google Cloud IAM is unavailable. Try again.'
+  if (status === 403 && isVpcServiceControlsDenial(payload)) {
+    return 'A VPC Service Controls perimeter in your Google Cloud organization blocked this request. Ask an administrator to allow the IAM Service Account Credentials API for this service account through the perimeter, for example with an ingress rule for this workload identity pool.'
+  }
   if (status === 403) {
     const refusal =
       action === 'sign'
@@ -424,7 +442,10 @@ async function impersonateServiceAccount(
     { Authorization: `Bearer ${federatedToken}` }
   )
   if (status !== 200) {
-    throw new GoogleWorkloadIdentityError(iamFailureMessage(status, config, 'impersonate'), status)
+    throw new GoogleWorkloadIdentityError(
+      iamFailureMessage(status, payload, config, 'impersonate'),
+      status
+    )
   }
   if (typeof payload.accessToken !== 'string' || !payload.accessToken) {
     throw new GoogleWorkloadIdentityError('Google Cloud IAM answered without a token.', 502)
@@ -473,7 +494,10 @@ async function signDelegationAssertion(
     { Authorization: `Bearer ${federatedToken}` }
   )
   if (status !== 200) {
-    throw new GoogleWorkloadIdentityError(iamFailureMessage(status, config, 'sign'), status)
+    throw new GoogleWorkloadIdentityError(
+      iamFailureMessage(status, payload, config, 'sign'),
+      status
+    )
   }
   if (typeof payload.signedJwt !== 'string' || !payload.signedJwt) {
     throw new GoogleWorkloadIdentityError('Google Cloud IAM answered without a signature.', 502)
@@ -525,7 +549,8 @@ async function exchangeDelegationAssertion(
   let response: Awaited<ReturnType<typeof exchangeGoogleServiceAccountJwt>>
   try {
     response = await exchangeGoogleServiceAccountJwt(OAUTH_TOKEN_URL, assertion)
-  } catch {
+  } catch (error) {
+    if (isUnavailableFailure(error)) throw error
     throw new GoogleWorkloadIdentityError('Could not reach Google. Try again.')
   }
   const payload = parsePayload(response.body)
@@ -625,6 +650,7 @@ async function assertSubjectPinned(
       await step()
     } catch (error) {
       if (isRefusal(error)) return true
+      if (isUnavailableFailure(error)) throw error
       throw unconfirmed()
     }
     return false
@@ -797,7 +823,12 @@ export async function verifyAndEncryptGoogleWorkloadIdentityCredential(
     assertSubjectPinned(config, owner),
   ])
   if (verified.status === 'rejected') {
-    if (verified.reason instanceof GoogleWorkloadIdentityError) throw verified.reason
+    if (
+      verified.reason instanceof GoogleWorkloadIdentityError ||
+      isUnavailableFailure(verified.reason)
+    ) {
+      throw verified.reason
+    }
     throw new GoogleWorkloadIdentityError(
       `Could not verify the Google Cloud keyless credential: ${getErrorMessage(verified.reason, 'Unknown error')}`
     )

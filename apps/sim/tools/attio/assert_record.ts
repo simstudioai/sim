@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import type { AttioAssertRecordParams, AttioAssertRecordResponse } from './types'
 import { RECORD_OUTPUT_PROPERTIES } from './types'
 
@@ -12,6 +13,7 @@ export const attioAssertRecordTool: ToolConfig<AttioAssertRecordParams, AttioAss
     description:
       'Upsert a record in Attio — creates it if no match is found, updates it if a match exists',
     version: '1.0.0',
+    effect: 'write',
 
     oauth: {
       required: true,
@@ -49,7 +51,7 @@ export const attioAssertRecordTool: ToolConfig<AttioAssertRecordParams, AttioAss
 
     request: {
       url: (params) =>
-        `https://api.attio.com/v2/objects/${params.objectType.trim()}/records?matching_attribute=${params.matchingAttribute.trim()}`,
+        `https://api.attio.com/v2/objects/${safeUrlPathSegment(params.objectType, 'objectType')}/records?matching_attribute=${encodeURIComponent(params.matchingAttribute.trim())}`,
       method: 'PUT',
       headers: (params) => ({
         Authorization: `Bearer ${params.accessToken}`,

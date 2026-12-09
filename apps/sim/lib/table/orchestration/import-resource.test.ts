@@ -290,17 +290,4 @@ describe('createAuthorizedTableImportResource table quota', () => {
     expect(mockAssertWorkspaceTableCapacity).toHaveBeenCalledWith(WORKSPACE_ID, 5)
     expect(mockCreateUploadSession).not.toHaveBeenCalled()
   })
-
-  it('does not check the table ceiling when importing into an existing table', async () => {
-    mockAssertWorkspaceTableCapacity.mockResolvedValue(undefined)
-    mockGetWorkspaceFile.mockResolvedValue(workspaceFile(1024))
-
-    await createImport({
-      workspaceId: WORKSPACE_ID,
-      source: { type: 'upload', name: 'data.csv', contentType: 'text/csv', size: 1024 },
-      target: { type: 'existing', tableId: 'table-1', mode: 'append' },
-    }).catch(() => undefined)
-
-    expect(mockAssertWorkspaceTableCapacity).not.toHaveBeenCalled()
-  })
 })

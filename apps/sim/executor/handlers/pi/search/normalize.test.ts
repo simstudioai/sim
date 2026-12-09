@@ -20,13 +20,6 @@ describe('parsePiSearchArgs', () => {
     expect(() => parsePiSearchArgs({ query: '   ' })).toThrow(/query is required/)
   })
 
-  it('defaults the result count when absent or unparseable', () => {
-    expect(parsePiSearchArgs({ query: 'pi' }).numResults).toBe(PI_SEARCH_DEFAULT_RESULTS)
-    expect(parsePiSearchArgs({ query: 'pi', numResults: 'many' }).numResults).toBe(
-      PI_SEARCH_DEFAULT_RESULTS
-    )
-  })
-
   // `Number(null)` / `Number('')` / `Number([])` are a finite 0, so a naive clamp turns every one of
   // these into a single result — the opposite of the documented default.
   it('treats a blank or null result count as absent, not as zero', () => {

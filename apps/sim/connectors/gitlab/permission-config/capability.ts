@@ -1,26 +1,28 @@
+import { isPlainRecord } from '@sim/utils/object'
 import type { ConnectorPermissionConfigCapability } from '@/lib/knowledge/connectors/permission-config'
 import { writeConnectorPermissions } from '@/lib/knowledge/connectors/permission-store'
 import { prepareGitLabPermissionChange } from '@/connectors/gitlab/permission-config/prepare'
 import {
   gitLabPermissionData,
   prepareGitLabPermissions,
-  readGitLabPermissionMetadata,
   readGitLabPermissionSummaries,
-  seedGitLabCsvContext,
+  seedGitLabPermissionContext,
 } from '@/connectors/gitlab/permission-config/repository'
+import { prepareGitLabPermissionScope } from '@/connectors/gitlab/permission-config/scope'
 import { setGitLabCsvContext } from '@/connectors/gitlab/permission-config/types'
 
 export const gitLabPermissionConfig: ConnectorPermissionConfigCapability = {
   grantReplacement: {
-    supports: (metadata) => readGitLabPermissionMetadata(metadata).mode === 'csv',
-    prepare(snapshot, expectedRevision, grants) {
-      const stored = {
-        ...readGitLabPermissionMetadata(snapshot.metadata),
-        revision: snapshot.revision,
-      }
+    supports: (metadata) => isPlainRecord(metadata) && metadata.mode === 'csv',
+    async prepare(snapshot, expectedRevision, grants, source) {
+      const { stored, scope } = await prepareGitLabPermissionScope(
+        snapshot,
+        expectedRevision,
+        source
+      )
       const prepared = prepareGitLabPermissions(
         { ...grants, mode: 'csv', expectedRevision },
-        stored,
+        scope,
         stored,
         true
       )
@@ -40,7 +42,12 @@ export const gitLabPermissionConfig: ConnectorPermissionConfigCapability = {
       requiresContentSync: prepared.rewriteAccess || Boolean(change.encryptedApiKey),
       encryptedApiKey: change.encryptedApiKey,
       populateSyncContext(context, connectorId) {
-        if (prepared.snapshot.mode === 'csv')
+        if ('group' in prepared.snapshot) {
+          const { host, group, projects } = prepared.snapshot
+          context.gitLabGroupScope = { host, group, projects }
+          context.gitLabPermissionMode = prepared.snapshot.mode
+        }
+        if (prepared.snapshot.mode === 'csv' && !('group' in prepared.snapshot))
           setGitLabCsvContext(context, { connectorId, ...prepared.snapshot })
       },
       async write(tx, connectorId) {
@@ -68,5 +75,5 @@ export const gitLabPermissionConfig: ConnectorPermissionConfigCapability = {
       ])
     )
   },
-  populateSyncContext: seedGitLabCsvContext,
+  populateSyncContext: seedGitLabPermissionContext,
 }

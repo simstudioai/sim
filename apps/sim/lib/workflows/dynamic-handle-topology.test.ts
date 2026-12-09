@@ -4,7 +4,6 @@ import {
   collectDynamicHandleTopologySignatures,
   getChangedDynamicHandleBlockIds,
   getConditionRows,
-  getDynamicHandleTopologySignature,
 } from './dynamic-handle-topology'
 
 describe('dynamic handle topology', () => {
@@ -13,27 +12,6 @@ describe('dynamic handle topology', () => {
       { id: 'condition-1-if', title: 'if', value: '' },
       { id: 'condition-1-else', title: 'else', value: '' },
     ])
-  })
-
-  it('builds topology signatures from condition ids', () => {
-    const block = {
-      id: 'condition-1',
-      type: 'condition',
-      subBlocks: {
-        conditions: {
-          id: 'conditions',
-          type: 'condition-input',
-          value: JSON.stringify([
-            { id: 'condition-1-if', title: 'if', value: 'true' },
-            { id: 'condition-1-else', title: 'else', value: '' },
-          ]),
-        },
-      },
-    } as BlockState
-
-    expect(getDynamicHandleTopologySignature(block)).toBe(
-      'condition:condition-1-if|condition-1-else'
-    )
   })
 
   it('detects topology changes only for changed dynamic-handle blocks', () => {

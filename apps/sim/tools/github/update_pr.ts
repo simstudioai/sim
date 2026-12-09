@@ -1,3 +1,4 @@
+import { githubPathSegment, githubRepoPath } from '@/tools/github/request-path'
 import type { PRResponse, UpdatePRParams } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -7,6 +8,7 @@ export const updatePRTool: ToolConfig<UpdatePRParams, PRResponse> = {
   name: 'GitHub Update Pull Request',
   description: 'Update an existing pull request in a GitHub repository',
   version: '1.0.0',
+  effect: 'write',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -62,7 +64,7 @@ export const updatePRTool: ToolConfig<UpdatePRParams, PRResponse> = {
 
   request: {
     url: (params) =>
-      `https://api.github.com/repos/${params.owner}/${params.repo}/pulls/${params.pullNumber}`,
+      `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/pulls/${githubPathSegment(params.pullNumber, 'pullNumber')}`,
     method: 'PATCH',
     headers: (params) => ({
       Accept: 'application/vnd.github.v3+json',
@@ -73,7 +75,7 @@ export const updatePRTool: ToolConfig<UpdatePRParams, PRResponse> = {
       const body: Record<string, any> = {}
       if (params.title !== undefined) body.title = params.title
       if (params.body !== undefined) body.body = params.body
-      if (params.state !== undefined) body.state = params.state
+      if (params.state) body.state = params.state
       if (params.base !== undefined) body.base = params.base
       return body
     },
@@ -127,6 +129,7 @@ export const updatePRV2Tool: ToolConfig = {
   name: updatePRTool.name,
   description: updatePRTool.description,
   version: '2.0.0',
+  effect: 'write',
   params: updatePRTool.params,
   request: updatePRTool.request,
   oauth: updatePRTool.oauth,

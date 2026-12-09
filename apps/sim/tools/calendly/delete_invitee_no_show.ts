@@ -14,6 +14,7 @@ export const deleteInviteeNoShowTool: ToolConfig<
   name: 'Calendly Unmark Invitee No-Show',
   description: 'Remove the no-show status from an invitee',
   version: '1.0.0',
+  effect: 'write',
   oauth: CALENDLY_CREDENTIAL_OAUTH,
 
   params: {
@@ -34,7 +35,7 @@ export const deleteInviteeNoShowTool: ToolConfig<
 
   request: {
     url: (params: CalendlyDeleteInviteeNoShowParams) =>
-      `https://api.calendly.com/invitee_no_shows/${toUuid(params.noShowUuid)}`,
+      `https://api.calendly.com/invitee_no_shows/${toUuid(params.noShowUuid, 'noShowUuid')}`,
     method: 'DELETE',
     headers: (params) => ({
       Authorization: `Bearer ${params.apiKey}`,

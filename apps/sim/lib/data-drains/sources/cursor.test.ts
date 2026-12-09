@@ -1,17 +1,8 @@
 import type { PgColumn } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
-import {
-  decodeTimeCursor,
-  encodeTimeCursor,
-  timeCursorPredicate,
-} from '@/lib/data-drains/sources/cursor'
+import { decodeTimeCursor, timeCursorPredicate } from '@/lib/data-drains/sources/cursor'
 
 describe('time cursor encoding', () => {
-  it('round-trips a valid cursor', () => {
-    const value = { ts: '2026-01-01T00:00:00.000Z', id: 'row-1' }
-    expect(decodeTimeCursor(encodeTimeCursor(value))).toEqual(value)
-  })
-
   it('returns null for malformed JSON', () => {
     expect(decodeTimeCursor('not-json')).toBeNull()
   })

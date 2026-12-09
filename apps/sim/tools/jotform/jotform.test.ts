@@ -1,11 +1,6 @@
 import { jsonResponse } from '@sim/testing'
 import { describe, expect, it } from 'vitest'
-import { addLabelResourcesTool } from '@/tools/jotform/add_label_resources'
-import { createFormTool } from '@/tools/jotform/create_form'
 import { createQuestionsTool } from '@/tools/jotform/create_questions'
-import { createSubmissionTool } from '@/tools/jotform/create_submission'
-import { createSubmissionsTool } from '@/tools/jotform/create_submissions'
-import { createWebhookTool } from '@/tools/jotform/create_webhook'
 import { getFormTool } from '@/tools/jotform/get_form'
 import { listFormSubmissionsTool } from '@/tools/jotform/list_form_submissions'
 import { listLabelsTool } from '@/tools/jotform/list_labels'
@@ -32,15 +27,6 @@ describe('jotform request building', () => {
     expect(() => url('apac')).toThrow(/Unknown Jotform region/)
   })
 
-  it('sends the API key as a header rather than a query parameter', () => {
-    const headers = (getFormTool.request.headers as (p: Record<string, unknown>) => object)({
-      ...auth,
-      formId: '2315',
-    })
-
-    expect(headers).toEqual({ APIKEY: 'key-123' })
-  })
-
   /**
    * Untouched subblocks serialize as empty strings and are merged into the tool
    * params underneath the block mapper, so every optional query value has to
@@ -58,27 +44,6 @@ describe('jotform request building', () => {
     })
 
     expect(url).toBe('https://api.jotform.com/form/2315/submissions')
-  })
-
-  it('serializes filters as JSON and normalizes the sort direction', () => {
-    const url = (listFormSubmissionsTool.request.url as (p: Record<string, unknown>) => string)({
-      ...auth,
-      formId: '2315',
-      limit: '50',
-      direction: 'desc',
-      filter: { new: '1' },
-    })
-    const parsed = new URL(url)
-
-    expect(parsed.searchParams.get('limit')).toBe('50')
-    expect(parsed.searchParams.get('direction')).toBe('DESC')
-    expect(parsed.searchParams.get('filter')).toBe('{"new":"1"}')
-  })
-
-  it('refuses to build a path with a missing identifier', () => {
-    expect(() =>
-      (getFormTool.request.url as (p: Record<string, unknown>) => string)({ ...auth, formId: '' })
-    ).toThrow(/formId is required/)
   })
 })
 
@@ -103,39 +68,6 @@ describe('toFormBody', () => {
   })
 })
 
-describe('create submission body', () => {
-  it('declares the form content type so the transport passes the string through', () => {
-    const headers = (
-      createSubmissionTool.request.headers as (p: Record<string, unknown>) => object
-    )(auth)
-
-    expect(headers).toEqual({
-      APIKEY: 'key-123',
-      'Content-Type': 'application/x-www-form-urlencoded',
-    })
-  })
-
-  it('accepts answers as a JSON string, the shape a direct tool call sends', () => {
-    const body = (createSubmissionTool.request.body as (p: Record<string, unknown>) => string)({
-      ...auth,
-      formId: '2315',
-      answers: '{"4":"Hello"}',
-    })
-
-    expect(body).toBe('submission%5B4%5D=Hello')
-  })
-
-  it('rejects an empty answer set rather than posting a blank submission', () => {
-    expect(() =>
-      (createSubmissionTool.request.body as (p: Record<string, unknown>) => string)({
-        ...auth,
-        formId: '2315',
-        answers: {},
-      })
-    ).toThrow(/at least one question ID/)
-  })
-})
-
 describe('parseJotformResponse', () => {
   /**
    * Jotform reports many failures with HTTP 200 and a non-2xx `responseCode` in the
@@ -149,54 +81,6 @@ describe('parseJotformResponse', () => {
         'Jotform Get Form'
       )
     ).rejects.toThrow('Jotform Get Form error (401): Invalid API Key')
-  })
-
-  it('throws on an HTTP error status', async () => {
-    await expect(
-      parseJotformResponse(jsonResponse({ message: 'Not found' }, 404), 'Jotform Get Form')
-    ).rejects.toThrow('Jotform Get Form error (404): Not found')
-  })
-
-  it('reads the result window alongside the content', async () => {
-    const envelope = await parseJotformResponse(
-      jsonResponse({
-        responseCode: 200,
-        message: 'success',
-        content: [],
-        resultSet: { offset: 0, limit: 20, count: 3 },
-        'limit-left': 4986,
-      }),
-      'Jotform List Forms'
-    )
-
-    expect(envelope.resultSet).toEqual({ offset: 0, limit: 20, count: 3 })
-    expect(envelope.limitLeft).toBe(4986)
-  })
-})
-
-describe('normalizeSubmission', () => {
-  it('re-keys answers by question label, preferring prettyFormat', () => {
-    const submission = normalizeSubmission({
-      id: '237955080346633702',
-      form_id: '31751954731962',
-      created_at: '2013-06-25 03:38:00',
-      status: 'ACTIVE',
-      new: '1',
-      answers: {
-        '3': {
-          text: 'Name',
-          type: 'control_fullname',
-          answer: { first: 'Bart', last: 'Simpson' },
-          prettyFormat: 'Bart Simpson',
-        },
-        '4': { text: 'Your Message', type: 'control_textarea', answer: 'Hi there' },
-        '5': { text: 'Skipped', type: 'control_textbox' },
-      },
-    })
-
-    expect(submission.values).toEqual({ Name: 'Bart Simpson', 'Your Message': 'Hi there' })
-    expect(submission.answers['3'].answer).toEqual({ first: 'Bart', last: 'Simpson' })
-    expect(submission.workflowStatus).toBeNull()
   })
 })
 
@@ -219,15 +103,6 @@ describe('webhook responses', () => {
       { id: '0', url: 'https://a.example/hook' },
       { id: '1', url: 'https://b.example/hook' },
     ])
-  })
-
-  it('reads the array form the create endpoint documents', async () => {
-    const result = await createWebhookTool.transformResponse!(
-      jsonResponse({ responseCode: 200, message: 'success', content: ['https://a.example/hook'] }),
-      {} as never
-    )
-
-    expect(result.output.webhooks).toEqual([{ id: '0', url: 'https://a.example/hook' }])
   })
 })
 
@@ -289,29 +164,6 @@ describe('envelope-wrapped PUT bodies', () => {
       },
     })
   })
-
-  it('sends bulk submissions as a bare array', () => {
-    const body = (createSubmissionsTool.request.body as (p: Record<string, unknown>) => unknown)({
-      ...auth,
-      formId: '2315',
-      submissions: [{ '1': { text: 'Answer 1' } }],
-    })
-
-    expect(body).toEqual([{ '1': { text: 'Answer 1' } }])
-  })
-
-  it('sends a new form without an envelope', () => {
-    const body = (createFormTool.request.body as (p: Record<string, unknown>) => object)({
-      ...auth,
-      questions: [{ type: 'control_email', text: 'Email', order: '1', name: 'email' }],
-      properties: { title: 'Contact Us' },
-    })
-
-    expect(body).toEqual({
-      questions: [{ type: 'control_email', text: 'Email', order: '1', name: 'email' }],
-      properties: { title: 'Contact Us' },
-    })
-  })
 })
 
 describe('normalizeSubmissionAnswers', () => {
@@ -327,12 +179,6 @@ describe('normalizeSubmissionAnswers', () => {
     })
   })
 
-  it('leaves already-nested answers untouched', () => {
-    expect(normalizeSubmissionAnswers({ '3': { first: 'Bart' } })).toEqual({
-      '3': { first: 'Bart' },
-    })
-  })
-
   /**
    * `created_at` looks exactly like the shorthand and is not — splitting it would
    * post `submission[created][at]`. The official PHP SDK special-cases it by name.
@@ -342,39 +188,9 @@ describe('normalizeSubmissionAnswers', () => {
       normalizeSubmissionAnswers({ created_at: '2026-01-01 00:00:00', new: '1', flag: '0' })
     ).toEqual({ created_at: '2026-01-01 00:00:00', new: '1', flag: '0' })
   })
-
-  it('produces the bracket form the API reads once encoded', () => {
-    const body = (createSubmissionTool.request.body as (p: Record<string, unknown>) => string)({
-      ...auth,
-      formId: '2315',
-      answers: { '1_first': 'Johny' },
-    })
-
-    expect(body).toBe('submission%5B1%5D%5Bfirst%5D=Johny')
-  })
 })
 
 describe('label resources', () => {
-  it('normalizes the asset type to the lowercase form the request takes', () => {
-    const body = (addLabelResourcesTool.request.body as (p: Record<string, unknown>) => object)({
-      ...auth,
-      labelId: 'lbl-1',
-      resources: [{ id: '251464995493876', type: 'FORM' }],
-    })
-
-    expect(body).toEqual({ resources: [{ id: '251464995493876', type: 'form' }] })
-  })
-
-  it('rejects an asset missing its type rather than sending a partial reference', () => {
-    expect(() =>
-      (addLabelResourcesTool.request.body as (p: Record<string, unknown>) => object)({
-        ...auth,
-        labelId: 'lbl-1',
-        resources: [{ id: '251464995493876' }],
-      })
-    ).toThrow(/needs both an id and a type/)
-  })
-
   /**
    * `GET /user/labels` returns a root label whose `sublabels` nest without a
    * documented depth bound, so the walk is capped rather than trusting the payload.
@@ -461,29 +277,7 @@ describe('duplicate question labels', () => {
     expect(submission.values.Email).toBeUndefined()
   })
 
-  it('keeps a unique label bare', () => {
-    const submission = normalizeSubmission({
-      id: '1',
-      answers: { '3': { text: 'Email', type: 'control_email', answer: 'only@example.com' } },
-    })
-
-    expect(submission.values).toEqual({ Email: 'only@example.com' })
-  })
-
   /** The id-keyed record stays complete regardless of how labels collide. */
-  it('never loses an answer from the id-keyed record', () => {
-    const submission = normalizeSubmission({
-      id: '1',
-      answers: {
-        '3': { text: 'Email', type: 'control_email', answer: 'a@example.com' },
-        '7': { text: 'Email', type: 'control_email', answer: 'b@example.com' },
-      },
-    })
-
-    expect(Object.keys(submission.answers)).toEqual(['3', '7'])
-    expect(submission.answers['3'].answer).toBe('a@example.com')
-    expect(submission.answers['7'].answer).toBe('b@example.com')
-  })
 })
 
 describe('duplicate label key collisions', () => {

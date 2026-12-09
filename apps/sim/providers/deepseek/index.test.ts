@@ -6,7 +6,6 @@ import { providersTraceEnrichmentMock } from '@sim/testing/mocks/providers-trace
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createOpenAICompatStreamingToolLoopStream } from '@/providers/openai-compat/streaming-tool-loop'
 import type { ProviderRequest } from '@/providers/types'
 
 vi.mock('openai', () => openaiMock)
@@ -16,14 +15,6 @@ vi.mock('@/providers', () => providersMock)
 vi.mock('@/providers/models', () => providersModelsMock)
 
 vi.mock('@/providers/attachments', () => providersAttachmentsMock)
-
-vi.mock('@/providers/openai-compat/streaming-tool-loop', () => ({
-  createOpenAICompatStreamingToolLoopStream: vi.fn(),
-}))
-
-vi.mock('@/providers/streaming-execution', () => ({
-  createStreamingExecution: vi.fn((args) => args),
-}))
 
 vi.mock('@/providers/trace-enrichment', () => providersTraceEnrichmentMock)
 
@@ -96,48 +87,5 @@ describe('deepseekProvider thinking payload', () => {
       model: 'deepseek-flash',
       reasoning_effort: expected,
     })
-  })
-
-  it('selects the live tool loop without a caller flag', async () => {
-    mockPrepareToolsWithUsageControl.mockReturnValue({
-      tools: [
-        {
-          type: 'function',
-          function: { name: 'lookup', description: 'Lookup', parameters: {} },
-        },
-      ],
-      toolChoice: 'auto',
-      forcedTools: [],
-      hasFilteredTools: false,
-    })
-    vi.mocked(createOpenAICompatStreamingToolLoopStream).mockReturnValue(
-      new ReadableStream() as never
-    )
-
-    const result = (await deepseekProvider.executeRequest(
-      request({
-        stream: true,
-        tools: [
-          {
-            id: 'lookup',
-            name: 'lookup',
-            description: 'Lookup',
-            params: {},
-            parameters: { type: 'object', properties: {}, required: [] },
-          },
-        ],
-      })
-    )) as unknown as {
-      createStream: (handles: {
-        output: { content?: string }
-        finalizeTiming: () => void
-      }) => ReadableStream<unknown>
-    }
-
-    const output: { content?: string } = {}
-    result.createStream({ output, finalizeTiming: vi.fn() })
-
-    expect(createOpenAICompatStreamingToolLoopStream).toHaveBeenCalledTimes(1)
-    expect(mockCreate).not.toHaveBeenCalled()
   })
 })

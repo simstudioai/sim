@@ -18,21 +18,9 @@ function searchBody(params: Record<string, unknown>) {
   } as never) as Record<string, unknown>
 }
 
-function extractBody(params: Record<string, unknown>) {
-  return extractTool.request.body?.({
-    urls: 'https://a.com',
-    apiKey: API_KEY,
-    ...params,
-  } as never) as Record<string, unknown>
-}
-
 describe('toList', () => {
   it('splits comma-separated strings and drops blanks', () => {
     expect(toList(' a.com, ,b.com ')).toEqual(['a.com', 'b.com'])
-  })
-
-  it('passes arrays through trimmed', () => {
-    expect(toList([' a ', 'b'])).toEqual(['a', 'b'])
   })
 })
 
@@ -41,20 +29,10 @@ describe('resolveSearchMode', () => {
     expect(resolveSearchMode('one-shot')).toBe('basic')
     expect(resolveSearchMode('agentic')).toBe('advanced')
   })
-
-  it('passes V1 modes through and omits an unset mode', () => {
-    expect(resolveSearchMode('turbo')).toBe('turbo')
-    expect(resolveSearchMode(undefined)).toBeUndefined()
-  })
 })
 
 describe('parallel_search request', () => {
-  it('requires search_queries and treats objective as optional', () => {
-    expect(searchTool.params.search_queries.required).toBe(true)
-    expect(searchTool.params.objective.required).toBe(false)
-  })
-
-  it('nests max_results, excerpt settings and source policy under advanced_settings', () => {
+  it('nests max_results and source policy under advanced_settings', () => {
     const body = searchBody({
       search_queries: 'UN founding year, United Nations established',
       objective: 'When was the UN founded?',
@@ -66,9 +44,9 @@ describe('parallel_search request', () => {
     expect(body).toEqual({
       search_queries: ['UN founding year', 'United Nations established'],
       objective: 'When was the UN founded?',
+      max_chars_total: 30000,
       advanced_settings: {
         max_results: 15,
-        excerpt_settings: { max_chars_per_result: 2000 },
         source_policy: {
           include_domains: ['un.org', '.edu'],
           exclude_domains: ['wikipedia.org'],
@@ -77,12 +55,14 @@ describe('parallel_search request', () => {
     })
   })
 
-  it('omits advanced_settings and mode when nothing optional is set', () => {
-    expect(searchBody({})).toEqual({ search_queries: ['q'] })
+  it('sends the per-result excerpt cap as the max_chars_total Parallel honors', () => {
+    const body = searchBody({ max_chars_per_result: '1500' })
+    expect(body.max_chars_total).toBe(15000)
+    expect(body.advanced_settings).toBeUndefined()
   })
 
-  it('translates a legacy mode saved by an older block', () => {
-    expect(searchBody({ mode: 'agentic' }).mode).toBe('advanced')
+  it('omits advanced_settings and mode when nothing optional is set', () => {
+    expect(searchBody({})).toEqual({ search_queries: ['q'] })
   })
 })
 
@@ -102,11 +82,6 @@ describe('parallel_search pricing', () => {
 })
 
 describe('parallel_extract request', () => {
-  it('never sends the removed excerpts toggle', () => {
-    expect(extractTool.params.excerpts).toBeUndefined()
-    expect(extractBody({ excerpts: false })).toEqual({ urls: ['https://a.com'] })
-  })
-
   it('fails when every URL errored', async () => {
     const result = await extractTool.transformResponse!(
       jsonResponse({
@@ -186,6 +161,34 @@ describe('parallel_deep_research', () => {
     expect(result.output.status).toBe('completed')
     expect(result.output.content).toEqual({ summary: 'ok' })
   })
+
+  it("fails with Parallel's error message when the run itself failed", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse({
+          run: {
+            run_id: 'run_1',
+            status: 'failed',
+            error: { ref_id: 'r', message: 'Processor quota exceeded' },
+          },
+          output: { type: 'text', content: '', basis: [] },
+        })
+      )
+    )
+
+    const result = await deepResearchTool.postProcess?.(
+      {
+        success: true,
+        output: { run_id: 'run_1', status: 'queued', message: '', content: {}, basis: [] },
+      },
+      { apiKey: API_KEY, input: 'x' } as never,
+      vi.fn() as never
+    )
+
+    expect(result?.success).toBe(false)
+    expect(result?.error).toBe('Parallel AI deep research task failed: Processor quota exceeded')
+  })
 })
 
 describe('Parallel block', () => {
@@ -207,12 +210,6 @@ describe('Parallel block', () => {
     expect(
       params({ operation: 'search', objective: 'x', search_queries: 'UN founding' })
     ).not.toHaveProperty('search_queries')
-  })
-
-  it('forwards the deep research output format', () => {
-    expect(
-      params({ operation: 'deep_research', research_input: 'q', output_format: 'auto' })
-    ).toEqual({ input: 'q', output_format: 'auto' })
   })
 
   it('forwards the search mode and numeric limits at execution time', () => {

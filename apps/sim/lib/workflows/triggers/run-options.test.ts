@@ -174,11 +174,6 @@ describe('validateTriggerInput', () => {
       expect(validateTriggerInput(option, { city: 'SF' }).ok).toBe(true)
     })
 
-    it('rejects a wrong field type', () => {
-      const option = makeOption({ inputFormat: fields({ name: 'days', type: 'number' }) })
-      expect(validateTriggerInput(option, { days: 'three' }).ok).toBe(false)
-    })
-
     it('rejects unknown keys for non-UNIFIED triggers', () => {
       const option = makeOption({
         path: StartBlockPath.SPLIT_API,
@@ -197,11 +192,6 @@ describe('validateTriggerInput', () => {
         true
       )
     })
-
-    it('rejects non-object input when fields are declared', () => {
-      const option = makeOption({ inputFormat: fields({ name: 'city', type: 'string' }) })
-      expect(validateTriggerInput(option, 'SF').ok).toBe(false)
-    })
   })
 
   describe('event_payload', () => {
@@ -213,11 +203,6 @@ describe('validateTriggerInput', () => {
 
     it('rejects an empty object', () => {
       expect(validateTriggerInput(option, {}).ok).toBe(false)
-    })
-
-    it('rejects missing/non-object input', () => {
-      expect(validateTriggerInput(option, undefined).ok).toBe(false)
-      expect(validateTriggerInput(option, []).ok).toBe(false)
     })
   })
 

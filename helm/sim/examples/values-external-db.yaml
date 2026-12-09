@@ -18,9 +18,11 @@
 #   export CRON_SECRET=$(openssl rand -hex 32)
 #   export DB_PASSWORD=$(openssl rand -hex 24)
 #
-#   helm install sim ./helm/sim \
+#   # Examples are not in the chart package: fetch them at the chart's release tag.
+#   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-external-db.yaml"
+#   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
 #     --namespace sim --create-namespace \
-#     --values ./helm/sim/examples/values-external-db.yaml \
+#     --values values-external-db.yaml \
 #     --set externalDatabase.host=your-db.example.com \
 #     --set externalDatabase.username=simstudio_user \
 #     --set externalDatabase.password="$DB_PASSWORD" \
@@ -50,9 +52,17 @@ app:
   
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_URL: "https://simstudio.acme.com"
-    SOCKET_SERVER_URL: "https://simstudio-ws.acme.com"
-    NEXT_PUBLIC_SOCKET_URL: "https://simstudio-ws.acme.com"
+    # Realtime is served on the app host under /socket.io; leave NEXT_PUBLIC_SOCKET_URL unset.
+
+    # Object storage (required with more than one app replica).
+    # Credentials: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY here, or a pod
+    # identity (IRSA / EKS Pod Identity) via serviceAccount.annotations.
+    STORAGE_PROVIDER: "s3"
+    AWS_REGION: "us-east-1"                        # EDIT
+    S3_BUCKET_NAME: "acme-sim-workspace-files"     # EDIT
+    # EDIT: execution files need their own bucket; every other purpose uses
+    # S3_BUCKET_NAME unless you set its S3_*_BUCKET_NAME.
+    S3_EXECUTION_FILES_BUCKET_NAME: "acme-sim-execution-files"
     
     # Security settings (REQUIRED - replace with your own secure secrets)
     # Generate using: openssl rand -hex 32
@@ -72,8 +82,8 @@ app:
 realtime:
   enabled: true
   # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
-  # adapter, and the chart bundles Redis by default. Only keep this at 1 if you
-  # set redis.enabled=false without supplying app.env.REDIS_URL..
+  # adapter. Sim requires Redis — the chart bundles it unless you set
+  # redis.enabled=false and supply REDIS_URL yourself.
   replicaCount: 1
   
   resources:
@@ -86,9 +96,7 @@ realtime:
   
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_URL: "https://simstudio.acme.com"
     BETTER_AUTH_SECRET: ""  # Must match main app secret - set via --set flag
-    ALLOWED_ORIGINS: "https://simstudio.acme.com"
     NODE_ENV: "production"
 
 # Database migrations
@@ -134,14 +142,9 @@ ingress:
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
   
+  # Realtime is routed on this host under /socket.io (ingress.realtime defaults).
   app:
     host: simstudio.acme.com
-    paths:
-      - path: /
-        pathType: Prefix
-  
-  realtime:
-    host: simstudio-ws.acme.com
     paths:
       - path: /
         pathType: Prefix
@@ -150,12 +153,11 @@ ingress:
     enabled: true
     secretName: simstudio-tls-secret
 
-# Production-ready features (autoscaling, monitoring, etc.)
+# Production-ready features (autoscaling, disruption budgets, network policy)
 autoscaling:
   enabled: true
-  # Realtime scales with the app because Redis is available by default. Set this
-  # to false only if you run without Redis (redis.enabled=false and no
-  # app.env.REDIS_URL) — multi-replica realtime would drop cross-pod events.
+  # Realtime scales with the app; Redis (always required) bridges its
+  # cross-pod events. Set false to pin realtime at realtime.replicaCount.
   realtime:
     enabled: false
   minReplicas: 2
@@ -168,13 +170,6 @@ podDisruptionBudget:
   minAvailable: null
   maxUnavailable: 1  
   unhealthyPodEvictionPolicy: AlwaysAllow 
-monitoring:
-  serviceMonitor:
-    enabled: true
-    labels:
-      monitoring: "prometheus"
-    interval: 15s
-
 networkPolicy:
   enabled: true
   # `networkPolicy.egress` is a LIST of NetworkPolicy egress rules. With the
@@ -194,8 +189,10 @@ networkPolicy:
           port: 5432
 
 # Example deployment command with secure secret generation:
-# helm install sim ./helm/sim \
-#   --values ./helm/sim/examples/values-external-db.yaml \
+# # Examples are not in the chart package: fetch them at the chart's release tag.
+# curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-external-db.yaml"
+# helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
+#   --values values-external-db.yaml \
 #   --set externalDatabase.host="your-db-host.com" \
 #   --set externalDatabase.username="your-db-user" \
 #   --set externalDatabase.password="your-db-password" \

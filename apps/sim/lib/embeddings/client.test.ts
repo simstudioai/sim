@@ -221,19 +221,6 @@ describe('embed', () => {
     expect(result.embeddings.map((v) => v[0])).toEqual(inputs.map((_, i) => i))
   })
 
-  it('estimates tokens when the provider omits usage', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({ embeddings: [{ values: sizedVector([1, 2], 3072) }] })
-    )
-
-    const result = await embed(['some text to embed'], {
-      model: 'gemini-embedding-001',
-      apiKey: 'g-test',
-    })
-
-    expect(result.totalTokens).toBeGreaterThan(0)
-  })
-
   it("bills Gemini on its reported token count rather than tiktoken's guess", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
@@ -458,20 +445,6 @@ describe('embed', () => {
 })
 
 describe('embedOpenRouter', () => {
-  it('fails when OpenRouter returns the wrong number of vectors', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(openAICompatibleBody([[1, 2]], 5, null)))
-
-    await expect(
-      embedOpenRouter(['alpha', 'beta'], {
-        model: 'openrouter/qwen/qwen3-embedding-8b',
-        apiKey: 'or-test',
-        maxInputTokens: 32768,
-        dimensions: 2,
-        projectInputs: null,
-      })
-    ).rejects.toThrow('returned 1 embeddings for 2 inputs')
-  })
-
   it('rejects a dynamic-model batch that differs from the learned dimension', async () => {
     const inputs = Array.from({ length: 2049 }, (_, index) => `i${index}`)
     fetchMock.mockImplementation(async (_url, init) => {

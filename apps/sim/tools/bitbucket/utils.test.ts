@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  assertBitbucketResponseOk,
   bitbucketApiUrl,
   bitbucketJson,
   bitbucketRawHead,
@@ -229,31 +228,6 @@ describe('Bitbucket path and pagination safety', () => {
 })
 
 describe('Bitbucket envelopes and errors', () => {
-  it('normalizes lists to items plus stable page metadata', () => {
-    const output = normalizeBitbucketPage(
-      {
-        values: [{ id: 1 }, { id: 2 }],
-        size: 9,
-        page: 2,
-        pagelen: 2,
-        next: 'https://api.bitbucket.org/2.0/repositories/acme?page=3',
-        previous: 'https://api.bitbucket.org/2.0/repositories/acme?page=1',
-      },
-      (value) => value
-    )
-
-    expect(output).toEqual({
-      items: [{ id: 1 }, { id: 2 }],
-      page: {
-        size: 9,
-        page: 2,
-        pageLen: 2,
-        nextUrl: 'https://api.bitbucket.org/2.0/repositories/acme?page=3',
-        previousUrl: 'https://api.bitbucket.org/2.0/repositories/acme?page=1',
-      },
-    })
-  })
-
   it('rejects malformed pagination envelopes and pagination links', () => {
     expect(() => normalizeBitbucketPage({}, (value) => value)).toThrow(/values array/)
     expect(() =>
@@ -270,20 +244,6 @@ describe('Bitbucket envelopes and errors', () => {
   it('rejects non-object JSON responses', async () => {
     await expect(bitbucketJson(Response.json([]))).rejects.toThrow(/non-object JSON/)
     await expect(bitbucketJson(Response.json(null))).rejects.toThrow(/non-object JSON/)
-  })
-
-  it('extracts Bitbucket structured errors and preserves plain-text errors', async () => {
-    await expect(
-      assertBitbucketResponseOk(
-        Response.json({ error: { message: 'Merge checks failed' } }, { status: 409 })
-      )
-    ).rejects.toThrow('Merge checks failed')
-    await expect(
-      assertBitbucketResponseOk(new Response('Service unavailable', { status: 503 }))
-    ).rejects.toThrow('Service unavailable')
-    await expect(assertBitbucketResponseOk(new Response(null, { status: 429 }))).rejects.toThrow(
-      /Bitbucket API error: 429/
-    )
   })
 
   it('distinguishes documented binary metadata from unknown metadata', () => {

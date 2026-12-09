@@ -2,12 +2,15 @@ import type { z } from 'zod'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import type { WorkspaceSearchFilters } from '@/lib/knowledge/search/filters'
 import type { CopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
+import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 export interface ServerToolContext {
   /** Trusted entry point for Search metering; never read from model arguments. */
   searchSurface?: 'copilot' | 'slack'
+  /** Trusted: the person's use this turn counts as, for the integrations its searches reach. */
+  memberActivitySurface?: MemberActivitySurface
   requestMode?: string
   assistantSearch?: WorkspaceSearchFilters
   userId: string

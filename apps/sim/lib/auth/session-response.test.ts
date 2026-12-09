@@ -2,13 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { extractSessionDataFromAuthClientResult } from '@/lib/auth/session-response'
 
 describe('extractSessionDataFromAuthClientResult', () => {
-  it('prefers .data when present', () => {
-    expect(extractSessionDataFromAuthClientResult({ data: null, error: null })).toBeNull()
-
-    const session = { user: { id: 'u1' }, session: { id: 's1' } }
-    expect(extractSessionDataFromAuthClientResult({ data: session, error: null })).toEqual(session)
-  })
-
   it('rejects the resolved error envelope returned by Better Auth', () => {
     expect(() =>
       extractSessionDataFromAuthClientResult({

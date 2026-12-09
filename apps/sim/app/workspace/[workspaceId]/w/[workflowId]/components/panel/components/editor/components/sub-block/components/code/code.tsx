@@ -42,7 +42,12 @@ import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import type { WandControlHandlers } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/sub-block'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
-import { restoreCursorAfterInsertion } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/utils'
+import {
+  escapeHtml,
+  type HighlightPlaceholder,
+  restoreCursorAfterInsertion,
+  restoreHighlightPlaceholders,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/utils'
 import { WandButton } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-button'
 import { WandPromptBar } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-prompt-bar'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
@@ -134,14 +139,6 @@ const applyDarkModeTokenStyling = (highlightedCode: string): string => {
 
 const WORKFLOW_SEARCH_MATCH_PLACEHOLDER = '__WORKFLOW_SEARCH_MATCH__'
 
-const escapeHtml = (value: string): string =>
-  value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
-
 /**
  * Highlighter that conceals the editor's contents.
  *
@@ -158,15 +155,6 @@ export const highlightMaskedCode = (codeToHighlight: string): string =>
   escapeHtml(maskSecretText(codeToHighlight))
 
 /**
- * Type definition for code placeholders during syntax highlighting.
- */
-interface CodePlaceholder {
-  placeholder: string
-  original: string
-  type: 'var' | 'env'
-}
-
-/**
  * Creates a syntax highlighter function with custom reference and environment variable highlighting.
  * @param effectiveLanguage - The language to use for syntax highlighting
  * @param shouldHighlightReference - Function to determine if a block reference should be highlighted
@@ -180,7 +168,7 @@ const createHighlightFunction = (
   workflowSearchHighlight?: WorkflowSearchTextHighlight | null
 ) => {
   return (codeToHighlight: string): string => {
-    const placeholders: CodePlaceholder[] = []
+    const placeholders: HighlightPlaceholder[] = []
     let processedCode = codeToHighlight
     const workflowSearchRange = getValidWorkflowSearchRange(
       codeToHighlight,
@@ -195,7 +183,7 @@ const createHighlightFunction = (
       const varName = match.slice(2, -2).trim()
       if (shouldHighlightEnvVar(varName)) {
         const placeholder = `__ENV_VAR_${placeholders.length}__`
-        placeholders.push({ placeholder, original: match, type: 'env' })
+        placeholders.push({ placeholder, original: match })
         return placeholder
       }
       return match
@@ -204,7 +192,7 @@ const createHighlightFunction = (
     processedCode = processedCode.replace(createReferencePattern(), (match) => {
       if (shouldHighlightReference(match)) {
         const placeholder = `__VAR_REF_${placeholders.length}__`
-        placeholders.push({ placeholder, original: match, type: 'var' })
+        placeholders.push({ placeholder, original: match })
         return placeholder
       }
       return match
@@ -220,26 +208,13 @@ const createHighlightFunction = (
 
     highlightedCode = applyDarkModeTokenStyling(highlightedCode)
 
-    placeholders.forEach(({ placeholder, original, type }) => {
-      if (type === 'env') {
-        highlightedCode = highlightedCode.replace(
-          placeholder,
-          `<span style="color: var(--brand-secondary);">${original}</span>`
-        )
-      } else if (type === 'var') {
-        const escaped = original.replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        highlightedCode = highlightedCode.replace(
-          placeholder,
-          `<span style="color: var(--brand-secondary);">${escaped}</span>`
-        )
-      }
-    })
+    highlightedCode = restoreHighlightPlaceholders(highlightedCode, placeholders)
 
     if (workflowSearchRange) {
       const matchText = codeToHighlight.slice(workflowSearchRange.start, workflowSearchRange.end)
       highlightedCode = highlightedCode.replace(
         WORKFLOW_SEARCH_MATCH_PLACEHOLDER,
-        `<mark class="${WORKFLOW_SEARCH_HIGHLIGHT_CLASS}">${escapeHtml(matchText)}</mark>`
+        () => `<mark class="${WORKFLOW_SEARCH_HIGHLIGHT_CLASS}">${escapeHtml(matchText)}</mark>`
       )
     }
 

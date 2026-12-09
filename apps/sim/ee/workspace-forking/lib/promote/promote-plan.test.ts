@@ -77,16 +77,6 @@ describe('buildPromoteWorkflowIdMap', () => {
     expect(map.has('b-src')).toBe(false)
   })
 
-  it('does not map a workflow that was never mapped (reference clears)', () => {
-    const map = buildPromoteWorkflowIdMap({
-      identityMap: new Map([['b-src', 'b-tgt']]),
-      existingSourceIds: new Set(['b-src', 'c-src']),
-      targetActiveIds: new Set(['b-tgt']),
-      items: [],
-    })
-    expect(map.has('c-src')).toBe(false)
-  })
-
   it('lets this push override a stale identity mapping (re-created target wins)', () => {
     const map = buildPromoteWorkflowIdMap({
       identityMap: new Map([['s', 't-old']]),
@@ -416,31 +406,5 @@ describe('collectForkUnreferencedCopyables', () => {
     )
     expect(result).toHaveLength(1)
     expect(result[0]).toMatchObject({ kind: 'skill', sourceId: 'shared-id', referenced: false })
-  })
-
-  it('carries a file candidate keyed by storage key with its folder grouping', () => {
-    const result = collectForkUnreferencedCopyables(
-      [
-        {
-          kind: 'file',
-          sourceId: 'workspace/SRC/new.png',
-          label: 'new.png',
-          parentId: 'fld-1',
-          parentLabel: 'Images',
-        },
-      ],
-      [],
-      () => null
-    )
-    expect(result).toEqual([
-      {
-        kind: 'file',
-        sourceId: 'workspace/SRC/new.png',
-        label: 'new.png',
-        parentId: 'fld-1',
-        parentLabel: 'Images',
-        referenced: false,
-      },
-    ])
   })
 })

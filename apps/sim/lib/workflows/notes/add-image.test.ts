@@ -7,12 +7,6 @@ const image = {
 }
 
 describe('appendNoteImageMarkdown', () => {
-  it('separates the image from existing content so it renders as its own block', () => {
-    expect(appendNoteImageMarkdown('Some notes', image)).toBe(
-      `Some notes\n\n![${image.alt}](${image.url})`
-    )
-  })
-
   it('does not accumulate blank lines across repeated appends', () => {
     const once = appendNoteImageMarkdown('Some notes\n\n\n', image)
     const twice = appendNoteImageMarkdown(once, image)

@@ -61,6 +61,7 @@ import { trelloConnectorMeta } from '@/connectors/trello/meta'
 import { typeformConnectorMeta } from '@/connectors/typeform/meta'
 import type { ConnectorMeta, ConnectorMetaRegistry } from '@/connectors/types'
 import { webflowConnectorMeta } from '@/connectors/webflow/meta'
+import { websiteConnectorMeta } from '@/connectors/website/meta'
 import { wordpressConnectorMeta } from '@/connectors/wordpress/meta'
 import { workdayConnectorMeta } from '@/connectors/workday/meta'
 import { xConnectorMeta } from '@/connectors/x/meta'
@@ -69,14 +70,7 @@ import { zendeskConnectorMeta } from '@/connectors/zendesk/meta'
 import { zohoDeskConnectorMeta } from '@/connectors/zoho-desk/meta'
 import { zoomConnectorMeta } from '@/connectors/zoom/meta'
 
-/**
- * Client-safe registry of connector metadata. Imports each connector's `meta.ts`
- * (never the runtime module), so it carries no server-only code and can be used
- * from client components — the metadata counterpart to the full
- * `CONNECTOR_REGISTRY` in `@/connectors/registry.server`, mirroring the
- * `BLOCK_META_REGISTRY` split in `@/blocks/registry`.
- */
-export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = {
+const CONNECTOR_METAS = {
   airtable: airtableConnectorMeta,
   asana: asanaConnectorMeta,
   ashby: ashbyConnectorMeta,
@@ -139,6 +133,7 @@ export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = {
   trello: trelloConnectorMeta,
   typeform: typeformConnectorMeta,
   webflow: webflowConnectorMeta,
+  website: websiteConnectorMeta,
   wordpress: wordpressConnectorMeta,
   workday: workdayConnectorMeta,
   x: xConnectorMeta,
@@ -146,7 +141,19 @@ export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = {
   zendesk: zendeskConnectorMeta,
   zoho_desk: zohoDeskConnectorMeta,
   zoom: zoomConnectorMeta,
-}
+} satisfies ConnectorMetaRegistry
+
+/** A connector id. `CONNECTOR_REGISTRY` must key exactly these, which its type enforces. */
+export type ConnectorId = keyof typeof CONNECTOR_METAS
+
+/**
+ * Client-safe registry of connector metadata. Imports each connector's `meta.ts`
+ * (never the runtime module), so it carries no server-only code and can be used
+ * from client components — the metadata counterpart to the full
+ * `CONNECTOR_REGISTRY` in `@/connectors/registry.server`, mirroring the
+ * `BLOCK_META_REGISTRY` split in `@/blocks/registry`.
+ */
+export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = CONNECTOR_METAS
 
 /**
  * Look up a single connector's metadata by ID. Returns `undefined` for unknown IDs.

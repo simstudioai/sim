@@ -10,6 +10,7 @@ export const spotifyGetPlaylistTool: ToolConfig<
   name: 'Spotify Get Playlist',
   description: 'Get detailed information about a playlist on Spotify by its ID.',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -62,7 +63,7 @@ export const spotifyGetPlaylistTool: ToolConfig<
           display_name: playlist.owner?.display_name || '',
         },
         image_url: playlist.images?.[0]?.url || null,
-        total_tracks: playlist.tracks?.total || 0,
+        total_tracks: (playlist.items ?? playlist.tracks)?.total || 0,
         snapshot_id: playlist.snapshot_id,
         external_url: playlist.external_urls?.spotify || '',
       },

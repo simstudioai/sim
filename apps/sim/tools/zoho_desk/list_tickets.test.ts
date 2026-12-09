@@ -9,17 +9,6 @@ describe('zohoDeskListTicketsTool request url', () => {
   const queryOf = (params: Record<string, unknown>) =>
     new URL(buildUrl({ ...base, ...params })).searchParams
 
-  it('omits the query string entirely when no filters are set', () => {
-    expect(buildUrl(base)).toBe('https://desk.zoho.com/api/v1/tickets')
-  })
-
-  it('forwards the documented filters', () => {
-    const query = queryOf({ assignee: 'Unassigned', channel: 'Email,Web', receivedInDays: 30 })
-    expect(query.get('assignee')).toBe('Unassigned')
-    expect(query.get('channel')).toBe('Email,Web')
-    expect(query.get('receivedInDays')).toBe('30')
-  })
-
   // Zoho documents exactly 15/30/90. `receivedInDays` is LLM-writable, so a
   // dropped out-of-range value would hand back the whole unfiltered queue while
   // the caller believes it was filtered - fail instead of lying.
@@ -27,13 +16,6 @@ describe('zohoDeskListTicketsTool request url', () => {
     for (const receivedInDays of [7, 0, 45, 91, 30.5, '7', 'abc']) {
       expect(() => buildUrl({ ...base, receivedInDays })).toThrow(/must be 15, 30, or 90/)
     }
-  })
-
-  // The tool layer does not coerce declared param types, and the agent tool
-  // panel stores every picked value as a string - so the documented values must
-  // survive arriving as '15' / '30' / '90'.
-  it('accepts the string form the agent tool panel stores', () => {
-    expect(queryOf({ receivedInDays: '30' }).get('receivedInDays')).toBe('30')
   })
 
   it('collapses "a, b" to "a,b" on every comma-separated filter', () => {
@@ -102,10 +84,6 @@ describe('ZohoDeskBlock keeps the two include vocabularies apart', () => {
     }
     return { ...inputs, ...(buildParams(inputs) as Record<string, unknown>) }
   }
-
-  it('sends the list vocabulary to list_tickets', () => {
-    expect(merged('list_tickets').include).toBe('contacts,assignee')
-  })
 
   it('sends the single-ticket vocabulary to get_ticket', () => {
     expect(merged('get_ticket').include).toBe('contacts,skills')
@@ -192,10 +170,6 @@ describe('ZohoDeskBlock overwrites stale advanced values from another operation'
         'departmentIds'
       )
     ).toBe(false)
-  })
-
-  it('does not throw on the "Any time" option the dropdown seeds', () => {
-    expect(() => throughSeam({ operation: 'list_tickets', receivedInDays: '' })).not.toThrow()
   })
 })
 

@@ -1,19 +1,13 @@
 import { isLoopbackHostname } from '@sim/security/hostnames'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import { env, getEnv } from '@/lib/core/config/env'
-import { isProd } from '@/lib/core/config/env-flags'
+import { getBlacklistedProvidersFromEnv, isHosted, isProd } from '@/lib/core/config/env-flags'
 
 /** Canonical base URL for the public-facing marketing site. No trailing slash. */
 export const SITE_URL = SIM_SITE_URL
 
 /** Host of the canonical marketing site, e.g. `www.sim.ai`. */
 export const CANONICAL_SITE_HOST = new URL(SITE_URL).host
-
-/** Resolves a site-relative href against {@link SITE_URL}; absolute URLs pass through. */
-export function toSiteUrl(href: string): string {
-  if (hasHttpProtocol(href)) return href
-  return href === '/' ? SITE_URL : `${SITE_URL}${href}`
-}
 
 function hasHttpProtocol(url: string): boolean {
   return /^https?:\/\//i.test(url)
@@ -186,36 +180,6 @@ export function getEmailDomain(): string {
 const DEFAULT_SOCKET_URL = 'http://localhost:3002'
 const DEFAULT_OLLAMA_URL = 'http://localhost:11434'
 /**
- * Parses a comma-separated list of origins (e.g. from a `TRUSTED_ORIGINS` env
- * var) into a deduped array of normalized origins. Invalid entries are dropped.
- *
- * @param raw - Comma-separated origin list, or undefined/empty
- * @param onInvalid - Optional callback invoked once per invalid entry
- */
-export function parseOriginList(
-  raw: string | undefined | null,
-  onInvalid?: (value: string) => void
-): string[] {
-  if (!raw) return []
-  const seen = new Set<string>()
-  const origins: string[] = []
-  for (const candidate of raw.split(',')) {
-    const trimmed = candidate.trim()
-    if (!trimmed) continue
-    try {
-      const { origin } = new URL(trimmed)
-      if (!seen.has(origin)) {
-        seen.add(origin)
-        origins.push(origin)
-      }
-    } catch {
-      onInvalid?.(trimmed)
-    }
-  }
-  return origins
-}
-
-/**
  * Returns true when the given URL points at a localhost loopback host.
  * Used to detect misconfigured deployments where `NEXT_PUBLIC_APP_URL` is left
  * at its development default in production.
@@ -295,10 +259,19 @@ export function getOllamaUrl(): string {
 }
 
 /**
- * Whether OLLAMA_URL names a server, as opposed to {@link getOllamaUrl} falling
- * back to the loopback default. Callers use this to tell "someone pointed us at
- * an Ollama" apart from "nobody configured one".
+ * Whether this deployment has an Ollama server to talk to. Self-hosted deployments run
+ * alongside their own Ollama, so the loopback default {@link getOllamaUrl} falls back to is a
+ * working configuration that needs no env var. Hosted Sim runs none, so there the address
+ * must be stated or there is nothing to reach.
+ *
+ * The chat and embedding model lists, the embedding client and the access-request catalog
+ * all answer through this, so a picker never lists models its client then refuses.
  */
-export function isOllamaUrlConfigured(): boolean {
-  return Boolean(env.OLLAMA_URL)
+export function isOllamaReachable(): boolean {
+  return !isHosted || Boolean(env.OLLAMA_URL)
+}
+
+/** Whether Ollama can serve a model here: {@link isOllamaReachable}, and not blacklisted. */
+export function isOllamaAvailable(): boolean {
+  return !getBlacklistedProvidersFromEnv().includes('ollama') && isOllamaReachable()
 }

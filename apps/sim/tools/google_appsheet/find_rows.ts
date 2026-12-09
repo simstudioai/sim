@@ -2,7 +2,11 @@ import type {
   GoogleAppsheetFindParams,
   GoogleAppsheetFindResponse,
 } from '@/tools/google_appsheet/types'
-import { buildAppsheetActionUrl, readAppsheetResponseBody } from '@/tools/google_appsheet/utils'
+import {
+  appsheetResponseRows,
+  buildAppsheetActionUrl,
+  readAppsheetResponseBody,
+} from '@/tools/google_appsheet/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const googleAppsheetFindRowsTool: ToolConfig<
@@ -14,6 +18,7 @@ export const googleAppsheetFindRowsTool: ToolConfig<
   description:
     'Read rows from an AppSheet table. Omit the selector to return every row, or provide a Selector expression (Filter/Select/OrderBy/Top) to narrow and shape the results.',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     apiKey: {
@@ -70,7 +75,7 @@ export const googleAppsheetFindRowsTool: ToolConfig<
       throw new Error(data.error?.message || data.message || 'Failed to find AppSheet rows')
     }
 
-    const rows = data.Rows ?? data.rows ?? []
+    const rows = appsheetResponseRows(data)
 
     return {
       success: true,

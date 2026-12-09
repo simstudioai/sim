@@ -36,6 +36,14 @@ export const basetenProviderModelsQuerySchema = z.object({
   workspaceId: z.string().min(1).optional(),
 })
 
+export const vercelAIGatewayProviderModelsQuerySchema = z.object({
+  workspaceId: z.string().min(1).optional(),
+})
+
+export const litellmProviderModelsQuerySchema = z.object({
+  workspaceId: z.string().min(1).optional(),
+})
+
 export const openRouterUpstreamResponseSchema = z.object({
   data: z
     .array(
@@ -71,7 +79,7 @@ export const openRouterEmbeddingModelsUpstreamResponseSchema = z.object({
   ),
 })
 
-export const vllmUpstreamResponseSchema = z.object({
+export const openAICompatibleModelListSchema = z.object({
   data: z
     .array(
       z
@@ -123,6 +131,21 @@ export const basetenUpstreamResponseSchema = z.object({
           object: z.string().optional(),
           created: z.number().optional(),
           owned_by: z.string().optional(),
+        })
+        .passthrough()
+    )
+    .default([]),
+  object: z.string().optional(),
+})
+
+/** Vercel AI Gateway lists every model it serves; `type` separates chat (`language`) models from the rest. */
+export const vercelAIGatewayUpstreamResponseSchema = z.object({
+  data: z
+    .array(
+      z
+        .object({
+          id: z.string(),
+          type: z.string().optional(),
         })
         .passthrough()
     )
@@ -208,6 +231,7 @@ export const getOpenRouterEmbeddingModelsContract = defineRouteContract({
 export const getLitellmProviderModelsContract = defineRouteContract({
   method: 'GET',
   path: '/api/providers/litellm/models',
+  query: litellmProviderModelsQuerySchema,
   response: {
     mode: 'json',
     schema: providerModelsResponseSchema,
@@ -248,6 +272,16 @@ export const getBasetenProviderModelsContract = defineRouteContract({
   method: 'GET',
   path: '/api/providers/baseten/models',
   query: basetenProviderModelsQuerySchema,
+  response: {
+    mode: 'json',
+    schema: providerModelsResponseSchema,
+  },
+})
+
+export const getVercelAIGatewayProviderModelsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/providers/vercel-ai-gateway/models',
+  query: vercelAIGatewayProviderModelsQuerySchema,
   response: {
     mode: 'json',
     schema: providerModelsResponseSchema,

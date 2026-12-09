@@ -21,6 +21,7 @@ import { isApiClientError } from '@/lib/api/client/errors'
 import type { PeopleImportBody, PeopleImportResult } from '@/lib/api/contracts/people'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { saveBlob } from '@/lib/uploads/client/download'
+import { countLabel } from '@/app/o/[organizationId]/people/count-label'
 import {
   IMPORT_SOURCES,
   type ImportSource,
@@ -42,10 +43,6 @@ const TEMPLATE_CSV =
 
 function downloadTemplate() {
   saveBlob(new Blob([TEMPLATE_CSV], { type: 'text/csv' }), 'people-template.csv')
-}
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
 /** The preview's issues in file order, with a count of any past the ones listed. */
@@ -81,7 +78,9 @@ function ImportIssueList({ result, spreadsheet }: ImportIssueListProps) {
         </li>
       ))}
       {unlisted > 0 && (
-        <li className='py-0.5 text-[var(--text-muted)]'>and {plural(unlisted, 'more issue')}</li>
+        <li className='py-0.5 text-[var(--text-muted)]'>
+          and {countLabel(unlisted, 'more issue')}
+        </li>
       )}
     </ul>
   )
@@ -197,7 +196,7 @@ function SourceImportModal({
       }
       const result = await importPeople.submit(body)
       if (apply) {
-        toast.success(`Updated ${plural(result.updated, 'profile')}`)
+        toast.success(`Updated ${countLabel(result.updated, 'profile')}`)
         onClose()
       } else {
         setPreview(result)
@@ -243,13 +242,13 @@ function SourceImportModal({
                   <p className='font-medium text-[var(--text-body)]'>
                     {done
                       ? 'No profiles to update.'
-                      : `${plural(preview.updated, 'profile')} will be updated.`}
+                      : `${countLabel(preview.updated, 'profile')} will be updated.`}
                   </p>
                   <p className='text-[var(--text-muted)]'>
                     {[
                       `${preview.unchanged} unchanged`,
                       `${preview.skipped} skipped`,
-                      plural(preview.warnings, 'warning'),
+                      countLabel(preview.warnings, 'warning'),
                     ].join(' · ')}
                   </p>
                   {preview.issues.length > 0 && (

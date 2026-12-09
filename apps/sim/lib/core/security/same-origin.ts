@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { isSameOrigin } from '@/lib/core/utils/validation'
 
 /**
  * Returns true when a request is provably cross-site — a browser fetch driven
@@ -20,4 +21,18 @@ import type { NextRequest } from 'next/server'
  */
 export function isCrossSiteSessionRequest(req: NextRequest): boolean {
   return req.headers.get('sec-fetch-site') === 'cross-site'
+}
+
+/**
+ * The strict counterpart of {@link isCrossSiteSessionRequest}, for a session form POST that
+ * enrolls or grants something: true only when the browser reports the request came from a page
+ * on this origin. `Sec-Fetch-Site` and `Origin` are browser-set and page script cannot forge
+ * either, so a cross-site form or a `same-site` sibling subdomain is refused, and so is a client
+ * that sends neither.
+ */
+export function isSameOriginSessionRequest(req: NextRequest): boolean {
+  const fetchSite = req.headers.get('sec-fetch-site')
+  if (fetchSite) return fetchSite === 'same-origin'
+  const origin = req.headers.get('origin')
+  return origin !== null && isSameOrigin(origin)
 }

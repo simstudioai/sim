@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { credential, credentialMember, member, permissions, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, eq, exists, inArray, notInArray, or, sql } from 'drizzle-orm'
+import { and, eq, exists, inArray, notInArray, or, type SQL, sql } from 'drizzle-orm'
 import {
   type CursorKey,
   keysetColumns,
@@ -37,8 +37,13 @@ export interface CredentialMemberView {
   explicitAdmin: boolean
 }
 
+/**
+ * Effective credential membership. `includeInheritedAdmins: false` drops organization admins whose
+ * only tie to the credential is inherited access to its workspace; see `canViewInheritedAdmins`.
+ */
 export async function listCredentialMembers(
-  credential: CredentialRow
+  credential: CredentialRow,
+  { includeInheritedAdmins }: { includeInheritedAdmins: boolean }
 ): Promise<CredentialMemberView[]> {
   if (!credential.workspaceId) throw new OrchestrationError('not_found', 'Credential not found')
   const explicitMembers = await db
@@ -76,7 +81,7 @@ export async function listCredentialMembers(
         existing.role = 'admin'
         existing.status = 'active'
         existing.roleSource = 'workspace-admin'
-      } else {
+      } else if (includeInheritedAdmins || workspaceMember.hasWorkspaceGrant) {
         byUser.set(workspaceMember.userId, {
           id: `workspace-admin-${workspaceMember.userId}`,
           userId: workspaceMember.userId,
@@ -103,24 +108,26 @@ export interface CredentialMemberPageInput {
   cursorKeys?: CursorKey[]
 }
 
-/** Reads effective credential membership with a bounded SQL keyset, including inherited admins. */
+/** Reads effective credential membership with a bounded SQL keyset. */
 export async function listCredentialMembersPage(
   context: CredentialAuthorizationContext,
-  input: CredentialMemberPageInput
+  input: CredentialMemberPageInput & { includeInheritedAdmins: boolean }
 ) {
-  const workspaceAdmin = exists(
-    db
-      .select({ found: sql`1` })
-      .from(permissions)
-      .where(
-        and(
-          eq(permissions.userId, user.id),
-          eq(permissions.entityType, 'workspace'),
-          eq(permissions.entityId, context.workspaceId),
-          eq(permissions.permissionType, 'admin')
+  const hasWorkspaceGrant = (grant?: SQL) =>
+    exists(
+      db
+        .select({ found: sql`1` })
+        .from(permissions)
+        .where(
+          and(
+            eq(permissions.userId, user.id),
+            eq(permissions.entityType, 'workspace'),
+            eq(permissions.entityId, context.workspaceId),
+            grant
+          )
         )
-      )
-  )
+    )
+  const workspaceAdmin = hasWorkspaceGrant(eq(permissions.permissionType, 'admin'))
   const organizationAdmin = context.workspaceOrganizationId
     ? exists(
         db
@@ -138,6 +145,9 @@ export async function listCredentialMembersPage(
   const inheritedAdmin = isSharedCredentialType(context.credential.type)
     ? sql<boolean>`(${workspaceAdmin} or ${organizationAdmin})`
     : sql<boolean>`false`
+  const listedAdmin = input.includeInheritedAdmins
+    ? inheritedAdmin
+    : and(inheritedAdmin, hasWorkspaceGrant())
   const sortKeys = [
     input.sortBy === 'name'
       ? textKey(user.name, (row: CredentialMemberView) => row.userName ?? '')
@@ -173,7 +183,7 @@ export async function listCredentialMembersPage(
     )
     .where(
       and(
-        or(sql`${credentialMember.id} is not null`, inheritedAdmin),
+        or(sql`${credentialMember.id} is not null`, listedAdmin),
         resumeKeyset(sortKeys, input.cursorKeys, input.sortOrder)
       )
     )

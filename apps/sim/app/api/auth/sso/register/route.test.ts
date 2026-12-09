@@ -151,14 +151,6 @@ describe('POST /api/auth/sso/register', () => {
     expect(json.code).toBe('SSO_PROVIDER_ID_TAKEN')
   })
 
-  it('suggests a free, domain-scoped providerId when the requested one is taken', async () => {
-    queueMembers([{ organizationId: 'org-b', role: 'owner' }])
-    queueProviders([], [{ domain: 'other.com', userId: 'u-other', organizationId: 'org-other' }])
-    const res = await POST(request({ ...OIDC_BODY, orgId: 'org-b' }))
-    const json = await res.json()
-    expect(json.error).toContain('acme-oidc-acme')
-  })
-
   /**
    * An org-less provider has no `sso_domain` proof behind its domain, and domain
    * trust is what auto-links an SSO sign-in into an existing same-email account,
@@ -170,6 +162,16 @@ describe('POST /api/auth/sso/register', () => {
     expect(res.status).toBe(400)
     expect((await res.json()).error).toContain('Organization ID is required')
   })
+
+  it.each(['acme%2Fidp', 'acme/idp', 'acme idp'])(
+    'refuses a providerId that does not survive a URL path unchanged (%s)',
+    async (providerId) => {
+      queueMembers([{ organizationId: 'org1', role: 'owner' }])
+      const res = await POST(request({ ...OIDC_BODY, providerId }))
+      expect(res.status).toBe(400)
+      expect((await res.json()).error).toContain('Provider ID may only contain')
+    }
+  )
 
   it("refuses a second provider on a domain the caller's own org-less provider signs in", async () => {
     queueMembers([{ organizationId: 'org1', role: 'owner' }])

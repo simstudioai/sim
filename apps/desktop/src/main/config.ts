@@ -1,5 +1,9 @@
-import { readFileSync } from 'node:fs'
-import type { DesktopZoomPercent, TerminalAppearanceTheme } from '@sim/desktop-bridge'
+import { copyFileSync, readFileSync } from 'node:fs'
+import type {
+  DesktopZoomPercent,
+  QuickChatShortcut,
+  TerminalAppearanceTheme,
+} from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { isLoopbackHostname } from '@sim/security/ssrf'
 import { writeJsonFileAtomicallySync } from '@/main/atomic-json-file'
@@ -84,6 +88,8 @@ export interface DesktopSettings {
   notificationsOnlyWhenUnfocused?: boolean
   launchAtLogin?: boolean
   autoDownloadUpdates?: boolean
+  /** Set once the offer to move Sim into Applications (for automatic updates) was shown. */
+  moveToApplicationsOffered?: boolean
   browserEnabled?: boolean
   /** Whether omnibox typing may request live Google search completions. */
   browserSearchSuggestionsEnabled?: boolean
@@ -91,6 +97,8 @@ export interface DesktopSettings {
   fullFileAccess?: boolean
   /** Keep the machine awake while a chat is running desktop work in the background. */
   preventSleepWhileRunning?: boolean
+  /** Global shortcut for the quick chat window; null is off, absent is the platform default. */
+  quickChatShortcut?: QuickChatShortcut | null
   /** Native app access is opt-in and cleared when the signed-in account changes. */
   computerUseEnabled?: boolean
   /** Ask before operating an app for the first time; by default every unprotected app is allowed. */
@@ -232,9 +240,29 @@ const DEFAULT_SETTINGS: DesktopSettings = {
   preventSleepWhileRunning: true,
 }
 
+/**
+ * Why the settings file on disk was not used.
+ *
+ * - `read-error`: the file exists but could not be read (permissions, a busy
+ *   volume). It may be perfectly good, so it is never replaced.
+ * - `unparseable`: it was read but is not a settings object (a hand-edit's
+ *   trailing comma, a truncated write).
+ * - `invalid-origin`: a well-formed file whose server URL the app cannot use.
+ */
+export interface SettingsLoadProblem {
+  kind: 'read-error' | 'unparseable' | 'invalid-origin'
+}
+
 export interface ConfigStore {
   readonly filePath: string
   isPersistenceAvailable(): boolean
+  /**
+   * Set when the file on disk was rejected at load; the store then runs on
+   * defaults without writing. `setOrigin` repairs an unparseable or invalid
+   * file, first copying it to `settings.json.bak-<timestamp>`; a file that
+   * could not be read is left alone until a later launch reads it.
+   */
+  getLoadProblem(): SettingsLoadProblem | null
   getOrigin(): string
   setOrigin(origin: string): OriginValidation
   get<K extends keyof DesktopSettings>(key: K): DesktopSettings[K]
@@ -273,15 +301,34 @@ export function createConfigStore(
   let settings: DesktopSettings = { ...DEFAULT_SETTINGS }
   let rewroteOrigin = false
   let persistenceBlocked = false
+  let loadProblem: SettingsLoadProblem | null = null
+  let raw: string | null = null
   try {
-    const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as unknown
+    raw = readFileSync(filePath, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      loadProblem = { kind: 'read-error' }
+    }
+  }
+  if (raw !== null) {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      parsed = null
+    }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      persistenceBlocked = true
+      loadProblem = { kind: 'unparseable' }
     } else {
       const loadedSettings = { ...DEFAULT_SETTINGS, ...(parsed as Partial<DesktopSettings>) }
-      const validated = validateOriginInput(loadedSettings.origin)
-      if (!validated.ok) {
-        persistenceBlocked = true
+      const validated =
+        typeof loadedSettings.origin === 'string'
+          ? validateOriginInput(loadedSettings.origin)
+          : null
+      if (!validated?.ok) {
+        loadProblem = {
+          kind: typeof loadedSettings.origin === 'string' ? 'invalid-origin' : 'unparseable',
+        }
       } else {
         const loaded = validated.origin
         settings = loadedSettings
@@ -295,15 +342,17 @@ export function createConfigStore(
         }
       }
     }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      persistenceBlocked = true
-    }
   }
-  if (persistenceBlocked) {
+  if (loadProblem) {
+    persistenceBlocked = true
     settings = { ...DEFAULT_SETTINGS }
     rewroteOrigin = false
-    logger.warn('Desktop settings persistence is unavailable because the existing file is invalid')
+    logger.warn(
+      'Desktop settings persistence is unavailable because the existing file is invalid',
+      {
+        problem: loadProblem.kind,
+      }
+    )
   }
 
   const envOverride = env.SIM_DESKTOP_ORIGIN ? validateOriginInput(env.SIM_DESKTOP_ORIGIN) : null
@@ -312,6 +361,14 @@ export function createConfigStore(
   }
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null
+  /** Changes a failed write left only in memory; every later write retries them. */
+  let unsavedChanges = false
+  /**
+   * Set by a failed write and cleared only when `setOrigin` writes: account-bearing stores were
+   * gated on persistence when they opened, so an ordinary write that recovers does not re-admit
+   * them mid-run.
+   */
+  let writeFailedThisSession = false
 
   /** Writes the whole file now and cancels any pending debounced write. */
   const writeNow = (): boolean => {
@@ -320,9 +377,11 @@ export function createConfigStore(
     if (persistenceBlocked) return false
     try {
       writeJsonFileAtomicallySync(filePath, settings, SETTINGS_INDENT)
+      unsavedChanges = false
       return true
     } catch (error) {
-      persistenceBlocked = true
+      unsavedChanges = true
+      writeFailedThisSession = true
       logger.error('Failed to persist desktop settings', { error })
       return false
     }
@@ -354,7 +413,10 @@ export function createConfigStore(
   return {
     filePath,
     isPersistenceAvailable() {
-      return !persistenceBlocked
+      return !persistenceBlocked && !writeFailedThisSession
+    },
+    getLoadProblem() {
+      return loadProblem
     },
     getOrigin() {
       if (envOverride?.ok) {
@@ -375,11 +437,26 @@ export function createConfigStore(
       // returned so the caller sees what was actually stored.
       const origin = canonicalOrigin(validated.origin)
       if (persistenceBlocked) {
+        if (loadProblem?.kind === 'read-error') {
+          return {
+            ok: false,
+            error:
+              'Sim could not read its settings file, so it will not replace it. Restart Sim to try again.',
+          }
+        }
         const previousOrigin = settings.origin
         try {
+          // The repair replaces the file, so the user's hand edits are kept aside first.
+          if (loadProblem) {
+            copyFileSync(
+              filePath,
+              `${filePath}.bak-${new Date().toISOString().replace(/[:.]/g, '-')}`
+            )
+          }
           settings.origin = origin
           writeJsonFileAtomicallySync(filePath, settings, SETTINGS_INDENT)
           persistenceBlocked = false
+          loadProblem = null
           logger.warn('Recovered desktop settings persistence')
           return { ok: true, origin }
         } catch (error) {
@@ -390,8 +467,13 @@ export function createConfigStore(
       }
       // Re-confirming the origin already stored is the common case in the
       // server picker, and setOrigin's write is a synchronous mkdir + whole-file
-      // write + rename on the main thread. There is nothing to persist.
+      // write + rename on the main thread, so it writes only what is pending —
+      // which includes the cleared permissions a server-change teardown left
+      // for this write to persist.
       if (origin === settings.origin) {
+        if (!saveTimer && !unsavedChanges) return { ok: true, origin }
+        if (!writeNow()) return { ok: false, error: 'Could not save the desktop settings file' }
+        writeFailedThisSession = false
         return { ok: true, origin }
       }
       const previousOrigin = settings.origin
@@ -403,6 +485,8 @@ export function createConfigStore(
         settings.origin = previousOrigin
         return { ok: false, error: 'Could not save the desktop settings file' }
       }
+      // A server change relaunches, so the stores reopen against a file that now writes.
+      writeFailedThisSession = false
       return { ok: true, origin }
     },
     get(key) {
@@ -420,7 +504,7 @@ export function createConfigStore(
       save()
     },
     flush() {
-      return saveTimer ? writeNow() : !persistenceBlocked
+      return saveTimer || unsavedChanges ? writeNow() : !persistenceBlocked
     },
   }
 }

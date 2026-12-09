@@ -1,3 +1,4 @@
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { JiraGetProjectParams, JiraGetProjectResponse } from '@/tools/jira/types'
 import { TIMESTAMP_OUTPUT } from '@/tools/jira/types'
 import { getJiraCloudId, parseAtlassianErrorMessage } from '@/tools/jira/utils'
@@ -10,11 +11,12 @@ function buildProjectUrl(cloudId: string, projectIdOrKey: string): string {
 
 export const jiraGetProjectTool: ToolConfig<JiraGetProjectParams, JiraGetProjectResponse> = {
   id: 'jira_get_project',
-  assistant: { effect: 'read', version: 1 },
+  assistant: { version: 1 },
   name: 'Jira Get Project',
   description:
-    'Get the details of a single Jira project by its ID or key, including its type, lead, components, issue types, and versions.',
+    'Get the details of a single Jira project by its ID or key, including its type, lead, and issue types.',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -65,7 +67,7 @@ export const jiraGetProjectTool: ToolConfig<JiraGetProjectParams, JiraGetProject
 
   transformResponse: async (response: Response, params?: JiraGetProjectParams) => {
     const fetchProject = async (cloudId: string) => {
-      const projectResponse = await fetch(buildProjectUrl(cloudId, params!.projectId), {
+      const projectResponse = await outboundFetch(buildProjectUrl(cloudId, params!.projectId), {
         method: 'GET',
         headers: {
           Accept: 'application/json',

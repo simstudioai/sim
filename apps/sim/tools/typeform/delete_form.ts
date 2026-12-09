@@ -1,12 +1,14 @@
 import { TYPEFORM_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { TypeformDeleteFormParams, TypeformDeleteFormResponse } from '@/tools/typeform/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const deleteFormTool: ToolConfig<TypeformDeleteFormParams, TypeformDeleteFormResponse> = {
   id: 'typeform_delete_form',
   name: 'Typeform Delete Form',
   description: 'Permanently delete a form and all its responses',
   version: '1.0.0',
+  effect: 'write',
   oauth: TYPEFORM_CREDENTIAL_OAUTH,
 
   params: {
@@ -26,7 +28,7 @@ export const deleteFormTool: ToolConfig<TypeformDeleteFormParams, TypeformDelete
 
   request: {
     url: (params: TypeformDeleteFormParams) => {
-      return `https://api.typeform.com/forms/${params.formId}`
+      return `https://api.typeform.com/forms/${safeUrlPathSegment(params.formId, 'formId')}`
     },
     method: 'DELETE',
     headers: (params) => ({

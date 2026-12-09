@@ -12,6 +12,7 @@ import {
   getOpenRouterEmbeddingModelsContract,
   getOpenRouterProviderModelsContract,
   getTogetherProviderModelsContract,
+  getVercelAIGatewayProviderModelsContract,
   getVllmProviderModelsContract,
   type ProviderModelsResponse,
 } from '@/lib/api/contracts/providers'
@@ -35,6 +36,7 @@ export const PROVIDER_MODELS_STALE_TIME = 5 * 60 * 1000
 export const providerKeys = {
   all: ['provider-models'] as const,
   lists: () => [...providerKeys.all, 'list'] as const,
+  provider: (provider: string) => [...providerKeys.lists(), provider] as const,
   list: (provider: string, workspaceId?: string) =>
     [...providerKeys.lists(), provider, workspaceId ?? ''] as const,
 }
@@ -79,7 +81,10 @@ async function requestProviderModels(
     case 'vllm':
       return requestJson(getVllmProviderModelsContract, { signal })
     case 'litellm':
-      return requestJson(getLitellmProviderModelsContract, { signal })
+      return requestJson(getLitellmProviderModelsContract, {
+        query: { workspaceId },
+        signal,
+      })
     case 'openrouter':
       return requestJson(getOpenRouterProviderModelsContract, { signal })
     case 'openrouter-embeddings':
@@ -96,6 +101,11 @@ async function requestProviderModels(
       })
     case 'baseten':
       return requestJson(getBasetenProviderModelsContract, {
+        query: { workspaceId },
+        signal,
+      })
+    case 'vercel-ai-gateway':
+      return requestJson(getVercelAIGatewayProviderModelsContract, {
         query: { workspaceId },
         signal,
       })

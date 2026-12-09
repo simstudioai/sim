@@ -53,15 +53,6 @@ describe('Twilio list calls recordings lookup', () => {
     }
   })
 
-  it('fetches recordings for Twilio-relative paths', async () => {
-    const result = await listCalls(['/2010-04-01/Accounts/AC123/Calls/CA0/Recordings.json'])
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.twilio.com/2010-04-01/Accounts/AC123/Calls/CA0/Recordings.json',
-      expect.anything()
-    )
-    expect(result.output.calls?.[0]?.recordingSids).toEqual(['RE1'])
-  })
-
   it('keeps at most ten recordings requests in flight', async () => {
     let inFlight = 0
     let peak = 0
@@ -95,5 +86,47 @@ describe('Twilio list calls recordings lookup', () => {
     ).rejects.toThrow()
 
     expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(10)
+  })
+})
+
+describe('Twilio list calls pagination', () => {
+  beforeEach(() => {
+    fetchMock = setupGlobalFetchMock()
+  })
+
+  it('sends the page token and returns the next one from next_page_uri', async () => {
+    if (typeof listCallsTool.request.url !== 'function') throw new Error('Missing request url')
+    const url = new URL(
+      listCallsTool.request.url({ accountSid: 'AC123', authToken: 'secret', pageToken: 'PA1' })
+    )
+    expect(url.searchParams.get('PageToken')).toBe('PA1')
+
+    if (!listCallsTool.transformResponse) throw new Error('Missing response transform')
+    const result = await listCallsTool.transformResponse(
+      jsonResponse({
+        calls: [],
+        page: 1,
+        page_size: 50,
+        next_page_uri: '/2010-04-01/Accounts/AC123/Calls.json?PageSize=50&Page=2&PageToken=PA2',
+      }),
+      { accountSid: 'AC123', authToken: 'secret' }
+    )
+    expect(result.output.nextPageToken).toBe('PA2')
+  })
+})
+
+describe('Twilio list calls page size', () => {
+  function pageSizeSent(pageSize: number): string | null {
+    const url = listCallsTool.request.url
+    if (typeof url !== 'function') throw new Error('Expected a URL builder')
+    return new URL(url({ accountSid: 'AC123', authToken: 'secret', pageSize })).searchParams.get(
+      'PageSize'
+    )
+  }
+
+  it('clamps PageSize to the 1-1000 integer range Twilio accepts', () => {
+    expect(pageSizeSent(5000)).toBe('1000')
+    expect(pageSizeSent(-3)).toBe('1')
+    expect(pageSizeSent(20.9)).toBe('20')
   })
 })

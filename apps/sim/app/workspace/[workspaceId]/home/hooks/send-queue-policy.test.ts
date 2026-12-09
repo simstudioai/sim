@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   requeuedFields,
   resendVerdict,
-  sendPayload,
-  withoutRequeueFields,
 } from '@/app/workspace/[workspaceId]/home/hooks/send-queue-policy'
 import type { MothershipChatHistory } from '@/hooks/queries/mothership-chats'
 
@@ -38,40 +36,6 @@ describe('requeuedFields', () => {
 
   it('sends a withdrawn message again as soon as the queue drains', () => {
     expect(requeuedFields('withdrawn', 1, undefined)).toEqual({})
-  })
-})
-
-describe('withoutRequeueFields', () => {
-  it('drops every hold, retry and surface field and keeps the message itself', () => {
-    expect(
-      withoutRequeueFields({
-        id: 'm1',
-        content: 'hello',
-        resumeUserMessageId: 'attempt-1',
-        admissionUnknown: true,
-        hold: 'online',
-        retry: { attempt: 2, notBefore: 123 },
-        heldSurface: 'ws-1:home',
-      })
-    ).toEqual({
-      id: 'm1',
-      content: 'hello',
-      resumeUserMessageId: 'attempt-1',
-      admissionUnknown: true,
-    })
-  })
-})
-
-describe('sendPayload', () => {
-  it('keeps only the fields a send sets', () => {
-    expect(
-      sendPayload({
-        content: 'hello',
-        fileAttachments: undefined,
-        requestMode: 'assistant',
-        assistantSearchLevel: undefined,
-      })
-    ).toEqual({ content: 'hello', requestMode: 'assistant' })
   })
 })
 

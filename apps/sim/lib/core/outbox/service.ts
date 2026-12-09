@@ -11,6 +11,7 @@ import {
   readyEventTypesQuery,
   STUCK_PROCESSING_THRESHOLD_MS,
 } from '@/lib/core/outbox/queries'
+import type { DbOrTx } from '@/lib/db/types'
 
 const logger = createLogger('OutboxService')
 
@@ -33,6 +34,17 @@ const MAX_BACKOFF_MS = 60 * 60 * 1000 // 1 hour
 const BASE_BACKOFF_MS = 1000 // 1 second, doubled per attempt
 /** Ordinary handlers keep a short window; longer handlers explicitly opt in below the stale-lease limit. */
 const DEFAULT_HANDLER_TIMEOUT_MS = 90 * 1000
+
+/**
+ * A handler failure no retry can fix: the event moves straight to `dead_letter` with the message
+ * as its last error, for an operator to act on, instead of retrying until its attempts run out.
+ */
+export class OutboxPermanentError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'OutboxPermanentError'
+  }
+}
 
 class OutboxHandlerTimeoutError extends Error {
   constructor(timeoutMs: number) {
@@ -455,8 +467,11 @@ export async function resolveDeadLetteredOutboxEvent(
 }
 
 /** The event's current payload, read fresh rather than from the copy its handler was claimed with. */
-export async function readOutboxEventPayload(eventId: string): Promise<unknown> {
-  const [row] = await db
+export async function readOutboxEventPayload(
+  eventId: string,
+  executor: DbOrTx = db
+): Promise<unknown> {
+  const [row] = await executor
     .select({ payload: outboxEvent.payload })
     .from(outboxEvent)
     .where(eq(outboxEvent.id, eventId))
@@ -874,7 +889,7 @@ async function runHandler(
     }
 
     const nextAttempts = event.attempts + 1
-    const isDead = nextAttempts >= event.maxAttempts
+    const isDead = error instanceof OutboxPermanentError || nextAttempts >= event.maxAttempts
     const errMsg = toPersistedHandlerError(error)
 
     if (isDead) {
@@ -892,7 +907,7 @@ async function runHandler(
         })
         return 'lease_lost'
       }
-      logger.error('Outbox event dead-lettered after max attempts', {
+      logger.error('Outbox event dead-lettered', {
         eventId: event.id,
         eventType: event.eventType,
         attempts: nextAttempts,

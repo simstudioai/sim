@@ -3,7 +3,6 @@ import {
   INSTAGRAM_MIN_TOKEN_AGE_MS,
   INSTAGRAM_PROACTIVE_REFRESH_THRESHOLD_DAYS,
   parseInstagramLongLivedToken,
-  parseInstagramProfile,
   parseInstagramShortLivedToken,
   shouldProactivelyRefreshInstagramToken,
 } from '@/lib/oauth/instagram'
@@ -85,23 +84,5 @@ describe('instagram oauth helpers', () => {
         expires_in: 366 * 24 * 60 * 60,
       })
     ).toBeNull()
-  })
-
-  it('parses bounded long-lived token and profile responses', () => {
-    expect(
-      parseInstagramLongLivedToken({
-        access_token: 'long-token',
-        token_type: 'bearer',
-        expires_in: 5_184_000,
-      })
-    ).toEqual({
-      access_token: 'long-token',
-      token_type: 'bearer',
-      expires_in: 5_184_000,
-    })
-    expect(
-      parseInstagramProfile({ user_id: 123, id: 'graph-id', username: 'sim', name: 'Sim' })
-    ).toEqual({ user_id: 123, id: 'graph-id', username: 'sim', name: 'Sim' })
-    expect(parseInstagramProfile({ user_id: { nested: true } })).toBeNull()
   })
 })

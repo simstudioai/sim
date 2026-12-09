@@ -24,7 +24,6 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createCopilotChatFilePrincipal } from '@/lib/mothership/auth/file-delegation'
 import {
   createWorkspaceFileFolderOperation,
-  ensureWorkspaceFileFolderPathOperation,
   listWorkspaceFileFoldersOperation,
   resolveWorkspaceFileFolderPathOperation,
   restoreWorkspaceFileFolderOperation,
@@ -139,23 +138,6 @@ describe('workspace file folder operations', () => {
     expect(mockCreate).toHaveBeenCalledTimes(2)
   })
 
-  it.each([
-    ['leaves the sort unset so the repository keeps its position ordering', {}, undefined],
-    ['delegates an explicit sort', { sortBy: 'name', sortOrder: 'desc' } as const, 'name'],
-  ])('%s', async (_label, sortInput, expectedSortBy) => {
-    mockList.mockResolvedValue([folder])
-
-    await listWorkspaceFileFoldersOperation.execute({
-      principal: createSessionPrincipal(),
-      input: { workspaceId: 'ws-1', ...sortInput },
-    })
-
-    expect(mockList).toHaveBeenCalledWith(
-      'ws-1',
-      expect.objectContaining({ sortBy: expectedSortBy })
-    )
-  })
-
   it('matches a canonical encoded parent path against decoded stored folder paths', async () => {
     mockList.mockResolvedValue([
       { ...folder, id: 'child-1', name: 'Q1', path: 'Reports & Plans/Q1' },
@@ -198,26 +180,6 @@ describe('workspace file folder operations', () => {
       const result = await list({ parentPath: '/Reports', recursive: true, depth: 1 })
 
       expect(result.folders.map((item) => item.id)).toEqual(['q3'])
-    })
-  })
-
-  it('ensures an entire decoded folder chain for a file write', async () => {
-    mockEnsure.mockResolvedValue({
-      folderId: 'nested-folder',
-      createdFolderIds: ['reports-folder', 'nested-folder'],
-    })
-
-    const result = await ensureWorkspaceFileFolderPathOperation.execute({
-      principal: createSessionPrincipal(),
-      input: { workspaceId: 'ws-1', pathSegments: ['Reports', '2026'] },
-    })
-
-    expect(result.folderId).toBe('nested-folder')
-    expect(result.createdFolderIds).toEqual(['reports-folder', 'nested-folder'])
-    expect(mockEnsure).toHaveBeenCalledWith({
-      workspaceId: 'ws-1',
-      userId: 'user-1',
-      pathSegments: ['Reports', '2026'],
     })
   })
 

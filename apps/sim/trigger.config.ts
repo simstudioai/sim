@@ -127,8 +127,8 @@ async function syncFromAppSecret(environment: string, deployedEnv: Record<string
  * in `docker/app.Dockerfile`: `isolated-vm` 6.x loads its Node 24 (ABI 137)
  * prebuild. The image is pinned by its multi-arch index digest.
  */
-const NODE_VERSION = '24.22.1'
-const NODE_IMAGE = `node:${NODE_VERSION}-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c`
+const NODE_VERSION = '24.22.3'
+const NODE_IMAGE = `node:${NODE_VERSION}-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530`
 
 /**
  * Tasks run on Bun, but the `bun-1.4` image ships no `node`, and the
@@ -245,6 +245,9 @@ export default defineConfig({
       'e2b',
       '@e2b/code-interpreter',
       '@daytona/sdk',
+      // Loaded only by the Kubernetes sandbox provider, which refuses to run inside a worker
+      // before importing it; external so its lazy chunk stays out of the worker bundle.
+      '@kubernetes/client-node',
       // pdf.js resolves its worker via a runtime-relative dynamic import that
       // breaks inside the worker bundle; it must load from node_modules.
       'pdfjs-dist',

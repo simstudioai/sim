@@ -19,9 +19,11 @@ export const listQueryHistoryTool: ToolConfig<
 > = {
   id: 'snowflake_list_query_history',
   version: '1.0.0',
+  effect: 'read',
   oauth: SNOWFLAKE_OAUTH,
   name: 'Snowflake List Query History',
-  description: 'List queries that completed in the last seven days, optionally filtered.',
+  description:
+    'List queries from the last seven days, optionally filtered. Queries still running are included unless an end time is set.',
   params: {
     ...snowflakeAuthParamFields,
     role: {

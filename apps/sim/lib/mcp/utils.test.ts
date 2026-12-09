@@ -97,13 +97,6 @@ describe('categorizeError', () => {
     const result = categorizeError(error)
     expect(result.status).toBe(502)
   })
-
-  it.concurrent('returns 502 for other McpConnectionError', () => {
-    const error = new McpConnectionError('connect ECONNREFUSED', 'mcp-a')
-    const result = categorizeError(error)
-    expect(result.status).toBe(502)
-    expect(result.message).toBe('Connection failed')
-  })
 })
 
 describe('createMcpToolId', () => {

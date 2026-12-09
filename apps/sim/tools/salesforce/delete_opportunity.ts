@@ -4,7 +4,7 @@ import type {
   SalesforceDeleteOpportunityResponse,
 } from '@/tools/salesforce/types'
 import { SOBJECT_DELETE_OUTPUT_PROPERTIES } from '@/tools/salesforce/types'
-import { extractErrorMessage, getInstanceUrl, requireId } from '@/tools/salesforce/utils'
+import { extractErrorMessage, getInstanceUrl, idPathSegment } from '@/tools/salesforce/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('SalesforceDeleteOpportunity')
@@ -17,6 +17,7 @@ export const salesforceDeleteOpportunityTool: ToolConfig<
   name: 'Delete Opportunity from Salesforce',
   description: 'Delete an opportunity',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -37,7 +38,7 @@ export const salesforceDeleteOpportunityTool: ToolConfig<
 
   request: {
     url: (params) => {
-      const opportunityId = requireId(params.opportunityId, 'Opportunity ID')
+      const opportunityId = idPathSegment(params.opportunityId, 'Opportunity ID')
       return `${getInstanceUrl(params.idToken, params.instanceUrl)}/services/data/v59.0/sobjects/Opportunity/${opportunityId}`
     },
     method: 'DELETE',

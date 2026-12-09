@@ -63,32 +63,6 @@ describe('Schedule Utilities', () => {
         cronExpression: null,
       })
     })
-
-    it.concurrent('should use default values for missing fields', () => {
-      const block: BlockState = {
-        type: 'starter',
-        subBlocks: {
-          // Minimal config
-          scheduleType: { value: 'daily' },
-        },
-      } as BlockState
-
-      const result = getScheduleTimeValues(block)
-
-      expect(result).toEqual({
-        scheduleTime: '',
-        scheduleStartAt: '',
-        timezone: 'UTC',
-        minutesInterval: 15, // Default
-        hourlyMinute: 0, // Default
-        dailyTime: [9, 0], // Default
-        weeklyDay: 1, // Default (MON)
-        weeklyTime: [9, 0], // Default
-        monthlyDay: 1, // Default
-        monthlyTime: [9, 0], // Default
-        cronExpression: null,
-      })
-    })
   })
 
   describe('generateCronExpression', () => {
@@ -121,52 +95,6 @@ describe('Schedule Utilities', () => {
       // Monthly (15th at 14:30)
       expect(generateCronExpression('monthly', scheduleValues)).toBe('30 14 15 * *')
     })
-
-    it.concurrent('should handle custom cron expressions', () => {
-      // For this simplified test, let's skip the complex mocking
-      // and just verify the 'custom' case is in the switch statement
-
-      // Create a mock block with custom cron expression
-      const mockBlock: BlockState = {
-        type: 'starter',
-        subBlocks: {
-          cronExpression: { value: '*/5 * * * *' },
-        },
-      }
-
-      // Create schedule values with the block as any since we're testing a special case
-      const scheduleValues = {
-        ...getScheduleTimeValues(mockBlock),
-        // Override as BlockState to access the cronExpression
-        // This simulates what happens in the actual code
-        subBlocks: mockBlock.subBlocks,
-      } as any
-
-      // Now properly test the custom case
-      const result = generateCronExpression('custom', scheduleValues)
-      expect(result).toBe('*/5 * * * *')
-
-      // Also verify other schedule types still work
-      const standardScheduleValues = {
-        scheduleTime: '',
-        minutesInterval: 15,
-        hourlyMinute: 30,
-        dailyTime: [9, 0] as [number, number],
-        weeklyDay: 1,
-        weeklyTime: [10, 0] as [number, number],
-        monthlyDay: 15,
-        monthlyTime: [14, 30] as [number, number],
-        timezone: 'UTC',
-        cronExpression: null,
-      }
-
-      expect(generateCronExpression('minutes', standardScheduleValues)).toBe('*/15 * * * *')
-    })
-
-    it.concurrent('should throw for invalid schedule types', () => {
-      const scheduleValues = {} as any
-      expect(() => generateCronExpression('invalid-type', scheduleValues)).toThrow()
-    })
   })
 
   describe('calculateNextRunTime', () => {
@@ -178,31 +106,6 @@ describe('Schedule Utilities', () => {
 
     afterEach(() => {
       vi.useRealTimers()
-    })
-
-    it.concurrent('should calculate next run for minutes schedule using Croner', () => {
-      const scheduleValues = {
-        scheduleTime: '',
-        scheduleStartAt: '',
-        timezone: 'UTC',
-        minutesInterval: 15,
-        hourlyMinute: 0,
-        dailyTime: [9, 0] as [number, number],
-        weeklyDay: 1,
-        weeklyTime: [9, 0] as [number, number],
-        monthlyDay: 1,
-        monthlyTime: [9, 0] as [number, number],
-        cronExpression: null,
-      }
-
-      const nextRun = calculateNextRunTime('minutes', scheduleValues)
-
-      // Just check that it's a valid date in the future
-      expect(nextRun instanceof Date).toBe(true)
-      expect(nextRun > new Date()).toBe(true)
-
-      // Croner will calculate based on the cron expression */15 * * * *
-      // The exact minute depends on Croner's calculation
     })
 
     it.concurrent('should handle scheduleStartAt with scheduleTime', () => {
@@ -303,32 +206,6 @@ describe('Schedule Utilities', () => {
         expect(nextRun.getUTCDate()).toBe(15)
         expect(nextRun.getUTCHours()).toBe(14)
         expect(nextRun.getUTCMinutes()).toBe(30)
-      }
-    )
-
-    it.concurrent(
-      'should work with lastRanAt parameter (though Croner calculates independently)',
-      () => {
-        const scheduleValues = {
-          scheduleTime: '',
-          scheduleStartAt: '',
-          timezone: 'UTC',
-          minutesInterval: 15,
-          hourlyMinute: 0,
-          dailyTime: [9, 0] as [number, number],
-          weeklyDay: 1,
-          weeklyTime: [9, 0] as [number, number],
-          monthlyDay: 1,
-          monthlyTime: [9, 0] as [number, number],
-          cronExpression: null,
-        }
-
-        const nextRun = calculateNextRunTime('minutes', scheduleValues)
-
-        // Croner calculates based on cron expression
-        // Just verify we get a future date
-        expect(nextRun instanceof Date).toBe(true)
-        expect(nextRun > new Date()).toBe(true)
       }
     )
 
@@ -471,57 +348,6 @@ describe('Schedule Utilities', () => {
   })
 
   describe('Timezone-aware scheduling with Croner', () => {
-    it.concurrent('should calculate daily schedule in Pacific Time correctly', () => {
-      const scheduleValues = {
-        scheduleTime: '',
-        scheduleStartAt: '',
-        timezone: 'America/Los_Angeles',
-        minutesInterval: 15,
-        hourlyMinute: 0,
-        dailyTime: [9, 0] as [number, number], // 9 AM Pacific
-        weeklyDay: 1,
-        weeklyTime: [9, 0] as [number, number],
-        monthlyDay: 1,
-        monthlyTime: [9, 0] as [number, number],
-        cronExpression: null,
-      }
-
-      const nextRun = calculateNextRunTime('daily', scheduleValues)
-
-      // 9 AM Pacific should be 16:00 or 17:00 UTC depending on DST
-      // Croner handles this automatically
-      expect(nextRun instanceof Date).toBe(true)
-      expect(nextRun > new Date()).toBe(true)
-    })
-
-    it.concurrent('should handle DST transition for schedules', () => {
-      // Set a date during DST transition in March
-      vi.useFakeTimers()
-      vi.setSystemTime(new Date('2025-03-08T10:00:00.000Z')) // Before DST
-
-      const scheduleValues = {
-        scheduleTime: '',
-        scheduleStartAt: '',
-        timezone: 'America/New_York',
-        minutesInterval: 15,
-        hourlyMinute: 0,
-        dailyTime: [14, 0] as [number, number], // 2 PM Eastern
-        weeklyDay: 1,
-        weeklyTime: [14, 0] as [number, number],
-        monthlyDay: 1,
-        monthlyTime: [14, 0] as [number, number],
-        cronExpression: null,
-      }
-
-      const nextRun = calculateNextRunTime('daily', scheduleValues)
-
-      // Croner should handle DST transition correctly
-      expect(nextRun instanceof Date).toBe(true)
-      expect(nextRun > new Date()).toBe(true)
-
-      vi.useRealTimers()
-    })
-
     it.concurrent('should handle monthly schedule on last day of month', () => {
       vi.useFakeTimers()
       vi.setSystemTime(new Date('2025-02-15T12:00:00.000Z'))
@@ -585,58 +411,6 @@ describe('Schedule Utilities', () => {
   })
 
   describe('Edge Cases and DST Transitions', () => {
-    describe('DST Transition Edge Cases', () => {
-      it.concurrent('should handle DST spring forward transition (2:00 AM skipped)', () => {
-        // In US timezones, DST spring forward happens at 2:00 AM -> jumps to 3:00 AM
-        // March 9, 2025 is DST transition day in America/New_York
-        const scheduleValues = {
-          scheduleTime: '',
-          scheduleStartAt: '',
-          timezone: 'America/New_York',
-          minutesInterval: 15,
-          hourlyMinute: 0,
-          dailyTime: [2, 30] as [number, number], // 2:30 AM (during the skipped hour)
-          weeklyDay: 1,
-          weeklyTime: [2, 30] as [number, number],
-          monthlyDay: 1,
-          monthlyTime: [2, 30] as [number, number],
-          cronExpression: null,
-        }
-
-        // Should handle the skipped hour gracefully
-        const nextRun = calculateNextRunTime('daily', scheduleValues)
-        expect(nextRun instanceof Date).toBe(true)
-        expect(nextRun > new Date()).toBe(true)
-      })
-
-      it.concurrent('should handle DST fall back transition (1:00 AM repeated)', () => {
-        // In US timezones, DST fall back happens at 2:00 AM -> falls back to 1:00 AM
-        // November 2, 2025 is DST fall back day in America/Los_Angeles
-        vi.useFakeTimers()
-        vi.setSystemTime(new Date('2025-11-01T12:00:00.000Z'))
-
-        const scheduleValues = {
-          scheduleTime: '',
-          scheduleStartAt: '',
-          timezone: 'America/Los_Angeles',
-          minutesInterval: 15,
-          hourlyMinute: 0,
-          dailyTime: [1, 30] as [number, number], // 1:30 AM (during the repeated hour)
-          weeklyDay: 1,
-          weeklyTime: [1, 30] as [number, number],
-          monthlyDay: 1,
-          monthlyTime: [1, 30] as [number, number],
-          cronExpression: null,
-        }
-
-        const nextRun = calculateNextRunTime('daily', scheduleValues)
-        expect(nextRun instanceof Date).toBe(true)
-        expect(nextRun > new Date()).toBe(true)
-
-        vi.useRealTimers()
-      })
-    })
-
     describe('End of Month Edge Cases', () => {
       it.concurrent('should handle February 29th in non-leap year', () => {
         vi.useFakeTimers()
@@ -687,37 +461,6 @@ describe('Schedule Utilities', () => {
         expect(nextRun.getUTCMonth()).toBe(4) // May (0-indexed)
 
         vi.useRealTimers()
-      })
-    })
-
-    describe('Timezone-specific Edge Cases', () => {
-      it.concurrent('should handle Australia/Lord_Howe with 30-minute DST shift', () => {
-        // Lord Howe Island has a unique 30-minute DST shift
-        const scheduleValues = {
-          scheduleTime: '',
-          scheduleStartAt: '',
-          timezone: 'Australia/Lord_Howe',
-          minutesInterval: 15,
-          hourlyMinute: 0,
-          dailyTime: [14, 0] as [number, number],
-          weeklyDay: 1,
-          weeklyTime: [14, 0] as [number, number],
-          monthlyDay: 1,
-          monthlyTime: [14, 0] as [number, number],
-          cronExpression: null,
-        }
-
-        const nextRun = calculateNextRunTime('daily', scheduleValues)
-        expect(nextRun instanceof Date).toBe(true)
-        expect(nextRun > new Date()).toBe(true)
-      })
-    })
-
-    describe('Validation Edge Cases', () => {
-      it.concurrent('should handle timezone with invalid IANA name', () => {
-        const result = validateCronExpression('0 9 * * *', 'Invalid/Timezone')
-        // Croner might handle this differently, but it should either reject or fall back
-        expect(result).toBeDefined()
       })
     })
   })

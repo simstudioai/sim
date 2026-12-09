@@ -1,6 +1,6 @@
 import type { LinearListLabelsParams, LinearListLabelsResponse } from '@/tools/linear/types'
 import { LABEL_FULL_OUTPUT_PROPERTIES, PAGE_INFO_OUTPUT } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { containsText, linearAuthorizationHeader, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListLabelsTool: ToolConfig<LinearListLabelsParams, LinearListLabelsResponse> = {
@@ -8,6 +8,7 @@ export const linearListLabelsTool: ToolConfig<LinearListLabelsParams, LinearList
   name: 'Linear List Labels',
   description: 'List all labels in Linear workspace or team',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -25,13 +26,19 @@ export const linearListLabelsTool: ToolConfig<LinearListLabelsParams, LinearList
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of labels to return (default: 50)',
+      description: 'Number of labels to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description: 'Cursor for pagination',
+    },
+    nameFilter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only labels whose name contains this text (case-insensitive)',
     },
   },
 
@@ -52,6 +59,9 @@ export const linearListLabelsTool: ToolConfig<LinearListLabelsParams, LinearList
       if (params.teamId) {
         filter.team = { id: { eq: params.teamId } }
       }
+
+      const name = containsText(params.nameFilter)
+      if (name) filter.name = name
 
       return {
         query: `
@@ -80,8 +90,7 @@ export const linearListLabelsTool: ToolConfig<LinearListLabelsParams, LinearList
         `,
         variables: {
           filter: Object.keys(filter).length > 0 ? filter : undefined,
-          first: params.first ? Number(params.first) : 50,
-          after: params.after?.trim() || undefined,
+          ...linearPage(params),
         },
       }
     },

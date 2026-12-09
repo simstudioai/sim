@@ -2,6 +2,39 @@ import { describe, expect, it } from 'vitest'
 import { parseSetupArguments } from './arguments'
 
 describe('parseSetupArguments', () => {
+  it('accepts a public origin for the Compose wizard without its trailing slash', () => {
+    expect(parseSetupArguments(['--url', 'https://sim.example.com/'])).toEqual({
+      kind: 'wizard',
+      quick: false,
+      url: 'https://sim.example.com',
+    })
+    expect(parseSetupArguments(['--mode', 'compose', '--url=http://10.0.0.5:3000'])).toEqual({
+      kind: 'wizard',
+      quick: false,
+      mode: 'compose',
+      url: 'http://10.0.0.5:3000',
+    })
+  })
+
+  it('accepts --yes only for update', () => {
+    expect(parseSetupArguments(['update', '--yes'])).toEqual({
+      kind: 'lifecycle',
+      command: 'update',
+      yes: true,
+    })
+    expect(() => parseSetupArguments(['stop', '--yes'])).toThrow('stop does not accept: --yes')
+  })
+
+  it.each([
+    [['--url', 'sim.example.com'], 'is not a URL'],
+    [['--url', 'ftp://sim.example.com'], 'must use http or https'],
+    [['--url', 'https://sim.example.com/app'], 'must be an origin with no path'],
+    [['--url', 'https://user:pass@sim.example.com'], 'must not contain credentials'],
+    [['--mode', 'dev', '--url', 'https://sim.example.com'], 'applies only to --mode compose'],
+  ])('rejects wizard --url %j', (args, message) => {
+    expect(() => parseSetupArguments(args)).toThrow(message)
+  })
+
   it('rejects unknown and duplicate wizard options', () => {
     expect(() => parseSetupArguments(['--quik'])).toThrow('Unknown setup option: --quik')
     expect(() => parseSetupArguments(['--quick', '--quick'])).toThrow(

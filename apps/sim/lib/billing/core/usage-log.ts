@@ -436,10 +436,15 @@ export async function getBillingPeriodUsageCostByUser(
  * Used by the cycle-close sweep, whose window is normally exactly one period
  * (`from` = the closed period's start, `to` = its end == the current period's
  * start); a wider window absorbs multi-period catch-up after missed sweeps.
+ *
+ * With `byStampedStart`, rows match on `billing_period_start` in `[from, to)`
+ * whatever their stamped end: a period cut short (a sponsorship continuing on
+ * paid at its end date) holds rows stamped with the longer period it was
+ * expected to run, which end after `to`.
  */
 export async function getStampedPeriodRangeUsageCostByUser(
   billingEntity: BillingEntity,
-  range: { from: Date; to: Date },
+  range: { from: Date; to: Date; byStampedStart?: boolean },
   source?: UsageLogSource | UsageLogSource[],
   executor: DbClient = db
 ): Promise<Map<string, number>> {
@@ -447,7 +452,9 @@ export async function getStampedPeriodRangeUsageCostByUser(
     eq(usageLog.billingEntityType, billingEntity.type),
     eq(usageLog.billingEntityId, billingEntity.id),
     gte(usageLog.billingPeriodStart, range.from),
-    lte(usageLog.billingPeriodEnd, range.to),
+    range.byStampedStart
+      ? lt(usageLog.billingPeriodStart, range.to)
+      : lte(usageLog.billingPeriodEnd, range.to),
   ]
   if (source) {
     conditions.push(

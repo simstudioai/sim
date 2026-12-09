@@ -9,6 +9,8 @@ const mutationHook = () => vi.fn((..._args: unknown[]): unknown => createMutatio
  *
  * Query hooks (`useOrganizationAccounts`, `useOrganizationDatabricksSetup`,
  * `useWorkspaceOrganizationAccounts`, `useOrganizationAccountWorkspaceAccess`,
+ * `useOrganizationAccountWorkspaceSearch`,
+ * `usePersonalOrganizationAccounts`, `useOrganizationConnectionRequestPolicy`,
  * `useOrganizationAccountPeople`) return a fresh {@link createQueryResultMock} (not-yet-fetched:
  * `data: undefined`, `isPending: true`). Every mutation hook returns a fresh
  * {@link createMutationResultMock} (`idle`, no-op `mutate`/`reset`, `mutateAsync` resolves
@@ -24,6 +26,7 @@ const mutationHook = () => vi.fn((..._args: unknown[]): unknown => createMutatio
  */
 export const organizationAccountsQueriesMockFns = {
   mockUseReconnectPersonalOrganizationAccount: mutationHook(),
+  mockUsePersonalOrganizationAccounts: queryHook(),
   mockUseDisconnectPersonalOrganizationAccount: mutationHook(),
   mockUseOrganizationAccounts: queryHook(),
   mockUseEnsureOrganizationAccounts: mutationHook(),
@@ -33,7 +36,10 @@ export const organizationAccountsQueriesMockFns = {
   mockUseConnectOrganizationAccount: mutationHook(),
   mockUseWorkspaceOrganizationAccounts: queryHook(),
   mockUseOrganizationAccountWorkspaceAccess: queryHook(),
+  mockUseOrganizationAccountWorkspaceSearch: queryHook(),
   mockUseUpdateOrganizationAccountWorkspaceAccess: mutationHook(),
+  mockUseOrganizationConnectionRequestPolicy: queryHook(),
+  mockUseUpdateOrganizationConnectionRequestPolicy: mutationHook(),
   mockUseOrganizationAccountPeople: queryHook(),
   mockUseInviteOrganizationAccountPeople: mutationHook(),
   mockUseResendOrganizationAccountInvitation: mutationHook(),
@@ -55,6 +61,8 @@ export const organizationAccountsQueriesMock = {
   refreshConnectedAccounts: vi.fn(async () => undefined),
   useReconnectPersonalOrganizationAccount:
     organizationAccountsQueriesMockFns.mockUseReconnectPersonalOrganizationAccount,
+  usePersonalOrganizationAccounts:
+    organizationAccountsQueriesMockFns.mockUsePersonalOrganizationAccounts,
   useDisconnectPersonalOrganizationAccount:
     organizationAccountsQueriesMockFns.mockUseDisconnectPersonalOrganizationAccount,
   useOrganizationAccounts: organizationAccountsQueriesMockFns.mockUseOrganizationAccounts,
@@ -71,8 +79,14 @@ export const organizationAccountsQueriesMock = {
     organizationAccountsQueriesMockFns.mockUseWorkspaceOrganizationAccounts,
   useOrganizationAccountWorkspaceAccess:
     organizationAccountsQueriesMockFns.mockUseOrganizationAccountWorkspaceAccess,
+  useOrganizationAccountWorkspaceSearch:
+    organizationAccountsQueriesMockFns.mockUseOrganizationAccountWorkspaceSearch,
   useUpdateOrganizationAccountWorkspaceAccess:
     organizationAccountsQueriesMockFns.mockUseUpdateOrganizationAccountWorkspaceAccess,
+  useOrganizationConnectionRequestPolicy:
+    organizationAccountsQueriesMockFns.mockUseOrganizationConnectionRequestPolicy,
+  useUpdateOrganizationConnectionRequestPolicy:
+    organizationAccountsQueriesMockFns.mockUseUpdateOrganizationConnectionRequestPolicy,
   useOrganizationAccountPeople: organizationAccountsQueriesMockFns.mockUseOrganizationAccountPeople,
   useInviteOrganizationAccountPeople:
     organizationAccountsQueriesMockFns.mockUseInviteOrganizationAccountPeople,

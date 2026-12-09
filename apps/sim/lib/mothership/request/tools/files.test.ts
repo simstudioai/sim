@@ -21,25 +21,11 @@ import {
   maybeWriteOutputToFile,
   normalizeOutputWorkspaceFileName,
   serializeOutputForFile,
-  unwrapFunctionExecuteOutput,
 } from '@/lib/mothership/request/tools/files'
 import type { ExecutionContext } from '@/lib/mothership/request/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const { mockEncryptSecret } = encryptionMockFns
-
-describe('unwrapFunctionExecuteOutput', () => {
-  it('unwraps the run_function envelope { result, stdout }', () => {
-    expect(unwrapFunctionExecuteOutput({ result: 'name,age\nAlice,30', stdout: '' })).toBe(
-      'name,age\nAlice,30'
-    )
-  })
-
-  it('passes through objects that do not have both result + stdout', () => {
-    const output = { data: { rows: [], totalCount: 0 } }
-    expect(unwrapFunctionExecuteOutput(output)).toBe(output)
-  })
-})
 
 describe('serializeOutputForFile (csv)', () => {
   it('returns raw CSV text when run_function result is already a CSV string', () => {

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { authMockFns } from '@sim/testing'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { reactQueryMock } from '@sim/testing/mocks/react-query.mock'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -50,6 +51,8 @@ vi.mock('next/headers', () => ({
 }))
 
 vi.mock('next/navigation', () => nextNavigationMock)
+
+vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 
 vi.mock('@/lib/organizations/surface', () => ({
   getOrganizationSurfaceContext: mockGetOrganizationSurfaceContext,

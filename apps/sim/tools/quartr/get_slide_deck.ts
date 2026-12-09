@@ -8,6 +8,7 @@ import {
 import { buildQuartrUrl, mapQuartrDocument, parseQuartrResponse } from '@/tools/quartr/utils'
 import { QUARTR_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const quartrGetSlideDeckTool: ToolConfig<
   QuartrGetSlideDeckParams,
@@ -18,6 +19,7 @@ export const quartrGetSlideDeckTool: ToolConfig<
   description:
     'Retrieve a slide presentation from Quartr by its document ID and download the PDF file.',
   version: '1.0.0',
+  effect: 'read',
   oauth: QUARTR_CREDENTIAL_OAUTH,
 
   params: {
@@ -37,7 +39,7 @@ export const quartrGetSlideDeckTool: ToolConfig<
 
   request: {
     url: (params) =>
-      buildQuartrUrl(`/documents/slides/${encodeURIComponent(String(params.slideDeckId).trim())}`, {
+      buildQuartrUrl(`/documents/slides/${safeUrlPathSegment(params.slideDeckId, 'slideDeckId')}`, {
         expand: 'event',
       }),
     method: 'GET',

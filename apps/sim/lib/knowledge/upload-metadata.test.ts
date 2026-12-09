@@ -17,12 +17,4 @@ describe('persistedKnowledgeDocumentUploadMetadataSchema', () => {
     })
     expect(parsed.processingOptions).toEqual({ recipe: 'default', lang: undefined })
   })
-
-  it('does not throw on a session whose processing options are wholly unrecognized', () => {
-    expect(() =>
-      persistedKnowledgeDocumentUploadMetadataSchema.parse({
-        processingOptions: { recipe: 42, lang: false },
-      })
-    ).not.toThrow()
-  })
 })

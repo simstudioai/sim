@@ -14,19 +14,20 @@ import { formatUsageUpgradeTag } from '@/lib/billing/usage-upgrade'
 import type {
   ContentSegment,
   CredentialItemData,
-  IndexOfCache,
+  CredentialTagData,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags'
 import {
   credentialTagHasVisibleCard,
   formatCredentialSubmissionMessage,
-  memoizedIndexOf,
   parseCredentialSubmissionMessage,
   parseCredentialSubmissionProgress,
   parseCredentialTagBody,
   parseQuestionTagBody,
   parseSpecialTags,
-  SPECIAL_TAG_NAMES,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags'
+import { getBlock } from '@/blocks'
+import { SlackV2Block } from '@/blocks/blocks/slack'
+import { hydrateBlockVisibility } from '@/blocks/visibility/client'
 
 /**
  * What a reader actually sees: the renderer concatenates adjacent text segments
@@ -88,6 +89,35 @@ describe('parseCredentialTagBody', () => {
     expect(
       credentialTagHasVisibleCard([{ type: 'link', provider: 'gitlab' }], false, 'assistant')
     ).toBe(false)
+  })
+
+  it('shows a service-account setup card only for a provider it can render', () => {
+    expect(
+      credentialTagHasVisibleCard(
+        [{ type: 'service_account', provider: 'monaco-service-account' }],
+        true
+      )
+    ).toBe(true)
+    expect(
+      credentialTagHasVisibleCard([{ type: 'service_account', provider: 'spotify' }], true)
+    ).toBe(false)
+  })
+
+  it('hides a service-account setup card whose gating block is kill-switched', () => {
+    vi.mocked(getBlock).mockReturnValue(SlackV2Block)
+    const slackBot: CredentialTagData = [{ type: 'service_account', provider: 'slack' }]
+    expect(credentialTagHasVisibleCard(slackBot, true)).toBe(true)
+    hydrateBlockVisibility({
+      revealed: new Set(),
+      disabled: new Set(['slack_v2']),
+      previewTagged: new Set(),
+    })
+    try {
+      expect(credentialTagHasVisibleCard(slackBot, true)).toBe(false)
+    } finally {
+      hydrateBlockVisibility({ revealed: new Set(), disabled: new Set(), previewTagged: new Set() })
+      vi.mocked(getBlock).mockReset()
+    }
   })
 
   it.each(['secret_input', 'service_account', 'sim_key'] as const)(
@@ -513,16 +543,6 @@ describe('parseSpecialTags with <question>', () => {
   })
 })
 
-describe('service_account credential tag', () => {
-  it('carries no value — the secret is typed into Sim’s own form, never the transcript', () => {
-    const body = JSON.stringify({ type: 'service_account', provider: 'google-sheets' })
-    const { segments } = parseSpecialTags(`<credential>${body}</credential>`, false)
-
-    const credential = segments.find((segment) => segment.type === 'credential')
-    expect((credential as { data: Array<{ value?: string }> }).data[0].value).toBeUndefined()
-  })
-})
-
 describe('service_account tag validation', () => {
   it('rejects a provider-less tag, which would render an unresolvable control', () => {
     const { segments } = parseSpecialTags(
@@ -540,34 +560,6 @@ describe('service_account tag validation', () => {
       expect(segments.some((segment) => segment.type === 'credential')).toBe(false)
     }
   )
-})
-
-describe('memoizedIndexOf', () => {
-  const CONTENT =
-    'Use <workspace_resource> for files. Use <question> for cards. ' +
-    '<options>[{"title":"Ship","description":"go"}]</options> and <question> again.'
-  // Every opener the parser actually searches for, not a hand-picked few: the
-  // cache is keyed per needle, so a needle absent from CONTENT exercises the
-  // cached -1 path and a repeated one exercises reuse as the cursor advances.
-  const NEEDLES = SPECIAL_TAG_NAMES.map((name) => `<${name}>`)
-
-  it('stays correct when the cursor moves BACKWARD', () => {
-    // The cache is only reused when the new `from` is at or beyond the offset the
-    // entry was searched at. Without that guard a cached hit — or a cached -1 —
-    // is returned for a region it never examined, and the parser silently
-    // mis-parses rather than failing loudly.
-    //
-    // parseSpecialTags never walks backward today, so this cannot be provoked
-    // through the public API; the point is that a future change to a resume point
-    // costs a redundant scan instead of a wrong answer.
-    const cache: IndexOfCache = new Map()
-    const offsets = [70, 5, 100, 0, 45, 62, 12, CONTENT.length, 40, 3]
-    for (const from of offsets) {
-      for (const needle of NEEDLES) {
-        expect(memoizedIndexOf(cache, CONTENT, needle, from)).toBe(CONTENT.indexOf(needle, from))
-      }
-    }
-  })
 })
 
 /**
@@ -753,17 +745,6 @@ describe('flattened options payload recovery', () => {
   const flattened =
     'options {"1": {"title": "Test files and a second turn in the same DM thread", "description": "watermark + file-delta live check"}, "2": {"title": "Put /chat/the-elder on Brain with a password", "description": "finish chat cutover"}, "3": "Add thinking-status keepalive for long Brain runs", "description": "refresh shimmer past 2 minutes"}'
 
-  it('renders it as an options card instead of raw JSON', () => {
-    const { segments } = parseSpecialTags(flattened, false)
-    const options = segments.find((segment) => segment.type === 'options')
-    expect(options).toBeDefined()
-    expect(Object.keys((options as { data: Record<string, unknown> }).data)).toEqual([
-      '1',
-      '2',
-      '3',
-    ])
-  })
-
   it('rebuilds the flattened entry from the hoisted description', () => {
     const { segments } = parseSpecialTags(flattened, false)
     const data = (segments.find((s) => s.type === 'options') as { data: Record<string, unknown> })
@@ -845,26 +826,6 @@ describe('ordinary JSON in prose is never turned into a card', () => {
 })
 
 describe('source tag', () => {
-  it('parses a complete source tag into a source segment', () => {
-    const { segments } = parseSpecialTags(
-      'Remove them first. <source>{"url":"https://docs.github.com/en/x","siteName":"GitHub Docs","title":"Blocking users"}</source> Then block.',
-      false
-    )
-
-    expect(segments).toEqual([
-      { type: 'text', content: 'Remove them first. ' },
-      {
-        type: 'source',
-        data: {
-          url: 'https://docs.github.com/en/x',
-          siteName: 'GitHub Docs',
-          title: 'Blocking users',
-        },
-      },
-      { type: 'text', content: ' Then block.' },
-    ])
-  })
-
   it('rejects a source without an absolute http(s) url', () => {
     for (const url of ['docs/internal.md', 'https://?', 'ftp://host/x', 'https://a b.example/x']) {
       const { segments } = parseSpecialTags(

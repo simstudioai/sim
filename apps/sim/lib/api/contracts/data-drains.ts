@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { sentinelConfigSchema } from '@/lib/data-drains/destinations/sentinel-config'
+import { splunkConfigSchema } from '@/lib/data-drains/destinations/splunk-config'
 import {
   azureBlobConfigBodySchema,
   bigqueryConfigBodySchema,
@@ -52,6 +53,10 @@ const drainDestinationResponseSchema = z.discriminatedUnion('destinationType', [
   z.object({
     destinationType: z.literal('datadog'),
     destinationConfig: datadogConfigBodySchema,
+  }),
+  z.object({
+    destinationType: z.literal('splunk'),
+    destinationConfig: splunkConfigSchema,
   }),
   z.object({
     destinationType: z.literal('bigquery'),

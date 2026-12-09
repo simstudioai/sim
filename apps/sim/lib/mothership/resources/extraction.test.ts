@@ -2,32 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { extractDeletedResourcesFromToolResult, extractResourcesFromToolResult } from './extraction'
 
 describe('extractResourcesFromToolResult', () => {
-  it.each(['apply_file_edit'])('extracts committed file identity from %s results', (toolName) => {
-    const resources = extractResourcesFromToolResult(
-      toolName,
-      {
-        fileName: 'notes.md',
-      },
-      {
-        success: true,
-        message: 'File "notes.md" created successfully',
-        data: {
-          id: 'file_123',
-          name: 'notes.md',
-          contentType: 'text/markdown',
-        },
-      }
-    )
-
-    expect(resources).toEqual([
-      {
-        type: 'file',
-        id: 'file_123',
-        title: 'notes.md',
-      },
-    ])
-  })
-
   it('uses the knowledge base id for manage_knowledge_base tag mutations', () => {
     const resources = extractResourcesFromToolResult(
       'manage_knowledge_base',

@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { userFileSchema } from '@/lib/api/contracts/primitives'
+import { MAX_REFERENCE_IMAGES } from '@/lib/media/image-catalog'
 
 export const imageProviders = ['openai', 'gemini', 'falai', 'higgsfield'] as const
 const MISSING_IMAGE_FIELDS_ERROR = 'Missing required fields: provider, apiKey, and prompt'
@@ -40,6 +42,10 @@ export const imageGenerationInputSchema = z
     enableSafetyChecker: booleanInputSchema.optional(),
     enableWebSearch: booleanInputSchema.optional(),
     thinkingLevel: z.string().optional(),
+    referenceImages: z
+      .array(userFileSchema)
+      .max(MAX_REFERENCE_IMAGES, `Attach at most ${MAX_REFERENCE_IMAGES} reference images`)
+      .optional(),
     useHostedCostTracking: z.boolean().optional(),
   })
   .passthrough()

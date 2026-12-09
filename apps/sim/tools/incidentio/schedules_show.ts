@@ -4,6 +4,7 @@ import type {
 } from '@/tools/incidentio/types'
 import { INCIDENTIO_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const schedulesShowTool: ToolConfig<
   IncidentioSchedulesShowParams,
@@ -13,6 +14,7 @@ export const schedulesShowTool: ToolConfig<
   name: 'Show Schedule',
   description: 'Get details of a specific schedule in incident.io',
   version: '1.0.0',
+  effect: 'read',
   oauth: INCIDENTIO_CREDENTIAL_OAUTH,
 
   params: {
@@ -31,7 +33,7 @@ export const schedulesShowTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `https://api.incident.io/v2/schedules/${params.id.trim()}`,
+    url: (params) => `https://api.incident.io/v2/schedules/${safeUrlPathSegment(params.id, 'id')}`,
     method: 'GET',
     headers: (params) => ({
       'Content-Type': 'application/json',

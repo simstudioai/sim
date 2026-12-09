@@ -3,9 +3,11 @@
 
 import csv
 from datetime import datetime, timezone
+from email.utils import formatdate
 import json
 import os
 from pathlib import Path
+import runpy
 import ssl
 import subprocess
 import sys
@@ -42,6 +44,71 @@ class GitLabFixture(BaseHTTPRequestHandler):
         if scenario == "denied":
             self.reply(403, {"message": TOKEN})
             return
+        if scenario in ("retry-429", "retry-503", "retry-date", "retry-exhausted", "retry-truncated") and endpoint.endswith("/members/all"):
+            attempts = sum(1 for case, called, _, _ in self.calls if case == scenario and called == endpoint)
+            if attempts == 1 or scenario == "retry-exhausted":
+                if scenario == "retry-truncated":
+                    self.send_response(200)
+                    self.send_header("Content-Length", "1000")
+                    self.end_headers()
+                    self.wfile.write(b"[")
+                    self.close_connection = True
+                    return
+                retry_after = formatdate(time.time() + 4, usegmt=True) if scenario == "retry-date" else "2"
+                self.reply(503 if scenario == "retry-503" else 429, {"message": TOKEN}, {"Retry-After": retry_after})
+                return
+        if scenario.startswith("group"):
+            if endpoint in ("groups/engineering", "groups/7"):
+                self.reply(200, {"id": 7, "full_path": "engineering"})
+                return
+            if endpoint == "groups/7/projects":
+                query = parse_qs(parsed.query)
+                assert query.get("with_shared") == ["false"]
+                assert query.get("include_subgroups") == ["true" if scenario == "group-subgroups" else "false"]
+                if scenario in ("group-large", "group-scale", "group-too-large"):
+                    if scenario == "group-too-large":
+                        self.reply(200, [], {"X-Total": "50001"})
+                    else:
+                        page = int(query.get("page", ["1"])[0])
+                        end = 60000 if scenario == "group-scale" else 11200
+                        self.reply(200, [{"id": index, "path_with_namespace": f"engineering/project-{index}"}
+                                        for index in range(10000 + (page - 1) * 100, min(end, 10000 + page * 100))])
+                    return
+                changed = scenario == "group-changed" and sum(
+                    1 for case, called, _, _ in self.calls if case == scenario and called == "groups/engineering") > 1
+                projects = [{"id": 91, "path_with_namespace": "engineering/renamed" if changed else "engineering/platform"}]
+                if query.get("page", ["1"]) == ["1"]:
+                    self.reply(200, projects, {"X-Next-Page": "2", "X-Total": "2"})
+                elif scenario == "group-failure":
+                    self.reply(503, {})
+                else:
+                    path = "outside/shared" if scenario == "group-outside" else (
+                        "engineering/sub/backend" if scenario == "group-subgroups" else "engineering/backend")
+                    self.reply(200, [{"id": 92, "path_with_namespace": path}], {"X-Next-Page": "", "X-Total": "2"})
+                return
+            if endpoint == "projects/92":
+                self.reply(200, {"id": 92, "path_with_namespace": (
+                    "engineering/sub/backend" if scenario == "group-subgroups" else "engineering/backend")})
+                return
+            if endpoint in ("projects/91/members/all", "projects/92/members/all"):
+                if scenario == "group-member-failure" and endpoint.startswith("projects/92/"):
+                    self.reply(403, {})
+                    return
+                members = [member(1)] if endpoint.startswith("projects/91/") else [member(1), member(2)]
+                if scenario == "group-duplicate-email" and endpoint.startswith("projects/92/"):
+                    members = [member(2)]
+                if scenario == "group-empty-project" and endpoint.startswith("projects/92/"):
+                    members = []
+                self.reply(200, members, {"X-Next-Page": "", "X-Total": str(len(members))})
+                return
+            if scenario in ("group-large", "group-scale") and endpoint.startswith("projects/"):
+                project_id = int(endpoint.split("/")[1])
+                if endpoint.endswith("/members/all"):
+                    last = 59999 if scenario == "group-scale" else 11199
+                    self.reply(200, [member(1)] if project_id == last else [])
+                else:
+                    self.reply(200, {"id": project_id, "path_with_namespace": f"engineering/project-{project_id}"})
+                return
         if endpoint in ("projects/engineering%2Fplatform", "projects/91"):
             if scenario == "redirect":
                 self.reply(302, {}, {"Location": "/redirect/api/v4/trap"})
@@ -75,7 +142,7 @@ class GitLabFixture(BaseHTTPRequestHandler):
             user_id = int(endpoint.split("/")[1])
             email = {1: "ALICE@example.com", 2: "bob@example.com", 7: "carol@example.com"}.get(
                 user_id, f"service-{user_id}@example.com")
-            if scenario == "duplicate-email" and user_id == 2:
+            if scenario in ("duplicate-email", "group-duplicate-email") and user_id == 2:
                 email = "alice@example.com"
             profile = {"id": user_id, "state": "active", "locked": user_id == 9,
                        "bot": user_id == 5, "email": email, "confirmed_at": "2025-01-01T00:00:00Z"}
@@ -128,6 +195,7 @@ def run():
                 for scenario, expected_error in [
                     ("success", None), ("numeric-project", None), ("missing-pagination", None),
                     ("issues-only", None), ("paced", None),
+                    ("retry-429", None), ("retry-503", None), ("retry-date", None), ("retry-truncated", None), ("retry-exhausted", "429"),
                     ("unconfirmed-email", None), ("missing-confirmation", None),
                     ("invalid-confirmation", None),
                     ("truncated-membership", "total"), ("changing-total", "changed"),
@@ -173,20 +241,19 @@ def run():
                             ["engineering/platform", row[0]] for row in expected]], grants
                         parsed = subprocess.run([
                             "bun", "-e", """
-import { parseGitLabCsv, gitLabCsvSubjects } from './connectors/gitlab/permission-config/parser'
+import { parseGitLabCsv } from './connectors/gitlab/permission-config/parser'
 const directory = process.argv[1]
 const users = parseGitLabCsv({filename: 'users.csv', content: await Bun.file(`${directory}/users.csv`).text()}, 'userMapping')
 const grants = parseGitLabCsv({filename: 'project-permissions.csv', content: await Bun.file(`${directory}/project-permissions.csv`).text()}, 'projectPermissions')
 process.stdout.write(JSON.stringify({
-  subjects: gitLabCsvSubjects(users, grants, 'engineering/platform'),
-  otherProject: gitLabCsvSubjects(users, grants, 'engineering/other'),
+  users, grants,
 }))
 """, str(output),
                         ], cwd=SIM_ROOT, capture_output=True, text=True, timeout=20)
                         assert parsed.returncode == 0, parsed.stderr
                         assert json.loads(parsed.stdout) == {
-                            "subjects": sorted("u:" + row[1] for row in expected),
-                            "otherProject": [],
+                            "users": expected,
+                            "grants": [["engineering/platform", row[0]] for row in expected],
                         }, parsed.stdout
                         if scenario == "paced":
                             arrivals = [arrived for case, _, _, arrived in GitLabFixture.calls if case == scenario]
@@ -196,7 +263,132 @@ process.stdout.write(JSON.stringify({
                             report["pacing"] = {"requests": len(arrivals), "requestsPerMinute": 120,
                                                 "observedSeconds": arrivals[-1] - arrivals[0],
                                                 "minimumSeconds": minimum_span}
+                        if scenario in ("retry-429", "retry-503", "retry-date"):
+                            arrivals = [arrived for case, endpoint, _, arrived in GitLabFixture.calls
+                                        if case == scenario and endpoint.endswith("/members/all")]
+                            assert arrivals[1] - arrivals[0] >= 2, "Ignored provider Retry-After"
                     report["checks"].append({"name": scenario, "passed": True})
+                for scenario in ("group", "group-subgroups", "group-empty-project", "group-outside", "group-failure", "group-member-failure", "group-duplicate-email", "group-changed"):
+                    output = root / scenario
+                    command = [sys.executable, str(SCRIPT), "--gitlab-url",
+                               f"https://127.0.0.1:{server.server_port}/{scenario}", "--group", "engineering",
+                               "--output-dir", str(output), "--requests-per-minute", "600000"]
+                    if scenario == "group-subgroups":
+                        command.append("--include-subgroups")
+                    result = subprocess.run(command, capture_output=True, text=True, timeout=20,
+                        env={**os.environ, "GITLAB_EXPORT_TOKEN": TOKEN, "SSL_CERT_FILE": str(cert)})
+                    assert TOKEN not in result.stdout + result.stderr
+                    if scenario in ("group-outside", "group-failure", "group-member-failure", "group-duplicate-email", "group-changed"):
+                        assert result.returncode != 0 and not output.exists(), (scenario, result.stderr)
+                        error = {"group-outside": "outside", "group-failure": "503", "group-member-failure": "403", "group-duplicate-email": "email", "group-changed": "changed"}[scenario]
+                        assert error in result.stderr.lower(), (scenario, result.stderr)
+                    else:
+                        assert result.returncode == 0, (scenario, result.stderr)
+                        with (output / "users.csv").open() as handle:
+                            users = list(csv.reader(handle))
+                        with (output / "project-permissions.csv").open() as handle:
+                            grants = list(csv.reader(handle))
+                        expected_users = [["user_id", "email"], ["1", "alice@example.com"]]
+                        expected_grants = [["project_path", "user_id"], ["engineering/platform", "1"]]
+                        if scenario != "group-empty-project":
+                            expected_users.append(["2", "bob@example.com"])
+                            path = "engineering/sub/backend" if scenario == "group-subgroups" else "engineering/backend"
+                            expected_grants.extend([[path, "1"], [path, "2"]])
+                        assert users == expected_users, users
+                        assert sorted(grants[1:]) == sorted(expected_grants[1:]), grants
+                        profiles = [endpoint for case, endpoint, _, _ in GitLabFixture.calls
+                                    if case == scenario and endpoint.startswith("users/")]
+                        assert len(profiles) == len(set(profiles)), "Fetched a shared user profile more than once"
+                        identity_reads = [endpoint for case, endpoint, _, _ in GitLabFixture.calls
+                                          if case == scenario and endpoint in ("projects/91", "projects/92")]
+                        assert not identity_reads, "Repeated project identities already present in the group listing"
+                    report["checks"].append({"name": scenario, "passed": True})
+                for index, group in enumerate((".", "..", "%2e", "%2e%2e", ".%2e", "%2e.")):
+                    output = root / f"invalid-group-{index}"
+                    calls = len(GitLabFixture.calls)
+                    result = subprocess.run([
+                        sys.executable, str(SCRIPT), "--gitlab-url",
+                        f"https://127.0.0.1:{server.server_port}/group", "--group", group,
+                        "--output-dir", str(output),
+                    ], capture_output=True, text=True, timeout=20,
+                        env={**os.environ, "GITLAB_EXPORT_TOKEN": TOKEN, "SSL_CERT_FILE": str(cert)})
+                    assert result.returncode != 0 and not output.exists()
+                    assert TOKEN not in result.stdout + result.stderr
+                    assert len(GitLabFixture.calls) == calls, "Sent a token for an invalid group identifier"
+                report["checks"].append({"name": "invalid-group-identifiers", "passed": True})
+                for scenario in ("group-large", "group-scale", "group-too-large"):
+                    output = root / scenario
+                    started = time.monotonic()
+                    result = subprocess.run([
+                        sys.executable, str(SCRIPT), "--gitlab-url",
+                        f"https://127.0.0.1:{server.server_port}/{scenario}", "--group", "engineering",
+                        "--output-dir", str(output), "--requests-per-minute", "600000",
+                    ], capture_output=True, text=True, timeout=600 if scenario == "group-scale" else 60,
+                        env={**os.environ, "GITLAB_EXPORT_TOKEN": TOKEN, "SSL_CERT_FILE": str(cert)})
+                    if scenario == "group-too-large":
+                        assert result.returncode != 0 and not output.exists(), result.stderr
+                        assert "50,000-project limit" in result.stderr, result.stderr
+                    else:
+                        assert result.returncode == 0, result.stderr
+                        last = 59999 if scenario == "group-scale" else 11199
+                        with (output / "project-permissions.csv").open() as handle:
+                            assert list(csv.reader(handle)) == [
+                                ["project_path", "user_id"], [f"engineering/project-{last}", "1"]]
+                        with (output / "users.csv").open() as handle:
+                            assert list(csv.reader(handle)) == [["user_id", "email"], ["1", "alice@example.com"]]
+                        if scenario == "group-scale":
+                            calls = [endpoint for case, endpoint, _, _ in GitLabFixture.calls if case == scenario]
+                            assert sum(endpoint.endswith("/members/all") for endpoint in calls) == 50000
+                            assert len(calls) <= 51005, "Group export repeated per-project identity requests"
+                            report["scale"] = {"projects": 50000, "requests": len(calls),
+                                               "seconds": time.monotonic() - started,
+                                               "permissionBytes": (output / "project-permissions.csv").stat().st_size}
+                    report["checks"].append({"name": scenario, "passed": True})
+                exporter = runpy.run_path(str(SCRIPT))
+                output = root / "large-csv"
+                exporter["write_export"](output,
+                    ((f"engineering/project-{index:06d}-permissions", 1) for index in range(600001)),
+                    {1: "alice@example.com"})
+                assert (output / "project-permissions.csv").stat().st_size > 8 * 1024 * 1024
+                with (output / "project-permissions.csv").open() as handle:
+                    rows = csv.reader(handle)
+                    assert next(rows) == ["project_path", "user_id"]
+                    assert sum(1 for _ in rows) == 600001
+                report["checks"].append({"name": "large-csv", "passed": True})
+                writer_globals = exporter["write_export"].__globals__
+                # Exercise overflow cleanup without creating a 1 GiB test artifact.
+                writer_globals["MAX_BYTES"] = 8 * 1024 * 1024
+                writer_globals["MAX_GRANTS"] = 500000
+                for scenario, grants in (
+                    ("csv-row-bound", (("a/b", 1) for _ in range(500001))),
+                    ("csv-byte-bound", (("a/" + "b" * 1000, 1) for _ in range(9000))),
+                    ("csv-partial-failure", None),
+                ):
+                    if scenario == "csv-partial-failure":
+                        def interrupted_grants():
+                            yield ("a/b", 1)
+                            raise exporter["ExportError"]("Provider failed after the first grant")
+                        grants = interrupted_grants()
+                    output = root / scenario
+                    try:
+                        exporter["write_export"](output, grants, {1: "alice@example.com"})
+                        raise AssertionError(f"{scenario}: export unexpectedly succeeded")
+                    except exporter["ExportError"] as error:
+                        expected = {"csv-row-bound": "500,000-row limit", "csv-byte-bound": "CSV byte limit",
+                                    "csv-partial-failure": "Provider failed after the first grant"}[scenario]
+                        assert expected in str(error), str(error)
+                        assert not output.exists(), "Published an incomplete CSV pair"
+                    report["checks"].append({"name": scenario, "passed": True})
+                writer_globals["MAX_BYTES"] = 60
+                output = root / "combined-csv-byte-bound"
+                try:
+                    exporter["write_export"](output, iter([("a/b", 1)]),
+                                             {1: "alice@example.com", 2: "bob@example.com"})
+                    raise AssertionError("Published two individually small CSVs exceeding the combined limit")
+                except exporter["ExportError"] as error:
+                    assert "CSV byte limit" in str(error), str(error)
+                    assert not output.exists(), "Published an oversized CSV pair"
+                report["checks"].append({"name": "combined-csv-byte-bound", "passed": True})
                 assert not any(endpoint == "trap" for _, endpoint, _, _ in GitLabFixture.calls)
                 report["passed"] = True
             finally:

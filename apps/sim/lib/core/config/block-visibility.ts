@@ -1,9 +1,12 @@
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { fetchAppConfigProfile } from '@/lib/core/config/appconfig'
 import type { AppConfigGateContext, AppConfigGateRule } from '@/lib/core/config/appconfig-rules'
 import { matchesRule, parseGateConfig } from '@/lib/core/config/appconfig-rules'
 import { env } from '@/lib/core/config/env'
 import { getPreviewBlocksFromEnv, isAppConfigEnabled } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
+import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
 
 /**
  * Name of the AppConfig configuration profile holding per-block visibility rules.
@@ -11,6 +14,8 @@ import type { DbOrTx } from '@/lib/db/types'
  * the infra stack (`BLOCK_VISIBILITY_PROFILE_NAME`).
  */
 const BLOCK_VISIBILITY_PROFILE = 'block-visibility'
+
+const logger = createLogger('BlockVisibility')
 
 /**
  * Custom (deploy-as-block) block types are org-scoped and managed by their own
@@ -61,11 +66,32 @@ async function resolveAdmin(userId: string, executor?: DbOrTx): Promise<boolean>
 }
 
 /**
+ * Blocks that work only where their organization has a feature, hidden like a kill switch
+ * everywhere else: the Organization Search block needs Search on in the workspace's organization,
+ * so a personal workspace or an organization without Search never offers a block that would fail.
+ */
+async function unavailableOrganizationBlocks(orgId: string | null | undefined): Promise<string[]> {
+  if (!orgId) return ['organization']
+  try {
+    return (await isKnowledgeMemberAccessAvailable({ organizationId: orgId }))
+      ? []
+      : ['organization']
+  } catch (error) {
+    // An unknown answer hides only the block it is about; every other block stays offered.
+    logger.warn('Could not resolve Search availability for block visibility', {
+      organizationId: orgId,
+      error: getErrorMessage(error),
+    })
+    return ['organization']
+  }
+}
+
+/**
  * Evaluate the block-visibility document for a viewer.
  *
  * On hosted deployments the rules come from the AppConfig profile (cached,
  * ~30s TTL); off-AppConfig the `PREVIEW_BLOCKS` env allowlist is the only
- * reveal path and nothing is disabled.
+ * reveal path. Either way, a block its organization lacks the feature for is disabled.
  *
  * Unlike feature-flags (one rule per call, admin resolved lazily per rule),
  * this evaluates the whole document, so platform-admin status is resolved at
@@ -76,9 +102,10 @@ export async function getBlockVisibility(
   ctx: BlockVisibilityContext = {},
   executor?: DbOrTx
 ): Promise<BlockVisibilityState> {
+  const unavailable = await unavailableOrganizationBlocks(ctx.orgId)
   if (!isAppConfigEnabled) {
     const revealed = new Set(getPreviewBlocksFromEnv())
-    return { revealed, disabled: new Set(), previewTagged: new Set(revealed) }
+    return { revealed, disabled: new Set(unavailable), previewTagged: new Set(revealed) }
   }
 
   const rules =
@@ -100,7 +127,7 @@ export async function getBlockVisibility(
     ctx.isAdmin ?? (needsAdmin ? await resolveAdmin(ctx.userId as string, executor) : false)
 
   const revealed = new Set<string>()
-  const disabled = new Set<string>()
+  const disabled = new Set<string>(unavailable)
   const previewTagged = new Set<string>()
   for (const [type, rule] of Object.entries(rules)) {
     if (matchesRule(rule, ctx, isAdmin)) {

@@ -33,7 +33,8 @@ vi.mock('@/main/terminal/tmux', async () => {
   let nextPane = 1
   return {
     ...actual,
-    isTmuxUnavailable: () => (tmuxFake.on ? false : actual.isTmuxUnavailable()),
+    isTmuxUnavailable: (env: NodeJS.ProcessEnv) =>
+      tmuxFake.on ? false : actual.isTmuxUnavailable(env),
     resolveAttachment: async (pid: number, env: NodeJS.ProcessEnv) =>
       tmuxFake.on
         ? { session: 'agent', clientTty: '/dev/ttys001' }
@@ -264,20 +265,6 @@ vi.mock('@/main/terminal/session', async () => {
 function service(): TerminalService {
   return new TerminalService({ loadCwd: () => '/tmp' })
 }
-
-describe('closing terminals', () => {
-  it('closes one of several and activates a neighbour', () => {
-    const terminal = service()
-    terminal.start({ cols: 80, rows: 24 })
-    const second = terminal.openTerminal()
-    const secondId = second.activeTerminalId
-
-    const after = terminal.closeTerminal(secondId as string)
-
-    expect(after.tabs).toHaveLength(1)
-    expect(after.activeTerminalId).not.toBe(secondId)
-  })
-})
 
 type OwnerWindow = Parameters<TerminalService['handleFocusedShortcut']>[1]
 

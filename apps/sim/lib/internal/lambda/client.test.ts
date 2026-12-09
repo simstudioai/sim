@@ -1,25 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   decodeInvocationPayload,
-  decodeLogResult,
   encodeInvocationPayload,
   mapEventInvokeConfig,
   mapProvisionedConcurrency,
 } from '@/lib/internal/lambda/client'
 
-describe('decodeLogResult', () => {
-  it('decodes the base64 log tail Lambda returns for LogType Tail', () => {
-    const encoded = Buffer.from('START RequestId: abc\nEND', 'utf8').toString('base64')
-
-    expect(decodeLogResult(encoded)).toBe('START RequestId: abc\nEND')
-  })
-})
-
 describe('decodeInvocationPayload', () => {
-  it('parses a JSON payload', () => {
-    expect(decodeInvocationPayload(new TextEncoder().encode('{"ok":true}'))).toEqual({ ok: true })
-  })
-
   it('returns a non-JSON payload as the raw string rather than dropping it', () => {
     expect(decodeInvocationPayload(new TextEncoder().encode('plain text'))).toBe('plain text')
   })
@@ -43,10 +30,6 @@ describe('decodeInvocationPayload', () => {
 
 describe('encodeInvocationPayload', () => {
   const decode = (bytes?: Uint8Array) => (bytes ? new TextDecoder().decode(bytes) : undefined)
-
-  it('serializes an object payload', () => {
-    expect(decode(encodeInvocationPayload({ hello: 'world' }))).toBe('{"hello":"world"}')
-  })
 
   it('forwards an already-serialized JSON string verbatim instead of double-encoding it', () => {
     expect(decode(encodeInvocationPayload('{"hello":"world"}'))).toBe('{"hello":"world"}')

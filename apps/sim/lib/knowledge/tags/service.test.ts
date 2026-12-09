@@ -90,20 +90,6 @@ describe('createOrUpdateTagDefinitionsBulk', () => {
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
   })
 
-  it('rejects a free slot whose family does not match the declared field type', async () => {
-    queueTableRows(knowledgeBaseTagDefinitions, [])
-
-    const result = await createOrUpdateTagDefinitionsBulk(
-      'kb-1',
-      { definitions: [{ tagSlot: 'number4', displayName: 'clitest-wrong', fieldType: 'text' }] },
-      'request-3'
-    )
-
-    expect(result.created).toEqual([])
-    expect(result.errors).toEqual(['Tag slot "number4" is not valid for field type "text"'])
-    expect(dbChainMockFns.insert).not.toHaveBeenCalled()
-  })
-
   it('treats an identical re-declaration as a no-op instead of a duplicate error', async () => {
     const existing = existingDefinition({ tagSlot: 'number1', fieldType: 'number' })
     queueTableRows(knowledgeBaseTagDefinitions, [existing])

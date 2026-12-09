@@ -262,17 +262,6 @@ describe('upload session application', () => {
     )
   })
 
-  it('does not look for a file before finalization completes', async () => {
-    const { file } = await readWorkspaceUploadSession(principal, {
-      uploadId: 'upload-1',
-      workspaceId: 'workspace-1',
-      uploadToken: 'upload-token',
-    })
-
-    expect(file).toBeNull()
-    expect(mocks.getWorkspaceFile).not.toHaveBeenCalled()
-  })
-
   /**
    * `getWorkspaceFile` logs and returns null on a read failure unless told
    * otherwise, which would report a finalized upload as fileless to the one

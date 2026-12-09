@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import {
+  enterpriseSeatTrueUp,
   member,
   organization,
   organizationMemberUsageLimit,
@@ -12,7 +13,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { isRecordLike } from '@sim/utils/object'
+import { toRecord } from '@sim/utils/object'
 import { and, count, countDistinct, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 import {
   organizationWindow,
@@ -27,6 +28,8 @@ import {
 } from '@/lib/admin/organization-economics'
 import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults'
 import { getBillingConcurrencyLimit } from '@/lib/billing/concurrency-limits'
+import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import {
   type ResolvedUsagePeriod,
@@ -34,6 +37,7 @@ import {
   resolveSubscriptionUsagePeriodOrDefault,
 } from '@/lib/billing/core/reporting-period'
 import { creditsToDollars, dollarsToCredits } from '@/lib/billing/credits/conversion'
+import { configuredEnterpriseUsageCredits } from '@/lib/billing/enterprise-credit-limits'
 import {
   enterpriseMetadataSyncPayloadSchema,
   resolveEnterpriseMetadataIntent,
@@ -56,12 +60,21 @@ import {
   transferOrganizationOwnership,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
+import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/constants'
+import { recordSponsorshipSeatsTx } from '@/lib/billing/sponsorships/lifecycle'
+import {
+  addSponsoredTeamCreditTx,
+  measureSponsoredTeamOwed,
+} from '@/lib/billing/sponsorships/team-limit'
+import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getPerUserMinimumLimit,
   hasPaidSubscriptionStatus,
+  isEnterpriseSelfServe,
   isOrgScopedSubscription,
 } from '@/lib/billing/subscriptions/utils'
+import { parseEnterpriseSubscriptionMetadata } from '@/lib/billing/types'
 import { toDecimal } from '@/lib/billing/utils/decimal'
 import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
 import { env } from '@/lib/core/config/env'
@@ -86,15 +99,22 @@ export interface AdminMutationActor {
   email: string | null
 }
 
-function metadataRecord(value: unknown): Record<string, unknown> {
-  return isRecordLike(value) ? (value as Record<string, unknown>) : {}
-}
-
 function metadataNumber(metadata: Record<string, unknown>, key: string): number | null {
   const value = metadata[key]
   const numeric =
     typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : Number.NaN
   return Number.isFinite(numeric) ? numeric : null
+}
+
+/**
+ * An Enterprise contract's included usage in credits. Never derived from the organization's
+ * enforced limit, which on a self-serve contract is the customer's own cap.
+ */
+function configuredEnterpriseUsageLimitCredits(metadata: Record<string, unknown>): number {
+  return configuredEnterpriseUsageCredits(
+    metadata.usageLimitCredits,
+    parseEnterpriseSubscriptionMetadata(metadata)?.invoiceAmountUsd ?? 0
+  )
 }
 
 async function enqueueEnterpriseMetadataIntent(
@@ -117,11 +137,15 @@ async function enqueueEnterpriseMetadataIntent(
         : 'An Enterprise configuration update is already in progress. Wait for it to apply before making another change.'
     )
   }
+  // The sponsorship keys belong to the sponsorship lifecycle sync: an intent that carried them
+  // could re-mark a continued pilot as sponsored in Stripe.
   const {
     simConfigRevision: _appliedRevision,
     simConfigOperationId: _appliedOperationId,
     simConfigDeliveryRevision: _appliedDeliveryRevision,
     simConfigDeliveryAttempt: _appliedDeliveryAttempt,
+    sponsored: _sponsored,
+    sponsorshipEndsAt: _sponsorshipEndsAt,
     ...current
   } = {
     ...intent.desiredMetadata,
@@ -198,8 +222,8 @@ function buildDashboardOrganizationSummary({
   workflowRuns,
   usagePeriod,
 }: DashboardOrganizationSummaryInput) {
-  const metadata = metadataRecord(latestSubscription?.metadata)
-  const teamEconomics = getTeamOrganizationEconomics(latestSubscription?.plan, memberCount)
+  const metadata = toRecord(latestSubscription?.metadata)
+  const teamEconomics = getTeamOrganizationEconomics(latestSubscription ?? undefined, memberCount)
   const invoiceAmountCents = metadataNumber(metadata, 'invoiceAmountCents')
   const monthlyPrice = metadataNumber(metadata, 'monthlyPrice')
   const usageLimitDollars = Math.max(0, Number(org.orgUsageLimit ?? 0))
@@ -273,9 +297,23 @@ function buildDashboardOrganizationSummary({
   }
 }
 
+/**
+ * Whether an intent changes one key. Every intent carries the full desired metadata, and Stripe
+ * holds strings, so compare as delivered strings with an absent key and null alike.
+ */
+function changesMetadata(
+  requested: Record<string, unknown>,
+  applied: Record<string, unknown>,
+  key: string
+): boolean {
+  const asDelivered = (value: unknown) => (value == null || value === '' ? null : String(value))
+  return asDelivered(requested[key]) !== asDelivered(applied[key])
+}
+
 export function toDashboardConfigurationUpdate(
   intent: Awaited<ReturnType<typeof resolveEnterpriseMetadataIntent>> | null,
-  prepaidBalanceDollars = 0
+  prepaidBalanceDollars = 0,
+  appliedMetadata: Record<string, unknown> = {}
 ) {
   const update = intent?.configurationUpdate
   if (!update) return null
@@ -288,6 +326,9 @@ export function toDashboardConfigurationUpdate(
     metadata,
     'workflowExecutionTimeoutSeconds'
   )
+  const requestedSeatPriceCents = changesMetadata(metadata, appliedMetadata, 'seatPriceCents')
+    ? metadataNumber(metadata, 'seatPriceCents')
+    : null
 
   return {
     id: update.id,
@@ -307,6 +348,10 @@ export function toDashboardConfigurationUpdate(
         ? metadata.reportingPeriodAnchorDate
         : null,
     requestedSeats: seats === null ? null : Math.round(seats),
+    requestedSelfServe: changesMetadata(metadata, appliedMetadata, 'selfServe')
+      ? metadata.selfServe === 'true'
+      : null,
+    requestedSeatPriceUsd: requestedSeatPriceCents === null ? null : requestedSeatPriceCents / 100,
     requestedConcurrencyLimit: concurrencyLimit === null ? null : Math.round(concurrencyLimit),
     requestedWorkflowExecutionTimeoutSeconds:
       workflowExecutionTimeoutSeconds === null ? null : Math.round(workflowExecutionTimeoutSeconds),
@@ -605,6 +650,49 @@ export async function listDashboardOrganizations({ search, limit, offset }: Pagi
   }
 }
 
+/** Seat true-up windows the admin view lists, newest first. */
+const ADMIN_SEAT_TRUE_UP_HISTORY = 8
+
+/**
+ * An Enterprise contract's self-serve state for the admin view: whether it is on, its seat rate,
+ * the usage limit the customer chose, and its recent seat true-up windows.
+ */
+async function readDashboardEnterpriseSelfServe(
+  organizationId: string,
+  subscriptionRow: { id: string; plan: string; metadata: unknown }
+) {
+  const [orgRows, trueUps] = await Promise.all([
+    db
+      .select({ selfServeUsageLimit: organization.selfServeUsageLimit })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+      .limit(1),
+    db
+      .select()
+      .from(enterpriseSeatTrueUp)
+      .where(eq(enterpriseSeatTrueUp.subscriptionId, subscriptionRow.id))
+      .orderBy(desc(enterpriseSeatTrueUp.windowStart))
+      .limit(ADMIN_SEAT_TRUE_UP_HISTORY),
+  ])
+  const seatPriceCents = parseEnterpriseSubscriptionMetadata(
+    subscriptionRow.metadata
+  )?.seatPriceCents
+  const customerUsageLimit = orgRows[0]?.selfServeUsageLimit
+  return {
+    enabled: isEnterpriseSelfServe(subscriptionRow),
+    seatPriceUsd: seatPriceCents === undefined ? null : seatPriceCents / 100,
+    customerUsageLimitDollars: customerUsageLimit == null ? null : Number(customerUsageLimit),
+    seatTrueUps: trueUps.map((row) => ({
+      windowStart: row.windowStart.toISOString(),
+      windowEnd: row.windowEnd.toISOString(),
+      peakExtraSeats: row.peakExtraSeats,
+      seatPriceUsd: row.seatPriceCents / 100,
+      amountUsd: row.amountCents === null ? null : row.amountCents / 100,
+      billedAt: row.billedAt?.toISOString() ?? null,
+    })),
+  }
+}
+
 export async function getDashboardOrganization(
   organizationId: string,
   pagination: {
@@ -719,9 +807,12 @@ export async function getDashboardOrganization(
       historicalActorSpend,
     }
   }
-  const [workflowRuns, page] = await Promise.all([
+  const [workflowRuns, page, selfServe] = await Promise.all([
     readDashboardOrganizationWorkflowRuns(organizationId, usagePeriod),
     readPage(),
+    subscriptionRow?.plan === 'enterprise'
+      ? readDashboardEnterpriseSelfServe(organizationId, subscriptionRow)
+      : Promise.resolve(null),
   ])
   const limits = new Map(page.limitRows.map((row) => [row.userId, Number(row.limit)]))
   const usageByUser = page.spendByOrganization.get(organizationId) ?? new Map<string, number>()
@@ -734,8 +825,10 @@ export async function getDashboardOrganization(
     usage: { ...base.usage, workflowRuns: workflowRuns?.total ?? null },
     configurationUpdate: toDashboardConfigurationUpdate(
       page.configurationIntent,
-      base.prepaidBalanceDollars
+      base.prepaidBalanceDollars,
+      toRecord(subscriptionRow?.metadata)
     ),
+    selfServe,
     historicalActorUsage: {
       usedDollars: historicalUsedDollars,
       usedCredits: dollarsToCredits(historicalUsedDollars),
@@ -861,11 +954,15 @@ export async function updateDashboardEnterpriseSeats(
       .where(eq(member.organizationId, organizationId))
     const pendingSeats = await countPendingSeatInvitations(organizationId, tx)
     const requiredSeats = (memberCountRow?.value ?? 0) + pendingSeats
-    if (seats < requiredSeats) {
+    // A self-serve contract's seats are its committed baseline; members past it are trued up.
+    if (seats < requiredSeats && !isEnterpriseSelfServe(subscriptionRow)) {
       throw new Error(
         `Seat capacity cannot be below ${requiredSeats} occupied or reserved seats (${memberCountRow?.value ?? 0} members and ${pendingSeats} pending invitations)`
       )
     }
+    // A pilot's seat cap is its sponsorship's, recorded here under the lock; the metadata intent
+    // carries the change to Stripe for the contract terms the webhook reads.
+    await recordSponsorshipSeatsTx(tx, subscriptionRow.id, seats)
     await enqueueEnterpriseMetadataIntent(tx, {
       subscriptionId: subscriptionRow.id,
       appliedMetadata: subscriptionRow.metadata,
@@ -971,6 +1068,11 @@ export async function updateDashboardEnterpriseReportingPeriod(
     if (!subscriptionRow?.stripeSubscriptionId) {
       throw new Error('Active Stripe-backed Enterprise subscription not found')
     }
+    if (isEnterpriseSelfServe(subscriptionRow)) {
+      throw new Error(
+        'Self-serve contracts measure usage on Stripe billing periods. Turn off self-serve to set a reporting period.'
+      )
+    }
     await enqueueEnterpriseMetadataIntent(tx, {
       subscriptionId: subscriptionRow.id,
       appliedMetadata: subscriptionRow.metadata,
@@ -1061,6 +1163,156 @@ export async function retryDashboardEnterpriseConfigurationUpdate(
   })
 }
 
+/**
+ * Turns an Enterprise contract's self-serve billing on or off. Enabling clears the reporting-period
+ * anchor (self-serve overage closes on Stripe billing periods), so a contract whose reporting
+ * interval differs must restate included usage for the billing interval. Disabling restores the
+ * hard caps and emailed invoices.
+ */
+export async function updateDashboardEnterpriseSelfServe(
+  organizationId: string,
+  values: { enabled: boolean; seatPriceUsd?: number; usageLimitDollars?: number },
+  actor: AdminMutationActor
+) {
+  await db.transaction(async (tx) => {
+    await acquireOrganizationMutationLock(tx, organizationId)
+    const [org] = await tx
+      .select({ creditBalance: organization.creditBalance })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+      .for('update')
+      .limit(1)
+    if (!org) throw new Error('Organization not found')
+    const [subscriptionRow] = await tx
+      .select()
+      .from(subscription)
+      .where(
+        and(
+          eq(subscription.referenceId, organizationId),
+          eq(subscription.plan, 'enterprise'),
+          inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
+        )
+      )
+      .for('update')
+      .limit(1)
+    if (!subscriptionRow) throw new Error('Active Enterprise subscription not found')
+    // Self-serve bills seats and usage past the contract; a sponsorship bills nothing, so turning
+    // it on would hand out unbilled seats and usage.
+    if (
+      values.enabled &&
+      !(await getOrganizationBillingPolicy(tx, organizationId)).policy.changes.adminSelfServe
+    ) {
+      throw new Error('Sponsored pilots cannot use self-serve')
+    }
+
+    if (!values.enabled) {
+      // Off restores the hard seat cap, which the contract webhook refuses below occupied seats.
+      const [memberCountRow] = await tx
+        .select({ value: count() })
+        .from(member)
+        .where(eq(member.organizationId, organizationId))
+      const requiredSeats =
+        (memberCountRow?.value ?? 0) + (await countPendingSeatInvitations(organizationId, tx))
+      const contractSeats = metadataNumber(toRecord(subscriptionRow.metadata), 'seats') ?? 0
+      if (contractSeats < requiredSeats) {
+        throw new Error(
+          `Raise contracted seats to at least ${requiredSeats} occupied or reserved seats before turning off self-serve`
+        )
+      }
+    }
+
+    const prepaidBalanceDollars = Number(org.creditBalance ?? 0)
+    if (
+      values.usageLimitDollars !== undefined &&
+      values.usageLimitDollars < prepaidBalanceDollars
+    ) {
+      throw new Error('Enterprise usage limit cannot be below its prepaid balance')
+    }
+    await enqueueEnterpriseMetadataIntent(tx, {
+      subscriptionId: subscriptionRow.id,
+      appliedMetadata: subscriptionRow.metadata,
+      buildDesiredMetadata: (current) => {
+        if (!values.enabled) return { ...current, selfServe: null }
+        if (values.seatPriceUsd === undefined) {
+          throw new Error('A seat price is required to enable self-serve')
+        }
+        const reportingInterval = current.reportingPeriodInterval
+        if (
+          values.usageLimitDollars === undefined &&
+          typeof current.reportingPeriodAnchorDate === 'string' &&
+          reportingInterval !== undefined &&
+          reportingInterval !== subscriptionRow.billingInterval
+        ) {
+          throw new Error(
+            `Usage is reported each ${String(reportingInterval)} but billed each ${String(subscriptionRow.billingInterval)}. Restate the included usage per billing period to enable self-serve.`
+          )
+        }
+        const usageLimitCredits =
+          values.usageLimitDollars === undefined
+            ? configuredEnterpriseUsageLimitCredits(current)
+            : dollarsToCredits(values.usageLimitDollars - prepaidBalanceDollars)
+        return {
+          ...current,
+          selfServe: 'true',
+          seatPriceCents: Math.round(values.seatPriceUsd * 100),
+          usageLimitCredits,
+          reportingPeriodAnchorDate: null,
+          reportingPeriodInterval: null,
+        }
+      },
+    })
+  })
+  recordAudit({
+    actorId: actor.id,
+    actorName: actor.name,
+    actorEmail: actor.email,
+    action: AuditAction.ORGANIZATION_UPDATED,
+    resourceType: AuditResourceType.ORGANIZATION,
+    resourceId: organizationId,
+    description: values.enabled
+      ? 'Admin requested Enterprise self-serve billing'
+      : 'Admin requested Enterprise self-serve billing off',
+    metadata: values,
+  })
+}
+
+/**
+ * Returns a self-serve Enterprise contract from automatic payment to emailed invoices due in 30
+ * days. Only invoices created afterwards change; the saved payment method stays on file.
+ */
+export async function revertDashboardEnterpriseToInvoicing(
+  organizationId: string,
+  actor: AdminMutationActor
+) {
+  const [subscriptionRow] = await db
+    .select({ stripeSubscriptionId: subscription.stripeSubscriptionId })
+    .from(subscription)
+    .where(
+      and(
+        eq(subscription.referenceId, organizationId),
+        eq(subscription.plan, 'enterprise'),
+        inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
+      )
+    )
+    .limit(1)
+  if (!subscriptionRow?.stripeSubscriptionId) {
+    throw new Error('Active Enterprise subscription not found')
+  }
+  await requireStripeClient().subscriptions.update(subscriptionRow.stripeSubscriptionId, {
+    collection_method: 'send_invoice',
+    days_until_due: INVOICE_DAYS_UNTIL_DUE,
+  })
+  recordAudit({
+    actorId: actor.id,
+    actorName: actor.name,
+    actorEmail: actor.email,
+    action: AuditAction.ORGANIZATION_UPDATED,
+    resourceType: AuditResourceType.ORGANIZATION,
+    resourceId: organizationId,
+    description: 'Admin returned Enterprise contract to invoice payment',
+  })
+}
+
 export async function updateDashboardOrganizationLimits(
   organizationId: string,
   values: {
@@ -1090,7 +1342,7 @@ export async function updateDashboardOrganizationLimits(
       )
       .for('update')
       .limit(1)
-    const metadata = metadataRecord(subscriptionRow?.metadata)
+    const metadata = toRecord(subscriptionRow?.metadata)
     if (values.concurrencyLimit !== undefined && subscriptionRow?.plan !== 'enterprise') {
       throw new Error('Concurrency is editable only for Enterprise organizations')
     }
@@ -1105,7 +1357,11 @@ export async function updateDashboardOrganizationLimits(
       if (!hasPaidSubscriptionStatus(subscriptionRow.status)) {
         throw new Error('Enterprise limits can be changed only for an active subscription')
       }
-      const prepaidBalanceDollars = Number(org.creditBalance ?? 0)
+      // A sponsored pilot's prepaid balance is frozen, so it neither raises nor floors the limit.
+      const { policy } = await getOrganizationBillingPolicy(tx, organizationId)
+      const prepaidBalanceDollars = policy.creditCountsTowardLimit
+        ? Number(org.creditBalance ?? 0)
+        : 0
       if (
         values.usageLimitDollars !== undefined &&
         values.usageLimitDollars < prepaidBalanceDollars
@@ -1118,12 +1374,7 @@ export async function updateDashboardOrganizationLimits(
         buildDesiredMetadata: (current) => {
           const configuredUsageLimit =
             values.usageLimitDollars === undefined
-              ? Math.round(
-                  metadataNumber(current, 'usageLimitCredits') ??
-                    dollarsToCredits(
-                      Math.max(0, Number(org.orgUsageLimit ?? 0) - prepaidBalanceDollars)
-                    )
-                )
+              ? configuredEnterpriseUsageLimitCredits(current)
               : dollarsToCredits(values.usageLimitDollars - prepaidBalanceDollars)
           return {
             ...current,
@@ -1144,11 +1395,11 @@ export async function updateDashboardOrganizationLimits(
       .select({ value: count() })
       .from(member)
       .where(eq(member.organizationId, organizationId))
-    const teamEconomics = getTeamOrganizationEconomics(
-      subscriptionRow?.plan,
-      memberCountRow?.value ?? 0
-    )
+    const teamEconomics = getTeamOrganizationEconomics(subscriptionRow, memberCountRow?.value ?? 0)
     const planAllowance = teamEconomics?.planAllowanceDollars ?? 0
+    if (!(await getOrganizationBillingPolicy(tx, organizationId)).policy.adminLimitEditable) {
+      throw new Error(SPONSORED_TEAM_LIMIT_EDIT_REFUSAL)
+    }
     const prepaid = Number(org.creditBalance)
     const configuredUsageLimit =
       values.usageLimitDollars ??
@@ -1187,6 +1438,17 @@ export async function updateDashboardOrganizationLimits(
   })
 }
 
+/** Measurements a grant takes before holding a sponsored Team's credit for the next sync. */
+const GRANT_MEASURE_ATTEMPTS = 3
+
+/** A sponsored Team's period rolled between a grant's measurement and its transaction. */
+class SponsoredGrantUnmeasuredError extends Error {
+  constructor() {
+    super('The sponsored Team period rolled while the grant measured it')
+    this.name = 'SponsoredGrantUnmeasuredError'
+  }
+}
+
 export async function grantDashboardOrganizationBalance(
   organizationId: string,
   amountDollars: number,
@@ -1195,80 +1457,127 @@ export async function grantDashboardOrganizationBalance(
   actor: AdminMutationActor
 ) {
   const normalizedReason = reason?.trim() || null
-  const outcome = await db.transaction(async (tx) => {
-    await acquireOrganizationMutationLock(tx, organizationId)
-    return executeTransactionallyIdempotent(tx, {
-      namespace: 'admin-credit-grant',
-      operationId,
-      requestFingerprint: JSON.stringify({
-        organizationId,
-        amountDollars,
-        reason: normalizedReason,
-      }),
-      operation: async () => {
-        const [org] = await tx
-          .select()
-          .from(organization)
-          .where(eq(organization.id, organizationId))
-          .for('update')
-          .limit(1)
-        if (!org) throw new Error('Organization not found')
-        const [subscriptionRow] = await tx
-          .select({ plan: subscription.plan, metadata: subscription.metadata })
-          .from(subscription)
-          .where(eq(subscription.referenceId, organizationId))
-          .orderBy(
-            sql`case when ${subscription.status} in ('active', 'past_due') then 0 else 1 end`,
-            sql`coalesce(${subscription.endedAt}, ${subscription.canceledAt}, ${subscription.periodEnd}, ${subscription.periodStart}) desc nulls last`,
-            desc(subscription.id)
+  const grant = (
+    sponsoredTeamOwed: Awaited<ReturnType<typeof measureSponsoredTeamOwed>>,
+    holdIfUnmeasured: boolean
+  ) =>
+    db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, organizationId)
+      return executeTransactionallyIdempotent(tx, {
+        namespace: 'admin-credit-grant',
+        operationId,
+        requestFingerprint: JSON.stringify({
+          organizationId,
+          amountDollars,
+          reason: normalizedReason,
+        }),
+        operation: async () => {
+          const [org] = await tx
+            .select()
+            .from(organization)
+            .where(eq(organization.id, organizationId))
+            .for('update')
+            .limit(1)
+          if (!org) throw new Error('Organization not found')
+          const [subscriptionRow] = await tx
+            .select({
+              plan: subscription.plan,
+              metadata: subscription.metadata,
+              billingInterval: subscription.billingInterval,
+              periodStart: subscription.periodStart,
+              allowancePeriodStart: subscription.allowancePeriodStart,
+              allowanceSeatMonths: subscription.allowanceSeatMonths,
+            })
+            .from(subscription)
+            .where(eq(subscription.referenceId, organizationId))
+            .orderBy(
+              sql`case when ${subscription.status} in ('active', 'past_due') then 0 else 1 end`,
+              sql`coalesce(${subscription.endedAt}, ${subscription.canceledAt}, ${subscription.periodEnd}, ${subscription.periodStart}) desc nulls last`,
+              desc(subscription.id)
+            )
+            .limit(1)
+          const [memberCountRow] = await tx
+            .select({ value: count() })
+            .from(member)
+            .where(eq(member.organizationId, organizationId))
+          const teamEconomics = getTeamOrganizationEconomics(
+            subscriptionRow,
+            memberCountRow?.value ?? 0
           )
-          .limit(1)
-        const [memberCountRow] = await tx
-          .select({ value: count() })
-          .from(member)
-          .where(eq(member.organizationId, organizationId))
-        const teamEconomics = getTeamOrganizationEconomics(
-          subscriptionRow?.plan,
-          memberCountRow?.value ?? 0
-        )
-        const planAllowanceDollars = teamEconomics?.planAllowanceDollars ?? 0
-        const subscriptionMetadata = metadataRecord(subscriptionRow?.metadata)
-        const configuredUsageLimitCredits = metadataNumber(
-          subscriptionMetadata,
-          'usageLimitCredits'
-        )
-        const configuredUsageLimitDollars =
-          configuredUsageLimitCredits === null
-            ? null
-            : creditsToDollars(configuredUsageLimitCredits)
-        const grantDollarDelta = toDecimal(amountDollars).toString()
-        const usageLimitFallback = getOrganizationUsageLimitFallbackDollars({
-          creditBalanceDollarsBeforeGrant: org.creditBalance,
-          planAllowanceDollars,
-          configuredUsageLimitDollars,
-        })
-        const [updated] = await tx
-          .update(organization)
-          .set({
-            creditBalance: sql`${organization.creditBalance} + ${grantDollarDelta}::numeric`,
-            orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${usageLimitFallback}::numeric) + ${grantDollarDelta}::numeric`,
-            updatedAt: new Date(),
+          const planAllowanceDollars = teamEconomics?.planAllowanceDollars ?? 0
+          const subscriptionMetadata = toRecord(subscriptionRow?.metadata)
+          const configuredUsageLimitCredits = metadataNumber(
+            subscriptionMetadata,
+            'usageLimitCredits'
+          )
+          const configuredUsageLimitDollars =
+            configuredUsageLimitCredits === null
+              ? null
+              : creditsToDollars(configuredUsageLimitCredits)
+          const grantDollarDelta = toDecimal(amountDollars).toString()
+          // A sponsored Enterprise pilot's credit waits for a paid contract, so its grant does not
+          // raise the admin-set limit; a sponsored Team's grant raises it like any paid Team's.
+          const creditWaits = !(await getOrganizationBillingPolicy(tx, organizationId)).policy
+            .creditCountsTowardLimit
+          const usageLimitFallback = getOrganizationUsageLimitFallbackDollars({
+            creditBalanceDollarsBeforeGrant: org.creditBalance,
+            planAllowanceDollars,
+            configuredUsageLimitDollars,
           })
-          .where(eq(organization.id, organizationId))
-          .returning({
-            creditBalance: organization.creditBalance,
-            orgUsageLimit: organization.orgUsageLimit,
-          })
-        if (!updated || updated.orgUsageLimit === null) {
-          throw new Error('Organization disappeared during credit grant')
-        }
-        return {
-          prepaidBalanceDollars: Number(updated.creditBalance),
-          usageLimitDollars: Number(updated.orgUsageLimit),
-        }
-      },
+          // A sponsored Team's grant, its pending period's settlement and its limit change together;
+          // other plans add the grant here, and paid ones keep any higher limit and add it on top.
+          const sponsoredTeam = creditWaits
+            ? 'not-governing'
+            : await addSponsoredTeamCreditTx(tx, organizationId, amountDollars, sponsoredTeamOwed, {
+                holdIfUnmeasured,
+              })
+          // The period rolled after it was measured: roll back and measure again.
+          if (sponsoredTeam === 'unmeasured') throw new SponsoredGrantUnmeasuredError()
+          if (sponsoredTeam === 'not-governing') {
+            await tx
+              .update(organization)
+              .set({
+                creditBalance: sql`${organization.creditBalance} + ${grantDollarDelta}::numeric`,
+                updatedAt: new Date(),
+              })
+              .where(eq(organization.id, organizationId))
+          }
+          if (!creditWaits && sponsoredTeam === 'not-governing') {
+            await tx
+              .update(organization)
+              .set({
+                orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${usageLimitFallback}::numeric) + ${grantDollarDelta}::numeric`,
+              })
+              .where(eq(organization.id, organizationId))
+          }
+          const [updated] = await tx
+            .select({
+              creditBalance: organization.creditBalance,
+              orgUsageLimit: organization.orgUsageLimit,
+            })
+            .from(organization)
+            .where(eq(organization.id, organizationId))
+          if (!updated || updated.orgUsageLimit === null) {
+            throw new Error('Organization disappeared during credit grant')
+          }
+          return {
+            prepaidBalanceDollars: Number(updated.creditBalance),
+            usageLimitDollars: Number(updated.orgUsageLimit),
+          }
+        },
+      })
     })
-  })
+  let outcome: Awaited<ReturnType<typeof grant>> | null = null
+  for (let attempt = 1; !outcome; attempt++) {
+    // Read before the locks: it sums the ledger, and the grant checks the period it measured.
+    const sponsoredTeamOwed = await measureSponsoredTeamOwed(organizationId)
+    try {
+      outcome = await grant(sponsoredTeamOwed, attempt >= GRANT_MEASURE_ATTEMPTS)
+    } catch (error) {
+      if (!(error instanceof SponsoredGrantUnmeasuredError)) throw error
+    }
+  }
+  const granted = outcome.result
   if (outcome.isFirstTime) {
     recordAudit({
       actorId: actor.id,
@@ -1281,7 +1590,7 @@ export async function grantDashboardOrganizationBalance(
       metadata: { amountDollars, reason: normalizedReason, operationId },
     })
   }
-  return outcome.result
+  return granted
 }
 
 export async function grantDashboardUserBalance(

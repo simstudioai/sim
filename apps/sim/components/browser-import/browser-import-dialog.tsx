@@ -11,11 +11,13 @@ import { ImportModal } from '@/components/browser-import/import-modal'
 import { getDesktopBridge } from '@/lib/desktop'
 import { useBrowserImportProfiles } from '@/hooks/queries/browser-import'
 
-export const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
+const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
   'unsupported-platform': 'Importing from another browser is only supported on macOS.',
   'chrome-not-found': 'Could not find that browser profile.',
   'keychain-unavailable':
     'Sim needs your permission to read that browser’s saved data. Allow the Keychain prompt and try again.',
+  'keychain-item-missing':
+    'That browser has no saved-data key in your Keychain yet. Open it once, then import again.',
   'profile-unreadable':
     'Could not read that browser’s data. Try quitting the other browser, then import again.',
   'unsupported-schema': 'That browser stores its data in a format Sim cannot read yet.',
@@ -23,6 +25,13 @@ export const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
   'vault-unavailable':
     'This device cannot store passwords securely, so saved passwords were not imported.',
   unknown: 'Could not import from that browser.',
+}
+
+/** A newer desktop shell can report an error this page does not know yet; it reads as unknown. */
+export function importErrorMessage(error: BrowserImportError): string {
+  return Object.hasOwn(IMPORT_ERROR_MESSAGES, error)
+    ? IMPORT_ERROR_MESSAGES[error]
+    : IMPORT_ERROR_MESSAGES.unknown
 }
 
 /** Counts only what landed; importing a cookie does not guarantee a signed-in session. */
@@ -65,10 +74,10 @@ export function BrowserImportDialog({ open, onOpenChange, onImported }: BrowserI
       const summary = importSummary(result)
       const failures: string[] = []
       if (result.cookies.error) {
-        failures.push(`Cookies: ${IMPORT_ERROR_MESSAGES[result.cookies.error]}`)
+        failures.push(`Cookies: ${importErrorMessage(result.cookies.error)}`)
       }
       if (result.passwords.error) {
-        failures.push(`Passwords: ${IMPORT_ERROR_MESSAGES[result.passwords.error]}`)
+        failures.push(`Passwords: ${importErrorMessage(result.passwords.error)}`)
       }
       if (failures.length > 0) {
         const message = [summary && `${summary} from ${profile.label}.`, ...failures]
@@ -78,7 +87,7 @@ export function BrowserImportDialog({ open, onOpenChange, onImported }: BrowserI
         else toast.error(message)
       } else {
         if (summary) toast.success(`${summary} from ${profile.label}`)
-        else toast.info('No new data was imported. Existing saved passwords were kept.')
+        else toast.info(`Nothing new to import from ${profile.label}`)
         onOpenChange(false)
       }
       await onImported().catch(() => {

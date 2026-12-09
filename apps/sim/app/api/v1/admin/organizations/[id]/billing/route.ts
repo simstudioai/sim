@@ -19,12 +19,14 @@ import { db, dbReplica } from '@sim/db'
 import { member, organization } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { count, eq } from 'drizzle-orm'
+import { setOrganizationUsageLimitAsAdmin } from '@/lib/admin/organization-usage-limit'
 import {
   adminV1GetOrganizationBillingContract,
   adminV1UpdateOrganizationBillingContract,
 } from '@/lib/api/contracts/v1/admin'
 import { parseRequest } from '@/lib/api/server'
 import { getOrganizationBillingData } from '@/lib/billing/core/organization'
+import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/constants'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
@@ -175,13 +177,14 @@ export const PATCH = withRouteHandler(
           newLimit = orgUsageLimit.toFixed(2)
         }
 
-        await db
-          .update(organization)
-          .set({
-            orgUsageLimit: newLimit,
-            updatedAt: new Date(),
-          })
-          .where(eq(organization.id, organizationId))
+        const updated =
+          (await setOrganizationUsageLimitAsAdmin({ organizationId, orgUsageLimit: newLimit })) ===
+          'updated'
+        if (!updated) {
+          return adminBadRequestResponse(
+            `${SPONSORED_TEAM_LIMIT_EDIT_REFUSAL} with POST /api/v1/admin/dashboard/organizations/${organizationId}/credits`
+          )
+        }
 
         logger.info(`Admin API: Updated usage limit for organization ${organizationId}`, {
           newLimit,

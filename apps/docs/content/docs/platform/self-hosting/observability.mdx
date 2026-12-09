@@ -12,7 +12,7 @@ Use health checks, container logs, and infrastructure metrics to monitor your de
 | Service | Endpoint | Returns |
 |---|---|---|
 | app | `GET /api/health` | `{"status":"ok","timestamp":"..."}` |
-| realtime | `GET /health` on port 3002 | `{"status":"ok","timestamp":"...","connections":0}` |
+| realtime | `GET /health` on port 3002 | `{"status":"ok"}` |
 
 <Callout type="warn">
   `/api/health` is a **liveness** signal only. It returns `200` as long as the process is serving HTTP — it does not check the database, Redis, or object storage. A healthy response does not mean the app can serve traffic successfully, so do not treat it as a dependency check. Verify dependencies with the [smoke test](/platform/self-hosting/verify) instead.
@@ -71,7 +71,7 @@ Deploy the PII service, configure its internal network path, and enable the stor
 ## Metrics
 
 <Callout type="warn">
-  The default app and realtime images **do not expose a `/metrics` endpoint**. The chart's `monitoring.serviceMonitor` option exists for builds that do — enabling it against the stock images produces a ServiceMonitor that scrapes nothing.
+  The app and realtime images **do not expose a `/metrics` endpoint**, and the Helm chart ships no ServiceMonitor. There is nothing for Prometheus to scrape from the Sim pods directly.
 </Callout>
 
 Until an application metrics endpoint ships, build alerting from the signals that do exist:
@@ -95,7 +95,7 @@ Sim's hosted-key metrics recorder arms itself whenever `AWS_ACCESS_KEY_ID` is pr
 | Ingress 5xx rate above baseline | Broad user impact |
 | Postgres connections above 80% of `max_connections` | Next replica or traffic spike will start failing |
 | Postgres disk above 80% | Knowledge base embeddings grow steadily |
-| Redis unreachable | Live collaboration and status updates can stop; inspect app and realtime connection errors |
+| Redis unreachable | Redis is required: rate limiting, one-time passcodes, live collaboration, and status updates depend on it. Inspect app and realtime connection errors |
 | Certificate expiry within 14 days | Especially with manually managed certs |
 | Object storage 4xx/5xx rate | Broken uploads usually show here first |
 
@@ -103,13 +103,13 @@ Alert on `kube_cronjob_status_last_successful_time` with a threshold derived fro
 
 ## Telemetry
 
-Whether telemetry runs depends on how you deploy. A Docker Compose or source deployment enables server telemetry unless you turn it off, so a deployment with an egress policy should decide about this deliberately rather than inherit the default.
+Whether telemetry runs depends on how you deploy. The Helm chart and the bundled Compose files turn it off; running the image directly with `docker run`, or running from source, enables server telemetry unless you turn it off, so a deployment with an egress policy should decide about this deliberately rather than inherit the default.
 
 Telemetry has two halves that are decided at different times.
 
 | Half | When it is decided | Default |
 |---|---|---|
-| Server SDK | Runtime | **Off** on Helm (`app.envDefaults` sets `NEXT_TELEMETRY_DISABLED: "1"`); **on** for Docker Compose and source runs, which set nothing |
+| Server SDK | Runtime | **Off** on Helm (`app.envDefaults` sets `NEXT_TELEMETRY_DISABLED: "1"`) and on Docker Compose (`docker-compose.prod.yml` and `docker-compose.local.yml` default it to `1`; set `NEXT_TELEMETRY_DISABLED=0` in `.env` to opt in); **on** for a plain `docker run` of the image and for source runs, which set nothing |
 | Browser | Server setting at page render, then browser preferences | Disabled when `NEXT_TELEMETRY_DISABLED=1`; otherwise waits for session resolution and the signed-in user's saved preference. Hosted Sim also requires the applicable analytics permission. |
 
 `NEXT_TELEMETRY_DISABLED=1` also stops `POST /api/telemetry`, the relay that forwards submitted browser events, from forwarding anything. Otherwise it posts each event to `TELEMETRY_ENDPOINT` as-is, or to the endpoint in `apps/sim/telemetry.config.ts`. Because these events are unauthenticated input, the relay never sends `OTEL_EXPORTER_OTLP_HEADERS` with them.
@@ -120,7 +120,7 @@ Log records at or above `LOG_LEVEL` carry structured metadata, error messages, a
 
 `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` is **off by default**. Setting it to `true`, `1`, or `yes` enables Chat message capture, including prompts, assistant text, tool arguments, and previews. Treat it as an explicit content-sharing decision before enabling it.
 
-`NEXT_TELEMETRY_DISABLED=1` stops the server's OpenTelemetry SDK and disables browser collection on newly loaded pages. It does not affect Trigger.dev task telemetry, configured separately below. The **Settings → General → Privacy → Allow browser telemetry** toggle stops optional browser performance and error diagnostics, discards queued events, and remembers the choice. It does not stop server spans.
+`NEXT_TELEMETRY_DISABLED=1` stops the server's OpenTelemetry SDK and disables browser collection on newly loaded pages. The **Settings → General → Privacy → Allow browser telemetry** toggle stops optional browser performance and error diagnostics, discards queued events, and remembers the choice. It does not stop server spans.
 
 ## Tracing
 
@@ -143,31 +143,18 @@ Or point the app at a collector you already run:
 | Variable | Purpose |
 |---|---|
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Collector endpoint (OTLP over HTTP) |
-| `OTEL_EXPORTER_OTLP_HEADERS` | Auth headers, `key=value` comma-separated |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Auth headers, `key=value` comma-separated. Set a collector endpoint too: with headers and no endpoint, server telemetry is off, so the headers never reach the anonymous collector |
+| `OTEL_SERVICE_NAME` | Service name on server spans (default `mothership`) |
+| `OTEL_RESOURCE_ATTRIBUTES` | Extra resource attributes, such as `deployment.environment=prod` |
+| `OTEL_TRACES_SAMPLER_ARG` | Sampling ratio, `0`–`1` |
 | `TELEMETRY_ENDPOINT` | Legacy endpoint variable, still honored |
-| `TELEMETRY_SAMPLING_RATIO` | Sampling ratio, `0`–`1` |
-| `OTEL_TRACES_SAMPLER_ARG` | Sampling ratio, used only when `TELEMETRY_SAMPLING_RATIO` is unset |
-| `OTEL_DEPLOYMENT_ENVIRONMENT` | Environment label on emitted spans |
+| `TELEMETRY_SAMPLING_RATIO` | Legacy sampling ratio; wins over `OTEL_TRACES_SAMPLER_ARG` when both are set |
 
 The endpoint is resolved by precedence, first match wins: `OTEL_EXPORTER_OTLP_ENDPOINT`, then `TELEMETRY_ENDPOINT`, then the endpoint in `apps/sim/telemetry.config.ts`. This precedence governs the server SDK only — the `/api/telemetry` relay reads `TELEMETRY_ENDPOINT`, then the endpoint in `telemetry.config.ts`, and never `OTEL_EXPORTER_OTLP_ENDPOINT`. Sampling resolves the same way: `TELEMETRY_SAMPLING_RATIO`, then `OTEL_TRACES_SAMPLER_ARG`, defaulting to 1.0. Editing `telemetry.config.ts` only changes the last fallback, so an environment variable set anywhere in your stack silently wins over it.
 
-The app does not read `OTEL_SERVICE_NAME`: server spans use the literal service name `mothership`, even when Helm sets `sim-app`. Use `mothership` in collector filters.
+Server spans are named `mothership` unless `OTEL_SERVICE_NAME` is set; the Helm chart sets it to `sim-app`. Use that name in collector filters.
 
 If you enable the chart's Jaeger export, point `telemetry.jaeger.endpoint` at Jaeger's **OTLP gRPC port (4317)** — the collector exports over OTLP.
-
-### Trigger.dev task telemetry
-
-`GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_HEADERS`, and `GRAFANA_DEPLOYMENT_ENVIRONMENT` are read only by `apps/sim/trigger.config.ts`. They route **Trigger.dev background-task** telemetry to Grafana Cloud and have no effect on the app's own OTLP export — for that, use `OTEL_EXPORTER_OTLP_ENDPOINT` above.
-
-| Variable | Purpose |
-|---|---|
-| `GRAFANA_OTLP_ENDPOINT` | Grafana OTLP gateway base URL |
-| `GRAFANA_OTLP_HEADERS` | e.g. `Authorization=Basic <base64(instanceId:token)>` |
-| `GRAFANA_DEPLOYMENT_ENVIRONMENT` | Deployment tier label |
-
-<Callout type="warn">
-  All three or none. Setting one or two throws at startup with a message naming them, so a partially configured worker will not boot.
-</Callout>
 
 ## Related docs
 

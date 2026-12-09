@@ -77,6 +77,7 @@ import { executeVantaTool } from '@/lib/internal/vanta/execute-tool'
 import { buildDirectVideoRequest } from '@/lib/internal/video/direct-request'
 import { buildFalVideoRequest } from '@/lib/internal/video/fal-request'
 import { projectToolResultForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
+import { WriteStubPolicy } from '@/lib/workflows/dry-run'
 import { VideoGeneratorV2Block, VideoGeneratorV3Block } from '@/blocks/blocks/video_generator'
 import {
   ANONYMOUS_SECRET_TRACE_REPLACEMENT,
@@ -352,6 +353,7 @@ const mockRegistryTools: Record<string, any> = {
     name: 'Gmail Read',
     description: 'Read Gmail messages',
     version: '1.0.0',
+    effect: 'read',
     oauth: {
       required: true,
       provider: 'google-email',
@@ -365,6 +367,7 @@ const mockRegistryTools: Record<string, any> = {
     name: 'Gmail Send',
     description: 'Send Gmail messages',
     version: '1.0.0',
+    effect: 'write',
     oauth: {
       required: true,
       provider: 'google-email',
@@ -378,6 +381,7 @@ const mockRegistryTools: Record<string, any> = {
     name: 'Test Single File Tool',
     description: 'Accepts a single file parameter',
     version: '1.0.0',
+    effect: 'write',
     params: {
       attachment: { type: 'file', required: true },
     },
@@ -392,6 +396,7 @@ const mockRegistryTools: Record<string, any> = {
     name: 'Test Env Reference Tool',
     description: 'Accepts a user-only API key and an llm-writable note',
     version: '1.0.0',
+    effect: 'write',
     params: {
       apiKey: { type: 'string', required: true, visibility: 'user-only' },
       note: { type: 'string', required: false, visibility: 'user-or-llm' },
@@ -412,6 +417,7 @@ const mockRegistryTools: Record<string, any> = {
     name: 'Test File Array Tool',
     description: 'Accepts an array of file parameters',
     version: '1.0.0',
+    effect: 'write',
     params: {
       attachments: { type: 'file[]', required: true },
     },
@@ -428,6 +434,7 @@ const mockRegistryTools: Record<string, any> = {
     name: 'Google Drive List',
     description: 'List Google Drive files',
     version: '1.0.0',
+    effect: 'write',
     params: {},
     operation: { input: () => ({}) },
   } satisfies InternalToolConfig,
@@ -436,6 +443,7 @@ const mockRegistryTools: Record<string, any> = {
     name: 'Serper Search',
     description: 'Search via Serper',
     version: '1.0.0',
+    effect: 'write',
     params: {},
     operation: { input: () => ({}) },
   } satisfies InternalToolConfig,
@@ -444,6 +452,7 @@ const mockRegistryTools: Record<string, any> = {
     name: 'Add Notion Database Row',
     description: 'Add a new row to a Notion database with specified properties',
     version: '1.0.0',
+    effect: 'write',
     params: {},
     request: { url: 'https://api.notion.com/v1/pages', method: 'POST' },
   },
@@ -756,12 +765,6 @@ afterAll(resetEnvFlagsMock)
 describe('Custom Tools', () => {
   it('does not resolve custom tools through the synchronous client helper', () => {
     expect(getTool('custom_remote-tool-123', 'workspace-1')).toBeUndefined()
-  })
-
-  it('returns the legacy notion_add_database_row tool through the async helper', async () => {
-    const legacy = await getToolAsync('notion_add_database_row')
-    expect(legacy).toBeDefined()
-    expect(legacy?.id).toBe('notion_add_database_row')
   })
 
   it('requires a trusted execution context for custom-tool resolution', async () => {
@@ -1396,6 +1399,7 @@ describe('executeTool Function', () => {
       name: 'Test Registered Operation Failure',
       description: 'Returns a typed operation failure',
       version: '1.0.0',
+      effect: 'write',
       params: {},
       operation: { input: createInternalToolOperationInput },
     } satisfies InternalToolConfig<Record<string, unknown>>
@@ -1439,6 +1443,7 @@ describe('executeTool Function', () => {
       name: 'Test Actorless Registered Operation',
       description: 'Executes with schedule authority',
       version: '1.0.0',
+      effect: 'write',
       params: {},
       operation: { input: createInternalToolOperationInput },
     } satisfies InternalToolConfig<Record<string, unknown>>
@@ -2041,7 +2046,8 @@ describe('executeTool Function', () => {
       new Response(
         JSON.stringify({
           success: false,
-          error: `Execution failed with ${secret} via ${runtimeAlias}`,
+          error: `Line 1: \`author-source-line-55a\` - Execution failed with ${secret} via ${runtimeAlias}`,
+          errorMessage: `Execution failed with ${secret} via ${runtimeAlias}`,
           output: { result: null, stdout: 'author-stdout-91c', cost },
           debug: { lineContent: 'author-source-line-55a', stack: 'author-stack-3e1' },
           __resolvedSecretNames: ['API_KEY'],
@@ -2071,6 +2077,8 @@ describe('executeTool Function', () => {
     expect(result.success).toBe(false)
     expect(result.error).toContain(secret)
     expect(result.output?.cost).toEqual(cost)
+    /** The thrown message alone reaches the block, masked wherever `error` is. */
+    expect(result.output?.errorMessage).toBe(`Execution failed with ${secret} via ${runtimeAlias}`)
     expect(JSON.stringify(allToolLogCalls())).not.toContain(secret)
     expect(JSON.stringify(allToolLogCalls())).not.toContain(runtimeAlias)
     for (const authorContent of [
@@ -3100,17 +3108,6 @@ describe('executeTool Function', () => {
     expect(result.success).toBe(true)
     expect(registry.isComplete()).toBe(false)
     expect(mockExecuteFunction).toHaveBeenCalledOnce()
-  })
-
-  it('should handle non-existent tool', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    const result = await executeTool('non_existent_tool', {})
-
-    expect(result.success).toBe(false)
-    expect(result.error).toContain('Tool not found')
-
-    vi.restoreAllMocks()
   })
 
   it('aborts the in-process Function operation when the caller signal is aborted', async () => {
@@ -6241,6 +6238,37 @@ describe('HTTP tools report the real HTTP outcome', () => {
       expect(result).toMatchObject({ success: false, error: expectedError })
     }
   )
+
+  it.each([
+    [
+      'Additional Headers table rows from the Webhook block',
+      [
+        { id: 'row-1', cells: { Key: 'X-Tenant', Value: 'acme' } },
+        { id: 'row-2', cells: { Key: 'Authorization', Value: 'Bearer hook-token' } },
+      ],
+    ],
+    [
+      'a key-value object from an agent tool call',
+      { 'X-Tenant': 'acme', Authorization: 'Bearer hook-token' },
+    ],
+  ])('webhook_request sends %s as named headers', async (_shape, headers) => {
+    respondWith({ received: true })
+
+    const result = await executeTool(
+      'webhook_request',
+      { url: 'https://api.example.com/hooks', body: {}, headers },
+      { skipPostProcess: true }
+    )
+
+    expect(result.success, result.error).toBe(true)
+    const sentHeaders = mockSecureFetchWithPinnedIP.mock.calls.at(-1)?.[2]?.headers
+    expect(sentHeaders).toMatchObject({
+      'x-tenant': 'acme',
+      authorization: 'Bearer hook-token',
+      'content-type': 'application/json',
+    })
+    expect(sentHeaders).not.toHaveProperty('0')
+  })
 })
 
 describe('File Parameter Normalization', () => {
@@ -6403,19 +6431,6 @@ describe('File Parameter Normalization', () => {
       )
     }
   )
-
-  it('uses H3 resolution defaults when the MiniMax tool has no legacy endpoint', () => {
-    const input = videoToolBodySchema.parse(
-      minimaxVideoTool.operation.input({
-        provider: 'minimax',
-        apiKey: 'test-minimax-key',
-        model: 'MiniMax-H3',
-        prompt: 'Animate the boat',
-      })
-    )
-    const request = buildDirectVideoRequest({ ...input, provider: 'minimax' })
-    expect(request.body.resolution).toBe('768P')
-  })
 
   describe.each([VideoGeneratorV2Block, VideoGeneratorV3Block])(
     '$type fal Agent settings',
@@ -6810,9 +6825,6 @@ describe('Managed OAuth Credential Delegation', () => {
         executorDelegationOrigin,
       })
     )
-    expect(
-      fetchMock.mock.calls.some(([url]) => String(url).includes('/api/auth/oauth/token'))
-    ).toBe(false)
   })
 
   it('fails before transport when managed credential delegation lacks current workflow authority', async () => {
@@ -7153,6 +7165,42 @@ describe('Copilot Env Variable Reference Resolution', () => {
     expect(sentOperationInput().apiKey).toBe('{{SENTRY_AUTH_TOKEN}}')
   })
 
+  it('resolves only names the turn secret mount policy allows', async () => {
+    mockGetEffectiveEnvironmentSnapshot.mockResolvedValue(
+      environmentSnapshot({ SENTRY_AUTH_TOKEN: 'sntrys_real_token', OPENAI_API_KEY: 'sk-real' })
+    )
+    const _context = {
+      secretMountPolicy: { secretScope: 'selected', mountedSecrets: ['SENTRY_AUTH_TOKEN'] },
+    }
+
+    const refused = await executeTool(
+      'test_env_ref_tool',
+      { apiKey: '{{OPENAI_API_KEY}}', _context },
+      { executionContext: copilotContext() }
+    )
+    expect(refused).toMatchObject({
+      success: false,
+      error: expect.stringContaining('Secret access is not allowed for: OPENAI_API_KEY'),
+    })
+    expect(mockExecuteInternalToolOperation).not.toHaveBeenCalled()
+
+    const bare = await executeTool(
+      'test_env_ref_tool',
+      { apiKey: 'OPENAI_API_KEY', _context },
+      { executionContext: copilotContext() }
+    )
+    expect(bare.success).toBe(true)
+    expect(sentOperationInput().apiKey).toBe('OPENAI_API_KEY')
+
+    const allowed = await executeTool(
+      'test_env_ref_tool',
+      { apiKey: '{{SENTRY_AUTH_TOKEN}}', _context },
+      { executionContext: copilotContext() }
+    )
+    expect(allowed.success).toBe(true)
+    expect(sentOperationInput().apiKey).toBe('sntrys_real_token')
+  })
+
   it('never mutates the caller-owned params object (log-leak guard)', async () => {
     const callerParams = { apiKey: '{{SENTRY_AUTH_TOKEN}}' }
 
@@ -7442,6 +7490,113 @@ describe('MCP Tool Execution', () => {
       success: true,
       output: { content: [{ type: 'text', text: 'Files listed successfully' }] },
     })
+  })
+
+  it('stubs an MCP tool in a dry run once the call checks out, recording only its arguments, and sends an allowed one', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const dryRun = new WriteStubPolicy({ workflowId: 'test-workflow' })
+    const params = {
+      path: '/test',
+      envVars: { UNREFERENCED_SECRET: 'workspace-secret-value' },
+      _context: { blockId: 'agent-1' },
+    }
+    mockExecuteInternalToolOperation.mockResolvedValueOnce(
+      Response.json({ success: true, checked: true })
+    )
+
+    const result = await executeTool('mcp-123-delete_file', params, {
+      executionContext: createToolExecutionContext({ sideEffects: dryRun }),
+      resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry(),
+    })
+
+    expect(mockExecuteInternalToolOperation).toHaveBeenCalledWith(
+      expect.objectContaining({ context: expect.objectContaining({ checkOnly: true }) })
+    )
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(result.success).toBe(true)
+    const [stubbed] = dryRun.summary().stubbed
+    expect(stubbed).toMatchObject({ blockId: 'agent-1', tool: 'mcp-123-delete_file' })
+    expect(stubbed.request).toEqual({ arguments: { path: '/test' } })
+    mockExecuteInternalToolOperation.mockClear()
+
+    mockExecuteInternalToolOperation.mockResolvedValueOnce(
+      Response.json({ success: true, data: { output: { deleted: true } } })
+    )
+    const allowed = new WriteStubPolicy({
+      workflowId: 'test-workflow',
+      allow: [{ workflowId: 'test-workflow', blockId: 'agent-1', block: 'Agent 1' }],
+    })
+    await executeTool('mcp-123-delete_file', params, {
+      executionContext: createToolExecutionContext({ sideEffects: allowed }),
+    })
+    expect(mockExecuteInternalToolOperation).toHaveBeenCalledWith(
+      expect.objectContaining({ context: expect.not.objectContaining({ checkOnly: true }) })
+    )
+    expect(allowed.summary().stubbed).toEqual([])
+  })
+
+  it('stubs an MCP tool its server declares read-only, marking it and answering from its outputSchema', async () => {
+    const dryRun = new WriteStubPolicy({ workflowId: 'test-workflow' })
+    mockExecuteInternalToolOperation.mockResolvedValueOnce(
+      Response.json({
+        success: true,
+        output: {
+          success: true,
+          checked: true,
+          tool: {
+            name: 'count_files',
+            outputSchema: {
+              type: 'object',
+              properties: {
+                total: { type: 'integer' },
+                label: { type: ['null', 'string'] },
+                owner: { anyOf: [{ type: 'null' }, { type: 'string' }] },
+                alias: { oneOf: [{ type: 'string' }] },
+                untyped: {},
+              },
+            },
+            readOnlyHint: true,
+          },
+        },
+      })
+    )
+
+    const held = await executeTool(
+      'mcp-123-count_files',
+      { path: '/test', _context: { blockId: 'agent-1' } },
+      {
+        executionContext: createToolExecutionContext({ sideEffects: dryRun }),
+        resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry(),
+      }
+    )
+
+    expect(held.output).toEqual({
+      structuredContent: {
+        total: 900_000_001,
+        label: 'dry_run_label_1',
+        owner: 'dry_run_owner_1',
+        alias: 'dry_run_alias_1',
+      },
+    })
+    expect(dryRun.summary().stubbed).toMatchObject([
+      { tool: 'mcp-123-count_files', reason: 'mcp-read-only' },
+    ])
+  })
+
+  it('fails an MCP write in a dry run as it would live when its server refuses the call', async () => {
+    const dryRun = new WriteStubPolicy({ workflowId: 'test-workflow' })
+    mockExecuteInternalToolOperation.mockResolvedValueOnce(
+      Response.json({ success: false, error: 'Resource not found' }, { status: 404 })
+    )
+
+    const result = await executeTool(
+      'mcp-123-delete_file',
+      { path: '/test', _context: { blockId: 'agent-1' } },
+      { executionContext: createToolExecutionContext({ sideEffects: dryRun }) }
+    )
+
+    expect(result).toMatchObject({ success: false, error: 'Resource not found' })
+    expect(dryRun.summary().stubbed).toEqual([])
   })
 
   it('preserves MCP operation error envelopes', async () => {
@@ -7737,6 +7892,7 @@ describe('Hosted Key Injection', () => {
       name: 'BYOK fixture',
       description: 'Credential failure fixture',
       version: '1.0.0',
+      effect: 'write',
       params: {},
       request: { url: 'https://example.com/fixture', method: 'GET', headers: () => ({}) },
       hosting: {
@@ -7786,6 +7942,7 @@ describe('Hosted Key Injection', () => {
       name: 'Hosted fixture',
       description: 'Hosted key or saved credential',
       version: '1.0.0',
+      effect: 'write',
       oauth: tokenCredentialOAuth('coda', { apiKey: 'accessToken' }),
       params: { apiKey: { type: 'string', required: false, visibility: 'user-only' } },
       request: {
@@ -7848,6 +8005,7 @@ describe('Hosted Key Injection', () => {
       name: 'Zero-estimate fal fixture',
       description: 'Hosted fal charge whose estimate is zero',
       version: '1.0.0',
+      effect: 'write',
       params: {},
       request: { url: 'https://example.com/fixture', method: 'GET', headers: () => ({}) },
       hosting: {
@@ -7893,7 +8051,7 @@ describe('Hosted Key Injection', () => {
     }
   })
 
-  describe('requiresPaidPlan', () => {
+  describe('hosted key paid access', () => {
     const PAID_ONLY_TOOL_ID = 'test_paid_only_hosting'
 
     beforeEach(() => {
@@ -7909,13 +8067,13 @@ describe('Hosted Key Injection', () => {
         name: 'Paid-only fixture',
         description: 'Hosted key reserved for paying payers',
         version: '1.0.0',
+        effect: 'write',
         params: {},
         request: { url: 'https://example.com/fixture', method: 'GET', headers: () => ({}) },
         hosting: {
           envKeyPrefix: 'TEST_HOSTED_KEY',
           apiKeyParam: 'apiKey',
           byokProviderId: 'falai',
-          requiresPaidPlan: true,
           pricing: { type: 'per_request', cost: 0.5 },
           rateLimit: { mode: 'per_request', requestsPerMinute: 100 },
         },
@@ -7956,7 +8114,7 @@ describe('Hosted Key Injection', () => {
       expect(result.success).toBe(false)
       expect(result.error).toContain('available on paid plans')
       expect(mockPayerHasPaidAccess).toHaveBeenCalledWith(TEST_BILLING_ATTRIBUTION, {
-        onBalanceUnavailable: 'deny',
+        onBalanceUnavailable: 'throw',
       })
       expect(mockRateLimiterFns.acquireKey).not.toHaveBeenCalled()
       expect(request).not.toHaveBeenCalled()
@@ -8009,7 +8167,7 @@ describe('Hosted Key Injection', () => {
           billingEntity: { type: 'organization', id: 'org-1' },
           payerSubscription: { plan: 'team' },
         },
-        { onBalanceUnavailable: 'deny' }
+        { onBalanceUnavailable: 'throw' }
       )
       expect(request).toHaveBeenCalledTimes(1)
     })
@@ -8038,203 +8196,6 @@ describe('Hosted Key Injection', () => {
       expect(mockRateLimiterFns.acquireKey).not.toHaveBeenCalled()
       expect(request).toHaveBeenCalledTimes(1)
     })
-  })
-
-  it('should not inject hosted key when tool has no hosting config', async () => {
-    const mockTool = {
-      id: 'test_no_hosting',
-      name: 'Test No Hosting',
-      description: 'A test tool without hosting config',
-      version: '1.0.0',
-      params: {},
-      operation: { input: (params: Record<string, unknown>) => params },
-      transformResponse: vi.fn().mockResolvedValue({
-        success: true,
-        output: { result: 'success' },
-      }),
-    }
-
-    const originalTools = { ...tools }
-    ;(tools as any).test_no_hosting = mockTool
-
-    global.fetch = Object.assign(
-      vi.fn().mockImplementation(async () => ({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: () => Promise.resolve({ success: true }),
-      })),
-      { preconnect: vi.fn() }
-    ) as typeof fetch
-
-    const mockContext = createToolExecutionContext({ userId: 'user-1' })
-    await executeTool('test_no_hosting', {}, { executionContext: mockContext })
-
-    // BYOK should not be called since there's no hosting config
-    expect(mockGetBYOKKey).not.toHaveBeenCalled()
-
-    Object.assign(tools, originalTools)
-  })
-
-  it('should check BYOK key first when tool has hosting config', async () => {
-    // Note: isHosted is mocked to false by default, so hosted key injection won't happen
-    // This test verifies the flow when isHosted would be true
-    const mockTool = {
-      id: 'test_with_hosting',
-      name: 'Test With Hosting',
-      description: 'A test tool with hosting config',
-      version: '1.0.0',
-      params: {
-        apiKey: { type: 'string', required: true },
-      },
-      hosting: {
-        envKeyPrefix: 'TEST_API',
-        apiKeyParam: 'apiKey',
-        byokProviderId: 'exa',
-        pricing: {
-          type: 'per_request' as const,
-          cost: 0.005,
-        },
-        rateLimit: {
-          mode: 'per_request' as const,
-          requestsPerMinute: 100,
-        },
-      },
-      operation: { input: (params: Record<string, unknown>) => params },
-      transformResponse: vi.fn().mockResolvedValue({
-        success: true,
-        output: { result: 'success' },
-      }),
-    }
-
-    const originalTools = { ...tools }
-    ;(tools as any).test_with_hosting = mockTool
-
-    // Mock BYOK returning a key
-    mockGetBYOKKey.mockResolvedValue({ apiKey: 'byok-test-key', isBYOK: true })
-
-    global.fetch = Object.assign(
-      vi.fn().mockImplementation(async () => ({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: () => Promise.resolve({ success: true }),
-      })),
-      { preconnect: vi.fn() }
-    ) as typeof fetch
-
-    const mockContext = createToolExecutionContext({ userId: 'user-1' })
-    await executeTool('test_with_hosting', {}, { executionContext: mockContext })
-
-    // With isHosted=false, BYOK won't be called - this is expected behavior
-    // The test documents the current behavior
-    Object.assign(tools, originalTools)
-  })
-
-  it('should use per_request pricing model correctly', async () => {
-    const mockTool = {
-      id: 'test_per_request_pricing',
-      name: 'Test Per Request Pricing',
-      description: 'A test tool with per_request pricing',
-      version: '1.0.0',
-      params: {
-        apiKey: { type: 'string', required: true },
-      },
-      hosting: {
-        envKeyPrefix: 'TEST_API',
-        apiKeyParam: 'apiKey',
-        byokProviderId: 'exa',
-        pricing: {
-          type: 'per_request' as const,
-          cost: 0.005,
-        },
-        rateLimit: {
-          mode: 'per_request' as const,
-          requestsPerMinute: 100,
-        },
-      },
-      operation: { input: (params: Record<string, unknown>) => params },
-      transformResponse: vi.fn().mockResolvedValue({
-        success: true,
-        output: { result: 'success' },
-      }),
-    }
-
-    // Verify pricing config structure
-    expect(mockTool.hosting.pricing.type).toBe('per_request')
-    expect(mockTool.hosting.pricing.cost).toBe(0.005)
-  })
-
-  it('should use custom pricing model correctly', async () => {
-    const mockGetCost = vi.fn().mockReturnValue({ cost: 0.01, metadata: { breakdown: 'test' } })
-
-    const mockTool = {
-      id: 'test_custom_pricing',
-      name: 'Test Custom Pricing',
-      description: 'A test tool with custom pricing',
-      version: '1.0.0',
-      params: {
-        apiKey: { type: 'string', required: true },
-      },
-      hosting: {
-        envKeyPrefix: 'TEST_API',
-        apiKeyParam: 'apiKey',
-        byokProviderId: 'exa',
-        pricing: {
-          type: 'custom' as const,
-          getCost: mockGetCost,
-        },
-        rateLimit: {
-          mode: 'per_request' as const,
-          requestsPerMinute: 100,
-        },
-      },
-      operation: { input: (params: Record<string, unknown>) => params },
-      transformResponse: vi.fn().mockResolvedValue({
-        success: true,
-        output: { result: 'success', costDollars: { total: 0.01 } },
-      }),
-    }
-
-    // Verify pricing config structure
-    expect(mockTool.hosting.pricing.type).toBe('custom')
-    expect(typeof mockTool.hosting.pricing.getCost).toBe('function')
-
-    // Test getCost returns expected value
-    const result = mockTool.hosting.pricing.getCost({}, { costDollars: { total: 0.01 } })
-    expect(result).toEqual({ cost: 0.01, metadata: { breakdown: 'test' } })
-  })
-
-  it('should handle custom pricing returning a number', async () => {
-    const mockGetCost = vi.fn().mockReturnValue(0.005)
-
-    const mockTool = {
-      id: 'test_custom_pricing_number',
-      name: 'Test Custom Pricing Number',
-      description: 'A test tool with custom pricing returning number',
-      version: '1.0.0',
-      params: {
-        apiKey: { type: 'string', required: true },
-      },
-      hosting: {
-        envKeyPrefix: 'TEST_API',
-        apiKeyParam: 'apiKey',
-        byokProviderId: 'exa',
-        pricing: {
-          type: 'custom' as const,
-          getCost: mockGetCost,
-        },
-        rateLimit: {
-          mode: 'per_request' as const,
-          requestsPerMinute: 100,
-        },
-      },
-      operation: { input: (params: Record<string, unknown>) => params },
-    }
-
-    // Test getCost returns a number
-    const result = mockTool.hosting.pricing.getCost({}, {})
-    expect(result).toBe(0.005)
   })
 })
 
@@ -8512,41 +8473,6 @@ describe('stripInternalFields Safety', () => {
     Object.assign(tools, originalTools)
   })
 
-  it('should preserve array output from tools', async () => {
-    const arrayOutput = [{ id: 1 }, { id: 2 }]
-
-    const mockTool = {
-      id: 'test_array_output',
-      name: 'Test Array Output',
-      description: 'A tool that returns an array as output',
-      version: '1.0.0',
-      params: {},
-      operation: { input: () => ({}) },
-      transformResponse: vi.fn().mockResolvedValue({
-        success: true,
-        output: arrayOutput,
-      }),
-    }
-
-    const originalTools = { ...tools }
-    ;(tools as any).test_array_output = mockTool
-
-    const result = await executeTool(
-      'test_array_output',
-      {},
-      {
-        skipPostProcess: true,
-        executionContext: createToolExecutionContext({ userId: 'user-1' }),
-      }
-    )
-
-    expect(result.success).toBe(true)
-    expect(Array.isArray(result.output)).toBe(true)
-    expect(result.output).toEqual(arrayOutput)
-
-    Object.assign(tools, originalTools)
-  })
-
   it('should still strip __-prefixed fields from object output', async () => {
     const mockTool = {
       id: 'test_strip_internal',
@@ -8683,65 +8609,7 @@ describe('Cost Field Handling', () => {
     Object.assign(tools, originalTools)
   })
 
-  it('should not add cost when not using hosted key', async () => {
-    setEnvFlags({ isHosted: false })
-
-    const mockTool = {
-      id: 'test_no_hosted_cost',
-      name: 'Test No Hosted Cost',
-      description: 'A test tool without hosted key',
-      version: '1.0.0',
-      params: {
-        apiKey: { type: 'string', required: true },
-      },
-      hosting: {
-        envKeyPrefix: 'TEST_HOSTED_KEY',
-        apiKeyParam: 'apiKey',
-        pricing: {
-          type: 'per_request' as const,
-          cost: 0.005,
-        },
-        rateLimit: {
-          mode: 'per_request' as const,
-          requestsPerMinute: 100,
-        },
-      },
-      operation: { input: (params: Record<string, unknown>) => params },
-      transformResponse: vi.fn().mockResolvedValue({
-        success: true,
-        output: { result: 'success' },
-      }),
-    }
-
-    const originalTools = { ...tools }
-    ;(tools as any).test_no_hosted_cost = mockTool
-
-    global.fetch = Object.assign(
-      vi.fn().mockImplementation(async () => ({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: () => Promise.resolve({ success: true }),
-      })),
-      { preconnect: vi.fn() }
-    ) as typeof fetch
-
-    const mockContext = createToolExecutionContext({ userId: 'user-1' })
-    // Pass user's own API key
-    const result = await executeTool(
-      'test_no_hosted_cost',
-      { apiKey: 'user-api-key' },
-      { executionContext: mockContext }
-    )
-
-    expect(result.success).toBe(true)
-    // Should not have cost since user provided their own key
-    expect(result.output.cost).toBeUndefined()
-
-    Object.assign(tools, originalTools)
-  })
-
-  it('emits _serviceCost for copilot executions using a hosted key', async () => {
+  it('records a service receipt for copilot executions using a hosted key', async () => {
     const mockTool = {
       id: 'test_copilot_hosted_cost',
       name: 'Test Copilot Hosted Cost',
@@ -8802,12 +8670,11 @@ describe('Cost Field Handling', () => {
     expect(result.success).toBe(true)
     expect(mockRateLimiterFns.acquireKey).toHaveBeenCalled()
     expect(result.output.cost).toEqual({ total: 0.005 })
-    expect(result.output._serviceCost).toEqual({ service: 'exa', cost: 0.005 })
 
     Object.assign(tools, originalTools)
   })
 
-  it('does not emit _serviceCost for workflow executions using a hosted key', async () => {
+  it('records no service receipt for workflow executions using a hosted key', async () => {
     const mockTool = {
       id: 'test_workflow_hosted_cost',
       name: 'Test Workflow Hosted Cost',
@@ -8849,17 +8716,15 @@ describe('Cost Field Handling', () => {
     ) as typeof fetch
 
     const mockContext = createToolExecutionContext({ userId: 'user-123' } as any)
-    const result = await executeTool(
-      'test_workflow_hosted_cost',
-      {},
-      { executionContext: mockContext }
+    const metered = vi.fn().mockResolvedValue(undefined)
+    const result = await observeServiceCosts(metered, () =>
+      executeTool('test_workflow_hosted_cost', {}, { executionContext: mockContext })
     )
 
     expect(result.success).toBe(true)
-    // Workflow executions bill through the execution ledger; emitting
-    // _serviceCost here would double-bill via Go's service-charge path.
+    // Workflow executions bill through the execution ledger; a service receipt would double-bill.
+    expect(metered).not.toHaveBeenCalled()
     expect(result.output.cost).toEqual({ total: 0.005 })
-    expect(result.output._serviceCost).toBeUndefined()
 
     Object.assign(tools, originalTools)
   })

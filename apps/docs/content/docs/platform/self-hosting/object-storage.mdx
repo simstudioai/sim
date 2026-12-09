@@ -17,7 +17,7 @@ Configure file storage before uploading durable files or adding app replicas. Si
 | **[Google Cloud Storage](https://cloud.google.com/storage)** | Production on GCP |
 
 <Callout type="warn">
-  Local disk writes to `/app/apps/sim/uploads` inside the container. Neither `docker-compose.prod.yml` nor the Helm chart mounts a volume there, so every uploaded file is lost the moment the container is recreated — and files are **not** shared across replicas. Mount your own volume at that path if you must stay on local disk; for any multi-replica or production deployment, use S3, Azure Blob, or Google Cloud Storage.
+  Local disk writes to `/app/apps/sim/uploads` inside the container. `docker-compose.prod.yml` mounts the `sim_uploads` volume there, so files survive container recreation, but they stay on that one host and are **not** shared across replicas. The Helm chart mounts no volume there, so recreating a pod loses them. For any multi-replica or production deployment, use S3, Azure Blob, or Google Cloud Storage.
 </Callout>
 
 ## How the backend is selected
@@ -41,15 +41,14 @@ A partially configured backend is skipped, so a fully configured one later in th
 
 ### Create the buckets
 
-Sim separates files into purpose-specific buckets. **Sim never creates buckets** — create each one yourself before configuring it. Most S3 bucket variables do **not** fall back to `S3_BUCKET_NAME`: leave `S3_KB_BUCKET_NAME`, `S3_CHAT_BUCKET_NAME`, `S3_COPILOT_BUCKET_NAME`, or `S3_PROFILE_PICTURES_BUCKET_NAME` unset and it resolves to an empty bucket name, so that file type fails to store. Three behave differently — `S3_OG_IMAGES_BUCKET_NAME` and `S3_WORKSPACE_LOGOS_BUCKET_NAME` fall back to `S3_BUCKET_NAME`, and `S3_EXECUTION_FILES_BUCKET_NAME` falls back to a literal default name (see the reference table below).
+Sim needs two buckets: one for workflow execution files, and one for everything else. **Sim never creates buckets** — create them yourself before configuring them. Every file type has its own key prefix, so they share a bucket safely. To keep a file type in its own bucket, set its variable from the reference table below.
 
 ```bash
 # Set your region once
 export AWS_REGION=us-east-1
 
-# The eight purpose-specific buckets. The CORS and IAM steps below reuse this list.
-export SIM_BUCKETS="workspace-files knowledge-base execution-files chat-files
-                    copilot-files profile-pictures og-images workspace-logos"
+# The CORS and IAM steps below reuse this list.
+export SIM_BUCKETS="workspace-files execution-files"
 
 # Create buckets (names must be globally unique — prefix with your org)
 for name in ${SIM_BUCKETS:?run the export above first}; do
@@ -147,18 +146,12 @@ AWS_REGION=us-east-1
 AWS_ACCESS_KEY_ID=AKIA...          # omit when using an instance/IRSA role
 AWS_SECRET_ACCESS_KEY=...          # omit when using an instance/IRSA role
 
-# Buckets (per purpose)
+# Buckets
 S3_BUCKET_NAME=myorg-sim-workspace-files
-S3_KB_BUCKET_NAME=myorg-sim-knowledge-base
 S3_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
-S3_CHAT_BUCKET_NAME=myorg-sim-chat-files
-S3_COPILOT_BUCKET_NAME=myorg-sim-copilot-files
-S3_PROFILE_PICTURES_BUCKET_NAME=myorg-sim-profile-pictures
-S3_OG_IMAGES_BUCKET_NAME=myorg-sim-og-images
-S3_WORKSPACE_LOGOS_BUCKET_NAME=myorg-sim-workspace-logos
 ```
 
-`AWS_REGION` and `S3_BUCKET_NAME` are what switch Sim into S3 mode, but they do not cover the other file types — set every bucket above, because only the OpenGraph and workspace-logo buckets fall back to the general one.
+`AWS_REGION` and `S3_BUCKET_NAME` switch Sim into S3 mode. Execution files need their own variable because, unset, they go to a bucket named `sim-execution-files` that you do not own.
 
 </Step>
 
@@ -171,20 +164,20 @@ S3_WORKSPACE_LOGOS_BUCKET_NAME=myorg-sim-workspace-logos
 | `AWS_REGION` | Region for all buckets | **Yes** (enables S3) |
 | `AWS_ACCESS_KEY_ID` | Access key | No (uses credential chain if unset) |
 | `AWS_SECRET_ACCESS_KEY` | Secret key | No (uses credential chain if unset) |
-| `S3_BUCKET_NAME` | General workspace files | **Yes** (enables S3) |
-| `S3_KB_BUCKET_NAME` | Knowledge base documents | **Yes**, to use knowledge bases (no fallback) |
-| `S3_EXECUTION_FILES_BUCKET_NAME` | Workflow execution files. Falls back to the literal name `sim-execution-files`, which may not exist or belong to you — set this explicitly | Set explicitly to your own bucket |
-| `S3_CHAT_BUCKET_NAME` | Deployed chat assets | **Yes**, to use deployed chats (no fallback) |
-| `S3_COPILOT_BUCKET_NAME` | Chat attachments | **Yes**, to attach files in Chat (no fallback) |
-| `S3_PROFILE_PICTURES_BUCKET_NAME` | User avatars | **Yes**, for avatar uploads (no fallback) |
-| `S3_OG_IMAGES_BUCKET_NAME` | OpenGraph preview images | Optional (falls back to `S3_BUCKET_NAME`) |
-| `S3_WORKSPACE_LOGOS_BUCKET_NAME` | Workspace logos | Optional (falls back to `S3_BUCKET_NAME`) |
+| `S3_BUCKET_NAME` | Every file type below that has no bucket of its own | **Yes** (enables S3) |
+| `S3_EXECUTION_FILES_BUCKET_NAME` | Workflow execution files. Unset, it is the literal name `sim-execution-files`, which you do not own | **Yes** |
+| `S3_KB_BUCKET_NAME` | Knowledge base documents | Optional (defaults to `S3_BUCKET_NAME`) |
+| `S3_CHAT_BUCKET_NAME` | Deployed chat assets | Optional (defaults to `S3_BUCKET_NAME`) |
+| `S3_COPILOT_BUCKET_NAME` | Chat attachments | Optional (defaults to `S3_BUCKET_NAME`) |
+| `S3_PROFILE_PICTURES_BUCKET_NAME` | User avatars | Optional (defaults to `S3_BUCKET_NAME`) |
+| `S3_OG_IMAGES_BUCKET_NAME` | OpenGraph preview images | Optional (defaults to `S3_BUCKET_NAME`) |
+| `S3_WORKSPACE_LOGOS_BUCKET_NAME` | Workspace logos | Optional (defaults to `S3_BUCKET_NAME`) |
 | `S3_ENDPOINT` | Custom endpoint for S3-compatible storage (R2, MinIO, B2) | Optional (AWS S3 if unset) |
 | `S3_FORCE_PATH_STYLE` | `true` for path-style addressing (MinIO/Ceph) | Optional (defaults `false`) |
 
 ## Set up Azure Blob Storage
 
-Create one private container per purpose; Sim does not create them. Authenticate with either a connection string or an account name and key.
+Create two private containers, one for workflow execution files and one for everything else; Sim does not create them. Authenticate with either a connection string or an account name and key.
 
 ```bash
 # Credentials — provide ONE of these forms
@@ -193,21 +186,15 @@ AZURE_ACCOUNT_KEY=...
 # or
 AZURE_CONNECTION_STRING='DefaultEndpointsProtocol=https;AccountName=...;AccountKey=...;EndpointSuffix=core.windows.net'
 
-# Containers (per purpose)
+# Containers
 AZURE_STORAGE_CONTAINER_NAME=workspace-files
-AZURE_STORAGE_KB_CONTAINER_NAME=knowledge-base
 AZURE_STORAGE_EXECUTION_FILES_CONTAINER_NAME=execution-files
-AZURE_STORAGE_CHAT_CONTAINER_NAME=chat-files
-AZURE_STORAGE_COPILOT_CONTAINER_NAME=copilot-files
-AZURE_STORAGE_PROFILE_PICTURES_CONTAINER_NAME=profile-pictures
-AZURE_STORAGE_OG_IMAGES_CONTAINER_NAME=og-images
-AZURE_STORAGE_WORKSPACE_LOGOS_CONTAINER_NAME=workspace-logos
 ```
 
-Create all eight containers before applying the variables. For example, with account-name/key credentials:
+Create both containers before applying the variables. For example, with account-name/key credentials:
 
 ```bash
-for name in workspace-files knowledge-base execution-files chat-files copilot-files profile-pictures og-images workspace-logos; do
+for name in workspace-files execution-files; do
   az storage container create \
     --name "$name" \
     --account-name "$AZURE_ACCOUNT_NAME" \
@@ -220,9 +207,8 @@ For connection-string credentials, replace the account options with `--connectio
 
 | Container variable | Fallback when unset |
 |---|---|
-| `AZURE_STORAGE_KB_CONTAINER_NAME`, `AZURE_STORAGE_CHAT_CONTAINER_NAME`, `AZURE_STORAGE_COPILOT_CONTAINER_NAME`, `AZURE_STORAGE_PROFILE_PICTURES_CONTAINER_NAME` | None; that file type fails to store |
 | `AZURE_STORAGE_EXECUTION_FILES_CONTAINER_NAME` | Literal `sim-execution-files`; set your intended name explicitly |
-| `AZURE_STORAGE_OG_IMAGES_CONTAINER_NAME`, `AZURE_STORAGE_WORKSPACE_LOGOS_CONTAINER_NAME` | `AZURE_STORAGE_CONTAINER_NAME` |
+| `AZURE_STORAGE_KB_CONTAINER_NAME`, `AZURE_STORAGE_CHAT_CONTAINER_NAME`, `AZURE_STORAGE_COPILOT_CONTAINER_NAME`, `AZURE_STORAGE_PROFILE_PICTURES_CONTAINER_NAME`, `AZURE_STORAGE_OG_IMAGES_CONTAINER_NAME`, `AZURE_STORAGE_WORKSPACE_LOGOS_CONTAINER_NAME` | `AZURE_STORAGE_CONTAINER_NAME` |
 
 Direct browser uploads require a Blob service CORS rule on the storage account. Allow your exact
 Sim origin, `GET` and `PUT`, the `Content-Type` header, and the `x-ms-*` prefix used by signed blob
@@ -255,15 +241,14 @@ A full Helm example lives at `helm/sim/examples/values-azure.yaml`.
 
 ### Create the buckets
 
-GCS uses one bucket per purpose, mirroring the S3 layout:
+GCS needs one bucket; every file type has its own key prefix in it:
 
 ```bash
 export PROJECT_ID=your-project-id
 export LOCATION=us-central1
 
-# The eight purpose-specific buckets. The CORS and IAM steps below reuse this list.
-export SIM_BUCKETS="workspace-files knowledge-base execution-files chat-files
-                    copilot-files profile-pictures og-images workspace-logos"
+# The CORS and IAM steps below reuse this list.
+export SIM_BUCKETS="workspace-files"
 
 # Create buckets (names must be globally unique — prefix with your org)
 for name in ${SIM_BUCKETS:?run the export above first}; do
@@ -353,18 +338,11 @@ You then have two ways to supply credentials:
 GCS_PROJECT_ID=your-project-id            # optional; inferred from credentials when unset
 GCS_CREDENTIALS_JSON='{"type":"service_account","client_email":"...","private_key":"..."}'
 
-# Buckets (per purpose)
+# Bucket
 GCS_BUCKET_NAME=myorg-sim-workspace-files
-GCS_KB_BUCKET_NAME=myorg-sim-knowledge-base
-GCS_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
-GCS_CHAT_BUCKET_NAME=myorg-sim-chat-files
-GCS_COPILOT_BUCKET_NAME=myorg-sim-copilot-files
-GCS_PROFILE_PICTURES_BUCKET_NAME=myorg-sim-profile-pictures
-GCS_OG_IMAGES_BUCKET_NAME=myorg-sim-og-images
-GCS_WORKSPACE_LOGOS_BUCKET_NAME=myorg-sim-workspace-logos
 ```
 
-`GCS_BUCKET_NAME` is what switches Sim into GCS mode and is the only bucket strictly required: every purpose-specific bucket falls back to it when unset. GCS bucket names are globally unique, so Sim uses no literal defaults here — not even for execution files. Set the dedicated buckets to separate the file types; leave them unset and everything lands in the general bucket.
+`GCS_BUCKET_NAME` switches Sim into GCS mode and is the only bucket required. To keep a file type in its own bucket, set its variable from the reference table below.
 
 </Step>
 
@@ -374,16 +352,16 @@ GCS_WORKSPACE_LOGOS_BUCKET_NAME=myorg-sim-workspace-logos
 
 | Variable | Stores | Required |
 |----------|--------|----------|
-| `GCS_BUCKET_NAME` | General workspace files | **Yes** (enables GCS) |
+| `GCS_BUCKET_NAME` | Every file type that has no bucket of its own | **Yes** (enables GCS) |
 | `GCS_PROJECT_ID` | GCP project ID | No (inferred from credentials/ADC) |
 | `GCS_CREDENTIALS_JSON` | Inline service-account JSON | No (uses Application Default Credentials if unset) |
-| `GCS_KB_BUCKET_NAME` | Knowledge base documents | Recommended (falls back to `GCS_BUCKET_NAME`) |
-| `GCS_EXECUTION_FILES_BUCKET_NAME` | Workflow execution files | Recommended (falls back to `GCS_BUCKET_NAME`) |
-| `GCS_CHAT_BUCKET_NAME` | Deployed chat assets | Recommended (falls back to `GCS_BUCKET_NAME`) |
-| `GCS_COPILOT_BUCKET_NAME` | Chat attachments | Recommended (falls back to `GCS_BUCKET_NAME`) |
-| `GCS_PROFILE_PICTURES_BUCKET_NAME` | User avatars | Recommended (falls back to `GCS_BUCKET_NAME`) |
-| `GCS_OG_IMAGES_BUCKET_NAME` | OpenGraph preview images | Recommended (falls back to `GCS_BUCKET_NAME`) |
-| `GCS_WORKSPACE_LOGOS_BUCKET_NAME` | Workspace logos | Recommended (falls back to `GCS_BUCKET_NAME`) |
+| `GCS_KB_BUCKET_NAME` | Knowledge base documents | Optional (defaults to `GCS_BUCKET_NAME`) |
+| `GCS_EXECUTION_FILES_BUCKET_NAME` | Workflow execution files | Optional (defaults to `GCS_BUCKET_NAME`) |
+| `GCS_CHAT_BUCKET_NAME` | Deployed chat assets | Optional (defaults to `GCS_BUCKET_NAME`) |
+| `GCS_COPILOT_BUCKET_NAME` | Chat attachments | Optional (defaults to `GCS_BUCKET_NAME`) |
+| `GCS_PROFILE_PICTURES_BUCKET_NAME` | User avatars | Optional (defaults to `GCS_BUCKET_NAME`) |
+| `GCS_OG_IMAGES_BUCKET_NAME` | OpenGraph preview images | Optional (defaults to `GCS_BUCKET_NAME`) |
+| `GCS_WORKSPACE_LOGOS_BUCKET_NAME` | Workspace logos | Optional (defaults to `GCS_BUCKET_NAME`) |
 
 A full Helm example (Workload Identity, GKE) lives at `helm/sim/examples/values-gcp.yaml`.
 
@@ -477,9 +455,7 @@ app:
   env:
     AWS_REGION: "us-east-1"
     S3_BUCKET_NAME: "myorg-sim-workspace-files"
-    S3_KB_BUCKET_NAME: "myorg-sim-knowledge-base"
     S3_EXECUTION_FILES_BUCKET_NAME: "myorg-sim-execution-files"
-    # ...remaining buckets
 ```
 
 On EKS, prefer **IRSA**: attach the IAM policy to the service account's role and leave the access-key variables unset.
@@ -493,7 +469,7 @@ Sim uploads directly to a create-only final object key and keeps upload-session 
 The `/api/cron/cleanup-tasks` endpoint claims expired sessions before deleting uploaded objects or aborting provider multipart state. **Neither shipped scheduler calls this endpoint.** Configure an authenticated operator-owned schedule as shown in [Background jobs](/platform/self-hosting/background-jobs#schedule-upload-session-cleanup). Provider lifecycle cleanup is a second layer for multipart state that outlives its database row:
 
 - On AWS S3 and Google Cloud Storage, abort incomplete multipart uploads after two days on every
-  purpose-specific bucket.
+  Sim bucket.
 - Azure automatically removes uncommitted blocks after seven days.
 - For an S3-compatible provider, configure incomplete-multipart cleanup when its lifecycle
   implementation supports it. Check the provider's documentation because support varies.

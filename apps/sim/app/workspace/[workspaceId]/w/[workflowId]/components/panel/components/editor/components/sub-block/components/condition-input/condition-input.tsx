@@ -13,8 +13,8 @@ import {
 } from '@sim/emcn'
 import { ChevronDown, ChevronsUpDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
+import { isElseConditionTitle } from '@sim/workflow-types/workflow'
 import Editor from 'react-simple-code-editor'
-import { isElseConditionTitle } from '@/lib/workflows/conditions'
 import {
   isLikelyReferenceSegment,
   SYSTEM_REFERENCE_PREFIXES,
@@ -38,7 +38,12 @@ import {
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
-import { restoreCursorAfterInsertion } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/utils'
+import {
+  escapeHtml,
+  type HighlightPlaceholder,
+  restoreCursorAfterInsertion,
+  restoreHighlightPlaceholders,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/utils'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
 import { normalizeName } from '@/executor/constants'
 import { createEnvVarPattern, createReferencePattern } from '@/executor/utils/reference-validation'
@@ -59,14 +64,6 @@ const ROUTER_DEFAULT_HEIGHT_PX = 100
 const ROUTER_MIN_HEIGHT_PX = 80
 const WORKFLOW_SEARCH_MATCH_PLACEHOLDER = '__WORKFLOW_SEARCH_MATCH__'
 
-const escapeHtml = (value: string): string =>
-  value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
-
 /**
  * Represents a single conditional block (if/else if/else).
  */
@@ -75,6 +72,11 @@ interface ConditionalBlock {
   id: string
   /** Block title (if/else if/else) */
   title: string
+  /**
+   * Persisted branch key written by code apply or the copilot; every edit here spreads
+   * the row, so it survives reorders and title renumbering untouched.
+   */
+  key?: string
   /** Code content of the condition */
   value: string
   /** Whether tag dropdown is visible */
@@ -194,12 +196,7 @@ export function ConditionInput({
     workflowSearchHighlight?: WorkflowSearchTextHighlight | null
   ) => {
     return (codeToHighlight: string) => {
-      const placeholders: {
-        placeholder: string
-        original: string
-        type: 'var' | 'env'
-        shouldHighlight: boolean
-      }[] = []
+      const placeholders: HighlightPlaceholder[] = []
       let processedCode = codeToHighlight
       const workflowSearchRange = getValidWorkflowSearchRange(
         codeToHighlight,
@@ -214,7 +211,7 @@ export function ConditionInput({
         const varName = match.slice(2, -2).trim()
         if (shouldHighlightEnvVar(varName)) {
           const placeholder = `__ENV_VAR_${placeholders.length}__`
-          placeholders.push({ placeholder, original: match, type: 'env', shouldHighlight: true })
+          placeholders.push({ placeholder, original: match })
           return placeholder
         }
         return match
@@ -224,27 +221,22 @@ export function ConditionInput({
         const shouldHighlight = shouldHighlightReference(match)
         if (shouldHighlight) {
           const placeholder = `__VAR_REF_${placeholders.length}__`
-          placeholders.push({ placeholder, original: match, type: 'var', shouldHighlight: true })
+          placeholders.push({ placeholder, original: match })
           return placeholder
         }
         return match
       })
 
-      let highlightedCode = highlight(processedCode, languages.javascript, 'javascript')
-
-      placeholders.forEach(({ placeholder, original, type, shouldHighlight }) => {
-        if (!shouldHighlight) return
-
-        highlightedCode = highlightedCode.replace(
-          placeholder,
-          `<span style="color: var(--brand-secondary);">${type === 'env' ? original : escapeHtml(original)}</span>`
-        )
-      })
+      let highlightedCode = restoreHighlightPlaceholders(
+        highlight(processedCode, languages.javascript, 'javascript'),
+        placeholders
+      )
 
       if (workflowSearchRange) {
         highlightedCode = highlightedCode.replace(
           WORKFLOW_SEARCH_MATCH_PLACEHOLDER,
-          `<mark class="${WORKFLOW_SEARCH_HIGHLIGHT_CLASS}">${escapeHtml(codeToHighlight.slice(workflowSearchRange.start, workflowSearchRange.end))}</mark>`
+          () =>
+            `<mark class="${WORKFLOW_SEARCH_HIGHLIGHT_CLASS}">${escapeHtml(codeToHighlight.slice(workflowSearchRange.start, workflowSearchRange.end))}</mark>`
         )
       }
 

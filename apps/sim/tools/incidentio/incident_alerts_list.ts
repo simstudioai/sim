@@ -17,6 +17,7 @@ export const incidentAlertsListTool: ToolConfig<
   description:
     'List the connections between incidents and alerts in incident.io — which alerts triggered an incident, or which incident an alert was attached to',
   version: '1.0.0',
+  effect: 'read',
   oauth: INCIDENTIO_CREDENTIAL_OAUTH,
 
   params: {
@@ -30,7 +31,7 @@ export const incidentAlertsListTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of results per page (e.g., 10, 25, 50). Default: 25',
+      description: 'Number of results per page (e.g., 10, 25, 50; max 50). Default: 25',
     },
     after: {
       type: 'string',

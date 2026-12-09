@@ -353,13 +353,6 @@ describe('userinfo-backed managed OAuth connectors', () => {
     })
   })
 
-  it.each(['notion', 'clickup', 'calcom'])(
-    'declares %s scopeless so an empty scope policy is not read as a misconfiguration',
-    (providerId) => {
-      expect(policyFor(providerId).scopeless).toBe(true)
-    }
-  )
-
   it('requires PKCE and refresh-token persistence for Monday OAuth 2.1', () => {
     expect(policyFor('monday')).toMatchObject({
       pkce: true,

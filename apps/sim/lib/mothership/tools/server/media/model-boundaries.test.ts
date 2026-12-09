@@ -175,39 +175,4 @@ describe('Mothership media model boundaries', () => {
     expect(JSON.stringify(mockGenerateContent.mock.calls[0]?.[0])).toContain('private prompt')
     expect(JSON.stringify(mockGenerateContent.mock.calls[0]?.[0])).not.toContain('{{PROMPT}}')
   })
-
-  it('preserves video prompt fields that merely collide with ambient secret plaintext', async () => {
-    const context = contextWithSecrets([
-      { name: 'PROMPT', plaintext: 'private prompt' },
-      { name: 'NEGATIVE', plaintext: 'private negative prompt' },
-    ])
-
-    await generateVideoServerTool.execute(
-      { prompt: 'private prompt', negativePrompt: 'private negative prompt' },
-      context
-    )
-
-    expect(mockGenerateFalVideo).toHaveBeenCalledWith(
-      expect.objectContaining({
-        prompt: 'private prompt',
-        negativePrompt: 'private negative prompt',
-      })
-    )
-  })
-
-  it('preserves audio prompt fields that merely collide with ambient secret plaintext', async () => {
-    const context = contextWithSecrets([
-      { name: 'PROMPT', plaintext: 'private prompt' },
-      { name: 'LYRICS', plaintext: 'private lyrics' },
-    ])
-
-    await generateAudioServerTool.execute(
-      { prompt: 'private prompt', type: 'music', lyrics: 'private lyrics' },
-      context
-    )
-
-    expect(mockGenerateFalAudio).toHaveBeenCalledWith(
-      expect.objectContaining({ prompt: 'private prompt', lyrics: 'private lyrics' })
-    )
-  })
 })

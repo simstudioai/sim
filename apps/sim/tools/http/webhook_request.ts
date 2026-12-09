@@ -2,6 +2,7 @@ import { hmacSha256Hex } from '@sim/security/hmac'
 import { generateId } from '@sim/utils/id'
 import type { RequestResponse, WebhookRequestParams } from '@/tools/http/types'
 import { toHttpToolResponse } from '@/tools/http/utils'
+import { transformTable } from '@/tools/shared/table'
 import type { ToolConfig } from '@/tools/types'
 
 /**
@@ -17,6 +18,7 @@ export const webhookRequestTool: ToolConfig<WebhookRequestParams, RequestRespons
   name: 'Webhook Request',
   description: 'Send a webhook request with automatic headers and optional HMAC signing',
   version: '1.0.0',
+  effect: 'write',
 
   params: {
     url: {
@@ -66,7 +68,10 @@ export const webhookRequestTool: ToolConfig<WebhookRequestParams, RequestRespons
         webhookHeaders['X-Webhook-Signature'] = `t=${timestamp},v1=${signature}`
       }
 
-      const userHeaders = params.headers || {}
+      const userHeaders: Record<string, string> = {}
+      for (const [name, value] of Object.entries(transformTable(params.headers ?? null))) {
+        if (value !== undefined && value !== null) userHeaders[name] = String(value)
+      }
 
       return { ...webhookHeaders, ...userHeaders }
     },

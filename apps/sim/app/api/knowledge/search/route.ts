@@ -21,6 +21,7 @@ export const POST = defineInternalJsonRoute({
     ...body,
     signal: request.signal,
     surface: 'dashboard' as const,
+    activitySurface: 'search' as const,
   }),
   useCase: searchLiveKnowledge,
   present: (data) => ({ success: true as const, data }),

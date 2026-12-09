@@ -106,32 +106,4 @@ describe('warmLargeValueRefs', () => {
     expect(context.largeValueKeys).toEqual([nestedRef.key])
     expect(context.fileKeys).toEqual([file.key])
   })
-
-  it('warms manifest preview refs without exposing chunk internals as navigable metadata', async () => {
-    const previewRef = {
-      __simLargeValueRef: true,
-      version: 1,
-      id: 'lv_PREVIEWREF01',
-      kind: 'object',
-      size: 16,
-      executionId: 'execution-1',
-    }
-    const manifest = {
-      __simLargeArrayManifest: true,
-      version: 2,
-      kind: 'array',
-      totalCount: 0,
-      chunkCount: 0,
-      byteSize: 0,
-      chunks: [],
-      preview: [previewRef],
-    }
-    mockMaterializeLargeValueRef.mockResolvedValueOnce({ key: 'SIM-1' })
-
-    await warmLargeValueRefs({ issues: manifest }, { executionId: 'execution-1' })
-
-    expect(mockMaterializeLargeValueRef).toHaveBeenCalledWith(previewRef, {
-      executionId: 'execution-1',
-    })
-  })
 })

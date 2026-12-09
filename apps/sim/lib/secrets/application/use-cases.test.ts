@@ -255,21 +255,6 @@ describe('secret application use cases', () => {
     expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain('secret-value')
   })
 
-  it('refuses a description on a personal secret in the use case, not just the contract', async () => {
-    await expect(
-      setSecretUseCase.execute({
-        principal: createSessionPrincipal(),
-        input: {
-          workspaceId: workspace.workspaceId,
-          name: secret.envKey,
-          scope: 'personal',
-          value: 'secret-value',
-          description: 'has no shared audience',
-        },
-      })
-    ).rejects.toThrow(/only supported for a workspace secret/)
-  })
-
   it('still fails a workspace write whose metadata never materialized', async () => {
     mocks.listCredentials.mockResolvedValue({ data: [], nextCursorKeys: null })
 

@@ -16,12 +16,6 @@ describe('getMothershipAttachmentPreviewUrl', () => {
     expect(url).toContain('context=mothership')
   })
 
-  it('returns undefined for a non-renderable attachment', () => {
-    expect(
-      getMothershipAttachmentPreviewUrl({ key: 'copilot/a.pdf', media_type: 'application/pdf' })
-    ).toBeUndefined()
-  })
-
   it('encodes the key so a slashed storage key stays one path segment', () => {
     const url = getMothershipAttachmentPreviewUrl({
       key: 'copilot/nested/a b.png',

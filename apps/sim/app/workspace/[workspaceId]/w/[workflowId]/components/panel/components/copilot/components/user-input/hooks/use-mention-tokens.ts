@@ -1,6 +1,9 @@
 import { useCallback, useMemo } from 'react'
 import type { useMentionMenu } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-mention-menu'
-import { SKILL_CHIP_TRIGGER } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
+import {
+  isDetachedContext,
+  SKILL_CHIP_TRIGGER,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
 import type { ChatContext } from '@/stores/panel'
 
 interface UseMentionTokensProps {
@@ -50,7 +53,10 @@ export function useMentionTokens({
     const ranges: MentionRange[] = []
     if (!message || selectedContexts.length === 0) return ranges
 
-    const labels = selectedContexts.map((c) => c.label).filter(Boolean)
+    const labels = selectedContexts
+      .filter((c) => !isDetachedContext(c))
+      .map((c) => c.label)
+      .filter(Boolean)
     if (labels.length === 0) return ranges
 
     // Deduplicate labels to avoid finding the same token multiple times

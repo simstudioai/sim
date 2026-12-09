@@ -3,6 +3,7 @@ import type { WorkspaceSearchFilters } from '@/lib/knowledge/search/filters'
 import type { CopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
 import type { MothershipResourceUpdate } from '@/lib/mothership/resources/types'
 import type { SecretMountPolicy } from '@/lib/mothership/secret-mount-policy'
+import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
@@ -13,6 +14,8 @@ export interface ToolExecutionContext {
   mothershipBaseURL?: string
   /** Trusted entry point for Search metering; never read from model arguments. */
   searchSurface?: 'copilot' | 'slack'
+  /** Trusted: the person's use this turn counts as; see the lifecycle options. */
+  memberActivitySurface?: MemberActivitySurface
   mcpBlockId?: string
   executorDelegationOrigin?: ExecutorDelegationOrigin
   userId: string

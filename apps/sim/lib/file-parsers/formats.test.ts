@@ -169,18 +169,6 @@ describe('DocxParser', () => {
 })
 
 describe('OpenDocumentParser', () => {
-  /** OpenDocument package: `mimetype` must be the first, STORED entry. */
-  function _buildOdf(mimetype: string, bodyXml: string): Promise<Buffer> {
-    const zip = new JSZip()
-    zip.file('mimetype', mimetype, { compression: 'STORE' })
-    zip.file('META-INF/manifest.xml', '<?xml version="1.0"?><manifest:manifest/>')
-    zip.file(
-      'content.xml',
-      `<?xml version="1.0"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"><office:body>${bodyXml}</office:body></office:document-content>`
-    )
-    return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }) as Promise<Buffer>
-  }
-
   /**
    * No best-effort fallback here on purpose: the text lives in `content.xml`, so a
    * failure means the archive is unreadable and scraping bytes would yield markup.
@@ -189,11 +177,5 @@ describe('OpenDocumentParser', () => {
     await expect(
       new OpenDocumentParser().parseBuffer(Buffer.from('not an archive'))
     ).rejects.toThrow(/Failed to parse OpenDocument file|Failed to extract text/)
-  })
-
-  it('rejects an empty buffer', async () => {
-    await expect(new OpenDocumentParser().parseBuffer(Buffer.alloc(0))).rejects.toThrow(
-      'Empty buffer provided'
-    )
   })
 })

@@ -5,6 +5,7 @@ import {
 } from '@sim/deployment-config/integration-metadata'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
 import { getServiceConfigByServiceId } from '@/lib/oauth'
+import type { OAuthAuthType } from '@/lib/oauth/types'
 import type { ServiceAccountProviderId } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal'
 
 /**
@@ -18,6 +19,13 @@ export interface OAuthServiceMatch {
   serviceName: string
   serviceIcon: ComponentType<{ className?: string }>
   /**
+   * `service_account` when the service has no OAuth flow and connects only through
+   * its service-account credential, so callers must not open `ConnectOAuthModal`.
+   */
+  authType: OAuthAuthType
+  /** Further provider ids whose credentials authenticate this service (`salesforce-sandbox`). */
+  additionalProviderIds?: readonly string[]
+  /**
    * When set, the matched OAuth service also exposes a service-account flow
    * (e.g. Google services with `google-service-account`, Atlassian services
    * with `atlassian-service-account`). Callers may surface this as a secondary
@@ -29,14 +37,16 @@ export interface OAuthServiceMatch {
 /**
  * Looks up the OAuth service entry registered under the integration's
  * `oauthServiceId` — the service id its block declares on the `oauth-input`
- * subBlock, carried into the catalog at generation time. Returns `null` for
- * non-OAuth integrations or when no matching service is registered in
+ * subBlock, carried into the catalog at generation time. The service may take
+ * a service-account credential only (an API-key block such as Monaco), so the
+ * catalog's `authType` label is not consulted. Returns `null` for integrations
+ * without a credential picker or when no matching service is registered in
  * `OAUTH_PROVIDERS`.
  */
 export function resolveOAuthServiceForIntegration(
   integration: IntegrationMetadata
 ): OAuthServiceMatch | null {
-  if (integration.authType !== 'oauth' || !integration.oauthServiceId) return null
+  if (!integration.oauthServiceId) return null
   const service = getServiceConfigByServiceId(integration.oauthServiceId)
   if (!service) return null
   return {
@@ -44,6 +54,10 @@ export function resolveOAuthServiceForIntegration(
     requiredScopes: service.scopes ?? [],
     serviceName: service.name,
     serviceIcon: service.icon as ComponentType<{ className?: string }>,
+    authType: service.authType ?? 'oauth',
+    ...(service.additionalProviderIds
+      ? { additionalProviderIds: service.additionalProviderIds }
+      : {}),
     serviceAccountProviderId: asServiceAccountProviderId(service.serviceAccountProviderId),
   }
 }

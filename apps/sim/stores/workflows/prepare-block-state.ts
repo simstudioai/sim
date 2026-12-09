@@ -15,6 +15,7 @@ import { createDefaultInputFormatField } from '@/lib/workflows/input-format'
 import { buildDefaultCanonicalModes } from '@/lib/workflows/subblocks/visibility'
 import { hasTriggerCapability } from '@/lib/workflows/triggers/utils'
 import { getBlock } from '@/blocks'
+import { getModelFieldDefaults, offersAutoModel } from '@/blocks/utils'
 import type { BlockState, Position, SubBlockState } from '@/stores/workflows/workflow/types'
 
 export interface PrepareBlockStateOptions {
@@ -110,6 +111,12 @@ export function prepareBlockState(options: PrepareBlockStateOptions): BlockState
 
       if (type === 'agent' && subBlock.id === 'model' && agentDefaultModel) {
         initialValue = agentDefaultModel
+      } else if (offersAutoModel(subBlock)) {
+        const defaults = getModelFieldDefaults(subBlock)
+        initialValue =
+          defaults.find(
+            (model) => !isSeededValueAllowed || isSeededValueAllowed(subBlock.id, model)
+          ) ?? initialValue
       }
 
       if (

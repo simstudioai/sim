@@ -12,7 +12,7 @@
  * session for the matching existing user. SSO uses a separate `/sign-in/sso`
  * endpoint and is unaffected by this list.
  */
-export const SIGN_IN_PROVIDER_IDS = ['google', 'github', 'microsoft'] as const
+const SIGN_IN_PROVIDER_IDS = ['google', 'github', 'microsoft'] as const
 
 const signInProviderIdSet: ReadonlySet<string> = new Set(SIGN_IN_PROVIDER_IDS)
 
@@ -55,7 +55,8 @@ interface RegistrationGate {
 }
 
 /**
- * Stamps DISABLE_REGISTRATION onto every social provider config.
+ * Stamps a closed `REGISTRATION_MODE` (`closed`, `closed-no-email`) onto every
+ * social provider config.
  *
  * The `/sign-up*` gate cannot see OAuth account creation, which happens on
  * `/sign-in/social` and its callback — without this, a registration-disabled
@@ -105,6 +106,42 @@ export const SSO_REQUIRED_ERROR_CODE = 'SSO_REQUIRED'
 
 export const SSO_REQUIRED_MESSAGE =
   'Your organization requires single sign-on. Sign in through your identity provider.'
+
+/**
+ * How a session refused for skipping two-factor authentication identifies itself. Here rather than
+ * beside the guard so the sign-in screens can recognize it without the guard's server modules.
+ */
+export const TWO_FACTOR_REQUIRED_ERROR_CODE = 'TWO_FACTOR_REQUIRED'
+
+export const TWO_FACTOR_REQUIRED_MESSAGE =
+  'This account uses two-factor authentication. Sign in again to enter your code.'
+
+/** A session refused because the member's organization requires two-factor they have not set up. */
+export const TWO_FACTOR_SETUP_REQUIRED_ERROR_CODE = 'TWO_FACTOR_SETUP_REQUIRED'
+
+export const TWO_FACTOR_SETUP_REQUIRED_MESSAGE =
+  'Your organization requires two-factor authentication. Sign in again to set it up.'
+
+/** Turning two-factor off, refused because the member's organization requires it. */
+export const TWO_FACTOR_REQUIRED_BY_ORGANIZATION_ERROR_CODE = 'TWO_FACTOR_REQUIRED_BY_ORGANIZATION'
+
+export const TWO_FACTOR_REQUIRED_BY_ORGANIZATION_MESSAGE =
+  'Your organization requires two-factor authentication.'
+
+/** A backup code offered before a required enrollment proved the authenticator app. */
+export const TWO_FACTOR_SETUP_INCOMPLETE_ERROR_CODE = 'TWO_FACTOR_SETUP_INCOMPLETE'
+
+/** Where a sign-in that needs a second factor continues, in the browser. */
+export const TWO_FACTOR_PAGE_PATH = '/two-factor'
+
+/** The issuer authenticator apps show beside the account. */
+export const TWO_FACTOR_ISSUER = 'Sim'
+
+/**
+ * How an SSO sign-in refused before any session exists identifies itself in the callback's error
+ * redirect, which the SSO sign-in page explains.
+ */
+export const SSO_PROVISIONING_FAILED_ERROR_CODE = 'sso_provisioning_failed'
 
 /**
  * How an account creation refused for a disposable email domain identifies itself, so the OAuth

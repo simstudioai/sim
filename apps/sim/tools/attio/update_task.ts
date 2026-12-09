@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import type { AttioUpdateTaskParams, AttioUpdateTaskResponse } from './types'
 import { TASK_OUTPUT_PROPERTIES } from './types'
 
@@ -10,6 +11,7 @@ export const attioUpdateTaskTool: ToolConfig<AttioUpdateTaskParams, AttioUpdateT
   name: 'Attio Update Task',
   description: 'Update a task in Attio (deadline, completion status, linked records, assignees)',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -56,7 +58,8 @@ export const attioUpdateTaskTool: ToolConfig<AttioUpdateTaskParams, AttioUpdateT
   },
 
   request: {
-    url: (params) => `https://api.attio.com/v2/tasks/${params.taskId.trim()}`,
+    url: (params) =>
+      `https://api.attio.com/v2/tasks/${safeUrlPathSegment(params.taskId, 'taskId')}`,
     method: 'PATCH',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,
@@ -73,7 +76,7 @@ export const attioUpdateTaskTool: ToolConfig<AttioUpdateTaskParams, AttioUpdateT
               ? JSON.parse(params.linkedRecords)
               : params.linkedRecords
         } catch {
-          data.linked_records = []
+          throw new Error('Invalid JSON provided for linked records')
         }
       }
       if (params.assignees) {
@@ -81,7 +84,7 @@ export const attioUpdateTaskTool: ToolConfig<AttioUpdateTaskParams, AttioUpdateT
           data.assignees =
             typeof params.assignees === 'string' ? JSON.parse(params.assignees) : params.assignees
         } catch {
-          data.assignees = []
+          throw new Error('Invalid JSON provided for assignees')
         }
       }
       return { data }

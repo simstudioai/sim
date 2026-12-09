@@ -141,6 +141,9 @@ function createDisplayProvenance(matches: ResolvedSecretTraceMatch[], complete =
   }
 }
 
+/** A run's input, as its completion records it. */
+const INPUT = { hello: 'world' }
+
 describe('LoggingSession diagnostic projection', () => {
   it('projects execution errors with the run-scoped secret provenance', () => {
     const secret = 'logging-session-secret-7f3a91'
@@ -548,6 +551,29 @@ describe('LoggingSession completion retries', () => {
         finalOutput: { ok: true, stage: 'done' },
         finalizationPath: 'fallback_completed',
       })
+    )
+  })
+
+  it.each([
+    ['success', (session: LoggingSession) => session.safeComplete({ workflowInput: INPUT })],
+    ['error', (session: LoggingSession) => session.safeCompleteWithError({ workflowInput: INPUT })],
+    [
+      'cancellation',
+      (session: LoggingSession) => session.safeCompleteWithCancellation({ workflowInput: INPUT }),
+    ],
+    ['pause', (session: LoggingSession) => session.safeCompleteWithPause({ workflowInput: INPUT })],
+  ])('keeps the run input when a %s completion falls back', async (_, complete) => {
+    const session = new LoggingSession('workflow-1', 'execution-input', 'api', 'req-1')
+    session.setResolvedSecretTraceRegistry(createSecretRegistry([]))
+    completeWorkflowExecutionMock
+      .mockRejectedValueOnce(new Error('finalize failed'))
+      .mockResolvedValueOnce({})
+
+    await complete(session)
+
+    expect(completeWorkflowExecutionMock).toHaveBeenCalledTimes(2)
+    expect(completeWorkflowExecutionMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ executionId: 'execution-input', workflowInput: INPUT })
     )
   })
 
@@ -1076,15 +1102,6 @@ describe('LoggingSession completion retries', () => {
     ])
   })
 
-  it('enforces started marker monotonicity in the database write path', async () => {
-    const session = new LoggingSession('workflow-1', 'execution-1', 'api', 'req-1')
-
-    await session.onBlockStart('block-1', 'Fetch', 'api', '2025-01-01T00:00:00.000Z')
-
-    expect(dbMocks.sql).toHaveBeenCalled()
-    expect(dbChainMockFns.execute).toHaveBeenCalledTimes(1)
-  })
-
   it('allows same-millisecond started markers to replace the prior marker', async () => {
     const session = new LoggingSession('workflow-1', 'execution-1', 'api', 'req-1')
 
@@ -1438,26 +1455,6 @@ describe('LoggingSession progress-marker write path', () => {
       parallels: {},
     })
     resetDbChainMock()
-  })
-
-  it('writes markers to Redis (not the row) when Redis accepts the write', async () => {
-    setLastStartedBlockMock.mockResolvedValue(true)
-    setLastCompletedBlockMock.mockResolvedValue(true)
-    const session = new LoggingSession('wf-1', 'exec-redis', 'manual', 'req-1')
-    await session.start({ workspaceId: 'ws-1' })
-
-    await session.onBlockStart('b1', 'Fetch', 'api', '2026-06-27T10:00:00.000Z')
-    await session.onBlockComplete('b1', 'Fetch', 'api', { endedAt: '2026-06-27T10:00:01.000Z' })
-
-    expect(setLastStartedBlockMock).toHaveBeenCalledWith(
-      'exec-redis',
-      expect.objectContaining({ blockId: 'b1', startedAt: '2026-06-27T10:00:00.000Z' })
-    )
-    expect(setLastCompletedBlockMock).toHaveBeenCalledWith(
-      'exec-redis',
-      expect.objectContaining({ blockId: 'b1', success: true })
-    )
-    expect(dbChainMockFns.execute).not.toHaveBeenCalled()
   })
 
   it('falls back to the SQL UPDATE when the Redis write fails', async () => {

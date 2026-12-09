@@ -6,8 +6,8 @@ import {
   verifyPublicFileOtpContract,
 } from '@/lib/api/contracts/public-shares'
 import { parseRequest } from '@/lib/api/server'
-import { RateLimiter } from '@/lib/core/rate-limiter'
-import { OTP_IP_RATE_LIMIT } from '@/lib/core/security/otp'
+import { enforceIpRateLimitWithIndependentBackstop, RateLimiter } from '@/lib/core/rate-limiter'
+import { OTP_IP_RATE_LIMIT, OTP_VERIFY_IP_RATE_LIMIT } from '@/lib/core/security/otp'
 import { afterResponse } from '@/lib/core/utils/after-response'
 import { getClientIp } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -62,11 +62,18 @@ export const POST = withRouteHandler(
 export const PUT = withRouteHandler(
   async (request: NextRequest, context: { params: Promise<{ token: string }> }) => {
     try {
+      const limited = await enforceIpRateLimitWithIndependentBackstop(
+        'file-otp-verify',
+        request,
+        OTP_VERIFY_IP_RATE_LIMIT
+      )
+      if (limited) return limited
       const parsed = await parseRequest(verifyPublicFileOtpContract, request, context)
       if (!parsed.success) return parsed.response
       const auth = await verifyPublicFileShareOtp({
         token: parsed.data.params.token,
         ...parsed.data.body,
+        clientIp: getClientIp(request),
       })
       if (!auth.authorized) return publicFileAuthDenied(auth)
       const response = NextResponse.json({ authType: auth.authType })

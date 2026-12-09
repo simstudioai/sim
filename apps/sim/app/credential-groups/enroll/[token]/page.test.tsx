@@ -15,6 +15,9 @@ vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
 vi.mock('@/lib/credential-groups/application/enrollment-auth', () => ({
   authenticateCredentialGroupEnrollment: mocks.authenticate,
 }))
+vi.mock('@/lib/credential-groups/application/enrollment-link-outcome', () => ({
+  explainCredentialGroupEnrollmentLink: { execute: async () => ({ kind: 'unknown' }) },
+}))
 vi.mock('@/lib/credential-groups/application/public-enrollment', () => ({
   readPublicCredentialGroupEnrollment: { execute: mocks.read },
 }))
@@ -132,14 +135,14 @@ afterEach(() => {
 
 describe('focused Search enrollment', () => {
   it('shows only the exact requested option and derives the return workspace from the principal', async () => {
-    await render({ returnTo: 'search', optionId: 'site-two', workspaceId: 'other-workspace' })
+    await render({ origin: 'search', optionId: 'site-two', workspaceId: 'other-workspace' })
     expect(document.querySelector('h1')?.textContent).toBe('Connect your Confluence account')
     expect(document.body.textContent).toContain('Second Confluence site')
     expect(document.body.textContent).not.toContain('First Confluence site')
     expect(document.body.textContent).not.toContain('Slack')
     expect(document.body.textContent).not.toContain('Unrelated MCP')
     expect(oauthLinks().map((link) => link.getAttribute('href'))).toEqual([
-      '/api/credential-groups/enroll/invitation/oauth/site-two?returnTo=search',
+      '/api/credential-groups/enroll/invitation/oauth/site-two?origin=search',
     ])
     expect(document.querySelector('form')).toBeNull()
     expect(
@@ -156,7 +159,7 @@ describe('focused Search enrollment', () => {
     async (optionId) => {
       enrollment.options[1]!.status = 'disabled'
       await render({
-        returnTo: 'search',
+        origin: 'search',
         optionId: Array.isArray(optionId) ? [...optionId] : optionId,
       })
       expect(document.body.textContent).toContain('Ask an admin')
@@ -168,7 +171,7 @@ describe('focused Search enrollment', () => {
 
   it('does not treat a success query marker as a connected account', async () => {
     await render({
-      returnTo: 'search',
+      origin: 'search',
       optionId: 'site-two',
       connected: 'site-two',
       mcp: 'connected',
@@ -181,7 +184,7 @@ describe('focused Search enrollment', () => {
 
   it('does not resolve enrollment metadata or trust a return workspace after authentication fails', async () => {
     mocks.authenticate.mockResolvedValue(null)
-    await render({ returnTo: 'search', optionId: 'site-two', workspaceId: 'other-workspace' })
+    await render({ origin: 'search', optionId: 'site-two', workspaceId: 'other-workspace' })
     expect(document.body.textContent).toContain('Invitation unavailable')
     expect(mocks.read).not.toHaveBeenCalled()
     expect(document.querySelector('a')?.getAttribute('href')).toBe('/home')

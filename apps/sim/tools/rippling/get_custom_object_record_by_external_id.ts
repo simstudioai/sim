@@ -2,6 +2,7 @@ import type { RipplingGetCustomObjectRecordByExternalIdParams } from '@/tools/ri
 import { CUSTOM_OBJECT_RECORD_OUTPUT_PROPERTIES } from '@/tools/rippling/types'
 import { RIPPLING_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const ripplingGetCustomObjectRecordByExternalIdTool: ToolConfig<RipplingGetCustomObjectRecordByExternalIdParams> =
   {
@@ -9,6 +10,7 @@ export const ripplingGetCustomObjectRecordByExternalIdTool: ToolConfig<RipplingG
     name: 'Rippling Get Record By External ID',
     description: 'Get a custom object record by external ID',
     version: '1.0.0',
+    effect: 'read',
     oauth: RIPPLING_CREDENTIAL_OAUTH,
     params: {
       apiKey: {
@@ -32,7 +34,7 @@ export const ripplingGetCustomObjectRecordByExternalIdTool: ToolConfig<RipplingG
     },
     request: {
       url: (params) =>
-        `https://rest.ripplingapis.com/custom-objects/${encodeURIComponent(params.customObjectApiName.trim())}/records/external_id/${encodeURIComponent(params.externalId.trim())}/`,
+        `https://rest.ripplingapis.com/custom-objects/${safeUrlPathSegment(params.customObjectApiName, 'customObjectApiName')}/records/external_id/${safeUrlPathSegment(params.externalId, 'externalId')}/`,
       method: 'GET',
       headers: (params) => ({
         Authorization: `Bearer ${params.apiKey}`,

@@ -35,24 +35,7 @@ beforeEach(() => {
   mocks.workspaceList.mockResolvedValue([{ id: 'workspace-credential' }])
 })
 
-function latestQuery() {
-  const call = mockQuery.mock.calls.at(-1)
-  if (!call) throw new Error('Query was not configured')
-  return call[0] as CapturedQuery
-}
-
 describe('scoped credential queries', () => {
-  it('keeps unsupported organization types separate from the full credential list cache', async () => {
-    useScopedCredentials({ organizationId: 'org-1' })
-    const allKey = latestQuery().queryKey
-    useScopedCredentials({ organizationId: 'org-1', type: 'env_workspace' })
-    expect(latestQuery().queryKey).not.toEqual(allKey)
-    await expect(latestQuery().queryFn({ signal: new AbortController().signal })).resolves.toEqual(
-      []
-    )
-    expect(mockRequestJson).not.toHaveBeenCalled()
-  })
-
   it('rejects ambiguous owners before registering a query', () => {
     expect(() =>
       useScopedCredentials({ workspaceId: 'workspace-1', organizationId: 'org-1' })

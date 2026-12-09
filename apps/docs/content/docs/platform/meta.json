@@ -4,6 +4,7 @@
     "workspaces",
     "organization",
     "permissions",
+    "two-factor-authentication",
     "credentials",
     "connected-accounts",
     "costs"

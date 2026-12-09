@@ -79,7 +79,6 @@ let restoreTransport: (() => void) | undefined
 vi.hoisted(() => {
   process.env.MICROSOFT_CLIENT_ID = 'powerbi-fixture-client'
   process.env.MICROSOFT_CLIENT_SECRET = 'powerbi-fixture-secret'
-  if (process.env.TEST_REDIS_URL) process.env.REDIS_URL = process.env.TEST_REDIS_URL
 })
 
 async function checked(name: string, run: () => Promise<void>) {
@@ -181,7 +180,7 @@ async function runWorkflow(
       input: {},
       mode: 'sync',
       requestHeaders: new Headers(),
-      useMockPayload: false,
+      sample: false,
       abortSignal: signal,
     },
   })
@@ -765,7 +764,7 @@ describe('Power BI with persisted delegated credentials and provider wire respon
             input: {},
             mode: 'sync',
             requestHeaders: new Headers(),
-            useMockPayload: false,
+            sample: false,
           },
         })
       ).rejects.toThrow('Insufficient workspace permissions')

@@ -20,6 +20,8 @@ describe('createEncryptedLocalFilesystemGrantStore', () => {
     {},
     { dev: 1, ino: Number.MAX_SAFE_INTEGER },
     { dev: '1', ino: '18446744073709551615' },
+    { dev: '1', ino: '2', volume: null },
+    { dev: '1', ino: '2', volume: '5C7BA5AA-1DC5-32AC-B374-9F6F8C7BBF04' },
   ])('encrypts grants at rest and restores their exact identity %j', async (identity) => {
     const directory = await mkdtemp(join(tmpdir(), 'sim-localfs-store-'))
     const filePath = join(directory, 'grants.json')

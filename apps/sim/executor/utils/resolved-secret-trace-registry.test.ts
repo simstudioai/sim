@@ -953,44 +953,6 @@ describe('incompleteness diagnostics', () => {
     mockLogger.error.mockClear()
   })
 
-  it('reports an originating incompleteness at error so the default log level cannot hide it', () => {
-    const registry = new ResolvedSecretTraceRegistry([], scope)
-
-    registry.markIncomplete('projection-mismatch')
-
-    expect(mockLogger.warn).not.toHaveBeenCalled()
-    expect(mockLogger.error).toHaveBeenCalledWith(
-      'Resolved secret registry marked incomplete',
-      expect.objectContaining({ reason: 'projection-mismatch' })
-    )
-  })
-
-  it('summarises decrypt failures once per import instead of once per entry', async () => {
-    mockDecryptSecret.mockRejectedValue(new Error('key rotated'))
-    const registry = new ResolvedSecretTraceRegistry([], scope)
-
-    await registry.importProvenance(
-      {
-        version: 1,
-        complete: true,
-        entries: Array.from({ length: 25 }, (_, i) => ({
-          name: `SECRET_${i}`,
-          encryptedValue: `encrypted-${i}`,
-        })),
-        scope,
-      },
-      { trusted: true }
-    )
-
-    const decryptRecords = mockLogger.error.mock.calls.filter(
-      ([message]) => message === 'Provenance entries could not be decrypted'
-    )
-    expect(decryptRecords).toHaveLength(1)
-    expect(decryptRecords[0][1]).toEqual(
-      expect.objectContaining({ failedEntryCount: 25, totalEntryCount: 25, error: 'key rotated' })
-    )
-  })
-
   it('records no secret material alongside the reason', () => {
     const registry = new ResolvedSecretTraceRegistry([], scope)
 

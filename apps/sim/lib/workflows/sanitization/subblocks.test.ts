@@ -122,19 +122,6 @@ describe('sanitizeMalformedSubBlocks', () => {
       expect(subBlocks.code).toEqual({ id: 'code', type: 'code', value: 'return 1' })
     })
 
-    it('repairs a stored type that contradicts the configured type', () => {
-      const { subBlocks, changed } = sanitizeMalformedSubBlocks({
-        id: 'block-1',
-        type: 'function',
-        subBlocks: {
-          code: { id: 'code', type: 'short-input', value: 'return 1' },
-        },
-      })
-
-      expect(changed).toBe(true)
-      expect(subBlocks.code).toEqual({ id: 'code', type: 'code', value: 'return 1' })
-    })
-
     /**
      * Regression: a fallback writer stamped a condition block's `conditions`
      * subblock `short-input`. Copy-time id remapping used to gate on that stored

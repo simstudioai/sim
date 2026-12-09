@@ -1,6 +1,4 @@
-import { createElement } from 'react'
 import { authClientMock } from '@sim/testing/mocks/auth-client.mock'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
 import { buildEffectiveChatTranscript } from '@/lib/mothership/chat/effective-transcript'
@@ -12,7 +10,6 @@ import type { MothershipStreamV1StreamScope } from '@/lib/mothership/generated/m
 import { createStreamingContext } from '@/lib/mothership/request/context/request-context'
 import { handleSpanEvent } from '@/lib/mothership/request/handlers/span'
 import { parsePersistedStreamEventEnvelope } from '@/lib/mothership/request/session/contract'
-import { AgentGroup } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/agent-group'
 import { parseBlocks } from '@/app/workspace/[workspaceId]/home/components/message-content/message-content'
 import {
   createTurnModel,
@@ -179,9 +176,8 @@ describe('child failure transcript boundaries', () => {
     verify(modelToContentBlocks(recovered), nested, partial)
   })
 
-  it('persists the handler outcome on its own span and reports failure in the trace', async () => {
+  it('persists the handler outcome on its own span', async () => {
     const context = createStreamingContext()
-    const endSpan = vi.spyOn(context.trace, 'endSpan')
     for (const frame of childEvents(false, false)) {
       if (frame.type === 'span')
         await handleSpanEvent(
@@ -201,34 +197,7 @@ describe('child failure transcript boundaries', () => {
     const restored = contentBlocksToModel(blocks)
     expect(restored.nodes.get('failed')).toMatchObject({ status: 'error', error: failure })
     expect(restored.nodes.get('sibling')).toMatchObject({ status: 'success' })
-    expect(endSpan.mock.calls.map(([span, status]) => [span.attributes?.spanId, status])).toEqual([
-      ['failed', 'error'],
-      ['sibling', 'ok'],
-    ])
     expect(context.errors).toEqual([])
     expect(context.streamComplete).toBe(false)
-  })
-  it('shows a failed empty child and its error without requiring expansion', () => {
-    const markup = renderToStaticMarkup(
-      createElement(AgentGroup, {
-        agentName: 'task',
-        agentLabel: 'Inspect report',
-        items: [],
-        error: failure,
-      })
-    )
-    expect(markup).toContain('Inspect report')
-    expect(markup).not.toContain('Inspect report — Failed')
-    expect(markup).toContain(failure)
-    expect(markup).not.toContain('<button')
-    const sibling = renderToStaticMarkup(
-      createElement(AgentGroup, {
-        agentName: 'task',
-        agentLabel: 'Check tables',
-        items: [{ type: 'text', content: 'Tables checked.' }],
-      })
-    )
-    expect(sibling).not.toContain('Failed')
-    expect(sibling).not.toContain(failure)
   })
 })

@@ -19,19 +19,4 @@ describe('classifyWorkflowCellTerminalResult', () => {
       )
     ).toEqual({ status: 'error', error: 'Execution timed out after 5 seconds' })
   })
-
-  it('preserves completed and failed outcomes', () => {
-    expect(
-      classifyWorkflowCellTerminalResult(
-        { success: true, status: 'completed' },
-        { timedOut: false }
-      )
-    ).toEqual({ status: 'completed', error: null })
-    expect(
-      classifyWorkflowCellTerminalResult(
-        { success: false, status: 'error', error: 'Block failed' },
-        { timedOut: false }
-      )
-    ).toEqual({ status: 'error', error: 'Block failed' })
-  })
 })

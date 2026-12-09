@@ -6,7 +6,6 @@
  */
 import {
   ASYNC_JOBS_CAPABILITY,
-  CACHE_CAPABILITY,
   EMAIL_CAPABILITY,
   type EnvCapabilityConfigurationError,
   type EnvCapabilityValues,
@@ -14,17 +13,19 @@ import {
   hasEnvCapabilityValue,
   inspectCapability,
   inspectOAuthClientCapability,
-  isTruthyEnvCapabilityValue,
   KNOWLEDGE_EMBEDDINGS_CAPABILITY,
   LLM_KEY_POOLS,
   OAUTH_CLIENT_CAPABILITIES,
   type OAuthClientCapabilityId,
   OCR_CAPABILITY,
   type ProviderConfigurationState,
+  type ProviderId,
   type ProviderInspection,
   SANDBOX_CAPABILITY,
   STORAGE_CAPABILITY,
+  selectedProviderInspection,
 } from '@sim/deployment-config/env-capabilities'
+import { SANDBOX_PROVIDER_IDS } from '@sim/utils/sandbox-references'
 import { SETUP_FEATURES, type SetupFeatureId } from './capability-config'
 
 export type SetupStatusFeatureId = Exclude<SetupFeatureId, 'chat' | 'integration'>
@@ -64,16 +65,18 @@ export interface StorageCapabilityStatus extends FeatureStatusBase<'storage'> {
   providers: readonly ProviderInspection<(typeof STORAGE_CAPABILITY.providers)[number]['id']>[]
 }
 
+type SandboxProviderId = ProviderId<typeof SANDBOX_CAPABILITY>
+
+function isSandboxProviderId(value: string): value is SandboxProviderId {
+  return SANDBOX_PROVIDER_IDS.some((id) => id === value)
+}
+
 export interface SandboxCapabilityStatus extends FeatureStatusBase<'sandbox'> {
-  providerId: 'disabled' | 'e2b' | 'daytona' | null
+  providerId: 'disabled' | SandboxProviderId | null
 }
 
 export interface JobsCapabilityStatus extends FeatureStatusBase<'jobs'> {
   providerId: 'database' | 'trigger-dev'
-}
-
-export interface CacheCapabilityStatus extends FeatureStatusBase<'cache'> {
-  providerId: 'database' | 'redis'
 }
 
 export interface KnowledgeCapabilityStatus extends FeatureStatusBase<'knowledge'> {
@@ -107,7 +110,6 @@ interface FeatureStatusById {
   storage: StorageCapabilityStatus
   sandbox: SandboxCapabilityStatus
   jobs: JobsCapabilityStatus
-  cache: CacheCapabilityStatus
   knowledge: KnowledgeCapabilityStatus
   'knowledge-embeddings': KnowledgeEmbeddingsCapabilityStatus
   llm: LlmCapabilityStatus
@@ -243,35 +245,9 @@ function inspectSandbox(values: EnvCapabilityValues): SandboxCapabilityStatus {
     readConfiguredString(values, SANDBOX_CAPABILITY.selectorKey) ??
     SANDBOX_CAPABILITY.defaultProvider.id
   const providerId =
-    inspection.providerId === 'e2b' && !isTruthyEnvCapabilityValue(values, 'E2B_ENABLED')
-      ? 'disabled'
-      : inspection.providerId
+    selectedProviderInspection(inspection)?.state === 'absent' ? 'disabled' : inspection.providerId
 
   if (!inspection.error) {
-    const coherenceProblems: string[] = []
-    if (
-      isTruthyEnvCapabilityValue(values, 'E2B_ENABLED') !==
-      isTruthyEnvCapabilityValue(values, 'NEXT_PUBLIC_E2B_ENABLED')
-    ) {
-      coherenceProblems.push('E2B_ENABLED and NEXT_PUBLIC_E2B_ENABLED disagree')
-    }
-    const remoteAvailable = providerId !== null && providerId !== 'disabled'
-    if (remoteAvailable !== isTruthyEnvCapabilityValue(values, 'NEXT_PUBLIC_SANDBOXES_ENABLED')) {
-      coherenceProblems.push(
-        'remote sandbox availability and NEXT_PUBLIC_SANDBOXES_ENABLED disagree'
-      )
-    }
-    if (coherenceProblems.length > 0) {
-      return {
-        ...featureMetadata('sandbox'),
-        state: 'partial',
-        providerId,
-        issue: {
-          state: 'partial',
-          message: `${coherenceProblems.join('; ')}. Server and browser configuration must match.`,
-        },
-      }
-    }
     return {
       ...featureMetadata('sandbox'),
       state: providerId === 'disabled' ? 'default' : 'configured',
@@ -279,11 +255,9 @@ function inspectSandbox(values: EnvCapabilityValues): SandboxCapabilityStatus {
     }
   }
 
-  const knownProvider = requestedProvider === 'e2b' || requestedProvider === 'daytona'
-  const selectedProvider = inspection.providers.find(
-    (provider) => provider.id === requestedProvider
-  )
-  const state = !knownProvider || selectedProvider?.state === 'invalid' ? 'invalid' : 'missing'
+  const knownProvider = isSandboxProviderId(requestedProvider)
+  const requested = inspection.providers.find((provider) => provider.id === requestedProvider)
+  const state = !knownProvider || requested?.state === 'invalid' ? 'invalid' : 'missing'
 
   return {
     ...featureMetadata('sandbox'),
@@ -294,7 +268,7 @@ function inspectSandbox(values: EnvCapabilityValues): SandboxCapabilityStatus {
       inspection.error,
       knownProvider
         ? inspection.error.message
-        : 'Unknown SANDBOX_PROVIDER. Expected one of: e2b, daytona'
+        : `Unknown SANDBOX_PROVIDER. Expected one of: ${SANDBOX_PROVIDER_IDS.join(', ')}`
     ),
   }
 }
@@ -320,29 +294,6 @@ function inspectJobs(values: EnvCapabilityValues): JobsCapabilityStatus {
     ...featureMetadata('jobs'),
     state,
     providerId: 'trigger-dev',
-    issue: issue(state, inspection.error),
-  }
-}
-
-function inspectCache(values: EnvCapabilityValues): CacheCapabilityStatus {
-  const inspection = inspectCapability(CACHE_CAPABILITY, values)
-  if (!inspection.error && inspection.providerId) {
-    return {
-      ...featureMetadata('cache'),
-      state: inspection.providerId === 'database' ? 'default' : 'configured',
-      providerId: inspection.providerId,
-    }
-  }
-
-  if (!inspection.error) {
-    throw new Error('Cache inspection failed without a configuration error')
-  }
-  const redis = inspection.providers.find((provider) => provider.id === 'redis')
-  const state: CapabilityStatusIssue['state'] = redis?.state === 'invalid' ? 'invalid' : 'partial'
-  return {
-    ...featureMetadata('cache'),
-    state,
-    providerId: 'redis',
     issue: issue(state, inspection.error),
   }
 }
@@ -492,7 +443,6 @@ const FEATURE_STATUS_BUILDERS = {
   storage: inspectStorage,
   sandbox: inspectSandbox,
   jobs: inspectJobs,
-  cache: inspectCache,
   knowledge: inspectKnowledge,
   'knowledge-embeddings': inspectKnowledgeEmbeddings,
   llm: inspectLlm,
@@ -506,7 +456,6 @@ export function buildEnvCapabilityStatus(values: EnvCapabilityValues): EnvCapabi
       storage: FEATURE_STATUS_BUILDERS.storage(values),
       sandbox: FEATURE_STATUS_BUILDERS.sandbox(values),
       jobs: FEATURE_STATUS_BUILDERS.jobs(values),
-      cache: FEATURE_STATUS_BUILDERS.cache(values),
       knowledge: FEATURE_STATUS_BUILDERS.knowledge(values),
       'knowledge-embeddings': FEATURE_STATUS_BUILDERS['knowledge-embeddings'](values),
       llm: FEATURE_STATUS_BUILDERS.llm(values),

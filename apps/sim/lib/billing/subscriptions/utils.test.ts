@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canEditUsageLimit,
   checkEnterprisePlan,
   checkOrgPlan,
   checkProPlan,
@@ -43,16 +42,6 @@ describe('billing subscription status helpers', () => {
     expect(checkOrgPlan({ plan: 'free', status: 'active' })).toBe(false)
     expect(checkOrgPlan({ plan: 'team_6000', status: 'canceled' })).toBe(false)
     expect(checkOrgPlan(null)).toBe(false)
-  })
-
-  it('only allows usage limit editing for active usable subscriptions', () => {
-    expect(canEditUsageLimit({ plan: 'pro_4000', status: 'active' })).toBe(true)
-    expect(canEditUsageLimit({ plan: 'team_8000', status: 'active' })).toBe(true)
-
-    expect(canEditUsageLimit({ plan: 'pro_4000', status: 'past_due' })).toBe(false)
-    expect(canEditUsageLimit({ plan: 'team_8000', status: 'past_due' })).toBe(false)
-    expect(canEditUsageLimit({ plan: 'enterprise', status: 'active' })).toBe(false)
-    expect(canEditUsageLimit({ plan: 'free', status: 'active' })).toBe(false)
   })
 
   it('falls back to one seat for entitled team subscriptions before seats sync completes', () => {

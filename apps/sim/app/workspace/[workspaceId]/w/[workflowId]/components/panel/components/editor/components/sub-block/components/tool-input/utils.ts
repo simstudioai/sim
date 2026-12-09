@@ -1,22 +1,8 @@
-import { stripVersionSuffix } from '@sim/utils/string'
 import type { StoredTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tool-input/types'
+import { isCoreAgentToolBlock } from '@/blocks/agent-tools'
 import type { BlockConfig } from '@/blocks/types'
-
-/**
- * Core blocks the agent tool picker offers even though they are not
- * `category: 'tools'`. Stored as BASE types and matched after stripping the
- * `_vN` suffix, so a new version never has to be re-listed here.
- */
-const CORE_AGENT_TOOL_TYPES = new Set([
-  'api',
-  'webhook_request',
-  'workflow',
-  'workflow_input',
-  'knowledge',
-  'function',
-  'table',
-  'file',
-])
+import { resolveModelProviderId } from '@/blocks/utils'
+import { supportsToolUsageControl } from '@/providers/models'
 
 /**
  * Checks whether a registered block should appear in the agent tool picker.
@@ -31,14 +17,6 @@ export function isAgentToolBlock(
   if (block.hideFromToolbar) return false
   if (block.category === 'tools') return true
   return isCoreAgentToolBlock(block)
-}
-
-/**
- * Checks whether a block is one of the platform's core agent tools, which the
- * picker lists under "Built-in Tools" rather than "Integrations".
- */
-export function isCoreAgentToolBlock(block: Pick<BlockConfig, 'type'>): boolean {
-  return CORE_AGENT_TOOL_TYPES.has(stripVersionSuffix(block.type))
 }
 
 /**
@@ -70,4 +48,14 @@ export function isWorkflowAlreadySelected(
   return selectedTools.some(
     (tool) => tool.type === 'workflow_input' && tool.params?.workflowId === workflowId
   )
+}
+
+/**
+ * Whether the tool picker offers the per-tool usage control (auto, force, none) for the
+ * block's model. Sim Chat always does; any other block asks its model's provider.
+ */
+export function supportsToolUsageControlForModel(blockType: string, model: string): boolean {
+  if (blockType === 'mothership') return true
+  if (!model) return false
+  return supportsToolUsageControl(resolveModelProviderId(model))
 }

@@ -23,10 +23,10 @@ import {
   toBillingContext,
 } from '@/lib/billing/core/attribution'
 import {
-  isFreeRunPayer,
   type MidRunUsageVerdict,
   readMidRunAccountUsageVerdict,
   readMidRunUsageVerdict,
+  runCapEnforcement,
 } from '@/lib/billing/core/mid-run-usage'
 import {
   type CumulativeUsageContextField,
@@ -40,19 +40,19 @@ import {
   checkAndBillPayerOverageThreshold,
   ThresholdSettlementError,
 } from '@/lib/billing/threshold-billing'
-import { resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
+import { admittedPayerCard, resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { withinDeadline } from '@/lib/core/utils/deadline'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { BillingInFlightCode } from '@/lib/mothership/generated/billing'
 import { BILLING_CALLBACK_OUTCOME } from '@/lib/mothership/generated/billing-protocol-v1'
-import { BillingRouteOutcome } from '@/lib/mothership/generated/trace-attribute-values-v1'
-import { TraceAttr } from '@/lib/mothership/generated/trace-attributes-v1'
-import { TraceSpan } from '@/lib/mothership/generated/trace-spans-v1'
 import { recordJobRunSpend } from '@/lib/mothership/jobs/budget'
+import { BillingRouteOutcome } from '@/lib/mothership/observability/trace-attribute-values'
+import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
+import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import { checkInternalApiKey } from '@/lib/mothership/request/http'
-import { withIncomingGoSpan } from '@/lib/mothership/request/otel'
+import { withIncomingWorkerSpan } from '@/lib/mothership/request/otel'
 
 const logger = createLogger('BillingUpdateCostAPI')
 /**
@@ -88,11 +88,11 @@ function invalidBillingProtocolResponse(requestId: string, span: Span): NextResp
  * A duplicate callback answers too: it is often a retry whose first answer was lost. The charge
  * is already recorded when this runs.
  *
- * A free payer's spend past its limit is never billed, so its standing is read from the ledger
- * on every callback, and a standing that cannot be read (a gate that cannot answer, or a read
- * that outlasts {@link USAGE_STANDING_TIMEOUT_MS}) pauses the run. A paid payer's admission is
- * cached per payer and actor (briefly once near the limit) and a refusal is always re-read, so
- * most steps cost no ledger read; a standing that cannot be read answers not-exceeded and leaves
+ * Nothing pays for a strict payer's spend past its limit ({@link runCapEnforcement}), so its
+ * standing is read from the ledger on every callback, and a standing that cannot be read (a gate
+ * that cannot answer, or a read that outlasts {@link USAGE_STANDING_TIMEOUT_MS}) pauses the run.
+ * Any other payer's admission is cached per payer and actor (briefly once near the limit) and a
+ * refusal is always re-read, so most steps cost no ledger read; a standing that cannot be read answers not-exceeded and leaves
  * the refusal to the next step or re-check rather than ending a paying run on a database blip.
  * An exceeded verdict always pauses the run.
  */
@@ -101,7 +101,7 @@ async function readUsageStanding(
   billingAttribution: BillingAttributionSnapshot | undefined,
   accountDecision: AccountBillingDecision | undefined
 ): Promise<BillingUsageVerdict> {
-  const readOptions = { uncachedForFreePayer: true }
+  const readOptions = { uncachedForCappedPayer: true }
   const payer = billingAttribution ?? accountDecision
   const readVerdict = billingAttribution
     ? () => readMidRunUsageVerdict(billingAttribution, 0, readOptions)
@@ -109,12 +109,12 @@ async function readUsageStanding(
       ? () => readMidRunAccountUsageVerdict(accountDecision, readOptions)
       : null
   if (!isHosted || !payer || !readVerdict) return { usageExceeded: false }
-  const freePayer = isFreeRunPayer(payer)
+  const cappedPayer = runCapEnforcement(payer) === 'strict'
   let verdict: MidRunUsageVerdict
   try {
     verdict = await withinDeadline(readVerdict, Date.now() + USAGE_STANDING_TIMEOUT_MS)
   } catch {
-    logger.warn('Usage standing read outlasted the callback budget', { freePayer })
+    logger.warn('Usage standing read outlasted the callback budget', { cappedPayer })
     verdict = { status: 'unknown' }
   }
   if (verdict.status === 'exceeded') {
@@ -129,13 +129,11 @@ async function readUsageStanding(
   }
   // A blocked account is refused at the run's next continuation or re-check, with
   // blocked-account copy rather than the upgrade card.
-  if (verdict.status !== 'unknown' || !freePayer) return { usageExceeded: false }
+  if (verdict.status !== 'unknown' || !cappedPayer) return { usageExceeded: false }
+  // The card follows what admission recorded about the payer, so it needs no read.
   return {
     usageExceeded: true,
-    usageUpgrade: await resolveUsageUpgradePayload(userId, {
-      billingEntity: payer.billingEntity,
-      payerSubscription: null,
-    }),
+    usageUpgrade: admittedPayerCard(billingAttribution, accountDecision),
   }
 }
 
@@ -174,13 +172,13 @@ function getBillingResolution(
  * POST /api/billing/update-cost
  * Update user cost with a pre-calculated cost value (internal API key auth required)
  *
- * Parented under the Go-side `sim.update_cost` span via W3C traceparent
- * propagation. Every mothership request that bills should therefore show
- * the Go client span AND this Sim server span sharing one trace, with
+ * Parented under the worker's span via W3C traceparent propagation. Every
+ * mothership request that bills should therefore show the worker's span AND
+ * this Sim server span sharing one trace, with
  * the actual usage/overage work nested below.
  */
 export const POST = withRouteHandler((req: NextRequest) =>
-  withIncomingGoSpan(
+  withIncomingWorkerSpan(
     req.headers,
     TraceSpan.CopilotBillingUpdateCost,
     {
@@ -207,7 +205,7 @@ async function updateCostInner(req: NextRequest, span: Span): Promise<NextRespon
       return NextResponse.json(
         {
           success: false,
-          error: authResult.error || 'Authentication failed',
+          error: 'Unauthorized',
         },
         { status: 401 }
       )
@@ -417,7 +415,7 @@ async function updateCostInner(req: NextRequest, span: Span): Promise<NextRespon
     })
 
     /**
-     * Go sends cumulative cost across partial, terminal, and retry flushes.
+     * The worker sends cumulative cost across partial, terminal, and retry flushes.
      * Every accepted callback has a stable key, so the maximum cumulative cost
      * converges on one ledger event without underbilling or double-billing.
      */
@@ -456,7 +454,7 @@ async function updateCostInner(req: NextRequest, span: Span): Promise<NextRespon
 
     // Reconcile the payer's ledger-backed threshold after every cumulative
     // callback, including duplicate retries after a prior settlement failure.
-    // Strict error handling lets Go retry until the committed usage is settled.
+    // Strict error handling lets the worker retry until the committed usage is settled.
     if (billingContext) {
       try {
         await checkAndBillPayerOverageThreshold(billingContext.billingEntity, {
@@ -492,7 +490,7 @@ async function updateCostInner(req: NextRequest, span: Span): Promise<NextRespon
     const duration = Date.now() - startTime
 
     // Same-or-lower cumulative than already recorded: nothing new to bill.
-    // Reconciliation has completed, so preserve Go's established 409 outcome.
+    // Reconciliation has completed, so return the 409 the worker reads as already settled.
     if (!billed) {
       logger.info('Duplicate/non-increasing cumulative cost; no new charge', {
         idempotencyKey,

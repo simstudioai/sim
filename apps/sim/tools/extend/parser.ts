@@ -13,6 +13,7 @@ export const extendParserTool: InternalToolConfig<ExtendParserInput, ExtendParse
   name: 'Extend Document Parser',
   description: 'Parse and extract content from documents using Extend AI',
   version: '1.0.0',
+  effect: 'write',
   oauth: EXTEND_CREDENTIAL_OAUTH,
 
   params: {
@@ -165,7 +166,8 @@ export const extendParserTool: InternalToolConfig<ExtendParserInput, ExtendParse
     },
     blocks: {
       type: 'json',
-      description: 'Block-level document elements with type and content',
+      description:
+        'Top-level block elements; Extend returns blocks inside each chunk (chunks[].blocks), so this is usually empty',
     },
     pageCount: {
       type: 'number',

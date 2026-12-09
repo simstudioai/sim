@@ -14,6 +14,8 @@ import {
   NETSUITE_SERVICE_ACCOUNT_PROVIDER_ID,
   ORACLE_EPM_SERVICE_ACCOUNT_PROVIDER_ID,
   ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID,
+  ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID,
+  PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID,
   partitionClientCredentialFields,
   RAMP_SERVICE_ACCOUNT_PROVIDER_ID,
   SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -35,6 +37,8 @@ import { mintJamaServiceAccountToken } from '@/lib/credentials/client-credential
 import { mintNetSuiteServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/netsuite'
 import { mintOracleEpmServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-epm'
 import { mintOracleFusionServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-fusion'
+import { mintOracleP6ServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-p6'
+import { mintPalantirFoundryServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/palantir-foundry'
 import { mintRampServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/ramp'
 import { mintSailPointServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/sailpoint'
 import { mintSalesforceServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/salesforce'
@@ -145,6 +149,11 @@ export interface ClientCredentialAccountMintResult {
   /** Scopes granted to the app, when the provider reports them. */
   grantedScopes?: string[]
   /**
+   * The account or database inside the provider instance the token is bound to (the
+   * Oracle P6 database), forwarded to tools as the credential's `providerWorkspaceId`.
+   */
+  providerWorkspaceId?: string
+  /**
    * `basic` when `accessToken` is an HTTP Basic credential rather than a bearer
    * token (a Zendesk API token sign-in). Absent means Bearer.
    */
@@ -191,6 +200,8 @@ const CLIENT_CREDENTIAL_ACCOUNT_MINTERS: Record<
   [FIVETRAN_SERVICE_ACCOUNT_PROVIDER_ID]: mintFivetranServiceAccountToken,
   [ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID]: mintOracleFusionServiceAccountToken,
   [ORACLE_EPM_SERVICE_ACCOUNT_PROVIDER_ID]: mintOracleEpmServiceAccountToken,
+  [ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID]: mintOracleP6ServiceAccountToken,
+  [PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID]: mintPalantirFoundryServiceAccountToken,
   [GREENHOUSE_SERVICE_ACCOUNT_PROVIDER_ID]: mintGreenhouseServiceAccountToken,
   [HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID]: mintHelpScoutServiceAccountToken,
   [DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID]: mintDocuSignServiceAccountToken,

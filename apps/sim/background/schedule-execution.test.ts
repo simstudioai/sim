@@ -23,7 +23,6 @@ import {
   buildScheduleCancellationUpdate,
   buildScheduleSuccessUpdate,
   classifyScheduleExecutionResult,
-  releaseScheduleLock,
 } from '@/background/schedule-execution'
 
 const BASE = {
@@ -49,7 +48,7 @@ describe('applyScheduleFailureUpdate', () => {
 
     const result = await applyScheduleFailureUpdate(BASE)
 
-    expect(result).toEqual({ updated: true, disabled: false })
+    expect(result).toEqual({ updated: true, disabled: null })
   })
 
   it('reports neither updated nor disabled when the claim guard matches no row', async () => {
@@ -57,7 +56,18 @@ describe('applyScheduleFailureUpdate', () => {
 
     const result = await applyScheduleFailureUpdate(BASE)
 
-    expect(result).toEqual({ updated: false, disabled: false })
+    expect(result).toEqual({ updated: false, disabled: null })
+  })
+
+  it("returns the disabling write's own failure count and timestamp for the notification", async () => {
+    const disabledAt = new Date('2025-01-01T00:00:00.000Z')
+    dbChainMockFns.returning.mockResolvedValueOnce([
+      { id: 'schedule-1', status: 'disabled', failedCount: 100, updatedAt: disabledAt },
+    ])
+
+    const result = await applyScheduleFailureUpdate(BASE)
+
+    expect(result).toEqual({ updated: true, disabled: { failedCount: 100, disabledAt } })
   })
 
   it('defers the email so an in-transaction caller can send it after commit', async () => {
@@ -65,30 +75,6 @@ describe('applyScheduleFailureUpdate', () => {
 
     await applyScheduleFailureUpdate(BASE)
 
-    expect(notifyMock).not.toHaveBeenCalled()
-  })
-
-  it('excludes already-disabled rows so a disable is reported at most once', async () => {
-    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'schedule-1', status: 'disabled' }])
-
-    await applyScheduleFailureUpdate(BASE)
-
-    const condition = dbChainMockFns.where.mock.calls.at(-1)?.[0]
-    expect(JSON.stringify(condition)).toContain('disabled')
-  })
-})
-
-describe('releaseScheduleLock', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-  })
-
-  it('never notifies, even when the row it releases is already disabled', async () => {
-    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'schedule-1', status: 'disabled' }])
-
-    const released = await releaseScheduleLock('schedule-1', 'req-1', new Date(), 'release')
-
-    expect(released).toBe(true)
     expect(notifyMock).not.toHaveBeenCalled()
   })
 })

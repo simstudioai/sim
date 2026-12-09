@@ -6,14 +6,17 @@ import {
   type CallToolResult,
   ErrorCode,
   type InitializeResult,
+  isJSONRPCErrorResponse,
   isJSONRPCNotification,
   isJSONRPCRequest,
+  isJSONRPCResultResponse,
   type JSONRPCError,
   type JSONRPCMessage,
   type JSONRPCResultResponse,
   LATEST_PROTOCOL_VERSION,
   type ListToolsResult,
   type RequestId,
+  RequestIdSchema,
   SUPPORTED_PROTOCOL_VERSIONS,
   type Tool,
 } from '@modelcontextprotocol/sdk/types.js'
@@ -67,6 +70,7 @@ import {
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import { acceptsMediaType } from '@/lib/core/utils/media-types'
 import { generateRequestId } from '@/lib/core/utils/request'
+import { describeResponseError } from '@/lib/core/utils/response-error'
 import { encodeSSE, encodeSSEComment, SSE_HEADERS } from '@/lib/core/utils/sse'
 import {
   assertContentLengthWithinLimit,
@@ -87,6 +91,10 @@ import { buildWorkflowMcpServerUrl } from '@/lib/mcp/urls'
 import { getMeaningfulWorkflowDescription } from '@/lib/mcp/workflow-tool-schema'
 import { executeWorkflowService } from '@/lib/workflows/executor/execute-service'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
+import {
+  PublicApiNotAllowedError,
+  validatePublicApiAllowed,
+} from '@/ee/access-control/utils/permission-check'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import {
@@ -145,6 +153,41 @@ function createError(
     id,
     error: { code, message, ...(data !== undefined && { data }) },
   }
+}
+
+type NotARequestReason =
+  | 'batch'
+  | 'not_an_object'
+  | 'invalid_response'
+  | 'missing_method'
+  | 'invalid_id'
+  | 'invalid_version'
+  | 'not_a_request'
+
+/**
+ * Names the shape of a body that is neither a notification, a response, nor a request, so the
+ * log line says what a client sent without logging the body. JSON-RPC batches are refused: the
+ * 2025-06-18 transport removed them and this route answers one message per POST.
+ */
+function describeNotARequest(body: unknown): NotARequestReason {
+  if (Array.isArray(body)) return 'batch'
+  if (!isRecordLike(body)) return 'not_an_object'
+  if (body.jsonrpc !== '2.0') return 'invalid_version'
+  if (body.method === undefined && ('result' in body || 'error' in body)) return 'invalid_response'
+  if (typeof body.method !== 'string') return 'missing_method'
+  if ('id' in body && !RequestIdSchema.safeParse(body.id).success) return 'invalid_id'
+  return 'not_a_request'
+}
+
+/** A 400 for a body that is not a usable JSON-RPC message, with its reason kept for the route's log line. */
+function malformedMessageResponse(
+  code: ErrorCode,
+  message: string,
+  reason: 'invalid_json' | 'invalid_notification' | 'invalid_request' | NotARequestReason
+): NextResponse {
+  const response = NextResponse.json(createError(0, code, message), { status: 400 })
+  describeResponseError(response, { errorCode: String(code), errorReason: reason })
+  return response
 }
 
 const SESSION_SIGNAL_STATUSES = new Set([400, 401, 404])
@@ -453,6 +496,7 @@ async function getServer(serverId: string) {
       isPublic: workflowMcpServer.isPublic,
       createdBy: workflowMcpServer.createdBy,
       workspaceAllowsPersonalApiKeys: workspace.allowPersonalApiKeys,
+      workspaceBilledAccountUserId: workspace.billedAccountUserId,
     })
     .from(workflowMcpServer)
     .innerJoin(workspace, eq(workflowMcpServer.workspaceId, workspace.id))
@@ -561,7 +605,21 @@ async function authorizeMcpServeRequest(
   server: WorkflowMcpServeServer,
   options: { requireAuthForPublic?: boolean } = {}
 ): Promise<{ response?: NextResponse; executeAuthContext?: ExecuteAuthContext }> {
-  if (server.isPublic && !options.requireAuthForPublic) return {}
+  if (server.isPublic) {
+    // The public-API gate, checked per request so a revocation reaches servers already public.
+    try {
+      await validatePublicApiAllowed(server.workspaceBilledAccountUserId, server.workspaceId)
+    } catch (error) {
+      if (!(error instanceof PublicApiNotAllowedError)) throw error
+      return {
+        response: NextResponse.json(
+          { error: 'Public access to this MCP server is disabled' },
+          { status: 403 }
+        ),
+      }
+    }
+    if (!options.requireAuthForPublic) return {}
+  }
 
   const auth = await authenticateMcpServeRequest(request, server.id)
   if (auth === 'invalid_token') return { response: unauthorizedResponse(server.id, true) }
@@ -732,20 +790,17 @@ export const POST = withRouteHandler(
           )
         }
         if (request.signal.aborted) return clientCancelledJsonRpcResponse(0)
-        return NextResponse.json(createError(0, ErrorCode.ParseError, 'Invalid JSON body'), {
-          status: 400,
-        })
+        return malformedMessageResponse(ErrorCode.ParseError, 'Invalid JSON body', 'invalid_json')
       }
       const message = body as JSONRPCMessage
 
       if (isJSONRPCNotification(message)) {
         const notificationValidation = mcpJsonRpcNotificationSchema.safeParse(message)
         if (!notificationValidation.success) {
-          return NextResponse.json(
-            createError(0, ErrorCode.InvalidRequest, 'Invalid JSON-RPC message'),
-            {
-              status: 400,
-            }
+          return malformedMessageResponse(
+            ErrorCode.InvalidRequest,
+            'Invalid JSON-RPC message',
+            'invalid_notification'
           )
         }
 
@@ -753,22 +808,30 @@ export const POST = withRouteHandler(
         return new NextResponse(null, { status: 202 })
       }
 
+      const responseKind = isJSONRPCResultResponse(message)
+        ? 'result'
+        : isJSONRPCErrorResponse(message)
+          ? 'error'
+          : null
+      if (responseKind) {
+        logger.info('Ignored client JSON-RPC response', { kind: responseKind })
+        return new NextResponse(null, { status: 202 })
+      }
+
       if (!isJSONRPCRequest(message)) {
-        return NextResponse.json(
-          createError(0, ErrorCode.InvalidRequest, 'Invalid JSON-RPC message'),
-          {
-            status: 400,
-          }
+        return malformedMessageResponse(
+          ErrorCode.InvalidRequest,
+          'Invalid JSON-RPC message',
+          describeNotARequest(body)
         )
       }
 
       const requestValidation = mcpJsonRpcRequestSchema.safeParse(message)
       if (!requestValidation.success) {
-        return NextResponse.json(
-          createError(0, ErrorCode.InvalidRequest, 'Invalid JSON-RPC message'),
-          {
-            status: 400,
-          }
+        return malformedMessageResponse(
+          ErrorCode.InvalidRequest,
+          'Invalid JSON-RPC message',
+          'invalid_request'
         )
       }
 

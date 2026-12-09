@@ -7,9 +7,11 @@
 # Prerequisites: a working kubectl context.
 #
 # Install:
-#   helm install sim-dev ./helm/sim \
+#   # Examples are not in the chart package: fetch them at the chart's release tag.
+#   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-development.yaml"
+#   helm install sim-dev oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
 #     --namespace sim-dev --create-namespace \
-#     --values ./helm/sim/examples/values-development.yaml \
+#     --values values-development.yaml \
 #     --set app.env.BETTER_AUTH_SECRET=$(openssl rand -hex 32) \
 #     --set app.env.ENCRYPTION_KEY=$(openssl rand -hex 32) \
 #     --set app.env.INTERNAL_API_SECRET=$(openssl rand -hex 32) \
@@ -37,7 +39,6 @@ app:
   # Development URLs
   env:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    BETTER_AUTH_URL: "http://localhost:3000"
     NEXT_PUBLIC_SOCKET_URL: "http://localhost:3002"
     
     # Example secrets for development (replace with secure values for production)
@@ -67,9 +68,7 @@ realtime:
   
   env:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    BETTER_AUTH_URL: "http://localhost:3000"
     BETTER_AUTH_SECRET: "dev-32-char-auth-secret-not-secure-dev"
-    ALLOWED_ORIGINS: "http://localhost:3000"
 
 # Database migrations
 migrations:

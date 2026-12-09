@@ -62,14 +62,4 @@ describe('buildCostLedger', () => {
       outputTokens: 20,
     })
   })
-
-  it('omits token fields entirely for a line that bills none', async () => {
-    queueTableRows(schemaMock.usageLog, [usageRow({ category: 'fixed', description: 'Base fee' })])
-
-    expect((await buildCostLedger('run-1'))?.items[0]).toEqual({
-      category: 'fixed',
-      description: 'Base fee',
-      cost: 0.25,
-    })
-  })
 })

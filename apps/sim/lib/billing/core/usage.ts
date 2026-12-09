@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { member, organization, userStats } from '@sim/db/schema'
+import { organization, subscription as subscriptionTable, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNull, sql } from 'drizzle-orm'
@@ -14,7 +14,6 @@ import {
 import {
   getHighestPriorityPersonalSubscription,
   getHighestPrioritySubscription,
-  type HighestPrioritySubscription,
 } from '@/lib/billing/core/plan'
 import {
   type ResolvedUsagePeriod,
@@ -22,26 +21,27 @@ import {
 } from '@/lib/billing/core/reporting-period'
 import { readSoftGateUsageCost } from '@/lib/billing/core/reporting-usage-cache'
 import { type BillingEntity, getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
+import { formatCredits } from '@/lib/billing/credits/conversion'
 import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
+import { isEnterprise, isFree, isPaid, isTeam } from '@/lib/billing/plan-helpers'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
+import type { OrgAllowanceInput } from '@/lib/billing/subscriptions/utils'
 import {
-  getPlanWeeklyRefreshDollars,
-  isEnterprise,
-  isFree,
-  isPaid,
-} from '@/lib/billing/plan-helpers'
-import {
-  canEditUsageLimit,
+  formatTrialEndDate,
   getFreeTierAllowance,
   getFreeTierLimit,
+  getOrgIncludedUsageDollars,
   getPerUserMinimumLimit,
-  getPlanPricing,
+  getSubscriptionWeeklyRefreshDollars,
   hasPaidSubscriptionStatus,
   hasUsableSubscriptionAccess,
   isOrgScopedSubscription,
+  isTrialingSubscription,
+  resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
-import type { UsageData, UsageLimitInfo } from '@/lib/billing/types'
+import type { UsageLimitInfo } from '@/lib/billing/types'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
-import { Decimal, toDecimal, toNumber } from '@/lib/billing/utils/decimal'
+import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import type { DbClient, DbOrTx } from '@/lib/db/types'
@@ -83,32 +83,6 @@ export interface UsageLimitSubscription {
 }
 
 /**
- * Pooled previous-period bookkeeping total for an organization — the sum of
- * member `lastPeriodCost` rows, which the cycle-close sweep writes from
- * ledger sums. Current-period usage is never read here — it is always the
- * attributed usage_log ledger.
- *
- * Uses `LEFT JOIN` so members whose `userStats` row is missing still
- * count (contributing 0).
- */
-export async function getOrgLastPeriodCost(
-  organizationId: string,
-  executor: DbClient = db
-): Promise<number> {
-  const rows = await executor
-    .select({ lastPeriodCost: userStats.lastPeriodCost })
-    .from(member)
-    .leftJoin(userStats, eq(member.userId, userStats.userId))
-    .where(eq(member.organizationId, organizationId))
-
-  let lastPeriodCost = new Decimal(0)
-  for (const row of rows) {
-    lastPeriodCost = lastPeriodCost.plus(toDecimal(row.lastPeriodCost))
-  }
-  return toNumber(lastPeriodCost)
-}
-
-/**
  * Calculates the effective usage limit for an organization-scoped plan.
  * Enterprise uses the configured orgUsageLimit directly; every other
  * paid plan uses `basePrice × seats` (Stripe's `price × quantity`) as a
@@ -116,44 +90,65 @@ export async function getOrgLastPeriodCost(
  */
 export async function getOrgUsageLimit(
   organizationId: string,
-  plan: string,
-  seats: number | null,
+  subscription: OrgLimitSubscription,
   executor: DbClient = db
 ): Promise<OrgUsageLimitResult> {
   return (
-    (await findOrgUsageLimit(organizationId, plan, seats, executor)) ??
-    calculateOrgUsageLimit(organizationId, plan, seats, null)
+    (await findOrgUsageLimit(organizationId, subscription, executor)) ??
+    calculateOrgUsageLimit(organizationId, subscription, null)
   )
 }
 
+/**
+ * The subscription fields that decide an organization's usage-limit floor. A caller holding only a
+ * snapshot passes `id`, and an annual Team's recorded seat-months are read from the row.
+ */
+type OrgLimitSubscription = OrgAllowanceInput & { plan: string; id?: string }
+
 async function findOrgUsageLimit(
   organizationId: string,
-  plan: string,
-  seats: number | null,
+  subscription: OrgLimitSubscription,
   executor: DbClient = db
 ): Promise<OrgUsageLimitResult | null> {
-  const [orgData] = await executor
-    .select({ orgUsageLimit: organization.orgUsageLimit })
-    .from(organization)
-    .where(eq(organization.id, organizationId))
-    .limit(1)
+  const needsRecordedAllowance =
+    subscription.id !== undefined &&
+    subscription.allowanceSeatMonths === undefined &&
+    isTeam(subscription.plan) &&
+    resolveBillingInterval(subscription) === 'year'
+  const [[orgData], [recordedAllowance]] = await Promise.all([
+    executor
+      .select({ orgUsageLimit: organization.orgUsageLimit })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+      .limit(1),
+    needsRecordedAllowance
+      ? executor
+          .select({
+            periodStart: subscriptionTable.periodStart,
+            allowancePeriodStart: subscriptionTable.allowancePeriodStart,
+            allowanceSeatMonths: subscriptionTable.allowanceSeatMonths,
+          })
+          .from(subscriptionTable)
+          .where(eq(subscriptionTable.id, subscription.id ?? ''))
+          .limit(1)
+      : Promise.resolve([]),
+  ])
 
   if (!orgData) return null
 
   return calculateOrgUsageLimit(
     organizationId,
-    plan,
-    seats,
+    { ...subscription, ...recordedAllowance },
     orgData.orgUsageLimit ? toNumber(toDecimal(orgData.orgUsageLimit)) : null
   )
 }
 
 function calculateOrgUsageLimit(
   organizationId: string,
-  plan: string,
-  seats: number | null,
+  subscription: OrgLimitSubscription,
   configured: number | null
 ): OrgUsageLimitResult {
+  const { plan, seats } = subscription
   if (isEnterprise(plan)) {
     // Enterprise: Use configured limit directly (no per-seat minimum)
     if (configured !== null) {
@@ -163,10 +158,9 @@ function calculateOrgUsageLimit(
     return { limit: 0, minimum: 0 }
   }
 
-  const { basePrice } = getPlanPricing(plan)
   // `||` not `??` — 0 is never a valid seat count for a paid sub.
   const seatCount = seats || 1
-  const minimum = seatCount * basePrice
+  const minimum = getOrgIncludedUsageDollars(subscription)
 
   if (configured !== null) {
     return { limit: Math.max(configured, minimum), minimum }
@@ -332,135 +326,41 @@ export async function createUserStatsIfMissing(
   return true
 }
 
-interface ResolvedUserUsageData {
-  usage: UsageData
-  subscription: HighestPrioritySubscription
-  /** The personal balance from the same user-stats row used to calculate usage. */
-  personalCreditBalance: number
-}
-
-/** Resolves comprehensive usage and the subscription that determined its billing scope. */
-async function getResolvedUserUsageData(
-  userId: string,
-  executor: DbClient = db
-): Promise<ResolvedUserUsageData> {
-  try {
-    // Write — always on the primary regardless of executor routing.
-    await ensureUserStatsExists(userId)
-
-    const [userStatsData, subscription] = await Promise.all([
-      // Read-your-write: must see the row ensureUserStatsExists may have just
-      // inserted, which a lagging replica can miss (this path throws on a
-      // missing row). Stays on the primary deliberately.
-      db
-        .select()
-        .from(userStats)
-        .where(eq(userStats.userId, userId))
-        .limit(1),
-      getHighestPrioritySubscription(userId, { executor }),
-    ])
-
-    if (userStatsData.length === 0) {
-      logger.error('User stats not found for userId', { userId })
-      throw new Error(`User stats not found for userId: ${userId}`)
-    }
-
-    const stats = userStatsData[0]
-    const orgScoped = isOrgScopedSubscription(subscription, userId)
-    const billingPeriod = resolveSubscriptionUsagePeriod(subscription) ?? {
+/**
+ * Reads current-period usage from the ledger, less consumed weekly refresh credits: the pooled
+ * organization total for an org-scoped subscription, otherwise the user's own. Unlike
+ * {@link getEffectiveCurrentPeriodCost}, it never serves a cached or approximate total.
+ */
+export async function getUserCurrentUsage(userId: string): Promise<number> {
+  const subscription = await getHighestPrioritySubscription(userId)
+  const orgScoped = isOrgScopedSubscription(subscription, userId)
+  const billingEntity: BillingEntity =
+    orgScoped && subscription
+      ? { type: 'organization', id: subscription.referenceId }
+      : { type: 'user', id: userId }
+  const billingPeriod = subscription ? resolveSubscriptionUsagePeriod(subscription) : null
+  const currentUsage = await getBillingPeriodUsageCost(
+    billingEntity,
+    billingPeriod ?? {
       ...defaultBillingPeriod(),
-      source: 'default' as const,
+      source: 'default',
       anchorDate: null,
       interval: null,
     }
+  )
+  if (!subscription || !isPaid(subscription.plan) || !billingPeriod) return currentUsage
 
-    let currentUsage = orgScoped
-      ? 0
-      : await getBillingPeriodUsageCost(
-          { type: 'user', id: userId },
-          billingPeriod,
-          undefined,
-          executor
-        )
-    let lastPeriodCost = toNumber(toDecimal(stats.lastPeriodCost))
+  const weeklyRefreshDollars = getSubscriptionWeeklyRefreshDollars(subscription)
+  if (weeklyRefreshDollars <= 0) return currentUsage
 
-    let limit: number
-
-    if (orgScoped && subscription) {
-      const orgLimit = await getOrgUsageLimit(
-        subscription.referenceId,
-        subscription.plan,
-        subscription.seats,
-        executor
-      )
-      limit = orgLimit.limit
-
-      lastPeriodCost = await getOrgLastPeriodCost(subscription.referenceId, executor)
-      currentUsage = await getBillingPeriodUsageCost(
-        { type: 'organization', id: subscription.referenceId },
-        billingPeriod,
-        undefined,
-        executor
-      )
-    } else {
-      limit = stats.currentUsageLimit
-        ? toNumber(toDecimal(stats.currentUsageLimit))
-        : getFreeTierAllowance(stats.freeTierEligible)
-    }
-
-    const billingPeriodStart = billingPeriod.source === 'default' ? null : billingPeriod.start
-    const billingPeriodEnd = billingPeriod.source === 'default' ? null : billingPeriod.end
-
-    let weeklyRefreshConsumed = 0
-    if (subscription && isPaid(subscription.plan) && billingPeriodStart) {
-      const weeklyRefreshDollars = getPlanWeeklyRefreshDollars(subscription.plan)
-      if (weeklyRefreshDollars > 0) {
-        weeklyRefreshConsumed = await computeWeeklyRefreshConsumed(
-          {
-            billingEntity: orgScoped
-              ? { type: 'organization', id: subscription.referenceId }
-              : { type: 'user', id: userId },
-            periodStart: billingPeriodStart,
-            periodEnd: billingPeriodEnd,
-            weeklyRefreshDollars,
-            seats: orgScoped ? subscription.seats || 1 : undefined,
-          },
-          executor
-        )
-      }
-    }
-
-    const effectiveUsage = Math.max(0, currentUsage - weeklyRefreshConsumed)
-    const percentUsed = limit > 0 ? Math.min((effectiveUsage / limit) * 100, 100) : 0
-    const isWarning = percentUsed >= 80
-    const isExceeded = effectiveUsage >= limit
-
-    return {
-      usage: {
-        currentUsage: effectiveUsage,
-        limit,
-        percentUsed,
-        isWarning,
-        isExceeded,
-        billingPeriodStart,
-        billingPeriodEnd,
-        lastPeriodCost,
-      },
-      subscription,
-      personalCreditBalance: toNumber(toDecimal(stats.creditBalance)),
-    }
-  } catch (error) {
-    logger.error('Failed to get user usage data', { userId, error })
-    throw error
-  }
-}
-
-/** Get comprehensive usage data for a user. */
-export async function getUserUsageData(
-  userId: string,
-  executor: DbClient = db
-): Promise<UsageData> {
-  return (await getResolvedUserUsageData(userId, executor)).usage
+  const refreshConsumed = await computeWeeklyRefreshConsumed({
+    billingEntity,
+    periodStart: billingPeriod.start,
+    periodEnd: billingPeriod.end,
+    weeklyRefreshDollars,
+    seats: orgScoped ? subscription.seats || 1 : undefined,
+  })
+  return Math.max(0, currentUsage - refreshConsumed)
 }
 
 /**
@@ -485,11 +385,7 @@ export async function getUserUsageLimitInfo(userId: string): Promise<UsageLimitI
     let canEdit: boolean
 
     if (orgScoped && subscription) {
-      const orgLimit = await getOrgUsageLimit(
-        subscription.referenceId,
-        subscription.plan,
-        subscription.seats
-      )
+      const orgLimit = await getOrgUsageLimit(subscription.referenceId, subscription)
       currentLimit = orgLimit.limit
       minimumLimit = orgLimit.minimum
       canEdit = false
@@ -498,7 +394,7 @@ export async function getUserUsageLimitInfo(userId: string): Promise<UsageLimitI
         ? toNumber(toDecimal(stats.currentUsageLimit))
         : getFreeTierAllowance(stats.freeTierEligible)
       minimumLimit = getPerUserMinimumLimit(subscription, stats.freeTierEligible)
-      canEdit = canEditUsageLimit(subscription)
+      canEdit = billingPolicy(subscription, subscription?.sponsorship).usageLimitEditable
     }
 
     return {
@@ -540,6 +436,15 @@ export async function updateUserUsageLimit(
       return { success: false, error: 'Free plan users cannot edit usage limits' }
     }
 
+    if (!billingPolicy(subscription, subscription.sponsorship).usageLimitEditable) {
+      return {
+        success: false,
+        error: isTrialingSubscription(subscription)
+          ? 'Usage limits can be changed once your trial ends'
+          : 'An active subscription is required to edit usage limits',
+      }
+    }
+
     const billingStatus = await getEffectiveBillingStatus(userId)
     if (!hasUsableSubscriptionAccess(subscription.status, billingStatus.billingBlocked)) {
       return { success: false, error: 'An active subscription is required to edit usage limits' }
@@ -559,7 +464,7 @@ export async function updateUserUsageLimit(
     if (newLimit < minimumLimit) {
       return {
         success: false,
-        error: `Usage limit cannot be below plan minimum of $${minimumLimit}`,
+        error: `Usage limit cannot be below your plan's ${formatCredits(minimumLimit)} included credits`,
       }
     }
 
@@ -607,11 +512,7 @@ export async function getUserUsageLimit(
       : await getHighestPrioritySubscription(userId)
 
   if (isOrgScopedSubscription(subscription, userId) && subscription) {
-    const orgLimit = await findOrgUsageLimit(
-      subscription.referenceId,
-      subscription.plan,
-      subscription.seats
-    )
+    const orgLimit = await findOrgUsageLimit(subscription.referenceId, subscription)
 
     if (!orgLimit) {
       throw new Error(`Organization not found: ${subscription.referenceId} for user: ${userId}`)
@@ -685,33 +586,6 @@ export async function getUserUsageLimit(
 }
 
 /**
- * Check usage status with warning thresholds
- */
-export async function checkUsageStatus(userId: string): Promise<{
-  status: 'ok' | 'warning' | 'exceeded'
-  usageData: UsageData
-}> {
-  try {
-    const usageData = await getUserUsageData(userId)
-
-    let status: 'ok' | 'warning' | 'exceeded' = 'ok'
-    if (usageData.isExceeded) {
-      status = 'exceeded'
-    } else if (usageData.isWarning) {
-      status = 'warning'
-    }
-
-    return {
-      status,
-      usageData,
-    }
-  } catch (error) {
-    logger.error('Failed to check usage status', { userId, error })
-    throw error
-  }
-}
-
-/**
  * Withholds the free allowance from a new account found, after its stats row was
  * created, to reuse an identity that already had it. The flag and the limit it
  * implies commit together (a transaction on `db`, a savepoint inside a caller's
@@ -729,6 +603,11 @@ async function forfeitFreeTierAllowance(executor: DbOrTx, userId: string): Promi
 /**
  * Syncs the user's personal billing pool from their exact personal subscription.
  * Organization subscriptions have a separate pool and never clear personal limits.
+ *
+ * A paid plan only ever raises the limit to its base plus prepaid credits, keeping any higher
+ * limit the user chose. Every other pool is set exactly: the free allowance, or a trial's fixed
+ * allowance, which also lowers a limit left higher by an earlier plan. A trial that converts is
+ * raised to the plan's base on the sync that follows.
  */
 export async function syncUsageLimitsFromSubscription(
   userId: string,
@@ -746,13 +625,15 @@ export async function syncUsageLimitsFromSubscription(
   const baseLimit = toDecimal(
     getPerUserMinimumLimit(subscription, currentUserStats[0].freeTierEligible)
   ).toString()
-  const hasEntitledPersonalSubscription =
-    subscription !== null && hasPaidSubscriptionStatus(subscription.status)
+  const raisesOnly =
+    subscription !== null &&
+    hasPaidSubscriptionStatus(subscription.status) &&
+    !isTrialingSubscription(subscription)
   const liveMinimum = sql`${baseLimit}::numeric + ${userStats.creditBalance}`
   await executor
     .update(userStats)
     .set({
-      currentUsageLimit: hasEntitledPersonalSubscription
+      currentUsageLimit: raisesOnly
         ? sql`greatest(coalesce(${userStats.currentUsageLimit}, 0), ${liveMinimum})`
         : liveMinimum,
       usageLimitUpdatedAt: new Date(),
@@ -760,16 +641,16 @@ export async function syncUsageLimitsFromSubscription(
     .where(
       and(
         eq(userStats.userId, userId),
-        hasEntitledPersonalSubscription
+        raisesOnly
           ? sql`coalesce(${userStats.currentUsageLimit}, 0) < ${liveMinimum}`
           : sql`${userStats.currentUsageLimit} is distinct from ${liveMinimum}`
       )
     )
 
   logger.info(
-    hasEntitledPersonalSubscription
+    raisesOnly
       ? 'Synchronized plan-plus-prepaid minimum'
-      : 'Reset limit to free-plus-prepaid minimum',
+      : 'Set limit to the free or trial allowance plus prepaid',
     { userId, baseLimit: Number(baseLimit) }
   )
 }
@@ -806,7 +687,7 @@ export async function getEffectiveCurrentPeriodCost(
     return rawCost
   }
 
-  const weeklyRefreshDollars = getPlanWeeklyRefreshDollars(subscription.plan)
+  const weeklyRefreshDollars = getSubscriptionWeeklyRefreshDollars(subscription)
   if (weeklyRefreshDollars <= 0) return rawCost
 
   const refreshConsumed = await computeWeeklyRefreshConsumed(
@@ -852,6 +733,8 @@ export async function maybeSendUsageThresholdEmail(params: {
   /** Cost this completion recorded; one that recorded nothing cannot move usage. */
   costDelta: number
   limit: number
+  /** Set during a free trial, whose allowance is fixed until the trial ends. */
+  trialEnd?: Date | null
 }): Promise<void> {
   try {
     if (!isBillingEnabled) return
@@ -877,6 +760,7 @@ export async function maybeSendUsageThresholdEmail(params: {
 
     const baseUrl = getBaseUrl()
     const isFreeUser = params.planName === 'Free'
+    const trialEndsOn = params.trialEnd ? formatTrialEndDate(params.trialEnd) : undefined
 
     const upgradeCreditsLink = params.workspaceId
       ? `${baseUrl}${buildUpgradeHref(params.workspaceId, 'credits')}`
@@ -903,11 +787,12 @@ export async function maybeSendUsageThresholdEmail(params: {
           currentUsage,
           limit: params.limit,
           ctaLink,
+          trialEndsOn,
         })
 
         await sendEmail({
           to: email,
-          subject: getEmailSubject('usage-threshold'),
+          subject: getEmailSubject(trialEndsOn ? 'trial-usage-threshold' : 'usage-threshold'),
           html,
           emailType: 'notifications',
         })
@@ -966,13 +851,16 @@ export async function maybeSendUsageThresholdEmail(params: {
               currentUsage,
               limit: params.limit,
               ctaLink: billingSettingsLink,
+              trialEndsOn,
             })
 
         await sendEmail({
           to: email,
           subject: useFreeCopy
             ? getEmailSubject('free-tier-exhausted')
-            : getLimitEmailSubject('credits', 'reached'),
+            : trialEndsOn
+              ? getEmailSubject('trial-credits-exhausted')
+              : getLimitEmailSubject('credits', 'reached'),
           html,
           emailType: 'notifications',
         })

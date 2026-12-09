@@ -1,3 +1,4 @@
+import { jsonResponse } from '@sim/testing/helpers/http'
 import { sleep } from '@sim/utils/helpers'
 import { describe, expect, it, vi } from 'vitest'
 import { resolveEmbeddedCliCommand, runEmbeddedCli } from './embed'
@@ -6,13 +7,6 @@ const IDENTITY = {
   endpoint: 'https://sim.internal.test',
   apiKey: 'sk-embedded-test',
   workspaceId: 'a2e3ab27-2f9d-4b8a-a2f2-3c47a1b0c9d1',
-}
-
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  })
 }
 
 describe('runEmbeddedCli', () => {
@@ -159,9 +153,7 @@ describe('embedded request defaults', () => {
 
   it('asks a synchronous run for file references unless the caller wants inline bytes', async () => {
     const { requests, identity } = capture({ runId: 'run-1', status: 'completed', output: null })
-    expect((await runEmbeddedCli(['workflows', 'run', 'wf', '--manual'], identity)).exitCode).toBe(
-      0
-    )
+    expect((await runEmbeddedCli(['workflows', 'run', 'wf', '--draft'], identity)).exitCode).toBe(0)
     expect(
       (await runEmbeddedCli(['workflows', 'run', 'wf', '--include-file-base64'], identity)).exitCode
     ).toBe(0)
@@ -221,7 +213,7 @@ describe('resolveEmbeddedCliCommand', () => {
     [['--help']],
     [['workflows', 'no-such-command']],
     [['workflows', 'activate', 'create']],
-    [['workflows', 'activate', 'create', 'wf-1', '1', '--dry-run']],
+    [['workflows', 'activate', 'create', 'wf-1', '1', '--dry']],
     [['workflows', 'run', 'wf-1', '--help']],
   ])('reports no command for %j, and running it calls nothing', async (argv) => {
     expect(resolveEmbeddedCliCommand(argv)).toBeNull()

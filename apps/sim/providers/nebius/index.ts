@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import OpenAI from 'openai'
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import {
   getModelCapabilities,
@@ -12,10 +13,10 @@ import {
   type ChatCompletionPayload,
   executeChatCompletionRequest,
 } from '@/providers/openai-compat/chat-completions'
+import { applyPromptSchema } from '@/providers/openai-compat/prompt-schema'
 import { buildJsonSchemaResponseFormat } from '@/providers/response-format'
 import { openAICompatTransport } from '@/providers/transport'
 import type { ProviderConfig, ProviderRequest, ProviderResponse } from '@/providers/types'
-import { generateSchemaInstructions } from '@/providers/utils'
 
 const logger = createLogger('NebiusProvider')
 
@@ -30,13 +31,7 @@ async function applyResponseFormat(
     payload.response_format = buildJsonSchemaResponseFormat(responseFormat)
     return messages
   }
-  return [
-    ...messages,
-    {
-      role: 'user',
-      content: generateSchemaInstructions(responseFormat.schema, responseFormat.name),
-    },
-  ]
+  return applyPromptSchema(payload, messages, responseFormat)
 }
 
 export const nebiusProvider: ProviderConfig = {
@@ -52,6 +47,7 @@ export const nebiusProvider: ProviderConfig = {
     if (!request.apiKey) throw new Error('API key is required for Nebius')
     const client = new OpenAI({
       ...openAICompatTransport(),
+      fetch: outboundFetch,
       apiKey: request.apiKey,
       baseURL: 'https://api.tokenfactory.nebius.com/v1',
     })

@@ -33,7 +33,6 @@ import {
   createCanonicalModeGates,
   createForkSubBlockTransform,
   type ForkReferenceResolver,
-  parseNestedDependentKey,
   readTargetDraftDependentValue,
   remapForkSubBlocks,
   remapToolBlockResources,
@@ -1197,21 +1196,6 @@ describe('applyDependentOverrides', () => {
       new Map([['tools[0].credential', 'evil']])
     )
     expect(result).toBe(subBlocks)
-  })
-})
-
-describe('parseNestedDependentKey', () => {
-  it('parses a nested tool-input key with a numeric index', () => {
-    expect(parseNestedDependentKey('tools[0].folder')).toEqual({
-      toolInputId: 'tools',
-      index: 0,
-      paramId: 'folder',
-    })
-    expect(parseNestedDependentKey('tools[12].channel')).toEqual({
-      toolInputId: 'tools',
-      index: 12,
-      paramId: 'channel',
-    })
   })
 })
 

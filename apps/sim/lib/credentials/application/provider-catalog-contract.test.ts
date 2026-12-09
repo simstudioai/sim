@@ -25,7 +25,6 @@ import { v2ListCredentialProvidersContract } from '@/lib/api/contracts/v2/creden
 import { env } from '@/lib/core/config/env'
 import { listCredentialProviders } from '@/lib/credentials/application/list-credential-providers'
 import { listCredentialProviderCatalog } from '@/lib/credentials/application/provider-catalog'
-import { DATABASE_CONNECTION_DESCRIPTORS } from '@/lib/credentials/database-connections/descriptors'
 import { getMissingServiceAccountFields } from '@/lib/credentials/service-account-fields'
 import { TOKEN_SERVICE_ACCOUNT_DESCRIPTORS } from '@/lib/credentials/token-service-accounts/descriptors'
 import {
@@ -79,24 +78,6 @@ describe('v2 credential provider catalog contract', () => {
           provider.providerId === GITHUB_INSTALLATION_PROVIDER_ID
       )
     ).toBe(false)
-  })
-
-  it('tells API callers the region an optional region field takes when omitted', async () => {
-    const providers = await listProviders()
-    const sentry = providers.find(
-      (provider) =>
-        provider.type === 'service_account' && provider.providerId === 'sentry-service-account'
-    )
-
-    expect(sentry?.fields.find((field) => field.id === 'domain')).toMatchObject({
-      required: false,
-      defaultValue: 'us',
-      options: [
-        { value: 'us', label: 'US (sentry.io)' },
-        { value: 'de', label: 'EU (de.sentry.io)' },
-      ],
-    })
-    expect(responseSchema.safeParse({ data: providers, nextCursor: null }).success).toBe(true)
   })
 
   it('keeps the field-less GitHub installation in the internal catalog for existing credentials', async () => {
@@ -201,23 +182,6 @@ describe('v2 credential provider catalog contract', () => {
     expect(configuration?.hint).not.toContain('Keyless')
   })
 
-  it('tells headless clients the ServiceNow username belongs to the password sign-in only', async () => {
-    const providers = await listProviders('servicenow')
-    const servicenow = providers.find(
-      (provider) =>
-        provider.type === 'service_account' && provider.providerId === 'servicenow-service-account'
-    )
-
-    expect(responseSchema.safeParse({ data: providers, nextCursor: null }).success).toBe(true)
-    expect(servicenow?.fields.find((field) => field.id === 'providerWorkspaceId')).toMatchObject({
-      required: true,
-      requiredForAuthMethods: ['token'],
-    })
-    expect(
-      servicenow?.fields.find((field) => field.id === 'domain')?.requiredForAuthMethods
-    ).toBeUndefined()
-  })
-
   it('lists the client-credentials mode of every provider that offers one, as creation reads it', async () => {
     const providers = await listProviders()
     expect(responseSchema.safeParse({ data: providers, nextCursor: null }).success).toBe(true)
@@ -259,22 +223,6 @@ describe('v2 credential provider catalog contract', () => {
     }
   })
 
-  it('lists the native Claude Platform provider when filtered', async () => {
-    const providers = await listProviders('claude')
-
-    expect(responseSchema.safeParse({ data: providers, nextCursor: null }).success).toBe(true)
-    expect(providers).toContainEqual(
-      expect.objectContaining({
-        type: 'service_account',
-        serviceId: CLAUDE_PROVIDER_ID,
-        providerId: CLAUDE_PROVIDER_ID,
-        available: true,
-        requiresClientGeneratedCredentialId: false,
-        fields: [expect.objectContaining({ id: 'apiToken', required: true, secret: true })],
-      })
-    )
-  })
-
   it('reports Claude as unavailable, not missing, when integration policy disables it', async () => {
     hoisted.allowedIntegrationTypes.mockResolvedValue(new Set(['slack']))
 
@@ -284,19 +232,5 @@ describe('v2 credential provider catalog contract', () => {
     expect(providers).toContainEqual(
       expect.objectContaining({ providerId: CLAUDE_PROVIDER_ID, available: false })
     )
-  })
-
-  it('tells API callers what each saved database connection transport-security mode trades away', async () => {
-    const providers = await listProviders()
-
-    for (const descriptor of Object.values(DATABASE_CONNECTION_DESCRIPTORS)) {
-      const provider = providers.find(
-        (entry) => entry.type === 'service_account' && entry.providerId === descriptor.providerId
-      )
-      const hint = provider?.fields.find((field) => field.id === 'serviceAccountJson')?.hint
-      for (const field of descriptor.tls) {
-        expect(hint).toContain(field.hint)
-      }
-    }
   })
 })

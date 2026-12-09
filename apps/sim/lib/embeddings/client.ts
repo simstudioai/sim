@@ -5,6 +5,7 @@ import {
 } from '@sim/deployment-config/env-capabilities'
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { chunkArray } from '@sim/utils/helpers'
 import { truncate } from '@sim/utils/string'
 import { getBYOKKey } from '@/lib/api-key/byok'
@@ -12,19 +13,19 @@ import { getRotatingApiKey } from '@/lib/core/config/api-keys'
 import { env, envNumber } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { isQuotaExhaustionBody } from '@/lib/core/errors/provider-quota'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
   ProviderQuotaExhaustedError,
   recordProviderCooldown,
   waitForProviderAdmission,
 } from '@/lib/core/rate-limiter/provider-admission'
 import { ProviderCapacityDeferredError } from '@/lib/core/rate-limiter/provider-capacity-error'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
 import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
   readResponseJsonWithLimit,
   readResponseTextWithLimit,
 } from '@/lib/core/utils/stream-limits'
-import { getOllamaUrl } from '@/lib/core/utils/urls'
+import { getOllamaUrl, isOllamaReachable } from '@/lib/core/utils/urls'
 import { EmbeddingAPIError } from '@/lib/embeddings/api-error'
 import {
   DEFAULT_EMBEDDING_MODEL,
@@ -37,7 +38,6 @@ import {
 import { EmbeddingConfigurationError } from '@/lib/embeddings/configuration-error'
 import { getEmbeddingResponseDiagnostic } from '@/lib/embeddings/error-diagnostics'
 import { resolveProviderKey } from '@/lib/embeddings/keys'
-import { isOllamaServerConfigured } from '@/lib/embeddings/ollama-model-catalog.server'
 import { DEFAULT_OPENROUTER_EMBEDDING_MODEL } from '@/lib/embeddings/openrouter-models'
 import { getAdapterFactory } from '@/lib/embeddings/providers'
 import {
@@ -405,7 +405,7 @@ async function resolveProvider(
    * would have made this stricter than the selector that offers the models.
    */
   if (info.provider === 'ollama') {
-    if (!isOllamaServerConfigured()) {
+    if (!isOllamaReachable()) {
       throw new EmbeddingConfigurationError()
     }
     const baseUrl = getOllamaUrl().replace(/\/+$/, '')
@@ -543,6 +543,9 @@ async function callEmbeddingAPI(
 ): Promise<{ embeddings: number[][]; totalTokens: number; dimensions: number }> {
   const admissionWaitMs = bulk ? KNOWLEDGE_EMBEDDING_ADMISSION_WAIT_MS : EMBEDDING_RETRY_BUDGET_MS
   const admissionIdentity = embeddingAdmissionIdentity({ providerId, quotaCircuitIdentity, isBYOK })
+  const operatorOwned = providerId === 'ollama' || providerId === 'azure-openai'
+  // egress-direct: Ollama and the Azure OpenAI override are the operator's own deployments
+  const requestFetch = operatorOwned ? fetch : outboundFetch
   return retryWithExponentialBackoff(
     async (operationSignal, deadlineAt) => {
       if (await isEmbeddingQuotaCircuitOpen(admissionIdentity)) {
@@ -581,7 +584,7 @@ async function callEmbeddingAPI(
       const timeout = setTimeout(() => controller.abort(), EMBEDDING_REQUEST_TIMEOUT_MS)
 
       try {
-        const response = await fetch(request.apiUrl, {
+        const response = await requestFetch(request.apiUrl, {
           method: 'POST',
           headers: request.headers,
           body: JSON.stringify(request.body),

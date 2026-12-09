@@ -3,6 +3,7 @@ import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import OpenAI from 'openai'
 import type { ChatCompletionChunk } from 'openai/resources/chat/completions'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
 import { formatMessagesForProvider } from '@/providers/attachments'
@@ -22,6 +23,7 @@ import {
 import { createOpenAICompatAssistantHistory } from '@/providers/openai-compat/assistant-history'
 import { getChatCompletionConversationUsage } from '@/providers/openai-compat/conversation-usage'
 import { createOpenAICompatibleAgentEventStream } from '@/providers/openai-compat/stream-events'
+import { createChatCompletionUsageMeter } from '@/providers/openai-compat/usage-meter'
 import { executeProviderTool } from '@/providers/runtime-context'
 import { createSettledAgentEventStream } from '@/providers/stream-events'
 import { createStreamingExecution } from '@/providers/streaming-execution'
@@ -41,7 +43,6 @@ import type {
 } from '@/providers/types'
 import { ProviderError } from '@/providers/types'
 import {
-  calculateCost,
   enforceStrictSchema,
   isFunctionToolCall,
   prepareToolExecution,
@@ -60,6 +61,12 @@ const THINKING_TOGGLE_MODELS = new Set(
     getModelCapabilities(id)?.thinking?.levels.includes('disabled')
   )
 )
+
+/**
+ * The K3 series, which accepts `tool_choice: "required"` (Kimi's Model Parameter Reference), so a
+ * named tool is forced by offering only that tool.
+ */
+const REQUIRED_TOOL_CHOICE_MODELS = new Set(['kimi-k3', 'kimi-k3.1-pro'])
 
 function buildRequiredToolPayload(
   tools: OpenAI.Chat.Completions.ChatCompletionTool[],
@@ -93,7 +100,7 @@ function buildResponseFormatPayload(
  *   rejected), so the adapter never sends `temperature` and no model declares the capability.
  * - Output length is capped via `max_completion_tokens` (Kimi's documented parameter).
  * - `thinking: { type }` maps from `request.thinkingLevel` on the models whose definition
- *   declares the toggle (currently kimi-k2.6); always-reasoning models (kimi-k3,
+ *   declares the toggle (currently kimi-k2.6); always-reasoning models (the K3 series,
  *   kimi-k2.7-code) take no toggle, so the parameter is never sent for them.
  * - `response_format: json_schema` structured output is supported natively (`name`/`strict`/
  *   `schema` nesting per Kimi's API reference).
@@ -101,7 +108,7 @@ function buildResponseFormatPayload(
  *   rejects the object form whenever thinking is enabled ("tool_choice 'specified' is
  *   incompatible with thinking enabled", verified live). On models with a thinking toggle the
  *   adapter therefore sends `thinking: { type: "disabled" }` for the duration of a forced-tool
- *   request. K3 supports `required`, so it forces a named tool by offering only that tool;
+ *   request. The K3 series supports `required`, so it forces a named tool by offering only that tool;
  *   K2.7 Code falls back to `auto` because it supports neither forcing mechanism.
  */
 export const kimiProvider: ProviderConfig = {
@@ -125,6 +132,7 @@ export const kimiProvider: ProviderConfig = {
     try {
       const kimi = new OpenAI({
         ...openAICompatTransport(),
+        fetch: outboundFetch,
         apiKey: request.apiKey,
         baseURL: KIMI_BASE_URL,
       })
@@ -188,7 +196,7 @@ export const kimiProvider: ProviderConfig = {
           hasActiveTools = true
 
           if (typeof toolChoice === 'object') {
-            if (request.model === 'kimi-k3' && toolChoice.type === 'function') {
+            if (REQUIRED_TOOL_CHOICE_MODELS.has(request.model) && toolChoice.type === 'function') {
               Object.assign(
                 payload,
                 buildRequiredToolPayload(filteredTools, toolChoice.function.name)
@@ -251,22 +259,10 @@ export const kimiProvider: ProviderConfig = {
                 request,
                 onComplete: ({ content, usage }) => {
                   output.content = content
-                  output.tokens = {
-                    input: usage.prompt_tokens,
-                    output: usage.completion_tokens,
-                    total: usage.total_tokens,
-                  }
-
-                  const costResult = calculateCost(
-                    request.model,
-                    usage.prompt_tokens,
-                    usage.completion_tokens
-                  )
-                  output.cost = {
-                    input: costResult.input,
-                    output: costResult.output,
-                    total: costResult.total,
-                  }
+                  const streamUsage = createChatCompletionUsageMeter(request.model)
+                  streamUsage.record(usage)
+                  output.tokens = { ...streamUsage.tokens }
+                  output.cost = streamUsage.cost()
                 },
               }
             ),
@@ -276,8 +272,9 @@ export const kimiProvider: ProviderConfig = {
       }
 
       const initialCallTime = Date.now()
-      const originalToolChoice =
-        request.model === 'kimi-k3' ? preparedTools?.toolChoice : payload.tool_choice
+      const originalToolChoice = REQUIRED_TOOL_CHOICE_MODELS.has(request.model)
+        ? preparedTools?.toolChoice
+        : payload.tool_choice
       const forcedTools = preparedTools?.forcedTools || []
       let usedForcedTools: string[] = []
 
@@ -297,11 +294,8 @@ export const kimiProvider: ProviderConfig = {
 
       let content = currentResponse.choices[0]?.message?.content || ''
 
-      const tokens = {
-        input: currentResponse.usage?.prompt_tokens || 0,
-        output: currentResponse.usage?.completion_tokens || 0,
-        total: currentResponse.usage?.total_tokens || 0,
-      }
+      const usageMeter = createChatCompletionUsageMeter(request.model)
+      usageMeter.record(currentResponse.usage)
       const toolCalls = []
       const toolResults: Record<string, unknown>[] = []
       const currentMessages = [...formattedMessages]
@@ -525,7 +519,7 @@ export const kimiProvider: ProviderConfig = {
 
           if (
             typeof originalToolChoice === 'object' &&
-            (hasUsedForcedTool || request.model === 'kimi-k3') &&
+            (hasUsedForcedTool || REQUIRED_TOOL_CHOICE_MODELS.has(request.model)) &&
             forcedTools.length > 0
           ) {
             const remainingTools = forcedTools.filter((tool) => !usedForcedTools.includes(tool))
@@ -535,7 +529,7 @@ export const kimiProvider: ProviderConfig = {
                 type: 'function',
                 function: { name: remainingTools[0] },
               }
-              if (request.model === 'kimi-k3') {
+              if (REQUIRED_TOOL_CHOICE_MODELS.has(request.model)) {
                 Object.assign(
                   nextPayload,
                   buildRequiredToolPayload(preparedTools?.tools || [], remainingTools[0])
@@ -597,11 +591,7 @@ export const kimiProvider: ProviderConfig = {
             content = currentResponse.choices[0].message.content
           }
 
-          if (currentResponse.usage) {
-            tokens.input += currentResponse.usage.prompt_tokens || 0
-            tokens.output += currentResponse.usage.completion_tokens || 0
-            tokens.total += currentResponse.usage.total_tokens || 0
-          }
+          usageMeter.record(currentResponse.usage)
 
           iterationCount++
         }
@@ -652,11 +642,7 @@ export const kimiProvider: ProviderConfig = {
             if (currentResponse.choices[0]?.message?.content) {
               content = currentResponse.choices[0].message.content
             }
-            if (currentResponse.usage) {
-              tokens.input += currentResponse.usage.prompt_tokens || 0
-              tokens.output += currentResponse.usage.completion_tokens || 0
-              tokens.total += currentResponse.usage.total_tokens || 0
-            }
+            usageMeter.record(currentResponse.usage)
 
             enrichLastModelSegmentFromChatCompletions(
               timeSegments,
@@ -675,8 +661,7 @@ export const kimiProvider: ProviderConfig = {
       }
 
       if (request.stream) {
-        const accumulatedCost = calculateCost(request.model, tokens.input, tokens.output)
-        const toolCost = sumToolCosts(toolResults)
+        const accumulatedCost = usageMeter.cost(sumToolCosts(toolResults))
 
         const streamingResult = createStreamingExecution({
           model: request.model,
@@ -690,17 +675,8 @@ export const kimiProvider: ProviderConfig = {
             iterations: iterationCount + 1,
             timeSegments,
           },
-          initialTokens: {
-            input: tokens.input,
-            output: tokens.output,
-            total: tokens.total,
-          },
-          initialCost: {
-            input: accumulatedCost.input,
-            output: accumulatedCost.output,
-            toolCost: toolCost || undefined,
-            total: accumulatedCost.total + toolCost,
-          },
+          initialTokens: { ...usageMeter.tokens },
+          initialCost: accumulatedCost,
           toolCalls:
             toolCalls.length > 0
               ? {
@@ -727,7 +703,8 @@ export const kimiProvider: ProviderConfig = {
       return {
         content,
         model: request.model,
-        tokens,
+        tokens: { ...usageMeter.tokens },
+        cost: usageMeter.cost(),
         toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
         toolResults: toolResults.length > 0 ? toolResults : undefined,
         timing: {

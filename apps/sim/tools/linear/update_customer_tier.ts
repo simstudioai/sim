@@ -13,6 +13,7 @@ export const linearUpdateCustomerTierTool: ToolConfig<
   name: 'Linear Update Customer Tier',
   description: 'Update a customer tier in Linear',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -94,7 +95,7 @@ export const linearUpdateCustomerTierTool: ToolConfig<
           mutation CustomerTierUpdate($id: String!, $input: CustomerTierUpdateInput!) {
             customerTierUpdate(id: $id, input: $input) {
               success
-              customerTier {
+              tier {
                 id
                 name
                 displayName
@@ -130,7 +131,7 @@ export const linearUpdateCustomerTierTool: ToolConfig<
     return {
       success: result.success,
       output: {
-        customerTier: result.customerTier,
+        customerTier: result.tier,
       },
     }
   },

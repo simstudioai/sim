@@ -9,6 +9,7 @@ import { validationErrorResponse } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { readScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 import { verifyWorkspaceMembership } from '@/app/api/workflows/utils'
 
 const logger = createLogger('ScheduledAPI')
@@ -106,7 +107,13 @@ export const GET = withRouteHandler(async (req: NextRequest) => {
 
     return NextResponse.json(
       {
-        schedule: scheduleData,
+        schedule: {
+          ...scheduleData,
+          disabledReason: readScheduleDisableReason(
+            scheduleData.status,
+            scheduleData.disabledReason
+          ),
+        },
         isDisabled,
         hasFailures,
         canBeReactivated: isDisabled,
@@ -160,6 +167,7 @@ async function handleWorkspaceSchedules(requestId: string, userId: string, works
 
   const schedules = workflowRows.map((r) => ({
     ...r.schedule,
+    disabledReason: readScheduleDisableReason(r.schedule.status, r.schedule.disabledReason),
     workflowName: r.workflowName,
   }))
 

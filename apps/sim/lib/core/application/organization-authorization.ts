@@ -1,6 +1,8 @@
 import {
+  EXECUTOR_DELEGATION_TTL_MS,
   isUserCredentialPrincipal,
   type OAuthAccessTokenPrincipal,
+  type OrganizationDelegatedPrincipal,
   type PersonalApiKeyPrincipal,
   type Principal,
 } from '@sim/auth/principal'
@@ -127,6 +129,27 @@ export function requireAllowedOrganizationPrincipal(
   requireOAuthOperationScope(principal, operation)
 }
 
+/** Slack Search answers one event; a workflow delegation lives no longer than its executor grant. */
+const SLACK_SEARCH_DELEGATION_MAX_TTL_MS = 60_000
+
+function isOrganizationDelegationScopeValid(principal: OrganizationDelegatedPrincipal): boolean {
+  const lifetime = principal.expiresAt.getTime() - principal.issuedAt.getTime()
+  switch (principal.serviceId) {
+    case 'copilot':
+      return Boolean(principal.resourceScope.chatId)
+    case 'slack-search':
+      return (
+        lifetime <= SLACK_SEARCH_DELEGATION_MAX_TTL_MS &&
+        Boolean(principal.resourceScope.installationId && principal.resourceScope.eventId)
+      )
+    case 'executor':
+      return (
+        lifetime <= EXECUTOR_DELEGATION_TTL_MS &&
+        Boolean(principal.resourceScope.workflowId && principal.resourceScope.workspaceId)
+      )
+  }
+}
+
 export async function authorizeOrganizationOperation(
   principal: Principal,
   operation: OrganizationOperation,
@@ -144,11 +167,7 @@ export async function authorizeOrganizationOperation(
       !Number.isFinite(principal.expiresAt.getTime()) ||
       principal.issuedAt.getTime() > now ||
       principal.expiresAt.getTime() <= now ||
-      (principal.serviceId === 'slack-search' &&
-        principal.expiresAt.getTime() - principal.issuedAt.getTime() > 60_000) ||
-      (principal.serviceId === 'copilot'
-        ? !principal.resourceScope.chatId
-        : !principal.resourceScope.installationId || !principal.resourceScope.eventId)
+      !isOrganizationDelegationScopeValid(principal)
     ) {
       throw new OrganizationDelegationAuthorizationError()
     }

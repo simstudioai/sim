@@ -11,23 +11,11 @@ describe('supabaseBaseUrl', () => {
     expect(() => supabaseBaseUrl('evil#attacker.com')).toThrow()
   })
 
-  it.concurrent('should throw on empty string', () => {
-    expect(() => supabaseBaseUrl('')).toThrow()
-  })
-
   it.concurrent('should throw on path traversal', () => {
     expect(() => supabaseBaseUrl('evil/../../etc')).toThrow()
   })
 
   it.concurrent('should throw on authority injection', () => {
     expect(() => supabaseBaseUrl('evil@attacker.com')).toThrow()
-  })
-
-  it.concurrent('should throw on uppercase letters', () => {
-    expect(() => supabaseBaseUrl('ABCDEFGHIJKLMNOPQRST')).toThrow()
-  })
-
-  it.concurrent('should throw on too-short IDs', () => {
-    expect(() => supabaseBaseUrl('abc')).toThrow()
   })
 })

@@ -61,20 +61,29 @@ const runContext = {
   runId: 'parent-run-1',
 }
 
-const principals: Array<{ principal: Principal; actorUserId: string; isApiCaller: boolean }> = [
+const principals: Array<{
+  principal: Principal
+  actorUserId: string
+  /** The person recorded as resuming; a workspace key has none, never its billing owner. */
+  subjectUserId: string | null
+  isApiCaller: boolean
+}> = [
   {
     principal: createSessionPrincipal({ userId: 'session-user' }),
     actorUserId: 'session-user',
+    subjectUserId: 'session-user',
     isApiCaller: false,
   },
   {
     principal: createPersonalApiKeyPrincipal({ userId: 'key-user', keyId: 'personal-key' }),
     actorUserId: 'key-user',
+    subjectUserId: 'key-user',
     isApiCaller: true,
   },
   {
     principal: createWorkspaceApiKeyPrincipal({ keyId: 'workspace-key' }),
     actorUserId: 'billing-owner-1',
+    subjectUserId: null,
     isApiCaller: true,
   },
   {
@@ -89,6 +98,7 @@ const principals: Array<{ principal: Principal; actorUserId: string; isApiCaller
       expiresAt: new Date('2999-01-01T00:00:00Z'),
     },
     actorUserId: 'delegated-user',
+    subjectUserId: 'delegated-user',
     isApiCaller: true,
   },
 ]
@@ -192,7 +202,7 @@ describe('workflow run-control application use cases', () => {
 
   it.each(principals)(
     'authorizes $principal.kind resume and preserves the parent/new run distinction',
-    async ({ principal, actorUserId, isApiCaller }) => {
+    async ({ principal, actorUserId, subjectUserId, isApiCaller }) => {
       const request = createMockRequest({
         method: 'POST',
         url: 'http://localhost/api/resume/workflow-1/parent-run-1/context-1',
@@ -225,6 +235,7 @@ describe('workflow run-control application use cases', () => {
         allowStreaming: false,
         requestSignal: request.signal,
         requestHeaders: request.headers,
+        resumedBy: { subjectUserId },
       })
       expect(result).toMatchObject({ executionId: 'resumed-run-2' })
       expect(mockAudit).not.toHaveBeenCalled()

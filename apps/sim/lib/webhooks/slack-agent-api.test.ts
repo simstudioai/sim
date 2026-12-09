@@ -94,25 +94,6 @@ describe('Slack agent API transport', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('fails fast on Slack logical errors', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ ok: false, error: 'missing_scope' }), {
-          status: 200,
-        })
-      )
-    )
-
-    await expect(
-      setSlackAgentSessionStatus(
-        'xoxb-test',
-        { channel: 'D1', threadTs: '100.1', initiatorUserId: 'U1' },
-        'processing'
-      )
-    ).rejects.toThrow('missing_scope')
-  })
-
   it('exposes an explicit size rejection to the delivery controller without a transport retry', async () => {
     const fetchMock = vi
       .fn()

@@ -1,4 +1,5 @@
 import type { DSPyChainOfThoughtParams, DSPyChainOfThoughtResponse } from '@/tools/dspy/types'
+import { buildDSPyUrl } from '@/tools/dspy/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const chainOfThoughtTool: ToolConfig<DSPyChainOfThoughtParams, DSPyChainOfThoughtResponse> =
@@ -8,6 +9,7 @@ export const chainOfThoughtTool: ToolConfig<DSPyChainOfThoughtParams, DSPyChainO
     description:
       'Run a Chain of Thought prediction using a self-hosted DSPy ChainOfThought program endpoint',
     version: '1.0.0',
+    effect: 'read',
 
     params: {
       baseUrl: {
@@ -48,11 +50,7 @@ export const chainOfThoughtTool: ToolConfig<DSPyChainOfThoughtParams, DSPyChainO
         select: (params) => ({ question: params.question, context: params.context }),
       },
       method: 'POST',
-      url: (params) => {
-        const baseUrl = params.baseUrl.replace(/\/$/, '')
-        const endpoint = params.endpoint || '/predict'
-        return `${baseUrl}${endpoint}`
-      },
+      url: (params) => buildDSPyUrl(params.baseUrl, params.endpoint),
       headers: (params) => {
         const headers: Record<string, string> = {
           'Content-Type': 'application/json',

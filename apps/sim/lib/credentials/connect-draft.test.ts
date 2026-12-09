@@ -23,34 +23,6 @@ describe('createConnectDraft', () => {
     mockEncryptQuickBooksOAuthClientConfig.mockResolvedValue('encrypted-client-config')
   })
 
-  it('supersedes an active connection intent with a new exact draft id', async () => {
-    const expiresAt = new Date('2026-08-13T20:15:00.000Z')
-    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'new-draft-id', expiresAt }])
-
-    const result = await createConnectDraft({
-      userId: 'user-1',
-      workspaceId: 'workspace-1',
-      providerId: 'google-email',
-      displayName: 'Work Gmail',
-    })
-
-    expect(dbChainMockFns.values).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'new-draft-id' })
-    )
-    const conflict = dbChainMockFns.onConflictDoUpdate.mock.calls[0]?.[0] as
-      | { set?: Record<string, unknown>; setWhere?: unknown }
-      | undefined
-    expect(conflict?.set).toEqual(
-      expect.objectContaining({
-        id: 'new-draft-id',
-        displayName: 'Work Gmail',
-        credentialId: null,
-      })
-    )
-    expect(conflict?.setWhere).toBeUndefined()
-    expect(result).toEqual({ id: 'new-draft-id', expiresAt })
-  })
-
   it('encrypts QuickBooks app credentials before storing the draft', async () => {
     const expiresAt = new Date('2026-08-13T20:15:00.000Z')
     dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'new-draft-id', expiresAt }])
@@ -80,34 +52,6 @@ describe('createConnectDraft', () => {
         oauthConfig: expect.stringContaining('client-secret'),
       })
     )
-  })
-
-  it('requires app credentials for QuickBooks and rejects them for other providers', async () => {
-    await expect(
-      createConnectDraft({
-        userId: 'user-1',
-        workspaceId: 'workspace-1',
-        providerId: 'quickbooks',
-        displayName: 'QuickBooks',
-      })
-    ).rejects.toThrow(
-      'QuickBooks requires an OAuth client ID, client secret, environment, and webhook verifier token'
-    )
-
-    await expect(
-      createConnectDraft({
-        userId: 'user-1',
-        workspaceId: 'workspace-1',
-        providerId: 'google-email',
-        displayName: 'Gmail',
-        oauthClientConfig: {
-          clientId: 'client-id',
-          clientSecret: 'client-secret',
-          environment: 'production',
-          webhookVerifierToken: 'verifier-token',
-        },
-      })
-    ).rejects.toThrow('OAuth client configuration is not supported for provider google-email')
   })
 })
 

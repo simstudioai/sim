@@ -1,3 +1,4 @@
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
   CALENDAR_API_BASE,
   type CalendarAttendee,
@@ -80,7 +81,7 @@ async function inviteAttendees(
   queryParams.append('sendUpdates', params?.sendUpdates ?? 'all')
   const putUrl = `${CALENDAR_API_BASE}/calendars/${safeUrlPathSegment(calendarId, 'calendarId')}/events/${safeUrlPathSegment(params?.eventId ?? '', 'eventId')}?${queryParams.toString()}`
 
-  const putResponse = await fetch(putUrl, {
+  const putResponse = await outboundFetch(putUrl, {
     method: 'PUT',
     headers: {
       Authorization: `Bearer ${params?.accessToken}`,
@@ -108,6 +109,8 @@ export const inviteTool: ToolConfig<GoogleCalendarInviteParams, GoogleCalendarIn
   name: 'Google Calendar Invite Attendees',
   description: 'Invite attendees to an existing Google Calendar event',
   version: '1.0.0',
+  // tool-effect: the GET reads the event; transformResponse then PUTs the merged attendee list
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -242,6 +245,8 @@ export const inviteV2Tool: ToolConfig<GoogleCalendarInviteParams, GoogleCalendar
     name: 'Google Calendar Invite Attendees',
     description: 'Invite attendees to an existing Google Calendar event.',
     version: '2.0.0',
+    // tool-effect: the GET reads the event; transformResponse then PUTs the merged attendee list
+    effect: 'write',
     oauth: inviteTool.oauth,
     params: inviteTool.params,
     request: inviteTool.request,

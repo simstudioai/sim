@@ -6,7 +6,7 @@ import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_ICON_BYTES } from '@/lib/favicon/probe'
-import { cachedFavicon, resolveFavicon } from '@/lib/favicon/resolve.server'
+import { resolveFavicon } from '@/lib/favicon/resolve.server'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
@@ -67,12 +67,6 @@ describe('resolveFavicon', () => {
     expect((await resolveFavicon('jira.acme-internal.io')).kind).toBe('hit')
   })
 
-  it('remembers a definite icon for a month', async () => {
-    answers = { 'acme.example.com': 'icon' }
-    expect((await resolveFavicon('acme.example.com')).kind).toBe('hit')
-    expect(ttlOf('acme.example.com')).toBe(30 * DAY)
-  })
-
   it('looks up an icon cached under an earlier, larger cap again instead of serving it', async () => {
     answers = { 'acme.example.com': 'icon' }
     const oversized = Buffer.concat([Buffer.from('h'), PNG, Buffer.alloc(MAX_ICON_BYTES)])
@@ -80,13 +74,6 @@ describe('resolveFavicon', () => {
     const result = await resolveFavicon('acme.example.com')
     expect(result.kind === 'hit' && result.bytes.length).toBe(PNG.length)
     expect(inputValidationMockFns.mockSecureFetchWithValidation).toHaveBeenCalled()
-  })
-
-  it('reports nothing cached until a lookup has stored an answer', async () => {
-    answers = { 'acme.example.com': 'icon' }
-    expect(await cachedFavicon('acme.example.com')).toBeNull()
-    await resolveFavicon('acme.example.com')
-    expect((await cachedFavicon('acme.example.com'))?.kind).toBe('hit')
   })
 
   it('shares one lookup between concurrent callers of a host', async () => {

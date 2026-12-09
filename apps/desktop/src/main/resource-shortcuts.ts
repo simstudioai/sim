@@ -9,7 +9,6 @@ export type FocusedResourceShortcut =
   | 'new-tab'
   | 'reopen-closed-tab'
   | 'close-tab'
-  | 'focus-omnibox'
   | ResourceTabSelectionShortcut
   | 'reload-or-clear'
   | 'hard-reload'

@@ -2,8 +2,10 @@ import type {
   RootlyListActionItemsParams,
   RootlyListActionItemsResponse,
 } from '@/tools/rootly/types'
+import { rootlyErrorMessage } from '@/tools/rootly/utils'
 import { ROOTLY_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const rootlyListActionItemsTool: ToolConfig<
   RootlyListActionItemsParams,
@@ -13,6 +15,7 @@ export const rootlyListActionItemsTool: ToolConfig<
   name: 'Rootly List Action Items',
   description: 'List action items for an incident in Rootly.',
   version: '1.0.0',
+  effect: 'read',
   oauth: ROOTLY_CREDENTIAL_OAUTH,
 
   params: {
@@ -48,7 +51,7 @@ export const rootlyListActionItemsTool: ToolConfig<
       if (params.pageSize) queryParams.set('page[size]', String(params.pageSize))
       if (params.pageNumber) queryParams.set('page[number]', String(params.pageNumber))
       const qs = queryParams.toString()
-      return `https://api.rootly.com/v1/incidents/${params.incidentId.trim()}/action_items${qs ? `?${qs}` : ''}`
+      return `https://api.rootly.com/v1/incidents/${safeUrlPathSegment(params.incidentId, 'incidentId')}/action_items${qs ? `?${qs}` : ''}`
     },
     method: 'GET',
     headers: (params) => ({
@@ -63,7 +66,7 @@ export const rootlyListActionItemsTool: ToolConfig<
       return {
         success: false,
         output: { actionItems: [], totalCount: 0 },
-        error: errorData.errors?.[0]?.detail || `HTTP ${response.status}: ${response.statusText}`,
+        error: rootlyErrorMessage(errorData, response),
       }
     }
 

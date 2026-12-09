@@ -2,11 +2,17 @@ import { isRecordLike } from '@sim/utils/object'
 import type { z } from 'zod'
 import {
   chatSearchMcpSchema,
+  listMyActivityMcpSchema,
+  listMyChatHistoryMcpSchema,
   liveSearchMcpSchema,
   readLiveDocumentMcpSchema,
+  searchExpertsMcpSchema,
 } from '@/lib/api/contracts/knowledge/mcp'
 import { mcpToolCallParamsSchema } from '@/lib/api/contracts/mcp'
-import { liveSearchProviderSchema } from '@/lib/api/contracts/mothership-assistant-tools'
+import {
+  liveSearchProviderSchema,
+  searchPeopleInputSchema,
+} from '@/lib/api/contracts/mothership-assistant-tools'
 
 /** Search filters a client sometimes writes on each native query instead of on the search. */
 const SEARCH_FILTERS_ON_NATIVE_QUERIES = [
@@ -23,6 +29,10 @@ const TOOL_INPUT_SCHEMAS = new Map<string, z.ZodType>([
   ['search', liveSearchMcpSchema],
   ['read_document', readLiveDocumentMcpSchema],
   ['chat', chatSearchMcpSchema],
+  ['search_people', searchPeopleInputSchema],
+  ['list_my_chat_history', listMyChatHistoryMcpSchema],
+  ['search_experts', searchExpertsMcpSchema],
+  ['list_my_activity', listMyActivityMcpSchema],
 ])
 
 function readToolCall(message: Record<string, unknown>) {
@@ -88,8 +98,17 @@ export function repairToolCallMessage(message: Record<string, unknown>) {
 }
 
 /**
+ * Unrecognized field names logged per schema issue, each cut short. The route's request body cap
+ * bounds how many issues one rejection can carry.
+ */
+const MAX_LOGGED_KEYS = 5
+const MAX_LOGGED_KEY_CHARACTERS = 64
+
+/**
  * Where a tool call's arguments fail its input schema, as field paths and issue codes without
- * values. The SDK rejects such a call before the tool runs, so nothing else records it.
+ * values, plus the names of fields the schema does not know, so a repeated client mistake can be
+ * told apart from a new one. The SDK rejects such a call before the tool runs, so nothing else
+ * records it.
  */
 export function toolCallInputIssues(message: Record<string, unknown>) {
   const call = readToolCall(message)
@@ -99,6 +118,14 @@ export function toolCallInputIssues(message: Record<string, unknown>) {
   if (parsed.success) return undefined
   return {
     toolName: call.name,
-    issues: parsed.error.issues.map(({ code, path }) => ({ code, path: path.join('.') })),
+    issues: parsed.error.issues.map((issue) => ({
+      code: issue.code,
+      path: issue.path.join('.'),
+      ...(issue.code === 'unrecognized_keys' && {
+        keys: issue.keys
+          .slice(0, MAX_LOGGED_KEYS)
+          .map((key) => key.slice(0, MAX_LOGGED_KEY_CHARACTERS)),
+      }),
+    })),
   }
 }

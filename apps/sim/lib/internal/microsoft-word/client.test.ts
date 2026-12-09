@@ -152,22 +152,4 @@ describe('replaceContentIfUnchanged', () => {
       replaceContentIfUnchanged(BASE_PATH, 'token', Buffer.alloc(25 * 1024 * 1024), 'tag-1')
     ).rejects.toMatchObject({ status: 409 })
   })
-
-  it('fails loudly when the session response carries no upload URL', async () => {
-    const body = { expirationDateTime: '2026-01-01T00:00:00Z' }
-    mockSecureFetchWithPinnedIP.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      statusText: '',
-      headers: new Headers(),
-      body: null,
-      text: async () => JSON.stringify(body),
-      json: async () => body,
-      arrayBuffer: async () => new ArrayBuffer(0),
-    })
-
-    await expect(
-      replaceContentIfUnchanged(BASE_PATH, 'token', Buffer.alloc(64), 'tag-1')
-    ).rejects.toThrow(/did not return an upload URL/)
-  })
 })

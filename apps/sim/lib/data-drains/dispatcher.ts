@@ -6,19 +6,27 @@ import { and, asc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { enqueueDrain } from '@/lib/data-drains/enqueue'
+import { CADENCE_TYPES, type CadenceType } from '@/lib/data-drains/types'
 
 const logger = createLogger('DataDrainsDispatcher')
 
-const HOUR_MS = 60 * 60 * 1000
+const MINUTE_MS = 60 * 1000
+const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
 const DISPATCH_PAGE_SIZE = 200
 
 /**
- * Cron start times drift. A small buffer lets the next hourly tick claim a
- * drain whose preceding tick started late. Cadence is measured from the
- * worker's claim timestamp, independently of delivery duration.
+ * Cadence is measured from the worker's claim timestamp, independently of
+ * delivery duration. That claim lands after any cron drift and queueing delay,
+ * so each cadence's buffer lets the next tick still claim a drain whose last
+ * run started late. The buffer stays well under the 15-minute cron tick so a
+ * drain is never claimed twice within one interval.
  */
-const CADENCE_BUFFER_MS = 5 * 60 * 1000
+const CADENCE_SCHEDULE: Record<CadenceType, { intervalMs: number; bufferMs: number }> = {
+  every_15_minutes: { intervalMs: 15 * MINUTE_MS, bufferMs: 7 * MINUTE_MS },
+  hourly: { intervalMs: HOUR_MS, bufferMs: 5 * MINUTE_MS },
+  daily: { intervalMs: DAY_MS, bufferMs: 5 * MINUTE_MS },
+}
 
 /**
  * Maximum wall-clock duration any single drain run is allowed before its
@@ -71,15 +79,15 @@ export async function dispatchDueDrains(now: Date = new Date()): Promise<{
 }> {
   const { reaped } = await reapOrphanedRuns(now)
 
-  const hourlyCutoff = new Date(now.getTime() - HOUR_MS + CADENCE_BUFFER_MS)
-  const dailyCutoff = new Date(now.getTime() - DAY_MS + CADENCE_BUFFER_MS)
-
   const duePredicate = and(
     eq(dataDrains.enabled, true),
     or(
       isNull(dataDrains.lastRunAt),
-      and(eq(dataDrains.scheduleCadence, 'hourly'), lt(dataDrains.lastRunAt, hourlyCutoff)),
-      and(eq(dataDrains.scheduleCadence, 'daily'), lt(dataDrains.lastRunAt, dailyCutoff))
+      ...CADENCE_TYPES.map((cadence) => {
+        const { intervalMs, bufferMs } = CADENCE_SCHEDULE[cadence]
+        const cutoff = new Date(now.getTime() - intervalMs + bufferMs)
+        return and(eq(dataDrains.scheduleCadence, cadence), lt(dataDrains.lastRunAt, cutoff))
+      })
     )
   )
 

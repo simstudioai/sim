@@ -66,18 +66,6 @@ export function addOverlap(chunks: string[], overlapChars: number): string[] {
   return result
 }
 
-/**
- * When stepChars is provided (< chunkSizeChars), produces overlapping chunks
- * using a sliding window where chunks stay within the size limit.
- */
-export function splitAtWordBoundaries(
-  text: string,
-  chunkSizeChars: number,
-  stepChars?: number
-): string[] {
-  return Array.from(iterateWordBoundaryChunks(text, chunkSizeChars, stepChars))
-}
-
 export interface WordBoundaryChunkSpan {
   text: string
   startIndex: number

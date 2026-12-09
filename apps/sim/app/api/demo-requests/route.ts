@@ -44,7 +44,7 @@ const TOO_MANY_REQUESTS_RESPONSE = { error: 'Too many requests. Please try again
  * and the visitor retries instead of booking unrecorded. The sales notification
  * goes out after the response.
  *
- * The captcha mirrors `/api/contact`: a valid Turnstile token marks the email
+ * The captcha is optional: a valid Turnstile token marks the email
  * `verified`; a missing token or a Cloudflare transport error passes through the
  * stricter no-captcha bucket and marks it `unverified`, so a person whose
  * widget was blocked still books, pending a manual review; an invalid token is

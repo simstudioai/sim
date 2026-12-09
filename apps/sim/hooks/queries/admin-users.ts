@@ -28,7 +28,7 @@ export interface AdminUser {
   banReason: string | null
 }
 
-export interface AddUserInput {
+interface AddUserInput {
   name: string
   email: string
   /**
@@ -63,7 +63,7 @@ function mapUser(u: {
   }
 }
 
-export interface AddUserResult {
+interface AddUserResult {
   user: AdminUser
   /**
    * Why the provisioning reset email could not be sent, when the account itself
@@ -75,7 +75,7 @@ export interface AddUserResult {
   resetEmailError?: string
 }
 
-export async function addUser({
+async function addUser({
   name,
   email,
   password,
@@ -210,6 +210,25 @@ export function useSendPasswordReset() {
     mutationFn: ({ email }: { userId: string; email: string }) => sendPasswordResetEmail(email),
     onError: (err) => {
       logger.error('Failed to send password reset email', err)
+    },
+  })
+}
+
+/**
+ * Removes a user's two-factor enrollment and signs them out, for someone who lost both their
+ * authenticator and their backup codes. The user row changes, so the list is refetched.
+ */
+export function useResetUserTwoFactor() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ userId }: { userId: string; email: string }) => {
+      const result = await client.admin.resetTwoFactor({ userId })
+      if (result.error) throw new Error(result.error.message ?? 'Could not reset two-factor')
+      return result.data
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: adminUserKeys.lists() }),
+    onError: (err) => {
+      logger.error('Failed to reset two-factor authentication', err)
     },
   })
 }

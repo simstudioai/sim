@@ -1,4 +1,5 @@
 import type { webhook, workflow } from '@sim/db/schema'
+import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 import type { SimEventPayloadFieldKey, SimEventType } from '@/lib/workspace-events/constants'
 
 /** A deployed Sim-trigger block subscribed to workspace events. */
@@ -46,6 +47,15 @@ export interface SimRunSummary {
   finalOutput: unknown
 }
 
+/** The schedule behind a schedule_disabled event. */
+interface SimScheduleSummary {
+  id: string
+  disabledReason: ScheduleDisableReason
+  failedCount: number
+  /** ISO timestamp. */
+  disabledAt: string
+}
+
 /**
  * Wire payload delivered to a Sim trigger workflow. Keys must align with
  * SIM_EVENT_PAYLOAD_FIELDS — enforced by tests on the payload builders.
@@ -61,4 +71,5 @@ export type SimEventPayload = Record<SimEventPayloadFieldKey, unknown> & {
   finalOutput: unknown
   triggeringRun: SimRunSummary | null
   version: number | null
+  schedule: SimScheduleSummary | null
 }

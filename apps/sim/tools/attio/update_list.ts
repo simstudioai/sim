@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import type { AttioUpdateListParams, AttioUpdateListResponse } from './types'
 import { LIST_OUTPUT_PROPERTIES } from './types'
 
@@ -10,6 +11,7 @@ export const attioUpdateListTool: ToolConfig<AttioUpdateListParams, AttioUpdateL
   name: 'Attio Update List',
   description: 'Update a list in Attio',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -58,7 +60,7 @@ export const attioUpdateListTool: ToolConfig<AttioUpdateListParams, AttioUpdateL
   },
 
   request: {
-    url: (params) => `https://api.attio.com/v2/lists/${params.list.trim()}`,
+    url: (params) => `https://api.attio.com/v2/lists/${safeUrlPathSegment(params.list, 'list')}`,
     method: 'PATCH',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

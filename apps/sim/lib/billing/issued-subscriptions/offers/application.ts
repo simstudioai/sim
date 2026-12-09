@@ -1,0 +1,186 @@
+import type { Principal, SessionPrincipal } from '@sim/auth/principal'
+import { db } from '@sim/db'
+import { user } from '@sim/db/schema'
+import { eq } from 'drizzle-orm'
+import { resolveAdminActor } from '@/lib/admin/actor'
+import { requireAdmin } from '@/lib/admin/operation'
+import type { AdminSubscriptionOffer } from '@/lib/api/contracts/v1/admin/subscription-offers'
+import {
+  type AcceptSubscriptionOfferFailure,
+  acceptSubscriptionOffer,
+  getSubscriptionOfferDetails,
+  type SubscriptionOfferDetails,
+} from '@/lib/billing/issued-subscriptions/offers/claim'
+import {
+  findOpenSubscriptionOffersForEmail,
+  type IssuedSubscriptionOffer,
+  issueSubscriptionOffers,
+  listSubscriptionOffers,
+  resendSubscriptionOffer,
+  reviewSubscriptionOffer,
+  revokeSubscriptionOffer,
+  SubscriptionOfferNotFoundError,
+} from '@/lib/billing/issued-subscriptions/offers/issue'
+import {
+  adminSubscriptionOfferOperations,
+  subscriptionOfferOperations,
+} from '@/lib/billing/issued-subscriptions/offers/operations'
+import type { OperationUseCase } from '@/lib/core/application/operation'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+
+/** An accept the offer's checks refused; the offer is left as it was. */
+export class SubscriptionOfferAcceptRefusedError extends Error {
+  constructor(
+    readonly kind: AcceptSubscriptionOfferFailure,
+    readonly detail?: string
+  ) {
+    super(detail ?? kind)
+    this.name = 'SubscriptionOfferAcceptRefusedError'
+  }
+}
+
+function requireSession(principal: Principal): SessionPrincipal {
+  if (principal.kind !== 'session') {
+    throw new OrchestrationError('forbidden', 'Session authentication required')
+  }
+  return principal
+}
+
+/** The claimant's account as it is now, rather than as the session cookie remembers it. */
+async function loadClaimant(principal: SessionPrincipal) {
+  const [account] = await db
+    .select({ email: user.email, name: user.name, emailVerified: user.emailVerified })
+    .from(user)
+    .where(eq(user.id, principal.userId))
+    .limit(1)
+  if (!account) throw new OrchestrationError('unauthorized', 'Account no longer exists')
+  return account
+}
+
+/** The offer's claim page view, for its recipient. */
+export const viewSubscriptionOffer: OperationUseCase<
+  typeof subscriptionOfferOperations.view,
+  { offerId: string; token: string | null },
+  SubscriptionOfferDetails
+> = {
+  operation: subscriptionOfferOperations.view,
+  async execute({ principal, input }) {
+    const session = requireSession(principal)
+    const account = await loadClaimant(session)
+    const details = await getSubscriptionOfferDetails({
+      offerId: input.offerId,
+      token: input.token,
+      userId: session.userId,
+      userEmail: account.email,
+    })
+    if (!details) throw new SubscriptionOfferNotFoundError()
+    return details
+  },
+}
+
+/** Claims the offer for the signed-in recipient; a refusal throws and leaves the offer open. */
+export const claimSubscriptionOffer: OperationUseCase<
+  typeof subscriptionOfferOperations.accept,
+  { offerId: string; token: string | null; workspaceIds: string[] },
+  { organizationId: string | null; redirectPath: string }
+> = {
+  operation: subscriptionOfferOperations.accept,
+  async execute({ principal, input }) {
+    const session = requireSession(principal)
+    const account = await loadClaimant(session)
+    const result = await acceptSubscriptionOffer({
+      offerId: input.offerId,
+      token: input.token,
+      userId: session.userId,
+      userEmail: account.email,
+      userName: account.name,
+      workspaceIds: input.workspaceIds,
+    })
+    // The claim already logged its refusal with the reason.
+    if (!result.success) throw new SubscriptionOfferAcceptRefusedError(result.kind, result.message)
+    return { organizationId: result.offer.organizationId, redirectPath: result.redirectPath }
+  },
+}
+
+/**
+ * Open offers addressed to the caller, for the banner. Only a verified email sees them, since
+ * claiming without the link relies on it.
+ */
+export const listPendingSubscriptionOffers: OperationUseCase<
+  typeof subscriptionOfferOperations.listPending,
+  Record<string, never>,
+  { offers: Awaited<ReturnType<typeof findOpenSubscriptionOffersForEmail>> }
+> = {
+  operation: subscriptionOfferOperations.listPending,
+  async execute({ principal }) {
+    const account = await loadClaimant(requireSession(principal))
+    if (!account.emailVerified) return { offers: [] }
+    return { offers: await findOpenSubscriptionOffersForEmail(account.email) }
+  },
+}
+
+type IssueOffersInput = Parameters<typeof issueSubscriptionOffers>[0]['offers']
+
+export const issueSubscriptionOffersUseCase: OperationUseCase<
+  typeof adminSubscriptionOfferOperations.issue,
+  { offers: IssueOffersInput },
+  { offers: IssuedSubscriptionOffer[] }
+> = {
+  operation: adminSubscriptionOfferOperations.issue,
+  async execute({ principal, input }) {
+    const admin = requireAdmin(principal, adminSubscriptionOfferOperations.issue.access)
+    const offers = await issueSubscriptionOffers({
+      offers: input.offers,
+      actor: await resolveAdminActor(admin.credential),
+    })
+    return { offers }
+  },
+}
+
+export const reviewSubscriptionOfferUseCase: OperationUseCase<
+  typeof adminSubscriptionOfferOperations.review,
+  Parameters<typeof reviewSubscriptionOffer>[0],
+  Awaited<ReturnType<typeof reviewSubscriptionOffer>>
+> = {
+  operation: adminSubscriptionOfferOperations.review,
+  async execute({ principal, input }) {
+    requireAdmin(principal, adminSubscriptionOfferOperations.review.access)
+    return reviewSubscriptionOffer(input)
+  },
+}
+
+export const listSubscriptionOffersUseCase: OperationUseCase<
+  typeof adminSubscriptionOfferOperations.list,
+  Parameters<typeof listSubscriptionOffers>[0],
+  Awaited<ReturnType<typeof listSubscriptionOffers>>
+> = {
+  operation: adminSubscriptionOfferOperations.list,
+  async execute({ principal, input }) {
+    requireAdmin(principal, adminSubscriptionOfferOperations.list.access)
+    return listSubscriptionOffers(input)
+  },
+}
+
+export const revokeSubscriptionOfferUseCase: OperationUseCase<
+  typeof adminSubscriptionOfferOperations.revoke,
+  { offerId: string },
+  AdminSubscriptionOffer
+> = {
+  operation: adminSubscriptionOfferOperations.revoke,
+  async execute({ principal, input }) {
+    const admin = requireAdmin(principal, adminSubscriptionOfferOperations.revoke.access)
+    return revokeSubscriptionOffer(input.offerId, await resolveAdminActor(admin.credential))
+  },
+}
+
+export const resendSubscriptionOfferUseCase: OperationUseCase<
+  typeof adminSubscriptionOfferOperations.resend,
+  { offerId: string },
+  Awaited<ReturnType<typeof resendSubscriptionOffer>>
+> = {
+  operation: adminSubscriptionOfferOperations.resend,
+  async execute({ principal, input }) {
+    const admin = requireAdmin(principal, adminSubscriptionOfferOperations.resend.access)
+    return resendSubscriptionOffer(input.offerId, await resolveAdminActor(admin.credential))
+  },
+}

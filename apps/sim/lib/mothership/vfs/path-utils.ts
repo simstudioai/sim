@@ -77,8 +77,3 @@ export function canonicalTableVfsPath(name: string, folderPath?: string | null):
 export function canonicalKnowledgeBaseVfsDir(name: string, folderPath?: string | null): string {
   return `knowledgebases/${folderPath ? `${folderPath}/` : ''}${encodeVfsSegment(name)}`
 }
-
-/** Canonical VFS path for a block catalog entry (`components/blocks/{type}.json`). */
-export function canonicalBlockVfsPath(blockType: string): string {
-  return `components/blocks/${blockType}.json`
-}

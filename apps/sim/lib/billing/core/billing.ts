@@ -1,11 +1,9 @@
 import { db } from '@sim/db'
-import { organization, subscription, userStats } from '@sim/db/schema'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { organization, subscription, subscriptionSponsorship, userStats } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
+import { and, desc, eq, getTableColumns, inArray } from 'drizzle-orm'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
-import {
-  getHighestPriorityPersonalSubscription,
-  resolveBillingInterval,
-} from '@/lib/billing/core/subscription'
+import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/subscription'
 import { ensureUserStatsExists } from '@/lib/billing/core/usage'
 import {
   COPILOT_USAGE_SOURCES,
@@ -20,19 +18,21 @@ import {
   isPro,
   isTeam,
 } from '@/lib/billing/plan-helpers'
+import { type BillingPolicySponsorship, billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getFreeTierAllowance,
   getFreeTierLimit,
+  getOrgIncludedUsageDollars,
+  getPerUserMinimumLimit,
   getPlanPricing,
+  getSubscriptionWeeklyRefreshDollars,
   hasPaidSubscriptionStatus,
+  type OrgAllowanceInput,
+  resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
 import { Decimal, toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import type { DbClient, DbOrTx } from '@/lib/db/types'
-
-export { getPlanPricing }
-
-import { createLogger } from '@sim/logger'
 
 const logger = createLogger('Billing')
 
@@ -51,7 +51,8 @@ interface GetOrganizationSubscriptionOptions {
  * webhooks) where `past_due` still counts as an active paid tenant.
  * For product-access gating use `getOrganizationSubscriptionUsable`
  * (from `core/subscription.ts`), which excludes `past_due`.
- * Returns `null` when there is no entitled sub.
+ * Returns `null` when there is no entitled sub. The row carries its `sponsorship` record (null
+ * when it was never sponsored), so `billingPolicy(row, row.sponsorship)` needs no other read.
  *
  * Enforcement and webhook callers must read the primary. They may pass a
  * caller-owned primary transaction when the subscription must be revalidated
@@ -64,8 +65,12 @@ export async function getOrganizationSubscription(
   const { onError = 'return-null', executor = db, forUpdate = false } = options
   try {
     const query = executor
-      .select()
+      .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
       .from(subscription)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
       .where(
         and(
           eq(subscription.referenceId, organizationId),
@@ -74,7 +79,7 @@ export async function getOrganizationSubscription(
       )
       .orderBy(desc(subscription.periodStart), desc(subscription.id))
       .limit(1)
-    const orgSubs = forUpdate ? await query.for('update') : await query
+    const orgSubs = forUpdate ? await query.for('update', { of: subscription }) : await query
 
     return orgSubs.length > 0 ? orgSubs[0] : null
   } catch (error) {
@@ -124,12 +129,13 @@ export async function isSubscriptionOrgScoped(sub: { referenceId: string }): Pro
  * All callers route through this to keep the overage math in one place.
  */
 export async function computeOrgOverageAmount(params: {
-  plan: string | null
-  seats: number | null
+  subscription: OrgAllowanceInput & { plan: string | null; seats: number | null }
   periodStart: Date | null
   periodEnd: Date | null
   organizationId: string
   pooledLedgerUsage: number
+  /** The period's included usage when it differs from the subscription's current one. */
+  includedUsage?: number
 }): Promise<{
   effectiveUsage: number
   baseSubscriptionAmount: number
@@ -139,20 +145,21 @@ export async function computeOrgOverageAmount(params: {
   const totalUsage = params.pooledLedgerUsage
 
   let weeklyRefreshDeduction = 0
-  const weeklyRefreshDollars = getPlanWeeklyRefreshDollars(params.plan)
+  const { plan, seats } = params.subscription
+  const weeklyRefreshDollars = getPlanWeeklyRefreshDollars(plan)
   if (weeklyRefreshDollars > 0 && params.periodStart) {
     weeklyRefreshDeduction = await computeWeeklyRefreshConsumed({
       billingEntity: { type: 'organization', id: params.organizationId },
       periodStart: params.periodStart,
       periodEnd: params.periodEnd ?? null,
       weeklyRefreshDollars,
-      seats: params.seats || 1,
+      seats: seats || 1,
     })
   }
 
   const effectiveUsage = Math.max(0, totalUsage - weeklyRefreshDeduction)
-  const { basePrice } = getPlanPricing(params.plan ?? '')
-  const baseSubscriptionAmount = (params.seats || 1) * basePrice
+  const baseSubscriptionAmount =
+    params.includedUsage ?? getOrgIncludedUsageDollars(params.subscription)
   const totalOverage = Math.max(0, effectiveUsage - baseSubscriptionAmount)
 
   return { effectiveUsage, baseSubscriptionAmount, weeklyRefreshDeduction, totalOverage }
@@ -162,22 +169,41 @@ export async function computeOrgOverageAmount(params: {
  * Calculate overage amount for a subscription
  * Shared logic between invoice.finalized and customer.subscription.deleted handlers
  */
-export async function calculateSubscriptionOverage(sub: {
-  id: string
-  plan: string | null
-  referenceId: string
-  seats?: number | null
-  periodStart?: Date | null
-  periodEnd?: Date | null
-}): Promise<number> {
-  // Enterprise plans have no overages
-  if (isEnterprise(sub.plan)) {
-    logger.info('Enterprise plan has no overages', {
+export async function calculateSubscriptionOverage(
+  sub: {
+    id: string
+    plan: string | null
+    referenceId: string
+    seats?: number | null
+    metadata?: unknown
+    billingInterval?: string | null
+    periodStart?: Date | null
+    periodEnd?: Date | null
+    trialEnd?: Date | null
+    allowancePeriodStart?: Date | null
+    allowanceSeatMonths?: number | string | null
+    /** The subscription's sponsorship record, or null when it was never sponsored. */
+    sponsorship: BillingPolicySponsorship | null
+  },
+  options: {
+    /**
+     * Measure a sponsored Team's usage past its allowance instead of returning 0: it is never
+     * invoiced, but the caller spends prepaid credit on it.
+     */
+    measureCreditFunded?: boolean
+  } = {}
+): Promise<number> {
+  const { overage } = billingPolicy(sub, sub.sponsorship)
+  if (overage === 'none' || (overage === 'credit' && !options.measureCreditFunded)) {
+    logger.info('Plan has no overages', {
       subscriptionId: sub.id,
       plan: sub.plan,
     })
     return 0
   }
+
+  // A trial period owes nothing: its usage is capped at the trial allowance.
+  if (sub.trialEnd && sub.periodEnd && sub.periodEnd.getTime() <= sub.trialEnd.getTime()) return 0
 
   let totalOverageDecimal = new Decimal(0)
 
@@ -193,8 +219,7 @@ export async function calculateSubscriptionOverage(sub: {
         : 0
 
     const { totalOverage, effectiveUsage, baseSubscriptionAmount } = await computeOrgOverageAmount({
-      plan: sub.plan,
-      seats: sub.seats ?? null,
+      subscription: { ...sub, seats: sub.seats ?? null },
       periodStart: sub.periodStart ?? null,
       periodEnd: sub.periodEnd ?? null,
       organizationId: sub.referenceId,
@@ -213,7 +238,7 @@ export async function calculateSubscriptionOverage(sub: {
     })
   } else {
     // Ledger sums are read for the exact reference user (not via
-    // `getUserUsageData`). Priority lookup prefers org over personal within
+    // `getUserCurrentUsage`). Priority lookup prefers org over personal within
     // tier, so during a cancel-at-period-end grace window it would return
     // pooled org usage instead of this user's personal period — overbilling
     // the final personal invoice. Ledger entity stamps already attribute
@@ -239,7 +264,7 @@ export async function calculateSubscriptionOverage(sub: {
       }
     }
 
-    const { basePrice } = getPlanPricing(sub.plan || 'free')
+    const { basePrice } = getPlanPricing(sub)
     totalOverageDecimal = Decimal.max(
       0,
       toDecimal(ledgerUsage).minus(toDecimal(weeklyRefreshDeduction)).minus(basePrice)
@@ -311,7 +336,7 @@ export async function getPersonalBillingSummary(userId: string, executor: DbClie
       hasPaidSubscriptionStatus(personalSubscription.status) &&
       personalSubscription.periodStart
     ) {
-      const weeklyRefreshDollars = getPlanWeeklyRefreshDollars(plan)
+      const weeklyRefreshDollars = getSubscriptionWeeklyRefreshDollars(personalSubscription)
       if (weeklyRefreshDollars > 0) {
         refreshDeduction = await computeWeeklyRefreshConsumed(
           {
@@ -351,6 +376,7 @@ export async function getPersonalBillingSummary(userId: string, executor: DbClie
       isExceeded,
       daysRemaining,
       creditBalance: toNumber(toDecimal(stats.creditBalance)),
+      includedUsage: getPerUserMinimumLimit(personalSubscription, stats.freeTierEligible),
       billingInterval: resolveBillingInterval(personalSubscription),
       isPaid: hasPaidEntitlement && isPaid(plan),
       isPro: hasPaidEntitlement && isPro(plan),
@@ -408,6 +434,7 @@ function getDefaultBillingSummary(type: 'individual' | 'organization') {
     isExceeded: false,
     daysRemaining: 0,
     creditBalance: 0,
+    includedUsage: 0,
     billingInterval: 'month' as const,
     // Subscription details
     isPaid: false,

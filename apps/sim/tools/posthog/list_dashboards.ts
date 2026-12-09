@@ -1,4 +1,4 @@
-import { getPostHogAppBaseUrl } from '@/tools/posthog/utils'
+import { getPostHogAppBaseUrl, postHogPathSegment } from '@/tools/posthog/utils'
 import type { ToolConfig } from '@/tools/types'
 
 interface PostHogListDashboardsParams {
@@ -41,6 +41,7 @@ export const listDashboardsTool: ToolConfig<
   description:
     'List all dashboards in a PostHog project. Returns dashboard configurations, tiles, and metadata.',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'posthog-errors',
 
   params: {
@@ -87,7 +88,7 @@ export const listDashboardsTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = getPostHogAppBaseUrl(params.region as 'us' | 'eu' | undefined, params.host)
-      let url = `${baseUrl}/api/projects/${params.projectId}/dashboards/`
+      let url = `${baseUrl}/api/projects/${postHogPathSegment(params.projectId, 'projectId')}/dashboards/`
 
       const queryParams = []
       if (params.limit) queryParams.push(`limit=${params.limit}`)

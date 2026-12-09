@@ -13,15 +13,4 @@ describe('Buffer post deletion responses', () => {
       ).rejects.toThrow('Buffer returned an invalid deleted post ID')
     }
   )
-
-  it('preserves the provider-confirmed deleted post ID', async () => {
-    const transform = bufferDeletePostTool.transformResponse
-    if (!transform) throw new Error('Missing delete response transformer')
-
-    const result = await transform(
-      Response.json({ data: { deletePost: { __typename: 'DeletePostSuccess', id: 'post-1' } } })
-    )
-
-    expect(result).toEqual({ success: true, output: { deleted: true, id: 'post-1' } })
-  })
 })

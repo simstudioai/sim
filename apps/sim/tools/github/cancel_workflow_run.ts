@@ -1,3 +1,4 @@
+import { githubPathSegment, githubRepoPath } from '@/tools/github/request-path'
 import type { CancelWorkflowRunParams, CancelWorkflowRunResponse } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -9,6 +10,7 @@ export const cancelWorkflowRunTool: ToolConfig<CancelWorkflowRunParams, CancelWo
     description:
       'Cancel a workflow run. Returns 202 Accepted if cancellation is initiated, or 409 Conflict if the run cannot be cancelled (already completed).',
     version: '1.0.0',
+    effect: 'write',
     oauth: GITHUB_CREDENTIAL_OAUTH,
 
     params: {
@@ -40,7 +42,7 @@ export const cancelWorkflowRunTool: ToolConfig<CancelWorkflowRunParams, CancelWo
 
     request: {
       url: (params) =>
-        `https://api.github.com/repos/${params.owner}/${params.repo}/actions/runs/${params.run_id}/cancel`,
+        `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/actions/runs/${githubPathSegment(params.run_id, 'run_id')}/cancel`,
       method: 'POST',
       headers: (params) => ({
         Accept: 'application/vnd.github+json',
@@ -130,6 +132,7 @@ export const cancelWorkflowRunV2Tool: ToolConfig = {
   name: cancelWorkflowRunTool.name,
   description: cancelWorkflowRunTool.description,
   version: '2.0.0',
+  effect: 'write',
   params: cancelWorkflowRunTool.params,
   request: cancelWorkflowRunTool.request,
   oauth: cancelWorkflowRunTool.oauth,

@@ -22,6 +22,7 @@ export interface MenuDeps {
   openFolderAccess: (parent: BrowserWindow) => void
   newWindow: () => void
   newChat: () => void
+  openQuickChat: () => void
   /**
    * Menu accelerators are global, so the focused Browser or Terminal gets the
    * first chance to claim every resource shortcut before the Sim window uses
@@ -55,6 +56,7 @@ interface SharedMenuItems {
   folderAccessItem: MenuItemConstructorOptions
   newWindowItem: MenuItemConstructorOptions
   newChatItem: MenuItemConstructorOptions
+  quickChatItem: MenuItemConstructorOptions
   closeWindowItem: MenuItemConstructorOptions
   goBack: MenuClick
   goForward: MenuClick
@@ -151,20 +153,14 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
 
   const viewSubmenu: MenuItemConstructorOptions[] = [
     /**
-     * The command palette is the web app's own `Mod+K` command; claiming the
-     * accelerator here means the menu, not the renderer, resolves it — so the
-     * click must drive the same palette the page would have opened.
+     * `Mod+K` and `Mod+B` are the web app's own commands, and the rich-text
+     * editor binds them to link and bold. A menu accelerator would reach the
+     * menu before the page, so these items carry none: the page's command
+     * system decides, with its editable-field rules, and a click drives the
+     * same action.
      */
-    {
-      label: 'Search',
-      accelerator: 'CmdOrCtrl+K',
-      click: deps.openSearch,
-    },
-    {
-      label: 'Toggle Sidebar',
-      accelerator: 'CmdOrCtrl+B',
-      click: deps.toggleSidebar,
-    },
+    { label: 'Search', click: deps.openSearch },
+    { label: 'Toggle Sidebar', click: deps.toggleSidebar },
     { type: 'separator' },
     /**
      * The shell has no browser chrome, so an in-window integration connect
@@ -255,6 +251,10 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     accelerator: 'CmdOrCtrl+N',
     click: deps.newChat,
   }
+  const quickChatItem: MenuItemConstructorOptions = {
+    label: 'Quick Chat',
+    click: deps.openQuickChat,
+  }
   const closeWindowItem: MenuItemConstructorOptions = {
     label: 'Close Window',
     accelerator: 'CmdOrCtrl+Shift+W',
@@ -284,7 +284,10 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
   const resourceFileItems: MenuItemConstructorOptions[] = [
     // Panel-scoped shortcuts stay out of the visible File menu; hidden items'
     // accelerators still fire on both platforms. Tab items sit flat because a
-    // hidden submenu's children do not reliably register accelerators.
+    // hidden submenu's children do not reliably register accelerators. `Mod+L` is
+    // absent on purpose: a focused Browser tab claims it in its own input handler,
+    // and from Sim chrome the web app's Go to Logs command gives the visible
+    // Browser first refusal, so a menu accelerator would only swallow it.
     {
       label: 'New Tab',
       accelerator: 'CmdOrCtrl+T',
@@ -302,12 +305,6 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
         const win = focusedMainOrFallback(focusedWindow)
         if (win) deps.handleFocusedResourceShortcut(win, 'reopen-closed-tab')
       },
-    },
-    {
-      label: 'Focus Address Bar',
-      accelerator: 'CmdOrCtrl+L',
-      visible: false,
-      click: resourceShortcut('focus-omnibox'),
     },
     {
       label: 'Next Tab',
@@ -349,6 +346,7 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     folderAccessItem,
     newWindowItem,
     newChatItem,
+    quickChatItem,
     closeWindowItem,
     goBack: traverseHistory('back'),
     goForward: traverseHistory('forward'),
@@ -367,6 +365,7 @@ function buildWindowsMenu({
   folderAccessItem,
   newWindowItem,
   newChatItem,
+  quickChatItem,
   closeWindowItem,
   goBack,
   goForward,
@@ -377,6 +376,7 @@ function buildWindowsMenu({
       submenu: [
         newWindowItem,
         newChatItem,
+        quickChatItem,
         { type: 'separator' },
         folderAccessItem,
         settingsItem,
@@ -437,6 +437,7 @@ function buildMacMenu({
   folderAccessItem,
   newWindowItem,
   newChatItem,
+  quickChatItem,
   closeWindowItem,
 }: SharedMenuItems): MenuItemConstructorOptions[] {
   return [
@@ -463,6 +464,7 @@ function buildMacMenu({
         { type: 'separator' },
         newWindowItem,
         newChatItem,
+        quickChatItem,
         { type: 'separator' },
         closeWindowItem,
         ...resourceFileItems,

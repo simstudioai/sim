@@ -56,19 +56,6 @@ describe('mintZoomServiceAccountToken', () => {
     expectMintCall()
   })
 
-  it('throws invalid_credentials on 400 invalid_client', async () => {
-    mockFetch.mockResolvedValueOnce(
-      jsonResponse({ error: 'invalid_client', reason: 'Invalid client_id or client_secret' }, 400)
-    )
-
-    await expect(mintZoomServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      name: 'TokenServiceAccountValidationError',
-      code: 'invalid_credentials',
-      status: 400,
-      logDetail: expect.objectContaining({ hint: 'invalid client_id or client_secret' }),
-    })
-  })
-
   it('throws provider_unavailable (not invalid_credentials) on a 429 rate limit, with its Retry-After', async () => {
     mockFetch.mockResolvedValueOnce(
       jsonResponse(

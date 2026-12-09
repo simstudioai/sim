@@ -1,5 +1,7 @@
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import type { WebflowCreateItemParams, WebflowCreateItemResponse } from '@/tools/webflow/types'
+import { WEBFLOW_ITEM_OUTPUT_PROPERTIES } from '@/tools/webflow/types'
 
 export const webflowCreateItemTool: ToolConfig<WebflowCreateItemParams, WebflowCreateItemResponse> =
   {
@@ -7,6 +9,7 @@ export const webflowCreateItemTool: ToolConfig<WebflowCreateItemParams, WebflowC
     name: 'Webflow Create Item',
     description: 'Create a new item in a Webflow CMS collection',
     version: '1.0.0',
+    effect: 'write',
 
     oauth: {
       required: true,
@@ -22,9 +25,10 @@ export const webflowCreateItemTool: ToolConfig<WebflowCreateItemParams, WebflowC
       },
       siteId: {
         type: 'string',
-        required: true,
+        required: false,
         visibility: 'user-or-llm',
-        description: 'ID of the Webflow site (e.g., "580e63e98c9a982ac9b8b741")',
+        description:
+          'ID of the Webflow site (e.g., "580e63e98c9a982ac9b8b741"). Not sent to Webflow; item requests are scoped by collection.',
       },
       collectionId: {
         type: 'string',
@@ -42,7 +46,8 @@ export const webflowCreateItemTool: ToolConfig<WebflowCreateItemParams, WebflowC
     },
 
     request: {
-      url: (params) => `https://api.webflow.com/v2/collections/${params.collectionId}/items`,
+      url: (params) =>
+        `https://api.webflow.com/v2/collections/${safeUrlPathSegment(params.collectionId, 'collectionId')}/items`,
       method: 'POST',
       headers: (params) => ({
         Authorization: `Bearer ${params.accessToken}`,
@@ -68,12 +73,14 @@ export const webflowCreateItemTool: ToolConfig<WebflowCreateItemParams, WebflowC
 
     outputs: {
       item: {
-        type: 'json',
+        type: 'object',
         description: 'The created item object',
+        properties: WEBFLOW_ITEM_OUTPUT_PROPERTIES,
       },
       metadata: {
-        type: 'json',
+        type: 'object',
         description: 'Metadata about the created item',
+        properties: { itemId: { type: 'string', description: 'ID of the created item' } },
       },
     },
   }

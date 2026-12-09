@@ -23,8 +23,8 @@ export function formatStarCount(num: number): string {
  * Fetches the Sim repository's GitHub star count, formatted for display.
  *
  * Server-only. The upstream fetch is cached for 1 hour via Next.js fetch
- * caching, so statically rendered pages (landing) and the `/api/stars`
- * route share one cached value. Falls back to a static count on failure —
+ * caching, so every caller, including the `/api/stars` route, shares one
+ * cached value. Falls back to a static count on failure —
  * never throws.
  */
 export async function getGitHubStars(): Promise<string> {

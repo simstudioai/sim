@@ -1,4 +1,5 @@
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import {
   WORDPRESS_COM_API_BASE,
   type WordPressUpdateCommentParams,
@@ -13,6 +14,7 @@ export const updateCommentTool: ToolConfig<
   name: 'WordPress Update Comment',
   description: 'Update a comment in WordPress.com (content or status)',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -48,7 +50,8 @@ export const updateCommentTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `${WORDPRESS_COM_API_BASE}/${params.siteId}/comments/${params.commentId}`,
+    url: (params) =>
+      `${WORDPRESS_COM_API_BASE}/${safeUrlPathSegment(params.siteId, 'siteId')}/comments/${safeUrlPathSegment(params.commentId, 'commentId')}`,
     method: 'POST',
     headers: (params) => ({
       'Content-Type': 'application/json',
