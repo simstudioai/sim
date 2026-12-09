@@ -15,8 +15,9 @@
       "includeEntryExports": false,
       "entry": ["scripts/**/*.{ts,tsx}", "vitest.shared.ts"],
       "paths": { "@/*": ["./apps/sim/*"] },
-      // This alias selects the native tsc binary; see check-native-typecheck.ts.
-      "ignoreDependencies": ["@typescript/native"]
+      // Binaries scripts spawn through localBin, which knip cannot trace: the native tsc
+      // (check-native-typecheck.ts) and oxlint (check-explicit-any.ts).
+      "ignoreDependencies": ["@typescript/native", "oxlint"]
     },
     "apps/sim": {
       "includeEntryExports": false,
