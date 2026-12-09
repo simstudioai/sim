@@ -7,7 +7,6 @@ import { generateShortId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
 import { getSubscriptionBillingPolicy } from '@/lib/billing/core/billing-policy'
-import { carriesSponsorshipCoupon } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isTeam } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
@@ -309,10 +308,7 @@ const stripeSyncSubscriptionSeats: OutboxHandler<SubscriptionSeatsSyncPayload> =
     }
 
     const desiredSeats = (await readRecordedSyncValue(ctx.eventId))?.seats ?? (row.seats || 1)
-    // Discounts are expanded so a sponsorship's coupon can be read below.
-    const stripeSubscription = await stripe.subscriptions.retrieve(row.stripeSubscriptionId, {
-      expand: ['discounts'],
-    })
+    const stripeSubscription = await stripe.subscriptions.retrieve(row.stripeSubscriptionId)
 
     if (!hasPaidSubscriptionStatus(stripeSubscription.status)) {
       logger.warn('Skipping seat sync for non-entitled Stripe subscription', {
@@ -345,8 +341,9 @@ const stripeSyncSubscriptionSeats: OutboxHandler<SubscriptionSeatsSyncPayload> =
 
     // A live sponsorship's Stripe terms belong to the sponsorship, with or without a schedule: its
     // sync writes them under the sponsorship lease from the current revision, while a direct write
-    // here could overwrite a change committed since (and a schedule refuses one). A continued
-    // sponsorship whose schedule is not released yet is left to the paid-phase start.
+    // here could overwrite a change committed since (and a schedule refuses one). The sync itself
+    // skips, with its reason logged, a sponsorship that is ending, continued (a schedule not yet
+    // released included), or past its end date.
     const scheduleId =
       typeof stripeSubscription.schedule === 'string'
         ? stripeSubscription.schedule
@@ -355,25 +352,6 @@ const stripeSyncSubscriptionSeats: OutboxHandler<SubscriptionSeatsSyncPayload> =
     const sponsorship = sponsored?.sponsorship
     const onSchedule = Boolean(scheduleId || sponsored?.subscription?.stripeScheduleId)
     if (sponsorship && (sponsored.policy.sponsorship !== null || onSchedule)) {
-      // The sponsorship sync acts only on a live sponsorship that is not ending, before its end
-      // date, while Stripe still carries the coupon; it writes the seats from the sponsorship.
-      const syncWillAct =
-        sponsored.policy.sponsorship !== null &&
-        !sponsorship.endRequestedAt &&
-        sponsorship.endsAt.getTime() > Date.now() &&
-        carriesSponsorshipCoupon(stripeSubscription)
-      if (!syncWillAct) {
-        logger.warn(
-          'Seat repair skipped: the sponsorship terms are owned by its paid-phase start or end',
-          {
-            eventId: ctx.eventId,
-            subscriptionId: payload.subscriptionId,
-            stripeSubscriptionId: row.stripeSubscriptionId,
-            desiredSeats,
-          }
-        )
-        return
-      }
       if (priceNeedsChange || quantityNeedsChange) {
         const syncOperationId = await db.transaction((tx) =>
           scheduleSponsorshipSync(tx, payload.subscriptionId)

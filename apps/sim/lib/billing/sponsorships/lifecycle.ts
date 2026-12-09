@@ -634,14 +634,19 @@ export const syncSponsorshipInStripe: OutboxHandler<unknown> = async (rawPayload
   try {
     await withSponsorshipStripeLease(stripeSubscriptionId, async (lease) => {
       const read = await readSyncState(subscriptionId)
-      if (
-        !read ||
-        read.row.stripeSubscriptionId !== stripeSubscriptionId ||
-        !isNonterminalSubscriptionStatus(read.row.status) ||
-        read.sponsorship.endRequestedAt ||
-        read.sponsorship.continuedAt
-      ) {
-        logger.info('Sponsorship sync has nothing to apply', { subscriptionId })
+      const skipped = !read
+        ? 'no sponsorship'
+        : read.row.stripeSubscriptionId !== stripeSubscriptionId
+          ? 'Stripe subscription replaced'
+          : !isNonterminalSubscriptionStatus(read.row.status)
+            ? 'subscription ended'
+            : read.sponsorship.endRequestedAt
+              ? 'ending now, owned by its end event'
+              : read.sponsorship.continuedAt
+                ? 'continued, owned by the paid phase'
+                : null
+      if (!read || skipped) {
+        logger.info('Sponsorship sync has nothing to apply', { subscriptionId, reason: skipped })
         return
       }
       const { row, sponsorship } = read
@@ -664,7 +669,10 @@ export const syncSponsorshipInStripe: OutboxHandler<unknown> = async (rawPayload
             `Sponsorship change ${sponsorship.revision} of ${subscriptionId} reached Stripe too late`
           )
         }
-        logger.info('Sponsorship sync has nothing left to apply', { subscriptionId })
+        logger.info('Sponsorship sync has nothing left to apply', {
+          subscriptionId,
+          reason: 'past its end date, owned by its end or paid phase',
+        })
         return
       }
       const target = buildStripeTarget(row, sponsorship)
