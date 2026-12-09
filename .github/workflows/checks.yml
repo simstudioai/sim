@@ -263,8 +263,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.http == 'true'
     runs-on: ubuntu-24.04
-    # Wait 9 + suite 11 + about 4 for setup (p95 1.3), download (p99 1.1) and teardown. Measured: p95 9.0 min, slowest 13.3 apart from the
-    # stalled download.
+    # Wait 9 + suite 11 + about 4 for setup (p95 1.3), download (p99 1.1) and teardown. Measured:
+    # p95 9.0 min, slowest 13.3 apart from the stalled download.
     timeout-minutes: 24
     permissions:
       contents: read
