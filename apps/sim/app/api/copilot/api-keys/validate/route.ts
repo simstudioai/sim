@@ -28,14 +28,14 @@ import {
 } from '@/lib/billing/core/attribution'
 import { payerHasChatAccess } from '@/lib/billing/core/chat-access'
 import {
-  isCappedRunPayer,
   readMidRunAccountUsageVerdict,
   readMidRunUsageVerdict,
+  runCapEnforcement,
 } from '@/lib/billing/core/mid-run-usage'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import { isEnterprisePlan } from '@/lib/billing/core/subscription'
 import { deriveBillingContext } from '@/lib/billing/core/usage-log'
-import { invoicesOverage } from '@/lib/billing/subscriptions/utils'
+import { invoicesOverage, usageCapEnforcement } from '@/lib/billing/subscriptions/utils'
 import { resolveUsageUpgradePayload, type UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
@@ -294,6 +294,7 @@ async function checkAdmissionUsage(admission: AdmissionBillingDecision): Promise
         },
         ...(subscription ? { payerSubscriptionId: subscription.id } : {}),
         payerBillsOverage: invoicesOverage(subscription),
+        payerCapEnforcement: usageCapEnforcement(subscription),
       },
     }
   }
@@ -463,7 +464,9 @@ export const POST = withRouteHandler((req: NextRequest) =>
           const unreadCappedPayer =
             verdict?.status === 'unknown' &&
             billing !== null &&
-            isCappedRunPayer(billing.kind === 'attributed' ? billing.attribution : billing.decision)
+            runCapEnforcement(
+              billing.kind === 'attributed' ? billing.attribution : billing.decision
+            ) === 'strict'
           if (verdict?.status === 'exceeded' || unreadCappedPayer) {
             logger.info('[API VALIDATION] Continuation usage exceeded', {
               userId,

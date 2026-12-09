@@ -22,7 +22,11 @@ import {
 import type { BillingContext, BillingEntity } from '@/lib/billing/core/usage-log'
 import { parseWorkflowExecutionTimeoutSeconds } from '@/lib/billing/execution-timeout-defaults'
 import { isEnterprise } from '@/lib/billing/plan-helpers'
-import { isHardCappedSubscription } from '@/lib/billing/subscriptions/utils'
+import {
+  isHardCappedSubscription,
+  type UsageCapEnforcement,
+  usageCapEnforcement,
+} from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import type { DbOrTx } from '@/lib/db/types'
@@ -62,9 +66,9 @@ export interface PayerSubscriptionSnapshot {
   /**
    * Present when the subscription's limit is a hard cap although the plan is paid: a sponsorship
    * or an Enterprise contract outside self-serve ({@link isHardCappedSubscription}). The plan
-   * name alone cannot tell, and mid-run checks must treat such a payer as capped.
+   * name alone cannot tell which {@link UsageCapEnforcement} mid-run checks give such a payer.
    */
-  readonly hardCapped?: true
+  readonly capEnforcement?: Exclude<UsageCapEnforcement, 'none'>
 }
 
 export interface BillingPeriodSnapshot {
@@ -120,6 +124,11 @@ export interface AccountBillingDecision {
    * Absent in decisions minted before it existed, which judge by `payerSubscriptionId` alone.
    */
   readonly payerBillsOverage?: boolean
+  /**
+   * The payer's {@link UsageCapEnforcement} at admission. Absent in decisions minted before it
+   * existed, which judge by `payerBillsOverage`.
+   */
+  readonly payerCapEnforcement?: UsageCapEnforcement
 }
 
 export interface ResolveBillingAttributionParams {
@@ -188,6 +197,7 @@ function serializeSubscription(
 
   const { enterpriseConcurrencyLimit, enterpriseWorkflowExecutionTimeoutSeconds } =
     readEnterpriseLimitOverrides(subscription)
+  const capEnforcement = usageCapEnforcement(subscription)
   const billingInterval =
     subscription.billingInterval === 'month' || subscription.billingInterval === 'year'
       ? subscription.billingInterval
@@ -212,7 +222,9 @@ function serializeSubscription(
     ...(enterpriseWorkflowExecutionTimeoutSeconds !== null
       ? { enterpriseWorkflowExecutionTimeoutSeconds }
       : {}),
-    ...(isHardCappedSubscription(subscription) ? { hardCapped: true as const } : {}),
+    ...(capEnforcement !== 'none' && isHardCappedSubscription(subscription)
+      ? { capEnforcement }
+      : {}),
   })
 }
 
@@ -376,8 +388,13 @@ export function assertBillingAttributionSnapshot(value: unknown): BillingAttribu
     ) {
       throw new Error('Billing attribution Enterprise reporting-period anchor is invalid')
     }
-    if (subscription.hardCapped !== undefined && subscription.hardCapped !== true) {
-      throw new Error('Billing attribution hard-cap flag is invalid')
+    const capEnforcement = subscription.capEnforcement
+    if (
+      capEnforcement !== undefined &&
+      capEnforcement !== 'strict' &&
+      capEnforcement !== 'lenient'
+    ) {
+      throw new Error('Billing attribution cap enforcement is invalid')
     }
 
     payerSubscription = {
@@ -396,7 +413,7 @@ export function assertBillingAttributionSnapshot(value: unknown): BillingAttribu
       ...(enterpriseWorkflowExecutionTimeoutSeconds !== undefined
         ? { enterpriseWorkflowExecutionTimeoutSeconds }
         : {}),
-      ...(subscription.hardCapped === true ? { hardCapped: true as const } : {}),
+      ...(capEnforcement !== undefined ? { capEnforcement } : {}),
     }
   }
 
@@ -597,6 +614,15 @@ function assertAccountBillingDecision(value: unknown): AccountBillingDecision {
   if (payerBillsOverage !== undefined && typeof payerBillsOverage !== 'boolean') {
     throw new Error('Account billing decision must contain a valid overage flag')
   }
+  const payerCapEnforcement = value.payerCapEnforcement
+  if (
+    payerCapEnforcement !== undefined &&
+    payerCapEnforcement !== 'strict' &&
+    payerCapEnforcement !== 'lenient' &&
+    payerCapEnforcement !== 'none'
+  ) {
+    throw new Error('Account billing decision must contain a valid cap enforcement')
+  }
 
   return Object.freeze({
     userId: value.userId,
@@ -611,6 +637,7 @@ function assertAccountBillingDecision(value: unknown): AccountBillingDecision {
     }),
     ...(payerSubscriptionId !== undefined ? { payerSubscriptionId } : {}),
     ...(payerBillsOverage !== undefined ? { payerBillsOverage } : {}),
+    ...(payerCapEnforcement !== undefined ? { payerCapEnforcement } : {}),
   })
 }
 

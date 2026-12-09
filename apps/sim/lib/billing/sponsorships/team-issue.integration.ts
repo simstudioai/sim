@@ -250,7 +250,7 @@ import {
   serializeBillingAttributionHeader,
 } from '@/lib/billing/core/attribution'
 import { calculateSubscriptionOverage } from '@/lib/billing/core/billing'
-import { isCappedRunPayer } from '@/lib/billing/core/mid-run-usage'
+import { runCapEnforcement } from '@/lib/billing/core/mid-run-usage'
 import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
 import { ensureUserStatsExists, getOrgUsageLimit } from '@/lib/billing/core/usage'
 import { addCredits } from '@/lib/billing/credits/balance'
@@ -523,8 +523,8 @@ function addMemberAsAdmin(organizationId: string, userId: string) {
   )
 }
 
-/** Whether mid-run checks treat the organization's payer as capped, before and after the wire. */
-async function midRunCapped(ownerId: string, organizationId: string) {
+/** How mid-run checks enforce the organization payer's cap, before and after the wire. */
+async function midRunCapEnforcement(ownerId: string, organizationId: string) {
   const attribution = await resolveOrganizationBillingAttribution({
     actorUserId: ownerId,
     organizationId,
@@ -532,7 +532,7 @@ async function midRunCapped(ownerId: string, organizationId: string) {
   const carried = assertBillingAttributionSnapshot(
     JSON.parse(decodeURIComponent(serializeBillingAttributionHeader(attribution)))
   )
-  return [isCappedRunPayer(attribution), isCappedRunPayer(carried)]
+  return [runCapEnforcement(attribution), runCapEnforcement(carried)]
 }
 
 beforeEach(() => {
@@ -795,9 +795,12 @@ describe('a sponsored organization', () => {
     expect((await readSubscription(issued.subscriptionId)).seats).toBe(3)
   })
 
-  it('is judged capped by mid-run usage checks, before and after crossing the wire', async () => {
+  it('is judged strictly by mid-run usage checks, before and after crossing the wire', async () => {
     const issued = await issuedAndActive(2)
-    expect(await midRunCapped(issued.ownerId, issued.organizationId)).toEqual([true, true])
+    expect(await midRunCapEnforcement(issued.ownerId, issued.organizationId)).toEqual([
+      'strict',
+      'strict',
+    ])
   })
 
   it('admits members only up to its seats', async () => {
@@ -1136,7 +1139,7 @@ describe('an Enterprise pilot', () => {
     expect((await validateSeatAvailability(organizationId, 1)).canInvite).toBe(false)
   })
 
-  it('shares the mid-run cap with other hard-capped Enterprise contracts, unlike a paid Team', async () => {
+  it('enforces a hard-capped Enterprise contract leniently mid-run, unlike a sponsorship or a paid Team', async () => {
     async function organizationOn(plan: string) {
       const ownerId = await createUser()
       const organizationId = await createOrganizationWith(ownerId)
@@ -1165,8 +1168,11 @@ describe('an Enterprise pilot', () => {
     }
     const enterprise = await organizationOn('enterprise')
     const team = await organizationOn('team_6000')
-    expect(await midRunCapped(enterprise.ownerId, enterprise.organizationId)).toEqual([true, true])
-    expect(await midRunCapped(team.ownerId, team.organizationId)).toEqual([false, false])
+    expect(await midRunCapEnforcement(enterprise.ownerId, enterprise.organizationId)).toEqual([
+      'lenient',
+      'lenient',
+    ])
+    expect(await midRunCapEnforcement(team.ownerId, team.organizationId)).toEqual(['none', 'none'])
   })
 
   it('refuses to turn on self-serve for a sponsored pilot', async () => {

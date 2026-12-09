@@ -467,6 +467,7 @@ describe('POST /api/copilot/api-keys/validate billing protocols', () => {
       ...ACCOUNT_BILLING_DECISION,
       payerSubscriptionId: ACCOUNT_SUBSCRIPTION.id,
       payerBillsOverage: true,
+      payerCapEnforcement: 'none',
     })
   })
 
@@ -495,7 +496,11 @@ describe('POST /api/copilot/api-keys/validate billing protocols', () => {
     expect(res.status).toBe(200)
     expect(
       JSON.parse(decodeURIComponent(res.headers.get('x-sim-billing-account-decision') ?? ''))
-    ).toMatchObject({ payerSubscriptionId: 'sponsored-subscription', payerBillsOverage: false })
+    ).toMatchObject({
+      payerSubscriptionId: 'sponsored-subscription',
+      payerBillsOverage: false,
+      payerCapEnforcement: 'strict',
+    })
   })
 
   it('fails direct-v1 admission closed when its payer cannot be resolved', async () => {

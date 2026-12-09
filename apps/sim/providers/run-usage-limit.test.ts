@@ -519,7 +519,7 @@ describe('run usage limit', () => {
         seats: 3,
         periodStart: null,
         periodEnd: null,
-        hardCapped: true,
+        capEnforcement: 'strict',
       },
     }
     const request = startRequest(run)

@@ -3,7 +3,7 @@ import type {
   AccountBillingDecision,
   BillingAttributionSnapshot,
 } from '@/lib/billing/core/attribution'
-import { isCappedRunPayer } from '@/lib/billing/core/mid-run-usage'
+import { runCapEnforcement } from '@/lib/billing/core/mid-run-usage'
 
 const decision: AccountBillingDecision = {
   userId: 'user-1',
@@ -27,33 +27,33 @@ function attributed(plan: string | null, status = 'active'): BillingAttributionS
   } as BillingAttributionSnapshot
 }
 
-describe('isCappedRunPayer', () => {
+describe('runCapEnforcement', () => {
   it.each([
-    { label: 'a free payer', payer: attributed(null), capped: true },
-    { label: 'a trial', payer: attributed('pro_6000', 'trialing'), capped: true },
-    { label: 'a paid plan', payer: attributed('pro_6000'), capped: false },
-  ])('judges $label on an attributed run', ({ payer, capped }) => {
-    expect(isCappedRunPayer(payer)).toBe(capped)
+    { label: 'a free payer', payer: attributed(null), enforcement: 'strict' },
+    { label: 'a trial', payer: attributed('pro_6000', 'trialing'), enforcement: 'strict' },
+    { label: 'a paid plan', payer: attributed('pro_6000'), enforcement: 'none' },
+  ])('judges $label on an attributed run', ({ payer, enforcement }) => {
+    expect(runCapEnforcement(payer)).toBe(enforcement)
   })
 
   it.each([
     {
       label: 'a trial recorded at admission, despite its subscription',
       payer: { ...decision, payerSubscriptionId: 'sub-1', payerBillsOverage: false },
-      capped: true,
+      enforcement: 'strict',
     },
     {
       label: 'a paid plan recorded at admission',
       payer: { ...decision, payerSubscriptionId: 'sub-1', payerBillsOverage: true },
-      capped: false,
+      enforcement: 'none',
     },
     {
       label: 'an older decision with a subscription',
       payer: { ...decision, payerSubscriptionId: 'sub-1' },
-      capped: false,
+      enforcement: 'none',
     },
-    { label: 'an older decision without one', payer: decision, capped: true },
-  ])('judges $label on a direct-v1 run', ({ payer, capped }) => {
-    expect(isCappedRunPayer(payer)).toBe(capped)
+    { label: 'an older decision without one', payer: decision, enforcement: 'strict' },
+  ])('judges $label on a direct-v1 run', ({ payer, enforcement }) => {
+    expect(runCapEnforcement(payer)).toBe(enforcement)
   })
 })

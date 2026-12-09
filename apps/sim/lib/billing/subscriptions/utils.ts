@@ -132,6 +132,30 @@ export function isHardCappedSubscription(
 }
 
 /**
+ * How a run's payer's usage limit is enforced while the run is under way:
+ * - `strict`: nothing ever pays for spend past the limit (the free plan, a trial, a sponsorship).
+ *   The standing is read from the ledger after every charge, and a standing that cannot be read
+ *   stops the run.
+ * - `lenient`: an Enterprise contract outside self-serve, whose flat price covers usage up to its
+ *   limit. The standing is read through the cached gate, the run stops only when a read shows the
+ *   limit spent, and a standing that cannot be read lets it continue: a large contract's ledger
+ *   can outlast the read budget, and a database blip must not end a paying contract's run.
+ * - `none`: overage is billed, so the run is left to admission and the cached cost-callback check.
+ */
+export type UsageCapEnforcement = 'strict' | 'lenient' | 'none'
+
+/** The {@link UsageCapEnforcement} a subscription's payer gets; no subscription is the free plan. */
+export function usageCapEnforcement(
+  subscription:
+    | { plan?: string | null; status?: string | null; metadata?: unknown }
+    | null
+    | undefined
+): UsageCapEnforcement {
+  if (!billsOverage(subscription) || isSponsoredSubscription(subscription)) return 'strict'
+  return isHardCappedSubscription(subscription) ? 'lenient' : 'none'
+}
+
+/**
  * Whether a sponsored Team. Its usage past the allowance is never invoiced but is paid for from
  * prepaid credit: its limit is the allowance plus that credit, and that credit is spent on the
  * overage. A sponsored Enterprise pilot is not one: its limit is set by its admin, and its credit
