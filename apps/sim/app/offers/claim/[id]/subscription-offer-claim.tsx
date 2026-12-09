@@ -54,11 +54,13 @@ function apiErrorField(error: unknown, field: 'error' | 'message'): string | nul
   return typeof value === 'string' ? value : null
 }
 
+/** A date as the offer email states it, in UTC so every recipient reads the same day. */
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+    timeZone: 'UTC',
   })
 }
 
