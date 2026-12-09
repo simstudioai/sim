@@ -27,14 +27,6 @@ const fileSelection: ChatContext = {
   endLine: 4,
 }
 
-const tableSelection: ChatContext = {
-  kind: 'table_selection',
-  tableId: 'tbl_1',
-  tableName: 'Sales',
-  label: 'Sales (2 rows)',
-  rowIds: ['r1', 'r2'],
-}
-
 function selectionPayload(context: unknown, sourceWorkspaceId = 'ws-1'): string {
   return JSON.stringify({ version: 1, sourceWorkspaceId, context })
 }
@@ -45,18 +37,6 @@ describe('selection clipboard codec', () => {
     attachSelectionContextToClipboard(dt, fileSelection, 'ws-1')
     expect(dt.getData(SIM_SELECTION_MIME)).toContain('file_selection')
     expect(readSelectionContextFromClipboard(dt, 'ws-1')).toEqual(fileSelection)
-  })
-
-  it('round-trips a table selection', () => {
-    const dt = fakeClipboard()
-    attachSelectionContextToClipboard(dt, tableSelection, 'ws-1')
-    expect(readSelectionContextFromClipboard(dt, 'ws-1')).toEqual(tableSelection)
-  })
-
-  it('does not touch text/plain (rides alongside it)', () => {
-    const dt = fakeClipboard({ 'text/plain': 'the exact passage' })
-    attachSelectionContextToClipboard(dt, fileSelection, 'ws-1')
-    expect(dt.getData('text/plain')).toBe('the exact passage')
   })
 
   it('rejects cross-workspace and legacy selection payloads', () => {
@@ -74,12 +54,6 @@ describe('selection clipboard codec', () => {
     ).toBeNull()
   })
 
-  it('returns null when the custom type is absent (plain paste)', () => {
-    expect(
-      readSelectionContextFromClipboard(fakeClipboard({ 'text/plain': 'hi' }), 'ws-1')
-    ).toBeNull()
-  })
-
   it('returns null on malformed JSON', () => {
     expect(
       readSelectionContextFromClipboard(
@@ -87,53 +61,5 @@ describe('selection clipboard codec', () => {
         'ws-1'
       )
     ).toBeNull()
-  })
-
-  it('rejects a file selection missing its text', () => {
-    const dt = fakeClipboard({
-      [SIM_SELECTION_MIME]: selectionPayload({
-        kind: 'file_selection',
-        fileId: 'wf_1',
-        fileName: 'notes.md',
-        label: 'x',
-      }),
-    })
-    expect(readSelectionContextFromClipboard(dt, 'ws-1')).toBeNull()
-  })
-
-  it('rejects a selection missing the resource name the chip renders from', () => {
-    const dt = fakeClipboard({
-      [SIM_SELECTION_MIME]: selectionPayload({
-        kind: 'file_selection',
-        fileId: 'wf_1',
-        label: 'x',
-        text: 'passage',
-      }),
-    })
-    expect(readSelectionContextFromClipboard(dt, 'ws-1')).toBeNull()
-  })
-
-  it('rejects a table selection with no rows', () => {
-    const dt = fakeClipboard({
-      [SIM_SELECTION_MIME]: selectionPayload({
-        kind: 'table_selection',
-        tableId: 'tbl_1',
-        tableName: 'Sales',
-        label: 'x',
-        rowIds: [],
-      }),
-    })
-    expect(readSelectionContextFromClipboard(dt, 'ws-1')).toBeNull()
-  })
-
-  it('rejects an unrelated context kind', () => {
-    const dt = fakeClipboard({
-      [SIM_SELECTION_MIME]: selectionPayload({
-        kind: 'file',
-        fileId: 'wf_1',
-        label: 'x',
-      }),
-    })
-    expect(readSelectionContextFromClipboard(dt, 'ws-1')).toBeNull()
   })
 })

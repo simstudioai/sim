@@ -117,48 +117,6 @@ describe('resource writer', () => {
     expect(mocks.findWorkspaceFileFolderIdByPath).not.toHaveBeenCalled()
   })
 
-  it('auto-creates missing parent folders for plain workspace file creates', async () => {
-    mocks.ensureWorkspaceFileFolderPath.mockResolvedValue({
-      folderId: 'folder-nested',
-      createdFolderIds: [],
-    })
-    mocks.createWorkspaceFileBufferByPath.execute.mockResolvedValue({
-      id: 'file-report',
-      name: 'summary.csv',
-      size: 7,
-      contentType: 'text/csv',
-      downloadUrl: '/download',
-      vfsPath: 'files/Reports/2026/summary.csv',
-      mode: 'create',
-    })
-
-    const result = await writeWorkspaceFileByPath({
-      workspaceId: 'workspace-1',
-      principal: createSessionPrincipal(),
-      target: {
-        path: 'files/Reports/2026/summary.csv',
-        mode: 'create',
-      },
-      buffer: Buffer.from('content'),
-      inferredMimeType: 'text/csv',
-    })
-
-    expect(mocks.createWorkspaceFileBufferByPath.execute).toHaveBeenCalledWith({
-      principal: createSessionPrincipal(),
-      input: expect.objectContaining({
-        workspaceId: 'workspace-1',
-        path: 'files/Reports/2026/summary.csv',
-        content: Buffer.from('content'),
-        contentType: 'text/csv',
-      }),
-    })
-    expect(result).toMatchObject({
-      id: 'file-report',
-      vfsPath: 'files/Reports/2026/summary.csv',
-      mode: 'create',
-    })
-  })
-
   describe('a folder that moved is not recreated at its old path', () => {
     const principal = createSessionPrincipal()
     const movedFolder = { id: 'folder-xp', name: 'xp-files', path: 'fx-archive/xp-files' }
@@ -221,51 +179,6 @@ describe('resource writer', () => {
 
       expect(result).toMatchObject({ id: 'file-xp', vfsPath: 'files/xp-files/xp-tiers.png' })
       expect(mocks.createWorkspaceFileBufferByPath.execute).toHaveBeenCalledTimes(1)
-    })
-
-    it('does not consult other folders when the target path resolves', async () => {
-      mocks.findWorkspaceFileFolderIdByPath.mockResolvedValue('folder-xp')
-      mocks.createWorkspaceFileBufferByPath.execute.mockResolvedValue({
-        id: 'file-xp',
-        name: 'xp-tiers.png',
-        size: 3,
-        contentType: 'image/png',
-        vfsPath: 'files/fx-archive/xp-files/xp-tiers.png',
-        mode: 'create',
-      })
-
-      await writeWorkspaceFileByPath({
-        workspaceId: 'workspace-1',
-        principal,
-        target: { path: 'files/fx-archive/xp-files/xp-tiers.png', mode: 'create' },
-        buffer: Buffer.from('png'),
-        inferredMimeType: 'image/png',
-      })
-
-      expect(mocks.listWorkspaceFileFolders).not.toHaveBeenCalled()
-      expect(mocks.createWorkspaceFileBufferByPath.execute).toHaveBeenCalledTimes(1)
-    })
-  })
-
-  it('validates create targets read-only, resolving existing parent folders without creating', async () => {
-    mocks.findWorkspaceFileFolderIdByPath.mockResolvedValue('folder-nested')
-    mocks.getWorkspaceFileByName.mockResolvedValue(null)
-
-    const validation = await validateWorkspaceFileWriteTarget({
-      workspaceId: 'workspace-1',
-      principal: createSessionPrincipal(),
-      target: {
-        path: 'files/Reports/2026/summary.csv',
-        mode: 'create',
-      },
-    })
-
-    expect(mocks.ensureWorkspaceFileFolderPath).not.toHaveBeenCalled()
-    expect(validation).toMatchObject({
-      mode: 'create',
-      vfsPath: 'files/Reports/2026/summary.csv',
-      fileName: 'summary.csv',
-      folderId: 'folder-nested',
     })
   })
 

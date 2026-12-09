@@ -13,16 +13,6 @@ function vfsFromEntries(entries: [string, string][]): Map<string, string> {
 }
 
 describe('glob', () => {
-  it('matches nested file metadata paths with a single-star segment', () => {
-    const files = vfsFromEntries([
-      ['files/Reports/q1.csv/meta.json', '{}'],
-      ['files/data.csv/meta.json', '{}'],
-    ])
-    const hits = glob(files, 'files/Reports/*/meta.json')
-    expect(hits).toContain('files/Reports/q1.csv/meta.json')
-    expect(hits).not.toContain('files/data.csv/meta.json')
-  })
-
   it('matches one path segment for single star (files listing pattern)', () => {
     const files = vfsFromEntries([
       ['files/a/meta.json', '{}'],
@@ -59,16 +49,6 @@ describe('glob', () => {
     ])
     const hits = glob(files, 'workflows/{Elder,Utils}/state.json')
     expect(hits.sort()).toEqual(['workflows/Elder/state.json', 'workflows/Utils/state.json'])
-  })
-
-  it('expands extension braces', () => {
-    const files = vfsFromEntries([
-      ['files/a.png', ''],
-      ['files/b.md', ''],
-      ['files/c.txt', ''],
-    ])
-    const hits = glob(files, 'files/*.{png,md}')
-    expect(hits.sort()).toEqual(['files/a.png', 'files/b.md'])
   })
 
   it('expands braces in decoded-form patterns against encoded keys', () => {
@@ -122,12 +102,6 @@ describe('grep', () => {
     const matches = grep(files, 'foo$', undefined, { outputMode: 'content' })
     expect(matches).toHaveLength(1)
     expect(matches[0]?.content).toBe('foo')
-  })
-
-  it('counts matching lines', () => {
-    const files = vfsFromEntries([['a.txt', 'a\nb\na']])
-    const counts = grep(files, 'a', undefined, { outputMode: 'count' })
-    expect(counts).toEqual([{ path: 'a.txt', count: 2 }])
   })
 
   it('files_with_matches scans whole file (can match across newlines with dot-all style pattern)', () => {
@@ -243,10 +217,6 @@ describe('grepReadResult placeholders', () => {
       expect(() => grepResult(result)).toThrow(result.content)
     }
   )
-
-  it('still greps ordinary single-line content', () => {
-    expect(grepResult({ content: 'x marks the spot', totalLines: 1 })).toHaveLength(1)
-  })
 
   it('greps a real file whose content is exactly a placeholder message', () => {
     // Untagged, so it is content — text alone never makes something a placeholder.

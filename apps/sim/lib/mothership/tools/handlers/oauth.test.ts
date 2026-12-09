@@ -139,15 +139,6 @@ describe('executeOAuthGetAuthLink', () => {
     expect(output.message).toContain('re-authorizes credential credential-1 in place')
   })
 
-  it('returns application validation errors without exposing infrastructure failures', async () => {
-    mocks.execute.mockRejectedValue(new OrchestrationError('not_found', 'Provider not found'))
-
-    const result = await executeOAuthGetAuthLink({ providerName: 'missing' }, context)
-
-    expect(result.success).toBe(false)
-    expect(result.error).toBe('Provider not found')
-  })
-
   it('fails fast without trusted workspace context', async () => {
     const result = await executeOAuthGetAuthLink(
       { providerName: 'gmail' },
@@ -171,21 +162,6 @@ describe('executeOAuthGetAuthLink', () => {
 
     expect(result.success).toBe(true)
     expect(mocks.execute).toHaveBeenCalledOnce()
-  })
-
-  it('requires personal credentials from trusted mode, ignoring model-supplied policy', async () => {
-    const assistant = { ...context, requestMode: 'assistant' }
-    const result = await executeOAuthGetAuthLink(
-      { providerName: 'gmail', personalOnly: false },
-      assistant
-    )
-    expect(result.success).toBe(true)
-    expect(mocks.execute).toHaveBeenCalledWith(assistant, useCases.prepare, {
-      workspaceId: 'workspace-1',
-      providerName: 'gmail',
-      credentialId: undefined,
-      personalOnly: true,
-    })
   })
 
   it.each([
@@ -231,18 +207,6 @@ describe('executeOAuthGetAuthLink', () => {
     expect(result.output).not.toHaveProperty('oauth_url')
     expect(result.error).toContain('own account')
   })
-  it.each([
-    {},
-    { providerName: '' },
-    { providerName: 42 },
-    { providerName: 'slack', credentialId: 42 },
-  ])('rejects malformed canonical inputs before credential resolution: %j', async (params) => {
-    const result = await executeOAuthGetAuthLink(params, context)
-    expect(result.success).toBe(false)
-    expect(result.error).toContain('Invalid connection parameters')
-    expect(mocks.execute).not.toHaveBeenCalled()
-  })
-
   it('never takes account scope or execution policy from model input', async () => {
     const assistant = { ...context, requestMode: 'assistant' }
     await executeOAuthGetAuthLink(

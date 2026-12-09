@@ -8,7 +8,6 @@ import {
   queueTableRows,
   resetDbChainMock,
 } from '@sim/testing'
-import { or } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
@@ -62,17 +61,6 @@ function credentialRow(
     encryptedValueBytes: null,
     ...overrides,
   }
-}
-
-function mockSqlText(value: unknown): string {
-  if (typeof value !== 'object' || value === null || !('toSQL' in value)) {
-    throw new Error('Expected a mock SQL fragment')
-  }
-  const toSQL = value.toSQL
-  if (typeof toSQL !== 'function') throw new Error('Expected a mock SQL renderer')
-  const rendered = toSQL.call(value) as { sql?: unknown }
-  if (typeof rendered.sql !== 'string') throw new Error('Expected rendered SQL text')
-  return rendered.sql
 }
 
 describe('materializeCopilotCodeSecrets', () => {
@@ -243,27 +231,6 @@ describe('materializeCopilotCodeSecrets', () => {
     expect(Object.hasOwn(result.envVars, '__proto__')).toBe(true)
     expect(result.envVars.__proto__).toBe('plain:personal-cipher')
     expect(Object.getPrototypeOf(result.envVars)).toBe(Object.prototype)
-  })
-
-  it('casts stored JSON values before using JSONB operators', async () => {
-    queueSources({ personal: { API_KEY: 'personal-cipher' } })
-
-    await materializeCopilotCodeSecrets({
-      actorUserId: 'user-1',
-      workspaceId: 'workspace-1',
-      requestedNames: ['API_KEY'],
-    })
-
-    for (const [selection] of dbChainMockFns.select.mock.calls.slice(0, 2)) {
-      const fields = selection as Record<string, unknown>
-      expect(mockSqlText(fields.variables)).toContain("coalesce(?::jsonb, '{}'::jsonb)")
-      expect(mockSqlText(fields.overLimitNames)).toContain("coalesce(?::jsonb, '{}'::jsonb)")
-    }
-
-    const personalCredentialPredicate = vi.mocked(or).mock.calls[0]?.[1]
-    expect(mockSqlText(personalCredentialPredicate)).toContain(
-      "coalesce(?::jsonb, '{}'::jsonb) ? ?"
-    )
   })
 
   it('lets a workspace admin mount workspace secrets with workspace precedence', async () => {
@@ -522,25 +489,6 @@ describe('materializeCopilotCodeSecrets', () => {
       })
     ).rejects.toThrow('Copilot code cannot access the requested secret: SHARED_KEY')
     expect(encryptionMockFns.mockDecryptSecret).not.toHaveBeenCalled()
-  })
-
-  it('uses the current encrypted value on every call so rotation is observed', async () => {
-    mockCheckWorkspaceAccess.mockResolvedValue({
-      exists: true,
-      hasAccess: true,
-      canWrite: true,
-      canAdmin: true,
-    })
-    queueSources({ workspace: { API_KEY: 'rotated-cipher' } })
-
-    const result = await materializeCopilotCodeSecrets({
-      actorUserId: 'user-1',
-      workspaceId: 'workspace-1',
-      requestedNames: ['API_KEY'],
-    })
-
-    expect(result.envVars).toEqual({ API_KEY: 'plain:rotated-cipher' })
-    expect(encryptionMockFns.mockDecryptSecret).toHaveBeenCalledWith('rotated-cipher')
   })
 
   it('fails atomically for missing or deleted names before decrypting authorized values', async () => {

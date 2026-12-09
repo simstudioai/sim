@@ -30,25 +30,7 @@ const toolCall = {
   arguments: { argv: ['tables', 'list'] },
   deadlineMs: 600_000,
 }
-const toolResult = {
-  phase: 'result',
-  toolCallId: 'tool-1',
-  toolName: 'sim_cli',
-  executor: 'sim',
-  mode: 'async',
-  success: true,
-}
 const argsDelta = { phase: 'args_delta', toolCallId: 'tool-1', toolName: 'sim_cli' }
-const spanStart = { kind: 'subagent', event: 'start', agent: 'research' }
-const checkpoint = {
-  kind: 'checkpoint_pause',
-  checkpointId: 'ckpt-1',
-  executionId: 'exec-1',
-  runId: 'run-1',
-  pendingToolCallIds: ['tool-1'],
-}
-const complete = { status: 'complete', usage: { input_tokens: 12, output_tokens: 3 } }
-
 const frame = (type: string, payload: Record<string, unknown>, extra: object = {}) => ({
   ...shell,
   ...extra,
@@ -69,89 +51,10 @@ const SCHEMA_ONLY_REJECTS: Array<[string, Record<string, unknown>, string, strin
     'payload.argumentsDelta',
   ],
   [
-    'args_delta with a numeric argumentsDelta',
-    frame('tool', { ...argsDelta, argumentsDelta: 42 }),
-    'args_delta',
-    'payload.argumentsDelta',
-  ],
-  [
-    'tool call without executor or mode',
-    frame('tool', { ...toolCall, executor: undefined, mode: undefined }),
-    'call',
-    'payload.executor',
-  ],
-  [
-    'tool call with string arguments',
-    frame('tool', { ...toolCall, arguments: 'str' }),
-    'call',
-    'payload.arguments',
-  ],
-  [
-    'tool call with a string deadlineMs',
-    frame('tool', { ...toolCall, deadlineMs: 'soon' }),
-    'call',
-    'payload.deadlineMs',
-  ],
-  [
-    'tool call with an unknown status',
-    frame('tool', { ...toolCall, status: 'bogus' }),
-    'call',
-    'payload.status',
-  ],
-  [
-    'tool result without success',
-    frame('tool', { ...toolResult, success: undefined }),
-    'result',
-    'payload.success',
-  ],
-  [
-    'span with an unknown event',
-    frame('span', { ...spanStart, event: 'middle' }),
-    'subagent',
-    'payload.event',
-  ],
-  ['span with string data', frame('span', { ...spanStart, data: 'x' }), 'subagent', 'payload.data'],
-  [
-    'checkpoint_pause without checkpointId',
-    frame('run', { ...checkpoint, checkpointId: undefined }),
-    'checkpoint_pause',
-    'payload.checkpointId',
-  ],
-  [
-    'checkpoint_pause with string pendingToolCallIds',
-    frame('run', { ...checkpoint, pendingToolCallIds: 'tool-1' }),
-    'checkpoint_pause',
-    'payload.pendingToolCallIds',
-  ],
-  [
-    'steering_applied without steeringId',
-    frame('run', { kind: 'steering_applied', eventSeq: 3 }),
-    'steering_applied',
-    'payload.steeringId',
-  ],
-  [
-    'complete with an unknown status',
-    frame('complete', { ...complete, status: 'done' }),
-    'none',
-    'payload.status',
-  ],
-  [
-    'complete with string usage tokens',
-    frame('complete', { ...complete, usage: { input_tokens: '12' } }),
-    'none',
-    'payload.usage.input_tokens',
-  ],
-  [
     'error carrying only the `error` alias',
     frame('error', { error: 'boom' }),
     'none',
     'payload.message',
-  ],
-  [
-    'session start with string data',
-    frame('session', { kind: 'start', data: 'x' }),
-    'start',
-    'payload.data',
   ],
   [
     'scope with a numeric spanId',

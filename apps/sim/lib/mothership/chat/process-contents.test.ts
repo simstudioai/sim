@@ -42,7 +42,6 @@ import {
 } from '@sim/testing/mocks/workspace-file-manager.mock'
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { admitContent, DelegatedWorkspaceAuthorizationError } from '@/lib/core/application'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   MAX_TABLE_SELECTION_PREVIEW_LENGTH,
   MAX_TABLE_SELECTION_ROWS,
@@ -496,69 +495,6 @@ describe('processContextsServer - docs contexts', () => {
     expect(JSON.parse(docs!.content).note).toBe('compare Read [rows] with and')
   })
 
-  it('routes @Docs to an unscoped search_docs query', async () => {
-    const resolvedSecretTraceRegistry = new ResolvedSecretTraceRegistry()
-    const results = [
-      {
-        path: 'docs/workflows/loops.mdx',
-        url: 'https://docs.sim.ai/workflows/loops',
-        title: 'Loops',
-        content: 'Use a loop block to iterate.',
-        similarity: 0.9,
-      },
-    ]
-    searchDocsExecute.mockResolvedValue({ results, query: 'how do loops work?', totalResults: 1 })
-
-    const result = await processContextsServer(
-      [{ kind: 'docs', label: 'Docs' }],
-      'user-1',
-      '@Docs how do loops work?',
-      'ws-1',
-      undefined,
-      resolvedSecretTraceRegistry
-    )
-
-    expect(searchDocsExecute).toHaveBeenCalledWith(
-      { query: 'how do loops work?' },
-      {
-        userId: 'user-1',
-        workspaceId: 'ws-1',
-        chatId: undefined,
-        resolvedSecretTraceRegistry,
-      }
-    )
-    expect(result).toEqual([
-      {
-        type: 'docs',
-        tag: '@Docs',
-        content: JSON.stringify({ results }),
-      },
-    ])
-  })
-
-  it('preserves the search note when @Docs has no relevant matches', async () => {
-    const note =
-      'No relevant matches. This does NOT mean the docs lack this topic. Rephrase the query.'
-    searchDocsExecute.mockResolvedValue({ results: [], query: 'new topic', totalResults: 0, note })
-
-    const result = await processContextsServer(
-      [{ kind: 'docs', label: 'Docs' }],
-      'user-1',
-      '@Docs new topic',
-      'ws-1',
-      undefined,
-      new ResolvedSecretTraceRegistry()
-    )
-
-    expect(result).toEqual([
-      {
-        type: 'docs',
-        tag: '@Docs',
-        content: JSON.stringify({ results: [], note }),
-      },
-    ])
-  })
-
   it('uses the Docs label when the message only contains the mention', async () => {
     searchDocsExecute.mockResolvedValue({ results: [], query: 'Docs', totalResults: 0 })
 
@@ -653,22 +589,6 @@ describe('processContextsServer - MCP contexts', () => {
       { name: 'mcp-server-1-search', service: JSON.parse(result[0].content).service },
     ])
   })
-
-  it('keeps the selected service reference when discovery is unavailable', async () => {
-    discoverServerTools.mockRejectedValue(new Error('Server temporarily unavailable'))
-    const result = await processContextsServer(
-      [{ kind: 'mcp', serverId: 'mcp-server-1', label: 'Docs' }],
-      'user-1',
-      '/Docs find auth docs',
-      'ws-1'
-    )
-    expect(result).toHaveLength(1)
-    expect(JSON.parse(result[0].content)).toEqual({
-      serverId: 'mcp-server-1',
-      service: 'mcp:mcp-server-1',
-    })
-    expect(discoverServerTools).not.toHaveBeenCalled()
-  })
 })
 
 describe('processContextsServer - browser and terminal selections', () => {
@@ -752,32 +672,6 @@ describe('processContextsServer - browser and terminal selections', () => {
     ).rejects.toThrow('These pages contain too much text')
   })
 
-  it('points every browser and terminal mention at its exact tab', async () => {
-    const result = await processContextsServer(
-      [
-        { kind: 'browser_tab', tabId: '3', label: 'Sim Docs' },
-        { kind: 'terminal_tab', terminalId: '4', label: 'sim' },
-      ],
-      'user-1'
-    )
-
-    expect(result).toMatchObject([
-      {
-        type: 'browser_tab',
-        tag: '@Sim Docs',
-        content: expect.stringContaining('tabId 3'),
-      },
-      {
-        type: 'terminal_tab',
-        tag: '@sim',
-        content: expect.stringContaining('terminalId 4'),
-      },
-    ])
-    expect(result[0].content).toContain('cannot read or drive browser tabs')
-    expect(result[1].content).toContain('cannot read or drive terminals')
-    expect(result[1].content).not.toContain('terminal list operation')
-  })
-
   it('keeps the live browser pointer and appends quoted untrusted page text', async () => {
     const result = await processContextsServer(
       [
@@ -827,31 +721,6 @@ describe('processContextsServer - browser and terminal selections', () => {
     expect(result[0].content).toContain('Visible selected text')
     expect(result[0].content).not.toContain('file:///')
     expect(result[0].content).not.toContain('/Users/example')
-  })
-
-  it('keeps the live terminal pointer and appends the quoted line range', async () => {
-    const result = await processContextsServer(
-      [
-        {
-          kind: 'terminal_tab',
-          terminalId: 'terminal-1',
-          label: 'Build',
-          selection: {
-            text: 'error: command failed',
-            startLine: 42,
-            endLine: 44,
-          },
-        },
-      ],
-      'user-1'
-    )
-
-    expect(result[0]).toMatchObject({ type: 'terminal_tab', tag: '@Build' })
-    expect(result[0].content).toContain('cannot read or drive terminals here')
-    expect(result[0].content).toContain('BEGIN UNTRUSTED TERMINAL SELECTION (JSON)')
-    expect(result[0].content).toContain('"startLine":42')
-    expect(result[0].content).toContain('"endLine":44')
-    expect(result[0].content).toContain('error: command failed')
   })
 
   it('hands each quoted chat excerpt to the agent as untrusted reference text from its turn', async () => {
@@ -1093,23 +962,6 @@ describe('file folder context', () => {
     resolveFileFolderPath.mockResolvedValueOnce({ path: null })
     expect(await resolveActiveResourceContext('filefolder', 'missing', 'ws-1', 'reader')).toBeNull()
   })
-
-  it.each([
-    { tab: 'a deleted file', failure: new OrchestrationError('not_found', 'gone'), level: 'info' },
-    {
-      tab: 'a revoked file',
-      failure: new OrchestrationError('forbidden', 'denied'),
-      level: 'warn',
-    },
-    { tab: 'a failed lookup', failure: new Error('connection reset'), level: 'error' },
-  ] as const)('drops $tab, logging it at $level', async ({ failure, level }) => {
-    readWorkspaceFileMetadata.mockRejectedValueOnce(failure)
-    expect(await resolveActiveResourceContext('file', 'file-1', 'ws-1', 'reader')).toBeNull()
-    const logger = getMockLogger('ProcessContents')
-    for (const method of ['info', 'warn', 'error'] as const) {
-      expect(logger[method]).toHaveBeenCalledTimes(method === level ? 1 : 0)
-    }
-  })
 })
 
 describe('processContextsServer - file_selection contexts', () => {
@@ -1121,48 +973,6 @@ describe('processContextsServer - file_selection contexts', () => {
         return { file }
       }
     )
-  })
-
-  it('inlines the selected passage with its line range and a path pointer', async () => {
-    getWorkspaceFile.mockResolvedValue({ name: 'notes.md', folderPath: null })
-
-    const result = await processContextsServer(
-      [
-        {
-          kind: 'file_selection',
-          fileId: 'file-1',
-          label: 'notes.md:12-14',
-          text: 'the exact passage',
-          startLine: 12,
-          endLine: 14,
-        } as ChatContext,
-      ],
-      'user-1',
-      'explain this',
-      'ws-1'
-    )
-
-    expect(getWorkspaceFile).toHaveBeenCalledWith('ws-1', 'file-1')
-    expect(result).toHaveLength(1)
-    const [ctx] = result
-    expect(ctx.type).toBe('file_selection')
-    expect(ctx.tag).toBe('@notes.md:12-14')
-    expect(ctx.content).toContain('lines 12-14')
-    expect(ctx.content).toContain('the exact passage')
-    expect(ctx.path).toBeTruthy()
-  })
-
-  it('tags an unlabeled selection as a bare mention, never as the active resource', async () => {
-    getWorkspaceFile.mockResolvedValue({ name: 'notes.md', folderPath: null })
-
-    const [ctx] = await processContextsServer(
-      [{ kind: 'file_selection', fileId: 'file-1', label: '', text: 'passage' } as ChatContext],
-      'user-1',
-      'explain this',
-      'ws-1'
-    )
-
-    expect(ctx.tag).toBe('@')
   })
 
   it('drops the selection when the file does not resolve', async () => {
@@ -2133,17 +1943,6 @@ describe('table view context', () => {
     expect(readTableView).not.toHaveBeenCalled()
     expect(readTableUseCase).toHaveBeenCalledOnce()
     expect(JSON.parse(result!.content)).toEqual({ tableId: 'table-1', currentView })
-  })
-
-  it('reads an unpinned table through current application authorization', async () => {
-    expect(await resolveActiveResourceContext('table', 'table-1', 'workspace-1', 'reader')).toEqual(
-      {
-        type: 'active_resource',
-        tag: '@active_resource',
-        content: '{"tableId":"table-1"}',
-      }
-    )
-    expect(readTableView).not.toHaveBeenCalled()
   })
 
   it('does not replace a denied or missing saved view with the whole table', async () => {

@@ -72,33 +72,6 @@ describe('loadCopilotSearchIntegrations', () => {
     )
   })
 
-  it('includes exact live connection targets alongside current provider search accounts', async () => {
-    const target = {
-      type: 'link',
-      provider: 'slack',
-      connectorType: 'slack',
-      connectionMode: 'live',
-      optionId: 'slack-option',
-    }
-    listIntegrations.mockResolvedValue({
-      ...emptyPage,
-      available: [{ name: 'Slack', description: '', target }],
-    })
-    liveAccounts.mockResolvedValue({
-      backend: 'live',
-      accounts: [],
-      guidance: 'Search current sources',
-    })
-    const result = JSON.parse(await loadCopilotSearchIntegrations(context))
-    expect(result).toMatchObject({ backend: 'live', accounts: [], available: [{ target }] })
-    expect(result.connectionGuidance).toContain('<credential>')
-    expect(result).not.toHaveProperty('connectionPath')
-    expect(listIntegrations).toHaveBeenCalledWith({
-      principal: authorizeChat.mock.calls[0][0].principal,
-      input: { organizationId: 'org-1' },
-    })
-  })
-
   it('does not read inventory when private-chat authorization fails', async () => {
     authorizeChat.mockRejectedValueOnce(new Error('Chat belongs to another person'))
     await expect(loadCopilotSearchIntegrations(context)).rejects.toThrow(

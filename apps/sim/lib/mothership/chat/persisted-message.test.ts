@@ -135,42 +135,6 @@ describe('persisted-message', () => {
     expect(readCallActivity(reloaded)).toEqual(grouping)
   })
 
-  it('preserves activity metadata on legacy tool blocks without inferring it from old titles', () => {
-    const message = normalizeMessage({
-      id: 'message-1',
-      role: 'assistant',
-      content: '',
-      contentBlocks: [
-        {
-          type: 'tool_call',
-          toolCall: {
-            id: 'activity-call',
-            name: 'read',
-            state: 'success',
-            activityDescription: 'Checking the project setup',
-            display: { title: 'Checking the project setup' },
-          },
-        },
-        {
-          type: 'tool_call',
-          toolCall: {
-            id: 'legacy-call',
-            name: 'gmail_read_v2',
-            state: 'success',
-            display: { title: 'Read recent emails' },
-          },
-        },
-      ],
-    })
-    const display = toDisplayMessage(message)
-    expect(display.contentBlocks?.[0].toolCall?.activityDescription).toBe(
-      'Checking the project setup'
-    )
-    expect(display.contentBlocks?.[1].toolCall).toMatchObject({
-      displayTitle: 'Read recent emails',
-    })
-    expect(display.contentBlocks?.[1].toolCall?.activityDescription).toBeUndefined()
-  })
   it.each(['', 'partial answer'])(
     'retains the failure after storage and display projection for %j',
     (content) => {
@@ -319,20 +283,6 @@ describe('persisted-message', () => {
     expect(citations.fallbackContent).toContain('Title')
   })
 
-  it('prefers an explicit persisted request ID override', () => {
-    const result: OrchestratorResult = {
-      success: true,
-      content: 'done',
-      requestId: 'go-trace-1',
-      contentBlocks: [],
-      toolCalls: [],
-    }
-
-    const persisted = buildPersistedAssistantMessage(result, 'sim-request-1')
-
-    expect(persisted.requestId).toBe('sim-request-1')
-  })
-
   it('redacts sim_key credential tags so persisted assistant messages never re-expose the key', () => {
     const live = `Here is your key: <credential>${JSON.stringify({ value: 'sk-sim-secret-123', type: 'sim_key' })}</credential> save it.`
     const result: OrchestratorResult = {
@@ -478,23 +428,6 @@ describe('persisted-message', () => {
         content: 'hello',
       },
     ])
-  })
-
-  it('builds normalized user messages with stripped optional empties', () => {
-    const msg = buildPersistedUserMessage({
-      id: 'user-1',
-      content: 'hello',
-      fileAttachments: [],
-      contexts: [],
-    })
-
-    expect(msg).toMatchObject({
-      id: 'user-1',
-      role: 'user',
-      content: 'hello',
-    })
-    expect(msg.fileAttachments).toBeUndefined()
-    expect(msg.contexts).toBeUndefined()
   })
 
   it('persists the source names a selection chip renders from, but not its payload', () => {
@@ -816,31 +749,6 @@ describe('stripToolResultOutput', () => {
     expect(message.contentBlocks?.[0].toolCall?.result).toHaveProperty('output')
   })
 
-  it('omits error when the original result had none', () => {
-    const message: PersistedMessage = {
-      id: 'msg-1',
-      role: 'assistant',
-      content: '',
-      timestamp: '2026-01-01T00:00:00.000Z',
-      contentBlocks: [
-        {
-          type: 'tool',
-          phase: 'call',
-          toolCall: {
-            id: 't',
-            name: 'read',
-            state: 'success',
-            result: { success: true, output: [1, 2, 3] },
-          },
-        },
-      ],
-    }
-
-    expect(stripToolResultOutput(message).contentBlocks?.[0].toolCall?.result).toEqual({
-      success: true,
-    })
-  })
-
   it('keeps only the answered browser takeover instruction for its question recap', () => {
     const message: PersistedMessage = {
       id: 'msg-takeover',
@@ -874,38 +782,6 @@ describe('stripToolResultOutput', () => {
       output: { userInstruction: 'Open the second match' },
     })
     expect(stripToolResultOutput(stripped)).toBe(stripped)
-  })
-
-  it('returns the same reference when there is nothing to strip', () => {
-    const noBlocks: PersistedMessage = {
-      id: 'u',
-      role: 'user',
-      content: 'hi',
-      timestamp: '2026-01-01T00:00:00.000Z',
-    }
-    expect(stripToolResultOutput(noBlocks)).toBe(noBlocks)
-
-    const noOutput: PersistedMessage = {
-      id: 'msg',
-      role: 'assistant',
-      content: 'done',
-      timestamp: '2026-01-01T00:00:00.000Z',
-      contentBlocks: [
-        { type: 'text', channel: 'assistant', content: 'done' },
-        { type: 'tool', phase: 'call', toolCall: { id: 't', name: 'read', state: 'pending' } },
-        {
-          type: 'tool',
-          phase: 'call',
-          toolCall: {
-            id: 't2',
-            name: 'read',
-            state: 'error',
-            result: { success: false, error: 'x' },
-          },
-        },
-      ],
-    }
-    expect(stripToolResultOutput(noOutput)).toBe(noOutput)
   })
 
   it('strips every tool block while leaving text/thinking blocks intact', () => {

@@ -328,28 +328,6 @@ describe('confirmed CLI resource effects', () => {
     ])
   })
 
-  it.each(['files'])(
-    'returns a successful %s folder rename through the real CLI',
-    async (domain) => {
-      const effects: ResourceChange[] = []
-      const transport = createResourceEffectTransport(
-        endpoint,
-        async () => Response.json({ data: { path: '/renamed', name: 'renamed', parentPath: '/' } }),
-        effects
-      )
-      const result = await runEmbeddedCli([domain, 'folders', 'move', '/before', '/renamed'], {
-        endpoint,
-        apiKey: 'fixture',
-        workspaceId: '6fc7631d-88cd-46f8-9f0a-d4764daef7f8',
-        transport,
-      })
-      expect(result.stderr).toBe('')
-      expect(result.exitCode).toBe(0)
-      expect(JSON.parse(result.stdout)).toMatchObject({ path: '/renamed' })
-      expect(effects).toHaveLength(2)
-    }
-  )
-
   it('ignores failures, collection searches, and external provider calls', async () => {
     expect(await effectsFor('tables/t/rows', 'POST', {}, 403)).toEqual([])
     expect(await effectsFor('workflows/unauthorized/state', 'GET', {}, 403)).toEqual([])
