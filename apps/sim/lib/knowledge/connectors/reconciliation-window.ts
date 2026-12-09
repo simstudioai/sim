@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { document } from '@sim/db/schema'
-import { and, gt, type SQL, sql } from 'drizzle-orm'
+import { and, eq, gt, isNull, type SQL, sql } from 'drizzle-orm'
 
 /**
  * Ids of `doc_connector_reconciliation_v2_idx` one reconciliation statement may scan. The rows a
@@ -59,36 +59,32 @@ const WINDOW_COLUMNS = sql.raw(
  * implies, is only ever evaluated over the window.
  *
  * The window is found by a recursive keyset walk that asks for one row at a time
- * (`id > previous ORDER BY connector_id, id LIMIT 1`), so every step is a bounded probe of
- * `doc_connector_reconciliation_v2_idx` that stops at its first row. Two parts of the shape keep
- * the planner on that index, each checked with EXPLAIN on a generic plan:
- * - The connector is matched by range (`>= id AND <= id`), not equality. Equality fixes the
- *   column, so PostgreSQL drops it from the sort order and `ORDER BY id` alone lets it walk the
- *   primary key, filtering out every other connector's documents ahead of this one's first: one
- *   step read 15,082 rows to return one. A range keeps `connector_id, id` as the order, which only
- *   the v2 index provides.
- * - `user_excluded = false` and `archived_at IS NULL` are written as literals: as bound parameters
- *   the generic plan cannot prove the partial index's predicate and scans the whole table.
- *
- * A single `ORDER BY id LIMIT` over the connector leaves the planner free to read every document
- * of the connector through another connector index and sort them, which it prefers whenever the
- * connector is small next to the random reads of an ordered walk; one row per step never is.
+ * (`id > previous ORDER BY id LIMIT 1`), so every step is an ordered index probe that stops at its
+ * first row: through the v2 index, or the primary key when the connector is nearly the whole
+ * table, but never more than a window. A single `ORDER BY id LIMIT` over the connector leaves the
+ * planner free to read every document of the connector through another connector index and sort
+ * them, which it prefers whenever the connector is small next to the random reads of an ordered
+ * walk; one row per step never is.
  */
 function ownedWindow(connectorId: string, afterId: string | undefined): SQL {
-  const owned = sql`${document.connectorId} >= ${connectorId} AND ${document.connectorId} <= ${connectorId} AND ${document.userExcluded} = false AND ${document.archivedAt} IS NULL`
+  const owned = and(
+    eq(document.connectorId, connectorId),
+    eq(document.userExcluded, false),
+    isNull(document.archivedAt)
+  )
   return sql`
     WITH ${document} AS MATERIALIZED (
       WITH RECURSIVE walk AS (
         (
           SELECT ${WINDOW_COLUMNS}, 1 AS step FROM ${document}
           WHERE ${and(owned, afterId ? gt(document.id, afterId) : undefined)}
-          ORDER BY ${document.connectorId}, ${document.id} LIMIT 1
+          ORDER BY ${document.id} LIMIT 1
         )
         UNION ALL
         SELECT next.*, walk.step + 1 FROM walk CROSS JOIN LATERAL (
           SELECT ${WINDOW_COLUMNS} FROM ${document}
           WHERE ${owned} AND ${document.id} > walk.id
-          ORDER BY ${document.connectorId}, ${document.id} LIMIT 1
+          ORDER BY ${document.id} LIMIT 1
         ) next
         WHERE walk.step < ${RECONCILIATION_WINDOW_SIZE}
       )
