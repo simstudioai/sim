@@ -754,11 +754,47 @@ describe('refusals that leave the offer open', () => {
       })
     )
 
+    const details = await getSubscriptionOfferDetails({
+      offerId: issued.id,
+      token: issued.token,
+      userId: recipient.id,
+      userEmail: recipient.email,
+    })
+    expect(details?.acceptanceReview).toMatchObject({
+      canAccept: true,
+      reason: expect.stringContaining('at most 50 workspaces'),
+    })
     expect(await accept(recipient, issued.id, issued.token, workspaces)).toMatchObject({
       success: false,
       kind: 'workspace-invitation-limit',
     })
     expect((await readOffer(issued.id)).status).toBe('open')
+  })
+
+  it('never names the invitees who joined another organization to the claimant', async () => {
+    const recipient = await createUser()
+    const invitee = await createUser()
+    const issued = await offer(
+      teamTerms(recipient.email, {
+        invitations: [{ email: invitee.email, role: 'member', permission: 'write' }],
+      })
+    )
+    const elsewhere = await offer(teamTerms(invitee.email))
+    expect(await accept(invitee, elsewhere.id, elsewhere.token)).toMatchObject({ success: true })
+    const workspace = await personalWorkspace(recipient.id)
+
+    const details = await getSubscriptionOfferDetails({
+      offerId: issued.id,
+      token: issued.token,
+      userId: recipient.id,
+      userEmail: recipient.email,
+    })
+    const claimed = await accept(recipient, issued.id, issued.token, [workspace])
+
+    expect(details?.acceptanceReview?.canAccept).toBe(false)
+    expect(details?.acceptanceReview?.reason).toContain('ask the Sim team to update the offer')
+    expect(claimed).toMatchObject({ success: false, kind: 'setup-blocked' })
+    expect(JSON.stringify([details, claimed])).not.toContain(invitee.email)
   })
 })
 

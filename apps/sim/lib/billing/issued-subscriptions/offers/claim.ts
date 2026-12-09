@@ -15,7 +15,9 @@ import {
 import {
   assertInvitationEligibility,
   assertOwnedWorkspaceSelection,
+  CLAIM_INVITEE_CONFLICT_REASON,
   getIssuanceSeatRequirement,
+  InvitationEligibilityError,
   IssuedSubscriptionError,
   MAX_ISSUANCE_WORKSPACE_SELECTION,
 } from '@/lib/billing/issued-subscriptions'
@@ -165,6 +167,18 @@ async function listClaimantWorkspaces(userId: string) {
   return rows.map((row) => ({ id: row.id, name: row.name, archived: row.archivedAt !== null }))
 }
 
+const INVITE_WORKSPACE_LIMIT_REASON = `This offer invites teammates, which works with at most ${MAX_INVITE_WORKSPACES} workspaces. Bring fewer workspaces.`
+
+/** Whether bringing `workspaceCount` workspaces (one is created when none) exceeds the invite limit. */
+function exceedsInviteWorkspaceLimit(invitationCount: number, workspaceCount: number): boolean {
+  return invitationCount > 0 && Math.max(1, workspaceCount) > MAX_INVITE_WORKSPACES
+}
+
+/** A refusal as the claimant may see it: never the invitees an eligibility error names. */
+function claimantReason(error: IssuedSubscriptionError): string {
+  return error instanceof InvitationEligibilityError ? CLAIM_INVITEE_CONFLICT_REASON : error.message
+}
+
 async function reviewAcceptance(
   row: SubscriptionOfferRow,
   userId: string,
@@ -191,6 +205,9 @@ async function reviewAcceptance(
     }
   }
   const invitations = readOfferInvitations(row)
+  if (exceedsInviteWorkspaceLimit(invitations.length, workspaceIds.length)) {
+    return { canAccept: true, reason: INVITE_WORKSPACE_LIMIT_REASON, requiredSeats: null }
+  }
   const invitationEmails = invitations.map((invitation) => invitation.email)
   const seatRequirement = await getIssuanceSeatRequirement({
     executor: db,
@@ -203,7 +220,11 @@ async function reviewAcceptance(
     await assertInvitationEligibility({ executor: db, organizationId: null, invitationEmails })
   } catch (error) {
     if (!(error instanceof IssuedSubscriptionError)) throw error
-    return { canAccept: false, reason: error.message, requiredSeats: seatRequirement.requiredSeats }
+    return {
+      canAccept: false,
+      reason: claimantReason(error),
+      requiredSeats: seatRequirement.requiredSeats,
+    }
   }
   return {
     canAccept: true,
@@ -443,11 +464,8 @@ export async function acceptSubscriptionOffer(
         return failure('invalid-workspace-selection', error.message)
       }
       const invitations = readOfferInvitations(row)
-      if (invitations.length > 0 && Math.max(1, workspaceIds.length) > MAX_INVITE_WORKSPACES) {
-        return failure(
-          'workspace-invitation-limit',
-          `This offer invites teammates, which works with at most ${MAX_INVITE_WORKSPACES} workspaces. Bring fewer workspaces.`
-        )
+      if (exceedsInviteWorkspaceLimit(invitations.length, workspaceIds.length)) {
+        return failure('workspace-invitation-limit', INVITE_WORKSPACE_LIMIT_REASON)
       }
       const seatRequirement = await getIssuanceSeatRequirement({
         executor: tx,
@@ -520,7 +538,7 @@ export async function acceptSubscriptionOffer(
         offerId: claimant.offerId,
         reason: error.message,
       })
-      return failure('setup-blocked', error.message)
+      return failure('setup-blocked', claimantReason(error))
     }
     logger.error('Failed to claim subscription offer', { offerId: claimant.offerId, error })
     return failure('server-error', 'Failed to claim the offer')

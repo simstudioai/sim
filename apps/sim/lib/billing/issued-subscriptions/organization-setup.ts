@@ -320,6 +320,21 @@ export async function getIssuanceSeatRequirement({
   }
 }
 
+/**
+ * An invitee already belongs to another organization. Its message names them, for admin callers
+ * only; a claimant sees {@link CLAIM_INVITEE_CONFLICT_REASON} instead.
+ */
+export class InvitationEligibilityError extends IssuedSubscriptionError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'InvitationEligibilityError'
+  }
+}
+
+/** What a claimant sees in place of an {@link InvitationEligibilityError}, which names invitees. */
+export const CLAIM_INVITEE_CONFLICT_REASON =
+  'Some invited teammates already belong to another organization; ask the Sim team to update the offer.'
+
 /** Refuses inviting someone who already belongs to a different organization. */
 export async function assertInvitationEligibility({
   executor,
@@ -340,7 +355,7 @@ export async function assertInvitationEligibility({
     (invitee) => invitee.organizationId !== null && invitee.organizationId !== organizationId
   )
   if (crossOrganizationInvitees.length > 0) {
-    throw new IssuedSubscriptionError(
+    throw new InvitationEligibilityError(
       `Cannot invite existing users who belong to another organization: ${crossOrganizationInvitees.map((invitee) => invitee.email).join(', ')}`
     )
   }
