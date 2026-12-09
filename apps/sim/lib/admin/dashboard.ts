@@ -13,7 +13,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { isRecordLike } from '@sim/utils/object'
+import { toRecord } from '@sim/utils/object'
 import { and, count, countDistinct, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 import {
   organizationWindow,
@@ -102,10 +102,6 @@ export interface AdminMutationActor {
   id: string | null
   name: string
   email: string | null
-}
-
-function metadataRecord(value: unknown): Record<string, unknown> {
-  return isRecordLike(value) ? (value as Record<string, unknown>) : {}
 }
 
 function metadataNumber(metadata: Record<string, unknown>, key: string): number | null {
@@ -232,7 +228,7 @@ function buildDashboardOrganizationSummary({
   workflowRuns,
   usagePeriod,
 }: DashboardOrganizationSummaryInput) {
-  const metadata = metadataRecord(latestSubscription?.metadata)
+  const metadata = toRecord(latestSubscription?.metadata)
   const teamEconomics = getTeamOrganizationEconomics(latestSubscription ?? undefined, memberCount)
   const invoiceAmountCents = metadataNumber(metadata, 'invoiceAmountCents')
   const monthlyPrice = metadataNumber(metadata, 'monthlyPrice')
@@ -836,7 +832,7 @@ export async function getDashboardOrganization(
     configurationUpdate: toDashboardConfigurationUpdate(
       page.configurationIntent,
       base.prepaidBalanceDollars,
-      metadataRecord(subscriptionRow?.metadata)
+      toRecord(subscriptionRow?.metadata)
     ),
     selfServe,
     historicalActorUsage: {
@@ -1217,7 +1213,7 @@ export async function updateDashboardEnterpriseSelfServe(
         .where(eq(member.organizationId, organizationId))
       const requiredSeats =
         (memberCountRow?.value ?? 0) + (await countPendingSeatInvitations(organizationId, tx))
-      const contractSeats = metadataNumber(metadataRecord(subscriptionRow.metadata), 'seats') ?? 0
+      const contractSeats = metadataNumber(toRecord(subscriptionRow.metadata), 'seats') ?? 0
       if (contractSeats < requiredSeats) {
         throw new Error(
           `Raise contracted seats to at least ${requiredSeats} occupied or reserved seats before turning off self-serve`
@@ -1346,7 +1342,7 @@ export async function updateDashboardOrganizationLimits(
       )
       .for('update')
       .limit(1)
-    const metadata = metadataRecord(subscriptionRow?.metadata)
+    const metadata = toRecord(subscriptionRow?.metadata)
     if (values.concurrencyLimit !== undefined && subscriptionRow?.plan !== 'enterprise') {
       throw new Error('Concurrency is editable only for Enterprise organizations')
     }
@@ -1495,7 +1491,7 @@ export async function grantDashboardOrganizationBalance(
           memberCountRow?.value ?? 0
         )
         const planAllowanceDollars = teamEconomics?.planAllowanceDollars ?? 0
-        const subscriptionMetadata = metadataRecord(subscriptionRow?.metadata)
+        const subscriptionMetadata = toRecord(subscriptionRow?.metadata)
         const configuredUsageLimitCredits = metadataNumber(
           subscriptionMetadata,
           'usageLimitCredits'

@@ -1,4 +1,5 @@
 import { sha256Hex } from '@sim/security/hash'
+import { toRecordOrNull } from '@sim/utils/object'
 import type { Sql, TransactionSql } from 'postgres'
 
 /**
@@ -56,12 +57,6 @@ export class OwnerClaimPayloadError extends Error {
   }
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
 function isoDate(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const time = Date.parse(value)
@@ -82,9 +77,9 @@ export function mapOwnerClaim(event: OwnerClaimEvent, now: Date): OfferRow {
   const fail = (reason: string): never => {
     throw new OwnerClaimPayloadError(event.id, reason)
   }
-  const payload = record(event.payload) ?? fail('not an object')
+  const payload = toRecordOrNull(event.payload) ?? fail('not an object')
   if (payload.version !== 1) fail('unknown version')
-  const request = record(payload.request) ?? fail('missing request')
+  const request = toRecordOrNull(payload.request) ?? fail('missing request')
   const token = typeof payload.token === 'string' && payload.token ? payload.token : fail('token')
   const expiresAt = isoDate(payload.expiresAt) ?? fail('expiresAt')
   const ownerEmail =
@@ -119,7 +114,9 @@ export function mapOwnerClaim(event: OwnerClaimEvent, now: Date): OfferRow {
   const revokedAt =
     payload.revokedAt === undefined ? null : (isoDate(payload.revokedAt) ?? fail('revokedAt'))
   const acceptance =
-    payload.acceptance === undefined ? null : (record(payload.acceptance) ?? fail('acceptance'))
+    payload.acceptance === undefined
+      ? null
+      : (toRecordOrNull(payload.acceptance) ?? fail('acceptance'))
   let status: OfferStatus = 'open'
   let claim: Pick<
     OfferRow,

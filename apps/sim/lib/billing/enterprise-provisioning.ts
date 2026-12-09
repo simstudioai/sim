@@ -12,7 +12,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { isOrgAdminRole, permissionSatisfies } from '@sim/platform-authz/workspace'
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { normalizeEmail } from '@sim/utils/string'
 import {
   and,
@@ -83,7 +83,6 @@ import {
   type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
   MAX_ISSUANCE_WORKSPACE_SELECTION,
-  metadataRecord,
   metadataString,
   normalizeIssuanceSelection,
   type OwnerMembershipSnapshot,
@@ -2157,7 +2156,7 @@ export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
     .limit(1)
   if (!subscriptionRow?.stripeSubscriptionId) return
   const stripeSubscriptionId = subscriptionRow.stripeSubscriptionId
-  if (metadataRecord(subscriptionRow.metadata).simConfigOperationId === context.eventId) return
+  if (toRecord(subscriptionRow.metadata).simConfigOperationId === context.eventId) return
 
   return withEnterpriseReconciliationLease(stripeSubscriptionId, async () => {
     const [currentSubscription] = await db
@@ -2165,7 +2164,7 @@ export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
       .from(subscription)
       .where(eq(subscription.id, payload.subscriptionId))
       .limit(1)
-    if (metadataRecord(currentSubscription?.metadata).simConfigOperationId === context.eventId) {
+    if (toRecord(currentSubscription?.metadata).simConfigOperationId === context.eventId) {
       return
     }
 

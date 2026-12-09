@@ -1,5 +1,5 @@
 import { outboxEvent } from '@sim/db/schema'
-import { isRecordLike } from '@sim/utils/object'
+import { toRecord } from '@sim/utils/object'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { z } from 'zod'
@@ -397,10 +397,6 @@ export async function assertNoCompetingEnterpriseIssuance(
   }
 }
 
-function metadataRecord(value: unknown): Record<string, unknown> {
-  return isRecordLike(value) ? (value as Record<string, unknown>) : {}
-}
-
 function positiveInteger(value: unknown): number | null {
   const parsed =
     typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : Number.NaN
@@ -448,7 +444,7 @@ export async function resolveEnterpriseMetadataIntent(
   subscriptionId: string,
   appliedMetadataValue: unknown
 ): Promise<EnterpriseMetadataIntentState> {
-  const appliedMetadata = metadataRecord(appliedMetadataValue)
+  const appliedMetadata = toRecord(appliedMetadataValue)
   const appliedSeats = positiveInteger(appliedMetadata.seats)
   const appliedRevision = positiveInteger(appliedMetadata.simConfigRevision) ?? 0
   const [latest] = await executor

@@ -2,6 +2,7 @@ import { AuditAction, type AuditActionType, AuditResourceType, recordAudit } fro
 import { db } from '@sim/db'
 import { subscription } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { toRecord } from '@sim/utils/object'
 import { eq } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { z } from 'zod'
@@ -11,7 +12,6 @@ import {
   carriesSponsorshipCoupon,
   IssuedSubscriptionError,
   isNonterminalSubscriptionStatus,
-  metadataRecord,
   metadataString,
   parseSponsorshipEnd,
   releaseContinuedSponsorshipSchedule,
@@ -102,7 +102,7 @@ export function readSponsorshipLifecycle(row: {
   metadata: unknown
   cancelAt: Date | null
 }): SponsorshipLifecycle | null {
-  const metadata = metadataRecord(row.metadata)
+  const metadata = toRecord(row.metadata)
   const stored = lifecycleSchema.safeParse(metadata[SPONSORSHIP_LIFECYCLE_METADATA_KEY])
   if (stored.success) return stored.data
   const issuedEnd = metadataString(metadata, 'sponsorshipEndsAt') ?? row.cancelAt?.toISOString()
@@ -181,7 +181,7 @@ async function writeLifecycle(
     .update(subscription)
     .set({
       metadata: {
-        ...metadataRecord(row.metadata),
+        ...toRecord(row.metadata),
         ...extra,
         [SPONSORSHIP_LIFECYCLE_METADATA_KEY]: lifecycle,
       },
@@ -470,7 +470,7 @@ function buildPaidPhase(
   if (sponsorshipKind(row) === 'enterprise') {
     const contract = continuation.contract
     if (!contract) throw new Error('An Enterprise continuation must carry its contract')
-    const metadata = metadataRecord(row.metadata)
+    const metadata = toRecord(row.metadata)
     return {
       priceId: contract.priceId,
       quantity: 1,
@@ -629,7 +629,7 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
     // A Team's limit needs no change: its sponsorship already held it at the allowance plus
     // prepaid credit, which is where a fresh paid Team starts, and closing the last sponsored
     // period spends that credit as sponsored (`continuedFromSponsorshipAt` tells cycle close).
-    const { sponsored, sponsorshipEndsAt, ...rest } = metadataRecord(current.metadata)
+    const { sponsored, sponsorshipEndsAt, ...rest } = toRecord(current.metadata)
     await writeLifecycle(
       tx,
       { id: current.id, metadata: rest },

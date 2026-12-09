@@ -10,7 +10,6 @@ export { resolveOwnerStripeCustomer } from './customer'
 export {
   type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
-  metadataRecord,
   metadataString,
 } from './metadata'
 export {
