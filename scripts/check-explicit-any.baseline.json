@@ -595,7 +595,7 @@
     "apps/sim/tools/intercom/update_ticket.ts": 3,
     "apps/sim/tools/jina/search.ts": 1,
     "apps/sim/tools/jira/add_comment.ts": 5,
-    "apps/sim/tools/jira/add_watcher.ts": 2,
+    "apps/sim/tools/jira/add_watcher.ts": 1,
     "apps/sim/tools/jira/add_worklog.ts": 4,
     "apps/sim/tools/jira/assign_issue.ts": 1,
     "apps/sim/tools/jira/bulk_read.ts": 2,

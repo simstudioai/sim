@@ -71,7 +71,8 @@ export const jiraAddWatcherTool: ToolConfig<JiraAddWatcherParams, JiraAddWatcher
       if (!params.accountId) {
         throw new Error('accountId is required to add a Jira watcher')
       }
-      return params.accountId as any
+      // The transport sends a string body as is, and Jira expects the ID as a JSON string.
+      return JSON.stringify(params.accountId)
     },
   },
 

@@ -6,12 +6,14 @@ import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { JiraOperationError } from '@/lib/internal/jira/errors'
 import {
   jiraAddAttachmentInputSchema,
+  jiraBulkCreateIssuesInputSchema,
   jiraCreateSprintInputSchema,
   jiraUpdateInputSchema,
   jiraWriteInputSchema,
 } from '@/lib/internal/jira/input'
 import {
   executeJiraAddAttachment,
+  executeJiraBulkCreateIssues,
   executeJiraCreateSprint,
   executeJiraUpdate,
   executeJiraWrite,
@@ -52,6 +54,10 @@ async function dispatch(
     case 'jira_write': {
       const input = validateInput(jiraWriteInputSchema, request.input)
       return input instanceof Response ? input : executeJiraWrite(input, context)
+    }
+    case 'jira_bulk_create_issues': {
+      const input = validateInput(jiraBulkCreateIssuesInputSchema, request.input)
+      return input instanceof Response ? input : executeJiraBulkCreateIssues(input, context)
     }
     case 'jira_update': {
       const input = validateInput(jiraUpdateInputSchema, request.input)

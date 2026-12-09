@@ -1146,6 +1146,7 @@ const ELEVENLABS_TOOL_IDS = [
 
 const JIRA_TOOL_IDS = [
   'jira_write',
+  'jira_bulk_create_issues',
   'jira_update',
   'jira_add_attachment',
   'jira_create_sprint',
