@@ -1154,6 +1154,24 @@ describe('hints that name the fix', () => {
     )
   })
 
+  it('tells a use of a top-level value const to write the value there', () => {
+    const result = compileWorkflow({
+      entry: {
+        path: 'workflow.ts',
+        text: source("const a = api('A', { url: URL })").replace(
+          '\n\nexport default',
+          "\n\nconst URL = 'https://x'\n\nexport default"
+        ),
+      },
+      files: new Map(),
+      catalog: TEST_CATALOG,
+      sdkMajor: 1,
+    })
+    expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
+      'URL is a const that holds a value, which a workflow file cannot name: write the value here.'
+    )
+  })
+
   it('tells a reference to a non-block const named like an SDK export to inline its value', () => {
     const result = run(["const table = 'users'", "const a = api('A', { url: table })"].join('\n'))
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(

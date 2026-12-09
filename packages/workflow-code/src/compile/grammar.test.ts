@@ -1273,6 +1273,8 @@ describe('rejected constructs', () => {
   const EXTRA =
     'A workflow file holds imports and one export default workflow(...); move this inside the workflow body or delete it.'
   const NAMED_EXPORT = 'Only export default workflow(...) is allowed; remove this export.'
+  const TOP_LEVEL_VALUE =
+    "Constants aren't supported in a workflow file, at the top level or in the workflow body; write the value where it's used."
 
   it.each([
     ['let', "let a = api('A', { url: 'x' })", 'let a', LET],
@@ -1335,12 +1337,16 @@ describe('rejected constructs', () => {
     expectDiagnostic(run(text), 'E_UNSUPPORTED_SYNTAX', locate(text, needle), hint)
   })
 
-  it('rejects another import, a named export and an extra top-level statement', () => {
+  it('rejects another import, a named export, a top-level value or block and an extra top-level statement', () => {
     const otherImport = `// @sim-sdk 1\nimport fs from 'node:fs'\n${IMPORTS}\nexport default workflow('X', {}, () => {})\n`
     expectDiagnostic(run(otherImport), 'E_UNSUPPORTED_SYNTAX', { line: 2, column: 1 }, IMPORT)
     const named = `// @sim-sdk 1\n${IMPORTS}\nexport const x = 1\nexport default workflow('X', {}, () => {})\n`
     expectDiagnostic(run(named), 'E_UNSUPPORTED_SYNTAX', { line: 3, column: 1 }, NAMED_EXPORT)
-    const extra = `// @sim-sdk 1\n${IMPORTS}\nconst x = 1\nexport default workflow('X', {}, () => {})\n`
+    const value = `// @sim-sdk 1\n${IMPORTS}\nconst x = 1\nexport default workflow('X', {}, () => {})\n`
+    expectDiagnostic(run(value), 'E_UNSUPPORTED_SYNTAX', { line: 3, column: 1 }, TOP_LEVEL_VALUE)
+    const block = `// @sim-sdk 1\n${IMPORTS}\nconst a = api('A', { url: 'x' })\nexport default workflow('X', {}, () => {})\n`
+    expectDiagnostic(run(block), 'E_UNSUPPORTED_SYNTAX', { line: 3, column: 1 }, EXTRA)
+    const extra = `// @sim-sdk 1\n${IMPORTS}\nfetch('x')\nexport default workflow('X', {}, () => {})\n`
     expectDiagnostic(run(extra), 'E_UNSUPPORTED_SYNTAX', { line: 3, column: 1 }, EXTRA)
   })
 

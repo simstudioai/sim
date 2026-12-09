@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
+import { compileWorkflow, printWorkflow } from '@sim/workflow-code'
 import { describe, expect, it } from 'vitest'
 import { FIXTURE_WORKSPACE } from '../../test/fixtures/workspace'
 import {
@@ -194,4 +195,62 @@ describe('generateWorkspaceTypes', () => {
     }
     expect(generateWorkspaceTypes(reversed)).toEqual(generateWorkspaceTypes(FIXTURE_WORKSPACE))
   })
+})
+
+/** Table row, rows and filter params each written as one whole reference. */
+const WHOLE_REFS = readFileSync(
+  path.resolve(import.meta.dirname, '../../test/whole-refs/table.ts'),
+  'utf8'
+)
+
+function compileWholeRefs(text: string) {
+  return compileWorkflow({
+    entry: { path: 'workflow.ts', text },
+    files: new Map(),
+    catalog: loadCatalog(),
+    sdkMajor: 1,
+  })
+}
+
+/** Type-checks the workflow files in `dir` against the fixture types; `''` when clean. */
+function typecheckDir(dir: string): string {
+  const outDir = mkdtempSync(path.join(tmpdir(), 'sim-sdk-whole-refs-'))
+  try {
+    return typecheck(writeTypecheckProject(outDir, [dir]).tsconfig)
+  } finally {
+    rmSync(outDir, { recursive: true, force: true })
+  }
+}
+
+describe('a table row, rows or filter param written as one whole reference', () => {
+  it('type-checks and stores what the json template of the same reference stores', () => {
+    expect(typecheckDir('whole-refs')).toBe('')
+    const bare = compileWholeRefs(WHOLE_REFS)
+    const templatedText = WHOLE_REFS.replace(
+      /: (build\.result[.\w]*)/g,
+      (_match, ref: string) => `: json\`\${${ref}}\``
+    ).replace('{ fn, js,', '{ fn, js, json,')
+    expect(templatedText.match(/json`/g)).toHaveLength(4)
+    const templated = compileWholeRefs(templatedText)
+    expect(bare.diagnostics).toEqual([])
+    expect(templated.diagnostics).toEqual([])
+    expect(bare.workflow?.blocks).toEqual(templated.workflow?.blocks)
+  }, 120_000)
+
+  it('type-checks as printed back from the stored workflow', () => {
+    const { workflow } = compileWholeRefs(WHOLE_REFS)
+    if (!workflow) throw new Error('whole-refs fixture did not compile')
+    const printed = printWorkflow({
+      workflow,
+      catalog: loadCatalog(),
+      options: { functionCode: 'inline' },
+    })
+    const dir = mkdtempSync(path.join(tmpdir(), 'sim-sdk-printed-'))
+    try {
+      writeFileSync(path.join(dir, 'workflow.ts'), printed.files[0].text)
+      expect(typecheckDir(dir)).toBe('')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 120_000)
 })

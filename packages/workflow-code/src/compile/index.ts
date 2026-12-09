@@ -1,4 +1,9 @@
-import type { ArrowFunctionExpression, CallExpression, Node } from '@babel/types'
+import type {
+  ArrowFunctionExpression,
+  CallExpression,
+  Node,
+  VariableDeclaration,
+} from '@babel/types'
 import { utf8ByteLength } from '@sim/utils/paste'
 import { compareStrings } from '@sim/utils/string'
 import {
@@ -43,6 +48,7 @@ import { CommentCollector } from './comments'
 import {
   type CompileContext,
   isStoredCall,
+  lookup,
   rangeOf,
   recordSpan,
   type Scope,
@@ -55,6 +61,7 @@ import { type CompileLimits, DEFAULT_LIMITS, parseWorkflowSource, sdkHeader } fr
 import { ErrorLimitReached, type OmittedFinding, type Range, Reporter } from './report'
 import { checkSuspiciousName, collectBody, collisionSuffix } from './scope'
 import {
+  calleePath,
   checkCodeFileRefs,
   checkDynamicOutputRefs,
   checkErrorOutputRefs,
@@ -208,6 +215,19 @@ export interface StoredEdgeRef {
 }
 
 const WORKFLOW_OPTIONS = ['description', 'variables']
+
+/**
+ * Whether a top-level declaration names only values, not blocks: no declarator calls an SDK
+ * export. Moving it into the workflow body would not help, since a value const is refused there
+ * too; its names go in `valueConsts` so each later use says to write the value there.
+ */
+function declaresValues(declaration: VariableDeclaration, scope: Scope): boolean {
+  return declaration.declarations.every(({ init }) => {
+    if (init?.type !== 'CallExpression') return true
+    const root = calleePath(init.callee)?.root
+    return root === undefined || lookup(scope, root)?.kind !== 'sdk'
+  })
+}
 
 /** Module scope: the SDK's named imports. */
 function collectImports(ctx: CompileContext, node: Node, scope: Scope): void {
@@ -719,6 +739,15 @@ function compileEntry(
     recordSpan(ctx, { kind: 'header' }, { start: 0, end: parsed.headerEnd })
 
   for (const statement of ast.program.body) collectImports(ctx, statement, moduleScope)
+  const valueDeclarations = new Set<Node>()
+  for (const statement of ast.program.body) {
+    if (statement.type !== 'VariableDeclaration' || !declaresValues(statement, moduleScope))
+      continue
+    valueDeclarations.add(statement)
+    for (const { id } of statement.declarations) {
+      if (id.type === 'Identifier') ctx.valueConsts.add(id.name)
+    }
+  }
   for (const directive of ast.program.directives)
     unsupported(
       ctx,
@@ -764,7 +793,9 @@ function compileEntry(
     const hint =
       statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportAllDeclaration'
         ? hintForNode(statement)
-        : HINTS.extraStatement
+        : valueDeclarations.has(statement)
+          ? HINTS.topLevelValue
+          : HINTS.extraStatement
     unsupported(ctx, statement, `${nodeLabel(statement)} is not allowed at the top level.`, hint)
   }
   if (exportCount === 0) {

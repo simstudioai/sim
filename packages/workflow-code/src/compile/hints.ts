@@ -27,6 +27,8 @@ export const HINTS = {
   elementAccess: "Use a literal key: blk['key'] or blk[0].",
   otherImport:
     "Only '@sim/workflow-sdk' is importable; reference function files with codeFile('./functions/x.js').",
+  topLevelValue:
+    "Constants aren't supported in a workflow file, at the top level or in the workflow body; write the value where it's used.",
   extraStatement:
     'A workflow file holds imports and one export default workflow(...); move this inside the workflow body or delete it.',
   namedExport: 'Only export default workflow(...) is allowed; remove this export.',
