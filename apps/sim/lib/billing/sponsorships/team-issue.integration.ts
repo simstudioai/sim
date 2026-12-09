@@ -2248,6 +2248,25 @@ describe('admin billing edits on a sponsorship', () => {
     expect(row.seats).toBe(issued.seats)
   })
 
+  it("restores a refused checkout's seats from the sponsorship, not a drifted Stripe quantity", async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    const [created] = stripeFake.state.subscriptions
+    if (!created) throw new Error('no Stripe subscription')
+    created.items.data[0].quantity = 1
+    await db
+      .update(subscription)
+      .set({ seats: 9 })
+      .where(eq(subscription.id, result.subscriptionId))
+
+    await expect(assertCheckoutRowNotSponsored(result.subscriptionId)).rejects.toThrow(
+      'sponsored plan'
+    )
+
+    expect((await readSubscription(result.subscriptionId)).seats).toBe(3)
+  })
+
   it('records a sponsorship that ended before a retried issue, without activating it', async () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)

@@ -338,19 +338,24 @@ export async function authorizeSubscriptionReference(
   return true
 }
 
-async function restoreSponsoredTermsFromStripe(
+/**
+ * Puts back the plan and seats Better Auth wrote over a sponsorship's row: the plan from its
+ * Stripe price, and the seats from the sponsorship, which they follow.
+ */
+async function restoreSponsoredTerms(
   subscriptionId: string,
   stripeSubscriptionId: string,
-  kind: SponsorshipKind
+  sponsorship: { kind: SponsorshipKind; seats: number }
 ): Promise<void> {
   const live = await requireStripeClient().subscriptions.retrieve(stripeSubscriptionId)
   const { planFromStripe } = resolvePlanFromStripeSubscription(live)
-  // An Enterprise pilot is priced per customer, so no catalog price names its plan.
-  const plan = planFromStripe ?? (kind === 'enterprise' ? 'enterprise' : null)
-  const quantity = live.items.data[0]?.quantity ?? null
+  // An Enterprise pilot is priced per customer, so no catalog price names its plan, and its row's
+  // seat column is always 1: its seats live in its contract metadata.
+  const enterprise = sponsorship.kind === 'enterprise'
+  const plan = planFromStripe ?? (enterprise ? 'enterprise' : null)
   await db
     .update(subscription)
-    .set({ ...(plan ? { plan } : {}), seats: quantity })
+    .set({ ...(plan ? { plan } : {}), seats: enterprise ? 1 : sponsorship.seats })
     .where(eq(subscription.id, subscriptionId))
 }
 
@@ -363,8 +368,7 @@ async function restoreSponsoredTermsFromStripe(
  *
  * Better Auth has already written its plan and seats onto the row by then (the sponsorship record
  * is its own row, which Better Auth never touches). While the issue is pending, activation
- * overwrites them from Stripe; once it has run, nothing else would, so this restores them from the
- * sponsorship's Stripe subscription before refusing.
+ * overwrites them; once it has run, nothing else would, so this restores them before refusing.
  */
 export async function assertCheckoutRowNotSponsored(subscriptionId: string): Promise<void> {
   const [row] = await db
@@ -381,14 +385,15 @@ export async function assertCheckoutRowNotSponsored(subscriptionId: string): Pro
     logger.warn('Blocking checkout onto a sponsored subscription row', { subscriptionId })
     if (row.stripeSubscriptionId) {
       // A failed restore must not turn the refusal into a raw error; the row is logged for repair.
-      await restoreSponsoredTermsFromStripe(subscriptionId, row.stripeSubscriptionId, kind).catch(
-        (error: unknown) => {
-          logger.error('Could not restore sponsored plan and seats after a refused checkout', {
-            subscriptionId,
-            error: toError(error).message,
-          })
-        }
-      )
+      await restoreSponsoredTerms(subscriptionId, row.stripeSubscriptionId, {
+        kind,
+        seats: row.sponsorship.seats,
+      }).catch((error: unknown) => {
+        logger.error('Could not restore sponsored plan and seats after a refused checkout', {
+          subscriptionId,
+          error: toError(error).message,
+        })
+      })
     }
     throw new APIError('FORBIDDEN', {
       message: 'This organization is on a sponsored plan. Contact support to change or extend it.',
