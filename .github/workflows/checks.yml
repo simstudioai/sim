@@ -17,6 +17,11 @@ on:
 permissions:
   contents: read
 
+# Job budgets: each job timeout-minutes is the larger of 1.6x the job's p95 and its slowest passing
+# run plus 2 minutes, over 146 PR runs on Blacksmith (Dec 5-9, 2026), and never above the limit it
+# replaced. A job past its budget fails, so a slowdown shows up as a failure instead of hiding inside
+# a generous limit. Re-measure before raising one; the GitHub-hosted break-glass runners were not
+# measured.
 jobs:
   # Attribute changes before dependency installation or service startup. Unknown inputs run all.
   #
@@ -27,7 +32,7 @@ jobs:
   changes:
     name: changes
     runs-on: &runner-2vcpu ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3 # p95 0.5 min, slowest 0.6
     outputs:
       integration: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.integration }}
       http: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.http }}
@@ -106,7 +111,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.integration == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.shard == 'db' && 'blacksmith-4vcpu-ubuntu-2404' || 'blacksmith-8vcpu-ubuntu-2404') || 'ubuntu-24.04' }}
-    timeout-minutes: 20
+    timeout-minutes: 17 # serial-era p95 7.8 min, p99 9.6, slowest 14.3; parallel workers (#10884) run 2-3 min
     strategy:
       fail-fast: false
       matrix:
@@ -251,13 +256,15 @@ jobs:
   # Starts beside build (e2e) rather than after it: checkout, install, services and migrations
   # (about a minute on a hosted runner) overlap the build, and the job then waits for the build's
   # artifact. The wait and the suite each carry their own bound, so a slow build never shortens
-  # the suite's: the job's bound is their sum plus setup.
+  # the suite's: the job's bound is their sum plus setup, download and teardown.
   e2e:
     name: e2e (${{ matrix.group }})
     needs: changes
     if: needs.changes.outputs.http == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 48
+    # Wait 9 + suite 11 + about 4 for the rest. Measured: p95 9.0 min, slowest 13.3 apart from the
+    # stalled download.
+    timeout-minutes: 24
     permissions:
       contents: read
       actions: read
@@ -329,13 +336,15 @@ jobs:
       # A failed or cancelled build fails this job here instead of leaving it waiting.
       # build (e2e)'s own bound.
       - name: Wait for the production build
-        timeout-minutes: 25
+        timeout-minutes: 9
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/wait-for-e2e-build.sh
 
       - &download-e2e-build
         name: Download the production build
+        # p99 1.1 min, slowest 3.0 apart from one 22.9-minute stalled download that still passed.
+        timeout-minutes: 5
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: next-build
@@ -364,10 +373,10 @@ jobs:
         if: matrix.group == 'scim'
         run: printf '127.0.0.1 scim-e2e.sim.ai\n' | sudo tee -a /etc/hosts
 
-      # The former 20-minute job bound less its setup; its slowest passing run took 18.3 minutes.
+      # p95 5.9 min (markdown-viewer, the slowest group), slowest 8.1, browser installs included.
       # Cut short, it fails the step, so the report and server-log uploads below still run.
       - name: Run end-to-end suites
-        timeout-minutes: 19
+        timeout-minutes: 11
         working-directory: apps/sim
         run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}"
 
@@ -405,7 +414,7 @@ jobs:
     needs: [changes, e2e-build]
     if: needs.changes.outputs.production == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 25
+    timeout-minutes: 9 # p95 4.0 min, slowest 6.2
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.production_matrix) }}
@@ -526,7 +535,7 @@ jobs:
     needs: [changes, e2e-build]
     if: needs.changes.outputs.desktop_live == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 10 # p95 5.9 min, slowest 7.0
     strategy:
       fail-fast: false
       matrix:
@@ -685,7 +694,7 @@ jobs:
     name: lint
     needs: changes
     runs-on: &runner-4vcpu ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 11 # p95 5.9 min, slowest 8.3
 
     steps:
       # The diff-based audits below need a base commit to read, and the default
@@ -890,7 +899,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.test_app == 'true'
     runs-on: *runner-4vcpu
-    timeout-minutes: 10
+    timeout-minutes: 8 # p95 4.0 min, slowest 5.2
 
     steps:
       - *checkout-mirror
@@ -922,7 +931,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.test == 'true'
     runs-on: ${{ needs.changes.outputs.test_app == 'true' && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+    timeout-minutes: 12 # p95 7.3 min, slowest 8.9
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.test_matrix) }}
@@ -1010,11 +1019,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.build == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-16vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
-    # Build durations crossed 15 minutes as the app grew (10m02 on Jul 29 AM,
-    # 14m44 after the folders/desktop/library merges, then two straight
-    # timeouts) — GitHub reports a job timeout as "cancelled". 25 keeps
-    # headroom without masking a genuine hang.
-    timeout-minutes: 25
+    # p95 5.6 min, slowest 6.3. GitHub reports a job timeout as "cancelled".
+    timeout-minutes: 9
 
     steps:
       - *checkout-mirror
@@ -1073,7 +1079,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.e2e_build == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-16vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
-    timeout-minutes: 25
+    timeout-minutes: 9 # p95 5.5 min, slowest 6.5
     steps:
       - *checkout-mirror
       - *checkout-plain
@@ -1146,7 +1152,7 @@ jobs:
       [changes, integration, e2e, e2e-production, desktop-live, lint, test-types, test, build, e2e-build]
     if: ${{ always() }}
     runs-on: *runner-2vcpu
-    timeout-minutes: 5
+    timeout-minutes: 3 # p95 0.1 min, slowest 0.4
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
