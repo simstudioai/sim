@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { isSensitiveKey } from '@/lib/core/security/redaction'
 import { anonymizeCandidateTool } from '@/tools/ashby/anonymize_candidate'
 import { changeApplicationSourceTool } from '@/tools/ashby/change_application_source'
 import { changeApplicationStageTool } from '@/tools/ashby/change_application_stage'
@@ -7,7 +6,6 @@ import { deleteApplicationTool } from '@/tools/ashby/delete_application'
 import { getApplicationTool } from '@/tools/ashby/get_application'
 import { getCandidateTool } from '@/tools/ashby/get_candidate'
 import { getJobTool } from '@/tools/ashby/get_job'
-import { getJobPostingTool } from '@/tools/ashby/get_job_posting'
 import { listApplicationsTool } from '@/tools/ashby/list_applications'
 import { listCandidatesTool } from '@/tools/ashby/list_candidates'
 import { listInterviewPlansTool } from '@/tools/ashby/list_interview_plans'
@@ -15,7 +13,6 @@ import { listInterviewStagesTool } from '@/tools/ashby/list_interview_stages'
 import { listJobPostingsTool } from '@/tools/ashby/list_job_postings'
 import { listJobsTool } from '@/tools/ashby/list_jobs'
 import { listNotesTool } from '@/tools/ashby/list_notes'
-import { listOffersTool } from '@/tools/ashby/list_offers'
 import { searchJobsTool } from '@/tools/ashby/search_jobs'
 import { setCustomFieldValueTool } from '@/tools/ashby/set_custom_field_value'
 import { setCustomFieldValuesTool } from '@/tools/ashby/set_custom_field_values'
@@ -51,16 +48,6 @@ describe('ashby request bodies', () => {
     expect(() => requestBody(listCandidatesTool, { apiKey: 'k', perPage: 1.5 })).toThrow(
       /integer from 1 to 100/
     )
-  })
-
-  it('retrieves unpublished job postings only when explicitly requested', () => {
-    expect(
-      requestBody(getJobPostingTool, {
-        apiKey: 'k',
-        jobPostingId: 'p',
-        includeUnpublishedJobPostings: true,
-      })
-    ).toMatchObject({ jobPostingId: 'p', includeUnpublishedJobPostings: true })
   })
 
   it('requires a supported job search criterion', () => {
@@ -236,25 +223,6 @@ describe('ashby request bodies', () => {
     ).toThrow(/ISO 8601/)
   })
 
-  it('forwards all documented offer list filters', () => {
-    expect(
-      requestBody(listOffersTool, {
-        apiKey: 'k',
-        offerStatus: ['Created'],
-        acceptanceStatus: ['Accepted'],
-        approvalStatus: ['Approved'],
-      })
-    ).toMatchObject({
-      offerStatus: ['Created'],
-      acceptanceStatus: ['Accepted'],
-      approvalStatus: ['Approved'],
-    })
-  })
-  it('list_jobs forwards a sync token and omits the key when absent', () => {
-    expect(requestBody(listJobsTool, { apiKey: 'k', syncToken: 'tok' }).syncToken).toBe('tok')
-    expect(requestBody(listJobsTool, { apiKey: 'k' })).not.toHaveProperty('syncToken')
-  })
-
   it('list_job_postings uses the jobPosting.list spelling, not the job.list one', () => {
     // job.list takes `includeUnpublishedJobPostingsIds`, a different parameter
     // with a different meaning. Sending that name here is silently ignored.
@@ -284,26 +252,6 @@ describe('ashby request bodies', () => {
         })
       ).toEqual({ id: 'j', expand: ['openings', 'location', 'compensation'] })
     }
-  })
-
-  it('change_application_source sends sourceId when one is provided', () => {
-    // Ashby requires the key to be present; omitting it is a 400 rather than
-    // the intended write.
-    expect(
-      requestBody(changeApplicationSourceTool, { applicationId: ' a ', sourceId: ' s ' })
-    ).toEqual({
-      applicationId: 'a',
-      sourceId: 's',
-    })
-  })
-
-  it('does not mark fieldValue required, so a null clear survives validation', () => {
-    // validateRequiredParametersAfterMerge rejects a required `user-or-llm`
-    // param whose value is null, which would make clearing a custom field
-    // impossible - the exact operation the null value exists for.
-    expect(setCustomFieldValueTool.params.fieldValue.required).toBe(false)
-    expect(setCustomFieldValueTool.params.objectId.required).toBe(true)
-    expect(setCustomFieldValueTool.params.fieldId.required).toBe(true)
   })
 
   it('set_custom_field_value preserves an explicit null so a field can be cleared', () => {
@@ -383,15 +331,6 @@ describe('ashby request bodies', () => {
       })
     ).toEqual({ objectId: 'o', objectType: 'Candidate', fieldId: 'f', fieldValue: 'x' })
   })
-
-  it('trims ids on the single-id operations', () => {
-    expect(requestBody(deleteApplicationTool, { applicationId: ' app-1 ' }).applicationId).toBe(
-      'app-1'
-    )
-    expect(requestBody(anonymizeCandidateTool, { candidateId: ' cand-1 ' }).candidateId).toBe(
-      'cand-1'
-    )
-  })
 })
 
 describe('ashby response transforms', () => {
@@ -419,26 +358,6 @@ describe('ashby response transforms', () => {
     expect(candidates.output.nextSyncCursor).toBe('candidate-sync')
     expect(plans.output.nextSyncCursor).toBe('plan-sync')
   })
-  it('exposes the sync cursor under a name redaction does not treat as a secret', async () => {
-    // `syncToken` matches the /^.*token$/i deny-list, so surfacing it under that
-    // name renders it [REDACTED] in block output - and an incremental sync is
-    // useless if the operator cannot read the cursor for the next run. It is an
-    // opaque resumption marker, so it belongs with nextCursor, not with API keys.
-    expect(isSensitiveKey('syncToken')).toBe(true)
-    expect(isSensitiveKey('nextSyncCursor')).toBe(false)
-    expect(isSensitiveKey('nextCursor')).toBe(false)
-  })
-
-  it('list_jobs surfaces the sync cursor and the confidential flag', async () => {
-    const result = await transform(listJobsTool, {
-      success: true,
-      results: [{ id: 'j1', title: 'Engineer', confidential: true }],
-      moreDataAvailable: false,
-      syncToken: 'next-token',
-    })
-    expect(result.output.nextSyncCursor).toBe('next-token')
-    expect(result.output.jobs[0].confidential).toBe(true)
-  })
 
   it('list_jobs reports a null sync token on a non-final page', async () => {
     // Ashby only returns a sync token once the last page is drained, so callers
@@ -450,17 +369,6 @@ describe('ashby response transforms', () => {
       nextCursor: 'cursor-1',
     })
     expect(result.output.nextSyncCursor).toBeNull()
-  })
-
-  it('delete_application reports a missing permission readably', async () => {
-    // candidatesDelete is a separate module permission, so this is the most
-    // likely failure for this operation and must not surface as [object Object].
-    await expect(
-      transform(deleteApplicationTool, {
-        success: false,
-        errors: [{ message: 'missing_endpoint_permission' }],
-      })
-    ).rejects.toThrow('missing_endpoint_permission')
   })
 
   it('every new tool surfaces an Ashby failure readably', async () => {

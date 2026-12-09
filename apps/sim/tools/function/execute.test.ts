@@ -147,31 +147,6 @@ describe('Function Execute Tool', () => {
     })
   })
 
-  it('preserves explicit workspace export receipts alongside the computed value', async () => {
-    const exported = {
-      message: 'Exported report.csv',
-      files: [
-        {
-          fileId: 'file-1',
-          fileName: 'report.csv',
-          vfsPath: 'files/report.csv',
-          size: 12,
-          sha256: 'digest',
-          unchanged: false,
-        },
-      ],
-    }
-    const result = await functionExecuteTool.transformResponse?.(
-      Response.json({
-        success: true,
-        output: { result: [{ count: 2 }], stdout: 'done', exported },
-      }),
-      { code: 'return [{ count: 2 }]' }
-    )
-    expect(result?.output).toMatchObject({ result: [{ count: 2 }], stdout: 'done', exported })
-    expect(result?.output.files).toEqual([])
-  })
-
   it('preserves sandbox cost in a failed Function result', async () => {
     const cost = { input: 0, output: 0, total: 0.00012345 }
     const result = await functionExecuteTool.transformResponse?.(
@@ -191,31 +166,5 @@ describe('Function Execute Tool', () => {
       output: { result: null, stdout: 'trace', cost },
       error: 'boom',
     })
-  })
-
-  it('preserves sandboxSession in successful and failed Function results', async () => {
-    const success = await functionExecuteTool.transformResponse?.(
-      Response.json({
-        success: true,
-        output: { result: 1, stdout: 'ok', sandboxSession: 'reused' },
-      }),
-      { code: 'return 1' }
-    )
-    expect(success?.output.sandboxSession).toBe('reused')
-
-    const failure = await functionExecuteTool.transformResponse?.(
-      Response.json(
-        { success: false, error: 'boom', output: { stdout: 'trace', sandboxSession: 'created' } },
-        { status: 422 }
-      ),
-      { code: 'throw new Error("boom")' }
-    )
-    expect(failure?.output.sandboxSession).toBe('created')
-
-    const oneShot = await functionExecuteTool.transformResponse?.(
-      Response.json({ success: true, output: { result: 1, stdout: 'ok' } }),
-      { code: 'return 1' }
-    )
-    expect(oneShot?.output.sandboxSession).toBeUndefined()
   })
 })

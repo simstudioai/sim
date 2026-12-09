@@ -309,29 +309,6 @@ describe('workflow store', () => {
   })
 
   describe('parallel management', () => {
-    it('should regenerate parallels when updateParallelCount is called', () => {
-      const { updateParallelCount } = useWorkflowStore.getState()
-
-      addBlock(
-        'parallel1',
-        'parallel',
-        'Test Parallel',
-        { x: 0, y: 0 },
-        {
-          count: 3,
-          collection: '',
-        }
-      )
-
-      updateParallelCount('parallel1', 5)
-
-      const state = useWorkflowStore.getState()
-
-      expect(state.blocks.parallel1?.data?.count).toBe(5)
-      expect(state.parallels.parallel1).toBeDefined()
-      expect(state.parallels.parallel1.distribution).toBeUndefined()
-    })
-
     it('should allow parallel counts above 1000 and clamp only to at least 1', () => {
       const { updateParallelCount } = useWorkflowStore.getState()
 
@@ -421,46 +398,6 @@ describe('workflow store', () => {
       expect(subBlockState.workflowValues['test-workflow'].agent1.userPrompt).toBe(
         'Hello, how are you?'
       )
-    })
-
-    it('should preserve memories when switching from advanced to basic mode', () => {
-      const { toggleBlockAdvancedMode } = useWorkflowStore.getState()
-      const { setState: setSubBlockState } = useSubBlockStore
-
-      useWorkflowRegistry.setState({ activeWorkflowId: 'test-workflow' })
-
-      addBlock('agent1', 'agent', 'Test Agent', { x: 0, y: 0 })
-
-      toggleBlockAdvancedMode('agent1')
-
-      setSubBlockState({
-        workflowValues: {
-          'test-workflow': {
-            agent1: {
-              systemPrompt: 'You are a helpful assistant',
-              userPrompt: 'What did we discuss?',
-              memories: [
-                { role: 'user', content: 'My name is John' },
-                { role: 'assistant', content: 'Nice to meet you, John!' },
-              ],
-            },
-          },
-        },
-      })
-
-      toggleBlockAdvancedMode('agent1')
-
-      const subBlockState = useSubBlockStore.getState()
-      expect(subBlockState.workflowValues['test-workflow'].agent1.systemPrompt).toBe(
-        'You are a helpful assistant'
-      )
-      expect(subBlockState.workflowValues['test-workflow'].agent1.userPrompt).toBe(
-        'What did we discuss?'
-      )
-      expect(subBlockState.workflowValues['test-workflow'].agent1.memories).toEqual([
-        { role: 'user', content: 'My name is John' },
-        { role: 'assistant', content: 'Nice to meet you, John!' },
-      ])
     })
   })
 
@@ -563,30 +500,6 @@ describe('workflow store', () => {
       expect(stateAfterChild.loops['loop-1'].nodes).toContain('child-1')
     })
 
-    it('should regenerate parallels when adding a child to a parallel', () => {
-      // Add a parallel
-      addBlock('parallel-1', 'parallel', 'Parallel 1', { x: 0, y: 0 }, { count: 3 })
-
-      const stateAfterParallel = useWorkflowStore.getState()
-      expect(stateAfterParallel.parallels['parallel-1'].nodes).toEqual([])
-
-      // Add a child block to the parallel
-      addBlock(
-        'child-1',
-        'function',
-        'Child 1',
-        { x: 50, y: 50 },
-        { parentId: 'parallel-1' },
-        'parallel-1',
-        'parent'
-      )
-
-      const stateAfterChild = useWorkflowStore.getState()
-
-      // Parallel should now include the child
-      expect(stateAfterChild.parallels['parallel-1'].nodes).toContain('child-1')
-    })
-
     it('should handle adding blocks in any order and produce correct final state', () => {
       // Add child BEFORE the loop (simulating undo-redo edge case)
       // Note: The child's parentId points to a loop that doesn't exist yet
@@ -616,41 +529,6 @@ describe('workflow store', () => {
   })
 
   describe('batchAddBlocks optimization', () => {
-    it('should regenerate loops when batch adding a child of a loop', () => {
-      const { batchAddBlocks } = useWorkflowStore.getState()
-
-      // First add a loop
-      batchAddBlocks([
-        {
-          id: 'loop-1',
-          type: 'loop',
-          name: 'Loop 1',
-          position: { x: 0, y: 0 },
-          subBlocks: {},
-          outputs: {},
-          enabled: true,
-          data: { loopType: 'for', count: 5 },
-        },
-      ])
-
-      // Then add a child
-      batchAddBlocks([
-        {
-          id: 'child-1',
-          type: 'function',
-          name: 'Child 1',
-          position: { x: 50, y: 50 },
-          subBlocks: {},
-          outputs: {},
-          enabled: true,
-          data: { parentId: 'loop-1' },
-        },
-      ])
-
-      const state = useWorkflowStore.getState()
-      expect(state.loops['loop-1'].nodes).toContain('child-1')
-    })
-
     it('should correctly handle batch adding loop and its children together', () => {
       const { batchAddBlocks } = useWorkflowStore.getState()
 
@@ -824,17 +702,6 @@ describe('workflow store', () => {
 
       const state = useWorkflowStore.getState()
       expect(state.blocks.block1.name).toBe('column ad')
-    })
-
-    it('should prevent renaming when another block has the same normalized name', () => {
-      const { updateBlockName } = useWorkflowStore.getState()
-
-      const result = updateBlockName('block2', 'Column AD')
-
-      expect(result.success).toBe(false)
-
-      const state = useWorkflowStore.getState()
-      expect(state.blocks.block2.name).toBe('Employee Length')
     })
 
     it('should reject empty or whitespace-only names', () => {

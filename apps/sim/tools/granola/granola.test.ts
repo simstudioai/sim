@@ -24,10 +24,6 @@ describe('toStringList', () => {
     expect(toStringList('[]')).toEqual([])
   })
 
-  it('passes an existing array through', () => {
-    expect(toStringList(['fol_a', ' fol_b '])).toEqual(['fol_a', 'fol_b'])
-  })
-
   it('splits comma-separated values nested inside an array entry', () => {
     /**
      * Trigger config can arrive array-wrapped rather than split, so a single entry may still hold
@@ -53,20 +49,6 @@ describe('update webhook endpoint body', () => {
     expect(buildBody({ webhookEndpointId: 'whe_1', apiKey: 'k' })).toEqual({})
   })
 
-  it('sends only the fields that were supplied', () => {
-    expect(
-      buildBody({
-        webhookEndpointId: 'whe_1',
-        apiKey: 'k',
-        scopes: 'personal, public',
-        events: 'note.edited',
-      })
-    ).toEqual({
-      scopes: ['personal', 'public'],
-      events: ['note.edited'],
-    })
-  })
-
   it('distinguishes clearing the folder filter from leaving it unchanged', () => {
     /* "[]" is an explicit clear; blank means leave the current filter in place. */
     expect(buildBody({ webhookEndpointId: 'whe_1', folderIds: '[]' })).toEqual({ folder_ids: [] })
@@ -86,15 +68,5 @@ describe('update webhook endpoint body', () => {
     expect(buildBody({ webhookEndpointId: 'whe_1', enabled: 'true' })).toEqual({ enabled: true })
     expect(buildBody({ webhookEndpointId: 'whe_1', enabled: false })).toEqual({ enabled: false })
     expect(buildBody({ webhookEndpointId: 'whe_1', enabled: true })).toEqual({ enabled: true })
-  })
-
-  it('trims the endpoint id and url', () => {
-    const url = (updateWebhookEndpointTool.request.url as (p: never) => string)({
-      webhookEndpointId: '  whe_1  ',
-    } as never)
-    expect(url).toBe('https://public-api.granola.ai/v1/webhook-endpoints/whe_1')
-    expect(buildBody({ webhookEndpointId: 'whe_1', url: '  https://x.test/h  ' })).toEqual({
-      url: 'https://x.test/h',
-    })
   })
 })

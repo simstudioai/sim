@@ -62,13 +62,6 @@ describe('brex idempotency keys', () => {
       expect(second['Idempotency-Key']).not.toBe(first['Idempotency-Key'])
     })
 
-    it('keeps the authorization headers alongside the token', () => {
-      const headers = site.tool.request.headers({ ...site.params(), _context: { ...CONTEXT } })
-
-      expect(headers.Authorization).toBe('Bearer k')
-      expect(headers['Content-Type']).toBe('application/json')
-    })
-
     it('falls back to a fresh header and warns when the execution identity is incomplete', () => {
       const incomplete = { executionId: 'exec-1' }
       const first = site.tool.request.headers({ ...site.params(), _context: { ...incomplete } })

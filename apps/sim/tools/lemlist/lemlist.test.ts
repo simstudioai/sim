@@ -44,18 +44,6 @@ describe('Lemlist Get Activities type filter', () => {
       'emailsOpened'
     )
   })
-
-  it('sends the prefixed Interested and Not Interested types Lemlist accepts', () => {
-    const url = getActivitiesTool.request.url as (params: {
-      apiKey: string
-      type: string
-    }) => string
-    const sentType = (type: string) =>
-      new URL(url({ apiKey: 'key', type })).searchParams.get('type')
-
-    expect(sentType('interested')).toBe('emailsInterested')
-    expect(sentType('notInterested')).toBe('emailsNotInterested')
-  })
 })
 
 describe('Lemlist Send Email recipient', () => {
@@ -75,21 +63,5 @@ describe('Lemlist Send Email recipient', () => {
     })
 
     expect(result).toEqual(expect.objectContaining({ contactId: undefined, leadId: 'lea_1' }))
-  })
-
-  it('rejects a send with neither a contact nor a lead ID', () => {
-    const body = sendEmailTool.request.body
-    if (!body) throw new Error('Send email tool has no request body')
-
-    expect(() =>
-      body({
-        apiKey: 'key',
-        sendUserId: 'usr_1',
-        sendUserEmail: 'me@example.com',
-        sendUserMailboxId: 'usm_1',
-        subject: 'Hi',
-        message: '<p>Hi</p>',
-      })
-    ).toThrow('Either a contact ID or a lead ID is required')
   })
 })

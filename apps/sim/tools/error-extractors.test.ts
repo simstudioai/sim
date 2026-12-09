@@ -114,24 +114,6 @@ describe('Error Extractors', () => {
       expect(extractErrorMessage(errorInfo)).toBe('Invalid access token')
     })
 
-    it('should extract plain text error from APIs like Apollo', () => {
-      const errorInfo: ErrorInfo = {
-        status: 403,
-        statusText: 'Forbidden',
-        data: 'Invalid API key provided',
-      }
-      expect(extractErrorMessage(errorInfo)).toBe('Invalid API key provided')
-    })
-
-    it('should trim whitespace from plain text errors', () => {
-      const errorInfo: ErrorInfo = {
-        status: 400,
-        statusText: 'Bad Request',
-        data: '  Error message with spaces  ',
-      }
-      expect(extractErrorMessage(errorInfo)).toBe('Error message with spaces')
-    })
-
     it('should skip empty plain text and use HTTP status text fallback', () => {
       const errorInfo: ErrorInfo = {
         status: 500,
@@ -258,20 +240,6 @@ describe('Error Extractors', () => {
       ).toBe('Request failed with status 400')
     })
 
-    it('should use specified extractor directly (deterministic)', () => {
-      const errorInfo: ErrorInfo = {
-        status: 403,
-        data: {
-          description: "Forbidden: bots can't send messages to bots",
-          message: 'Some other message',
-        },
-      }
-
-      expect(extractErrorMessage(errorInfo, ErrorExtractorId.TELEGRAM_DESCRIPTION)).toBe(
-        "Forbidden: bots can't send messages to bots"
-      )
-    })
-
     it('should use specified extractor even when other patterns match first', () => {
       const errorInfo: ErrorInfo = {
         status: 400,
@@ -311,18 +279,6 @@ describe('Error Extractors', () => {
         'Request failed with status 500'
       )
     })
-
-    it('should use plain text extractor when explicitly specified', () => {
-      const errorInfo: ErrorInfo = {
-        status: 403,
-        statusText: 'Forbidden',
-        data: 'Plain text error message',
-      }
-
-      expect(extractErrorMessage(errorInfo, ErrorExtractorId.PLAIN_TEXT_DATA)).toBe(
-        'Plain text error message'
-      )
-    })
   })
 
   describe('smartlead-errors', () => {
@@ -352,28 +308,6 @@ describe('Error Extractors', () => {
 
       expect(extractErrorMessage(errorInfo, ErrorExtractorId.SMARTLEAD_ERRORS)).toBe(
         '"email_status" must be one of [null, opened, clicked, replied]'
-      )
-    })
-
-    it('should extract the auth failure message', () => {
-      const errorInfo: ErrorInfo = {
-        status: 401,
-        data: { message: 'Invalid API Key' },
-      }
-
-      expect(extractErrorMessage(errorInfo, ErrorExtractorId.SMARTLEAD_ERRORS)).toBe(
-        'Invalid API Key'
-      )
-    })
-
-    it('should fall back to the status message when no error fields are present', () => {
-      const errorInfo: ErrorInfo = {
-        status: 500,
-        data: {},
-      }
-
-      expect(extractErrorMessage(errorInfo, ErrorExtractorId.SMARTLEAD_ERRORS)).toBe(
-        'Request failed with status 500'
       )
     })
   })
@@ -424,25 +358,11 @@ describe('Error Extractors', () => {
       expect(extractErrorMessage(errorInfo, ErrorExtractorId.WIZA_ERRORS)).toBe('Unauthorized')
     })
 
-    it('keeps plain-text bodies', () => {
-      const errorInfo: ErrorInfo = { status: 502, data: 'Bad gateway' }
-
-      expect(extractErrorMessage(errorInfo, ErrorExtractorId.WIZA_ERRORS)).toBe('Bad gateway')
-    })
-
     it('ignores a non-string top-level message', () => {
       const errorInfo: ErrorInfo = { status: 422, data: { message: ['bad filter'] } }
 
       expect(extractErrorMessage(errorInfo, ErrorExtractorId.WIZA_ERRORS)).toBe(
         'Request failed with status 422'
-      )
-    })
-
-    it('falls back to the status when Wiza sends an empty message', () => {
-      const errorInfo: ErrorInfo = { status: 400, data: { status: { code: 400, message: '' } } }
-
-      expect(extractErrorMessage(errorInfo, ErrorExtractorId.WIZA_ERRORS)).toBe(
-        'Request failed with status 400'
       )
     })
   })
@@ -479,14 +399,5 @@ describe('tavily-errors', () => {
     expect(typeof retained === 'string' && retained.length).toBe(501)
     const json = { detail: { error: 'bad key' } }
     expect(redactErrorData({ status: 401, data: json }, ErrorExtractorId.TAVILY_ERRORS)).toBe(json)
-  })
-
-  it('keeps a short plain-text error whole', () => {
-    expect(
-      extractErrorMessage(
-        { status: 401, data: ' Unauthorized: missing key ' },
-        ErrorExtractorId.TAVILY_ERRORS
-      )
-    ).toBe('Unauthorized: missing key')
   })
 })

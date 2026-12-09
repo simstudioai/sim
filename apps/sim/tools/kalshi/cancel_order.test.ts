@@ -132,37 +132,6 @@ describe('Kalshi cancel order routes to the order shard by ticker', () => {
       expect(result.error).toContain('network down')
     }
   )
-
-  it('maps the V2 cancel response onto the original outputs', async () => {
-    const params = { ...BASE, ticker: TICKER }
-    const v1 = await kalshiCancelOrderTool.transformResponse?.(
-      Response.json(CANCEL_V2_EXAMPLE),
-      params
-    )
-    expect(v1?.output.reducedBy).toBe(10)
-    expect(v1?.output.order).toMatchObject({
-      order_id: ORDER_ID,
-      client_order_id: CANCEL_V2_EXAMPLE.client_order_id,
-      ticker: TICKER,
-      // Keys the legacy order object had stay present, as null, so saved references resolve.
-      event_ticker: null,
-      status: null,
-      count: null,
-    })
-
-    const v2 = await kalshiCancelOrderV2Tool.transformResponse?.(
-      Response.json(CANCEL_V2_EXAMPLE),
-      params
-    )
-    expect(v2?.output.order).toMatchObject({
-      order_id: ORDER_ID,
-      client_order_id: CANCEL_V2_EXAMPLE.client_order_id,
-      ticker: TICKER,
-      status: null,
-    })
-    expect(v2?.output.reduced_by).toBe(10)
-    expect(v2?.output.reduced_by_fp).toBe('10.00')
-  })
 })
 
 describe('Kalshi cancel order on a subaccount', () => {

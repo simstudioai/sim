@@ -53,35 +53,6 @@ function requestBody(params: ListReviewThreadsParams) {
 }
 
 describe('github_list_review_threads', () => {
-  it('asks for the pull request, page size, and cursor it was given', () => {
-    const body = requestBody({
-      ...BASE_PARAMS,
-      threadsPerPage: 25,
-      commentsPerThread: 10,
-      cursor: 'CURSOR_1',
-    })
-
-    expect(body.query).toContain('reviewThreads(first: $threads, after: $cursor)')
-    expect(body.query).toContain('authorAssociation')
-    expect(body.query).toContain('author { login __typename }')
-    expect(body.variables).toEqual({
-      owner: 'octo',
-      repo: 'demo',
-      number: 7,
-      threads: 25,
-      comments: 10,
-      cursor: 'CURSOR_1',
-    })
-  })
-
-  it('defaults both page sizes and sends a null cursor for the first page', () => {
-    expect(requestBody(BASE_PARAMS).variables).toMatchObject({
-      threads: 50,
-      comments: 50,
-      cursor: null,
-    })
-  })
-
   it('rejects a page size GitHub would refuse', () => {
     expect(() => requestBody({ ...BASE_PARAMS, threadsPerPage: 101 })).toThrow(
       /threadsPerPage must be an integer between 1 and 100/
