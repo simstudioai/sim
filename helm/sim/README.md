@@ -116,7 +116,7 @@ Every image a chart version can render is listed in its packaged `images.yaml` (
 helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" --dry-run --debug \
   --values my-values.yaml \
   --set app.env.BETTER_AUTH_SECRET=$(openssl rand -hex 16) \
-  --set app.env.ENCRYPTION_KEY=$(openssl rand -hex 16) \
+  --set app.env.ENCRYPTION_KEY=$(openssl rand -hex 32) \
   --set app.env.INTERNAL_API_SECRET=$(openssl rand -hex 16) \
   --set app.env.CRON_SECRET=$(openssl rand -hex 16) \
   --set postgresql.auth.password=$(openssl rand -base64 12 | tr -d '/+=')

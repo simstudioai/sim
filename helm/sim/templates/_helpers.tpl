@@ -309,7 +309,7 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- end }}
 {{- if .Values.realtime.enabled }}
 {{- include "sim.rejectPlaceholderSecret" (list "realtime.env.BETTER_AUTH_SECRET" .Values.realtime.env.BETTER_AUTH_SECRET) }}
-{{- if and .Values.app.env.INTERNAL_API_SECRET (lt (len (toString .Values.app.env.INTERNAL_API_SECRET)) 32) }}
+{{- if lt (len (toString (.Values.app.env.INTERNAL_API_SECRET | default ""))) 32 }}
 {{- fail "app.env.INTERNAL_API_SECRET must be at least 32 characters: the realtime server refuses to start with a shorter one. Generate one with: openssl rand -hex 32" }}
 {{- end }}
 {{- end }}
