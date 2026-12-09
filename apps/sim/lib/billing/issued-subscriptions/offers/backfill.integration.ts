@@ -677,6 +677,20 @@ describe('the owner-claim compatibility routes', () => {
       attempts: 10,
       lastError: 'activation failed',
     })
+    const activatingOwner = await createUser()
+    const activatingOrganizationId = await createOrganization(activatingOwner.id)
+    const activatingAcceptance = acceptance(activatingOwner, activatingOrganizationId)
+    const activatingClaimId = await insertClaim(
+      claimPayload(activatingOwner.email, `listed-${generateId()}`, {
+        acceptance: activatingAcceptance,
+      })
+    )
+    await db.insert(outboxEvent).values({
+      id: activatingAcceptance.activationEventId,
+      eventType: ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE,
+      payload: { claimId: activatingClaimId },
+      status: 'pending',
+    })
     await backfillIssuedSubscriptionOffers(sql)
 
     const { data } = await listLegacyOwnerClaims({ limit: 500, offset: 0 })
@@ -685,6 +699,10 @@ describe('the owner-claim compatibility routes', () => {
       stage: 'activation',
       status: 'failed',
       error: 'activation failed',
+    })
+    expect(data.find((claim) => claim.id === activatingClaimId)).toMatchObject({
+      stage: 'activation',
+      status: 'activating',
     })
   })
 
