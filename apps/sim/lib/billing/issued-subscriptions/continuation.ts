@@ -13,6 +13,8 @@ import { SPONSORSHIP_COUPON_ID } from '@/lib/billing/issued-subscriptions/sponso
  */
 export interface SponsorshipStripeTarget {
   endsAt: Date
+  /** The seats the sponsored phase covers. */
+  seats: number
   paid: SponsorshipPaidPhase | null
   /** Keys written onto the subscription now, alongside the schedule. */
   metadata: Record<string, string>
@@ -40,7 +42,8 @@ function toSeconds(date: Date): number {
 function sponsoredPhase(
   subscription: Stripe.Subscription,
   startDate: number,
-  endsAt: Date
+  endsAt: Date,
+  seats: number
 ): Stripe.SubscriptionScheduleUpdateParams.Phase {
   const item = subscription.items.data[0]
   if (!item || subscription.items.data.length !== 1) {
@@ -49,7 +52,7 @@ function sponsoredPhase(
   return {
     start_date: startDate,
     end_date: toSeconds(endsAt),
-    items: [{ price: item.price.id, quantity: item.quantity ?? 1 }],
+    items: [{ price: item.price.id, quantity: seats }],
     discounts: [{ coupon: SPONSORSHIP_COUPON_ID }],
     collection_method: 'send_invoice',
     invoice_settings: { days_until_due: subscription.days_until_due ?? INVOICE_DAYS_UNTIL_DUE },
@@ -131,7 +134,9 @@ export async function applySponsorshipStripeTarget(
     await stripe.subscriptionSchedules.update(scheduleId, {
       end_behavior: 'cancel',
       proration_behavior: 'none',
-      phases: [sponsoredPhase(subscription, currentPhaseStart(schedule), target.endsAt)],
+      phases: [
+        sponsoredPhase(subscription, currentPhaseStart(schedule), target.endsAt, target.seats),
+      ],
     })
     await stripe.subscriptionSchedules.release(scheduleId)
     return 'released'
@@ -144,7 +149,7 @@ export async function applySponsorshipStripeTarget(
     end_behavior: 'release',
     proration_behavior: 'none',
     phases: [
-      sponsoredPhase(subscription, currentPhaseStart(schedule), target.endsAt),
+      sponsoredPhase(subscription, currentPhaseStart(schedule), target.endsAt, target.seats),
       paidPhase(target.paid, target.endsAt),
     ],
   })

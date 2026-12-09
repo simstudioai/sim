@@ -246,6 +246,7 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
             metadata?: Record<string, string>
             cancel_at?: number | null
             cancel_at_period_end?: boolean
+            items?: Array<{ id: string; quantity?: number }>
           }
         ) => {
           const sub = findSubscription(id)
@@ -256,6 +257,15 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
             throw stripeError(
               'You cannot update cancelation behavior on a subscription managed by a subscription schedule.'
             )
+          }
+          // A schedule owns a managed subscription's items; they change through its phases.
+          if (params.items && sub.schedule) {
+            throw stripeError(
+              'You cannot update items on a subscription managed by a subscription schedule.'
+            )
+          }
+          for (const item of params.items ?? []) {
+            if (item.quantity !== undefined) sub.items.data[0].quantity = item.quantity
           }
           if (params.metadata) sub.metadata = mergeMetadata(sub.metadata, params.metadata)
           if (params.cancel_at !== undefined) sub.cancel_at = params.cancel_at
@@ -1408,6 +1418,36 @@ describe('the paid phase starting', () => {
       .from(organization)
       .where(eq(organization.id, team.organizationId))
     expect(Number(org?.creditBalance)).toBeCloseTo(50, 6)
+  })
+
+  it('restores drifted seats through the schedule of a sponsorship that is continuing', async () => {
+    const team = await activeSponsoredTeam(3)
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    // An older release reconciled the row, and the Stripe item, to the one member.
+    await db.update(subscription).set({ seats: 1 }).where(eq(subscription.id, team.subscriptionId))
+    stripeSubscription(team.stripeSubscriptionId).items.data[0].quantity = 1
+
+    const reconciled = await reconcileOrganizationSeats({
+      organizationId: team.organizationId,
+      reason: 'member-added',
+    })
+    const eventId = reconciled.outboxEventId
+    if (!eventId) throw new Error('seat sync not enqueued')
+    const [event] = await db.select().from(outboxEvent).where(eq(outboxEvent.id, eventId))
+    await billingOutboxHandlers[OUTBOX_EVENT_TYPES.STRIPE_SYNC_SUBSCRIPTION_SEATS](event?.payload, {
+      eventId,
+      eventType: OUTBOX_EVENT_TYPES.STRIPE_SYNC_SUBSCRIPTION_SEATS,
+      attempts: 0,
+      maxAttempts: 10,
+      signal: new AbortController().signal,
+      checkpointPayload: async () => {},
+    })
+
+    const [sponsored, paid] = stripeSchedule(team.stripeSubscriptionId)?.phases ?? []
+    expect(sponsored?.items).toEqual([{ price: 'price_team_pro_tier_month', quantity: 3 }])
+    expect(paid?.items).toEqual([{ price: 'price_team_pro_tier_month', quantity: 3 }])
+    expect((await readRow(team.subscriptionId)).seats).toBe(3)
   })
 
   it('leaves the row sponsored on an update that still carries the sponsorship coupon', async () => {

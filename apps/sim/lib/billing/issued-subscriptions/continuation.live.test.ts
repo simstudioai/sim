@@ -131,7 +131,7 @@ describe.skipIf(!enabled)('sponsorship continuation against Stripe test mode', (
   }
 
   function target(endsAt: Date, paid: SponsorshipPaidPhase | null) {
-    return { endsAt, paid, metadata: { sponsorshipEndsAt: endsAt.toISOString() } }
+    return { endsAt, seats: SEATS, paid, metadata: { sponsorshipEndsAt: endsAt.toISOString() } }
   }
 
   /** Advances the clock and waits until Stripe has run everything due up to then. */

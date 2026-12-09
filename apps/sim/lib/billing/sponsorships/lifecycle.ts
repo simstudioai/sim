@@ -445,12 +445,14 @@ function buildPaidPhase(
   }
 }
 
-function buildStripeTarget(
+/** What a live sponsorship's Stripe subscription and schedule should carry. */
+export function buildStripeTarget(
   row: SubscriptionRow,
   sponsorship: SubscriptionSponsorship
 ): SponsorshipStripeTarget {
   return {
     endsAt: sponsorship.endsAt,
+    seats: sponsorship.seats,
     paid: buildPaidPhase(row, sponsorship),
     metadata: { sponsorshipEndsAt: sponsorship.endsAt.toISOString() },
   }
