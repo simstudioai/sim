@@ -12,8 +12,8 @@ import {
   resolveEnterpriseMetadataIntent,
 } from '@/lib/billing/enterprise-outbox'
 
-const payload = {
-  version: 1 as const,
+const payload = enterpriseProvisionPayloadSchema.parse({
+  version: 1,
   request: {
     requestKey: 'enterprise-v3:owner-1:org-1:10000:20000:5:1250',
     ownerUserId: 'owner-1',
@@ -21,7 +21,7 @@ const payload = {
     requestedByEmail: 'admin@sim.ai',
     requestedByUserId: 'admin-1',
     invoiceAmountCents: 10000,
-    billingInterval: 'month' as const,
+    billingInterval: 'month',
     usageLimitCredits: 20000,
     seats: 5,
     concurrencyLimit: 1250,
@@ -29,7 +29,7 @@ const payload = {
   },
   retryRevision: 0,
   stripeProgress: {},
-}
+})
 
 function stripeSubscription(
   options: {

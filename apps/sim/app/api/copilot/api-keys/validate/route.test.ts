@@ -488,7 +488,8 @@ describe('POST /api/copilot/api-keys/validate billing protocols', () => {
           'x-sim-billing-protocol': 'direct-v1',
           'x-sim-billing-request-id': '0190c03f-9f7d-4b79-8b58-e7f779fd29e1',
         }
-      )
+      ),
+      createRouteContext({})
     )
 
     expect(res.status).toBe(200)
