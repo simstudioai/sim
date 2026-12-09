@@ -6,6 +6,7 @@ import { optionalQuickBooksString, requiredQuickBooksString } from '@/tools/quic
  * purchasing, and accounting payload builders.
  */
 
+/** Parses a JSON array param, given as an array or a JSON string; absent or empty reads as `undefined`. Throws on invalid JSON or a non-array. */
 export function parseJsonArray(value: unknown, fieldName: string): unknown[] | undefined {
   if (value == null || value === '') return undefined
   let parsed = value
@@ -20,6 +21,7 @@ export function parseJsonArray(value: unknown, fieldName: string): unknown[] | u
   return parsed
 }
 
+/** Narrows a parsed param to a plain object, throwing when it is null, an array, or a primitive. */
 export function assertObject(value: unknown, fieldName: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error(`${fieldName} must be a JSON object`)
@@ -27,6 +29,7 @@ export function assertObject(value: unknown, fieldName: string): Record<string, 
   return value as Record<string, unknown>
 }
 
+/** Throws on the first key of `value` outside `allowed`, so a typo in a JSON param fails loudly. */
 export function assertAllowedKeys(
   value: Record<string, unknown>,
   allowed: Set<string>,
@@ -73,17 +76,20 @@ export function quickBooksMoneyDecimal(
   return decimal
 }
 
+/** Parses a money amount that must be greater than zero, with at most two decimal places. */
 export function requiredPositiveNumber(value: unknown, fieldName: string): number {
   const decimal = quickBooksMoneyDecimal(value, fieldName, 'positive finite number')
   if (decimal.lte(0)) throw new Error(`${fieldName} must be a positive finite number`)
   return decimal.toNumber()
 }
 
+/** Requires a non-blank string param, trimmed; throws on any other type. */
 export function requiredStringValue(value: unknown, fieldName: string): string {
   if (typeof value !== 'string') throw new Error(`${fieldName} must be a string`)
   return requiredQuickBooksString(value, fieldName)
 }
 
+/** Reads an optional string param, trimmed, with blank as `undefined`; throws on any other type. */
 export function optionalStringValue(value: unknown, fieldName: string): string | undefined {
   if (value === undefined) return undefined
   if (typeof value !== 'string') throw new Error(`${fieldName} must be a string`)

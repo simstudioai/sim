@@ -96,7 +96,11 @@ export function useExportSelection({ workspaceId, onSuccess }: UseExportSelectio
 
         const workflowsFromFolders: CollectedWorkflow[] = []
         for (const folderId of folderIds) {
-          const collected = collectWorkflowsInFolder(folderId, workflows, folderMap)
+          const collected = collectWorkflowsInFolder(
+            folderId,
+            Object.values(workflows),
+            Object.values(folderMap)
+          )
           workflowsFromFolders.push(...collected)
         }
 

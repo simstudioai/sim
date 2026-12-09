@@ -1,5 +1,4 @@
 import type { FolderTreeNode, WorkflowFolder } from '@/stores/folders/types'
-import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 export function buildFolderTree(
   folders: Record<string, WorkflowFolder>,
@@ -109,22 +108,23 @@ export interface CollectedWorkflow {
 }
 
 /**
- * Recursively collects all workflows within a folder and its subfolders.
+ * Recursively collects all workflows within a folder and its subfolders, in workflow order then
+ * subfolder order.
  */
 export function collectWorkflowsInFolder(
   folderId: string,
-  workflows: Record<string, WorkflowMetadata>,
-  folders: Record<string, WorkflowFolder>
+  workflows: ReadonlyArray<{ id: string; folderId?: string | null }>,
+  folders: ReadonlyArray<{ id: string; parentId: string | null }>
 ): CollectedWorkflow[] {
   const collectedWorkflows: CollectedWorkflow[] = []
 
-  for (const workflow of Object.values(workflows)) {
+  for (const workflow of workflows) {
     if (workflow.folderId === folderId) {
       collectedWorkflows.push({ id: workflow.id, folderId: workflow.folderId ?? null })
     }
   }
 
-  for (const folder of Object.values(folders)) {
+  for (const folder of folders) {
     if (folder.parentId === folderId) {
       const childWorkflows = collectWorkflowsInFolder(folder.id, workflows, folders)
       collectedWorkflows.push(...childWorkflows)

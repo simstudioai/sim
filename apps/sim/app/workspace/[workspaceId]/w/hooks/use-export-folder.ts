@@ -69,7 +69,10 @@ export function useExportFolder({ workspaceId, folderId, onSuccess }: UseExportF
 
   const hasWorkflows = useMemo(() => {
     if (!folderId) return false
-    return collectWorkflowsInFolder(folderId, workflows, folders).length > 0
+    return (
+      collectWorkflowsInFolder(folderId, Object.values(workflows), Object.values(folders)).length >
+      0
+    )
   }, [folderId, workflows, folders])
 
   const handleExportFolder = useCallback(async () => {
@@ -86,7 +89,11 @@ export function useExportFolder({ workspaceId, folderId, onSuccess }: UseExportF
         return
       }
 
-      const workflowsToExport = collectWorkflowsInFolder(folderId, workflows, folders)
+      const workflowsToExport = collectWorkflowsInFolder(
+        folderId,
+        Object.values(workflows),
+        Object.values(folders)
+      )
 
       if (workflowsToExport.length === 0) {
         logger.warn('No workflows found in folder to export', { folderId, folderName: folder.name })
