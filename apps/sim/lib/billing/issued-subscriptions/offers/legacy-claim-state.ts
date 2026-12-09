@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { copyOwnerClaimOffer, OwnerClaimPayloadError } from '@sim/db/legacy-owner-claim-offers'
 import { issuedSubscriptionOffer, outboxEvent } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { generateSecureToken } from '@sim/security/tokens'
 import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ENTERPRISE_OWNER_CLAIM_EVENT_TYPE } from '@/lib/billing/enterprise-owner-claim-events'
@@ -81,6 +82,32 @@ export async function revokeLegacyOwnerClaimState(
       lastError: null,
       lockedAt: null,
       processedAt: revokedAt,
+    })
+    .where(eq(outboxEvent.id, offerId))
+}
+
+/**
+ * Retires the token on the owner claim an offer was copied from, in the resending transaction, so
+ * the previous release refuses the old link once the offer has a new one. The claim gets a fresh
+ * random token nobody holds rather than the offer's new one: the catch-up backfill tells a resent
+ * offer from an untouched copy by their differing token hashes. Refuses when that release already
+ * accepted or revoked the claim. A no-op when the offer was not copied from a claim.
+ */
+export async function retireLegacyOwnerClaimToken(
+  tx: DbTransaction,
+  offerId: string
+): Promise<void> {
+  const state = await lockLegacyOwnerClaimStateRow(tx, offerId)
+  if (state === null) return
+  if (state !== 'open') {
+    throw new IssuedSubscriptionError(
+      'The previous release already accepted or revoked this claim; the owner-claim catch-up backfill records it'
+    )
+  }
+  await tx
+    .update(outboxEvent)
+    .set({
+      payload: sql`(coalesce(${outboxEvent.payload}::jsonb, '{}'::jsonb) || ${JSON.stringify({ token: generateSecureToken() })}::jsonb)::json`,
     })
     .where(eq(outboxEvent.id, offerId))
 }

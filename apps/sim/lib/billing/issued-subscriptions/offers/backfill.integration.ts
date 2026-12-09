@@ -12,6 +12,7 @@
  * - while the old release still serves after the first pass, a claim it revokes or accepts is
  *   claimed again through the offer, a provisioning operation it starts never reaches the offer,
  *   or its queued email sends a token a resend replaced;
+ * - a resend leaves the claim's old token acceptable on the old release;
  * - the second pass turns a resent offer back into the expired claim it was copied from;
  * - retrying a claimed offer whose activation dead-lettered silently does nothing;
  * - a revoke leaves the claim acceptable on the old release, or overrides an accept it committed;
@@ -36,6 +37,7 @@ import {
 } from '@sim/db/schema'
 import { backfillIssuedSubscriptionOffers } from '@sim/db/script-migrations/0038_backfill_issued_subscription_offers'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
+import { sha256Hex } from '@sim/security/hash'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { generateId } from '@sim/utils/id'
 import { eq, gte, inArray } from 'drizzle-orm'
@@ -445,6 +447,23 @@ describe('the old release serving after the first pass', () => {
     )
 
     expect(emailMailerMockFns.mockSendEmail).not.toHaveBeenCalled()
+  })
+
+  it('retires the claim token on resend so the old release refuses the old link', async () => {
+    const owner = await createUser()
+    const token = `resend-retire-${generateId()}`
+    const claimId = await insertClaim(claimPayload(owner.email, token))
+    await backfillIssuedSubscriptionOffers(sql)
+
+    await resendSubscriptionOffer(claimId, ACTOR)
+
+    const claim = await readClaimPayload(claimId)
+    const retired = (claim?.payload as { token?: string }).token
+    expect(retired).toEqual(expect.any(String))
+    expect(retired).not.toBe(token)
+    expect(sha256Hex(retired ?? '')).not.toBe((await readOffer(claimId)).tokenHash)
+    await backfillIssuedSubscriptionOffers(sql)
+    expect((await readOffer(claimId)).status).toBe('open')
   })
 
   it('retries a claimed offer whose activation dead-lettered', async () => {

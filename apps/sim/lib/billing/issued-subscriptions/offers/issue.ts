@@ -24,7 +24,7 @@ import {
 } from '@/lib/billing/issued-subscriptions'
 import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscriptions/offers/events'
 import {
-  lockLegacyOwnerClaimState,
+  retireLegacyOwnerClaimToken,
   revokeLegacyOwnerClaimState,
 } from '@/lib/billing/issued-subscriptions/offers/legacy-claim-state'
 import {
@@ -677,11 +677,7 @@ export async function resendSubscriptionOffer(
     if (current.status === 'claimed' || current.status === 'revoked') {
       throw new IssuedSubscriptionError(`A ${current.status} offer cannot be resent`)
     }
-    if (current.kind === 'paid' && (await lockLegacyOwnerClaimState(tx, offerId)) !== null) {
-      throw new IssuedSubscriptionError(
-        'The previous release already accepted or revoked this claim; the owner-claim catch-up backfill records it'
-      )
-    }
+    if (current.kind === 'paid') await retireLegacyOwnerClaimToken(tx, offerId)
     const now = new Date()
     const [updated] = await tx
       .update(issuedSubscriptionOffer)
