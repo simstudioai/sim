@@ -159,7 +159,6 @@ vi.mock('@/lib/core/config/env', async (original) => ({
   env: mockEnv,
   envBoolean: vi.fn(() => undefined),
   getEnv: vi.fn((key: string) => (key === 'NEXT_PUBLIC_APP_URL' ? 'http://localhost:3000' : '')),
-  isTruthy: vi.fn((value: string | undefined) => value === 'true'),
   isFalsy: vi.fn((value: string | undefined) => value === 'false'),
 }))
 

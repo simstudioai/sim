@@ -17,6 +17,7 @@ import {
 } from '@sim/deployment-config/env-capabilities'
 import { REGISTRATION_MODES, resolveRegistrationMode } from '@sim/deployment-config/registration'
 import { isLoopbackHostname } from '@sim/security/hostnames'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { getSetupCommand } from './capability-config'
 import { composeFileRequiresPostgresPassword } from './compose-database'
 import { listComposeProjects } from './compose-project'
@@ -28,7 +29,6 @@ import {
   envValueRefusal,
   generateSecret,
   isPlaceholder,
-  isTruthy,
   isUsableSecret,
   ROOT,
   readEnvFile,
@@ -518,7 +518,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
     const clientValue = sim.vars.get(client)
     if (clientValue === undefined) continue
     const needsServer =
-      server !== undefined && isTruthy(clientValue) && sim.vars.get(server) === undefined
+      server !== undefined && isTruthyEnv(clientValue) && sim.vars.get(server) === undefined
     findings.push({
       group: 'coherence',
       status: 'warn',
@@ -529,9 +529,9 @@ function checkCoherence(ctx: CheckContext): Finding[] {
 
   const disableAuth = sim.vars.get('DISABLE_AUTH')
   if (
-    isTruthy(disableAuth) &&
+    isTruthyEnv(disableAuth) &&
     ctx.env.realtime.exists &&
-    !isTruthy(ctx.env.realtime.vars.get('DISABLE_AUTH'))
+    !isTruthyEnv(ctx.env.realtime.vars.get('DISABLE_AUTH'))
   ) {
     findings.push({
       group: 'coherence',
@@ -553,7 +553,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
       fix: getSetupCommand(EMAIL_CAPABILITY.id),
     })
   }
-  if (isTruthy(sim.vars.get('EMAIL_VERIFICATION_ENABLED')) && !emailConfigured) {
+  if (isTruthyEnv(sim.vars.get('EMAIL_VERIFICATION_ENABLED')) && !emailConfigured) {
     findings.push({
       group: 'coherence',
       status: 'fail',
@@ -592,7 +592,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
     { flag: 'SSO_ENABLED', needs: ['SSO_ISSUER'], label: 'SSO' },
   ]
   for (const rule of featureRules) {
-    if (!isTruthy(sim.vars.get(rule.flag))) continue
+    if (!isTruthyEnv(sim.vars.get(rule.flag))) continue
     const missing = rule.needs.filter((key) => !sim.vars.get(key)?.trim())
     if (missing.length > 0) {
       findings.push({

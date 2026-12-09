@@ -102,10 +102,6 @@ function getEnvDefaultImpl(variable: string): string | undefined {
   return value === undefined ? undefined : String(value)
 }
 
-/** Mirrors the real `isTruthy` from `@/lib/core/config/env`. */
-const isTruthyImpl = (value: string | boolean | number | undefined): boolean =>
-  typeof value === 'string' ? value.toLowerCase() === 'true' || value === '1' : Boolean(value)
-
 /** Mirrors the real `isFalsy` from `@/lib/core/config/env`. */
 const isFalsyImpl = (value: string | boolean | number | undefined): boolean =>
   typeof value === 'string' ? value.toLowerCase() === 'false' || value === '0' : value === false
@@ -172,7 +168,6 @@ export function createEnvMock(overrides: Record<string, string | undefined> = {}
   return {
     env: envValues,
     getEnv: createMockGetEnv(envValues),
-    isTruthy: isTruthyImpl,
     isFalsy: isFalsyImpl,
     envBoolean: envBooleanImpl,
     envNumber: envNumberImpl,
@@ -194,7 +189,6 @@ export function createEnvMock(overrides: Record<string, string | undefined> = {}
 export const envMock = {
   env: mockEnvObject,
   getEnv: envMockFns.getEnv,
-  isTruthy: isTruthyImpl,
   isFalsy: isFalsyImpl,
   envBoolean: envBooleanImpl,
   envNumber: envNumberImpl,
