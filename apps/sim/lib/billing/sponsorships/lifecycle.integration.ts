@@ -22,7 +22,9 @@
  *   sponsorship covered or overwrites the limit the owner set for the paid period;
  * - ending now leaves the subscription running in Stripe, or lets later changes resume it;
  * - a cancel, restore, or period-end cancel (self-serve, admin dashboard, admin API, or the
- *   outbox sync) rewrites the sponsorship's end date.
+ *   outbox sync) rewrites the sponsorship's end date;
+ * - the owner's billing portal opens on a customer that holds a sponsorship, including one Stripe
+ *   holds before its issue recorded it.
  */
 import { db } from '@sim/db'
 import {
@@ -86,10 +88,7 @@ import {
   startSponsorshipContinuation,
   withdrawSponsorshipContinuationUseCase,
 } from '@/lib/billing/application/organization-billing/sponsorship'
-import {
-  assertCheckoutRowNotSponsored,
-  authorizeSubscriptionReference,
-} from '@/lib/billing/authorization'
+import { authorizeSubscriptionReference } from '@/lib/billing/authorization'
 import { calculateSubscriptionOverage } from '@/lib/billing/core/billing'
 import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
 import { closeElapsedBillingPeriod } from '@/lib/billing/cycle-close'
@@ -180,7 +179,15 @@ async function activeSponsoredTeam(seats = 3, endsInDays = 30) {
     requestedByUserId: null,
   })
   organizationIds.push(issued.organizationId)
-  const [event] = await db.select().from(outboxEvent).where(eq(outboxEvent.id, issued.operationId))
+  await runIssueOperation(issued.operationId)
+  const row = await readRow(issued.subscriptionId)
+  if (!row.stripeSubscriptionId) throw new Error('issue did not bind a Stripe subscription')
+  return { ownerId, ...issued, stripeSubscriptionId: row.stripeSubscriptionId }
+}
+
+/** Runs a sponsored Team's issue operation as the outbox worker would, checkpointing its event. */
+async function runIssueOperation(operationId: string) {
+  const [event] = await db.select().from(outboxEvent).where(eq(outboxEvent.id, operationId))
   if (!event) throw new Error('issue operation not enqueued')
   let payload = event.payload as Record<string, unknown>
   await issueSponsoredTeamInStripe(payload, {
@@ -194,9 +201,6 @@ async function activeSponsoredTeam(seats = 3, endsInDays = 30) {
       await db.update(outboxEvent).set({ payload }).where(eq(outboxEvent.id, event.id))
     },
   })
-  const row = await readRow(issued.subscriptionId)
-  if (!row.stripeSubscriptionId) throw new Error('issue did not bind a Stripe subscription')
-  return { ownerId, ...issued, stripeSubscriptionId: row.stripeSubscriptionId }
 }
 
 async function readRow(id: string) {
@@ -2068,7 +2072,7 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
     expect(response.status).toBe(403)
   })
 
-  it("refuses the owner's personal billing portal while a sponsorship is still being issued", async () => {
+  it("refuses the owner's personal billing portal once Stripe holds a sponsorship its issue has not recorded", async () => {
     const ownerId = await createUser()
     const issued = await issueSponsoredTeam({
       ownerUserId: ownerId,
@@ -2080,12 +2084,11 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
       requestedByUserId: null,
     })
     organizationIds.push(issued.organizationId)
-    // The owner already has a customer of their own; the issue has not run, so the sponsored row
-    // names none.
-    await db
-      .update(user)
-      .set({ stripeCustomerId: `cus_${generateId()}` })
-      .where(eq(user.id, ownerId))
+    // The issue creates the subscription on the owner's customer, then fails before recording it.
+    stripeFake.subscriptions.retrieve.mockRejectedValueOnce(new Error('Stripe unavailable'))
+    await expect(runIssueOperation(issued.operationId)).rejects.toThrow('Stripe unavailable')
+    expect(stripeFake.state.subscriptions).toHaveLength(1)
+    expect((await readRow(issued.subscriptionId)).stripeSubscriptionId).toBeNull()
     authMockFns.mockGetSession.mockResolvedValueOnce({ user: { id: ownerId } })
     const response = await billingPortalRoute(
       new NextRequest('http://localhost/api/billing/portal', {
@@ -2138,13 +2141,6 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
         authorizeSubscriptionReference(team.ownerId, team.organizationId, action)
       ).resolves.not.toThrow()
     }
-    expect(
-      await selectLiveSponsorship(db, team.organizationId, { includeUnrecordedStatus: true })
-    ).toBeNull()
-
-    // A checkout check on the continued row neither refuses nor rewrites its terms from Stripe.
-    await db.update(subscription).set({ seats: 7 }).where(eq(subscription.id, team.subscriptionId))
-    await expect(assertCheckoutRowNotSponsored(team.subscriptionId)).resolves.toBeUndefined()
-    expect((await readRow(team.subscriptionId)).seats).toBe(7)
+    expect(await selectLiveSponsorship(db, team.organizationId)).toBeNull()
   })
 })

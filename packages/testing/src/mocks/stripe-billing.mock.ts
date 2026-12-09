@@ -2,8 +2,9 @@ import { vi } from 'vitest'
 
 /**
  * An in-memory Stripe for billing integration suites: customers, the sponsorship coupon,
- * products and prices, subscriptions with their schedules, invoices and setup sessions. It keeps
- * the behaviors production depends on as test-mode Stripe showed them on December 8, 2026:
+ * products and prices, subscriptions with their schedules, invoices, Checkout sessions and webhook
+ * event parsing. It keeps the behaviors production depends on as test-mode Stripe showed them on
+ * December 8, 2026:
  *
  * - a subscription's discounts come back as `di_…` ids unless the call expands `discounts`
  *   (`data.discounts` on a list);
@@ -28,7 +29,7 @@ import { vi } from 'vitest'
 
 interface FakeStripeDiscount {
   id: string
-  coupon: { id: string }
+  coupon: { id: string } & Record<string, unknown>
 }
 
 interface FakeStripeItem {
@@ -330,7 +331,11 @@ function createStripeBillingFake() {
             schedule: null,
             discounts: (params.discounts ?? []).map((discount) => ({
               id: nextId('di'),
-              coupon: { id: discount.coupon },
+              // An expanded discount carries the whole coupon, as Stripe returns it.
+              coupon:
+                state.coupon?.id === discount.coupon
+                  ? { ...state.coupon, id: discount.coupon }
+                  : { id: discount.coupon },
             })),
             collection_method: params.collection_method ?? 'charge_automatically',
             default_payment_method: null,
@@ -497,6 +502,10 @@ function createStripeBillingFake() {
         state.invoices = state.invoices.filter((candidate) => candidate.id !== id)
         return { id, deleted: true }
       }),
+    },
+    /** The Stripe plugin's webhook endpoint reads the event from the body; no signature check. */
+    webhooks: {
+      constructEventAsync: fake(async (payload: string) => JSON.parse(payload) as unknown),
     },
     checkout: {
       sessions: {

@@ -1,5 +1,5 @@
 import { subscription, subscriptionSponsorship } from '@sim/db/schema'
-import { and, eq, isNull, notInArray, or } from 'drizzle-orm'
+import { and, eq, isNull, notInArray } from 'drizzle-orm'
 import type { SponsorshipKind } from '@/lib/billing/subscriptions/policy'
 import { TERMINAL_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
@@ -33,16 +33,14 @@ export function sponsoredTeamPeriod(
 
 /**
  * The organization's live sponsorship: one whose paid phase has not started, on a subscription
- * whose status is not terminal. `forUpdate` row-locks the sponsorship and its subscription;
- * `includeUnrecordedStatus` also counts a subscription whose status was never recorded, since an
- * unrecorded status is not known to have ended.
+ * whose status is not terminal, including one still being issued. `forUpdate` row-locks the
+ * sponsorship and its subscription.
  */
 export async function selectLiveSponsorship(
   executor: DbOrTx,
   organizationId: string,
-  options: { forUpdate?: boolean; includeUnrecordedStatus?: boolean } = {}
+  options: { forUpdate?: boolean } = {}
 ): Promise<LiveSponsorship | null> {
-  const nonterminal = notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
   const query = executor
     .select({ subscription, sponsorship: subscriptionSponsorship })
     .from(subscriptionSponsorship)
@@ -51,7 +49,7 @@ export async function selectLiveSponsorship(
       and(
         eq(subscriptionSponsorship.organizationId, organizationId),
         isNull(subscriptionSponsorship.continuedAt),
-        options.includeUnrecordedStatus ? or(isNull(subscription.status), nonterminal) : nonterminal
+        notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
       )
     )
     .limit(1)

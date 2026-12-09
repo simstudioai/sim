@@ -41,7 +41,6 @@ import {
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { toWholeSecond } from '@/lib/billing/sponsorships/dates'
 import { insertSponsorship } from '@/lib/billing/sponsorships/records'
-import { hasSponsorshipSubscriptionTerms } from '@/lib/billing/sponsorships/stripe-terms'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   assertEnterpriseReconciliationLeaseHeld,
@@ -63,22 +62,6 @@ import { captureServerEvent } from '@/lib/posthog/server'
 import { parseEnterpriseSubscriptionMetadata } from '../types'
 
 const logger = createLogger('BillingEnterprise')
-
-/**
- * When a sponsored Enterprise pilot ends, as issued: the `sponsorshipEndsAt` its issue wrote to
- * Stripe, but only when the subscription carries the sponsorship's terms for that end (read with
- * `expand: ['discounts']`). Null when the metadata names no valid end or Stripe lacks the terms.
- */
-function issuedSponsorshipEnd(
-  sponsorshipEndsAt: unknown,
-  stripeSubscription: Stripe.Subscription
-): Date | null {
-  const parsed = typeof sponsorshipEndsAt === 'string' ? new Date(sponsorshipEndsAt) : null
-  if (!parsed || !Number.isFinite(parsed.getTime())) return null
-  // Stored on its whole second, so a value carrying milliseconds still fits the table.
-  const end = toWholeSecond(parsed)
-  return hasSponsorshipSubscriptionTerms(stripeSubscription, end) ? end : null
-}
 
 /**
  * Reconciles an Enterprise Stripe subscription onto the organization its metadata references.
@@ -195,7 +178,6 @@ async function reconcileManualEnterpriseSubscription(
   }
 
   const { seats, invoiceAmountUsd } = enterpriseMetadata
-  const issuedSponsored = metadata.sponsored === 'true'
   // Get the first subscription item which contains the period information
   const referenceItem = stripeSubscription.items?.data?.[0]
   if (
@@ -263,9 +245,8 @@ async function reconcileManualEnterpriseSubscription(
       .limit(1)
     if (!organizationRow) return { outcome: 'organization-missing' as const }
 
-    // Stripe's `sponsored` decides only the first write of the row. After it, the sponsorship
-    // record is the truth: it stops governing when the paid phase is recorded, whatever the
-    // metadata copied in between says.
+    // The row's sponsorship record, once written, is the truth: it stops governing when the paid
+    // phase is recorded, whatever Stripe's metadata says.
     const [recorded] = await tx
       .select({ id: subscription.id, sponsorship: subscriptionSponsorship })
       .from(subscription)
@@ -348,20 +329,22 @@ async function reconcileManualEnterpriseSubscription(
       }
     }
 
-    // A first write records a sponsorship only when Stripe carries its terms: the one valid 100%
-    // coupon and a `cancel_at` at the end its metadata names. Metadata alone is not enough.
-    const sponsorshipEnd =
-      !recorded && issuedSponsored
-        ? issuedSponsorshipEnd(metadata.sponsorshipEndsAt, stripeSubscription)
+    // A pilot is recorded with its row's first write, from the sponsored issue that created it: its
+    // correlation already holds Stripe to the issue's terms (the 100% coupon and `cancel_at` at the
+    // issue's end). Stripe's own `sponsored` metadata never makes a pilot.
+    const issuedSponsorshipEndsAt = recorded
+      ? undefined
+      : correlatedOperation?.request.sponsorshipEndsAt
+    const issuedSponsorship =
+      correlatedOperation && issuedSponsorshipEndsAt !== undefined
+        ? {
+            seats: correlatedOperation.request.seats,
+            endsAt: toWholeSecond(new Date(issuedSponsorshipEndsAt)),
+          }
         : null
-    if (!recorded && issuedSponsored && !sponsorshipEnd) {
-      if (correlatedOperation) {
-        throw new Error(
-          `Enterprise issuance operation ${String(operationId)} does not yet match the Stripe subscription`
-        )
-      }
+    if (!recorded && !issuedSponsorship && metadata.sponsored === 'true') {
       logger.error(
-        '[subscription] Sponsored metadata without sponsorship terms; treating as a contract',
+        '[subscription] Sponsored metadata without a sponsored issue; treating as a contract',
         {
           subscriptionId: stripeSubscription.id,
           referenceId,
@@ -372,7 +355,7 @@ async function reconcileManualEnterpriseSubscription(
     // seats stay a cap and no saved self-serve headroom can lift its limit.
     const sponsored = recorded
       ? billingPolicy(null, recorded.sponsorship).sponsorship !== null
-      : sponsorshipEnd !== null
+      : issuedSponsorship !== null
     const selfServe = !sponsored && isSelfServeEnterpriseMetadata(metadata)
 
     const seatRequirement = await getIssuanceSeatRequirement({
@@ -492,15 +475,15 @@ async function reconcileManualEnterpriseSubscription(
     } else {
       await tx.insert(subscription).values(subscriptionRow)
     }
-    if (sponsorshipEnd) {
+    if (issuedSponsorship) {
       // A sponsored pilot's lifecycle is recorded once, with the row; later webhooks leave it to
       // the lifecycle operations, which hold the same organization lock.
       await insertSponsorship(tx, {
         subscriptionId: existing?.id ?? subscriptionRow.id,
         organizationId: referenceId,
         kind: 'enterprise',
-        seats,
-        endsAt: sponsorshipEnd,
+        seats: issuedSponsorship.seats,
+        endsAt: issuedSponsorship.endsAt,
       })
     }
     // After the first write a pilot's seats change only through the sponsorship's own write path

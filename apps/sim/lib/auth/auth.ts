@@ -87,7 +87,6 @@ import {
   needsTwoFactorSetup,
 } from '@/lib/auth/two-factor/policy'
 import {
-  assertCheckoutRowNotSponsored,
   assertPersonalCheckoutAllowed,
   assertSelfServeCheckoutRequest,
   authorizeSubscriptionReference,
@@ -1629,7 +1628,6 @@ export const auth = betterAuth({
                 )
               },
               getCheckoutSessionParams: async ({ user, plan, subscription }) => {
-                await assertCheckoutRowNotSponsored(subscription.id)
                 return {
                   params: {
                     allow_promotion_codes: true,

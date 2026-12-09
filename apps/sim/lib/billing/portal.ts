@@ -5,7 +5,6 @@ import { eq } from 'drizzle-orm'
 import {
   getOrganizationBillingPolicy,
   getStripeCustomerBillingPolicy,
-  getUserCustomerBillingPolicy,
 } from '@/lib/billing/core/billing-policy'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -17,9 +16,8 @@ const logger = createLogger('BillingPortalAccess')
  * organization they own or administer. The portal can cancel, restore or change the plan, each of
  * which would rewrite how a sponsorship ends, so it is refused while a sponsorship governs: the
  * organization's, or the customer's own whichever context opened it, since the owner's personal
- * customer can be the one behind the organization's sponsorship (and a personal session is also
- * checked by the organizations the user owns, including a sponsorship still being issued). Throws
- * an {@link OrchestrationError} naming the refusal.
+ * customer can be the one behind the organization's sponsorship. Throws an
+ * {@link OrchestrationError} naming the refusal.
  */
 export async function resolveBillingPortalCustomer({
   userId,
@@ -53,12 +51,9 @@ export async function resolveBillingPortalCustomer({
     stripeCustomerId = row?.customer || null
   }
 
-  const customerPolicy =
-    context === 'organization'
-      ? stripeCustomerId
-        ? await getStripeCustomerBillingPolicy(db, stripeCustomerId)
-        : null
-      : await getUserCustomerBillingPolicy(db, userId, stripeCustomerId)
+  const customerPolicy = stripeCustomerId
+    ? await getStripeCustomerBillingPolicy(db, stripeCustomerId)
+    : null
   if (customerPolicy && !customerPolicy.changes.portal) {
     throw new OrchestrationError(
       'forbidden',
