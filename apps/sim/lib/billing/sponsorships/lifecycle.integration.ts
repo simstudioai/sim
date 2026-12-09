@@ -1780,7 +1780,7 @@ describe('the paid phase starting', () => {
     await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
     // The paid phase is recorded where Stripe started it; the end date stays as the admin set it.
     const lifecycle = await readLifecycle(team.subscriptionId)
-    expect(lifecycle.continuedAt && toSeconds(lifecycle.continuedAt)).toBe(toSeconds(team.endsAt))
+    expect(lifecycle.continuedAt?.getTime()).toBe(toSeconds(team.endsAt) * 1000)
     expect(toSeconds(lifecycle.endsAt)).toBe(toSeconds(extendedTo))
 
     const paidPeriodStart = new Date(toSeconds(team.endsAt) * 1000)

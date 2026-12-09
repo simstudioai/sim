@@ -489,10 +489,11 @@ describe('issuing a sponsored Team', () => {
   it('retries rather than completes when Stripe reports the new sponsorship as not yet usable', async () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)
-    stripeFake.subscriptions.retrieve.mockImplementationOnce(async (id: string) => ({
-      ...stripeFake.state.subscriptions.find((sub) => sub.id === id),
-      status: 'past_due',
-    }))
+    stripeFake.subscriptions.retrieve.mockImplementationOnce(async (id: string) => {
+      const found = stripeFake.state.subscriptions.find((sub) => sub.id === id)
+      if (!found) throw new Error(`No such subscription: ${id}`)
+      return { ...found, status: 'past_due' }
+    })
 
     await expect(runIssueOperation(result.operationId)).rejects.toThrow()
     await runIssueOperation(result.operationId)
