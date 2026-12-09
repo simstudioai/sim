@@ -67,6 +67,16 @@ export function adminForbiddenResponse(message = 'Access denied'): NextResponse 
   return errorResponse('FORBIDDEN', message, 403)
 }
 
+/** The caller spent its Admin request budget; keeps the limiter's retry headers. */
+export function adminRateLimitedResponse(limited: NextResponse): NextResponse {
+  const response = errorResponse('RATE_LIMITED', 'Rate limit exceeded', 429)
+  for (const header of ['retry-after', 'x-ratelimit-reset']) {
+    const value = limited.headers.get(header)
+    if (value) response.headers.set(header, value)
+  }
+  return response
+}
+
 export function adminNotFoundResponse(resource: string): NextResponse {
   return errorResponse('NOT_FOUND', `${resource} not found`, 404)
 }
