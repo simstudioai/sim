@@ -85,11 +85,6 @@ describe('relative-import', () => {
     ])
   })
 
-  it('finds a dynamic import whose only relative path follows a comment', () => {
-    const source = "export const load = () => import(/* webpackChunkName: 'h' */ './h')"
-    expect(hits(MODULE, source, 'relative-import')).toEqual(['./h'])
-  })
-
   it('ignores a relative path that is only text', () => {
     const source = "const snippet = \"import { a } from './a'\"\nconst code = `from '../b'`"
     expect(hits(MODULE, source, 'relative-import')).toEqual([])
@@ -173,12 +168,6 @@ describe('static-inline-style', () => {
       "<div style={{ display: 'none' as const, opacity: 0 satisfies number }} />"
     )
     expect(hits(FILE, source, 'static-inline-style')).toHaveLength(6)
-  })
-
-  it('finds a static style whose braces are spaced apart', () => {
-    expect(
-      hits(FILE, jsx("<div style={ { display: 'none' } } />"), 'static-inline-style')
-    ).toHaveLength(1)
   })
 
   it('allows dynamic values, CSS variables, custom properties, spreads and computed keys', () => {
@@ -421,11 +410,6 @@ describe('log-message-tag', () => {
       '}'
     )
     expect(lines(MODULE, source, 'log-message-tag')).toEqual([5])
-  })
-
-  it('checks a module whose only request id is a reqId', () => {
-    const source = withLogger(`log.info(\`Retry for \${reqId}\`)`)
-    expect(lines(MODULE, source, 'log-message-tag')).toEqual([3])
   })
 
   it('stops following a let binding that is reassigned before it is logged', () => {

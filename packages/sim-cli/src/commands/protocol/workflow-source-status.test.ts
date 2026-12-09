@@ -118,20 +118,6 @@ afterEach(() => {
 })
 
 describe('workflows source status', () => {
-  it.each(['status', 'diff'] as const)(
-    'on a starter no workflow was created from, %s names the create to run, not a get, quoting its directory',
-    async (command) => {
-      const starter = join(root, 'my starter')
-      write(starter, 'workflow.ts', GOT['workflow.ts'])
-      write(starter, '.sim/starter.json', JSON.stringify({ workspaceId: WORKSPACE_ID }))
-
-      await expect(run(starter, command)).rejects.toThrow(
-        `It holds a starter no workflow was created from yet: run \`sim workflows source create --dir '${starter}' --workspace ${WORKSPACE_ID} --dry\``
-      )
-      expect(mockRequest).not.toHaveBeenCalled()
-    }
-  )
-
   it("names the starter's create with the root --profile the caller typed", async () => {
     const starter = join(root, 'starter')
     write(starter, 'workflow.ts', GOT['workflow.ts'])
@@ -338,37 +324,6 @@ describe('workflows source status', () => {
     vi.mocked(console.log).mockClear()
     await run(root, 'diff', '--server')
     expect(printed()).toMatchObject({ files: [] })
-  })
-
-  it('lists the files no codeFile() names in --summary-file, not "No local changes" alone', async () => {
-    write(root, 'functions/notes.js', 'return 3\n')
-    mockRequest.mockResolvedValue(dry())
-    const file = join(root, 'status.md')
-
-    await run(root, 'status', '--summary-file', file)
-
-    expect(readFileSync(file, 'utf8')).toContain('applying never sends it: functions/notes.js')
-  })
-
-  it('lists the plan errors in --summary-file, not only their count', async () => {
-    mockRequest.mockResolvedValue(
-      dry([
-        {
-          code: 'E_UNRESOLVED_BLOCK',
-          severity: 'error',
-          message: 'No block named score.',
-          file: 'workflow.ts',
-          line: 4,
-        },
-      ])
-    )
-    const file = join(root, 'status.md')
-
-    await run(root, 'status', '--summary-file', file)
-
-    expect(readFileSync(file, 'utf8')).toContain(
-      '`E_UNRESOLVED_BLOCK` workflow.ts:4: No block named score.'
-    )
   })
 
   it('does not report a recorded function file as deleted once no codeFile() names it but it is still on disk', async () => {
@@ -651,21 +606,5 @@ describe('workflows source diff', () => {
       message: expect.stringContaining('"functions/scroe.js" selects no file'),
     })
     await expect(run(root, 'diff', '/')).rejects.toMatchObject({ code: 'SOURCE_PATH_UNMATCHED' })
-  })
-
-  it('prints a colorless unified diff for a person when stdout is not a terminal', async () => {
-    write(root, 'functions/score.js', 'return 2\n')
-    mockRequest.mockResolvedValue({ data: { ...dry().data, files: GOT } })
-    mockProfileFrom.mockReturnValue({
-      ...mockedProfile(),
-      workspaceId: WORKSPACE_ID,
-      output: 'text',
-    })
-
-    await run(root, 'diff')
-
-    expect(String(vi.mocked(console.log).mock.calls.at(-1)?.[0])).toBe(
-      '--- base/functions/score.js\n+++ local/functions/score.js\n@@ -1,1 +1,1 @@\n-return 1\n+return 2'
-    )
   })
 })

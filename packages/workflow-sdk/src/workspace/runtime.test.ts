@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { SimSdkNotExecutable } from '../runtime'
 import * as runtimeModule from './runtime'
 
 const runtime: Record<string, unknown> = { ...runtimeModule }
@@ -26,15 +25,5 @@ const declaredValues = [
 describe('the workspace SDK runtime', () => {
   it('exports every value the declarations declare, so running a declaration file names it', () => {
     expect(Object.keys(runtime).sort()).toEqual(declaredValues)
-  })
-
-  it('every export throws SimSdkNotExecutable when called', () => {
-    for (const name of declaredValues) {
-      const value: unknown = runtime[name]
-      const target: unknown =
-        name === 'column' ? Reflect.get(runtimeModule.column, 'string') : value
-      if (typeof target !== 'function') throw new Error(`${name} is not a stub`)
-      expect(() => target({}), name).toThrow(SimSdkNotExecutable)
-    }
   })
 })

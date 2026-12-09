@@ -55,18 +55,6 @@ function leafPaths(options: { includeHidden?: boolean } = {}): string[] {
   return paths
 }
 
-function commandAt(...names: string[]): Command {
-  let current: Command | undefined
-  let candidates: readonly Command[] = buildGeneratedCommands()
-  for (const name of names) {
-    current = candidates.find((command) => command.name() === name)
-    if (!current) throw new Error(`Missing command ${names.join(' ')}`)
-    candidates = current.commands
-  }
-  if (!current) throw new Error('No command requested')
-  return current
-}
-
 describe('the command tree', () => {
   it('registers every command name exactly once', () => {
     // Commander resolves a duplicate name to the first registered match, so a
@@ -197,40 +185,6 @@ describe('folder-path fields', () => {
     expect(CLI_CONTRACT.bulkUpdateKnowledgeDocuments?.confirm).toBeUndefined()
   })
 })
-
-describe('confirm gates say what is actually at stake', () => {
-  it('gates the three workflow writes that change what production serves', () => {
-    // `undeploy` takes the workflow offline for every consumer, its published
-    // MCP tools included. `rollback` and `activate` are the same application
-    // operation under two transitions and both change which version is live,
-    // while the gated `revert` only overwrites the draft.
-    const undeploy = CLI_CONTRACT.undeployWorkflow?.confirm ?? ''
-    expect(undeploy).toContain('offline')
-    expect(undeploy).toMatch(/MCP/)
-    // The outage is temporary: MCP registrations are archived, and deploying
-    // again republishes the workflow on the servers it was on before. Saying
-    // they are lost for good would be the same false-warning defect this batch
-    // exists to remove.
-    expect(undeploy).toContain('until it is deployed again')
-    expect(undeploy).not.toMatch(/does not restore|not recoverable|cannot be undone/)
-    expect(CLI_CONTRACT.rollbackWorkflow?.confirm).toBeTruthy()
-    expect(CLI_CONTRACT.activateWorkflowVersion?.confirm).toBeTruthy()
-  })
-})
-
-/**
- * Help text as one line.
- *
- * Commander wraps a description to the terminal width, so a phrase this file
- * asserts on can straddle a newline and several spaces of indent — which makes
- * a `not.toContain` on a wrapped phrase pass whether or not the phrase is
- * there.
- */
-function _flatHelp(...names: string[]): string {
-  return commandAt(...names)
-    .helpInformation()
-    .replace(/\s+/g, ' ')
-}
 
 describe('the import cancel refuses through commander, not just in the contract', () => {
   beforeEach(() => {

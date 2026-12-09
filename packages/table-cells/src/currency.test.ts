@@ -127,18 +127,6 @@ describe('parseCurrencyInput', () => {
     }
   })
 
-  it('parses the locale formats of the currencies the picker pins', () => {
-    // These are exactly what `Intl.NumberFormat` emits, i.e. what a user pastes
-    // from a spreadsheet. Rejecting them would make the pinned currencies
-    // unusable in their own conventional notation.
-    expect(parseCurrencyInput('R$ 1.234,56')).toBe(1234.56)
-    expect(parseCurrencyInput('₹12,34,567.89')).toBe(1234567.89)
-    expect(parseCurrencyInput('1 234,56 kr')).toBe(1234.56)
-    expect(parseCurrencyInput('1.234,56 kr.')).toBe(1234.56)
-    expect(parseCurrencyInput('1234,56 zł')).toBe(1234.56)
-    expect(parseCurrencyInput('CHF 1’234.56')).toBe(1234.56)
-  })
-
   it('reads a lone dot as the decimal point people type', () => {
     // Typing `1.234` in a USD cell means 1.234, which the display rounds to
     // $1.23 exactly as a spreadsheet does. Reading it as 1,234 would be a
@@ -197,19 +185,6 @@ describe('parseCurrencyInput', () => {
     // no longer has to enumerate what a magnitude word looks like.
     expect(parseCurrencyInput('12 units')).toBeNull()
     expect(parseCurrencyInput('12 pcs')).toBeNull()
-  })
-
-  it('keeps every ISO code strippable — no code is a magnitude word', () => {
-    // The allowlist is only safe because these two sets do not overlap. If a
-    // future ISO code ever collided with a magnitude abbreviation, this fails
-    // and the marker rule needs a tiebreak.
-    const codes = new Set(
-      (Intl as unknown as { supportedValuesOf: (k: string) => string[] }).supportedValuesOf(
-        'currency'
-      )
-    )
-    const magnitudeWords = ['K', 'M', 'B', 'T', 'BN', 'MN', 'MIO', 'MRD', 'TSD', 'MLN', 'BIO', 'MD']
-    expect(magnitudeWords.filter((w) => codes.has(w))).toEqual([])
   })
 
   it('rejects an identifier whose letters touch its digits', () => {

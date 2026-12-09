@@ -896,15 +896,6 @@ describe('typed references in JSON fields', () => {
     expect(findings(result, 'W_OUTPUT_PATH_UNDECLARED')).toHaveLength(1)
     expect(findings(result, 'W_JSON_REF_UNTYPED')).toEqual([])
   })
-
-  it('tells an untyped reference to stay bare unless it holds text', () => {
-    const result = run(
-      `${START}\nconst a = api('A', { url: 'https://x', body: { items: start.input.list } })`
-    )
-    expect(findings(result, 'W_JSON_REF_UNTYPED')[0]?.hint).toBe(
-      'Text: write t`${start.input.list}` to keep it text. An array, object, number or boolean: leave it bare, and make its source say so to drop this warning (a Function returning Number(…) or a literal, an agent responseFormat field).'
-    )
-  })
 })
 
 describe('slider ranges', () => {

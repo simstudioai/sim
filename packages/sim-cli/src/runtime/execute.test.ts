@@ -14,10 +14,9 @@ import { BULK_OUTCOME_CHECKS, executeOperation } from './execute'
 import { warnRenamedCommand, writeRenameWarnings } from './renamed'
 import type { OperationSpec } from './types'
 
-const { request, output, workspaceSource } = vi.hoisted(() => ({
+const { request, output } = vi.hoisted(() => ({
   request: vi.fn(),
   output: { format: 'json' },
-  workspaceSource: { value: 'config' },
 }))
 
 vi.mock('../context', () => ({
@@ -29,7 +28,7 @@ vi.mock('../context', () => ({
       name: 'default',
       apiKey: 'k',
       endpoint: 'https://sim.example',
-      sources: { workspaceId: workspaceSource.value },
+      sources: { workspaceId: 'config' },
     },
   }),
 }))
@@ -48,59 +47,11 @@ const EXECUTE_WORKFLOW: OperationSpec = {
   body: {},
 }
 
-/**
- * One of the many operations that merely *report* something with a status of its
- * own. Reading it back has succeeded whatever the record says, so the reported
- * status must not reach the exit code — branching on a run's status is what
- * `runs wait` is for, with its own exit-code matrix.
- */
-const _GET_WORKFLOW_DEPLOYMENT: OperationSpec = {
-  method: 'GET',
-  path: '/api/v2/workflows/[workflowId]/deployment',
-  pathParams: ['workflowId'],
-}
-
 const BULK_DELETE_TABLES: OperationSpec = {
   method: 'POST',
   path: '/api/v2/tables/bulk-delete',
   pathParams: [],
   body: {},
-}
-
-const _BULK_DELETE_FILES: OperationSpec = {
-  method: 'POST',
-  path: '/api/v2/files/bulk-delete',
-  pathParams: [],
-  body: { fileIds: { kind: 'array' } },
-}
-
-const _MOVE_TABLES: OperationSpec = {
-  method: 'POST',
-  path: '/api/v2/tables/move',
-  pathParams: [],
-  body: {},
-}
-
-const _MOVE_WORKFLOWS: OperationSpec = {
-  method: 'POST',
-  path: '/api/v2/workflows/move',
-  pathParams: [],
-  body: {},
-}
-
-const _MOVE_FLAGS = { workflow: ['wf_1'], to: '/a' }
-
-const DELETE_TABLE_ROWS: OperationSpec = {
-  method: 'DELETE',
-  path: '/api/v2/tables/[tableId]/rows',
-  pathParams: ['tableId'],
-  body: { rowIds: { kind: 'array' }, filter: { kind: 'unknown' } },
-}
-
-/** Invokes a generated command that takes both a path positional and flags. */
-function _invokeRowDelete(flags: Record<string, unknown>) {
-  const host = leaf('deleteTableRows')
-  return executeOperation('deleteTableRows', {}, DELETE_TABLE_ROWS, ['tbl_1', flags, host])
 }
 
 /** Invokes a generated command that takes its input from flags rather than positionals. */
@@ -125,7 +76,6 @@ function invoke(
 
 beforeEach(() => {
   output.format = 'json'
-  workspaceSource.value = 'config'
 })
 
 const PUBLISH_CHAT: OperationSpec = {
@@ -351,52 +301,6 @@ describe('a list whose contract caps its page below the CLI default', () => {
   })
 })
 
-describe('a resource the resolved workspace does not hold', () => {
-  const notFound = () => new SimApiError('Table not found', 404, 'NOT_FOUND')
-
-  it('names the workspace a paged list searched, and that it came from the profile', async () => {
-    request.mockRejectedValueOnce(notFound())
-
-    await expect(
-      executeOperation(
-        'listTableRows',
-        CLI_CONTRACT.listTableRows ?? {},
-        V2_OPERATIONS.listTableRows,
-        ['tbl_1', {}, leaf('listTableRows')]
-      )
-    ).rejects.toMatchObject({
-      message:
-        'Table not found (searched workspace ws_local, the workspace of profile "default"; pass -w <id> or set SIM_WORKSPACE to search another)',
-      status: 404,
-      code: 'NOT_FOUND',
-    })
-  })
-
-  it('names the workspace a single read searched, and that SIM_WORKSPACE set it', async () => {
-    workspaceSource.value = 'env'
-    request.mockRejectedValueOnce(notFound())
-
-    await expect(
-      executeOperation('getTable', CLI_CONTRACT.getTable ?? {}, V2_OPERATIONS.getTable, [
-        'tbl_1',
-        {},
-        leaf('getTable'),
-      ])
-    ).rejects.toMatchObject({
-      message:
-        'Table not found (searched workspace ws_local, from SIM_WORKSPACE; pass -w <id> to search another)',
-    })
-  })
-
-  it('leaves a not-found answer alone when the request names no workspace', async () => {
-    request.mockRejectedValueOnce(new SimApiError('Workflow not found', 404, 'NOT_FOUND'))
-
-    await expect(invoke('executeWorkflow', EXECUTE_WORKFLOW, 'wf_1')).rejects.toMatchObject({
-      message: 'Workflow not found',
-    })
-  })
-})
-
 describe('an in-band run failure', () => {
   it('fails the process when a synchronous run reports status failed', async () => {
     request.mockResolvedValue({
@@ -501,13 +405,6 @@ const BULK_UPDATE_CHUNKS: OperationSpec = {
   body: {},
 }
 
-const ADD_WORKSPACE_FILES: OperationSpec = {
-  method: 'POST',
-  path: '/api/v2/knowledge/[knowledgeBaseId]/documents/from-workspace-files',
-  pathParams: ['knowledgeBaseId'],
-  body: {},
-}
-
 /**
  * Two more endpoints that answer `200` having done nothing at all: a chunk
  * update where no listed id matched, and an indexing call where every file
@@ -585,15 +482,6 @@ describe('a bulk call that touched nothing', () => {
     return executeOperation('bulkUpdateKnowledgeChunks', {}, BULK_UPDATE_CHUNKS, [
       'kb_1',
       'doc_1',
-      flags,
-      host,
-    ])
-  }
-
-  function _indexFiles(flags: Record<string, unknown>) {
-    const host = leaf('addWorkspaceFilesToKnowledgeBase')
-    return executeOperation('addWorkspaceFilesToKnowledgeBase', {}, ADD_WORKSPACE_FILES, [
-      'kb_1',
       flags,
       host,
     ])

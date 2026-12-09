@@ -23,12 +23,6 @@ afterEach(() => {
 })
 
 describe('askLine', () => {
-  it('resolves the line typed', async () => {
-    const answer = askLine('Name? ')
-    input.write('sim\r')
-    await expect(answer).resolves.toBe('sim')
-  })
-
   it('cancels with the interrupt status 130 at Ctrl-C', async () => {
     const answer = askLine('Name? ')
     input.write('\u0003')

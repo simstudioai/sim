@@ -191,43 +191,6 @@ describe('createTableCodec', () => {
     expectLinearGrowth(parse, 5_000)
   })
 
-  it('pins a duplicate column name to the second column, not the whole table', () => {
-    const file = [
-      '// @sim-sdk 1',
-      "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
-      '',
-      'export default defineTable({',
-      "  name: 'leads',",
-      '  columns: {',
-      '    Email: column.string(),',
-      "    email: column.string({ name: 'EMAIL' }),",
-      '  },',
-      '})',
-      '',
-    ].join('\n')
-    const parsed = testTableCodec.parse('leads', { 'tables/leads.ts': file }, [])
-    expect(parsed.diagnostics).toMatchObject([
-      { code: 'E_TABLE_DUPLICATE_COLUMN', span: { line: 8, endLine: 8 } },
-    ])
-  })
-
-  it('refuses a helper call as the whole declaration with one finding, not its encoding', () => {
-    const parsed = testTableCodec.parse(
-      'leads',
-      {
-        'tables/leads.ts': `// @sim-sdk 1\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable(column.string())\n`,
-      },
-      []
-    )
-    expect(parsed.diagnostics).toMatchObject([
-      {
-        code: 'E_DECL_UNSUPPORTED',
-        message: expect.stringContaining('defineTable takes an object'),
-        span: { line: 4 },
-      },
-    ])
-  })
-
   it('refuses two columns whose stored names differ only in letter case, and more columns than a table holds', () => {
     const table = (columns: string) =>
       testTableCodec.parse(

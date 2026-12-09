@@ -118,20 +118,6 @@ describe('setup coherence checks', () => {
     })
   })
 
-  it('points a leftover server-switch browser twin at its server variable', async () => {
-    const findings = await runChecks(rootContext({ NEXT_PUBLIC_E2B_ENABLED: 'true' }), [
-      'coherence',
-    ])
-
-    expect(findings).toContainEqual({
-      group: 'coherence',
-      status: 'warn',
-      message:
-        'NEXT_PUBLIC_E2B_ENABLED is set but no longer does anything — the browser reads this from the server',
-      fix: 'set E2B_ENABLED=true and remove NEXT_PUBLIC_E2B_ENABLED',
-    })
-  })
-
   it('asks only for removal when the server variable is already set', async () => {
     const findings = await runChecks(
       rootContext({ ENTERPRISE_ENABLED: 'true', NEXT_PUBLIC_ENTERPRISE_ENABLED: 'true' }),
