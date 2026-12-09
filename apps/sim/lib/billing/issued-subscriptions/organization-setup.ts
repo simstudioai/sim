@@ -98,29 +98,6 @@ export function normalizeIssuanceSelection(input: {
   return { workspaceIds, invitationSpecs }
 }
 
-export function computeIssuanceRequiredSeats({
-  memberSeats,
-  pendingSeats,
-  invitationEmails,
-  migratedInvitationEmails = [],
-  existingMemberEmails,
-  pendingInvitationEmails,
-}: {
-  memberSeats: number
-  pendingSeats: number
-  invitationEmails: string[]
-  migratedInvitationEmails?: string[]
-  existingMemberEmails: Set<string>
-  pendingInvitationEmails: Set<string>
-}): number {
-  const newSeatInvitations = new Set(
-    [...migratedInvitationEmails, ...invitationEmails].map(normalizeEmail)
-  )
-  for (const email of existingMemberEmails) newSeatInvitations.delete(normalizeEmail(email))
-  for (const email of pendingInvitationEmails) newSeatInvitations.delete(normalizeEmail(email))
-  return memberSeats + pendingSeats + newSeatInvitations.size
-}
-
 /** Refuses a selection that includes anything other than the owner's own personal workspaces. */
 export async function assertOwnedWorkspaceSelection({
   executor,
@@ -284,9 +261,8 @@ export async function getIssuanceSeatRequirement({
   const migratedInvitationEmails = [
     ...new Set(migratedInvitationRows.map((row) => normalizeEmail(row.email))),
   ]
-  const relevantEmails = [
-    ...new Set([...migratedInvitationEmails, ...invitationEmails].map(normalizeEmail)),
-  ]
+  const inviteeEmails = [...new Set(invitationEmails.map(normalizeEmail))]
+  const relevantEmails = [...new Set([...migratedInvitationEmails, ...inviteeEmails])]
   const [memberCount, pendingSeats, existingMemberRows, pendingInvitationRows] = await Promise.all([
     organizationId
       ? executor
@@ -328,7 +304,7 @@ export async function getIssuanceSeatRequirement({
     (email) => !existingMemberEmails.has(email) && !pendingInvitationEmails.has(email)
   ).length
   const migratedSeatEmails = new Set(migratedInvitationEmails)
-  const newInvitationSeats = invitationEmails.filter(
+  const newInvitationSeats = inviteeEmails.filter(
     (email) =>
       !migratedSeatEmails.has(email) &&
       !existingMemberEmails.has(email) &&
@@ -340,14 +316,7 @@ export async function getIssuanceSeatRequirement({
     pendingSeats,
     migratedPendingSeats,
     newInvitationSeats,
-    requiredSeats: computeIssuanceRequiredSeats({
-      memberSeats,
-      pendingSeats,
-      invitationEmails,
-      migratedInvitationEmails,
-      existingMemberEmails,
-      pendingInvitationEmails,
-    }),
+    requiredSeats: memberSeats + pendingSeats + migratedPendingSeats + newInvitationSeats,
   }
 }
 

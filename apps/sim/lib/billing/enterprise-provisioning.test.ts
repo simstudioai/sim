@@ -63,7 +63,6 @@ import {
   reviewEnterpriseProvisioning,
   syncEnterpriseMetadataInStripe,
 } from '@/lib/billing/enterprise-provisioning'
-import { computeIssuanceRequiredSeats } from '@/lib/billing/issued-subscriptions'
 
 const mocks = {
   ...hoisted,
@@ -276,18 +275,6 @@ function context() {
 }
 
 describe('Enterprise issuance serialization decisions', () => {
-  it('reserves seats only for invitations that do not already occupy or reserve one', () => {
-    expect(
-      computeIssuanceRequiredSeats({
-        memberSeats: 4,
-        pendingSeats: 2,
-        invitationEmails: ['member@example.com', 'pending@example.com', 'new@example.com'],
-        existingMemberEmails: new Set(['member@example.com']),
-        pendingInvitationEmails: new Set(['pending@example.com']),
-      })
-    ).toBe(7)
-  })
-
   it('includes the configured or invoice-defaulted usage limit in the request key', () => {
     const input = {
       ownerUserId: 'owner-1',

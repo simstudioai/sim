@@ -18,7 +18,6 @@ export {
   assertIssuanceSelection,
   assertIssuanceStillHolds,
   assertOwnedWorkspaceSelection,
-  computeIssuanceRequiredSeats,
   enqueueIssuanceSetup,
   getIssuanceSeatRequirement,
   type IssuanceInvitationSource,
