@@ -891,6 +891,9 @@ describe('the sponsorship sync', () => {
     } finally {
       if (original) stripeFake.subscriptions.update.mockImplementation(original)
     }
+    // The run records nothing for the older revision; the newer change's own sync applies it.
+    expect((await readLifecycle(team.subscriptionId)).appliedRevision).toBe(0)
+    await runSync(team.subscriptionId)
 
     expect(stripeSubscription(team.stripeSubscriptionId).cancel_at).toBe(toSeconds(later))
     expect(await readLifecycle(team.subscriptionId)).toMatchObject({
@@ -946,11 +949,14 @@ describe('the sponsorship sync', () => {
       // The newer sync does not interleave with the older one's write: it defers, writing nothing.
       expect(await runSync(team.subscriptionId)).toMatchObject({ outcome: 'deferred' })
       releaseOlderWrite.resolve()
-      // The older sync finds the revision moved after its write and applies the latest one.
+      // The older sync finds the revision moved after its write and records nothing.
       await olderSync
     } finally {
       stripeFake.subscriptions.update.mockImplementation(original)
     }
+    expect(stripeSubscription(team.stripeSubscriptionId).cancel_at).toBe(toSeconds(older))
+    // The deferred sync runs again once the lease is free and applies the latest change.
+    await runSync(team.subscriptionId)
 
     expect(stripeSubscription(team.stripeSubscriptionId).cancel_at).toBe(toSeconds(later))
     expect(await readLifecycle(team.subscriptionId)).toMatchObject({
