@@ -148,15 +148,20 @@ export async function discoverSelfHostedModels(
   }
 }
 
-/** Builds the OpenAI client for the operator's server, or a validated user endpoint. */
+/**
+ * Builds the OpenAI client for the operator's server, or for an untrusted endpoint: the one stored
+ * with the workspace's BYOK entry, else a request endpoint when the provider allows one.
+ */
 async function createSelfHostedClient(
   request: ProviderRequest,
   config: SelfHostedProviderConfig
 ): Promise<OpenAI> {
   const { providerId, providerName, logger } = config
-  const userProvidedEndpoint = config.allowRequestEndpoint ? request.azureEndpoint : undefined
+  const storedEndpoint = request.byokBaseUrl?.trim() || undefined
+  const untrustedEndpoint =
+    storedEndpoint || (config.allowRequestEndpoint ? request.azureEndpoint : undefined)
 
-  const baseUrl = (userProvidedEndpoint || config.getBaseUrl())?.trim()
+  const baseUrl = (untrustedEndpoint || config.getBaseUrl())?.trim()
   if (!baseUrl) {
     throw new Error(`${providerId.toUpperCase()}_BASE_URL is required for ${providerName} provider`)
   }
@@ -171,15 +176,16 @@ async function createSelfHostedClient(
    */
   let pinnedFetch: typeof fetch | undefined
   let pinnedIP: string | undefined
-  if (userProvidedEndpoint) {
+  if (untrustedEndpoint) {
     const validation = await validateUrlWithDNS(
-      userProvidedEndpoint,
+      untrustedEndpoint,
       `${providerName} endpoint`,
       'selfHostedService'
     )
     if (!validation.isValid) {
-      logger.warn('Blocked SSRF attempt via the request endpoint', {
-        endpoint: userProvidedEndpoint,
+      logger.warn('Blocked SSRF attempt via an untrusted endpoint', {
+        endpoint: untrustedEndpoint,
+        stored: Boolean(storedEndpoint),
         error: validation.error,
       })
       throw new Error(`Invalid ${providerName} endpoint: ${validation.error}`)
@@ -188,7 +194,8 @@ async function createSelfHostedClient(
     pinnedFetch = createPinnedFetch(pinnedIP, { profile: 'selfHostedService' })
   }
 
-  const apiKey = request.apiKey || config.getApiKey() || 'empty'
+  /** The deployment's own key never travels to a workspace's stored endpoint. */
+  const apiKey = request.apiKey || (storedEndpoint ? undefined : config.getApiKey()) || 'empty'
   return getCachedProviderClient(
     `${providerId}::${apiKey}::${apiBaseUrl}::${pinnedIP ?? 'no-pin'}`,
     () =>

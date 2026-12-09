@@ -13,7 +13,7 @@ Point Sim at a model server you run. Set these on the app, then recreate it; mod
 | vLLM or LM Studio | `VLLM_BASE_URL`, optional `VLLM_API_KEY` | `vllm/<model>` |
 | LiteLLM | `LITELLM_BASE_URL`, optional `LITELLM_API_KEY` | Models the proxy serves |
 
-`VLLM_BASE_URL` accepts the server root or its `/v1` URL. Knowledge bases can embed on Ollama too; see [Knowledge bases](/platform/self-hosting/environment-variables#knowledge-bases).
+`VLLM_BASE_URL` accepts the server root or its `/v1` URL. A workspace admin can also add a LiteLLM or other OpenAI-compatible server for one workspace under **Workspace settings → BYOK → LiteLLM**; it takes precedence over `LITELLM_BASE_URL` in that workspace. A private address there is refused unless it is listed in `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`. Knowledge bases can embed on Ollama too; see [Knowledge bases](/platform/self-hosting/environment-variables#knowledge-bases).
 
 <Callout type="warn">
   Inside a container, `localhost` is the container itself. Use `host.docker.internal` for a server on the Docker host: the Compose files map it to the host on every platform.

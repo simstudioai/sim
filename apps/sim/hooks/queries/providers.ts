@@ -36,6 +36,7 @@ export const PROVIDER_MODELS_STALE_TIME = 5 * 60 * 1000
 export const providerKeys = {
   all: ['provider-models'] as const,
   lists: () => [...providerKeys.all, 'list'] as const,
+  provider: (provider: string) => [...providerKeys.lists(), provider] as const,
   list: (provider: string, workspaceId?: string) =>
     [...providerKeys.lists(), provider, workspaceId ?? ''] as const,
 }
@@ -80,7 +81,10 @@ async function requestProviderModels(
     case 'vllm':
       return requestJson(getVllmProviderModelsContract, { signal })
     case 'litellm':
-      return requestJson(getLitellmProviderModelsContract, { signal })
+      return requestJson(getLitellmProviderModelsContract, {
+        query: { workspaceId },
+        signal,
+      })
     case 'openrouter':
       return requestJson(getOpenRouterProviderModelsContract, { signal })
     case 'openrouter-embeddings':

@@ -240,6 +240,12 @@ export interface ProviderRequest {
   blockNameMapping?: Record<string, string>
   isCopilotRequest?: boolean
   isBYOK?: boolean
+  /**
+   * The OpenAI-compatible server stored with the workspace's (or its organization's) BYOK entry,
+   * set only by server-side key resolution in `executeProviderRequest`, which discards any value
+   * a caller supplied. Untrusted: validated and pinned before every connection.
+   */
+  byokBaseUrl?: string
   azureEndpoint?: string
   azureApiVersion?: string
   vertexProject?: string

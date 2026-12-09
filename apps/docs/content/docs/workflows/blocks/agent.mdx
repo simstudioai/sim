@@ -52,6 +52,12 @@ Select a model beginning with `vercel-ai-gateway/` to run any chat model Vercel 
 
 Bring your own Vercel AI Gateway API key. On Sim Cloud, a workspace admin can add it under **Workspace settings → BYOK → Vercel AI Gateway**. On self-hosted Sim, provide the key in the Agent block's **API Key** field, using a [secret reference](/platform/credentials). Usage is billed by Vercel, not Sim, so gateway models have no Sim catalog pricing. Tools, structured outputs, and image input depend on the selected model.
 
+#### LiteLLM and other OpenAI-compatible servers
+
+Select a model beginning with `litellm/` to run a model your own LiteLLM proxy serves. Any server that speaks the OpenAI API works the same way, such as vLLM or LM Studio. The list comes from the server's `/models` endpoint.
+
+On Sim Cloud, a workspace admin adds the server under **Workspace settings → BYOK → LiteLLM** with its base URL and, if the server requires one, an API key. The server must be reachable from the internet over HTTPS; private and internal addresses are refused. On self-hosted Sim, set `LITELLM_BASE_URL` and `LITELLM_API_KEY` for the whole deployment (see [Local models](/platform/self-hosting/local-models)), or add a server per workspace the same way as on Sim Cloud. A workspace server takes precedence over the deployment's. Usage is billed by your server, not Sim.
+
 #### Thinking Machines
 
 Select a model beginning with `thinkingmachines/` to run Inkling, Inkling-Small, or Inkling 2 Small through Tinker serverless inference. To sample a checkpoint you trained on Tinker, enter `thinkingmachines/` followed by its `tinker://` path. Custom checkpoints have no catalog pricing.

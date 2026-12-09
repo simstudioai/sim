@@ -18,6 +18,7 @@ export const byokProviderIdSchema = z.enum([
   'ollama-cloud',
   'kie',
   'vercel-ai-gateway',
+  'litellm',
   'thinkingmachines',
   'minimax',
   'alibaba',
@@ -52,13 +53,44 @@ export const byokProviderIdSchema = z.enum([
 export type BYOKProviderId = z.output<typeof byokProviderIdSchema>
 
 /** Maximum number of BYOK keys a single workspace or organization may store per provider. */
-export const MAX_BYOK_KEYS_PER_PROVIDER = 10
+const MAX_BYOK_KEYS_PER_PROVIDER = 10
+
+/**
+ * Providers whose stored entry is an OpenAI-compatible server the workspace runs: each entry
+ * carries a base URL and an optional key. Every other provider stores a key and no URL.
+ */
+const BYOK_ENDPOINT_PROVIDER_IDS = ['litellm'] as const satisfies readonly BYOKProviderId[]
+
+export function isByokEndpointProvider(providerId: string): boolean {
+  return (BYOK_ENDPOINT_PROVIDER_IDS as readonly string[]).includes(providerId)
+}
+
+/**
+ * How many entries a workspace or organization may store for a provider. An endpoint provider
+ * keeps one: its entries name different servers, so rotating across them would run a model on a
+ * server that may not serve it.
+ */
+export function maxByokKeysForProvider(providerId: string): number {
+  return isByokEndpointProvider(providerId) ? 1 : MAX_BYOK_KEYS_PER_PROVIDER
+}
+
+/** The refusal for an entry past {@link maxByokKeysForProvider}. */
+export function byokKeyLimitMessage(
+  owner: 'workspace' | 'organization',
+  providerId: string
+): string {
+  const subject = owner === 'workspace' ? 'A workspace' : 'An organization'
+  return isByokEndpointProvider(providerId)
+    ? `${subject} can store one endpoint for this provider. Update it instead.`
+    : `${subject} can store at most ${MAX_BYOK_KEYS_PER_PROVIDER} keys per provider`
+}
 
 export const byokKeySchema = z.object({
   id: z.string(),
   providerId: byokProviderIdSchema,
   name: z.string().nullable(),
   maskedKey: z.string(),
+  baseUrl: z.string().nullable(),
   createdBy: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -71,6 +103,7 @@ export const byokKeyMutationSchema = z.object({
   providerId: byokProviderIdSchema,
   name: z.string().nullable(),
   maskedKey: z.string(),
+  baseUrl: z.string().nullable(),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
 })
@@ -83,14 +116,41 @@ export const byokOrganizationParamsSchema = z.object({
   id: organizationIdSchema,
 })
 
-export const upsertByokKeyBodySchema = z.object({
-  providerId: byokProviderIdSchema,
-  apiKey: z.string().min(1, 'API key is required'),
-  /** When set, updates that specific key; otherwise a new key is added for the provider. */
-  keyId: z.string().min(1, 'keyId cannot be empty').optional(),
-  /** Display label for the key. An empty string clears the label. */
-  name: z.string().trim().max(120, 'Name must be 120 characters or fewer').optional(),
-})
+export const upsertByokKeyBodySchema = z
+  .object({
+    providerId: byokProviderIdSchema,
+    /** Required for every provider except an endpoint provider, whose server may need no key. */
+    apiKey: z.string().min(1, 'API key is required').optional(),
+    /** The server's root or `/v1` URL; required for an endpoint provider, refused for any other. */
+    baseUrl: z
+      .string()
+      .trim()
+      .url('Base URL must be a valid URL')
+      .max(2048, 'Base URL must be 2048 characters or fewer')
+      .optional(),
+    /** When set, updates that specific key; otherwise a new key is added for the provider. */
+    keyId: z.string().min(1, 'keyId cannot be empty').optional(),
+    /** Display label for the key. An empty string clears the label. */
+    name: z.string().trim().max(120, 'Name must be 120 characters or fewer').optional(),
+  })
+  .superRefine((body, ctx) => {
+    if (isByokEndpointProvider(body.providerId)) {
+      if (!body.baseUrl) {
+        ctx.addIssue({ code: 'custom', path: ['baseUrl'], message: 'Base URL is required' })
+      }
+      return
+    }
+    if (body.baseUrl !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['baseUrl'],
+        message: 'This provider does not take a base URL',
+      })
+    }
+    if (!body.apiKey) {
+      ctx.addIssue({ code: 'custom', path: ['apiKey'], message: 'API key is required' })
+    }
+  })
 
 export const deleteByokKeyBodySchema = z.object({
   providerId: byokProviderIdSchema,
