@@ -18,6 +18,7 @@ import { isHosted } from '@/lib/core/config/env-flags'
 import { redactDatabaseQueryError } from '@/lib/core/errors/database-query-error'
 import { decryptSecret } from '@/lib/core/security/encryption'
 import { withinDeadline } from '@/lib/core/utils/deadline'
+import { BYOK_ONLY_PROVIDERS, isBYOKOnlyProvider } from '@/providers/byok-only'
 import { getHostedModels } from '@/providers/models'
 import { PROVIDER_PLACEHOLDER_KEY } from '@/providers/utils'
 import type { BYOKProviderId } from '@/tools/types'
@@ -274,24 +275,6 @@ async function findBYOKKeyPool(
     scope: { workspaceId, organizationId },
     scopeName: 'organization',
   }
-}
-
-/**
- * Providers Sim never serves on a platform key, hosted or self-hosted: a request runs on the
- * workspace's BYOK key, else the caller's own key, else fails. Values are display names.
- */
-const BYOK_ONLY_PROVIDERS = {
-  nebius: 'Nebius',
-  thinkingmachines: 'Thinking Machines',
-  minimax: 'MiniMax',
-  alibaba: 'Alibaba Cloud',
-  'ollama-cloud': 'Ollama Cloud',
-  kie: 'Kie',
-  'vercel-ai-gateway': 'Vercel AI Gateway',
-} as const satisfies Partial<Record<BYOKProviderId, string>>
-
-function isBYOKOnlyProvider(provider: string): provider is keyof typeof BYOK_ONLY_PROVIDERS {
-  return Object.hasOwn(BYOK_ONLY_PROVIDERS, provider)
 }
 
 /**

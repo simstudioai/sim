@@ -9,12 +9,14 @@ import type { SelectorKey } from '@/lib/selectors/manifest'
 import { containsReference } from '@/lib/workflows/sanitization/references'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 import { isTriggerModeSubBlock } from '@/lib/workflows/subblocks/visibility'
+import { NO_MODEL_SELECTED, REQUIRED_WHERE_SHOWN } from '@/blocks/required-conditions'
 import type {
   BlockConfig,
   BlockToolParamsContext,
   OutputFieldDefinition,
   SubBlockConfig,
 } from '@/blocks/types'
+import { isBYOKOnlyProvider } from '@/providers/byok-only'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import {
   findProviderFromModel,
@@ -27,6 +29,7 @@ import {
   isCustomModelId,
   isEvaluationModel,
   orderModelIdsByReleaseDate,
+  resolveTuningModelId,
   SIM_AUTO_MODEL_ID,
 } from '@/providers/models'
 import { getOpenModelPresentation } from '@/providers/open-models'
@@ -416,7 +419,7 @@ function hasOllamaInstance(): boolean {
 
 function buildModelVisibilityCondition(model: string, shouldShow: boolean) {
   if (!model) {
-    return { field: 'model', value: '__no_model_selected__' }
+    return { field: 'model', value: NO_MODEL_SELECTED }
   }
 
   return shouldShow ? { field: 'model', value: model } : { field: 'model', value: model, not: true }
@@ -536,13 +539,23 @@ export function findConfiguredModelProvider(model: string): ProviderId | null {
  * reasoning effort or verbosity. Gates on the capability list, but keeps the field visible
  * when `model` itself holds a variable or block reference — the concrete model id is only
  * known at execution time then, so matching a reference against a static list would hide
- * the field for every workflow that binds its model dynamically.
+ * the field for every workflow that binds its model dynamically. With `gatewayModels`, a
+ * gateway model (Vercel AI Gateway) shows the field when its upstream catalogue model has it.
  */
-export function getModelCapabilityCondition(capableModels: string[]) {
+export function getModelCapabilityCondition(
+  capableModels: string[],
+  options: { gatewayModels?: boolean } = {}
+) {
   return (values?: Record<string, unknown>) => {
     const model = typeof values?.model === 'string' ? values.model : ''
     if (containsReference(model)) {
       return buildModelVisibilityCondition(model, true)
+    }
+    if (options.gatewayModels) {
+      const tuningModel = resolveTuningModelId(model).toLowerCase()
+      if (tuningModel !== model.toLowerCase() && capableModels.includes(tuningModel)) {
+        return buildModelVisibilityCondition(model, true)
+      }
     }
     return { field: 'model', value: capableModels }
   }
@@ -557,6 +570,25 @@ export function getApiKeyCondition() {
     const model = typeof values?.model === 'string' ? values.model : ''
     const shouldShow = shouldRequireApiKeyForModel(model)
     return buildModelVisibilityCondition(model, shouldShow)
+  }
+}
+
+/**
+ * Whether the API Key field must be filled where it shows. It always must on self-hosted Sim,
+ * decided without reading `values` so the workflow SDK catalog still marks the key required.
+ * On hosted Sim a BYOK-only provider runs on the workspace's BYOK key, so the field is optional
+ * there; it stays visible, and a key typed into it is used when the workspace has no BYOK key.
+ * A run with no key anywhere fails with the provider's own error.
+ */
+export function getApiKeyRequiredCondition() {
+  return (values?: Record<string, unknown>) => {
+    if (!getDeploymentShape().hosted) return REQUIRED_WHERE_SHOWN
+    const model = typeof values?.model === 'string' ? values.model : ''
+    // A reference after the namespace still names its provider; a bare reference names none.
+    const literalProvider = model && !containsReference(model.split('/')[0])
+    const provider = literalProvider ? findConfiguredModelProvider(model) : null
+    if (provider && isBYOKOnlyProvider(provider)) return { field: 'model', value: model, not: true }
+    return REQUIRED_WHERE_SHOWN
   }
 }
 
@@ -785,7 +817,7 @@ export function getProviderCredentialSubBlocks(
       placeholder: 'Enter your API key',
       password: true,
       connectionDroppable: false,
-      required: true,
+      required: getApiKeyRequiredCondition(),
       condition: getApiKeyCondition(),
     },
     {

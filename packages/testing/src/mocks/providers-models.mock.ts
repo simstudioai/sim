@@ -58,6 +58,8 @@ const RERANK_MODEL_PRICING: Record<string, MockRerankPricing> = {
  *   `getModelSunsetStatus` / `getMaxTemperature` → `undefined`;
  * - predicates (`isKnownModelId`, `isCustomModelId`, `isModelDeprecated`, `supports*`,
  *   `isKnownModelLevelValue`, `isEvaluationModel`) → `false`, `suggestModelIdsForUnknownModel` → `[]`;
+ * - `getGatewayCatalogModelId` → `null`, `resolveTuningModelId` → the id unchanged,
+ *   `toGatewayModelId` → the id without its `vercel-ai-gateway/` prefix;
  * - `update*Models` are no-ops.
  *
  * @example
@@ -121,6 +123,11 @@ export const providersModelsMockFns = {
   mockGetVerbosityValuesForModel: vi.fn((_modelId: string): string[] | null => null),
   mockSupportsNativeStructuredOutputs: vi.fn((_modelId: string): boolean => false),
   mockGetThinkingCapability: vi.fn((_modelId: string): unknown => null),
+  mockGetGatewayCatalogModelId: vi.fn((_modelId: string): string | null => null),
+  mockResolveTuningModelId: vi.fn((modelId: string): string => modelId),
+  mockToGatewayModelId: vi.fn((modelId: string): string =>
+    modelId.replace(/^vercel-ai-gateway\//i, '')
+  ),
   mockGetModelsWithPromptCaching: vi.fn((): string[] => []),
   mockGetModelsWithThinking: vi.fn((): string[] => []),
   mockGetThinkingLevelsForModel: vi.fn((_modelId: string): string[] | null => null),
@@ -208,6 +215,9 @@ export const providersModelsMock = {
   getVerbosityValuesForModel: providersModelsMockFns.mockGetVerbosityValuesForModel,
   supportsNativeStructuredOutputs: providersModelsMockFns.mockSupportsNativeStructuredOutputs,
   getThinkingCapability: providersModelsMockFns.mockGetThinkingCapability,
+  getGatewayCatalogModelId: providersModelsMockFns.mockGetGatewayCatalogModelId,
+  resolveTuningModelId: providersModelsMockFns.mockResolveTuningModelId,
+  toGatewayModelId: providersModelsMockFns.mockToGatewayModelId,
   getModelsWithPromptCaching: providersModelsMockFns.mockGetModelsWithPromptCaching,
   getModelsWithThinking: providersModelsMockFns.mockGetModelsWithThinking,
   getThinkingLevelsForModel: providersModelsMockFns.mockGetThinkingLevelsForModel,

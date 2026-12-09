@@ -2,17 +2,21 @@ import { describe, expect, it } from 'vitest'
 import {
   findProviderFromModel,
   getBaseModelProviders,
+  getGatewayCatalogModelId,
   getHostedModels,
   getModelCapabilities,
   getModelPricing,
   getProviderFromModel,
   getProviderModels,
+  getReasoningEffortValuesForModel,
   getStaticProviderModels,
+  getThinkingLevelsForModel,
   isCustomModelId,
   isKnownModelId,
   isModelDeprecated,
   orderModelIdsByReleaseDate,
   PROVIDER_DEFINITIONS,
+  toGatewayModelId,
   updateBasetenModels,
   updateFireworksModels,
   updateOllamaModels,
@@ -439,5 +443,43 @@ describe('isModelDeprecated', () => {
     expect(isModelDeprecated(null)).toBe(false)
     expect(isModelDeprecated('not-a-real-model')).toBe(false)
     expect(isModelDeprecated('openrouter/some/model')).toBe(false)
+  })
+})
+
+describe('Vercel AI Gateway tuning levels', () => {
+  it.each([
+    ['vercel-ai-gateway/google/gemini-3.6-flash', 'gemini-3.6-flash'],
+    ['VERCEL-AI-GATEWAY/OpenAI/GPT-5-mini', 'gpt-5-mini'],
+    ['vercel-ai-gateway/anthropic/claude-sonnet-4.6', 'claude-sonnet-4-6'],
+    ['vercel-ai-gateway/openai/gemini-3.6-flash', null],
+    ['vercel-ai-gateway/minimax/minimax-m3', null],
+    ['vercel-ai-gateway/ollama/llama3', null],
+    ['vercel-ai-gateway/google', null],
+    ['gemini-3.6-flash', null],
+  ])('maps %s to its catalogue model %s', (modelId, expected) => {
+    expect(getGatewayCatalogModelId(modelId)).toBe(expected)
+  })
+
+  it("offers the upstream catalogue model's levels", () => {
+    expect(getThinkingLevelsForModel('vercel-ai-gateway/google/gemini-3.6-flash')).toEqual(
+      getThinkingLevelsForModel('gemini-3.6-flash')
+    )
+    expect(getReasoningEffortValuesForModel('vercel-ai-gateway/openai/gpt-5-mini')).toEqual(
+      getReasoningEffortValuesForModel('gpt-5-mini')
+    )
+    expect(getThinkingLevelsForModel('vercel-ai-gateway/minimax/minimax-m3')).toBeNull()
+  })
+
+  it('strips only the gateway prefix to form the gateway model id', () => {
+    expect(toGatewayModelId('Vercel-AI-Gateway/google/gemini-3.6-flash')).toBe(
+      'google/gemini-3.6-flash'
+    )
+    expect(toGatewayModelId('gemini-3.6-flash')).toBe('gemini-3.6-flash')
+  })
+
+  it('keeps the gateway as the provider for routing and capabilities', () => {
+    expect(findProviderFromModel('vercel-ai-gateway/google/gemini-3.6-flash')).toBe(
+      'vercel-ai-gateway'
+    )
   })
 })

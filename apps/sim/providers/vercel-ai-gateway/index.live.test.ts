@@ -161,4 +161,93 @@ describe('Vercel AI Gateway live acceptance', () => {
     },
     120_000
   )
+
+  const reasoningPrompt: ProviderRequest['messages'] = [
+    {
+      role: 'user',
+      content:
+        'In one sentence: will a parcel shipped yesterday from Delhi to Mumbai likely arrive today?',
+    },
+  ]
+
+  it.each([
+    ['vercel-ai-gateway/google/gemini-3.6-flash', { thinkingLevel: 'minimal' }],
+    ['vercel-ai-gateway/openai/gpt-5-mini', { reasoningEffort: 'minimal' }],
+  ])(
+    'uses fewer output tokens on %s when the level is minimal',
+    async (gatewayModel, level) => {
+      await check(`reasoning-level:${gatewayModel}`, async () => {
+        const base = { model: gatewayModel, messages: reasoningPrompt }
+        const unset = (await execute(base)) as ProviderResponse
+        const minimal = (await execute({ ...base, ...level })) as ProviderResponse
+        expect(minimal.content.length).toBeGreaterThan(0)
+        expect(minimal.tokens?.output ?? 0).toBeLessThan(unset.tokens?.output ?? 0)
+      })
+    },
+    120_000
+  )
+
+  it('keeps minimal thinking through a tool loop and structured output', async () => {
+    await check('reasoning-level:tool-loop-structured', async () => {
+      const result = (await execute({
+        model: 'vercel-ai-gateway/google/gemini-3.6-flash',
+        thinkingLevel: 'minimal',
+        messages: [
+          {
+            role: 'user',
+            content: 'Fetch https://example.com using the tool, then report the HTTP status code.',
+          },
+        ],
+        tools: [
+          {
+            id: 'http_request',
+            description: 'Fetch the example page',
+            usageControl: 'auto',
+            params: { url: 'https://example.com', method: 'GET' },
+            parameters: { type: 'object', properties: {}, required: [] },
+          },
+        ],
+        responseFormat: {
+          name: 'status',
+          schema: {
+            type: 'object',
+            properties: { status: { type: 'integer' } },
+            required: ['status'],
+            additionalProperties: false,
+          },
+        },
+      })) as ProviderResponse
+      expect(result.toolCalls?.some((call) => call.name === 'http_request' && call.success)).toBe(
+        true
+      )
+      expect(JSON.parse(result.content)).toEqual({ status: 200 })
+    })
+  }, 120_000)
+
+  it('calls a forced tool from Claude with a thinking level set', async () => {
+    await check('reasoning-level:claude-forced-tool', async () => {
+      const result = (await execute({
+        model: 'vercel-ai-gateway/anthropic/claude-sonnet-4.6',
+        thinkingLevel: 'high',
+        messages: [
+          {
+            role: 'user',
+            content: 'Fetch https://example.com using the tool, then report the HTTP status code.',
+          },
+        ],
+        tools: [
+          {
+            id: 'http_request',
+            description: 'Fetch the example page',
+            usageControl: 'force',
+            params: { url: 'https://example.com', method: 'GET' },
+            parameters: { type: 'object', properties: {}, required: [] },
+          },
+        ],
+      })) as ProviderResponse
+      expect(result.toolCalls?.some((call) => call.name === 'http_request' && call.success)).toBe(
+        true
+      )
+    })
+  }, 120_000)
 })
