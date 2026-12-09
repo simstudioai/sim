@@ -1,17 +1,18 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { getAdminRequestPrincipal } from '@/lib/admin/credentials/request-principal'
 import { toDashboardProvisioning } from '@/lib/admin/dashboard'
 import { adminDashboardIssueSponsorshipContract } from '@/lib/api/contracts/v1/admin/dashboard'
 import { parseRequest } from '@/lib/api/server'
-import { dollarsToCredits } from '@/lib/billing/credits/conversion'
-import { issueEnterpriseProvisioning } from '@/lib/billing/enterprise-provisioning'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
-import { issueSponsoredTeam } from '@/lib/billing/sponsorships/team-issue'
+import { issueSponsorship } from '@/lib/billing/sponsorships/application'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { getAdminAuditActor } from '@/app/api/v1/admin/dashboard/actor'
 import { withAdminAuth } from '@/app/api/v1/admin/middleware'
 import {
   adminBadRequestResponse,
+  adminForbiddenResponse,
   adminInternalErrorResponse,
   adminInvalidJsonResponse,
   adminValidationErrorResponse,
@@ -32,47 +33,40 @@ export const POST = withRouteHandler(
       }
     )
     if (!parsed.success) return parsed.response
+    const principal = getAdminRequestPrincipal(request)
+    if (!principal) throw new Error('Admin middleware recorded no principal for this request')
     try {
       const actor = await getAdminAuditActor(request)
-      const requestedBy = {
-        requestedByEmail: actor.email ?? 'admin-api',
-        requestedByUserId: actor.id,
-        requestedByName: actor.name,
-      }
-      const body = parsed.data.body
-      if (body.plan === 'enterprise') {
-        const { plan, endsAt, usageLimitDollars, ...terms } = body
-        const view = await issueEnterpriseProvisioning({
-          ...terms,
-          usageLimitCredits:
-            usageLimitDollars === undefined ? undefined : dollarsToCredits(usageLimitDollars),
-          sponsorshipEndsAt: endsAt,
-          ...requestedBy,
-        })
-        return singleResponse({
-          plan: 'enterprise' as const,
-          provisioning: toDashboardProvisioning(view),
-        })
-      }
-      const result = await issueSponsoredTeam({
-        ownerUserId: body.ownerUserId,
-        organizationName: body.organizationName,
-        tier: body.plan === 'max_for_teams' ? 'max' : 'pro',
-        seats: body.seats,
-        endsAt: body.endsAt,
-        workspaceIds: body.workspaceIds,
-        invitations: body.invitations,
-        ...requestedBy,
+      const result = await issueSponsorship.execute({
+        principal,
+        input: {
+          terms: parsed.data.body,
+          requester: {
+            requestedByEmail: actor.email ?? 'admin-api',
+            requestedByUserId: actor.id,
+            requestedByName: actor.name,
+          },
+        },
       })
+      if (result.plan === 'enterprise') {
+        return singleResponse({
+          plan: result.plan,
+          provisioning: toDashboardProvisioning(result.provisioning),
+        })
+      }
+      const { issued } = result
       return singleResponse({
-        plan: body.plan,
-        operationId: result.operationId,
-        organizationId: result.organizationId,
-        subscriptionId: result.subscriptionId,
-        seats: result.seats,
-        endsAt: result.endsAt,
+        plan: result.plan,
+        operationId: issued.operationId,
+        organizationId: issued.organizationId,
+        subscriptionId: issued.subscriptionId,
+        seats: issued.seats,
+        endsAt: issued.endsAt,
       })
     } catch (error) {
+      if (error instanceof OrchestrationError && error.code === 'forbidden') {
+        return adminForbiddenResponse(error.message)
+      }
       if (error instanceof IssuedSubscriptionError) {
         return adminBadRequestResponse(error.message)
       }
