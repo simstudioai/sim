@@ -11,7 +11,9 @@ import { readTestDatabaseUrl, workerTestDatabaseUrl } from './test-infrastructur
  *
  * PostgreSQL refuses to copy a database anything is connected to, so the base must have no open
  * connections here; nothing connects to it afterwards, because every worker's setup file points
- * `TEST_DATABASE_URL` at its clone (`isolateIntegrationWorker`).
+ * `TEST_DATABASE_URL` at its clone (`isolateIntegrationWorker`). `INTEGRATION_KEEP_WORKER_DATABASES=true`
+ * leaves the clones in place for follow-up measurements (`scripts/test-integration.ts` sets it for a
+ * retained benchmark run).
  */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   const baseUrl = new URL(readTestDatabaseUrl())
@@ -48,15 +50,23 @@ export default async function setup(project: TestProject): Promise<() => Promise
     // block for a schema-sized database.
     const strategy = version >= 150000 ? ' STRATEGY FILE_COPY' : ''
     for (const clone of clones) {
-      await admin.unsafe(`DROP DATABASE IF EXISTS "${clone}" WITH (FORCE)`)
-      await admin.unsafe(`CREATE DATABASE "${clone}" TEMPLATE "${template}"${strategy}`)
+      await admin.unsafe(`DROP DATABASE IF EXISTS ${quoteIdentifier(clone)} WITH (FORCE)`)
+      await admin.unsafe(
+        `CREATE DATABASE ${quoteIdentifier(clone)} TEMPLATE ${quoteIdentifier(template)}${strategy}`
+      )
     }
   })
 
-  return () =>
-    withAdmin(async (admin) => {
+  return async () => {
+    if (process.env.INTEGRATION_KEEP_WORKER_DATABASES === 'true') return
+    await withAdmin(async (admin) => {
       for (const clone of clones) {
-        await admin.unsafe(`DROP DATABASE IF EXISTS "${clone}" WITH (FORCE)`)
+        await admin.unsafe(`DROP DATABASE IF EXISTS ${quoteIdentifier(clone)} WITH (FORCE)`)
       }
     })
+  }
+}
+
+function quoteIdentifier(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`
 }

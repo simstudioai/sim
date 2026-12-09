@@ -123,7 +123,8 @@ try {
   if (keepDatabase)
     logger.info('Retaining disposable benchmark database for follow-up measurements', {
       container,
-      databaseUrl,
+      /** The one worker's clone (`workerTestDatabaseUrl`), which holds the benchmark rows. */
+      databaseUrl: `${databaseUrl}_w1`,
     })
   run(
     'docker',
@@ -167,6 +168,7 @@ try {
     TEST_DATABASE_URL: databaseUrl,
     TEST_REDIS_URL: `redis://${redisEndpoint}/1`,
     ...(scale ? { KNOWLEDGE_SCALE_REPORT_FILE: scaleReportFile } : {}),
+    ...(keepDatabase ? { INTEGRATION_KEEP_WORKER_DATABASES: 'true' } : {}),
   }
   run('bun', ['run', `db:${provision}`], { cwd: path.join(root, 'packages/db'), env: environment })
   run(
@@ -176,6 +178,8 @@ try {
       'test',
       '--mode',
       'integration',
+      // A retained benchmark runs on one worker, so its rows are all in that worker's clone.
+      ...(keepDatabase ? ['--maxWorkers=1'] : []),
       ...(scale ? ['lib/knowledge/__integration__/scale.integration.ts'] : testFilters),
     ],
     {
