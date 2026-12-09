@@ -723,7 +723,7 @@ Return ONLY the JSON array - no explanations.`,
         enabled: true,
         prompt: `Generate a Zendesk search query based on the user's description.
 Use Zendesk search syntax for precise results:
-- type:ticket, type:user, type:organization - filter by type
+- type:ticket, type:user, type:organization - filter by type (Search Count only; Search takes the type from Resource Type and drops type:)
 - status:open, status:pending, status:solved - ticket status
 - priority:urgent, priority:high - ticket priority
 - assignee:name - assigned to specific agent
@@ -732,9 +732,9 @@ Use Zendesk search syntax for precise results:
 - "exact phrase" - exact match
 
 Examples:
-- "urgent tickets from last week" -> type:ticket priority:urgent created>1week
-- "open tickets about billing" -> type:ticket status:open tags:billing
-- "customers named John" -> type:user name:John*
+- "urgent tickets from last week" -> priority:urgent created>1week
+- "open tickets about billing" -> status:open tags:billing
+- "customers named John" -> name:John*
 
 Return ONLY the search query - no explanations.`,
         placeholder: 'Describe what you want to search for...',

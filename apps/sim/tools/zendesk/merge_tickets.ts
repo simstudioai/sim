@@ -80,7 +80,7 @@ export const zendeskMergeTicketsTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Comment text to add to the target ticket after merge, posted as a public reply unless targetCommentPublic is false',
+        'Comment text to add to the target ticket after merge, posted as a public reply unless targetCommentPublic is false. Zendesk keeps it private when any merged ticket is private or came from X, Facebook or a Channel framework integration',
     },
     targetCommentPublic: {
       type: 'boolean',

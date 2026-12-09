@@ -16455,7 +16455,7 @@
         },
         {
           "name": "Archive Project",
-          "description": "Archive a project in Linear"
+          "description": "Archive a project in Linear. Linear moves the project to the trash, the same as Delete Project"
         },
         {
           "name": "List Users",
@@ -16635,7 +16635,7 @@
         },
         {
           "name": "Delete Project",
-          "description": "Delete a project in Linear"
+          "description": "Delete a project in Linear. Linear moves the project to the trash"
         },
         {
           "name": "Create Project Label",
@@ -16974,7 +16974,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-12-08"
+      "updatedAt": "2026-12-09"
     },
     {
       "type": "linkedin",

@@ -73,7 +73,7 @@ export const linearUpdateProjectTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Project priority (0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low)',
+      description: 'Project priority (0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low)',
     },
     content: {
       type: 'string',

@@ -59,7 +59,7 @@ export const linearCreateIssueTool: ToolConfig<LinearCreateIssueParams, LinearCr
         type: 'number',
         required: false,
         visibility: 'user-or-llm',
-        description: 'Priority (0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low)',
+        description: 'Priority (0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low)',
       },
       estimate: {
         type: 'number',

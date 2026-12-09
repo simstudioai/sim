@@ -2082,7 +2082,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       id: 'commit_id',
       title: 'Commit SHA',
       type: 'short-input',
-      placeholder: 'Full 40- or 64-character SHA (required with inline comments)',
+      placeholder: 'Full SHA; defaults to the latest commit (required with inline comments)',
       condition: { field: 'operation', value: 'github_create_pr_review' },
       mode: 'advanced',
     },
@@ -2625,9 +2625,10 @@ const V2_ONLY_OPERATIONS: ReadonlySet<string> = new Set(GITHUB_V2_ONLY_TOOLS)
  * that could be a mistyped array is refused, since its pieces would replace the real values.
  */
 function parseReplacementList(value: unknown, label: string): string[] | undefined {
+  const example = label === 'assignees' ? '["octocat"]' : '["[triage]"]'
   const invalid = () =>
     new Error(
-      `Invalid ${label}: use comma-separated text, or a JSON array of text such as ["[triage]"]`
+      `Invalid ${label}: use comma-separated text, or a JSON array of text such as ${example}`
     )
   let list = value
   if (typeof value === 'string') {
@@ -3421,7 +3422,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       title: 'Mark as Latest',
       type: 'dropdown',
       options: [
-        { label: 'Default (yes)', id: '' },
+        { label: 'Default (yes for published releases)', id: '' },
         { label: 'Yes', id: 'true' },
         { label: 'No', id: 'false' },
         { label: 'By date and version', id: 'legacy' },

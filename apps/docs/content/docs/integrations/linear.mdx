@@ -14,7 +14,7 @@ Use [Linear](https://linear.app) to manage issues, labels, comments, projects, i
 
 Connect an account or [personal API key](/integrations/linear-service-account) with access to the target teams. Use returned IDs to connect issue and project operations, and consult the action reference for archive, unarchive, merge, and delete behavior.
 
-Initiative and custom view actions need a connected user account or personal API key. Linear does not give a client-credentials app access to them with the read and write scopes.
+Initiative, custom view, and customer actions need a connected user account or personal API key. Linear does not give a client-credentials app access to them with the read and write scopes.
 {/* MANUAL-CONTENT-END */}
 
 Connection guides: [API keys](/integrations/linear-service-account).
@@ -53,14 +53,14 @@ Fetch and filter issues from Linear
 | `projectId` | string | No | Linear project ID \(UUID format\) to filter issues by project |
 | `assigneeId` | string | No | User ID to filter by assignee |
 | `stateId` | string | No | Workflow state ID to filter by status |
-| `priority` | number | No | Priority to filter by \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+| `priority` | number | No | Priority to filter by \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 | `labelIds` | array | No | Array of label IDs to filter by |
 | `createdAfter` | string | No | Filter issues created after this date \(ISO 8601 format\) |
 | `updatedAfter` | string | No | Filter issues updated after this date \(ISO 8601 format\) |
 | `includeArchived` | boolean | No | Include archived issues \(default: false\) |
 | `first` | number | No | Number of issues to return \(default: 50, max: 250\). Above 120, each issue lists fewer than 50 labels \(18 at 250\) |
 | `after` | string | No | Pagination cursor for next page |
-| `orderBy` | string | No | Sort order: "createdAt" or "updatedAt" \(default: "updatedAt"\) |
+| `orderBy` | string | No | Sort order: "createdAt" or "updatedAt" \(default: "createdAt"\) |
 | `stateType` | string | No | Workflow state type to filter by \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 | `cycleId` | string | No | Cycle ID to filter by |
 | `parentId` | string | No | Parent issue ID, to list its sub-issues |
@@ -86,7 +86,7 @@ Fetch and filter issues from Linear
 |     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
-|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 |   ↳ `estimate` | number | Estimate in points |
 |   ↳ `url` | string | Issue URL |
 |   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
@@ -98,7 +98,7 @@ Fetch and filter issues from Linear
 |   ↳ `state` | object | Workflow state/status |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
@@ -145,7 +145,7 @@ Get a single issue by ID from Linear with full details
 |     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
-|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 |   ↳ `estimate` | number | Estimate in points |
 |   ↳ `url` | string | Issue URL |
 |   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
@@ -157,7 +157,7 @@ Get a single issue by ID from Linear with full details
 |   ↳ `state` | object | Workflow state/status |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
@@ -194,7 +194,7 @@ Create a new issue in Linear
 | `description` | string | No | Issue description |
 | `stateId` | string | No | Workflow state ID \(status\) |
 | `assigneeId` | string | No | User ID to assign the issue to |
-| `priority` | number | No | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+| `priority` | number | No | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 | `estimate` | number | No | Estimate in points |
 | `labelIds` | array | No | Array of label IDs to set on the issue |
 | `cycleId` | string | No | Cycle ID to assign the issue to |
@@ -222,7 +222,7 @@ Create a new issue in Linear
 |     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
-|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 |   ↳ `estimate` | number | Estimate in points |
 |   ↳ `url` | string | Issue URL |
 |   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
@@ -234,7 +234,7 @@ Create a new issue in Linear
 |   ↳ `state` | object | Workflow state/status |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
@@ -270,7 +270,7 @@ Update an existing issue in Linear
 | `description` | string | No | New issue description |
 | `stateId` | string | No | Workflow state ID \(status\) |
 | `assigneeId` | string | No | User ID to assign the issue to |
-| `priority` | number | No | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+| `priority` | number | No | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 | `estimate` | number | No | Estimate in points |
 | `labelIds` | array | No | Array of label IDs to set on the issue \(replaces all existing labels\) |
 | `projectId` | string | No | Project ID to move the issue to |
@@ -302,7 +302,7 @@ Update an existing issue in Linear
 |     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
-|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 |   ↳ `estimate` | number | Estimate in points |
 |   ↳ `url` | string | Issue URL |
 |   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
@@ -314,7 +314,7 @@ Update an existing issue in Linear
 |   ↳ `state` | object | Workflow state/status |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
@@ -432,7 +432,7 @@ Search for issues in Linear using full-text search
 |     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
-|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 |   ↳ `estimate` | number | Estimate in points |
 |   ↳ `url` | string | Issue URL |
 |   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
@@ -444,7 +444,7 @@ Search for issues in Linear using full-text search
 |   ↳ `state` | object | Workflow state/status |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
@@ -604,7 +604,7 @@ List all comments on an issue in Linear
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `issueId` | string | Yes | Linear issue ID |
-| `first` | number | No | Number of comments to return \(default: 50\) |
+| `first` | number | No | Number of comments to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -742,8 +742,8 @@ Create a new project in Linear
 | `name` | string | Yes | Project name |
 | `description` | string | No | Project description |
 | `leadId` | string | No | User ID of the project lead |
-| `startDate` | string | No | Project start date \(ISO format\) |
-| `targetDate` | string | No | Project target date \(ISO format\) |
+| `startDate` | string | No | Project start date \(YYYY-MM-DD\) |
+| `targetDate` | string | No | Project target date \(YYYY-MM-DD\) |
 | `priority` | number | No | Project priority \(0-4\) |
 | `content` | string | No | Full project overview in Markdown |
 | `memberIds` | array | No | Array of user IDs to set as project members |
@@ -797,7 +797,7 @@ Update an existing project in Linear
 | `leadId` | string | No | User ID of the project lead |
 | `startDate` | string | No | Project start date \(ISO format: YYYY-MM-DD\) |
 | `targetDate` | string | No | Project target date \(ISO format: YYYY-MM-DD\) |
-| `priority` | number | No | Project priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+| `priority` | number | No | Project priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 | `content` | string | No | New project overview in Markdown. Replaces the current overview |
 | `memberIds` | array | No | Array of user IDs to set as project members \(replaces the current list\) |
 | `projectLabelIds` | array | No | Array of project label IDs to set on the project \(replaces the current list\) |
@@ -833,7 +833,7 @@ Update an existing project in Linear
 
 ### Linear Archive Project
 
-Archive a project in Linear
+Archive a project in Linear. Linear moves the project to the trash, the same as Delete Project
 
 <ReferenceDetails>
 
@@ -863,7 +863,7 @@ List all users in the Linear workspace
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `includeDisabled` | boolean | No | Include disabled/inactive users |
-| `first` | number | No | Number of users to return \(default: 50\) |
+| `first` | number | No | Number of users to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 | `nameFilter` | string | No | Only users whose name, display name, or email contains this text \(case-insensitive\) |
 
@@ -895,7 +895,7 @@ List all teams in the Linear workspace
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `first` | number | No | Number of teams to return \(default: 50\) |
+| `first` | number | No | Number of teams to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 | `nameFilter` | string | No | Only teams whose name contains this text \(case-insensitive\) |
 
@@ -951,7 +951,7 @@ List all labels in Linear workspace or team
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `teamId` | string | No | Filter by team ID |
-| `first` | number | No | Number of labels to return \(default: 50\) |
+| `first` | number | No | Number of labels to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 | `nameFilter` | string | No | Only labels whose name contains this text \(case-insensitive\) |
 
@@ -1077,7 +1077,7 @@ List all workflow states (statuses) in Linear
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `teamId` | string | No | Filter by team ID |
-| `first` | number | No | Number of states to return \(default: 50\) |
+| `first` | number | No | Number of states to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -1091,7 +1091,7 @@ List all workflow states (statuses) in Linear
 |   ↳ `id` | string | State ID |
 |   ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |   ↳ `description` | string | State description |
-|   ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled\) |
+|   ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `color` | string | State color \(hex\) |
 |   ↳ `position` | number | State position in workflow |
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
@@ -1128,7 +1128,7 @@ Create a new workflow state (status) in Linear
 |   ↳ `id` | string | State ID |
 |   ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |   ↳ `description` | string | State description |
-|   ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled\) |
+|   ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `color` | string | State color \(hex\) |
 |   ↳ `position` | number | State position in workflow |
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
@@ -1164,7 +1164,7 @@ Update an existing workflow state in Linear
 |   ↳ `id` | string | State ID |
 |   ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
 |   ↳ `description` | string | State description |
-|   ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled\) |
+|   ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `color` | string | State color \(hex\) |
 |   ↳ `position` | number | State position in workflow |
 |   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
@@ -1187,7 +1187,7 @@ List cycles (sprints/iterations) in Linear
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `teamId` | string | No | Filter by team ID |
-| `first` | number | No | Number of cycles to return \(default: 50\) |
+| `first` | number | No | Number of cycles to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -1349,7 +1349,7 @@ List all attachments on an issue in Linear
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `issueId` | string | Yes | Issue ID |
-| `first` | number | No | Number of attachments to return \(default: 50\) |
+| `first` | number | No | Number of attachments to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -1454,7 +1454,7 @@ List all relations (dependencies) for an issue in Linear
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `issueId` | string | Yes | Issue ID |
-| `first` | number | No | Number of relations to return \(default: 50\) |
+| `first` | number | No | Number of relations to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -1528,7 +1528,7 @@ List all bookmarked items for the current user in Linear
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `first` | number | No | Number of favorites to return \(default: 50\) |
+| `first` | number | No | Number of favorites to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -1583,7 +1583,7 @@ List all status updates for a project in Linear
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `projectId` | string | Yes | Project ID |
-| `first` | number | No | Number of updates to return \(default: 50\) |
+| `first` | number | No | Number of updates to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -1610,7 +1610,7 @@ List notifications for the current user in Linear
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `first` | number | No | Number of notifications to return \(default: 50\) |
+| `first` | number | No | Number of notifications to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -1703,7 +1703,7 @@ List all customers in Linear
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `first` | number | No | Number of customers to return \(default: 50\) |
+| `first` | number | No | Number of customers to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 | `includeArchived` | boolean | No | Include archived customers \(default: false\) |
 | `nameFilter` | string | No | Only customers whose name contains this text \(case-insensitive\) |
@@ -1812,7 +1812,7 @@ List all customer requests (needs) in Linear
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `first` | number | No | Number of customer requests to return \(default: 50\) |
+| `first` | number | No | Number of customer requests to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 | `includeArchived` | boolean | No | Include archived customer requests \(default: false\) |
 | `customerId` | string | No | Only requests from this customer ID |
@@ -2050,7 +2050,7 @@ List all customer statuses in Linear
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `first` | number | No | Number of statuses to return \(default: 50\) |
+| `first` | number | No | Number of statuses to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -2160,7 +2160,7 @@ List all customer tiers in Linear
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `first` | number | No | Number of tiers to return \(default: 50\) |
+| `first` | number | No | Number of tiers to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -2184,7 +2184,7 @@ List all customer tiers in Linear
 
 ### Linear Delete Project
 
-Delete a project in Linear
+Delete a project in Linear. Linear moves the project to the trash
 
 <ReferenceDetails>
 
@@ -2296,7 +2296,7 @@ List all project labels in Linear
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `projectId` | string | No | Optional project ID to filter labels for a specific project |
-| `first` | number | No | Number of labels to return \(default: 50\) |
+| `first` | number | No | Number of labels to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -2375,7 +2375,7 @@ Create a new project milestone in Linear
 | `projectId` | string | Yes | Project ID |
 | `name` | string | Yes | Milestone name |
 | `description` | string | No | Milestone description |
-| `targetDate` | string | No | Target date \(ISO 8601\) |
+| `targetDate` | string | No | Target date \(YYYY-MM-DD\) |
 
 #### Output
 
@@ -2408,7 +2408,7 @@ Update a project milestone in Linear
 | `milestoneId` | string | Yes | Project milestone ID to update |
 | `name` | string | No | Updated milestone name |
 | `description` | string | No | Updated description |
-| `targetDate` | string | No | Updated target date \(ISO 8601\) |
+| `targetDate` | string | No | Updated target date \(YYYY-MM-DD\) |
 
 #### Output
 
@@ -2459,7 +2459,7 @@ List all milestones for a project in Linear
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `projectId` | string | Yes | Project ID to list milestones for |
-| `first` | number | No | Number of milestones to return \(default: 50\) |
+| `first` | number | No | Number of milestones to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -2583,7 +2583,7 @@ List all project statuses in Linear
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `first` | number | No | Number of statuses to return \(default: 50\) |
+| `first` | number | No | Number of statuses to return \(default: 50, max: 250\) |
 | `after` | string | No | Cursor for pagination |
 
 #### Output
@@ -3234,7 +3234,7 @@ Create 1 to 50 Linear issues in one call. If any fails, none is created.
 |     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
-|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 |   ↳ `estimate` | number | Estimate in points |
 |   ↳ `url` | string | Issue URL |
 |   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
@@ -3246,7 +3246,7 @@ Create 1 to 50 Linear issues in one call. If any fails, none is created.
 |   ↳ `state` | object | Workflow state/status |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
@@ -3280,7 +3280,7 @@ Apply the same changes to 1 to 50 Linear issues. If any fails, none is changed.
 | `description` | string | No | New description for every issue |
 | `stateId` | string | No | Workflow state ID to set |
 | `assigneeId` | string | No | User ID to assign |
-| `priority` | number | No | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+| `priority` | number | No | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 | `estimate` | number | No | Estimate in points |
 | `labelIds` | array | No | Array of label IDs to set \(replaces all existing labels\) |
 | `addedLabelIds` | array | No | Array of label IDs to add |
@@ -3312,7 +3312,7 @@ Apply the same changes to 1 to 50 Linear issues. If any fails, none is changed.
 |     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
-|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 |   ↳ `estimate` | number | Estimate in points |
 |   ↳ `url` | string | Issue URL |
 |   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
@@ -3324,7 +3324,7 @@ Apply the same changes to 1 to 50 Linear issues. If any fails, none is changed.
 |   ↳ `state` | object | Workflow state/status |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
@@ -3371,7 +3371,7 @@ Find the Linear issue a git branch name refers to
 |     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
-|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 |   ↳ `estimate` | number | Estimate in points |
 |   ↳ `url` | string | Issue URL |
 |   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
@@ -3383,7 +3383,7 @@ Find the Linear issue a git branch name refers to
 |   ↳ `state` | object | Workflow state/status |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
@@ -3476,11 +3476,11 @@ List the change history of a Linear issue: status, assignee, priority, project, 
 |   ↳ `fromState` | object | Previous workflow state |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `toState` | object | New workflow state |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `fromAssignee` | object | Previous assignee |
 |     ↳ `id` | string | ID |
 |     ↳ `name` | string | Name |
@@ -3813,7 +3813,7 @@ Search Linear projects by text and meaning
 |   ↳ `status` | object | Current project status |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `priority` | number | Project priority \(0-4\) |
 |   ↳ `health` | string | Health \(onTrack, atRisk, offTrack\) |
 |   ↳ `progress` | number | Completed share of the project scope \(0-1\) |
@@ -3948,7 +3948,7 @@ Get a Linear team with its settings and active cycle
 |   ↳ `defaultIssueState` | object | State new issues start in |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 
 </ReferenceDetails>
 
@@ -4191,7 +4191,7 @@ List the issues that match a Linear custom view
 |     ↳ `email` | string | User email |
 |   ↳ `title` | string | Issue title |
 |   ↳ `description` | string | Issue description |
-|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low\) |
+|   ↳ `priority` | number | Priority \(0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low\) |
 |   ↳ `estimate` | number | Estimate in points |
 |   ↳ `url` | string | Issue URL |
 |   ↳ `dueDate` | string | Due date \(YYYY-MM-DD\) |
@@ -4203,7 +4203,7 @@ List the issues that match a Linear custom view
 |   ↳ `state` | object | Workflow state/status |
 |     ↳ `id` | string | State ID |
 |     ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|     ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|     ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 |   ↳ `assignee` | object | Assigned user |
 |     ↳ `id` | string | User ID |
 |     ↳ `name` | string | User name |
@@ -4347,7 +4347,7 @@ Get a Linear release with up to 100 of its issues
 |     ↳ `state` | object | Workflow state/status |
 |       ↳ `id` | string | State ID |
 |       ↳ `name` | string | State name \(e.g., "Todo", "In Progress"\) |
-|       ↳ `type` | string | State type \(unstarted, started, completed, canceled\) |
+|       ↳ `type` | string | State type \(triage, backlog, unstarted, started, completed, canceled, duplicate\) |
 
 </ReferenceDetails>
 

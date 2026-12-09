@@ -17,6 +17,9 @@ export interface JiraCall {
   body?: Record<string, unknown>
 }
 
+/** Atlassian's 401 body for a valid token that lacks a scope the endpoint requires. */
+const JIRA_SCOPE_REFUSAL = /scope does not match/i
+
 function jiraCallUrl(cloudId: string, call: JiraCall): string {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(call.query ?? {})) {
@@ -98,6 +101,11 @@ export async function readJiraResponse<T, P extends JiraConnectionParams>(
   }
 
   const text = await readJiraText(result, context)
+  if (result.status === 401 && JIRA_SCOPE_REFUSAL.test(text)) {
+    throw new Error(
+      'This Jira account was connected without a permission this action needs. Reconnect the Jira account to grant it.'
+    )
+  }
   if (!result.ok) {
     throw new Error(parseAtlassianErrorMessage(result.status, result.statusText, text))
   }
