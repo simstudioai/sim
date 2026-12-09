@@ -46,6 +46,8 @@ vi.mock('@/lib/core/config/env', async (importOriginal) => {
       NEXT_PUBLIC_APP_URL: 'https://credentials-test.sim.invalid',
       ADMIN_API_KEY: 'local-integration-root-key-not-a-real-secret',
     },
+    getEnv: (name: string) =>
+      name === 'NEXT_PUBLIC_APP_URL' ? 'https://credentials-test.sim.invalid' : actual.getEnv(name),
   }
 })
 
