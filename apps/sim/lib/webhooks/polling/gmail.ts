@@ -27,6 +27,9 @@ import { processPolledWebhookEvent } from '@/lib/webhooks/processor'
 import type { GmailAttachment } from '@/tools/gmail/types'
 import { downloadAttachments, extractAttachmentInfo } from '@/tools/gmail/utils'
 
+/** Gmail's largest `maxResults` for a message search. */
+const GMAIL_MAX_SEARCH_RESULTS = 500
+
 /** Overlap a time-bounded search keeps before the last poll, so mail indexed late isn't missed. */
 const SEARCH_CUTOFF_BUFFER_MS = 180_000
 
@@ -369,8 +372,12 @@ async function searchEmails(
     }
 
     const query = `${baseQuery}${timeConstraint}`
-    // A resync also lists the emails it will skip, so they can't take the place of new ones.
-    const maxResults = (config.maxEmailsPerPoll || 25) + (resync?.skipIds.size ?? 0)
+    // A resync also lists the emails it will skip, so they can't take the place of new ones, up to
+    // the most one page of results can hold.
+    const maxResults = Math.min(
+      (config.maxEmailsPerPoll || 25) + (resync?.skipIds.size ?? 0),
+      GMAIL_MAX_SEARCH_RESULTS
+    )
     const searchUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(query)}&maxResults=${maxResults}`
 
     const searchResponse = await outboundFetch(searchUrl, {

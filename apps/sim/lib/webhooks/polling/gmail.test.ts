@@ -417,6 +417,23 @@ describe('gmailPollingHandler backlog', () => {
     expect(deliveredMessageIds()).toEqual(['m-refused'])
   })
 
+  it('never asks Gmail for more search results than one page allows', async () => {
+    const fetchMock = mailboxWithExpiredHistory({ profileHistoryId: '40100', inboxMessages: [] })
+    const deliveredIds = Array.from({ length: 600 }, (_, index) => `m-${index}`)
+
+    await gmailPollingHandler.pollWebhook(
+      context({
+        historyId: EXPIRED_HISTORY_ID,
+        partialRecord: { historyId: EXPIRED_HISTORY_ID, deliveredIds },
+      })
+    )
+
+    const search = fetchMock.mock.calls
+      .map(([input]) => new URL(String(input)))
+      .find((url) => url.pathname.endsWith('/users/me/messages'))
+    expect(search?.searchParams.get('maxResults')).toBe('500')
+  })
+
   it('keeps its place when Gmail fails to list history', async () => {
     mailboxWithHistory(BACKLOG, (url) =>
       url.pathname.endsWith('/users/me/history') ? jsonResponse({}, 503) : undefined
