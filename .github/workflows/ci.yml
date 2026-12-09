@@ -14,6 +14,20 @@ name: ci
 # GitHub mode is break-glass, not a peer — cold layers, slower runs. The app image
 # is the one job on a paid larger runner: next build needs ~32 GB and OOM-kills
 # (exit 137) on the free 16 GB runners at any heap ceiling.
+#
+# Merge queue toggle, read from the MERGE_QUEUE repo variable. Unset is the default: every pull
+# request runs the whole `checks` suite, and the merge queue (once enabled) runs it again on the
+# merge group. Set to 'on', a pull request into staging or main skips the slow suites (build,
+# e2e, integration, desktop-live) and waits only on lint and audits, test-types and the affected
+# unit tests; the merge group still runs everything the diff can affect before the commit lands.
+# Pull requests into other branches always run the whole suite. Rollout, in this order:
+#
+#   1. Staging and main rulesets: require the status check `checks / ci`.
+#   2. Enable the merge queue on staging and on main (ruleset rule "Require merge queue").
+#   3. gh variable set MERGE_QUEUE --body on
+#
+# Never step 3 before step 2: without a queue the slow suites would first run after the merge,
+# on the push. To roll back, `gh variable delete MERGE_QUEUE` (pull requests run everything again).
 
 on:
   push:
@@ -22,6 +36,9 @@ on:
   # `changes` job in checks.yml scopes the jobs to what the diff can affect instead.
   pull_request:
     branches: [main, staging, dev]
+  # The merge queue's run on the queued commit (base branch plus every pull request ahead of it).
+  merge_group:
+    types: [checks_requested]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -33,7 +50,7 @@ permissions:
 jobs:
   checks:
     name: checks
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     # `actions: read` and `checks: read` let each e2e job watch this run's build (e2e) job.
     permissions:
       contents: read
