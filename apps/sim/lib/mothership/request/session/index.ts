@@ -32,7 +32,6 @@ export type {
   SessionStreamEvent,
   StreamEvent,
   SubagentSpanStreamEvent,
-  SyntheticFilePreviewEventEnvelope,
   SyntheticFilePreviewPayload,
   SyntheticStreamEvent,
   ToolArgsDeltaStreamEvent,
@@ -42,7 +41,6 @@ export type {
 export {
   isContractStreamEventEnvelope,
   isSubagentSpanStreamEvent,
-  isSyntheticFilePreviewEventEnvelope,
   isTerminalStreamStatus,
   isToolArgsDeltaStreamEvent,
   isToolCallStreamEvent,
