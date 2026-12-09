@@ -1,16 +1,25 @@
 import { toDashboardProvisioning } from '@/lib/admin/dashboard'
 import { adminDashboardIssueSponsorshipContract } from '@/lib/api/contracts/v1/admin/dashboard'
 import { adminApiRateLimit, adminDashboardAuth } from '@/lib/api/server/admin'
-import { defineInternalJsonRoute, internalOrchestrationErrorPolicy } from '@/lib/api/server/routes'
+import { defineInternalJsonRoute } from '@/lib/api/server/routes'
 import { issueSponsorship } from '@/lib/billing/sponsorships/application'
 import { sponsorshipOperations } from '@/lib/billing/sponsorships/operations'
+import {
+  adminInvalidJsonResponse,
+  adminOrchestrationErrorPolicy,
+  adminValidationErrorResponse,
+} from '@/app/api/v1/admin/responses'
 
 export const POST = defineInternalJsonRoute({
   contract: adminDashboardIssueSponsorshipContract,
   auth: adminDashboardAuth,
   operation: sponsorshipOperations.issue,
   rateLimit: adminApiRateLimit,
-  errorPolicy: internalOrchestrationErrorPolicy,
+  errorPolicy: adminOrchestrationErrorPolicy,
+  parseOptions: {
+    validationErrorResponse: adminValidationErrorResponse,
+    invalidJsonResponse: adminInvalidJsonResponse,
+  },
   mapInput: ({ body }) => body,
   useCase: issueSponsorship,
   present(result) {

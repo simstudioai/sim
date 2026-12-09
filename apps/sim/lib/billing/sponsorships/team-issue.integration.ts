@@ -2023,9 +2023,19 @@ describe('issuing against state that changed underneath it', () => {
     })
 
     expect(response.status).toBe(400)
-    expect(JSON.stringify(await response.json())).toContain(
-      'Organization already has a subscription'
-    )
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: 'VALIDATION',
+        message: expect.stringContaining('Organization already has a subscription'),
+      },
+    })
+  })
+
+  it('answers a malformed issue request in the Admin envelope', async () => {
+    const response = await issueOverHttp({ email: 'ops@sim.test', body: { plan: 'pro_for_teams' } })
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ error: { code: 'BAD_REQUEST' } })
   })
 
   it('counts a sponsored row with no recorded status as a live sponsorship', async () => {

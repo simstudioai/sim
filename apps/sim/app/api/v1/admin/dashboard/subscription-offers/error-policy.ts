@@ -2,16 +2,14 @@ import type { InternalErrorPolicy } from '@/lib/api/server/routes'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
 import { SubscriptionOfferNotFoundError } from '@/lib/billing/issued-subscriptions/offers'
 import {
-  asOrchestrationError,
-  messageForOrchestrationError,
-  statusForOrchestrationError,
-} from '@/lib/core/orchestration/types'
-import { adminErrorEnvelope as adminError } from '@/app/api/v1/admin/responses'
+  adminErrorEnvelope as adminError,
+  adminOrchestrationErrorPolicy,
+} from '@/app/api/v1/admin/responses'
 
 /**
  * Keeps the admin API's `{ error: { code, message } }` envelope: an unknown offer is a 404, an
  * offer its terms or state refuse is a 400 with the reason, and any other classified failure keeps
- * its status under its code.
+ * its status under its code ({@link adminOrchestrationErrorPolicy}).
  */
 export const adminSubscriptionOfferErrorPolicy: InternalErrorPolicy = {
   project(error) {
@@ -21,18 +19,7 @@ export const adminSubscriptionOfferErrorPolicy: InternalErrorPolicy = {
     if (error instanceof IssuedSubscriptionError) {
       return adminError(400, 'BAD_REQUEST', error.message)
     }
-    const classified = asOrchestrationError(error)
-    if (!classified) return null
-    return adminError(
-      statusForOrchestrationError(classified.code),
-      classified.code.toUpperCase(),
-      messageForOrchestrationError(
-        { error: classified.message, errorCode: classified.code },
-        'Internal server error'
-      )
-    )
+    return adminOrchestrationErrorPolicy.project(error)
   },
-  unhandled() {
-    return adminError(500, 'INTERNAL_ERROR', 'Internal server error')
-  },
+  unhandled: adminOrchestrationErrorPolicy.unhandled,
 }
