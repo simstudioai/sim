@@ -220,7 +220,7 @@ const WORKFLOW_OPTIONS = ['description', 'variables']
 /**
  * Whether a top-level declaration names only values, not blocks: no declarator calls an SDK block
  * builder. Moving it into the workflow body would not help, since a value const is refused there
- * too; its names go in `valueConsts` so each later use says to write the value there.
+ * too; a const's names go in `valueConsts` so each later use says to write the value there.
  */
 function declaresValues(declaration: VariableDeclaration, scope: Scope): boolean {
   return declaration.declarations.every(({ init }) => {
@@ -767,6 +767,7 @@ function compileEntry(
     if (statement.type !== 'VariableDeclaration' || !declaresValues(statement, moduleScope))
       continue
     valueDeclarations.add(statement)
+    if (statement.kind !== 'const') continue
     for (const { id } of statement.declarations) {
       for (const name of boundNames(id)) ctx.valueConsts.add(name)
     }

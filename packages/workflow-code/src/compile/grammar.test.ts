@@ -1274,7 +1274,7 @@ describe('rejected constructs', () => {
     'A workflow file holds imports and one export default workflow(...); move this inside the workflow body or delete it.'
   const NAMED_EXPORT = 'Only export default workflow(...) is allowed; remove this export.'
   const TOP_LEVEL_VALUE =
-    "Constants aren't supported in a workflow file, at the top level or in the workflow body; write the value where it's used."
+    "Constants and variables aren't supported in a workflow file, at the top level or in the workflow body; write the value where it's used."
 
   it.each([
     ['let', "let a = api('A', { url: 'x' })", 'let a', LET],
