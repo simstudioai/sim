@@ -1524,7 +1524,9 @@ export async function grantDashboardOrganizationBalance(
         // settled; other paid plans keep any higher limit and add the grant.
         const sponsoredTeam = creditWaits
           ? 'not-governing'
-          : await applySponsoredTeamLimitTx(tx, organizationId, sponsoredTeamOwed)
+          : await applySponsoredTeamLimitTx(tx, organizationId, sponsoredTeamOwed, {
+              addedCredit: amountDollars,
+            })
         // The period rolled after the measurement: hold all credit now, and settle it below.
         if (sponsoredTeam === 'unmeasured') await holdSponsoredTeamCreditTx(tx, organizationId)
         if (!creditWaits && sponsoredTeam === 'not-governing') {
@@ -1555,7 +1557,7 @@ export async function grantDashboardOrganizationBalance(
   })
   const { settlementPending, ...granted } = outcome.result
   if (settlementPending) {
-    await syncSponsoredTeamLimit(organizationId)
+    await syncSponsoredTeamLimit(organizationId, { addedCredit: amountDollars })
     const [settled] = await db
       .select({
         creditBalance: organization.creditBalance,

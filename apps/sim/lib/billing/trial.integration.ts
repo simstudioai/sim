@@ -497,6 +497,7 @@ describe('the trial usage limit', () => {
       userId,
       { plan: PRO_PLAN, status: 'trialing', sponsorship: null },
       null,
+      1,
       1
     )
 
@@ -518,6 +519,7 @@ describe('the trial usage limit', () => {
       organizationId,
       { plan: PRO_PLAN, status: 'trialing', sponsorship: null },
       3,
+      1,
       1
     )
 

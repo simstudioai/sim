@@ -573,7 +573,10 @@ export async function syncSubscriptionUsageLimits(subscription: SubscriptionData
           // dropped. The write sets the limit exactly, so it must come from the subscription that
           // governs the organization now: a late webhook for an ended sponsorship must not
           // overwrite its replacement's limit.
-          const applied = await syncSponsoredTeamLimit(organizationId, subscription.id)
+          const applied = await syncSponsoredTeamLimit(organizationId, {
+            addedCredit: 0,
+            onlySubscriptionId: subscription.id,
+          })
           if (!applied) {
             logger.info('Skipped sponsored limit sync for a subscription that no longer governs', {
               organizationId,

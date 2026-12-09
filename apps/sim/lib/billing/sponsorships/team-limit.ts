@@ -40,6 +40,18 @@ export async function measureSponsoredTeamOwed(
 }
 
 /**
+ * How a sponsored Team's limit is set. `addedCredit` is the prepaid credit the caller just added
+ * (a purchase or an admin grant; 0 when it added none). Credit added after the rollover funds only
+ * new usage, so an unclosed period never takes it, and the limit rises by all of it. Required, so
+ * no path that adds credit can leave it out. `onlySubscriptionId` changes nothing unless that
+ * subscription is the one governing.
+ */
+export interface SponsoredTeamLimitOptions {
+  addedCredit: number
+  onlySubscriptionId?: string
+}
+
+/**
  * What {@link applySponsoredTeamLimitTx} did: set the limit, found no sponsored Team governing
  * (or another subscription than the one asked about), or found a close pending that the
  * measurement it was given does not cover, in which case it changed nothing.
@@ -89,8 +101,7 @@ export async function applySponsoredTeamLimitTx(
   tx: DbTransaction,
   organizationId: string,
   measured: SponsoredTeamOwed | null,
-  onlySubscriptionId?: string,
-  addedCredit = 0
+  { addedCredit, onlySubscriptionId }: SponsoredTeamLimitOptions
 ): Promise<SponsoredTeamLimitOutcome> {
   const governing = await getGoverningSponsoredTeam(tx, organizationId)
   if (!governing) return 'not-governing'
@@ -195,20 +206,14 @@ const SPONSORED_TEAM_MEASURE_ATTEMPTS = 3
  */
 export async function syncSponsoredTeamLimit(
   organizationId: string,
-  onlySubscriptionId?: string,
-  addedCredit = 0
+  options: SponsoredTeamLimitOptions
 ): Promise<boolean> {
+  const { onlySubscriptionId } = options
   for (let attempt = 1; attempt <= SPONSORED_TEAM_MEASURE_ATTEMPTS; attempt++) {
     const measured = await measureSponsoredTeamOwed(organizationId)
     const outcome = await db.transaction(async (tx) => {
       await lockOrganizationForSponsoredLimitTx(tx, organizationId)
-      return applySponsoredTeamLimitTx(
-        tx,
-        organizationId,
-        measured,
-        onlySubscriptionId,
-        addedCredit
-      )
+      return applySponsoredTeamLimitTx(tx, organizationId, measured, options)
     })
     if (outcome !== 'unmeasured') return outcome === 'applied'
   }
