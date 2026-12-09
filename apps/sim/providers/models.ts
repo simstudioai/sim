@@ -7265,6 +7265,43 @@ export function isKnownModelId(modelId: string): boolean {
   return false
 }
 
+const VERCEL_AI_GATEWAY_MODEL_PREFIX = 'vercel-ai-gateway/'
+
+/** The gateway's own model id (`google/gemini-3.6-flash`) for a Sim id, prefix matched in any case. */
+export function toGatewayModelId(modelId: string): string {
+  return modelId.toLowerCase().startsWith(VERCEL_AI_GATEWAY_MODEL_PREFIX)
+    ? modelId.slice(VERCEL_AI_GATEWAY_MODEL_PREFIX.length)
+    : modelId
+}
+
+/**
+ * The catalogue model behind a Vercel AI Gateway id. A gateway id names its upstream
+ * (`vercel-ai-gateway/google/gemini-3.6-flash`), and the gateway forwards one shared reasoning
+ * setting to every upstream, so the model takes the tuning levels Sim declares for the same
+ * model on its own provider. The gateway writes versions with dots where some catalogue ids use
+ * dashes (`claude-sonnet-4.5`, `claude-sonnet-4-5`), so the dashed form is tried second. Null for
+ * any other id, and for an upstream model the catalogue does not hold under that provider.
+ */
+export function getGatewayCatalogModelId(modelId: string): string | null {
+  const lowered = modelId.trim().toLowerCase()
+  if (!lowered.startsWith(VERCEL_AI_GATEWAY_MODEL_PREFIX)) return null
+  const [vendor, ...rest] = lowered.slice(VERCEL_AI_GATEWAY_MODEL_PREFIX.length).split('/')
+  const name = rest.join('/')
+  if (!vendor || !name) return null
+  if ((DYNAMIC_MODEL_PROVIDERS as readonly string[]).includes(vendor)) return null
+  if (!Object.hasOwn(PROVIDER_DEFINITIONS, vendor)) return null
+  const catalogIds = new Set(PROVIDER_DEFINITIONS[vendor].models.map((m) => m.id.toLowerCase()))
+  for (const candidate of [name, name.replace(/\./g, '-')]) {
+    if (catalogIds.has(candidate)) return candidate
+  }
+  return null
+}
+
+/** The model whose catalogue entry decides which tuning levels `modelId` accepts. */
+export function resolveTuningModelId(modelId: string): string {
+  return getGatewayCatalogModelId(modelId) ?? modelId
+}
+
 const MODEL_SUNSET_STATUS = new Map<string, 'legacy' | 'deprecated'>()
 for (const [providerId, provider] of Object.entries(PROVIDER_DEFINITIONS)) {
   if ((DYNAMIC_MODEL_PROVIDERS as readonly string[]).includes(providerId)) continue
@@ -7650,8 +7687,9 @@ export function getModelsWithReasoningEffort(): string[] {
  * Returns the valid options for that model, or null if the model doesn't support reasoning effort
  */
 export function getReasoningEffortValuesForModel(modelId: string): string[] | null {
+  const tuningModelId = resolveTuningModelId(modelId).toLowerCase()
   for (const provider of Object.values(PROVIDER_DEFINITIONS)) {
-    const model = provider.models.find((m) => m.id.toLowerCase() === modelId.toLowerCase())
+    const model = provider.models.find((m) => m.id.toLowerCase() === tuningModelId)
     if (model?.capabilities.reasoningEffort) {
       return model.capabilities.reasoningEffort.values
     }
@@ -7713,7 +7751,7 @@ export function supportsNativeStructuredOutputs(modelId: string): boolean {
 export function getThinkingCapability(
   modelId: string
 ): NonNullable<ModelCapabilities['thinking']> | null {
-  const normalizedModelId = modelId.toLowerCase()
+  const normalizedModelId = resolveTuningModelId(modelId).toLowerCase()
 
   for (const provider of Object.values(PROVIDER_DEFINITIONS)) {
     for (const model of provider.models) {

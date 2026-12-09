@@ -2129,6 +2129,18 @@ describe('executeProviderRequest — model level normalization', () => {
     })
   })
 
+  it("keeps the level a Vercel AI Gateway model's upstream catalogue model takes", async () => {
+    await executeProviderRequest('vercel-ai-gateway', {
+      model: 'vercel-ai-gateway/google/gemini-3.6-flash',
+      workspaceId: 'ws-1',
+      thinkingLevel: 'minimal',
+      reasoningEffort: 'high',
+    })
+
+    expect(sentRequest().thinkingLevel).toBe('minimal')
+    expect(sentRequest().reasoningEffort).toBeUndefined()
+  })
+
   it('still drops levels for a dynamic-provider model that does not take them', async () => {
     await executeProviderRequest('ollama', {
       model: 'ollama/llama3',
