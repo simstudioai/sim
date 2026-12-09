@@ -31,13 +31,14 @@ import {
   outboxEvent,
   project,
   subscription,
+  subscriptionSponsorship,
   usageLog,
   user,
   userStats,
   workspace,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { eq, gte, inArray, sql } from 'drizzle-orm'
+import { eq, getTableColumns, gte, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 interface FakeItem {
@@ -423,20 +424,17 @@ import {
   endSponsorship,
   extendSponsorship,
   handleSponsorshipContinuationStarted,
-  readSponsorshipLifecycle,
   type SponsorshipAdminActor,
   SponsorshipLifecycleError,
   syncSponsorshipInStripe,
 } from '@/lib/billing/sponsorships/lifecycle'
-import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
+import { selectLiveSponsorship, selectSponsorship } from '@/lib/billing/sponsorships/records'
 import {
   issueSponsoredTeam,
   issueSponsoredTeamInStripe,
 } from '@/lib/billing/sponsorships/team-issue'
-import {
-  getOrgIncludedUsageDollars,
-  isSponsoredSubscription,
-} from '@/lib/billing/subscriptions/utils'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import { billingOutboxHandlers } from '@/lib/billing/webhooks/outbox-handlers'
 import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
@@ -513,15 +511,34 @@ async function activeSponsoredTeam(seats = 3, endsInDays = 30) {
 }
 
 async function readRow(id: string) {
-  const [row] = await db.select().from(subscription).where(eq(subscription.id, id))
+  const [row] = await db
+    .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
+    .from(subscription)
+    .leftJoin(subscriptionSponsorship, eq(subscriptionSponsorship.subscriptionId, subscription.id))
+    .where(eq(subscription.id, id))
   if (!row) throw new Error('subscription row missing')
   return row
 }
 
+async function readSponsorship(subscriptionId: string) {
+  const sponsorship = await selectSponsorship(db, subscriptionId)
+  if (!sponsorship) throw new Error('sponsorship missing')
+  return sponsorship
+}
+
+/** The sponsorship's lifecycle, with its dates as the ISO strings the API returns. */
 async function readLifecycle(subscriptionId: string) {
-  const lifecycle = readSponsorshipLifecycle(await readRow(subscriptionId))
-  if (!lifecycle) throw new Error('lifecycle missing')
-  return lifecycle
+  const sponsorship = await readSponsorship(subscriptionId)
+  return {
+    ...sponsorship,
+    endsAt: sponsorship.endsAt.toISOString(),
+    originalEndsAt: sponsorship.originalEndsAt.toISOString(),
+  }
+}
+
+/** Whether the subscription is still sponsored: its sponsorship's paid phase has not started. */
+async function isSponsored(subscriptionId: string): Promise<boolean> {
+  return billingPolicy(null, await selectSponsorship(db, subscriptionId)).sponsorship !== null
 }
 
 function stripeSubscription(id: string) {
@@ -682,7 +699,7 @@ async function addAdminMember(organizationId: string) {
   return adminUserId
 }
 
-/** Turns an issued Team row into the shape a sponsored Enterprise pilot row has. */
+/** Turns an issued Team row and its sponsorship into the shape a sponsored Enterprise pilot has. */
 async function makeEnterprisePilot(subscriptionId: string) {
   const row = await readRow(subscriptionId)
   await db
@@ -699,6 +716,10 @@ async function makeEnterprisePilot(subscriptionId: string) {
       },
     })
     .where(eq(subscription.id, subscriptionId))
+  await db
+    .update(subscriptionSponsorship)
+    .set({ kind: 'enterprise' })
+    .where(eq(subscriptionSponsorship.subscriptionId, subscriptionId))
 }
 
 beforeEach(() => {
@@ -741,7 +762,7 @@ describe('extending a sponsorship', () => {
     expect(result.endsAt).toBe(new Date(endsAt).toISOString())
     const before = await readLifecycle(team.subscriptionId)
     expect(before.revision).toBe(1)
-    expect(before.appliedRevision).toBeUndefined()
+    expect(before.appliedRevision).toBe(0)
 
     await runSync(team.subscriptionId)
 
@@ -752,8 +773,6 @@ describe('extending a sponsorship', () => {
     const after = await readLifecycle(team.subscriptionId)
     expect(after).toMatchObject({ revision: 1, appliedRevision: 1, endsAt: result.endsAt })
     expect(after.originalEndsAt).toBe(team.endsAt)
-    const row = await readRow(team.subscriptionId)
-    expect((row.metadata as Record<string, unknown>).sponsorshipEndsAt).toBe(result.endsAt)
   })
 
   it('shortens the sponsorship down to one day from now, and no further', async () => {
@@ -843,7 +862,7 @@ describe('an owner continuing on paid', () => {
     })
     // The subscription no longer ends; the schedule carries it into the paid phase.
     expect(stripeSubscription(team.stripeSubscriptionId).cancel_at).toBeNull()
-    expect(isSponsoredSubscription(await readRow(team.subscriptionId))).toBe(true)
+    expect(await isSponsored(team.subscriptionId)).toBe(true)
   })
 
   it('returns the same continuation when the owner confirms the same card twice', async () => {
@@ -940,12 +959,11 @@ describe('an owner continuing on paid', () => {
 
   it('is refused within the last hour, when Stripe may already be ending the sponsorship', async () => {
     const team = await activeSponsoredTeam()
-    const row = await readRow(team.subscriptionId)
-    const soon = new Date(Date.now() + 30 * 60 * 1000).toISOString()
+    const soon = new Date(Date.now() + 30 * 60 * 1000)
     await db
-      .update(subscription)
-      .set({ metadata: { ...(row.metadata as Record<string, unknown>), sponsorshipEndsAt: soon } })
-      .where(eq(subscription.id, team.subscriptionId))
+      .update(subscriptionSponsorship)
+      .set({ endsAt: soon })
+      .where(eq(subscriptionSponsorship.subscriptionId, team.subscriptionId))
     await expect(
       startSponsorshipContinuation.execute({
         principal: asOwner(team.ownerId),
@@ -1176,11 +1194,9 @@ describe('the paid phase starting', () => {
     await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
 
     const row = await readRow(team.subscriptionId)
-    expect(isSponsoredSubscription(row)).toBe(false)
-    const metadata = row.metadata as Record<string, unknown>
-    expect(metadata.sponsorshipEndsAt).toBeUndefined()
-    expect(metadata.continuedFromSponsorshipAt).toBe(team.endsAt)
-    expect((await readLifecycle(team.subscriptionId)).continuedAt).toBeDefined()
+    expect(await isSponsored(team.subscriptionId)).toBe(false)
+    expect(row.sponsorship?.continuedAt).not.toBeNull()
+    expect(row.sponsorship?.endsAt.toISOString()).toBe(team.endsAt)
 
     // Overage, seat changes and the owner's usage limit now apply as on any paid Team.
     if (!row.periodStart || !row.periodEnd) throw new Error('period missing')
@@ -1309,7 +1325,7 @@ describe('the paid phase starting', () => {
         .set({ periodStart: paidPeriodStart, lastClosedPeriodStart: sponsoredPeriodStart })
         .where(eq(subscription.id, team.subscriptionId))
       const row = await readRow(team.subscriptionId)
-      expect(isSponsoredSubscription(row)).toBe(false)
+      expect(await isSponsored(team.subscriptionId)).toBe(false)
       const allowance = getOrgIncludedUsageDollars(row)
       const weekOfRefresh = getPlanWeeklyRefreshDollars(row.plan) * (row.seats ?? 1)
       // 150 past the allowance: 100 is funded by credit, and the rest was sponsored usage.
@@ -1356,7 +1372,7 @@ describe('the paid phase starting', () => {
 
     await handleSponsorshipContinuationStarted(subscriptionUpdated(team.stripeSubscriptionId))
 
-    expect(isSponsoredSubscription(await readRow(team.subscriptionId))).toBe(true)
+    expect(await isSponsored(team.subscriptionId)).toBe(true)
   })
 
   it('ignores a sponsorship that is not continuing', async () => {
@@ -1365,7 +1381,7 @@ describe('the paid phase starting', () => {
     sub.discounts = []
     sub.metadata = { ...sub.metadata, sponsored: '' }
     await handleSponsorshipContinuationStarted(subscriptionUpdated(team.stripeSubscriptionId))
-    expect(isSponsoredSubscription(await readRow(team.subscriptionId))).toBe(true)
+    expect(await isSponsored(team.subscriptionId)).toBe(true)
   })
 
   it('stops further lifecycle changes once the row continued', async () => {
@@ -1384,7 +1400,7 @@ describe('ending a sponsorship now', () => {
     const team = await activeSponsoredTeam()
     await endSponsorship({ organizationId: team.organizationId, actor: admin })
     expect(stripeSubscription(team.stripeSubscriptionId).status).toBe('canceled')
-    expect((await readLifecycle(team.subscriptionId)).endRequestedAt).toBeDefined()
+    expect((await readLifecycle(team.subscriptionId)).endRequestedAt).not.toBeNull()
 
     await endSponsorship({ organizationId: team.organizationId, actor: admin })
     expect(stripeFake.subscriptions.cancel).toHaveBeenCalledTimes(1)
@@ -1472,7 +1488,7 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
         timing: 'period_end',
         actor: admin,
       })
-    ).rejects.toThrow('This organization is sponsored')
+    ).rejects.toThrow('This subscription is sponsored')
   })
 
   it('refuses a period-end cancel from the admin API', async () => {
@@ -1518,7 +1534,9 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
         authorizeSubscriptionReference(team.ownerId, team.organizationId, action)
       ).resolves.not.toThrow()
     }
-    expect(await db.transaction((tx) => hasLiveSponsorship(tx, team.organizationId))).toBe(false)
+    expect(
+      await selectLiveSponsorship(db, team.organizationId, { includeUnrecordedStatus: true })
+    ).toBeNull()
 
     // A checkout check on the continued row neither refuses nor rewrites its terms from Stripe.
     await db.update(subscription).set({ seats: 7 }).where(eq(subscription.id, team.subscriptionId))

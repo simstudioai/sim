@@ -44,13 +44,14 @@ import {
   permissions,
   project,
   subscription,
+  subscriptionSponsorship,
   usageLog,
   user,
   workspace,
 } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { and, eq, gte, inArray, sql } from 'drizzle-orm'
+import { and, eq, getTableColumns, gte, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
@@ -283,7 +284,7 @@ import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { getPlanWeeklyRefreshDollars } from '@/lib/billing/plan-helpers'
 import { issueSponsorship } from '@/lib/billing/sponsorships/application'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
-import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
+import { selectLiveSponsorship } from '@/lib/billing/sponsorships/records'
 import {
   issueSponsoredTeam,
   issueSponsoredTeamInStripe,
@@ -479,8 +480,24 @@ async function readWorkspaceOrganization(workspaceId: string): Promise<string | 
   return row?.organizationId ?? null
 }
 
+/** Records the sponsorship the webhook records for an Enterprise pilot a test inserts directly. */
+async function insertPilotSponsorship(subscriptionId: string, organizationId: string) {
+  const endsAt = new Date(Date.now() + 90 * DAY_MS)
+  await db.insert(subscriptionSponsorship).values({
+    subscriptionId,
+    organizationId,
+    kind: 'enterprise',
+    endsAt,
+    originalEndsAt: endsAt,
+  })
+}
+
 async function readSubscription(id: string) {
-  const [row] = await db.select().from(subscription).where(eq(subscription.id, id))
+  const [row] = await db
+    .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
+    .from(subscription)
+    .leftJoin(subscriptionSponsorship, eq(subscriptionSponsorship.subscriptionId, subscription.id))
+    .where(eq(subscription.id, id))
   if (!row) throw new Error('subscription row missing')
   return row
 }
@@ -610,9 +627,14 @@ describe('issuing a sponsored Team', () => {
       status: 'incomplete',
       seats: 3,
     })
-    expect(row.metadata).toMatchObject({
-      sponsored: true,
-      sponsorshipOperationId: result.operationId,
+    expect(row.metadata).toMatchObject({ sponsorshipOperationId: result.operationId })
+    expect(row.sponsorship).toMatchObject({
+      organizationId: result.organizationId,
+      kind: 'team',
+      endsAt: new Date(result.endsAt),
+      originalEndsAt: new Date(result.endsAt),
+      revision: 0,
+      continuedAt: null,
     })
 
     const [event] = await db
@@ -1082,8 +1104,9 @@ describe('an Enterprise pilot', () => {
   it('keeps its seats a cap even when its terms are self-serve', async () => {
     const ownerId = await createUser()
     const organizationId = await createOrganizationWith(ownerId)
+    const pilotSubscriptionId = generateId()
     await db.insert(subscription).values({
-      id: generateId(),
+      id: pilotSubscriptionId,
       plan: 'enterprise',
       referenceId: organizationId,
       status: 'active',
@@ -1102,6 +1125,7 @@ describe('an Enterprise pilot', () => {
         sponsored: 'true',
       },
     })
+    await insertPilotSponsorship(pilotSubscriptionId, organizationId)
     expect((await validateSeatAvailability(organizationId, 1)).canInvite).toBe(false)
   })
 
@@ -1127,6 +1151,7 @@ describe('an Enterprise pilot', () => {
       periodEnd: new Date(Date.now() + 29 * DAY_MS),
       metadata: { ...terms, seats: '3' },
     })
+    await insertPilotSponsorship(subscriptionId, organizationId)
     await db.insert(outboxEvent).values({
       id: generateId(),
       eventType: ENTERPRISE_METADATA_SYNC_EVENT_TYPE,
@@ -1178,8 +1203,9 @@ describe('an Enterprise pilot', () => {
   it('refuses to turn on self-serve for a sponsored pilot', async () => {
     const ownerId = await createUser()
     const organizationId = await createOrganizationWith(ownerId)
+    const pilotSubscriptionId = generateId()
     await db.insert(subscription).values({
-      id: generateId(),
+      id: pilotSubscriptionId,
       plan: 'enterprise',
       referenceId: organizationId,
       status: 'active',
@@ -1196,6 +1222,7 @@ describe('an Enterprise pilot', () => {
         sponsored: 'true',
       },
     })
+    await insertPilotSponsorship(pilotSubscriptionId, organizationId)
     await expect(
       updateDashboardEnterpriseSelfServe(
         organizationId,
@@ -1933,7 +1960,9 @@ describe('issuing against state that changed underneath it', () => {
       .set({ status: null })
       .where(eq(subscription.id, result.subscriptionId))
 
-    expect(await db.transaction((tx) => hasLiveSponsorship(tx, result.organizationId))).toBe(true)
+    expect(
+      await selectLiveSponsorship(db, result.organizationId, { includeUnrecordedStatus: true })
+    ).not.toBeNull()
   })
 })
 
@@ -2126,6 +2155,7 @@ describe('admin billing edits on a sponsorship', () => {
         sponsored: 'true',
       },
     })
+    await insertPilotSponsorship(subscriptionId, organizationId)
 
     // Below the frozen balance, which must not floor the limit.
     await updateDashboardOrganizationLimits(organizationId, { usageLimitDollars: 20 }, actor)
