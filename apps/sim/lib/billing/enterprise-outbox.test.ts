@@ -128,7 +128,11 @@ describe('Enterprise issuance Stripe-term correlation', () => {
   })
 
   const sponsorshipEndsAt = '2027-03-01T00:00:00.000Z'
-  const sponsoredPayload = { ...payload, request: { ...payload.request, sponsorshipEndsAt } }
+  const sponsoredPayload = {
+    ...payload,
+    version: 3 as const,
+    request: { ...payload.request, sponsorshipEndsAt },
+  }
   const sponsorshipCoupon = {
     id: 'sim_sponsorship_100',
     percent_off: 100,

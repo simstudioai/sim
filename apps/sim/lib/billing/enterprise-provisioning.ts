@@ -56,6 +56,7 @@ import {
   enterpriseProvisionPayloadSchema,
   enterpriseWorkspaceMovePayloadSchema,
   parseEnterpriseProvisionPayload,
+  SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION,
 } from '@/lib/billing/enterprise-outbox'
 import {
   ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
@@ -1402,7 +1403,7 @@ export async function startEnterpriseProvisioning(
     logoutOwnerOnApply: true,
   }
   const payload: EnterpriseProvisionPayload = {
-    version: 2,
+    version: sponsorshipEndsAt !== undefined ? SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION : 2,
     request,
     retryRevision: 0,
     stripeProgress: {},

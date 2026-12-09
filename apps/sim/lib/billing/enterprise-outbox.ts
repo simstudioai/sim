@@ -57,25 +57,43 @@ export const enterpriseProvisionRequestSchema = z.object({
   logoutOwnerOnApply: z.boolean().default(false),
 })
 
-export const enterpriseProvisionPayloadSchema = z.object({
-  version: z.union([z.literal(1), z.literal(2)]),
-  request: enterpriseProvisionRequestSchema,
-  retryRevision: nonnegativeInteger,
-  stripeProgress: z
-    .object({
-      customerId: z.string().min(1).optional(),
-      productId: z.string().min(1).optional(),
-      priceId: z.string().min(1).optional(),
-      subscriptionId: z.string().min(1).optional(),
-    })
-    .default({}),
-  applicationResult: z
-    .object({
-      appliedAt: z.string().datetime(),
-      subscriptionId: z.string().min(1),
-    })
-    .optional(),
-})
+/**
+ * Version 3 marks a sponsored issue (`request.sponsorshipEndsAt` set). Releases that only know
+ * versions 1 and 2 strip the unknown field and would bill the pilot at full price, so they must
+ * fail to parse it and leave the event for a worker that understands sponsorships.
+ */
+export const SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION = 3
+
+export const enterpriseProvisionPayloadSchema = z
+  .object({
+    version: z.union([
+      z.literal(1),
+      z.literal(2),
+      z.literal(SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION),
+    ]),
+    request: enterpriseProvisionRequestSchema,
+    retryRevision: nonnegativeInteger,
+    stripeProgress: z
+      .object({
+        customerId: z.string().min(1).optional(),
+        productId: z.string().min(1).optional(),
+        priceId: z.string().min(1).optional(),
+        subscriptionId: z.string().min(1).optional(),
+      })
+      .default({}),
+    applicationResult: z
+      .object({
+        appliedAt: z.string().datetime(),
+        subscriptionId: z.string().min(1),
+      })
+      .optional(),
+  })
+  .refine(
+    (payload) =>
+      (payload.version === SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION) ===
+      (payload.request.sponsorshipEndsAt !== undefined),
+    { message: 'Sponsored Enterprise issues use payload version 3, and only they do' }
+  )
 
 export type EnterpriseProvisionPayload = z.infer<typeof enterpriseProvisionPayloadSchema>
 export type EnterpriseProvisionRequest = EnterpriseProvisionPayload['request']
