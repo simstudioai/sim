@@ -18,10 +18,16 @@ export interface ZendeskPagingInfo {
   next_page?: string | null
 }
 
-// Helper function to build Zendesk API URLs
-// Subdomain is always provided by user as a parameter
+/**
+ * Builds a Zendesk API URL. The subdomain can come from workflow input, so a value that would send
+ * the request and its credentials to a host outside zendesk.com (`evil.example/`) is refused.
+ */
 export function buildZendeskUrl(subdomain: string, path: string): string {
-  return `https://${subdomain}.zendesk.com/api/v2${path}`
+  const url = `https://${subdomain}.zendesk.com/api/v2${path}`
+  if (!URL.parse(url)?.hostname.endsWith('.zendesk.com')) {
+    throw new Error('Invalid Zendesk subdomain: use "acme" for acme.zendesk.com')
+  }
+  return url
 }
 
 /** Every input that decides how a Zendesk request authenticates. */
@@ -704,7 +710,7 @@ export const JOB_STATUS_OUTPUT_PROPERTIES = {
   message: { type: 'string', description: 'Message from the job worker', optional: true },
   results: {
     type: 'array',
-    description: 'Array of result objects from the job',
+    description: 'Array of result objects from the job. Some jobs return a single object instead',
     optional: true,
     items: {
       type: 'object',

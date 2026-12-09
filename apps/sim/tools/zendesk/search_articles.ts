@@ -26,7 +26,7 @@ const ARTICLE_RESULT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 interface ZendeskSearchArticlesParams extends ZendeskAccountParams {
-  articleQuery: string
+  articleQuery?: string
   articleLocale?: string
   articleCategoryIds?: string
   articleSectionIds?: string
@@ -53,9 +53,9 @@ export const zendeskSearchArticlesTool: ToolConfig<
     ...ZENDESK_ACCOUNT_PARAMS,
     articleQuery: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
-      description: 'Text to search for',
+      description: 'Text to search for. Required without a category, section, or label',
     },
     articleLocale: {
       type: 'string',
@@ -99,10 +99,14 @@ export const zendeskSearchArticlesTool: ToolConfig<
 
   request: {
     url: (params) => {
-      const query = new URLSearchParams({ query: params.articleQuery })
+      const query = new URLSearchParams()
       const categories = splitZendeskList(params.articleCategoryIds, 'articleCategoryIds')
       const sections = splitZendeskList(params.articleSectionIds, 'articleSectionIds')
       const labels = splitZendeskList(params.articleLabels, 'articleLabels')
+      if (!params.articleQuery && ![categories, sections, labels].some((list) => list.length > 0)) {
+        throw new Error('Provide search text, or a category, section, or label')
+      }
+      if (params.articleQuery) query.append('query', params.articleQuery)
       if (params.articleLocale) query.append('locale', params.articleLocale)
       if (categories.length > 0) query.append('category', categories.join(','))
       if (sections.length > 0) query.append('section', sections.join(','))

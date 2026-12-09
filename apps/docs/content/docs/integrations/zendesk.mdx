@@ -295,7 +295,7 @@ Create multiple tickets in Zendesk at once (max 100)
 |   ↳ `total` | number | Total number of tasks in this job |
 |   ↳ `progress` | number | Number of tasks already completed |
 |   ↳ `message` | string | Message from the job worker |
-|   ↳ `results` | array | Array of result objects from the job |
+|   ↳ `results` | array | Array of result objects from the job. Some jobs return a single object instead |
 |     ↳ `id` | number | ID of the created or updated resource |
 |     ↳ `index` | number | Position of the result in the batch |
 |     ↳ `action` | string | Action performed \(e.g., create, update\) |
@@ -418,7 +418,7 @@ Update multiple tickets in Zendesk at once (max 100)
 |   ↳ `total` | number | Total number of tasks in this job |
 |   ↳ `progress` | number | Number of tasks already completed |
 |   ↳ `message` | string | Message from the job worker |
-|   ↳ `results` | array | Array of result objects from the job |
+|   ↳ `results` | array | Array of result objects from the job. Some jobs return a single object instead |
 |     ↳ `id` | number | ID of the created or updated resource |
 |     ↳ `index` | number | Position of the result in the batch |
 |     ↳ `action` | string | Action performed \(e.g., create, update\) |
@@ -477,7 +477,7 @@ Merge multiple tickets into a target ticket
 |   ↳ `total` | number | Total number of tasks in this job |
 |   ↳ `progress` | number | Number of tasks already completed |
 |   ↳ `message` | string | Message from the job worker |
-|   ↳ `results` | array | Array of result objects from the job |
+|   ↳ `results` | array | Array of result objects from the job. Some jobs return a single object instead |
 |     ↳ `id` | number | ID of the created or updated resource |
 |     ↳ `index` | number | Position of the result in the batch |
 |     ↳ `action` | string | Action performed \(e.g., create, update\) |
@@ -847,7 +847,7 @@ Create multiple users in Zendesk using bulk import
 |   ↳ `total` | number | Total number of tasks in this job |
 |   ↳ `progress` | number | Number of tasks already completed |
 |   ↳ `message` | string | Message from the job worker |
-|   ↳ `results` | array | Array of result objects from the job |
+|   ↳ `results` | array | Array of result objects from the job. Some jobs return a single object instead |
 |     ↳ `id` | number | ID of the created or updated resource |
 |     ↳ `index` | number | Position of the result in the batch |
 |     ↳ `action` | string | Action performed \(e.g., create, update\) |
@@ -952,7 +952,7 @@ Update multiple users in Zendesk using bulk update
 |   ↳ `total` | number | Total number of tasks in this job |
 |   ↳ `progress` | number | Number of tasks already completed |
 |   ↳ `message` | string | Message from the job worker |
-|   ↳ `results` | array | Array of result objects from the job |
+|   ↳ `results` | array | Array of result objects from the job. Some jobs return a single object instead |
 |     ↳ `id` | number | ID of the created or updated resource |
 |     ↳ `index` | number | Position of the result in the batch |
 |     ↳ `action` | string | Action performed \(e.g., create, update\) |
@@ -1168,7 +1168,7 @@ Create multiple organizations in Zendesk using bulk import
 |   ↳ `total` | number | Total number of tasks in this job |
 |   ↳ `progress` | number | Number of tasks already completed |
 |   ↳ `message` | string | Message from the job worker |
-|   ↳ `results` | array | Array of result objects from the job |
+|   ↳ `results` | array | Array of result objects from the job. Some jobs return a single object instead |
 |     ↳ `id` | number | ID of the created or updated resource |
 |     ↳ `index` | number | Position of the result in the batch |
 |     ↳ `action` | string | Action performed \(e.g., create, update\) |
@@ -2144,7 +2144,7 @@ Check the progress and results of a bulk or merge job. Zendesk keeps job data fo
 |   ↳ `total` | number | Total number of tasks in this job |
 |   ↳ `progress` | number | Number of tasks already completed |
 |   ↳ `message` | string | Message from the job worker |
-|   ↳ `results` | array | Array of result objects from the job |
+|   ↳ `results` | array | Array of result objects from the job. Some jobs return a single object instead |
 |     ↳ `id` | number | ID of the created or updated resource |
 |     ↳ `index` | number | Position of the result in the batch |
 |     ↳ `action` | string | Action performed \(e.g., create, update\) |
@@ -2165,7 +2165,7 @@ Search Help Center articles. Returns matches without their body; use Get Article
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `articleQuery` | string | Yes | Text to search for |
+| `articleQuery` | string | No | Text to search for. Required without a category, section, or label |
 | `articleLocale` | string | No | Help Center locale \(e.g., "en-us"\). Defaults to the Help Center default language; "*" searches every language |
 | `articleCategoryIds` | string | No | Comma-separated category IDs to search in |
 | `articleSectionIds` | string | No | Comma-separated section IDs to search in |
