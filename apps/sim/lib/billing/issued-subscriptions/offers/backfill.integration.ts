@@ -19,6 +19,8 @@
  * - an accept that committed after a pass copied the claim as expired is never recorded;
  * - the compatibility list hides an accepted claim still activating, or shows a dead-lettered
  *   activation as still running;
+ * - the compatibility list shows an open claim whose email is still sending or stopped retrying
+ *   as waiting on the owner;
  * - overlapping compatibility creates for one owner email issue two offers.
  */
 import { db } from '@sim/db'
@@ -40,7 +42,7 @@ import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { sha256Hex } from '@sim/security/hash'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { generateId } from '@sim/utils/id'
-import { eq, gte, inArray } from 'drizzle-orm'
+import { and, sql as drizzleSql, eq, gte, inArray } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
@@ -62,6 +64,7 @@ import {
   retryLegacyOwnerClaim,
   revokeSubscriptionOffer,
 } from '@/lib/billing/issued-subscriptions/offers'
+import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscriptions/offers/events'
 import EnterpriseOwnerClaimRedirect from '@/app/enterprise/claim/[id]/page'
 
 const DAY_MS = 86_400_000
@@ -686,6 +689,63 @@ describe('the owner-claim compatibility routes', () => {
       status: 'failed',
       error: 'activation failed',
     })
+  })
+
+  it('show an open claim as sending, failed or awaiting its owner by its current email', async () => {
+    const created = await createLegacyOwnerClaim(
+      {
+        ownerEmail: `email-state-${generateId()}@backfill.test`,
+        organizationName: 'Email State Co',
+        invoiceAmountUsd: 1_000,
+        billingInterval: 'year',
+        invitations: [],
+        seats: 3,
+      },
+      ACTOR
+    )
+    claimIds.push(created.id)
+    const setEmail = (status: 'dead_letter' | 'completed', lastError: string | null) =>
+      db
+        .update(outboxEvent)
+        .set({ status, lastError })
+        .where(
+          and(
+            eq(outboxEvent.eventType, SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE),
+            drizzleSql`${outboxEvent.payload}->>'offerId' = ${created.id}`
+          )
+        )
+    const listed = async () =>
+      (await listLegacyOwnerClaims({ limit: 500, offset: 0 })).data.find(
+        (claim) => claim.id === created.id
+      )
+
+    expect(created).toMatchObject({ stage: 'owner_email', status: 'sending' })
+    await setEmail('dead_letter', 'mailer down')
+    expect(await listed()).toMatchObject({
+      stage: 'owner_email',
+      status: 'failed',
+      error: 'mailer down',
+    })
+    await setEmail('completed', null)
+    expect(await listed()).toMatchObject({ stage: 'owner_acceptance', status: 'awaiting_owner' })
+  })
+
+  it('show a copied claim whose own email stopped retrying as failed until a resend', async () => {
+    const owner = await createUser()
+    const claimId = await insertClaim(claimPayload(owner.email, `email-dead-${generateId()}`))
+    await db
+      .update(outboxEvent)
+      .set({ status: 'dead_letter', lastError: 'legacy mailer down' })
+      .where(eq(outboxEvent.id, claimId))
+    await backfillIssuedSubscriptionOffers(sql)
+    const listed = async () =>
+      (await listLegacyOwnerClaims({ limit: 500, offset: 0 })).data.find(
+        (claim) => claim.id === claimId
+      )
+
+    expect(await listed()).toMatchObject({ status: 'failed', error: 'legacy mailer down' })
+    await resendSubscriptionOffer(claimId, ACTOR)
+    expect(await listed()).toMatchObject({ stage: 'owner_email', status: 'sending', error: null })
   })
 
   it('issue one offer when overlapping creates name the same owner', async () => {

@@ -3,7 +3,7 @@ import { issuedSubscriptionOffer, outboxEvent } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, count, desc, eq, exists, gt, or } from 'drizzle-orm'
+import { and, count, desc, eq, exists, gt, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import {
@@ -16,6 +16,7 @@ import {
   retryEnterpriseProvisioning,
 } from '@/lib/billing/enterprise-provisioning'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
+import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscriptions/offers/events'
 import {
   getSubscriptionOfferView,
   issueSubscriptionOffers,
@@ -285,7 +286,18 @@ async function toLegacyView(row: SubscriptionOfferRow): Promise<LegacyOwnerClaim
     updatedAt: offer.updatedAt,
   }
   if (offer.status === 'open') {
-    return { ...base, stage: 'owner_acceptance', status: 'awaiting_owner' }
+    // The admin UI tells a link still sending, or one whose email stopped retrying, from one
+    // waiting on the owner, as it did when the claim event sent its own email.
+    const email = await readOfferEmail(row)
+    if (!email || email.status === 'completed') {
+      return { ...base, stage: 'owner_acceptance', status: 'awaiting_owner' }
+    }
+    return {
+      ...base,
+      stage: 'owner_email',
+      status: email.status === 'dead_letter' ? 'failed' : 'sending',
+      error: email.lastError,
+    }
   }
   if (offer.status === 'revoked' || offer.status === 'expired') {
     return { ...base, stage: 'owner_acceptance', status: offer.status }
@@ -313,6 +325,33 @@ async function toLegacyView(row: SubscriptionOfferRow): Promise<LegacyOwnerClaim
     status: provisioning.status === 'dead_letter' ? 'failed' : 'provisioning',
     error: provisioning.error,
   }
+}
+
+/**
+ * The email carrying the offer's current link: the newest offer email for its token, or the
+ * owner claim's own event when that release sent the link and no resend has replaced it.
+ */
+async function readOfferEmail(row: SubscriptionOfferRow) {
+  const [email] = await db
+    .select({ status: outboxEvent.status, lastError: outboxEvent.lastError })
+    .from(outboxEvent)
+    .where(
+      or(
+        and(
+          eq(outboxEvent.eventType, SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE),
+          sql`${outboxEvent.payload}->>'offerId' = ${row.id}`,
+          sql`${outboxEvent.payload}->>'tokenHash' = ${row.tokenHash}`
+        ),
+        and(
+          eq(outboxEvent.id, row.id),
+          eq(outboxEvent.eventType, ENTERPRISE_OWNER_CLAIM_EVENT_TYPE),
+          sql`encode(sha256(convert_to(${outboxEvent.payload}->>'token', 'UTF8')), 'hex') = ${row.tokenHash}`
+        )
+      )
+    )
+    .orderBy(desc(outboxEvent.createdAt))
+    .limit(1)
+  return email ?? null
 }
 
 async function readActivation(eventId: string) {
