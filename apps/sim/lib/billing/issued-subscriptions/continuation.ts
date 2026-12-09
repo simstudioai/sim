@@ -105,25 +105,6 @@ function currentPhaseStart(schedule: Stripe.SubscriptionSchedule): number {
  *   the schedule's own `end_behavior: 'release'` is the fallback, so the paid subscription then
  *   renews on its own.
  */
-/**
- * Whether Stripe now holds `target`: without a paid phase, no schedule and `cancel_at` at the end
- * date; with one, a schedule whose second phase starts at the end date. The sync records a
- * revision only once this holds.
- */
-export async function stripeHoldsSponsorshipTarget(
-  stripe: Stripe,
-  stripeSubscriptionId: string,
-  target: SponsorshipStripeTarget
-): Promise<boolean> {
-  const subscription = await stripe.subscriptions.retrieve(stripeSubscriptionId)
-  const scheduleId =
-    typeof subscription.schedule === 'string' ? subscription.schedule : subscription.schedule?.id
-  if (!target.paid) return !scheduleId && subscription.cancel_at === toSeconds(target.endsAt)
-  if (!scheduleId) return false
-  const schedule = await stripe.subscriptionSchedules.retrieve(scheduleId)
-  return schedule.phases[1]?.start_date === toSeconds(target.endsAt)
-}
-
 export async function applySponsorshipStripeTarget(
   stripe: Stripe,
   stripeSubscriptionId: string,
@@ -186,6 +167,21 @@ export async function applySponsorshipStripeTarget(
     ],
   })
   return 'scheduled'
+}
+
+/** Whether Stripe holds `target`: its `cancel_at`, or its schedule's paid phase, at the end date. */
+export async function stripeHoldsSponsorshipTarget(
+  stripe: Stripe,
+  stripeSubscriptionId: string,
+  target: SponsorshipStripeTarget
+): Promise<boolean> {
+  const subscription = await stripe.subscriptions.retrieve(stripeSubscriptionId)
+  const scheduleId =
+    typeof subscription.schedule === 'string' ? subscription.schedule : subscription.schedule?.id
+  if (!target.paid) return !scheduleId && subscription.cancel_at === toSeconds(target.endsAt)
+  if (!scheduleId) return false
+  const schedule = await stripe.subscriptionSchedules.retrieve(scheduleId)
+  return schedule.phases[1]?.start_date === toSeconds(target.endsAt)
 }
 
 /**
