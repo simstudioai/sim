@@ -21,7 +21,7 @@ import {
   readRecordedSyncValue,
   type SubscriptionSeatsSyncPayload,
 } from '@/lib/billing/webhooks/subscription-sync'
-import type { OutboxHandler } from '@/lib/core/outbox/service'
+import { type OutboxHandler, OutboxPermanentError } from '@/lib/core/outbox/service'
 
 const logger = createLogger('BillingOutboxHandlers')
 
@@ -144,16 +144,22 @@ const stripeSyncCancelAtPeriodEnd: OutboxHandler<CancelAtPeriodEndSyncPayload> =
   payload,
   ctx
 ) => {
-  await recordAdminCancellationAudit({ ...payload, timing: 'period_end' })
   // A sponsorship's end is its Stripe `cancel_at` (or its schedule), owned by the sponsorship
-  // lifecycle. A period-end cancel written here would replace that end with the period's.
+  // lifecycle. A period-end cancel written here would replace that end with the period's, so it
+  // is refused for good: the local flag goes back to what Stripe holds, and nothing is audited.
   const found = await getSubscriptionBillingPolicy(db, payload.subscriptionId)
   if (found && !found.policy.changes.cancelAtPeriodEnd) {
+    await db
+      .update(subscriptionTable)
+      .set({ cancelAtPeriodEnd: false })
+      .where(eq(subscriptionTable.id, payload.subscriptionId))
     logger.warn('Refusing to sync cancel_at_period_end onto a sponsored subscription', {
       eventId: ctx.eventId,
       subscriptionId: payload.subscriptionId,
     })
-    return
+    throw new OutboxPermanentError(
+      `Subscription ${payload.subscriptionId} is sponsored; its end belongs to the sponsorship`
+    )
   }
   const stripe = requireStripeClient()
 
@@ -198,6 +204,8 @@ const stripeSyncCancelAtPeriodEnd: OutboxHandler<CancelAtPeriodEndSyncPayload> =
       alreadySynced: !needsUpdate,
       reason: payload.reason,
     })
+    // Audited once Stripe holds the cancel, so the record never names one that did not happen.
+    if (desiredValue) await recordAdminCancellationAudit({ ...payload, timing: 'period_end' })
     return
   }
 

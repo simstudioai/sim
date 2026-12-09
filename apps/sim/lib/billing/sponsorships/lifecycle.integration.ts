@@ -1723,13 +1723,20 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
     expect(response.status).toBe(403)
   })
 
-  it('never syncs cancel_at_period_end onto a sponsored subscription', async () => {
+  it('dead-letters a period-end cancel synced onto a sponsored subscription and undoes it locally', async () => {
     const team = await activeSponsoredTeam()
     // A period-end cancel committed through the ordinary path (an older admin request, or a
     // member-billing change) reaches the outbox with its value recorded on the event.
-    await syncPeriodEndCancel(team)
+    await db
+      .update(subscription)
+      .set({ cancelAtPeriodEnd: true })
+      .where(eq(subscription.id, team.subscriptionId))
+    await expect(syncPeriodEndCancel(team)).rejects.toMatchObject({
+      name: 'OutboxPermanentError',
+    })
     expect(stripeFake.subscriptions.update).not.toHaveBeenCalled()
     expect(stripeSubscription(team.stripeSubscriptionId).cancel_at).toBe(toSeconds(team.endsAt))
+    expect((await readRow(team.subscriptionId)).cancelAtPeriodEnd).toBe(false)
   })
 
   it('treats the organization as unsponsored once the paid phase started', async () => {
