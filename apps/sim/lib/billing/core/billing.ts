@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
-import { organization, subscription, userStats } from '@sim/db/schema'
+import { organization, subscription, subscriptionSponsorship, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, inArray } from 'drizzle-orm'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/subscription'
 import { ensureUserStatsExists } from '@/lib/billing/core/usage'
@@ -18,6 +18,7 @@ import {
   isPro,
   isTeam,
 } from '@/lib/billing/plan-helpers'
+import { type BillingPolicySponsorship, billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getFreeTierAllowance,
@@ -27,8 +28,6 @@ import {
   getPlanPricing,
   getSubscriptionWeeklyRefreshDollars,
   hasPaidSubscriptionStatus,
-  isHardCappedSubscription,
-  isSponsoredTeam,
   type OrgAllowanceInput,
   resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
@@ -52,7 +51,8 @@ interface GetOrganizationSubscriptionOptions {
  * webhooks) where `past_due` still counts as an active paid tenant.
  * For product-access gating use `getOrganizationSubscriptionUsable`
  * (from `core/subscription.ts`), which excludes `past_due`.
- * Returns `null` when there is no entitled sub.
+ * Returns `null` when there is no entitled sub. The row carries its `sponsorship` record (null
+ * when it was never sponsored), so `billingPolicy(row, row.sponsorship)` needs no other read.
  *
  * Enforcement and webhook callers must read the primary. They may pass a
  * caller-owned primary transaction when the subscription must be revalidated
@@ -65,8 +65,12 @@ export async function getOrganizationSubscription(
   const { onError = 'return-null', executor = db, forUpdate = false } = options
   try {
     const query = executor
-      .select()
+      .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
       .from(subscription)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
       .where(
         and(
           eq(subscription.referenceId, organizationId),
@@ -75,7 +79,7 @@ export async function getOrganizationSubscription(
       )
       .orderBy(desc(subscription.periodStart), desc(subscription.id))
       .limit(1)
-    const orgSubs = forUpdate ? await query.for('update') : await query
+    const orgSubs = forUpdate ? await query.for('update', { of: subscription }) : await query
 
     return orgSubs.length > 0 ? orgSubs[0] : null
   } catch (error) {
@@ -178,6 +182,8 @@ export async function calculateSubscriptionOverage(
     trialEnd?: Date | null
     allowancePeriodStart?: Date | null
     allowanceSeatMonths?: number | string | null
+    /** The subscription's sponsorship record, or null when it was never sponsored. */
+    sponsorship: BillingPolicySponsorship | null
   },
   options: {
     /**
@@ -187,8 +193,9 @@ export async function calculateSubscriptionOverage(
     measureCreditFunded?: boolean
   } = {}
 ): Promise<number> {
-  if (isHardCappedSubscription(sub) && !(options.measureCreditFunded && isSponsoredTeam(sub))) {
-    logger.info('Enterprise plan has no overages', {
+  const { overage } = billingPolicy(sub, sub.sponsorship)
+  if (overage === 'none' || (overage === 'credit' && !options.measureCreditFunded)) {
+    logger.info('Plan has no overages', {
       subscriptionId: sub.id,
       plan: sub.plan,
     })

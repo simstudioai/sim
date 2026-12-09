@@ -32,8 +32,11 @@ import {
   adminV1GetSubscriptionContract,
 } from '@/lib/api/contracts/v1/admin'
 import { parseRequest } from '@/lib/api/server'
+import {
+  getSubscriptionBillingPolicy,
+  PERIOD_END_CANCEL_REFUSAL,
+} from '@/lib/billing/core/billing-policy'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
-import { isSponsoredSubscription } from '@/lib/billing/subscriptions/utils'
 import { enqueueCancelAtPeriodEndSync } from '@/lib/billing/webhooks/subscription-sync'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
@@ -94,15 +97,11 @@ export const DELETE = withRouteHandler(
     const reason = rawReason || 'Admin cancellation (no reason provided)'
 
     try {
-      const [existing] = await db
-        .select()
-        .from(subscription)
-        .where(eq(subscription.id, subscriptionId))
-        .limit(1)
-
-      if (!existing) {
+      const found = await getSubscriptionBillingPolicy(db, subscriptionId)
+      if (!found) {
         return adminNotFoundResponse('Subscription')
       }
+      const { subscription: existing, policy } = found
 
       if (existing.status === 'canceled') {
         return adminBadRequestResponse('Subscription is already canceled')
@@ -112,10 +111,8 @@ export const DELETE = withRouteHandler(
         return adminBadRequestResponse('Subscription has no Stripe subscription ID')
       }
 
-      if (atPeriodEnd && isSponsoredSubscription(existing)) {
-        return adminBadRequestResponse(
-          'This subscription is sponsored. Move its end date with the sponsorship extend action, or end it now.'
-        )
+      if (atPeriodEnd && !policy.changes.cancelAtPeriodEnd) {
+        return adminBadRequestResponse(PERIOD_END_CANCEL_REFUSAL)
       }
 
       if (atPeriodEnd) {

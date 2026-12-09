@@ -1,11 +1,18 @@
 import { db } from '@sim/db'
-import { member, organization, subscription as subscriptionTable, user } from '@sim/db/schema'
+import {
+  member,
+  organization,
+  subscriptionSponsorship,
+  subscription as subscriptionTable,
+  user,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, ne, type SQL, sql } from 'drizzle-orm'
 import { AVERAGE_MONTH_MS } from '@/lib/billing/constants'
 import { getOrganizationSubscription, isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { rebaseUsageLimit } from '@/lib/billing/core/plan-switch'
 import { getOrganizationIdForSubscriptionReference } from '@/lib/billing/core/subscription'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
@@ -15,18 +22,17 @@ import { createOrganizationWithOwner } from '@/lib/billing/organizations/create-
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isOrgPlan, isPaid } from '@/lib/billing/plan-helpers'
-import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
+import { type SubscriptionSponsorship, selectSponsorship } from '@/lib/billing/sponsorships/records'
 import { SubscriptionReferenceNotFoundError } from '@/lib/billing/subscriptions/errors'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getOrgIncludedUsageDollars,
-  isSponsoredSubscription,
-  isSponsoredTeam,
   resolveBillingInterval,
   SETTLED_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
 import { Decimal, toDecimal, toFixedString, toNumber } from '@/lib/billing/utils/decimal'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   attachOwnedWorkspacesToOrganization,
   attachOwnedWorkspacesToOrganizationTx,
@@ -267,7 +273,9 @@ export async function ensureOrganizationForTeamSubscription(
           })
           throw new Error('Organization already has an active subscription')
         }
-        if (await hasLiveSponsorship(tx, membership.organizationId)) {
+        if (
+          (await getOrganizationBillingPolicy(tx, membership.organizationId)).policy.sponsorship
+        ) {
           throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
         }
 
@@ -343,7 +351,7 @@ export async function ensureOrganizationForTeamSubscription(
     if (existingOrgSub) {
       throw new Error('Organization already has an active subscription')
     }
-    if (await hasLiveSponsorship(tx, orgId)) {
+    if ((await getOrganizationBillingPolicy(tx, orgId)).policy.sponsorship) {
       throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
     }
 
@@ -459,7 +467,7 @@ export async function ensureOrganizationForTeamSubscriptionTx(
     if (existingOrganizationSubscription) {
       throw new Error('Organization already has an active subscription')
     }
-    if (await hasLiveSponsorship(tx, organizationId)) {
+    if ((await getOrganizationBillingPolicy(tx, organizationId)).policy.sponsorship) {
       throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
     }
   } else {
@@ -535,8 +543,8 @@ interface SponsoredTeamOwed {
 export async function measureSponsoredTeamOwed(
   organizationId: string
 ): Promise<SponsoredTeamOwed | null> {
-  const governing = await getOrganizationSubscription(organizationId, { onError: 'throw' })
-  if (!governing || !isSponsoredTeam(governing)) return null
+  const governing = await getGoverningSponsoredTeam(db, organizationId)
+  if (!governing) return null
   const unclosed = await measureUnclosedOrgOverage(governing)
   if (!unclosed) return null
   return { subscriptionId: governing.id, periodStart: unclosed.periodStart, owed: unclosed.overage }
@@ -549,7 +557,25 @@ export async function measureSponsoredTeamOwed(
  */
 type SponsoredTeamLimitOutcome = 'applied' | 'not-governing' | 'unmeasured'
 
-type SubscriptionRow = typeof subscriptionTable.$inferSelect
+type GoverningSponsoredTeam = NonNullable<
+  Awaited<ReturnType<typeof getOrganizationSubscription>>
+> & {
+  sponsorship: SubscriptionSponsorship
+}
+
+/** The sponsored Team that governs the organization, or null when none does. */
+async function getGoverningSponsoredTeam(
+  executor: DbOrTx,
+  organizationId: string
+): Promise<GoverningSponsoredTeam | null> {
+  const governing = await getOrganizationSubscription(organizationId, {
+    executor,
+    onError: 'throw',
+  })
+  if (!governing?.sponsorship) return null
+  if (billingPolicy(governing, governing.sponsorship).sponsorship !== 'team') return null
+  return { ...governing, sponsorship: governing.sponsorship }
+}
 
 /**
  * Settles a sponsored Team's elapsed period at its rollover and sets its limit to its allowance
@@ -557,7 +583,7 @@ type SubscriptionRow = typeof subscriptionTable.$inferSelect
  *
  * While the elapsed period waits to close, what it owes is taken from the credit now rather than at
  * the close, so the balance never still holds money an earlier period used and the limit never
- * counts it twice. The settlement is recorded on the subscription for the period it belongs to
+ * counts it twice. The settlement is recorded on the sponsorship for the period it belongs to
  * (`rolloverSettledPeriodStart`, `rolloverSettledAmount`), and each call takes only what the period
  * owes beyond it: a repeat or an older measurement takes nothing, and a settlement left from an
  * earlier period counts as none. What the credit cannot cover is absorbed, since a sponsored Team
@@ -575,11 +601,8 @@ export async function applySponsoredTeamLimitTx(
   measured: SponsoredTeamOwed | null,
   onlySubscriptionId?: string
 ): Promise<SponsoredTeamLimitOutcome> {
-  const governing = await getOrganizationSubscription(organizationId, {
-    executor: tx,
-    onError: 'throw',
-  })
-  if (!governing || !isSponsoredTeam(governing)) return 'not-governing'
+  const governing = await getGoverningSponsoredTeam(tx, organizationId)
+  if (!governing) return 'not-governing'
   if (onlySubscriptionId !== undefined && governing.id !== onlySubscriptionId) {
     return 'not-governing'
   }
@@ -605,7 +628,7 @@ export async function applySponsoredTeamLimitTx(
 async function writeSponsoredTeamLimitTx(
   tx: DbTransaction,
   organizationId: string,
-  governing: SubscriptionRow,
+  governing: GoverningSponsoredTeam,
   credit: SQL
 ): Promise<void> {
   const planBase = toDecimal(getOrgIncludedUsageDollars(governing)).toString()
@@ -618,14 +641,15 @@ async function writeSponsoredTeamLimitTx(
 async function settleSponsoredRolloverTx(
   tx: DbTransaction,
   organizationId: string,
-  governing: SubscriptionRow,
+  governing: GoverningSponsoredTeam,
   owed: number
 ): Promise<void> {
   const periodStart = governing.periodStart
   if (!periodStart) return
+  const { sponsorship } = governing
   const settled =
-    governing.rolloverSettledPeriodStart?.getTime() === periodStart.getTime()
-      ? toDecimal(governing.rolloverSettledAmount)
+    sponsorship.rolloverSettledPeriodStart?.getTime() === periodStart.getTime()
+      ? toDecimal(sponsorship.rolloverSettledAmount)
       : toDecimal(0)
   const unsettled = toDecimal(owed).minus(settled)
   if (unsettled.lte(0)) return
@@ -641,12 +665,13 @@ async function settleSponsoredRolloverTx(
     .set({ creditBalance: toFixedString(balance.minus(taken)) })
     .where(eq(organization.id, organizationId))
   await tx
-    .update(subscriptionTable)
+    .update(subscriptionSponsorship)
     .set({
       rolloverSettledPeriodStart: periodStart,
       rolloverSettledAmount: toFixedString(settled.plus(unsettled)),
+      updatedAt: new Date(),
     })
-    .where(eq(subscriptionTable.id, governing.id))
+    .where(eq(subscriptionSponsorship.subscriptionId, governing.id))
   logger.info('Settled sponsored Team rollover from prepaid credit', {
     organizationId,
     subscriptionId: governing.id,
@@ -699,11 +724,8 @@ export async function holdSponsoredTeamCreditTx(
   organizationId: string,
   onlySubscriptionId?: string
 ): Promise<boolean> {
-  const governing = await getOrganizationSubscription(organizationId, {
-    executor: tx,
-    onError: 'throw',
-  })
-  if (!governing || !isSponsoredTeam(governing)) return false
+  const governing = await getGoverningSponsoredTeam(tx, organizationId)
+  if (!governing) return false
   if (onlySubscriptionId !== undefined && governing.id !== onlySubscriptionId) return false
   await writeSponsoredTeamLimitTx(tx, organizationId, governing, sql`0`)
   return true
@@ -764,7 +786,8 @@ export async function syncSubscriptionUsageLimits(subscription: SubscriptionData
         const planBase = toDecimal(getOrgIncludedUsageDollars(priced)).toString()
         const liveMinimum = sql`${planBase}::numeric + ${organization.creditBalance}`
 
-        if (isSponsoredSubscription(subscription)) {
+        const sponsorship = await selectSponsorship(db, subscription.id)
+        if (billingPolicy(subscription, sponsorship).sponsorship) {
           // A sponsored Team's cap is exactly its allowance plus prepaid credit, after its rollover
           // is settled; headroom a previous paid plan left on the organization is
           // dropped. The write sets the limit exactly, so it must come from the subscription that

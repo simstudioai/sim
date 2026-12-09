@@ -14,7 +14,6 @@ import {
   isEnterprise,
   isFree,
   isOrgPlan,
-  isPaid,
   isPro,
   isTeam,
 } from '@/lib/billing/plan-helpers'
@@ -74,16 +73,6 @@ export function formatTrialEndDate(trialEnd: Date): string {
 }
 
 /**
- * Whether a payer's limit admits spend past it: a paid plan outside its trial. Every other payer's
- * limit is a hard cap. Whether that spend is then invoiced is {@link invoicesOverage}.
- */
-function billsOverage(
-  subscription: { plan?: string | null; status?: string | null } | null | undefined
-): boolean {
-  return isPaid(subscription?.plan) && !isTrialingSubscription(subscription)
-}
-
-/**
  * Whether Enterprise subscription metadata opts the contract into self-serve billing. Self-serve
  * overage closes on Stripe billing periods and seats past the contract are billed at its seat
  * rate, so metadata that still carries a reporting-period anchor, or has no seat rate, fails
@@ -103,78 +92,6 @@ export function isEnterpriseSelfServe(
   subscription: { plan?: string | null; metadata?: unknown } | null | undefined
 ): boolean {
   return isEnterprise(subscription?.plan) && isSelfServeEnterpriseMetadata(subscription?.metadata)
-}
-
-/**
- * Whether an admin issued this subscription as a sponsorship: fully discounted, ending on a set
- * date, with no card on file. Team rows carry `sponsored: true` from the issue operation; Enterprise
- * rows carry the string `'true'`, because their metadata is copied from Stripe.
- */
-export function isSponsoredSubscription(
-  subscription: { metadata?: unknown } | null | undefined
-): boolean {
-  const metadata = subscription?.metadata
-  if (!metadata || typeof metadata !== 'object') return false
-  const sponsored = (metadata as Record<string, unknown>).sponsored
-  return sponsored === true || sponsored === 'true'
-}
-
-/**
- * Whether a subscription's seats and usage limit are hard caps that never bill overage: an
- * Enterprise contract outside self-serve, whose flat price covers them, or a sponsorship, which has
- * nothing to bill.
- */
-export function isHardCappedSubscription(
-  subscription: { plan?: string | null; metadata?: unknown } | null | undefined
-): boolean {
-  if (isSponsoredSubscription(subscription)) return true
-  return isEnterprise(subscription?.plan) && !isSelfServeEnterpriseMetadata(subscription?.metadata)
-}
-
-/**
- * How a run's payer's usage limit is enforced while the run is under way:
- * - `strict`: nothing ever pays for spend past the limit (the free plan, a trial, a sponsorship).
- *   The standing is read from the ledger after every charge, and a standing that cannot be read
- *   stops the run.
- * - `lenient`: an Enterprise contract outside self-serve, whose flat price covers usage up to its
- *   limit. The standing is read through the cached gate, the run stops only when a read shows the
- *   limit spent, and a standing that cannot be read lets it continue: a large contract's ledger
- *   can outlast the read budget, and a database blip must not end a paying contract's run.
- * - `none`: overage is billed, so the run is left to admission and the cached cost-callback check.
- */
-export type UsageCapEnforcement = 'strict' | 'lenient' | 'none'
-
-/** The {@link UsageCapEnforcement} a subscription's payer gets; no subscription is the free plan. */
-export function usageCapEnforcement(
-  subscription:
-    | { plan?: string | null; status?: string | null; metadata?: unknown }
-    | null
-    | undefined
-): UsageCapEnforcement {
-  if (!billsOverage(subscription) || isSponsoredSubscription(subscription)) return 'strict'
-  return isHardCappedSubscription(subscription) ? 'lenient' : 'none'
-}
-
-/**
- * Whether a sponsored Team. Its usage past the allowance is never invoiced but is paid for from
- * prepaid credit: its limit is the allowance plus that credit, and that credit is spent on the
- * overage. A sponsored Enterprise pilot is not one: its limit is set by its admin, and its credit
- * waits for a paid contract.
- */
-export function isSponsoredTeam(
-  subscription: { plan?: string | null; metadata?: unknown } | null | undefined
-): boolean {
-  return isSponsoredSubscription(subscription) && isTeam(subscription?.plan)
-}
-
-/** Whether spend past the plan's included usage is invoiced as overage. */
-export function invoicesOverage(
-  subscription:
-    | { plan?: string | null; status?: string | null; metadata?: unknown }
-    | null
-    | undefined
-): boolean {
-  return billsOverage(subscription) && !isHardCappedSubscription(subscription)
 }
 
 /** The subscription fields that decide an organization's included usage. */
@@ -416,22 +333,6 @@ export function getPerUserMinimumLimit(subscription: any, freeTierEligible: bool
   }
 
   return getFreeTierAllowance(freeTierEligible)
-}
-
-/**
- * Whether a subscription's usage limit is customer-editable: Pro, Team, or self-serve Enterprise,
- * active and outside a trial.
- */
-export function canEditUsageLimit(subscription: any): boolean {
-  if (!subscription || !hasUsableSubscriptionStatus(subscription.status)) {
-    return false // Free plan users cannot edit limits
-  }
-
-  if (isTrialingSubscription(subscription)) return false
-
-  return (
-    isPro(subscription.plan) || isTeam(subscription.plan) || isEnterpriseSelfServe(subscription)
-  )
 }
 
 /**

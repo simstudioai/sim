@@ -31,7 +31,7 @@ import {
   getIssuanceSeatRequirement,
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
-import { SPONSORSHIP_LIFECYCLE_METADATA_KEY } from '@/lib/billing/sponsorships/constants'
+import { insertSponsorship } from '@/lib/billing/sponsorships/records'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -62,6 +62,18 @@ const logger = createLogger('BillingEnterprise')
  * Stripe subscription, and a deleted organization never returns, so the event is acknowledged
  * with an error log instead of being retried until Stripe drops it.
  */
+
+/**
+ * When a sponsored Enterprise pilot ends, as issued: the `sponsorshipEndsAt` its issue wrote to
+ * Stripe, or its `cancel_at`. A sponsored subscription with neither is malformed, so the webhook
+ * fails and retries rather than record a pilot with no end.
+ */
+function sponsoredEnterpriseEnd(sponsorshipEndsAt: unknown, cancelAt: number | null): Date {
+  const issued = typeof sponsorshipEndsAt === 'string' ? new Date(sponsorshipEndsAt) : null
+  if (issued && Number.isFinite(issued.getTime())) return issued
+  if (cancelAt) return new Date(cancelAt * 1000)
+  throw new Error('Sponsored Enterprise subscription has no end date')
+}
 export async function handleManualEnterpriseSubscription(event: Stripe.Event) {
   return processManualEnterpriseSubscription(event)
 }
@@ -172,6 +184,9 @@ async function reconcileManualEnterpriseSubscription(
   // seats stay a cap and no saved self-serve headroom can lift its limit.
   const sponsored = metadata.sponsored === 'true'
   const selfServe = !sponsored && isSelfServeEnterpriseMetadata(metadata)
+  const sponsorshipEnd = sponsored
+    ? sponsoredEnterpriseEnd(metadata.sponsorshipEndsAt, stripeSubscription.cancel_at)
+    : null
   // Get the first subscription item which contains the period information
   const referenceItem = stripeSubscription.items?.data?.[0]
   if (
@@ -423,20 +438,21 @@ async function reconcileManualEnterpriseSubscription(
           trialStart: subscriptionRow.trialStart,
           trialEnd: subscriptionRow.trialEnd,
           billingInterval: subscriptionRow.billingInterval,
-          // Stripe metadata is authoritative except for the sponsorship lifecycle, which only
-          // exists locally and is written under the same organization lock.
-          metadata:
-            existingMetadata[SPONSORSHIP_LIFECYCLE_METADATA_KEY] === undefined
-              ? subscriptionRow.metadata
-              : {
-                  ...subscriptionRow.metadata,
-                  [SPONSORSHIP_LIFECYCLE_METADATA_KEY]:
-                    existingMetadata[SPONSORSHIP_LIFECYCLE_METADATA_KEY],
-                },
+          metadata: subscriptionRow.metadata,
         })
         .where(eq(subscription.id, existing.id))
     } else {
       await tx.insert(subscription).values(subscriptionRow)
+    }
+    if (sponsorshipEnd) {
+      // A sponsored pilot's lifecycle is recorded once, with the row; later webhooks leave it to
+      // the lifecycle operations, which hold the same organization lock.
+      await insertSponsorship(tx, {
+        subscriptionId: existing?.id ?? subscriptionRow.id,
+        organizationId: referenceId,
+        kind: 'enterprise',
+        endsAt: sponsorshipEnd,
+      })
     }
 
     const creditLimits = deriveEnterpriseCreditLimits({

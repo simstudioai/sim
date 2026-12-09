@@ -39,7 +39,7 @@ import {
   adminV1ListOrganizationMembersContract,
 } from '@/lib/api/contracts/v1/admin'
 import { parseRequest } from '@/lib/api/server'
-import { getOrganizationSubscription } from '@/lib/billing/core/billing'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { getOrganizationMemberUsageSnapshot } from '@/lib/billing/core/organization'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import {
@@ -47,8 +47,6 @@ import {
   ensureUserInOrganizationTx,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
-import { isEnterprise } from '@/lib/billing/plan-helpers'
-import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
@@ -302,10 +300,7 @@ export const POST = withRouteHandler(
         // flight (its row still incomplete) is seen here rather than after the add commits.
         await acquireOrganizationMutationLock(tx, organizationId)
         const organizationHasFixedSeats = isBillingEnabled
-          ? (await hasLiveSponsorship(tx, organizationId)) ||
-            isEnterprise(
-              (await getOrganizationSubscription(organizationId, { executor: tx }))?.plan
-            )
+          ? (await getOrganizationBillingPolicy(tx, organizationId)).policy.seats !== 'on-demand'
           : false
 
         /**

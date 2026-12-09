@@ -6,14 +6,12 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
+import { getSubscriptionBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { isTeam } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { resolveDefaultPaymentMethod } from '@/lib/billing/stripe-payment-method'
-import {
-  hasPaidSubscriptionStatus,
-  isSponsoredSubscription,
-} from '@/lib/billing/subscriptions/utils'
+import { hasPaidSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   type CancelAtPeriodEndSyncPayload,
@@ -113,15 +111,6 @@ async function getSubscriptionSeatSyncState(subscriptionId: string) {
   return row ?? null
 }
 
-async function isSponsoredSubscriptionRow(subscriptionId: string): Promise<boolean> {
-  const [row] = await db
-    .select({ metadata: subscriptionTable.metadata })
-    .from(subscriptionTable)
-    .where(eq(subscriptionTable.id, subscriptionId))
-    .limit(1)
-  return isSponsoredSubscription(row)
-}
-
 /**
  * The value this sync should push: the one recorded on its own event, re-read now, which every
  * commit keeps current on each sync that can still run. The subscription row is not used for
@@ -156,7 +145,8 @@ const stripeSyncCancelAtPeriodEnd: OutboxHandler<CancelAtPeriodEndSyncPayload> =
   await recordAdminCancellationAudit({ ...payload, timing: 'period_end' })
   // A sponsorship's end is its Stripe `cancel_at` (or its schedule), owned by the sponsorship
   // lifecycle. A period-end cancel written here would replace that end with the period's.
-  if (await isSponsoredSubscriptionRow(payload.subscriptionId)) {
+  const found = await getSubscriptionBillingPolicy(db, payload.subscriptionId)
+  if (found && !found.policy.changes.cancelAtPeriodEnd) {
     logger.warn('Refusing to sync cancel_at_period_end onto a sponsored subscription', {
       eventId: ctx.eventId,
       subscriptionId: payload.subscriptionId,

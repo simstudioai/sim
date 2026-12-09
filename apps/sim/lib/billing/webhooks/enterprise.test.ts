@@ -364,6 +364,7 @@ describe('Enterprise webhook issuance correlation', () => {
   it("leaves a sponsored pilot's prepaid credit out of its usage limit", async () => {
     const subscription = stripeSubscription({})
     subscription.metadata.sponsored = 'true'
+    subscription.metadata.sponsorshipEndsAt = '2027-01-01T00:00:00.000Z'
     mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
     queueSuccessfulExistingSubscriptionReconciliation({ creditBalance: '500' })
 
@@ -380,6 +381,7 @@ describe('Enterprise webhook issuance correlation', () => {
   it('keeps a sponsored pilot at its allowance whatever self-serve headroom the org saved', async () => {
     const subscription = stripeSubscription({})
     subscription.metadata.sponsored = 'true'
+    subscription.metadata.sponsorshipEndsAt = '2027-01-01T00:00:00.000Z'
     subscription.metadata.selfServe = 'true'
     subscription.metadata.seatPriceCents = '2500'
     mocks.subscriptionsRetrieve.mockResolvedValue(subscription)

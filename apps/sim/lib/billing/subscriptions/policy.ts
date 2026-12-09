@@ -1,0 +1,140 @@
+import { isEnterprise, isPaid, isPro, isTeam } from '@/lib/billing/plan-helpers'
+import {
+  hasUsableSubscriptionStatus,
+  isSelfServeEnterpriseMetadata,
+  isTrialingSubscription,
+} from '@/lib/billing/subscriptions/utils'
+
+/** Which kind of plan a sponsorship covers: a Pro or Max for Teams plan, or an Enterprise pilot. */
+export type SponsorshipKind = 'team' | 'enterprise'
+
+/**
+ * How a run's payer's usage limit is enforced while the run is under way:
+ * - `strict`: nothing ever pays for spend past the limit (the free plan, a trial, a sponsorship).
+ *   The standing is read from the ledger after every charge, and a standing that cannot be read
+ *   stops the run.
+ * - `lenient`: an Enterprise contract outside self-serve, whose flat price covers usage up to its
+ *   limit. The standing is read through the cached gate, the run stops only when a read shows the
+ *   limit spent, and a standing that cannot be read lets it continue: a large contract's ledger
+ *   can outlast the read budget, and a database blip must not end a paying contract's run.
+ * - `none`: overage is billed, so the run is left to admission and the cached cost-callback check.
+ */
+export type UsageCapEnforcement = 'strict' | 'lenient' | 'none'
+
+/**
+ * How a subscription is billed and what may change it, answered once for every surface. Compute
+ * it with {@link billingPolicy}; for an organization's governing terms, including a sponsorship
+ * still being issued, read it with `getOrganizationBillingPolicy`.
+ */
+export interface BillingPolicy {
+  /** The live sponsorship these terms run under, or null when none does. */
+  sponsorship: SponsorshipKind | null
+  /**
+   * How an Enterprise plan is billed: `self-serve` bills seats and usage past the contract,
+   * `contract` holds both to the contract (a sponsored pilot included). Null when not Enterprise.
+   */
+  enterprise: 'self-serve' | 'contract' | null
+  /**
+   * What pays for usage past the included allowance: `invoice` bills it as overage, `credit`
+   * spends prepaid credit on it (a sponsored Team), and `none` lets nothing past the limit.
+   */
+  overage: 'invoice' | 'credit' | 'none'
+  /**
+   * Whether prepaid credit raises the usage limit. A sponsored Enterprise pilot's credit waits for
+   * a paid contract.
+   */
+  creditCountsTowardLimit: boolean
+  /**
+   * How seats bound membership: `on-demand` adds a seat when someone joins, `fixed` refuses past
+   * the seats bought or sponsored, and `baseline` admits past the contract's seats and trues them
+   * up (a self-serve Enterprise contract).
+   */
+  seats: 'on-demand' | 'fixed' | 'baseline'
+  /** Whether the customer may edit the usage limit: an active paid plan outside its trial. */
+  usageLimitEditable: boolean
+  /**
+   * Which changes may be made outside the sponsorship lifecycle and the Sim team: a sponsorship
+   * ends on the date an admin set, so a checkout, restore, period-end cancel, plan switch or
+   * Stripe portal session would rewrite how it ends.
+   */
+  changes: {
+    checkout: boolean
+    restore: boolean
+    cancelAtPeriodEnd: boolean
+    switchPlan: boolean
+    portal: boolean
+  }
+  /** How the limit is enforced mid-run ({@link UsageCapEnforcement}). */
+  capEnforcement: UsageCapEnforcement
+}
+
+/** The subscription fields the policy reads. */
+export interface BillingPolicySubscription {
+  plan?: string | null
+  status?: string | null
+  metadata?: unknown
+}
+
+/** The sponsorship fields the policy reads; a continued sponsorship no longer governs. */
+export interface BillingPolicySponsorship {
+  kind: string
+  continuedAt: Date | null
+}
+
+/** The live sponsorship kind, or null when there is none or its paid phase already started. */
+function liveSponsorshipKind(
+  sponsorship: BillingPolicySponsorship | null | undefined
+): SponsorshipKind | null {
+  if (!sponsorship || sponsorship.continuedAt) return null
+  return sponsorship.kind === 'enterprise' ? 'enterprise' : 'team'
+}
+
+/**
+ * The {@link BillingPolicy} of a subscription and its sponsorship row (null when it has none). No
+ * subscription is the free plan.
+ */
+export function billingPolicy(
+  subscription: BillingPolicySubscription | null | undefined,
+  sponsorship: BillingPolicySponsorship | null | undefined
+): BillingPolicy {
+  const sponsored = liveSponsorshipKind(sponsorship)
+  const plan = subscription?.plan
+  const enterprise = isEnterprise(plan)
+    ? !sponsored && isSelfServeEnterpriseMetadata(subscription?.metadata)
+      ? 'self-serve'
+      : 'contract'
+    : null
+  // A paid plan outside its trial admits spend past its limit unless a contract or sponsorship
+  // caps it; every other payer's limit is a hard cap.
+  const admitsOverage = isPaid(plan) && !isTrialingSubscription(subscription)
+  const hardCapped = sponsored !== null || enterprise === 'contract'
+  const unsponsored = sponsored === null
+
+  return {
+    sponsorship: sponsored,
+    enterprise,
+    overage: sponsored === 'team' ? 'credit' : admitsOverage && !hardCapped ? 'invoice' : 'none',
+    creditCountsTowardLimit: sponsored !== 'enterprise',
+    seats: sponsored
+      ? 'fixed'
+      : enterprise === 'self-serve'
+        ? 'baseline'
+        : enterprise === 'contract'
+          ? 'fixed'
+          : 'on-demand',
+    usageLimitEditable:
+      unsponsored &&
+      hasUsableSubscriptionStatus(subscription?.status) &&
+      !isTrialingSubscription(subscription) &&
+      (isPro(plan) || isTeam(plan) || enterprise === 'self-serve'),
+    changes: {
+      checkout: unsponsored,
+      restore: unsponsored,
+      cancelAtPeriodEnd: unsponsored,
+      switchPlan: unsponsored && enterprise === null,
+      portal: unsponsored,
+    },
+    capEnforcement:
+      !admitsOverage || sponsored !== null ? 'strict' : hardCapped ? 'lenient' : 'none',
+  }
+}

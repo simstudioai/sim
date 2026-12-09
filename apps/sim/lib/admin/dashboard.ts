@@ -29,6 +29,7 @@ import {
 import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults'
 import { getBillingConcurrencyLimit } from '@/lib/billing/concurrency-limits'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import {
   type ResolvedUsagePeriod,
@@ -65,11 +66,7 @@ import {
   transferOrganizationOwnership,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
-import { SPONSORSHIP_LIFECYCLE_METADATA_KEY } from '@/lib/billing/sponsorships/constants'
-import {
-  getLiveSponsorshipKind,
-  SPONSORED_TEAM_LIMIT_EDIT_REFUSAL,
-} from '@/lib/billing/sponsorships/live'
+import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/records'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -77,7 +74,6 @@ import {
   hasPaidSubscriptionStatus,
   isEnterpriseSelfServe,
   isOrgScopedSubscription,
-  isSponsoredSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { parseEnterpriseSubscriptionMetadata } from '@/lib/billing/types'
 import { toDecimal } from '@/lib/billing/utils/decimal'
@@ -143,7 +139,7 @@ async function enqueueEnterpriseMetadataIntent(
     )
   }
   // The sponsorship keys belong to the sponsorship lifecycle sync: an intent that carried them
-  // could re-mark a continued pilot as sponsored, and the local lifecycle object is not a string.
+  // could re-mark a continued pilot as sponsored in Stripe.
   const {
     simConfigRevision: _appliedRevision,
     simConfigOperationId: _appliedOperationId,
@@ -151,7 +147,6 @@ async function enqueueEnterpriseMetadataIntent(
     simConfigDeliveryAttempt: _appliedDeliveryAttempt,
     sponsored: _sponsored,
     sponsorshipEndsAt: _sponsorshipEndsAt,
-    [SPONSORSHIP_LIFECYCLE_METADATA_KEY]: _sponsorshipLifecycle,
     ...current
   } = {
     ...intent.desiredMetadata,
@@ -1201,7 +1196,10 @@ export async function updateDashboardEnterpriseSelfServe(
     if (!subscriptionRow) throw new Error('Active Enterprise subscription not found')
     // Self-serve bills seats and usage past the contract; a sponsorship bills nothing, so turning
     // it on would hand out unbilled seats and usage.
-    if (values.enabled && isSponsoredSubscription(subscriptionRow)) {
+    if (
+      values.enabled &&
+      (await getOrganizationBillingPolicy(tx, organizationId)).policy.sponsorship
+    ) {
       throw new Error('Sponsored pilots cannot use self-serve')
     }
 
@@ -1358,9 +1356,10 @@ export async function updateDashboardOrganizationLimits(
         throw new Error('Enterprise limits can be changed only for an active subscription')
       }
       // A sponsored pilot's prepaid balance is frozen, so it neither raises nor floors the limit.
-      const prepaidBalanceDollars = isSponsoredSubscription(subscriptionRow)
-        ? 0
-        : Number(org.creditBalance ?? 0)
+      const { policy } = await getOrganizationBillingPolicy(tx, organizationId)
+      const prepaidBalanceDollars = policy.creditCountsTowardLimit
+        ? Number(org.creditBalance ?? 0)
+        : 0
       if (
         values.usageLimitDollars !== undefined &&
         values.usageLimitDollars < prepaidBalanceDollars
@@ -1396,7 +1395,7 @@ export async function updateDashboardOrganizationLimits(
       .where(eq(member.organizationId, organizationId))
     const teamEconomics = getTeamOrganizationEconomics(subscriptionRow, memberCountRow?.value ?? 0)
     const planAllowance = teamEconomics?.planAllowanceDollars ?? 0
-    if ((await getLiveSponsorshipKind(tx, organizationId)) !== null) {
+    if ((await getOrganizationBillingPolicy(tx, organizationId)).policy.sponsorship) {
       throw new Error(SPONSORED_TEAM_LIMIT_EDIT_REFUSAL)
     }
     const prepaid = Number(org.creditBalance)
@@ -1503,7 +1502,8 @@ export async function grantDashboardOrganizationBalance(
         const grantDollarDelta = toDecimal(amountDollars).toString()
         // A sponsored Enterprise pilot's credit waits for a paid contract, so its grant does not
         // raise the admin-set limit; a sponsored Team's grant raises it like any paid Team's.
-        const creditWaits = (await getLiveSponsorshipKind(tx, organizationId)) === 'enterprise'
+        const creditWaits = !(await getOrganizationBillingPolicy(tx, organizationId)).policy
+          .creditCountsTowardLimit
         const usageLimitFallback = getOrganizationUsageLimitFallbackDollars({
           creditBalanceDollarsBeforeGrant: org.creditBalance,
           planAllowanceDollars,

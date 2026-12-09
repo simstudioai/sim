@@ -1,15 +1,14 @@
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
-import { outboxEvent, subscription } from '@sim/db/schema'
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { outboxEvent, subscription, subscriptionSponsorship } from '@sim/db/schema'
+import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import type { AdminMutationActor } from '@/lib/admin/dashboard'
+import { PERIOD_END_CANCEL_REFUSAL } from '@/lib/billing/core/billing-policy'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
-import {
-  ENTITLED_SUBSCRIPTION_STATUSES,
-  isSponsoredSubscription,
-} from '@/lib/billing/subscriptions/utils'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   enqueueCancelAtPeriodEndSync,
@@ -371,8 +370,12 @@ export async function requestDashboardSubscriptionCancellation({
     }
 
     const subscriptionRows = await tx
-      .select()
+      .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
       .from(subscription)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
       .where(
         and(
           eq(subscription.referenceId, organizationId),
@@ -380,7 +383,7 @@ export async function requestDashboardSubscriptionCancellation({
         )
       )
       .orderBy(desc(subscription.periodStart), desc(subscription.id))
-      .for('update')
+      .for('update', { of: subscription })
       .limit(2)
     if (subscriptionRows.length > 1) {
       throw new Error(
@@ -391,11 +394,11 @@ export async function requestDashboardSubscriptionCancellation({
     if (!subscriptionRow?.stripeSubscriptionId) {
       throw new Error('Active Stripe organization subscription not found')
     }
-    // A sponsorship's end is its own: a period-end cancel would replace it with the period's.
-    if (timing === 'period_end' && isSponsoredSubscription(subscriptionRow)) {
-      throw new Error(
-        'This organization is sponsored. Move its end date with the sponsorship extend action, or end it now.'
-      )
+    if (
+      timing === 'period_end' &&
+      !billingPolicy(subscriptionRow, subscriptionRow.sponsorship).changes.cancelAtPeriodEnd
+    ) {
+      throw new Error(PERIOD_END_CANCEL_REFUSAL)
     }
 
     if (timing === 'immediate') {

@@ -1,6 +1,10 @@
 import { AuditAction, type AuditActionType, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { subscription } from '@sim/db/schema'
+import {
+  type SponsorshipContinuationRecord,
+  subscription,
+  subscriptionSponsorship,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toRecord } from '@sim/utils/object'
 import { eq } from 'drizzle-orm'
@@ -12,7 +16,6 @@ import {
   carriesSponsorshipCoupon,
   IssuedSubscriptionError,
   isNonterminalSubscriptionStatus,
-  metadataString,
   parseSponsorshipEnd,
   releaseContinuedSponsorshipSchedule,
   type SponsorshipPaidPhase,
@@ -20,16 +23,16 @@ import {
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { getPlanByName } from '@/lib/billing/plans'
+import { SPONSORSHIP_SYNC_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import {
-  SPONSORSHIP_LIFECYCLE_METADATA_KEY,
-  SPONSORSHIP_SYNC_EVENT_TYPE,
-} from '@/lib/billing/sponsorships/constants'
-import { selectLiveSponsoredRow, sponsorshipKind } from '@/lib/billing/sponsorships/live'
+  type LiveSponsorship,
+  type SubscriptionSponsorship,
+  selectLiveSponsorship,
+  selectSponsorship,
+  sponsorshipKind,
+} from '@/lib/billing/sponsorships/records'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
-import {
-  hasUsableSubscriptionStatus,
-  isSponsoredSubscription,
-} from '@/lib/billing/subscriptions/utils'
+import { hasUsableSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   enqueueOrReschedulePendingOutboxEvent,
@@ -42,49 +45,7 @@ const logger = createLogger('SponsorshipLifecycle')
 /** How many times one sync run re-applies when the lifecycle keeps changing underneath it. */
 const MAX_SYNC_PASSES = 5
 
-const isoDate = z.string().datetime({ offset: true })
-
-const continuationSchema = z.object({
-  /** An owner's own choice, which the owner may withdraw, or an admin conversion, which they may not. */
-  source: z.enum(['owner', 'admin']),
-  requestedAt: isoDate,
-  requestedByUserId: z.string().nullable(),
-  /** The card the owner saved for a Team continuation. */
-  card: z
-    .object({
-      paymentMethodId: z.string().min(1),
-      setupSessionId: z.string().min(1),
-      label: z.string(),
-    })
-    .optional(),
-  /** The contract an admin converted an Enterprise sponsorship to. */
-  contract: z
-    .object({
-      priceId: z.string().min(1),
-      invoiceAmountCents: z.number().int().positive(),
-      billingInterval: z.enum(['month', 'year']),
-    })
-    .optional(),
-})
-
-const lifecycleSchema = z.object({
-  /** Bumped by every change; the sync handler records the revision it applied. */
-  revision: z.number().int().nonnegative(),
-  endsAt: isoDate,
-  /** The end date the sponsorship was issued with, so a moved date shows as extended. */
-  originalEndsAt: isoDate,
-  appliedRevision: z.number().int().nonnegative().optional(),
-  /** The outbox operation that last applied (or is applying) this lifecycle to Stripe. */
-  syncOperationId: z.string().optional(),
-  continuation: continuationSchema.nullable(),
-  /** Set when an admin ended the sponsorship now; nothing is synced to Stripe after it. */
-  endRequestedAt: isoDate.optional(),
-  /** Set when the paid phase started; the row is an ordinary paid subscription from then on. */
-  continuedAt: isoDate.optional(),
-})
-
-export type SponsorshipContinuation = z.infer<typeof continuationSchema>
-export type SponsorshipLifecycle = z.infer<typeof lifecycleSchema>
+export type SponsorshipContinuation = SponsorshipContinuationRecord
 type SubscriptionRow = typeof subscription.$inferSelect
 
 /** A refused lifecycle change, with a message the caller can show as is. */
@@ -96,99 +57,53 @@ export class SponsorshipLifecycleError extends OrchestrationError {
 }
 
 /**
- * The row's lifecycle, or the one it was issued with when nothing has changed it yet: a Team row
- * records its end in `metadata.sponsorshipEndsAt`, an Enterprise row in the Stripe metadata it
- * copies, and both in `cancelAt`.
- */
-export function readSponsorshipLifecycle(row: {
-  metadata: unknown
-  cancelAt: Date | null
-}): SponsorshipLifecycle | null {
-  const metadata = toRecord(row.metadata)
-  const stored = lifecycleSchema.safeParse(metadata[SPONSORSHIP_LIFECYCLE_METADATA_KEY])
-  if (stored.success) return stored.data
-  const issuedEnd = metadataString(metadata, 'sponsorshipEndsAt') ?? row.cancelAt?.toISOString()
-  if (!issuedEnd || !isoDate.safeParse(issuedEnd).success) return null
-  return { revision: 0, endsAt: issuedEnd, originalEndsAt: issuedEnd, continuation: null }
-}
-
-interface LockedSponsorship {
-  row: SubscriptionRow
-  lifecycle: SponsorshipLifecycle
-}
-
-/**
- * Locks the organization and its live sponsored row. Refuses a sponsorship still being issued, one
- * an admin already ended, and one whose paid phase already started.
+ * Locks the organization, its live sponsorship and the subscription it sponsors. Refuses a
+ * sponsorship still being issued and one an admin already ended.
  */
 export async function lockLiveSponsorship(
   tx: DbTransaction,
   organizationId: string
-): Promise<LockedSponsorship> {
+): Promise<LiveSponsorship> {
   await acquireOrganizationMutationLock(tx, organizationId)
-  const row = await selectLiveSponsoredRow(tx, organizationId, { forUpdate: true })
-  if (!row) {
+  const live = await selectLiveSponsorship(tx, organizationId, { forUpdate: true })
+  if (!live) {
     throw new SponsorshipLifecycleError('not_found', 'Organization has no live sponsorship')
   }
-  if (!row.stripeSubscriptionId || !hasUsableSubscriptionStatus(row.status)) {
+  if (
+    !live.subscription.stripeSubscriptionId ||
+    !hasUsableSubscriptionStatus(live.subscription.status)
+  ) {
     throw new SponsorshipLifecycleError('conflict', 'The sponsorship is still being issued')
   }
-  const lifecycle = readSponsorshipLifecycle(row)
-  if (!lifecycle) {
-    throw new SponsorshipLifecycleError('conflict', 'The sponsorship has no end date on record')
-  }
-  if (lifecycle.endRequestedAt) {
+  if (live.sponsorship.endRequestedAt) {
     throw new SponsorshipLifecycleError('conflict', 'The sponsorship is already ending')
   }
-  if (lifecycle.continuedAt) {
-    throw new SponsorshipLifecycleError('conflict', 'The sponsorship already continued on paid')
-  }
-  return { row, lifecycle }
+  return live
 }
 
 /**
- * Writes the next lifecycle onto the locked row and schedules its sync to Stripe, coalesced with
- * any sync still pending for the same subscription. Returns the sync operation id.
+ * Writes the next lifecycle onto the locked sponsorship and schedules its sync to Stripe,
+ * coalesced with any sync still pending for the same subscription. Returns the sync operation id.
  */
 export async function commitSponsorshipLifecycle(
   tx: DbTransaction,
-  locked: LockedSponsorship,
-  changes: Partial<Pick<SponsorshipLifecycle, 'endsAt' | 'continuation'>>
-): Promise<{ lifecycle: SponsorshipLifecycle; operationId: string }> {
-  const { row } = locked
+  locked: LiveSponsorship,
+  changes: { endsAt?: Date; continuation?: SponsorshipContinuation | null }
+): Promise<{ sponsorship: SubscriptionSponsorship; operationId: string }> {
+  const subscriptionId = locked.subscription.id
   const operationId = await enqueueOrReschedulePendingOutboxEvent(
     tx,
     SPONSORSHIP_SYNC_EVENT_TYPE,
-    { subscriptionId: row.id },
-    { coalesceOn: { payloadKey: 'subscriptionId', payloadValue: row.id } }
+    { subscriptionId },
+    { coalesceOn: { payloadKey: 'subscriptionId', payloadValue: subscriptionId } }
   )
-  const lifecycle: SponsorshipLifecycle = {
-    ...locked.lifecycle,
-    ...changes,
-    revision: locked.lifecycle.revision + 1,
-    syncOperationId: operationId,
-  }
-  await writeLifecycle(tx, row, lifecycle, { sponsorshipEndsAt: lifecycle.endsAt })
-  return { lifecycle, operationId }
-}
-
-/** Stores `lifecycle` on the row, with any `extra` metadata keys written before it. */
-async function writeLifecycle(
-  tx: DbTransaction,
-  row: { id: string; metadata: unknown },
-  lifecycle: SponsorshipLifecycle,
-  extra: Record<string, unknown> = {}
-): Promise<void> {
-  await tx
-    .update(subscription)
-    .set({
-      metadata: {
-        ...toRecord(row.metadata),
-        ...extra,
-        [SPONSORSHIP_LIFECYCLE_METADATA_KEY]: lifecycle,
-      },
-    })
-    .where(eq(subscription.id, row.id))
+  const [sponsorship] = await tx
+    .update(subscriptionSponsorship)
+    .set({ ...changes, revision: locked.sponsorship.revision + 1, updatedAt: new Date() })
+    .where(eq(subscriptionSponsorship.subscriptionId, subscriptionId))
+    .returning()
+  if (!sponsorship) throw new Error('Locked sponsorship disappeared')
+  return { sponsorship, operationId }
 }
 
 export interface SponsorshipAdminActor {
@@ -264,14 +179,14 @@ export interface SponsorshipChangeResult {
 
 function changeResult(
   row: SubscriptionRow,
-  lifecycle: SponsorshipLifecycle,
+  sponsorship: SubscriptionSponsorship,
   operationId: string
 ): SponsorshipChangeResult {
   return {
     organizationId: row.referenceId,
     subscriptionId: row.id,
-    endsAt: lifecycle.endsAt,
-    continuation: toContinuationView(lifecycle.continuation),
+    endsAt: sponsorship.endsAt.toISOString(),
+    continuation: toContinuationView(sponsorship.continuation),
     operationId,
   }
 }
@@ -286,11 +201,16 @@ export async function extendSponsorship(input: {
   endsAt: string
   actor: SponsorshipAdminActor
 }): Promise<SponsorshipChangeResult> {
-  const endsAt = parseEnd(input.endsAt).toISOString()
-  const { row, previousEndsAt, lifecycle, operationId } = await db.transaction(async (tx) => {
+  const endsAtDate = parseEnd(input.endsAt)
+  const endsAt = endsAtDate.toISOString()
+  const { row, previousEndsAt, sponsorship, operationId } = await db.transaction(async (tx) => {
     const locked = await lockLiveSponsorship(tx, input.organizationId)
-    const committed = await commitSponsorshipLifecycle(tx, locked, { endsAt })
-    return { row: locked.row, previousEndsAt: locked.lifecycle.endsAt, ...committed }
+    const committed = await commitSponsorshipLifecycle(tx, locked, { endsAt: endsAtDate })
+    return {
+      row: locked.subscription,
+      previousEndsAt: locked.sponsorship.endsAt.toISOString(),
+      ...committed,
+    }
   })
   recordLifecycleAudit(
     input.actor,
@@ -299,7 +219,7 @@ export async function extendSponsorship(input: {
     `Admin moved the sponsorship of organization ${row.referenceId} to end at ${endsAt}`,
     { previousEndsAt, endsAt, operationId }
   )
-  return changeResult(row, lifecycle, operationId)
+  return changeResult(row, sponsorship, operationId)
 }
 
 /**
@@ -313,18 +233,21 @@ export async function endSponsorship(input: {
 }): Promise<{ organizationId: string; subscriptionId: string }> {
   const row = await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, input.organizationId)
-    const locked = await selectLiveSponsoredRow(tx, input.organizationId, { forUpdate: true })
+    const locked = await selectLiveSponsorship(tx, input.organizationId, { forUpdate: true })
     if (!locked) {
       throw new SponsorshipLifecycleError('not_found', 'Organization has no live sponsorship')
     }
-    if (!locked.stripeSubscriptionId) {
+    if (!locked.subscription.stripeSubscriptionId) {
       throw new SponsorshipLifecycleError('conflict', 'The sponsorship is still being issued')
     }
-    const lifecycle = readSponsorshipLifecycle(locked)
-    if (lifecycle && !lifecycle.endRequestedAt) {
-      await writeLifecycle(tx, locked, { ...lifecycle, endRequestedAt: new Date().toISOString() })
+    if (!locked.sponsorship.endRequestedAt) {
+      const now = new Date()
+      await tx
+        .update(subscriptionSponsorship)
+        .set({ endRequestedAt: now, updatedAt: now })
+        .where(eq(subscriptionSponsorship.subscriptionId, locked.subscription.id))
     }
-    return locked
+    return locked.subscription
   })
   const stripeSubscriptionId = row.stripeSubscriptionId
   if (!stripeSubscriptionId) throw new Error('Sponsored subscription lost its Stripe id')
@@ -355,11 +278,12 @@ export async function convertSponsorship(input: {
   enterprise?: EnterpriseConversionTerms
   actor: SponsorshipAdminActor
 }): Promise<SponsorshipChangeResult> {
-  const current = await selectLiveSponsoredRow(db, input.organizationId)
-  if (!current) {
+  const live = await selectLiveSponsorship(db, input.organizationId)
+  if (!live) {
     throw new SponsorshipLifecycleError('not_found', 'Organization has no live sponsorship')
   }
-  const kind = sponsorshipKind(current)
+  const current = live.subscription
+  const kind = sponsorshipKind(live.sponsorship)
   if (kind === 'enterprise' && !input.enterprise) {
     throw new SponsorshipLifecycleError(
       'validation',
@@ -378,12 +302,12 @@ export async function convertSponsorship(input: {
       ? await createContractPrice(current, input.enterprise)
       : undefined
 
-  const { row, lifecycle, operationId } = await db.transaction(async (tx) => {
+  const { row, sponsorship, operationId } = await db.transaction(async (tx) => {
     const locked = await lockLiveSponsorship(tx, input.organizationId)
-    if (locked.row.id !== current.id) {
+    if (locked.subscription.id !== current.id) {
       throw new SponsorshipLifecycleError('conflict', 'The sponsorship changed; try again')
     }
-    const existing = locked.lifecycle.continuation
+    const existing = locked.sponsorship.continuation
     let continuation: SponsorshipContinuation
     if (contract) {
       continuation = {
@@ -402,15 +326,16 @@ export async function convertSponsorship(input: {
       continuation = { ...existing, source: 'admin' }
     }
     const committed = await commitSponsorshipLifecycle(tx, locked, { continuation })
-    return { row: locked.row, ...committed }
+    return { row: locked.subscription, ...committed }
   })
+  const endsAt = sponsorship.endsAt.toISOString()
   recordLifecycleAudit(
     input.actor,
     AuditAction.SPONSORSHIP_CONVERTED,
     row,
-    `Admin converted the sponsorship of organization ${row.referenceId} to paid from ${lifecycle.endsAt}`,
+    `Admin converted the sponsorship of organization ${row.referenceId} to paid from ${endsAt}`,
     {
-      endsAt: lifecycle.endsAt,
+      endsAt,
       operationId,
       ...(contract
         ? {
@@ -420,7 +345,7 @@ export async function convertSponsorship(input: {
         : {}),
     }
   )
-  return changeResult(row, lifecycle, operationId)
+  return changeResult(row, sponsorship, operationId)
 }
 
 /**
@@ -459,17 +384,21 @@ async function createContractPrice(
 }
 
 /** Keys the paid phase writes onto the Stripe subscription; an empty string unsets a key. */
-function paidPhaseMetadata(lifecycle: SponsorshipLifecycle): Record<string, string> {
-  return { sponsored: '', sponsorshipEndsAt: '', continuedFromSponsorshipAt: lifecycle.endsAt }
+function paidPhaseMetadata(sponsorship: SubscriptionSponsorship): Record<string, string> {
+  return {
+    sponsored: '',
+    sponsorshipEndsAt: '',
+    continuedFromSponsorshipAt: sponsorship.endsAt.toISOString(),
+  }
 }
 
 function buildPaidPhase(
   row: SubscriptionRow,
-  lifecycle: SponsorshipLifecycle
+  sponsorship: SubscriptionSponsorship
 ): SponsorshipPaidPhase | null {
-  const continuation = lifecycle.continuation
+  const continuation = sponsorship.continuation
   if (!continuation) return null
-  if (sponsorshipKind(row) === 'enterprise') {
+  if (sponsorshipKind(sponsorship) === 'enterprise') {
     const contract = continuation.contract
     if (!contract) throw new Error('An Enterprise continuation must carry its contract')
     const metadata = toRecord(row.metadata)
@@ -479,7 +408,7 @@ function buildPaidPhase(
       collection: { kind: 'invoice' },
       interval: contract.billingInterval,
       metadata: {
-        ...paidPhaseMetadata(lifecycle),
+        ...paidPhaseMetadata(sponsorship),
         invoiceAmountCents: String(contract.invoiceAmountCents),
         // The reconciler requires the reporting interval to match the price's.
         ...(typeof metadata.reportingPeriodInterval === 'string'
@@ -497,18 +426,18 @@ function buildPaidPhase(
     quantity: row.seats ?? 1,
     collection: { kind: 'card', paymentMethodId: card.paymentMethodId },
     interval: 'month',
-    metadata: paidPhaseMetadata(lifecycle),
+    metadata: paidPhaseMetadata(sponsorship),
   }
 }
 
 function buildStripeTarget(
   row: SubscriptionRow,
-  lifecycle: SponsorshipLifecycle
+  sponsorship: SubscriptionSponsorship
 ): SponsorshipStripeTarget {
   return {
-    endsAt: new Date(lifecycle.endsAt),
-    paid: buildPaidPhase(row, lifecycle),
-    metadata: { sponsorshipEndsAt: lifecycle.endsAt },
+    endsAt: sponsorship.endsAt,
+    paid: buildPaidPhase(row, sponsorship),
+    metadata: { sponsorshipEndsAt: sponsorship.endsAt.toISOString() },
   }
 }
 
@@ -531,49 +460,45 @@ export const syncSponsorshipInStripe: OutboxHandler<unknown> = async (rawPayload
   const stripe = requireStripeClient()
 
   for (let pass = 0; pass < MAX_SYNC_PASSES; pass++) {
-    const [row] = await db
-      .select()
+    const [read] = await db
+      .select({ row: subscription, sponsorship: subscriptionSponsorship })
       .from(subscription)
+      .innerJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
       .where(eq(subscription.id, subscriptionId))
       .limit(1)
-    const lifecycle = row ? readSponsorshipLifecycle(row) : null
     if (
-      !row?.stripeSubscriptionId ||
-      !lifecycle ||
-      !isSponsoredSubscription(row) ||
-      !isNonterminalSubscriptionStatus(row.status) ||
-      lifecycle.endRequestedAt ||
-      lifecycle.continuedAt
+      !read?.row.stripeSubscriptionId ||
+      !isNonterminalSubscriptionStatus(read.row.status) ||
+      read.sponsorship.endRequestedAt ||
+      read.sponsorship.continuedAt
     ) {
       logger.info('Sponsorship sync has nothing to apply', { subscriptionId })
       return
     }
+    const { row, sponsorship } = read
     const outcome = await applySponsorshipStripeTarget(
       stripe,
-      row.stripeSubscriptionId,
-      buildStripeTarget(row, lifecycle)
+      read.row.stripeSubscriptionId,
+      buildStripeTarget(row, sponsorship)
     )
 
     const recorded = await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, row.referenceId)
-      const [current] = await tx
-        .select()
-        .from(subscription)
-        .where(eq(subscription.id, subscriptionId))
-        .for('update')
-        .limit(1)
-      const currentLifecycle = current ? readSponsorshipLifecycle(current) : null
-      if (!current || currentLifecycle?.revision !== lifecycle.revision) return false
-      await writeLifecycle(tx, current, {
-        ...currentLifecycle,
-        appliedRevision: lifecycle.revision,
-      })
+      const current = await selectSponsorship(tx, subscriptionId, { forUpdate: true })
+      if (current?.revision !== sponsorship.revision) return false
+      await tx
+        .update(subscriptionSponsorship)
+        .set({ appliedRevision: sponsorship.revision, updatedAt: new Date() })
+        .where(eq(subscriptionSponsorship.subscriptionId, subscriptionId))
       return true
     })
     logger.info('Applied sponsorship lifecycle to Stripe', {
       subscriptionId,
       eventId: context.eventId,
-      revision: lifecycle.revision,
+      revision: sponsorship.revision,
       outcome,
       recorded,
     })
@@ -588,10 +513,9 @@ export const sponsorshipLifecycleOutboxHandlers = {
 
 /**
  * The webhook branch for a sponsorship whose paid phase started: Stripe dropped the coupon and
- * cleared `sponsored` from its metadata. The row stops being sponsored and records when it
- * continued, so overage billing, seat changes and the usual dunning apply from then on. This is the
- * only writer that clears a sponsorship. An Enterprise row already copied the cleared metadata
- * from Stripe; it only records the continuation here.
+ * cleared `sponsored` from its metadata. The sponsorship records when it continued, so the
+ * subscription stops being sponsored and overage billing, seat changes and the usual dunning apply
+ * from then on. This is the only writer that ends a sponsorship's hold on its subscription.
  */
 export async function handleSponsorshipContinuationStarted(event: Stripe.Event): Promise<void> {
   if (event.type !== 'customer.subscription.updated') return
@@ -600,14 +524,16 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
     .select({
       id: subscription.id,
       referenceId: subscription.referenceId,
-      metadata: subscription.metadata,
-      cancelAt: subscription.cancelAt,
+      sponsorship: subscriptionSponsorship,
     })
     .from(subscription)
+    .innerJoin(subscriptionSponsorship, eq(subscriptionSponsorship.subscriptionId, subscription.id))
     .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
     .limit(1)
-  const lifecycle = row ? readSponsorshipLifecycle(row) : null
-  if (!row || !lifecycle?.continuation || lifecycle.continuedAt || lifecycle.endRequestedAt) return
+  const sponsorship = row?.sponsorship
+  if (!row || !sponsorship?.continuation || sponsorship.continuedAt || sponsorship.endRequestedAt) {
+    return
+  }
 
   const stripe = requireStripeClient()
   const live = await stripe.subscriptions.retrieve(stripeSubscriptionId, {
@@ -617,27 +543,18 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
   // Before the row changes, so a retry after a failed release still releases.
   const releasedSchedule = await releaseContinuedSponsorshipSchedule(stripe, live)
 
-  const continuedAt = new Date().toISOString()
   const changed = await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, row.referenceId)
-    const [current] = await tx
-      .select()
-      .from(subscription)
-      .where(eq(subscription.id, row.id))
-      .for('update')
-      .limit(1)
-    const currentLifecycle = current ? readSponsorshipLifecycle(current) : null
-    if (!current || !currentLifecycle?.continuation || currentLifecycle.continuedAt) return false
+    const current = await selectSponsorship(tx, row.id, { forUpdate: true })
+    if (!current?.continuation || current.continuedAt) return false
     // A Team's limit needs no change: its sponsorship already held it at the allowance plus
     // prepaid credit, which is where a fresh paid Team starts, and closing the last sponsored
-    // period spends that credit as sponsored (`continuedFromSponsorshipAt` tells cycle close).
-    const { sponsored, sponsorshipEndsAt, ...rest } = toRecord(current.metadata)
-    await writeLifecycle(
-      tx,
-      { id: current.id, metadata: rest },
-      { ...currentLifecycle, continuedAt },
-      { continuedFromSponsorshipAt: currentLifecycle.endsAt }
-    )
+    // period spends that credit as sponsored (cycle close reads `continuedAt` and `endsAt`).
+    const continuedAt = new Date()
+    await tx
+      .update(subscriptionSponsorship)
+      .set({ continuedAt, updatedAt: continuedAt })
+      .where(eq(subscriptionSponsorship.subscriptionId, row.id))
     return true
   })
   if (changed) {

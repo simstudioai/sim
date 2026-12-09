@@ -5,7 +5,8 @@ import { and, count, eq, gt, ne, sql } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { resolveEnterpriseMetadataIntent } from '@/lib/billing/enterprise-outbox'
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
-import { getEffectiveSeats, isSponsoredSubscription } from '@/lib/billing/subscriptions/utils'
+import { type BillingPolicySponsorship, billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { getEffectiveSeats } from '@/lib/billing/subscriptions/utils'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { hasInflightOutboxEvent } from '@/lib/core/outbox/service'
@@ -92,16 +93,18 @@ export type SeatCapKind = 'fixed' | 'baseline' | 'on-demand'
  * `kind`.
  */
 export async function resolveSeatCap(
-  organizationSubscription: { id: string; plan: string; metadata?: unknown } & Record<
-    string,
-    unknown
-  >,
+  organizationSubscription: {
+    id: string
+    plan: string
+    metadata?: unknown
+    sponsorship: BillingPolicySponsorship | null
+  } & Record<string, unknown>,
   executor: DbOrTx = db
 ): Promise<{ seats: number; kind: SeatCapKind }> {
   const canonicalSeats = getEffectiveSeats(organizationSubscription)
-  const sponsored = isSponsoredSubscription(organizationSubscription)
+  const policy = billingPolicy(organizationSubscription, organizationSubscription.sponsorship)
   if (!isEnterprise(organizationSubscription.plan)) {
-    return { seats: canonicalSeats, kind: sponsored ? 'fixed' : 'on-demand' }
+    return { seats: canonicalSeats, kind: policy.seats === 'fixed' ? 'fixed' : 'on-demand' }
   }
   // An Enterprise pilot still honours a seat change in flight to Stripe; its cap is always fixed.
   const intent = await resolveEnterpriseMetadataIntent(
@@ -111,7 +114,7 @@ export async function resolveSeatCap(
   )
   return {
     seats: intent.effectiveSeatCapacity ?? canonicalSeats,
-    kind: intent.seatsUncapped && !sponsored ? 'baseline' : 'fixed',
+    kind: intent.seatsUncapped && !policy.sponsorship ? 'baseline' : 'fixed',
   }
 }
 

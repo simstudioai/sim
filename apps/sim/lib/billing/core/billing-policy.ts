@@ -1,0 +1,83 @@
+import { subscription, subscriptionSponsorship } from '@sim/db/schema'
+import { eq } from 'drizzle-orm'
+import { getOrganizationSubscription } from '@/lib/billing/core/billing'
+import {
+  type SubscriptionSponsorship,
+  selectLiveSponsorship,
+} from '@/lib/billing/sponsorships/records'
+import { type BillingPolicy, billingPolicy } from '@/lib/billing/subscriptions/policy'
+import type { DbOrTx } from '@/lib/db/types'
+
+type OrganizationSubscription = NonNullable<Awaited<ReturnType<typeof getOrganizationSubscription>>>
+
+/** An organization's governing subscription, its sponsorship, and the policy they set. */
+export interface OrganizationBillingPolicy {
+  /** The entitled subscription that governs the organization, or null when none does. */
+  subscription: OrganizationSubscription | null
+  /**
+   * The governing subscription's sponsorship record, or, when no subscription is entitled yet, a
+   * live sponsorship still being issued: its row stays `incomplete` until the issue activates it.
+   */
+  sponsorship: SubscriptionSponsorship | null
+  policy: BillingPolicy
+}
+
+/**
+ * The organization's {@link BillingPolicy}, the one answer every guard reads. Counts a sponsorship
+ * whose issue is still in flight, so nothing can check out onto it, cancel it, or edit its terms
+ * before it activates. A caller that must agree with an issue in flight takes the organization
+ * mutation lock first: the issue holds it until its row commits.
+ */
+export async function getOrganizationBillingPolicy(
+  executor: DbOrTx,
+  organizationId: string
+): Promise<OrganizationBillingPolicy> {
+  const governing = await getOrganizationSubscription(organizationId, {
+    executor,
+    onError: 'throw',
+  })
+  const sponsorship = governing
+    ? governing.sponsorship
+    : ((
+        await selectLiveSponsorship(executor, organizationId, {
+          includeUnrecordedStatus: true,
+        })
+      )?.sponsorship ?? null)
+  return {
+    subscription: governing,
+    sponsorship,
+    policy: billingPolicy(governing, sponsorship),
+  }
+}
+
+/** A subscription row, its sponsorship record, and the policy they set. */
+export interface SubscriptionBillingPolicy {
+  subscription: typeof subscription.$inferSelect
+  sponsorship: SubscriptionSponsorship | null
+  policy: BillingPolicy
+}
+
+/**
+ * One subscription's {@link BillingPolicy}, for a surface that acts on that row whether or not it
+ * governs its organization. Null when the subscription does not exist.
+ */
+export async function getSubscriptionBillingPolicy(
+  executor: DbOrTx,
+  subscriptionId: string
+): Promise<SubscriptionBillingPolicy | null> {
+  const [row] = await executor
+    .select({ subscription, sponsorship: subscriptionSponsorship })
+    .from(subscription)
+    .leftJoin(subscriptionSponsorship, eq(subscriptionSponsorship.subscriptionId, subscription.id))
+    .where(eq(subscription.id, subscriptionId))
+    .limit(1)
+  if (!row) return null
+  return { ...row, policy: billingPolicy(row.subscription, row.sponsorship) }
+}
+
+/**
+ * Why a period-end cancel is refused: a sponsorship ends on the date an admin set, and a period-end
+ * cancel would replace that date with the period's.
+ */
+export const PERIOD_END_CANCEL_REFUSAL =
+  'This subscription is sponsored. Move its end date with the sponsorship extend action, or end it now.'

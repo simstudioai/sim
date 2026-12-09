@@ -30,6 +30,7 @@ import {
 import { buildPlanName } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
+import { insertSponsorship } from '@/lib/billing/sponsorships/records'
 import {
   parseSponsoredTeamIssuePayload,
   type SponsoredTeamIssuePayload,
@@ -170,11 +171,13 @@ export async function startSponsoredTeamIssue(
     status: 'incomplete',
     seats: input.seats,
     billingInterval: 'month',
-    metadata: {
-      sponsored: true,
-      [SPONSORED_TEAM_ISSUED_SUBSCRIPTION.metadataKey]: operationId,
-      sponsorshipEndsAt: endsAt.toISOString(),
-    },
+    metadata: { [SPONSORED_TEAM_ISSUED_SUBSCRIPTION.metadataKey]: operationId },
+  })
+  await insertSponsorship(tx, {
+    subscriptionId,
+    organizationId: resolved.organizationId,
+    kind: 'team',
+    endsAt,
   })
 
   // The cap is in place before anything can entitle the row: activation here or a Stripe

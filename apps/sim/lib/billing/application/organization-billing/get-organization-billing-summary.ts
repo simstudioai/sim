@@ -2,9 +2,10 @@ import { db, dbReplica } from '@sim/db'
 import {
   enterpriseSeatTrueUp,
   organization,
+  subscriptionSponsorship,
   subscription as subscriptionTable,
 } from '@sim/db/schema'
-import { and, desc, eq, gt, isNull } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, gt, isNull } from 'drizzle-orm'
 import { defineAuthorizedOrganizationBillingUseCase } from '@/lib/billing/application/organization-billing/authorized-organization-billing-use-case'
 import { organizationBillingOperations } from '@/lib/billing/application/organization-billing/operations'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
@@ -16,15 +17,13 @@ import { resolveSubscriptionUsagePeriodOrDefault } from '@/lib/billing/core/repo
 import { getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
 import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
 import { isPaid } from '@/lib/billing/plan-helpers'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   type EnterpriseSelfServeTerms,
   getEffectiveSeats,
   getEnterpriseSelfServeTerms,
   getOrgIncludedUsageDollars,
   getSubscriptionWeeklyRefreshDollars,
-  isHardCappedSubscription,
-  isSponsoredSubscription,
-  isSponsoredTeam,
   resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
@@ -122,8 +121,12 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
         onError: 'throw',
       }),
       db
-        .select()
+        .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
         .from(subscriptionTable)
+        .leftJoin(
+          subscriptionSponsorship,
+          eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
+        )
         .where(eq(subscriptionTable.referenceId, organizationId))
         .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
         .limit(1),
@@ -200,7 +203,8 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
     // configured limit; a sponsored Team includes its allowance, and its credit sits on top.
     const minimumBillingAmount = !entitledSubscription
       ? 0
-      : isHardCappedSubscription(entitledSubscription) && !isSponsoredTeam(entitledSubscription)
+      : billingPolicy(entitledSubscription, entitledSubscription.sponsorship).enterprise ===
+          'contract'
         ? (configuredLimit ?? 0)
         : getOrgIncludedUsageDollars(entitledSubscription)
     const totalUsageLimit =
@@ -224,7 +228,9 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       ...billingStatus,
       upgradeWorkspaceId,
       userRole,
-      sponsored: [entitledSubscription, latestSubscription].some(isSponsoredSubscription),
+      sponsored: [entitledSubscription, latestSubscription].some(
+        (row) => row !== null && billingPolicy(row, row.sponsorship).sponsorship !== null
+      ),
       enterpriseSelfServe,
     }
   },

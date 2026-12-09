@@ -1,11 +1,6 @@
-import { subscription } from '@sim/db/schema'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isTeam } from '@/lib/billing/plan-helpers'
-import {
-  ENTITLED_SUBSCRIPTION_STATUSES,
-  isSponsoredSubscription,
-} from '@/lib/billing/subscriptions/utils'
 import type { DbTransaction } from '@/lib/db/types'
 
 /**
@@ -24,22 +19,12 @@ export async function resolveOrganizationSeatPolicyTx(
   organizationId: string
 ): Promise<{ skipSeatValidation?: true; organizationSubscriptionId?: string }> {
   await acquireOrganizationMutationLock(tx, organizationId)
-  const [entitled] = await tx
-    .select({ id: subscription.id, plan: subscription.plan, metadata: subscription.metadata })
-    .from(subscription)
-    .where(
-      and(
-        eq(subscription.referenceId, organizationId),
-        inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
-      )
-    )
-    .orderBy(desc(subscription.periodStart), desc(subscription.id))
-    .limit(1)
+  const { subscription, policy } = await getOrganizationBillingPolicy(tx, organizationId)
 
   return {
-    ...(isTeam(entitled?.plan) && !isSponsoredSubscription(entitled)
+    ...(isTeam(subscription?.plan) && policy.seats === 'on-demand'
       ? { skipSeatValidation: true as const }
       : {}),
-    ...(entitled?.id ? { organizationSubscriptionId: entitled.id } : {}),
+    ...(subscription?.id ? { organizationSubscriptionId: subscription.id } : {}),
   }
 }

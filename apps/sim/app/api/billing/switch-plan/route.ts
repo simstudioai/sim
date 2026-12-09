@@ -23,11 +23,11 @@ import { readSwitchBasis, recordPlanSwitch } from '@/lib/billing/core/plan-switc
 import { getPlanTierCredits, getPlanType, isEnterprise, isPro } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   hasUsableSubscriptionAccess,
   hasUsableSubscriptionStatus,
   isOrgScopedSubscription,
-  isSponsoredSubscription,
   isTrialingSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { canManageWorkspaceBilling } from '@/lib/billing/workspace-permissions'
@@ -78,6 +78,8 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       )
     }
 
+    // Each lookup carries the row's sponsorship record. A sponsorship still being issued has no
+    // entitled row yet, so it is refused below as having no active subscription.
     const sub = hostContext
       ? hostContext.hostOrganizationId
         ? await getOrganizationSubscription(hostContext.hostOrganizationId)
@@ -102,15 +104,21 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       )
     }
 
-    // The plan, interval and allowance of a sponsorship are fixed by the admin who issued it.
-    if (isSponsoredSubscription(sub)) {
+    // The plan, interval and allowance of a sponsorship are fixed by the admin who issued it, and
+    // an Enterprise contract's by its terms.
+    const policy = billingPolicy(sub, sub.sponsorship)
+    if (!policy.changes.switchPlan) {
       return NextResponse.json(
-        { error: 'Sponsored plan changes must be handled via support' },
+        {
+          error: policy.sponsorship
+            ? 'Sponsored plan changes must be handled via support'
+            : 'Enterprise plan changes must be handled via support',
+        },
         { status: 400 }
       )
     }
 
-    if (isEnterprise(sub.plan) || isEnterprise(targetPlanName)) {
+    if (isEnterprise(targetPlanName)) {
       return NextResponse.json(
         { error: 'Enterprise plan changes must be handled via support' },
         { status: 400 }

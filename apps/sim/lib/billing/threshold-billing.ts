@@ -15,9 +15,9 @@ import {
 } from '@/lib/billing/core/subscription'
 import { type BillingEntity, getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
 import { isSubscriptionCycleCloseCurrent } from '@/lib/billing/cycle-close'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   hasUsableSubscriptionAccess,
-  invoicesOverage,
   isOrgScopedSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
@@ -260,7 +260,7 @@ export async function checkAndBillOverageThreshold(
       return noOp(options, 'no-subscription')
     }
 
-    if (!invoicesOverage(userSubscription)) {
+    if (billingPolicy(userSubscription, userSubscription.sponsorship).overage !== 'invoice') {
       return noOp(options, 'plan-ineligible')
     }
 
@@ -304,6 +304,7 @@ export async function checkAndBillOverageThreshold(
       billingInterval: userSubscription.billingInterval,
       periodStart: userSubscription.periodStart,
       periodEnd: userSubscription.periodEnd,
+      sponsorship: userSubscription.sponsorship,
     })
 
     if (currentOverage < threshold) {
@@ -548,7 +549,7 @@ async function checkAndBillOrganizationOverageThreshold(
       return noOp(options, 'no-subscription')
     }
 
-    if (!invoicesOverage(orgSubscription)) {
+    if (billingPolicy(orgSubscription, orgSubscription.sponsorship).overage !== 'invoice') {
       logger.debug('Organization plan not eligible for overage billing, skipping', {
         organizationId,
         plan: orgSubscription.plan,

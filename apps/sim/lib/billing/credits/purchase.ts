@@ -5,11 +5,10 @@ import { eq } from 'drizzle-orm'
 import { PRO_TRIAL_USAGE_LIMIT_DOLLARS } from '@/lib/billing/constants'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { syncSponsoredTeamLimit } from '@/lib/billing/organization'
+import { type BillingPolicySponsorship, billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   getOrgIncludedUsageDollars,
   getPlanPricing,
-  isSponsoredSubscription,
-  isSponsoredTeam,
   isTrialingSubscription,
   type OrgAllowanceInput,
 } from '@/lib/billing/subscriptions/utils'
@@ -27,17 +26,25 @@ const logger = createLogger('CreditPurchase')
 export async function setUsageLimitForCredits(
   entityType: 'user' | 'organization',
   entityId: string,
-  subscription: OrgAllowanceInput & { plan: string; status: string | null },
+  subscription: OrgAllowanceInput & {
+    plan: string
+    status: string | null
+    /** The subscription's sponsorship record, or null when it was never sponsored. */
+    sponsorship: BillingPolicySponsorship | null
+  },
   seats: number | null,
   creditBalance: number
 ): Promise<void> {
   try {
-    if (entityType === 'organization' && isSponsoredTeam(subscription)) {
+    const policy = billingPolicy(subscription, subscription.sponsorship)
+    if (entityType === 'organization' && policy.sponsorship === 'team') {
       if (await syncSponsoredTeamLimit(entityId)) return
       // The sponsorship stopped governing after the caller read it: raise the limit for the
       // subscription that governs now, never the ended sponsorship's cap.
       const governing = await getOrganizationSubscription(entityId, { onError: 'throw' })
-      if (!governing || isSponsoredTeam(governing)) return
+      if (!governing || billingPolicy(governing, governing.sponsorship).sponsorship === 'team') {
+        return
+      }
       return setUsageLimitForCredits(
         entityType,
         entityId,
@@ -52,10 +59,7 @@ export async function setUsageLimitForCredits(
         : isTrialingSubscription(subscription)
           ? PRO_TRIAL_USAGE_LIMIT_DOLLARS
           : getPlanPricing(subscription).basePrice
-    const creditBalanceNum =
-      isSponsoredSubscription(subscription) && !isSponsoredTeam(subscription)
-        ? 0
-        : Number(creditBalance)
+    const creditBalanceNum = policy.creditCountsTowardLimit ? Number(creditBalance) : 0
     const newLimit = planBase + creditBalanceNum
 
     if (entityType === 'organization') {

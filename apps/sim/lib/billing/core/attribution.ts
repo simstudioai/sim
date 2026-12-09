@@ -21,12 +21,9 @@ import {
 } from '@/lib/billing/core/reporting-period'
 import type { BillingContext, BillingEntity } from '@/lib/billing/core/usage-log'
 import { parseWorkflowExecutionTimeoutSeconds } from '@/lib/billing/execution-timeout-defaults'
-import { isEnterprise } from '@/lib/billing/plan-helpers'
-import {
-  isHardCappedSubscription,
-  type UsageCapEnforcement,
-  usageCapEnforcement,
-} from '@/lib/billing/subscriptions/utils'
+import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
+import { billingPolicy, type UsageCapEnforcement } from '@/lib/billing/subscriptions/policy'
+import { isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import type { DbOrTx } from '@/lib/db/types'
@@ -64,9 +61,9 @@ export interface PayerSubscriptionSnapshot {
   readonly enterpriseConcurrencyLimit?: number
   readonly enterpriseWorkflowExecutionTimeoutSeconds?: number
   /**
-   * Present when the subscription's limit is a hard cap although the plan is paid: a sponsorship
-   * or an Enterprise contract outside self-serve ({@link isHardCappedSubscription}). The plan
-   * name alone cannot tell which {@link UsageCapEnforcement} mid-run checks give such a payer.
+   * Present when the subscription's limit is a hard cap although the plan is paid and past its
+   * trial: a sponsorship or an Enterprise contract outside self-serve. The plan name alone cannot
+   * tell which {@link UsageCapEnforcement} mid-run checks give such a payer.
    */
   readonly capEnforcement?: Exclude<UsageCapEnforcement, 'none'>
 }
@@ -119,7 +116,7 @@ export interface AccountBillingDecision {
   readonly payerSubscriptionId?: string
   /**
    * Whether the payer's spend past its limit is billed as overage at admission
-   * (`invoicesOverage`): false for the free plan, a trial, a sponsorship and an Enterprise
+   * (`billingPolicy(...).overage === 'invoice'`): false for the free plan, a trial, a sponsorship and an Enterprise
    * contract outside self-serve, whose limit is a hard cap.
    * Absent in decisions minted before it existed, which judge by `payerSubscriptionId` alone.
    */
@@ -197,7 +194,7 @@ function serializeSubscription(
 
   const { enterpriseConcurrencyLimit, enterpriseWorkflowExecutionTimeoutSeconds } =
     readEnterpriseLimitOverrides(subscription)
-  const capEnforcement = usageCapEnforcement(subscription)
+  const { capEnforcement } = billingPolicy(subscription, subscription.sponsorship)
   const billingInterval =
     subscription.billingInterval === 'month' || subscription.billingInterval === 'year'
       ? subscription.billingInterval
@@ -222,7 +219,9 @@ function serializeSubscription(
     ...(enterpriseWorkflowExecutionTimeoutSeconds !== null
       ? { enterpriseWorkflowExecutionTimeoutSeconds }
       : {}),
-    ...(capEnforcement !== 'none' && isHardCappedSubscription(subscription)
+    ...(capEnforcement !== 'none' &&
+    isPaid(subscription.plan) &&
+    !isTrialingSubscription(subscription)
       ? { capEnforcement }
       : {}),
   })

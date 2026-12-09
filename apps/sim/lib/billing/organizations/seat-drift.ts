@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
-import { member, subscription } from '@sim/db/schema'
+import { member, subscription, subscriptionSponsorship } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, eq, inArray, isNotNull, like, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, like, or, sql } from 'drizzle-orm'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
@@ -51,12 +51,19 @@ export async function reconcileTeamSeatDrift(): Promise<SeatDriftSweepResult> {
     .select({ organizationId: subscription.referenceId })
     .from(subscription)
     .innerJoin(member, eq(member.organizationId, subscription.referenceId))
+    .leftJoin(
+      subscriptionSponsorship,
+      and(
+        eq(subscriptionSponsorship.subscriptionId, subscription.id),
+        isNull(subscriptionSponsorship.continuedAt)
+      )
+    )
     .where(
       and(
         inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES),
         isNotNull(subscription.stripeSubscriptionId),
         or(eq(subscription.plan, 'team'), like(subscription.plan, 'team\\_%')),
-        sql`coalesce(${subscription.metadata}->>'sponsored', '') <> 'true'`
+        isNull(subscriptionSponsorship.subscriptionId)
       )
     )
     .groupBy(subscription.referenceId, subscription.plan, subscription.seats)

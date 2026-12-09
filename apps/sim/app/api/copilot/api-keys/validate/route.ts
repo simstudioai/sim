@@ -35,7 +35,7 @@ import {
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import { isEnterprisePlan } from '@/lib/billing/core/subscription'
 import { deriveBillingContext } from '@/lib/billing/core/usage-log'
-import { invoicesOverage, usageCapEnforcement } from '@/lib/billing/subscriptions/utils'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import { resolveUsageUpgradePayload, type UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
@@ -276,6 +276,7 @@ async function checkAdmissionUsage(admission: AdmissionBillingDecision): Promise
     })
     const billingContext = deriveBillingContext(admission.userId, subscription)
     const usage = await checkServerSideUsageLimits(admission.userId, subscription, billingContext)
+    const policy = billingPolicy(subscription, subscription?.sponsorship)
     return {
       isExceeded: usage.isExceeded,
       currentUsage: usage.currentUsage,
@@ -293,8 +294,8 @@ async function checkAdmissionUsage(admission: AdmissionBillingDecision): Promise
             : {}),
         },
         ...(subscription ? { payerSubscriptionId: subscription.id } : {}),
-        payerBillsOverage: invoicesOverage(subscription),
-        payerCapEnforcement: usageCapEnforcement(subscription),
+        payerBillsOverage: policy.overage === 'invoice',
+        payerCapEnforcement: policy.capEnforcement,
       },
     }
   }

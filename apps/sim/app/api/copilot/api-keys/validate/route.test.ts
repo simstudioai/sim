@@ -479,7 +479,8 @@ describe('POST /api/copilot/api-keys/validate billing protocols', () => {
       id: 'sponsored-subscription',
       plan: 'team_6000',
       status: 'active',
-      metadata: { sponsored: true },
+      metadata: {},
+      sponsorship: { kind: 'team', continuedAt: null },
     })
 
     const res = await POST(

@@ -24,11 +24,10 @@ import {
   adminV1UpdateOrganizationBillingContract,
 } from '@/lib/api/contracts/v1/admin'
 import { parseRequest } from '@/lib/api/server'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { getOrganizationBillingData } from '@/lib/billing/core/organization'
-import {
-  getLiveSponsorshipKind,
-  SPONSORED_TEAM_LIMIT_EDIT_REFUSAL,
-} from '@/lib/billing/sponsorships/live'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/records'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
@@ -182,7 +181,9 @@ export const PATCH = withRouteHandler(
         const updated = await db.transaction(async (tx) => {
           // A sponsored Team's limit follows its allowance and credit; a direct write would let
           // it spend past what the credit funds.
-          if ((await getLiveSponsorshipKind(tx, organizationId)) === 'team') return false
+          await acquireOrganizationMutationLock(tx, organizationId)
+          const { policy } = await getOrganizationBillingPolicy(tx, organizationId)
+          if (policy.sponsorship === 'team') return false
           await tx
             .update(organization)
             .set({

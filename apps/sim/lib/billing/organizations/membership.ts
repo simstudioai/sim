@@ -14,6 +14,7 @@ import {
   organization,
   permissionGroupMember,
   permissions,
+  subscriptionSponsorship,
   subscription as subscriptionTable,
   user,
   userStats,
@@ -23,7 +24,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, count, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, count, desc, eq, getTableColumns, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import {
   invalidateMembershipCache,
@@ -734,8 +735,12 @@ export async function ensureUserInOrganizationTx(
 
   if (isBillingEnabled && !skipSeatValidation) {
     const [organizationSubscription] = await tx
-      .select()
+      .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
       .from(subscriptionTable)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
+      )
       .where(
         and(
           eq(subscriptionTable.referenceId, organizationId),

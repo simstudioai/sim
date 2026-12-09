@@ -3854,7 +3854,6 @@
   "apps/sim/lib/billing/enterprise-outbox.ts#getLatestEnterpriseIssuanceForOrganization",
   "apps/sim/lib/billing/enterprise-provisioning.ts#EnterpriseFollowUpJobKind",
   "apps/sim/lib/billing/enterprise-provisioning.ts#moveEnterpriseWorkspace",
-  "apps/sim/lib/billing/index.ts#canEditLimit",
   "apps/sim/lib/billing/index.ts#getActiveSubscription",
   "apps/sim/lib/billing/index.ts#getOrgMemberIds",
   "apps/sim/lib/billing/index.ts#getUsageLimit",

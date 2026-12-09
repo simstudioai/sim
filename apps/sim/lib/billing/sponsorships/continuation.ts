@@ -8,17 +8,13 @@ import { getPlanByName } from '@/lib/billing/plans'
 import {
   commitSponsorshipLifecycle,
   lockLiveSponsorship,
-  readSponsorshipLifecycle,
   type SponsorshipContinuationView,
   SponsorshipLifecycleError,
   toContinuationView,
 } from '@/lib/billing/sponsorships/lifecycle'
-import {
-  type SponsorshipKind,
-  selectLiveSponsoredRow,
-  sponsorshipKind,
-} from '@/lib/billing/sponsorships/live'
+import { selectLiveSponsorship, sponsorshipKind } from '@/lib/billing/sponsorships/records'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import type { SponsorshipKind } from '@/lib/billing/subscriptions/policy'
 import { getEffectiveSeats } from '@/lib/billing/subscriptions/utils'
 
 /** Marks a Checkout setup session as saving the card a sponsorship continues on. */
@@ -47,9 +43,12 @@ function teamPrice(plan: string, seats: number) {
   return { pricePerSeatDollars, monthlyTotalDollars: pricePerSeatDollars * seats }
 }
 
-function rowSeats(row: { plan: string; seats: number | null; metadata: unknown }): number {
+function rowSeats(
+  row: { plan: string; seats: number | null; metadata: unknown },
+  kind: SponsorshipKind
+): number {
   // An Enterprise row's seats live in its contract metadata; its column is always 1.
-  if (sponsorshipKind(row) === 'enterprise') return getEffectiveSeats(row) || 1
+  if (kind === 'enterprise') return getEffectiveSeats(row) || 1
   return row.seats ?? 1
 }
 
@@ -57,32 +56,32 @@ function rowSeats(row: { plan: string; seats: number | null; metadata: unknown }
 export async function describeSponsorship(
   organizationId: string
 ): Promise<SponsorshipSummary | null> {
-  const row = await selectLiveSponsoredRow(db, organizationId)
-  const lifecycle = row ? readSponsorshipLifecycle(row) : null
-  if (!row || !lifecycle || lifecycle.endRequestedAt) return null
-  const kind = sponsorshipKind(row)
-  const seats = rowSeats(row)
+  const live = await selectLiveSponsorship(db, organizationId)
+  if (!live || live.sponsorship.endRequestedAt) return null
+  const { subscription: row, sponsorship } = live
+  const kind = sponsorshipKind(sponsorship)
+  const seats = rowSeats(row, kind)
   return {
     kind,
     planName: getDisplayPlanName(row.plan),
     seats,
-    endsAt: lifecycle.endsAt,
-    originalEndsAt: lifecycle.originalEndsAt,
-    continuation: toContinuationView(lifecycle.continuation),
+    endsAt: sponsorship.endsAt.toISOString(),
+    originalEndsAt: sponsorship.originalEndsAt.toISOString(),
+    continuation: toContinuationView(sponsorship.continuation),
     ...(kind === 'team'
       ? teamPrice(row.plan, seats)
       : { pricePerSeatDollars: null, monthlyTotalDollars: null }),
   }
 }
 
-function assertOwnerCanChange(row: { plan: string }, endsAt: string): void {
-  if (sponsorshipKind(row) === 'enterprise') {
+function assertOwnerCanChange(sponsorship: { kind: string; endsAt: Date }): void {
+  if (sponsorshipKind(sponsorship) === 'enterprise') {
     throw new SponsorshipLifecycleError(
       'forbidden',
       'An Enterprise sponsorship continues through your account team'
     )
   }
-  if (new Date(endsAt).getTime() - Date.now() < MIN_CHANGE_WINDOW_MS) {
+  if (sponsorship.endsAt.getTime() - Date.now() < MIN_CHANGE_WINDOW_MS) {
     throw new SponsorshipLifecycleError(
       'conflict',
       'The sponsorship ends within the hour; contact support to change how it ends'
@@ -107,11 +106,11 @@ export async function startSponsorshipContinuationSetup(input: {
   actorUserId: string
   returnUrl: string
 }): Promise<{ url: string }> {
-  const { row, lifecycle } = await db.transaction((tx) =>
+  const { subscription: row, sponsorship } = await db.transaction((tx) =>
     lockLiveSponsorship(tx, input.organizationId)
   )
-  assertOwnerCanChange(row, lifecycle.endsAt)
-  if (lifecycle.continuation) {
+  assertOwnerCanChange(sponsorship)
+  if (sponsorship.continuation) {
     throw new SponsorshipLifecycleError(
       'conflict',
       'The organization is already continuing on paid'
@@ -222,18 +221,18 @@ export async function confirmSponsorshipContinuation(input: {
   actorUserId: string
   setupSessionId: string
 }): Promise<SponsorshipSummary> {
-  const { row: current, lifecycle: currentLifecycle } = await db.transaction((tx) =>
+  const { subscription: current, sponsorship: currentSponsorship } = await db.transaction((tx) =>
     lockLiveSponsorship(tx, input.organizationId)
   )
-  assertOwnerCanChange(current, currentLifecycle.endsAt)
+  assertOwnerCanChange(currentSponsorship)
   const card = await verifySetupSession(input.setupSessionId, current)
 
   const changed = await db.transaction(async (tx) => {
     const locked = await lockLiveSponsorship(tx, input.organizationId)
-    if (locked.row.id !== current.id) {
+    if (locked.subscription.id !== current.id) {
       throw new SponsorshipLifecycleError('conflict', 'The sponsorship changed; try again')
     }
-    const existing = locked.lifecycle.continuation
+    const existing = locked.sponsorship.continuation
     if (existing?.card?.setupSessionId === input.setupSessionId) return false
     if (existing) {
       throw new SponsorshipLifecycleError(
@@ -277,8 +276,8 @@ export async function withdrawSponsorshipContinuation(input: {
 }): Promise<SponsorshipSummary> {
   const row = await db.transaction(async (tx) => {
     const locked = await lockLiveSponsorship(tx, input.organizationId)
-    assertOwnerCanChange(locked.row, locked.lifecycle.endsAt)
-    const continuation = locked.lifecycle.continuation
+    assertOwnerCanChange(locked.sponsorship)
+    const continuation = locked.sponsorship.continuation
     if (!continuation) {
       throw new SponsorshipLifecycleError('conflict', 'The organization is not continuing on paid')
     }
@@ -289,7 +288,7 @@ export async function withdrawSponsorshipContinuation(input: {
       )
     }
     await commitSponsorshipLifecycle(tx, locked, { continuation: null })
-    return locked.row
+    return locked.subscription
   })
   recordAudit({
     actorId: input.actorUserId,

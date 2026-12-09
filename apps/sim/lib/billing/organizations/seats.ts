@@ -1,14 +1,12 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, subscription } from '@sim/db/schema'
+import { member, subscription, subscriptionSponsorship } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, count, desc, eq, inArray } from 'drizzle-orm'
+import { and, count, desc, eq, getTableColumns, inArray } from 'drizzle-orm'
 import { syncSubscriptionUsageLimits } from '@/lib/billing/organization'
 import { isTeam } from '@/lib/billing/plan-helpers'
-import {
-  ENTITLED_SUBSCRIPTION_STATUSES,
-  isSponsoredSubscription,
-} from '@/lib/billing/subscriptions/utils'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import {
   enqueueSubscriptionSeatsSync,
   readCommittedSeats,
@@ -91,8 +89,12 @@ export async function reconcileOrganizationSeats({
 
   const outcome = await db.transaction<ReconcileOutcome>(async (tx) => {
     const [orgSubscription] = await tx
-      .select()
+      .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
       .from(subscription)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
       .where(
         and(
           eq(subscription.referenceId, organizationId),
@@ -101,7 +103,7 @@ export async function reconcileOrganizationSeats({
         )
       )
       .orderBy(desc(subscription.periodStart), desc(subscription.id))
-      .for('update')
+      .for('update', { of: subscription })
       .limit(1)
 
     if (!orgSubscription) {
@@ -110,7 +112,7 @@ export async function reconcileOrganizationSeats({
     if (!isTeam(orgSubscription.plan)) {
       return { kind: 'skip', reason: 'Seat changes are only available for Team plans' }
     }
-    if (isSponsoredSubscription(orgSubscription)) {
+    if (billingPolicy(orgSubscription, orgSubscription.sponsorship).seats !== 'on-demand') {
       return { kind: 'skip', reason: 'Sponsored seats are fixed by an admin' }
     }
     if (!orgSubscription.stripeSubscriptionId) {

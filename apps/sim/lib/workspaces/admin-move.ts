@@ -10,6 +10,7 @@ import {
   outboxEvent,
   permissions,
   subscription,
+  subscriptionSponsorship,
   user,
   workspace,
 } from '@sim/db/schema'
@@ -680,8 +681,13 @@ export async function getWorkspaceMovePreflight(
         status: subscription.status,
         seats: subscription.seats,
         metadata: subscription.metadata,
+        sponsorship: subscriptionSponsorship,
       })
       .from(subscription)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
       .where(
         and(
           eq(subscription.referenceId, destinationOrganizationId),
@@ -1187,8 +1193,13 @@ export async function moveWorkspaceToOrganization(params: {
             status: subscription.status,
             seats: subscription.seats,
             metadata: subscription.metadata,
+            sponsorship: subscriptionSponsorship,
           })
           .from(subscription)
+          .leftJoin(
+            subscriptionSponsorship,
+            eq(subscriptionSponsorship.subscriptionId, subscription.id)
+          )
           .where(
             and(
               eq(subscription.referenceId, params.destinationOrganizationId),

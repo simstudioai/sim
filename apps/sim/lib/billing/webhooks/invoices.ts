@@ -1,9 +1,15 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, subscription as subscriptionTable, user, userStats } from '@sim/db/schema'
+import {
+  member,
+  subscriptionSponsorship,
+  subscription as subscriptionTable,
+  user,
+  userStats,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm'
+import { and, eq, getTableColumns, inArray, isNull, ne, or } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import {
   getEmailSubject,
@@ -467,8 +473,12 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
 
     try {
       const subscription = await db
-        .select()
+        .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
         .from(subscriptionTable)
+        .leftJoin(
+          subscriptionSponsorship,
+          eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
+        )
         .where(
           and(
             eq(subscriptionTable.referenceId, entityId),
