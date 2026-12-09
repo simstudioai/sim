@@ -1679,6 +1679,24 @@ describe('the paid phase starting', () => {
     expect(stripeSubscription(team.stripeSubscriptionId).status).toBe('canceled')
   })
 
+  it('honors an end request committed while the paid-phase start was reading Stripe', async () => {
+    const team = await activeSponsoredTeam()
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    const original = stripeFake.subscriptionSchedules.release.getMockImplementation()
+    if (!original) throw new Error('fake has no schedule release implementation')
+    // The end request commits after the handler's pre-check, while it releases the schedule.
+    stripeFake.subscriptionSchedules.release.mockImplementationOnce(async (id: string) => {
+      await endSponsorship({ organizationId: team.organizationId, actor: admin })
+      return original(id)
+    })
+
+    await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
+
+    expect((await readLifecycle(team.subscriptionId)).continuedAt).toBeNull()
+    expect(await pendingEnd(team.subscriptionId)).not.toBeNull()
+  })
+
   it('stops further lifecycle changes once the row continued', async () => {
     const team = await activeSponsoredTeam()
     await continueOnCard(team.ownerId, team.organizationId)

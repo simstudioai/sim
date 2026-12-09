@@ -779,6 +779,8 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
       await assertSponsorshipStripeLeaseHeld(tx, lease)
       const current = await selectSponsorship(tx, row.id, { forUpdate: true })
       if (!current?.continuation || current.continuedAt) return false
+      // An admin ended it while Stripe was being read: the end wins, as at the pre-check.
+      if (current.endRequestedAt) return 'ended' as const
       // A Team's limit needs no change: its sponsorship already held it at the allowance plus
       // prepaid credit, which is where a fresh paid Team starts, and closing the last sponsored
       // period spends that credit as sponsored (cycle close reads `continuedAt` and `endsAt`).
@@ -794,6 +796,10 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
   })
   if (!continued) return
   const { changed, releasedSchedule } = continued
+  if (changed === 'ended') {
+    await honorEndRequest(row, stripeSubscriptionId)
+    return
+  }
   if (changed) {
     logger.info('Sponsorship continued on paid', {
       subscriptionId: row.id,
