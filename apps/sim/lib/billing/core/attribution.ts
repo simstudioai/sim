@@ -113,10 +113,10 @@ export interface AccountBillingDecision {
    */
   readonly payerSubscriptionId?: string
   /**
-   * Whether the payer's spend past its limit is billed as overage at admission
-   * (`billingPolicy(...).overage === 'invoice'`): false for the free plan, a trial, a sponsorship and an Enterprise
-   * contract outside self-serve, whose limit is a hard cap.
-   * Absent in decisions minted before it existed, which judge by `payerSubscriptionId` alone.
+   * Whether the payer was on a paid plan outside its trial at admission, the meaning staging gives
+   * it. Written only for pods that predate `payerCapEnforcement` and still read it; removed in
+   * SIM-941. Absent in decisions minted before it existed, which judge by `payerSubscriptionId`
+   * alone.
    */
   readonly payerBillsOverage?: boolean
   /**
