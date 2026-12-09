@@ -15,6 +15,7 @@ import { pauseProSubscriptionForOrgCoverage } from '@/lib/billing/organizations/
 import { isEnterprise, isLegacyPlan, isPro } from '@/lib/billing/plan-helpers'
 import { resolvePlanFromStripeSubscription } from '@/lib/billing/plans'
 import { enforceOneTrialPerCard } from '@/lib/billing/trial'
+import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
 import { handleSubscriptionCreated } from '@/lib/billing/webhooks/subscription'
 
 const logger = createLogger('SubscriptionActivation')
@@ -49,7 +50,8 @@ export function logUnresolvedStripePlan(
  * Checkout reaches it from the Stripe plugin's `onSubscriptionComplete`. A subscription Sim creates
  * itself (a sponsorship) never sends `checkout.session.completed`, so its issue operation calls it
  * directly once the local row holds the Stripe fields. Every step is idempotent by subscription or
- * by `idempotencyKey`, so a retried webhook or operation repeats nothing.
+ * by `idempotencyKey`, including the welcome email, so a retried webhook or operation repeats
+ * nothing.
  */
 export async function activateSubscription({
   idempotencyKey,
@@ -154,10 +156,18 @@ export async function activateSubscription({
 
   await syncSubscriptionUsageLimits({ ...resolvedSubscription, billingInterval })
 
-  await sendPlanWelcomeEmail(resolvedSubscription, {
-    trialEnd:
-      keptTrial && stripeSubscription.trial_end
-        ? new Date(stripeSubscription.trial_end * 1000)
-        : null,
-  })
+  // Sent once per activation: a sponsorship's issue operation can run activation again after a
+  // later step fails.
+  await stripeWebhookIdempotency.executeWithIdempotency(
+    'plan-welcome-email',
+    idempotencyKey,
+    async () => {
+      await sendPlanWelcomeEmail(resolvedSubscription, {
+        trialEnd:
+          keptTrial && stripeSubscription.trial_end
+            ? new Date(stripeSubscription.trial_end * 1000)
+            : null,
+      })
+    }
+  )
 }
