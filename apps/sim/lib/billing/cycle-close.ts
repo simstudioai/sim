@@ -48,10 +48,11 @@ const logger = createLogger('BillingCycleClose')
  * seat-months (kept for the year until it closes); a shorter period counts its own months.
  */
 function closedPeriodIncludedUsage(
-  sub: SubscriptionRow,
+  row: SubscriptionRow,
   closedRange: { from: Date; to: Date },
   orgScoped: boolean
 ): number {
+  const sub = { ...row, seats: closedPeriodSeats(row, closedRange.to) }
   if (isEnterprise(sub.plan)) return getOrgIncludedUsageDollars(sub)
   const months = Math.max(
     1,
@@ -407,6 +408,15 @@ function closesCutShortSponsorship(sub: SubscriptionRow, periodStart: Date): boo
   return Boolean(sub.sponsorship?.continuedAt) && closedPeriodWasSponsoredTeam(sub, periodStart)
 }
 
+/**
+ * The seats a closed period covered. A sponsored period covered the seats the sponsorship was
+ * issued with, even when the Team has since continued on paid and reconciled down to its members.
+ */
+function closedPeriodSeats(sub: SubscriptionRow, periodEnd: Date): number | null {
+  if (closedPeriodWasSponsoredTeam(sub, periodEnd) && sub.sponsorship) return sub.sponsorship.seats
+  return sub.seats ?? null
+}
+
 /** An organization's usage past what its closed period included, from that period's ledger sum. */
 async function computeClosedOrgOverage(
   sub: SubscriptionRow,
@@ -414,7 +424,7 @@ async function computeClosedOrgOverage(
   closedLedgerUsage: number
 ): Promise<number> {
   const { totalOverage } = await computeOrgOverageAmount({
-    subscription: { ...sub, seats: sub.seats ?? null },
+    subscription: { ...sub, seats: closedPeriodSeats(sub, closedRange.to) },
     periodStart: closedRange.from,
     periodEnd: closedRange.to,
     organizationId: sub.referenceId,
@@ -820,7 +830,12 @@ export async function closeElapsedBillingPeriod(
             ...(governing?.id === sub.id && policy.sponsorship === 'team'
               ? {
                   orgUsageLimit: toFixedString(
-                    remainingCredit.plus(getOrgIncludedUsageDollars(sub))
+                    remainingCredit.plus(
+                      getOrgIncludedUsageDollars({
+                        ...sub,
+                        seats: sub.sponsorship?.seats ?? sub.seats,
+                      })
+                    )
                   ),
                 }
               : {}),

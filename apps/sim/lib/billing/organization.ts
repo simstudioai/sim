@@ -631,7 +631,10 @@ async function writeSponsoredTeamLimitTx(
   governing: GoverningSponsoredTeam,
   credit: SQL
 ): Promise<void> {
-  const planBase = toDecimal(getOrgIncludedUsageDollars(governing)).toString()
+  // The allowance covers the seats the sponsorship was issued with, not whatever the row drifted to.
+  const planBase = toDecimal(
+    getOrgIncludedUsageDollars({ ...governing, seats: governing.sponsorship.seats })
+  ).toString()
   await tx
     .update(organization)
     .set({ orgUsageLimit: sql`${planBase}::numeric + ${credit}`, updatedAt: new Date() })

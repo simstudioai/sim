@@ -463,6 +463,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'subscriptionId',
     'organizationId',
     'kind',
+    'seats',
     'endsAt',
     'originalEndsAt',
     'revision',

@@ -15,7 +15,6 @@ import {
 import { selectLiveSponsorship, sponsorshipKind } from '@/lib/billing/sponsorships/records'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import type { SponsorshipKind } from '@/lib/billing/subscriptions/policy'
-import { getEffectiveSeats } from '@/lib/billing/subscriptions/utils'
 
 /** Marks a Checkout setup session as saving the card a sponsorship continues on. */
 const SPONSORSHIP_CONTINUATION_PURPOSE = 'sponsorship-continuation'
@@ -37,15 +36,6 @@ function teamPrice(plan: string, seats: number) {
   return { pricePerSeatDollars, monthlyTotalDollars: pricePerSeatDollars * seats }
 }
 
-function rowSeats(
-  row: { plan: string; seats: number | null; metadata: unknown },
-  kind: SponsorshipKind
-): number {
-  // An Enterprise row's seats live in its contract metadata; its column is always 1.
-  if (kind === 'enterprise') return getEffectiveSeats(row) || 1
-  return row.seats ?? 1
-}
-
 /** The organization's live sponsorship as its billing page shows it, or null when it has none. */
 export async function describeSponsorship(
   organizationId: string
@@ -54,7 +44,7 @@ export async function describeSponsorship(
   if (!live || live.sponsorship.endRequestedAt) return null
   const { subscription: row, sponsorship } = live
   const kind = sponsorshipKind(sponsorship)
-  const seats = rowSeats(row, kind)
+  const { seats } = sponsorship
   return {
     kind,
     planName: getDisplayPlanName(row.plan),
@@ -113,7 +103,7 @@ export async function startSponsorshipContinuationSetup(input: {
     organizationId: input.organizationId,
     sponsorshipSubscriptionId: row.id,
     priceId,
-    seats: String(row.seats ?? 1),
+    seats: String(sponsorship.seats),
     requestedByUserId: input.actorUserId,
   }
   const session = await requireStripeClient().checkout.sessions.create({
@@ -153,7 +143,8 @@ interface VerifiedCard {
  */
 async function verifySetupSession(
   setupSessionId: string,
-  row: typeof subscription.$inferSelect
+  row: typeof subscription.$inferSelect,
+  seats: number
 ): Promise<VerifiedCard> {
   const stripe = requireStripeClient()
   let session: Stripe.Checkout.Session
@@ -179,10 +170,7 @@ async function verifySetupSession(
       'The card setup does not belong to this sponsorship'
     )
   }
-  if (
-    metadata.priceId !== getPlanByName(row.plan)?.priceId ||
-    metadata.seats !== String(row.seats ?? 1)
-  ) {
+  if (metadata.priceId !== getPlanByName(row.plan)?.priceId || metadata.seats !== String(seats)) {
     throw new SponsorshipLifecycleError(
       'conflict',
       'The plan changed since the card was added; add the card again'
@@ -213,7 +201,7 @@ export async function confirmSponsorshipContinuation(input: {
     lockLiveSponsorship(tx, input.organizationId)
   )
   assertOwnerCanChange(currentSponsorship)
-  const card = await verifySetupSession(input.setupSessionId, current)
+  const card = await verifySetupSession(input.setupSessionId, current, currentSponsorship.seats)
 
   const changed = await db.transaction(async (tx) => {
     const locked = await lockLiveSponsorship(tx, input.organizationId)
@@ -246,7 +234,11 @@ export async function confirmSponsorshipContinuation(input: {
       resourceType: AuditResourceType.SUBSCRIPTION,
       resourceId: current.id,
       description: `Owner chose to continue organization ${current.referenceId} on paid after its sponsorship`,
-      metadata: { organizationId: current.referenceId, plan: current.plan, seats: current.seats },
+      metadata: {
+        organizationId: current.referenceId,
+        plan: current.plan,
+        seats: currentSponsorship.seats,
+      },
     })
   }
   const summary = await describeSponsorship(input.organizationId)

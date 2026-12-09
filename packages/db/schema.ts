@@ -1927,6 +1927,11 @@ export const subscriptionSponsorship = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     /** `team` (Pro or Max for Teams) or `enterprise` (an Enterprise pilot). */
     kind: text('kind').notNull(),
+    /**
+     * The seats the sponsorship covers: its fixed seat cap and, for a Team, its allowance. Set at
+     * issue and when an admin changes a pilot's seats; the subscription row's seats follow it.
+     */
+    seats: integer('seats').notNull(),
     /** When the sponsored phase ends: Stripe's `cancel_at`, or the paid phase's start. */
     endsAt: timestamp('ends_at').notNull(),
     /** The end date it was issued with, so a moved date shows as extended. */
@@ -1963,6 +1968,10 @@ export const subscriptionSponsorship = pgTable(
     kindValid: check(
       'subscription_sponsorship_kind_check',
       sql`${table.kind} IS NOT NULL AND ${table.kind} IN ('team', 'enterprise')`
+    ),
+    seatsValid: check(
+      'subscription_sponsorship_seats_check',
+      sql`${table.seats} IS NOT NULL AND ${table.seats} >= 1`
     ),
     revisionValid: check(
       'subscription_sponsorship_revision_check',

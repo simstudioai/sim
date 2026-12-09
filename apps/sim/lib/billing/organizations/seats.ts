@@ -12,6 +12,7 @@ import {
   readCommittedSeats,
 } from '@/lib/billing/webhooks/subscription-sync'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
+import type { DbTransaction } from '@/lib/db/types'
 import { captureServerEvent } from '@/lib/posthog/server'
 
 const logger = createLogger('OrganizationSeats')
@@ -43,8 +44,17 @@ interface ReconcileOrganizationSeatsParams {
   actorId?: string
 }
 
+async function countMemberSeats(tx: DbTransaction, organizationId: string): Promise<number> {
+  const [memberCountRow] = await tx
+    .select({ value: count() })
+    .from(member)
+    .where(eq(member.organizationId, organizationId))
+  return Math.max(1, memberCountRow?.value ?? 1)
+}
+
 /**
- * Reconcile a Team organization's seat count to its current member count and
+ * Reconcile a Team organization's seat count to its current member count (or, for a live
+ * sponsorship, to the seats it was issued with) and
  * enqueue an outbox event to push the change to Stripe. This is the single
  * seat-accounting path for both joins and removals: paid seats always equal
  * the number of organization members.
@@ -112,19 +122,18 @@ export async function reconcileOrganizationSeats({
     if (!isTeam(orgSubscription.plan)) {
       return { kind: 'skip', reason: 'Seat changes are only available for Team plans' }
     }
-    if (billingPolicy(orgSubscription, orgSubscription.sponsorship).seats !== 'on-demand') {
-      return { kind: 'skip', reason: 'Sponsored seats are fixed by an admin' }
-    }
     if (!orgSubscription.stripeSubscriptionId) {
       return { kind: 'skip', reason: 'No Stripe subscription found for this organization' }
     }
 
-    const [memberCountRow] = await tx
-      .select({ value: count() })
-      .from(member)
-      .where(eq(member.organizationId, organizationId))
-
-    const targetSeats = Math.max(1, memberCountRow?.value ?? 1)
+    // A live sponsorship's seats are fixed at what it was issued with: reconciling restores them
+    // when they drifted (an older release, or a stale webhook) instead of following membership.
+    const sponsoredSeats =
+      billingPolicy(orgSubscription, orgSubscription.sponsorship).sponsorship &&
+      orgSubscription.sponsorship
+        ? orgSubscription.sponsorship.seats
+        : null
+    const targetSeats = sponsoredSeats ?? (await countMemberSeats(tx, organizationId))
     const currentSeats = await readCommittedSeats(
       tx,
       orgSubscription.id,

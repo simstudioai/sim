@@ -477,8 +477,16 @@ async function reconcileManualEnterpriseSubscription(
         subscriptionId: existing?.id ?? subscriptionRow.id,
         organizationId: referenceId,
         kind: 'enterprise',
+        seats,
         endsAt: sponsorshipEnd,
       })
+    } else if (recorded?.sponsorship && sponsored && recorded.sponsorship.seats !== seats) {
+      // An admin changed the pilot's seats through its contract metadata; the sponsorship's cap
+      // follows what Stripe now carries.
+      await tx
+        .update(subscriptionSponsorship)
+        .set({ seats, updatedAt: new Date() })
+        .where(eq(subscriptionSponsorship.subscriptionId, recorded.id))
     }
 
     const creditLimits = deriveEnterpriseCreditLimits({

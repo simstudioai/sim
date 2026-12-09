@@ -437,7 +437,8 @@ function buildPaidPhase(
   if (!priceId) throw new Error(`No Stripe price is configured for plan ${row.plan}`)
   return {
     priceId,
-    quantity: row.seats ?? 1,
+    // The seats the owner saw and agreed to pay for: the sponsorship's, which the row follows.
+    quantity: sponsorship.seats,
     collection: { kind: 'card', paymentMethodId: card.paymentMethodId },
     interval: 'month',
     metadata: paidPhaseMetadata(sponsorship),

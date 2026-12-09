@@ -718,7 +718,7 @@ async function makeEnterprisePilot(subscriptionId: string) {
     .where(eq(subscription.id, subscriptionId))
   await db
     .update(subscriptionSponsorship)
-    .set({ kind: 'enterprise' })
+    .set({ kind: 'enterprise', seats: 5 })
     .where(eq(subscriptionSponsorship.subscriptionId, subscriptionId))
 }
 
@@ -1364,6 +1364,51 @@ describe('the paid phase starting', () => {
       expect(invoices).toHaveLength(0)
     }
   )
+
+  it('gives the last sponsored period its sponsored seats after the paid Team shrank', async () => {
+    const team = await activeSponsoredTeam(3)
+    await grantDashboardOrganizationBalance(team.organizationId, 100, 'prize', generateId(), admin)
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
+
+    const paidPeriodStart = new Date((await readLifecycle(team.subscriptionId)).endsAt)
+    const sponsoredPeriodStart = new Date(paidPeriodStart.getTime() - 30 * DAY_MS)
+    const sponsoredRow = await readRow(team.subscriptionId)
+    const allowance = getOrgIncludedUsageDollars(sponsoredRow)
+    const weekOfRefresh = getPlanWeeklyRefreshDollars(sponsoredRow.plan) * 3
+    // The paid Team reconciled down to its one member before the sweep reached the last
+    // sponsored period.
+    await db
+      .update(subscription)
+      .set({ periodStart: paidPeriodStart, lastClosedPeriodStart: sponsoredPeriodStart, seats: 1 })
+      .where(eq(subscription.id, team.subscriptionId))
+    // 50 past the three sponsored seats' allowance, which credit funds.
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: team.ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'sponsored usage past the allowance',
+      cost: String(allowance + weekOfRefresh + 50),
+      billingEntityType: 'organization',
+      billingEntityId: team.organizationId,
+      billingPeriodStart: sponsoredPeriodStart,
+      billingPeriodEnd: paidPeriodStart,
+      createdAt: new Date(sponsoredPeriodStart.getTime() + DAY_MS),
+    })
+
+    const closed = await closeElapsedBillingPeriod(await readRow(team.subscriptionId), {
+      bypassSettlementGrace: true,
+    })
+
+    expect(closed.status).toBe('closed')
+    const [org] = await db
+      .select({ creditBalance: organization.creditBalance })
+      .from(organization)
+      .where(eq(organization.id, team.organizationId))
+    expect(Number(org?.creditBalance)).toBeCloseTo(50, 6)
+  })
 
   it('leaves the row sponsored on an update that still carries the sponsorship coupon', async () => {
     const team = await activeSponsoredTeam()

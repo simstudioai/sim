@@ -77,6 +77,7 @@ export async function insertSponsorship(
     subscriptionId: string
     organizationId: string
     kind: SponsorshipKind
+    seats: number
     endsAt: Date
   }
 ): Promise<void> {

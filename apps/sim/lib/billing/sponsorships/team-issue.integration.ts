@@ -481,12 +481,17 @@ async function readWorkspaceOrganization(workspaceId: string): Promise<string | 
 }
 
 /** Records the sponsorship the webhook records for an Enterprise pilot a test inserts directly. */
-async function insertPilotSponsorship(subscriptionId: string, organizationId: string) {
+async function insertPilotSponsorship(
+  subscriptionId: string,
+  organizationId: string,
+  seats: number
+) {
   const endsAt = new Date(Date.now() + 90 * DAY_MS)
   await db.insert(subscriptionSponsorship).values({
     subscriptionId,
     organizationId,
     kind: 'enterprise',
+    seats,
     endsAt,
     originalEndsAt: endsAt,
   })
@@ -810,10 +815,25 @@ describe('a sponsored organization', () => {
       reason: 'member-added',
     })
     // Membership-driven seats would drop to the one member here.
-    expect(reconciled).toMatchObject({
-      changed: false,
-      reason: 'Sponsored seats are fixed by an admin',
+    expect(reconciled).toMatchObject({ changed: false, seats: 3 })
+    expect((await readSubscription(issued.subscriptionId)).seats).toBe(3)
+  })
+
+  it('restores the seats it was given when the row drifted below them', async () => {
+    const issued = await issuedAndActive(3)
+    // An older release reconciled the row to its one member.
+    await db
+      .update(subscription)
+      .set({ seats: 1 })
+      .where(eq(subscription.id, issued.subscriptionId))
+
+    const reconciled = await reconcileOrganizationSeats({
+      organizationId: issued.organizationId,
+      reason: 'member-added',
     })
+
+    expect(reconciled).toMatchObject({ changed: true, previousSeats: 1, seats: 3 })
+    expect(reconciled.outboxEventId).toBeDefined()
     expect((await readSubscription(issued.subscriptionId)).seats).toBe(3)
   })
 
@@ -1125,7 +1145,7 @@ describe('an Enterprise pilot', () => {
         sponsored: 'true',
       },
     })
-    await insertPilotSponsorship(pilotSubscriptionId, organizationId)
+    await insertPilotSponsorship(pilotSubscriptionId, organizationId, 1)
     expect((await validateSeatAvailability(organizationId, 1)).canInvite).toBe(false)
   })
 
@@ -1151,7 +1171,7 @@ describe('an Enterprise pilot', () => {
       periodEnd: new Date(Date.now() + 29 * DAY_MS),
       metadata: { ...terms, seats: '3' },
     })
-    await insertPilotSponsorship(subscriptionId, organizationId)
+    await insertPilotSponsorship(subscriptionId, organizationId, 3)
     await db.insert(outboxEvent).values({
       id: generateId(),
       eventType: ENTERPRISE_METADATA_SYNC_EVENT_TYPE,
@@ -1222,7 +1242,7 @@ describe('an Enterprise pilot', () => {
         sponsored: 'true',
       },
     })
-    await insertPilotSponsorship(pilotSubscriptionId, organizationId)
+    await insertPilotSponsorship(pilotSubscriptionId, organizationId, 5)
     await expect(
       updateDashboardEnterpriseSelfServe(
         organizationId,
@@ -2155,7 +2175,7 @@ describe('admin billing edits on a sponsorship', () => {
         sponsored: 'true',
       },
     })
-    await insertPilotSponsorship(subscriptionId, organizationId)
+    await insertPilotSponsorship(subscriptionId, organizationId, 5)
 
     // Below the frozen balance, which must not floor the limit.
     await updateDashboardOrganizationLimits(organizationId, { usageLimitDollars: 20 }, actor)

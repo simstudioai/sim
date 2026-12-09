@@ -1,5 +1,5 @@
 {
-  "id": "106dddf5-4873-4cfa-8212-9a771b7cf1bb",
+  "id": "d39b0ef5-4002-463a-8d1d-c1eb0369f8b1",
   "prevId": "0b6c5a3c-ec28-4c97-b324-5a69efc17458",
   "version": "7",
   "dialect": "postgresql",
@@ -26448,6 +26448,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "seats": {
+          "name": "seats",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
         "ends_at": {
           "name": "ends_at",
           "type": "timestamp",
@@ -26571,6 +26577,10 @@
         "subscription_sponsorship_kind_check": {
           "name": "subscription_sponsorship_kind_check",
           "value": "\"subscription_sponsorship\".\"kind\" IS NOT NULL AND \"subscription_sponsorship\".\"kind\" IN ('team', 'enterprise')"
+        },
+        "subscription_sponsorship_seats_check": {
+          "name": "subscription_sponsorship_seats_check",
+          "value": "\"subscription_sponsorship\".\"seats\" IS NOT NULL AND \"subscription_sponsorship\".\"seats\" >= 1"
         },
         "subscription_sponsorship_revision_check": {
           "name": "subscription_sponsorship_revision_check",

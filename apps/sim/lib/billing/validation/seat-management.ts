@@ -97,12 +97,18 @@ export async function resolveSeatCap(
     id: string
     plan: string
     metadata?: unknown
-    sponsorship: BillingPolicySponsorship | null
+    sponsorship: (BillingPolicySponsorship & { seats: number }) | null
   } & Record<string, unknown>,
   executor: DbOrTx = db
 ): Promise<{ seats: number; kind: SeatCapKind }> {
-  const canonicalSeats = getEffectiveSeats(organizationSubscription)
-  const policy = billingPolicy(organizationSubscription, organizationSubscription.sponsorship)
+  const { sponsorship } = organizationSubscription
+  const policy = billingPolicy(organizationSubscription, sponsorship)
+  // A live sponsorship's seats are the ones it was issued with, whatever an older release or a
+  // stale webhook left on the subscription row.
+  const canonicalSeats =
+    policy.sponsorship && sponsorship
+      ? sponsorship.seats
+      : getEffectiveSeats(organizationSubscription)
   if (!isEnterprise(organizationSubscription.plan)) {
     return { seats: canonicalSeats, kind: policy.seats === 'fixed' ? 'fixed' : 'on-demand' }
   }

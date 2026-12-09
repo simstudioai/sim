@@ -91,6 +91,7 @@ beforeAll(async () => {
     );
     CREATE TABLE subscription_sponsorship (
       subscription_id text PRIMARY KEY, organization_id text NOT NULL, kind text NOT NULL,
+      seats integer NOT NULL,
       ends_at timestamp NOT NULL, original_ends_at timestamp NOT NULL,
       revision integer NOT NULL DEFAULT 0, applied_revision integer NOT NULL DEFAULT 0,
       continuation jsonb, end_requested_at timestamp, continued_at timestamp,

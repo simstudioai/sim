@@ -177,6 +177,7 @@ export async function startSponsoredTeamIssue(
     subscriptionId,
     organizationId: resolved.organizationId,
     kind: 'team',
+    seats: input.seats,
     endsAt,
   })
 

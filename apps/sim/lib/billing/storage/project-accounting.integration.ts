@@ -96,7 +96,7 @@ describe('Project storage admission, transfer, and reconciliation in PostgreSQL'
         ended_at timestamp, seats integer, trial_start timestamp, trial_end timestamp,
         billing_interval text, stripe_schedule_id text, metadata json, last_closed_period_start timestamp, allowance_period_start timestamp, allowance_seats integer, allowance_seat_months numeric);
       CREATE TABLE subscription_sponsorship (subscription_id text PRIMARY KEY, organization_id text NOT NULL,
-        kind text NOT NULL, ends_at timestamp NOT NULL, original_ends_at timestamp NOT NULL,
+        kind text NOT NULL, seats integer NOT NULL, ends_at timestamp NOT NULL, original_ends_at timestamp NOT NULL,
         revision integer NOT NULL DEFAULT 0, applied_revision integer NOT NULL DEFAULT 0, continuation jsonb,
         end_requested_at timestamp, continued_at timestamp, rollover_settled_period_start timestamp,
         rollover_settled_amount numeric, created_at timestamp NOT NULL DEFAULT now(),
