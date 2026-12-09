@@ -59,8 +59,14 @@ const SCAN_YIELD_INTERVAL_MS = 10
 const PREFIX_SELECTOR = /^\w+:/
 const PLATFORM_SCOPES: ReadonlySet<Scope> = new Set<Scope>(['blocks', 'tools'])
 
+/**
+ * Notes content a search did not cover. `options.bounded` marks a deliberate search bound (a file or
+ * listing cap) rather than a failed read: everything searched was read, so its matches stand.
+ */
+type ReportIncomplete = (message: string, options?: { bounded: true }) => void
+
 interface GrepRuntime extends AgentCliRuntime {
-  reportIncomplete(message: string): void
+  reportIncomplete: ReportIncomplete
 }
 
 /**
@@ -155,7 +161,9 @@ async function listAll(runtime: GrepRuntime, path: string): Promise<Record<strin
     if (!page.nextCursor) return out
     cursor = page.nextCursor
   }
-  runtime.reportIncomplete(grepListingStoppedMessage(path.slice('/api/v2/'.length)))
+  runtime.reportIncomplete(grepListingStoppedMessage(path.slice('/api/v2/'.length)), {
+    bounded: true,
+  })
   return out
 }
 
@@ -259,7 +267,8 @@ const INDEXERS: Record<Scope, (runtime: GrepRuntime) => Promise<IndexEntry[]>> =
           }),
         runtime.signal
       )
-      if (page.hasMore) runtime.reportIncomplete('tools: catalog exceeds the search limit.')
+      if (page.hasMore)
+        runtime.reportIncomplete('tools: catalog exceeds the search limit.', { bounded: true })
       return page.entries.map((t) => entry(t.id, t.id, t))
     }
     return (await listAll(runtime, '/api/v2/tools')).map((t) =>
@@ -402,7 +411,8 @@ async function fetchAll(
   }
   if (readable.length > MAX_GREP_FILES) {
     runtime.reportIncomplete(
-      `files: searched the first ${MAX_GREP_FILES} of ${readable.length} selected files; narrow with --in files/<name-or-id>.`
+      `files: searched the first ${MAX_GREP_FILES} of ${readable.length} selected files; narrow with --in files/<name-or-id>.`,
+      { bounded: true }
     )
   }
   const read = await mapConcurrent(
@@ -594,7 +604,7 @@ export interface GrepSource {
   materialize(
     scopes: Scope[],
     nameFilter: string | undefined,
-    reportIncomplete: (message: string) => void
+    reportIncomplete: ReportIncomplete
   ): Promise<GrepMaterialized[]>
 }
 
@@ -645,14 +655,21 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
   const matches = compilePattern(pattern, ignoreCase)
   const issues: string[] = []
   let issueCount = 0
-  const reportIncomplete = (message: string) => {
+  let failedReads = false
+  const reportIncomplete: ReportIncomplete = (message, options) => {
     issueCount++
+    if (!options?.bounded) failedReads = true
     if (issues.length < 10) issues.push(clip(message))
   }
   const candidates = await source.materialize(searched, nameFilter, reportIncomplete)
   source.signal?.throwIfAborted()
   const nonTextCount = candidates.filter((candidate) => candidate.nonText).length
-  const finish = (stdout: string) => {
+  /**
+   * Fails a search that could not read something, and an incomplete one that found nothing or
+   * counted (its count is only a lower bound). Matches listed under a search bound alone are
+   * real, so they succeed with the bound on stderr.
+   */
+  const finish = (stdout: string, total: number) => {
     const skipped = nonTextCount
       ? `Skipped ${nonTextCount} file${nonTextCount === 1 ? '' : 's'} with no searchable text (images, media, archives, and other binary formats).`
       : ''
@@ -660,7 +677,7 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
       issueCount &&
       `Search incomplete (${issueCount} issue${issueCount === 1 ? '' : 's'}); matches and counts cover only the content read.\n${issues.join('\n')}${issueCount > issues.length ? `\n${issueCount - issues.length} further issues omitted.` : ''}`
     return {
-      exitCode: issueCount ? 1 : 0,
+      exitCode: failedReads || (issueCount && (countOnly || total === 0)) ? 1 : 0,
       stdout,
       stderr: [incomplete, skipped].filter(Boolean).join('\n'),
     }
@@ -670,7 +687,7 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
    * search with no hits — a silent "No matches" would hide the misspelling.
    */
   if (within && nameFilter && candidates.length === 0) {
-    return issueCount ? finish('') : agentCliFail(unknownWithin(within))
+    return issueCount ? finish('', 0) : agentCliFail(unknownWithin(within))
   }
 
   const out: string[] = []
@@ -733,18 +750,19 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
 
   if (countOnly) {
     const breakdown = [...perScope.entries()].map(([s, n]) => `${s}=${n}`).join(' ')
-    return finish(`${total}${breakdown ? ` (${breakdown})` : ''}`)
+    return finish(`${total}${breakdown ? ` (${breakdown})` : ''}`, total)
   }
   if (out.length === 0) {
     return finish(
-      `No matches for ${JSON.stringify(pattern)} in ${searched.join(', ')}${nameFilter ? ` within "${nameFilter}"` : ''}.`
+      `No matches for ${JSON.stringify(pattern)} in ${searched.join(', ')}${nameFilter ? ` within "${nameFilter}"` : ''}.`,
+      total
     )
   }
   const truncated =
     total > shownMatches
       ? `\n[${shownMatches} of ${total} matching lines shown — narrow with --scope, --in, or a tighter pattern]`
       : ''
-  return finish(out.join('\n') + truncated)
+  return finish(out.join('\n') + truncated, total)
 }
 
 export const universalGrepCommand: AgentCliEngine = {
