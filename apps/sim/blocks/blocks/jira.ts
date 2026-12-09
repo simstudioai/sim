@@ -1,4 +1,3 @@
-import { isRecordLike } from '@sim/utils/object'
 import { JiraIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta, BlockToolParamsContext } from '@/blocks/types'
@@ -45,20 +44,8 @@ function parseTimeSpentSeconds(raw: unknown): number | undefined {
 }
 
 /**
- * Whether a model-sent `visibility` names only part of a restriction. A group can be named by its
- * `identifier` (ID) instead of its `value` (name), and an all-blank object means no restriction.
- */
-function isPartialVisibility(visibility: unknown): boolean {
-  if (!isRecordLike(visibility)) return false
-  const isFilled = (value: unknown) => String(value ?? '').trim() !== ''
-  return (
-    isFilled(visibility.type) !== (isFilled(visibility.value) || isFilled(visibility.identifier))
-  )
-}
-
-/**
- * The role or group a comment or worklog is restricted to. A half-filled restriction fails the
- * call, on the canvas and from an agent, because sending without it would show the text to everyone.
+ * The role or group a comment or worklog is restricted to. Half-filled block fields fail the call,
+ * because sending without the restriction would show the text to everyone.
  */
 function parseVisibility(
   params: Record<string, unknown>,
@@ -66,13 +53,7 @@ function parseVisibility(
 ) {
   return failToolCallOnError(context, () => {
     const type = String(params.visibilityType ?? '').trim()
-    if (!type) {
-      const visibility = toolCallArg(context, params.visibility)
-      if (isPartialVisibility(visibility)) {
-        throw new Error('visibility needs both a type and a role or group')
-      }
-      return visibility
-    }
+    if (!type) return toolCallArg(context, params.visibility)
     const value = String(params.visibilityValue ?? '').trim()
     if (type !== 'role' && type !== 'group') {
       throw new Error('Restrict Visibility To must be "role" or "group"')

@@ -5,16 +5,6 @@ import { TIMESTAMP_OUTPUT } from '@/tools/jira/types'
 import { extractAdfText } from '@/tools/jira/utils'
 import type { ToolConfig } from '@/tools/types'
 
-/**
- * First request for a credential that supplies its cloudId, since a service-account token may not
- * be able to list accessible sites. It only needs the search access every bulk read needs, so it
- * cannot refuse a read that would work; its result is not used.
- */
-function buildSearchProbeUrl(cloudId: string): string {
-  const query = new URLSearchParams({ jql: 'created >= -1d', fields: 'id', maxResults: '1' })
-  return `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/search/jql?${query.toString()}`
-}
-
 export const jiraBulkRetrieveTool: ToolConfig<JiraRetrieveBulkParams, JiraRetrieveResponseBulk> = {
   id: 'jira_bulk_read',
   name: 'Jira Bulk Read',
@@ -56,10 +46,7 @@ export const jiraBulkRetrieveTool: ToolConfig<JiraRetrieveBulkParams, JiraRetrie
   },
 
   request: {
-    url: (params: JiraRetrieveBulkParams) =>
-      params.cloudId
-        ? buildSearchProbeUrl(params.cloudId)
-        : 'https://api.atlassian.com/oauth/token/accessible-resources',
+    url: () => 'https://api.atlassian.com/oauth/token/accessible-resources',
     method: 'GET',
     headers: (params: JiraRetrieveBulkParams) => ({
       Authorization: `Bearer ${params.accessToken}`,
@@ -84,8 +71,8 @@ export const jiraBulkRetrieveTool: ToolConfig<JiraRetrieveBulkParams, JiraRetrie
       return project?.key || refTrimmed
     }
 
-    // Without a cloudId, the dispatcher's configured request IS the discovery call, and
-    // it only reaches here on a 2xx — so match against that payload rather than issuing
+    // The dispatcher's configured request IS the discovery call, and it only
+    // reaches here on a 2xx — so match against that payload rather than issuing
     // the same request again through the cached resolver.
     const cloudId =
       params?.cloudId || selectAtlassianCloudId(await response.json(), params?.domain ?? '', 'Jira')
