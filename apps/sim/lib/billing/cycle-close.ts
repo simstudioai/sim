@@ -344,7 +344,8 @@ async function resolveCloseFrom(
   billingEntity: { type: 'organization' | 'user'; id: string },
   periodStart: Date,
   marker: Date,
-  billingInterval: string | null
+  billingInterval: string | null,
+  byStampedStart: boolean
 ): Promise<Date> {
   const [prevStamp] = await db
     .select({
@@ -359,7 +360,8 @@ async function resolveCloseFrom(
       and(
         eq(usageLog.billingEntityType, billingEntity.type),
         eq(usageLog.billingEntityId, billingEntity.id),
-        eq(usageLog.billingPeriodEnd, periodStart),
+        // A period cut short holds rows stamped with a later end (see closedLedgerRange).
+        byStampedStart ? undefined : eq(usageLog.billingPeriodEnd, periodStart),
         // The elapsed period starts before it ends; stating it lets the backward scan of the
         // covering period index skip the current period's entries, which its unique keys can't
         // deduplicate, instead of walking all of them to reach the previous period.
@@ -368,6 +370,29 @@ async function resolveCloseFrom(
     )
   const expectedPrevStart = prevStamp?.start ?? minusOneInterval(periodStart, billingInterval)
   return marker.getTime() < expectedPrevStart.getTime() ? expectedPrevStart : marker
+}
+
+/**
+ * The ledger a close of the period ending at `periodStart` sums, from `closeFrom`. A sponsored
+ * Team's period that ended on the paid phase's start was cut short: Stripe stamps its rows with
+ * the end the period was expected to run to, after `periodStart`, so they are matched by their
+ * stamped start alone, or neither this close nor the paid period's would spend credit on them.
+ * The paid period's rows are stamped from `periodStart` on, so no row is summed by both.
+ */
+function closedLedgerRange(
+  sub: SubscriptionRow,
+  closeFrom: Date,
+  periodStart: Date
+): { from: Date; to: Date; byStampedStart: boolean } {
+  return {
+    from: closeFrom,
+    to: periodStart,
+    byStampedStart: closesCutShortSponsorship(sub, periodStart),
+  }
+}
+
+function closesCutShortSponsorship(sub: SubscriptionRow, periodStart: Date): boolean {
+  return !isSponsoredTeam(sub) && closedPeriodWasSponsoredTeam(sub, periodStart)
 }
 
 /** An organization's usage past what its closed period included, from that period's ledger sum. */
@@ -400,9 +425,15 @@ export async function measureUnclosedOrgOverage(
   const periodStart = sub.periodStart
   if (!marker || !periodStart || marker.getTime() >= periodStart.getTime()) return null
   const billingEntity = { type: 'organization', id: sub.referenceId } as const
-  const closeFrom = await resolveCloseFrom(billingEntity, periodStart, marker, sub.billingInterval)
+  const closeFrom = await resolveCloseFrom(
+    billingEntity,
+    periodStart,
+    marker,
+    sub.billingInterval,
+    closesCutShortSponsorship(sub, periodStart)
+  )
   if (closeFrom.getTime() >= periodStart.getTime()) return { periodStart, overage: 0 }
-  const closedRange = { from: closeFrom, to: periodStart }
+  const closedRange = closedLedgerRange(sub, closeFrom, periodStart)
   const usageByUser = await getStampedPeriodRangeUsageCostByUser(billingEntity, closedRange)
   let closedLedgerUsage = 0
   for (const cost of usageByUser.values()) closedLedgerUsage += cost
@@ -495,7 +526,13 @@ export async function closeElapsedBillingPeriod(
   const billingEntity = orgScoped
     ? ({ type: 'organization', id: sub.referenceId } as const)
     : ({ type: 'user', id: sub.referenceId } as const)
-  const closeFrom = await resolveCloseFrom(billingEntity, periodStart, marker, sub.billingInterval)
+  const closeFrom = await resolveCloseFrom(
+    billingEntity,
+    periodStart,
+    marker,
+    sub.billingInterval,
+    closesCutShortSponsorship(sub, periodStart)
+  )
   if (closeFrom.getTime() !== marker.getTime()) {
     logger.error('Cycle close skipped elapsed periods; forgiving their residual overage', {
       subscriptionId: sub.id,
@@ -511,7 +548,7 @@ export async function closeElapsedBillingPeriod(
     return { ...base, status: advanced ? 'closed' : 'already-closed' }
   }
 
-  const closedRange = { from: closeFrom, to: periodStart }
+  const closedRange = closedLedgerRange(sub, closeFrom, periodStart)
 
   const enterprise = isEnterprise(sub.plan)
   if (enterprise && usesReportingWindows(sub)) {

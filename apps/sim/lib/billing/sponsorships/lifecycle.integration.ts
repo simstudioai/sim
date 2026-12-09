@@ -1280,60 +1280,74 @@ describe('the paid phase starting', () => {
     expect(Number(org?.limit)).toBe(1234)
   })
 
-  it('closes the last sponsored period as sponsored when the sweep runs after the paid phase started', async () => {
-    const team = await activeSponsoredTeam(3)
-    await grantDashboardOrganizationBalance(team.organizationId, 100, 'prize', generateId(), admin)
-    await continueOnCard(team.ownerId, team.organizationId)
-    await runSync(team.subscriptionId)
-    await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
-
-    // The renewal webhook has moved the row into the paid period, which starts where the
-    // sponsorship ended; the period before it, still unclosed, was sponsored.
-    const paidPeriodStart = new Date((await readLifecycle(team.subscriptionId)).endsAt)
-    const sponsoredPeriodStart = new Date(paidPeriodStart.getTime() - 30 * DAY_MS)
-    await db
-      .update(subscription)
-      .set({ periodStart: paidPeriodStart, lastClosedPeriodStart: sponsoredPeriodStart })
-      .where(eq(subscription.id, team.subscriptionId))
-    const row = await readRow(team.subscriptionId)
-    expect(isSponsoredSubscription(row)).toBe(false)
-    const allowance = getOrgIncludedUsageDollars(row)
-    const weekOfRefresh = getPlanWeeklyRefreshDollars(row.plan) * (row.seats ?? 1)
-    // 150 past the allowance: 100 is funded by credit, and the rest was sponsored usage.
-    await db.insert(usageLog).values({
-      id: generateId(),
-      userId: team.ownerId,
-      category: 'model',
-      source: 'workflow',
-      description: 'sponsored usage past the allowance',
-      cost: String(allowance + weekOfRefresh + 150),
-      billingEntityType: 'organization',
-      billingEntityId: team.organizationId,
-      billingPeriodStart: sponsoredPeriodStart,
-      billingPeriodEnd: paidPeriodStart,
-      createdAt: new Date(sponsoredPeriodStart.getTime() + DAY_MS),
-    })
-    // The owner sets the paid period's limit before the sweep reaches the sponsored period.
-    expect((await updateOrganizationUsageLimit(team.organizationId, 10_000)).success).toBe(true)
-
-    const closed = await closeElapsedBillingPeriod(row, { bypassSettlementGrace: true })
-
-    expect(closed.status).toBe('closed')
-    const [org] = await db
-      .select({ creditBalance: organization.creditBalance, limit: organization.orgUsageLimit })
-      .from(organization)
-      .where(eq(organization.id, team.organizationId))
-    expect(Number(org?.creditBalance)).toBe(0)
-    // The paid period keeps the limit its owner chose, as any paid Team's close does.
-    expect(Number(org?.limit)).toBe(10_000)
-    const invoices = await db
-      .select({ id: outboxEvent.id })
-      .from(outboxEvent)
-      .where(
-        sql`${outboxEvent.eventType} = ${OUTBOX_EVENT_TYPES.STRIPE_THRESHOLD_OVERAGE_INVOICE} and ${outboxEvent.payload} ->> 'stripeSubscriptionId' = ${team.stripeSubscriptionId}`
+  // Stripe may stamp the last sponsored period's rows with the end that period was expected to
+  // run to, after the paid phase started at the sponsorship's end.
+  it.each([
+    ['stamped to the sponsorship end', 0],
+    ['stamped past the sponsorship end', 10 * DAY_MS],
+  ])(
+    'closes the last sponsored period as sponsored when the sweep runs after the paid phase started, its rows %s',
+    async (_stamp, stampedPastEndMs) => {
+      const team = await activeSponsoredTeam(3)
+      await grantDashboardOrganizationBalance(
+        team.organizationId,
+        100,
+        'prize',
+        generateId(),
+        admin
       )
-    expect(invoices).toHaveLength(0)
-  })
+      await continueOnCard(team.ownerId, team.organizationId)
+      await runSync(team.subscriptionId)
+      await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
+
+      // The renewal webhook has moved the row into the paid period, which starts where the
+      // sponsorship ended; the period before it, still unclosed, was sponsored.
+      const paidPeriodStart = new Date((await readLifecycle(team.subscriptionId)).endsAt)
+      const sponsoredPeriodStart = new Date(paidPeriodStart.getTime() - 30 * DAY_MS)
+      await db
+        .update(subscription)
+        .set({ periodStart: paidPeriodStart, lastClosedPeriodStart: sponsoredPeriodStart })
+        .where(eq(subscription.id, team.subscriptionId))
+      const row = await readRow(team.subscriptionId)
+      expect(isSponsoredSubscription(row)).toBe(false)
+      const allowance = getOrgIncludedUsageDollars(row)
+      const weekOfRefresh = getPlanWeeklyRefreshDollars(row.plan) * (row.seats ?? 1)
+      // 150 past the allowance: 100 is funded by credit, and the rest was sponsored usage.
+      await db.insert(usageLog).values({
+        id: generateId(),
+        userId: team.ownerId,
+        category: 'model',
+        source: 'workflow',
+        description: 'sponsored usage past the allowance',
+        cost: String(allowance + weekOfRefresh + 150),
+        billingEntityType: 'organization',
+        billingEntityId: team.organizationId,
+        billingPeriodStart: sponsoredPeriodStart,
+        billingPeriodEnd: new Date(paidPeriodStart.getTime() + stampedPastEndMs),
+        createdAt: new Date(sponsoredPeriodStart.getTime() + DAY_MS),
+      })
+      // The owner sets the paid period's limit before the sweep reaches the sponsored period.
+      expect((await updateOrganizationUsageLimit(team.organizationId, 10_000)).success).toBe(true)
+
+      const closed = await closeElapsedBillingPeriod(row, { bypassSettlementGrace: true })
+
+      expect(closed.status).toBe('closed')
+      const [org] = await db
+        .select({ creditBalance: organization.creditBalance, limit: organization.orgUsageLimit })
+        .from(organization)
+        .where(eq(organization.id, team.organizationId))
+      expect(Number(org?.creditBalance)).toBe(0)
+      // The paid period keeps the limit its owner chose, as any paid Team's close does.
+      expect(Number(org?.limit)).toBe(10_000)
+      const invoices = await db
+        .select({ id: outboxEvent.id })
+        .from(outboxEvent)
+        .where(
+          sql`${outboxEvent.eventType} = ${OUTBOX_EVENT_TYPES.STRIPE_THRESHOLD_OVERAGE_INVOICE} and ${outboxEvent.payload} ->> 'stripeSubscriptionId' = ${team.stripeSubscriptionId}`
+        )
+      expect(invoices).toHaveLength(0)
+    }
+  )
 
   it('leaves the row sponsored on an update that still carries the sponsorship coupon', async () => {
     const team = await activeSponsoredTeam()
