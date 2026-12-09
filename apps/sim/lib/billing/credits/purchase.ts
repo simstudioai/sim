@@ -33,12 +33,14 @@ export async function setUsageLimitForCredits(
     sponsorship: BillingPolicySponsorship | null
   },
   seats: number | null,
-  creditBalance: number
+  creditBalance: number,
+  /** Credit just added (a purchase), which a sponsored Team's unclosed period never takes. */
+  addedCredit = 0
 ): Promise<void> {
   try {
     const policy = billingPolicy(subscription, subscription.sponsorship)
     if (entityType === 'organization' && policy.sponsorship === 'team') {
-      if (await syncSponsoredTeamLimit(entityId)) return
+      if (await syncSponsoredTeamLimit(entityId, undefined, addedCredit)) return
       // The sponsorship stopped governing after the caller read it: raise the limit for the
       // subscription that governs now, never the ended sponsorship's cap.
       const governing = await getOrganizationSubscription(entityId, { onError: 'throw' })

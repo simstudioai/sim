@@ -1358,6 +1358,29 @@ describe("closing a sponsored Team's billing period", () => {
     )
   })
 
+  it('raises the limit by a whole purchase made while the elapsed period is unclosed', async () => {
+    // $0 of credit and $30 owed when the period rolled; the purchase lands before any settlement.
+    const team = await sponsoredTeamWithClosedUsage(0, 30)
+
+    await addCredits('organization', team.organizationId, 10)
+    // As the purchase webhook calls it: the balance after the purchase, and the amount it added.
+    await setUsageLimitForCredits(
+      'organization',
+      team.organizationId,
+      team.row,
+      team.row.seats,
+      10,
+      10
+    )
+
+    // The sponsorship absorbs what the elapsed period owed; the purchase is not spent on it.
+    expect(await readCreditBalance(team.organizationId)).toBeCloseTo(10, 6)
+    expect(await readOrganizationUsageLimit(team.organizationId)).toBeCloseTo(
+      team.allowance + 10,
+      6
+    )
+  })
+
   it('settles only what usage recorded after the rollover adds', async () => {
     const team = await sponsoredTeamWithClosedUsage(100, 30)
     await syncSubscriptionUsageLimits(team.row)
