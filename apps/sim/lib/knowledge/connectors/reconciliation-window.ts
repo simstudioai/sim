@@ -59,12 +59,15 @@ const WINDOW_COLUMNS = sql.raw(
  * implies, is only ever evaluated over the window.
  *
  * The window is found by a recursive keyset walk that asks for one row at a time
- * (`id > previous ORDER BY id LIMIT 1`), so every step is an ordered index probe that stops at its
- * first row: through the v2 index, or the primary key when the connector is nearly the whole
- * table, but never more than a window. A single `ORDER BY id LIMIT` over the connector leaves the
- * planner free to read every document of the connector through another connector index and sort
- * them, which it prefers whenever the connector is small next to the random reads of an ordered
- * walk; one row per step never is.
+ * (`id > previous ORDER BY connector_id, id LIMIT 1`), so every step is an ordered probe of the v2
+ * index that stops at its first row. Ordering by `id` alone also lets the planner walk the primary
+ * key and filter out other connectors' rows, betting the `LIMIT 1` finds a match early; with many
+ * other documents ahead of the connector's first one it read thousands of rows per step. The
+ * connector id is fixed, so leading with it changes no result and leaves only the v2 index able
+ * to serve the order. A single `ORDER BY id LIMIT` over the connector leaves the planner free to
+ * read every document of the connector through another connector index and sort them, which it
+ * prefers whenever the connector is small next to the random reads of an ordered walk; one row
+ * per step never is.
  */
 function ownedWindow(connectorId: string, afterId: string | undefined): SQL {
   const owned = and(
@@ -78,13 +81,13 @@ function ownedWindow(connectorId: string, afterId: string | undefined): SQL {
         (
           SELECT ${WINDOW_COLUMNS}, 1 AS step FROM ${document}
           WHERE ${and(owned, afterId ? gt(document.id, afterId) : undefined)}
-          ORDER BY ${document.id} LIMIT 1
+          ORDER BY ${document.connectorId}, ${document.id} LIMIT 1
         )
         UNION ALL
         SELECT next.*, walk.step + 1 FROM walk CROSS JOIN LATERAL (
           SELECT ${WINDOW_COLUMNS} FROM ${document}
           WHERE ${owned} AND ${document.id} > walk.id
-          ORDER BY ${document.id} LIMIT 1
+          ORDER BY ${document.connectorId}, ${document.id} LIMIT 1
         ) next
         WHERE walk.step < ${RECONCILIATION_WINDOW_SIZE}
       )
