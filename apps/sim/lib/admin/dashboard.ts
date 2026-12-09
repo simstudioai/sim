@@ -65,6 +65,7 @@ import {
   transferOrganizationOwnership,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
+import { SPONSORSHIP_LIFECYCLE_METADATA_KEY } from '@/lib/billing/sponsorships/lifecycle-metadata'
 import { getLiveSponsorshipKind } from '@/lib/billing/sponsorships/live'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
@@ -142,11 +143,16 @@ async function enqueueEnterpriseMetadataIntent(
         : 'An Enterprise configuration update is already in progress. Wait for it to apply before making another change.'
     )
   }
+  // The sponsorship keys belong to the sponsorship lifecycle sync: an intent that carried them
+  // could re-mark a continued pilot as sponsored, and the local lifecycle object is not a string.
   const {
     simConfigRevision: _appliedRevision,
     simConfigOperationId: _appliedOperationId,
     simConfigDeliveryRevision: _appliedDeliveryRevision,
     simConfigDeliveryAttempt: _appliedDeliveryAttempt,
+    sponsored: _sponsored,
+    sponsorshipEndsAt: _sponsorshipEndsAt,
+    [SPONSORSHIP_LIFECYCLE_METADATA_KEY]: _sponsorshipLifecycle,
     ...current
   } = {
     ...intent.desiredMetadata,
