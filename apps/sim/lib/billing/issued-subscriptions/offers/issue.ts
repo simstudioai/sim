@@ -640,16 +640,6 @@ export async function listSubscriptionOffers(params: {
   }
 }
 
-export async function getSubscriptionOfferView(offerId: string): Promise<AdminSubscriptionOffer> {
-  const [row] = await db
-    .select()
-    .from(issuedSubscriptionOffer)
-    .where(eq(issuedSubscriptionOffer.id, offerId))
-    .limit(1)
-  if (!row) throw new SubscriptionOfferNotFoundError()
-  return toSubscriptionOfferView(row)
-}
-
 async function lockOffer(tx: DbOrTx, offerId: string): Promise<SubscriptionOfferRow> {
   const [row] = await tx
     .select()
