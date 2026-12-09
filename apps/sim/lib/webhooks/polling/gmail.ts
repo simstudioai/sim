@@ -3,6 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { pollingIdempotency } from '@/lib/core/idempotency/service'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
+import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import {
   getProviderConfig,
   type PollingProviderHandler,
@@ -48,6 +49,13 @@ interface GmailEmail {
   internalDate?: string
 }
 
+interface FetchedMail {
+  emails: GmailEmail[]
+  latestHistoryId?: string
+  /** For mail read from history, the cursor that makes a later poll start at each message. */
+  resumeFrom?: Map<string, string>
+}
+
 interface SimplifiedEmail {
   id: string
   threadId: string
@@ -90,14 +98,18 @@ export const gmailPollingHandler: PollingProviderHandler = {
       const config = getProviderConfig<GmailWebhookConfig>(webhookData.providerConfig)
       const now = new Date()
 
-      const { emails, latestHistoryId } = await fetchNewEmails(accessToken, config, logger)
+      const { emails, latestHistoryId, resumeFrom } = await fetchNewEmails(
+        accessToken,
+        config,
+        logger
+      )
       const pollState = {
         lastCheckedTimestamp: now.toISOString(),
         // Omit unless this poll held a cursor, so it can't clear one an overlapping poll stored.
         ...(config.historyId || latestHistoryId ? { historyId: latestHistoryId } : {}),
       }
 
-      if (!emails || !emails.length) {
+      if (!emails.length) {
         await updateWebhookProviderConfig(webhookId, pollState, logger)
         await markWebhookSuccess(webhookId, logger)
         logger.info(`No new emails found for webhook ${webhookId}`)
@@ -106,8 +118,9 @@ export const gmailPollingHandler: PollingProviderHandler = {
 
       logger.info(`Found ${emails.length} new emails for webhook ${webhookId}`)
 
-      const { processedCount, failedCount } = await processEmails(
+      const { processedCount, failedCount, refusedAt } = await processEmails(
         emails,
+        resumeFrom,
         webhookData,
         workflowData,
         config,
@@ -115,6 +128,15 @@ export const gmailPollingHandler: PollingProviderHandler = {
         requestId,
         logger
       )
+
+      if (refusedAt !== undefined) {
+        await updateWebhookProviderConfig(webhookId, { ...pollState, historyId: refusedAt }, logger)
+        await markWebhookSuccess(webhookId, logger)
+        logger.info('Execution admission refused the webhook; left its items for a later poll', {
+          webhookId,
+        })
+        return 'skipped'
+      }
 
       await updateWebhookProviderConfig(webhookId, pollState, logger)
 
@@ -144,14 +166,22 @@ export const gmailPollingHandler: PollingProviderHandler = {
   },
 }
 
-async function fetchNewEmails(accessToken: string, config: GmailWebhookConfig, logger: Logger) {
+/**
+ * Reads new mail from Gmail's history, oldest first, or through search when there is no cursor. A
+ * poll that reaches its email cap stops its cursor at that history record, so the rest of a
+ * backlog is left for later polls.
+ */
+async function fetchNewEmails(
+  accessToken: string,
+  config: GmailWebhookConfig,
+  logger: Logger
+): Promise<FetchedMail> {
   try {
-    const useHistoryApi = !!config.historyId
-    let emails: GmailEmail[] = []
-    let latestHistoryId = config.historyId
-
-    if (useHistoryApi) {
-      const messageIds = new Set<string>()
+    if (config.historyId) {
+      const maxEmails = config.maxEmailsPerPoll || 25
+      let latestHistoryId = config.historyId
+      const resumeFrom = new Map<string, string>()
+      let cursor = config.historyId
       let pageToken: string | undefined
 
       do {
@@ -182,16 +212,11 @@ async function fetchNewEmails(accessToken: string, config: GmailWebhookConfig, l
             error: errorData,
           })
 
-          if (status === 403 || status === 429) {
-            throw new PollFetchError(
-              `Gmail API error ${status}: ${JSON.stringify(errorData)}`,
-              status,
-              readPollRetryAfterMs(historyResponse.headers.get('retry-after'), '')
-            )
-          }
-
-          logger.info(`Falling back to search API after history API error ${status}`)
-          return searchEmails(accessToken, config, logger)
+          throw new PollFetchError(
+            `Gmail API error ${status}: ${JSON.stringify(errorData)}`,
+            status,
+            readPollRetryAfterMs(historyResponse.headers.get('retry-after'), '')
+          )
         }
 
         const historyData = await historyResponse.json()
@@ -200,38 +225,36 @@ async function fetchNewEmails(accessToken: string, config: GmailWebhookConfig, l
           latestHistoryId = historyData.historyId
         }
 
-        if (historyData.history) {
-          for (const history of historyData.history) {
-            if (history.messagesAdded) {
-              for (const messageAdded of history.messagesAdded) {
-                messageIds.add(messageAdded.message.id)
-              }
-            }
+        pageToken = historyData.nextPageToken
+
+        for (const record of historyData.history ?? []) {
+          for (const { message } of record.messagesAdded ?? []) {
+            if (!resumeFrom.has(message.id)) resumeFrom.set(message.id, cursor)
+          }
+          cursor = record.id
+          if (resumeFrom.size >= maxEmails) {
+            latestHistoryId = cursor
+            pageToken = undefined
+            break
           }
         }
-
-        pageToken = historyData.nextPageToken
       } while (pageToken)
 
-      if (!messageIds.size) {
+      if (!resumeFrom.size) {
         return { emails: [], latestHistoryId }
       }
 
-      const sortedIds = [...messageIds].sort().reverse()
-      const idsToFetch = sortedIds.slice(0, config.maxEmailsPerPoll || 25)
-      logger.info(`Processing ${idsToFetch.length} emails from history API`)
+      logger.info(`Processing ${resumeFrom.size} emails from history API`)
 
       const emailResults = await Promise.allSettled(
-        idsToFetch.map((messageId) => getEmailDetails(accessToken, messageId))
+        [...resumeFrom.keys()].map((messageId) => getEmailDetails(accessToken, messageId))
       )
-      emails = fetchedEmails(emailResults, logger)
+      const emails = filterEmailsByLabels(fetchedEmails(emailResults, logger), config)
 
-      emails = filterEmailsByLabels(emails, config)
-    } else {
-      return searchEmails(accessToken, config, logger)
+      return { emails, latestHistoryId, resumeFrom }
     }
 
-    return { emails, latestHistoryId }
+    return searchEmails(accessToken, config, logger)
   } catch (error) {
     const errorMessage = getErrorMessage(error, 'Unknown error')
     logger.error('Error fetching new emails:', errorMessage)
@@ -422,9 +445,11 @@ function fetchedEmails(results: PromiseSettledResult<GmailEmail>[], logger: Logg
 async function getEmailDetails(accessToken: string, messageId: string): Promise<GmailEmail> {
   const messageUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages/${messageId}?format=full`
 
-  const messageResponse = await outboundFetch(messageUrl, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  })
+  const messageResponse = await fetchWithRetry(
+    messageUrl,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    { maxRetries: 2, retryBudgetMs: 30_000 }
+  )
 
   if (!messageResponse.ok) {
     const errorData = await messageResponse.json().catch(() => ({}))
@@ -452,13 +477,14 @@ function filterEmailsByLabels(emails: GmailEmail[], config: GmailWebhookConfig):
 
 async function processEmails(
   emails: GmailEmail[],
+  resumeFrom: FetchedMail['resumeFrom'],
   webhookData: PollWebhookContext['webhookData'],
   workflowData: PollWebhookContext['workflowData'],
   config: GmailWebhookConfig,
   accessToken: string,
   requestId: string,
   logger: Logger
-) {
+): Promise<{ processedCount: number; failedCount: number; refusedAt?: string }> {
   let processedCount = 0
   let failedCount = 0
 
@@ -583,7 +609,11 @@ async function processEmails(
       processedCount++
     } catch (error) {
       if (holdsCursorPastCompletedItems(error)) throw error
-      if (isUncountedPollFailure(error) && processedCount === 0) throw error
+      if (isUncountedPollFailure(error)) {
+        if (processedCount === 0) throw error
+        const refusedAt = resumeFrom?.get(email.id)
+        if (refusedAt !== undefined) return { processedCount, failedCount, refusedAt }
+      }
       const errorMessage = getErrorMessage(error, 'Unknown error')
       logger.error(`Error processing email ${email.id}:`, errorMessage)
       failedCount++
