@@ -1596,6 +1596,50 @@ describe('the paid phase starting', () => {
     expect(Number(org?.creditBalance)).toBeCloseTo(50, 6)
   })
 
+  it("closes only the last sponsored period after missed sweeps, never an older period's rows", async () => {
+    const team = await activeSponsoredTeam(3)
+    await grantDashboardOrganizationBalance(team.organizationId, 100, 'prize', generateId(), admin)
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
+
+    // Sweeps were missed for three periods; the last sponsored one logged nothing, an older one
+    // went far past its allowance.
+    const paidPeriodStart = new Date(toSeconds(team.endsAt) * 1000)
+    const olderPeriodStart = new Date(paidPeriodStart.getTime() - 60 * DAY_MS)
+    await db
+      .update(subscription)
+      .set({
+        periodStart: paidPeriodStart,
+        lastClosedPeriodStart: new Date(paidPeriodStart.getTime() - 90 * DAY_MS),
+      })
+      .where(eq(subscription.id, team.subscriptionId))
+    const row = await readRow(team.subscriptionId)
+    const allowance = getOrgIncludedUsageDollars(row)
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: team.ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'usage in an older, missed period',
+      cost: String(10 * allowance + 500),
+      billingEntityType: 'organization',
+      billingEntityId: team.organizationId,
+      billingPeriodStart: olderPeriodStart,
+      billingPeriodEnd: new Date(olderPeriodStart.getTime() + 30 * DAY_MS),
+      createdAt: new Date(olderPeriodStart.getTime() + DAY_MS),
+    })
+
+    const closed = await closeElapsedBillingPeriod(row, { bypassSettlementGrace: true })
+
+    expect(closed.status).toBe('closed')
+    const [org] = await db
+      .select({ creditBalance: organization.creditBalance })
+      .from(organization)
+      .where(eq(organization.id, team.organizationId))
+    expect(Number(org?.creditBalance)).toBeCloseTo(100, 6)
+  })
+
   it('restores drifted seats through the sponsorship sync, keeping a change made meanwhile', async () => {
     const team = await activeSponsoredTeam(3)
     await continueOnCard(team.ownerId, team.organizationId)

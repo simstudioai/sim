@@ -11,7 +11,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
-import { and, asc, eq, getTableColumns, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { AVERAGE_MONTH_MS, BILLING_LOCK_TIMEOUT_MS } from '@/lib/billing/constants'
 import {
   computeOrgOverageAmount,
@@ -363,7 +363,7 @@ async function resolveCloseFrom(
   periodStart: Date,
   marker: Date,
   billingInterval: string | null,
-  byStampedStart: boolean
+  cutShortAt: Date | null
 ): Promise<Date> {
   const [prevStamp] = await db
     .select({
@@ -378,8 +378,15 @@ async function resolveCloseFrom(
       and(
         eq(usageLog.billingEntityType, billingEntity.type),
         eq(usageLog.billingEntityId, billingEntity.id),
-        // A period cut short holds rows stamped with a later end (see closedLedgerRange).
-        byStampedStart ? undefined : eq(usageLog.billingPeriodEnd, periodStart),
+        // A period cut short holds rows stamped with a later end (see closedLedgerRange), so its
+        // rows are the ones whose stamped period holds the cut, never an older period's.
+        ...(cutShortAt
+          ? [
+              gte(usageLog.billingPeriodStart, marker),
+              lt(usageLog.billingPeriodStart, cutShortAt),
+              gte(usageLog.billingPeriodEnd, cutShortAt),
+            ]
+          : [eq(usageLog.billingPeriodEnd, periodStart)]),
         // The elapsed period starts before it ends; stating it lets the backward scan of the
         // covering period index skip the current period's entries, which its unique keys can't
         // deduplicate, instead of walking all of them to reach the previous period.
@@ -405,23 +412,23 @@ function closedLedgerRange(
   return {
     from: closeFrom,
     to: periodStart,
-    byStampedStart: closesCutShortSponsorship(sub, closeFrom, periodStart),
+    byStampedStart: cutShortSponsorshipEnd(sub, closeFrom, periodStart) !== null,
   }
 }
 
 /**
- * Whether the period from `from` to `periodEnd` is a sponsored Team's last one, cut short where
- * the sponsored phase ended ({@link sponsoredPhaseEnd}): that end falls inside it or ends it,
- * whether the paid phase was accepted as a continuation, ran after an end request, or the
- * subscription simply ended. A period that ends before the sponsored phase does is not cut
- * short, and the paid period, which starts at that end, never is.
+ * Where a sponsored Team's last period, from `from` to `periodEnd`, was cut short: the sponsored
+ * phase's end ({@link sponsoredPhaseEnd}) when it falls inside the period or ends it, whether the
+ * paid phase was accepted as a continuation, ran after an end request, or the subscription simply
+ * ended. Null for a period that ends before the sponsored phase does, and for the paid period,
+ * which starts at that end.
  */
-function closesCutShortSponsorship(sub: SubscriptionRow, from: Date, periodEnd: Date): boolean {
+function cutShortSponsorshipEnd(sub: SubscriptionRow, from: Date, periodEnd: Date): Date | null {
   const { sponsorship } = sub
-  if (!sponsorship || sponsorshipKind(sponsorship) !== 'team') return false
+  if (!sponsorship || sponsorshipKind(sponsorship) !== 'team') return null
   // Stripe starts the next period on the end's whole second.
-  const end = Math.floor(sponsoredPhaseEnd(sponsorship).getTime() / 1000) * 1000
-  return end > from.getTime() && end <= periodEnd.getTime()
+  const end = new Date(Math.floor(sponsoredPhaseEnd(sponsorship).getTime() / 1000) * 1000)
+  return end.getTime() > from.getTime() && end.getTime() <= periodEnd.getTime() ? end : null
 }
 
 /**
@@ -468,7 +475,7 @@ export async function measureUnclosedOrgOverage(
     periodStart,
     marker,
     sub.billingInterval,
-    closesCutShortSponsorship(sub, marker, periodStart)
+    cutShortSponsorshipEnd(sub, marker, periodStart)
   )
   if (closeFrom.getTime() >= periodStart.getTime()) return { periodStart, overage: 0 }
   const closedRange = closedLedgerRange(sub, closeFrom, periodStart)
@@ -558,7 +565,7 @@ export async function closeElapsedBillingPeriod(
     periodStart,
     marker,
     sub.billingInterval,
-    closesCutShortSponsorship(sub, marker, periodStart)
+    cutShortSponsorshipEnd(sub, marker, periodStart)
   )
   if (closeFrom.getTime() !== marker.getTime()) {
     logger.error('Cycle close skipped elapsed periods; forgiving their residual overage', {
