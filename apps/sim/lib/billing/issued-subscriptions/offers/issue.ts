@@ -6,7 +6,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { generateSecureToken } from '@sim/security/tokens'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { generateId } from '@sim/utils/id'
-import { compareStrings, normalizeEmail } from '@sim/utils/string'
+import { normalizeEmail } from '@sim/utils/string'
 import {
   and,
   desc,
@@ -64,8 +64,7 @@ import {
 } from '@/lib/core/outbox/service'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { acquireAdvisoryXactLocks } from '@/lib/db/advisory-locks'
-import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import type { DbOrTx } from '@/lib/db/types'
 import { INVITATION_EXPIRY_DAYS } from '@/lib/invitations/expiry'
 import { MAX_INVITE_EMAILS } from '@/lib/invitations/limits'
 import { sendEmail } from '@/lib/messaging/email/mailer'
@@ -331,40 +330,6 @@ async function readOffersByKey(
   return new Map(rows.flatMap((row) => (row.issuanceKey ? [[row.issuanceKey, row]] : [])))
 }
 
-/** A recipient already has an open offer, and the call asked for at most one. */
-export class SubscriptionOfferRecipientBusyError extends IssuedSubscriptionError {
-  constructor() {
-    super('This email already has a pending offer. Reuse or revoke it before changing the terms.')
-    this.name = 'SubscriptionOfferRecipientBusyError'
-  }
-}
-
-async function assertRecipientsHaveNoOpenOffer(
-  tx: DbTransaction,
-  recipientEmails: string[],
-  now: Date
-): Promise<void> {
-  const emails = [...new Set(recipientEmails)].sort(compareStrings)
-  if (emails.length === 0) return
-  await acquireAdvisoryXactLocks(
-    tx,
-    'subscription_offer_recipient',
-    emails.map((email) => ({ key: `subscription-offer-recipient:${email}`, shared: false }))
-  )
-  const [open] = await tx
-    .select({ id: issuedSubscriptionOffer.id })
-    .from(issuedSubscriptionOffer)
-    .where(
-      and(
-        inArray(issuedSubscriptionOffer.recipientEmail, emails),
-        eq(issuedSubscriptionOffer.status, 'open'),
-        gt(issuedSubscriptionOffer.claimExpiresAt, now)
-      )
-    )
-    .limit(1)
-  if (open) throw new SubscriptionOfferRecipientBusyError()
-}
-
 /**
  * Issues offers, up to 500 at once, each emailed to its recipient by the outbox once the call
  * commits. An offer with an issuance key an earlier call already used is returned as it is,
@@ -375,11 +340,6 @@ async function assertRecipientsHaveNoOpenOffer(
 export async function issueSubscriptionOffers(params: {
   offers: AdminSubscriptionOfferTerms[]
   actor: SubscriptionOfferActor
-  /**
-   * Refuses with {@link SubscriptionOfferRecipientBusyError} when a recipient already has an open
-   * offer, checked under a per-recipient lock so overlapping calls cannot both issue one.
-   */
-  exclusiveRecipients?: boolean
 }): Promise<IssuedSubscriptionOffer[]> {
   const now = new Date()
   const keys = params.offers.flatMap((terms) => (terms.issuanceKey ? [terms.issuanceKey] : []))
@@ -440,13 +400,6 @@ export async function issueSubscriptionOffers(params: {
     })
   )
   const { createdIds, racedByKey } = await db.transaction(async (tx) => {
-    if (params.exclusiveRecipients) {
-      await assertRecipientsHaveNoOpenOffer(
-        tx,
-        prepared.map(({ terms }) => terms.recipientEmail),
-        now
-      )
-    }
     const inserted =
       prepared.length === 0
         ? []

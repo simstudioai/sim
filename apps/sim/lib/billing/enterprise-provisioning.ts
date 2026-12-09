@@ -1034,7 +1034,7 @@ async function getEnterpriseFollowUpProgress(
   return result
 }
 
-export async function getEnterpriseProvisioningById(
+async function getEnterpriseProvisioningById(
   operationId: string
 ): Promise<EnterpriseProvisioningView | null> {
   const [row] = await db

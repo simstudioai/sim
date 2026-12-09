@@ -10,11 +10,4 @@ export {
   SubscriptionOfferNotFoundError,
   subscriptionOfferOutboxHandlers,
 } from './issue'
-export {
-  createLegacyOwnerClaim,
-  legacyOwnerClaimOutboxHandlers,
-  listLegacyOwnerClaims,
-  retryLegacyOwnerClaim,
-  reviewLegacyOwnerClaim,
-  revokeLegacyOwnerClaim,
-} from './legacy-owner-claim'
+export { legacyOwnerClaimOutboxHandlers } from './legacy-owner-claim'

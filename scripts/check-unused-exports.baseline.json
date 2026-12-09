@@ -2652,7 +2652,6 @@
   "apps/sim/lib/api/contracts/v1/admin/dashboard.ts#AdminDashboardListUsersResponse",
   "apps/sim/lib/api/contracts/v1/admin/dashboard.ts#adminDashboardAddMemberBodySchema",
   "apps/sim/lib/api/contracts/v1/admin/dashboard.ts#adminDashboardCancelSubscriptionBodySchema",
-  "apps/sim/lib/api/contracts/v1/admin/dashboard.ts#adminDashboardEnterpriseOwnerClaimBodySchema",
   "apps/sim/lib/api/contracts/v1/admin/dashboard.ts#adminDashboardEnterprisePreflightQuerySchema",
   "apps/sim/lib/api/contracts/v1/admin/dashboard.ts#adminDashboardEnterprisePreflightSchema",
   "apps/sim/lib/api/contracts/v1/admin/dashboard.ts#adminDashboardEnterpriseReviewSchema",
