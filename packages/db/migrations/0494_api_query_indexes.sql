@@ -4,6 +4,7 @@
 --   which was a sequential scan of "user".
 -- - idx_account_on_provider_id_account_id: lookups that fix the provider and match the account
 --   id by prefix (one Slack team's bot-token rows) walked the whole (account_id, provider_id) index.
+--   text_pattern_ops because the collation is not C, so a LIKE prefix becomes a range scan.
 -- - audit_log_action_workspace_idx replaces audit_log_action_idx: an action-filtered listing
 --   intersected every row of the action with every row of its workspaces. Action stays the
 --   leading column, so action-only reads keep their prefix.
@@ -52,7 +53,7 @@ DROP INDEX CONCURRENTLY IF EXISTS "audit_log_action_workspace_idx_failed";--> st
 DROP INDEX CONCURRENTLY IF EXISTS "folder_deleted_at_partial_idx_failed";--> statement-breakpoint
 DROP INDEX CONCURRENTLY IF EXISTS "paused_executions_due_resume_idx_failed";--> statement-breakpoint
 CREATE INDEX CONCURRENTLY IF NOT EXISTS "user_stripe_customer_id_idx" ON "user" USING btree ("stripe_customer_id");--> statement-breakpoint
-CREATE INDEX CONCURRENTLY IF NOT EXISTS "idx_account_on_provider_id_account_id" ON "account" USING btree ("provider_id","account_id");--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS "idx_account_on_provider_id_account_id" ON "account" USING btree ("provider_id","account_id" text_pattern_ops);--> statement-breakpoint
 CREATE INDEX CONCURRENTLY IF NOT EXISTS "audit_log_action_workspace_idx" ON "audit_log" USING btree ("action","workspace_id");--> statement-breakpoint
 CREATE INDEX CONCURRENTLY IF NOT EXISTS "folder_deleted_at_partial_idx" ON "folder" USING btree ("deleted_at") WHERE "folder"."deleted_at" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX CONCURRENTLY IF NOT EXISTS "paused_executions_due_resume_idx" ON "paused_executions" USING btree ("next_resume_at") WHERE "paused_executions"."next_resume_at" IS NOT NULL;--> statement-breakpoint

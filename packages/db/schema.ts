@@ -236,10 +236,12 @@ export const account = pgTable(
     /**
      * Serves lookups that fix the provider and match the account id by prefix, such as every
      * bot-token row of one Slack team (`account_id LIKE 'T123-%'`), which the
-     * `(account_id, provider_id)` index can only answer by walking it whole.
+     * `(account_id, provider_id)` index can only answer by walking it whole. `text_pattern_ops`
+     * because the database collation is not C: with the default opclass a `LIKE` prefix is only
+     * a filter, with this one it is a range scan. Equality still uses it.
      */
     providerAccountIdx: index('idx_account_on_provider_id_account_id')
-      .on(table.providerId, table.accountId)
+      .on(table.providerId, table.accountId.op('text_pattern_ops'))
       .concurrently(),
   })
 )
