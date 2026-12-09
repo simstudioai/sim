@@ -759,8 +759,18 @@ jobs:
       - name: Check block registry invariants
         run: bun run apps/sim/scripts/check-block-registry.ts "${{ steps.audit_base.outputs.ref }}"
 
+      # A pull request into staging checks only the files it changed; scripts/lint-changed.ts says
+      # why that misses nothing and falls back to the whole tree when config changes. Pushes, merge
+      # groups, and pull requests into main check the whole tree.
       - name: Lint code
-        run: bun run lint:check
+        env:
+          LINT_BASE: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' && steps.audit_base.outputs.ref || '' }}
+        run: |
+          if [ -n "$LINT_BASE" ]; then
+            bun run lint:changed "$LINT_BASE"
+          else
+            bun run lint:check
+          fi
 
       # Workflow syntax, expressions, `needs` references and runner labels. ShellCheck stays off
       # here: the existing run blocks carry info-level findings that are their own cleanup.

@@ -2,7 +2,8 @@
 # Checks only what this push changes against its merge base with origin/staging (the PR base):
 # biome format + lint on the changed files, type-check for the affected workspaces, then
 # `bun run generate` so no committed generated artifact is left stale.
-# CI runs the full lint, type-check and audit gate on every PR, so it stays the backstop.
+# CI runs type-check and the audit gate on every PR and the whole-tree lint on every push, so it
+# stays the backstop.
 set -e
 
 # A stale generated artifact would only fail CI's check:audits. Generators read the working tree,
@@ -59,12 +60,7 @@ fi
 # reads files that exist.
 changed=$(git diff --name-only "$base" HEAD)
 [ -z "$changed" ] && exit 0
-existing=$(git diff --name-only --diff-filter=ACMR "$base" HEAD)
-
-if [ -n "$existing" ]; then
-  # Word-splitting the list is deliberate; no path biome checks contains a space.
-  bunx biome check --no-errors-on-unmatched --files-ignore-unknown=true $existing
-fi
+bun run lint:changed "$base"
 
 if printf '%s\n' "$changed" | grep -qE '^scripts/'; then
   bun run type-check:scripts:esm
