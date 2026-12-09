@@ -488,7 +488,6 @@ export async function retryLegacyOwnerClaim(
   if (offer.status === 'open') {
     await resendSubscriptionOffer(offerId, actor)
   } else if (offer.status === 'claimed' && row.issueOperationId) {
-    // A claim the old release accepted points at its activation until that starts provisioning.
     const activationRetried = await resetDeadActivation(row.issueOperationId)
     if (activationRetried) {
       await processOutboxEventById(row.issueOperationId, legacyOwnerClaimOutboxHandlers)

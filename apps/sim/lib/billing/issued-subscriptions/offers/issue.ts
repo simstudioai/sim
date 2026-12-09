@@ -726,12 +726,10 @@ export async function resendSubscriptionOffer(
   return toSubscriptionOfferView(row)
 }
 
-/** The claim page link for an offer and its plaintext token. */
 function subscriptionOfferClaimLink(offerId: string, token: string): string {
   return `${getBaseUrl()}/offers/claim/${offerId}?token=${encodeURIComponent(token)}`
 }
 
-/** Renders and sends an offer's claim email. */
 export async function sendSubscriptionOfferEmail(
   row: Pick<
     SubscriptionOfferRow,

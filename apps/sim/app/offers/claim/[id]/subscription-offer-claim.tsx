@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Checkbox, OverflowText } from '@sim/emcn'
+import { Checkbox, Label, OverflowText } from '@sim/emcn'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
 import {
@@ -125,9 +125,12 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
                 checked={selected.has(workspace.id)}
                 onCheckedChange={(checked) => onToggle(workspace.id, checked === true)}
               />
-              <label htmlFor={`offer-workspace-${workspace.id}`} className='flex min-w-0 flex-1'>
+              <Label
+                htmlFor={`offer-workspace-${workspace.id}`}
+                className='flex min-w-0 flex-1 text-sm leading-normal'
+              >
                 <OverflowText label={workspace.name} className='flex-1' />
-              </label>
+              </Label>
               {workspace.archived && (
                 <span className='text-[var(--text-muted)] text-caption'>Archived</span>
               )}

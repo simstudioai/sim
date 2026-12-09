@@ -1,7 +1,7 @@
 /**
  * A sponsorship's lifecycle after it is issued, against real PostgreSQL, with Stripe replaced by an
  * in-memory fake that models subscription schedules the way test-mode Stripe behaved on
- * December 8, 2026 (`R4-STRIPE-SCHEDULE-PROBE-2026-12-08.md`).
+ * December 8, 2026.
  *
  * Failure modes covered:
  * - an extension leaves Stripe ending on the old date, accepts a date in the past or under a day
@@ -480,7 +480,7 @@ function toSeconds(iso: string): number {
   return Math.floor(new Date(iso).getTime() / 1000)
 }
 
-/** A sponsored Team, issued and active in Stripe, as the R2 issue leaves it. */
+/** A sponsored Team, issued and active in Stripe, as the issue operation leaves it. */
 async function activeSponsoredTeam(seats = 3, endsInDays = 30) {
   const ownerId = await createUser()
   const issued = await issueSponsoredTeam({

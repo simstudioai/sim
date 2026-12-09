@@ -5,6 +5,9 @@ import {
   getSubscriptionOfferContract,
   listPendingSubscriptionOffersContract,
 } from '@/lib/api/contracts/subscription-offers'
+import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
+import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
+import { workspaceKeys } from '@/hooks/queries/workspace'
 
 const SUBSCRIPTION_OFFER_STALE_TIME = 30 * 1000
 /** Offers change rarely and claiming one drops this read, so the banner reads it about hourly. */
@@ -63,6 +66,9 @@ export function useAcceptSubscriptionOffer() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: subscriptionOfferKeys.all })
+      queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
     },
   })
 }

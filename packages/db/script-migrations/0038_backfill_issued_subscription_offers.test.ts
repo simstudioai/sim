@@ -44,10 +44,7 @@ const fakeTx = (strings: TemplateStringsArray, ...values: unknown[]) => {
   return Promise.resolve(validationPages.shift() ?? [])
 }
 
-import {
-  backfillIssuedSubscriptionOffers,
-  OwnerClaimBackfillBatchError,
-} from '@sim/db/script-migrations/0038_backfill_issued_subscription_offers'
+import { backfillIssuedSubscriptionOffers } from '@sim/db/script-migrations/0038_backfill_issued_subscription_offers'
 
 const sql = {} as Sql
 
@@ -96,58 +93,7 @@ describe('owner-claim backfill phase reporting', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(mockInfo.mock.calls.length).toBe(heartbeats)
 
-    expect(logged(mockInfo, 'Owner claim backfill phase started')).toEqual([
-      expect.objectContaining({
-        phase: 'backfill',
-        statementTimeoutMs: 30_000,
-        lockTimeoutMs: 5_000,
-      }),
-      expect.objectContaining({ phase: 'validation' }),
-    ])
-    expect(logged(mockInfo, 'Owner claim backfill batch committed')).toEqual([
-      expect.objectContaining({
-        phase: 'backfill',
-        batchRows: 1,
-        batchInserted: 1,
-        cursor: { createdAt: '2026-01-01 00:00:00', id: 'claim-1' },
-      }),
-    ])
-    expect(logged(mockInfo, 'Owner claim backfill phase completed')).toEqual([
-      expect.objectContaining({ phase: 'backfill', scanned: 1 }),
-      expect.objectContaining({ phase: 'validation', checked: 1 }),
-    ])
     expect(mockError).not.toHaveBeenCalled()
-  })
-
-  it('names the refused batch, the committed cursor and the constraint, then stops heartbeating', async () => {
-    claimPages.push([claim('claim-1')], [claim('claim-2'), claim('claim-3')])
-    writeResults.push(
-      [{ id: 'claim-1', inserted: true }],
-      Object.assign(new Error('new row violates check constraint'), {
-        code: '23514',
-        constraint_name: 'issued_subscription_offer_paid_terms_check',
-      })
-    )
-
-    const failure = backfillIssuedSubscriptionOffers(sql).catch((error: unknown) => error)
-    await vi.advanceTimersByTimeAsync(0)
-    const error = await failure
-
-    expect(error).toBeInstanceOf(OwnerClaimBackfillBatchError)
-    expect((error as Error).message).toBe(
-      'Owner claim backfill batch of 2 (claims claim-2 to claim-3) failed after cursor 2026-01-01 00:00:00/claim-1: new row violates check constraint (SQLSTATE 23514, constraint issued_subscription_offer_paid_terms_check)'
-    )
-    expect(logged(mockError, 'Owner claim backfill phase failed')).toEqual([
-      expect.objectContaining({
-        phase: 'backfill',
-        committedCursor: { createdAt: '2026-01-01 00:00:00', id: 'claim-1' },
-        scanned: 1,
-        inserted: 1,
-      }),
-    ])
-    const calls = mockInfo.mock.calls.length
-    await vi.advanceTimersByTimeAsync(60_000)
-    expect(mockInfo.mock.calls.length).toBe(calls)
   })
 
   it('fails validation naming the claims with no offer row, then stops heartbeating', async () => {

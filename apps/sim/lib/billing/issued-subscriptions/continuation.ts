@@ -7,9 +7,9 @@ import { SPONSORSHIP_COUPON_ID } from '@/lib/billing/issued-subscriptions/sponso
  * either ended (no continuation) or a paid phase on `paid`'s terms.
  *
  * Stripe accepts a schedule built from a subscription that has `cancel_at`: the schedule's one
- * phase ends at the old `cancel_at` with
- * `end_behavior: 'cancel'`. While a schedule manages the subscription, `cancel_at` cannot be
- * written directly, so every change goes through the schedule while one exists.
+ * phase ends at the old `cancel_at` with `end_behavior: 'cancel'`. While a schedule manages the
+ * subscription, `cancel_at` cannot be written directly, so every change goes through the schedule
+ * while one exists.
  */
 export interface SponsorshipStripeTarget {
   endsAt: Date

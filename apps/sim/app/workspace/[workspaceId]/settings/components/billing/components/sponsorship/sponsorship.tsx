@@ -150,7 +150,6 @@ export function useSponsorshipActions(
   }
 }
 
-/** The "Sponsored" tag beside the plan title. */
 export function SponsoredBadge() {
   return (
     <Badge variant='gray-secondary' size='sm'>
@@ -207,24 +206,19 @@ export function SponsorshipEndingCallout({ actions }: { actions: SponsorshipActi
             ? `On ${end}, the workspaces move to your personal account on Free. Workflows, files, history and members' access are kept.`
             : `On ${end}, the workspaces move to the owner's personal account. Ask the owner about continuing.`}
         </span>
-        {isOwner && (
-          <button
-            type='button'
-            onClick={actions.openPersonal}
-            className='self-start text-[var(--selection)] text-caption hover-hover:underline'
-          >
-            Or keep them on a personal plan
-          </button>
-        )}
       </div>
-      {isOwner &&
-        (isTeam ? (
-          <Chip variant='primary' onClick={actions.openContinue}>
-            {`Continue on ${sponsorship.planName}`}
-          </Chip>
-        ) : (
-          <AccountTeamLink primary />
-        ))}
+      {isOwner && (
+        <span className='flex shrink-0 items-center gap-2'>
+          <Chip onClick={actions.openPersonal}>Personal plan</Chip>
+          {isTeam ? (
+            <Chip variant='primary' onClick={actions.openContinue}>
+              {`Continue on ${sponsorship.planName}`}
+            </Chip>
+          ) : (
+            <AccountTeamLink primary />
+          )}
+        </span>
+      )}
     </div>
   )
 }

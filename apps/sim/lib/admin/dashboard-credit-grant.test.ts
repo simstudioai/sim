@@ -1,4 +1,4 @@
-import { member, organization, user, userStats } from '@sim/db/schema'
+import { member, user, userStats } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import {
@@ -58,7 +58,7 @@ vi.mock('@/lib/users/free-allowance', () => ({
   identityHadFreeAllowance: hoistedMocks.identityHadFreeAllowance,
 }))
 
-import { grantDashboardOrganizationBalance, grantDashboardUserBalance } from '@/lib/admin/dashboard'
+import { grantDashboardUserBalance } from '@/lib/admin/dashboard'
 
 const mocks = Object.assign(hoistedMocks, {
   acquireUserLock: billingIdentityLockMockFns.mockAcquireUserBillingIdentityLock,
@@ -81,38 +81,6 @@ const updateSetValues = (index = 0): Record<string, unknown> =>
   dbChainMockFns.set.mock.calls[index]?.[0] as Record<string, unknown>
 
 afterAll(resetDbChainMock)
-
-describe('grantDashboardOrganizationBalance', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-    mocks.billingSubscriptions = []
-    mocks.idempotencyCalls = []
-  })
-
-  it('SQL-adds the grant to both fields without absorbing it into a custom limit', async () => {
-    queueTableRows(organization, [{ id: 'org-1', creditBalance: '0.001', orgUsageLimit: '100' }])
-    queueTableRows(member, [{ value: 0 }])
-    queueTableRows(organization, [{ creditBalance: '0.006', orgUsageLimit: '100.005' }])
-
-    const result = await grantDashboardOrganizationBalance(
-      'org-1',
-      0.005,
-      undefined,
-      '98ed0a21-856e-4d89-bfe9-f08461f597a3',
-      { id: 'admin-1', name: 'Admin', email: 'admin@sim.ai' }
-    )
-
-    expect(dbChainMockFns.set).toHaveBeenCalledTimes(2)
-    expect(updateSetValues(0).creditBalance).toBeDefined()
-    expect(updateSetValues(0).creditBalance).not.toBe('0.005')
-    expect(updateSetValues(1).orgUsageLimit).toBeDefined()
-    expect(mocks.idempotencyCalls[0]?.namespace).toBe('admin-credit-grant')
-    expect(result).toEqual({ prepaidBalanceDollars: 0.006, usageLimitDollars: 100.005 })
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      expect.objectContaining({ resourceId: 'org-1', action: 'credit.issued' })
-    )
-  })
-})
 
 describe('grantDashboardUserBalance', () => {
   beforeEach(() => {

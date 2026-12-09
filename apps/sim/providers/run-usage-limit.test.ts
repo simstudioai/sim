@@ -507,7 +507,7 @@ describe('run usage limit', () => {
     expect(mockCheckExecutionUsageLimits).not.toHaveBeenCalled()
   })
 
-  it('stops a sponsored payer at its allowance, whose overage is never billed', async () => {
+  it('stops a paid-plan payer recorded with strict cap enforcement', async () => {
     const run = startRun()
     run.metadata.billingAttribution = {
       ...attribution,

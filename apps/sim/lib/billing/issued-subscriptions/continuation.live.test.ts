@@ -1,13 +1,13 @@
 /**
  * Checks the sponsorship continuation schedule against real Stripe test mode, on test clocks.
  *
- * `lifecycle.integration.ts` runs the lifecycle against a fake that models schedules as a probe of
- * test mode found them. Only real Stripe can show what happens when the clock reaches the end date:
+ * `lifecycle.integration.ts` runs the lifecycle against a fake of Stripe's test-mode schedules.
+ * Only real Stripe can show what happens when the clock reaches the end date:
  * that the paid phase charges the saved card the full price then and not before, drops the coupon,
  * clears the sponsorship metadata, renews a month later, and that a withdrawn or declined
  * continuation ends or goes past due instead.
  *
- * Each scenario builds its subscription with the sponsorship terms R2 issues, then changes it only
+ * Each scenario builds its subscription with the sponsorship terms the Team issue sets, then changes it only
  * through `applySponsorshipStripeTarget`, as the sync handler does.
  *
  * Enable with `STRIPE_TEST_SECRET_KEY=sk_test_...`; any other key is refused. Every object hangs

@@ -46,12 +46,6 @@ function useSponsorshipWrite<B extends { organizationId: string }>(
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: write,
-    onSuccess: (response, body) => {
-      queryClient.setQueryData(
-        organizationKeys.sponsorship(body.organizationId),
-        response.data.sponsorship
-      )
-    },
     onSettled: (_data, _error, body) =>
       queryClient.invalidateQueries({ queryKey: organizationKeys.billing(body.organizationId) }),
   })
@@ -64,7 +58,6 @@ export function useContinueSponsorship() {
   )
 }
 
-/** Withdraws the choice to continue on paid. */
 export function useWithdrawSponsorshipContinuation() {
   return useSponsorshipWrite((body: { organizationId: string }) =>
     requestJson(withdrawSponsorshipContinuationContract, { body })
