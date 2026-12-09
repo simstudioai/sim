@@ -24,6 +24,7 @@ import {
   type SubscriptionSeatsSyncPayload,
 } from '@/lib/billing/webhooks/subscription-sync'
 import { type OutboxHandler, OutboxPermanentError } from '@/lib/core/outbox/service'
+import type { DbOrTx } from '@/lib/db/types'
 
 const logger = createLogger('BillingOutboxHandlers')
 
@@ -124,15 +125,19 @@ async function getSubscriptionSeatSyncState(subscriptionId: string) {
  */
 async function readDesiredCancelAtPeriodEnd(
   eventId: string,
-  subscriptionId: string
+  subscriptionId: string,
+  executor: DbOrTx = db
 ): Promise<boolean | null> {
-  const [row] = await db
+  const [row] = await executor
     .select({ cancelAtPeriodEnd: subscriptionTable.cancelAtPeriodEnd })
     .from(subscriptionTable)
     .where(eq(subscriptionTable.id, subscriptionId))
     .limit(1)
   if (!row) return null
-  return (await readRecordedSyncValue(eventId))?.cancelAtPeriodEnd ?? Boolean(row.cancelAtPeriodEnd)
+  return (
+    (await readRecordedSyncValue(eventId, executor))?.cancelAtPeriodEnd ??
+    Boolean(row.cancelAtPeriodEnd)
+  )
 }
 
 /**
@@ -161,7 +166,7 @@ const stripeSyncCancelAtPeriodEnd: OutboxHandler<CancelAtPeriodEndSyncPayload> =
       await acquireOrganizationMutationLock(tx, found.subscription.referenceId)
       const current = await getSubscriptionBillingPolicy(tx, payload.subscriptionId)
       if (!current || current.policy.changes.cancelAtPeriodEnd) return false
-      const desired = await readDesiredCancelAtPeriodEnd(ctx.eventId, payload.subscriptionId)
+      const desired = await readDesiredCancelAtPeriodEnd(ctx.eventId, payload.subscriptionId, tx)
       if (!desired) return 'nothing-to-apply' as const
       await tx
         .update(subscriptionTable)

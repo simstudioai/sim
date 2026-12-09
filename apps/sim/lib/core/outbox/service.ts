@@ -11,6 +11,7 @@ import {
   readyEventTypesQuery,
   STUCK_PROCESSING_THRESHOLD_MS,
 } from '@/lib/core/outbox/queries'
+import type { DbOrTx } from '@/lib/db/types'
 
 const logger = createLogger('OutboxService')
 
@@ -466,8 +467,11 @@ export async function resolveDeadLetteredOutboxEvent(
 }
 
 /** The event's current payload, read fresh rather than from the copy its handler was claimed with. */
-export async function readOutboxEventPayload(eventId: string): Promise<unknown> {
-  const [row] = await db
+export async function readOutboxEventPayload(
+  eventId: string,
+  executor: DbOrTx = db
+): Promise<unknown> {
+  const [row] = await executor
     .select({ payload: outboxEvent.payload })
     .from(outboxEvent)
     .where(eq(outboxEvent.id, eventId))
