@@ -35,7 +35,9 @@ import {
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import { isEnterprisePlan } from '@/lib/billing/core/subscription'
 import { deriveBillingContext } from '@/lib/billing/core/usage-log'
+import { isPaid } from '@/lib/billing/plan-helpers'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
 import { resolveUsageUpgradePayload, type UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
@@ -294,7 +296,11 @@ async function checkAdmissionUsage(admission: AdmissionBillingDecision): Promise
             : {}),
         },
         ...(subscription ? { payerSubscriptionId: subscription.id } : {}),
-        payerBillsOverage: policy.overage === 'invoice',
+        // Staging's meaning, which pods still running it read: a paid plan past its trial.
+        payerBillsOverage:
+          subscription !== null &&
+          isPaid(subscription.plan) &&
+          !isTrialingSubscription(subscription),
         payerCapEnforcement: policy.capEnforcement,
       },
     }

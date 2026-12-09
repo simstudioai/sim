@@ -471,7 +471,7 @@ describe('POST /api/copilot/api-keys/validate billing protocols', () => {
     })
   })
 
-  it('records a sponsored direct-v1 payer as one whose overage is never billed', async () => {
+  it('records a sponsored direct-v1 payer as capped mid-run, with the overage flag older pods read', async () => {
     mockSerializeAccountBillingDecisionHeader.mockImplementation((decision: object) =>
       encodeURIComponent(JSON.stringify(decision))
     )
@@ -499,7 +499,7 @@ describe('POST /api/copilot/api-keys/validate billing protocols', () => {
       JSON.parse(decodeURIComponent(res.headers.get('x-sim-billing-account-decision') ?? ''))
     ).toMatchObject({
       payerSubscriptionId: 'sponsored-subscription',
-      payerBillsOverage: false,
+      payerBillsOverage: true,
       payerCapEnforcement: 'strict',
     })
   })
