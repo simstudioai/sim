@@ -29,7 +29,8 @@ The Sim chart splits configuration across **four** layers. Understanding which l
 ┌───────────────────────────────────────────────────────────────────────────┐
 │ Layer 3: chart-computed (inline env: on the Deployment)                    │
 │   → DATABASE_URL, SOCKET_SERVER_URL, OLLAMA_URL, PII_URL                   │
-│   → BETTER_AUTH_URL=$(NEXT_PUBLIC_APP_URL) and NEXT_PUBLIC_SOCKET_URL     │
+│   → BETTER_AUTH_URL=$(NEXT_PUBLIC_APP_URL) (older images) and             │
+│     NEXT_PUBLIC_SOCKET_URL                                                │
 │     (separate realtime ingress host), only when you set them nowhere     │
 │   → Derived from postgresql.* / externalDatabase.* / service.* values     │
 │   → CANNOT be overridden via app.env — chart filters them out             │
@@ -59,7 +60,7 @@ The exhaustive list of keys per layer lives in `helm/sim/values.yaml`. Read the 
 |---|---|---|
 | Auth secrets | 1 (app.env) | `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, `CRON_SECRET`, `API_ENCRYPTION_KEY` |
 | Provider API keys | 1 (app.env) | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_CLIENT_SECRET`, etc. |
-| Per-environment URLs | 1 (app.env) | `NEXT_PUBLIC_APP_URL` (`BETTER_AUTH_URL` follows it unless set; set both in the Secret in existingSecret mode) |
+| Per-environment URLs | 1 (app.env) | `NEXT_PUBLIC_APP_URL` (auth and realtime use it; set it in the Secret in existingSecret mode) |
 | Feature flags | 1 (app.env) | `ENTERPRISE_ENABLED`, `ACCESS_CONTROL_ENABLED`, `ORGANIZATIONS_ENABLED`, `SSO_ENABLED` (server only; enterprise features have no `NEXT_PUBLIC_` twins) |
 | Operational defaults | 2 (envDefaults) | `NODE_ENV=production`, `EMAIL_VERIFICATION_ENABLED=false`, `VERTEX_LOCATION=us-central1` |
 | Rate limits | 2 (envDefaults) | `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_FREE_SYNC`, etc. |
@@ -115,7 +116,7 @@ app:
     FREE_TABLES_LIMIT: null
 ```
 
-**Do not use `""` — it is a silent no-op — and do not add a chart-level "unset list" to work around that.** Every key under `app.env` in `values.yaml` ships as a `""` placeholder, so the templates must read `""` as "not specified"; four of those collide with a real `envDefaults` value (`NEXT_PUBLIC_APP_URL`, `BETTER_AUTH_URL`, `VERTEX_LOCATION`, `EMAIL_VERIFICATION_ENABLED`) and would blank themselves out on every default install if `""` meant "delete". A list-shaped unset key is also the wrong interface — Helm merges dicts but not lists, so it cannot be modified or unset downstream.
+**Do not use `""` — it is a silent no-op — and do not add a chart-level "unset list" to work around that.** Every key under `app.env` in `values.yaml` ships as a `""` placeholder, so the templates must read `""` as "not specified"; three of those collide with a real `envDefaults` value (`NEXT_PUBLIC_APP_URL`, `VERTEX_LOCATION`, `EMAIL_VERIFICATION_ENABLED`) and would blank themselves out on every default install if `""` meant "delete". A list-shaped unset key is also the wrong interface — Helm merges dicts but not lists, so it cannot be modified or unset downstream.
 
 The `(ne (toString $value) "<nil>")` guards throughout the templates are what make `null` deletion work — preserve them in any new render path. Regression net: `tests/env-null-deletion_test.yaml`.
 
@@ -129,7 +130,7 @@ app:
     NEXT_PUBLIC_APP_URL: "https://sim.example.com"
 ```
 
-This is the right answer for any clustered deploy. `BETTER_AUTH_URL` is set to `$(NEXT_PUBLIC_APP_URL)` unless you set it (in `app.secrets.existingSecret` mode the chart sets nothing, so the Secret must hold both). The chart's default is `http://localhost:3000` (Layer 2) — fine for kind/minikube, broken for production. The realtime Deployment also reads these via the shared Secret.
+This is the right answer for any clustered deploy; auth and realtime use it too (in `app.secrets.existingSecret` mode, put it in the Secret). The chart's default is `http://localhost:3000` (Layer 2) — fine for kind/minikube, broken for production. The realtime Deployment also reads these via the shared Secret.
 
 ### "I want to inject a value from another ConfigMap"
 

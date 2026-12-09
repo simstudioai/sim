@@ -5,7 +5,7 @@ description: Deployment configuration, feature prerequisites, and limits
 
 import { Callout } from '@/components/ui/callout'
 
-Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL` and `BETTER_AUTH_URL`, and Helm derives the database URL, `BETTER_AUTH_URL`, and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation.
+Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL`, and Helm derives the database URL and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation.
 
 Trigger.dev is a hosted-only job backend; leave the `TRIGGER_*` variables unset.
 
@@ -15,10 +15,9 @@ Trigger.dev is a hosted-only job backend; leave the `TRIGGER_*` variables unset.
 |----------|-------------|
 | `DATABASE_URL` | PostgreSQL connection string |
 | `BETTER_AUTH_SECRET` | Auth secret, at least 32 characters: `openssl rand -hex 32`. **Must be identical on the app and realtime services** |
-| `BETTER_AUTH_URL` | Your app URL — must be the real public origin, not `localhost` |
 | `ENCRYPTION_KEY` | Encryption key, exactly 64 hex characters (32 bytes): `openssl rand -hex 32`. A key in any other format leaves [account token sealing](/platform/self-hosting/security#account-token-sealing) off |
 | `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters: `openssl rand -hex 32` |
-| `NEXT_PUBLIC_APP_URL` | Public app URL |
+| `NEXT_PUBLIC_APP_URL` | Your public app URL — the real origin users visit, not `localhost`. Auth and the realtime server use it too |
 | `REDIS_URL` | `redis://` or `rediss://` URL, the same for the app and realtime. [Required](/platform/self-hosting/redis) |
 
 The app does not validate its environment at startup; a malformed value fails where it is first used. Realtime rejects a `BETTER_AUTH_SECRET` or `INTERNAL_API_SECRET` shorter than 32 characters at boot. Keep the encryption keys for the life of the database; see [Secrets](/platform/self-hosting/security#secrets).
@@ -31,7 +30,7 @@ The app does not validate its environment at startup; a malformed value fails wh
 | `CRON_SECRET` | Bearer token the scheduler sends to the job endpoints: `openssl rand -hex 32`. Required for [background jobs](/platform/self-hosting/background-jobs) |
 | `REDIS_TLS_SERVERNAME` | TLS SNI override. Required when `REDIS_URL` uses `rediss://` with a bare IP, or the app refuses to start |
 | `NEXT_PUBLIC_SOCKET_URL` | Public WebSocket URL. Proxied deployments default to the page origin; a localhost page uses port 3002. Set it for a separate realtime host. |
-| `TRUSTED_ORIGINS` | Comma-separated additional origins to trust for auth (apex + `www`, alias domains) |
+| `TRUSTED_ORIGINS` | Comma-separated additional origins (apex + `www`, alias domains) that auth and the realtime server trust |
 | `AUTH_TRUSTED_PROXIES` | Comma-separated reverse-proxy IPs/CIDRs so the client IP cannot be forged through `X-Forwarded-For` |
 | `INTERNAL_API_BASE_URL` | Internal URL for server-side self-calls, e.g. `http://sim-app.simstudio.svc.cluster.local:3000`. Defaults to the public base URL |
 | `SOCKET_SERVER_URL` | Internal URL the app uses to reach realtime. Compose sets `http://realtime:3002` and Helm sets the realtime Service |
@@ -48,13 +47,8 @@ The app does not validate its environment at startup; a malformed value fails wh
 | Variable | Provider |
 |----------|----------|
 | `OPENAI_API_KEY` | OpenAI — also the default knowledge base embedding provider |
-| `ANTHROPIC_API_KEY_1` | Anthropic Claude |
 | `GEMINI_API_KEY` / `GEMINI_API_KEY_1` | Google Gemini |
 | `MISTRAL_API_KEY` | Mistral |
-| `XAI_API_KEY_1` | xAI |
-| `KIMI_API_KEY_1` | Moonshot Kimi |
-| `TYPESAFE_API_KEY_1` / `_2` / `_3` | TypeSafe Jev hosted key rotation |
-| `ZAI_API_KEY_1` | Z.ai |
 | `TOGETHER_API_KEY` | Together AI |
 | `FIREWORKS_API_KEY` | Fireworks AI |
 | `BASETEN_API_KEY` | Baseten |
@@ -64,7 +58,7 @@ The app does not validate its environment at startup; a malformed value fails wh
 
 Knowledge bases use an embedding model independent of the chat model. See [Knowledge bases](#knowledge-bases) for supported providers, local Ollama, and vector widths.
 
-For provider-key rotation, configure `_1`, `_2`, and `_3` keys, such as `OPENAI_API_KEY_1` and `OPENAI_API_KEY_2`. OpenAI, Anthropic, Gemini, xAI, Kimi, Z.ai, Cohere, and Fireworks support numbered keys. For Ollama, see [Local models](/platform/self-hosting/local-models).
+To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_KEY_1` and `OPENAI_API_KEY_2` (up to `_3`) instead of the single key. For Ollama, see [Local models](/platform/self-hosting/local-models).
 
 <Callout type="warn">
   **Agent tool-call depth.** An Agent block keeps calling tools until the model answers, with no round-trip limit by default. With billing disabled there is also no execution timeout unless `EXECUTION_TIMEOUT_FREE` (sync) or `EXECUTION_TIMEOUT_ASYNC_FREE` (async) is set, so a looping agent keeps making paid model calls. Set `MAX_TOOL_ITERATIONS` (for example `MAX_TOOL_ITERATIONS=50`) to cap the model round trips per block, or set those timeouts to bound the whole run.
@@ -83,7 +77,7 @@ For provider-key rotation, configure `_1`, `_2`, and `_3` keys, such as `OPENAI_
 | Variable | Description |
 |----------|-------------|
 | `NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS` | Set `true` when using the AWS default credential chain (IAM roles, ECS task roles, IRSA). Hides credential fields in the Agent block UI |
-| `AWS_BEDROCK_REGION` | Region for Agent blocks on Bedrock that leave **AWS Region** empty. Defaults to `us-east-1` |
+| `AWS_BEDROCK_REGION` | Region for Agent blocks on Bedrock that leave **AWS Region** empty. Defaults to `AWS_REGION` when that is a GovCloud Region, otherwise `us-east-1` |
 
 ### Azure OpenAI
 
@@ -296,13 +290,12 @@ Stock Compose and Helm set none of these caps. A limit that persists after an up
 | Variable | Description |
 |----------|-------------|
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP collector endpoint |
-| `OTEL_EXPORTER_OTLP_HEADERS` | Auth headers, `key=value` comma-separated |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Auth headers, `key=value` comma-separated. Set a collector endpoint too: with headers and no endpoint, server telemetry is off |
+| `OTEL_SERVICE_NAME` | Service name on server spans (default `mothership`) |
+| `OTEL_RESOURCE_ATTRIBUTES` | Extra resource attributes, such as `deployment.environment=prod` |
 | `OTEL_TRACES_SAMPLER_ARG` | Trace sampling ratio |
-| `OTEL_DEPLOYMENT_ENVIRONMENT` | Environment label on emitted spans |
-| `TELEMETRY_SAMPLING_RATIO` | Application-level sampling ratio |
 | `TELEMETRY_ENDPOINT` | Full URL browser telemetry events are posted to, as-is (they never carry `OTEL_EXPORTER_OTLP_HEADERS`). Server traces use it only when `OTEL_EXPORTER_OTLP_ENDPOINT` is unset. Defaults to `https://telemetry.simstudio.ai/v1/traces`, which receives traces only: server logs and metrics are exported only to a collector you configure. `NEXT_TELEMETRY_DISABLED=1` turns all of it off |
 | `NEXT_TELEMETRY_DISABLED` | Set to `1` to disable anonymous telemetry entirely. Already `1` on the Helm chart (`app.envDefaults`), `docker-compose.prod.yml` and `docker-compose.local.yml` (set `0` in `.env` to opt in), and in the `.env` that `sim-setup` writes. The image does not set it, so a plain `docker run` of the image, or a source run, sends telemetry unless you set it |
-| `GRAFANA_OTLP_ENDPOINT` / `GRAFANA_OTLP_HEADERS` / `GRAFANA_DEPLOYMENT_ENVIRONMENT` | Grafana Cloud OTLP export |
 
 See [Observability](/platform/self-hosting/observability).
 

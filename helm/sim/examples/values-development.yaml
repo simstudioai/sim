@@ -39,7 +39,6 @@ app:
   # Development URLs
   env:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    BETTER_AUTH_URL: "http://localhost:3000"
     NEXT_PUBLIC_SOCKET_URL: "http://localhost:3002"
     
     # Example secrets for development (replace with secure values for production)
@@ -69,9 +68,7 @@ realtime:
   
   env:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    BETTER_AUTH_URL: "http://localhost:3000"
     BETTER_AUTH_SECRET: "dev-32-char-auth-secret-not-secure-dev"
-    ALLOWED_ORIGINS: "http://localhost:3000"
 
 # Database migrations
 migrations:

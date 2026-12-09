@@ -14,7 +14,6 @@ type EnvMockValue = string | boolean | number | undefined
 export const defaultMockEnv = {
   // Core
   DATABASE_URL: 'postgresql://test:test@localhost:5432/test',
-  BETTER_AUTH_URL: 'https://test.sim.ai',
   BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-chars-long',
   ENCRYPTION_KEY: 'test-encryption-key-32-chars-long!',
   INTERNAL_API_SECRET: 'test-internal-api-secret-32-chars!',

@@ -43,7 +43,7 @@ app:
     NEXT_PUBLIC_SOCKET_URL: "https://sim-ws.yourdomain.com"
 ```
 
-With the Helm chart, setting `ingress.realtime.host` is enough: the chart sets `NEXT_PUBLIC_SOCKET_URL` to that host unless you do (set it yourself in `app.secrets.existingSecret` mode). Realtime always accepts the `NEXT_PUBLIC_APP_URL` origin; `ALLOWED_ORIGINS` is only for extra origins. The URL keys only need to be set once under `app.env` — the chart writes them into a Secret both Deployments consume.
+With the Helm chart, setting `ingress.realtime.host` is enough: the chart sets `NEXT_PUBLIC_SOCKET_URL` to that host unless you do (set it yourself in `app.secrets.existingSecret` mode). Realtime always accepts the `NEXT_PUBLIC_APP_URL` origin, and any in `TRUSTED_ORIGINS`. The URL keys only need to be set once under `app.env` — the chart writes them into a Secret both Deployments consume.
 
 Both hostnames need DNS records and TLS certificates.
 

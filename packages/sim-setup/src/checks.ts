@@ -154,7 +154,6 @@ const REQUIRED_KEYS: Partial<Record<EnvTarget, readonly string[]>> = {
   sim: REQUIRED_APP_KEYS,
   realtime: [
     'DATABASE_URL',
-    'BETTER_AUTH_URL',
     'BETTER_AUTH_SECRET',
     'INTERNAL_API_SECRET',
     'NEXT_PUBLIC_APP_URL',
@@ -162,8 +161,8 @@ const REQUIRED_KEYS: Partial<Record<EnvTarget, readonly string[]>> = {
   ],
   db: ['DATABASE_URL'],
   // Compose's single root .env only carries the secrets that have no safe
-  // interpolation default in docker-compose.*.yml. DATABASE_URL, BETTER_AUTH_URL,
-  // and NEXT_PUBLIC_APP_URL are supplied by `${VAR:-default}` there, so requiring
+  // interpolation default in docker-compose.*.yml. DATABASE_URL and
+  // NEXT_PUBLIC_APP_URL are supplied by `${VAR:-default}` there, so requiring
   // them here would fail a healthy compose install that never wrote them.
   root: ['BETTER_AUTH_SECRET', 'ENCRYPTION_KEY', 'INTERNAL_API_SECRET'],
 }
@@ -184,7 +183,7 @@ function missingKeyFollowUp(ctx: CheckContext, key: string): string | undefined 
 }
 
 const MIN_32_KEYS = new Set<string>(SECRET_KEYS)
-const URL_KEYS = ['DATABASE_URL', 'BETTER_AUTH_URL', 'NEXT_PUBLIC_APP_URL']
+const URL_KEYS = ['DATABASE_URL', 'NEXT_PUBLIC_APP_URL']
 
 function rel(file: EnvFile): string {
   return `${file.target === 'root' ? '' : file.target === 'db' ? 'packages/db/' : `apps/${file.target}/`}.env`

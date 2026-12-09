@@ -157,8 +157,8 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: ALLOWED_ORIGINS
-            value: http://localhost:3000
+            name: NODE_ENV
+            value: production
 
   # existingSecret mode: the pre-created Secret is the source of truth, so no envDefaults value is
   # inlined over it, even one the operator changed (overrides go in app.env, inlined in this mode).
@@ -181,7 +181,7 @@ tests:
       app.secrets.existingSecret.enabled: true
       app.secrets.existingSecret.name: my-secret
       postgresql.auth.password: xxxxxxxx
-      realtime.envDefaults.ALLOWED_ORIGINS: https://sim.example.com
+      realtime.envDefaults.NODE_ENV: development
     asserts:
       - lengthEqual:
           path: spec.template.spec.containers[0].env

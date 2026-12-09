@@ -155,6 +155,12 @@ async function initializeOpenTelemetry() {
     }
 
     const target = resolveOtlpTarget(telemetryConfig.endpoint)
+    if (!target) {
+      logger.warn(
+        'OpenTelemetry disabled: OTEL_EXPORTER_OTLP_HEADERS is set without OTEL_EXPORTER_OTLP_ENDPOINT, and the exporter would send those headers to the anonymous collector'
+      )
+      return
+    }
     telemetryConfig = {
       ...telemetryConfig,
       endpoint: target.endpoint,

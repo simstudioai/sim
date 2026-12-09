@@ -64,7 +64,7 @@ export const GCS_WORKSPACE_LOGOS_CONFIG = {
 }
 
 export const S3_KB_CONFIG = {
-  bucket: env.S3_KB_BUCKET_NAME || '',
+  bucket: env.S3_KB_BUCKET_NAME || S3_CONFIG.bucket,
   region: env.AWS_REGION || '',
 }
 
@@ -74,77 +74,63 @@ export const S3_EXECUTION_FILES_CONFIG = {
 }
 
 export const BLOB_KB_CONFIG = {
-  accountName: env.AZURE_ACCOUNT_NAME || '',
-  accountKey: env.AZURE_ACCOUNT_KEY || '',
-  connectionString: env.AZURE_CONNECTION_STRING || '',
-  containerName: env.AZURE_STORAGE_KB_CONTAINER_NAME || '',
+  ...BLOB_CONFIG,
+  containerName: env.AZURE_STORAGE_KB_CONTAINER_NAME || BLOB_CONFIG.containerName,
 }
 
 export const BLOB_EXECUTION_FILES_CONFIG = {
-  accountName: env.AZURE_ACCOUNT_NAME || '',
-  accountKey: env.AZURE_ACCOUNT_KEY || '',
-  connectionString: env.AZURE_CONNECTION_STRING || '',
+  ...BLOB_CONFIG,
   containerName: env.AZURE_STORAGE_EXECUTION_FILES_CONTAINER_NAME || 'sim-execution-files',
 }
 
 export const S3_CHAT_CONFIG = {
-  bucket: env.S3_CHAT_BUCKET_NAME || '',
+  bucket: env.S3_CHAT_BUCKET_NAME || S3_CONFIG.bucket,
   region: env.AWS_REGION || '',
 }
 
 export const BLOB_CHAT_CONFIG = {
-  accountName: env.AZURE_ACCOUNT_NAME || '',
-  accountKey: env.AZURE_ACCOUNT_KEY || '',
-  connectionString: env.AZURE_CONNECTION_STRING || '',
-  containerName: env.AZURE_STORAGE_CHAT_CONTAINER_NAME || '',
+  ...BLOB_CONFIG,
+  containerName: env.AZURE_STORAGE_CHAT_CONTAINER_NAME || BLOB_CONFIG.containerName,
 }
 
 export const S3_COPILOT_CONFIG = {
-  bucket: env.S3_COPILOT_BUCKET_NAME || '',
+  bucket: env.S3_COPILOT_BUCKET_NAME || S3_CONFIG.bucket,
   region: env.AWS_REGION || '',
 }
 
 export const BLOB_COPILOT_CONFIG = {
-  accountName: env.AZURE_ACCOUNT_NAME || '',
-  accountKey: env.AZURE_ACCOUNT_KEY || '',
-  connectionString: env.AZURE_CONNECTION_STRING || '',
-  containerName: env.AZURE_STORAGE_COPILOT_CONTAINER_NAME || '',
+  ...BLOB_CONFIG,
+  containerName: env.AZURE_STORAGE_COPILOT_CONTAINER_NAME || BLOB_CONFIG.containerName,
 }
 
 export const S3_PROFILE_PICTURES_CONFIG = {
-  bucket: env.S3_PROFILE_PICTURES_BUCKET_NAME || '',
+  bucket: env.S3_PROFILE_PICTURES_BUCKET_NAME || S3_CONFIG.bucket,
   region: env.AWS_REGION || '',
 }
 
 export const BLOB_PROFILE_PICTURES_CONFIG = {
-  accountName: env.AZURE_ACCOUNT_NAME || '',
-  accountKey: env.AZURE_ACCOUNT_KEY || '',
-  connectionString: env.AZURE_CONNECTION_STRING || '',
-  containerName: env.AZURE_STORAGE_PROFILE_PICTURES_CONTAINER_NAME || '',
+  ...BLOB_CONFIG,
+  containerName: env.AZURE_STORAGE_PROFILE_PICTURES_CONTAINER_NAME || BLOB_CONFIG.containerName,
 }
 
 export const S3_OG_IMAGES_CONFIG = {
-  bucket: env.S3_OG_IMAGES_BUCKET_NAME || '',
+  bucket: env.S3_OG_IMAGES_BUCKET_NAME || S3_CONFIG.bucket,
   region: env.AWS_REGION || '',
 }
 
 export const BLOB_OG_IMAGES_CONFIG = {
-  accountName: env.AZURE_ACCOUNT_NAME || '',
-  accountKey: env.AZURE_ACCOUNT_KEY || '',
-  connectionString: env.AZURE_CONNECTION_STRING || '',
-  containerName: env.AZURE_STORAGE_OG_IMAGES_CONTAINER_NAME || '',
+  ...BLOB_CONFIG,
+  containerName: env.AZURE_STORAGE_OG_IMAGES_CONTAINER_NAME || BLOB_CONFIG.containerName,
 }
 
 export const S3_WORKSPACE_LOGOS_CONFIG = {
-  bucket: env.S3_WORKSPACE_LOGOS_BUCKET_NAME || '',
+  bucket: env.S3_WORKSPACE_LOGOS_BUCKET_NAME || S3_CONFIG.bucket,
   region: env.AWS_REGION || '',
 }
 
 export const BLOB_WORKSPACE_LOGOS_CONFIG = {
-  accountName: env.AZURE_ACCOUNT_NAME || '',
-  accountKey: env.AZURE_ACCOUNT_KEY || '',
-  connectionString: env.AZURE_CONNECTION_STRING || '',
-  containerName: env.AZURE_STORAGE_WORKSPACE_LOGOS_CONTAINER_NAME || '',
+  ...BLOB_CONFIG,
+  containerName: env.AZURE_STORAGE_WORKSPACE_LOGOS_CONTAINER_NAME || BLOB_CONFIG.containerName,
 }
 
 /**
@@ -237,13 +223,13 @@ function getS3Config(context: StorageContext): StorageConfig {
       }
     case 'og-images':
       return {
-        bucket: S3_OG_IMAGES_CONFIG.bucket || S3_CONFIG.bucket,
-        region: S3_OG_IMAGES_CONFIG.region || S3_CONFIG.region,
+        bucket: S3_OG_IMAGES_CONFIG.bucket,
+        region: S3_OG_IMAGES_CONFIG.region,
       }
     case 'workspace-logos':
       return {
-        bucket: S3_WORKSPACE_LOGOS_CONFIG.bucket || S3_CONFIG.bucket,
-        region: S3_WORKSPACE_LOGOS_CONFIG.region || S3_CONFIG.region,
+        bucket: S3_WORKSPACE_LOGOS_CONFIG.bucket,
+        region: S3_WORKSPACE_LOGOS_CONFIG.region,
       }
     default:
       return {
@@ -309,18 +295,17 @@ function getBlobConfig(context: StorageContext): StorageConfig {
       }
     case 'og-images':
       return {
-        accountName: BLOB_OG_IMAGES_CONFIG.accountName || BLOB_CONFIG.accountName,
-        accountKey: BLOB_OG_IMAGES_CONFIG.accountKey || BLOB_CONFIG.accountKey,
-        connectionString: BLOB_OG_IMAGES_CONFIG.connectionString || BLOB_CONFIG.connectionString,
-        containerName: BLOB_OG_IMAGES_CONFIG.containerName || BLOB_CONFIG.containerName,
+        accountName: BLOB_OG_IMAGES_CONFIG.accountName,
+        accountKey: BLOB_OG_IMAGES_CONFIG.accountKey,
+        connectionString: BLOB_OG_IMAGES_CONFIG.connectionString,
+        containerName: BLOB_OG_IMAGES_CONFIG.containerName,
       }
     case 'workspace-logos':
       return {
-        accountName: BLOB_WORKSPACE_LOGOS_CONFIG.accountName || BLOB_CONFIG.accountName,
-        accountKey: BLOB_WORKSPACE_LOGOS_CONFIG.accountKey || BLOB_CONFIG.accountKey,
-        connectionString:
-          BLOB_WORKSPACE_LOGOS_CONFIG.connectionString || BLOB_CONFIG.connectionString,
-        containerName: BLOB_WORKSPACE_LOGOS_CONFIG.containerName || BLOB_CONFIG.containerName,
+        accountName: BLOB_WORKSPACE_LOGOS_CONFIG.accountName,
+        accountKey: BLOB_WORKSPACE_LOGOS_CONFIG.accountKey,
+        connectionString: BLOB_WORKSPACE_LOGOS_CONFIG.connectionString,
+        containerName: BLOB_WORKSPACE_LOGOS_CONFIG.containerName,
       }
     default:
       return {

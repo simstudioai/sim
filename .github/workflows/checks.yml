@@ -541,7 +541,6 @@ jobs:
       - name: Verify desktop tools in the Electron app against a local app
         env:
           NEXT_PUBLIC_APP_URL: http://127.0.0.1:3020
-          BETTER_AUTH_URL: http://127.0.0.1:3020
           REDIS_URL: redis://127.0.0.1:6379
           SIM_AGENT_API_URL: http://127.0.0.1:3022
           SIM_DESKTOP_E2E_APP_SERVER: start
@@ -571,7 +570,7 @@ jobs:
           stop_sim() {
             bash "$GITHUB_WORKSPACE/.github/scripts/stop-session.sh" "$server_pid" "$server_tag"
           }
-          (cd apps/realtime && PORT=3023 SIM_DB_ROLE=realtime ALLOWED_ORIGINS="$NEXT_PUBLIC_APP_URL" \
+          (cd apps/realtime && PORT=3023 SIM_DB_ROLE=realtime \
             E2E_APP="$realtime_tag" exec setsid bun src/index.ts > "$report_dir/desktop-tools-realtime.log" 2>&1) &
           realtime_pid=$!
           start_sim

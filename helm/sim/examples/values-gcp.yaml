@@ -70,7 +70,6 @@ app:
   # Production URLs (REQUIRED - update with your actual domain names)
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_URL: "https://simstudio.acme.com"
     # SOCKET_SERVER_URL is auto-detected (uses internal service http://sim-realtime:3002)
     NEXT_PUBLIC_SOCKET_URL: "https://simstudio-ws.acme.com"  # Public WebSocket URL for browsers
     
@@ -97,13 +96,6 @@ app:
     STORAGE_PROVIDER: "gcs"
     GCS_PROJECT_ID: "your-project-id"
     GCS_BUCKET_NAME: "myorg-sim-workspace-files"          # Workspace files (enables GCS)
-    GCS_KB_BUCKET_NAME: "myorg-sim-knowledge-base"        # Knowledge base documents
-    GCS_EXECUTION_FILES_BUCKET_NAME: "myorg-sim-execution-files"  # Workflow execution outputs
-    GCS_CHAT_BUCKET_NAME: "myorg-sim-chat-files"          # Deployed chat assets
-    GCS_COPILOT_BUCKET_NAME: "myorg-sim-copilot-files"    # Copilot attachments
-    GCS_PROFILE_PICTURES_BUCKET_NAME: "myorg-sim-profile-pictures"  # User avatars
-    GCS_OG_IMAGES_BUCKET_NAME: "myorg-sim-og-images"      # OpenGraph preview images
-    GCS_WORKSPACE_LOGOS_BUCKET_NAME: "myorg-sim-workspace-logos"    # Workspace logos
 
     # Email via the Gmail API (Google-native transactional mail)
     # Requires a Google Workspace domain: grant the service account domain-wide
@@ -136,9 +128,7 @@ realtime:
   
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_URL: "https://simstudio.acme.com"
     BETTER_AUTH_SECRET: ""  # Inherits app.env.BETTER_AUTH_SECRET when empty
-    ALLOWED_ORIGINS: "https://simstudio.acme.com"
     NODE_ENV: "production"
 
 # Database migrations
