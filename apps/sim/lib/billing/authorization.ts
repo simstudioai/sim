@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
-import { subscription, subscriptionSponsorship } from '@sim/db/schema'
+import { subscription } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { getPostgresErrorCode, toError } from '@sim/utils/errors'
+import { getPostgresErrorCode } from '@sim/utils/errors'
 import { APIError } from 'better-auth/api'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { getAwsMarketplaceProducts } from '@/lib/billing/aws-marketplace/config'
@@ -18,14 +18,7 @@ import {
 } from '@/lib/billing/enterprise-outbox'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isOrgPlan, isPro } from '@/lib/billing/plan-helpers'
-import { resolvePlanFromStripeSubscription } from '@/lib/billing/plans'
-import { requireStripeClient } from '@/lib/billing/stripe-client'
-import {
-  type BillingPolicy,
-  billingPolicy,
-  type SponsorshipKind,
-  sponsoredStripeQuantity,
-} from '@/lib/billing/subscriptions/policy'
+import type { BillingPolicy } from '@/lib/billing/subscriptions/policy'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
 
 const logger = createLogger('BillingAuthorization')
@@ -299,9 +292,10 @@ export async function authorizeSubscriptionReference(
   }
 
   // A sponsorship ends on the date an admin set: canceling it would rewrite that end date as a
-  // period-end cancel, restoring it would clear it, and a checkout during its issue would reuse its
-  // incomplete row. Better Auth writes its checkout row outside this lock, so this is admission,
-  // not the fence: the issue itself refuses an org that already holds a live subscription row.
+  // period-end cancel, restoring it would clear it, and a checkout during its issue would start a
+  // second subscription. Better Auth writes its checkout row outside this lock, so this is
+  // admission, not the fence: the issue itself refuses an org that already holds a live
+  // subscription row, and Better Auth never binds a Checkout to the sponsored row it holds.
   const change = SELF_SERVE_CHANGES[action ?? '']
   if (change && !(await readOrganizationChanges(referenceId))[change]) {
     logger.warn('Blocking self-service change to a sponsored subscription', {
@@ -345,63 +339,4 @@ export async function authorizeSubscriptionReference(
   }
 
   return true
-}
-
-/**
- * Puts back the plan and seats Better Auth wrote over a sponsorship's row: the plan from its
- * Stripe price, and the seats from the sponsorship, which they follow.
- */
-async function restoreSponsoredTerms(
-  subscriptionId: string,
-  stripeSubscriptionId: string,
-  sponsorship: { kind: SponsorshipKind; seats: number }
-): Promise<void> {
-  const live = await requireStripeClient().subscriptions.retrieve(stripeSubscriptionId)
-  const { planFromStripe } = resolvePlanFromStripeSubscription(live)
-  // An Enterprise pilot is priced per customer, so no catalog price names its plan.
-  const plan = planFromStripe ?? (sponsorship.kind === 'enterprise' ? 'enterprise' : null)
-  await db
-    .update(subscription)
-    .set({ ...(plan ? { plan } : {}), seats: sponsoredStripeQuantity(sponsorship) })
-    .where(eq(subscription.id, subscriptionId))
-}
-
-/**
- * Refuses a checkout that would bind to a sponsorship's row. Better Auth reuses an organization's
- * `incomplete` row for a new Checkout, and a sponsorship's row stays `incomplete` until its issue
- * activates it; {@link authorizeSubscriptionReference} runs before Better Auth reads rows, so an
- * issue committing in between would otherwise hand its row to a paid Checkout. Better Auth calls
- * this after choosing the row and before creating the Checkout session.
- *
- * Better Auth has already written its plan and seats onto the row by then (the sponsorship record
- * is its own row, which Better Auth never touches). While the issue is pending, activation
- * overwrites them; once it has run, nothing else would, so this restores them before refusing.
- */
-export async function assertCheckoutRowNotSponsored(subscriptionId: string): Promise<void> {
-  const [row] = await db
-    .select({
-      stripeSubscriptionId: subscription.stripeSubscriptionId,
-      sponsorship: subscriptionSponsorship,
-    })
-    .from(subscription)
-    .innerJoin(subscriptionSponsorship, eq(subscriptionSponsorship.subscriptionId, subscription.id))
-    .where(eq(subscription.id, subscriptionId))
-    .limit(1)
-  if (row && billingPolicy(null, row.sponsorship).sponsorship) {
-    logger.warn('Blocking checkout onto a sponsored subscription row', { subscriptionId })
-    if (row.stripeSubscriptionId) {
-      // A failed restore must not turn the refusal into a raw error; the row is logged for repair.
-      await restoreSponsoredTerms(subscriptionId, row.stripeSubscriptionId, row.sponsorship).catch(
-        (error: unknown) => {
-          logger.error('Could not restore sponsored plan and seats after a refused checkout', {
-            subscriptionId,
-            error: toError(error).message,
-          })
-        }
-      )
-    }
-    throw new APIError('FORBIDDEN', {
-      message: 'This organization is on a sponsored plan. Contact support to change or extend it.',
-    })
-  }
 }

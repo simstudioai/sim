@@ -1,5 +1,5 @@
-import { member, subscription, subscriptionSponsorship } from '@sim/db/schema'
-import { and, eq, isNull, notInArray, or } from 'drizzle-orm'
+import { subscription, subscriptionSponsorship } from '@sim/db/schema'
+import { and, eq, isNull, notInArray } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import {
   type SubscriptionSponsorship,
@@ -17,18 +17,18 @@ export interface OrganizationBillingPolicy {
   /** The entitled subscription that governs the organization, or null when none does. */
   subscription: OrganizationSubscription | null
   /**
-   * The governing subscription's sponsorship record, or, when no subscription is entitled yet, a
-   * live sponsorship still being issued: its row stays `incomplete` until the issue activates it.
+   * The governing subscription's sponsorship record, or, when no subscription is entitled yet, the
+   * organization's live sponsorship, whose row is entitled only once its issue activates it.
    */
   sponsorship: SubscriptionSponsorship | null
   policy: BillingPolicy
 }
 
 /**
- * The organization's {@link BillingPolicy}, the one answer every guard reads. Counts a sponsorship
- * whose issue is still in flight, so nothing can check out onto it, cancel it, or edit its terms
- * before it activates. A caller that must agree with an issue in flight takes the organization
- * mutation lock first: the issue holds it until its row commits.
+ * The organization's {@link BillingPolicy}, the one answer every guard reads. A sponsorship governs
+ * from its issue, before its row is entitled, so nothing can check out over it, add members past
+ * its seats, or edit its terms before it activates. A caller that must agree with an issue in
+ * progress takes the organization mutation lock first: the issue holds it until its row commits.
  */
 export async function getOrganizationBillingPolicy(
   executor: DbOrTx,
@@ -40,11 +40,7 @@ export async function getOrganizationBillingPolicy(
   })
   const sponsorship = governing
     ? governing.sponsorship
-    : ((
-        await selectLiveSponsorship(executor, organizationId, {
-          includeUnrecordedStatus: true,
-        })
-      )?.sponsorship ?? null)
+    : ((await selectLiveSponsorship(executor, organizationId))?.sponsorship ?? null)
   return {
     subscription: governing,
     sponsorship,
@@ -114,7 +110,9 @@ export async function getAdminCancellableSubscription(
  * The policy for changes made through a Stripe customer's own tools, such as the billing portal.
  * One customer can hold an organization's sponsored subscription and its owner's personal one, so
  * a live sponsorship on any of the customer's subscriptions governs, whichever reference opened
- * the session. Starts from the sponsorships, which are few, rather than scanning subscriptions.
+ * the session. A sponsored Team's row names its customer before Stripe can hold its subscription,
+ * so this also covers one still being issued. Starts from the sponsorships, which are few, rather
+ * than scanning subscriptions.
  */
 export async function getStripeCustomerBillingPolicy(
   executor: DbOrTx,
@@ -128,35 +126,9 @@ export async function getStripeCustomerBillingPolicy(
       and(
         eq(subscription.stripeCustomerId, stripeCustomerId),
         isNull(subscriptionSponsorship.continuedAt),
-        or(
-          isNull(subscription.status),
-          notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
-        )
+        notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
       )
     )
     .limit(1)
   return billingPolicy(row?.subscription ?? null, row?.sponsorship ?? null)
-}
-
-/**
- * The policy for changes a user makes through their own Stripe customer: refused while an
- * organization they own holds a sponsorship, including one still being issued, whose subscription
- * row has no Stripe customer yet for {@link getStripeCustomerBillingPolicy} to find.
- */
-export async function getUserCustomerBillingPolicy(
-  executor: DbOrTx,
-  userId: string,
-  stripeCustomerId: string | null
-): Promise<BillingPolicy> {
-  const owned = await executor
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .where(and(eq(member.userId, userId), eq(member.role, 'owner')))
-  for (const { organizationId } of owned) {
-    const { policy } = await getOrganizationBillingPolicy(executor, organizationId)
-    if (policy.sponsorship) return policy
-  }
-  return stripeCustomerId
-    ? getStripeCustomerBillingPolicy(executor, stripeCustomerId)
-    : billingPolicy(null, null)
 }

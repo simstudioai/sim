@@ -68,6 +68,14 @@ const SPONSORED_TEAM_ISSUED_SUBSCRIPTION: IssuedSubscriptionKind = {
 /** Most seats one sponsorship may carry; a larger team is an Enterprise pilot. */
 const MAX_SPONSORED_TEAM_SEATS = 500
 
+/**
+ * The status of a sponsored Team's row from its issue until the issue writes Stripe's own. It is
+ * not a Stripe status: the Stripe plugin binds a new Checkout to a reference's `incomplete` row, so
+ * this row must never be one. It is nonterminal and unentitled, so the row holds the
+ * organization's one live subscription and grants nothing until it is activated.
+ */
+const ISSUING_STATUS = 'issuing'
+
 type SponsoredTeamTier = 'pro' | 'max'
 
 /** The tier a sponsored Team plan name issues at: Max for Teams is `max`, Pro for Teams `pro`. */
@@ -119,10 +127,12 @@ function requireMonthlyTeamPrice(plan: string): string {
 /**
  * Starts a sponsored Pro for Teams or Max for Teams issue inside `tx`: resolves (or creates) the
  * owner's organization, checks the selection and seats, and commits the organization-referenced
- * subscription row and the issue operation with the caller's transaction. The operation then
- * creates the Stripe subscription and activates it, as checkout would. The admin issue and an
- * offer's claim both start here; the caller records {@link recordSponsoredTeamIssued} once `tx`
- * commits.
+ * subscription row, its sponsorship and the issue operation with the caller's transaction. The row
+ * exists before Stripe holds anything because the Stripe plugin's webhooks find it by the id the
+ * Stripe subscription carries: without it, they would create an unsponsored row for the owner or
+ * write onto another row of the owner's customer. The operation then creates the Stripe
+ * subscription and activates it, as checkout would. The admin issue and an offer's claim both
+ * start here; the caller records {@link recordSponsoredTeamIssued} once `tx` commits.
  */
 export async function startSponsoredTeamIssue(
   tx: DbTransaction,
@@ -172,11 +182,19 @@ export async function startSponsoredTeamIssue(
     },
   })
 
+  // An owner who already has a Stripe customer gets it on the row now, so the customer's own
+  // tools (the billing portal) are refused from the issue on; the issue bills that customer.
+  const [owner] = await tx
+    .select({ stripeCustomerId: user.stripeCustomerId })
+    .from(user)
+    .where(eq(user.id, input.ownerUserId))
+    .limit(1)
   await tx.insert(subscription).values({
     id: subscriptionId,
     plan,
     referenceId: resolved.organizationId,
-    status: 'incomplete',
+    status: ISSUING_STATUS,
+    stripeCustomerId: owner?.stripeCustomerId || null,
     seats: input.seats,
     billingInterval: 'month',
     metadata: { [SPONSORED_TEAM_ISSUED_SUBSCRIPTION.metadataKey]: operationId },
@@ -307,8 +325,7 @@ function stripeFieldsUnchanged(observed: ObservedStripeFields) {
 /**
  * Writes the Stripe fields onto the local row, as the Stripe plugin does when a checkout
  * completes, from a fresh read so a webhook that already synced newer state is not rolled back.
- * Seats come from Stripe and activation resyncs the plan from its price, which also undoes what a
- * refused checkout wrote onto the row while it was still `incomplete`. A row already canceled or
+ * Seats come from Stripe and activation resyncs the plan from its price. A row already canceled or
  * expired is left alone, since its deletion webhook is newer than this read; returns null then.
  * The write applies only while every field it sets still holds what `observed` read before Stripe
  * was: a webhook that recorded anything in between (another status, a renewal's period, a seat
@@ -407,6 +424,12 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
     await context.checkpointPayload({ stripeProgress })
     payload.stripeProgress = stripeProgress
   }
+  // An owner without a customer at issue gets one above: the row names it before Stripe can hold
+  // the subscription, so the portal is refused from then on, not only once activation records it.
+  await db
+    .update(subscription)
+    .set({ stripeCustomerId: customerId })
+    .where(and(eq(subscription.id, payload.subscriptionId), isNull(subscription.stripeCustomerId)))
 
   // Refuses when another live subscription appeared on the organization since the issue.
   await findLocalIssuedSubscription({

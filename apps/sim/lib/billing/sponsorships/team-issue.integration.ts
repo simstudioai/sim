@@ -30,8 +30,13 @@
  * - the sponsored row becomes entitled (a Stripe webhook first, or activation interrupted)
  *   while the organization still holds a previous, higher usage limit;
  * - a late webhook for an ended sponsorship resets the limit of the plan that replaced it;
- * - an admin turns on self-serve for a sponsored Enterprise pilot.
+ * - an admin turns on self-serve for a sponsored Enterprise pilot;
+ * - the Stripe plugin binds a Checkout to the row of a sponsorship still being issued, or a Stripe
+ *   webhook that arrives before activation creates a second row or writes onto the owner's plan;
+ * - an Enterprise pilot's first webhook records no sponsorship, or not the issue's end and seats.
  */
+
+import { stripe as stripePlugin } from '@better-auth/stripe'
 import { db } from '@sim/db'
 import {
   adminServiceCredential,
@@ -54,7 +59,9 @@ import { createRouteContext } from '@sim/testing/helpers/http'
 import { createMockStripeEvent } from '@sim/testing/mocks/stripe.mock'
 import { stripeBillingFake as stripeFake } from '@sim/testing/mocks/stripe-billing.mock'
 import { generateId } from '@sim/utils/id'
+import { type BetterAuthOptions, betterAuth } from 'better-auth'
 import { and, eq, getTableColumns, gte, inArray, or, sql } from 'drizzle-orm'
+import type Stripe from 'stripe'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from '@/lib/core/config/env'
 
@@ -109,11 +116,9 @@ import {
   processAdminMemberOperation,
   startAdminMemberOperation,
 } from '@/lib/admin/member-operation'
+import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
 import { getOrganizationBillingSummary } from '@/lib/billing/application/organization-billing/get-organization-billing-summary'
-import {
-  assertCheckoutRowNotSponsored,
-  authorizeSubscriptionReference,
-} from '@/lib/billing/authorization'
+import { authorizeSubscriptionReference } from '@/lib/billing/authorization'
 import {
   assertBillingAttributionSnapshot,
   resolveOrganizationBillingAttribution,
@@ -148,10 +153,10 @@ import {
   transferUserBetweenOrganizations,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
-import { getPlanWeeklyRefreshDollars } from '@/lib/billing/plan-helpers'
+import { getPlanWeeklyRefreshDollars, isEnterprise } from '@/lib/billing/plan-helpers'
+import { getPlans } from '@/lib/billing/plans'
 import { issueSponsorship } from '@/lib/billing/sponsorships/application'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
-import { selectLiveSponsorship } from '@/lib/billing/sponsorships/records'
 import {
   issueSponsoredTeam,
   issueSponsoredTeamInStripe,
@@ -160,8 +165,10 @@ import {
   applySponsoredTeamLimitTx,
   measureSponsoredTeamOwed,
 } from '@/lib/billing/sponsorships/team-limit'
+import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
+import { handleManualEnterpriseSubscription } from '@/lib/billing/webhooks/enterprise'
 import { handleInvoicePaymentSucceeded } from '@/lib/billing/webhooks/invoices'
 import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
 import { getRedisClient } from '@/lib/core/config/redis'
@@ -529,7 +536,7 @@ describe('issuing a sponsored Team', () => {
     expect(stripeFake.subscriptions.create).toHaveBeenCalledTimes(1)
   })
 
-  it('creates the organization and an incomplete organization-referenced row with its operation', async () => {
+  it('creates the organization and an unentitled organization-referenced row with its operation', async () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)
 
@@ -540,7 +547,7 @@ describe('issuing a sponsored Team', () => {
     expect(row).toMatchObject({
       plan: 'team_6000',
       referenceId: result.organizationId,
-      status: 'incomplete',
+      status: 'issuing',
       seats: 3,
     })
     expect(row.metadata).toMatchObject({ sponsorshipOperationId: result.operationId })
@@ -672,7 +679,7 @@ describe('the issue operation', () => {
     )
 
     expect(stripeFake.subscriptions.create).toHaveBeenCalledTimes(1)
-    expect((await readSubscription(result.subscriptionId)).status).toBe('incomplete')
+    expect((await readSubscription(result.subscriptionId)).status).toBe('issuing')
   })
 
   it('recovers a subscription whose checkpoint was lost instead of creating another', async () => {
@@ -680,7 +687,8 @@ describe('the issue operation', () => {
     const result = await issue(ownerId)
     await runIssueOperation(result.operationId)
     // Return the operation to the state a crash between the Stripe create and its checkpoint
-    // leaves: no checkpoints, and the local row still incomplete and unbound.
+    // leaves: no checkpoints, and the local row unbound, as the `incomplete` row an older release
+    // recorded at issue, which a deploy can leave mid-issue.
     await db
       .update(outboxEvent)
       .set({
@@ -1218,6 +1226,48 @@ describe('an Enterprise pilot', () => {
         { id: null, name: 'admin-api', email: null }
       )
     ).rejects.toThrow('Sponsored pilots cannot use self-serve')
+  })
+
+  it("records a pilot's sponsorship from its issue when Stripe first reports it", async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    const endsAt = inDays(90)
+    const view = await issueEnterpriseProvisioning({
+      ownerUserId: ownerId,
+      invoiceAmountUsd: 1000,
+      billingInterval: 'month',
+      seats: 5,
+      usageLimitCredits: 1000,
+      sponsorshipEndsAt: endsAt,
+      requestedByEmail: 'admin-api',
+      requestedByUserId: null,
+    })
+    await runEnterpriseProvision(view.id)
+    const [created] = stripeFake.state.subscriptions
+    const [item] = created?.items.data ?? []
+    if (!created || !item) throw new Error('no Stripe subscription')
+    // The fake keeps only the price id on an item; Stripe returns the price the issue created.
+    Object.assign(item.price, { currency: 'usd', unit_amount: 100_000 })
+    Object.assign(item.price.recurring, { interval_count: 1 })
+
+    await handleManualEnterpriseSubscription(
+      createMockStripeEvent('customer.subscription.created', created, { id: `evt_${generateId()}` })
+    )
+
+    const [row] = await db
+      .select({ sponsorship: subscriptionSponsorship })
+      .from(subscription)
+      .innerJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
+      .where(eq(subscription.referenceId, organizationId))
+    expect(row?.sponsorship).toMatchObject({
+      kind: 'enterprise',
+      seats: 5,
+      endsAt: new Date(endsAt),
+      continuedAt: null,
+    })
   })
 
   it('refuses to pause payment collection on a sponsorship', async () => {
@@ -2011,20 +2061,6 @@ describe('issuing against state that changed underneath it', () => {
     expect(response.status).toBe(400)
     expect(await response.json()).toMatchObject({ error: { code: 'BAD_REQUEST' } })
   })
-
-  it('counts a sponsored row with no recorded status as a live sponsorship', async () => {
-    const ownerId = await createUser()
-    const result = await issue(ownerId)
-    await runIssueOperation(result.operationId)
-    await db
-      .update(subscription)
-      .set({ status: null })
-      .where(eq(subscription.id, result.subscriptionId))
-
-    expect(
-      await selectLiveSponsorship(db, result.organizationId, { includeUnrecordedStatus: true })
-    ).not.toBeNull()
-  })
 })
 
 describe('changing a sponsored plan', () => {
@@ -2063,7 +2099,7 @@ describe('personal plan conversion during a sponsorship', () => {
   it("refuses to move the owner's personal Team plan into an organization whose sponsorship is still being issued", async () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)
-    expect((await readSubscription(result.subscriptionId)).status).toBe('incomplete')
+    expect((await readSubscription(result.subscriptionId)).status).toBe('issuing')
     const personalId = generateId()
     await db.insert(subscription).values({
       id: personalId,
@@ -2254,79 +2290,6 @@ describe('admin billing edits on a sponsorship', () => {
     expect(Number(metadata?.usageLimitCredits)).toBe(dollarsToCredits(20))
   })
 
-  it('refuses a checkout that picked up a sponsorship still being issued, and issue restores its plan', async () => {
-    const ownerId = await createUser()
-    const result = await issue(ownerId)
-    const issuedPlan = (await readSubscription(result.subscriptionId)).plan
-    // Better Auth reused the incomplete row and wrote its own plan and seats before the hook ran.
-    await db
-      .update(subscription)
-      .set({ plan: 'team_25', seats: 9 })
-      .where(eq(subscription.id, result.subscriptionId))
-
-    await expect(assertCheckoutRowNotSponsored(result.subscriptionId)).rejects.toThrow(
-      'sponsored plan'
-    )
-
-    await runIssueOperation(result.operationId)
-    const row = await readSubscription(result.subscriptionId)
-    expect(row.plan).toBe(issuedPlan)
-    expect(row.seats).toBe(3)
-  })
-
-  it('still refuses a checkout onto a sponsored row when Stripe cannot be read to restore it', async () => {
-    const ownerId = await createUser()
-    const result = await issue(ownerId)
-    await runIssueOperation(result.operationId)
-    stripeFake.subscriptions.retrieve.mockRejectedValueOnce(new Error('Stripe unavailable'))
-
-    await expect(assertCheckoutRowNotSponsored(result.subscriptionId)).rejects.toThrow(
-      'sponsored plan'
-    )
-  })
-
-  it("restores an active sponsorship's plan and seats when a checkout wrote them after activation", async () => {
-    const ownerId = await createUser()
-    const result = await issue(ownerId)
-    await runIssueOperation(result.operationId)
-    const issued = await readSubscription(result.subscriptionId)
-    expect(issued.status).toBe('active')
-    // Better Auth chose the row while it was still incomplete and wrote after activation.
-    await db
-      .update(subscription)
-      .set({ plan: 'team_25', seats: 9 })
-      .where(eq(subscription.id, result.subscriptionId))
-
-    await expect(assertCheckoutRowNotSponsored(result.subscriptionId)).rejects.toThrow(
-      'sponsored plan'
-    )
-
-    const row = await readSubscription(result.subscriptionId)
-    expect(row.plan).toBe(issued.plan)
-    expect(row.seats).toBe(issued.seats)
-  })
-
-  it("restores a refused checkout's seats from the sponsorship, not a drifted Stripe quantity", async () => {
-    const ownerId = await createUser()
-    const result = await issue(ownerId)
-    await runIssueOperation(result.operationId)
-    const [created] = stripeFake.state.subscriptions
-    if (!created) throw new Error('no Stripe subscription')
-    const [item] = (created.items as { data: Array<{ quantity: number }> }).data
-    if (!item) throw new Error('no Stripe subscription item')
-    item.quantity = 1
-    await db
-      .update(subscription)
-      .set({ seats: 9 })
-      .where(eq(subscription.id, result.subscriptionId))
-
-    await expect(assertCheckoutRowNotSponsored(result.subscriptionId)).rejects.toThrow(
-      'sponsored plan'
-    )
-
-    expect((await readSubscription(result.subscriptionId)).seats).toBe(3)
-  })
-
   it('records a sponsorship that ended before a retried issue, without activating it', async () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)
@@ -2348,7 +2311,7 @@ describe('admin billing edits on a sponsorship', () => {
       .where(eq(outboxEvent.id, result.operationId))
     await db
       .update(subscription)
-      .set({ status: 'incomplete', stripeSubscriptionId: null })
+      .set({ status: 'issuing', stripeSubscriptionId: null })
       .where(eq(subscription.id, result.subscriptionId))
 
     await runIssueOperation(result.operationId)
@@ -2426,6 +2389,152 @@ async function pendingWorkspaceInvitation(
     permission: 'write',
   })
 }
+
+describe("the Stripe plugin and a sponsored Team's row", () => {
+  /**
+   * The Better Auth Stripe plugin as `lib/auth/auth.ts` wires it, over the real database. Checkout
+   * admission always passes: the race it models is an issue committing after Sim admitted a
+   * checkout and before the plugin reads the organization's rows.
+   */
+  function createPluginAuth() {
+    return betterAuth({
+      baseURL: 'http://localhost:3000',
+      secret: 'isolated-integration-fixture-secret-not-a-real-credential',
+      database: (options: BetterAuthOptions) => createSimAuthAdapter(options, db),
+      emailAndPassword: { enabled: true },
+      plugins: [
+        stripePlugin({
+          stripeClient: requireStripeClient(),
+          stripeWebhookSecret: 'whsec_fixture',
+          subscription: {
+            enabled: true,
+            plans: getPlans().filter((plan) => !isEnterprise(plan.name)),
+            authorizeReference: async () => true,
+          },
+        }),
+      ],
+    })
+  }
+
+  async function signUpOwner(auth: ReturnType<typeof createPluginAuth>) {
+    const response = await auth.api.signUpEmail({
+      body: {
+        email: `owner-${generateId()}@sponsored.test`,
+        password: 'integration-fixture-password',
+        name: 'Owner',
+      },
+      asResponse: true,
+    })
+    expect(response.status).toBe(200)
+    const { user: created } = (await response.json()) as { user: { id: string } }
+    userIds.push(created.id)
+    const cookie = response.headers
+      .getSetCookie()
+      .map((header) => header.split(';')[0])
+      .join('; ')
+    return { ownerId: created.id, cookie }
+  }
+
+  function deliverWebhook(auth: ReturnType<typeof createPluginAuth>, event: Stripe.Event) {
+    return auth.handler(
+      new Request('http://localhost:3000/api/auth/stripe/webhook', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'stripe-signature': 't=1,v1=fixture' },
+        body: JSON.stringify(event),
+      })
+    )
+  }
+
+  it('never binds a Checkout to the row of a sponsorship still being issued', async () => {
+    const auth = createPluginAuth()
+    const { ownerId, cookie } = await signUpOwner(auth)
+    await db
+      .update(user)
+      .set({ stripeCustomerId: `cus_${generateId()}` })
+      .where(eq(user.id, ownerId))
+    const result = await issue(ownerId)
+    const issued = await readSubscription(result.subscriptionId)
+
+    const response = await auth.handler(
+      new Request('http://localhost:3000/api/auth/subscription/upgrade', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie, origin: 'http://localhost:3000' },
+        body: JSON.stringify({
+          plan: 'team_25000',
+          referenceId: result.organizationId,
+          seats: 9,
+          successUrl: '/',
+          cancelUrl: '/',
+        }),
+      })
+    )
+
+    expect(response.status).toBe(200)
+    const [session] = stripeFake.state.sessions
+    expect(session?.metadata.subscriptionId).toBeDefined()
+    expect(session?.metadata.subscriptionId).not.toBe(result.subscriptionId)
+    expect(await readSubscription(result.subscriptionId)).toMatchObject({
+      plan: issued.plan,
+      seats: issued.seats,
+      status: issued.status,
+    })
+  })
+
+  it('applies Stripe webhooks that arrive before activation to the issued row alone', async () => {
+    const auth = createPluginAuth()
+    const ownerId = await createUser()
+    const customerId = `cus_${generateId()}`
+    await db.update(user).set({ stripeCustomerId: customerId }).where(eq(user.id, ownerId))
+    // The owner's own plan on the same customer: the row the plugin falls back to when no row
+    // matches the subscription it is told about.
+    const personalId = generateId()
+    await db.insert(subscription).values({
+      id: personalId,
+      plan: 'pro_6000',
+      referenceId: ownerId,
+      status: 'active',
+      seats: 1,
+      stripeCustomerId: customerId,
+      stripeSubscriptionId: `sub_personal_${generateId()}`,
+    })
+    const personalBefore = await readSubscription(personalId)
+    const result = await issue(ownerId)
+    // Stripe reports the new subscription while the issue is between its create and activation.
+    stripeFake.subscriptions.retrieve.mockImplementationOnce(async (id: string) => {
+      const created = stripeFake.state.subscriptions.find((sub) => sub.id === id)
+      if (!created) throw new Error(`No such subscription: ${id}`)
+      for (const type of ['customer.subscription.created', 'customer.subscription.updated']) {
+        const response = await deliverWebhook(
+          auth,
+          createMockStripeEvent(type, created, { id: `evt_${generateId()}` })
+        )
+        expect(response.status).toBe(200)
+      }
+      return created
+    })
+
+    await expect(runIssueOperation(result.operationId)).rejects.toThrow('retrying')
+    await runIssueOperation(result.operationId)
+
+    const [created] = stripeFake.state.subscriptions
+    const bound = await db
+      .select({ id: subscription.id })
+      .from(subscription)
+      .where(eq(subscription.stripeSubscriptionId, created?.id ?? ''))
+    expect(bound).toEqual([{ id: result.subscriptionId }])
+    expect(await readSubscription(result.subscriptionId)).toMatchObject({
+      referenceId: result.organizationId,
+      status: 'active',
+      sponsorship: { kind: 'team', continuedAt: null },
+    })
+    expect(await readSubscription(personalId)).toEqual(personalBefore)
+    const ownerRows = await db
+      .select({ id: subscription.id })
+      .from(subscription)
+      .where(eq(subscription.referenceId, ownerId))
+    expect(ownerRows).toEqual([{ id: personalId }])
+  })
+})
 
 describe('counting the seats an issue needs', () => {
   it('does not count a swept invitee who already belongs to another organization when the owner has no organization yet', async () => {

@@ -405,12 +405,9 @@ describe('Enterprise webhook issuance correlation', () => {
     )
   })
 
-  it.each([
-    { label: 'without the sponsorship coupon', coupon: false, limit: '620' },
-    { label: 'with the sponsorship coupon and end date', coupon: true, limit: '120' },
-  ])('records a first write marked sponsored as a pilot only $label', async ({ coupon, limit }) => {
+  it('records a first write marked sponsored without a sponsored issue as a contract, whatever terms Stripe carries', async () => {
     const endsAt = '2027-01-01T00:00:00.000Z'
-    const subscription = stripeSubscription(coupon ? { sponsoredUntil: endsAt } : {})
+    const subscription = stripeSubscription({ sponsoredUntil: endsAt })
     subscription.metadata.sponsored = 'true'
     subscription.metadata.sponsorshipEndsAt = endsAt
     mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
@@ -420,10 +417,11 @@ describe('Enterprise webhook issuance correlation', () => {
       handleManualEnterpriseSubscription(eventFor(subscription))
     ).resolves.toBeUndefined()
 
-    // 24,000 configured credits at 200 credits per dollar, plus the $500 balance unless sponsored.
+    // 24,000 configured credits at 200 credits per dollar, plus the $500 balance a contract counts.
     expect(dbChainMockFns.set).toHaveBeenCalledWith(
-      expect.objectContaining({ orgUsageLimit: limit })
+      expect.objectContaining({ orgUsageLimit: '620' })
     )
+    expect(dbChainMockFns.insert).not.toHaveBeenCalledWith(schemaMock.subscriptionSponsorship)
   })
 
   it('prices a pilot that continued on paid as its contract, counting its prepaid credit', async () => {
