@@ -169,10 +169,12 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     enabled: isOrganizationScope,
   })
 
+  // A disabled query still returns its cached data, so a no-longer-sponsored org would keep it.
+  const sponsored = isOrganizationScope && organizationBillingData?.data.sponsored === true
   const { data: sponsorshipData } = useOrganizationSponsorship(billingOrganizationId ?? '', {
-    enabled: isOrganizationScope && organizationBillingData?.data.sponsored === true,
+    enabled: sponsored,
   })
-  const sponsorship = isOrganizationScope ? (sponsorshipData ?? null) : null
+  const sponsorship = sponsored ? (sponsorshipData ?? null) : null
 
   const updateUserLimit = useUpdateUsageLimit()
   const updateOrgLimit = useUpdateOrganizationUsageLimit()
