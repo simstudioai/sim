@@ -8,8 +8,10 @@ import type { OAuthServiceMetadata } from '@/lib/oauth/types'
 
 vi.mock('@/lib/integrations/availability.server', () => integrationsAvailabilityMock)
 
+import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
 import { resolveIntegrationAvailability } from '@/lib/integrations/availability'
 import { createIntegrationCredentialVisibility } from '@/lib/integrations/credential-visibility.server'
+import { getAllOAuthServices } from '@/lib/oauth/utils'
 import { getBlock } from '@/blocks/registry'
 
 const getBlockMock = vi.mocked(getBlock)
@@ -117,6 +119,30 @@ describe('integration credential visibility', () => {
       expect(visibility(null, false).isCredentialVisible(identity)).toBe(false)
     }
   )
+
+  it('exposes the credential of every catalog block whose picker takes a service account only', () => {
+    // The CLI and the agent create a service-account credential only when this
+    // answers true, so a block missing from the catalog's service mapping cannot be
+    // set up anywhere but its own picker.
+    getIntegrationAvailabilityMock.mockReturnValue(resolveIntegrationAvailability({}))
+    const services = getAllOAuthServices()
+    const visibility = createIntegrationCredentialVisibility({
+      allowedIntegrationTypes: null,
+      blockVisibility: null,
+      oauthServices: services,
+    })
+    const serviceAccountOnly = INTEGRATION_METADATA.flatMap((integration) => {
+      const service = services.find((entry) => entry.serviceId === integration.oauthServiceId)
+      return service?.authType === 'service_account' && service.serviceAccountProviderId
+        ? [service.serviceAccountProviderId]
+        : []
+    })
+    expect(serviceAccountOnly).toContain('monaco-service-account')
+    const hidden = serviceAccountOnly.filter(
+      (providerId) => !visibility.isCredentialVisible({ providerId, type: 'service_account' })
+    )
+    expect(hidden).toEqual([])
+  })
 
   it('applies the integration allowlist to OAuth and service-account credentials', () => {
     const visibility = createIntegrationCredentialVisibility({
