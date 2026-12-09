@@ -426,6 +426,21 @@ describe('Enterprise webhook issuance correlation', () => {
     )
   })
 
+  it("leaves a pilot's recorded seats alone when a webhook carries older contract seats", async () => {
+    const subscription = stripeSubscription({ seats: 12 })
+    subscription.metadata.sponsored = 'true'
+    mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
+    queueSuccessfulExistingSubscriptionReconciliation({
+      sponsorship: { kind: 'enterprise', continuedAt: null },
+    })
+
+    await expect(
+      handleManualEnterpriseSubscription(eventFor(subscription))
+    ).resolves.toBeUndefined()
+
+    expect(dbChainMockFns.set).not.toHaveBeenCalledWith(expect.objectContaining({ seats: 12 }))
+  })
+
   it('keeps a sponsored pilot at its allowance whatever self-serve headroom the org saved', async () => {
     const subscription = stripeSubscription({})
     subscription.metadata.sponsored = 'true'

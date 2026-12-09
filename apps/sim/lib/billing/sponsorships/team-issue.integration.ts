@@ -237,6 +237,7 @@ import { NextRequest } from 'next/server'
 import { issueAdminCredential } from '@/lib/admin/credentials/application'
 import {
   grantDashboardOrganizationBalance,
+  updateDashboardEnterpriseSeats,
   updateDashboardEnterpriseSelfServe,
   updateDashboardOrganizationLimits,
 } from '@/lib/admin/dashboard'
@@ -1222,6 +1223,43 @@ describe('an Enterprise pilot', () => {
       'none',
     ])
     expect(await midRunCapEnforcement(team.ownerId, team.organizationId)).toEqual(['none', 'none'])
+  })
+
+  it("records an admin's pilot seat change on the sponsorship, which a later webhook cannot revert", async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    const pilotSubscriptionId = generateId()
+    await db.insert(subscription).values({
+      id: pilotSubscriptionId,
+      plan: 'enterprise',
+      referenceId: organizationId,
+      status: 'active',
+      seats: 1,
+      stripeCustomerId: `cus_${generateId()}`,
+      stripeSubscriptionId: `sub_pilot_${generateId()}`,
+      periodStart: new Date(Date.now() - DAY_MS),
+      periodEnd: new Date(Date.now() + 29 * DAY_MS),
+      metadata: {
+        plan: 'enterprise',
+        referenceId: organizationId,
+        seats: '5',
+        invoiceAmountCents: '100000',
+        sponsored: 'true',
+      },
+    })
+    await insertPilotSponsorship(pilotSubscriptionId, organizationId, 5)
+
+    await updateDashboardEnterpriseSeats(organizationId, 8, {
+      id: null,
+      name: 'admin-api',
+      email: null,
+    })
+
+    const [sponsorship] = await db
+      .select()
+      .from(subscriptionSponsorship)
+      .where(eq(subscriptionSponsorship.subscriptionId, pilotSubscriptionId))
+    expect(sponsorship).toMatchObject({ seats: 8, revision: 1 })
   })
 
   it('refuses to turn on self-serve for a sponsored pilot', async () => {

@@ -116,6 +116,28 @@ export async function scheduleSponsorshipSync(
 }
 
 /**
+ * Records an admin's seat change on a live sponsorship, under the organization lock the caller
+ * holds: the sponsorship's seats are its cap, and the only writer of them after the issue. Moves
+ * the revision and schedules the sync so Stripe follows. Returns false when the subscription has
+ * no live sponsorship.
+ */
+export async function recordSponsorshipSeatsTx(
+  tx: DbTransaction,
+  subscriptionId: string,
+  seats: number
+): Promise<boolean> {
+  const current = await selectSponsorship(tx, subscriptionId, { forUpdate: true })
+  if (!current || current.continuedAt) return false
+  if (current.seats === seats) return true
+  await tx
+    .update(subscriptionSponsorship)
+    .set({ seats, revision: current.revision + 1, updatedAt: new Date() })
+    .where(eq(subscriptionSponsorship.subscriptionId, subscriptionId))
+  await scheduleSponsorshipSync(tx, subscriptionId)
+  return true
+}
+
+/**
  * Writes the next lifecycle onto the locked sponsorship and schedules its sync to Stripe,
  * coalesced with any sync still pending for the same subscription. Returns the sync operation id.
  */
@@ -476,7 +498,8 @@ function buildStripeTarget(
 ): SponsorshipStripeTarget {
   return {
     endsAt: sponsorship.endsAt,
-    seats: sponsorship.seats,
+    // An Enterprise pilot is billed one contract unit; its seats live in its metadata.
+    seats: sponsorshipKind(sponsorship) === 'enterprise' ? 1 : sponsorship.seats,
     paid: buildPaidPhase(row, sponsorship),
     metadata: { sponsorshipEndsAt: sponsorship.endsAt.toISOString() },
   }

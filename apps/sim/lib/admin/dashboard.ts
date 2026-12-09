@@ -66,6 +66,7 @@ import {
   transferOrganizationOwnership,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
+import { recordSponsorshipSeatsTx } from '@/lib/billing/sponsorships/lifecycle'
 import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/records'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
@@ -961,6 +962,9 @@ export async function updateDashboardEnterpriseSeats(
         `Seat capacity cannot be below ${requiredSeats} occupied or reserved seats (${memberCountRow?.value ?? 0} members and ${pendingSeats} pending invitations)`
       )
     }
+    // A pilot's seat cap is its sponsorship's, recorded here under the lock; the metadata intent
+    // carries the change to Stripe for the contract terms the webhook reads.
+    await recordSponsorshipSeatsTx(tx, subscriptionRow.id, seats)
     await enqueueEnterpriseMetadataIntent(tx, {
       subscriptionId: subscriptionRow.id,
       appliedMetadata: subscriptionRow.metadata,

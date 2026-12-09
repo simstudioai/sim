@@ -499,14 +499,9 @@ async function reconcileManualEnterpriseSubscription(
         seats,
         endsAt: sponsorshipEnd,
       })
-    } else if (recorded?.sponsorship && sponsored && recorded.sponsorship.seats !== seats) {
-      // An admin changed the pilot's seats through its contract metadata; the sponsorship's cap
-      // follows what Stripe now carries.
-      await tx
-        .update(subscriptionSponsorship)
-        .set({ seats, updatedAt: new Date() })
-        .where(eq(subscriptionSponsorship.subscriptionId, recorded.id))
     }
+    // After the first write a pilot's seats change only through the sponsorship's own write path
+    // (an admin seat change), never from a Stripe read that can be older than the last change.
 
     const creditLimits = deriveEnterpriseCreditLimits({
       metadata,
