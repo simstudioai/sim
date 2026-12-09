@@ -1,9 +1,11 @@
 import {
   clearInheritedDatabaseUrls,
+  isolateIntegrationWorker,
   readTestDatabaseUrl,
   readTestRedisUrl,
 } from '@sim/db/testing/test-infrastructure'
 
+isolateIntegrationWorker()
 const redisUrl = readTestRedisUrl()
 
 clearInheritedDatabaseUrls()

@@ -96,19 +96,22 @@ jobs:
     #
     # The two paths build different schemas (migrations add triggers, checks and NOT VALID
     # constraints that `db:push` does not), so each runs the whole suite. Vitest splits each
-    # application's files across eight shards by measured duration (DurationBalancedSequencer in
+    # application's files across five shards by measured duration (DurationBalancedSequencer in
     # vitest.shared.ts). Database-package checks run alongside them, so their longest files do
-    # not delay application tests. Each job has its own database.
-    name: integration (${{ matrix.provision }}, ${{ matrix.shard == 'db' && 'db' || format('{0}/8', matrix.shard) }})
+    # not delay application tests. Each job has its own database, and within a job files run in
+    # parallel, one worker per core, each against its own clone of that database
+    # (packages/db/testing/worker-databases.ts) and its own Redis database. Application shards run
+    # on 8 vCPU so each gets eight workers; the database shard's files are few and short.
+    name: integration (${{ matrix.provision }}, ${{ matrix.shard == 'db' && 'db' || format('{0}/5', matrix.shard) }})
     needs: changes
     if: needs.changes.outputs.integration == 'true'
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.shard == 'db' && 'blacksmith-4vcpu-ubuntu-2404' || 'blacksmith-8vcpu-ubuntu-2404') || 'ubuntu-24.04' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         provision: [push, migrate]
-        shard: [db, 1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [db, 1, 2, 3, 4, 5]
     services:
       redis:
         image: redis:8.2-alpine
@@ -148,7 +151,8 @@ jobs:
           --health-retries 10
     env:
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
-      TEST_REDIS_URL: redis://127.0.0.1:6379/15
+      # Worker N uses Redis database N (the server has 16).
+      TEST_REDIS_URL: redis://127.0.0.1:6379/1
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
       BETTER_AUTH_SECRET: oauth-postgres-ci-secret-at-least-32-characters
       NEXT_PUBLIC_APP_URL: https://test.sim.ai
@@ -173,12 +177,24 @@ jobs:
 
       - name: Provision a fresh database through the supported command
         working-directory: packages/db
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql`CREATE EXTENSION IF NOT EXISTS ${sql(extension)}`; await sql.end()'
           # A test that hangs on a lock leaves only its timeout behind; these name the waiter, the
           # lock, and the blocking statement in the Postgres log. Service containers take no -c flags,
           # and ALTER SYSTEM runs outside a transaction, so each setting is its own statement.
-          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const setting of ["log_lock_waits = on", "deadlock_timeout = 1000", "log_min_duration_statement = 20000"]) await sql.unsafe(`ALTER SYSTEM SET ${setting}`); await sql`SELECT pg_reload_conf()`; await sql.end()'
+          # max_connections: up to eight workers each hold their own pools (about 40 connections).
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const setting of ["log_lock_waits = on", "deadlock_timeout = 1000", "log_min_duration_statement = 20000", "max_connections = 500"]) await sql.unsafe(`ALTER SYSTEM SET ${setting}`); await sql.end()'
+          # max_connections takes effect only on restart.
+          docker restart "$POSTGRES_CONTAINER"
+          for attempt in $(seq 1 60); do
+            docker exec "$POSTGRES_CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d sim_test && break
+            sleep 1
+          done
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); const [{ max_connections }] = await sql`SHOW max_connections`; await sql.end(); if (Number(max_connections) !== 500) throw new Error(`max_connections is ${max_connections} after the restart`)'
+          # No suite survives a database crash; see the script for what this does and does not change.
+          bun scripts/tune-ci-postgres.ts
           bun run db:${{ matrix.provision }}
 
       - name: Verify migration replay is a no-op
@@ -197,7 +213,7 @@ jobs:
         # A non-UTC process zone keeps timestamp-without-time-zone handling honest.
         env:
           TZ: America/Los_Angeles
-        run: bun run test --mode integration --shard=${{ matrix.shard }}/8
+        run: bun run test --mode integration --shard=${{ matrix.shard }}/5
 
       - name: Run apps/realtime integration tests
         if: matrix.shard == 'db'
@@ -211,7 +227,7 @@ jobs:
           TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5433/sim_test
         run: >-
           bun run test --mode integration lib/billing/core/usage-log.integration.ts
-          --outputFile.json=test-results/integration-pg16.json
+          --maxWorkers=1 --outputFile.json=test-results/integration-pg16.json
 
       - name: Upload integration test reports
         if: always()

@@ -621,6 +621,7 @@ describe('Cumulative billing with PostgreSQL', () => {
           select exists (
             select 1 from pg_locks
             where locktype = 'tuple' and relation = 'subscription'::regclass
+              and database = (select oid from pg_database where datname = current_database())
           ) as waiting
         `
         if (row.waiting) return true

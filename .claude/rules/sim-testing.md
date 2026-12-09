@@ -47,10 +47,15 @@ contracts, and demonstrated regressions.
 - `TEST_DATABASE_URL` must be loopback and its database name must contain a `test` segment
   (`sim_test`); `TEST_REDIS_URL` must be loopback. `packages/db/testing/test-infrastructure.ts` owns
   those checks. `apps/sim` integration setup runs `FLUSHDB` before every file, so its
-  `TEST_REDIS_URL` must also select a non-zero database (`redis://127.0.0.1:6379/15`); never
+  `TEST_REDIS_URL` must also select a non-zero database (`redis://127.0.0.1:6379/1`); never
   point it at a Redis holding data you want to keep. Isolate with a unique schema or generated
   IDs, and clean up in `afterAll`.
-- Integration files run one at a time against one shared database. A new `*.integration.ts` is
+- Integration files run in parallel, one Vitest worker per core (up to eight). Each worker runs
+  against its own clone of the provisioned database (`<name>_w<N>`) and its own Redis database
+  (`TEST_REDIS_URL`'s index plus N-1), so a file shares state only with files that ran before it
+  on the same worker. The PostgreSQL cluster and Redis pub/sub are still shared: scope a
+  `pg_stat_activity` or `pg_locks` probe to `current_database()` (or anchor it to a pid), and
+  filter what a pub/sub subscriber hears by your own IDs. A new `*.integration.ts` is
   picked up by CI with no workflow change, and the run writes the JSON report configured in
   `vitest.shared.ts`, which CI uploads. Never exclude a failing suite from the run in
   `apps/sim/vitest.config.ts`: fix it or delete it.
