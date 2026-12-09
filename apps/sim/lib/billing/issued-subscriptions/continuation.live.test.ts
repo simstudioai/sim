@@ -15,6 +15,7 @@
  * `SPONSORSHIP_CONTINUATION_LIVE_REPORT_PATH` to write what each scenario observed as JSON.
  */
 import { writeFileSync } from 'node:fs'
+import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import Stripe from 'stripe'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -316,7 +317,7 @@ describe.skipIf(!enabled)('sponsorship continuation against Stripe test mode', (
         .update(scenario.subscriptionId, { cancel_at_period_end: true })
         .then(
           () => null,
-          (error: unknown) => (error instanceof Error ? error.message : String(error))
+          (error: unknown) => getErrorMessage(error)
         )
       expect(refused).not.toBeNull()
 

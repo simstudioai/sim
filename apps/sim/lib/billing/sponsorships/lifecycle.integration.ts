@@ -37,6 +37,7 @@ import {
   userStats,
   workspace,
 } from '@sim/db/schema'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { eq, getTableColumns, gte, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -577,7 +578,7 @@ async function untilSettledOrWaitingOnLock(work: Promise<unknown>) {
       sql`select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted`
     )
     if ((waiting?.count ?? 0) > 0) return
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await sleep(10)
   }
 }
 
