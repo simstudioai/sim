@@ -36,6 +36,7 @@ export {
 export { findLocalIssuedSubscription, findStripeIssuedSubscription } from './recovery'
 export {
   assertSponsorshipIssueEnabled,
+  assertSponsorshipLength,
   carriesSponsorshipCoupon,
   ensureSponsorshipCoupon,
   hasSponsorshipSubscriptionTerms,

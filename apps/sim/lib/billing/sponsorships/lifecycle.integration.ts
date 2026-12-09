@@ -761,6 +761,21 @@ afterAll(async () => {
 })
 
 describe('extending a sponsorship', () => {
+  it('refuses an extension that would run the sponsorship past two years from its start', async () => {
+    const team = await activeSponsoredTeam()
+    await db
+      .update(subscriptionSponsorship)
+      .set({ createdAt: new Date(Date.now() - 700 * DAY_MS) })
+      .where(eq(subscriptionSponsorship.subscriptionId, team.subscriptionId))
+
+    await expect(
+      extendSponsorship({ organizationId: team.organizationId, endsAt: inDays(60), actor: admin })
+    ).rejects.toMatchObject({
+      code: 'validation',
+      message: 'Sponsorship cannot run more than two years',
+    })
+  })
+
   it('moves the Stripe end date and records the change as applied', async () => {
     const team = await activeSponsoredTeam()
     const endsAt = inDays(75)

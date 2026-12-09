@@ -44,6 +44,16 @@ export function parseSponsorshipEnd(endsAt: string, now: Date = new Date()): Dat
 }
 
 /**
+ * Refuses an end date that would make a sponsorship run more than two years from its start, so
+ * repeated extensions cannot stretch it past the cap an issue enforces.
+ */
+export function assertSponsorshipLength(end: Date, startedAt: Date): void {
+  if (end.getTime() - startedAt.getTime() > MAX_SPONSORSHIP_MS) {
+    throw new IssuedSubscriptionError('Sponsorship cannot run more than two years')
+  }
+}
+
+/**
  * Returns the shared sponsorship coupon, creating it on first use. A concurrent create loses with
  * `resource_already_exists`, which is the same coupon, so it is read back.
  */

@@ -12,6 +12,7 @@ import type Stripe from 'stripe'
 import { z } from 'zod'
 import {
   applySponsorshipStripeTarget,
+  assertSponsorshipLength,
   cancelSponsoredStripeSubscription,
   carriesSponsorshipCoupon,
   IssuedSubscriptionError,
@@ -232,6 +233,14 @@ export async function extendSponsorship(input: {
   const endsAt = endsAtDate.toISOString()
   const { row, previousEndsAt, sponsorship, operationId } = await db.transaction(async (tx) => {
     const locked = await lockLiveSponsorship(tx, input.organizationId)
+    try {
+      assertSponsorshipLength(endsAtDate, locked.sponsorship.createdAt)
+    } catch (error) {
+      if (error instanceof IssuedSubscriptionError) {
+        throw new SponsorshipLifecycleError('validation', error.message)
+      }
+      throw error
+    }
     const committed = await commitSponsorshipLifecycle(tx, locked, { endsAt: endsAtDate })
     return {
       row: locked.subscription,
