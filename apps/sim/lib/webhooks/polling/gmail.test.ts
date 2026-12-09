@@ -367,6 +367,33 @@ describe('gmailPollingHandler backlog', () => {
     expect(search?.searchParams.get('q')).toContain(`after:${cutoff}`)
   })
 
+  it('keeps earlier delivered emails when a later refusal moves the held cursor', async () => {
+    mailboxWithHistory([
+      { id: '101', messageId: ['m-a', 'm-b'] },
+      { id: '102', messageId: 'm-c' },
+    ])
+    mockProcessEvent.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({
+      success: false,
+      statusCode: 402,
+      code: 'USAGE_LIMIT_EXCEEDED',
+      error: 'Usage limit reached.',
+    })
+
+    await gmailPollingHandler.pollWebhook(
+      context({
+        historyId: '100',
+        partialRecord: { historyId: '100', deliveredIds: ['m-a'] },
+      })
+    )
+
+    expect(deliveredMessageIds()).toEqual(['m-b', 'm-c'])
+    const [, held] = mockUpdateConfig.mock.calls[0]
+    expect(held).toEqual({
+      historyId: '101',
+      partialRecord: { historyId: '101', deliveredIds: ['m-a', 'm-b'] },
+    })
+  })
+
   it('keeps its place when Gmail fails to list history', async () => {
     mailboxWithHistory(BACKLOG, (url) =>
       url.pathname.endsWith('/users/me/history') ? jsonResponse({}, 503) : undefined

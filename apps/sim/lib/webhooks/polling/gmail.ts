@@ -141,18 +141,17 @@ export const gmailPollingHandler: PollingProviderHandler = {
 
       if (refused) {
         // Keeps `lastCheckedTimestamp`, so a search resync after the history expires still reaches
-        // the refused email.
-        const carried =
-          config.partialRecord?.historyId === refused.historyId
-            ? config.partialRecord.deliveredIds
-            : []
+        // the refused email. Carries every earlier delivery, which that resync would also find.
         await updateWebhookProviderConfig(
           webhookId,
           {
             historyId: refused.historyId,
             partialRecord: {
               historyId: refused.historyId,
-              deliveredIds: [...carried, ...refused.deliveredIds],
+              deliveredIds: [
+                ...(config.partialRecord?.deliveredIds ?? []),
+                ...refused.deliveredIds,
+              ],
             },
           },
           logger
