@@ -1,6 +1,14 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { foldedEmail, organization, outboxEvent, session, subscription, user } from '@sim/db/schema'
+import {
+  foldedEmail,
+  organization,
+  outboxEvent,
+  session,
+  subscription,
+  subscriptionSponsorship,
+  user,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
@@ -33,6 +41,7 @@ import {
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { insertSponsorship } from '@/lib/billing/sponsorships/records'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   hasPaidSubscriptionStatus,
@@ -180,13 +189,7 @@ async function reconcileManualEnterpriseSubscription(
   }
 
   const { seats, invoiceAmountUsd } = enterpriseMetadata
-  // A sponsorship bills nothing past its allowance, so self-serve terms never apply to it: its
-  // seats stay a cap and no saved self-serve headroom can lift its limit.
-  const sponsored = metadata.sponsored === 'true'
-  const selfServe = !sponsored && isSelfServeEnterpriseMetadata(metadata)
-  const sponsorshipEnd = sponsored
-    ? sponsoredEnterpriseEnd(metadata.sponsorshipEndsAt, stripeSubscription.cancel_at)
-    : null
+  const issuedSponsored = metadata.sponsored === 'true'
   // Get the first subscription item which contains the period information
   const referenceItem = stripeSubscription.items?.data?.[0]
   if (
@@ -253,6 +256,29 @@ async function reconcileManualEnterpriseSubscription(
       .for('update')
       .limit(1)
     if (!organizationRow) return { outcome: 'organization-missing' as const }
+
+    // Stripe's `sponsored` decides only the first write of the row. After it, the sponsorship
+    // record is the truth: it stops governing when the paid phase is recorded, whatever the
+    // metadata copied in between says.
+    const [recorded] = await tx
+      .select({ id: subscription.id, sponsorship: subscriptionSponsorship })
+      .from(subscription)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
+      .where(eq(subscription.stripeSubscriptionId, stripeSubscription.id))
+      .limit(1)
+    const sponsorshipEnd =
+      !recorded && issuedSponsored
+        ? sponsoredEnterpriseEnd(metadata.sponsorshipEndsAt, stripeSubscription.cancel_at)
+        : null
+    // A sponsorship bills nothing past its allowance, so self-serve terms never apply to it: its
+    // seats stay a cap and no saved self-serve headroom can lift its limit.
+    const sponsored = recorded
+      ? billingPolicy(null, recorded.sponsorship).sponsorship !== null
+      : issuedSponsored
+    const selfServe = !sponsored && isSelfServeEnterpriseMetadata(metadata)
 
     const operationId = metadata.enterpriseOperationId
     let correlatedOperation: EnterpriseProvisionPayload | null = null

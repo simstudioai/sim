@@ -174,7 +174,12 @@ function queueSuccessfulExistingSubscriptionReconciliation(options: {
   existingMetadata?: Record<string, unknown>
   creditBalance?: string
   selfServeUsageLimit?: string
+  sponsorship?: { kind: string; continuedAt: Date | null }
 }) {
+  // The row's recorded sponsorship, read before Stripe's metadata is trusted.
+  queueTableRows(schemaMock.subscription, [
+    { id: 'local-sub-1', sponsorship: options.sponsorship ?? null },
+  ])
   queueTableRows(schemaMock.organization, [
     {
       creditBalance: options.creditBalance ?? '0',
@@ -366,7 +371,10 @@ describe('Enterprise webhook issuance correlation', () => {
     subscription.metadata.sponsored = 'true'
     subscription.metadata.sponsorshipEndsAt = '2027-01-01T00:00:00.000Z'
     mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
-    queueSuccessfulExistingSubscriptionReconciliation({ creditBalance: '500' })
+    queueSuccessfulExistingSubscriptionReconciliation({
+      creditBalance: '500',
+      sponsorship: { kind: 'enterprise', continuedAt: null },
+    })
 
     await expect(
       handleManualEnterpriseSubscription(eventFor(subscription))
@@ -385,7 +393,10 @@ describe('Enterprise webhook issuance correlation', () => {
     subscription.metadata.selfServe = 'true'
     subscription.metadata.seatPriceCents = '2500'
     mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
-    queueSuccessfulExistingSubscriptionReconciliation({ selfServeUsageLimit: '5000' })
+    queueSuccessfulExistingSubscriptionReconciliation({
+      selfServeUsageLimit: '5000',
+      sponsorship: { kind: 'enterprise', continuedAt: null },
+    })
 
     await expect(
       handleManualEnterpriseSubscription(eventFor(subscription))
@@ -401,6 +412,7 @@ describe('Enterprise webhook issuance correlation', () => {
     subscription.metadata.simConfigRevision = '2'
     subscription.metadata.simConfigDeliveryRevision = '1'
     mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
+    queueTableRows(schemaMock.subscription, [{ id: 'local-sub-1', sponsorship: null }])
     queueTableRows(schemaMock.organization, [{ creditBalance: '0' }])
     queueTableRows(schemaMock.member, [{ value: 1 }])
     queueTableRows(schemaMock.subscription, [])
