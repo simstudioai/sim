@@ -142,9 +142,9 @@ export function escapeODataStringLiteral(value: string): string {
   return value.replace(/'/g, "''")
 }
 
-type ExcelCell = string | number | boolean | null
-type ExcelArrayValues = ExcelCell[][]
-type ExcelObjectValues = Array<Record<string, ExcelCell>>
+export type ExcelCell = string | number | boolean | null
+export type ExcelArrayValues = ExcelCell[][]
+export type ExcelObjectValues = Array<Record<string, ExcelCell>>
 export type NormalizedExcelValues = ExcelArrayValues | ExcelObjectValues
 
 /**

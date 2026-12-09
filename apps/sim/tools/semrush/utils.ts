@@ -20,7 +20,7 @@ export const SEMRUSH_BACKLINKS_URL = 'https://api.semrush.com/analytics/v1/'
  * endpoints (up to 4,000,000 on URL reports), but a workflow step holds its
  * whole result in memory, so the ceiling is deliberately lower than the API's.
  */
-const SEMRUSH_MAX_ROWS = 100000
+export const SEMRUSH_MAX_ROWS = 100000
 
 type SemrushValueType = 'string' | 'number' | 'numberList'
 
@@ -139,7 +139,7 @@ const COLUMN_DEFS: Record<string, SemrushColumnDef> = {
 }
 
 /** Resolves a column code, treating the code itself as an accepted header label. */
-function getColumnDef(code: string): SemrushColumnDef {
+export function getColumnDef(code: string): SemrushColumnDef {
   const def = COLUMN_DEFS[code]
   if (!def) throw new Error(`Unknown Semrush export column: ${code}`)
   return def

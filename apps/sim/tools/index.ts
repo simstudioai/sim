@@ -191,7 +191,7 @@ function projectToolLogMetadata(
  * silently swapped for a different secret. A surface picks the form it can
  * defend rather than inheriting the model's.
  */
-type ToolEnvReferenceMode = 'off' | 'explicit' | 'explicit-and-bare'
+export type ToolEnvReferenceMode = 'off' | 'explicit' | 'explicit-and-bare'
 
 interface ToolExecutionScope {
   workspaceId?: string

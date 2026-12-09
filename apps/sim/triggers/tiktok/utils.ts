@@ -12,7 +12,7 @@ export const tiktokTriggerOptions = [
 ]
 
 /** Map Sim trigger ids to TikTok `event` strings (documented spelling preserved). */
-const TIKTOK_TRIGGER_EVENT_MAP: Record<string, string> = {
+export const TIKTOK_TRIGGER_EVENT_MAP: Record<string, string> = {
   tiktok_post_publish_complete: 'post.publish.complete',
   tiktok_post_publish_failed: 'post.publish.failed',
   tiktok_post_inbox_delivered: 'post.publish.inbox_delivered',
@@ -27,7 +27,7 @@ export function isTikTokEventMatch(triggerId: string, event: string | undefined)
   return expected === event
 }
 
-function tiktokSetupInstructions(eventLabel: string): string {
+export function tiktokSetupInstructions(eventLabel: string): string {
   const instructions = [
     '<strong>App setup:</strong> A Sim operator must register the full app-level Callback URL <code>https://&lt;your-sim-domain&gt;/api/webhooks/tiktok</code> once in the TikTok Developer Portal. TikTok allows one Callback URL per app, so workflow builders do not paste a unique webhook URL.',
     'Connect the <strong>TikTok account</strong> that should receive this event using the credential selector above.',

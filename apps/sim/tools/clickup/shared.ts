@@ -251,7 +251,7 @@ export const CLICKUP_TAG_OUTPUT_PROPERTIES: Record<string, OutputProperty> = {
   tagBg: { type: 'string', description: 'Tag background color', nullable: true },
 }
 
-function mapClickUpUser(value: unknown): ClickUpUser | null {
+export function mapClickUpUser(value: unknown): ClickUpUser | null {
   if (!isRecordLike(value)) {
     return null
   }

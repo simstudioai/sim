@@ -25,7 +25,7 @@ export const TINYFISH_FETCH_API_BASE = 'https://api.fetch.tinyfish.ai'
  * Identifies Sim to TinyFish's analytics on every automation request, as the
  * `api_integration` field documents for integration partners.
  */
-const TINYFISH_API_INTEGRATION = 'sim'
+export const TINYFISH_API_INTEGRATION = 'sim'
 
 /** Maximum URLs the Fetch API accepts in one request. */
 export const MAX_FETCH_URLS = 10

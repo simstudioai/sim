@@ -264,7 +264,7 @@ export function parseOptionalJsonObject<T extends Record<string, unknown>>(
 }
 
 /** Parses an optional JSON array param, treating a blank subblock as "not provided". */
-function parseOptionalJsonArray<T>(value: unknown, paramName: string): T[] | undefined {
+export function parseOptionalJsonArray<T>(value: unknown, paramName: string): T[] | undefined {
   if (value === undefined || value === null || value === '') return undefined
 
   const parsed = parseJson<unknown>(value, paramName)
@@ -364,7 +364,7 @@ const AFFINITY_DROPDOWN_COLORS = [
 const AFFINITY_STATUS_CATEGORIES = ['open', 'won', 'lost', 'on-hold'] as const
 
 /** Most field updates Affinity accepts in one batch request. */
-const AFFINITY_MAX_BATCH_FIELD_UPDATES = 100
+export const AFFINITY_MAX_BATCH_FIELD_UPDATES = 100
 
 /** The three kinds of dropdown option, in order of how much each one carries. */
 const AFFINITY_DROPDOWN_OPTION_TYPES = ['dropdown', 'ranked-dropdown', 'status-dropdown'] as const

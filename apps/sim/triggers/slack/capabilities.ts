@@ -302,7 +302,7 @@ export function getSlackManagedUserAuthorizationManifestConfig(
 
 const WEBHOOK_URL_PLACEHOLDER = '<deploy workflow to generate webhook URL>'
 
-const SLACK_AGENT_EVENTS = [
+export const SLACK_AGENT_EVENTS = [
   'agent_session_stopped',
   'agent_session_title_changed',
   'app_context_changed',

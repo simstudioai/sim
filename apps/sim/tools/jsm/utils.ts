@@ -76,6 +76,15 @@ export function getJsmApiBaseUrl(cloudId: string): string {
 }
 
 /**
+ * Build the base URL for JSM Forms (ProForma) API
+ * @param cloudId - The Jira Cloud ID
+ * @returns The base URL for the JSM Forms API
+ */
+export function getJsmFormsApiBaseUrl(cloudId: string): string {
+  return `https://api.atlassian.com/ex/jira/${cloudId}/forms`
+}
+
+/**
  * Build common headers for JSM API requests
  * @param accessToken - The OAuth access token
  * @returns Headers object for API requests
@@ -87,6 +96,20 @@ export function getJsmHeaders(accessToken: string): Record<string, string> {
     'Content-Type': 'application/json',
     'X-ExperimentalApi': 'opt-in',
   }
+}
+
+/**
+ * Build the base URL for the JSM Assets (Insight/CMDB) API.
+ *
+ * Uses the OAuth 2.0 (3LO) gateway form `/ex/jira/{cloudId}/...` — matching
+ * {@link getJsmApiBaseUrl} — keyed by both the Jira `cloudId` and the Assets
+ * `workspaceId` (resolved via {@link getAssetsWorkspaceId}).
+ * @param cloudId - The Jira Cloud ID
+ * @param workspaceId - The Assets workspace ID
+ * @returns The base URL for the Assets API (v1)
+ */
+export function getAssetsApiBaseUrl(cloudId: string, workspaceId: string): string {
+  return `https://api.atlassian.com/ex/jira/${cloudId}/jsm/assets/workspace/${workspaceId}/v1`
 }
 
 /**
@@ -102,7 +125,7 @@ export function getJsmHeaders(accessToken: string): Record<string, string> {
  * @returns The Assets workspace ID for the site
  * @throws If discovery fails or no workspace is provisioned
  */
-function getAssetsWorkspaceId(cloudId: string, accessToken: string): Promise<string> {
+export function getAssetsWorkspaceId(cloudId: string, accessToken: string): Promise<string> {
   return assetsWorkspaceCache.resolve(atlassianDiscoveryKey(cloudId, accessToken), async () => {
     const data = await fetchAtlassianDiscoveryJson<{ values?: Array<{ workspaceId?: string }> }>(
       `https://api.atlassian.com/ex/jira/${cloudId}/rest/servicedeskapi/assets/workspace`,

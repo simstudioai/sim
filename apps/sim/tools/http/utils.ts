@@ -33,7 +33,7 @@ export function getCredentialHeaderNames(
 }
 
 /** Avoids Sim's environment-specific apex-to-www redirects for first-party API requests. */
-function canonicalizeFirstPartyApiUrl(url: string): string {
+export function canonicalizeFirstPartyApiUrl(url: string): string {
   try {
     const parsed = new URL(url)
     const canonicalHost = FIRST_PARTY_API_HOST_REWRITES[parsed.origin]

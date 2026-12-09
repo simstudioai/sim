@@ -3,7 +3,13 @@ import { getScopesForService } from '@/lib/oauth/utils'
 import type { SubBlockConfig } from '@/blocks/types'
 import type { TriggerConfig, TriggerOutput } from '@/triggers/types'
 
-type QuickBooksWebhookAction = 'created' | 'updated' | 'deleted' | 'merged' | 'voided' | 'emailed'
+export type QuickBooksWebhookAction =
+  | 'created'
+  | 'updated'
+  | 'deleted'
+  | 'merged'
+  | 'voided'
+  | 'emailed'
 
 export interface QuickBooksTriggerDefinition {
   actions: readonly QuickBooksWebhookAction[]
@@ -249,7 +255,7 @@ export const QUICKBOOKS_TRIGGER_DEFINITIONS: readonly QuickBooksTriggerDefinitio
   },
 ] as const
 
-const quickBooksTriggerOptions = QUICKBOOKS_TRIGGER_DEFINITIONS.map((definition) => ({
+export const quickBooksTriggerOptions = QUICKBOOKS_TRIGGER_DEFINITIONS.map((definition) => ({
   label: definition.label,
   id: definition.id,
   group: definition.group,
@@ -259,12 +265,12 @@ export function quickBooksEventTypesSubBlockId(triggerId: string): string {
   return `eventTypes_${triggerId}`
 }
 
-const QUICKBOOKS_WEBHOOK_HEADERS = {
+export const QUICKBOOKS_WEBHOOK_HEADERS = {
   'Content-Type': 'application/json',
   'intuit-signature': '<base64-hmac-sha256>',
 } as const
 
-function getQuickBooksTriggerDefinition(
+export function getQuickBooksTriggerDefinition(
   triggerId: string
 ): QuickBooksTriggerDefinition | undefined {
   return QUICKBOOKS_TRIGGER_DEFINITIONS.find((definition) => definition.id === triggerId)
@@ -317,7 +323,7 @@ function quickBooksSetupInstructions(entityLabel: string, includeActionSelection
     .join('')
 }
 
-function buildQuickBooksTriggerSubBlocks(
+export function buildQuickBooksTriggerSubBlocks(
   triggerId: string,
   includeDropdown = false
 ): SubBlockConfig[] {
@@ -331,7 +337,7 @@ function buildQuickBooksTriggerSubBlocks(
   })
 }
 
-function buildQuickBooksSingleEventTriggerSubBlocks(triggerId: string): SubBlockConfig[] {
+export function buildQuickBooksSingleEventTriggerSubBlocks(triggerId: string): SubBlockConfig[] {
   const definition = getQuickBooksTriggerDefinition(triggerId)
   if (!definition) throw new Error(`Unknown QuickBooks trigger: ${triggerId}`)
 
@@ -437,7 +443,7 @@ function buildQuickBooksWebhookIdentitySubBlocks(triggerId: string): SubBlockCon
   ]
 }
 
-function buildQuickBooksTriggerOutputs(): Record<string, TriggerOutput> {
+export function buildQuickBooksTriggerOutputs(): Record<string, TriggerOutput> {
   return {
     eventId: { type: 'string', description: 'Intuit webhook event ID' },
     eventType: { type: 'string', description: 'Full Intuit CloudEvent type' },

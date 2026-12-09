@@ -11,7 +11,7 @@ import type { OutputProperty, ToolFileData, ToolResponse } from '@/tools/types'
  * Output definition for meeting settings objects
  * @see https://developers.zoom.us/docs/api/rest/reference/zoom-api/methods/#operation/meetingCreate
  */
-const MEETING_SETTINGS_OUTPUT_PROPERTIES = {
+export const MEETING_SETTINGS_OUTPUT_PROPERTIES = {
   host_video: { type: 'boolean', description: 'Start with host video on' },
   participant_video: { type: 'boolean', description: 'Start with participant video on' },
   join_before_host: { type: 'boolean', description: 'Allow participants to join before host' },
@@ -27,7 +27,7 @@ const MEETING_SETTINGS_OUTPUT_PROPERTIES = {
 /**
  * Complete meeting settings object output definition
  */
-const MEETING_SETTINGS_OUTPUT: OutputProperty = {
+export const MEETING_SETTINGS_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Meeting settings',
   properties: MEETING_SETTINGS_OUTPUT_PROPERTIES,
@@ -37,7 +37,7 @@ const MEETING_SETTINGS_OUTPUT: OutputProperty = {
  * Output definition for recurrence objects in recurring meetings
  * @see https://developers.zoom.us/docs/api/rest/reference/zoom-api/methods/#operation/meetingCreate
  */
-const RECURRENCE_OUTPUT_PROPERTIES = {
+export const RECURRENCE_OUTPUT_PROPERTIES = {
   type: { type: 'number', description: 'Recurrence type: 1=daily, 2=weekly, 3=monthly' },
   repeat_interval: { type: 'number', description: 'Interval between recurring meetings' },
   weekly_days: {
@@ -54,7 +54,7 @@ const RECURRENCE_OUTPUT_PROPERTIES = {
 /**
  * Complete recurrence object output definition
  */
-const RECURRENCE_OUTPUT: OutputProperty = {
+export const RECURRENCE_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Recurrence settings for recurring meetings',
   properties: RECURRENCE_OUTPUT_PROPERTIES,
@@ -64,7 +64,7 @@ const RECURRENCE_OUTPUT: OutputProperty = {
  * Output definition for occurrence objects in recurring meetings
  * @see https://developers.zoom.us/docs/api/rest/reference/zoom-api/methods/#operation/meeting
  */
-const OCCURRENCE_OUTPUT_PROPERTIES = {
+export const OCCURRENCE_OUTPUT_PROPERTIES = {
   occurrence_id: { type: 'string', description: 'Occurrence ID' },
   start_time: { type: 'string', description: 'Start time in ISO 8601 format' },
   duration: { type: 'number', description: 'Duration in minutes' },
@@ -74,7 +74,7 @@ const OCCURRENCE_OUTPUT_PROPERTIES = {
 /**
  * Complete occurrences array output definition
  */
-const OCCURRENCES_OUTPUT: OutputProperty = {
+export const OCCURRENCES_OUTPUT: OutputProperty = {
   type: 'array',
   description: 'Meeting occurrences for recurring meetings',
   items: {
@@ -150,7 +150,7 @@ export const MEETING_PAGE_INFO_OUTPUT_PROPERTIES = {
  * Output definition for recording file objects
  * @see https://developers.zoom.us/docs/api/rest/reference/zoom-api/methods/#operation/recordingGet
  */
-const RECORDING_FILE_OUTPUT_PROPERTIES = {
+export const RECORDING_FILE_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Recording file ID' },
   meeting_id: { type: 'string', description: 'Meeting ID associated with the recording' },
   recording_start: { type: 'string', description: 'Start time of the recording' },
@@ -170,7 +170,7 @@ const RECORDING_FILE_OUTPUT_PROPERTIES = {
 /**
  * Complete recording files array output definition
  */
-const RECORDING_FILES_OUTPUT: OutputProperty = {
+export const RECORDING_FILES_OUTPUT: OutputProperty = {
   type: 'array',
   description: 'List of recording files',
   items: {

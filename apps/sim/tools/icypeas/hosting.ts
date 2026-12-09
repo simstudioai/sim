@@ -4,7 +4,7 @@ import type { ToolHostingConfig } from '@/tools/types'
  * Env var prefix for Icypeas hosted keys. Provide keys as `ICYPEAS_API_KEY_COUNT`
  * plus `ICYPEAS_API_KEY_1..N`.
  */
-const ICYPEAS_API_KEY_PREFIX = 'ICYPEAS_API_KEY'
+export const ICYPEAS_API_KEY_PREFIX = 'ICYPEAS_API_KEY'
 
 /**
  * Dollar cost of a single Icypeas credit.

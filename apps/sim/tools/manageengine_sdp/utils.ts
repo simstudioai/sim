@@ -69,7 +69,7 @@ export function parseSdpJson(value: unknown, label: string): unknown {
  * SDP answers a negative or fractional index with an opaque provider error, so
  * out-of-range values are dropped here instead of round-tripped.
  */
-function toSdpPositiveInt(value: unknown, min: number): number | undefined {
+export function toSdpPositiveInt(value: unknown, min: number): number | undefined {
   const resolved = orUndefined(value)
   if (resolved === undefined) return undefined
   const parsed = Number(resolved)
@@ -77,7 +77,7 @@ function toSdpPositiveInt(value: unknown, min: number): number | undefined {
 }
 
 /** Maximum `row_count` SDP accepts on a single list call. */
-const SDP_MAX_ROW_COUNT = 100
+export const SDP_MAX_ROW_COUNT = 100
 
 /**
  * Build the `list_info` object every GET-list endpoint accepts.

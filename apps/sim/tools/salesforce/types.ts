@@ -9,10 +9,593 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
  */
 
 /**
+ * Output definition for Account sObject
+ * @see https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_account.htm
+ */
+export const ACCOUNT_OUTPUT_PROPERTIES = {
+  Id: { type: 'string', description: 'Unique 18-character Salesforce record identifier' },
+  Name: { type: 'string', description: 'Account name (required, max 255 characters)' },
+  Type: {
+    type: 'string',
+    description: 'Account type picklist value (e.g., Customer, Partner, Prospect)',
+    optional: true,
+  },
+  ParentId: {
+    type: 'string',
+    description: 'ID of the parent account for account hierarchy',
+    optional: true,
+  },
+  BillingStreet: { type: 'string', description: 'Billing street address', optional: true },
+  BillingCity: { type: 'string', description: 'Billing city', optional: true },
+  BillingState: { type: 'string', description: 'Billing state or province', optional: true },
+  BillingPostalCode: { type: 'string', description: 'Billing postal or ZIP code', optional: true },
+  BillingCountry: { type: 'string', description: 'Billing country', optional: true },
+  BillingLatitude: { type: 'number', description: 'Billing address latitude', optional: true },
+  BillingLongitude: { type: 'number', description: 'Billing address longitude', optional: true },
+  ShippingStreet: { type: 'string', description: 'Shipping street address', optional: true },
+  ShippingCity: { type: 'string', description: 'Shipping city', optional: true },
+  ShippingState: { type: 'string', description: 'Shipping state or province', optional: true },
+  ShippingPostalCode: {
+    type: 'string',
+    description: 'Shipping postal or ZIP code',
+    optional: true,
+  },
+  ShippingCountry: { type: 'string', description: 'Shipping country', optional: true },
+  ShippingLatitude: { type: 'number', description: 'Shipping address latitude', optional: true },
+  ShippingLongitude: { type: 'number', description: 'Shipping address longitude', optional: true },
+  Phone: { type: 'string', description: 'Primary phone number', optional: true },
+  Fax: { type: 'string', description: 'Fax number', optional: true },
+  AccountNumber: { type: 'string', description: 'Account number or code', optional: true },
+  Website: { type: 'string', description: 'Website URL', optional: true },
+  Sic: { type: 'string', description: 'Standard Industrial Classification code', optional: true },
+  Industry: {
+    type: 'string',
+    description: 'Industry picklist value (e.g., Technology, Healthcare, Finance)',
+    optional: true,
+  },
+  AnnualRevenue: {
+    type: 'number',
+    description: 'Annual revenue in default currency',
+    optional: true,
+  },
+  NumberOfEmployees: { type: 'number', description: 'Number of employees', optional: true },
+  Ownership: {
+    type: 'string',
+    description: 'Ownership type (e.g., Public, Private, Subsidiary)',
+    optional: true,
+  },
+  TickerSymbol: { type: 'string', description: 'Stock ticker symbol', optional: true },
+  Description: {
+    type: 'string',
+    description: 'Account description (max 32000 characters)',
+    optional: true,
+  },
+  Rating: {
+    type: 'string',
+    description: 'Account rating picklist value (e.g., Hot, Warm, Cold)',
+    optional: true,
+  },
+  Site: { type: 'string', description: 'Site information', optional: true },
+  OwnerId: { type: 'string', description: 'ID of the user who owns this account', optional: true },
+  CreatedDate: { type: 'string', description: 'ISO 8601 timestamp when created', optional: true },
+  CreatedById: { type: 'string', description: 'ID of user who created the record', optional: true },
+  LastModifiedDate: {
+    type: 'string',
+    description: 'ISO 8601 timestamp when last modified',
+    optional: true,
+  },
+  LastModifiedById: {
+    type: 'string',
+    description: 'ID of user who last modified the record',
+    optional: true,
+  },
+  LastActivityDate: {
+    type: 'string',
+    description: 'Date of last activity on the account',
+    optional: true,
+  },
+  AccountSource: { type: 'string', description: 'Source of the account record', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for Contact sObject
+ * @see https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_contact.htm
+ */
+export const CONTACT_OUTPUT_PROPERTIES = {
+  Id: { type: 'string', description: 'Unique 18-character Salesforce record identifier' },
+  AccountId: { type: 'string', description: 'ID of the associated account', optional: true },
+  LastName: { type: 'string', description: 'Last name (required, max 80 characters)' },
+  FirstName: { type: 'string', description: 'First name (max 40 characters)', optional: true },
+  Salutation: {
+    type: 'string',
+    description: 'Salutation picklist (e.g., Mr., Ms., Dr.)',
+    optional: true,
+  },
+  Name: {
+    type: 'string',
+    description: 'Full name (read-only, concatenated from name fields)',
+    optional: true,
+  },
+  Title: { type: 'string', description: 'Job title', optional: true },
+  Department: { type: 'string', description: 'Department name', optional: true },
+  Email: { type: 'string', description: 'Email address', optional: true },
+  Phone: { type: 'string', description: 'Business phone number', optional: true },
+  MobilePhone: { type: 'string', description: 'Mobile phone number', optional: true },
+  HomePhone: { type: 'string', description: 'Home phone number', optional: true },
+  OtherPhone: { type: 'string', description: 'Other phone number', optional: true },
+  Fax: { type: 'string', description: 'Fax number', optional: true },
+  AssistantName: { type: 'string', description: 'Name of assistant', optional: true },
+  AssistantPhone: { type: 'string', description: 'Phone number of assistant', optional: true },
+  ReportsToId: {
+    type: 'string',
+    description: 'ID of contact this person reports to',
+    optional: true,
+  },
+  MailingStreet: { type: 'string', description: 'Mailing street address', optional: true },
+  MailingCity: { type: 'string', description: 'Mailing city', optional: true },
+  MailingState: { type: 'string', description: 'Mailing state or province', optional: true },
+  MailingPostalCode: { type: 'string', description: 'Mailing postal or ZIP code', optional: true },
+  MailingCountry: { type: 'string', description: 'Mailing country', optional: true },
+  MailingLatitude: { type: 'number', description: 'Mailing address latitude', optional: true },
+  MailingLongitude: { type: 'number', description: 'Mailing address longitude', optional: true },
+  OtherStreet: { type: 'string', description: 'Other street address', optional: true },
+  OtherCity: { type: 'string', description: 'Other city', optional: true },
+  OtherState: { type: 'string', description: 'Other state or province', optional: true },
+  OtherPostalCode: { type: 'string', description: 'Other postal or ZIP code', optional: true },
+  OtherCountry: { type: 'string', description: 'Other country', optional: true },
+  Birthdate: { type: 'string', description: 'Date of birth (date only, no time)', optional: true },
+  Description: { type: 'string', description: 'Contact description', optional: true },
+  LeadSource: { type: 'string', description: 'Source of the contact lead', optional: true },
+  OwnerId: { type: 'string', description: 'ID of the user who owns this contact', optional: true },
+  HasOptedOutOfEmail: {
+    type: 'boolean',
+    description: 'Whether contact opted out of email',
+    optional: true,
+  },
+  HasOptedOutOfFax: {
+    type: 'boolean',
+    description: 'Whether contact opted out of fax',
+    optional: true,
+  },
+  DoNotCall: { type: 'boolean', description: 'Do not call preference', optional: true },
+  CreatedDate: { type: 'string', description: 'ISO 8601 timestamp when created', optional: true },
+  CreatedById: { type: 'string', description: 'ID of user who created the record', optional: true },
+  LastModifiedDate: {
+    type: 'string',
+    description: 'ISO 8601 timestamp when last modified',
+    optional: true,
+  },
+  LastModifiedById: {
+    type: 'string',
+    description: 'ID of user who last modified the record',
+    optional: true,
+  },
+  LastActivityDate: {
+    type: 'string',
+    description: 'Date of last activity on the contact',
+    optional: true,
+  },
+  EmailBouncedReason: { type: 'string', description: 'Reason for email bounce', optional: true },
+  EmailBouncedDate: { type: 'string', description: 'Date of email bounce', optional: true },
+  PhotoUrl: { type: 'string', description: 'URL to contact photo', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for Lead sObject
+ * @see https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_lead.htm
+ */
+export const LEAD_OUTPUT_PROPERTIES = {
+  Id: { type: 'string', description: 'Unique 18-character Salesforce record identifier' },
+  LastName: { type: 'string', description: 'Last name (required, max 80 characters)' },
+  FirstName: { type: 'string', description: 'First name (max 40 characters)', optional: true },
+  Salutation: { type: 'string', description: 'Salutation picklist', optional: true },
+  Name: { type: 'string', description: 'Full name (read-only)', optional: true },
+  Title: { type: 'string', description: 'Job title', optional: true },
+  Company: { type: 'string', description: 'Company name (required, max 255 characters)' },
+  Street: { type: 'string', description: 'Street address', optional: true },
+  City: { type: 'string', description: 'City', optional: true },
+  State: { type: 'string', description: 'State or province', optional: true },
+  PostalCode: { type: 'string', description: 'Postal or ZIP code', optional: true },
+  Country: { type: 'string', description: 'Country', optional: true },
+  Latitude: { type: 'number', description: 'Address latitude', optional: true },
+  Longitude: { type: 'number', description: 'Address longitude', optional: true },
+  Phone: { type: 'string', description: 'Phone number', optional: true },
+  MobilePhone: { type: 'string', description: 'Mobile phone number', optional: true },
+  Fax: { type: 'string', description: 'Fax number', optional: true },
+  Email: { type: 'string', description: 'Email address', optional: true },
+  Website: { type: 'string', description: 'Website URL', optional: true },
+  Description: { type: 'string', description: 'Lead description', optional: true },
+  LeadSource: {
+    type: 'string',
+    description: 'Source of the lead (e.g., Web, Phone Inquiry, Partner Referral)',
+    optional: true,
+  },
+  Status: {
+    type: 'string',
+    description:
+      'Lead status (e.g., Open - Not Contacted, Working - Contacted, Closed - Converted)',
+  },
+  Industry: { type: 'string', description: 'Industry picklist value', optional: true },
+  Rating: { type: 'string', description: 'Lead rating (e.g., Hot, Warm, Cold)', optional: true },
+  AnnualRevenue: { type: 'number', description: 'Annual revenue', optional: true },
+  NumberOfEmployees: { type: 'number', description: 'Number of employees', optional: true },
+  OwnerId: { type: 'string', description: 'ID of the user who owns this lead', optional: true },
+  IsConverted: {
+    type: 'boolean',
+    description: 'Whether the lead has been converted',
+    optional: true,
+  },
+  ConvertedDate: { type: 'string', description: 'Date when lead was converted', optional: true },
+  ConvertedAccountId: {
+    type: 'string',
+    description: 'ID of the account created on conversion',
+    optional: true,
+  },
+  ConvertedContactId: {
+    type: 'string',
+    description: 'ID of the contact created on conversion',
+    optional: true,
+  },
+  ConvertedOpportunityId: {
+    type: 'string',
+    description: 'ID of the opportunity created on conversion',
+    optional: true,
+  },
+  IsUnreadByOwner: { type: 'boolean', description: 'Whether unread by owner', optional: true },
+  HasOptedOutOfEmail: {
+    type: 'boolean',
+    description: 'Whether opted out of email',
+    optional: true,
+  },
+  DoNotCall: { type: 'boolean', description: 'Do not call preference', optional: true },
+  CreatedDate: { type: 'string', description: 'ISO 8601 timestamp when created', optional: true },
+  CreatedById: { type: 'string', description: 'ID of user who created the record', optional: true },
+  LastModifiedDate: {
+    type: 'string',
+    description: 'ISO 8601 timestamp when last modified',
+    optional: true,
+  },
+  LastModifiedById: {
+    type: 'string',
+    description: 'ID of user who last modified the record',
+    optional: true,
+  },
+  LastActivityDate: { type: 'string', description: 'Date of last activity', optional: true },
+  LastViewedDate: { type: 'string', description: 'Date last viewed', optional: true },
+  EmailBouncedReason: { type: 'string', description: 'Reason for email bounce', optional: true },
+  EmailBouncedDate: { type: 'string', description: 'Date of email bounce', optional: true },
+  PhotoUrl: { type: 'string', description: 'URL to lead photo', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for Opportunity sObject
+ * @see https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+ */
+export const OPPORTUNITY_OUTPUT_PROPERTIES = {
+  Id: { type: 'string', description: 'Unique 18-character Salesforce record identifier' },
+  AccountId: { type: 'string', description: 'ID of the associated account', optional: true },
+  Name: { type: 'string', description: 'Opportunity name (required, max 120 characters)' },
+  Description: { type: 'string', description: 'Opportunity description', optional: true },
+  StageName: {
+    type: 'string',
+    description: 'Current stage (e.g., Prospecting, Qualification, Needs Analysis, Closed Won)',
+  },
+  Amount: { type: 'number', description: 'Estimated total sale amount', optional: true },
+  Probability: { type: 'number', description: 'Probability of closing (0-100%)', optional: true },
+  ExpectedRevenue: {
+    type: 'number',
+    description: 'Expected revenue (Amount * Probability)',
+    optional: true,
+  },
+  CloseDate: { type: 'string', description: 'Expected close date (required, date only)' },
+  Type: {
+    type: 'string',
+    description: 'Opportunity type (e.g., New Business, Existing Business)',
+    optional: true,
+  },
+  NextStep: { type: 'string', description: 'Next step in the sales process', optional: true },
+  LeadSource: { type: 'string', description: 'Source of the opportunity', optional: true },
+  IsClosed: { type: 'boolean', description: 'Whether the opportunity is closed', optional: true },
+  IsWon: { type: 'boolean', description: 'Whether the opportunity was won', optional: true },
+  ForecastCategory: {
+    type: 'string',
+    description: 'Forecast category (Pipeline, Best Case, Commit, Closed)',
+    optional: true,
+  },
+  ForecastCategoryName: {
+    type: 'string',
+    description: 'Forecast category display name',
+    optional: true,
+  },
+  CampaignId: { type: 'string', description: 'ID of the primary campaign source', optional: true },
+  HasOpportunityLineItem: {
+    type: 'boolean',
+    description: 'Whether opportunity has line items',
+    optional: true,
+  },
+  Pricebook2Id: {
+    type: 'string',
+    description: 'ID of the associated price book',
+    optional: true,
+  },
+  OwnerId: {
+    type: 'string',
+    description: 'ID of the user who owns this opportunity',
+    optional: true,
+  },
+  TotalOpportunityQuantity: {
+    type: 'number',
+    description: 'Total quantity of line items',
+    optional: true,
+  },
+  CreatedDate: { type: 'string', description: 'ISO 8601 timestamp when created', optional: true },
+  CreatedById: { type: 'string', description: 'ID of user who created the record', optional: true },
+  LastModifiedDate: {
+    type: 'string',
+    description: 'ISO 8601 timestamp when last modified',
+    optional: true,
+  },
+  LastModifiedById: {
+    type: 'string',
+    description: 'ID of user who last modified the record',
+    optional: true,
+  },
+  LastActivityDate: { type: 'string', description: 'Date of last activity', optional: true },
+  LastStageChangeDate: { type: 'string', description: 'Date of last stage change', optional: true },
+  LastViewedDate: { type: 'string', description: 'Date last viewed', optional: true },
+  FiscalQuarter: { type: 'number', description: 'Fiscal quarter (1-4)', optional: true },
+  FiscalYear: { type: 'number', description: 'Fiscal year', optional: true },
+  ContactId: { type: 'string', description: 'ID of the primary contact', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for Case sObject
+ * @see https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_case.htm
+ */
+export const CASE_OUTPUT_PROPERTIES = {
+  Id: { type: 'string', description: 'Unique 18-character Salesforce record identifier' },
+  CaseNumber: { type: 'string', description: 'Auto-generated case number (read-only)' },
+  ContactId: { type: 'string', description: 'ID of the associated contact', optional: true },
+  AccountId: { type: 'string', description: 'ID of the associated account', optional: true },
+  AssetId: { type: 'string', description: 'ID of the associated asset', optional: true },
+  ParentId: { type: 'string', description: 'ID of the parent case', optional: true },
+  SuppliedName: { type: 'string', description: 'Name supplied by web form', optional: true },
+  SuppliedEmail: { type: 'string', description: 'Email supplied by web form', optional: true },
+  SuppliedPhone: { type: 'string', description: 'Phone supplied by web form', optional: true },
+  SuppliedCompany: { type: 'string', description: 'Company supplied by web form', optional: true },
+  Type: {
+    type: 'string',
+    description: 'Case type (e.g., Question, Problem, Feature Request)',
+    optional: true,
+  },
+  Status: {
+    type: 'string',
+    description: 'Case status (e.g., New, Working, Escalated, Closed)',
+    optional: true,
+  },
+  Reason: { type: 'string', description: 'Reason for the case', optional: true },
+  Origin: {
+    type: 'string',
+    description: 'How the case originated (e.g., Email, Phone, Web)',
+    optional: true,
+  },
+  Subject: { type: 'string', description: 'Case subject line', optional: true },
+  Priority: {
+    type: 'string',
+    description: 'Case priority (e.g., High, Medium, Low)',
+    optional: true,
+  },
+  Description: { type: 'string', description: 'Case description', optional: true },
+  IsClosed: { type: 'boolean', description: 'Whether the case is closed', optional: true },
+  ClosedDate: { type: 'string', description: 'Date when case was closed', optional: true },
+  IsEscalated: { type: 'boolean', description: 'Whether the case is escalated', optional: true },
+  OwnerId: {
+    type: 'string',
+    description: 'ID of the user or queue that owns this case',
+    optional: true,
+  },
+  CreatedDate: { type: 'string', description: 'ISO 8601 timestamp when created', optional: true },
+  CreatedById: { type: 'string', description: 'ID of user who created the record', optional: true },
+  LastModifiedDate: {
+    type: 'string',
+    description: 'ISO 8601 timestamp when last modified',
+    optional: true,
+  },
+  LastModifiedById: {
+    type: 'string',
+    description: 'ID of user who last modified the record',
+    optional: true,
+  },
+  LastViewedDate: { type: 'string', description: 'Date last viewed', optional: true },
+  ContactPhone: {
+    type: 'string',
+    description: 'Contact phone (read-only from contact)',
+    optional: true,
+  },
+  ContactMobile: {
+    type: 'string',
+    description: 'Contact mobile (read-only from contact)',
+    optional: true,
+  },
+  ContactEmail: {
+    type: 'string',
+    description: 'Contact email (read-only from contact)',
+    optional: true,
+  },
+  ContactFax: {
+    type: 'string',
+    description: 'Contact fax (read-only from contact)',
+    optional: true,
+  },
+  Comments: { type: 'string', description: 'Internal comments on the case', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for Task sObject
+ * @see https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_task.htm
+ */
+export const TASK_OUTPUT_PROPERTIES = {
+  Id: { type: 'string', description: 'Unique 18-character Salesforce record identifier' },
+  WhoId: {
+    type: 'string',
+    description: 'ID of the related lead or contact (Name field)',
+    optional: true,
+  },
+  WhatId: {
+    type: 'string',
+    description: 'ID of the related account, opportunity, campaign, case, or custom object',
+    optional: true,
+  },
+  Subject: { type: 'string', description: 'Task subject', optional: true },
+  ActivityDate: { type: 'string', description: 'Due date (date only)', optional: true },
+  Status: {
+    type: 'string',
+    description:
+      'Task status (e.g., Not Started, In Progress, Completed, Waiting on someone else, Deferred)',
+    optional: true,
+  },
+  Priority: {
+    type: 'string',
+    description: 'Task priority (e.g., High, Normal, Low)',
+    optional: true,
+  },
+  IsHighPriority: { type: 'boolean', description: 'Whether task is high priority', optional: true },
+  OwnerId: { type: 'string', description: 'ID of the user who owns this task', optional: true },
+  Description: { type: 'string', description: 'Task description or comments', optional: true },
+  Type: { type: 'string', description: 'Task type (e.g., Call, Email, Meeting)', optional: true },
+  IsClosed: { type: 'boolean', description: 'Whether the task is closed', optional: true },
+  IsArchived: { type: 'boolean', description: 'Whether the task is archived', optional: true },
+  AccountId: {
+    type: 'string',
+    description: 'ID of the related account (read-only, derived from WhatId)',
+    optional: true,
+  },
+  IsRecurrence: {
+    type: 'boolean',
+    description: 'Whether this is a recurring task',
+    optional: true,
+  },
+  IsReminderSet: { type: 'boolean', description: 'Whether a reminder is set', optional: true },
+  ReminderDateTime: { type: 'string', description: 'Reminder date/time', optional: true },
+  CallDurationInSeconds: {
+    type: 'number',
+    description: 'Call duration in seconds',
+    optional: true,
+  },
+  CallType: {
+    type: 'string',
+    description: 'Call type (Inbound, Outbound, Internal)',
+    optional: true,
+  },
+  CallDisposition: { type: 'string', description: 'Call result', optional: true },
+  TaskSubtype: {
+    type: 'string',
+    description: 'Task subtype (Task, Email, Call, List Email, Cadence)',
+    optional: true,
+  },
+  CompletedDateTime: {
+    type: 'string',
+    description: 'Date/time when task was completed',
+    optional: true,
+  },
+  CreatedDate: { type: 'string', description: 'ISO 8601 timestamp when created', optional: true },
+  CreatedById: { type: 'string', description: 'ID of user who created the record', optional: true },
+  LastModifiedDate: {
+    type: 'string',
+    description: 'ISO 8601 timestamp when last modified',
+    optional: true,
+  },
+  LastModifiedById: {
+    type: 'string',
+    description: 'ID of user who last modified the record',
+    optional: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for Report list item
+ * @see https://developer.salesforce.com/docs/atlas.en-us.api_analytics.meta/api_analytics/sforce_analytics_rest_api_get_reportlist.htm
+ */
+export const REPORT_LIST_ITEM_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Report ID' },
+  name: { type: 'string', description: 'Report name' },
+  url: { type: 'string', description: 'URL to access the report', optional: true },
+  describeUrl: { type: 'string', description: 'URL to describe the report', optional: true },
+  instancesUrl: { type: 'string', description: 'URL to report instances', optional: true },
+  folderName: {
+    type: 'string',
+    description: 'Name of the folder containing the report',
+    optional: true,
+  },
+  folderId: {
+    type: 'string',
+    description: 'ID of the folder containing the report',
+    optional: true,
+  },
+  description: { type: 'string', description: 'Report description', optional: true },
+  format: {
+    type: 'string',
+    description: 'Report format (TABULAR, SUMMARY, MATRIX, JOINED)',
+    optional: true,
+  },
+  reportTypeApiName: {
+    type: 'string',
+    description: 'API name of the report type',
+    optional: true,
+  },
+  lastModifiedBy: {
+    type: 'object',
+    description: 'User who last modified the report',
+    optional: true,
+  },
+  lastModifiedDate: {
+    type: 'string',
+    description: 'Date when report was last modified',
+    optional: true,
+  },
+  lastRunDate: { type: 'string', description: 'Date when report was last run', optional: true },
+  lastViewedDate: {
+    type: 'string',
+    description: 'Date when report was last viewed',
+    optional: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for Dashboard list item
+ * @see https://developer.salesforce.com/docs/atlas.en-us.api_analytics.meta/api_analytics/sforce_analytics_rest_api_getbasic_dashboardlist.htm
+ */
+export const DASHBOARD_LIST_ITEM_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Dashboard ID' },
+  name: { type: 'string', description: 'Dashboard name' },
+  url: { type: 'string', description: 'URL to access the dashboard results', optional: true },
+  statusUrl: {
+    type: 'string',
+    description: 'URL to the dashboard status resource',
+    optional: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for Report Type list item
+ * @see https://developer.salesforce.com/docs/atlas.en-us.api_analytics.meta/api_analytics/sforce_analytics_rest_api_list_reporttypes.htm
+ */
+export const REPORT_TYPE_OUTPUT_PROPERTIES = {
+  apiName: { type: 'string', description: 'API name of the report type' },
+  label: { type: 'string', description: 'Display label of the report type' },
+  describeUrl: { type: 'string', description: 'URL to describe the report type', optional: true },
+  isEmbedded: {
+    type: 'boolean',
+    description: 'Whether this is an embedded report type',
+    optional: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/**
  * Output definition for sObject describe field metadata
  * @see https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/dome_sobject_describe.htm
  */
-const FIELD_DESCRIBE_OUTPUT_PROPERTIES = {
+export const FIELD_DESCRIBE_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'API name of the field' },
   label: { type: 'string', description: 'Display label of the field' },
   type: {
@@ -76,7 +659,7 @@ const FIELD_DESCRIBE_OUTPUT_PROPERTIES = {
 /**
  * Fields array output definition
  */
-const FIELDS_OUTPUT: OutputProperty = {
+export const FIELDS_OUTPUT: OutputProperty = {
   type: 'array',
   description: 'Array of field metadata objects',
   items: {
@@ -89,7 +672,7 @@ const FIELDS_OUTPUT: OutputProperty = {
  * Output definition for sObject list item from describeGlobal
  * @see https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/dome_describeGlobal.htm
  */
-const SOBJECT_LIST_ITEM_OUTPUT_PROPERTIES = {
+export const SOBJECT_LIST_ITEM_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'API name of the object' },
   label: { type: 'string', description: 'Display label of the object' },
   labelPlural: { type: 'string', description: 'Plural display label', optional: true },
@@ -127,7 +710,7 @@ const SOBJECT_LIST_ITEM_OUTPUT_PROPERTIES = {
 /**
  * sObjects array output definition
  */
-const SOBJECTS_OUTPUT: OutputProperty = {
+export const SOBJECTS_OUTPUT: OutputProperty = {
   type: 'array',
   description: 'Array of sObject metadata',
   items: {
@@ -183,7 +766,7 @@ export const SOBJECT_DELETE_OUTPUT_PROPERTIES = {
  * These fields are returned by all SOQL query endpoints.
  * @see https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/dome_query.htm
  */
-const QUERY_PAGING_OUTPUT_PROPERTIES = {
+export const QUERY_PAGING_OUTPUT_PROPERTIES = {
   nextRecordsUrl: {
     type: 'string',
     description: 'URL to fetch the next batch of records (present when done is false)',
@@ -211,7 +794,7 @@ export const QUERY_PAGING_OUTPUT: OutputProperty = {
 /**
  * Output definition for response metadata (computed fields, not from Salesforce API)
  */
-const RESPONSE_METADATA_OUTPUT_PROPERTIES = {
+export const RESPONSE_METADATA_OUTPUT_PROPERTIES = {
   totalReturned: {
     type: 'number',
     description: 'Number of records returned in this response',

@@ -4,14 +4,14 @@ import type { ToolHostingConfig } from '@/tools/types'
  * Env var prefix for MillionVerifier hosted keys. Provide keys as
  * `MILLIONVERIFIER_API_KEY_COUNT` plus `MILLIONVERIFIER_API_KEY_1..N`.
  */
-const MILLIONVERIFIER_API_KEY_PREFIX = 'MILLIONVERIFIER_API_KEY'
+export const MILLIONVERIFIER_API_KEY_PREFIX = 'MILLIONVERIFIER_API_KEY'
 
 /**
  * Dollar cost of a single MillionVerifier verification credit. MillionVerifier
  * charges one credit per email checked; estimated from the bulk credit plans
  * (≈ $0.0012/credit at volume) — https://millionverifier.com/pricing.
  */
-const MILLIONVERIFIER_CREDIT_USD = 0.0012
+export const MILLIONVERIFIER_CREDIT_USD = 0.0012
 
 /**
  * Build a MillionVerifier `hosting` config. `getCredits` returns the number of

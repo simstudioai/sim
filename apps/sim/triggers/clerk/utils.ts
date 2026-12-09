@@ -7,7 +7,7 @@ import type { TriggerOutput } from '@/triggers/types'
  * Event-type strings are the canonical Clerk webhook event names
  * (see https://clerk.com/docs/guides/development/webhooks/overview).
  */
-const CLERK_TRIGGER_TO_EVENT_TYPE: Record<string, string> = {
+export const CLERK_TRIGGER_TO_EVENT_TYPE: Record<string, string> = {
   clerk_user_created: 'user.created',
   clerk_user_updated: 'user.updated',
   clerk_user_deleted: 'user.deleted',

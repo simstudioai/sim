@@ -157,7 +157,7 @@ export function listIntegrations(): readonly IntegrationDescriptor[] {
  * entire block registry into whatever imports it, which is exactly what a client
  * chat surface must not do.
  */
-const POPULAR_INTEGRATION_NAMES: readonly string[] = [
+export const POPULAR_INTEGRATION_NAMES: readonly string[] = [
   'Slack',
   'Gmail',
   'Notion',
@@ -182,7 +182,7 @@ const POPULAR_RANK = new Map(
  * Orders by {@link POPULAR_INTEGRATION_NAMES} rank first, then alphabetically.
  * Exported for direct testing — the ordering rule needs no block registry.
  */
-function byIntegrationPopularity(a: { name: string }, b: { name: string }): number {
+export function byIntegrationPopularity(a: { name: string }, b: { name: string }): number {
   const unranked = POPULAR_RANK.size
   const rankA = POPULAR_RANK.get(a.name.toLowerCase()) ?? unranked
   const rankB = POPULAR_RANK.get(b.name.toLowerCase()) ?? unranked

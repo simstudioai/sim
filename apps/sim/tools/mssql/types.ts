@@ -95,7 +95,7 @@ interface MSSQLTableSchema {
  * since a database holds many schemas that a key can cross.
  * @see https://learn.microsoft.com/en-us/sql/relational-databases/system-information-schema-views/columns-transact-sql
  */
-const MSSQL_COLUMN_OUTPUT_PROPERTIES = {
+export const MSSQL_COLUMN_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Column name' },
   type: { type: 'string', description: 'Data type (e.g., int, nvarchar, datetime2)' },
   nullable: { type: 'boolean', description: 'Whether the column allows NULL values' },
@@ -115,7 +115,7 @@ const MSSQL_COLUMN_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /** Output definition for foreign key constraint objects. */
-const MSSQL_FOREIGN_KEY_OUTPUT_PROPERTIES = {
+export const MSSQL_FOREIGN_KEY_OUTPUT_PROPERTIES = {
   column: { type: 'string', description: 'Local column name' },
   referencesSchema: { type: 'string', description: 'Referenced schema name' },
   referencesTable: { type: 'string', description: 'Referenced table name' },
@@ -127,7 +127,7 @@ const MSSQL_FOREIGN_KEY_OUTPUT_PROPERTIES = {
  * `primaryKey` instead, so they are absent here.
  * @see https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-indexes-transact-sql
  */
-const MSSQL_INDEX_OUTPUT_PROPERTIES = {
+export const MSSQL_INDEX_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Index name' },
   columns: {
     type: 'array',

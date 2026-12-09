@@ -27,7 +27,7 @@ export interface JotformEnvelope {
   message: string | null
 }
 
-interface JotformResultSet {
+export interface JotformResultSet {
   offset: number | null
   limit: number | null
   count: number | null

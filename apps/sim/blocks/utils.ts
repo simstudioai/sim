@@ -43,7 +43,10 @@ import {
 } from '@/tools/shared/saved-credentials'
 import { IGNORED_COLUMNS_OUTPUT } from '@/tools/table/types'
 
-const AZURE_MODELS = [...getProviderModels('azure-openai'), ...getProviderModels('azure-anthropic')]
+export const AZURE_MODELS = [
+  ...getProviderModels('azure-openai'),
+  ...getProviderModels('azure-anthropic'),
+]
 
 /**
  * Standard subblocks for Google service account impersonation.

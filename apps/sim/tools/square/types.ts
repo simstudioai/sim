@@ -52,7 +52,7 @@ export function squareHeaders(apiKey: string): Record<string, string> {
  * Output definition for a Square Money object.
  * @see https://developer.squareup.com/reference/square/objects/Money
  */
-const MONEY_OUTPUT_PROPERTIES = {
+export const MONEY_OUTPUT_PROPERTIES = {
   amount: {
     type: 'number',
     description: 'Amount in the smallest denomination of the currency (e.g. cents for USD)',
@@ -65,7 +65,7 @@ const MONEY_OUTPUT_PROPERTIES = {
   },
 } as const satisfies Record<string, OutputProperty>
 
-const MONEY_OUTPUT: OutputProperty = {
+export const MONEY_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Monetary amount with a currency',
   optional: true,
@@ -76,7 +76,7 @@ const MONEY_OUTPUT: OutputProperty = {
  * Output definition for a Square Address object.
  * @see https://developer.squareup.com/reference/square/objects/Address
  */
-const ADDRESS_OUTPUT_PROPERTIES = {
+export const ADDRESS_OUTPUT_PROPERTIES = {
   address_line_1: { type: 'string', description: 'First line of the address', optional: true },
   address_line_2: { type: 'string', description: 'Second line of the address', optional: true },
   address_line_3: { type: 'string', description: 'Third line of the address', optional: true },
@@ -97,7 +97,7 @@ const ADDRESS_OUTPUT_PROPERTIES = {
   last_name: { type: 'string', description: 'Last name of the addressee', optional: true },
 } as const satisfies Record<string, OutputProperty>
 
-const ADDRESS_OUTPUT: OutputProperty = {
+export const ADDRESS_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Physical address',
   optional: true,
@@ -108,7 +108,7 @@ const ADDRESS_OUTPUT: OutputProperty = {
  * Output definition for a Square Payment object.
  * @see https://developer.squareup.com/reference/square/objects/Payment
  */
-const PAYMENT_OUTPUT_PROPERTIES = {
+export const PAYMENT_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Unique ID for the payment' },
   status: {
     type: 'string',
@@ -183,7 +183,7 @@ export const PAYMENT_METADATA_OUTPUT_PROPERTIES = {
  * Output definition for a Square PaymentRefund object.
  * @see https://developer.squareup.com/reference/square/objects/PaymentRefund
  */
-const REFUND_OUTPUT_PROPERTIES = {
+export const REFUND_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Unique ID for the refund' },
   status: {
     type: 'string',
@@ -225,7 +225,7 @@ export const REFUND_METADATA_OUTPUT_PROPERTIES = {
  * Output definition for a Square Customer object.
  * @see https://developer.squareup.com/reference/square/objects/Customer
  */
-const CUSTOMER_OUTPUT_PROPERTIES = {
+export const CUSTOMER_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Unique ID for the customer' },
   given_name: { type: 'string', description: 'First name of the customer', optional: true },
   family_name: { type: 'string', description: 'Last name of the customer', optional: true },
@@ -293,7 +293,7 @@ export const CUSTOMER_METADATA_OUTPUT_PROPERTIES = {
  * Output definition for a Square Location object.
  * @see https://developer.squareup.com/reference/square/objects/Location
  */
-const LOCATION_OUTPUT_PROPERTIES = {
+export const LOCATION_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Unique ID for the location' },
   name: { type: 'string', description: 'Name of the location', optional: true },
   address: ADDRESS_OUTPUT,
@@ -339,7 +339,7 @@ export const LOCATION_OUTPUT: OutputProperty = {
  * Output definition for a Square Order object.
  * @see https://developer.squareup.com/reference/square/objects/Order
  */
-const ORDER_OUTPUT_PROPERTIES = {
+export const ORDER_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Unique ID for the order' },
   location_id: { type: 'string', description: 'ID of the location for the order', optional: true },
   reference_id: {
@@ -421,7 +421,7 @@ export const ORDER_METADATA_OUTPUT_PROPERTIES = {
  * Output definition for a Square Invoice object.
  * @see https://developer.squareup.com/reference/square/objects/Invoice
  */
-const INVOICE_OUTPUT_PROPERTIES = {
+export const INVOICE_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Unique ID for the invoice' },
   version: {
     type: 'number',
@@ -503,7 +503,7 @@ export const INVOICE_METADATA_OUTPUT_PROPERTIES = {
  * Catalog objects are polymorphic; type-specific data lives in `*_data` fields.
  * @see https://developer.squareup.com/reference/square/objects/CatalogObject
  */
-const CATALOG_OBJECT_OUTPUT_PROPERTIES = {
+export const CATALOG_OBJECT_OUTPUT_PROPERTIES = {
   type: {
     type: 'string',
     description: 'Type of catalog object (ITEM, ITEM_VARIATION, CATEGORY, IMAGE, etc.)',
@@ -563,7 +563,7 @@ export const CATALOG_OBJECT_METADATA_OUTPUT_PROPERTIES = {
  * Output definition for a Square InventoryCount object.
  * @see https://developer.squareup.com/reference/square/objects/InventoryCount
  */
-const INVENTORY_COUNT_OUTPUT_PROPERTIES = {
+export const INVENTORY_COUNT_OUTPUT_PROPERTIES = {
   catalog_object_id: {
     type: 'string',
     description: 'ID of the catalog object (item variation) being counted',
@@ -609,6 +609,12 @@ export const LIST_METADATA_OUTPUT_PROPERTIES = {
     optional: true,
   },
 } as const satisfies Record<string, OutputProperty>
+
+export const LIST_METADATA_OUTPUT: OutputProperty = {
+  type: 'object',
+  description: 'List pagination metadata',
+  properties: LIST_METADATA_OUTPUT_PROPERTIES,
+}
 
 interface SquareMoney {
   amount?: number

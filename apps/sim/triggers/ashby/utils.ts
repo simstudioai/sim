@@ -4,7 +4,7 @@ import type { TriggerOutput } from '@/triggers/types'
 /**
  * Dropdown options for the Ashby trigger type selector.
  */
-const ashbyTriggerOptions = [
+export const ashbyTriggerOptions = [
   { label: 'Application Submitted', id: 'ashby_application_submit' },
   { label: 'Application Updated', id: 'ashby_application_update' },
   { label: 'Candidate Stage Change', id: 'ashby_candidate_stage_change' },
@@ -63,7 +63,7 @@ export function isAshbyEventMatch(triggerId: string, action: string): boolean {
  * Generates setup instructions for Ashby webhooks.
  * Webhooks are automatically created/deleted via the Ashby API.
  */
-function ashbySetupInstructions(eventType: string): string {
+export function ashbySetupInstructions(eventType: string): string {
   const instructions = [
     'Enter your Ashby API Key above. You can find your API key in Ashby at <strong>Settings &gt; API Keys</strong>. It needs the <strong>apiKeysWrite</strong> permission.',
     `The webhook for <strong>${eventType}</strong> events is created in Ashby when you deploy the workflow, not when you save the trigger.`,

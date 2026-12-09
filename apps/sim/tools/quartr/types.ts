@@ -501,7 +501,7 @@ export interface QuartrListLiveEventsResponse extends ToolResponse {
   }
 }
 
-const QUARTR_TICKER_OUTPUT_PROPERTIES = {
+export const QUARTR_TICKER_OUTPUT_PROPERTIES = {
   ticker: { type: 'string', description: 'Ticker symbol' },
   exchange: { type: 'string', description: 'Exchange symbol' },
 } as const satisfies Record<string, OutputProperty>
@@ -542,7 +542,7 @@ export const QUARTR_EVENT_OUTPUT_PROPERTIES = {
   updatedAt: { type: 'string', description: 'Last update timestamp (ISO 8601)' },
 } as const satisfies Record<string, OutputProperty>
 
-const QUARTR_EXPANDED_EVENT_OUTPUT_PROPERTIES = {
+export const QUARTR_EXPANDED_EVENT_OUTPUT_PROPERTIES = {
   title: { type: 'string', description: 'Event title', nullable: true },
   typeId: { type: 'number', description: 'Event type ID', nullable: true },
   fiscalYear: { type: 'number', description: 'Fiscal year', nullable: true },
@@ -583,7 +583,7 @@ export const QUARTR_SUMMARY_SOURCE_OUTPUT_PROPERTIES = {
   typeId: { type: 'number', description: 'Document type ID of the source' },
 } as const satisfies Record<string, OutputProperty>
 
-const QUARTR_AUDIO_METADATA_OUTPUT_PROPERTIES = {
+export const QUARTR_AUDIO_METADATA_OUTPUT_PROPERTIES = {
   size: { type: 'string', description: 'File size (e.g., "200.00 MB")', nullable: true },
   duration: { type: 'number', description: 'Duration in seconds', nullable: true },
   encoding: { type: 'string', description: 'Audio encoding', nullable: true },

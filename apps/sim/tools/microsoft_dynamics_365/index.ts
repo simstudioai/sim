@@ -5,4 +5,23 @@ export { microsoftDynamics365GetRecordTool } from '@/tools/microsoft_dynamics_36
 export { microsoftDynamics365ListRecordsTool } from '@/tools/microsoft_dynamics_365/list_records'
 export { microsoftDynamics365QualifyLeadTool } from '@/tools/microsoft_dynamics_365/qualify_lead'
 export { microsoftDynamics365SearchRecordsTool } from '@/tools/microsoft_dynamics_365/search_records'
+export type {
+  DataverseCloseCaseParams,
+  DataverseCloseCaseResponse,
+  DataverseCloseOpportunityParams,
+  DataverseCloseOpportunityResponse,
+  DataverseCreateRecordParams,
+  DataverseCreateRecordResponse,
+  DataverseGetRecordParams,
+  DataverseGetRecordResponse,
+  DataverseListRecordsParams,
+  DataverseListRecordsResponse,
+  DataverseOpportunityOutcome,
+  DataverseQualifyLeadParams,
+  DataverseQualifyLeadResponse,
+  DataverseSearchParams,
+  DataverseSearchResponse,
+  DataverseUpdateRecordParams,
+  DataverseUpdateRecordResponse,
+} from '@/tools/microsoft_dynamics_365/types'
 export { microsoftDynamics365UpdateRecordTool } from '@/tools/microsoft_dynamics_365/update_record'

@@ -1,6 +1,36 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
 
 /**
+ * Shared sender/user output schema
+ */
+export const userOutputs = {
+  login: {
+    type: 'string',
+    description: 'Username',
+  },
+  id: {
+    type: 'number',
+    description: 'User ID',
+  },
+  node_id: {
+    type: 'string',
+    description: 'User node ID',
+  },
+  avatar_url: {
+    type: 'string',
+    description: 'Avatar URL',
+  },
+  html_url: {
+    type: 'string',
+    description: 'Profile URL',
+  },
+  user_type: {
+    type: 'string',
+    description: 'User type (User, Bot, Organization)',
+  },
+} as const
+
+/**
  * Checks whether a delivered GitHub event matches the expected trigger
  * configuration, used for event filtering in the webhook processor.
  *

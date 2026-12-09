@@ -4,7 +4,7 @@ import type { ToolHostingConfig } from '@/tools/types'
  * Env var prefix for Wiza hosted keys. Provide keys as `WIZA_API_KEY_COUNT`
  * plus `WIZA_API_KEY_1..N`.
  */
-const WIZA_API_KEY_PREFIX = 'WIZA_API_KEY'
+export const WIZA_API_KEY_PREFIX = 'WIZA_API_KEY'
 
 /**
  * Dollar cost of a single Wiza API credit.

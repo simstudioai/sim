@@ -115,7 +115,7 @@ export interface ZohoDeskResponse extends ToolResponse {
 }
 
 /** Attachment metadata surfaced on comment/thread outputs (not the file bytes). */
-const ZOHO_DESK_ATTACHMENT_PROPERTIES: Record<string, ToolOutputProperty> = {
+export const ZOHO_DESK_ATTACHMENT_PROPERTIES: Record<string, ToolOutputProperty> = {
   id: { type: 'string', description: 'Attachment ID' },
   name: { type: 'string', description: 'File name', optional: true },
   // Zoho documents this as KB, but serializes it as a string and its samples are

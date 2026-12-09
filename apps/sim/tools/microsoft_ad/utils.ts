@@ -133,7 +133,7 @@ export function graphCollectionHeaders(params: {
 const GRAPH_OBJECT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Whether a user-supplied identifier is already a Graph object ID rather than a UPN. */
-function isGraphObjectId(value: string): boolean {
+export function isGraphObjectId(value: string): boolean {
   return GRAPH_OBJECT_ID_PATTERN.test(value.trim())
 }
 

@@ -28,7 +28,7 @@ const BREX_TOKEN_PLACEMENT = {
  * 5 s of waiting and the transport loop at seconds — with room for a slow
  * request.
  */
-const BREX_IDEMPOTENCY_WINDOW_SECONDS = 900
+export const BREX_IDEMPOTENCY_WINDOW_SECONDS = 900
 
 /**
  * The execution identity a Brex token is derived from, injected into tool params
@@ -98,7 +98,10 @@ const REQUIRED_CONTEXT_FIELDS = ['executionId', 'blockId', 'invocationId'] as co
  * duplicate this exists to prevent, so an incomplete identity degrades rather
  * than guesses. See `KeyedDeliveryContext` for what each field must carry.
  */
-function resolveBrexIdempotencyKey(site: BrexKeyedSite, params: BrexDeliveryContextParams): string {
+export function resolveBrexIdempotencyKey(
+  site: BrexKeyedSite,
+  params: BrexDeliveryContextParams
+): string {
   const context = params._context
   const executionId = context?.executionId
   const blockId = context?.blockId

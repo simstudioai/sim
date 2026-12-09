@@ -53,7 +53,7 @@ export const USER_FULL_OUTPUT = {
 /**
  * Output definition for Git author/committer objects (name, email, date)
  */
-const GIT_ACTOR_OUTPUT_PROPERTIES = {
+export const GIT_ACTOR_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Name' },
   email: { type: 'string', description: 'Email address' },
   date: { type: 'string', description: 'Timestamp (ISO 8601)' },
@@ -62,7 +62,7 @@ const GIT_ACTOR_OUTPUT_PROPERTIES = {
 /**
  * Complete Git actor output definition
  */
-const GIT_ACTOR_OUTPUT = {
+export const GIT_ACTOR_OUTPUT = {
   type: 'object',
   description: 'Git actor (author/committer)',
   properties: GIT_ACTOR_OUTPUT_PROPERTIES,
@@ -71,7 +71,7 @@ const GIT_ACTOR_OUTPUT = {
 /**
  * Output definition for commit tree objects
  */
-const COMMIT_TREE_OUTPUT_PROPERTIES = {
+export const COMMIT_TREE_OUTPUT_PROPERTIES = {
   sha: { type: 'string', description: 'Tree SHA' },
   url: { type: 'string', description: 'Tree API URL' },
 } as const satisfies Record<string, OutputProperty>
@@ -79,7 +79,7 @@ const COMMIT_TREE_OUTPUT_PROPERTIES = {
 /**
  * Complete commit tree output definition
  */
-const COMMIT_TREE_OUTPUT = {
+export const COMMIT_TREE_OUTPUT = {
   type: 'object',
   description: 'Tree object',
   properties: COMMIT_TREE_OUTPUT_PROPERTIES,
@@ -88,7 +88,7 @@ const COMMIT_TREE_OUTPUT = {
 /**
  * Output definition for commit verification objects
  */
-const COMMIT_VERIFICATION_OUTPUT_PROPERTIES = {
+export const COMMIT_VERIFICATION_OUTPUT_PROPERTIES = {
   verified: { type: 'boolean', description: 'Whether signature is verified' },
   reason: { type: 'string', description: 'Verification reason' },
   signature: { type: 'string', description: 'GPG signature', optional: true },
@@ -98,7 +98,7 @@ const COMMIT_VERIFICATION_OUTPUT_PROPERTIES = {
 /**
  * Complete commit verification output definition
  */
-const COMMIT_VERIFICATION_OUTPUT = {
+export const COMMIT_VERIFICATION_OUTPUT = {
   type: 'object',
   description: 'Signature verification',
   properties: COMMIT_VERIFICATION_OUTPUT_PROPERTIES,
@@ -129,7 +129,7 @@ export const COMMIT_DATA_OUTPUT = {
 /**
  * Output definition for commit stats objects
  */
-const COMMIT_STATS_OUTPUT_PROPERTIES = {
+export const COMMIT_STATS_OUTPUT_PROPERTIES = {
   additions: { type: 'number', description: 'Lines added' },
   deletions: { type: 'number', description: 'Lines deleted' },
   total: { type: 'number', description: 'Total changes' },
@@ -187,6 +187,19 @@ export const COMMIT_SUMMARY_OUTPUT_PROPERTIES = {
   html_url: { type: 'string', description: 'GitHub web URL' },
   url: { type: 'string', description: 'API URL' },
   comments_url: { type: 'string', description: 'Comments API URL' },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for repository objects in search results
+ */
+export const SEARCH_REPO_OUTPUT_PROPERTIES = {
+  id: { type: 'number', description: 'Repository ID' },
+  node_id: { type: 'string', description: 'GraphQL node ID' },
+  name: { type: 'string', description: 'Repository name' },
+  full_name: { type: 'string', description: 'Full name (owner/repo)' },
+  private: { type: 'boolean', description: 'Whether repository is private' },
+  html_url: { type: 'string', description: 'GitHub web URL' },
+  description: { type: 'string', description: 'Repository description', optional: true },
 } as const satisfies Record<string, OutputProperty>
 
 /**
@@ -266,7 +279,7 @@ export const SOURCE_REPO_OUTPUT_PROPERTIES = {
 /**
  * Output definition for branch reference objects (head/base in PRs)
  */
-const BRANCH_REF_OUTPUT_PROPERTIES = {
+export const BRANCH_REF_OUTPUT_PROPERTIES = {
   label: { type: 'string', description: 'Branch label (owner:branch)' },
   ref: { type: 'string', description: 'Branch name' },
   sha: { type: 'string', description: 'Commit SHA' },
@@ -292,7 +305,7 @@ export const BRANCH_REF_OUTPUT = {
  * script only expands spreads at depth 0 of a const, and silently emits nothing
  * for the surrounding object otherwise.
  */
-const PR_BRANCH_REF_OUTPUT_PROPERTIES = {
+export const PR_BRANCH_REF_OUTPUT_PROPERTIES = {
   ...BRANCH_REF_OUTPUT_PROPERTIES,
   repo_full_name: {
     type: 'string',
@@ -310,7 +323,7 @@ export const PR_BRANCH_REF_OUTPUT = {
 /**
  * Output definition for commit reference in branches (sha and url)
  */
-const COMMIT_REF_OUTPUT_PROPERTIES = {
+export const COMMIT_REF_OUTPUT_PROPERTIES = {
   sha: { type: 'string', description: 'Commit SHA' },
   url: { type: 'string', description: 'Commit API URL' },
 } as const satisfies Record<string, OutputProperty>
@@ -318,7 +331,7 @@ const COMMIT_REF_OUTPUT_PROPERTIES = {
 /**
  * Complete commit reference output definition
  */
-const COMMIT_REF_OUTPUT = {
+export const COMMIT_REF_OUTPUT = {
   type: 'object',
   description: 'Commit reference info',
   properties: COMMIT_REF_OUTPUT_PROPERTIES,
@@ -387,7 +400,7 @@ export const DELETE_BRANCH_OUTPUT_PROPERTIES = {
 /**
  * Extended output definition for milestone creator user objects (V2 tools)
  */
-const MILESTONE_CREATOR_OUTPUT_PROPERTIES = {
+export const MILESTONE_CREATOR_OUTPUT_PROPERTIES = {
   login: { type: 'string', description: 'Username' },
   id: { type: 'number', description: 'User ID' },
   node_id: { type: 'string', description: 'GraphQL node ID' },
@@ -430,9 +443,22 @@ export const MILESTONE_V2_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
+ * Output definition for GitHub Project V2 objects
+ */
+export const PROJECT_V2_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Project node ID' },
+  title: { type: 'string', description: 'Project title' },
+  number: { type: 'number', description: 'Project number' },
+  url: { type: 'string', description: 'Project URL' },
+  closed: { type: 'boolean', description: 'Whether project is closed' },
+  public: { type: 'boolean', description: 'Whether project is public' },
+  shortDescription: { type: 'string', description: 'Short description', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
  * Output definition for gist file objects
  */
-const GIST_FILE_OUTPUT_PROPERTIES = {
+export const GIST_FILE_OUTPUT_PROPERTIES = {
   filename: { type: 'string', description: 'File name' },
   type: { type: 'string', description: 'MIME type' },
   language: { type: 'string', description: 'Programming language', optional: true },
@@ -445,7 +471,7 @@ const GIST_FILE_OUTPUT_PROPERTIES = {
 /**
  * Output definition for gist owner objects (extended user info)
  */
-const GIST_OWNER_OUTPUT_PROPERTIES = {
+export const GIST_OWNER_OUTPUT_PROPERTIES = {
   login: { type: 'string', description: 'Username' },
   id: { type: 'number', description: 'User ID' },
   node_id: { type: 'string', description: 'GraphQL node ID' },
@@ -534,7 +560,7 @@ export const LABEL_OUTPUT = {
  * Output definition for GitHub milestone objects
  * @see https://docs.github.com/en/rest/issues/milestones
  */
-const MILESTONE_OUTPUT_PROPERTIES = {
+export const MILESTONE_OUTPUT_PROPERTIES = {
   id: { type: 'number', description: 'Milestone ID' },
   node_id: { type: 'string', description: 'GraphQL node ID' },
   number: { type: 'number', description: 'Milestone number' },
@@ -681,7 +707,7 @@ export const WORKFLOW_OUTPUT_PROPERTIES = {
  * Output definition for head commit in workflow runs
  * @see https://docs.github.com/en/rest/actions/workflow-runs
  */
-const HEAD_COMMIT_OUTPUT_PROPERTIES = {
+export const HEAD_COMMIT_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Commit SHA' },
   tree_id: { type: 'string', description: 'Tree SHA' },
   message: { type: 'string', description: 'Commit message' },
@@ -701,7 +727,7 @@ export const HEAD_COMMIT_OUTPUT = {
 /**
  * Output definition for PR references in workflow runs
  */
-const PR_REFERENCE_OUTPUT_PROPERTIES = {
+export const PR_REFERENCE_OUTPUT_PROPERTIES = {
   id: { type: 'number', description: 'Pull request ID' },
   number: { type: 'number', description: 'Pull request number' },
   url: { type: 'string', description: 'API URL' },
@@ -719,7 +745,7 @@ export const PR_REFERENCE_OUTPUT = {
 /**
  * Output definition for referenced workflows in workflow runs
  */
-const REFERENCED_WORKFLOW_OUTPUT_PROPERTIES = {
+export const REFERENCED_WORKFLOW_OUTPUT_PROPERTIES = {
   path: { type: 'string', description: 'Path to referenced workflow' },
   sha: { type: 'string', description: 'Commit SHA of referenced workflow' },
   ref: { type: 'string', description: 'Git ref of referenced workflow', optional: true },

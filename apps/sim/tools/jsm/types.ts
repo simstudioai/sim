@@ -213,7 +213,7 @@ export const CUSTOMER_ITEM_PROPERTIES = {
 } as const
 
 /** Output properties for an approver item */
-const APPROVER_ITEM_PROPERTIES = {
+export const APPROVER_ITEM_PROPERTIES = {
   approver: {
     type: 'object',
     description: 'Approver user details',

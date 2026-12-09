@@ -87,7 +87,7 @@ function assertQuickBooksEntity<T>(candidate: unknown, entity: QuickBooksQueryEn
   return candidate as T
 }
 
-const QUICKBOOKS_MASTER_DATA_ENTITIES = {
+export const QUICKBOOKS_MASTER_DATA_ENTITIES = {
   account: { entity: 'Account', resource: 'account' },
   class: { entity: 'Class', resource: 'class' },
   customer: { entity: 'Customer', resource: 'customer' },
@@ -146,7 +146,7 @@ export async function transformQuickBooksReportResponse(
   }
 }
 
-const QUICKBOOKS_SALES_ENTITIES = {
+export const QUICKBOOKS_SALES_ENTITIES = {
   credit_memo: { entity: 'CreditMemo', resource: 'creditmemo' },
   estimate: { entity: 'Estimate', resource: 'estimate' },
   invoice: { entity: 'Invoice', resource: 'invoice' },
@@ -158,7 +158,7 @@ const QUICKBOOKS_SALES_ENTITIES = {
   { entity: QuickBooksQueryEntity; resource: string }
 >
 
-const QUICKBOOKS_PURCHASING_ENTITIES = {
+export const QUICKBOOKS_PURCHASING_ENTITIES = {
   bill: { entity: 'Bill', resource: 'bill' },
   bill_payment: { entity: 'BillPayment', resource: 'billpayment' },
   purchase: { entity: 'Purchase', resource: 'purchase' },
@@ -304,7 +304,7 @@ export function buildQuickBooksAccountingQueryUrl(
   )
 }
 
-const QUICKBOOKS_ACCOUNTING_ENTITIES = {
+export const QUICKBOOKS_ACCOUNTING_ENTITIES = {
   deposit: { entity: 'Deposit', resource: 'deposit' },
   journal_entry: { entity: 'JournalEntry', resource: 'journalentry' },
   transfer: { entity: 'Transfer', resource: 'transfer' },

@@ -209,7 +209,7 @@ import type { OAuthProviderConfig } from './types'
  * with "unapproved permissions requested" when any requested scope is not on the
  * app's approved list, so these stay out of the default grant.
  */
-function getSlackApprovalGatedScopes(enabled: boolean): readonly string[] {
+export function getSlackApprovalGatedScopes(enabled: boolean): readonly string[] {
   return enabled ? ['assistant:write', 'app_mentions:read', 'im:history'] : []
 }
 
@@ -4070,7 +4070,7 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
   },
 }
 
-interface RefreshTokenSuccess {
+export interface RefreshTokenSuccess {
   ok: true
   accessToken: string
   expiresIn: number
@@ -4078,7 +4078,7 @@ interface RefreshTokenSuccess {
   refreshTokenExpiresIn?: number
 }
 
-interface RefreshTokenFailure {
+export interface RefreshTokenFailure {
   ok: false
   errorCode?: string
   message?: string

@@ -8,7 +8,7 @@ import type {
 import { toIdentity } from '@/tools/onedrive/utils'
 import type { OutputProperty } from '@/tools/types'
 
-const GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0'
+export const GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0'
 
 /** Output properties for the drive and identity fields on every Word document metadata object. */
 export const DOCUMENT_METADATA_DETAIL_PROPERTIES: Record<string, OutputProperty> = {
@@ -78,7 +78,11 @@ export function getDriveBasePath(driveId?: string): string {
  * `itemLabel` names the field in any validation error, so a bad folder id does
  * not surface as a complaint about a document id.
  */
-function getItemBasePath(itemId: string, driveId?: string, itemLabel = 'documentId'): string {
+export function getItemBasePath(
+  itemId: string,
+  driveId?: string,
+  itemLabel = 'documentId'
+): string {
   const trimmed = itemId?.trim()
   if (!trimmed) {
     throw new MicrosoftWordInputError(`${itemLabel} is required`)

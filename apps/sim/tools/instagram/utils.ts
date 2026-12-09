@@ -9,7 +9,7 @@ import type { InstagramPublishResponse } from '@/tools/instagram/types'
 
 export const INSTAGRAM_RESPONSE_MAX_BYTES = 2 * 1024 * 1024
 
-interface InstagramGraphPaging {
+export interface InstagramGraphPaging {
   cursors?: { after?: string }
   next?: string
 }

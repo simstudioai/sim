@@ -10,7 +10,7 @@ import type { TriggerOutput } from '@/triggers/types'
  * trigger has no entry and accepts every event.
  * @see https://help.otter.ai/hc/en-us/articles/35634832371735-Workspace-Webhooks
  */
-const OTTER_TRIGGER_TO_EVENT: Record<string, string> = {
+export const OTTER_TRIGGER_TO_EVENT: Record<string, string> = {
   otter_conversation_completed: 'conversation_completed',
   otter_conversation_shared: 'conversation_shared',
 }

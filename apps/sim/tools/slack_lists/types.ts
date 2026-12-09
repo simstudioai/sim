@@ -108,7 +108,7 @@ export const LIST_COLUMN_OUTPUT_PROPERTIES = {
   },
 } as const satisfies Record<string, OutputProperty>
 
-const LIST_COLUMNS_OUTPUT = {
+export const LIST_COLUMNS_OUTPUT = {
   type: 'array',
   description: 'Column schema: use id as column_id when writing cells',
   items: { type: 'object', properties: LIST_COLUMN_OUTPUT_PROPERTIES },

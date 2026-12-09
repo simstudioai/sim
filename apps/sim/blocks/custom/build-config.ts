@@ -76,7 +76,7 @@ export interface CustomBlockRow {
  * field when no outputs are curated, which cannot co-occur with a named output.
  * Compared lowercased, so every entry here must be lowercase.
  */
-const RESERVED_OUTPUT_NAMES = new Set(['success', 'error', 'cost', 'errortype', 'errorref'])
+export const RESERVED_OUTPUT_NAMES = new Set(['success', 'error', 'cost', 'errortype', 'errorref'])
 
 /** Whether an exposed-output name collides with a system output field. */
 export function isReservedOutputName(name: string): boolean {

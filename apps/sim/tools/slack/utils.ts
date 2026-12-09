@@ -161,7 +161,7 @@ export function assertSlackApiSuccess<T extends SlackApiResponse>(
  * Normalizes a raw Slack message object into the shape used by every
  * message-returning Slack tool (history, replies, thread, reader).
  */
-const mapSlackMessage = (msg: any) => ({
+export const mapSlackMessage = (msg: any) => ({
   type: msg.type ?? 'message',
   ts: msg.ts,
   text: msg.text ?? '',

@@ -1,1 +1,9 @@
-export { getAllBlocks, getBlock, getBlockByToolName } from '@/blocks/registry'
+export type { ScopedBlockTemplate } from '@/blocks/registry'
+export {
+  getAllBlockMeta,
+  getAllBlocks,
+  getBlock,
+  getBlockByToolName,
+  getBlockMeta,
+  getTemplatesForBlock,
+} from '@/blocks/registry'

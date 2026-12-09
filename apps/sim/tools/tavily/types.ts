@@ -30,6 +30,13 @@ export const TAVILY_IMAGE_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
+ * Output definition for usage statistics
+ */
+export const TAVILY_USAGE_OUTPUT_PROPERTIES = {
+  credits: { type: 'number', description: 'Number of credits consumed' },
+} as const satisfies Record<string, OutputProperty>
+
+/**
  * Output definition for extract result items
  */
 export const TAVILY_EXTRACT_RESULT_OUTPUT_PROPERTIES = {

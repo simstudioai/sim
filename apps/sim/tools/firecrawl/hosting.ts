@@ -1,7 +1,7 @@
 import type { ToolHostingConfig } from '@/tools/types'
 
 /** Env var prefix for Firecrawl hosted keys. */
-const FIRECRAWL_API_KEY_PREFIX = 'FIRECRAWL_API_KEY'
+export const FIRECRAWL_API_KEY_PREFIX = 'FIRECRAWL_API_KEY'
 
 /**
  * Dollar cost of a single Firecrawl credit on Sim's hosted plan.

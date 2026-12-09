@@ -4,6 +4,10 @@ import type { BlockConfig } from '@/blocks/types'
 import { IntegrationType } from '@/blocks/types'
 import type { ToolResponse } from '@/tools/types'
 
+export interface McpResponse extends ToolResponse {
+  output: Record<string, unknown>
+}
+
 export const McpBlock: BlockConfig = {
   type: 'mcp',
   name: 'MCP',

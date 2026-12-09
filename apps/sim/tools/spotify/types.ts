@@ -37,7 +37,7 @@ export const SIMPLIFIED_ALBUM_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /** Album properties for listing (includes basic album info) */
-const ALBUM_LIST_OUTPUT_PROPERTIES = {
+export const ALBUM_LIST_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Spotify album ID' },
   name: { type: 'string', description: 'Album name' },
   album_type: { type: 'string', description: 'Type of album (album, single, compilation)' },

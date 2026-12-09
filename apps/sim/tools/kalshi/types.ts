@@ -1,7 +1,7 @@
 import crypto from 'crypto'
 import type { OutputProperty } from '@/tools/types'
 
-const KALSHI_BASE_URL = 'https://api.elections.kalshi.com/trade-api/v2'
+export const KALSHI_BASE_URL = 'https://api.elections.kalshi.com/trade-api/v2'
 
 /**
  * Output property definitions for Kalshi Trade API responses.
@@ -149,6 +149,29 @@ export const KALSHI_TRADE_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
+ * Output definition for candlestick/OHLC objects.
+ * @see https://trading-api.readme.io/reference/getmarketshistory
+ */
+export const KALSHI_CANDLESTICK_OUTPUT_PROPERTIES = {
+  open_time: { type: 'string', description: 'Candle open time (ISO 8601)' },
+  close_time: { type: 'string', description: 'Candle close time (ISO 8601)' },
+  open: { type: 'number', description: 'Opening price in cents' },
+  high: { type: 'number', description: 'High price in cents' },
+  low: { type: 'number', description: 'Low price in cents' },
+  close: { type: 'number', description: 'Closing price in cents' },
+  volume: { type: 'number', description: 'Volume during period' },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for orderbook level objects.
+ * @see https://trading-api.readme.io/reference/getmarketorderbook
+ */
+export const KALSHI_ORDERBOOK_LEVEL_OUTPUT_PROPERTIES = {
+  price: { type: 'number', description: 'Price level in cents' },
+  quantity: { type: 'number', description: 'Quantity at this price level' },
+} as const satisfies Record<string, OutputProperty>
+
+/**
  * Output definition for series objects.
  * @see https://trading-api.readme.io/reference/getseries
  */
@@ -164,6 +187,15 @@ export const KALSHI_SERIES_OUTPUT_PROPERTIES = {
     optional: true,
   },
   contract_url: { type: 'string', description: 'Contract rules URL', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for balance objects.
+ * @see https://trading-api.readme.io/reference/getbalance
+ */
+export const KALSHI_BALANCE_OUTPUT_PROPERTIES = {
+  balance: { type: 'number', description: 'Available balance in cents' },
+  portfolio_value: { type: 'number', description: 'Total portfolio value in cents' },
 } as const satisfies Record<string, OutputProperty>
 
 /**

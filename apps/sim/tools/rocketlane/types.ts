@@ -55,7 +55,7 @@ interface RocketlaneUserSummary {
   emailId: string | null
 }
 
-function mapUserSummary(value: unknown): RocketlaneUserSummary | null {
+export function mapUserSummary(value: unknown): RocketlaneUserSummary | null {
   const raw = toRecordOrNull(value)
   if (!raw) return null
   return {
@@ -66,7 +66,7 @@ function mapUserSummary(value: unknown): RocketlaneUserSummary | null {
   }
 }
 
-const USER_SUMMARY_OUTPUT_PROPERTIES = {
+export const USER_SUMMARY_OUTPUT_PROPERTIES = {
   userId: { type: 'number', description: 'Unique identifier of the user', nullable: true },
   firstName: { type: 'string', description: 'First name of the user', nullable: true },
   lastName: { type: 'string', description: 'Last name of the user', nullable: true },
@@ -744,7 +744,7 @@ interface RocketlaneProjectCompany {
   companyUrl: string | null
 }
 
-function mapProjectCompany(value: unknown): RocketlaneProjectCompany | null {
+export function mapProjectCompany(value: unknown): RocketlaneProjectCompany | null {
   const raw = toRecordOrNull(value)
   if (!raw) return null
   return {
@@ -754,7 +754,7 @@ function mapProjectCompany(value: unknown): RocketlaneProjectCompany | null {
   }
 }
 
-const PROJECT_COMPANY_OUTPUT_PROPERTIES = {
+export const PROJECT_COMPANY_OUTPUT_PROPERTIES = {
   companyId: { type: 'number', description: 'Unique identifier of the company', nullable: true },
   companyName: { type: 'string', description: 'Name of the company', nullable: true },
   companyUrl: { type: 'string', description: 'Website URL of the company', nullable: true },
@@ -766,7 +766,7 @@ interface RocketlaneProjectStatus {
   label: string | null
 }
 
-function mapProjectStatus(value: unknown): RocketlaneProjectStatus | null {
+export function mapProjectStatus(value: unknown): RocketlaneProjectStatus | null {
   const raw = toRecordOrNull(value)
   if (!raw) return null
   return {
@@ -775,7 +775,7 @@ function mapProjectStatus(value: unknown): RocketlaneProjectStatus | null {
   }
 }
 
-const PROJECT_STATUS_OUTPUT_PROPERTIES = {
+export const PROJECT_STATUS_OUTPUT_PROPERTIES = {
   value: { type: 'number', description: 'Unique identifier of the status', nullable: true },
   label: { type: 'string', description: 'Name of the status', nullable: true },
 } satisfies Record<string, OutputProperty>
@@ -788,7 +788,7 @@ interface RocketlaneProjectField {
   fieldValueLabel: string | null
 }
 
-function mapProjectField(value: unknown): RocketlaneProjectField {
+export function mapProjectField(value: unknown): RocketlaneProjectField {
   const raw = toRecordOrNull(value) ?? {}
   return {
     fieldId: toNumberOrNull(raw.fieldId),
@@ -798,7 +798,7 @@ function mapProjectField(value: unknown): RocketlaneProjectField {
   }
 }
 
-const PROJECT_FIELD_OUTPUT_PROPERTIES = {
+export const PROJECT_FIELD_OUTPUT_PROPERTIES = {
   fieldId: { type: 'number', description: 'Unique identifier of the custom field', nullable: true },
   fieldLabel: { type: 'string', description: 'Name of the custom project field', nullable: true },
   fieldValue: { type: 'string', description: 'Value assigned to the field', nullable: true },
@@ -815,7 +815,7 @@ interface RocketlaneProjectPhase {
   phaseName: string | null
 }
 
-function mapProjectPhase(value: unknown): RocketlaneProjectPhase {
+export function mapProjectPhase(value: unknown): RocketlaneProjectPhase {
   const raw = toRecordOrNull(value) ?? {}
   return {
     phaseId: toNumberOrNull(raw.phaseId),
@@ -823,7 +823,7 @@ function mapProjectPhase(value: unknown): RocketlaneProjectPhase {
   }
 }
 
-const PROJECT_PHASE_OUTPUT_PROPERTIES = {
+export const PROJECT_PHASE_OUTPUT_PROPERTIES = {
   phaseId: { type: 'number', description: 'Unique identifier of the phase', nullable: true },
   phaseName: { type: 'string', description: 'Name of the phase', nullable: true },
 } satisfies Record<string, OutputProperty>
@@ -836,7 +836,7 @@ interface RocketlaneProjectSource {
   templateName: string | null
 }
 
-function mapProjectSource(value: unknown): RocketlaneProjectSource {
+export function mapProjectSource(value: unknown): RocketlaneProjectSource {
   const raw = toRecordOrNull(value) ?? {}
   return {
     prefix: toStringOrNull(raw.prefix),
@@ -846,7 +846,7 @@ function mapProjectSource(value: unknown): RocketlaneProjectSource {
   }
 }
 
-const PROJECT_SOURCE_OUTPUT_PROPERTIES = {
+export const PROJECT_SOURCE_OUTPUT_PROPERTIES = {
   prefix: {
     type: 'string',
     description: 'Prefix distinguishing which phase or task corresponds to which template',
@@ -868,7 +868,7 @@ interface RocketlaneProjectTeamMembers {
   customerChampion: RocketlaneUserSummary | null
 }
 
-function mapProjectTeamMembers(value: unknown): RocketlaneProjectTeamMembers {
+export function mapProjectTeamMembers(value: unknown): RocketlaneProjectTeamMembers {
   const raw = toRecordOrNull(value) ?? {}
   return {
     members: toArray(raw.members)
@@ -881,7 +881,7 @@ function mapProjectTeamMembers(value: unknown): RocketlaneProjectTeamMembers {
   }
 }
 
-const PROJECT_TEAM_MEMBERS_OUTPUT_PROPERTIES = {
+export const PROJECT_TEAM_MEMBERS_OUTPUT_PROPERTIES = {
   members: {
     type: 'array',
     description: 'Team members working on the project',
@@ -918,7 +918,7 @@ interface RocketlaneProjectFinancials {
   noOfPeriods: number | null
 }
 
-function mapProjectFinancials(value: unknown): RocketlaneProjectFinancials | null {
+export function mapProjectFinancials(value: unknown): RocketlaneProjectFinancials | null {
   const raw = toRecordOrNull(value)
   if (!raw) return null
   const fixedFeeContract = toRecordOrNull(raw.fixedFeeContract) ?? {}
@@ -940,7 +940,7 @@ function mapProjectFinancials(value: unknown): RocketlaneProjectFinancials | nul
   }
 }
 
-const PROJECT_FINANCIALS_OUTPUT_PROPERTIES = {
+export const PROJECT_FINANCIALS_OUTPUT_PROPERTIES = {
   contractType: {
     type: 'string',
     description:

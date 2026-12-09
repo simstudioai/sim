@@ -145,7 +145,7 @@ export interface RawCirclebackTag {
 }
 
 /** The raw attendee object embedded in Circleback meeting payloads. */
-interface RawCirclebackAttendee {
+export interface RawCirclebackAttendee {
   profileId?: number
   name?: string | null
   title?: string | null
@@ -156,7 +156,7 @@ interface RawCirclebackAttendee {
 }
 
 /** The raw embedded action item object in Circleback meeting payloads. */
-interface RawCirclebackMeetingActionItem {
+export interface RawCirclebackMeetingActionItem {
   id?: number
   title?: string
   description?: string

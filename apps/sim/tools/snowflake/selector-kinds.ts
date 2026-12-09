@@ -6,7 +6,7 @@
  * statement builder — and its transport dependencies — into the browser bundle
  * for the sake of a seven-element array.
  */
-const SNOWFLAKE_SELECTOR_KINDS = [
+export const SNOWFLAKE_SELECTOR_KINDS = [
   'databases',
   'schemas',
   'tables',

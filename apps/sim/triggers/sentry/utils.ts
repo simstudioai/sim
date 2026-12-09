@@ -209,7 +209,7 @@ export function buildMetricAlertOutputs(): Record<string, TriggerOutput> {
  * the allowed top-level `action` values. When `actions` is undefined, any
  * action for that resource matches.
  */
-const SENTRY_EVENT_MATCH: Record<string, { resource: string; actions?: string[] }> = {
+export const SENTRY_EVENT_MATCH: Record<string, { resource: string; actions?: string[] }> = {
   sentry_issue_created: { resource: 'issue', actions: ['created'] },
   sentry_issue_resolved: { resource: 'issue', actions: ['resolved'] },
   sentry_error_created: { resource: 'error', actions: ['created'] },

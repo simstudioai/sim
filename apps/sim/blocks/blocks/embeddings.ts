@@ -19,7 +19,11 @@ import type { EmbeddingTaskType } from '@/lib/embeddings/types'
 import type { BlockConfig, BlockMeta, SubBlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 
-const EMBEDDING_BLOCK_PROVIDERS = [...EMBEDDING_CATALOG_PROVIDERS, 'openrouter', 'ollama'] as const
+export const EMBEDDING_BLOCK_PROVIDERS = [
+  ...EMBEDDING_CATALOG_PROVIDERS,
+  'openrouter',
+  'ollama',
+] as const
 
 type EmbeddingBlockProvider = (typeof EMBEDDING_BLOCK_PROVIDERS)[number]
 
@@ -371,6 +375,8 @@ export const EmbeddingsBlock: BlockConfig = {
     usage: { type: 'json', description: 'Token usage' },
   },
 }
+
+export { TOOL_ID_BY_PROVIDER }
 
 export const EmbeddingsBlockMeta = {
   tags: ['llm', 'vector-search'],

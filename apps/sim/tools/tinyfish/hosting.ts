@@ -2,7 +2,7 @@ import { parseList } from '@/tools/tinyfish/utils'
 import type { ToolHostingConfig } from '@/tools/types'
 
 /** Env var prefix for TinyFish hosted keys. One key serves every TinyFish surface. */
-const TINYFISH_API_KEY_PREFIX = 'TINYFISH_API_KEY'
+export const TINYFISH_API_KEY_PREFIX = 'TINYFISH_API_KEY'
 
 /**
  * Dollar cost of a single TinyFish Agent step.

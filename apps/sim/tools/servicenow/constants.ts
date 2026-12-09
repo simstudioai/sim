@@ -63,7 +63,7 @@ export const PRIORITY_OPTIONS = [
  * Change request `state` values for the change model state machine.
  * Source: https://www.servicenow.com/docs/bundle/australia-it-service-management/page/product/change-management/task/state-model-activate-tasks.html
  */
-const CHANGE_STATE = {
+export const CHANGE_STATE = {
   NEW: '-5',
   ASSESS: '-4',
   AUTHORIZE: '-3',

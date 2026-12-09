@@ -133,7 +133,7 @@ function validateLineCount(lines: unknown[], fieldName: string, minimum: number)
   }
 }
 
-function parseQuickBooksJournalLines(
+export function parseQuickBooksJournalLines(
   value: unknown,
   fieldName = 'lines'
 ): QuickBooksJournalLineInput[] | undefined {
@@ -191,7 +191,7 @@ function parseQuickBooksJournalLines(
   return lines
 }
 
-function buildQuickBooksJournalLines(lines: QuickBooksJournalLineInput[]): unknown[] {
+export function buildQuickBooksJournalLines(lines: QuickBooksJournalLineInput[]): unknown[] {
   const validated = parseQuickBooksJournalLines(lines)
   if (!validated) throw new Error('lines are required')
   const entityTypes: Record<QuickBooksJournalEntityType, string> = {
@@ -219,7 +219,7 @@ function buildQuickBooksJournalLines(lines: QuickBooksJournalLineInput[]): unkno
   )
 }
 
-function parseQuickBooksDepositLines(
+export function parseQuickBooksDepositLines(
   value: unknown,
   fieldName = 'lines'
 ): QuickBooksDepositLineInput[] | undefined {
@@ -238,7 +238,7 @@ function parseQuickBooksDepositLines(
   })
 }
 
-function buildQuickBooksDepositLines(lines: QuickBooksDepositLineInput[]): unknown[] {
+export function buildQuickBooksDepositLines(lines: QuickBooksDepositLineInput[]): unknown[] {
   const validated = parseQuickBooksDepositLines(lines)
   if (!validated) throw new Error('lines are required')
   return validated.map((line) =>

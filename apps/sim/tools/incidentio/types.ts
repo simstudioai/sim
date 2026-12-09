@@ -10,7 +10,7 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
  * Output definition for severity objects.
  * @see https://api-docs.incident.io/#tag/Severities
  */
-const INCIDENTIO_SEVERITY_OUTPUT_PROPERTIES = {
+export const INCIDENTIO_SEVERITY_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Severity ID' },
   name: { type: 'string', description: 'Severity name (e.g., Critical, Major, Minor)' },
   description: { type: 'string', description: 'Severity description' },
@@ -21,7 +21,7 @@ const INCIDENTIO_SEVERITY_OUTPUT_PROPERTIES = {
  * Output definition for status objects.
  * @see https://api-docs.incident.io/#tag/Incident-Statuses
  */
-const INCIDENTIO_STATUS_OUTPUT_PROPERTIES = {
+export const INCIDENTIO_STATUS_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Status ID' },
   name: { type: 'string', description: 'Status name' },
   description: { type: 'string', description: 'Status description' },
@@ -35,7 +35,7 @@ const INCIDENTIO_STATUS_OUTPUT_PROPERTIES = {
  * Output definition for incident type objects.
  * @see https://api-docs.incident.io/#tag/Incident-Types
  */
-const INCIDENTIO_INCIDENT_TYPE_OUTPUT_PROPERTIES = {
+export const INCIDENTIO_INCIDENT_TYPE_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Incident type ID' },
   name: { type: 'string', description: 'Incident type name' },
   description: { type: 'string', description: 'Incident type description' },
@@ -46,7 +46,7 @@ const INCIDENTIO_INCIDENT_TYPE_OUTPUT_PROPERTIES = {
  * Output definition for user objects.
  * @see https://api-docs.incident.io/#tag/Users
  */
-const INCIDENTIO_USER_OUTPUT_PROPERTIES = {
+export const INCIDENTIO_USER_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'User ID' },
   name: { type: 'string', description: 'User display name' },
   email: { type: 'string', description: 'User email address' },
@@ -103,6 +103,48 @@ export const INCIDENTIO_INCIDENT_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
+ * Output definition for action objects.
+ * @see https://api-docs.incident.io/#tag/Actions
+ */
+export const INCIDENTIO_ACTION_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Action ID' },
+  description: { type: 'string', description: 'Action description' },
+  assignee: {
+    type: 'object',
+    description: 'User assigned to the action',
+    optional: true,
+    properties: INCIDENTIO_USER_OUTPUT_PROPERTIES,
+  },
+  status: { type: 'string', description: 'Action status (outstanding, completed, deleted)' },
+  due_at: { type: 'string', description: 'Due date/time', optional: true },
+  created_at: { type: 'string', description: 'When the action was created' },
+  updated_at: { type: 'string', description: 'When the action was last updated' },
+  incident_id: { type: 'string', description: 'Associated incident ID', optional: true },
+  completed_at: { type: 'string', description: 'When the action was completed', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for follow-up objects.
+ * @see https://api-docs.incident.io/#tag/Follow-ups
+ */
+export const INCIDENTIO_FOLLOW_UP_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Follow-up ID' },
+  title: { type: 'string', description: 'Follow-up title' },
+  description: { type: 'string', description: 'Follow-up description', optional: true },
+  assignee: {
+    type: 'object',
+    description: 'User assigned to the follow-up',
+    optional: true,
+    properties: INCIDENTIO_USER_OUTPUT_PROPERTIES,
+  },
+  status: { type: 'string', description: 'Follow-up status' },
+  created_at: { type: 'string', description: 'When the follow-up was created' },
+  updated_at: { type: 'string', description: 'When the follow-up was last updated' },
+  incident_id: { type: 'string', description: 'Associated incident ID', optional: true },
+  completed_at: { type: 'string', description: 'When the follow-up was completed', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
  * Output definition for workflow objects.
  * @see https://api-docs.incident.io/#tag/Workflows
  */
@@ -134,6 +176,50 @@ export const INCIDENTIO_WORKFLOW_OUTPUT_PROPERTIES = {
   folder: { type: 'string', description: 'Workflow folder', optional: true },
   runs_from: { type: 'string', description: 'When the workflow runs from', optional: true },
   shortform: { type: 'string', description: 'Workflow shortform identifier', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for custom field objects.
+ * @see https://api-docs.incident.io/#tag/Custom-Fields
+ */
+export const INCIDENTIO_CUSTOM_FIELD_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Custom field ID' },
+  name: { type: 'string', description: 'Custom field name' },
+  description: { type: 'string', description: 'Custom field description', optional: true },
+  field_type: {
+    type: 'string',
+    description: 'Field type (text, single_select, multi_select, numeric, link)',
+  },
+  created_at: { type: 'string', description: 'When the field was created' },
+  updated_at: { type: 'string', description: 'When the field was last updated' },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for schedule objects.
+ * @see https://api-docs.incident.io/#tag/Schedules
+ */
+export const INCIDENTIO_SCHEDULE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Schedule ID' },
+  name: { type: 'string', description: 'Schedule name' },
+  timezone: { type: 'string', description: 'Schedule timezone' },
+  created_at: { type: 'string', description: 'When the schedule was created', optional: true },
+  updated_at: { type: 'string', description: 'When the schedule was last updated', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for incident role objects.
+ * @see https://api-docs.incident.io/#tag/Incident-Roles
+ */
+export const INCIDENTIO_INCIDENT_ROLE_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Incident role ID' },
+  name: { type: 'string', description: 'Role name' },
+  description: { type: 'string', description: 'Role description', optional: true },
+  instructions: { type: 'string', description: 'Role instructions' },
+  shortform: { type: 'string', description: 'Role shortform/abbreviation' },
+  role_type: { type: 'string', description: 'Role type (lead, custom)' },
+  required: { type: 'boolean', description: 'Whether the role is required' },
+  created_at: { type: 'string', description: 'When the role was created' },
+  updated_at: { type: 'string', description: 'When the role was last updated' },
 } as const satisfies Record<string, OutputProperty>
 
 /**

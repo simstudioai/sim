@@ -8,7 +8,7 @@ import {
  * the transport's own `MAX_TOOL_RESPONSE_BODY_BYTES`, so a tool moved onto this
  * helper keeps the exact body limit it had before.
  */
-const GITHUB_MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+export const GITHUB_MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 
 export interface SecureGitHubRequestOptions {
   method?: string

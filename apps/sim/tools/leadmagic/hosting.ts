@@ -4,7 +4,7 @@ import type { ToolHostingConfig } from '@/tools/types'
  * Env var prefix for LeadMagic hosted keys. Provide keys as
  * `LEADMAGIC_API_KEY_COUNT` plus `LEADMAGIC_API_KEY_1..N`.
  */
-const LEADMAGIC_API_KEY_PREFIX = 'LEADMAGIC_API_KEY'
+export const LEADMAGIC_API_KEY_PREFIX = 'LEADMAGIC_API_KEY'
 
 /**
  * Dollar cost of a single LeadMagic credit.

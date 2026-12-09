@@ -3,7 +3,7 @@ import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const DAYTONA_API_BASE_URL = 'https://app.daytona.io/api'
 
-const DAYTONA_TOOLBOX_BASE_URL = 'https://proxy.app.daytona.io/toolbox'
+export const DAYTONA_TOOLBOX_BASE_URL = 'https://proxy.app.daytona.io/toolbox'
 
 /**
  * Trims and URL-encodes a sandbox identifier so it can only ever resolve to the

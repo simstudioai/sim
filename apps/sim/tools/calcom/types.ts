@@ -8,7 +8,7 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
 /**
  * Output definition for attendee objects in booking responses
  */
-const ATTENDEE_OUTPUT_PROPERTIES = {
+export const ATTENDEE_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Attendee name' },
   email: { type: 'string', description: 'Attendee actual email address' },
   displayEmail: {
@@ -24,7 +24,7 @@ const ATTENDEE_OUTPUT_PROPERTIES = {
 /**
  * Output definition for host objects in booking responses
  */
-const HOST_OUTPUT_PROPERTIES = {
+export const HOST_OUTPUT_PROPERTIES = {
   id: { type: 'number', description: 'Host user ID' },
   name: { type: 'string', description: 'Host display name' },
   email: { type: 'string', description: 'Host actual email address' },
@@ -39,7 +39,7 @@ const HOST_OUTPUT_PROPERTIES = {
 /**
  * Output definition for event type objects in booking responses
  */
-const EVENT_TYPE_OUTPUT_PROPERTIES = {
+export const EVENT_TYPE_OUTPUT_PROPERTIES = {
   id: { type: 'number', description: 'Event type ID' },
   slug: { type: 'string', description: 'Event type slug' },
 } as const satisfies Record<string, OutputProperty>
@@ -191,9 +191,32 @@ export const BOOKING_DATA_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
+ * Pagination output properties for list endpoints
+ */
+export const PAGINATION_OUTPUT_PROPERTIES = {
+  totalItems: { type: 'number', description: 'Total number of items' },
+  remainingItems: { type: 'number', description: 'Remaining items after current page' },
+  returnedItems: { type: 'number', description: 'Number of items returned in this response' },
+  itemsPerPage: { type: 'number', description: 'Items per page' },
+  currentPage: { type: 'number', description: 'Current page number' },
+  totalPages: { type: 'number', description: 'Total number of pages' },
+  hasNextPage: { type: 'boolean', description: 'Whether there is a next page' },
+  hasPreviousPage: { type: 'boolean', description: 'Whether there is a previous page' },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Complete pagination output definition
+ */
+export const PAGINATION_OUTPUT: OutputProperty = {
+  type: 'object',
+  description: 'Pagination metadata',
+  properties: PAGINATION_OUTPUT_PROPERTIES,
+}
+
+/**
  * Output definition for availability intervals in schedule responses
  */
-const AVAILABILITY_OUTPUT_PROPERTIES = {
+export const AVAILABILITY_OUTPUT_PROPERTIES = {
   days: {
     type: 'array',
     description: 'Days of the week (Monday, Tuesday, etc.)',
@@ -206,7 +229,7 @@ const AVAILABILITY_OUTPUT_PROPERTIES = {
 /**
  * Output definition for schedule override objects
  */
-const OVERRIDE_OUTPUT_PROPERTIES = {
+export const OVERRIDE_OUTPUT_PROPERTIES = {
   date: { type: 'string', description: 'Date in YYYY-MM-DD format' },
   startTime: { type: 'string', description: 'Start time in HH:MM format' },
   endTime: { type: 'string', description: 'End time in HH:MM format' },
@@ -215,7 +238,7 @@ const OVERRIDE_OUTPUT_PROPERTIES = {
 /**
  * Complete availability array output definition
  */
-const AVAILABILITY_OUTPUT: OutputProperty = {
+export const AVAILABILITY_OUTPUT: OutputProperty = {
   type: 'array',
   description: 'Availability windows',
   items: {
@@ -227,7 +250,7 @@ const AVAILABILITY_OUTPUT: OutputProperty = {
 /**
  * Complete overrides array output definition
  */
-const OVERRIDES_OUTPUT: OutputProperty = {
+export const OVERRIDES_OUTPUT: OutputProperty = {
   type: 'array',
   description: 'Date-specific availability overrides',
   items: {

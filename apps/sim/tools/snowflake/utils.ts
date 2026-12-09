@@ -13,8 +13,8 @@ import type {
 } from '@/tools/snowflake/types'
 import type { OAuthConfig, ToolConfig } from '@/tools/types'
 
-const DEFAULT_MAX_ROWS = 1_000
-const SIM_MAX_RESULT_ROWS = 10_000
+export const DEFAULT_MAX_ROWS = 1_000
+export const SIM_MAX_RESULT_ROWS = 10_000
 
 /**
  * Byte ceiling for a single Snowflake SQL API response body. Get Statement can
@@ -296,7 +296,7 @@ export function normalizeMaxRows(value?: number): number {
   return maxRows
 }
 
-function normalizeStatementTimeout(value?: number): number | undefined {
+export function normalizeStatementTimeout(value?: number): number | undefined {
   if (value === undefined) return undefined
   if (!Number.isInteger(value) || value < 0 || value > 604_800) {
     throw new Error('statementTimeoutSeconds must be an integer between 0 and 604800 seconds')

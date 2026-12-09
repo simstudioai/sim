@@ -5,7 +5,7 @@ import {
 } from '@/lib/core/utils/stream-limits'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
 
-const QUICKBOOKS_MINOR_VERSION = '75'
+export const QUICKBOOKS_MINOR_VERSION = '75'
 export const QUICKBOOKS_MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 export const QUICKBOOKS_MAX_USER_INFO_BYTES = 1024 * 1024
 export const QUICKBOOKS_OAUTH_REQUEST_TIMEOUT_MS = 15_000
@@ -13,7 +13,7 @@ const QUICKBOOKS_MAX_VALIDATION_ERROR_BYTES = 64 * 1024
 
 export type QuickBooksEnvironment = 'sandbox' | 'production'
 
-function getQuickBooksApiBaseUrl(environment: QuickBooksEnvironment): string {
+export function getQuickBooksApiBaseUrl(environment: QuickBooksEnvironment): string {
   return environment === 'sandbox'
     ? 'https://sandbox-quickbooks.api.intuit.com'
     : 'https://quickbooks.api.intuit.com'

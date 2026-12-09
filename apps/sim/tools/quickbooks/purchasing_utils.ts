@@ -232,14 +232,14 @@ function parseQuickBooksPurchasingLinesInternal(
   })
 }
 
-function parseQuickBooksPurchasingLines(
+export function parseQuickBooksPurchasingLines(
   value: unknown,
   fieldName = 'lines'
 ): QuickBooksPurchasingLineInput[] | undefined {
   return parseQuickBooksPurchasingLinesInternal(value, fieldName, false)
 }
 
-function parseQuickBooksBillLines(
+export function parseQuickBooksBillLines(
   value: unknown,
   fieldName = 'lines'
 ): QuickBooksBillLineInput[] | undefined {
@@ -288,13 +288,19 @@ function buildValidatedQuickBooksBillLines(lines: QuickBooksBillLineInput[]): un
   }))
 }
 
-function buildQuickBooksPurchasingLines(lines: QuickBooksPurchasingLineInput[]): unknown[] {
+export function buildQuickBooksPurchasingLines(lines: QuickBooksPurchasingLineInput[]): unknown[] {
   const validated = parseQuickBooksPurchasingLines(lines)
   if (!validated) throw new Error('lines are required')
   return validated.map(buildQuickBooksPurchasingLine)
 }
 
-function parseQuickBooksBillAllocations(
+export function buildQuickBooksBillLines(lines: QuickBooksBillLineInput[]): unknown[] {
+  const validated = parseQuickBooksBillLines(lines)
+  if (!validated) throw new Error('lines are required')
+  return buildValidatedQuickBooksBillLines(validated)
+}
+
+export function parseQuickBooksBillAllocations(
   value: unknown,
   fieldName = 'billAllocations'
 ): QuickBooksBillAllocationInput[] | undefined {

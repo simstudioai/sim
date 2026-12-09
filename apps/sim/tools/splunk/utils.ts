@@ -55,7 +55,7 @@ export const SPLUNK_CONNECTION_PARAMS: ToolConfig['params'] = {
  * Splunk defaults every REST response to XML. Every request Sim makes must pin
  * `output_mode=json` or the transform layer receives XML it cannot parse.
  */
-const SPLUNK_JSON_OUTPUT_MODE = 'json'
+export const SPLUNK_JSON_OUTPUT_MODE = 'json'
 
 /** Normalize the user-supplied management URL (e.g. `https://splunk.example.com:8089`). */
 function normalizeBaseUrl(baseUrl: string): string {
@@ -396,7 +396,7 @@ export function getEntryName(entry: SplunkAtomEntry | undefined): string | null 
 }
 
 /** Entry author — a bare string under `output_mode=json`, an object in the Atom form. */
-function getEntryAuthor(entry: SplunkAtomEntry | undefined): string | null {
+export function getEntryAuthor(entry: SplunkAtomEntry | undefined): string | null {
   const author = entry?.author
   if (typeof author === 'string') return author
   return author?.name ?? null

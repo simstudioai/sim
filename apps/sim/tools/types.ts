@@ -593,7 +593,7 @@ export interface ToolHostingConfig<P = Record<string, unknown>> {
   rateLimit: HostedKeyRateLimitConfig
 }
 
-interface InternalToolOperationConfig<P> {
+export interface InternalToolOperationConfig<P> {
   /** Materializes the typed input consumed by the server-side operation handler. */
   input: (params: P) => unknown
   /** Defines model-visible fields and private model-input provenance for this operation. */

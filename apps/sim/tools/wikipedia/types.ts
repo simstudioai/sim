@@ -9,7 +9,7 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
 /**
  * Output definition for thumbnail image objects
  */
-const WIKIPEDIA_THUMBNAIL_OUTPUT_PROPERTIES = {
+export const WIKIPEDIA_THUMBNAIL_OUTPUT_PROPERTIES = {
   source: { type: 'string', description: 'Thumbnail image URL' },
   width: { type: 'number', description: 'Thumbnail width in pixels' },
   height: { type: 'number', description: 'Thumbnail height in pixels' },
@@ -18,7 +18,7 @@ const WIKIPEDIA_THUMBNAIL_OUTPUT_PROPERTIES = {
 /**
  * Complete thumbnail output definition
  */
-const WIKIPEDIA_THUMBNAIL_OUTPUT: OutputProperty = {
+export const WIKIPEDIA_THUMBNAIL_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Thumbnail image data',
   optional: true,
@@ -28,7 +28,7 @@ const WIKIPEDIA_THUMBNAIL_OUTPUT: OutputProperty = {
 /**
  * Output definition for content URL objects (desktop/mobile)
  */
-const WIKIPEDIA_CONTENT_URL_OUTPUT_PROPERTIES = {
+export const WIKIPEDIA_CONTENT_URL_OUTPUT_PROPERTIES = {
   page: { type: 'string', description: 'Page URL' },
   revisions: { type: 'string', description: 'Revisions URL', optional: true },
   edit: { type: 'string', description: 'Edit URL', optional: true },
@@ -38,7 +38,7 @@ const WIKIPEDIA_CONTENT_URL_OUTPUT_PROPERTIES = {
 /**
  * Complete content URLs output definition
  */
-const WIKIPEDIA_CONTENT_URLS_OUTPUT_PROPERTIES = {
+export const WIKIPEDIA_CONTENT_URLS_OUTPUT_PROPERTIES = {
   desktop: {
     type: 'object',
     description: 'Desktop URLs',
@@ -54,7 +54,7 @@ const WIKIPEDIA_CONTENT_URLS_OUTPUT_PROPERTIES = {
 /**
  * Complete content URLs output definition
  */
-const WIKIPEDIA_CONTENT_URLS_OUTPUT: OutputProperty = {
+export const WIKIPEDIA_CONTENT_URLS_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'URLs to access the page',
   properties: WIKIPEDIA_CONTENT_URLS_OUTPUT_PROPERTIES,

@@ -28,7 +28,7 @@ export function pitchbookAuthHeaders(apiKey: string, currency?: string): Record<
  * fixed string — the tool result is surfaced in logs and block output, and the
  * upstream text would leak the credential into both.
  */
-async function pitchbookErrorMessage(response: Response, fallback: string): Promise<string> {
+export async function pitchbookErrorMessage(response: Response, fallback: string): Promise<string> {
   let data: unknown
   try {
     data = await response.json()
@@ -92,7 +92,7 @@ function coerceFilterObject(value: unknown): Record<string, unknown> | null {
  * values pass through untouched. Blank values are dropped so an untouched
  * subblock never narrows a search to nothing.
  */
-function appendFilters(qs: URLSearchParams, filters: Record<string, unknown>): void {
+export function appendFilters(qs: URLSearchParams, filters: Record<string, unknown>): void {
   for (const [key, value] of Object.entries(filters)) {
     if (value === undefined || value === null || value === '') continue
     if (Array.isArray(value)) {

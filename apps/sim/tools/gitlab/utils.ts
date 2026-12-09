@@ -75,7 +75,7 @@ export function getGitLabApiBase(rawHost: unknown): string {
  *
  * @see https://docs.gitlab.com/api/members/#roles
  */
-const GITLAB_ACCESS_LEVELS = [
+export const GITLAB_ACCESS_LEVELS = [
   { name: 'No access', value: 0 },
   { name: 'Minimal access', value: 5 },
   { name: 'Guest', value: 10 },

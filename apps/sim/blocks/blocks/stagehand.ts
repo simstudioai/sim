@@ -3,6 +3,8 @@ import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/b
 import { mapperOperation } from '@/blocks/utils'
 import type { StagehandAgentResponse, StagehandExtractResponse } from '@/tools/stagehand/types'
 
+export type StagehandResponse = StagehandExtractResponse | StagehandAgentResponse
+
 export const StagehandBlock: BlockConfig = {
   type: 'stagehand',
   name: 'Stagehand',
