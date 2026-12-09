@@ -75,7 +75,10 @@ export const jiraBulkCreateIssuesTool: InternalToolConfig<
         properties: {
           summary: { type: 'string', description: 'Issue summary' },
           issueType: { type: 'string', description: 'Issue type name (default: Task)' },
-          description: { type: 'string', description: 'Issue description' },
+          description: {
+            anyOf: [{ type: 'string' }, { type: 'object' }],
+            description: 'Issue description as text or an ADF document',
+          },
           assignee: { type: 'string', description: 'Assignee account ID' },
           reporter: { type: 'string', description: 'Reporter account ID' },
           priority: { type: 'string', description: 'Priority ID or name' },
