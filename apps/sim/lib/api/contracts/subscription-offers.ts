@@ -1,10 +1,13 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { subscriptionOfferStatusSchema } from '@/lib/api/contracts/v1/admin/subscription-offers'
 
 const subscriptionOfferParamsSchema = z.object({ id: z.string().min(1) })
 
-const subscriptionOfferPlanSchema = z.enum(['pro_for_teams', 'max_for_teams', 'enterprise'])
+/** The plans an offer can carry. */
+export const subscriptionOfferPlanSchema = z.enum(['pro_for_teams', 'max_for_teams', 'enterprise'])
+
+/** Where an offer stands: open to claim, claimed, revoked by an admin, or past its claim window. */
+export const subscriptionOfferStatusSchema = z.enum(['open', 'claimed', 'revoked', 'expired'])
 
 /** How each offered plan is named to the people it is offered to. */
 export const SUBSCRIPTION_OFFER_PLAN_NAMES: Record<

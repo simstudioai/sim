@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  subscriptionOfferPlanSchema,
+  subscriptionOfferStatusSchema,
+} from '@/lib/api/contracts/subscription-offers'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { adminDashboardInvitationSpecSchema } from '@/lib/api/contracts/v1/admin/dashboard'
 import {
@@ -88,12 +92,10 @@ const adminIssueSubscriptionOffersBodySchema = z
   })
   .strict()
 
-export const subscriptionOfferStatusSchema = z.enum(['open', 'claimed', 'revoked', 'expired'])
-
 const adminSubscriptionOfferSchema = z.object({
   id: z.string(),
   kind: z.enum(['sponsored', 'paid']),
-  plan: z.enum(['pro_for_teams', 'max_for_teams', 'enterprise']),
+  plan: subscriptionOfferPlanSchema,
   recipientEmail: z.string(),
   seats: z.number().int().positive(),
   organizationName: z.string().nullable(),
@@ -125,10 +127,10 @@ const adminIssuedSubscriptionOfferSchema = adminSubscriptionOfferSchema.extend({
 const adminSubscriptionOfferReviewSchema = z.object({
   recipientEmail: z.string(),
   kind: z.enum(['sponsored', 'paid']),
-  plan: z.enum(['pro_for_teams', 'max_for_teams', 'enterprise']),
-  /** Set when the recipient already has a Sim account; null until they sign up. */
+  plan: subscriptionOfferPlanSchema,
+  /** Whether the recipient already has a Sim account; false until they sign up. */
   recipientHasAccount: z.boolean(),
-  /** Set when the recipient's account already belongs to an organization, which blocks the claim. */
+  /** Whether the recipient's account already belongs to an organization, which blocks the claim. */
   recipientInOrganization: z.boolean(),
   claimExpiresAt: z.string(),
   seats: z.object({

@@ -116,13 +116,9 @@ export async function renderBatchInvitationEmail(
   )
 }
 
-export async function renderSubscriptionOfferEmail(params: {
-  planName: string
-  organizationName: string | null
-  sponsoredUntil: string | null
-  inviteLink: string
-  expiresInDays: number
-}): Promise<string> {
+export async function renderSubscriptionOfferEmail(
+  params: Parameters<typeof SubscriptionOfferEmail>[0]
+): Promise<string> {
   return await render(SubscriptionOfferEmail(params))
 }
 

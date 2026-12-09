@@ -34,12 +34,12 @@ import {
   lockLegacyOwnerClaimState,
 } from '@/lib/billing/issued-subscriptions/offers/legacy-claim-state'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
+import { isSponsorshipIssueEnabled } from '@/lib/billing/sponsorships/stripe-terms'
 import {
   recordSponsoredTeamIssued,
   sponsoredTeamTier,
   startSponsoredTeamIssue,
 } from '@/lib/billing/sponsorships/team-issue'
-import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import type { DbTransaction } from '@/lib/db/types'
 import { MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
@@ -255,7 +255,7 @@ export async function getSubscriptionOfferDetails(
     )[0]
   let row = await readOffer()
   if (!row) {
-    // An owner claim the backfill has not reached yet still opens.
+    // An owner claim the backfill has not reached yet still opens. Remove in SIM-941.
     await ensureLegacyOwnerClaimOffer(claimant.offerId)
     row = await readOffer()
   }
@@ -319,6 +319,16 @@ type IssueStart =
     }
 
 /** Starts the issue operation the offer's kind calls for, inside the claim's transaction. */
+/** The admin who issued the offer, as the issue operations record who requested them. */
+function offerRequestedBy(row: SubscriptionOfferRow) {
+  const actor = readOfferActor(row)
+  return {
+    requestedByEmail: actor.email ?? 'admin-api',
+    requestedByUserId: actor.id,
+    requestedByName: actor.name,
+  }
+}
+
 async function startOfferIssue(
   tx: DbTransaction,
   row: SubscriptionOfferRow,
@@ -326,12 +336,7 @@ async function startOfferIssue(
   workspaceIds: string[],
   acceptedAt: Date
 ): Promise<IssueStart> {
-  const actor = readOfferActor(row)
-  const requestedBy = {
-    requestedByEmail: actor.email ?? 'admin-api',
-    requestedByUserId: actor.id,
-    requestedByName: actor.name,
-  }
+  const requestedBy = offerRequestedBy(row)
   const common = {
     ownerUserId: claimant.userId,
     organizationName: defaultOrganizationName(row, claimant.userName),
@@ -399,6 +404,7 @@ export async function acceptSubscriptionOffer(
 ): Promise<AcceptSubscriptionOfferResult> {
   const workspaceIds = [...new Set(claimant.workspaceIds)].sort()
   try {
+    // An owner-claim link the old release emailed opens its copied offer. Remove in SIM-941.
     await ensureLegacyOwnerClaimOffer(claimant.offerId)
     const outcome = await db.transaction(async (tx) => {
       const [row] = await tx
@@ -423,12 +429,13 @@ export async function acceptSubscriptionOffer(
       if (status === 'revoked') return failure('revoked')
       if (status === 'expired') return failure('expired')
       // A sponsored offer issues a sponsorship, which the deployment may not allow yet; the offer
-      // stays open for when it does.
-      if (row.kind === 'sponsored' && !(await isFeatureEnabled('sponsored-subscriptions'))) {
+      // stays open for when it does. Remove in SIM-941.
+      if (row.kind === 'sponsored' && !(await isSponsorshipIssueEnabled())) {
         return failure('unavailable')
       }
       if (row.kind === 'paid') {
         // Until the old release drains, it can still revoke or accept the claim this was copied from.
+        // Remove in SIM-941.
         const legacy = await lockLegacyOwnerClaimState(tx, row.id)
         if (legacy === 'accepted') return failure('already-claimed')
         if (legacy === 'revoked') {
@@ -561,12 +568,7 @@ async function finishOfferClaim(
         name: createdWorkspace.name,
       })
     }
-    const actor = readOfferActor(row)
-    const requestedBy = {
-      requestedByEmail: actor.email ?? 'admin-api',
-      requestedByUserId: actor.id,
-      requestedByName: actor.name,
-    }
+    const requestedBy = offerRequestedBy(row)
     if (issue.kind === 'team') recordSponsoredTeamIssued(requestedBy, issue.result)
     else await finishEnterpriseProvisioningIssue(requestedBy, issue.result)
     await recordAuditOnce(`${row.id}:claimed`, {

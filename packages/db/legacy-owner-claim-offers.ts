@@ -1,5 +1,6 @@
 import { sha256Hex } from '@sim/security/hash'
 import { toRecordOrNull } from '@sim/utils/object'
+import { normalizeEmail } from '@sim/utils/string'
 import type { Sql, TransactionSql } from 'postgres'
 
 /**
@@ -84,7 +85,7 @@ export function mapOwnerClaim(event: OwnerClaimEvent, now: Date): OfferRow {
   const expiresAt = isoDate(payload.expiresAt) ?? fail('expiresAt')
   const ownerEmail =
     typeof request.ownerEmail === 'string' && request.ownerEmail.includes('@')
-      ? request.ownerEmail.trim().toLowerCase()
+      ? normalizeEmail(request.ownerEmail)
       : fail('ownerEmail')
   const organizationName =
     typeof request.organizationName === 'string' && request.organizationName.trim()

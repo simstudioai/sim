@@ -6241,7 +6241,7 @@ export const issuedSubscriptionOffer = pgTable(
       table.recipientEmail,
       table.status
     ),
-    /** The admin list pages by status and creation; the expiry sweep reads open offers. */
+    /** The admin list pages by status and creation. */
     statusCreatedIdx: index('issued_subscription_offer_status_created_idx').on(
       table.status,
       table.createdAt,

@@ -18,7 +18,6 @@ import {
   issuanceInvitationSchema,
 } from '@/lib/billing/issued-subscriptions'
 import {
-  getSubscriptionOfferView,
   issueSubscriptionOffers,
   readOfferActor,
   readOfferInvitations,
@@ -487,7 +486,7 @@ export async function retryLegacyOwnerClaim(
   actor: SubscriptionOfferActor
 ): Promise<LegacyOwnerClaimView> {
   const row = await readOffer(offerId)
-  const offer = await getSubscriptionOfferView(offerId)
+  const offer = toSubscriptionOfferView(row)
   if (offer.status === 'open') {
     await resendSubscriptionOffer(offerId, actor)
   } else if (offer.status === 'claimed' && row.issueOperationId) {

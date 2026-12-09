@@ -40,6 +40,7 @@ import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults
 import { parseWorkflowExecutionTimeoutSeconds } from '@/lib/billing/execution-timeout-defaults'
 import {
   assertInvitationEligibility,
+  InvitationEligibilityError,
   type IssuanceInvitationSpec,
   IssuedSubscriptionError,
   issuanceInvitationSchema,
@@ -403,13 +404,24 @@ export async function issueSubscriptionOffers(params: {
       throw error
     }
   })
-  for (const terms of normalized) {
-    await assertInvitationEligibility({
-      executor: db,
-      organizationId: null,
-      invitationEmails: terms.invitations.map((invitation) => invitation.email),
+  await Promise.all(
+    normalized.map(async (terms, position) => {
+      try {
+        await assertInvitationEligibility({
+          executor: db,
+          organizationId: null,
+          invitationEmails: terms.invitations.map((invitation) => invitation.email),
+        })
+      } catch (error) {
+        if (error instanceof InvitationEligibilityError && params.offers.length > 1) {
+          throw new InvitationEligibilityError(
+            `Offer ${toCreate[position].index + 1}: ${error.message}`
+          )
+        }
+        throw error
+      }
     })
-  }
+  )
 
   const prepared = await Promise.all(
     normalized.map(async (terms, position) => {
@@ -666,6 +678,7 @@ export async function revokeSubscriptionOffer(
       )
     }
     const now = new Date()
+    // The old release still reads the owner claim this paid offer was copied from. Remove in SIM-941.
     if (current.kind === 'paid') await revokeLegacyOwnerClaimState(tx, offerId, now)
     const [updated] = await tx
       .update(issuedSubscriptionOffer)
@@ -704,6 +717,7 @@ export async function resendSubscriptionOffer(
     if (current.status === 'claimed' || current.status === 'revoked') {
       throw new IssuedSubscriptionError(`A ${current.status} offer cannot be resent`)
     }
+    // The old release still accepts the owner claim's own token. Remove in SIM-941.
     if (current.kind === 'paid') await retireLegacyOwnerClaimToken(tx, offerId)
     const now = new Date()
     const [updated] = await tx

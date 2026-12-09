@@ -1,13 +1,19 @@
+import { toRecord } from '@sim/utils/object'
 import type Stripe from 'stripe'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions/owner-organization'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
+
+/** Whether the `sponsored-subscriptions` flag lets sponsorships be issued. Remove in SIM-941. */
+export async function isSponsorshipIssueEnabled(): Promise<boolean> {
+  return isFeatureEnabled('sponsored-subscriptions')
+}
 
 /**
  * Refuses a sponsorship issue, or a sponsored offer, while the `sponsored-subscriptions` flag is
  * off. Remove in SIM-941.
  */
 export async function assertSponsorshipIssueEnabled(): Promise<void> {
-  if (await isFeatureEnabled('sponsored-subscriptions')) return
+  if (await isSponsorshipIssueEnabled()) return
   throw new IssuedSubscriptionError(
     'Sponsored subscriptions are not enabled on this deployment yet. Paid Enterprise offers are still available.'
   )
@@ -125,8 +131,7 @@ export function carriesSponsorshipCoupon(stripeSubscription: Stripe.Subscription
 }
 
 function stripeErrorCode(error: unknown): string | undefined {
-  if (!error || typeof error !== 'object') return undefined
-  const code = (error as { code?: unknown }).code
+  const { code } = toRecord(error)
   return typeof code === 'string' ? code : undefined
 }
 

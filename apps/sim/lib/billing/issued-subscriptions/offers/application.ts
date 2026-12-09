@@ -1,7 +1,6 @@
 import type { Principal, SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { user } from '@sim/db/schema'
-import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import { resolveAdminActor } from '@/lib/admin/actor'
 import { requireAdmin } from '@/lib/admin/operation'
@@ -28,8 +27,6 @@ import {
 } from '@/lib/billing/issued-subscriptions/offers/operations'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-
-const logger = createLogger('SubscriptionOfferApplication')
 
 /** An accept the offer's checks refused; the offer is left as it was. */
 export class SubscriptionOfferAcceptRefusedError extends Error {
@@ -99,13 +96,8 @@ export const claimSubscriptionOffer: OperationUseCase<
       userName: account.name,
       workspaceIds: input.workspaceIds,
     })
-    if (!result.success) {
-      logger.warn('Subscription offer claim rejected', {
-        offerId: input.offerId,
-        reason: result.kind,
-      })
-      throw new SubscriptionOfferAcceptRefusedError(result.kind, result.message)
-    }
+    // The claim already logged its refusal with the reason.
+    if (!result.success) throw new SubscriptionOfferAcceptRefusedError(result.kind, result.message)
     return { organizationId: result.offer.organizationId, redirectPath: result.redirectPath }
   },
 }
