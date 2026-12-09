@@ -21,6 +21,7 @@ import {
   releaseContinuedSponsorshipSchedule,
   type SponsorshipPaidPhase,
   type SponsorshipStripeTarget,
+  stripeHoldsSponsorshipTarget,
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { getPlanByName } from '@/lib/billing/plans'
@@ -646,11 +647,12 @@ export const syncSponsorshipInStripe: OutboxHandler<unknown> = async (rawPayload
           })
           return 'skipped' as const
         }
-        const outcome = await applySponsorshipStripeTarget(
-          stripe,
-          stripeSubscriptionId,
-          buildStripeTarget(row, sponsorship)
-        )
+        const target = buildStripeTarget(row, sponsorship)
+        const outcome = await applySponsorshipStripeTarget(stripe, stripeSubscriptionId, target)
+        // Recorded only once Stripe shows the terms, whatever the writes above returned.
+        if (!(await stripeHoldsSponsorshipTarget(stripe, stripeSubscriptionId, target))) {
+          throw new Error(`Stripe does not yet hold the sponsorship terms of ${subscriptionId}`)
+        }
 
         const recorded = await db.transaction(async (tx) => {
           await acquireOrganizationMutationLock(tx, row.referenceId)

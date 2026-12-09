@@ -5,6 +5,7 @@ export {
   releaseContinuedSponsorshipSchedule,
   type SponsorshipPaidPhase,
   type SponsorshipStripeTarget,
+  stripeHoldsSponsorshipTarget,
 } from './continuation'
 export { resolveOwnerStripeCustomer } from './customer'
 export {

@@ -323,10 +323,13 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
           params.end_behavior === 'cancel' ? (params.phases.at(-1)?.end_date ?? null) : null
         return schedule
       }),
-      release: vi.fn(async (id: string) => {
+      release: vi.fn(async (id: string, params?: { preserve_cancel_date?: boolean }) => {
         const schedule = findSchedule(id)
         schedule.status = 'released'
-        findSubscription(schedule.subscription).schedule = null
+        const sub = findSubscription(schedule.subscription)
+        sub.schedule = null
+        // Without `preserve_cancel_date`, releasing drops the cancellation the schedule had set.
+        if (!params?.preserve_cancel_date) sub.cancel_at = null
         return schedule
       }),
       cancel: vi.fn(async (id: string) => {
@@ -1061,6 +1064,32 @@ describe('withdrawing a continuation', () => {
     expect(schedule?.status).toBe('released')
     expect(schedule?.phases).toHaveLength(1)
     expect(schedule?.end_behavior).toBe('cancel')
+    expect(stripeFake.subscriptionSchedules.release).toHaveBeenCalledWith(schedule?.id, {
+      preserve_cancel_date: true,
+    })
+  })
+
+  it('puts the end date back when releasing the schedule drops it anyway', async () => {
+    const team = await activeSponsoredTeam()
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    await withdrawSponsorshipContinuationUseCase.execute({
+      principal: asOwner(team.ownerId),
+      input: { organizationId: team.organizationId },
+    })
+    const original = stripeFake.subscriptionSchedules.release.getMockImplementation()
+    if (!original) throw new Error('fake has no schedule release implementation')
+    stripeFake.subscriptionSchedules.release.mockImplementationOnce(async (id: string) => {
+      const released = await original(id)
+      stripeSubscription(team.stripeSubscriptionId).cancel_at = null
+      return released
+    })
+
+    await runSync(team.subscriptionId)
+
+    expect(stripeSubscription(team.stripeSubscriptionId).cancel_at).toBe(toSeconds(team.endsAt))
+    const lifecycle = await readLifecycle(team.subscriptionId)
+    expect(lifecycle.appliedRevision).toBe(lifecycle.revision)
   })
 
   it('withdraws a continuation that never reached Stripe without touching Stripe', async () => {

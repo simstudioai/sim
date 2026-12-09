@@ -105,6 +105,25 @@ function currentPhaseStart(schedule: Stripe.SubscriptionSchedule): number {
  *   the schedule's own `end_behavior: 'release'` is the fallback, so the paid subscription then
  *   renews on its own.
  */
+/**
+ * Whether Stripe now holds `target`: without a paid phase, no schedule and `cancel_at` at the end
+ * date; with one, a schedule whose second phase starts at the end date. The sync records a
+ * revision only once this holds.
+ */
+export async function stripeHoldsSponsorshipTarget(
+  stripe: Stripe,
+  stripeSubscriptionId: string,
+  target: SponsorshipStripeTarget
+): Promise<boolean> {
+  const subscription = await stripe.subscriptions.retrieve(stripeSubscriptionId)
+  const scheduleId =
+    typeof subscription.schedule === 'string' ? subscription.schedule : subscription.schedule?.id
+  if (!target.paid) return !scheduleId && subscription.cancel_at === toSeconds(target.endsAt)
+  if (!scheduleId) return false
+  const schedule = await stripe.subscriptionSchedules.retrieve(scheduleId)
+  return schedule.phases[1]?.start_date === toSeconds(target.endsAt)
+}
+
 export async function applySponsorshipStripeTarget(
   stripe: Stripe,
   stripeSubscriptionId: string,
@@ -123,10 +142,14 @@ export async function applySponsorshipStripeTarget(
 
   if (!target.paid) {
     if (!scheduleId) {
-      if (subscription.cancel_at === toSeconds(target.endsAt)) return 'unchanged'
+      // Without a schedule the subscription's own item carries the sponsored seats.
+      const item = subscription.items.data[0]
+      const seatsDrifted = item !== undefined && item.quantity !== target.seats
+      if (subscription.cancel_at === toSeconds(target.endsAt) && !seatsDrifted) return 'unchanged'
       await stripe.subscriptions.update(stripeSubscriptionId, {
         cancel_at: toSeconds(target.endsAt),
         proration_behavior: 'none',
+        ...(seatsDrifted && item ? { items: [{ id: item.id, quantity: target.seats }] } : {}),
       })
       return 'cancel_at'
     }
@@ -138,7 +161,16 @@ export async function applySponsorshipStripeTarget(
         sponsoredPhase(subscription, currentPhaseStart(schedule), target.endsAt, target.seats),
       ],
     })
-    await stripe.subscriptionSchedules.release(scheduleId)
+    // Keep the end date the schedule set on the subscription; a default release can drop it and
+    // leave a forever-free subscription that never ends.
+    await stripe.subscriptionSchedules.release(scheduleId, { preserve_cancel_date: true })
+    const released = await stripe.subscriptions.retrieve(stripeSubscriptionId)
+    if (released.cancel_at !== toSeconds(target.endsAt)) {
+      await stripe.subscriptions.update(stripeSubscriptionId, {
+        cancel_at: toSeconds(target.endsAt),
+        proration_behavior: 'none',
+      })
+    }
     return 'released'
   }
 
@@ -171,6 +203,7 @@ export async function releaseContinuedSponsorshipSchedule(
   if (!scheduleId) return false
   const schedule = await stripe.subscriptionSchedules.retrieve(scheduleId)
   if (schedule.status !== 'active' && schedule.status !== 'not_started') return false
+  // No `preserve_cancel_date`: the paid subscription renews on its own, so it keeps no end date.
   await stripe.subscriptionSchedules.release(scheduleId)
   return true
 }
