@@ -6,7 +6,6 @@ import {
   type BillingUpdateCostResponse,
   type BillingUsageVerdict,
   billingUpdateCostContract,
-  type UsageUpgradePayload,
 } from '@/lib/api/contracts/subscription'
 import { parseRequest } from '@/lib/api/server'
 import {
@@ -41,11 +40,7 @@ import {
   checkAndBillPayerOverageThreshold,
   ThresholdSettlementError,
 } from '@/lib/billing/threshold-billing'
-import {
-  paidPayerUsageUpgrade,
-  resolveUsageUpgradePayload,
-  usageLimitCard,
-} from '@/lib/billing/usage-upgrade'
+import { admittedPayerCard, resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { withinDeadline } from '@/lib/core/utils/deadline'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -140,35 +135,6 @@ async function readUsageStanding(
     usageExceeded: true,
     usageUpgrade: admittedPayerCard(billingAttribution, accountDecision),
   }
-}
-
-/**
- * The usage card for the payer admission recorded ({@link usageLimitCard}): an attributed run's
- * payer subscription, or what a direct run's decision carries.
- */
-function admittedPayerCard(
-  billingAttribution: BillingAttributionSnapshot | undefined,
-  accountDecision: AccountBillingDecision | undefined
-): UsageUpgradePayload {
-  if (billingAttribution) return usageLimitCard(billingAttribution)
-  if (!accountDecision) return usageLimitCard(null)
-  if (accountDecision.payerPlan === undefined) {
-    // A decision minted by an older pod carries only whether its payer is on a paid plan
-    // outside its trial. Remove in SIM-941.
-    return accountDecision.payerBillsOverage
-      ? paidPayerUsageUpgrade(accountDecision.billingEntity.type === 'organization', false)
-      : usageLimitCard(null)
-  }
-  return usageLimitCard({
-    billingEntity: accountDecision.billingEntity,
-    payerSubscription: {
-      plan: accountDecision.payerPlan,
-      status: accountDecision.payerStatus ?? null,
-      sponsorship: accountDecision.payerSponsorship
-        ? { kind: accountDecision.payerSponsorship, continuedAt: null }
-        : null,
-    },
-  })
 }
 
 /**

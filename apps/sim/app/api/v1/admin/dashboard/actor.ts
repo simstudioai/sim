@@ -4,8 +4,5 @@ import { getAdminRequestPrincipal } from '@/lib/admin/credentials/request-princi
 import type { AdminMutationActor } from '@/lib/admin/dashboard'
 
 export async function getAdminAuditActor(request: NextRequest): Promise<AdminMutationActor> {
-  return resolveAdminActor(
-    getAdminRequestPrincipal(request)?.credential,
-    request.headers.get('x-admin-email')
-  )
+  return resolveAdminActor(getAdminRequestPrincipal(request)?.credential)
 }

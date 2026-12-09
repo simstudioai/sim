@@ -38,7 +38,11 @@ import { deriveBillingContext } from '@/lib/billing/core/usage-log'
 import { isPaid } from '@/lib/billing/plan-helpers'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import { isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
-import { resolveUsageUpgradePayload, type UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
+import {
+  admittedPayerCard,
+  resolveUsageUpgradePayload,
+  type UsageUpgradePayer,
+} from '@/lib/billing/usage-upgrade'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -488,17 +492,17 @@ export const POST = withRouteHandler((req: NextRequest) =>
               CopilotValidateOutcome.UsageExceeded
             )
             span.setAttribute(TraceAttr.HttpStatusCode, 402)
-            const usageUpgrade = await resolveUsageUpgradePayload(
-              userId,
-              billing?.kind === 'attributed'
-                ? billing.attribution
-                : verdict?.status === 'exceeded'
-                  ? verdict.payer
-                  : billing
-                    ? { billingEntity: billing.decision.billingEntity, payerSubscription: null }
-                    : undefined,
-              verdict?.status === 'exceeded' ? verdict.scope : undefined
-            )
+            const usageUpgrade =
+              verdict?.status === 'exceeded'
+                ? await resolveUsageUpgradePayload(
+                    userId,
+                    billing?.kind === 'attributed' ? billing.attribution : verdict.payer,
+                    verdict.scope
+                  )
+                : admittedPayerCard(
+                    billing?.kind === 'attributed' ? billing.attribution : undefined,
+                    billing?.kind === 'attributed' ? undefined : billing?.decision
+                  )
             return NextResponse.json<ValidateCopilotApiKeyUsageExceeded>(
               {
                 code: COPILOT_USAGE_LIMIT_EXCEEDED_CODE,

@@ -724,6 +724,28 @@ describe('validation lifecycle purposes', () => {
     expect((await POST(request(body, directHeaders), {})).status).toBe(402)
   })
 
+  it('refuses a sponsored direct-v1 continuation whose usage cannot be read with its admitted card', async () => {
+    mockCheckUsageStatus.mockResolvedValue({ isExceeded: true, unavailable: true })
+    const sponsoredHeaders = {
+      ...directHeaders,
+      'x-sim-billing-account-decision': encode({
+        ...ACCOUNT_BILLING_DECISION,
+        payerSubscriptionId: 'sponsored-subscription',
+        payerCapEnforcement: 'strict',
+        payerPlan: 'team_6000',
+        payerStatus: 'active',
+        payerSponsorship: 'team',
+      }),
+    }
+
+    const response = await POST(request(body, sponsoredHeaders), {})
+
+    expect(response.status).toBe(402)
+    await expect(response.json()).resolves.toMatchObject({
+      usageUpgrade: { action: 'increase_limit', message: expect.stringContaining('sponsored') },
+    })
+  })
+
   it.each([
     ['missing attribution', { ...attributedHeaders, 'x-sim-billing-attribution': '' }],
     [
