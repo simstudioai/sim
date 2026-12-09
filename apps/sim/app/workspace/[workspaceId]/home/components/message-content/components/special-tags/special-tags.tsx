@@ -92,10 +92,7 @@ import type {
 // Deep import, not the barrel: the barrel also re-exports
 // ConnectServiceAccountModal, and that edge would pull the modal into this
 // chunk and defeat the lazy() split below.
-import {
-  isServiceAccountSetupHidden,
-  useServiceAccountConnectTarget,
-} from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/use-service-account-connect'
+import { useServiceAccountConnectTarget } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/use-service-account-connect'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { BrandIcon } from '@/blocks/brand-icon'
@@ -2796,11 +2793,12 @@ function isCredentialCardItemVisible(
   if (item.type === 'link') {
     return canEdit && Boolean(item.provider) && Boolean(item.value && isSafeHttpUrl(item.value))
   }
-  // A row whose setup the renderer would not show (no service-account flow, or one this
-  // viewer may not see) must not leave the card a Submit for a connect nobody saw.
+  // A provider with no service-account setup renders no control, and a card made
+  // only of such rows would offer a Submit that reports a connect the user never saw.
+  // Static on purpose: the card decision is not subscribed to the block overlay, so the
+  // overlay-gated hide (custom Slack bots) stays with the reactive row renderer.
   if (item.type === 'service_account') {
-    const match = item.provider ? resolveServiceAccountIntegration(item.provider) : null
-    return canEdit && match !== null && !isServiceAccountSetupHidden(match.serviceAccountProviderId)
+    return canEdit && Boolean(item.provider && resolveServiceAccountIntegration(item.provider))
   }
   return canEdit
 }
