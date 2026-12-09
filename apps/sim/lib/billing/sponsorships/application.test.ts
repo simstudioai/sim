@@ -17,15 +17,12 @@ vi.mock('@/lib/billing/enterprise-provisioning', () => ({
 }))
 
 const input = {
-  terms: {
-    plan: 'pro_for_teams' as const,
-    ownerUserId: 'owner-1',
-    seats: 3,
-    endsAt: '2027-03-01T00:00:00.000Z',
-    workspaceIds: [],
-    invitations: [],
-  },
-  requester: { requestedByEmail: 'ops@sim.ai', requestedByUserId: null },
+  plan: 'pro_for_teams' as const,
+  ownerUserId: 'owner-1',
+  seats: 3,
+  endsAt: '2027-03-01T00:00:00.000Z',
+  workspaceIds: [],
+  invitations: [],
 }
 
 function adminPrincipal(access: AdminPrincipal['access']): AdminPrincipal {

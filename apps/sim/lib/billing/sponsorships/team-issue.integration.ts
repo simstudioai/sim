@@ -287,8 +287,10 @@ import {
 import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
+import { getRedisClient } from '@/lib/core/config/redis'
 import type { DbTransaction } from '@/lib/db/types'
 import { POST as switchPlanRoute } from '@/app/api/billing/switch-plan/route'
+import { POST as ISSUE_SPONSORSHIP } from '@/app/api/v1/admin/dashboard/sponsored-organizations/route'
 import { POST as addOrganizationMemberRoute } from '@/app/api/v1/admin/organizations/[id]/members/route'
 
 const DAY_MS = 86_400_000
@@ -356,6 +358,21 @@ async function issue(
   })
   organizationIds.push(result.organizationId)
   return result
+}
+
+/** Issues through the real Admin route, as the dashboard would. */
+function issueOverHttp({ email, body }: { email: string; body: Record<string, unknown> }) {
+  return ISSUE_SPONSORSHIP(
+    new NextRequest('http://localhost/api/v1/admin/dashboard/sponsored-organizations', {
+      method: 'POST',
+      headers: {
+        'x-admin-key': 'sponsored-integration-admin-key',
+        'x-admin-email': email,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+  )
 }
 
 /** Runs the issue operation as the outbox worker would, checkpointing into the stored event. */
@@ -1760,6 +1777,66 @@ describe('issuing against state that changed underneath it', () => {
     const row = await readSubscription(result.subscriptionId)
     expect(row.periodStart?.toISOString()).toBe(renewedStart.toISOString())
     expect(row.periodEnd?.toISOString()).toBe(renewedEnd.toISOString())
+  })
+
+  it('issues over HTTP as the dashboard admin, who is recorded as the requester', async () => {
+    const adminId = await createUser()
+    const ownerId = await createUser()
+
+    const response = await issueOverHttp({
+      email: `${adminId}@sponsored.test`,
+      body: {
+        plan: 'pro_for_teams',
+        ownerUserId: ownerId,
+        organizationName: 'HTTP Team',
+        seats: 3,
+        endsAt: inDays(60),
+      },
+    })
+
+    expect(response.status).toBe(200)
+    const { data } = await response.json()
+    organizationIds.push(data.organizationId)
+    expect(data).toMatchObject({ plan: 'pro_for_teams', seats: 3 })
+    const [event] = await db.select().from(outboxEvent).where(eq(outboxEvent.id, data.operationId))
+    expect((event?.payload as Record<string, unknown>).requestedBy).toEqual({
+      userId: adminId,
+      name: 'Sponsored Test',
+      email: `${adminId}@sponsored.test`,
+    })
+  })
+
+  it('refuses an admin past the Admin request budget before reading the request', async () => {
+    // Every deployment-key request shares one Admin budget, so start this test from a full one.
+    await getRedisClient().flushdb()
+    try {
+      const send = () => issueOverHttp({ email: 'busy-admin@sim.test', body: {} })
+      for (let sent = 0; sent < 120; sent++) {
+        expect((await send()).status).toBe(400)
+      }
+
+      const refused = await send()
+
+      expect(refused.status).toBe(429)
+      expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0)
+    } finally {
+      await getRedisClient().flushdb()
+    }
+  })
+
+  it('answers an issue the terms cannot satisfy with 400 and its reason over HTTP', async () => {
+    const ownerId = await createUser()
+    await issue(ownerId)
+
+    const response = await issueOverHttp({
+      email: 'ops@sim.test',
+      body: { plan: 'pro_for_teams', ownerUserId: ownerId, seats: 3, endsAt: inDays(60) },
+    })
+
+    expect(response.status).toBe(400)
+    expect(JSON.stringify(await response.json())).toContain(
+      'Organization already has a subscription'
+    )
   })
 
   it('counts a sponsored row with no recorded status as a live sponsorship', async () => {
