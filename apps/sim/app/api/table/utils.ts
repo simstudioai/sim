@@ -156,7 +156,7 @@ export function orchestrationOutcomeErrorResponse(
  * import routes reject bodies over the cap up front; larger files use the async
  * direct-to-storage path instead.
  */
-export const CSV_IMPORT_PROXY_BODY_CAP_BYTES = 10 * 1024 * 1024
+const CSV_IMPORT_PROXY_BODY_CAP_BYTES = 10 * 1024 * 1024
 
 /** 413 response when a synchronous CSV upload would exceed (and be truncated at) the proxy cap; `null` otherwise. */
 export function csvProxyBodyCapResponse(request: { headers: Headers }): NextResponse | null {
@@ -192,11 +192,6 @@ export function multipartErrorResponse(error: MultipartError): NextResponse {
 export type AccessResult =
   | { ok: true; table: TableDefinition }
   | { ok: false; status: 404 | 403; capability?: StaticPermissionGroupCapability }
-
-interface ApiErrorResponse {
-  error: string
-  details?: unknown
-}
 
 /**
  * Who is asking, for the purposes of {@link checkAccess}.
@@ -263,7 +258,7 @@ function roleSubjectUserId(principal: TableAccessPrincipal): string {
  * need question 1 answered the same way — a route must not gate one subject and
  * check another.
  */
-export function capabilityGovernedUserId(principal: TableAccessPrincipal): string | null {
+function capabilityGovernedUserId(principal: TableAccessPrincipal): string | null {
   return principal.kind === 'user' ? principal.userId : null
 }
 
@@ -356,32 +351,4 @@ export function accessError(
   const message = result.status === 404 ? 'Table not found' : 'Access denied'
   logger.warn(`${message}${context ? `: ${context}` : ''}`, { requestId })
   return NextResponse.json({ error: message }, { status: result.status })
-}
-
-export function errorResponse(
-  message: string,
-  status: number,
-  details?: unknown
-): NextResponse<ApiErrorResponse> {
-  const body: ApiErrorResponse = { error: message }
-  if (details !== undefined) {
-    body.details = details
-  }
-  return NextResponse.json(body, { status })
-}
-
-export function badRequestResponse(message: string, details?: unknown) {
-  return errorResponse(message, 400, details)
-}
-
-export function unauthorizedResponse(message = 'Authentication required') {
-  return errorResponse(message, 401)
-}
-
-export function forbiddenResponse(message = 'Access denied') {
-  return errorResponse(message, 403)
-}
-
-export function notFoundResponse(message = 'Resource not found') {
-  return errorResponse(message, 404)
 }

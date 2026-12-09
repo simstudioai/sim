@@ -33,12 +33,6 @@ export const awsCloudformationDeleteStackContract = defineRouteContract({
   body: DeleteStackSchema,
   response: { mode: 'json', schema: DeleteStackResponseSchema },
 })
-export type AwsCloudformationDeleteStackRequest = ContractBodyInput<
-  typeof awsCloudformationDeleteStackContract
->
 export type AwsCloudformationDeleteStackBody = ContractBody<
-  typeof awsCloudformationDeleteStackContract
->
-export type AwsCloudformationDeleteStackResponse = ContractJsonResponse<
   typeof awsCloudformationDeleteStackContract
 >

@@ -230,7 +230,7 @@ function buildPullRequestOutputs(): Record<string, TriggerOutput> {
   }
 }
 
-export function buildBitbucketPushOutputs(): Record<string, TriggerOutput> {
+function buildBitbucketPushOutputs(): Record<string, TriggerOutput> {
   return {
     ...buildCommonOutputs(),
     push: {
@@ -240,14 +240,14 @@ export function buildBitbucketPushOutputs(): Record<string, TriggerOutput> {
   }
 }
 
-export function buildBitbucketForkOutputs(): Record<string, TriggerOutput> {
+function buildBitbucketForkOutputs(): Record<string, TriggerOutput> {
   return {
     ...buildCommonOutputs(),
     fork: { type: 'json', description: 'Newly created repository fork' },
   }
 }
 
-export function buildBitbucketRepositoryUpdatedOutputs(): Record<string, TriggerOutput> {
+function buildBitbucketRepositoryUpdatedOutputs(): Record<string, TriggerOutput> {
   return {
     ...buildCommonOutputs(),
     changes: {
@@ -257,7 +257,7 @@ export function buildBitbucketRepositoryUpdatedOutputs(): Record<string, Trigger
   }
 }
 
-export function buildBitbucketCommitCommentOutputs(): Record<string, TriggerOutput> {
+function buildBitbucketCommitCommentOutputs(): Record<string, TriggerOutput> {
   return {
     ...buildCommonOutputs(),
     ...buildCommentOutputs(),
@@ -265,7 +265,7 @@ export function buildBitbucketCommitCommentOutputs(): Record<string, TriggerOutp
   }
 }
 
-export function buildBitbucketBuildStatusOutputs(): Record<string, TriggerOutput> {
+function buildBitbucketBuildStatusOutputs(): Record<string, TriggerOutput> {
   return {
     ...buildCommonOutputs(),
     commitStatus: {
@@ -292,21 +292,21 @@ export function buildBitbucketBuildStatusOutputs(): Record<string, TriggerOutput
   }
 }
 
-export function buildBitbucketPullRequestOutputs(): Record<string, TriggerOutput> {
+function buildBitbucketPullRequestOutputs(): Record<string, TriggerOutput> {
   return {
     ...buildCommonOutputs(),
     ...buildPullRequestOutputs(),
   }
 }
 
-export function buildBitbucketPullRequestApprovalOutputs(): Record<string, TriggerOutput> {
+function buildBitbucketPullRequestApprovalOutputs(): Record<string, TriggerOutput> {
   return {
     ...buildBitbucketPullRequestOutputs(),
     approval: { type: 'json', description: 'Pull request approval details' },
   }
 }
 
-export function buildBitbucketPullRequestChangesRequestOutputs(): Record<string, TriggerOutput> {
+function buildBitbucketPullRequestChangesRequestOutputs(): Record<string, TriggerOutput> {
   return {
     ...buildBitbucketPullRequestOutputs(),
     changesRequest: {
@@ -316,7 +316,7 @@ export function buildBitbucketPullRequestChangesRequestOutputs(): Record<string,
   }
 }
 
-export function buildBitbucketPullRequestCommentOutputs(): Record<string, TriggerOutput> {
+function buildBitbucketPullRequestCommentOutputs(): Record<string, TriggerOutput> {
   return {
     ...buildBitbucketPullRequestOutputs(),
     ...buildCommentOutputs(),

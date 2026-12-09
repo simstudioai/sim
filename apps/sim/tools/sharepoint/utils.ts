@@ -134,7 +134,7 @@ export function extractTextFromCanvasLayout(canvasLayout: CanvasLayout | null | 
 }
 
 /** SharePoint list item fields that are system-managed and cannot be set via the Graph API. */
-export const READ_ONLY_LIST_ITEM_FIELDS = new Set<string>([
+const READ_ONLY_LIST_ITEM_FIELDS = new Set<string>([
   'Id',
   'id',
   'UniqueId',

@@ -22,7 +22,7 @@ import type { PolledWebhookEventResult } from '@/lib/webhooks/processor'
 import { MAX_CONSECUTIVE_FAILURES } from '@/triggers/constants'
 
 /** Concurrency limit for parallel webhook processing. Standardized across all providers. */
-export const CONCURRENCY = 10
+const CONCURRENCY = 10
 
 /** Wait after one failed source fetch; doubles with each further consecutive one. */
 const POLL_BACKOFF_BASE_MS = 60_000

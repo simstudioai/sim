@@ -68,19 +68,10 @@ export const PAGE_METADATA_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
- * Complete page metadata output definition
- */
-export const PAGE_METADATA_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Page metadata including SEO and Open Graph information',
-  properties: PAGE_METADATA_OUTPUT_PROPERTIES,
-}
-
-/**
  * Simplified metadata for crawl responses (subset of full metadata)
  * Based on crawl data[].metadata structure from GET /v2/crawl/{id}
  */
-export const CRAWL_METADATA_OUTPUT_PROPERTIES = {
+const CRAWL_METADATA_OUTPUT_PROPERTIES = {
   title: { type: 'string', description: 'Page title' },
   description: { type: 'string', description: 'Page meta description', optional: true },
   language: { type: 'string', description: 'Page language code', optional: true },
@@ -97,7 +88,7 @@ export const CRAWL_METADATA_OUTPUT_PROPERTIES = {
 /**
  * Complete crawl metadata output definition
  */
-export const CRAWL_METADATA_OUTPUT: OutputProperty = {
+const CRAWL_METADATA_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Page metadata from crawl operation',
   properties: CRAWL_METADATA_OUTPUT_PROPERTIES,
@@ -107,7 +98,7 @@ export const CRAWL_METADATA_OUTPUT: OutputProperty = {
  * Search result metadata properties
  * Based on search data[].metadata structure from POST /v2/search
  */
-export const SEARCH_METADATA_OUTPUT_PROPERTIES = {
+const SEARCH_METADATA_OUTPUT_PROPERTIES = {
   title: { type: 'string', description: 'Page title', optional: true },
   description: { type: 'string', description: 'Page meta description', optional: true },
   sourceURL: { type: 'string', description: 'Original source URL' },
@@ -118,7 +109,7 @@ export const SEARCH_METADATA_OUTPUT_PROPERTIES = {
 /**
  * Complete search metadata output definition
  */
-export const SEARCH_METADATA_OUTPUT: OutputProperty = {
+const SEARCH_METADATA_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Metadata about the search result page',
   properties: SEARCH_METADATA_OUTPUT_PROPERTIES,
@@ -190,15 +181,6 @@ export const SEARCH_RESULT_OUTPUT_PROPERTIES = {
   },
   metadata: SEARCH_METADATA_OUTPUT,
 } as const satisfies Record<string, OutputProperty>
-
-/**
- * Complete search result output definition
- */
-export const SEARCH_RESULT_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Search result item with optional scraped content',
-  properties: SEARCH_RESULT_OUTPUT_PROPERTIES,
-}
 
 // Common types
 interface LocationConfig {

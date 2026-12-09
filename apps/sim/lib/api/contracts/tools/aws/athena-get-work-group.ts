@@ -44,8 +44,4 @@ export const awsAthenaGetWorkGroupContract = defineRouteContract({
   body: GetWorkGroupSchema,
   response: { mode: 'json', schema: GetWorkGroupResponseSchema },
 })
-export type AwsAthenaGetWorkGroupRequest = ContractBodyInput<typeof awsAthenaGetWorkGroupContract>
 export type AwsAthenaGetWorkGroupBody = ContractBody<typeof awsAthenaGetWorkGroupContract>
-export type AwsAthenaGetWorkGroupResponse = ContractJsonResponse<
-  typeof awsAthenaGetWorkGroupContract
->

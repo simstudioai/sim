@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { RawFileInputArraySchema } from '@/lib/uploads/utils/file-schemas'
 
-export const MAX_TEAMS_MESSAGE_FILES = 25
+const MAX_TEAMS_MESSAGE_FILES = 25
 
 const messageFilesSchema = RawFileInputArraySchema.max(
   MAX_TEAMS_MESSAGE_FILES,

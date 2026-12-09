@@ -23,16 +23,16 @@ const numericResponseSchema = z.preprocess((value) => {
   return Number.isFinite(parsed) ? parsed : value
 }, z.number())
 
-export const organizationParamsSchema = z.object({
+const organizationParamsSchema = z.object({
   id: z.string().min(1),
 })
 
-export const organizationMemberParamsSchema = z.object({
+const organizationMemberParamsSchema = z.object({
   id: z.string().min(1),
   memberId: z.string().min(1),
 })
 
-export const organizationMemberQuerySchema = z
+const organizationMemberQuerySchema = z
   .object({
     include: z.enum(['usage']).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -73,8 +73,6 @@ const organizationDataRetentionHoursSchema = z
   .nullable()
   .optional()
 
-export type { PiiRedactionSettings }
-
 export const updateOrganizationDataRetentionBodySchema = z.object({
   logRetentionHours: organizationDataRetentionHoursSchema,
   softDeleteRetentionHours: organizationDataRetentionHoursSchema,
@@ -108,7 +106,7 @@ const organizationDataRetentionDataSchema = z.object({
 
 export type OrganizationDataRetention = z.output<typeof organizationDataRetentionDataSchema>
 
-export const organizationDataRetentionResponseSchema = z.object({
+const organizationDataRetentionResponseSchema = z.object({
   success: z.boolean(),
   data: organizationDataRetentionDataSchema,
 })
@@ -160,16 +158,14 @@ const organizationSessionPolicyDataSchema = z.object({
 
 export type OrganizationSessionPolicy = z.output<typeof organizationSessionPolicyDataSchema>
 
-export const organizationSessionPolicyResponseSchema = z.object({
+const organizationSessionPolicyResponseSchema = z.object({
   success: z.boolean(),
   data: organizationSessionPolicyDataSchema,
 })
 
-export const updateOrganizationSsoPolicyBodySchema = z.object({
+const updateOrganizationSsoPolicyBodySchema = z.object({
   requireSso: z.boolean(),
 })
-
-export type UpdateOrganizationSsoPolicyBody = z.input<typeof updateOrganizationSsoPolicyBodySchema>
 
 const organizationSsoPolicyDataSchema = z.object({
   /** The stored setting. */
@@ -182,7 +178,7 @@ const organizationSsoPolicyDataSchema = z.object({
 
 export type OrganizationSsoPolicy = z.output<typeof organizationSsoPolicyDataSchema>
 
-export const organizationSsoPolicyResponseSchema = z.object({
+const organizationSsoPolicyResponseSchema = z.object({
   success: z.boolean(),
   data: organizationSsoPolicyDataSchema,
 })
@@ -214,18 +210,14 @@ const organizationTwoFactorPolicyResponseSchema = z.object({
   data: organizationTwoFactorPolicyDataSchema,
 })
 
-export { MAX_ORGANIZATION_DOMAINS } from '@/lib/organizations/domain-validation'
-
-export const organizationDomainParamsSchema = z.object({
+const organizationDomainParamsSchema = z.object({
   id: z.string().min(1),
   domainId: z.string().min(1),
 })
 
-export { addOrganizationDomainBodySchema } from '@/lib/organizations/domain-validation'
-
 export type AddOrganizationDomainBody = z.input<typeof addOrganizationDomainBodySchema>
 
-export const organizationDomainStatusSchema = z.enum(['pending', 'verified'])
+const organizationDomainStatusSchema = z.enum(['pending', 'verified'])
 
 const organizationDomainSchema = z.object({
   id: z.string(),
@@ -247,32 +239,32 @@ const organizationDomainsDataSchema = z.object({
 
 export type OrganizationDomains = z.output<typeof organizationDomainsDataSchema>
 
-export const listOrganizationDomainsResponseSchema = z.object({
+const listOrganizationDomainsResponseSchema = z.object({
   success: z.boolean(),
   data: organizationDomainsDataSchema,
 })
 
-export const organizationDomainResponseSchema = z.object({
+const organizationDomainResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({ domain: organizationDomainSchema }),
 })
 
-export const revokeOrganizationSessionsResponseSchema = z.object({
+const revokeOrganizationSessionsResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
     revokedSessions: z.number().int().min(0),
   }),
 })
 
-export const transferOwnershipBodySchema = z.object({
+const transferOwnershipBodySchema = z.object({
   newOwnerUserId: z.string().min(1),
   alsoLeave: z.boolean().optional().default(false),
 })
 
-export const rosterWorkspaceAccessSchema = domainRosterWorkspaceAccessSchema
-export const rosterMemberSchema = domainRosterMemberSchema
-export const rosterPendingInvitationSchema = domainRosterPendingInvitationSchema
-export const organizationRosterSchema = domainOrganizationRosterSchema
+const rosterWorkspaceAccessSchema = domainRosterWorkspaceAccessSchema
+const rosterMemberSchema = domainRosterMemberSchema
+const rosterPendingInvitationSchema = domainRosterPendingInvitationSchema
+const organizationRosterSchema = domainOrganizationRosterSchema
 
 export const organizationMemberUsageSchema = z
   .object({
@@ -291,7 +283,7 @@ export const organizationMemberUsageSchema = z
   })
   .passthrough()
 
-export const listOrganizationMembersResponseSchema = z
+const listOrganizationMembersResponseSchema = z
   .object({
     success: z.boolean(),
     data: z.array(organizationMemberUsageSchema),
@@ -327,14 +319,14 @@ export const getOrganizationRosterContract = defineRouteContract({
   },
 })
 
-export const removalImpactCredentialSchema = z.object({
+const removalImpactCredentialSchema = z.object({
   id: z.string(),
   displayName: z.string(),
   type: z.string(),
   workspaceId: z.string(),
 })
 
-export const memberRemovalImpactQuerySchema = z.object({
+const memberRemovalImpactQuerySchema = z.object({
   userId: z.string().min(1, 'User ID is required'),
 })
 
@@ -462,7 +454,7 @@ export const transferOwnershipContract = defineRouteContract({
   },
 })
 
-export const organizationSeatInfoSchema = z.object({
+const organizationSeatInfoSchema = z.object({
   organizationId: z.string(),
   organizationName: z.string(),
   currentSeats: z.number(),
@@ -471,9 +463,8 @@ export const organizationSeatInfoSchema = z.object({
   subscriptionPlan: z.string(),
   canAddSeats: z.boolean(),
 })
-export const getOrganizationQuerySchema = z.object({ include: z.string().max(100).optional() })
-export type GetOrganizationQuery = z.input<typeof getOrganizationQuerySchema>
-export const getOrganizationResponseSchema = z.object({
+const getOrganizationQuerySchema = z.object({ include: z.string().max(100).optional() })
+const getOrganizationResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
     id: z.string(),
@@ -499,7 +490,6 @@ export const getOrganizationResponseSchema = z.object({
     })
     .optional(),
 })
-export type GetOrganizationResponse = z.output<typeof getOrganizationResponseSchema>
 export const getOrganizationContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]',
@@ -707,7 +697,7 @@ export const getOrganizationPlanSeatsContract = defineRouteContract({
   },
 })
 
-export const organizationBillingSummarySchema = z.object({
+const organizationBillingSummarySchema = z.object({
   organizationId: z.string().min(1),
   subscriptionState: z.enum(['active', 'free', 'lapsed']),
   subscriptionPlan: z.string().min(1),
@@ -820,7 +810,6 @@ export type OrganizationRoster = z.infer<typeof organizationRosterSchema>
 export type RosterWorkspaceAccess = z.infer<typeof rosterWorkspaceAccessSchema>
 export type RosterMember = z.infer<typeof rosterMemberSchema>
 export type RosterPendingInvitation = z.infer<typeof rosterPendingInvitationSchema>
-export type OrganizationMembersResponse = z.infer<typeof listOrganizationMembersResponseSchema>
 export type OrganizationMemberUsageLimitData = z.infer<
   typeof organizationMemberUsageLimitDataSchema
 >

@@ -4,7 +4,7 @@ import type { ToolHostingConfig } from '@/tools/types'
  * Env var prefix for Dropcontact hosted keys. Provide keys as
  * `DROPCONTACT_API_KEY_COUNT` plus `DROPCONTACT_API_KEY_1..N`.
  */
-export const DROPCONTACT_API_KEY_PREFIX = 'DROPCONTACT_API_KEY'
+const DROPCONTACT_API_KEY_PREFIX = 'DROPCONTACT_API_KEY'
 
 /**
  * Dollar cost of a single Dropcontact credit.

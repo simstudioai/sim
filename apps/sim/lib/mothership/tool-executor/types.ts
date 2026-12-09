@@ -120,9 +120,3 @@ export type ToolHandler = (
   params: Record<string, unknown>,
   context: ToolExecutionContext
 ) => Promise<ToolExecutionResult>
-
-export interface ToolCallDescriptor {
-  toolCallId: string
-  toolId: string
-  params: Record<string, unknown>
-}

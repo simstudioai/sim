@@ -40,7 +40,7 @@ export type EmbeddingTaskType =
   | 'classification'
   | 'clustering'
 
-export interface EmbeddingProviderRequest {
+interface EmbeddingProviderRequest {
   apiUrl: string
   headers: Record<string, string>
   body: unknown
@@ -50,7 +50,7 @@ export interface EmbeddingProviderRequest {
   parseTokens?: (json: unknown) => number | undefined
 }
 
-export interface BuildEmbeddingRequestOptions {
+interface BuildEmbeddingRequestOptions {
   inputs: string[]
   taskType: EmbeddingTaskType
   /** Target output dimensions. Undefined means the model's native dimensionality. */
@@ -64,14 +64,14 @@ export interface EmbeddingProviderAdapter {
 }
 
 /** What every adapter needs regardless of how its provider is reached. */
-export interface EmbeddingAdapterIdentity {
+interface EmbeddingAdapterIdentity {
   /** Model name as the provider expects it on the wire (an Azure deployment name for Azure). */
   modelName: string
   /** Model's un-reduced dimensionality, so adapters can detect a Matryoshka reduction. */
   nativeDimensions: number
 }
 
-export interface EmbeddingAdapterContext extends EmbeddingAdapterIdentity {
+interface EmbeddingAdapterContext extends EmbeddingAdapterIdentity {
   apiKey: string
 }
 

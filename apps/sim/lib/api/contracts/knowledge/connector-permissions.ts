@@ -18,5 +18,3 @@ export type ConnectorPermissionGrants = z.output<typeof connectorPermissionGrant
 export const connectorPermissionSummarySchema = z.discriminatedUnion('provider', [
   gitLabPermissionSummarySchema,
 ])
-export type ConnectorPermissionConfigInput = z.input<typeof connectorPermissionConfigSchema>
-export type ConnectorPermissionConfigData = z.output<typeof connectorPermissionSummarySchema>

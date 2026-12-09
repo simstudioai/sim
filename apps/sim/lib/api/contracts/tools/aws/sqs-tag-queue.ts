@@ -30,6 +30,4 @@ export const awsSqsTagQueueContract = defineRouteContract({
   body: TagQueueSchema,
   response: { mode: 'json', schema: TagQueueResponseSchema },
 })
-export type AwsSqsTagQueueRequest = ContractBodyInput<typeof awsSqsTagQueueContract>
 export type AwsSqsTagQueueBody = ContractBody<typeof awsSqsTagQueueContract>
-export type AwsSqsTagQueueResponse = ContractJsonResponse<typeof awsSqsTagQueueContract>

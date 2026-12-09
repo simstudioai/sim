@@ -6,9 +6,6 @@ import { checkWorkspaceAccess, type WorkspaceWithOwner } from '@/lib/workspaces/
 import { getWorkspaceCreationPolicy, type WorkspaceCreationPolicy } from '@/lib/workspaces/policy'
 import { type ForkEdge, resolveForkEdge } from '@/ee/workspace-forking/lib/lineage/lineage'
 
-/** Direction of a promote, relative to the workspace the caller is acting from. */
-export type PromoteDirection = 'push' | 'pull'
-
 /**
  * Gate shared by every fork/promote route. The deployment/entitlement gate is
  * unchanged: on Sim Cloud the gate is the Enterprise plan; on self-hosted it's
@@ -88,104 +85,4 @@ export async function assertWorkspaceAdminAccess(
     throw new ForkError('Admin access is required for this workspace', 403)
   }
   return workspace
-}
-
-export interface ForkAuthorization {
-  source: WorkspaceWithOwner
-  policy: WorkspaceCreationPolicy
-}
-
-/**
- * Authorize forking `sourceWorkspaceId`: the caller needs admin access to the
- * source (a fork copies its deployed workflows and resources en masse) and must
- * pass the workspace-creation policy for the parent's org (the child inherits the
- * parent's org/mode; plan caps apply). Org owners/admins derive workspace admin.
- *
- * `pinOrganization` makes the child ALWAYS land in the source's org - including a
- * personal source (org `null`) - rather than the acting user's membership org,
- * which the policy would otherwise fall back to when the source is personal.
- */
-export async function assertCanFork(
-  sourceWorkspaceId: string,
-  userId: string
-): Promise<ForkAuthorization> {
-  const source = await assertWorkspaceAdminAccess(sourceWorkspaceId, userId)
-  const policy = await getWorkspaceCreationPolicy({
-    userId,
-    activeOrganizationId: source.organizationId,
-    pinOrganization: true,
-  })
-  if (!policy.canCreate) {
-    throw new ForkError(
-      policy.reason ?? 'You cannot create another workspace on your current plan',
-      policy.status >= 400 ? policy.status : 403
-    )
-  }
-  return { source, policy }
-}
-
-export interface PromoteAuthorization {
-  edge: ForkEdge
-  source: WorkspaceWithOwner
-  target: WorkspaceWithOwner
-  sourceWorkspaceId: string
-  targetWorkspaceId: string
-}
-
-/**
- * Authorize a promote along the strict edge between `currentWorkspaceId` and
- * `otherWorkspaceId`. Requires admin on BOTH the source and the target: a sync
- * reads the source's deployed workflows/resources and force-replaces the target's,
- * and the sync surface is only ever offered to workspace admins. `push` sends
- * current -> other; `pull` brings other -> current.
- */
-export async function assertCanPromote(
-  currentWorkspaceId: string,
-  otherWorkspaceId: string,
-  direction: PromoteDirection,
-  userId: string
-): Promise<PromoteAuthorization> {
-  const edge = await resolveForkEdge(currentWorkspaceId, otherWorkspaceId)
-  if (!edge) {
-    throw new ForkError('These workspaces are not a direct fork edge', 400)
-  }
-  const sourceWorkspaceId = direction === 'push' ? currentWorkspaceId : otherWorkspaceId
-  const targetWorkspaceId = direction === 'push' ? otherWorkspaceId : currentWorkspaceId
-  const source = await assertWorkspaceAdminAccess(sourceWorkspaceId, userId)
-  const target = await assertWorkspaceAdminAccess(targetWorkspaceId, userId)
-  return { edge, source, target, sourceWorkspaceId, targetWorkspaceId }
-}
-
-/** Authorize rolling back the last promote into `targetWorkspaceId` (admin only). */
-export async function assertCanRollback(
-  targetWorkspaceId: string,
-  userId: string
-): Promise<WorkspaceWithOwner> {
-  return assertWorkspaceAdminAccess(targetWorkspaceId, userId)
-}
-
-export interface UnlinkAuthorization {
-  edge: ForkEdge
-  current: WorkspaceWithOwner
-}
-
-/**
- * Authorize permanently dissolving the fork edge between `currentWorkspaceId` and
- * `otherWorkspaceId`. Requires admin on the ACTING side only (mirrors rollback):
- * either participant may sever the association about itself — unlinking removes
- * shared edge metadata without reading or writing the other workspace's content,
- * and requiring both-side admin would strand an edge whose other side lost its
- * admins.
- */
-export async function assertCanUnlink(
-  currentWorkspaceId: string,
-  otherWorkspaceId: string,
-  userId: string
-): Promise<UnlinkAuthorization> {
-  const current = await assertWorkspaceAdminAccess(currentWorkspaceId, userId)
-  const edge = await resolveForkEdge(currentWorkspaceId, otherWorkspaceId)
-  if (!edge) {
-    throw new ForkError('These workspaces are not a direct fork edge', 400)
-  }
-  return { edge, current }
 }

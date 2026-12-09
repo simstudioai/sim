@@ -4,10 +4,8 @@ import type {
   SelectorReadiness,
 } from '@/lib/selectors/types'
 
-export const DEFAULT_SELECTOR_STALE_TIME = 30_000
-export const DEFAULT_SELECTOR_DETAIL_STALE_TIME = 300_000
-export const STANDARD_SELECTOR_STALE_TIME = 60_000
-export const SEARCH_SELECTOR_STALE_TIME = 15_000
+const STANDARD_SELECTOR_STALE_TIME = 60_000
+const SEARCH_SELECTOR_STALE_TIME = 15_000
 
 const SERVER_SCOPE_KINDS = ['workflow', 'workspace'] as const
 
@@ -611,11 +609,6 @@ export const selectorManifest = {
 export type SelectorKey = keyof typeof selectorManifest
 export type ServerSelectorKey = {
   [K in SelectorKey]: (typeof selectorManifest)[K]['classification'] extends 'local' ? never : K
-}[SelectorKey]
-export type ProviderSelectorKey = {
-  [K in SelectorKey]: (typeof selectorManifest)[K]['classification'] extends 'provider-server'
-    ? K
-    : never
 }[SelectorKey]
 export type InternalSelectorKey = {
   [K in SelectorKey]: (typeof selectorManifest)[K]['classification'] extends 'internal-server'

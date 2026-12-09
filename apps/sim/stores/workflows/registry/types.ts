@@ -25,7 +25,7 @@ export interface WorkflowMetadata {
   isDeployed?: boolean
 }
 
-export type HydrationPhase = 'idle' | 'creating' | 'state-loading' | 'ready' | 'error'
+type HydrationPhase = 'idle' | 'creating' | 'state-loading' | 'ready' | 'error'
 
 export interface HydrationState {
   phase: HydrationPhase

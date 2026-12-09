@@ -3484,7 +3484,7 @@ export function getSlackV2ActionSubBlocks(): SubBlockConfig[] {
   ]
 }
 
-export function getSlackV2OperationSentences() {
+function getSlackV2OperationSentences() {
   const operationSentences = SlackBlock.canvasPresentation?.sentences?.byOperation
   if (!operationSentences) {
     throw new Error('Slack action sentences must be defined before building slack_v2')

@@ -25,8 +25,4 @@ export const awsIamUpdateAccessKeyContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: z.object({ message: z.string() }) },
 })
-export type AwsIamUpdateAccessKeyRequest = ContractBodyInput<typeof awsIamUpdateAccessKeyContract>
 export type AwsIamUpdateAccessKeyBody = ContractBody<typeof awsIamUpdateAccessKeyContract>
-export type AwsIamUpdateAccessKeyResponse = ContractJsonResponse<
-  typeof awsIamUpdateAccessKeyContract
->

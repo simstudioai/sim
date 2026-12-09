@@ -435,7 +435,7 @@ export interface BitbucketToolResponse<T> {
   output: T
 }
 
-export const BITBUCKET_USER_OUTPUT_PROPERTIES: Record<string, ToolOutputProperty> = {
+const BITBUCKET_USER_OUTPUT_PROPERTIES: Record<string, ToolOutputProperty> = {
   type: { type: 'string', description: 'Bitbucket account object type' },
   uuid: { type: 'string', description: 'Bitbucket account UUID', nullable: true },
   accountId: { type: 'string', description: 'Atlassian account ID', nullable: true },
@@ -616,7 +616,7 @@ export const BITBUCKET_PARTICIPANT_OUTPUT_PROPERTIES: Record<string, ToolOutputP
   },
 }
 
-export const BITBUCKET_PR_ENDPOINT_OUTPUT_PROPERTIES: Record<string, ToolOutputProperty> = {
+const BITBUCKET_PR_ENDPOINT_OUTPUT_PROPERTIES: Record<string, ToolOutputProperty> = {
   branchName: { type: 'string', description: 'Branch name', nullable: true },
   commitHash: { type: 'string', description: 'Commit hash', nullable: true },
   repositoryUuid: { type: 'string', description: 'Repository UUID', nullable: true },
@@ -693,7 +693,7 @@ export const BITBUCKET_PULL_REQUEST_OUTPUT_PROPERTIES: Record<string, ToolOutput
   htmlUrl: { type: 'string', description: 'Pull request web URL', nullable: true },
 }
 
-export const BITBUCKET_COMMENT_RESOLUTION_OUTPUT_PROPERTIES: Record<string, ToolOutputProperty> = {
+const BITBUCKET_COMMENT_RESOLUTION_OUTPUT_PROPERTIES: Record<string, ToolOutputProperty> = {
   resolver: {
     type: 'object',
     description: 'Account that resolved the comment',
@@ -813,7 +813,7 @@ export const BITBUCKET_PIPELINE_OUTPUT_PROPERTIES: Record<string, ToolOutputProp
   stepsUrl: { type: 'string', description: 'Pipeline steps API URL', nullable: true },
 }
 
-export const BITBUCKET_PIPELINE_COMMAND_OUTPUT_PROPERTIES: Record<string, ToolOutputProperty> = {
+const BITBUCKET_PIPELINE_COMMAND_OUTPUT_PROPERTIES: Record<string, ToolOutputProperty> = {
   name: { type: 'string', description: 'Command name', nullable: true },
   command: { type: 'string', description: 'Executable command', nullable: true },
 }
@@ -849,7 +849,7 @@ export const BITBUCKET_PIPELINE_STEP_OUTPUT_PROPERTIES: Record<string, ToolOutpu
   },
 }
 
-export const BITBUCKET_PAGE_OUTPUT_PROPERTIES: Record<string, ToolOutputProperty> = {
+const BITBUCKET_PAGE_OUTPUT_PROPERTIES: Record<string, ToolOutputProperty> = {
   size: {
     type: 'number',
     description: 'Total result count reported by Bitbucket',

@@ -23,8 +23,6 @@ export const BULK_DELETE_TABLES_COST_POLICY = {
   execution: 'sequential_best_effort',
 } as const
 
-/** Domain names for the shared batch shapes, so call sites read in table terms. */
-export type TableBatchTerminalFailure = BatchTerminalFailure
 export type TableBatchExecutionResult = BatchExecutionResult
 
 /**

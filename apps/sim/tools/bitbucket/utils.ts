@@ -23,10 +23,10 @@ import type { ToolRetryConfig } from '@/tools/types'
 export const BITBUCKET_API_BASE = 'https://api.bitbucket.org/2.0'
 export const BITBUCKET_ERROR_EXTRACTOR = 'bitbucket-errors'
 export const BITBUCKET_DEFAULT_MAX_CHARACTERS = 100_000
-export const BITBUCKET_MAX_CHARACTERS = 500_000
+const BITBUCKET_MAX_CHARACTERS = 500_000
 export const BITBUCKET_DEFAULT_LOG_CHARACTERS = 20_000
-export const BITBUCKET_MAX_LOG_CHARACTERS = 200_000
-export const BITBUCKET_MIN_LOG_RANGE_BYTES = 4_096
+const BITBUCKET_MAX_LOG_CHARACTERS = 200_000
+const BITBUCKET_MIN_LOG_RANGE_BYTES = 4_096
 export const BITBUCKET_RAW_TRANSFER_MAX_BYTES = 10 * 1024 * 1024
 /**
  * Step logs are read as a suffix `Range`, but a storage backend may answer `200` with the whole
@@ -224,7 +224,7 @@ export function bitbucketRepositoryPathQuery(path: string): string {
   return normalized
 }
 
-export function positiveBitbucketInteger(value: number, name: string): number {
+function positiveBitbucketInteger(value: number, name: string): number {
   if (!Number.isSafeInteger(value) || value < 1) {
     throw new Error(`${name} must be a positive integer`)
   }
@@ -352,7 +352,7 @@ function bitbucketPathHasPrefix(candidatePath: string, expectedPrefix: string): 
   )
 }
 
-export function equalsIgnoreCase(a: string, b: string): boolean {
+function equalsIgnoreCase(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase()
 }
 
@@ -541,7 +541,7 @@ export function normalizeBitbucketPage<T>(
   }
 }
 
-export function normalizeBitbucketUser(value: unknown): BitbucketUser | null {
+function normalizeBitbucketUser(value: unknown): BitbucketUser | null {
   if (value === undefined || value === null) return null
   const data = requireResourceRecord(value, 'account')
   return {

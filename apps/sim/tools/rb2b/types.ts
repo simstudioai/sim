@@ -85,7 +85,7 @@ export const RB2B_BUSINESS_PROFILE_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /** Company sub-object returned by LinkedIn to Business Profile. */
-export const RB2B_LINKEDIN_COMPANY_OUTPUT_PROPERTIES = {
+const RB2B_LINKEDIN_COMPANY_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Company name', optional: true },
   industry: { type: 'string', description: 'Company industry', optional: true },
   website_url: { type: 'string', description: 'Company website URL', optional: true },

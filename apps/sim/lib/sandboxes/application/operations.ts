@@ -73,5 +73,3 @@ export const sandboxOperations = {
     ...HUMAN_PRINCIPAL_POLICY,
   }),
 } as const
-
-export type SandboxOperation = (typeof sandboxOperations)[keyof typeof sandboxOperations]

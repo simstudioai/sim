@@ -42,7 +42,7 @@ export enum IntegrationType {
  * UI surface that renders a category name — the workspace integrations page,
  * dropdowns, etc.
  */
-export const INTEGRATION_TYPE_LABELS: Record<IntegrationType, string> = {
+const INTEGRATION_TYPE_LABELS: Record<IntegrationType, string> = {
   [IntegrationType.AI]: 'AI',
   [IntegrationType.Analytics]: 'Analytics',
   [IntegrationType.Commerce]: 'Commerce',
@@ -119,7 +119,7 @@ export type IntegrationTag =
 
 export type ModuleTag = 'knowledge-base' | 'tables' | 'files' | 'workflows' | 'scheduled' | 'agent'
 
-export type TemplateCategory =
+type TemplateCategory =
   | 'popular'
   | 'sales'
   | 'support'
@@ -222,22 +222,6 @@ export const SELECTOR_TYPES_HYDRATION_REQUIRED: SubBlockType[] = [
   'mcp-tool-selector',
   'table-selector',
 ] as const
-
-export type ExtractToolOutput<T> = T extends ToolResponse ? T['output'] : never
-
-export type ToolOutputToValueType<T> = T extends Record<string, any>
-  ? {
-      [K in keyof T]: T[K] extends string
-        ? 'string'
-        : T[K] extends number
-          ? 'number'
-          : T[K] extends boolean
-            ? 'boolean'
-            : T[K] extends object
-              ? 'json'
-              : 'any'
-    }
-  : never
 
 export type BlockOutput = PrimitiveValueType | { [key: string]: any }
 

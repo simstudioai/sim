@@ -94,7 +94,7 @@ export function extractWhatsAppErrorMessage(data: Record<string, unknown>, statu
   return code === undefined || base.includes(`${code}`) ? base : `${base} (code ${code})`
 }
 
-export const WHATSAPP_MEDIA_TYPES = [
+const WHATSAPP_MEDIA_TYPES = [
   'image',
   'document',
   'video',

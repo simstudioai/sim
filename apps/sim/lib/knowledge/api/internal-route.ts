@@ -33,7 +33,7 @@ import type { KnowledgeBaseSummary } from '@/lib/knowledge/types'
 import { captureServerEvent } from '@/lib/posthog/server'
 import type { UploadSessionRecord } from '@/lib/uploads/upload-session/service'
 
-export function internalKnowledgeActorUserId(principal: Principal): string {
+function internalKnowledgeActorUserId(principal: Principal): string {
   const userId = resolvePrincipalSubjectUserId(principal)
   if (!userId) {
     throw new OrchestrationError('forbidden', 'Knowledge operation requires a user subject')

@@ -756,7 +756,7 @@ const HOST_GROUP_ACTIONS = ['add-hosts', 'remove-hosts'] as const
  * `ifconfig` and `users` are the macOS/Linux counterparts to `ipconfig` and are
  * read-tier on this endpoint.
  */
-export const RTR_READ_ONLY_BASE_COMMANDS = [
+const RTR_READ_ONLY_BASE_COMMANDS = [
   'cat',
   'cd',
   'clear',
@@ -1040,7 +1040,7 @@ export const crowdstrikeQueryBodySchema = z
     }
   })
 
-export const crowdstrikeQueryContract = defineRouteContract({
+const crowdstrikeQueryContract = defineRouteContract({
   method: 'POST',
   path: '/api/tools/crowdstrike/query',
   body: crowdstrikeQueryBodySchema,
@@ -1071,5 +1071,3 @@ export const crowdstrikeQueryContract = defineRouteContract({
 })
 
 export type CrowdstrikeQueryBody = ContractBody<typeof crowdstrikeQueryContract>
-export type CrowdstrikeQueryBodyInput = ContractBodyInput<typeof crowdstrikeQueryContract>
-export type CrowdstrikeQueryResponse = ContractJsonResponse<typeof crowdstrikeQueryContract>

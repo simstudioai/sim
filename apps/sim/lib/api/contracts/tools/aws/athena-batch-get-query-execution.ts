@@ -57,12 +57,6 @@ export const awsAthenaBatchGetQueryExecutionContract = defineRouteContract({
   body: BatchGetQueryExecutionSchema,
   response: { mode: 'json', schema: BatchGetQueryExecutionResponseSchema },
 })
-export type AwsAthenaBatchGetQueryExecutionRequest = ContractBodyInput<
-  typeof awsAthenaBatchGetQueryExecutionContract
->
 export type AwsAthenaBatchGetQueryExecutionBody = ContractBody<
-  typeof awsAthenaBatchGetQueryExecutionContract
->
-export type AwsAthenaBatchGetQueryExecutionResponse = ContractJsonResponse<
   typeof awsAthenaBatchGetQueryExecutionContract
 >

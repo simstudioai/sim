@@ -81,10 +81,4 @@ export const awsCloudtrailLookupEventsContract = defineRouteContract({
   body: LookupEventsSchema,
   response: { mode: 'json', schema: LookupEventsResponseSchema },
 })
-export type AwsCloudtrailLookupEventsRequest = ContractBodyInput<
-  typeof awsCloudtrailLookupEventsContract
->
 export type AwsCloudtrailLookupEventsBody = ContractBody<typeof awsCloudtrailLookupEventsContract>
-export type AwsCloudtrailLookupEventsResponse = ContractJsonResponse<
-  typeof awsCloudtrailLookupEventsContract
->

@@ -13,7 +13,7 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
  * Default properties returned by search: createdate, email, firstname, hs_object_id, lastmodifieddate, lastname.
  * @see https://developers.hubspot.com/blog/a-developers-guide-to-hubspot-crm-objects-contacts-object
  */
-export const CONTACT_PROPERTIES_OUTPUT = {
+const CONTACT_PROPERTIES_OUTPUT = {
   email: { type: 'string', description: 'Contact email address' },
   firstname: { type: 'string', description: 'Contact first name' },
   lastname: { type: 'string', description: 'Contact last name' },
@@ -46,7 +46,7 @@ export const CONTACT_PROPERTIES_OUTPUT = {
  * @see https://developers.hubspot.com/blog/a-developers-guide-to-hubspot-crm-objects-company-object
  * @see https://knowledge.hubspot.com/properties/hubspot-crm-default-company-properties
  */
-export const COMPANY_PROPERTIES_OUTPUT = {
+const COMPANY_PROPERTIES_OUTPUT = {
   name: { type: 'string', description: 'Company name' },
   domain: { type: 'string', description: 'Company website domain (unique identifier)' },
   description: { type: 'string', description: 'Company description' },
@@ -84,7 +84,7 @@ export const COMPANY_PROPERTIES_OUTPUT = {
  * Default properties: dealname, amount, closedate, pipeline, dealstage.
  * @see https://developers.hubspot.com/blog/a-developers-guide-to-hubspot-crm-objects-deals-object
  */
-export const DEAL_PROPERTIES_OUTPUT = {
+const DEAL_PROPERTIES_OUTPUT = {
   dealname: { type: 'string', description: 'Deal name' },
   amount: { type: 'string', description: 'Deal amount' },
   dealstage: { type: 'string', description: 'Current deal stage' },
@@ -106,7 +106,7 @@ export const DEAL_PROPERTIES_OUTPUT = {
  * Paging output properties for list endpoints.
  * @see https://developers.hubspot.com/docs/guides/crm/using-object-apis
  */
-export const PAGING_OUTPUT_PROPERTIES = {
+const PAGING_OUTPUT_PROPERTIES = {
   after: { type: 'string', description: 'Cursor for next page of results' },
   link: { type: 'string', description: 'Link to next page', optional: true },
 } as const satisfies Record<string, OutputProperty>
@@ -149,7 +149,7 @@ export const METADATA_OUTPUT: OutputProperty = {
  * Common CRM record base output properties (id, createdAt, updatedAt, archived).
  * All HubSpot CRM objects share this structure.
  */
-export const CRM_RECORD_BASE_OUTPUT_PROPERTIES = {
+const CRM_RECORD_BASE_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Unique record ID (hs_object_id)' },
   createdAt: { type: 'string', description: 'Record creation timestamp (ISO 8601)' },
   updatedAt: { type: 'string', description: 'Record last updated timestamp (ISO 8601)' },
@@ -296,7 +296,7 @@ export const DEALS_ARRAY_OUTPUT: OutputProperty = {
  * Default properties: subject, content, hs_pipeline, hs_pipeline_stage, hs_ticket_priority, hs_ticket_category.
  * @see https://developers.hubspot.com/docs/api/crm/tickets
  */
-export const TICKET_PROPERTIES_OUTPUT = {
+const TICKET_PROPERTIES_OUTPUT = {
   subject: { type: 'string', description: 'Ticket subject/name' },
   content: { type: 'string', description: 'Ticket content/description' },
   hs_pipeline: { type: 'string', description: 'Pipeline the ticket is in' },
@@ -313,7 +313,7 @@ export const TICKET_PROPERTIES_OUTPUT = {
  * Common line item properties returned by HubSpot API.
  * @see https://developers.hubspot.com/docs/api/crm/line-items
  */
-export const LINE_ITEM_PROPERTIES_OUTPUT = {
+const LINE_ITEM_PROPERTIES_OUTPUT = {
   name: { type: 'string', description: 'Line item name' },
   description: { type: 'string', description: 'Full description of the product' },
   hs_sku: { type: 'string', description: 'Unique product identifier (SKU)' },
@@ -336,7 +336,7 @@ export const LINE_ITEM_PROPERTIES_OUTPUT = {
  * Common quote properties returned by HubSpot API.
  * @see https://developers.hubspot.com/docs/api/crm/quotes
  */
-export const QUOTE_PROPERTIES_OUTPUT = {
+const QUOTE_PROPERTIES_OUTPUT = {
   hs_title: { type: 'string', description: 'Quote name/title' },
   hs_expiration_date: { type: 'string', description: 'Expiration date' },
   hs_status: { type: 'string', description: 'Quote status' },
@@ -350,7 +350,7 @@ export const QUOTE_PROPERTIES_OUTPUT = {
  * Common appointment properties returned by HubSpot API.
  * @see https://developers.hubspot.com/docs/api/crm/appointments
  */
-export const APPOINTMENT_PROPERTIES_OUTPUT = {
+const APPOINTMENT_PROPERTIES_OUTPUT = {
   hs_appointment_name: { type: 'string', description: 'Appointment title/name' },
   hs_appointment_start: { type: 'string', description: 'Start time (ISO 8601)' },
   hs_appointment_end: { type: 'string', description: 'End time (ISO 8601)' },
@@ -365,7 +365,7 @@ export const APPOINTMENT_PROPERTIES_OUTPUT = {
  * Owner properties returned by HubSpot Owners API v3.
  * @see https://developers.hubspot.com/docs/api/crm/owners
  */
-export const OWNER_OUTPUT_PROPERTIES = {
+const OWNER_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Owner ID' },
   email: { type: 'string', description: 'Owner email address', optional: true },
   firstName: { type: 'string', description: 'Owner first name', optional: true },
@@ -393,7 +393,7 @@ export const OWNER_OUTPUT_PROPERTIES = {
  * Response is flat (not CRM envelope) — fields are at the top level.
  * @see https://developers.hubspot.com/docs/api/marketing/marketing-events
  */
-export const MARKETING_EVENT_OUTPUT_PROPERTIES = {
+const MARKETING_EVENT_OUTPUT_PROPERTIES = {
   objectId: { type: 'string', description: 'Unique event ID (HubSpot internal)' },
   eventName: { type: 'string', description: 'Event name' },
   eventType: { type: 'string', description: 'Event type', optional: true },
@@ -682,7 +682,7 @@ export const LISTS_ARRAY_OUTPUT: OutputProperty = {
  * Common note properties returned by HubSpot API.
  * @see https://developers.hubspot.com/docs/api-reference/crm-notes-v3
  */
-export const NOTE_PROPERTIES_OUTPUT = {
+const NOTE_PROPERTIES_OUTPUT = {
   hs_note_body: { type: 'string', description: 'Note text/body (supports rich text/HTML)' },
   hs_timestamp: { type: 'string', description: 'Note activity time (ISO 8601)' },
   hubspot_owner_id: { type: 'string', description: 'HubSpot owner ID' },
@@ -699,7 +699,7 @@ export const NOTE_PROPERTIES_OUTPUT = {
  * Common email engagement properties returned by HubSpot API.
  * @see https://developers.hubspot.com/docs/api-reference/crm-emails-v3
  */
-export const EMAIL_PROPERTIES_OUTPUT = {
+const EMAIL_PROPERTIES_OUTPUT = {
   hs_timestamp: { type: 'string', description: 'Email activity time (ISO 8601)' },
   hs_email_direction: {
     type: 'string',
@@ -807,7 +807,7 @@ export const EMAILS_ARRAY_OUTPUT: OutputProperty = {
  * Property option output (picklist/enumeration value).
  * @see https://developers.hubspot.com/docs/api-reference/crm-properties-v3
  */
-export const PROPERTY_OPTION_OUTPUT_PROPERTIES = {
+const PROPERTY_OPTION_OUTPUT_PROPERTIES = {
   label: { type: 'string', description: 'Human-readable option label' },
   value: { type: 'string', description: 'Internal value used when setting the property' },
   displayOrder: { type: 'number', description: 'Display order (-1 sorts last)', optional: true },

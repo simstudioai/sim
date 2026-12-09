@@ -17,7 +17,7 @@ const CELL_ICONS = { slack: SlackIcon } as const
  * Resolved CTA for a plan column, mirroring the upgrade-page plan cards so the
  * table and cards stay in lockstep (same label, variant, and disabled state).
  */
-export interface ComparisonPlanCta {
+interface ComparisonPlanCta {
   label: string
   variant: 'primary' | 'border-shadow'
   onClick: () => void

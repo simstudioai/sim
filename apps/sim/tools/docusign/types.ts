@@ -2,7 +2,7 @@ import type { UserFile } from '@/executor/types'
 import type { OutputProperty, ToolResponse } from '@/tools/types'
 
 /** Common envelope output properties */
-export const ENVELOPE_OUTPUT_PROPERTIES = {
+const ENVELOPE_OUTPUT_PROPERTIES = {
   envelopeId: { type: 'string', description: 'Unique envelope identifier' },
   status: {
     type: 'string',
@@ -23,7 +23,7 @@ export const ENVELOPE_OUTPUT_PROPERTIES = {
   statusChangedDateTime: { type: 'string', description: 'ISO 8601 datetime of last status change' },
 } as const satisfies Record<string, OutputProperty>
 
-export const RECIPIENT_OUTPUT_PROPERTIES = {
+const RECIPIENT_OUTPUT_PROPERTIES = {
   recipientId: { type: 'string', description: 'Recipient identifier' },
   name: { type: 'string', description: 'Recipient name' },
   email: { type: 'string', description: 'Recipient email address' },
@@ -43,7 +43,7 @@ export const RECIPIENT_OUTPUT_PROPERTIES = {
   },
 } as const satisfies Record<string, OutputProperty>
 
-export const TEMPLATE_OUTPUT_PROPERTIES = {
+const TEMPLATE_OUTPUT_PROPERTIES = {
   templateId: { type: 'string', description: 'Template identifier' },
   name: { type: 'string', description: 'Template name' },
   description: { type: 'string', description: 'Template description', optional: true },

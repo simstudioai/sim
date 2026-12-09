@@ -42,7 +42,7 @@ const STRIPE_TOKEN_PLACEMENT = {
  *
  * @see https://docs.stripe.com/error-low-level#idempotency
  */
-export const STRIPE_IDEMPOTENCY_WINDOW_SECONDS = 24 * 60 * 60
+const STRIPE_IDEMPOTENCY_WINDOW_SECONDS = 24 * 60 * 60
 
 /**
  * The delivery classes Stripe's own guarantee assigns to its non-`POST` verbs.
@@ -151,7 +151,7 @@ const REQUIRED_CONTEXT_FIELDS = ['executionId', 'blockId', 'invocationId'] as co
  * no account data, which is what Stripe asks for: "Avoid using sensitive data
  * (for example, email addresses or personal identifiers) as idempotency keys."
  */
-export function resolveStripeIdempotencyKey(
+function resolveStripeIdempotencyKey(
   site: StripeKeyedSite,
   params: StripeDeliveryContextParams
 ): string {

@@ -12,13 +12,13 @@ import { defineAuthorizedWorkspaceFileUseCase } from '@/lib/workspace-files/appl
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 import { streamAuthorizedWorkspaceFile } from '@/lib/workspace-files/application/stream-authorized-workspace-file'
 
-export interface ReadWorkspaceInlineFileInput {
+interface ReadWorkspaceInlineFileInput {
   workspaceId: string
   key?: string
   fileId?: string
 }
 
-export interface ReadWorkspaceInlineFileResult {
+interface ReadWorkspaceInlineFileResult {
   file: WorkspaceFileRecord
   stream: ReadableStream<Uint8Array>
   /**

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** Raw user object returned by TikTok's user info API. */
-export const tiktokApiUserSchema = z.object({
+const tiktokApiUserSchema = z.object({
   open_id: z.string(),
   union_id: z.string().optional(),
   avatar_url: z.string().optional(),
@@ -23,7 +23,7 @@ export const tiktokGetUserApiDataSchema = z.object({
 })
 
 /** Raw video object returned by TikTok's video APIs. */
-export const tiktokApiVideoSchema = z.object({
+const tiktokApiVideoSchema = z.object({
   id: z.string(),
   title: z.string().optional(),
   cover_image_url: z.string().optional(),

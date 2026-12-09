@@ -80,7 +80,7 @@ export function generateObjectId(kind: string): string {
 }
 
 /** Convert a points value (or undefined) to an EMU Dimension object. */
-export function ptToEmuDimension(pt: number | undefined, fallbackPt: number) {
+function ptToEmuDimension(pt: number | undefined, fallbackPt: number) {
   return {
     magnitude: (pt ?? fallbackPt) * PT_TO_EMU,
     unit: 'EMU',

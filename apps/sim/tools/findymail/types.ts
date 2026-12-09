@@ -4,7 +4,7 @@ interface FindymailBaseParams {
   apiKey: string
 }
 
-export const FINDYMAIL_CONTACT_OUTPUT_PROPERTIES = {
+const FINDYMAIL_CONTACT_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Contact full name' },
   email: { type: 'string', description: 'Contact email address' },
   domain: { type: 'string', description: 'Email domain' },
@@ -25,7 +25,7 @@ export const FINDYMAIL_CONTACTS_OUTPUT: OutputProperty = {
   },
 }
 
-export const FINDYMAIL_TECHNOLOGY_OUTPUT_PROPERTIES = {
+const FINDYMAIL_TECHNOLOGY_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Technology name' },
   category: { type: 'string', description: 'Technology category' },
   subcategory: { type: 'string', description: 'Technology subcategory' },
@@ -45,7 +45,7 @@ export const FINDYMAIL_TECHNOLOGIES_OUTPUT: OutputProperty = {
   },
 }
 
-export const FINDYMAIL_EMPLOYEE_OUTPUT_PROPERTIES = {
+const FINDYMAIL_EMPLOYEE_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Employee full name' },
   linkedinUrl: { type: 'string', description: 'LinkedIn profile URL', optional: true },
   companyWebsite: { type: 'string', description: 'Company website', optional: true },

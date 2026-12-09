@@ -25,7 +25,7 @@ import {
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
 
-export const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimitDataSchema
+const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimitDataSchema
   .extend({
     billingInterval: organizationMemberUsageLimitDataSchema.shape.billingInterval.describe(
       'Organization billing interval used for the credit cap.'
@@ -41,21 +41,16 @@ export const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimit
       ),
   })
   .meta({ id: 'V2OrganizationMemberUsageLimit' })
-export type V2OrganizationMemberUsageLimit = z.output<typeof v2OrganizationMemberUsageLimitSchema>
 
-export const v2UpdateOrganizationMemberUsageLimitBodySchema =
-  updateOrganizationMemberUsageLimitBodySchema
-    .extend({
-      creditLimit: updateOrganizationMemberUsageLimitBodySchema.shape.creditLimit.describe(
-        'Credit cap for this person. Send null to clear the cap or 0 to prevent further credit-consuming usage. Organization limits still apply.'
-      ),
-    })
-    .strict()
-export type V2UpdateOrganizationMemberUsageLimitBody = z.input<
-  typeof v2UpdateOrganizationMemberUsageLimitBodySchema
->
+const v2UpdateOrganizationMemberUsageLimitBodySchema = updateOrganizationMemberUsageLimitBodySchema
+  .extend({
+    creditLimit: updateOrganizationMemberUsageLimitBodySchema.shape.creditLimit.describe(
+      'Credit cap for this person. Send null to clear the cap or 0 to prevent further credit-consuming usage. Organization limits still apply.'
+    ),
+  })
+  .strict()
 
-export const v2OrganizationMemberUsageLimitParamsSchema = v2OrganizationMemberParamsSchema.extend({
+const v2OrganizationMemberUsageLimitParamsSchema = v2OrganizationMemberParamsSchema.extend({
   userId: v2OrganizationMemberParamsSchema.shape.userId.describe(
     'User ID of an organization member or external collaborator with workspace access in this organization. Use List Organization Members or List Workspace Members to find it.'
   ),
@@ -148,13 +143,12 @@ function validateWindow(
     })
 }
 
-export const v2OrganizationUsageSummaryQuerySchema = organizationUsageSummaryQuerySchema
+const v2OrganizationUsageSummaryQuerySchema = organizationUsageSummaryQuerySchema
   .extend(windowFields)
   .strict()
   .superRefine(validateWindow)
-export type V2OrganizationUsageSummaryQuery = z.input<typeof v2OrganizationUsageSummaryQuerySchema>
 
-export const v2OrganizationUsageBreakdownQuerySchema = organizationUsageBreakdownQuerySchema
+const v2OrganizationUsageBreakdownQuerySchema = organizationUsageBreakdownQuerySchema
   .extend({
     ...windowFields,
     limit: v2PaginationFields({
@@ -163,11 +157,8 @@ export const v2OrganizationUsageBreakdownQuerySchema = organizationUsageBreakdow
   })
   .strict()
   .superRefine(validateWindow)
-export type V2OrganizationUsageBreakdownQuery = z.input<
-  typeof v2OrganizationUsageBreakdownQuerySchema
->
 
-export const v2OrganizationUsageEventsQuerySchema = organizationUsageSummaryQuerySchema
+const v2OrganizationUsageEventsQuerySchema = organizationUsageSummaryQuerySchema
   .omit({ workspaceId: true })
   .extend({
     ...windowFields,
@@ -177,9 +168,8 @@ export const v2OrganizationUsageEventsQuerySchema = organizationUsageSummaryQuer
   })
   .strict()
   .superRefine(validateWindow)
-export type V2OrganizationUsageEventsQuery = z.input<typeof v2OrganizationUsageEventsQuerySchema>
 
-export const v2OrganizationUsageEventSchema = z
+const v2OrganizationUsageEventSchema = z
   .object({
     id: z.string().describe('Usage event identifier.'),
     createdAt: v2TimestampSchema.describe('When the usage event was recorded.'),
@@ -195,7 +185,6 @@ export const v2OrganizationUsageEventSchema = z
       .describe('Whether the event consumed credits before rounding, including sub-credit usage.'),
   })
   .meta({ id: 'V2OrganizationUsageEvent' })
-export type V2OrganizationUsageEvent = z.output<typeof v2OrganizationUsageEventSchema>
 
 export const v2GetOrganizationUsageSummaryContract = defineRouteContract({
   method: 'GET',

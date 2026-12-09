@@ -4,7 +4,7 @@ import type { ToolHostingConfig } from '@/tools/types'
  * Env var prefix for Findymail hosted keys. Provide keys as
  * `FINDYMAIL_API_KEY_COUNT` plus `FINDYMAIL_API_KEY_1..N`.
  */
-export const FINDYMAIL_API_KEY_PREFIX = 'FINDYMAIL_API_KEY'
+const FINDYMAIL_API_KEY_PREFIX = 'FINDYMAIL_API_KEY'
 
 /**
  * Dollar cost of a single Findymail finder credit.

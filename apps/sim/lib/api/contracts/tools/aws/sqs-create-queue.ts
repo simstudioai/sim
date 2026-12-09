@@ -30,6 +30,4 @@ export const awsSqsCreateQueueContract = defineRouteContract({
   body: CreateQueueSchema,
   response: { mode: 'json', schema: CreateQueueResponseSchema },
 })
-export type AwsSqsCreateQueueRequest = ContractBodyInput<typeof awsSqsCreateQueueContract>
 export type AwsSqsCreateQueueBody = ContractBody<typeof awsSqsCreateQueueContract>
-export type AwsSqsCreateQueueResponse = ContractJsonResponse<typeof awsSqsCreateQueueContract>

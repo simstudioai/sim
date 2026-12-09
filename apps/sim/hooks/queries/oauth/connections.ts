@@ -15,7 +15,7 @@ import { getPerRequestOAuthLinkScopes } from '@/lib/oauth/utils'
 
 const logger = createLogger('OAuthConnectionsQuery')
 
-export const OAUTH_CONNECTIONS_STALE_TIME = 30 * 1000
+const OAUTH_CONNECTIONS_STALE_TIME = 30 * 1000
 
 /**
  * Query key factory for OAuth connection queries.
@@ -227,4 +227,3 @@ export function useConnectOAuthService() {
 }
 
 /** Connected OAuth account for a specific provider. */
-export type { ConnectedAccount }

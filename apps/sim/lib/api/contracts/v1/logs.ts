@@ -6,11 +6,11 @@ import {
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const v1LogParamsSchema = z.object({
+const v1LogParamsSchema = z.object({
   id: z.string().min(1),
 })
 
-export const v1ExecutionParamsSchema = z.object({
+const v1ExecutionParamsSchema = z.object({
   executionId: z.string().min(1),
 })
 
@@ -48,10 +48,6 @@ const v1ApiResponseWithLimitsSchema = z
     limits: z.unknown().optional(),
   })
   .passthrough()
-
-export type V1ListLogsQuery = z.output<typeof v1ListLogsQuerySchema>
-export type V1LogParams = z.output<typeof v1LogParamsSchema>
-export type V1ExecutionParams = z.output<typeof v1ExecutionParamsSchema>
 
 export const v1ListLogsContract = defineRouteContract({
   method: 'GET',

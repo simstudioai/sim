@@ -18,16 +18,8 @@ import type { Integration } from '@/lib/integrations/types'
 export const INTEGRATIONS: readonly Integration[] =
   integrationsJson.integrations as readonly Integration[]
 
-export {
-  type CredentialDisplay,
-  resolveCredentialDisplay,
-} from '@/lib/integrations/credential-display'
+export { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 export { blockTypeToIconMap } from '@/lib/integrations/icon-mapping'
-export {
-  type OAuthServiceMatch,
-  resolveOAuthServiceForIntegration,
-  resolveOAuthServiceForSlug,
-} from '@/lib/integrations/oauth-service'
+export { resolveOAuthServiceForIntegration } from '@/lib/integrations/oauth-service'
 export type { Integration } from '@/lib/integrations/types'
-export type { BlockMeta, BlockTemplate } from '@/blocks/types'
 export { formatIntegrationType } from '@/blocks/types'

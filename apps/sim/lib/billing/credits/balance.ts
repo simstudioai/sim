@@ -9,12 +9,6 @@ import type { DbClient } from '@/lib/db/types'
 
 const logger = createLogger('CreditBalance')
 
-export interface CreditBalanceInfo {
-  balance: number
-  entityType: 'user' | 'organization'
-  entityId: string
-}
-
 /**
  * Read credit balance directly from a known entity (user or organization).
  * Use this in webhook / admin paths that already know the target entity —
@@ -42,27 +36,6 @@ export async function getCreditBalanceForEntity(
     .where(eq(userStats.userId, entityId))
     .limit(1)
   return rows.length > 0 ? toNumber(toDecimal(rows[0].creditBalance)) : 0
-}
-
-export async function getCreditBalance(
-  userId: string,
-  executor: DbClient = db
-): Promise<CreditBalanceInfo> {
-  const subscription = await getHighestPrioritySubscription(userId, { executor })
-
-  if (isOrgScopedSubscription(subscription, userId) && subscription) {
-    return {
-      balance: await getCreditBalanceForEntity('organization', subscription.referenceId, executor),
-      entityType: 'organization',
-      entityId: subscription.referenceId,
-    }
-  }
-
-  return {
-    balance: await getCreditBalanceForEntity('user', userId, executor),
-    entityType: 'user',
-    entityId: userId,
-  }
 }
 
 export async function addCredits(

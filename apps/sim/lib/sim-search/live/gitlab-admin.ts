@@ -228,7 +228,7 @@ const GITLAB_DOCUMENT_PREFIXES = {
  * The collections a source serves. Commits come with code, except where the source limits code to
  * a path or file types: a commit's message and diff span files outside that limit.
  */
-export function gitLabSourceKinds(config: Record<string, unknown>): GitLabSearchKind[] {
+function gitLabSourceKinds(config: Record<string, unknown>): GitLabSearchKind[] {
   const commits: GitLabSearchKind[] =
     string(config.pathPrefix).trim() || string(config.fileExtensions).trim() ? [] : ['commits']
   switch (config.contentTypes || 'both') {

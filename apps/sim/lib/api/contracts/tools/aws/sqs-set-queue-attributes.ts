@@ -30,10 +30,4 @@ export const awsSqsSetQueueAttributesContract = defineRouteContract({
   body: SetQueueAttributesSchema,
   response: { mode: 'json', schema: SetQueueAttributesResponseSchema },
 })
-export type AwsSqsSetQueueAttributesRequest = ContractBodyInput<
-  typeof awsSqsSetQueueAttributesContract
->
 export type AwsSqsSetQueueAttributesBody = ContractBody<typeof awsSqsSetQueueAttributesContract>
-export type AwsSqsSetQueueAttributesResponse = ContractJsonResponse<
-  typeof awsSqsSetQueueAttributesContract
->

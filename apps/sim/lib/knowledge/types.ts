@@ -210,4 +210,3 @@ export interface ChunkData {
 
 /** The member engine's states, as stored on `knowledge_connector.member_sync_status`. */
 export const MEMBER_SYNC_STATUSES = ['idle', 'pending', 'running', 'error', 'disabled'] as const
-export type MemberSyncStatus = (typeof MEMBER_SYNC_STATUSES)[number]

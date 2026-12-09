@@ -40,6 +40,4 @@ export const awsDynamodbPutContract = defineRouteContract({
   body: PutSchema,
   response: { mode: 'json', schema: PutResponseSchema },
 })
-export type AwsDynamodbPutRequest = ContractBodyInput<typeof awsDynamodbPutContract>
 export type AwsDynamodbPutBody = ContractBody<typeof awsDynamodbPutContract>
-export type AwsDynamodbPutResponse = ContractJsonResponse<typeof awsDynamodbPutContract>

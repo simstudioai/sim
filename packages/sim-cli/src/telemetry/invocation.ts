@@ -42,7 +42,7 @@ export const USAGE_DATA_DOCS_URL = 'https://docs.sim.ai/cli/usage-data'
  * is not reported, so nothing leaves the machine before the user has read
  * that something will.
  */
-export const FIRST_RUN_NOTICE = [
+const FIRST_RUN_NOTICE = [
   'Sim collects anonymous usage data to improve the CLI: which commands run, whether',
   'they succeed, and how long they take. Nothing you type is sent.',
   `Learn more: ${USAGE_DATA_DOCS_URL}`,
@@ -93,7 +93,7 @@ export interface CommandEventProperties {
   endpoint_kind?: 'hosted' | 'self_hosted'
 }
 
-export interface InvocationOutcome {
+interface InvocationOutcome {
   exitCode: number
   error?: unknown
 }

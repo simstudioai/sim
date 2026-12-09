@@ -7,7 +7,7 @@ import {
 } from '@/lib/api/contracts/workflows'
 import type { ResumeStatus } from '@/executor/types'
 
-export const RESUME_EXECUTION_DETAIL_STALE_TIME = 30 * 1000
+const RESUME_EXECUTION_DETAIL_STALE_TIME = 30 * 1000
 
 export const resumeKeys = {
   all: ['resume-execution'] as const,
@@ -19,7 +19,7 @@ export const resumeKeys = {
     [...resumeKeys.contexts(), workflowId ?? '', executionId ?? '', contextId ?? ''] as const,
 }
 
-export interface ResumeLinks {
+interface ResumeLinks {
   apiUrl: string
   uiUrl: string
   contextId: string
@@ -27,7 +27,7 @@ export interface ResumeLinks {
   workflowId: string
 }
 
-export interface ResumeQueueEntrySummary {
+interface ResumeQueueEntrySummary {
   id: string
   contextId: string
   status: string
@@ -57,7 +57,7 @@ export interface PausePointWithQueue {
   resumeAt?: string
 }
 
-export interface PausedExecutionSummary {
+interface PausedExecutionSummary {
   id: string
   workflowId: string
   executionId: string

@@ -31,12 +31,6 @@ export const awsSqsListDeadLetterSourceQueuesContract = defineRouteContract({
   body: ListDeadLetterSourceQueuesSchema,
   response: { mode: 'json', schema: ListDeadLetterSourceQueuesResponseSchema },
 })
-export type AwsSqsListDeadLetterSourceQueuesRequest = ContractBodyInput<
-  typeof awsSqsListDeadLetterSourceQueuesContract
->
 export type AwsSqsListDeadLetterSourceQueuesBody = ContractBody<
-  typeof awsSqsListDeadLetterSourceQueuesContract
->
-export type AwsSqsListDeadLetterSourceQueuesResponse = ContractJsonResponse<
   typeof awsSqsListDeadLetterSourceQueuesContract
 >

@@ -342,7 +342,7 @@ export const MEMBERSHIP_OUTPUT_PROPERTIES = {
   },
 } as const satisfies Record<string, OutputProperty>
 
-export const SERVICE_PLAN_OUTPUT_PROPERTIES = {
+const SERVICE_PLAN_OUTPUT_PROPERTIES = {
   servicePlanId: { type: 'string', description: 'Service plan ID' },
   servicePlanName: { type: 'string', description: 'Service plan name' },
   provisioningStatus: { type: 'string', description: 'Provisioning status of the service plan' },
@@ -368,7 +368,7 @@ export const LICENSE_DETAIL_OUTPUT_PROPERTIES = {
   },
 } as const satisfies Record<string, OutputProperty>
 
-export const PREPAID_UNITS_OUTPUT_PROPERTIES = {
+const PREPAID_UNITS_OUTPUT_PROPERTIES = {
   enabled: { type: 'number', description: 'Number of units that are enabled' },
   suspended: { type: 'number', description: 'Number of units that are suspended' },
   warning: { type: 'number', description: 'Number of units that are in warning status' },
@@ -450,7 +450,7 @@ export const SIGN_IN_OUTPUT_PROPERTIES = {
   },
 } as const satisfies Record<string, OutputProperty>
 
-export const DIRECTORY_AUDIT_TARGET_RESOURCE_PROPERTIES = {
+const DIRECTORY_AUDIT_TARGET_RESOURCE_PROPERTIES = {
   id: { type: 'string', description: 'ID of the target resource' },
   displayName: { type: 'string', description: 'Display name of the target resource' },
   type: { type: 'string', description: 'Type of the target resource (e.g., User, Group)' },

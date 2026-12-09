@@ -113,18 +113,6 @@ export const COPILOT_CONFIRM_API_PATH = '/api/copilot/confirm'
 export const COPILOT_WORKFLOW_EXECUTION_CONFLICT_CODE =
   'COPILOT_WORKFLOW_EXECUTION_CONFLICT' as const
 
-/** Approximate max inline tool-result budget before artifact/error handling takes over. */
-export const TOOL_RESULT_MAX_INLINE_TOKENS = 50_000
-
-/** Rough chars-per-token estimate used when only serialized text length is available. */
-export const TOOL_RESULT_ESTIMATED_CHARS_PER_TOKEN = 4
-
-/** Approximate max inline tool-result size in characters. */
-export const TOOL_RESULT_MAX_INLINE_CHARS =
-  TOOL_RESULT_MAX_INLINE_TOKENS * TOOL_RESULT_ESTIMATED_CHARS_PER_TOKEN
-
-export const COPILOT_MODES = ['assistant', 'build', 'plan'] as const
-
 export const COPILOT_REQUEST_MODES = ['assistant', 'build', 'plan', 'agent'] as const
 
 /**

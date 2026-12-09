@@ -42,6 +42,4 @@ export const awsS3ListBucketsContract = defineRouteContract({
   body: S3ListBucketsSchema,
   response: { mode: 'json', schema: S3ListBucketsResponseSchema },
 })
-export type AwsS3ListBucketsRequest = ContractBodyInput<typeof awsS3ListBucketsContract>
 export type AwsS3ListBucketsBody = ContractBody<typeof awsS3ListBucketsContract>
-export type AwsS3ListBucketsResponse = ContractJsonResponse<typeof awsS3ListBucketsContract>

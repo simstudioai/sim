@@ -28,12 +28,6 @@ export const awsAppConfigDeleteHostedConfigurationVersionContract = defineRouteC
   body: DeleteHostedConfigurationVersionSchema,
   response: { mode: 'json', schema: DeleteHostedConfigurationVersionResponseSchema },
 })
-export type AwsAppConfigDeleteHostedConfigurationVersionRequest = ContractBodyInput<
-  typeof awsAppConfigDeleteHostedConfigurationVersionContract
->
 export type AwsAppConfigDeleteHostedConfigurationVersionBody = ContractBody<
-  typeof awsAppConfigDeleteHostedConfigurationVersionContract
->
-export type AwsAppConfigDeleteHostedConfigurationVersionResponse = ContractJsonResponse<
   typeof awsAppConfigDeleteHostedConfigurationVersionContract
 >

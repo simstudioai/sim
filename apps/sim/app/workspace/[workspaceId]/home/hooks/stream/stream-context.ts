@@ -40,7 +40,7 @@ export type ActiveTurn = {
   optimisticAssistantMessage: ChatMessage
 }
 
-export interface StreamLoopOptions {
+interface StreamLoopOptions {
   preserveExistingState?: boolean
   /**
    * The real wire cursor the preserved snapshot corresponds to. The
@@ -71,7 +71,7 @@ export interface StreamLoopOptions {
   shouldContinue?: () => boolean
 }
 
-export interface StreamLoopState {
+interface StreamLoopState {
   /**
    * The normalized turn model — the single source of truth for streamed state.
    * `reduceEvent` folds every event into it; `flush` serializes it to the
@@ -202,7 +202,7 @@ export interface StreamLoopDeps {
   previewActivationOwnerRef: MutableRefObject<Map<string, string | null> | null>
 }
 
-export interface StreamLoopOps {
+interface StreamLoopOps {
   isStale: () => boolean
   flush: () => void
   flushText: () => void

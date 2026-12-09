@@ -42,7 +42,7 @@ const ORPHAN_THRESHOLD_MS = 60 * 60 * 1000
  * the drain row's `lastRunAt` reflects a successful claim that never finished
  * — the next run resumes after the last acknowledged checkpoint.
  */
-export async function reapOrphanedRuns(now: Date = new Date()): Promise<{ reaped: number }> {
+async function reapOrphanedRuns(now: Date = new Date()): Promise<{ reaped: number }> {
   const cutoff = new Date(now.getTime() - ORPHAN_THRESHOLD_MS)
   const result = await db.execute<{ count: number }>(sql`
     WITH reaped AS (

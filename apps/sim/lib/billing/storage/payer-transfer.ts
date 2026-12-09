@@ -28,7 +28,7 @@ interface BatchExactWorkspaceStorageRow extends ExactWorkspaceStorageRow {
   workspace_id: string
 }
 
-export interface WorkspaceStoragePayer {
+interface WorkspaceStoragePayer {
   billedAccountUserId: string
   organizationId: string | null
 }

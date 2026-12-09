@@ -27,7 +27,7 @@ const base64Url43 = (message: string) => z.string().regex(/^[A-Za-z0-9\-_]{43}$/
  * Defaulted to `copilot` so terminals built against the original exchange keep
  * working without sending the field.
  */
-export const cliAuthScopeSchema = z.enum(['copilot', 'platform']).default('copilot')
+const cliAuthScopeSchema = z.enum(['copilot', 'platform']).default('copilot')
 export type CliAuthScope = z.output<typeof cliAuthScopeSchema>
 
 /**
@@ -43,7 +43,7 @@ const cliAuthExpiresInDaysSchema = z
   .min(CLI_AUTH_MIN_EXPIRY_DAYS, `expiresInDays must be at least ${CLI_AUTH_MIN_EXPIRY_DAYS}`)
   .max(CLI_AUTH_MAX_EXPIRY_DAYS, `expiresInDays cannot exceed ${CLI_AUTH_MAX_EXPIRY_DAYS}`)
 
-export const approveCliAuthBodySchema = z.object({
+const approveCliAuthBodySchema = z.object({
   request: base64Url43('request must be a base64url request id'),
   challenge: base64Url43('challenge must be a base64url-encoded SHA-256 digest'),
   scope: cliAuthScopeSchema,
@@ -87,12 +87,11 @@ export const approveCliAuthContract = defineRouteContract({
 })
 export type ApproveCliAuthResult = z.output<(typeof approveCliAuthContract)['response']['schema']>
 
-export const pollCliAuthBodySchema = z.object({
+const pollCliAuthBodySchema = z.object({
   request: base64Url43('request must be a base64url request id'),
   /** The poll secret the CLI kept; its challenge was registered at approval. */
   verifier: base64Url43('verifier must be a base64url secret'),
 })
-export type PollCliAuthBody = z.input<typeof pollCliAuthBodySchema>
 
 export const pollCliAuthContract = defineRouteContract({
   method: 'POST',
@@ -142,4 +141,3 @@ export const pollCliAuthContract = defineRouteContract({
     ]),
   },
 })
-export type PollCliAuthResult = z.output<(typeof pollCliAuthContract)['response']['schema']>

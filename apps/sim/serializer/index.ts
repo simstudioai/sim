@@ -505,7 +505,7 @@ export interface BlockFieldIssueOptions {
 /**
  * Select the tool id for a block given its resolved params.
  */
-export function selectToolId(blockConfig: any, params: Record<string, any>): string {
+function selectToolId(blockConfig: any, params: Record<string, any>): string {
   try {
     return blockConfig.tools.config?.tool
       ? blockConfig.tools.config.tool(params)

@@ -16,7 +16,7 @@ export const rootlyTriggerOptions = [
  * Maps a Sim trigger ID to the exact Rootly webhook event type string.
  * Source: https://docs.rootly.com/configuration/webhooks
  */
-export const ROOTLY_EVENT_TYPE_MAP: Record<string, string> = {
+const ROOTLY_EVENT_TYPE_MAP: Record<string, string> = {
   rootly_incident_created: 'incident.created',
   rootly_incident_updated: 'incident.updated',
   rootly_incident_resolved: 'incident.resolved',

@@ -210,7 +210,7 @@ const vulnerableComponentProperties: Record<string, OutputProperty> = {
 }
 
 /** Flattened `EntityStub` shape produced by `mapEntityStub`. */
-export const entityStubProperties: Record<string, OutputProperty> = {
+const entityStubProperties: Record<string, OutputProperty> = {
   id: { type: 'string', description: 'Entity ID', nullable: true },
   type: { type: 'string', description: 'Entity type', nullable: true },
   name: { type: 'string', description: 'Entity display name', nullable: true },
@@ -225,7 +225,7 @@ export const tagProperties: Record<string, OutputProperty> = {
 }
 
 /** Short management zone shape. */
-export const managementZoneProperties: Record<string, OutputProperty> = {
+const managementZoneProperties: Record<string, OutputProperty> = {
   id: { type: 'string', description: 'Management zone ID' },
   name: { type: 'string', description: 'Management zone name' },
 }

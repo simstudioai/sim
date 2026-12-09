@@ -2,7 +2,7 @@ import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
 import type { UserFile } from '@/executor/types'
 import type { ToolOutputProperty, ToolResponse, WorkflowToolExecutionContext } from '@/tools/types'
 
-export const WINDCHILL_DOCUMENT_PROPERTIES = {
+const WINDCHILL_DOCUMENT_PROPERTIES = {
   id: { type: 'string', description: 'Windchill object identifier', nullable: true },
   name: { type: 'string', description: 'Document name', nullable: true },
   number: { type: 'string', description: 'Document number', nullable: true },
@@ -19,7 +19,7 @@ export const WINDCHILL_DOCUMENT_PROPERTIES = {
   folderLocation: { type: 'string', description: 'Folder path', nullable: true },
 } as const satisfies Record<string, ToolOutputProperty>
 
-export const WINDCHILL_CONTENT_PROPERTIES = {
+const WINDCHILL_CONTENT_PROPERTIES = {
   id: { type: 'string', description: 'Content object identifier', nullable: true },
   fileName: { type: 'string', description: 'Content file name', nullable: true },
   description: { type: 'string', description: 'Content description', nullable: true },
@@ -67,7 +67,7 @@ export const WINDCHILL_LIST_DOCUMENTS_OUTPUTS = {
   },
 } as const satisfies Record<string, ToolOutputProperty>
 
-export const WINDCHILL_USAGE_LINK_PROPERTIES = {
+const WINDCHILL_USAGE_LINK_PROPERTIES = {
   id: { type: 'string', description: 'Document usage link OID', nullable: true },
   parent: {
     type: 'object',
@@ -88,7 +88,7 @@ export const WINDCHILL_USAGE_LINK_PROPERTIES = {
   },
 } as const satisfies Record<string, ToolOutputProperty>
 
-export const WINDCHILL_USAGE_LINK_OUTPUT = {
+const WINDCHILL_USAGE_LINK_OUTPUT = {
   type: 'object',
   description: 'Document usage link',
   properties: WINDCHILL_USAGE_LINK_PROPERTIES,
@@ -213,7 +213,7 @@ export const WINDCHILL_UPLOAD_OUTPUTS = {
   },
 } as const satisfies Record<string, ToolOutputProperty>
 
-export const WINDCHILL_OPERATIONS = [
+const WINDCHILL_OPERATIONS = [
   'windchill_list_documents',
   'windchill_get_document',
   'windchill_get_document_structure',

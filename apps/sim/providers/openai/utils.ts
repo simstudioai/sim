@@ -23,7 +23,7 @@ export interface ResponsesUsageTokens {
 }
 
 /** GPT-5.6 and later bill cache writes at 1.25x the uncached input rate. */
-export const OPENAI_CACHE_WRITE_MULTIPLIER = 1.25
+const OPENAI_CACHE_WRITE_MULTIPLIER = 1.25
 
 /**
  * One OpenAI response's tokens split into the buckets that price differently.

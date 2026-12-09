@@ -31,12 +31,6 @@ export const awsAthenaUpdatePreparedStatementContract = defineRouteContract({
   body: UpdatePreparedStatementSchema,
   response: { mode: 'json', schema: UpdatePreparedStatementResponseSchema },
 })
-export type AwsAthenaUpdatePreparedStatementRequest = ContractBodyInput<
-  typeof awsAthenaUpdatePreparedStatementContract
->
 export type AwsAthenaUpdatePreparedStatementBody = ContractBody<
-  typeof awsAthenaUpdatePreparedStatementContract
->
-export type AwsAthenaUpdatePreparedStatementResponse = ContractJsonResponse<
   typeof awsAthenaUpdatePreparedStatementContract
 >

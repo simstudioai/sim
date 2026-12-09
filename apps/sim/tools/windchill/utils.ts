@@ -105,7 +105,7 @@ export function normalizeWindchillDocument(value: unknown): WindchillDocument | 
   }
 }
 
-export function normalizeWindchillContent(value: unknown): WindchillContent | null {
+function normalizeWindchillContent(value: unknown): WindchillContent | null {
   if (!isRecordLike(value) || !hasResponseProperty(value, CONTENT_RESPONSE_PROPERTIES)) return null
   return {
     id: stringValue(value, 'ID'),
@@ -212,7 +212,7 @@ export function normalizeWindchillDocuments(value: unknown): WindchillDocument[]
     .filter((document): document is WindchillDocument => document !== null)
 }
 
-export function windchillPageInfo(value: unknown, pageCount: number) {
+function windchillPageInfo(value: unknown, pageCount: number) {
   const record = toRecord(value)
   return {
     count: pageCount,

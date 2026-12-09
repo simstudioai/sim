@@ -277,7 +277,7 @@ function resolveSimFileLinks(html: string, owner: EditableFileOwner | undefined,
  * `data-sim-link` marks them so the preview sandbox can bridge clicks to the
  * app router instead of cancelling them.
  */
-export function resolveSimResourceLinks(html: string, workspaceId: string, baseUrl = ''): string {
+function resolveSimResourceLinks(html: string, workspaceId: string, baseUrl = ''): string {
   return resolveSimFileLinks(
     html,
     { entityType: 'workspace', entityId: workspaceId },

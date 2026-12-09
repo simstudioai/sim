@@ -8,7 +8,7 @@ export const TAG_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /** A meeting attendee, resolved from the calendar invite or the live participants. */
-export const ATTENDEE_OUTPUT_PROPERTIES = {
+const ATTENDEE_OUTPUT_PROPERTIES = {
   profileId: { type: 'number', description: 'The unique identifier of the attendee profile' },
   name: { type: 'string', nullable: true, description: 'The attendee name' },
   title: { type: 'string', nullable: true, description: 'The attendee job title' },
@@ -29,7 +29,7 @@ export const ATTENDEE_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /** An action item embedded in a meeting payload. */
-export const MEETING_ACTION_ITEM_OUTPUT_PROPERTIES = {
+const MEETING_ACTION_ITEM_OUTPUT_PROPERTIES = {
   id: { type: 'number', description: 'The unique identifier of the action item' },
   title: { type: 'string', description: 'The action item title' },
   description: { type: 'string', description: 'The action item description' },

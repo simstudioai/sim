@@ -104,12 +104,6 @@ export const awsCloudwatchDescribeAlarmsContract = defineRouteContract({
   body: DescribeAlarmsSchema,
   response: { mode: 'json', schema: DescribeAlarmsResponseSchema },
 })
-export type AwsCloudwatchDescribeAlarmsRequest = ContractBodyInput<
-  typeof awsCloudwatchDescribeAlarmsContract
->
 export type AwsCloudwatchDescribeAlarmsBody = ContractBody<
-  typeof awsCloudwatchDescribeAlarmsContract
->
-export type AwsCloudwatchDescribeAlarmsResponse = ContractJsonResponse<
   typeof awsCloudwatchDescribeAlarmsContract
 >

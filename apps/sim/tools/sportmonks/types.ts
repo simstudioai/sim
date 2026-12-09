@@ -67,7 +67,7 @@ export function handleSportmonksError(data: any, status: number, operation: stri
 }
 
 /** Output property definitions for the pagination metadata block. */
-export const SPORTMONKS_PAGINATION_PROPERTIES = {
+const SPORTMONKS_PAGINATION_PROPERTIES = {
   count: { type: 'number', description: 'Number of results on the current page', optional: true },
   per_page: { type: 'number', description: 'Number of results per page', optional: true },
   current_page: { type: 'number', description: 'Current page number', optional: true },

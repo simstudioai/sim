@@ -4,7 +4,7 @@ import { hasWorkflowTypeRole } from '@sim/workflow-renderer'
 import { getBlock } from '@/blocks/registry'
 
 /** Tile fill for a block that has no config of its own to colour it. */
-export const DEFAULT_BLOCK_TILE_COLOR = '#6B7280'
+const DEFAULT_BLOCK_TILE_COLOR = '#6B7280'
 
 /**
  * Subflow tiles. Loop and Parallel are canvas blocks with no registry config,

@@ -45,6 +45,4 @@ export const awsSesSendEmailContract = defineRouteContract({
   body: SendEmailSchema,
   response: { mode: 'json', schema: SendEmailResponseSchema },
 })
-export type AwsSesSendEmailRequest = ContractBodyInput<typeof awsSesSendEmailContract>
 export type AwsSesSendEmailBody = ContractBody<typeof awsSesSendEmailContract>
-export type AwsSesSendEmailResponse = ContractJsonResponse<typeof awsSesSendEmailContract>

@@ -135,7 +135,7 @@ export function toCustomApiName(value: string | undefined, label: string): strin
  * @param value - The raw param value
  * @returns The boolean value, or undefined when the param was not provided
  */
-export function normalizeBoolean(value: unknown): boolean | undefined {
+function normalizeBoolean(value: unknown): boolean | undefined {
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value === 'boolean') return value
   if (typeof value === 'string') return value.trim().toLowerCase() === 'true'
@@ -148,7 +148,7 @@ export function normalizeBoolean(value: unknown): boolean | undefined {
  * @param value - The raw comma-separated string
  * @returns An array of trimmed values (empty when nothing parseable is present)
  */
-export function parseDelimitedList(value: string | undefined): string[] {
+function parseDelimitedList(value: string | undefined): string[] {
   if (!value) return []
   return value
     .split(',')

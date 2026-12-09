@@ -29,7 +29,7 @@ const SQUARE_TOKEN_PLACEMENT = {
  * covers every in-run retry layer — the block executor caps at 5 tries × 5 s of
  * waiting and the transport loop at seconds — with room for a slow request.
  */
-export const SQUARE_IDEMPOTENCY_WINDOW_SECONDS = 900
+const SQUARE_IDEMPOTENCY_WINDOW_SECONDS = 900
 
 /**
  * The execution identity a Square token is derived from, injected into tool

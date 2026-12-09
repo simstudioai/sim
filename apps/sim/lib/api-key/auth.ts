@@ -93,7 +93,7 @@ async function decryptApiKeyFromStorage(encryptedKey: string): Promise<string> {
  * @param apiKey - The API key (plain text)
  * @returns string - The last 4 characters
  */
-export function getApiKeyLast4(apiKey: string): string {
+function getApiKeyLast4(apiKey: string): string {
   return apiKey.slice(-4)
 }
 
@@ -121,7 +121,7 @@ export async function getApiKeyDisplayFormat(encryptedKey: string): Promise<stri
  * @param apiKey - The API key (plain text)
  * @returns string - The display format like "sk-sim-...r6AA" or "sim_...r6AA"
  */
-export function formatApiKeyForDisplay(apiKey: string): string {
+function formatApiKeyForDisplay(apiKey: string): string {
   if (isEncryptedApiKeyFormat(apiKey)) {
     // For sk-sim- format: "sk-sim-...r6AA"
     const last4 = getApiKeyLast4(apiKey)

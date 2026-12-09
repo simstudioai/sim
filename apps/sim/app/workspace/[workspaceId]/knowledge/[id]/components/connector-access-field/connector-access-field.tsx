@@ -236,7 +236,7 @@ interface SlackMemberSetupProps {
 }
 
 /** Uses the existing app and credential-group setup to collect Slack user authorization. */
-export function SlackMemberSetup({
+function SlackMemberSetup({
   workspaceId,
   scope: explicitScope,
   searchSetupSource,

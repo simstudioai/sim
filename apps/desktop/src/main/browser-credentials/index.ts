@@ -21,7 +21,7 @@ const CLIPBOARD_CLEAR_MS = 30_000
 let vaultInstance: CredentialVault | null = null
 let coordinatorInstance: FillCoordinator | null = null
 
-export function credentialVault(): CredentialVault {
+function credentialVault(): CredentialVault {
   if (!vaultInstance) {
     vaultInstance = new CredentialVault(join(app.getPath('userData'), 'browser-credentials.json'))
   }

@@ -29,10 +29,4 @@ export const awsAthenaGetTableMetadataContract = defineRouteContract({
   body: GetTableMetadataSchema,
   response: { mode: 'json', schema: GetTableMetadataResponseSchema },
 })
-export type AwsAthenaGetTableMetadataRequest = ContractBodyInput<
-  typeof awsAthenaGetTableMetadataContract
->
 export type AwsAthenaGetTableMetadataBody = ContractBody<typeof awsAthenaGetTableMetadataContract>
-export type AwsAthenaGetTableMetadataResponse = ContractJsonResponse<
-  typeof awsAthenaGetTableMetadataContract
->

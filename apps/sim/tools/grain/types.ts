@@ -236,7 +236,7 @@ export interface GrainDeleteHookResponse extends ToolResponse {
 }
 
 /** Hook notification types supported by the Grain v2 hooks endpoints. */
-export const GRAIN_HOOK_TYPES = [
+const GRAIN_HOOK_TYPES = [
   'recording_added',
   'recording_updated',
   'recording_deleted',

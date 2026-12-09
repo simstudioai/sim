@@ -13,14 +13,13 @@ import {
 
 const SECRET_NAME_REGEX = /^[A-Za-z0-9_]+$/
 
-export const v2SecretScopeSchema = z
+const v2SecretScopeSchema = z
   .enum(['workspace', 'personal'])
   .describe(
     'Whether the secret belongs to the workspace or to the caller. A personal secret belongs to the caller across every workspace, not to one workspace.'
   )
-export type V2SecretScope = z.output<typeof v2SecretScopeSchema>
 
-export const v2SecretNameSchema = z
+const v2SecretNameSchema = z
   .string()
   .trim()
   .min(1, 'name is required')
@@ -53,14 +52,13 @@ export const v2SecretSchema = z
     title: 'Secret metadata',
     description: 'Secret metadata without the stored value.',
   })
-export type V2Secret = z.output<typeof v2SecretSchema>
 
 /**
  * List-row shape: metadata plus the stored value for exactly the secrets whose
  * workspace marked them visible (unredacted). Every other secret stays
  * metadata-only, and no other secret response ever carries a value.
  */
-export const v2SecretWithValueSchema = v2SecretSchema
+const v2SecretWithValueSchema = v2SecretSchema
   .extend({
     value: z
       .string()
@@ -77,7 +75,7 @@ export const v2SecretWithValueSchema = v2SecretSchema
   })
 export type V2SecretWithValue = z.output<typeof v2SecretWithValueSchema>
 
-export const v2SecretDeleteDataSchema = z
+const v2SecretDeleteDataSchema = z
   .object({
     name: v2SecretNameSchema,
     scope: v2SecretScopeSchema,
@@ -88,12 +86,10 @@ export const v2SecretDeleteDataSchema = z
     title: 'Delete secret data',
     description: 'Secret deletion acknowledgement without the stored value.',
   })
-export type V2SecretDeleteData = z.output<typeof v2SecretDeleteDataSchema>
 
-export const v2SecretSortFields = ['name', 'createdAt', 'updatedAt'] as const
-export type V2SecretSortBy = (typeof v2SecretSortFields)[number]
+const v2SecretSortFields = ['name', 'createdAt', 'updatedAt'] as const
 
-export const v2ListSecretsQuerySchema = z
+const v2ListSecretsQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace whose secret metadata should be listed.'),
     scope: v2SecretScopeSchema.optional().describe('Restrict results to one ownership scope.'),
@@ -102,7 +98,6 @@ export const v2ListSecretsQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum secrets to return per page.' }),
   })
   .strict()
-export type V2ListSecretsQuery = z.output<typeof v2ListSecretsQuerySchema>
 
 /**
  * The secret a path addresses, named for what the route does to it.
@@ -113,11 +108,11 @@ export type V2ListSecretsQuery = z.output<typeof v2ListSecretsQuerySchema>
  * replace, or delete", so `sim secrets delete` documented writes the route cannot
  * perform.
  */
-export const v2SetSecretParamsSchema = z.object({
+const v2SetSecretParamsSchema = z.object({
   name: v2SecretNameSchema.describe('Secret to create or replace.'),
 })
 
-export const v2DeleteSecretParamsSchema = z.object({
+const v2DeleteSecretParamsSchema = z.object({
   name: v2SecretNameSchema.describe('Secret to delete.'),
 })
 
@@ -198,9 +193,8 @@ export const v2SetSecretBodySchema = z
       })
     }
   })
-export type V2SetSecretBody = z.input<typeof v2SetSecretBodySchema>
 
-export const v2DeleteSecretQuerySchema = z
+const v2DeleteSecretQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe(
       'Workspace the request is authorized against. A workspace secret is deleted from it; a personal secret is deleted for the caller in all of their workspaces.'
@@ -208,7 +202,6 @@ export const v2DeleteSecretQuerySchema = z
     scope: v2SecretScopeSchema,
   })
   .strict()
-export type V2DeleteSecretQuery = z.output<typeof v2DeleteSecretQuerySchema>
 
 /**
  * Lists secret metadata, keyset-paginated over the active sort. There is

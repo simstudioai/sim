@@ -25,7 +25,7 @@ const WIRE_IDENTIFIER = /^[a-z]+[A-Z]/
  * `knowledgeBaseIds` is typed `--kb`, so a mechanical translation would name
  * flags that do not exist — strictly worse than leaving the wire name alone.
  */
-export function spellingFor(
+function spellingFor(
   operation: V2OperationName,
   commandSpec: CommandSpec,
   operationSpec: OperationSpec,

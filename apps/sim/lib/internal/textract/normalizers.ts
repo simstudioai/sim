@@ -1,6 +1,6 @@
 import type { ExpenseDocument, IdentityDocument } from '@aws-sdk/client-textract'
 
-export function normalizeExpenseField(field: {
+function normalizeExpenseField(field: {
   Type?: { Text?: string; Confidence?: number }
   ValueDetection?: { Text?: string; Confidence?: number }
   LabelDetection?: { Text?: string; Confidence?: number }

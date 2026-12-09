@@ -111,7 +111,7 @@ function creditLabel(credits: number, dollars: number): string {
   return `${credits.toLocaleString()} ${credits === 1 ? 'credit' : 'credits'}`
 }
 
-export const WorkflowOutputSection = memo(
+const WorkflowOutputSection = memo(
   function WorkflowOutputSection({ output }: { output: Record<string, unknown> }) {
     const contentRef = useRef<HTMLDivElement>(null)
     const { copied, copy } = useCopyToClipboard({ resetMs: 1500 })

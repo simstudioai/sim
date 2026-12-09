@@ -92,15 +92,6 @@ export const PAGE_ITEM_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
- * Complete page object output definition.
- */
-export const PAGE_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Confluence page object',
-  properties: PAGE_ITEM_PROPERTIES,
-}
-
-/**
  * Space description object properties.
  * Based on Confluence API v2 space description structure.
  */
@@ -116,7 +107,7 @@ export const SPACE_DESCRIPTION_OUTPUT_PROPERTIES = {
  * Space item properties from Confluence API v2.
  * Based on GET /wiki/api/v2/spaces response structure.
  */
-export const SPACE_ITEM_PROPERTIES = {
+const SPACE_ITEM_PROPERTIES = {
   id: { type: 'string', description: 'Unique space identifier' },
   key: { type: 'string', description: 'Space key (short identifier used in URLs)' },
   name: { type: 'string', description: 'Space name' },
@@ -197,7 +188,7 @@ export const CONTENT_BODY_OUTPUT_PROPERTIES = {
  * Comment body object properties.
  * Based on Confluence API v2 comment body structure.
  */
-export const COMMENT_BODY_OUTPUT_PROPERTIES = {
+const COMMENT_BODY_OUTPUT_PROPERTIES = {
   value: { type: 'string', description: 'Comment body content' },
   representation: {
     type: 'string',
@@ -237,19 +228,10 @@ export const COMMENT_ITEM_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
- * Complete comment object output definition.
- */
-export const COMMENT_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Confluence comment object',
-  properties: COMMENT_ITEM_PROPERTIES,
-}
-
-/**
  * Attachment item properties from Confluence API v2.
  * Based on GET /wiki/api/v2/attachments response structure.
  */
-export const ATTACHMENT_ITEM_PROPERTIES = {
+const ATTACHMENT_ITEM_PROPERTIES = {
   id: { type: 'string', description: 'Unique attachment identifier (prefixed with "att")' },
   title: { type: 'string', description: 'Attachment file name' },
   status: { type: 'string', description: 'Attachment status (e.g., current, archived, trashed)' },
@@ -291,15 +273,6 @@ export const ATTACHMENT_ITEM_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
- * Complete attachment object output definition.
- */
-export const ATTACHMENT_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Confluence attachment object',
-  properties: ATTACHMENT_ITEM_PROPERTIES,
-}
-
-/**
  * Attachments array output definition for list endpoints.
  */
 export const ATTACHMENTS_OUTPUT: OutputProperty = {
@@ -335,31 +308,10 @@ export const CONTENT_LABELS_OUTPUT: OutputProperty = {
 }
 
 /**
- * Complete label object output definition.
- */
-export const LABEL_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Confluence label object',
-  properties: LABEL_ITEM_PROPERTIES,
-}
-
-/**
- * Labels array output definition for list endpoints.
- */
-export const LABELS_OUTPUT: OutputProperty = {
-  type: 'array',
-  description: 'Array of Confluence labels',
-  items: {
-    type: 'object',
-    properties: LABEL_ITEM_PROPERTIES,
-  },
-}
-
-/**
  * Search result space info properties.
  * Based on Confluence search API space object in results.
  */
-export const SEARCH_RESULT_SPACE_PROPERTIES = {
+const SEARCH_RESULT_SPACE_PROPERTIES = {
   id: { type: 'string', description: 'Space identifier' },
   key: { type: 'string', description: 'Space key' },
   name: { type: 'string', description: 'Space name' },
@@ -400,40 +352,11 @@ export const SEARCH_RESULT_ITEM_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
- * Complete search result object output definition.
- */
-export const SEARCH_RESULT_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Confluence search result object',
-  properties: SEARCH_RESULT_ITEM_PROPERTIES,
-}
-
-/**
- * Search results array output definition.
- */
-export const SEARCH_RESULTS_OUTPUT: OutputProperty = {
-  type: 'array',
-  description: 'Array of search results',
-  items: {
-    type: 'object',
-    properties: SEARCH_RESULT_ITEM_PROPERTIES,
-  },
-}
-
-/**
  * Common timestamp output property.
  */
 export const TIMESTAMP_OUTPUT: OutputProperty = {
   type: 'string',
   description: 'ISO 8601 timestamp of the operation',
-}
-
-/**
- * Common success status output property.
- */
-export const SUCCESS_OUTPUT: OutputProperty = {
-  type: 'boolean',
-  description: 'Operation success status',
 }
 
 export interface ConfluenceRetrieveParams {

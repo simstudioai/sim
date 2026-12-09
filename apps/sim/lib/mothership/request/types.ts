@@ -14,7 +14,7 @@ import type {
 export type { StreamEvent }
 
 export type LocalToolCallStatus = 'pending' | 'executing' | 'awaiting_approval'
-export type ToolCallStatus = LocalToolCallStatus | MothershipStreamV1ToolOutcome
+type ToolCallStatus = LocalToolCallStatus | MothershipStreamV1ToolOutcome
 
 const TERMINAL_TOOL_STATUSES: ReadonlySet<ToolCallStatus> = new Set<MothershipStreamV1ToolOutcome>(
   Object.values(MothershipStreamV1ToolOutcome)

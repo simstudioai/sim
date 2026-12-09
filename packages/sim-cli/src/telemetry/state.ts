@@ -7,7 +7,7 @@ import { telemetryStatePath } from '../config/paths'
  * Vercel and Supabase CLIs group them. Far above a person's pause between
  * commands and far below a lunch break, so a session reads as one sitting.
  */
-export const SESSION_IDLE_MS = 30 * 60 * 1000
+const SESSION_IDLE_MS = 30 * 60 * 1000
 
 /** Far above the few-hundred-byte document while still bounding hostile files. */
 const MAX_STATE_BYTES = 4 * 1024

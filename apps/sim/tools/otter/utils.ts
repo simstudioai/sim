@@ -24,7 +24,7 @@ import type { OutputProperty } from '@/tools/types'
 export const OTTER_API_BASE = 'https://api.otter.ai/v1'
 
 /** Relationship names accepted by `GET /conversations/{id}?include=`. */
-export const OTTER_CONVERSATION_INCLUDE_OPTIONS = [
+const OTTER_CONVERSATION_INCLUDE_OPTIONS = [
   'action_items',
   'insights',
   'outline',

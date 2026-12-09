@@ -4,7 +4,7 @@ import { ArchiveIntegrityError, ZipBombError } from '@/lib/file-parsers/ooxml-li
 
 const FILE_PARSER_DIAGNOSTIC_MAX_LENGTH = 500
 
-export const FILE_PARSER_ERROR_CODES = [
+const FILE_PARSER_ERROR_CODES = [
   'empty_input',
   'unsupported_type',
   'encrypted_file',

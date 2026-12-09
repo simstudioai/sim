@@ -45,7 +45,7 @@ export interface SentenceFailure {
   message: string
 }
 
-export interface SentenceCoverage {
+interface SentenceCoverage {
   covered: number
   total: number
   /** Operation ids (or `default`) with no sentence declared. */

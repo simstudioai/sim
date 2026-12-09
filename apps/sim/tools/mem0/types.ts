@@ -127,15 +127,6 @@ export const SEARCH_RESULT_OUTPUT_PROPERTIES = {
   score: { type: 'number', description: 'Similarity score from vector search' },
 } as const satisfies Record<string, OutputProperty>
 
-/**
- * Complete search result object output definition
- */
-export const SEARCH_RESULT_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Search result with memory details and similarity score',
-  properties: SEARCH_RESULT_OUTPUT_PROPERTIES,
-}
-
 export interface Mem0Response extends ToolResponse {
   output: {
     ids?: string[]

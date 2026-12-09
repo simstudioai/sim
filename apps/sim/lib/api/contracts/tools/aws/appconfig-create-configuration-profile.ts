@@ -33,12 +33,6 @@ export const awsAppConfigCreateConfigurationProfileContract = defineRouteContrac
   body: CreateConfigurationProfileSchema,
   response: { mode: 'json', schema: CreateConfigurationProfileResponseSchema },
 })
-export type AwsAppConfigCreateConfigurationProfileRequest = ContractBodyInput<
-  typeof awsAppConfigCreateConfigurationProfileContract
->
 export type AwsAppConfigCreateConfigurationProfileBody = ContractBody<
-  typeof awsAppConfigCreateConfigurationProfileContract
->
-export type AwsAppConfigCreateConfigurationProfileResponse = ContractJsonResponse<
   typeof awsAppConfigCreateConfigurationProfileContract
 >

@@ -215,7 +215,7 @@ import {
   StreamGoneError,
 } from './stream-protocol'
 
-export interface SendMessageOptions {
+interface SendMessageOptions {
   /**
    * Message id of a prior attempt this send retries, set when recovering a send
    * an unmount cleanup withdrew. Reusing it lets the server deduplicate the two

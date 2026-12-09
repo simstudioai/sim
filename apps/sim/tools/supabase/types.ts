@@ -13,7 +13,7 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
  * Returned by storage list operations
  * @see https://github.com/supabase/storage-js/blob/main/src/lib/types.ts
  */
-export const STORAGE_FILE_METADATA_OUTPUT_PROPERTIES = {
+const STORAGE_FILE_METADATA_OUTPUT_PROPERTIES = {
   size: { type: 'number', description: 'File size in bytes', optional: true },
   mimetype: { type: 'string', description: 'MIME type of the file', optional: true },
   cacheControl: { type: 'string', description: 'Cache control header value', optional: true },
@@ -152,7 +152,7 @@ export const STORAGE_DOWNLOAD_OUTPUT_PROPERTIES = {
 /**
  * Output definition for foreign key reference in column schema
  */
-export const INTROSPECT_REFERENCE_OUTPUT_PROPERTIES = {
+const INTROSPECT_REFERENCE_OUTPUT_PROPERTIES = {
   table: { type: 'string', description: 'Referenced table name' },
   column: { type: 'string', description: 'Referenced column name' },
 } as const satisfies Record<string, OutputProperty>
@@ -160,7 +160,7 @@ export const INTROSPECT_REFERENCE_OUTPUT_PROPERTIES = {
 /**
  * Output definition for introspect column schema
  */
-export const INTROSPECT_COLUMN_OUTPUT_PROPERTIES = {
+const INTROSPECT_COLUMN_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Column name' },
   type: { type: 'string', description: 'Column data type' },
   nullable: {
@@ -188,7 +188,7 @@ export const INTROSPECT_COLUMN_OUTPUT_PROPERTIES = {
 /**
  * Output definition for introspect foreign key
  */
-export const INTROSPECT_FOREIGN_KEY_OUTPUT_PROPERTIES = {
+const INTROSPECT_FOREIGN_KEY_OUTPUT_PROPERTIES = {
   column: { type: 'string', description: 'Local column name' },
   referencesTable: { type: 'string', description: 'Referenced table name' },
   referencesColumn: { type: 'string', description: 'Referenced column name' },
@@ -197,7 +197,7 @@ export const INTROSPECT_FOREIGN_KEY_OUTPUT_PROPERTIES = {
 /**
  * Output definition for introspect index
  */
-export const INTROSPECT_INDEX_OUTPUT_PROPERTIES = {
+const INTROSPECT_INDEX_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Index name' },
   columns: {
     type: 'array',

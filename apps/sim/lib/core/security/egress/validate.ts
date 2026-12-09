@@ -28,7 +28,7 @@ import {
 
 const logger = createLogger('Egress')
 
-export interface EgressValidationSuccess {
+interface EgressValidationSuccess {
   readonly isValid: true
   /** The address that was classified, and therefore the only one safe to dial. */
   readonly resolvedIP: string
@@ -38,7 +38,7 @@ export interface EgressValidationSuccess {
 /** Why a destination failed: its name could not be resolved, or the policy refused it. */
 export type EgressRefusal = 'dns' | 'policy'
 
-export interface EgressValidationFailure {
+interface EgressValidationFailure {
   readonly isValid: false
   readonly error: string
   readonly refusal: EgressRefusal

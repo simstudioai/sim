@@ -166,7 +166,7 @@ function CollapsedFlyoutRows({
  * ordinary nav chip, so the flyout is purely additive: clicking still opens the resource's
  * list page, and right-click still reaches the nav item's context menu.
  */
-export interface CollapsedSidebarMenuNavLink {
+interface CollapsedSidebarMenuNavLink {
   item: SidebarNavItemData
   active: boolean
   onContextMenu?: (e: ReactMouseEvent, href: string) => void

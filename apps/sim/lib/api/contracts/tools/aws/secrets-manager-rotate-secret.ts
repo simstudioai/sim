@@ -64,12 +64,6 @@ export const awsSecretsManagerRotateSecretContract = defineRouteContract({
   body: RotateSecretSchema,
   response: { mode: 'json', schema: RotateSecretResponseSchema },
 })
-export type AwsSecretsManagerRotateSecretRequest = ContractBodyInput<
-  typeof awsSecretsManagerRotateSecretContract
->
 export type AwsSecretsManagerRotateSecretBody = ContractBody<
-  typeof awsSecretsManagerRotateSecretContract
->
-export type AwsSecretsManagerRotateSecretResponse = ContractJsonResponse<
   typeof awsSecretsManagerRotateSecretContract
 >

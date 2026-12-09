@@ -34,7 +34,7 @@ export const getAllowedProvidersContract = defineRouteContract({
   },
 })
 
-export const integrationAvailabilitySchema = z.object({
+const integrationAvailabilitySchema = z.object({
   type: z.string().min(1),
   state: z.enum(['ready', 'limited', 'unavailable', 'misconfigured']),
   oauthAvailable: z.boolean(),
@@ -42,12 +42,10 @@ export const integrationAvailabilitySchema = z.object({
 
 export type IntegrationAvailabilityResponse = z.output<typeof integrationAvailabilitySchema>
 
-export const oauthServiceAvailabilitySchema = z.object({
+const oauthServiceAvailabilitySchema = z.object({
   providerId: z.string().min(1).max(200),
   available: z.boolean(),
 })
-
-export type OAuthServiceAvailabilityResponse = z.output<typeof oauthServiceAvailabilitySchema>
 
 export const getAllowedIntegrationsContract = defineRouteContract({
   method: 'GET',

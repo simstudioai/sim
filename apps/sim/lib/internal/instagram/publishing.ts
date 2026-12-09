@@ -19,7 +19,7 @@ import {
 } from '@/tools/instagram/utils'
 
 /** Covers Meta's poll-once-per-minute for ≤5 minutes while the container processes. */
-export const INSTAGRAM_MEDIA_URL_TTL_SECONDS = 600
+const INSTAGRAM_MEDIA_URL_TTL_SECONDS = 600
 
 const IMAGE_MAX_BYTES = 8 * 1024 * 1024
 const REEL_VIDEO_MAX_BYTES = 300 * 1024 * 1024
@@ -33,7 +33,7 @@ const VIDEO_EXT = new Set(['mp4', 'mov'])
 const CLOUD_STORAGE_REQUIRED_MESSAGE =
   'Cloud storage is required to publish Instagram media. Configure S3_BUCKET_NAME and AWS_REGION, or Azure Blob AZURE_STORAGE_* variables.'
 
-export type InstagramMediaRole = 'image' | 'video' | 'cover' | 'story' | 'carousel'
+type InstagramMediaRole = 'image' | 'video' | 'cover' | 'story' | 'carousel'
 
 export interface ResolvedInstagramMedia {
   url: string

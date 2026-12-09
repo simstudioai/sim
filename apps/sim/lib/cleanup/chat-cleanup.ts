@@ -91,7 +91,7 @@ export async function deletableChatFiles(files: readonly ChatFileRef[]): Promise
 }
 
 /** Groups files by storage context so each context can use one batch DELETE call. */
-export async function deleteStorageFiles(
+async function deleteStorageFiles(
   files: ChatFileRef[],
   label: string
 ): Promise<{ filesDeleted: number; filesFailed: number }> {

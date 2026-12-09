@@ -32,12 +32,6 @@ export const awsAppConfigUpdateConfigurationProfileContract = defineRouteContrac
   body: UpdateConfigurationProfileSchema,
   response: { mode: 'json', schema: UpdateConfigurationProfileResponseSchema },
 })
-export type AwsAppConfigUpdateConfigurationProfileRequest = ContractBodyInput<
-  typeof awsAppConfigUpdateConfigurationProfileContract
->
 export type AwsAppConfigUpdateConfigurationProfileBody = ContractBody<
-  typeof awsAppConfigUpdateConfigurationProfileContract
->
-export type AwsAppConfigUpdateConfigurationProfileResponse = ContractJsonResponse<
   typeof awsAppConfigUpdateConfigurationProfileContract
 >

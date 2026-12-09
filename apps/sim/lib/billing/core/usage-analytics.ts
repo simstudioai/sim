@@ -19,16 +19,10 @@ import { CHAT_RUN_DEADLINE_MS } from '@/lib/mothership/constants'
  * reconciliation arithmetic — are directly testable.
  */
 
-export const USAGE_WINDOW_PRESETS = [
-  'current-period',
-  'previous-period',
-  '7d',
-  '30d',
-  'custom',
-] as const
+const USAGE_WINDOW_PRESETS = ['current-period', 'previous-period', '7d', '30d', 'custom'] as const
 export type UsageWindowPreset = (typeof USAGE_WINDOW_PRESETS)[number]
 
-export const USAGE_BREAKDOWN_DIMENSIONS = [
+const USAGE_BREAKDOWN_DIMENSIONS = [
   'member',
   'workspace',
   'workflow',
@@ -56,7 +50,6 @@ export type UsageBucket = 'day' | 'week' | 'month'
  *
  * Declared on the contract so the picker and this resolver state one number.
  */
-export { MAX_CUSTOM_RANGE_DAYS }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -616,7 +609,7 @@ export function usageWindowSegments(
   return segments
 }
 
-export interface UsageBreakdownEntry {
+interface UsageBreakdownEntry {
   id: string
   label: string
   cost: number

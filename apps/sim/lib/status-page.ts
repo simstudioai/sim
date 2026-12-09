@@ -15,7 +15,6 @@ const statusPageSummarySchema = z.object({
   }),
 })
 
-export type StatusPageIndicator = z.output<typeof statusPageIndicatorSchema>
 export type StatusPageSummary = z.output<typeof statusPageSummarySchema>
 
 /** Loads and validates Sim's public service status. */

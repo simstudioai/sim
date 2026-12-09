@@ -119,7 +119,7 @@ export function mapTriggerDevRunSummary(run: TriggerDevApiRun): TriggerDevRunSum
 /**
  * Maps a raw Trigger.dev attempt object to the normalized attempt shape.
  */
-export function mapTriggerDevAttempt(attempt: TriggerDevApiAttempt): TriggerDevAttempt {
+function mapTriggerDevAttempt(attempt: TriggerDevApiAttempt): TriggerDevAttempt {
   return {
     id: attempt.id,
     status: attempt.status,
@@ -183,7 +183,7 @@ export function mapTriggerDevRunDetail(run: TriggerDevApiRunDetail): TriggerDevR
  * accompanying content type; JSON payloads are parsed so downstream blocks can
  * reference fields directly. Unparseable values are returned as-is.
  */
-export function parseSerializedOutput(
+function parseSerializedOutput(
   output: string | null | undefined,
   outputType: string | null | undefined
 ): unknown {

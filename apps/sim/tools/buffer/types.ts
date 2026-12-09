@@ -5,13 +5,8 @@ import { bufferOutputProperties, bufferSelection, projectBufferObject } from '@/
 import type { ToolResponse } from '@/tools/types'
 
 export const BUFFER_API_URL = 'https://api.buffer.com'
-export const BUFFER_SHARE_MODES = [
-  'addToQueue',
-  'shareNext',
-  'shareNow',
-  'customScheduled',
-] as const
-export const BUFFER_SCHEDULING_TYPES = ['automatic', 'notification'] as const
+const BUFFER_SHARE_MODES = ['addToQueue', 'shareNext', 'shareNow', 'customScheduled'] as const
+const BUFFER_SCHEDULING_TYPES = ['automatic', 'notification'] as const
 export const BUFFER_POST_STATUSES = [
   'draft',
   'needs_approval',

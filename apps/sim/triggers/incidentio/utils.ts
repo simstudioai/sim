@@ -7,7 +7,7 @@ import type { TriggerOutput } from '@/triggers/types'
  * OpenAPI spec (https://docs.incident.io/openapi/webhooks.json). Note the
  * alert event is versioned `_v1` (there is no `public_alert.alert_created_v2`).
  */
-export const INCIDENTIO_TRIGGER_TO_EVENT_TYPE: Record<string, string> = {
+const INCIDENTIO_TRIGGER_TO_EVENT_TYPE: Record<string, string> = {
   incidentio_incident_created: 'public_incident.incident_created_v2',
   incidentio_incident_updated: 'public_incident.incident_updated_v2',
   incidentio_incident_status_updated: 'public_incident.incident_status_updated_v2',

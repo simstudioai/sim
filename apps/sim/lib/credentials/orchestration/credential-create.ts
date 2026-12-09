@@ -698,49 +698,6 @@ export function createServiceAccountCredential(
   )
 }
 
-/** Preserves the legacy internal surface's analytics and audit behavior. */
-export async function performCreateCredential(
-  params: PerformCreateCredentialParams
-): Promise<PerformCreateCredentialResult> {
-  const result = await createCredentialRecord(params, { authorizeWorkspace: true })
-  if (!result.success || !result.created) return result
-  if (!result.credential) throw new Error('Credential creation succeeded without a credential')
-
-  captureServerEvent(
-    params.userId,
-    'credential_connected',
-    {
-      credential_type: requireOrdinaryCredentialType(result.credential.type),
-      provider_id: result.credential.providerId ?? result.credential.type,
-      workspace_id: params.workspaceId,
-    },
-    {
-      groups: { workspace: params.workspaceId },
-      setOnce: { first_credential_connected_at: new Date().toISOString() },
-    }
-  )
-
-  recordAudit({
-    workspaceId: result.credential.workspaceId,
-    actorId: params.userId,
-    actorName: params.actorName ?? undefined,
-    actorEmail: params.actorEmail ?? undefined,
-    action: AuditAction.CREDENTIAL_CREATED,
-    resourceType: AuditResourceType.CREDENTIAL,
-    resourceId: result.credential.id,
-    resourceName: result.credential.displayName,
-    description: `Created ${result.credential.type} credential "${result.credential.displayName}"`,
-    metadata: {
-      ...result.auditMetadata,
-      credentialType: result.credential.type,
-      providerId: result.credential.providerId,
-    },
-    request: params.request,
-  })
-
-  return result
-}
-
 /**
  * Provider error codes that mean the upstream service could not be reached,
  * rather than that the caller's secret was rejected. Each provider family names

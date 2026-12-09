@@ -19,7 +19,7 @@ export const revenueCatTriggerOptions = [
  * Maps each RevenueCat trigger ID to the exact uppercase `event.type` string
  * RevenueCat sends in the webhook payload.
  */
-export const REVENUECAT_TRIGGER_TO_EVENT_TYPE: Record<string, string> = {
+const REVENUECAT_TRIGGER_TO_EVENT_TYPE: Record<string, string> = {
   revenuecat_initial_purchase: 'INITIAL_PURCHASE',
   revenuecat_renewal: 'RENEWAL',
   revenuecat_cancellation: 'CANCELLATION',

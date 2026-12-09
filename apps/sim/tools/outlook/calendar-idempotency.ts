@@ -31,7 +31,7 @@ const OUTLOOK_TOKEN_PLACEMENT = {
  * executor caps at 5 tries × 5 s of waiting, and `CALENDAR_RETRY` at 3 retries
  * with a 30 s ceiling — with room for a slow request.
  */
-export const OUTLOOK_CALENDAR_TRANSACTION_WINDOW_SECONDS = 900
+const OUTLOOK_CALENDAR_TRANSACTION_WINDOW_SECONDS = 900
 
 /**
  * The execution identity a Graph token is derived from, injected into tool
@@ -108,7 +108,7 @@ const REQUIRED_CONTEXT_FIELDS = ['executionId', 'blockId', 'invocationId'] as co
  * The derived form is 36 characters, far inside Graph's 256-character ceiling on
  * `transactionId`.
  */
-export function resolveOutlookCalendarTransactionId(
+function resolveOutlookCalendarTransactionId(
   site: OutlookCalendarKeyedSite,
   params: OutlookCalendarDeliveryContextParams
 ): string {

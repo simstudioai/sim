@@ -182,7 +182,7 @@ const INGEST_MODE_COMMANDS = {
   'set-or-replace': '.set-or-replace',
 } as const
 
-export type AzureDataExplorerIngestMode = keyof typeof INGEST_MODE_COMMANDS
+type AzureDataExplorerIngestMode = keyof typeof INGEST_MODE_COMMANDS
 
 /**
  * Maps an ingest mode onto its command word. Unknown modes are rejected rather

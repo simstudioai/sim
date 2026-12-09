@@ -43,6 +43,4 @@ export const awsDynamodbGetContract = defineRouteContract({
   body: GetSchema,
   response: { mode: 'json', schema: GetResponseSchema },
 })
-export type AwsDynamodbGetRequest = ContractBodyInput<typeof awsDynamodbGetContract>
 export type AwsDynamodbGetBody = ContractBody<typeof awsDynamodbGetContract>
-export type AwsDynamodbGetResponse = ContractJsonResponse<typeof awsDynamodbGetContract>

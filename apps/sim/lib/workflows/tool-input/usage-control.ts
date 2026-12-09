@@ -5,8 +5,8 @@ import type {
 } from '@sim/workflow-code/catalog/canonical-index'
 import type { ToolUsageControl } from '@/providers/types'
 
-export const AGENT_TOOL_USAGE_CONTROL_CANONICAL_ID = 'agentToolUsageControl'
-export const DEFAULT_AGENT_TOOL_USAGE_CONTROL = 'auto'
+const AGENT_TOOL_USAGE_CONTROL_CANONICAL_ID = 'agentToolUsageControl'
+const DEFAULT_AGENT_TOOL_USAGE_CONTROL = 'auto'
 
 interface AgentToolUsageControlInput {
   usageControl?: unknown

@@ -11,7 +11,7 @@ const textractQuerySchema = z.object({
   Pages: z.array(z.string()).optional(),
 })
 
-export const textractParseBodySchema = z
+const textractParseBodySchema = z
   .object({
     accessKeyId: z.string().min(1, 'AWS Access Key ID is required'),
     secretAccessKey: z.string().min(1, 'AWS Secret Access Key is required'),
@@ -49,7 +49,7 @@ export const textractParseBodySchema = z
     }
   })
 
-export const textractAnalyzeExpenseBodySchema = z
+const textractAnalyzeExpenseBodySchema = z
   .object({
     accessKeyId: z.string().min(1, 'AWS Access Key ID is required'),
     secretAccessKey: z.string().min(1, 'AWS Secret Access Key is required'),
@@ -83,7 +83,7 @@ export const textractAnalyzeExpenseBodySchema = z
     }
   })
 
-export const textractAnalyzeIdBodySchema = z
+const textractAnalyzeIdBodySchema = z
   .object({
     accessKeyId: z.string().min(1, 'AWS Access Key ID is required'),
     secretAccessKey: z.string().min(1, 'AWS Secret Access Key is required'),

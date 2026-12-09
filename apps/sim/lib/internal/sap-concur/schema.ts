@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { FileInputSchema } from '@/lib/uploads/utils/file-schemas'
 
 /** Published Concur token hosts, including server/client twins and implementation sandboxes. */
-export const SAP_CONCUR_ALLOWED_DATACENTERS = new Set([
+const SAP_CONCUR_ALLOWED_DATACENTERS = new Set([
   'us.api.concursolutions.com',
   'www-us.api.concursolutions.com',
   'us2.api.concursolutions.com',
@@ -23,16 +23,16 @@ export const SAP_CONCUR_ALLOWED_DATACENTERS = new Set([
   'www-emea-impl.api.concursolutions.com',
 ])
 
-export const sapConcurDatacenterSchema = z
+const sapConcurDatacenterSchema = z
   .string()
   .min(1)
   .refine((datacenter) => SAP_CONCUR_ALLOWED_DATACENTERS.has(datacenter), {
     message: `datacenter must be one of: ${Array.from(SAP_CONCUR_ALLOWED_DATACENTERS).join(', ')}`,
   })
 
-export const sapConcurGrantTypeSchema = z.enum(['client_credentials', 'password'])
+const sapConcurGrantTypeSchema = z.enum(['client_credentials', 'password'])
 
-export const sapConcurAuthSchema = z.object({
+const sapConcurAuthSchema = z.object({
   datacenter: sapConcurDatacenterSchema.default('us.api.concursolutions.com'),
   grantType: sapConcurGrantTypeSchema.default('client_credentials'),
   clientId: z.string().min(1, 'clientId is required'),
@@ -45,7 +45,7 @@ export const sapConcurAuthSchema = z.object({
 
 export type SapConcurAuth = z.infer<typeof sapConcurAuthSchema>
 
-export const sapConcurHttpMethodSchema = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
+const sapConcurHttpMethodSchema = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
 
 export const sapConcurApiPathSchema = z
   .string()
@@ -90,7 +90,7 @@ export const sapConcurApiInputSchema = sapConcurAuthSchema
 
 export type SapConcurApiInput = z.infer<typeof sapConcurApiInputSchema>
 
-export const sapConcurUploadOperationSchema = z.enum([
+const sapConcurUploadOperationSchema = z.enum([
   'upload_receipt_image',
   'create_quick_expense_with_image',
 ])

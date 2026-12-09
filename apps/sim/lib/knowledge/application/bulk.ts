@@ -38,20 +38,20 @@ const logger = createLogger('KnowledgeBulkApplication')
 
 const KNOWLEDGE_FOLDER_RESOURCE_TYPE = 'knowledge_base' as const
 
-export type BulkKnowledgeItemKind = 'knowledgeBase' | 'folder'
+type BulkKnowledgeItemKind = 'knowledgeBase' | 'folder'
 
-export interface BulkKnowledgeItem {
+interface BulkKnowledgeItem {
   kind: BulkKnowledgeItemKind
   id: string
   name: string
 }
 
-export interface BulkKnowledgeFailure extends BulkKnowledgeItem {
+interface BulkKnowledgeFailure extends BulkKnowledgeItem {
   reason: string
 }
 
 /** An id the batch could not resolve. No name, because nothing was found to name. */
-export interface BulkKnowledgeMissing {
+interface BulkKnowledgeMissing {
   kind: BulkKnowledgeItemKind
   id: string
 }
@@ -79,11 +79,11 @@ interface BulkKnowledgeOutcome {
   failed: BulkKnowledgeFailure[]
 }
 
-export interface BulkMoveKnowledgeItemsResult extends BulkKnowledgeOutcome {
+interface BulkMoveKnowledgeItemsResult extends BulkKnowledgeOutcome {
   moved: BulkKnowledgeItem[]
 }
 
-export interface BulkDeleteKnowledgeItemsResult extends BulkKnowledgeOutcome {
+interface BulkDeleteKnowledgeItemsResult extends BulkKnowledgeOutcome {
   deleted: BulkKnowledgeItem[]
   /** Totals across the explicit deletes and every folder cascade they triggered. */
   deletedItems: { knowledgeBases: number; folders: number }

@@ -22,10 +22,7 @@ interface ScannerBlock {
  * of being cleared). The resolver is irrelevant here (every reference is detected regardless
  * of mapping), so a null resolver is passed.
  */
-export function collectReferencedResourceIds(
-  blocks: ScannerBlock[],
-  kind: ForkRemapKind
-): Set<string> {
+function collectReferencedResourceIds(blocks: ScannerBlock[], kind: ForkRemapKind): Set<string> {
   const ids = new Set<string>()
   for (const reference of scanWorkflowReferences(blocks, () => null).references) {
     if (reference.kind === kind) ids.add(reference.sourceId)

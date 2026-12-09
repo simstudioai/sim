@@ -58,12 +58,6 @@ export const awsCloudformationGetTemplateSummaryContract = defineRouteContract({
   body: GetTemplateSummarySchema,
   response: { mode: 'json', schema: GetTemplateSummaryResponseSchema },
 })
-export type AwsCloudformationGetTemplateSummaryRequest = ContractBodyInput<
-  typeof awsCloudformationGetTemplateSummaryContract
->
 export type AwsCloudformationGetTemplateSummaryBody = ContractBody<
-  typeof awsCloudformationGetTemplateSummaryContract
->
-export type AwsCloudformationGetTemplateSummaryResponse = ContractJsonResponse<
   typeof awsCloudformationGetTemplateSummaryContract
 >

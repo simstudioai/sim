@@ -34,10 +34,4 @@ export const awsAthenaGetDataCatalogContract = defineRouteContract({
   body: GetDataCatalogSchema,
   response: { mode: 'json', schema: GetDataCatalogResponseSchema },
 })
-export type AwsAthenaGetDataCatalogRequest = ContractBodyInput<
-  typeof awsAthenaGetDataCatalogContract
->
 export type AwsAthenaGetDataCatalogBody = ContractBody<typeof awsAthenaGetDataCatalogContract>
-export type AwsAthenaGetDataCatalogResponse = ContractJsonResponse<
-  typeof awsAthenaGetDataCatalogContract
->

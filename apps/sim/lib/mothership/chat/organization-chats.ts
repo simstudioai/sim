@@ -16,7 +16,7 @@ import { ORGANIZATION_SECRETS_AUDIENCE } from '@/lib/organization-secrets/applic
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import { canCreateOrganizationWorkspace } from '@/lib/workspaces/policy'
 
-export const organizationChatOperations = {
+const organizationChatOperations = {
   subscribe: defineOrganizationOperation({
     id: 'organization.chats.subscribe',
     minimumRole: 'member',
@@ -155,7 +155,7 @@ export async function createOrganizationChatRecord(
   return chat
 }
 
-export const organizationChatDelegationOperations = {
+const organizationChatDelegationOperations = {
   /**
    * permission-group-exempt: Stopping existing work remains available after Copilot is disabled.
    */

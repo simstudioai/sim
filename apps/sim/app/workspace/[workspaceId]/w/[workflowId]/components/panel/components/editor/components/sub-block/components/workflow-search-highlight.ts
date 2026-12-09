@@ -10,14 +10,14 @@ interface ActiveSearchHighlightOptions {
   targetKind?: ActiveSearchTarget['targetKind']
 }
 
-export function workflowSearchPathsEqual(
+function workflowSearchPathsEqual(
   left: Array<string | number>,
   right: Array<string | number>
 ): boolean {
   return left.length === right.length && left.every((segment, index) => segment === right[index])
 }
 
-export function isWorkflowSearchTargetForField({
+function isWorkflowSearchTargetForField({
   activeSearchTarget,
   blockId,
   subBlockId,

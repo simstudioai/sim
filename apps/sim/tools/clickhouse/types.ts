@@ -9,7 +9,7 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
  * Output definition for table column objects from introspection.
  * @see https://clickhouse.com/docs/operations/system-tables/columns
  */
-export const CLICKHOUSE_COLUMN_OUTPUT_PROPERTIES = {
+const CLICKHOUSE_COLUMN_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Column name' },
   type: { type: 'string', description: 'ClickHouse data type (e.g., UInt32, String, DateTime)' },
   defaultKind: {

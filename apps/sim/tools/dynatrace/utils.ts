@@ -158,7 +158,7 @@ export async function readJsonBody(response: Response): Promise<Record<string, u
 }
 
 /** Flattens an `EntityStub` (`{ entityId: { id, type }, name }`) into a single object. */
-export function mapEntityStub(stub: unknown): DynatraceEntityStub | null {
+function mapEntityStub(stub: unknown): DynatraceEntityStub | null {
   const record = toRecordOrNull(stub)
   if (!record) return null
   const entityId = toRecord(record.entityId)
@@ -186,7 +186,7 @@ export function mapTags(value: unknown): DynatraceTag[] {
 }
 
 /** Maps a management zone list. */
-export function mapManagementZones(value: unknown): DynatraceManagementZone[] {
+function mapManagementZones(value: unknown): DynatraceManagementZone[] {
   return toArray<Record<string, unknown>>(value).map((zone) => ({
     id: (zone.id as string) ?? null,
     name: (zone.name as string) ?? null,

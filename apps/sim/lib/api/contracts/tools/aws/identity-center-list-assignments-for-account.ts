@@ -42,12 +42,6 @@ export const awsIdentityCenterListAssignmentsForAccountContract = defineRouteCon
   body: Schema,
   response: { mode: 'json', schema: ResponseSchema },
 })
-export type AwsIdentityCenterListAssignmentsForAccountRequest = ContractBodyInput<
-  typeof awsIdentityCenterListAssignmentsForAccountContract
->
 export type AwsIdentityCenterListAssignmentsForAccountBody = ContractBody<
-  typeof awsIdentityCenterListAssignmentsForAccountContract
->
-export type AwsIdentityCenterListAssignmentsForAccountResponse = ContractJsonResponse<
   typeof awsIdentityCenterListAssignmentsForAccountContract
 >

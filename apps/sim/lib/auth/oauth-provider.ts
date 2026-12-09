@@ -22,11 +22,7 @@ export const OAUTH_SEARCH_READ_SCOPE = 'search:read'
 
 export const OAUTH_SEARCH_SCOPES = [OAUTH_SEARCH_READ_SCOPE, 'offline_access'] as const
 /** What a token bound to the Sim MCP server may carry: the Sim API, never Search. */
-export const OAUTH_API_SCOPES = [
-  OAUTH_API_READ_SCOPE,
-  OAUTH_API_WRITE_SCOPE,
-  'offline_access',
-] as const
+const OAUTH_API_SCOPES = [OAUTH_API_READ_SCOPE, OAUTH_API_WRITE_SCOPE, 'offline_access'] as const
 export const OAUTH_SCOPES = [
   'offline_access',
   OAUTH_API_READ_SCOPE,
@@ -37,7 +33,7 @@ export const OAUTH_SCOPES = [
 export type OAuthScope = (typeof OAUTH_SCOPES)[number]
 
 /** The scopes each kind of MCP resource may grant: the Sim API, or Search. */
-export const OAUTH_RESOURCE_SCOPES = { api: OAUTH_API_SCOPES, search: OAUTH_SEARCH_SCOPES } as const
+const OAUTH_RESOURCE_SCOPES = { api: OAUTH_API_SCOPES, search: OAUTH_SEARCH_SCOPES } as const
 
 export type OAuthResourceKind = keyof typeof OAUTH_RESOURCE_SCOPES
 

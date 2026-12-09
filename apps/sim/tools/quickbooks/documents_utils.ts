@@ -10,7 +10,7 @@ import type {
 import { parseQuickBooksJson } from '@/tools/quickbooks/utils'
 import { requiredQuickBooksString } from '@/tools/quickbooks/values'
 
-export const QUICKBOOKS_DOCUMENT_TRANSACTIONS = {
+const QUICKBOOKS_DOCUMENT_TRANSACTIONS = {
   credit_memo: { entity: 'CreditMemo', resource: 'creditmemo' },
   estimate: { entity: 'Estimate', resource: 'estimate' },
   invoice: { entity: 'Invoice', resource: 'invoice' },
@@ -20,7 +20,7 @@ export const QUICKBOOKS_DOCUMENT_TRANSACTIONS = {
   sales_receipt: { entity: 'SalesReceipt', resource: 'salesreceipt' },
 } as const satisfies Record<QuickBooksDocumentTransactionType, { entity: string; resource: string }>
 
-export const QUICKBOOKS_ATTACHMENT_TARGETS = {
+const QUICKBOOKS_ATTACHMENT_TARGETS = {
   bill: { entityType: 'Bill', queryEntityType: 'bill' },
   bill_payment: { entityType: 'BillPayment', queryEntityType: 'billpayment' },
   credit_memo: { entityType: 'CreditMemo', queryEntityType: 'creditmemo' },
@@ -256,7 +256,7 @@ export function escapeQuickBooksQueryLiteral(value: string, fieldName: string): 
   return requiredQuickBooksString(value, fieldName).replace(/\\/g, '\\\\').replace(/'/g, "\\'")
 }
 
-export interface QuickBooksAttachableEnvelope {
+interface QuickBooksAttachableEnvelope {
   Attachable?: QuickBooksAttachable
   AttachableResponse?: Array<{
     Attachable?: QuickBooksAttachable
@@ -359,7 +359,6 @@ export function assertSingleQuickBooksFile(file: RawFileInput | undefined): RawF
 }
 
 export const QUICKBOOKS_URL_MAX_BYTES = 64 * 1024
-export const QUICKBOOKS_DOCUMENT_JSON_MAX_BYTES = QUICKBOOKS_MAX_RESPONSE_BYTES
 
 export async function getQuickBooksDocumentError(
   response: Response,

@@ -29,11 +29,6 @@ export type KnowledgeResourceAuthorizationContext =
   | KnowledgeAuthorizationContext
   | KnowledgeOrganizationAuthorizationContext
 
-export type KnowledgeAuthorizationOptions = Omit<
-  WorkspaceAuthorizationOptions<KnowledgeAuthorizationContext>,
-  'delegation'
->
-
 export const knowledgeDelegationPolicy = {
   audience: KNOWLEDGE_DELEGATION_AUDIENCE,
   isWithinScope(

@@ -21,7 +21,7 @@ export interface TemporalPayloads {
 }
 
 /** Raw `common.v1.WorkflowExecution` shape returned by the HTTP API. */
-export interface TemporalRawExecution {
+interface TemporalRawExecution {
   workflowId?: string
   runId?: string
 }
@@ -107,7 +107,7 @@ export function temporalRequestHeaders(params: { apiKey?: string }): Record<stri
 }
 
 /** Encodes a single JSON value as a Temporal `json/plain` payload. */
-export function encodePayload(value: unknown): TemporalPayload {
+function encodePayload(value: unknown): TemporalPayload {
   return {
     metadata: { encoding: JSON_PLAIN_ENCODING },
     data: Buffer.from(JSON.stringify(value)).toString('base64'),

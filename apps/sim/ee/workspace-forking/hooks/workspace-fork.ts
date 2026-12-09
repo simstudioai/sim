@@ -51,10 +51,10 @@ export const forkKeys = {
   resources: (workspaceId?: string) => [...forkKeys.resourcesAll(), workspaceId ?? ''] as const,
 }
 
-export const WORKSPACE_FORK_RESOURCES_STALE_TIME = 30 * 1000
-export const WORKSPACE_FORK_LINEAGE_STALE_TIME = 30 * 1000
-export const WORKSPACE_FORK_MAPPING_STALE_TIME = 15 * 1000
-export const WORKSPACE_FORK_DIFF_STALE_TIME = 10 * 1000
+const WORKSPACE_FORK_RESOURCES_STALE_TIME = 30 * 1000
+const WORKSPACE_FORK_LINEAGE_STALE_TIME = 30 * 1000
+const WORKSPACE_FORK_MAPPING_STALE_TIME = 15 * 1000
+const WORKSPACE_FORK_DIFF_STALE_TIME = 10 * 1000
 
 export function useForkResources(workspaceId?: string, enabled = true) {
   return useQuery({

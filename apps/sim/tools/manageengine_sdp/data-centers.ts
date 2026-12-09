@@ -34,10 +34,10 @@ export const SDP_DATA_CENTER_BASES = {
   AE: 'https://servicedeskplus.ae',
 } as const
 
-export type SdpDataCenter = keyof typeof SDP_DATA_CENTER_BASES
+type SdpDataCenter = keyof typeof SDP_DATA_CENTER_BASES
 
 /** Data center used when none is selected. */
-export const DEFAULT_SDP_DATA_CENTER: SdpDataCenter = 'US'
+const DEFAULT_SDP_DATA_CENTER: SdpDataCenter = 'US'
 
 /**
  * Resolve a data-center code to its API base URL.

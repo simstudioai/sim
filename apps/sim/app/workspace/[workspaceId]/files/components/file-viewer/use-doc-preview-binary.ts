@@ -4,7 +4,7 @@ import { useRef } from 'react'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { useWorkspaceFileBinary } from '@/hooks/queries/workspace-files'
 
-export type DocPreviewState = 'empty' | 'loading' | 'ready' | 'stale'
+type DocPreviewState = 'empty' | 'loading' | 'ready' | 'stale'
 
 export interface DocPreviewBinary {
   data: ArrayBuffer | null

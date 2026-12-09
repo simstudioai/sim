@@ -9,7 +9,7 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
  * Output definition for usage/token information
  * Based on Jina AI API usage object
  */
-export const JINA_USAGE_OUTPUT_PROPERTIES = {
+const JINA_USAGE_OUTPUT_PROPERTIES = {
   tokens: { type: 'number', description: 'Number of tokens consumed by this request' },
 } as const satisfies Record<string, OutputProperty>
 

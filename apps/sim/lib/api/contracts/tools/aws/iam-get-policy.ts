@@ -38,6 +38,4 @@ export const awsIamGetPolicyContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: GetPolicyResponseSchema },
 })
-export type AwsIamGetPolicyRequest = ContractBodyInput<typeof awsIamGetPolicyContract>
 export type AwsIamGetPolicyBody = ContractBody<typeof awsIamGetPolicyContract>
-export type AwsIamGetPolicyResponse = ContractJsonResponse<typeof awsIamGetPolicyContract>

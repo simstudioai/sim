@@ -1,1 +1,1 @@
-export { StatusDisplay, type StatusDisplayProps } from './status-display'
+export { StatusDisplay } from './status-display'

@@ -48,8 +48,4 @@ export const awsCloudtrailGetTrailContract = defineRouteContract({
   body: GetTrailSchema,
   response: { mode: 'json', schema: GetTrailResponseSchema },
 })
-export type AwsCloudtrailGetTrailRequest = ContractBodyInput<typeof awsCloudtrailGetTrailContract>
 export type AwsCloudtrailGetTrailBody = ContractBody<typeof awsCloudtrailGetTrailContract>
-export type AwsCloudtrailGetTrailResponse = ContractJsonResponse<
-  typeof awsCloudtrailGetTrailContract
->

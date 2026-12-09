@@ -206,7 +206,7 @@ export function parseQuickBooksSalesLines(
   })
 }
 
-export function buildQuickBooksSalesLines(lines: QuickBooksSalesLineInput[]): unknown[] {
+function buildQuickBooksSalesLines(lines: QuickBooksSalesLineInput[]): unknown[] {
   const validated = parseQuickBooksSalesLines(lines)
   if (!validated) throw new Error('lines are required')
   return validated.map((line) => {
@@ -317,7 +317,7 @@ function sumPaymentLineAmounts(lines: readonly QuickBooksTransactionLine[]): Dec
  * `Amount` of each line whose linked invoice the caller named, and appends
  * allocations for invoices the payment is not applied to yet.
  */
-export function mergeQuickBooksPaymentLines(
+function mergeQuickBooksPaymentLines(
   existingLines: readonly QuickBooksTransactionLine[],
   allocations: readonly QuickBooksInvoiceAllocationInput[],
   effectiveTotalAmount: number | undefined

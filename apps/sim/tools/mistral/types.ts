@@ -16,7 +16,7 @@ export const MAX_OCR_EXTRACTED_IMAGES = 100
 /**
  * Output definition for OCR image bounding box objects
  */
-export const MISTRAL_OCR_IMAGE_OUTPUT_PROPERTIES = {
+const MISTRAL_OCR_IMAGE_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Image identifier (e.g., img-0.jpeg)' },
   top_left_x: { type: 'number', description: 'Top-left X coordinate in pixels' },
   top_left_y: { type: 'number', description: 'Top-left Y coordinate in pixels' },
@@ -33,7 +33,7 @@ export const MISTRAL_OCR_IMAGE_OUTPUT_PROPERTIES = {
 /**
  * Output definition for page dimension objects
  */
-export const MISTRAL_OCR_DIMENSIONS_OUTPUT_PROPERTIES = {
+const MISTRAL_OCR_DIMENSIONS_OUTPUT_PROPERTIES = {
   dpi: { type: 'number', description: 'Dots per inch' },
   height: { type: 'number', description: 'Page height in pixels' },
   width: { type: 'number', description: 'Page width in pixels' },
@@ -42,7 +42,7 @@ export const MISTRAL_OCR_DIMENSIONS_OUTPUT_PROPERTIES = {
 /**
  * Complete page dimensions output definition
  */
-export const MISTRAL_OCR_DIMENSIONS_OUTPUT: OutputProperty = {
+const MISTRAL_OCR_DIMENSIONS_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Page dimensions',
   properties: MISTRAL_OCR_DIMENSIONS_OUTPUT_PROPERTIES,
@@ -85,39 +85,6 @@ export const MISTRAL_OCR_PAGE_OUTPUT_PROPERTIES = {
       'Page footer content. Mistral returns it only when extract_footer is true (it defaults to false); Sim never sets it, so this is not returned',
     optional: true,
   },
-} as const satisfies Record<string, OutputProperty>
-
-/**
- * Output definition for usage info objects
- */
-export const MISTRAL_OCR_USAGE_OUTPUT_PROPERTIES = {
-  pages_processed: { type: 'number', description: 'Total number of pages processed' },
-  doc_size_bytes: { type: 'number', description: 'Document file size in bytes', optional: true },
-} as const satisfies Record<string, OutputProperty>
-
-/**
- * Complete usage info output definition
- */
-export const MISTRAL_OCR_USAGE_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Usage and processing statistics',
-  properties: MISTRAL_OCR_USAGE_OUTPUT_PROPERTIES,
-}
-
-/**
- * Output definition for parser metadata objects
- */
-export const MISTRAL_PARSER_METADATA_OUTPUT_PROPERTIES = {
-  jobId: { type: 'string', description: 'Unique job identifier' },
-  fileType: { type: 'string', description: 'File type (e.g., pdf)' },
-  fileName: { type: 'string', description: 'Original file name' },
-  source: { type: 'string', description: 'Source type (url or file)' },
-  pageCount: { type: 'number', description: 'Number of pages processed' },
-  model: { type: 'string', description: 'Mistral model used' },
-  resultType: { type: 'string', description: 'Output format (markdown, text, json)' },
-  processedAt: { type: 'string', description: 'Processing timestamp' },
-  sourceUrl: { type: 'string', description: 'Source URL if applicable', optional: true },
-  usageInfo: MISTRAL_OCR_USAGE_OUTPUT,
 } as const satisfies Record<string, OutputProperty>
 
 export interface MistralParserInput {

@@ -46,7 +46,7 @@ export const TEST_TRIGGER = 'test' as const satisfies CoreTriggerType
 
 export type TriggerType = CoreTriggerType | 'all' | (string & {})
 
-export type LogViewMode = 'logs' | 'dashboard'
+type LogViewMode = 'logs' | 'dashboard'
 
 /**
  * Non-URL logs view state. The filter state itself (time range, level,

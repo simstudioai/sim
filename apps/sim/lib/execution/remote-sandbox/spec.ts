@@ -42,13 +42,13 @@ export interface SandboxSpec {
 export const MAX_SANDBOX_DEPENDENCIES = 50
 
 /** Upper bound on the length of a single dependency entry. */
-export const MAX_DEPENDENCY_LENGTH = 200
+const MAX_DEPENDENCY_LENGTH = 200
 
 /** Upper bound on Debian packages installed into one sandbox image. */
 export const MAX_SANDBOX_SYSTEM_PACKAGES = 50
 
 /** Upper bound on one Debian package coordinate. */
-export const MAX_SYSTEM_PACKAGE_LENGTH = 200
+const MAX_SYSTEM_PACKAGE_LENGTH = 200
 
 /** Bump when apt provisioning semantics change so affected images rebuild. */
 export const SANDBOX_SYSTEM_PACKAGE_RECIPE_REVISION = 2

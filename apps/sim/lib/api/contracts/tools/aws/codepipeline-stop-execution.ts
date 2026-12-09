@@ -38,12 +38,6 @@ export const awsCodepipelineStopExecutionContract = defineRouteContract({
   body: StopExecutionSchema,
   response: { mode: 'json', schema: StopExecutionResponseSchema },
 })
-export type AwsCodepipelineStopExecutionRequest = ContractBodyInput<
-  typeof awsCodepipelineStopExecutionContract
->
 export type AwsCodepipelineStopExecutionBody = ContractBody<
-  typeof awsCodepipelineStopExecutionContract
->
-export type AwsCodepipelineStopExecutionResponse = ContractJsonResponse<
   typeof awsCodepipelineStopExecutionContract
 >

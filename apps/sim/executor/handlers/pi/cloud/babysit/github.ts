@@ -69,7 +69,7 @@ export interface BabysitSnapshot extends PullRequestSnapshot {
   mergeConflicted: boolean
 }
 
-export interface TrustedReviewThread extends ReviewThread {
+interface TrustedReviewThread extends ReviewThread {
   comments: ReviewThread['comments']
 }
 
@@ -80,7 +80,7 @@ export interface BabysitThreadsState {
   latestReview: SubmittedReviewSummary | null
 }
 
-export type BabysitCheckDisposition = 'passing' | 'pending' | 'failing'
+type BabysitCheckDisposition = 'passing' | 'pending' | 'failing'
 
 export interface BabysitCheck {
   key: string

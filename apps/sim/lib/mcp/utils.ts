@@ -48,31 +48,6 @@ export function isManagedMcpConnectionId(value: string): boolean {
   )
 }
 
-/**
- * Sanitizes a string by removing invisible Unicode characters that cause HTTP header errors.
- * Handles characters like U+2028 (Line Separator) that can be introduced via copy-paste.
- */
-export function sanitizeForHttp(value: string): string {
-  return value
-    .replace(/[\u2028\u2029\u200B-\u200D\uFEFF]/g, '')
-    .replace(/[\x00-\x1F\x7F]/g, '')
-    .trim()
-}
-
-/**
- * Sanitizes all header key-value pairs for HTTP usage.
- */
-export function sanitizeHeaders(
-  headers: Record<string, string> | undefined
-): Record<string, string> | undefined {
-  if (!headers) return headers
-  return Object.fromEntries(
-    Object.entries(headers)
-      .map(([key, value]) => [sanitizeForHttp(key), sanitizeForHttp(value)])
-      .filter(([key, value]) => key !== '' && value !== '')
-  )
-}
-
 export const MCP_CLIENT_CONSTANTS = {
   CLIENT_TIMEOUT: DEFAULT_EXECUTION_TIMEOUT_MS,
   AUTO_REFRESH_INTERVAL: 5 * 60 * 1000,

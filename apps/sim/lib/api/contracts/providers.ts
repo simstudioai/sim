@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const openRouterModelInfoSchema = z.object({
+const openRouterModelInfoSchema = z.object({
   id: z.string(),
   contextLength: z.number().optional(),
   supportsStructuredOutputs: z.boolean().optional(),

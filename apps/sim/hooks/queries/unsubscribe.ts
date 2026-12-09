@@ -8,9 +8,9 @@ import {
   unsubscribePostContract,
 } from '@/lib/api/contracts/user'
 
-export const UNSUBSCRIBE_DETAIL_STALE_TIME = 5 * 60 * 1000
+const UNSUBSCRIBE_DETAIL_STALE_TIME = 5 * 60 * 1000
 
-export const unsubscribeKeys = {
+const unsubscribeKeys = {
   all: ['unsubscribe'] as const,
   details: () => [...unsubscribeKeys.all, 'detail'] as const,
   detail: (email?: string, token?: string) =>

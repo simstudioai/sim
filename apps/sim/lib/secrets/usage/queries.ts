@@ -3,7 +3,7 @@ import { secretUsage, user, workflow, workflowExecutionLogs } from '@sim/db/sche
 import { and, desc, eq } from 'drizzle-orm'
 import type { ResolvedSecretScope } from '@/executor/utils/resolved-secret-trace-registry'
 
-export interface SecretUsageEntry {
+interface SecretUsageEntry {
   id: string
   useCount: number
   lastUsedAt: Date

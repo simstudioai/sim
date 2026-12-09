@@ -10,7 +10,7 @@ import { toRecordOrNull } from '@sim/utils/object'
 import { parseComposeProjects } from './compose-project'
 import { isPlaceholder, parseEnv, ROOT, SHARED_KEYS } from './env-files'
 
-export type ConfigurationSourceKind = 'dev' | 'compose' | 'helm'
+type ConfigurationSourceKind = 'dev' | 'compose' | 'helm'
 
 export interface ConfigurationSource {
   kind: ConfigurationSourceKind
@@ -22,7 +22,7 @@ export interface ConfigurationSource {
   managedByCurrentCheckout: boolean
 }
 
-export interface ConfigurationCommandResult {
+interface ConfigurationCommandResult {
   status: number | null
   stdout: string
   stderr: string
@@ -40,9 +40,9 @@ export interface ConfigurationSourceDiscoveryOptions {
   processEnvironment?: Readonly<NodeJS.ProcessEnv>
 }
 
-export type KubernetesResourceKind = 'secret' | 'configmap'
+type KubernetesResourceKind = 'secret' | 'configmap'
 
-export type KubernetesResourceLookupResult =
+type KubernetesResourceLookupResult =
   | { state: 'found'; resource: unknown }
   | { state: 'missing' }
   | { state: 'inaccessible' }
@@ -273,7 +273,7 @@ function hasSimComposeMarker(file: string): boolean {
 }
 
 /** Parses Docker's `KEY=value` environment representation without logging values. */
-export function parseEnvironmentEntries(entries: readonly unknown[]): Map<string, string> | null {
+function parseEnvironmentEntries(entries: readonly unknown[]): Map<string, string> | null {
   const values = new Map<string, string>()
   for (const entry of entries) {
     if (typeof entry !== 'string') return null
@@ -285,7 +285,7 @@ export function parseEnvironmentEntries(entries: readonly unknown[]): Map<string
 }
 
 /** Extracts the newest running, or newest stopped, container's effective environment. */
-export function parseDockerInspectEnvironment(output: string): Map<string, string> | null {
+function parseDockerInspectEnvironment(output: string): Map<string, string> | null {
   const parsed = parseJson(output)
   if (!Array.isArray(parsed)) return null
 
@@ -316,7 +316,7 @@ export function parseDockerInspectEnvironment(output: string): Map<string, strin
 }
 
 /** Reads `docker compose config --format json` and returns the resolved app environment. */
-export function parseComposeConfigEnvironment(output: string): Map<string, string> | null {
+function parseComposeConfigEnvironment(output: string): Map<string, string> | null {
   const parsed = toRecordOrNull(parseJson(output))
   const services = toRecordOrNull(parsed?.services)
   const app = toRecordOrNull(services?.simstudio)
@@ -411,7 +411,7 @@ function expandComposeValue(raw: string, variables: ReadonlyMap<string, string>)
  * Resolves the current repository's simple Compose app environment when Docker
  * is unavailable. The checked-in files use list-form `KEY=value` entries.
  */
-export function parseComposeFileEnvironment(
+function parseComposeFileEnvironment(
   contents: string,
   envFileValues: ReadonlyMap<string, string>
 ): Map<string, string> | null {

@@ -27,12 +27,6 @@ export const awsAppConfigGetConfigurationContract = defineRouteContract({
   body: GetConfigurationSchema,
   response: { mode: 'json', schema: GetConfigurationResponseSchema },
 })
-export type AwsAppConfigGetConfigurationRequest = ContractBodyInput<
-  typeof awsAppConfigGetConfigurationContract
->
 export type AwsAppConfigGetConfigurationBody = ContractBody<
-  typeof awsAppConfigGetConfigurationContract
->
-export type AwsAppConfigGetConfigurationResponse = ContractJsonResponse<
   typeof awsAppConfigGetConfigurationContract
 >

@@ -29,7 +29,7 @@ export const pinnedResourceTypeSchema = z.enum([
 ])
 export type PinnedResourceType = z.output<typeof pinnedResourceTypeSchema>
 
-export const pinnedItemSchema = z.object({
+const pinnedItemSchema = z.object({
   id: z.string(),
   userId: z.string(),
   workspaceId: z.string(),
@@ -40,25 +40,22 @@ export const pinnedItemSchema = z.object({
 
 export type PinnedItemApi = z.output<typeof pinnedItemSchema>
 
-export const listPinnedItemsQuerySchema = z.object({
+const listPinnedItemsQuerySchema = z.object({
   workspaceId: workspaceIdSchema,
   /** Omitted returns every pinned item in the workspace, across all resource types. */
   resourceType: pinnedResourceTypeSchema.optional(),
 })
 
-export const createPinnedItemBodySchema = z.object({
+const createPinnedItemBodySchema = z.object({
   workspaceId: workspaceIdSchema,
   resourceType: pinnedResourceTypeSchema,
   resourceId: z.string().min(1, 'Resource ID is required').max(255, 'Resource ID is too long'),
 })
 
-export const pinnedItemResourceParamsSchema = z.object({
+const pinnedItemResourceParamsSchema = z.object({
   resourceType: pinnedResourceTypeSchema,
   resourceId: z.string().min(1, 'Resource ID is required').max(255, 'Resource ID is too long'),
 })
-
-export type ListPinnedItemsQuery = z.input<typeof listPinnedItemsQuerySchema>
-export type CreatePinnedItemBody = z.input<typeof createPinnedItemBodySchema>
 
 export const listPinnedItemsContract = defineRouteContract({
   method: 'GET',

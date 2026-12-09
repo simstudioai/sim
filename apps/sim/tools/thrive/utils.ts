@@ -2,7 +2,7 @@
  * Default Thrive API host (Production, all regions except MEA).
  * The Thrive REST API is reached at `https://{host}/rest/{version}`.
  */
-export const THRIVE_DEFAULT_HOST = 'public.api.learn.link'
+const THRIVE_DEFAULT_HOST = 'public.api.learn.link'
 
 /** Every Thrive API host: production and staging, each in the default and MEA regions. */
 export const THRIVE_HOSTS: ReadonlySet<string> = new Set([

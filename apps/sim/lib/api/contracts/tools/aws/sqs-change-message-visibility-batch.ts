@@ -50,12 +50,6 @@ export const awsSqsChangeMessageVisibilityBatchContract = defineRouteContract({
   body: ChangeMessageVisibilityBatchSchema,
   response: { mode: 'json', schema: ChangeMessageVisibilityBatchResponseSchema },
 })
-export type AwsSqsChangeMessageVisibilityBatchRequest = ContractBodyInput<
-  typeof awsSqsChangeMessageVisibilityBatchContract
->
 export type AwsSqsChangeMessageVisibilityBatchBody = ContractBody<
-  typeof awsSqsChangeMessageVisibilityBatchContract
->
-export type AwsSqsChangeMessageVisibilityBatchResponse = ContractJsonResponse<
   typeof awsSqsChangeMessageVisibilityBatchContract
 >

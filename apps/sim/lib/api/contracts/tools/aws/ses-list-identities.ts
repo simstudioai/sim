@@ -39,6 +39,4 @@ export const awsSesListIdentitiesContract = defineRouteContract({
   body: ListIdentitiesSchema,
   response: { mode: 'json', schema: ListIdentitiesResponseSchema },
 })
-export type AwsSesListIdentitiesRequest = ContractBodyInput<typeof awsSesListIdentitiesContract>
 export type AwsSesListIdentitiesBody = ContractBody<typeof awsSesListIdentitiesContract>
-export type AwsSesListIdentitiesResponse = ContractJsonResponse<typeof awsSesListIdentitiesContract>

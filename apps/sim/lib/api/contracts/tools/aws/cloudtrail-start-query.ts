@@ -59,10 +59,4 @@ export const awsCloudtrailStartQueryContract = defineRouteContract({
   body: StartQuerySchema,
   response: { mode: 'json', schema: StartQueryResponseSchema },
 })
-export type AwsCloudtrailStartQueryRequest = ContractBodyInput<
-  typeof awsCloudtrailStartQueryContract
->
 export type AwsCloudtrailStartQueryBody = ContractBody<typeof awsCloudtrailStartQueryContract>
-export type AwsCloudtrailStartQueryResponse = ContractJsonResponse<
-  typeof awsCloudtrailStartQueryContract
->

@@ -70,9 +70,6 @@ export const SUPPORTED_FIELD_TYPES = Object.keys(TAG_SLOT_CONFIG) as Array<
   keyof typeof TAG_SLOT_CONFIG
 >
 
-/** Text tag slots (for backwards compatibility) */
-export const TAG_SLOTS = TAG_SLOT_CONFIG.text.slots
-
 /** All tag slots across all field types */
 export const ALL_TAG_SLOTS = [
   ...TAG_SLOT_CONFIG.text.slots,
@@ -83,9 +80,6 @@ export const ALL_TAG_SLOTS = [
 
 export const MAX_TAG_SLOTS = TAG_SLOT_CONFIG.text.maxSlots
 
-/** Type for text tag slots (for backwards compatibility) */
-export type TagSlot = (typeof TAG_SLOTS)[number]
-
 /** Type for all tag slots */
 export type AllTagSlot = (typeof ALL_TAG_SLOTS)[number]
 
@@ -94,15 +88,6 @@ export type AllTagSlot = (typeof ALL_TAG_SLOTS)[number]
  * create API, bulk document API, copilot tools).
  */
 export const KNOWLEDGE_TAG_DISPLAY_NAME_MAX_LENGTH = 100
-
-/** Type for number tag slots */
-export type NumberTagSlot = (typeof TAG_SLOT_CONFIG.number.slots)[number]
-
-/** Type for date tag slots */
-export type DateTagSlot = (typeof TAG_SLOT_CONFIG.date.slots)[number]
-
-/** Type for boolean tag slots */
-export type BooleanTagSlot = (typeof TAG_SLOT_CONFIG.boolean.slots)[number]
 
 /**
  * Get the available slots for a field type

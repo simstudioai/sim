@@ -23,7 +23,7 @@ import type {
   QuartrUpdatedRangeParams,
 } from '@/tools/quartr/types'
 
-export const QUARTR_API_BASE_URL = 'https://api.quartr.com/public/v3'
+const QUARTR_API_BASE_URL = 'https://api.quartr.com/public/v3'
 
 /**
  * Normalizes a comma-separated list value by trimming whitespace around each
@@ -176,7 +176,7 @@ export function mapQuartrEvent(dto: QuartrEventDto): QuartrEvent {
   }
 }
 
-export function mapQuartrExpandedEvent(
+function mapQuartrExpandedEvent(
   dto: QuartrExpandedEventDto | undefined
 ): QuartrExpandedEvent | null {
   if (!dto) return null

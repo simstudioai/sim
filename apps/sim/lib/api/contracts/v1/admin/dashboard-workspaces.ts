@@ -6,7 +6,7 @@ import {
   lastQueryValue,
 } from '@/lib/api/contracts/v1/admin/shared'
 
-export const adminDashboardWorkspaceSearchQuerySchema = z.object({
+const adminDashboardWorkspaceSearchQuerySchema = z.object({
   search: z.preprocess(
     lastQueryValue,
     z.string({ error: 'search is required' }).trim().min(1).max(200)
@@ -25,20 +25,20 @@ export const adminDashboardWorkspaceSearchQuerySchema = z.object({
     .catch(0),
 })
 
-export const adminDashboardWorkspacePreflightQuerySchema = z.object({
+const adminDashboardWorkspacePreflightQuerySchema = z.object({
   destinationOrganizationId: z.preprocess(
     lastQueryValue,
     z.string({ error: 'destinationOrganizationId is required' }).min(1).max(200)
   ),
 })
 
-export const adminDashboardWorkspaceMoveBodySchema = z.object({
+const adminDashboardWorkspaceMoveBodySchema = z.object({
   operationId: z.string().uuid(),
   destinationOrganizationId: z.string().min(1).max(200),
   expectedOwnerId: z.string().min(1).max(200).optional(),
 })
 
-export const adminDashboardWorkspaceMoveOperationQuerySchema = z.object({
+const adminDashboardWorkspaceMoveOperationQuerySchema = z.object({
   destinationOrganizationId: z.preprocess(
     lastQueryValue,
     z.string({ error: 'destinationOrganizationId is required' }).min(1).max(200)
@@ -46,7 +46,7 @@ export const adminDashboardWorkspaceMoveOperationQuerySchema = z.object({
   expectedOwnerId: z.preprocess(lastQueryValue, z.string().min(1).max(200).optional()),
 })
 
-export const adminDashboardWorkspaceMoveFollowUpRetryBodySchema = z.object({
+const adminDashboardWorkspaceMoveFollowUpRetryBodySchema = z.object({
   destinationOrganizationId: z.string().min(1).max(200),
   expectedOwnerId: z.string().min(1).max(200).optional(),
 })
@@ -292,14 +292,3 @@ export const adminDashboardRetryWorkspaceMoveFollowUpContract = defineRouteContr
   body: adminDashboardWorkspaceMoveFollowUpRetryBodySchema,
   response: { mode: 'json', schema: adminDashboardWorkspaceMoveResponseSchema },
 })
-
-export type AdminDashboardWorkspaceSearchResponse = ContractJsonResponse<
-  typeof adminDashboardWorkspaceSearchContract
->
-export type AdminDashboardWorkspacePreflightResponse = ContractJsonResponse<
-  typeof adminDashboardWorkspacePreflightContract
->
-export type AdminDashboardWorkspaceMoveBody = z.input<typeof adminDashboardWorkspaceMoveBodySchema>
-export type AdminDashboardWorkspaceMoveOperationResponse = ContractJsonResponse<
-  typeof adminDashboardWorkspaceMoveOperationContract
->

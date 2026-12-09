@@ -17,7 +17,7 @@ const cache = new Map<string, BlockIcon>()
  * other block icon. Cached by URL so the component reference stays stable across
  * the many tiles/nodes that render a custom block.
  */
-export function makeImageIcon(url: string): BlockIcon {
+function makeImageIcon(url: string): BlockIcon {
   const cached = cache.get(url)
   if (cached) return cached
 
@@ -45,7 +45,7 @@ export function makeImageIcon(url: string): BlockIcon {
 }
 
 /** Fallback icon for custom blocks published without an uploaded image. */
-export const DefaultCustomBlockIcon: BlockIcon = Box
+const DefaultCustomBlockIcon: BlockIcon = Box
 
 /**
  * Resolve a custom block's icon and the tile it sits on: the uploaded image, else

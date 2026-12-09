@@ -190,17 +190,6 @@ export const useExecutionStore = create<ExecutionState & ExecutionActions>()((se
 }))
 
 /**
- * Convenience hook that returns the execution state for the currently active workflow.
- */
-export function useCurrentWorkflowExecution(): WorkflowExecutionState {
-  const activeWorkflowId = useWorkflowRegistry((s) => s.activeWorkflowId)
-  return useExecutionStore((state) => {
-    if (!activeWorkflowId) return defaultWorkflowExecutionState
-    return state.workflowExecutions.get(activeWorkflowId) ?? defaultWorkflowExecutionState
-  })
-}
-
-/**
  * Returns whether the active workflow is currently executing.
  * More granular than useCurrentWorkflowExecution — only re-renders when
  * the isExecuting boolean changes, not on every iteration update during

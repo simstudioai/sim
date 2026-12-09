@@ -4,7 +4,7 @@ import { lastQueryValue } from '@/lib/api/contracts/v1/admin/shared'
 
 const optionalIdQuerySchema = z.preprocess(lastQueryValue, z.string().trim().min(1).optional())
 
-export const adminV1GlobalWorkQuerySchema = z
+const adminV1GlobalWorkQuerySchema = z
   .object({
     month: z
       .preprocess(
@@ -22,7 +22,7 @@ export const adminV1GlobalWorkQuerySchema = z
     error: 'Filter by either user or organization, not both',
   })
 
-export const adminV1GlobalWorkResponseSchema = z.object({
+const adminV1GlobalWorkResponseSchema = z.object({
   data: z.object({
     month: z.string(),
     label: z.string(),
@@ -67,5 +67,3 @@ export const adminV1GetGlobalWorkContract = defineRouteContract({
     schema: adminV1GlobalWorkResponseSchema,
   },
 })
-
-export type AdminV1GetGlobalWorkResponse = ContractJsonResponse<typeof adminV1GetGlobalWorkContract>

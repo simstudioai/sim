@@ -12,7 +12,7 @@ const organizationParamsSchema = z.object({ id: organizationIdSchema })
 
 const scimScopeSchema = z.enum(['users:read', 'users:write', 'groups:read', 'groups:write'])
 
-export const scimConnectionSettingsSchema = z.object({
+const scimConnectionSettingsSchema = z.object({
   lockManualMembership: z.boolean().optional(),
   disableJit: z.boolean().optional(),
   autoMapPermissionGroupsByName: z.boolean().optional(),
@@ -119,7 +119,7 @@ export const listScimGroupMappingsContract = defineRouteContract({
   },
 })
 
-export const scimGroupMappingBodySchema = z.discriminatedUnion('targetKind', [
+const scimGroupMappingBodySchema = z.discriminatedUnion('targetKind', [
   z.object({
     groupId: z.string().min(1).max(128),
     targetKind: z.literal('permission_group'),

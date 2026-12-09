@@ -173,19 +173,6 @@ export function validatePagination(
   }
 }
 
-/** Rejects combinations that SailPoint documents as mutually exclusive. */
-export function assertMutuallyExclusive(
-  values: ReadonlyArray<readonly [string, unknown]>,
-  message?: string
-): void {
-  const present = values.filter(
-    ([, value]) => value !== undefined && value !== null && value !== ''
-  )
-  if (present.length > 1) {
-    throw new Error(message ?? `${present.map(([name]) => name).join(', ')} are mutually exclusive`)
-  }
-}
-
 /** Standard operation response envelope produced by the internal SailPoint handler. */
 export async function unwrapSailPointOutput<T = Record<string, unknown>>(
   response: Response,

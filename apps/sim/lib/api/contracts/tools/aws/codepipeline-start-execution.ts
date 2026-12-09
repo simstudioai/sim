@@ -51,12 +51,6 @@ export const awsCodepipelineStartExecutionContract = defineRouteContract({
   body: StartExecutionSchema,
   response: { mode: 'json', schema: StartExecutionResponseSchema },
 })
-export type AwsCodepipelineStartExecutionRequest = ContractBodyInput<
-  typeof awsCodepipelineStartExecutionContract
->
 export type AwsCodepipelineStartExecutionBody = ContractBody<
-  typeof awsCodepipelineStartExecutionContract
->
-export type AwsCodepipelineStartExecutionResponse = ContractJsonResponse<
   typeof awsCodepipelineStartExecutionContract
 >

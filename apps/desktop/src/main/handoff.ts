@@ -37,14 +37,14 @@ const HANDOFF_TTL_MS = 30 * 60 * 1000
  */
 const DONE_PATH = '/desktop/done'
 
-export type HandoffKind = 'login' | 'connect'
+type HandoffKind = 'login' | 'connect'
 
 export interface HandoffCallback {
   token: string
   state: string
 }
 
-export interface ConnectHandoffCallback {
+interface ConnectHandoffCallback {
   state: string
   error?: string
   credentialId?: string
@@ -68,7 +68,7 @@ export interface HandoffManagerDeps {
 }
 
 /** Optional scope a chip-initiated connect carries into /desktop/connect. */
-export interface ConnectScope {
+interface ConnectScope {
   sourceRequestId?: string
   workspaceId?: string
   credentialId?: string
@@ -396,9 +396,9 @@ export function createHandoffManager(
 
 /** Outcome of a token redeem. `status` is the verify endpoint's HTTP status,
  * or 0 for a network/exec error, or -1 when the window was unavailable. */
-export const REDEEM_OK_STATUS = 200
-export const REDEEM_NETWORK_ERROR = 0
-export const REDEEM_WINDOW_UNAVAILABLE = -1
+const REDEEM_OK_STATUS = 200
+const REDEEM_NETWORK_ERROR = 0
+const REDEEM_WINDOW_UNAVAILABLE = -1
 
 /**
  * Builds the renderer-side script that redeems a one-time token. Running it in
@@ -408,7 +408,7 @@ export const REDEEM_WINDOW_UNAVAILABLE = -1
  * failure surfaces the real cause — 403 = untrusted origin, 400 = bad/expired
  * token, 0 = unreachable.
  */
-export function buildRedeemScript(token: string): string {
+function buildRedeemScript(token: string): string {
   const body = JSON.stringify(JSON.stringify({ token }))
   return `(async () => {
   try {
@@ -431,11 +431,7 @@ export function buildRedeemScript(token: string): string {
  * off-origin (offline page, in-window IdP flow) it first loads the login page
  * so the redeem fetch is same-origin.
  */
-export async function redeemToken(
-  win: BrowserWindow,
-  origin: string,
-  token: string
-): Promise<number> {
+async function redeemToken(win: BrowserWindow, origin: string, token: string): Promise<number> {
   if (win.isDestroyed()) {
     return REDEEM_WINDOW_UNAVAILABLE
   }
@@ -551,7 +547,7 @@ export function createAuthFlow(deps: AuthFlowDeps): AuthFlow {
 }
 
 /** Outcome pushed to the renderer when an OAuth connect handoff finishes. */
-export interface ConnectHandoffResult {
+interface ConnectHandoffResult {
   ok: boolean
   error?: string
   sourceRequestId?: string

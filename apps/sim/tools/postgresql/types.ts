@@ -9,7 +9,7 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
  * Output definition for table column objects from introspection.
  * @see https://www.postgresql.org/docs/current/infoschema-columns.html
  */
-export const POSTGRES_COLUMN_OUTPUT_PROPERTIES = {
+const POSTGRES_COLUMN_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Column name' },
   type: { type: 'string', description: 'Data type (e.g., integer, varchar, timestamp)' },
   nullable: { type: 'boolean', description: 'Whether the column allows NULL values' },
@@ -30,7 +30,7 @@ export const POSTGRES_COLUMN_OUTPUT_PROPERTIES = {
 /**
  * Output definition for foreign key constraint objects.
  */
-export const POSTGRES_FOREIGN_KEY_OUTPUT_PROPERTIES = {
+const POSTGRES_FOREIGN_KEY_OUTPUT_PROPERTIES = {
   column: { type: 'string', description: 'Local column name' },
   referencesTable: { type: 'string', description: 'Referenced table name' },
   referencesColumn: { type: 'string', description: 'Referenced column name' },
@@ -40,7 +40,7 @@ export const POSTGRES_FOREIGN_KEY_OUTPUT_PROPERTIES = {
  * Output definition for index objects.
  * @see https://www.postgresql.org/docs/current/catalog-pg-index.html
  */
-export const POSTGRES_INDEX_OUTPUT_PROPERTIES = {
+const POSTGRES_INDEX_OUTPUT_PROPERTIES = {
   name: { type: 'string', description: 'Index name' },
   columns: {
     type: 'array',

@@ -66,8 +66,4 @@ export const awsSqsSendMessageBatchContract = defineRouteContract({
   body: SendMessageBatchSchema,
   response: { mode: 'json', schema: SendMessageBatchResponseSchema },
 })
-export type AwsSqsSendMessageBatchRequest = ContractBodyInput<typeof awsSqsSendMessageBatchContract>
 export type AwsSqsSendMessageBatchBody = ContractBody<typeof awsSqsSendMessageBatchContract>
-export type AwsSqsSendMessageBatchResponse = ContractJsonResponse<
-  typeof awsSqsSendMessageBatchContract
->

@@ -6,7 +6,7 @@ import type { ZipParseLimits } from '@/lib/pptx-renderer/parser/zip-parser'
 
 const logger = createLogger('SimPptxViewer')
 
-export const SIM_PPTX_ZIP_LIMITS = {
+const SIM_PPTX_ZIP_LIMITS = {
   maxEntries: 2500,
   maxEntryUncompressedBytes: 50 * 1024 * 1024,
   maxTotalUncompressedBytes: 200 * 1024 * 1024,
@@ -14,7 +14,7 @@ export const SIM_PPTX_ZIP_LIMITS = {
   maxConcurrency: 8,
 } as const satisfies ZipParseLimits
 
-export const SIM_PPTX_LIST_OPTIONS = {
+const SIM_PPTX_LIST_OPTIONS = {
   windowed: true,
   batchSize: 8,
   initialSlides: 4,

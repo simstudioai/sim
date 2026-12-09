@@ -36,10 +36,4 @@ export const awsAppConfigGetDeploymentContract = defineRouteContract({
   body: GetDeploymentSchema,
   response: { mode: 'json', schema: GetDeploymentResponseSchema },
 })
-export type AwsAppConfigGetDeploymentRequest = ContractBodyInput<
-  typeof awsAppConfigGetDeploymentContract
->
 export type AwsAppConfigGetDeploymentBody = ContractBody<typeof awsAppConfigGetDeploymentContract>
-export type AwsAppConfigGetDeploymentResponse = ContractJsonResponse<
-  typeof awsAppConfigGetDeploymentContract
->

@@ -385,7 +385,7 @@ export const WORKFLOW_SEARCH_SUBBLOCK_RESOURCE_TYPES = Object.keys(
   WORKFLOW_SEARCH_SUBBLOCK_RESOURCES
 ) as SubBlockType[]
 
-export function getWorkflowSearchResourceKindDefinition(
+function getWorkflowSearchResourceKindDefinition(
   kind: WorkflowSearchMatchKind
 ): WorkflowSearchResourceKindDefinition | null {
   return kind === 'text' ? null : WORKFLOW_SEARCH_RESOURCE_KINDS[kind]

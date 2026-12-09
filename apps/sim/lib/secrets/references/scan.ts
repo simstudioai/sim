@@ -74,7 +74,7 @@ function withoutToolMirrors(subBlocks: SubBlockRecord): SubBlockRecord {
   return canonical
 }
 
-export interface SecretReferenceBlock {
+interface SecretReferenceBlock {
   blockId: string
   blockName: string
   blockType: string
@@ -87,7 +87,7 @@ export interface SecretReferenceBlock {
   field: string
 }
 
-export interface SecretReferenceWorkflow {
+interface SecretReferenceWorkflow {
   workflowId: string
   workflowName: string
   blocks: SecretReferenceBlock[]
@@ -98,7 +98,7 @@ export interface SecretReferenceWorkflow {
  * An MCP server carrying the key in two headers yields two entries, so `id` alone is not
  * unique — `(kind, id, field)` is.
  */
-export interface SecretReferenceResource {
+interface SecretReferenceResource {
   id: string
   kind: 'custom-tool' | 'mcp-server'
   name: string

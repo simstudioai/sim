@@ -27,7 +27,7 @@ const diffEngine = new WorkflowDiffEngine()
  * Canonical state patch that clears the diff overlay back to `none`: the
  * none-derived flags plus a wipe of all diff payload fields.
  */
-export const RESET_DIFF_STATE = {
+const RESET_DIFF_STATE = {
   ...deriveDiffFlags('none'),
   baselineWorkflow: null,
   baselineWorkflowId: null,

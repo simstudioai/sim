@@ -95,7 +95,7 @@ export const listParams: ServiceNowParams = {
  * `sysparm_input_display_value`. When true, ServiceNow resolves a display name
  * written to a reference field into the stored sys_id.
  */
-export const inputDisplayValueParam: ServiceNowParams = {
+const inputDisplayValueParam: ServiceNowParams = {
   inputDisplayValue: {
     type: 'boolean',
     required: false,

@@ -2,7 +2,7 @@ import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
-export const FORMS_API_BASE = 'https://forms.googleapis.com/v1'
+const FORMS_API_BASE = 'https://forms.googleapis.com/v1'
 
 const logger = createLogger('GoogleFormsUtils')
 

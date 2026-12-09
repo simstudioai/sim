@@ -149,7 +149,7 @@ export function resolveUpdateChannel(version: string): UpdateChannel {
 }
 
 /** Dev/staging shells poll rapidly; production shells use a quieter cadence. */
-export function updateCheckIntervalMs(version: string): number {
+function updateCheckIntervalMs(version: string): number {
   return resolveUpdateChannel(version) === 'latest'
     ? STABLE_CHECK_INTERVAL_MS
     : PRERELEASE_CHECK_INTERVAL_MS
@@ -167,7 +167,7 @@ interface ParsedSemver {
  * already enforces allowDowngrade=false; this guards against a tampered or
  * misconfigured feed).
  */
-export function parseSemver(version: string): ParsedSemver | null {
+function parseSemver(version: string): ParsedSemver | null {
   const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(version.trim())
   if (!match) {
     return null

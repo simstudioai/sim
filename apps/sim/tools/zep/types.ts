@@ -62,20 +62,11 @@ export const USER_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
- * Complete user object output definition.
- */
-export const USER_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Zep user object',
-  properties: USER_OUTPUT_PROPERTIES,
-}
-
-/**
  * Output definition for message objects returned by Zep API.
  * @see https://help.getzep.com/adding-messages
  * @see https://help.getzep.com/sdk-reference/thread/message/update
  */
-export const MESSAGE_OUTPUT_PROPERTIES = {
+const MESSAGE_OUTPUT_PROPERTIES = {
   uuid: { type: 'string', description: 'Message UUID' },
   role: { type: 'string', description: 'Message role (user, assistant, system, tool)' },
   roleType: { type: 'string', description: 'Role type (AI, human, tool)', optional: true },
@@ -89,15 +80,6 @@ export const MESSAGE_OUTPUT_PROPERTIES = {
   },
   processed: { type: 'boolean', description: 'Whether message has been processed', optional: true },
 } as const satisfies Record<string, OutputProperty>
-
-/**
- * Complete message object output definition.
- */
-export const MESSAGE_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Zep message object',
-  properties: MESSAGE_OUTPUT_PROPERTIES,
-}
 
 /**
  * Messages array output definition for list endpoints.

@@ -31,7 +31,7 @@ interface ProviderModelList {
 
 const logger = createLogger('ProviderModelsQuery')
 
-export const PROVIDER_MODELS_STALE_TIME = 5 * 60 * 1000
+const PROVIDER_MODELS_STALE_TIME = 5 * 60 * 1000
 
 export const providerKeys = {
   all: ['provider-models'] as const,
@@ -112,7 +112,7 @@ async function requestProviderModels(
   }
 }
 
-export function providerModelsQueryOptions(provider: ProviderModelSource, workspaceId?: string) {
+function providerModelsQueryOptions(provider: ProviderModelSource, workspaceId?: string) {
   return queryOptions({
     queryKey: providerKeys.list(provider, workspaceId),
     queryFn: ({ signal }) => fetchProviderModels(provider, signal, workspaceId),

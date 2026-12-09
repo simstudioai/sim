@@ -173,7 +173,7 @@ export async function reauthorizeWorkspaceUploadPurpose(
   })
 }
 
-export function isInternalUploadPurpose(purpose: string): purpose is InternalUploadPurpose {
+function isInternalUploadPurpose(purpose: string): purpose is InternalUploadPurpose {
   return INTERNAL_UPLOAD_PURPOSES.has(purpose as InternalUploadPurpose)
 }
 

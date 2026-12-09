@@ -40,7 +40,7 @@ import { enrichLastModelSegment } from '@/providers/trace-enrichment'
 import type { ProviderRequest, TimeSegment } from '@/providers/types'
 import { prepareToolExecution, sumToolCosts } from '@/providers/utils'
 
-export type AnthropicStreamingToolLoopPayload = Anthropic.Messages.MessageStreamParams
+type AnthropicStreamingToolLoopPayload = Anthropic.Messages.MessageStreamParams
 
 type AnthropicStreamingToolLoopComplete = Omit<StreamingToolLoopComplete, 'tokens'> & {
   tokens: ReturnType<typeof buildAnthropicUsageTokens>

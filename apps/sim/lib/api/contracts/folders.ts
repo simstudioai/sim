@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 /** Mirrors `folderResourceTypeEnum` in `packages/db/schema.ts`. */
-export const folderResourceTypeSchema = z.enum(['workflow', 'file', 'knowledge_base', 'table'])
+const folderResourceTypeSchema = z.enum(['workflow', 'file', 'knowledge_base', 'table'])
 export type FolderResourceType = z.output<typeof folderResourceTypeSchema>
 
 /**
@@ -23,7 +23,7 @@ export type FolderResourceType = z.output<typeof folderResourceTypeSchema>
  * knowledge-base folder into the workflow tree, where the Knowledge page can never see it
  * again. This is the deploy-ordering contract, pinned by `folders.test.ts`.
  */
-export const servedFolderResourceTypeSchema = z
+const servedFolderResourceTypeSchema = z
   .enum(['workflow', 'knowledge_base', 'table'], {
     error: 'resourceType must be one of workflow, knowledge_base, table',
   })
@@ -31,9 +31,9 @@ export const servedFolderResourceTypeSchema = z
 
 export type ServedFolderResourceType = z.output<typeof servedFolderResourceTypeSchema>
 
-export const folderScopeSchema = z.enum(['active', 'archived'])
+const folderScopeSchema = z.enum(['active', 'archived'])
 
-export const folderSchema = z.object({
+const folderSchema = z.object({
   id: z.string(),
   resourceType: folderResourceTypeSchema,
   name: z.string(),
@@ -53,7 +53,7 @@ export const folderSchema = z.object({
 
 export type FolderApi = z.output<typeof folderSchema>
 
-export const listFoldersQuerySchema = z.object({
+const listFoldersQuerySchema = z.object({
   workspaceId: z.string({ error: 'Workspace ID is required' }).min(1, 'Workspace ID is required'),
   resourceType: servedFolderResourceTypeSchema,
   scope: folderScopeSchema.default('active'),
@@ -64,11 +64,11 @@ export const listFoldersQuerySchema = z.object({
  * though folder ids are UUIDs: without it, a caller holding a knowledge-base folder id
  * could drive it through the workflow surface.
  */
-export const folderResourceTypeQuerySchema = z.object({
+const folderResourceTypeQuerySchema = z.object({
   resourceType: servedFolderResourceTypeSchema,
 })
 
-export const createFolderBodySchema = z.object({
+const createFolderBodySchema = z.object({
   id: z.string().uuid().optional(),
   resourceType: servedFolderResourceTypeSchema,
   name: z.string().trim().min(1, 'Name is required').max(255, 'Name is too long'),
@@ -78,11 +78,11 @@ export const createFolderBodySchema = z.object({
   sortOrder: z.number().int().optional(),
 })
 
-export const folderIdParamsSchema = z.object({
+const folderIdParamsSchema = z.object({
   id: z.string().min(1),
 })
 
-export const updateFolderBodySchema = z.object({
+const updateFolderBodySchema = z.object({
   /**
    * `.trim()` runs before the bound: the write path trims too, so validating the raw
    * string would let a whitespace-only rename through and persist an empty name.
@@ -94,19 +94,19 @@ export const updateFolderBodySchema = z.object({
   sortOrder: z.number().int().min(0).optional(),
 })
 
-export const restoreFolderBodySchema = z.object({
+const restoreFolderBodySchema = z.object({
   workspaceId: z.string({ error: 'Workspace ID is required' }).min(1, 'Workspace ID is required'),
   resourceType: servedFolderResourceTypeSchema,
 })
 
-export const duplicateFolderBodySchema = z.object({
+const duplicateFolderBodySchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(255, 'Name is too long'),
   workspaceId: z.string().optional(),
   parentId: z.string().nullable().optional(),
   newId: z.string().uuid().optional(),
 })
 
-export const reorderFoldersBodySchema = z.object({
+const reorderFoldersBodySchema = z.object({
   workspaceId: z.string(),
   resourceType: servedFolderResourceTypeSchema,
   updates: z
@@ -122,7 +122,7 @@ export const reorderFoldersBodySchema = z.object({
 })
 
 /** Per-resourceType cascade counts from a folder delete/restore; only the relevant key is populated. */
-export const folderCascadeCountsSchema = z.object({
+const folderCascadeCountsSchema = z.object({
   folders: z.number().int(),
   workflows: z.number().int().optional(),
   files: z.number().int().optional(),

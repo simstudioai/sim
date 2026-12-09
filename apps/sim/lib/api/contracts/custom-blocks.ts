@@ -8,17 +8,12 @@ import {
 } from '@/lib/workflows/custom-blocks/settings-input'
 
 export type {
-  CustomBlockInputPlaceholder,
   PublishCustomBlockBody,
   UpdateCustomBlockBody,
 } from '@/lib/workflows/custom-blocks/settings-input'
-export {
-  isAllowedCustomBlockIconUrl,
-  publishCustomBlockBodySchema,
-  updateCustomBlockBodySchema,
-} from '@/lib/workflows/custom-blocks/settings-input'
+export { updateCustomBlockBodySchema } from '@/lib/workflows/custom-blocks/settings-input'
 
-export const customBlockIdParamsSchema = z.object({ id: z.string().min(1) })
+const customBlockIdParamsSchema = z.object({ id: z.string().min(1) })
 
 const inputFieldSchema = z.object({
   /** Stable per-field id — preserved so client block configs key sub-blocks on it
@@ -33,7 +28,7 @@ const inputFieldSchema = z.object({
   required: z.boolean().optional(),
 })
 
-export const customBlockSchema = z.object({
+const customBlockSchema = z.object({
   id: z.string(),
   organizationId: z.string(),
   workflowId: z.string(),
@@ -58,7 +53,7 @@ export const customBlockSchema = z.object({
 
 export type CustomBlock = z.output<typeof customBlockSchema>
 
-export const listCustomBlocksQuerySchema = z.object({
+const listCustomBlocksQuerySchema = z.object({
   workspaceId: workspaceIdSchema,
 })
 
@@ -67,7 +62,7 @@ export const listCustomBlocksQuerySchema = z.object({
  * active deployment snapshot can diverge, so a workflow counts when the block
  * appears in either; `deployedUsageCount` counts active deployments only.
  */
-export const customBlockUsageCountsSchema = z.object({
+const customBlockUsageCountsSchema = z.object({
   usageCount: z.number().int().min(0),
   deployedUsageCount: z.number().int().min(0),
 })

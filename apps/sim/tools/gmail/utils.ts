@@ -18,47 +18,6 @@ import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me'
 
-/**
- * Fetch original message headers for threading
- * @param messageId Gmail message ID to fetch headers from
- * @param accessToken Gmail access token
- * @returns Object containing threading headers (messageId, references, subject)
- */
-export async function fetchThreadingHeaders(
-  messageId: string,
-  accessToken: string
-): Promise<{
-  messageId?: string
-  references?: string
-  subject?: string
-}> {
-  try {
-    const messageResponse = await outboundFetch(
-      `${GMAIL_API_BASE}/messages/${safeUrlPathSegment(messageId, 'messageId')}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References&metadataHeaders=Subject`,
-      {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      }
-    )
-
-    if (messageResponse.ok) {
-      const messageData = await messageResponse.json()
-      const headers = messageData.payload?.headers || []
-
-      return {
-        messageId: headers.find((h: any) => h.name.toLowerCase() === 'message-id')?.value,
-        references: headers.find((h: any) => h.name.toLowerCase() === 'references')?.value,
-        subject: headers.find((h: any) => h.name.toLowerCase() === 'subject')?.value,
-      }
-    }
-  } catch {
-    // Continue without threading headers rather than failing
-  }
-
-  return {}
-}
-
 /** Case-insensitive header lookup on a Gmail message payload. */
 export function getHeaderValue(
   headers: ReadonlyArray<{ name: string; value: string }> | undefined,
@@ -433,7 +392,7 @@ export function htmlToPlainText(html: string): string {
  * (matching how a manually-composed email looks); the plain-text part is the
  * fallback for clients that don't render HTML.
  */
-export function buildBodyAlternatives(
+function buildBodyAlternatives(
   body: string,
   contentType: 'text' | 'html' | undefined
 ): { plain: string; html: string } {

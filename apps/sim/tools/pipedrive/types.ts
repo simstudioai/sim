@@ -20,7 +20,7 @@ export interface PipedriveBaseParams {
  * Output definition for lead value objects.
  * @see https://developers.pipedrive.com/docs/api/v1/Leads
  */
-export const PIPEDRIVE_LEAD_VALUE_OUTPUT_PROPERTIES = {
+const PIPEDRIVE_LEAD_VALUE_OUTPUT_PROPERTIES = {
   amount: { type: 'number', description: 'Value amount' },
   currency: { type: 'string', description: 'Currency code (e.g., USD, EUR)' },
 } as const satisfies Record<string, OutputProperty>
@@ -132,56 +132,6 @@ export const PIPEDRIVE_PIPELINE_OUTPUT_PROPERTIES = {
   },
   add_time: { type: 'string', description: 'When the pipeline was created (ISO 8601)' },
   update_time: { type: 'string', description: 'When the pipeline was last updated (ISO 8601)' },
-} as const satisfies Record<string, OutputProperty>
-
-/**
- * Output definition for project objects.
- * @see https://developers.pipedrive.com/docs/api/v1/Projects
- */
-export const PIPEDRIVE_PROJECT_OUTPUT_PROPERTIES = {
-  id: { type: 'number', description: 'Project ID' },
-  title: { type: 'string', description: 'Project title' },
-  description: { type: 'string', description: 'Project description', optional: true },
-  status: { type: 'string', description: 'Project status' },
-  owner_id: { type: 'number', description: 'Project owner user ID' },
-  start_date: { type: 'string', description: 'Project start date', optional: true },
-  end_date: { type: 'string', description: 'Project end date', optional: true },
-  add_time: { type: 'string', description: 'When the project was created' },
-  update_time: { type: 'string', description: 'When the project was last updated' },
-} as const satisfies Record<string, OutputProperty>
-
-/**
- * Output definition for mail message objects.
- * @see https://developers.pipedrive.com/docs/api/v1/Mailbox
- */
-export const PIPEDRIVE_MAIL_MESSAGE_OUTPUT_PROPERTIES = {
-  id: { type: 'number', description: 'Message ID' },
-  subject: { type: 'string', description: 'Email subject' },
-  snippet: { type: 'string', description: 'Email snippet/preview' },
-  mail_thread_id: { type: 'number', description: 'Mail thread ID' },
-  from_address: { type: 'string', description: 'Sender email address' },
-  to_addresses: {
-    type: 'array',
-    description: 'Recipient email addresses',
-    items: { type: 'string', description: 'Email address' },
-  },
-  cc_addresses: {
-    type: 'array',
-    description: 'CC email addresses',
-    optional: true,
-    items: { type: 'string', description: 'Email address' },
-  },
-  bcc_addresses: {
-    type: 'array',
-    description: 'BCC email addresses',
-    optional: true,
-    items: { type: 'string', description: 'Email address' },
-  },
-  timestamp: { type: 'string', description: 'Message timestamp' },
-  item_type: { type: 'string', description: 'Item type' },
-  deal_id: { type: 'number', description: 'Associated deal ID', optional: true },
-  person_id: { type: 'number', description: 'Associated person ID', optional: true },
-  org_id: { type: 'number', description: 'Associated organization ID', optional: true },
 } as const satisfies Record<string, OutputProperty>
 
 /**

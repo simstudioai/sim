@@ -270,7 +270,7 @@ export interface ExternalChangeList {
   hasMore: boolean
 }
 
-export const SYNC_SKIP_REASONS = [
+const SYNC_SKIP_REASONS = [
   'connector_unavailable',
   'knowledge_base_deleted',
   'connector_not_syncable',

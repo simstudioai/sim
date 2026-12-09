@@ -1,7 +1,7 @@
 // OOXML Color Utilities
 // Full color manipulation for PowerPoint XML color processing
 
-export { hexToRgb, hslToRgb, rgbToHex, rgbToHsl, toCssColor } from '@/lib/colors'
+export { hexToRgb, hslToRgb, rgbToHex } from '@/lib/colors'
 
 import { hexToRgb, hslToRgb, rgbToHex, rgbToHsl } from '@/lib/colors'
 
@@ -42,7 +42,7 @@ export function applyTint(hex: string, tint: number): string {
  * Apply shade modifier (mix toward black in linear RGB space).
  * shade: 0-100000 where 100000 = original color, 0 = fully black.
  */
-export function applyShade(hex: string, shade: number): string {
+function applyShade(hex: string, shade: number): string {
   const { r, g, b } = hexToRgb(hex)
   const s = shade / 100000
   return rgbToHex(
@@ -57,7 +57,7 @@ export function applyShade(hex: string, shade: number): string {
  * lumMod: percentage in OOXML units (e.g., 75000 = 75%).
  * Multiplies the L channel of HSL.
  */
-export function applyLumMod(hex: string, lumMod: number): string {
+function applyLumMod(hex: string, lumMod: number): string {
   const { r, g, b } = hexToRgb(hex)
   const { h, s, l } = rgbToHsl(r, g, b)
   const newL = Math.max(0, Math.min(1, l * (lumMod / 100000)))
@@ -70,7 +70,7 @@ export function applyLumMod(hex: string, lumMod: number): string {
  * lumOff: percentage offset in OOXML units (e.g., 25000 = +25%).
  * Adds to the L channel of HSL.
  */
-export function applyLumOff(hex: string, lumOff: number): string {
+function applyLumOff(hex: string, lumOff: number): string {
   const { r, g, b } = hexToRgb(hex)
   const { h, s, l } = rgbToHsl(r, g, b)
   const newL = Math.max(0, Math.min(1, l + lumOff / 100000))
@@ -83,7 +83,7 @@ export function applyLumOff(hex: string, lumOff: number): string {
  * satMod: percentage in OOXML units (e.g., 120000 = 120%).
  * Multiplies the S channel of HSL.
  */
-export function applySatMod(hex: string, satMod: number): string {
+function applySatMod(hex: string, satMod: number): string {
   const { r, g, b } = hexToRgb(hex)
   const { h, s, l } = rgbToHsl(r, g, b)
   const newS = Math.max(0, Math.min(1, s * (satMod / 100000)))
@@ -96,7 +96,7 @@ export function applySatMod(hex: string, satMod: number): string {
  * hueMod: percentage in OOXML units (e.g., 60000 = shift hue by ratio).
  * In OOXML, hueMod multiplies the hue value. Hue wraps around at 360.
  */
-export function applyHueMod(hex: string, hueMod: number): string {
+function applyHueMod(hex: string, hueMod: number): string {
   const { r, g, b } = hexToRgb(hex)
   const { h, s, l } = rgbToHsl(r, g, b)
   const newH = (h * (hueMod / 100000)) % 360
@@ -109,7 +109,7 @@ export function applyHueMod(hex: string, hueMod: number): string {
  * hueOff: in 60000ths of a degree (OOXML ST_FixedAngle).
  * Adds to the hue channel of HSL, wrapping at 360.
  */
-export function applyHueOff(hex: string, hueOff: number): string {
+function applyHueOff(hex: string, hueOff: number): string {
   const { r, g, b } = hexToRgb(hex)
   const { h, s, l } = rgbToHsl(r, g, b)
   const offsetDeg = hueOff / 60000
@@ -123,7 +123,7 @@ export function applyHueOff(hex: string, hueOff: number): string {
  * satOff: in OOXML percentage units (100000 = 100%).
  * Adds to the S channel of HSL.
  */
-export function applySatOff(hex: string, satOff: number): string {
+function applySatOff(hex: string, satOff: number): string {
   const { r, g, b } = hexToRgb(hex)
   const { h, s, l } = rgbToHsl(r, g, b)
   const newS = Math.max(0, Math.min(1, s + satOff / 100000))
@@ -135,7 +135,7 @@ export function applySatOff(hex: string, satOff: number): string {
  * Convert OOXML alpha value (0-100000) to CSS opacity (0-1).
  * 100000 = fully opaque, 0 = fully transparent.
  */
-export function applyAlpha(alpha: number): number {
+function applyAlpha(alpha: number): number {
   return Math.max(0, Math.min(1, alpha / 100000))
 }
 

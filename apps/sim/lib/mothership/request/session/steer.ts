@@ -4,7 +4,7 @@ import { mothershipRequestHeaders } from '@/lib/mothership/request/headers'
 import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
 
-export const DEFAULT_STEER_TIMEOUT_MS = 3000
+const DEFAULT_STEER_TIMEOUT_MS = 3000
 
 /**
  * Queues a mid-turn steering message with the worker (`/api/streams/steer`).

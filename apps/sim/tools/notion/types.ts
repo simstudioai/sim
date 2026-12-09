@@ -18,7 +18,7 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
  * Used for created_by and last_edited_by fields.
  * @see https://developers.notion.com/reference/user
  */
-export const PARTIAL_USER_OUTPUT_PROPERTIES = {
+const PARTIAL_USER_OUTPUT_PROPERTIES = {
   object: { type: 'string', description: 'Always "user"' },
   id: { type: 'string', description: 'User UUID' },
 } as const satisfies Record<string, OutputProperty>
@@ -26,7 +26,7 @@ export const PARTIAL_USER_OUTPUT_PROPERTIES = {
 /**
  * Complete partial user output definition
  */
-export const PARTIAL_USER_OUTPUT: OutputProperty = {
+const PARTIAL_USER_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Partial user object',
   properties: PARTIAL_USER_OUTPUT_PROPERTIES,
@@ -45,19 +45,10 @@ export const USER_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, OutputProperty>
 
 /**
- * Complete user output definition
- */
-export const USER_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'User object',
-  properties: USER_OUTPUT_PROPERTIES,
-}
-
-/**
  * Parent object properties for pages and databases.
  * @see https://developers.notion.com/reference/parent-object
  */
-export const PARENT_OUTPUT_PROPERTIES = {
+const PARENT_OUTPUT_PROPERTIES = {
   type: {
     type: 'string',
     description:
@@ -89,7 +80,7 @@ export const PARENT_OUTPUT_PROPERTIES = {
 /**
  * Complete parent output definition
  */
-export const PARENT_OUTPUT: OutputProperty = {
+const PARENT_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Parent object specifying hierarchical relationship',
   properties: PARENT_OUTPUT_PROPERTIES,
@@ -99,7 +90,7 @@ export const PARENT_OUTPUT: OutputProperty = {
  * Rich text annotation properties.
  * @see https://developers.notion.com/reference/rich-text
  */
-export const ANNOTATIONS_OUTPUT_PROPERTIES = {
+const ANNOTATIONS_OUTPUT_PROPERTIES = {
   bold: { type: 'boolean', description: 'Bold styling' },
   italic: { type: 'boolean', description: 'Italic styling' },
   strikethrough: { type: 'boolean', description: 'Strikethrough styling' },
@@ -116,7 +107,7 @@ export const ANNOTATIONS_OUTPUT_PROPERTIES = {
  * Rich text object properties.
  * @see https://developers.notion.com/reference/rich-text
  */
-export const RICH_TEXT_OUTPUT_PROPERTIES = {
+const RICH_TEXT_OUTPUT_PROPERTIES = {
   type: { type: 'string', description: 'Rich text type: "text", "mention", or "equation"' },
   plain_text: { type: 'string', description: 'Plain text content without annotations' },
   href: { type: 'string', description: 'URL for links or Notion mentions', optional: true },
@@ -143,7 +134,7 @@ export const RICH_TEXT_ARRAY_OUTPUT: OutputProperty = {
  * Notion-hosted file object properties (type: "file").
  * @see https://developers.notion.com/reference/file-object
  */
-export const NOTION_FILE_OUTPUT_PROPERTIES = {
+const NOTION_FILE_OUTPUT_PROPERTIES = {
   url: { type: 'string', description: 'Authenticated URL valid for one hour' },
   expiry_time: { type: 'string', description: 'ISO 8601 timestamp when URL expires' },
 } as const satisfies Record<string, OutputProperty>
@@ -152,7 +143,7 @@ export const NOTION_FILE_OUTPUT_PROPERTIES = {
  * API-uploaded file object properties (type: "file_upload").
  * @see https://developers.notion.com/reference/file-object
  */
-export const FILE_UPLOAD_OUTPUT_PROPERTIES = {
+const FILE_UPLOAD_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'File upload UUID' },
 } as const satisfies Record<string, OutputProperty>
 
@@ -160,7 +151,7 @@ export const FILE_UPLOAD_OUTPUT_PROPERTIES = {
  * External file object properties (type: "external").
  * @see https://developers.notion.com/reference/file-object
  */
-export const EXTERNAL_FILE_OUTPUT_PROPERTIES = {
+const EXTERNAL_FILE_OUTPUT_PROPERTIES = {
   url: {
     type: 'string',
     description:
@@ -172,7 +163,7 @@ export const EXTERNAL_FILE_OUTPUT_PROPERTIES = {
  * File object properties.
  * @see https://developers.notion.com/reference/file-object
  */
-export const FILE_OUTPUT_PROPERTIES = {
+const FILE_OUTPUT_PROPERTIES = {
   type: { type: 'string', description: 'File type: "file", "file_upload", or "external"' },
   file: {
     type: 'object',
@@ -197,7 +188,7 @@ export const FILE_OUTPUT_PROPERTIES = {
 /**
  * Icon output (can be emoji, custom_emoji, or file)
  */
-export const ICON_OUTPUT: OutputProperty = {
+const ICON_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Page/database icon (emoji, custom_emoji, or file)',
   optional: true,
@@ -232,7 +223,7 @@ export const ICON_OUTPUT: OutputProperty = {
 /**
  * Cover output (file object for page/database covers)
  */
-export const COVER_OUTPUT: OutputProperty = {
+const COVER_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Page/database cover image',
   optional: true,
@@ -277,15 +268,6 @@ export const PAGE_OUTPUT_PROPERTIES = {
       'Page property values (structure depends on parent type - database properties or title only)',
   },
 } as const satisfies Record<string, OutputProperty>
-
-/**
- * Complete page output definition for array items
- */
-export const PAGE_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Notion page object',
-  properties: PAGE_OUTPUT_PROPERTIES,
-}
 
 /**
  * Common database object properties from Notion API.
@@ -391,7 +373,7 @@ export const DATABASE_QUERY_RESULTS_OUTPUT: OutputProperty = {
  * Comment object properties from Notion API.
  * @see https://developers.notion.com/reference/comment-object
  */
-export const COMMENT_OUTPUT_PROPERTIES = {
+const COMMENT_OUTPUT_PROPERTIES = {
   object: { type: 'string', description: 'Always "comment"' },
   id: { type: 'string', description: 'Comment UUID' },
   parent: PARENT_OUTPUT,

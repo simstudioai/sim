@@ -18,13 +18,13 @@ import type {
 } from '@/tools/harmonic/types'
 
 export const HARMONIC_API_BASE = 'https://api.harmonic.ai'
-export const HARMONIC_PAGE_SIZE_DEFAULT = 50
-export const HARMONIC_PAGE_SIZE_MAX = 100
-export const HARMONIC_BATCH_PEOPLE_MAX = 500
-export const HARMONIC_EMAIL_ENRICHMENT_MAX = 5000
-export const HARMONIC_ENRICHMENT_STATUS_MAX = 500
-export const HARMONIC_CLEAR_NET_NEW_MAX = 500
-export const HARMONIC_EMPLOYEE_GROUP_TYPES = [
+const HARMONIC_PAGE_SIZE_DEFAULT = 50
+const HARMONIC_PAGE_SIZE_MAX = 100
+const HARMONIC_BATCH_PEOPLE_MAX = 500
+const HARMONIC_EMAIL_ENRICHMENT_MAX = 5000
+const HARMONIC_ENRICHMENT_STATUS_MAX = 500
+const HARMONIC_CLEAR_NET_NEW_MAX = 500
+const HARMONIC_EMPLOYEE_GROUP_TYPES = [
   'CEO',
   'FOUNDERS_AND_CEO',
   'EXECUTIVES',
@@ -35,9 +35,9 @@ export const HARMONIC_EMPLOYEE_GROUP_TYPES = [
   'ADVISORS',
   'NON_PARTNERS',
 ] as const
-export const HARMONIC_EMPLOYEE_STATUSES = ['ACTIVE', 'NOT_ACTIVE', 'ACTIVE_AND_NOT_ACTIVE'] as const
+const HARMONIC_EMPLOYEE_STATUSES = ['ACTIVE', 'NOT_ACTIVE', 'ACTIVE_AND_NOT_ACTIVE'] as const
 /** Harmonic documents per-user connection filtering as unsupported via the API. */
-export const HARMONIC_USER_CONNECTION_STATUSES = ['TEAM_CONNECTION', 'NO_CONNECTION'] as const
+const HARMONIC_USER_CONNECTION_STATUSES = ['TEAM_CONNECTION', 'NO_CONNECTION'] as const
 /** Terminal states for a bulk email-enrichment job; `results` stays null until one is reached. */
 export const HARMONIC_EMAIL_JOB_TERMINAL_STATUSES = new Set(['COMPLETED', 'FAILED'])
 export const HARMONIC_PERSON_INCLUDE_FIELDS = [
@@ -343,7 +343,7 @@ export function parsePersonUrns(value: unknown, paramName = 'personUrns'): strin
   return normalizePersonUrns(parseArrayParam(value, paramName), paramName)
 }
 
-export function clampPageSize(value: unknown): number {
+function clampPageSize(value: unknown): number {
   if (value === undefined || value === null || value === '') return HARMONIC_PAGE_SIZE_DEFAULT
   const parsed = parseSafeDecimalInteger(value, 'size')
   return Math.min(Math.max(parsed, 1), HARMONIC_PAGE_SIZE_MAX)
@@ -435,7 +435,7 @@ function linkedinUrl(socials: HarmonicPersonOutput['socials']): string | null {
   return null
 }
 
-export function normalizePerson(raw: HarmonicPersonOutput): HarmonicContact {
+function normalizePerson(raw: HarmonicPersonOutput): HarmonicContact {
   const normalizedPersonId = requirePersonId(raw.id)
   const contact = toRecordOrNull(raw.contact)
   const location = (toRecordOrNull(raw.location) ?? {}) as HarmonicLocationMetadata
@@ -654,7 +654,7 @@ function enumOption(
  * Harmonic accepts `YYYY-MM-DD` or `YYYY-MM-DDTHH:00:00Z` here. Anything else is
  * rejected locally so a malformed filter cannot silently widen the delta window.
  */
-export function normalizeNewResultsSince(value: unknown): string | undefined {
+function normalizeNewResultsSince(value: unknown): string | undefined {
   const normalized = asString(value)
   if (!normalized) return undefined
   if (DATE_ONLY_PATTERN.test(normalized)) return normalized

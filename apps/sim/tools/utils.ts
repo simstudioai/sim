@@ -20,17 +20,6 @@ import type { ExecutableToolConfig, InternalToolConfig } from '@/tools/types'
  */
 export { stripVersionSuffix } from '@sim/utils/string'
 
-/** Materialized HTTP request accepted by the legacy executeRequest helper. */
-export interface RequestParams {
-  url: string
-  method: string
-  headers: Record<string, string>
-  body?: string
-  timeout?: number
-  proxyUrl?: string
-  stripAuthOnRedirect?: boolean
-}
-
 /**
  * Filters a tools map to return only the latest version of each tool.
  * If both `notion_search` and `notion_search_v2` exist, only `notion_search_v2` is returned.
@@ -183,7 +172,7 @@ export function createParamSchema(customTool: any): Record<string, any> {
 /**
  * Get environment variables from React Query cache (client-side only)
  */
-export function getClientEnvVars(): Record<string, string> {
+function getClientEnvVars(): Record<string, string> {
   if (typeof window === 'undefined') return {}
 
   try {

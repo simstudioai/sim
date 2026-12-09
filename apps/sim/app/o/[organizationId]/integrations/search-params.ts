@@ -12,7 +12,7 @@ export const serializeIntegrationView = createSerializer({
   ...integrationViewParsers,
 })
 
-export const integrationConnectionParams = {
+const integrationConnectionParams = {
   connectorType: parseAsString.withDefault(''),
   connectionMode: parseAsString.withDefault(''),
   optionId: parseAsString.withDefault(''),

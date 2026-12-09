@@ -9,7 +9,7 @@ import {
 } from '@/lib/api/contracts/organization'
 import { ssoKeys } from '@/ee/sso/hooks/sso'
 
-export const SSO_POLICY_STALE_TIME = 60 * 1000
+const SSO_POLICY_STALE_TIME = 60 * 1000
 
 async function fetchSsoPolicy(
   organizationId: string,

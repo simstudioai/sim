@@ -634,7 +634,7 @@ export async function getCredentialProvidersByIds(
 }
 
 /** A copyable workspace file plus its folder grouping (null folder = workspace root). */
-export interface ForkCopyableFileResource extends ForkResourceCandidate {
+interface ForkCopyableFileResource extends ForkResourceCandidate {
   folderId: string | null
   folderName: string | null
 }

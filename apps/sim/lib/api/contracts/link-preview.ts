@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const linkPreviewQuerySchema = z.object({
+const linkPreviewQuerySchema = z.object({
   url: z
     .string()
     .trim()
@@ -10,7 +10,7 @@ export const linkPreviewQuerySchema = z.object({
     .url('url must be a valid URL'),
 })
 
-export const linkPreviewResponseSchema = z.object({
+const linkPreviewResponseSchema = z.object({
   preview: z
     .object({
       title: z.string().nullable(),
@@ -31,7 +31,6 @@ export const linkPreviewResponseSchema = z.object({
     .nullable(),
 })
 
-export type LinkPreviewQuery = z.input<typeof linkPreviewQuerySchema>
 export type LinkPreviewResponse = z.output<typeof linkPreviewResponseSchema>
 export type LinkPreview = LinkPreviewResponse['preview']
 

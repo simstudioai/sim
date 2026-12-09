@@ -1,7 +1,5 @@
 import type { TokenBucketConfig } from '@/lib/core/rate-limiter/storage'
 
-export type HostedKeyRateLimitMode = 'per_request' | 'custom'
-
 /**
  * Simple per-request rate limit configuration.
  * Enforces per-billing-actor rate limiting and distributes requests across keys.

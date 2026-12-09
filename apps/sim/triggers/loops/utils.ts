@@ -6,7 +6,7 @@ import type { TriggerOutput } from '@/triggers/types'
  * Kept in sync with `matchEvent` in the Loops webhook provider handler.
  * @see https://loops.so/docs/webhooks
  */
-export const LOOPS_TRIGGER_TO_EVENT_TYPE: Record<string, string> = {
+const LOOPS_TRIGGER_TO_EVENT_TYPE: Record<string, string> = {
   loops_email_delivered: 'email.delivered',
   loops_email_opened: 'email.opened',
   loops_email_clicked: 'email.clicked',

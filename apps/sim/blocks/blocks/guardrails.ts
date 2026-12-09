@@ -8,17 +8,6 @@ import {
 } from '@/blocks/utils'
 import type { ToolResponse } from '@/tools/types'
 
-export interface GuardrailsResponse extends ToolResponse {
-  output: {
-    passed: boolean
-    validationType: string
-    input: string
-    error?: string
-    score?: number
-    reasoning?: string
-  }
-}
-
 export const GuardrailsBlock: BlockConfig = {
   type: 'guardrails',
   name: 'Guardrails',

@@ -1616,7 +1616,7 @@ export async function collectUnresolvedReferences(
   return references
 }
 
-export interface AgentToolReference {
+interface AgentToolReference {
   blockId: string
   blockName?: string
   blockType: 'agent'

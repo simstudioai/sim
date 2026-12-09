@@ -84,7 +84,7 @@ export const SERVICE_ACCOUNT_REQUIRED_FIELDS: Record<string, readonly ServiceAcc
  * service-account flow predates multi-provider support), so an unknown or
  * missing provider falls back to requiring the Google JSON key.
  */
-export const FALLBACK_SERVICE_ACCOUNT_REQUIRED_FIELDS: readonly ServiceAccountFieldId[] = [
+const FALLBACK_SERVICE_ACCOUNT_REQUIRED_FIELDS: readonly ServiceAccountFieldId[] = [
   'serviceAccountJson',
 ]
 

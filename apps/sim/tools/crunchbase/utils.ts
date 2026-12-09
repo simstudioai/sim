@@ -136,9 +136,9 @@ export const CRUNCHBASE_METADATA_COLLECTIONS = CRUNCHBASE_COLLECTIONS
 export const CRUNCHBASE_AUTOCOMPLETE_COLLECTIONS = CRUNCHBASE_COLLECTIONS
 
 /** `limit` bounds the Search API documents (default 100). */
-export const SEARCH_LIMIT_MIN = 1
-export const SEARCH_LIMIT_MAX = 1000
-export const SEARCH_LIMIT_DEFAULT = 100
+const SEARCH_LIMIT_MIN = 1
+const SEARCH_LIMIT_MAX = 1000
+const SEARCH_LIMIT_DEFAULT = 100
 
 /** `limit` bounds the Autocomplete API documents (default 10). */
 export const AUTOCOMPLETE_LIMIT_MAX = 25
@@ -152,8 +152,8 @@ export const AUTOCOMPLETE_LIMIT_MAX = 25
 export const DELETED_LIMIT_MAX = 25
 
 /** Crunchbase allows at most 25 predicates, each carrying at most 200 values. */
-export const MAX_PREDICATES = 25
-export const MAX_PREDICATE_VALUES = 200
+const MAX_PREDICATES = 25
+const MAX_PREDICATE_VALUES = 200
 
 /**
  * Default `field_ids` for the collections this integration exposes directly.
@@ -242,7 +242,7 @@ export function crunchbaseJsonHeaders(apiKey: string): Record<string, string> {
  * request builder is the one place the executor surfaces the failure cleanly
  * instead of silently sending a string where an array belongs.
  */
-export function parseArrayParam<T>(value: unknown, paramName: string): T[] | undefined {
+function parseArrayParam<T>(value: unknown, paramName: string): T[] | undefined {
   if (value === undefined || value === null) return undefined
 
   if (typeof value === 'string') {
@@ -326,7 +326,7 @@ export function clampLimit(value: unknown, max: number, fallback?: number): numb
  * A malformed predicate comes back as a generic 400, so naming the offending
  * entry here is the difference between a fixable message and a dead end.
  */
-export function normalizePredicates(value: unknown): CrunchbasePredicate[] {
+function normalizePredicates(value: unknown): CrunchbasePredicate[] {
   const predicates = parseArrayParam<Record<string, unknown>>(value, 'query') ?? []
 
   if (predicates.length > MAX_PREDICATES) {
@@ -363,7 +363,7 @@ export function normalizePredicates(value: unknown): CrunchbasePredicate[] {
 }
 
 /** Validates the sort clauses, which share the predicates' failure mode. */
-export function normalizeOrder(value: unknown): CrunchbaseOrder[] | undefined {
+function normalizeOrder(value: unknown): CrunchbaseOrder[] | undefined {
   const clauses = parseArrayParam<Record<string, unknown>>(value, 'order')
   if (!clauses?.length) return undefined
 
@@ -446,7 +446,7 @@ function asIdentifier(value: unknown): CrunchbaseEntityIdentifier | null {
  * Which keys are present depends entirely on the requested `field_ids`, so each
  * value degrades to null rather than throwing.
  */
-export function extractIdentity(properties: CrunchbaseProperties | undefined): {
+function extractIdentity(properties: CrunchbaseProperties | undefined): {
   uuid: string | null
   name: string | null
   permalink: string | null

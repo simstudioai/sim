@@ -6,9 +6,9 @@
  */
 
 /** Max UTF-8 bytes of text per Presidio request. ~40× under the 10MB Next limit. */
-export const PII_REQUEST_MAX_BYTES = 256 * 1024
+const PII_REQUEST_MAX_BYTES = 256 * 1024
 /** Max strings per request; caps per-item overhead and stays well under the contract's 100k-entry cap. */
-export const PII_REQUEST_MAX_COUNT = 2_000
+const PII_REQUEST_MAX_COUNT = 2_000
 
 /**
  * Group `texts` into chunks of original indices, flushing a chunk when adding the

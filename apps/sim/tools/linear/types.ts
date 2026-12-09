@@ -10,7 +10,7 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
 /**
  * Output definition for nested state objects in issue responses
  */
-export const STATE_OUTPUT_PROPERTIES = {
+const STATE_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'State ID' },
   name: { type: 'string', description: 'State name (e.g., "Todo", "In Progress")' },
   type: {
@@ -22,7 +22,7 @@ export const STATE_OUTPUT_PROPERTIES = {
 /**
  * Complete state object output definition
  */
-export const STATE_OUTPUT: OutputProperty = {
+const STATE_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Workflow state/status',
   properties: STATE_OUTPUT_PROPERTIES,
@@ -31,7 +31,7 @@ export const STATE_OUTPUT: OutputProperty = {
 /**
  * Output definition for nested assignee/user objects
  */
-export const USER_OUTPUT_PROPERTIES = {
+const USER_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'User ID' },
   name: { type: 'string', description: 'User name' },
   email: { type: 'string', description: 'User email' },
@@ -40,7 +40,7 @@ export const USER_OUTPUT_PROPERTIES = {
 /**
  * Complete user object output definition
  */
-export const USER_OUTPUT: OutputProperty = {
+const USER_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'User object',
   properties: USER_OUTPUT_PROPERTIES,
@@ -62,7 +62,7 @@ export const USER_FULL_OUTPUT_PROPERTIES = {
 /**
  * Output definition for nested team objects
  */
-export const TEAM_OUTPUT_PROPERTIES = {
+const TEAM_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Team ID' },
   name: { type: 'string', description: 'Team name' },
 } as const satisfies Record<string, OutputProperty>
@@ -70,7 +70,7 @@ export const TEAM_OUTPUT_PROPERTIES = {
 /**
  * Complete team object output definition
  */
-export const TEAM_OUTPUT: OutputProperty = {
+const TEAM_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Team object',
   properties: TEAM_OUTPUT_PROPERTIES,
@@ -89,7 +89,7 @@ export const TEAM_FULL_OUTPUT_PROPERTIES = {
 /**
  * Output definition for nested label objects
  */
-export const LABEL_OUTPUT_PROPERTIES = {
+const LABEL_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Label ID' },
   name: { type: 'string', description: 'Label name' },
   color: { type: 'string', description: 'Label color (hex)' },
@@ -98,7 +98,7 @@ export const LABEL_OUTPUT_PROPERTIES = {
 /**
  * Complete labels array output definition
  */
-export const LABELS_OUTPUT: OutputProperty = {
+const LABELS_OUTPUT: OutputProperty = {
   type: 'array',
   description: 'Issue labels',
   items: {
@@ -125,20 +125,11 @@ export const LABEL_FULL_OUTPUT_PROPERTIES = {
 /**
  * Output definition for nested cycle objects
  */
-export const CYCLE_OUTPUT_PROPERTIES = {
+const CYCLE_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Cycle ID' },
   number: { type: 'number', description: 'Cycle number' },
   name: { type: 'string', description: 'Cycle name' },
 } as const satisfies Record<string, OutputProperty>
-
-/**
- * Complete cycle object output definition
- */
-export const CYCLE_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Cycle/sprint object',
-  properties: CYCLE_OUTPUT_PROPERTIES,
-}
 
 /**
  * Output definition for full cycle objects (list cycles, get cycle)
@@ -154,23 +145,6 @@ export const CYCLE_FULL_OUTPUT_PROPERTIES = {
   createdAt: { type: 'string', description: 'Creation timestamp (ISO 8601)' },
   team: TEAM_OUTPUT,
 } as const satisfies Record<string, OutputProperty>
-
-/**
- * Output definition for nested project objects
- */
-export const PROJECT_OUTPUT_PROPERTIES = {
-  id: { type: 'string', description: 'Project ID' },
-  name: { type: 'string', description: 'Project name' },
-} as const satisfies Record<string, OutputProperty>
-
-/**
- * Complete project object output definition
- */
-export const PROJECT_OUTPUT: OutputProperty = {
-  type: 'object',
-  description: 'Project object',
-  properties: PROJECT_OUTPUT_PROPERTIES,
-}
 
 /**
  * Output definition for full project objects (list projects, get project, create project)
@@ -238,7 +212,7 @@ export const PROJECT_OVERVIEW_OUTPUT_PROPERTIES = {
 /**
  * Output definition for nested issue objects (minimal)
  */
-export const ISSUE_MINIMAL_OUTPUT_PROPERTIES = {
+const ISSUE_MINIMAL_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Issue ID' },
   title: { type: 'string', description: 'Issue title' },
 } as const satisfies Record<string, OutputProperty>
@@ -246,7 +220,7 @@ export const ISSUE_MINIMAL_OUTPUT_PROPERTIES = {
 /**
  * Complete issue minimal object output definition
  */
-export const ISSUE_MINIMAL_OUTPUT: OutputProperty = {
+const ISSUE_MINIMAL_OUTPUT: OutputProperty = {
   type: 'object',
   description: 'Issue object',
   properties: ISSUE_MINIMAL_OUTPUT_PROPERTIES,

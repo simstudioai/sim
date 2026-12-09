@@ -79,7 +79,7 @@ interface MemberUsageData {
  * already-fetched subscription window; omit it to look up the org's
  * subscription here. Returns an empty map when there's no period.
  */
-export async function getOrgMemberLedgerByUser(
+async function getOrgMemberLedgerByUser(
   organizationId: string,
   period?: UsageQueryPeriod | null,
   executor: DbClient = db,

@@ -1,5 +1,6 @@
 import { isRecordLike } from '@sim/utils/object'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+
 /**
  * Provider-neutral HTTP client for the Claude Platform Managed Agents API.
  *
@@ -12,8 +13,8 @@ import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
  * https://platform.claude.com/docs/en/managed-agents/
  */
 
-export const ANTHROPIC_API_BASE = 'https://api.anthropic.com'
-export const ANTHROPIC_VERSION = '2023-06-01'
+const ANTHROPIC_API_BASE = 'https://api.anthropic.com'
+const ANTHROPIC_VERSION = '2023-06-01'
 /** Beta header for every session/agent/environment/vault endpoint. */
 export const MANAGED_AGENTS_BETA = 'managed-agents-2026-04-01'
 /**
@@ -95,7 +96,7 @@ export interface CreateSessionResult {
 }
 
 /** Cumulative token usage returned on the session resource. */
-export interface SessionUsage {
+interface SessionUsage {
   inputTokens?: number
   outputTokens?: number
 }
@@ -104,10 +105,10 @@ export interface SessionUsage {
 export type EnvironmentType = 'cloud' | 'self_hosted'
 
 /** Authoritative session status per `GET /v1/sessions/{id}`. */
-export type SessionStatus = 'idle' | 'running' | 'rescheduling' | 'terminated'
+type SessionStatus = 'idle' | 'running' | 'rescheduling' | 'terminated'
 
 /** Why an idle session stopped, per the session resource / idle event. */
-export interface SessionStopReason {
+interface SessionStopReason {
   type?: string
   /** Blocking tool-use event ids when `type` is `requires_action`. */
   eventIds?: string[]
@@ -356,7 +357,7 @@ export async function sendToolConfirmations(
  * with `user.custom_tool_result` carrying the tool's actual output. Sending a
  * confirmation for one of these does NOT unblock the session.
  */
-export type PendingToolGateKind = 'confirmation' | 'custom_tool_result'
+type PendingToolGateKind = 'confirmation' | 'custom_tool_result'
 
 /** A tool call blocking a session, resolved to its name/input. */
 export interface PendingToolGate {

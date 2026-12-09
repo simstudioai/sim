@@ -314,7 +314,7 @@ export function reorderStoredChatResources(
 }
 
 /** Placeholder resource titles that a more specific title may overwrite during dedup. */
-export const GENERIC_RESOURCE_TITLES = new Set<string>([
+const GENERIC_RESOURCE_TITLES = new Set<string>([
   'Table',
   'File',
   'Workflow',

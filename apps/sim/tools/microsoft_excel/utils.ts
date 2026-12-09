@@ -106,15 +106,6 @@ export function parseGraphErrorMessage(
 }
 
 /**
- * Read an error response body and produce a developer-readable message.
- * Safely handles non-JSON bodies and read failures. Used by internal API routes.
- */
-export async function extractGraphError(response: Response): Promise<string> {
-  const errorText = await response.text().catch(() => '')
-  return parseGraphErrorMessage(response.status, response.statusText, errorText)
-}
-
-/**
  * Escape a string for use inside an OData single-quoted literal (e.g. a
  * `worksheets('...')` or `tables('...')` key). OData escapes an embedded single
  * quote by doubling it, so a name like `O'Brien` becomes `O''Brien`; without this
@@ -169,7 +160,7 @@ export function getItemBasePath(spreadsheetId: string, driveId?: string | null):
  *
  * Throws when a worksheet name cannot be determined or the combined format is invalid.
  */
-export function resolveSheetAndAddress(
+function resolveSheetAndAddress(
   address: string | undefined,
   sheetName?: string
 ): { sheetName: string; address: string } {

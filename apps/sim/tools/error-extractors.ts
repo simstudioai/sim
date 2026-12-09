@@ -30,7 +30,7 @@ export interface ErrorInfo {
   data?: any
 }
 
-export type ErrorExtractor = (errorInfo?: ErrorInfo) => string | null | undefined
+type ErrorExtractor = (errorInfo?: ErrorInfo) => string | null | undefined
 
 interface ErrorExtractorConfig {
   /** Unique identifier for this extractor */

@@ -16,10 +16,7 @@ const logger = createLogger('WorkflowEnqueueExecution')
 
 const ASYNC_ENQUEUE_ATTEMPTS = 2
 
-export {
-  RESUME_EXECUTION_JOB_ID_PREFIX,
-  WORKFLOW_EXECUTION_JOB_ID_PREFIX,
-} from '@/lib/workflows/executor/execution-job-ids'
+export { RESUME_EXECUTION_JOB_ID_PREFIX } from '@/lib/workflows/executor/execution-job-ids'
 
 export interface EnqueueWorkflowExecutionParams {
   requestId: string

@@ -25,6 +25,4 @@ export const awsSqsUntagQueueContract = defineRouteContract({
   body: UntagQueueSchema,
   response: { mode: 'json', schema: UntagQueueResponseSchema },
 })
-export type AwsSqsUntagQueueRequest = ContractBodyInput<typeof awsSqsUntagQueueContract>
 export type AwsSqsUntagQueueBody = ContractBody<typeof awsSqsUntagQueueContract>
-export type AwsSqsUntagQueueResponse = ContractJsonResponse<typeof awsSqsUntagQueueContract>

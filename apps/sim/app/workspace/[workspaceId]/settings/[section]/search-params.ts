@@ -98,12 +98,6 @@ export const credentialGroupTabParam = {
   parser: parseAsStringLiteral(['details', 'people', 'access'] as const).withDefault('details'),
 } as const
 
-/** Tab view-state: clean URLs, no back-stack churn. */
-export const credentialGroupTabUrlKeys = {
-  history: 'replace',
-  clearOnDefault: true,
-} as const
-
 /**
  * Filters the account types offered inside a credential group's detail view. Separate from the
  * settings-wide search so filtering the picker does not follow the user back out to the list of

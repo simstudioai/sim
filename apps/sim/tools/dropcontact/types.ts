@@ -6,15 +6,6 @@ interface DropcontactBaseParams {
 
 // Shared output property constants
 
-export const DROPCONTACT_EMAIL_ITEM_OUTPUT_PROPERTIES = {
-  email: { type: 'string', description: 'Email address' },
-  qualification: {
-    type: 'string',
-    description:
-      'Email qualification in the format <local>@<domain>, e.g. nominative@pro, catch_all@pro, generic@perso',
-  },
-} as const satisfies Record<string, OutputProperty>
-
 // Enrich Contact (single-contact async enrichment)
 
 export interface DropcontactEnrichContactParams extends DropcontactBaseParams {

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { FileInputSchema } from '@/lib/uploads/utils/file-schemas'
 
 export const VANTA_MAX_TRANSFER_BYTES = 100 * 1024 * 1024
-export const VANTA_MAX_UPLOAD_BASE64_LENGTH = Math.ceil(VANTA_MAX_TRANSFER_BYTES / 3) * 4
+const VANTA_MAX_UPLOAD_BASE64_LENGTH = Math.ceil(VANTA_MAX_TRANSFER_BYTES / 3) * 4
 
 export const vantaCredentialInputSchema = z.object({
   accessToken: z.string().min(1, 'Connect a Vanta credential before running this operation'),

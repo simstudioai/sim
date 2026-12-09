@@ -33,9 +33,9 @@ export const SCOUTING_REPORT_TIMEOUT_MS = 600_000
  * `/v2/firmographics` for `limit` — and are held to the same ceiling anyway, so
  * a caller sees one rule rather than a per-operation exception.
  */
-export const MAX_ORG_IDS = 100
-export const LIMIT_MIN = 1
-export const LIMIT_MAX = 100
+const MAX_ORG_IDS = 100
+const LIMIT_MIN = 1
+const LIMIT_MAX = 100
 
 const TOKEN_CACHE_TTL_MS = 5 * 60 * 1000
 
@@ -380,7 +380,7 @@ function splitCommaList(value: string): string[] {
  * Parses a JSON-array param that may arrive already parsed, tolerating a bare
  * comma-separated list for the flat ID filters.
  */
-export function parseListParam(value: unknown, paramName: string): unknown[] | undefined {
+function parseListParam(value: unknown, paramName: string): unknown[] | undefined {
   if (value === undefined || value === null) return undefined
   if (Array.isArray(value)) return value.length > 0 ? value : undefined
 

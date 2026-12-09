@@ -13,7 +13,7 @@ export const calendlyTriggerOptions = [
 /**
  * Shared tracking output schema
  */
-export const trackingOutputs = {
+const trackingOutputs = {
   utm_campaign: {
     type: 'string',
     description: 'UTM campaign parameter',
@@ -43,7 +43,7 @@ export const trackingOutputs = {
 /**
  * Shared questions and answers output schema
  */
-export const questionsAndAnswersOutputs = {
+const questionsAndAnswersOutputs = {
   type: 'array',
   description: 'Questions and answers from the booking form',
   items: {

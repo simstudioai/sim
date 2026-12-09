@@ -133,9 +133,9 @@ import {
 } from '@/hooks/queries/utils/table-rows-pagination'
 
 const logger = createLogger('TableQueries')
-export const TABLE_DETAIL_STALE_TIME = 30 * 1000
-export const TABLE_RUN_STATE_STALE_TIME = 30 * 1000
-export const TABLE_FIND_STALE_TIME = 30 * 1000
+const TABLE_DETAIL_STALE_TIME = 30 * 1000
+const TABLE_RUN_STATE_STALE_TIME = 30 * 1000
+const TABLE_FIND_STALE_TIME = 30 * 1000
 /**
  * Shorter than the 5-minute default: the grid searches as the user types, so
  * each typing pause mints its own cache entry holding up to
@@ -143,9 +143,9 @@ export const TABLE_FIND_STALE_TIME = 30 * 1000
  * recent term is still instant, short enough that a typed-through term set
  * doesn't sit resident.
  */
-export const TABLE_FIND_GC_TIME = 60 * 1000
-export const TABLE_ROWS_STALE_TIME = 30 * 1000
-export const TABLE_EXPORT_JOBS_STALE_TIME = 5 * 1000
+const TABLE_FIND_GC_TIME = 60 * 1000
+const TABLE_ROWS_STALE_TIME = 30 * 1000
+const TABLE_EXPORT_JOBS_STALE_TIME = 5 * 1000
 
 type TableRowsParams = Omit<TableRowsQueryInput, 'filter' | 'sort'> &
   TableIdParamsInput & {
@@ -2354,7 +2354,7 @@ export async function snapshotAndMutateRows(
   return snapshots
 }
 
-export function restoreCachedWorkflowCells(
+function restoreCachedWorkflowCells(
   queryClient: ReturnType<typeof useQueryClient>,
   snapshots: RowsCacheSnapshots
 ) {

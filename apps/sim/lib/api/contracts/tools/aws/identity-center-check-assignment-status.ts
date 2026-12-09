@@ -24,12 +24,6 @@ export const awsIdentityCenterCheckAssignmentStatusContract = defineRouteContrac
   body: Schema,
   response: { mode: 'json', schema: identityCenterAssignmentStatusResponseSchema },
 })
-export type AwsIdentityCenterCheckAssignmentStatusRequest = ContractBodyInput<
-  typeof awsIdentityCenterCheckAssignmentStatusContract
->
 export type AwsIdentityCenterCheckAssignmentStatusBody = ContractBody<
-  typeof awsIdentityCenterCheckAssignmentStatusContract
->
-export type AwsIdentityCenterCheckAssignmentStatusResponse = ContractJsonResponse<
   typeof awsIdentityCenterCheckAssignmentStatusContract
 >

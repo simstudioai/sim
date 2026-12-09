@@ -124,7 +124,7 @@ export type ArchivedKnowledgeBaseContext = KnowledgeWorkspaceContext & {
   restorableKnowledgeBase: RestorableKnowledgeBase
 }
 
-export async function loadKnowledgeWorkspaceContext(
+async function loadKnowledgeWorkspaceContext(
   workspaceId: string
 ): Promise<KnowledgeWorkspaceContext | null> {
   return loadActiveWorkspaceApplicationContext(workspaceId)

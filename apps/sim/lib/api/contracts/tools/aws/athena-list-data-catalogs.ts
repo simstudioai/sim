@@ -40,10 +40,4 @@ export const awsAthenaListDataCatalogsContract = defineRouteContract({
   body: ListDataCatalogsSchema,
   response: { mode: 'json', schema: ListDataCatalogsResponseSchema },
 })
-export type AwsAthenaListDataCatalogsRequest = ContractBodyInput<
-  typeof awsAthenaListDataCatalogsContract
->
 export type AwsAthenaListDataCatalogsBody = ContractBody<typeof awsAthenaListDataCatalogsContract>
-export type AwsAthenaListDataCatalogsResponse = ContractJsonResponse<
-  typeof awsAthenaListDataCatalogsContract
->

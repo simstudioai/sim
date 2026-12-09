@@ -7,4 +7,4 @@ export {
   isPreviewable,
   isTextEditable,
 } from './file-viewer'
-export { PreviewPanel, RICH_PREVIEWABLE_EXTENSIONS, resolvePreviewType } from './preview-panel'
+export { RICH_PREVIEWABLE_EXTENSIONS } from './preview-panel'

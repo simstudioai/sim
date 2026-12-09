@@ -34,7 +34,7 @@ const ISOLATED_CHILD_WINDOW_OPTIONS = {
  * Marks a WebContents as a guarded popup child (MCP OAuth, blank-then-assign)
  * so the navigation classifier can apply the more permissive popup policy.
  */
-export function registerPopupContents(contents: WebContents): void {
+function registerPopupContents(contents: WebContents): void {
   popupContents.add(contents)
 }
 

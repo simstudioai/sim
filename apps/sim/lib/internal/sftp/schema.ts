@@ -75,5 +75,4 @@ export type SftpListInput = z.output<typeof sftpListInputSchema>
 export type SftpDeleteInput = z.output<typeof sftpDeleteInputSchema>
 export type SftpMkdirInput = z.output<typeof sftpMkdirInputSchema>
 export type SftpDownloadInput = z.output<typeof sftpDownloadInputSchema>
-export type SftpDownloadV2Input = z.output<typeof sftpDownloadV2InputSchema>
 export type SftpUploadInput = z.output<typeof sftpUploadInputSchema>

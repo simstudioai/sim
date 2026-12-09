@@ -99,7 +99,7 @@ const subscriptionWithSponsorship = {
 }
 const joinSponsorship = eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
 
-export type CycleCloseStatus = 'initialized' | 'current' | 'closed' | 'already-closed' | 'skipped'
+type CycleCloseStatus = 'initialized' | 'current' | 'closed' | 'already-closed' | 'skipped'
 
 export interface CycleCloseResult {
   status: CycleCloseStatus

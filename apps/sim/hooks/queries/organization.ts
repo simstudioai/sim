@@ -37,15 +37,15 @@ import { workspaceKeys } from '@/hooks/queries/workspace'
 
 const invitationListsKey = ['invitations', 'list'] as const
 
-export const ORGANIZATION_ROSTER_STALE_TIME = 30 * 1000
-export const ORGANIZATION_DETAIL_STALE_TIME = 30 * 1000
-export const ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME = 30 * 1000
+const ORGANIZATION_ROSTER_STALE_TIME = 30 * 1000
+const ORGANIZATION_DETAIL_STALE_TIME = 30 * 1000
+const ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME = 30 * 1000
 /**
  * Zero: removal impact is a consent disclosure, so every dialog open must
  * refetch — a cached list may omit credentials added moments ago, and the
  * dialog holds its confirm on `isFetching` until fresh data lands.
  */
-export const ORGANIZATION_REMOVAL_IMPACT_STALE_TIME = 0
+const ORGANIZATION_REMOVAL_IMPACT_STALE_TIME = 0
 
 export { organizationKeys }
 
@@ -70,7 +70,7 @@ export function useOrganizationSummary(
   })
 }
 
-export type { OrganizationRoster, RosterMember, RosterPendingInvitation, RosterWorkspaceAccess }
+export type { OrganizationRoster, RosterMember }
 
 async function fetchOrganizationRoster(
   orgId: string,

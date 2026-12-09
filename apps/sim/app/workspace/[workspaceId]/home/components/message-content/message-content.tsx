@@ -906,7 +906,7 @@ function getMessageLiveIndicators(
   )
 }
 
-export function shouldSmoothTextSegment({
+function shouldSmoothTextSegment({
   isStreaming,
   segmentIndex,
   segmentCount,
@@ -929,7 +929,7 @@ const DISPATCH_TOOL_NAMES = new Set([...SUBAGENT_KEYS, ...Object.values(SUBAGENT
  * dispatch call itself (whose tool row the parser absorbs). Empty agent lanes
  * share this indicator until a visible activity row takes over.
  */
-export function deriveThinkingLabel(blocks: ContentBlock[]): string {
+function deriveThinkingLabel(blocks: ContentBlock[]): string {
   const last = blocks[blocks.length - 1]
   switch (last?.type) {
     case 'subagent_end':

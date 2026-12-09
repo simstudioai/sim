@@ -9,30 +9,10 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
  */
 
 /**
- * Output definition for usage statistics from agent execution
- * Based on Stagehand AgentResult.usage structure
- */
-export const STAGEHAND_USAGE_OUTPUT_PROPERTIES = {
-  input_tokens: { type: 'number', description: 'Number of input tokens consumed' },
-  output_tokens: { type: 'number', description: 'Number of output tokens generated' },
-  reasoning_tokens: {
-    type: 'number',
-    description: 'Number of tokens used for reasoning',
-    optional: true,
-  },
-  cached_input_tokens: {
-    type: 'number',
-    description: 'Number of cached input tokens used',
-    optional: true,
-  },
-  inference_time_ms: { type: 'number', description: 'Total inference time in milliseconds' },
-} as const satisfies Record<string, OutputProperty>
-
-/**
  * Output definition for agent action objects
  * Based on Stagehand AgentAction interface
  */
-export const STAGEHAND_ACTION_OUTPUT_PROPERTIES = {
+const STAGEHAND_ACTION_OUTPUT_PROPERTIES = {
   type: {
     type: 'string',
     description:
@@ -83,7 +63,7 @@ export const STAGEHAND_ACTION_OUTPUT_PROPERTIES = {
 /**
  * Actions array output definition
  */
-export const STAGEHAND_ACTIONS_OUTPUT: OutputProperty = {
+const STAGEHAND_ACTIONS_OUTPUT: OutputProperty = {
   type: 'array',
   description: 'List of all actions performed by the agent during task execution',
   items: {
@@ -110,33 +90,6 @@ export const STAGEHAND_AGENT_RESULT_OUTPUT_PROPERTIES = {
     description: 'Final status message or result summary from the agent',
   },
   actions: STAGEHAND_ACTIONS_OUTPUT,
-} as const satisfies Record<string, OutputProperty>
-
-/**
- * Output definition for act() method results
- * Based on Stagehand ActResult interface
- */
-export const STAGEHAND_ACT_ACTION_OUTPUT_PROPERTIES = {
-  selector: {
-    type: 'string',
-    description: 'XPath or CSS selector of the element acted upon',
-  },
-  description: {
-    type: 'string',
-    description: 'Description of the element or action',
-  },
-  method: {
-    type: 'string',
-    description: 'Method used (e.g., "click", "type", "scroll")',
-  },
-  arguments: {
-    type: 'array',
-    description: 'Arguments passed to the method',
-    items: {
-      type: 'string',
-      description: 'Method argument value',
-    },
-  },
 } as const satisfies Record<string, OutputProperty>
 
 export interface StagehandExtractParams {

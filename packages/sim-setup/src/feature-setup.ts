@@ -61,13 +61,13 @@ async function setupIntegration(
 
 type LlmKeyPoolId = keyof typeof LLM_KEY_POOLS
 
-export interface LlmSetupResult {
+interface LlmSetupResult {
   remove: readonly string[]
   values: Record<string, string>
 }
 
 /** Reconciles every rotation and legacy fallback key owned by the selected pool. */
-export function reconcileLlmSetup(
+function reconcileLlmSetup(
   providerId: LlmKeyPoolId,
   values: Record<string, string>
 ): LlmSetupResult {
@@ -128,7 +128,7 @@ async function setupChat(vars: Map<string, string>): Promise<Record<string, stri
   }
 }
 
-export function setupFeatureUsage(): string {
+function setupFeatureUsage(): string {
   return SETUP_FEATURES.map((feature) =>
     feature.id === 'integration' ? 'integration <slug>' : feature.id
   ).join(' | ')

@@ -139,13 +139,13 @@ const asanaListSectionsResponseSchema = z.object({
   sections: z.array(asanaSectionSchema),
 })
 
-export const asanaAddCommentBodySchema = z.object({
+const asanaAddCommentBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   taskGid: z.string().min(1, 'Task GID is required'),
   text: z.string().min(1, 'Comment text is required'),
 })
 
-export const asanaCreateTaskBodySchema = z.object({
+const asanaCreateTaskBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   name: z.string().min(1, 'Task name is required'),
   workspace: z.string().min(1, 'Workspace GID is required'),
@@ -154,12 +154,12 @@ export const asanaCreateTaskBodySchema = z.object({
   due_on: z.string().nullish(),
 })
 
-export const asanaGetProjectsBodySchema = z.object({
+const asanaGetProjectsBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   workspace: z.string().min(1, 'Workspace is required'),
 })
 
-export const asanaGetTaskBodySchema = z.object({
+const asanaGetTaskBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   taskGid: z.string().nullish(),
   workspace: z.string().nullish(),
@@ -169,7 +169,7 @@ export const asanaGetTaskBodySchema = z.object({
   offset: z.string().nullish(),
 })
 
-export const asanaSearchTasksBodySchema = z.object({
+const asanaSearchTasksBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   workspace: z.string().min(1, 'Workspace is required'),
   text: z.string().nullish(),
@@ -179,7 +179,7 @@ export const asanaSearchTasksBodySchema = z.object({
   limit: z.union([z.string(), z.number()]).nullish(),
 })
 
-export const asanaUpdateTaskBodySchema = z.object({
+const asanaUpdateTaskBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   taskGid: z.string().min(1, 'Task GID is required'),
   name: z.string().nullish(),
@@ -189,23 +189,23 @@ export const asanaUpdateTaskBodySchema = z.object({
   due_on: z.string().nullish(),
 })
 
-export const asanaCreateProjectBodySchema = z.object({
+const asanaCreateProjectBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   workspace: z.string().min(1, 'Workspace GID is required'),
   name: z.string().min(1, 'Project name is required'),
   notes: z.string().nullish(),
 })
 
-export const asanaGetProjectBodySchema = z.object({
+const asanaGetProjectBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   projectGid: z.string().min(1, 'Project GID is required'),
 })
 
-export const asanaListWorkspacesBodySchema = z.object({
+const asanaListWorkspacesBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
 })
 
-export const asanaCreateSubtaskBodySchema = z.object({
+const asanaCreateSubtaskBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   taskGid: z.string().min(1, 'Parent task GID is required'),
   name: z.string().min(1, 'Subtask name is required'),
@@ -214,24 +214,24 @@ export const asanaCreateSubtaskBodySchema = z.object({
   due_on: z.string().nullish(),
 })
 
-export const asanaDeleteTaskBodySchema = z.object({
+const asanaDeleteTaskBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   taskGid: z.string().min(1, 'Task GID is required'),
 })
 
-export const asanaAddFollowersBodySchema = z.object({
+const asanaAddFollowersBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   taskGid: z.string().min(1, 'Task GID is required'),
   followers: z.array(z.string().min(1)).min(1, 'At least one follower GID is required'),
 })
 
-export const asanaCreateSectionBodySchema = z.object({
+const asanaCreateSectionBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   projectGid: z.string().min(1, 'Project GID is required'),
   name: z.string().min(1, 'Section name is required'),
 })
 
-export const asanaListSectionsBodySchema = z.object({
+const asanaListSectionsBodySchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
   projectGid: z.string().min(1, 'Project GID is required'),
 })
@@ -335,45 +335,17 @@ export const asanaListSectionsContract = defineRouteContract({
 })
 
 export type AsanaCreateProjectBody = ContractBody<typeof asanaCreateProjectContract>
-export type AsanaCreateProjectBodyInput = ContractBodyInput<typeof asanaCreateProjectContract>
-export type AsanaCreateProjectResponse = ContractJsonResponse<typeof asanaCreateProjectContract>
 export type AsanaGetProjectBody = ContractBody<typeof asanaGetProjectContract>
-export type AsanaGetProjectBodyInput = ContractBodyInput<typeof asanaGetProjectContract>
-export type AsanaGetProjectResponse = ContractJsonResponse<typeof asanaGetProjectContract>
 export type AsanaListWorkspacesBody = ContractBody<typeof asanaListWorkspacesContract>
-export type AsanaListWorkspacesBodyInput = ContractBodyInput<typeof asanaListWorkspacesContract>
-export type AsanaListWorkspacesResponse = ContractJsonResponse<typeof asanaListWorkspacesContract>
 export type AsanaCreateSubtaskBody = ContractBody<typeof asanaCreateSubtaskContract>
-export type AsanaCreateSubtaskBodyInput = ContractBodyInput<typeof asanaCreateSubtaskContract>
-export type AsanaCreateSubtaskResponse = ContractJsonResponse<typeof asanaCreateSubtaskContract>
 export type AsanaDeleteTaskBody = ContractBody<typeof asanaDeleteTaskContract>
-export type AsanaDeleteTaskBodyInput = ContractBodyInput<typeof asanaDeleteTaskContract>
-export type AsanaDeleteTaskResponse = ContractJsonResponse<typeof asanaDeleteTaskContract>
 export type AsanaAddFollowersBody = ContractBody<typeof asanaAddFollowersContract>
-export type AsanaAddFollowersBodyInput = ContractBodyInput<typeof asanaAddFollowersContract>
-export type AsanaAddFollowersResponse = ContractJsonResponse<typeof asanaAddFollowersContract>
 export type AsanaCreateSectionBody = ContractBody<typeof asanaCreateSectionContract>
-export type AsanaCreateSectionBodyInput = ContractBodyInput<typeof asanaCreateSectionContract>
-export type AsanaCreateSectionResponse = ContractJsonResponse<typeof asanaCreateSectionContract>
 export type AsanaListSectionsBody = ContractBody<typeof asanaListSectionsContract>
-export type AsanaListSectionsBodyInput = ContractBodyInput<typeof asanaListSectionsContract>
-export type AsanaListSectionsResponse = ContractJsonResponse<typeof asanaListSectionsContract>
 
 export type AsanaAddCommentBody = ContractBody<typeof asanaAddCommentContract>
-export type AsanaAddCommentBodyInput = ContractBodyInput<typeof asanaAddCommentContract>
-export type AsanaAddCommentResponse = ContractJsonResponse<typeof asanaAddCommentContract>
 export type AsanaCreateTaskBody = ContractBody<typeof asanaCreateTaskContract>
-export type AsanaCreateTaskBodyInput = ContractBodyInput<typeof asanaCreateTaskContract>
-export type AsanaCreateTaskResponse = ContractJsonResponse<typeof asanaCreateTaskContract>
 export type AsanaGetProjectsBody = ContractBody<typeof asanaGetProjectsContract>
-export type AsanaGetProjectsBodyInput = ContractBodyInput<typeof asanaGetProjectsContract>
-export type AsanaGetProjectsResponse = ContractJsonResponse<typeof asanaGetProjectsContract>
 export type AsanaGetTaskBody = ContractBody<typeof asanaGetTaskContract>
-export type AsanaGetTaskBodyInput = ContractBodyInput<typeof asanaGetTaskContract>
-export type AsanaGetTaskResponse = ContractJsonResponse<typeof asanaGetTaskContract>
 export type AsanaSearchTasksBody = ContractBody<typeof asanaSearchTasksContract>
-export type AsanaSearchTasksBodyInput = ContractBodyInput<typeof asanaSearchTasksContract>
-export type AsanaSearchTasksResponse = ContractJsonResponse<typeof asanaSearchTasksContract>
 export type AsanaUpdateTaskBody = ContractBody<typeof asanaUpdateTaskContract>
-export type AsanaUpdateTaskBodyInput = ContractBodyInput<typeof asanaUpdateTaskContract>
-export type AsanaUpdateTaskResponse = ContractJsonResponse<typeof asanaUpdateTaskContract>

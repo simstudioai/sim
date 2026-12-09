@@ -15,10 +15,10 @@ import {
   promoteCopyResourcesSchema,
 } from '@/lib/api/contracts/workspace-fork'
 
-export const v2ForkParamsSchema = z
+const v2ForkParamsSchema = z
   .object({ workspaceId: workspaceIdSchema.describe('Explicit current workspace scope.') })
   .strict()
-export const v2ForkRequestIdSchema = z
+const v2ForkRequestIdSchema = z
   .string()
   .trim()
   .min(1)
@@ -26,13 +26,13 @@ export const v2ForkRequestIdSchema = z
   .describe(
     'Stable client request ID. Reuse it with identical inputs after an uncertain response; changed inputs return 409. A new ID can apply another operation.'
   )
-export const v2ForkFingerprintSchema = z
+const v2ForkFingerprintSchema = z
   .string()
   .regex(/^[a-f0-9]{64}$/)
   .describe(
     'Fingerprint returned by a preview with the same choices. A changed plan returns 409; preview again. The example hash is illustrative; use the actual preview value.'
   )
-export const v2ForkMappingSchema = z
+const v2ForkMappingSchema = z
   .object({
     resourceType: forkMappableResourceTypeSchema.describe(
       'Resource type stored on the canonical parent/child edge.'
@@ -50,7 +50,7 @@ export const v2ForkMappingSchema = z
       .describe('Authorized destination identifier, or null to clear the mapping.'),
   })
   .strict()
-export const v2ForkDependentValueSchema = z
+const v2ForkDependentValueSchema = z
   .object({
     sourceWorkflowId: workflowIdSchema.describe('Workflow identifier in the source workspace.'),
     sourceBlockId: z.string().min(1).max(256).describe('Block identifier in the source workflow.'),
@@ -62,7 +62,7 @@ export const v2ForkDependentValueSchema = z
     value: z.string().max(65536).describe('Destination value for the registered dependent field.'),
   })
   .strict()
-export const v2SyncTriggerMappingSchema = z
+const v2SyncTriggerMappingSchema = z
   .object({
     sourceWorkflowId: workflowIdSchema.describe('Workflow identifier in the source workspace.'),
     sourceBlockId: z
@@ -78,9 +78,8 @@ export const v2SyncTriggerMappingSchema = z
       .describe('An adoptable path offered for this trigger, or null to allocate a new path.'),
   })
   .strict()
-export type V2SyncTriggerMapping = z.input<typeof v2SyncTriggerMappingSchema>
 
-export const v2SyncTriggerSlotSchema = z
+const v2SyncTriggerSlotSchema = z
   .object({
     sourceWorkflowId: workflowIdSchema.describe('Workflow identifier in the source workspace.'),
     sourceBlockId: z
@@ -106,9 +105,8 @@ export const v2SyncTriggerSlotSchema = z
       .describe('Default adoption when ownPath is null; null then allocates a new path.'),
   })
   .strict()
-export type V2SyncTriggerSlot = z.output<typeof v2SyncTriggerSlotSchema>
 
-export const v2ForkCopySelectionSchema = forkResourceSelectionSchema
+const v2ForkCopySelectionSchema = forkResourceSelectionSchema
   .extend({
     files: forkResourceSelectionSchema.shape.files.describe('Workspace file IDs to copy.'),
     tables: forkResourceSelectionSchema.shape.tables.describe(
@@ -129,7 +127,7 @@ export const v2ForkCopySelectionSchema = forkResourceSelectionSchema
     ),
   })
   .strict()
-export const v2SyncCopySelectionSchema = promoteCopyResourcesSchema
+const v2SyncCopySelectionSchema = promoteCopyResourcesSchema
   .extend({
     files: promoteCopyResourcesSchema.shape.files.describe('Workspace file storage keys to copy.'),
     tables: promoteCopyResourcesSchema.shape.tables.describe(
@@ -147,7 +145,7 @@ export const v2SyncCopySelectionSchema = promoteCopyResourcesSchema
     ),
   })
   .strict()
-export const v2ForkPreviewBodySchema = z
+const v2ForkPreviewBodySchema = z
   .object({
     name: z
       .string()
@@ -163,13 +161,13 @@ export const v2ForkPreviewBodySchema = z
       ),
   })
   .strict()
-export const v2ForkApplyBodySchema = v2ForkPreviewBodySchema
+const v2ForkApplyBodySchema = v2ForkPreviewBodySchema
   .extend({
     requestId: v2ForkRequestIdSchema,
     previewFingerprint: v2ForkFingerprintSchema,
   })
   .strict()
-export const v2SyncPreviewBodySchema = z
+const v2SyncPreviewBodySchema = z
   .object({
     otherWorkspaceId: workspaceIdSchema.describe(
       'Workspace on the other side of the direct fork edge.'
@@ -218,7 +216,7 @@ export const v2SyncPreviewBodySchema = z
       ),
   })
   .strict()
-export const v2SyncApplyBodySchema = v2SyncPreviewBodySchema
+const v2SyncApplyBodySchema = v2SyncPreviewBodySchema
   .extend({
     requestId: v2ForkRequestIdSchema,
     previewFingerprint: v2ForkFingerprintSchema,
@@ -229,7 +227,7 @@ export const v2SyncApplyBodySchema = v2SyncPreviewBodySchema
       ),
   })
   .strict()
-export const v2ForkPreviewDataSchema = z
+const v2ForkPreviewDataSchema = z
   .object({
     previewFingerprint: v2ForkFingerprintSchema.describe(
       'Fingerprint to submit when applying this preview with the same choices. Preview again after changing a choice.'
@@ -260,7 +258,7 @@ export const v2ForkPreviewDataSchema = z
     title: 'Workspace fork preview',
     description: 'Read-only fork plan and fingerprint.',
   })
-export const v2SyncConfigurationSchema = z.object({
+const v2SyncConfigurationSchema = z.object({
   sourceWorkflowId: workflowIdSchema.describe('Workflow identifier in the source workspace.'),
   sourceBlockId: z.string().max(256).describe('Block identifier in the source workflow.'),
   subBlockKey: z
@@ -301,7 +299,7 @@ export const v2SyncConfigurationSchema = z.object({
     .optional()
     .describe('Selector context key supplied by the mapped parent resource.'),
 })
-export const v2SyncPreviewDataSchema = z
+const v2SyncPreviewDataSchema = z
   .object({
     previewFingerprint: v2ForkFingerprintSchema.describe(
       'Fingerprint to submit when applying this preview with the same choices. Preview again after changing a choice.'
@@ -398,14 +396,14 @@ export const v2SyncPreviewDataSchema = z
     title: 'Workspace sync preview',
     description: 'Read-only sync actions, bindings, configuration, and trigger-path choices.',
   })
-export const v2ForkOtherBodySchema = z
+const v2ForkOtherBodySchema = z
   .object({
     otherWorkspaceId: workspaceIdSchema.describe(
       'Workspace on the other side of the direct fork edge.'
     ),
   })
   .strict()
-export const v2ForkMappingQuerySchema = z
+const v2ForkMappingQuerySchema = z
   .object({
     otherWorkspaceId: workspaceIdSchema.describe(
       'Workspace on the other side of the direct fork edge.'
@@ -420,7 +418,7 @@ export const v2ForkMappingQuerySchema = z
     sortOrder: z.enum(['asc']).default('asc').describe('Sort direction.'),
   })
   .strict()
-export const v2ForkMappingUpdateBodySchema = z
+const v2ForkMappingUpdateBodySchema = z
   .object({
     otherWorkspaceId: workspaceIdSchema.describe(
       'Workspace on the other side of the direct fork edge.'
@@ -448,7 +446,7 @@ export const v2ForkChildrenQuerySchema = z
     sortOrder: z.enum(['desc']).default('desc').describe('Sort direction.'),
   })
   .strict()
-export const v2ForkResourcesQuerySchema = z
+const v2ForkResourcesQuerySchema = z
   .object({
     ...v2PaginationFields(),
     kind: z
@@ -466,7 +464,7 @@ export const v2ForkResourcesQuerySchema = z
     sortOrder: z.enum(['asc']).default('asc').describe('Sort direction.'),
   })
   .strict()
-export const v2ForkExclusionsBodySchema = z
+const v2ForkExclusionsBodySchema = z
   .object({
     workflowIds: z
       .array(workflowIdSchema)
@@ -478,7 +476,7 @@ export const v2ForkExclusionsBodySchema = z
       .describe('Whether the named workflows should be skipped as sync sources and targets.'),
   })
   .strict()
-export const v2ForkLineageNodeSchema = z.object({
+const v2ForkLineageNodeSchema = z.object({
   id: workspaceIdSchema.describe('Resource identifier.'),
   name: z.string().max(1024).describe('Display name of the workflow or workspace.'),
   organizationId: z
@@ -756,16 +754,3 @@ export const v2UpdateWorkspaceForkExclusionsContract = defineRouteContract({
     ),
   },
 })
-export type V2ForkPreviewBody = z.input<typeof v2ForkPreviewBodySchema>
-export type V2ForkApplyBody = z.input<typeof v2ForkApplyBodySchema>
-export type V2SyncPreviewBody = z.input<typeof v2SyncPreviewBodySchema>
-export type V2SyncApplyBody = z.input<typeof v2SyncApplyBodySchema>
-export type V2ForkOtherBody = z.input<typeof v2ForkOtherBodySchema>
-export type V2ForkMappingQuery = z.input<typeof v2ForkMappingQuerySchema>
-export type V2ForkMappingUpdateBody = z.input<typeof v2ForkMappingUpdateBodySchema>
-export type V2ForkChildrenQuery = z.input<typeof v2ForkChildrenQuerySchema>
-export type V2ForkResourcesQuery = z.input<typeof v2ForkResourcesQuerySchema>
-export type V2ForkExclusionsBody = z.input<typeof v2ForkExclusionsBodySchema>
-export type V2ForkPreviewData = z.output<typeof v2ForkPreviewDataSchema>
-export type V2SyncPreviewData = z.output<typeof v2SyncPreviewDataSchema>
-export type V2SyncConfiguration = z.output<typeof v2SyncConfigurationSchema>

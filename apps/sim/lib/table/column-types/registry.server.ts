@@ -266,7 +266,7 @@ async function migrateCellsToSelectIds(
  * annotation is the same completeness gate the client-safe registry uses: a
  * new type will not compile until it appears here too.
  */
-export const COLUMN_TYPE_SERVER_REGISTRY: Record<ColumnType, ColumnTypeServerEntry> = {
+const COLUMN_TYPE_SERVER_REGISTRY: Record<ColumnType, ColumnTypeServerEntry> = {
   string: COLUMN_TYPE_REGISTRY.string,
   number: COLUMN_TYPE_REGISTRY.number,
   boolean: COLUMN_TYPE_REGISTRY.boolean,

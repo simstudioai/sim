@@ -39,13 +39,13 @@ const instagramShortLivedTokenResponseSchema = z.union([
   z.object({ data: z.array(instagramShortLivedTokenSchema).length(1) }),
 ])
 
-export const instagramLongLivedTokenResponseSchema = z.object({
+const instagramLongLivedTokenResponseSchema = z.object({
   access_token: z.string().min(1).max(INSTAGRAM_ACCESS_TOKEN_MAX_LENGTH),
   token_type: z.string().min(1).max(INSTAGRAM_TOKEN_TYPE_MAX_LENGTH).optional(),
   expires_in: z.number().int().positive().max(INSTAGRAM_TOKEN_LIFETIME_MAX_SECONDS),
 })
 
-export const instagramProfileResponseSchema = z.object({
+const instagramProfileResponseSchema = z.object({
   user_id: instagramGraphIdSchema.optional(),
   id: instagramGraphIdSchema.optional(),
   username: z.string().max(INSTAGRAM_PROFILE_TEXT_MAX_LENGTH).optional(),

@@ -54,7 +54,7 @@ import { getInvitePlanCategoryForUser } from '@/lib/workspaces/policy'
 
 const logger = createLogger('InvitationCore')
 
-export { computeInvitationExpiry, INVITATION_EXPIRY_DAYS } from '@/lib/invitations/expiry'
+export { computeInvitationExpiry } from '@/lib/invitations/expiry'
 
 export interface InvitationWithGrants {
   id: string
@@ -400,7 +400,7 @@ async function hasLiveGrantInStampedOrganization(
 }
 
 /** @see InvitationJoinPreviewResult.outcome */
-export type InvitationJoinOutcome = 'will-join' | 'already-member' | 'external' | 'blocked'
+type InvitationJoinOutcome = 'will-join' | 'already-member' | 'external' | 'blocked'
 
 export interface InvitationJoinPreviewResult {
   /**
@@ -588,7 +588,7 @@ export async function expireStalePendingInvitationsForOrganization(
   }
 }
 
-export type AcceptInvitationFailure =
+type AcceptInvitationFailure =
   | { kind: 'not-found' }
   | { kind: 'workspace-not-found' }
   | { kind: 'disclosure-outdated' }
@@ -602,7 +602,7 @@ export type AcceptInvitationFailure =
   | { kind: 'external-requires-paid-plan' }
   | { kind: 'server-error'; message?: string }
 
-export type AcceptInvitationSuccess = {
+type AcceptInvitationSuccess = {
   success: true
   invitation: InvitationWithGrants
   acceptedWorkspaceIds: string[]
@@ -1577,7 +1577,7 @@ export type RejectInvitationResult =
   | { success: true; invitation: InvitationWithGrants }
   | { success: false; kind: AcceptInvitationFailure['kind'] }
 
-export type UpdateInvitationFailureKind =
+type UpdateInvitationFailureKind =
   | 'not-found'
   | 'not-pending'
   | 'external-role'

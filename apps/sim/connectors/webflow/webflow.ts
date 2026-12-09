@@ -53,7 +53,7 @@ interface WebflowItem {
  * hard-delete it from the knowledge base. Drafts are intentionally kept — a
  * draft is unpublished, not removed, and it still exists in the CMS.
  */
-export function isCurrentItem(item: { isArchived?: boolean }): boolean {
+function isCurrentItem(item: { isArchived?: boolean }): boolean {
   return item.isArchived !== true
 }
 

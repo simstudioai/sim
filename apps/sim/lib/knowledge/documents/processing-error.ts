@@ -3,7 +3,7 @@ import { isFileParserError } from '@/lib/file-parsers/errors'
 import { ArchiveIntegrityError, ZipBombError } from '@/lib/file-parsers/ooxml-limits'
 import { getFileExtension } from '@/lib/uploads/utils/file'
 
-export const DOCUMENT_PROCESSING_FAILURE_CODES = [
+const DOCUMENT_PROCESSING_FAILURE_CODES = [
   'archive_safety_limit',
   'encrypted_file',
   'no_extractable_text',

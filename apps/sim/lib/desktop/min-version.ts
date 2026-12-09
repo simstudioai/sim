@@ -16,7 +16,7 @@
  *
  * `0.0.0` means no floor — every shell is accepted.
  */
-export const MIN_DESKTOP_VERSION = '0.0.0'
+const MIN_DESKTOP_VERSION = '0.0.0'
 
 interface ParsedVersion {
   major: number

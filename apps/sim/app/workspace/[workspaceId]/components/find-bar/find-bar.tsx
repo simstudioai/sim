@@ -5,7 +5,7 @@ import { memo, useRef, useState } from 'react'
 import { Button, ChipInput, cn } from '@sim/emcn'
 import { ChevronDown, ChevronRight, ChevronUp, Loader, Search, X } from '@sim/emcn/icons'
 
-export interface FindReplaceControls {
+interface FindReplaceControls {
   value: string
   onChange: (value: string) => void
   onReplace: () => void

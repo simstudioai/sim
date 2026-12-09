@@ -4,7 +4,7 @@ import type { ToolHostingConfig } from '@/tools/types'
  * Env var prefix for Prospeo hosted keys. Provide keys as
  * `PROSPEO_API_KEY_COUNT` plus `PROSPEO_API_KEY_1..N`.
  */
-export const PROSPEO_API_KEY_PREFIX = 'PROSPEO_API_KEY'
+const PROSPEO_API_KEY_PREFIX = 'PROSPEO_API_KEY'
 
 /**
  * Dollar cost of a single Prospeo credit.

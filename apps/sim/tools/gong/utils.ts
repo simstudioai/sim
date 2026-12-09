@@ -51,7 +51,7 @@ export function parseGongIdList(value?: string): string[] | undefined {
 /**
  * Parse a JSON object or array field that may already be resolved to structured data.
  */
-export function parseGongJsonField<T>(value: unknown, fieldName: string): T {
+function parseGongJsonField<T>(value: unknown, fieldName: string): T {
   if (typeof value === 'string') {
     try {
       return JSON.parse(value) as T

@@ -131,7 +131,7 @@ function distanceToSegment(point: GlyphPoint, [start, end]: GlyphSegment): numbe
   return Math.hypot(point.x - (start.x + projection * dx), point.y - (start.y + projection * dy))
 }
 
-export function trayEnvironmentMarker(channel: DesktopChannel): TrayEnvironmentMarker | null {
+function trayEnvironmentMarker(channel: DesktopChannel): TrayEnvironmentMarker | null {
   switch (channel) {
     case 'local':
       return 'L'
@@ -150,7 +150,7 @@ export function trayEnvironmentMarker(channel: DesktopChannel): TrayEnvironmentM
  * the smooth Sim mark at menu-bar scale; template rendering lets macOS tint
  * both parts together.
  */
-export function addTrayEnvironmentSubscript(
+function addTrayEnvironmentSubscript(
   source: NativeImage,
   marker: TrayEnvironmentMarker
 ): NativeImage {
@@ -211,7 +211,7 @@ const CHATS_API_PATH = '/api/copilot/chats'
  * `active` (yellow) = a stream is running; `unread` (green) = finished after
  * the user last saw the chat.
  */
-export type RecentChatStatus = 'active' | 'unread' | 'none'
+type RecentChatStatus = 'active' | 'unread' | 'none'
 
 export interface RecentChat {
   id: string
@@ -323,7 +323,7 @@ function statusDotImage(status: RecentChatStatus): NativeImage | undefined {
   return status === 'active' ? dotImages.active : dotImages.unread
 }
 
-export function chatRoute(chat: RecentChat): string {
+function chatRoute(chat: RecentChat): string {
   return `/workspace/${chat.workspaceId}/chat/${chat.id}`
 }
 
@@ -353,7 +353,7 @@ function chatMenuItem(chat: RecentChat, deps: TrayDeps): MenuItemConstructorOpti
  * newest chats inline and the rest under a "More" hover submenu, then New
  * Chat / Open Sim grouped together, then Quit in its own section.
  */
-export function buildTrayMenuTemplate(
+function buildTrayMenuTemplate(
   deps: TrayDeps,
   recentChats: RecentChat[]
 ): MenuItemConstructorOptions[] {

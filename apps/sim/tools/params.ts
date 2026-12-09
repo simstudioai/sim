@@ -586,7 +586,7 @@ export function filterSchemaForLLM<T extends FilterableToolSchema>(
  * on this default, but the rule is duplicated wherever visibility is read, so it lives
  * here once.
  */
-export function resolveToolParamVisibility(
+function resolveToolParamVisibility(
   param: Pick<ToolParamDefinition, 'required' | 'visibility'>
 ): ParameterVisibility {
   return param.visibility ?? (param.required ? 'user-or-llm' : 'user-only')

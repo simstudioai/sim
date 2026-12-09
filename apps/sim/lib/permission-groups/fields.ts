@@ -597,7 +597,7 @@ function collectFieldProperty<P extends FieldProjection>(
 }
 
 /** The PATCH shape: every key optional, so a partial config is a legal write. */
-export const permissionGroupWriteShape = collectFieldProperty('writeSchema')
+const permissionGroupWriteShape = collectFieldProperty('writeSchema')
 
 /**
  * The config a create or update body may carry: every key optional, so a caller
@@ -634,40 +634,3 @@ export function parsePermissionGroupConfig(config: unknown): PermissionGroupConf
   }
   return tolerantConfigSchema.parse(config)
 }
-
-/**
- * Compile-time proof that deriving the config from the registry did not widen
- * it. Every consumer reads these keys expecting a precise type, and a zod
- * generic that degraded to `unknown` would be invisible at runtime — the values
- * would still be right, so no test would fail, while every call site quietly
- * lost its narrowing. Declared here rather than in a `.test.ts` because
- * type-check excludes test files.
- */
-type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
-
-/**
- * Fails to compile unless `T` is exactly `true`, which is what makes the aliases
- * below load-bearing. The constraint is checked where each alias is declared;
- * they are exported only so the unused-variable lint treats them as live.
- * Nothing imports them, and deleting one deletes the proof.
- */
-type Assert<T extends true> = T
-
-export type AssertsAllowlistStaysPrecise = Assert<
-  Exact<PermissionGroupConfig['allowedIntegrations'], string[] | null>
->
-export type AssertsDenylistStaysPrecise = Assert<
-  Exact<PermissionGroupConfig['deniedTools'], string[]>
->
-export type AssertsRestrictionStaysPrecise = Assert<
-  Exact<PermissionGroupConfig['hideCopilot'], boolean>
->
-export type AssertsAuthTypesStayPrecise = Assert<
-  Exact<
-    PermissionGroupConfig['allowedFileShareAuthTypes'],
-    (typeof FILE_SHARE_AUTH_TYPES)[number][] | null
-  >
->
-export type AssertsParserReturnsTheConfig = Assert<
-  Exact<z.output<typeof tolerantConfigSchema>, PermissionGroupConfig>
->

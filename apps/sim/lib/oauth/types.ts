@@ -471,7 +471,7 @@ export interface OAuthProviderConfig {
 
 export type OAuthAuthType = 'oauth' | 'service_account'
 
-export interface OAuthClientConfigurationField {
+interface OAuthClientConfigurationField {
   id: 'clientId' | 'clientSecret' | 'environment' | 'webhookVerifierToken'
   label: string
   placeholder: string

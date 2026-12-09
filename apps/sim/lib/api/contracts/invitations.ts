@@ -4,29 +4,27 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 import { workspacePermissionSchema, workspaceSchema } from '@/lib/api/contracts/workspaces'
 import { MAX_INVITE_EMAILS, MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
 
-export { MAX_INVITE_EMAILS, MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
-
 /**
  * Shared cap for the disclosure token: the preview's id list and the accept
  * body's echo of it must agree, or a large owned-workspace set would produce a
  * preview the accept endpoint rejects as over-long.
  */
-export const DISCLOSED_WORKSPACE_ID_LIMIT = 500
+const DISCLOSED_WORKSPACE_ID_LIMIT = 500
 
-export const invitationParamsSchema = z.object({
+const invitationParamsSchema = z.object({
   id: z.string({ error: 'Invitation ID is required' }).min(1, 'Invitation ID is required'),
 })
 
-export const invitationQuerySchema = z.object({
+const invitationQuerySchema = z.object({
   token: z.string().min(1).optional(),
 })
 
-export const invitationGrantSchema = z.object({
+const invitationGrantSchema = z.object({
   workspaceId: z.string().min(1),
   permission: workspacePermissionSchema,
 })
 
-export const updateInvitationBodySchema = z
+const updateInvitationBodySchema = z
   .object({
     role: z.enum(['admin', 'member']).optional(),
     grants: z.array(invitationGrantSchema).optional(),
@@ -35,7 +33,7 @@ export const updateInvitationBodySchema = z
     message: 'Provide a role or at least one grant update',
   })
 
-export const pendingWorkspaceInvitationSchema = z
+const pendingWorkspaceInvitationSchema = z
   .object({
     id: z.string(),
     workspaceId: z.string(),
@@ -134,11 +132,11 @@ export const batchInvitationResultSchema = z.object({
     .describe('Invitation and immediate-access results for successful recipients.'),
 })
 
-export const removeWorkspaceMemberBodySchema = z.object({
+const removeWorkspaceMemberBodySchema = z.object({
   workspaceId: z.string().uuid(),
 })
 
-export const invitationActionParamsSchema = z.object({
+const invitationActionParamsSchema = z.object({
   id: z.string({ error: 'Invitation ID is required' }).min(1, 'Invitation ID is required'),
 })
 
@@ -148,16 +146,11 @@ export const invitationActionParamsSchema = z.object({
  * `already-member` changes nothing but workspace access, `external` never takes
  * a seat, and `blocked` means acceptance fails so nothing is promised.
  */
-export const invitationJoinOutcomeSchema = z.enum([
-  'will-join',
-  'already-member',
-  'external',
-  'blocked',
-])
+const invitationJoinOutcomeSchema = z.enum(['will-join', 'already-member', 'external', 'blocked'])
 
 export type InvitationJoinOutcome = z.output<typeof invitationJoinOutcomeSchema>
 
-export const invitationActionBodySchema = z.object({
+const invitationActionBodySchema = z.object({
   token: z.string().min(1).optional(),
   /**
    * The workspace ids the accept screen disclosed as moving (from the join
@@ -177,7 +170,7 @@ export const invitationActionBodySchema = z.object({
   disclosedOutcome: invitationJoinOutcomeSchema.optional(),
 })
 
-export const invitationDetailsSchema = z.object({
+const invitationDetailsSchema = z.object({
   id: z.string(),
   kind: z.enum(['organization', 'workspace']),
   email: z.string(),
@@ -200,7 +193,7 @@ export const invitationDetailsSchema = z.object({
   ),
 })
 
-export const invitationJoinPreviewSchema = z.object({
+const invitationJoinPreviewSchema = z.object({
   outcome: invitationJoinOutcomeSchema,
   /** Name of the organization acceptance will actually join. */
   organizationName: z.string().nullable(),
@@ -215,7 +208,7 @@ export const invitationJoinPreviewSchema = z.object({
   workspaceIdsToMove: z.array(z.string()).max(DISCLOSED_WORKSPACE_ID_LIMIT),
 })
 
-export const acceptInvitationResponseSchema = z.object({
+const acceptInvitationResponseSchema = z.object({
   success: z.literal(true),
   redirectPath: z.string(),
   invitation: z.object({
@@ -287,7 +280,7 @@ export const getInvitationContract = defineRouteContract({
  * when the preview could not be computed; the client then shows the generic
  * notice rather than treating it as "nothing moves".
  */
-export const myInvitationSchema = invitationDetailsSchema.extend({
+const myInvitationSchema = invitationDetailsSchema.extend({
   joinPreview: invitationJoinPreviewSchema.nullable(),
 })
 
@@ -331,7 +324,7 @@ export const rejectInvitationContract = defineRouteContract({
  * workspace-level member list can authorize. Omitting it revokes the entire
  * invitation and requires authority over all of it — see the route.
  */
-export const cancelInvitationQuerySchema = z.object({
+const cancelInvitationQuerySchema = z.object({
   workspaceId: workspaceIdSchema.optional(),
 })
 

@@ -471,7 +471,7 @@ interface EmbeddedWorkflowActionsProps {
   workflowId: string
 }
 
-export function EmbeddedWorkflowActions({ workspaceId, workflowId }: EmbeddedWorkflowActionsProps) {
+function EmbeddedWorkflowActions({ workspaceId, workflowId }: EmbeddedWorkflowActionsProps) {
   const openInternalLink = useOpenInternalLink()
   const { navigateToSettings } = useSettingsNavigation()
   const { data: session } = useSession()
@@ -645,7 +645,7 @@ interface EmbeddedKnowledgeBaseActionsProps {
   knowledgeBaseId: string
 }
 
-export function EmbeddedKnowledgeBaseActions({
+function EmbeddedKnowledgeBaseActions({
   workspaceId,
   knowledgeBaseId,
 }: EmbeddedKnowledgeBaseActionsProps) {
@@ -1124,7 +1124,7 @@ interface EmbeddedLogActionsProps {
   executionId?: string
 }
 
-export function EmbeddedLogActions({ workspaceId, logId, executionId }: EmbeddedLogActionsProps) {
+function EmbeddedLogActions({ workspaceId, logId, executionId }: EmbeddedLogActionsProps) {
   const router = useRouter()
   const { data: log } = useEmbeddedLog(workspaceId, logId, executionId)
 

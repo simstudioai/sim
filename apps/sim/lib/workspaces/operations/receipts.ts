@@ -11,19 +11,19 @@ import type { ImportedWorkflowBlock } from '@/lib/workflows/operations/import-wo
 import type { CreateForkResult } from '@/ee/workspace-forking/lib/create-fork'
 import type { PromoteForkResult } from '@/ee/workspace-forking/lib/promote/promote'
 
-export type WorkspaceOperationKind =
+type WorkspaceOperationKind =
   | 'workflow_import'
   | 'workspace_fork'
   | 'workspace_push'
   | 'workspace_pull'
-export type WorkspaceOperationStatus =
+type WorkspaceOperationStatus =
   | 'processing'
   | 'completed'
   | 'completed_with_warnings'
   | 'requires_configuration'
   | 'failed'
 
-export interface WorkspaceOperationIssue {
+interface WorkspaceOperationIssue {
   code: string
   message: string
   workflowId?: string

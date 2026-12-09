@@ -408,19 +408,6 @@ export const dndSchema = z
     snooze_is_indefinite: z.boolean().optional(),
   })
   .passthrough()
-export const dndOutput = {
-  type: 'object',
-  description: 'Dnd',
-  properties: {
-    dnd_enabled: { type: 'boolean', description: 'Dnd enabled', optional: true },
-    next_dnd_start_ts: { type: 'number', description: 'Next dnd start ts', optional: true },
-    next_dnd_end_ts: { type: 'number', description: 'Next dnd end ts', optional: true },
-    snooze_enabled: { type: 'boolean', description: 'Snooze enabled', optional: true },
-    snooze_endtime: { type: 'number', description: 'Snooze endtime', optional: true },
-    snooze_remaining: { type: 'number', description: 'Snooze remaining', optional: true },
-    snooze_is_indefinite: { type: 'boolean', description: 'Snooze is indefinite', optional: true },
-  },
-} satisfies ToolOutputProperty
 
 export const teamSchema = z
   .object({

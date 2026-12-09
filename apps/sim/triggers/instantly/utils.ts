@@ -1,7 +1,7 @@
 import type { SubBlockConfig } from '@/blocks/types'
 import type { TriggerOutput } from '@/triggers/types'
 
-export const INSTANTLY_TRIGGER_TO_EVENT_TYPE = {
+const INSTANTLY_TRIGGER_TO_EVENT_TYPE = {
   instantly_webhook: 'all_events',
   instantly_email_sent: 'email_sent',
   instantly_email_opened: 'email_opened',
@@ -24,7 +24,7 @@ export const INSTANTLY_TRIGGER_TO_EVENT_TYPE = {
   instantly_supersearch_enrichment_completed: 'supersearch_enrichment_completed',
 } as const
 
-export const INSTANTLY_TRIGGER_TO_SUBSCRIPTION_EVENT_TYPE = {
+const INSTANTLY_TRIGGER_TO_SUBSCRIPTION_EVENT_TYPE = {
   ...INSTANTLY_TRIGGER_TO_EVENT_TYPE,
   instantly_auto_reply_received: 'all_events',
   instantly_link_clicked: 'email_link_clicked',
@@ -125,7 +125,7 @@ export function buildInstantlyOutputs(): Record<string, TriggerOutput> {
   }
 }
 
-export function getInstantlyEventTypeForTrigger(triggerId: string): string | undefined {
+function getInstantlyEventTypeForTrigger(triggerId: string): string | undefined {
   return INSTANTLY_TRIGGER_TO_EVENT_TYPE[triggerId as keyof typeof INSTANTLY_TRIGGER_TO_EVENT_TYPE]
 }
 

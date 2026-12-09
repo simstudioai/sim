@@ -29,12 +29,6 @@ export const awsAppConfigCreateEnvironmentContract = defineRouteContract({
   body: CreateEnvironmentSchema,
   response: { mode: 'json', schema: CreateEnvironmentResponseSchema },
 })
-export type AwsAppConfigCreateEnvironmentRequest = ContractBodyInput<
-  typeof awsAppConfigCreateEnvironmentContract
->
 export type AwsAppConfigCreateEnvironmentBody = ContractBody<
-  typeof awsAppConfigCreateEnvironmentContract
->
-export type AwsAppConfigCreateEnvironmentResponse = ContractJsonResponse<
   typeof awsAppConfigCreateEnvironmentContract
 >

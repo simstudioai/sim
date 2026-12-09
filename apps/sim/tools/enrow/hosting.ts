@@ -4,7 +4,7 @@ import type { ToolHostingConfig } from '@/tools/types'
  * Env var prefix for Enrow hosted keys. Provide keys as `ENROW_API_KEY_COUNT`
  * plus `ENROW_API_KEY_1..N`.
  */
-export const ENROW_API_KEY_PREFIX = 'ENROW_API_KEY'
+const ENROW_API_KEY_PREFIX = 'ENROW_API_KEY'
 
 /**
  * Dollar cost of a single Enrow credit.

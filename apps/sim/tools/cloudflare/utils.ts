@@ -45,7 +45,7 @@ export function cloudflareErrorMessage(data: CloudflareEnvelope, fallback: strin
  * Parses a param that may arrive either as a JSON string (typed into a block
  * field) or as an already-structured value (piped from an upstream block).
  */
-export function parseJsonParam(value: unknown, fieldName: string): unknown {
+function parseJsonParam(value: unknown, fieldName: string): unknown {
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value !== 'string') return value
   try {

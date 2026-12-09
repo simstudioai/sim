@@ -56,7 +56,7 @@ export function quickBooksCurrencyRef(value?: string): QuickBooksReference | und
  * Every value Intuit documents for `GlobalTaxCalculation`. Entities that accept
  * only a subset pass their own list.
  */
-export const QUICKBOOKS_GLOBAL_TAX_CALCULATIONS: readonly QuickBooksGlobalTaxCalculation[] = [
+const QUICKBOOKS_GLOBAL_TAX_CALCULATIONS: readonly QuickBooksGlobalTaxCalculation[] = [
   'TaxExcluded',
   'TaxInclusive',
   'NotApplicable',

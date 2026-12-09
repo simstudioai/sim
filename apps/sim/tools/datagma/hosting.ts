@@ -9,7 +9,7 @@ import type { ToolHostingConfig } from '@/tools/types'
  * be captured by Datagma's and any intermediary's access logs. Treat a leaked
  * key accordingly and rotate via the env vars above.
  */
-export const DATAGMA_API_KEY_PREFIX = 'DATAGMA_API_KEY'
+const DATAGMA_API_KEY_PREFIX = 'DATAGMA_API_KEY'
 
 /**
  * Dollar cost of a single Datagma credit.

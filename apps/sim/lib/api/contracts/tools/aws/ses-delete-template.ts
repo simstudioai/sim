@@ -29,6 +29,4 @@ export const awsSesDeleteTemplateContract = defineRouteContract({
   body: DeleteTemplateSchema,
   response: { mode: 'json', schema: DeleteTemplateResponseSchema },
 })
-export type AwsSesDeleteTemplateRequest = ContractBodyInput<typeof awsSesDeleteTemplateContract>
 export type AwsSesDeleteTemplateBody = ContractBody<typeof awsSesDeleteTemplateContract>
-export type AwsSesDeleteTemplateResponse = ContractJsonResponse<typeof awsSesDeleteTemplateContract>

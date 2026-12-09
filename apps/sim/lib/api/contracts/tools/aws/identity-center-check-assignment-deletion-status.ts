@@ -24,12 +24,6 @@ export const awsIdentityCenterCheckAssignmentDeletionStatusContract = defineRout
   body: Schema,
   response: { mode: 'json', schema: identityCenterAssignmentStatusResponseSchema },
 })
-export type AwsIdentityCenterCheckAssignmentDeletionStatusRequest = ContractBodyInput<
-  typeof awsIdentityCenterCheckAssignmentDeletionStatusContract
->
 export type AwsIdentityCenterCheckAssignmentDeletionStatusBody = ContractBody<
-  typeof awsIdentityCenterCheckAssignmentDeletionStatusContract
->
-export type AwsIdentityCenterCheckAssignmentDeletionStatusResponse = ContractJsonResponse<
   typeof awsIdentityCenterCheckAssignmentDeletionStatusContract
 >

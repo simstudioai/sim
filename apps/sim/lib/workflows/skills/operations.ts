@@ -305,7 +305,7 @@ export async function deleteSkill(params: {
 }
 
 /** Whether a given skill in an upsert was newly inserted or an existing row updated. */
-export type SkillUpsertOperation = 'created' | 'updated'
+type SkillUpsertOperation = 'created' | 'updated'
 
 /** A skill touched by an upsert, tagged with whether it was created or updated. */
 export interface TouchedSkill {

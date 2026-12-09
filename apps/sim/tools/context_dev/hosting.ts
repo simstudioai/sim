@@ -4,7 +4,7 @@ import type { ToolHostingConfig } from '@/tools/types'
  * Env var prefix for Context.dev hosted keys. Provide keys as
  * `CONTEXT_DEV_API_KEY_COUNT` plus `CONTEXT_DEV_API_KEY_1..N`.
  */
-export const CONTEXT_DEV_API_KEY_PREFIX = 'CONTEXT_DEV_API_KEY'
+const CONTEXT_DEV_API_KEY_PREFIX = 'CONTEXT_DEV_API_KEY'
 
 /**
  * Dollar cost of a single Context.dev credit.

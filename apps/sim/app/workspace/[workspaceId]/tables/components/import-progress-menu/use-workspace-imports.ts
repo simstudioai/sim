@@ -9,7 +9,7 @@ import { useImportTrayStore } from '@/stores/table/import-tray/store'
 const READY_AUTO_CLEAR_MS = 6000
 const POLL_INTERVAL_MS = 2000
 
-export type ImportPhase = 'importing' | 'ready' | 'failed'
+type ImportPhase = 'importing' | 'ready' | 'failed'
 
 /** A row rendered in the job tray. Import rows come live from the table list (uploads are
  *  client-only until their server row exists); export rows come from the workspace export-jobs

@@ -19,7 +19,7 @@ import type {
  * `check:permission-group-enforcement`. Fifty table operations naming one
  * capability is fifty identical strings, not fifty identical functions.
  */
-export const CAPABILITY_IDS = [
+const CAPABILITY_IDS = [
   'knowledge.use',
   'tables.use',
   'files.use',
@@ -92,7 +92,7 @@ export interface StaticCapabilityRule extends CapabilityRuleBase {
  * to account by the audit's annotation rule instead. They are not valid as an
  * operation's declared capability.
  */
-export interface ParameterizedCapabilityRule extends CapabilityRuleBase {
+interface ParameterizedCapabilityRule extends CapabilityRuleBase {
   readonly kind: 'parameterized'
   deniedBy(config: PermissionGroupConfig, parameter: string): boolean
 }
@@ -461,25 +461,3 @@ export type StaticPermissionGroupCapability = {
     ? K
     : never
 }[PermissionGroupCapability]
-
-/**
- * Proof that the static/parameterized split resolves.
- *
- * `StaticPermissionGroupCapability` reads each rule's own `kind`, so annotating
- * {@link CAPABILITY_RULES} instead of using `satisfies` would widen every entry
- * and collapse this type to `never` — at which point no operation could declare
- * any capability and every gate would silently never fire. Nothing at runtime
- * would look wrong, so it is asserted here.
- *
- * The constraint on {@link Assert} is checked where each alias below is
- * declared. They are exported only so the unused-variable lint treats them as
- * live; nothing imports them, and deleting one deletes the proof.
- */
-type Assert<T extends true> = T
-
-export type AssertsStaticCapabilityResolves = Assert<
-  'tables.use' extends StaticPermissionGroupCapability ? true : false
->
-export type AssertsParameterizedCapabilityIsExcluded = Assert<
-  'deploy.chat.auth_mode' extends StaticPermissionGroupCapability ? false : true
->

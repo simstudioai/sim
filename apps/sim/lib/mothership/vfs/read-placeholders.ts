@@ -76,11 +76,6 @@ interface MaybePlaceholder {
   placeholder?: PlaceholderKind
 }
 
-/** A size refusal, which the read handler surfaces as a tool error. */
-export function isOversizedReadPlaceholder(result: MaybePlaceholder): boolean {
-  return result.placeholder === 'oversized'
-}
-
 /** Any placeholder — none of them carry text worth searching. */
 export function isNonGreppablePlaceholder(result: MaybePlaceholder): boolean {
   return result.placeholder !== undefined

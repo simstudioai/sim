@@ -323,7 +323,7 @@ export function searchParamsToObject(
   return output
 }
 
-export function headersToObject(headers: Headers): Record<string, string> {
+function headersToObject(headers: Headers): Record<string, string> {
   const output: Record<string, string> = {}
   headers.forEach((value, key) => {
     output[key] = value

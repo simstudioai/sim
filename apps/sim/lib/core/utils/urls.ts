@@ -7,7 +7,7 @@ import { getBlacklistedProvidersFromEnv, isHosted, isProd } from '@/lib/core/con
 export const SITE_URL = SIM_SITE_URL
 
 /** Host of the canonical marketing site, e.g. `www.sim.ai`. */
-export const CANONICAL_SITE_HOST = new URL(SITE_URL).host
+const CANONICAL_SITE_HOST = new URL(SITE_URL).host
 
 function hasHttpProtocol(url: string): boolean {
   return /^https?:\/\//i.test(url)
@@ -128,7 +128,7 @@ export function ensureAbsoluteUrl(pathOrUrl: string): string {
  * Returns just the domain and port part of the application URL
  * @returns The domain with port if applicable (e.g., 'localhost:3000' or 'sim.ai')
  */
-export function getBaseDomain(): string {
+function getBaseDomain(): string {
   try {
     const url = new URL(getBaseUrl())
     return url.host // host includes port if specified

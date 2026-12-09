@@ -82,12 +82,6 @@ export const awsCloudformationDescribeChangeSetContract = defineRouteContract({
   body: DescribeChangeSetSchema,
   response: { mode: 'json', schema: DescribeChangeSetResponseSchema },
 })
-export type AwsCloudformationDescribeChangeSetRequest = ContractBodyInput<
-  typeof awsCloudformationDescribeChangeSetContract
->
 export type AwsCloudformationDescribeChangeSetBody = ContractBody<
-  typeof awsCloudformationDescribeChangeSetContract
->
-export type AwsCloudformationDescribeChangeSetResponse = ContractJsonResponse<
   typeof awsCloudformationDescribeChangeSetContract
 >

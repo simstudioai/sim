@@ -21,7 +21,7 @@ import { graphPathSegment } from '@/tools/sharepoint/utils'
 import { assertNoDotPathSegments } from '@/tools/url-path'
 
 const logger = createLogger('SharePointOperations')
-export const MAX_SHAREPOINT_UPLOAD_BYTES = 250 * 1024 * 1024
+const MAX_SHAREPOINT_UPLOAD_BYTES = 250 * 1024 * 1024
 
 export interface SharePointOperationContext {
   userId: string

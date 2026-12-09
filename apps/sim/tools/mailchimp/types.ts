@@ -361,7 +361,7 @@ export interface MailchimpTag {
 // Error Response
 
 // Helper function to extract server prefix from API key
-export function extractServerPrefix(apiKey: string): string {
+function extractServerPrefix(apiKey: string): string {
   const parts = apiKey.split('-')
   if (parts.length < 2) {
     throw new Error('Invalid Mailchimp API key format. Expected format: key-dc (e.g., abc123-us19)')

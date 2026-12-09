@@ -99,7 +99,7 @@ export function safeConsoleStringify(value: unknown): string {
  * `MAX_DEPTH` is a pathological-nesting backstop. Actual payload size is bounded
  * downstream by `truncateString` and `capNormalizedValue`, not by depth.
  */
-export function normalizeConsoleValue(
+function normalizeConsoleValue(
   value: unknown,
   depth = 0,
   seen: WeakSet<object> = new WeakSet()

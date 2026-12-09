@@ -28,12 +28,6 @@ export const awsSecretsManagerDeleteSecretContract = defineRouteContract({
   body: DeleteSecretSchema,
   response: { mode: 'json', schema: DeleteSecretResponseSchema },
 })
-export type AwsSecretsManagerDeleteSecretRequest = ContractBodyInput<
-  typeof awsSecretsManagerDeleteSecretContract
->
 export type AwsSecretsManagerDeleteSecretBody = ContractBody<
-  typeof awsSecretsManagerDeleteSecretContract
->
-export type AwsSecretsManagerDeleteSecretResponse = ContractJsonResponse<
   typeof awsSecretsManagerDeleteSecretContract
 >
