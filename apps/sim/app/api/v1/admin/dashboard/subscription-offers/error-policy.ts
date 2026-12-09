@@ -1,4 +1,4 @@
-import { type InternalErrorPolicy, internalErrorResponse } from '@/lib/api/server/routes'
+import type { InternalErrorPolicy } from '@/lib/api/server/routes'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
 import { SubscriptionOfferNotFoundError } from '@/lib/billing/issued-subscriptions/offers'
 import {
@@ -6,10 +6,7 @@ import {
   messageForOrchestrationError,
   statusForOrchestrationError,
 } from '@/lib/core/orchestration/types'
-
-function adminError(status: number, code: string, message: string) {
-  return internalErrorResponse(status, { error: { code, message } })
-}
+import { adminErrorEnvelope as adminError } from '@/app/api/v1/admin/responses'
 
 /**
  * Keeps the admin API's `{ error: { code, message } }` envelope: an unknown offer is a 404, an

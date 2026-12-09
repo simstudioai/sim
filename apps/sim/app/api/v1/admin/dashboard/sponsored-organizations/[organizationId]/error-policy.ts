@@ -1,18 +1,14 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
-import { type InternalErrorPolicy, internalErrorResponse } from '@/lib/api/server/routes'
+import type { InternalErrorPolicy } from '@/lib/api/server/routes'
 import { SponsorshipLifecycleError } from '@/lib/billing/sponsorships/lifecycle'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { adminErrorEnvelope as adminError } from '@/app/api/v1/admin/responses'
 
 const logger = createLogger('AdminSponsorshipLifecycleAPI')
 
-function adminError(status: number, code: string, message: string) {
-  return internalErrorResponse(status, { error: { code, message } })
-}
-
 /**
  * Keeps the admin API's `{ error: { code, message } }` envelope for a refused sponsorship change;
- * anything else is a 500 naming the change.
+ * anything else is logged and answered with a static 500 naming the change.
  */
 export function sponsorshipLifecycleErrorPolicy(action: string): InternalErrorPolicy {
   return {
@@ -33,11 +29,7 @@ export function sponsorshipLifecycleErrorPolicy(action: string): InternalErrorPo
         return adminError(403, 'FORBIDDEN', error.message)
       }
       logger.error('Sponsorship lifecycle change failed', { action, error })
-      return adminError(
-        500,
-        'INTERNAL_ERROR',
-        getErrorMessage(error, `Could not ${action} the sponsorship`)
-      )
+      return adminError(500, 'INTERNAL_ERROR', `Could not ${action} the sponsorship`)
     },
   }
 }

@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server'
 import type { z } from 'zod'
 import { getValidationErrorMessage, serializeZodIssues } from '@/lib/api/server'
+import { internalErrorResponse } from '@/lib/api/server/routes'
 import type {
   AdminErrorResponse,
   AdminListResponse,
@@ -95,4 +96,12 @@ export function adminNotConfiguredResponse(): NextResponse {
     'Admin API is not configured. Set ADMIN_API_KEY environment variable.',
     503
   )
+}
+
+/**
+ * The admin API's `{ error: { code, message } }` envelope, for an error policy of a route built
+ * with the shared route builders.
+ */
+export function adminErrorEnvelope(status: number, code: string, message: string) {
+  return internalErrorResponse(status, { error: { code, message } })
 }
