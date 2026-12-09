@@ -748,6 +748,7 @@ describe('a claim the old release created after the first pass', () => {
 interface PlanNode {
   'Node Type': string
   'Index Name'?: string
+  'Presorted Key'?: string[]
   Plans?: PlanNode[]
 }
 
@@ -771,7 +772,16 @@ describe('running the backfill in production', () => {
       return planNodes((row['QUERY PLAN'] as [{ Plan: PlanNode }])[0].Plan)
     })
 
-    expect(nodes.map((node) => node['Node Type'])).not.toContain('Sort')
+    // The index supplies created_at order; an incremental sort may only order ties by id within
+    // that order, and stops at the page limit. Any other sort reads every remaining claim.
+    const sorts = nodes.filter((node) => node['Node Type'].endsWith('Sort'))
+    expect(
+      sorts.filter(
+        (node) =>
+          node['Node Type'] !== 'Incremental Sort' ||
+          node['Presorted Key']?.join(',') !== 'created_at'
+      )
+    ).toEqual([])
     expect(nodes.some((node) => node['Index Name'] === 'outbox_event_type_created_idx')).toBe(true)
   })
 
