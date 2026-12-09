@@ -1,7 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Checkbox, Label, OverflowText } from '@sim/emcn'
+import { createLogger } from '@sim/logger'
+import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
 import {
@@ -13,9 +15,14 @@ import { formatSponsorshipDate } from '@/lib/billing/sponsorships/dates'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { InviteLayout, InviteStatusCard } from '@/app/invite/components'
 import {
+  refreshAfterOfferSetup,
   useAcceptSubscriptionOffer,
+  useClaimedOfferWorkspace,
   useSubscriptionOfferDetails,
 } from '@/hooks/queries/subscription-offers'
+import { clearUserData } from '@/stores'
+
+const logger = createLogger('SubscriptionOfferClaim')
 
 interface SubscriptionOfferClaimProps {
   registrationDisabled: boolean
@@ -151,6 +158,7 @@ export default function SubscriptionOfferClaim({
   registrationDisabled,
 }: SubscriptionOfferClaimProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const params = useParams()
   const searchParams = useSearchParams()
   const offerId = params.id as string
@@ -179,6 +187,37 @@ export default function SubscriptionOfferClaim({
   const callbackUrl = `/offers/claim/${offerId}${token ? `?token=${encodeURIComponent(token)}` : ''}`
   const details = detailsQuery.data
   const selectedIds = selected ?? new Set((details?.workspaces ?? []).map((row) => row.id))
+  const claimedOrganizationId =
+    acceptOffer.data?.organizationId ??
+    (details?.status === 'claimed' ? details.organizationId : null)
+  const setupWorkspace = useClaimedOfferWorkspace(claimedOrganizationId)
+  const readyWorkspaceId = setupWorkspace.data ?? null
+  const openedWorkspaceRef = useRef(false)
+
+  const openWorkspace = async (workspaceId: string) => {
+    if (openedWorkspaceRef.current) return
+    openedWorkspaceRef.current = true
+    await refreshAfterOfferSetup(queryClient)
+    router.push(`/workspace/${workspaceId}/home`)
+  }
+
+  /** Accepting here waits on this card until the plan's first workspace has moved, then opens it. */
+  useEffect(() => {
+    if (acceptOffer.isSuccess && readyWorkspaceId) void openWorkspace(readyWorkspaceId)
+  }, [acceptOffer.isSuccess, readyWorkspaceId])
+
+  const switchAccount = async (path: '/login' | '/signup') => {
+    const url = authLink(path, callbackUrl)
+    let canNavigateInApp = false
+    try {
+      const [, inMemoryResetSucceeded] = await Promise.all([client.signOut(), clearUserData()])
+      canNavigateInApp = inMemoryResetSucceeded
+    } catch (error) {
+      logger.error('Error signing out:', { error })
+    }
+    if (canNavigateInApp) router.push(url)
+    else window.location.assign(url)
+  }
 
   if (!session?.user && !sessionPending) {
     return (
@@ -252,17 +291,23 @@ export default function SubscriptionOfferClaim({
         <InviteStatusCard
           type={wrongAccount ? 'warning' : 'error'}
           title={wrongAccount ? 'Wrong account' : 'Offer unavailable'}
-          description={error.message}
+          description={
+            wrongAccount
+              ? registrationDisabled
+                ? 'This offer was sent to a different email address. Sign in with that email to claim it.'
+                : 'This offer was sent to a different email address. Create an account or sign in with that email to claim it.'
+              : error.message
+          }
           icon={wrongAccount ? 'userPlus' : 'error'}
           actions={[
             ...(wrongAccount
               ? [
+                  ...(registrationDisabled
+                    ? []
+                    : [{ label: 'Create an account', onClick: () => switchAccount('/signup') }]),
                   {
                     label: 'Sign in with a different account',
-                    onClick: async () => {
-                      await client.signOut()
-                      router.push(authLink('/login', callbackUrl))
-                    },
+                    onClick: () => switchAccount('/login'),
                   },
                 ]
               : [{ label: 'Try again', onClick: () => window.location.reload() }]),
@@ -288,14 +333,36 @@ export default function SubscriptionOfferClaim({
     )
   }
   if (acceptOffer.isSuccess || details.status === 'claimed') {
+    const planName = SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]
+    const settingUp = Boolean(claimedOrganizationId) && !readyWorkspaceId
     return (
       <InviteLayout>
         <InviteStatusCard
           type='success'
-          title={`${SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]} is being set up`}
-          description='Your organization is created. The plan and your workspaces will be ready in a few minutes.'
+          title={readyWorkspaceId ? `${planName} is ready` : `${planName} is being set up`}
+          description={
+            readyWorkspaceId
+              ? 'Your organization and its workspaces are ready.'
+              : settingUp
+                ? 'Your organization is created. Your workspace opens here once the plan is ready, usually within a few minutes.'
+                : 'Your organization is created. The plan and your workspaces will be ready in a few minutes.'
+          }
           icon='success'
-          actions={[{ label: 'Go to Sim', onClick: () => router.push('/') }]}
+          actions={[
+            ...(readyWorkspaceId || settingUp
+              ? [
+                  {
+                    label: 'Open workspace',
+                    onClick: () => {
+                      if (readyWorkspaceId) void openWorkspace(readyWorkspaceId)
+                    },
+                    disabled: settingUp,
+                    loading: settingUp,
+                  },
+                ]
+              : []),
+            { label: 'Go to Sim', onClick: () => router.push('/') },
+          ]}
         />
       </InviteLayout>
     )
@@ -312,10 +379,7 @@ export default function SubscriptionOfferClaim({
     acceptOffer.mutate(
       { offerId, token, workspaceIds: [...selectedIds] },
       {
-        onSuccess: (response) => {
-          sessionStorage.removeItem(storageKey)
-          router.push(response.redirectPath)
-        },
+        onSuccess: () => sessionStorage.removeItem(storageKey),
       }
     )
   }
