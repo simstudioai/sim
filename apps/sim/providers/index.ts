@@ -253,7 +253,7 @@ export async function executeProviderRequest(
     throw new Error('The selected model and request must use the same evaluation or chat modality')
   }
 
-  let resolvedRequest = sanitizeRequest(request)
+  let resolvedRequest: ProviderRequest = { ...sanitizeRequest(request), byokBaseUrl: undefined }
   let isBYOK = false
 
   if (request.workspaceId) {
@@ -266,7 +266,11 @@ export async function executeProviderRequest(
         request.abortSignal,
         runtimeContext?.executionContext?.metadata.billingAttribution
       )
-      resolvedRequest = { ...resolvedRequest, apiKey: result.apiKey }
+      resolvedRequest = {
+        ...resolvedRequest,
+        apiKey: result.apiKey,
+        byokBaseUrl: result.baseUrl ?? undefined,
+      }
       isBYOK = result.isBYOK
       logger.info('API key resolved', {
         provider: providerId,

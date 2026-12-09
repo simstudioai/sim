@@ -893,6 +893,53 @@ describe('executeProviderRequest — BYOK regression', () => {
  * inside the stream drain without knowing key provenance or the margin, so the
  * shared policy is installed on the live output before the stream is returned.
  */
+describe('executeProviderRequest — stored BYOK endpoint', () => {
+  const litellmResponse = (): ProviderResponse => ({
+    content: 'hi',
+    model: 'litellm/llama-3',
+    tokens: { input: 1, output: 1, total: 2 },
+  })
+  const forwardedEndpoint = () =>
+    (mockExecuteRequest.mock.calls.at(-1)?.[0] as ProviderRequest).byokBaseUrl
+
+  beforeEach(() => {
+    mockExecuteRequest.mockReset()
+    mockExecuteRequest.mockResolvedValue(litellmResponse())
+  })
+
+  it.each([
+    ['with a workspace', 'ws-1'],
+    ['without a workspace', undefined],
+  ])('discards a caller-supplied endpoint %s', async (_label, workspaceId) => {
+    mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'empty', isBYOK: false })
+
+    await executeProviderRequest('litellm', {
+      model: 'litellm/llama-3',
+      workspaceId,
+      byokBaseUrl: 'http://169.254.169.254',
+    })
+
+    expect(forwardedEndpoint()).toBeUndefined()
+  })
+
+  it('forwards the endpoint key resolution stored with the workspace entry', async () => {
+    mockGetApiKeyWithBYOK.mockResolvedValue({
+      apiKey: 'workspace-key',
+      isBYOK: true,
+      scope: 'workspace',
+      baseUrl: 'https://litellm.example.com',
+    })
+
+    await executeProviderRequest('litellm', {
+      model: 'litellm/llama-3',
+      workspaceId: 'ws-1',
+      byokBaseUrl: 'http://169.254.169.254',
+    })
+
+    expect(forwardedEndpoint()).toBe('https://litellm.example.com')
+  })
+})
+
 describe('executeProviderRequest — streaming cost policy', () => {
   beforeEach(() => {
     mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'sk-rotating', isBYOK: false })

@@ -37,6 +37,11 @@ export interface BYOKKeyResult {
    * run use a key I never set on this workspace?" unanswerable from the logs.
    */
   scope: BYOKKeyScopeName
+  /**
+   * The server stored with the key's entry, for an endpoint provider (`litellm`); null for every
+   * other provider. Untrusted: it must be validated and pinned before any connection.
+   */
+  baseUrl: string | null
 }
 
 export type BYOKKeyScopeName = 'workspace' | 'organization'
@@ -52,6 +57,7 @@ const rotationCounters = new LRUCache<string, number>({ max: 10_000 })
 interface EncryptedBYOKKey {
   id: string
   encryptedApiKey: string
+  baseUrl: string | null
 }
 
 interface BYOKKeyScope {
@@ -84,7 +90,7 @@ async function decryptBYOKPool(
     const key = keys[(startIndex + offset) % keys.length]
     try {
       const { decrypted } = await decryptSecret(key.encryptedApiKey)
-      return { apiKey: decrypted, isBYOK: true, scope: scopeName }
+      return { apiKey: decrypted, isBYOK: true, scope: scopeName, baseUrl: key.baseUrl }
     } catch (error) {
       logger.error('Failed to decrypt BYOK key, skipping', {
         ...scope,
@@ -195,7 +201,11 @@ async function findBYOKKeyPool(
   signal: AbortSignal
 ): Promise<BYOKKeyPool | null> {
   const workspaceKeys = await db
-    .select({ id: workspaceBYOKKeys.id, encryptedApiKey: workspaceBYOKKeys.encryptedApiKey })
+    .select({
+      id: workspaceBYOKKeys.id,
+      encryptedApiKey: workspaceBYOKKeys.encryptedApiKey,
+      baseUrl: workspaceBYOKKeys.baseUrl,
+    })
     .from(workspaceBYOKKeys)
     .where(
       and(
@@ -220,6 +230,7 @@ async function findBYOKKeyPool(
       organizationId: organizationBYOKKeys.organizationId,
       id: organizationBYOKKeys.id,
       encryptedApiKey: organizationBYOKKeys.encryptedApiKey,
+      baseUrl: organizationBYOKKeys.baseUrl,
     })
     .from(workspace)
     .innerJoin(
@@ -349,6 +360,7 @@ export async function hasHostedModelKey(
  * `scope` is present only when the key came from a stored BYOK pool; a
  * Sim-hosted, env, or caller-supplied key has no scope. Declared rather than
  * dropped so the returned type matches what a BYOK branch actually hands back.
+ * `baseUrl` is the untrusted server stored with an endpoint provider's BYOK entry.
  */
 export async function getApiKeyWithBYOK(
   provider: string,
@@ -357,7 +369,12 @@ export async function getApiKeyWithBYOK(
   userProvidedKey?: string,
   signal?: AbortSignal,
   billingAttribution?: UsageUpgradePayer
-): Promise<{ apiKey: string; isBYOK: boolean; scope?: BYOKKeyScopeName }> {
+): Promise<{
+  apiKey: string
+  isBYOK: boolean
+  scope?: BYOKKeyScopeName
+  baseUrl?: string | null
+}> {
   if (provider === 'ollama') {
     return { apiKey: 'empty', isBYOK: false }
   }
@@ -366,7 +383,20 @@ export async function getApiKeyWithBYOK(
     return { apiKey: userProvidedKey || env.VLLM_API_KEY || 'empty', isBYOK: false }
   }
 
+  /**
+   * A workspace (or inherited organization) LiteLLM entry names its own server and takes
+   * precedence over the deployment's `LITELLM_*` env. The env key is never sent to it.
+   */
   if (provider === 'litellm') {
+    const byokResult = await getBYOKKey(workspaceId, 'litellm', { signal })
+    if (byokResult?.baseUrl) {
+      logger.info('Using BYOK endpoint for LiteLLM', {
+        model,
+        workspaceId,
+        scope: byokResult.scope,
+      })
+      return { ...byokResult, apiKey: byokResult.apiKey || 'empty' }
+    }
     return { apiKey: userProvidedKey || env.LITELLM_API_KEY || 'empty', isBYOK: false }
   }
 

@@ -9,6 +9,7 @@ import {
 } from '@sim/testing'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
@@ -17,7 +18,7 @@ import {
   workspaceContextMock,
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@sim/audit', () => auditMock)
 
@@ -50,6 +51,7 @@ const storedKeyRow = (id: string, name: string | null = null) => ({
   id,
   providerId: 'openai',
   encryptedApiKey: `encrypted-${id}`,
+  baseUrl: null,
   name,
   createdBy: 'user-1',
   createdAt: new Date('2026-01-01T00:00:00Z'),
@@ -67,6 +69,10 @@ describe('workspace BYOK keys route', () => {
     mockDecryptSecret.mockImplementation(async (encrypted: string) => ({
       decrypted: encrypted.replace('encrypted-', 'sk-decrypted-value-'),
     }))
+  })
+
+  afterEach(() => {
+    resetEnvFlagsMock()
   })
 
   afterAll(() => {
@@ -130,6 +136,73 @@ describe('workspace BYOK keys route', () => {
       expect(res.status).toBe(404)
       expect(dbChainMockFns.set).not.toHaveBeenCalled()
       expect(mockEncryptSecret).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['cloud metadata', 'http://169.254.169.254/latest'],
+      ['loopback', 'http://127.0.0.1:4000'],
+      ['private network', 'http://10.0.0.5:4000'],
+    ])('refuses a LiteLLM endpoint on a %s address without storing it', async (_label, baseUrl) => {
+      setEnvFlags({ isHosted: true })
+      const res = await POST(
+        createMockRequest('POST', { providerId: 'litellm', baseUrl, apiKey: 'sk-proxy' }),
+        routeContext
+      )
+
+      expect(res.status).toBe(400)
+      expect((await res.json()).error).toContain('LiteLLM endpoint')
+      expect(dbChainMockFns.values).not.toHaveBeenCalled()
+      expect(mockEncryptSecret).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      [
+        'a non-endpoint provider given a base URL',
+        { providerId: 'openai', apiKey: 'sk-new', baseUrl: 'https://93.184.216.34' },
+      ],
+      ['LiteLLM without a base URL', { providerId: 'litellm', apiKey: 'sk-proxy' }],
+      ['a non-endpoint provider without a key', { providerId: 'openai' }],
+    ])('refuses %s', async (_label, body) => {
+      const res = await POST(createMockRequest('POST', body), routeContext)
+
+      expect(res.status).toBe(400)
+      expect(dbChainMockFns.values).not.toHaveBeenCalled()
+      expect(mockEncryptSecret).not.toHaveBeenCalled()
+    })
+
+    it('refuses a second LiteLLM endpoint, since entries name different servers', async () => {
+      queueTableRows(schemaMock.workspaceBYOKKeys, [{ keyCount: 1 }])
+
+      const res = await POST(
+        createMockRequest('POST', { providerId: 'litellm', baseUrl: 'https://93.184.216.34' }),
+        routeContext
+      )
+
+      expect(res.status).toBe(400)
+      expect((await res.json()).error).toContain('one endpoint')
+      expect(dbChainMockFns.values).not.toHaveBeenCalled()
+      expect(mockEncryptSecret).not.toHaveBeenCalled()
+    })
+
+    it('stores a public LiteLLM endpoint saved without a key', async () => {
+      queueTableRows(schemaMock.workspaceBYOKKeys, [{ keyCount: 0 }])
+      dbChainMockFns.returning.mockResolvedValueOnce([
+        { id: 'litellm-1', providerId: 'litellm', name: null, createdAt: new Date() },
+      ])
+
+      const res = await POST(
+        createMockRequest('POST', { providerId: 'litellm', baseUrl: 'https://93.184.216.34' }),
+        routeContext
+      )
+
+      expect(res.status).toBe(200)
+      expect(dbChainMockFns.values).toHaveBeenCalledWith(
+        expect.objectContaining({ providerId: 'litellm', baseUrl: 'https://93.184.216.34' })
+      )
+      expect((await res.json()).key).toMatchObject({
+        baseUrl: 'https://93.184.216.34',
+        maskedKey: '',
+      })
     })
   })
 })
