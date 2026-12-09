@@ -113,7 +113,7 @@ interface BYOKMultiKeyModeProps {
   /** Stored keys grouped by provider id, in rotation order. */
   keysByProvider: ReadonlyMap<string, BYOKManagerKey[]>
   /** Maximum keys allowed per provider. */
-  maxKeysPerProvider: number
+  maxKeysForProvider: (providerId: string) => number
   /**
    * Persist a key. `keyId` updates that key in place; otherwise a new key is
    * added. Throw to surface an error in the modal.
@@ -401,7 +401,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           }}
           provider={managingMeta}
           keys={managingProviderId ? getProviderKeys(managingProviderId) : NO_KEYS}
-          maxKeys={props.maxKeysPerProvider}
+          maxKeys={managingProviderId ? props.maxKeysForProvider(managingProviderId) : 0}
           capabilities={capabilities}
           onAddKey={() => managingProviderId && openEditModal(managingProviderId)}
           onUpdateKey={(key) => managingProviderId && openEditModal(managingProviderId, key)}

@@ -53,7 +53,7 @@ export const byokProviderIdSchema = z.enum([
 export type BYOKProviderId = z.output<typeof byokProviderIdSchema>
 
 /** Maximum number of BYOK keys a single workspace or organization may store per provider. */
-export const MAX_BYOK_KEYS_PER_PROVIDER = 10
+const MAX_BYOK_KEYS_PER_PROVIDER = 10
 
 /**
  * Providers whose stored entry is an OpenAI-compatible server the workspace runs: each entry
@@ -63,6 +63,26 @@ const BYOK_ENDPOINT_PROVIDER_IDS = ['litellm'] as const satisfies readonly BYOKP
 
 export function isByokEndpointProvider(providerId: string): boolean {
   return (BYOK_ENDPOINT_PROVIDER_IDS as readonly string[]).includes(providerId)
+}
+
+/**
+ * How many entries a workspace or organization may store for a provider. An endpoint provider
+ * keeps one: its entries name different servers, so rotating across them would run a model on a
+ * server that may not serve it.
+ */
+export function maxByokKeysForProvider(providerId: string): number {
+  return isByokEndpointProvider(providerId) ? 1 : MAX_BYOK_KEYS_PER_PROVIDER
+}
+
+/** The refusal for an entry past {@link maxByokKeysForProvider}. */
+export function byokKeyLimitMessage(
+  owner: 'workspace' | 'organization',
+  providerId: string
+): string {
+  const subject = owner === 'workspace' ? 'A workspace' : 'An organization'
+  return isByokEndpointProvider(providerId)
+    ? `${subject} can store one endpoint for this provider. Update it instead.`
+    : `${subject} can store at most ${MAX_BYOK_KEYS_PER_PROVIDER} keys per provider`
 }
 
 export const byokKeySchema = z.object({

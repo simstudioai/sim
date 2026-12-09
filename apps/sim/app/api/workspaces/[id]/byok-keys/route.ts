@@ -7,12 +7,13 @@ import { generateShortId } from '@sim/utils/id'
 import { and, count, eq, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
+  byokKeyLimitMessage,
   byokProviderIdSchema,
   byokWorkspaceParamsSchema,
   deleteByokKeyContract,
   isByokEndpointProvider,
   listByokKeysContract,
-  MAX_BYOK_KEYS_PER_PROVIDER,
+  maxByokKeysForProvider,
   upsertByokKeyContract,
 } from '@/lib/api/contracts/byok-keys'
 import { parseRequest } from '@/lib/api/server'
@@ -174,7 +175,7 @@ export const POST = withRouteHandler(
             )
           )
 
-        if (keyCount >= MAX_BYOK_KEYS_PER_PROVIDER) {
+        if (keyCount >= maxByokKeysForProvider(providerId)) {
           return null
         }
 
@@ -206,7 +207,7 @@ export const POST = withRouteHandler(
       if (!newKey) {
         return NextResponse.json(
           {
-            error: `A workspace can store at most ${MAX_BYOK_KEYS_PER_PROVIDER} keys per provider`,
+            error: byokKeyLimitMessage('workspace', providerId),
           },
           { status: 400 }
         )

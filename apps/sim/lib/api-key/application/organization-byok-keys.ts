@@ -9,7 +9,11 @@ import { member, organizationBYOKKeys, workspaceBYOKKeys } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateShortId } from '@sim/utils/id'
 import { and, asc, count, eq, sql } from 'drizzle-orm'
-import { isByokEndpointProvider, MAX_BYOK_KEYS_PER_PROVIDER } from '@/lib/api/contracts/byok-keys'
+import {
+  byokKeyLimitMessage,
+  isByokEndpointProvider,
+  maxByokKeysForProvider,
+} from '@/lib/api/contracts/byok-keys'
 import {
   byokKeyOperations,
   type OrganizationByokOperation,
@@ -378,10 +382,10 @@ export const saveOrganizationByokKey = defineAuthorizedOrganizationByokUseCase({
           )
         )
 
-      if (keyCount >= MAX_BYOK_KEYS_PER_PROVIDER) {
+      if (keyCount >= maxByokKeysForProvider(input.providerId)) {
         throw new OrchestrationError(
           'validation',
-          `An organization can store at most ${MAX_BYOK_KEYS_PER_PROVIDER} keys per provider`
+          byokKeyLimitMessage('organization', input.providerId)
         )
       }
 

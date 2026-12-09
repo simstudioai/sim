@@ -170,6 +170,20 @@ describe('workspace BYOK keys route', () => {
       expect(mockEncryptSecret).not.toHaveBeenCalled()
     })
 
+    it('refuses a second LiteLLM endpoint, since entries name different servers', async () => {
+      queueTableRows(schemaMock.workspaceBYOKKeys, [{ keyCount: 1 }])
+
+      const res = await POST(
+        createMockRequest('POST', { providerId: 'litellm', baseUrl: 'https://93.184.216.34' }),
+        routeContext
+      )
+
+      expect(res.status).toBe(400)
+      expect((await res.json()).error).toContain('one endpoint')
+      expect(dbChainMockFns.values).not.toHaveBeenCalled()
+      expect(mockEncryptSecret).not.toHaveBeenCalled()
+    })
+
     it('stores a public LiteLLM endpoint saved without a key', async () => {
       queueTableRows(schemaMock.workspaceBYOKKeys, [{ keyCount: 0 }])
       dbChainMockFns.returning.mockResolvedValueOnce([

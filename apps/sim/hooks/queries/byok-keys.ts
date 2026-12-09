@@ -129,7 +129,7 @@ export function useUpsertBYOKKey() {
           queryKey: byokKeysKeys.inheritedStatus(variables.workspaceId),
         }),
         queryClient.invalidateQueries({
-          queryKey: providerKeys.list(variables.providerId, variables.workspaceId),
+          queryKey: providerKeys.provider(variables.providerId),
         }),
       ])
     },
@@ -161,7 +161,7 @@ export function useDeleteBYOKKey() {
           queryKey: byokKeysKeys.inheritedStatus(variables.workspaceId),
         }),
         queryClient.invalidateQueries({
-          queryKey: providerKeys.list(variables.providerId, variables.workspaceId),
+          queryKey: providerKeys.provider(variables.providerId),
         }),
       ])
     },
@@ -192,6 +192,7 @@ export function useUpsertOrganizationBYOKKey() {
         queryClient.invalidateQueries({
           queryKey: byokKeysKeys.inheritedStatuses(),
         }),
+        queryClient.invalidateQueries({ queryKey: providerKeys.provider(variables.providerId) }),
       ])
     },
   })
@@ -221,6 +222,7 @@ export function useDeleteOrganizationBYOKKey() {
         queryClient.invalidateQueries({
           queryKey: byokKeysKeys.inheritedStatuses(),
         }),
+        queryClient.invalidateQueries({ queryKey: providerKeys.provider(variables.providerId) }),
       ])
     },
   })

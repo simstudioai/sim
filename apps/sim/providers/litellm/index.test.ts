@@ -414,7 +414,9 @@ describe('litellmProvider with a stored workspace endpoint', () => {
   const pinnedFetch = vi.fn()
   const STORED_ENDPOINT = 'https://litellm.example.com'
   const lastClientOptions = () =>
-    (openaiMockFns.mockOpenAI.mock.calls.at(-1) ?? [])[0] as Record<string, unknown> | undefined
+    (openaiMockFns.mockOpenAI.mock.lastCall as unknown[] | undefined)?.[0] as
+      | Record<string, unknown>
+      | undefined
 
   beforeEach(() => {
     clearProviderClientCacheForTests()

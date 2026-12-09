@@ -53,7 +53,7 @@ import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
-import { type BYOKProviderId, MAX_BYOK_KEYS_PER_PROVIDER } from '@/lib/api/contracts/byok-keys'
+import { type BYOKProviderId, maxByokKeysForProvider } from '@/lib/api/contracts/byok-keys'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
@@ -609,7 +609,7 @@ export function BYOK() {
           providers={providers}
           sections={PROVIDER_SECTIONS}
           keysByProvider={keysByProvider}
-          maxKeysPerProvider={MAX_BYOK_KEYS_PER_PROVIDER}
+          maxKeysForProvider={maxByokKeysForProvider}
           isLoading={isLoading}
           isSaving={isSaving}
           isDeleting={isDeleting}
