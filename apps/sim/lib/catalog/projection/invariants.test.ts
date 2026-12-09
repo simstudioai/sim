@@ -20,9 +20,12 @@ import {
 } from '@/lib/catalog/projection/subblock'
 import { resetDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBlockMeta } from '@/blocks/registry'
-import { REQUIRED_WHERE_SHOWN } from '@/blocks/required-conditions'
 import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
-import { getAgentModelOptions } from '@/blocks/utils'
+import {
+  getAgentModelOptions,
+  getApiKeyCondition,
+  getApiKeyRequiredCondition,
+} from '@/blocks/utils'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { SIM_AUTO_MODEL_ID } from '@/providers/models'
 import { getToolMetadata } from '@/tools/metadata'
@@ -90,12 +93,17 @@ describe('conditional requirement is published as a condition, not as required',
     expect(projected.condition).toEqual({ field: 'model', value: ['gpt-4o'], not: true })
   })
 
-  it('publishes the visibility condition for a required-where-shown function', () => {
-    const condition = { field: 'model', value: ['gpt-4o'], not: true }
-    const projected = projectSubBlock(field({ required: () => REQUIRED_WHERE_SHOWN, condition }))
+  it("publishes the agent API key as required once a model is chosen, not the field's visibility", () => {
+    const projected = projectSubBlock(
+      field({ required: getApiKeyRequiredCondition(), condition: getApiKeyCondition() })
+    )
 
     expect(projected.required).toBe(false)
-    expect(projected.requiredWhen).toEqual(condition)
+    expect(projected.requiredWhen).toEqual({
+      field: 'model',
+      value: '__no_model_selected__',
+      not: true,
+    })
   })
 
   it('resolves a condition-shaped required to optional plus the clause', () => {

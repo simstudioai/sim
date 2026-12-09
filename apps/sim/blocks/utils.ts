@@ -9,7 +9,6 @@ import type { SelectorKey } from '@/lib/selectors/manifest'
 import { containsReference } from '@/lib/workflows/sanitization/references'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 import { isTriggerModeSubBlock } from '@/lib/workflows/subblocks/visibility'
-import { NO_MODEL_SELECTED, REQUIRED_WHERE_SHOWN } from '@/blocks/required-conditions'
 import type {
   BlockConfig,
   BlockToolParamsContext,
@@ -416,6 +415,15 @@ function hasOllamaInstance(): boolean {
   if (isOllamaConfigured) return true
   return useProvidersStore.getState().providers.ollama.models.length > 0
 }
+
+/** The `model` value a condition matches when no model is chosen. */
+const NO_MODEL_SELECTED = '__no_model_selected__'
+
+/**
+ * A `required` result meaning "required once a model is chosen", decided without reading the
+ * block's values, so the workflow SDK and public catalogs can project it as data.
+ */
+const REQUIRED_WHERE_SHOWN = { field: 'model', value: NO_MODEL_SELECTED, not: true } as const
 
 function buildModelVisibilityCondition(model: string, shouldShow: boolean) {
   if (!model) {

@@ -1,4 +1,3 @@
-import { isRequiredWhereShown } from '@/blocks/required-conditions'
 import type { ParamType, SubBlockConfig } from '@/blocks/types'
 import {
   DYNAMIC_MODEL_PROVIDERS,
@@ -175,7 +174,6 @@ function normalizeRequired(
     return { required }
   }
   const requiredWhen = typeof required === 'function' ? required() : required
-  if (isRequiredWhereShown(requiredWhen)) return normalizeRequired(true, condition)
   return { required: false, requiredWhen }
 }
 
