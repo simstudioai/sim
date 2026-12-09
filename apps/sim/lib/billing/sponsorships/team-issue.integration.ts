@@ -51,6 +51,7 @@ import {
 } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { createRouteContext } from '@sim/testing/helpers/http'
+import { createMockStripeEvent } from '@sim/testing/mocks/stripe.mock'
 import { stripeBillingFake as stripeFake } from '@sim/testing/mocks/stripe-billing.mock'
 import { generateId } from '@sim/utils/id'
 import { and, eq, getTableColumns, gte, inArray, or, sql } from 'drizzle-orm'
@@ -97,7 +98,6 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
 
 import { APIError } from 'better-auth/api'
 import { NextRequest } from 'next/server'
-import type Stripe from 'stripe'
 import { issueAdminCredential } from '@/lib/admin/credentials/application'
 import {
   grantDashboardOrganizationBalance,
@@ -494,12 +494,12 @@ afterAll(async () => {
 
 /** A credit purchase as Stripe reports it paid, through the real invoice webhook. */
 async function purchaseCredit(organizationId: string, amountDollars: number) {
-  await handleInvoicePaymentSucceeded({
-    id: `evt_${generateId()}`,
-    type: 'invoice.payment_succeeded',
-    data: {
-      object: {
+  await handleInvoicePaymentSucceeded(
+    createMockStripeEvent(
+      'invoice.payment_succeeded',
+      {
         id: `in_${generateId()}`,
+        object: 'invoice',
         metadata: {
           type: 'credit_purchase',
           entityType: 'organization',
@@ -507,8 +507,9 @@ async function purchaseCredit(organizationId: string, amountDollars: number) {
           amountDollars: String(amountDollars),
         },
       },
-    },
-  } as Stripe.InvoicePaymentSucceededEvent)
+      { id: `evt_${generateId()}` }
+    )
+  )
 }
 
 describe('issuing a sponsored Team', () => {
