@@ -37,7 +37,7 @@ export function ToolApproval({ tool }: { tool: PlatformTool }) {
     } catch {
       notify({
         id: generateId(),
-        icon: 'I047',
+        variant: 'error',
         title: 'Could not record your choice. Please try again.',
       })
     }

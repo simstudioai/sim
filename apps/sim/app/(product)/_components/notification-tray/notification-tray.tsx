@@ -15,6 +15,8 @@ import { useTrayLift } from '@/app/(product)/_components/notification-tray/tray-
 import type { ShellNotice } from '@/app/(product)/_lib/data/models/shell'
 
 type Notice = Omit<ShellNotice, 'href'> & {
+  /** An `error` notice sets its mark in the destructive ink, as a failed read or action reads. */
+  variant?: 'success' | 'error'
   onAction?: () => void
   /**
    * Runs when the reader closes the notice or takes its action, as the legacy toaster does, so a
@@ -24,10 +26,7 @@ type Notice = Omit<ShellNotice, 'href'> & {
 }
 
 /** What a view raises. The icon follows from the variant unless the notice names its own. */
-type NoticeInput = Omit<Notice, 'icon'> & {
-  icon?: Notice['icon']
-  variant?: 'success' | 'error'
-}
+type NoticeInput = Omit<Notice, 'icon'> & { icon?: Notice['icon'] }
 
 /** Where a view's notices go: this shell's tray. */
 export interface PlatformNotices {
@@ -41,8 +40,11 @@ function useNoticeState() {
     edits: new Map<string, Notice | null>(),
     display: 'hidden' as TrayDisplay,
   }))
-  function notify({ variant, ...input }: NoticeInput) {
-    const notice: Notice = { ...input, icon: input.icon ?? (variant === 'error' ? 'I047' : 'I106') }
+  function notify(input: NoticeInput) {
+    const notice: Notice = {
+      ...input,
+      icon: input.icon ?? (input.variant === 'error' ? 'I047' : 'I106'),
+    }
     setTray(({ edits, display }) => {
       const next = new Map(edits)
       next.delete(notice.id)
@@ -105,7 +107,8 @@ function useToastNotices() {
             id,
             title: message,
             description,
-            icon: variant === 'error' || variant === 'warning' ? 'I047' : 'I106',
+            variant: variant === 'error' ? 'error' : undefined,
+            icon: variant === 'warning' ? 'I047' : undefined,
             action: action?.label,
             onAction: action?.onClick,
             onUserDismiss,
@@ -161,6 +164,7 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
       {display !== 'latest' && (
         <Button
           variant='outline'
+          iconLeft='I106'
           onClick={() => setDisplay(display === 'expanded' ? 'minimized' : 'expanded')}
         >
           {`${items.length === 1 ? 'Notification' : 'Notifications'} ${items.length}`}
@@ -174,29 +178,31 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
                 key={item.id}
                 aria-label={item.title}
                 className={styles.notice}
-                data-material='floating'
+                data-elevation='menu'
+                data-intent={'variant' in item && item.variant === 'error' ? 'danger' : undefined}
               >
                 {display === 'latest' && items.length > 1 ? (
-                  <Button
-                    label='View all notifications'
-                    iconLeft={item.icon}
-                    onClick={() => setDisplay('expanded')}
-                  />
+                  <span className={styles.markControl}>
+                    <Button
+                      label='View all notifications'
+                      iconLeft={item.icon}
+                      onClick={() => setDisplay('expanded')}
+                    />
+                  </span>
                 ) : (
-                  <span className={styles.icon}>
+                  <span className={styles.mark}>
                     <Icon name={item.icon} />
                   </span>
                 )}
-                <p className={styles.copy}>
-                  <span className={styles.title}>{item.title}</span>
-                  {item.description && (
-                    <span className={styles.description}>{item.description}</span>
-                  )}
-                </p>
+                <div className={styles.copy}>
+                  <p className={styles.title}>{item.title}</p>
+                  {item.description && <p className={styles.description}>{item.description}</p>}
+                </div>
                 <div className={styles.actions}>
                   {item.action && (
                     <Button
                       variant='outline'
+                      size='sm'
                       onClick={() => {
                         dismiss(item.id)
                         if ('onAction' in item) item.onAction?.()
@@ -208,6 +214,7 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
                     </Button>
                   )}
                   <Button
+                    size='sm'
                     label={`Dismiss ${item.title}`}
                     iconLeft='I105'
                     onClick={() => {
