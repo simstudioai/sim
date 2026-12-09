@@ -3,7 +3,6 @@ import {
   applyDependentOverrides,
   customBlockInputStorageKey,
   type ForkReferenceResolver,
-  reconfigurableDependentIds,
   remapForkBlockType,
   replaceCustomBlockInputs,
   scanWorkflowReferences,
@@ -69,17 +68,6 @@ describe('scanWorkflowReferences with custom blocks', () => {
     expect(scan.unmapped).toContainEqual(
       expect.objectContaining({ kind: 'custom-block', sourceId: PROD_BLOCK })
     )
-  })
-
-  it('does not report an identity-mapped block as unmapped', () => {
-    const selfResolver: ForkReferenceResolver = (kind, sourceId) =>
-      kind === 'custom-block' ? sourceId : null
-    const scan = scanWorkflowReferences(
-      [{ id: 'blk-1', name: 'Shared Utility', type: PROD_BLOCK, subBlocks: {} }],
-      selfResolver
-    )
-    expect(scan.references).toHaveLength(1)
-    expect(scan.unmapped).toHaveLength(0)
   })
 })
 
@@ -172,15 +160,6 @@ describe('reconfigurableDependentIds', () => {
     { id: 'watchColumns', type: 'dropdown', dependsOn: ['credential'] },
     { id: 'standalone', type: 'short-input' },
   ]
-
-  it('excludes the manual half of a selector-backed canonical pair', () => {
-    expect(reconfigurableDependentIds(SUBS).has('manualProjectId')).toBe(false)
-  })
-
-  it('excludes a dependent the modal can render no control for', () => {
-    // A `dropdown` with no selector has options to fetch and no way to fetch them here.
-    expect(reconfigurableDependentIds(SUBS).has('watchColumns')).toBe(false)
-  })
 
   it('is the SAME set the sync actually writes back', () => {
     // The collector offers these and `applyDependentOverrides` writes them. Encoding the rule

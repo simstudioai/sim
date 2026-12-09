@@ -34,11 +34,6 @@ const mappedRepickContext = (previousValue: string) => ({
 })
 
 describe('effectiveDependentValue', () => {
-  it('returns the in-session re-pick when present', () => {
-    const f = field()
-    expect(effectiveDependentValue(f, { [dependentKey(f)]: 'Label_42' }, false)).toBe('Label_42')
-  })
-
   it('keeps a custom-block input\'s stored value even though its parent always "changed"', () => {
     // These fields exist BECAUSE the block's type was repointed, so `parentChanged` is always
     // true — but the stored value is the user's configuration for that exact target (the

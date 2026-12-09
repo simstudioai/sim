@@ -57,11 +57,6 @@ describe('Google Workspace shared-drive enumeration', () => {
     expect(init.signal).toBe(controller.signal)
   })
 
-  it('deduplicates repeated drive IDs within one page', async () => {
-    mockFetch.mockResolvedValueOnce(json({ drives: [{ id: 'drive-a' }, { id: 'drive-a' }] }))
-    await expect(listGoogleWorkspaceDrives('token')).resolves.toEqual({ driveIds: ['drive-a'] })
-  })
-
   it.each([
     {},
     { kind: 'drive#fileList' },

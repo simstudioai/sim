@@ -509,7 +509,7 @@ async function walkPathByChildren(
  * link, whose target can only be resolved through an endpoint requiring write
  * scopes this connector deliberately does not request.
  */
-export function serverRelativePathFromUrl(rawUrl: string, siteUrl: string): string[] | null {
+function serverRelativePathFromUrl(rawUrl: string, siteUrl: string): string[] | null {
   let url: URL
   try {
     url = new URL(rawUrl)

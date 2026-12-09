@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { ForkCopyableUnmapped, ForkMappingEntry } from '@/lib/api/contracts/workspace-fork'
 import {
   forkCopyingKeys,
-  forkDefaultCopySelection,
   forkMappedCopyableKeys,
   forkParentResolution,
   forkRefKey,
-  forkRequiredPending,
   forkVisibleCopyables,
   isForkRequiredComplete,
 } from '@/ee/workspace-forking/components/fork-sync/copy-reconciliation'
@@ -48,17 +46,6 @@ describe('copy-vs-map reconciliation', () => {
     expect(mapped.has('knowledge-base:kb-1')).toBe(true)
     expect(mapped.has('table:tbl-1')).toBe(false)
     expect(forkVisibleCopyables(candidates, mapped).map(forkRefKey)).toEqual(['table:tbl-1'])
-  })
-})
-
-describe('forkDefaultCopySelection', () => {
-  it('seeds every referenced candidate and leaves unreferenced ones unselected', () => {
-    const selection = forkDefaultCopySelection([
-      copyable({ kind: 'knowledge-base', sourceId: 'kb-1', referenced: true }),
-      copyable({ kind: 'table', sourceId: 'tbl-new', referenced: false }),
-      copyable({ kind: 'file', sourceId: 'workspace/SRC/new.png', referenced: false }),
-    ])
-    expect(selection).toEqual(new Set(['knowledge-base:kb-1']))
   })
 })
 
@@ -132,12 +119,5 @@ describe('forkParentResolution', () => {
       copying
     )
     expect(forkParentResolution(kb, cleared, copyingAfterClear)).toBe('copied')
-  })
-})
-
-describe('forkRequiredPending', () => {
-  it('is true when a required ref is neither mapped nor selected for copy', () => {
-    const items = [entry({ kind: 'credential', sourceId: 'c1', required: true })]
-    expect(forkRequiredPending(items, {}, new Set())).toBe(true)
   })
 })

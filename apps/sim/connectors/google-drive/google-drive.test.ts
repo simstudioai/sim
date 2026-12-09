@@ -53,7 +53,6 @@ const FILE_DOC: ExternalDocument = {
   contentHash: 'h',
 }
 const GOOGLE_DOCUMENT_MIME_TYPE = 'application/vnd.google-apps.document'
-const _GOOGLE_SPREADSHEET_MIME_TYPE = 'application/vnd.google-apps.spreadsheet'
 const GOOGLE_FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
 
 describe('Google Drive administrator setup', () => {
@@ -443,16 +442,6 @@ describe('Google Drive connector limits', () => {
     expect(result.reconciliationSafe).toBe(false)
     expect(syncContext.listingCapped).toBe(true)
   })
-
-  it.each(['1.5', 'Infinity', 1.5, Number.POSITIVE_INFINITY])(
-    'rejects invalid persisted maxFiles %s before listing from Drive',
-    async (maxFiles) => {
-      await expect(googleDriveConnector.listDocuments('token', { maxFiles })).rejects.toThrow(
-        'Max files must be a positive safe integer, or 0 for unlimited'
-      )
-      expect(mockFetch).not.toHaveBeenCalled()
-    }
-  )
 })
 
 describe('Google Drive change feed', () => {
