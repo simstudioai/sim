@@ -107,7 +107,7 @@ function holdUncommittedKey(row: { key: string; resourceId: string }): {
 async function untilKeyWriteBlocks() {
   for (let attempt = 0; attempt < 200; attempt += 1) {
     const rows = await db.execute<{ pid: number }>(
-      sql`select pid from pg_stat_activity where wait_event_type = 'Lock' and query ilike '%workspace_resource_key%'`
+      sql`select pid from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike '%workspace_resource_key%'`
     )
     if (rows.length > 0) return
     await sleep(25)

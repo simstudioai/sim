@@ -143,7 +143,9 @@
         "scripts/*.ts",
         "script-migrations/*.ts",
         "**/*.integration.ts",
-        "vitest.integration.setup.ts"
+        "vitest.integration.setup.ts",
+        // vitest.shared.ts names it as every integration run's globalSetup.
+        "testing/worker-databases.ts"
       ],
       // Integration tests spawn `bun <script>` with an explicit cwd (this package, or apps/sim
       // for backfill-projects.ts); knip resolves the path from the test file's own directory.

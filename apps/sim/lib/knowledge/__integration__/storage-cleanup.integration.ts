@@ -326,7 +326,8 @@ describe('knowledge backing storage cleanup in PostgreSQL', () => {
       let registrationWaiting = false
       for (let attempt = 0; attempt < 100 && !registered; attempt++) {
         const [row] = await db.execute<{ waiting: boolean }>(sql`SELECT EXISTS (
-          SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%workspace_files%'
+          SELECT 1 FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%workspace_files%'
         ) AS waiting`)
         if (row?.waiting) {
           registrationWaiting = true

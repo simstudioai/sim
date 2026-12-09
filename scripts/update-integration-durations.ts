@@ -7,10 +7,10 @@
  *   bun run scripts/update-integration-durations.ts /tmp/integration-reports
  *
  * A file's weight is its wall time including the import and collection that precede its first
- * test (the gap since the previous file in the same shard ended), averaged across the push and
- * migrate provisioning runs. apps/sim runs its files one at a time, so those gaps are real shard
- * time; where files overlap, a file counts only its own time. Weights only steer balance; a stale
- * file never changes what runs.
+ * test (the gap since the previous file in the same shard ended) when nothing else was running,
+ * averaged across the push and migrate provisioning runs. Files run in parallel, so most overlap
+ * and count only their own time, measured under the same load every shard runs with. Weights only
+ * steer balance and start order; a stale file never changes what runs.
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -52,8 +52,8 @@ for (const reportPath of reports) {
   let previousEnd = Number.NEGATIVE_INFINITY
   for (const file of files) {
     const key = repoPath(file.name)
-    // The gap before a file is its import time only when nothing else was running: in a run
-    // with file parallelism (packages/db) files overlap, and a file then counts its own time.
+    // The gap before a file is its import time only when nothing else was running; a file that
+    // overlaps another (the usual case with parallel workers) counts its own time.
     const start =
       previousEnd > Number.NEGATIVE_INFINITY && previousEnd <= file.startTime
         ? previousEnd
