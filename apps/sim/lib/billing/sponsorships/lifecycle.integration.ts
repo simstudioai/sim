@@ -760,7 +760,7 @@ describe('extending a sponsorship', () => {
     const team = await activeSponsoredTeam()
     await expect(
       extendSponsorship({ organizationId: team.organizationId, endsAt: inDays(0.5), actor: admin })
-    ).rejects.toMatchObject({ code: 'invalid' })
+    ).rejects.toMatchObject({ code: 'validation' })
     await expect(
       extendSponsorship({ organizationId: team.organizationId, endsAt: inDays(-3), actor: admin })
     ).rejects.toBeInstanceOf(SponsorshipLifecycleError)
@@ -1050,7 +1050,7 @@ describe('converting a sponsorship', () => {
     await makeEnterprisePilot(team.subscriptionId)
     await expect(
       convertSponsorship({ organizationId: team.organizationId, actor: admin })
-    ).rejects.toMatchObject({ code: 'invalid' })
+    ).rejects.toMatchObject({ code: 'validation' })
 
     const terms = { invoiceAmountUsd: 2500, billingInterval: 'month' as const }
     const first = await convertSponsorship({

@@ -9,6 +9,13 @@ import {
   issueEnterpriseProvisioning,
 } from '@/lib/billing/enterprise-provisioning'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
+import {
+  convertSponsorship,
+  type EnterpriseConversionTerms,
+  endSponsorship,
+  extendSponsorship,
+  type SponsorshipAdminActor,
+} from '@/lib/billing/sponsorships/lifecycle'
 import { sponsorshipOperations } from '@/lib/billing/sponsorships/operations'
 import {
   issueSponsoredTeam,
@@ -90,3 +97,41 @@ async function issue(
   })
   return { plan: terms.plan, issued }
 }
+
+/** An Admin change to a live sponsorship, recorded as the resolved Admin actor. */
+function sponsorshipLifecycleUseCase<
+  const O extends (typeof sponsorshipOperations)['extend' | 'end' | 'convert'],
+  I,
+  R,
+>(
+  operation: O,
+  change: (input: I, actor: SponsorshipAdminActor) => Promise<R>
+): OperationUseCase<O, I, R> {
+  return {
+    operation,
+    async execute({ principal, input }) {
+      const admin = requireAdmin(principal, 'write')
+      return change(input, await resolveAdminActor(admin.credential))
+    },
+  }
+}
+
+/** Moves a live sponsorship's end date. */
+export const extendSponsorshipUseCase = sponsorshipLifecycleUseCase(
+  sponsorshipOperations.extend,
+  (input: { organizationId: string; endsAt: string }, actor) =>
+    extendSponsorship({ ...input, actor })
+)
+
+/** Ends a live sponsorship now. */
+export const endSponsorshipUseCase = sponsorshipLifecycleUseCase(
+  sponsorshipOperations.end,
+  (input: { organizationId: string }, actor) => endSponsorship({ ...input, actor })
+)
+
+/** Converts a live sponsorship to paid at its end date. */
+export const convertSponsorshipUseCase = sponsorshipLifecycleUseCase(
+  sponsorshipOperations.convert,
+  (input: { organizationId: string; enterprise?: EnterpriseConversionTerms }, actor) =>
+    convertSponsorship({ ...input, actor })
+)

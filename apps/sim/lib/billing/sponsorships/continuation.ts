@@ -186,7 +186,7 @@ async function verifySetupSession(
       expand: ['setup_intent.payment_method'],
     })
   } catch {
-    throw new SponsorshipLifecycleError('invalid', 'The card setup could not be found')
+    throw new SponsorshipLifecycleError('validation', 'The card setup could not be found')
   }
   const metadata = session.metadata ?? {}
   const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id
@@ -199,7 +199,7 @@ async function verifySetupSession(
     customerId !== row.stripeCustomerId
   ) {
     throw new SponsorshipLifecycleError(
-      'invalid',
+      'validation',
       'The card setup does not belong to this sponsorship'
     )
   }
@@ -214,11 +214,11 @@ async function verifySetupSession(
   }
   const setupIntent = session.setup_intent
   if (!setupIntent || typeof setupIntent === 'string' || setupIntent.status !== 'succeeded') {
-    throw new SponsorshipLifecycleError('invalid', 'The card setup did not finish')
+    throw new SponsorshipLifecycleError('validation', 'The card setup did not finish')
   }
   const paymentMethod = setupIntent.payment_method
   if (!paymentMethod || typeof paymentMethod === 'string' || paymentMethod.type !== 'card') {
-    throw new SponsorshipLifecycleError('invalid', 'The card setup did not save a card')
+    throw new SponsorshipLifecycleError('validation', 'The card setup did not save a card')
   }
   return { paymentMethodId: paymentMethod.id, setupSessionId, label: cardLabel(paymentMethod) }
 }

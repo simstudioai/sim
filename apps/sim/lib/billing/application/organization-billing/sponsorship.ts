@@ -7,34 +7,11 @@ import {
   startSponsorshipContinuationSetup,
   withdrawSponsorshipContinuation,
 } from '@/lib/billing/sponsorships/continuation'
-import { SponsorshipLifecycleError } from '@/lib/billing/sponsorships/lifecycle'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 
 export interface OrganizationSponsorshipView {
   sponsorship: (SponsorshipSummary & { canManage: boolean }) | null
-}
-
-function toOrchestrationError(error: unknown): unknown {
-  if (!(error instanceof SponsorshipLifecycleError)) return error
-  switch (error.code) {
-    case 'not_found':
-      return new OrchestrationError('not_found', error.message)
-    case 'forbidden':
-      return new OrchestrationError('forbidden', error.message)
-    case 'invalid':
-      return new OrchestrationError('validation', error.message)
-    case 'conflict':
-      return new OrchestrationError('conflict', error.message)
-  }
-}
-
-async function withOrchestrationErrors<R>(run: () => Promise<R>): Promise<R> {
-  try {
-    return await run()
-  } catch (error) {
-    throw toOrchestrationError(error)
-  }
 }
 
 function requireOwner(role: 'admin' | 'owner'): void {
@@ -72,13 +49,11 @@ export const startSponsorshipContinuation = defineAuthorizedOrganizationBillingU
     if (new URL(input.returnUrl).origin !== new URL(getBaseUrl()).origin) {
       throw new OrchestrationError('validation', 'Return URL must be on this site')
     }
-    return withOrchestrationErrors(() =>
-      startSponsorshipContinuationSetup({
-        organizationId: context.organizationId,
-        actorUserId: context.actorUserId,
-        returnUrl: input.returnUrl,
-      })
-    )
+    return startSponsorshipContinuationSetup({
+      organizationId: context.organizationId,
+      actorUserId: context.actorUserId,
+      returnUrl: input.returnUrl,
+    })
   },
 })
 
@@ -89,13 +64,11 @@ export const continueSponsorship = defineAuthorizedOrganizationBillingUseCase({
     input.organizationId,
   async execute({ input, context }): Promise<OrganizationSponsorshipView> {
     requireOwner(context.userRole)
-    const summary = await withOrchestrationErrors(() =>
-      confirmSponsorshipContinuation({
-        organizationId: context.organizationId,
-        actorUserId: context.actorUserId,
-        setupSessionId: input.setupSessionId,
-      })
-    )
+    const summary = await confirmSponsorshipContinuation({
+      organizationId: context.organizationId,
+      actorUserId: context.actorUserId,
+      setupSessionId: input.setupSessionId,
+    })
     return view(summary, context.userRole)
   },
 })
@@ -106,12 +79,10 @@ export const withdrawSponsorshipContinuationUseCase = defineAuthorizedOrganizati
   organizationId: (input: { organizationId: string }) => input.organizationId,
   async execute({ context }): Promise<OrganizationSponsorshipView> {
     requireOwner(context.userRole)
-    const summary = await withOrchestrationErrors(() =>
-      withdrawSponsorshipContinuation({
-        organizationId: context.organizationId,
-        actorUserId: context.actorUserId,
-      })
-    )
+    const summary = await withdrawSponsorshipContinuation({
+      organizationId: context.organizationId,
+      actorUserId: context.actorUserId,
+    })
     return view(summary, context.userRole)
   },
 })

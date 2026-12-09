@@ -29,6 +29,7 @@ import {
   isSponsoredSubscription,
   TERMINAL_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   enqueueOrReschedulePendingOutboxEvent,
   type OutboxHandler,
@@ -85,15 +86,10 @@ export type SponsorshipContinuation = z.infer<typeof continuationSchema>
 export type SponsorshipLifecycle = z.infer<typeof lifecycleSchema>
 type SubscriptionRow = typeof subscription.$inferSelect
 
-export type SponsorshipLifecycleErrorCode = 'not_found' | 'conflict' | 'invalid' | 'forbidden'
-
 /** A refused lifecycle change, with a message the caller can show as is. */
-export class SponsorshipLifecycleError extends Error {
-  constructor(
-    readonly code: SponsorshipLifecycleErrorCode,
-    message: string
-  ) {
-    super(message)
+export class SponsorshipLifecycleError extends OrchestrationError {
+  constructor(code: 'not_found' | 'conflict' | 'validation' | 'forbidden', message: string) {
+    super(code, message)
     this.name = 'SponsorshipLifecycleError'
   }
 }
@@ -230,7 +226,7 @@ function parseEnd(endsAt: string): Date {
     return parseSponsorshipEnd(endsAt)
   } catch (error) {
     if (error instanceof IssuedSubscriptionError) {
-      throw new SponsorshipLifecycleError('invalid', error.message)
+      throw new SponsorshipLifecycleError('validation', error.message)
     }
     throw error
   }
@@ -403,13 +399,13 @@ export async function convertSponsorship(input: {
   const kind = sponsorshipKind(current)
   if (kind === 'enterprise' && !input.enterprise) {
     throw new SponsorshipLifecycleError(
-      'invalid',
+      'validation',
       'Converting an Enterprise sponsorship needs the contract invoice amount and billing interval'
     )
   }
   if (kind === 'team' && input.enterprise) {
     throw new SponsorshipLifecycleError(
-      'invalid',
+      'validation',
       'A Team sponsorship converts at its catalog price; contract terms apply only to Enterprise'
     )
   }
@@ -474,7 +470,7 @@ async function createContractPrice(
 ): Promise<NonNullable<SponsorshipContinuation['contract']>> {
   const invoiceAmountCents = Math.round(terms.invoiceAmountUsd * 100)
   if (!Number.isInteger(invoiceAmountCents) || invoiceAmountCents < 1) {
-    throw new SponsorshipLifecycleError('invalid', 'Invoice amount must be at least one cent')
+    throw new SponsorshipLifecycleError('validation', 'Invoice amount must be at least one cent')
   }
   if (!row.stripeSubscriptionId) {
     throw new SponsorshipLifecycleError('conflict', 'The sponsorship is still being issued')
